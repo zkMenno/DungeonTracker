@@ -849,3 +849,5 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:fo
 .pwpanel .pwgorow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
 .pwpanel .pwgorow #pwgo{order:2;margin-left:auto}
 .pwpanel .pwgorow #pwforgot{order:1}
+/* the top ☰ menu's Ko-fi row is a link (new tab), drawn like the button rows */
+a.tmlink{text-decoration:none;color:var(--ink)}

@@ -1710,3 +1710,5 @@ button.btn:not(:disabled):is(:active,.pressing),.restopt:is(:active,.pressing),.
 @keyframes setdraw{to{stroke-dashoffset:0}}
 @keyframes setin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){ .setsaved,.setcheck circle,.setcheck path{animation:none;stroke-dashoffset:0} }
+/* the ☰ menu's Ko-fi row is a link (new tab), drawn like the button rows */
+a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}

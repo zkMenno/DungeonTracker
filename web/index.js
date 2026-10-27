@@ -250,6 +250,7 @@ function topMenu(me) {
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
       ${K ? `<p class="tmlbl" id="tmlbl">Light or dark</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to the person who builds Dungeon Tracker</span></span></button>
+      <a class="tmlink" href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>Support Dungeon Tracker</b><span>Buy a coffee on Ko-fi: it keeps the server running</span></span></a>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>Sign out</b><span>Also forgets the sheets saved on this device</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
@@ -328,7 +329,7 @@ async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { Object.keys(localStorage).forEach(k => {
     if (/^note-queue-/.test(k)) unsent += (JSON.parse(localStorage.getItem(k)) || []).length;
-    else if (/-play-.*-dirty$/.test(k) && +localStorage.getItem(k)) unsent += 1; }); } catch (_) {}
+    else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && +localStorage.getItem(k)) unsent += 1; }); } catch (_) {}   // try-out sheets never send anything
   if (unsent && !force && !await askYes('Sign out with unsent changes?', unsent + ' change' + (unsent === 1 ? '' : 's') + ' on this device haven’t reached the server yet (made offline). Go online and open the sheet first to send them, or sign out and lose them.', 'Sign out anyway')) return;
   pb.authStore.clear();
   try { Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$)/.test(k) || /-play-|-notes-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
