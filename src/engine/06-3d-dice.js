@@ -330,13 +330,18 @@ const DEFAULT_DICE = DICE_SKIN ? Object.keys(DICE_SETS)[0] : (THEME.defaultDice 
 if (DICE_SKIN) try { document.fonts && document.fonts.load('84px ' + DICE_SKIN.font); } catch (_) {}
 // A new player starts with a random set, not always the first one; after their first throw they're asked whether they'd
 // like another (dicePromptMaybe, §18). Only on a sheet: the front page's dice bundle has no saveUi.
-// Each look remembers its own pick (ui.diceBySkin); switching back to a look brings its set back.
+// Each look remembers its own pick (ui.diceBySkin; in the web app per character too); switching back to a look brings
+// its set back.
 if (typeof saveUi === 'function') {
   const mine = (ui.diceBySkin || {})[DICE_LOOK];
   if (DICE_SETS[mine]) { if (ui.dice !== mine) { ui.dice = mine; saveUi(); } }
   else if (ui.dice && DICE_SETS[ui.dice]) { ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: ui.dice }); saveUi(); }   // picked before looks remembered their own
   else { const ks = Object.keys(DICE_SETS); ui.dice = ks[Math.floor(Math.random() * ks.length)]; ui.diceAuto = true;
     ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: ui.dice }); saveUi(); }
+  // web app: a set picked for this character (☰ → Dice Sets, per look, web/sw-register.js Skin.dice) wins over the
+  // device's; a character without one rolls the device's set above
+  const charSet = window.SHEET && window.Skin && window.Skin.dice ? window.Skin.dice(DICE_LOOK) : null;
+  if (DICE_SETS[charSet]) ui.dice = charSet;
 }
 let DICE_PREVIEW = null;   // a set being previewed from the picker (not selected)
 // the dice set to roll with: the one being previewed, else the one picked in the menu, else the default

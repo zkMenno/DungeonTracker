@@ -79,11 +79,11 @@ function paintMenu(){
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'">'+sw(DICE_SETS[cur]).replace('class="dsw"','class="dsw one"')+'<span class="dst"><b>Dice Sets</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     // web app: report a bug or share an idea (web/feedback.js opens the box)
-    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to Menno, who builds Dungeon Tracker</span></span></button>' : '')
+    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to the person who builds Dungeon Tracker</span></span></button>' : '')
     + (diceEdit ? '' : done);
 }
-// Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device.
-// Empty on claude.ai sheets.
+// Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,
+// saved for this character on this device (Skin.set). Empty on claude.ai sheets.
 function skinRow(open, chev){
   const K = window.Skin; if (!K || !window.SHEET) return '';
   const cur = K.skin(), mode = K.mode(), it = K.list.find(x => x[0] === cur) || K.list[0], ML = {auto:'Auto', light:'Light', dark:'Dark'};
@@ -91,7 +91,7 @@ function skinRow(open, chev){
     + (open ? '<div class="msub skinpick"><div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-act="skinpick" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
           + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
         + '<div class="skinmode" role="group" aria-label="Light or dark">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
-        + '<p class="small muted" style="margin:6px 2px 0">Saved on this device. Auto follows your phone or computer’s light/dark setting.</p></div>' : '');
+        + '<p class="small muted" style="margin:6px 2px 0">Saved for '+esc(DATA.name || 'this character')+' on this device: your other characters keep their own. Auto follows your phone or computer’s light/dark setting.</p></div>' : '');
 }
 // picks a look; a different look reloads the page (theme words and dice sets are read at load)
 function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(); K.set(k, K.mode());
@@ -110,20 +110,22 @@ function settingSaved(what){
 }
 try { const m = sessionStorage.getItem('dt-saved'); if (m) { sessionStorage.removeItem('dt-saved'); setTimeout(() => settingSaved(m), 400); } } catch (_) {}
 // ── First visit: pick a look ─────────────────────────────────────────────────────────────────────────────
-// On a player's own sheet in the web app, the first time this device opens one with no look chosen yet: a window
-// with the theme tiles, light / dark / auto, and "Not now". Asked once per device (dt-look-asked), whatever they
-// pick; they can change it any time in ☰ → Theme. Picking a look reloads the page, like the menu does.
+// On a player's own sheet in the web app, the first time this device opens a character with no look of its own yet:
+// a window with the theme tiles, light / dark / auto, and "Not now". Asked once per character on this device
+// (Skin.asked), whatever they pick; the choice is saved for this character only (Skin.set), and can be changed any
+// time in ☰ → Theme. Picking a look reloads the page, like the menu does.
 function lookAskMaybe(){
   const K = window.Skin, sh = window.SHEET; if (!K || !sh || sh.trial || sh.mine === false || VIEW) return;
   if (navigator.webdriver && !window.LOOK_ASK_TEST) return;   // browser tests: not in the way of their clicks (e2e-look turns it on)
-  try { if (localStorage.getItem('dt-skin') || localStorage.getItem('dt-look-asked')) return; localStorage.setItem('dt-look-asked', '1'); } catch (_) { return; }
+  if (!K.own || !K.who) return; const o = K.own(); if (o.skin || o.asked) return;
+  K.asked(); if (!K.own().asked) return;   // storage blocked: never ask (it couldn't remember the answer)
   if (document.querySelector('.modal') || (document.querySelector('#dock') || {}).childElementCount) return;   // something else is open: skip this time
   const prev = document.activeElement, wrap = document.createElement('div');
   wrap.className = 'modal lookask'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'Pick a theme');
   const paint = () => {
     const cur = K.skin(), mode = K.mode(), ML = {auto:'Auto', light:'Light', dark:'Dark'};
     wrap.innerHTML = '<div class="mbox lookbox"><div class="cardhead"><h3>🎨 Pick a theme</h3><button class="x2" data-i="close" aria-label="Not now">×</button></div>'
-      + '<p class="small muted">How your sheet looks: colours, fonts, dice and a few words. Change it any time in ☰ → Theme.</p>'
+      + '<p class="small muted">How '+esc(DATA.name && window.possessive ? window.possessive(DATA.name) : 'this character’s')+' sheet looks on this device: colours, fonts, dice and a few words. Each character keeps its own. Change it any time in ☰ → Theme.</p>'
       + '<div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-i="look" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
         + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
       + '<div class="skinmode" role="group" aria-label="Light or dark">'+['auto','light','dark'].map(m => '<button data-i="mode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
@@ -217,9 +219,12 @@ function dicePromptMaybe(){
 }
 // removes that note
 function closeDiceAsk(){ const el = document.querySelector('.diceask'); if (el) el.remove(); }
-// Selects a set (no throw: the row's preview does that). Remembered on this device, per look (ui.diceBySkin).
+// Selects a set (no throw: the row's preview does that). Remembered on this device, per look: in the web app for this
+// character only (Skin.setDice, web/sw-register.js), on claude.ai sheets in ui.diceBySkin.
 function pickDiceSet(k){
-  if (!DICE_SETS[k]) return; const same = ui.dice === k; ui.dice = k; ui.diceAuto = false; ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: k }); saveUi(); paintMenu();
+  if (!DICE_SETS[k]) return; const same = ui.dice === k; ui.dice = k; ui.diceAuto = false;
+  if (window.SHEET && window.Skin && window.Skin.setDice) window.Skin.setDice(DICE_LOOK, k); else ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: k });
+  saveUi(); paintMenu();
   if (!same) settingSaved('Dice: '+DICE_SETS[k].name);
   const b = document.querySelector('.dspick.on'); if (b && b.animate && !reduceMotion()) b.animate([{transform:'scale(.6)'},{transform:'scale(1.15)'},{transform:'scale(1)'}], {duration:260, easing:'cubic-bezier(.2,.8,.2,1)'});
 }
