@@ -24,7 +24,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // /<username>/<id>; /<id> adds and opens your own copy.
   const p = await page(); await signUp(p, 'linker');
   ok('a new account starts at step 1: add your character, with how to make it public', /Step 1 of 2/.test(await p.textContent('#add')) && /Character Privacy/.test(await p.textContent('#add')) && /Read-only/.test(await p.textContent('#add')));
-  ok('…with a player-xxxxx name for now', /^@player-/.test(await p.textContent('#who span')));
+  ok('…with a player-xxxxx name for now', /^@player-/.test(await p.textContent('#tmbox .tmuser')));
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await p.waitForSelector('#ustep');
   ok('step 2 asks for a username and previews the link', /\/900000002/.test(await p.textContent('#ustep .linkpreview')));
   await p.fill('#ustep input[name=u]', 'admin'); await p.click('#ustep button[value=go]'); await p.waitForTimeout(800);

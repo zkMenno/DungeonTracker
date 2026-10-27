@@ -1579,7 +1579,7 @@ button.chip.ic.term{text-decoration:none}
 body:has(#menubox:not([hidden])) #dock,body:has(#restbox:not([hidden])) #dock{visibility:hidden}
 #restbox:not([hidden]),#menubox:not([hidden]){z-index:40}
 
-/* ── Theme picker tiles (☰ → Theme, Account → Theme) ───────────────────────────────────────────────────────────
+/* ── Theme picker tiles (☰ → Theme and "Pick a theme" on a sheet) ───────────────────────────────────────────────────────────
    Each look in its own colours: its dark page with its icon in its accent colour, a corner of its light page, and
    two dots of its sea and hp colours, so the eight tiles tell themselves apart at a glance. Light / Dark / Auto
    below the tiles. */

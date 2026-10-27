@@ -1,39 +1,69 @@
 // Loaded in the <head> of every web app page (tools/build.js), before anything is drawn. Three jobs:
-//   theme:   sets <html data-skin> and <html data-theme> from this device's choice, so the first paint already has the
-//            right colours, and exposes window.Skin for ☰ → Theme (engine) and the Account screen (web/index.js)
+//   theme:   sets <html data-skin> and <html data-theme> from the choice saved for this page's character (or this
+//            device's), so the first paint already has the right colours, and exposes window.Skin for ☰ → Theme
+//            (engine) and the account pages' light/dark (web/index.js)
 //   offline: registers the service worker (/sw.js, built from web/sw.template.js)
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Which look (data-skin: a key from src/looks/, none = pirate) and light/dark (data-theme; none = follow the device).
-// Stored in localStorage as dt-skin and dt-mode.
+// Every character remembers its own look, light/dark and dice sets on this device: localStorage dt-look-<who> =
+// {skin, mode, dice: {<look>: <dice set>}, asked}, where <who> is the D&D Beyond id from the sheet's address
+// (/<username>/<id> or /<id>) or try-<key> on a try-out sheet (try.html?c=<key>). dt-skin / dt-mode are this device's
+// defaults: what a character without a choice of its own wears (and how earlier versions stored the one look), and
+// dt-mode is also the light/dark of every other page.
 (function () {
   // get: localStorage read that returns null when storage is blocked
   const d = document.documentElement, get = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
   // [key, name, emoji, swatch: dark background, accent, light background] per look, pirate first: filled in by
   // tools/build.js from src/looks/*.js (tools/looks.js)
   const SKINS = /*__LOOKS__*/[];
-  // Public pages (the front page, sign-in, Privacy & terms) always wear the pirate look; only light/dark follows the choice.
-  // index.js calls Skin.front(true/false) when it shows or leaves it; here we guess for the first paint.
-  let front = (location.pathname === '/' && (location.hash === '#front' || !get('pocketbase_auth'))) || location.pathname === '/legal.html';
-  let cur = get('dt-skin');
-  // Apply skin s and mode m ('light', 'dark', anything else = auto) to <html>. The front page keeps the pirate look.
+  // The character this page shows, read from the address so the first paint already wears its look ('' elsewhere).
+  const who = (() => {
+    const m = location.pathname.match(/^\/(?:[a-z0-9_-]{3,20}\/)?(\d{4,12})\/?$/); if (m) return m[1];
+    const c = /^\/try(\.html)?$/.test(location.pathname) && new URLSearchParams(location.search).get('c');
+    return c && /^[a-z0-9-]{1,20}$/.test(c) ? 'try-' + c : '';
+  })();
+  const KEY = who && 'dt-look-' + who;
+  // this character's saved choices ({} when there are none, or on a page without a character)
+  const own = () => { if (!KEY) return {}; try { const o = JSON.parse(get(KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
+  // merges fields into this character's saved choices
+  const keep = patch => { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(Object.assign(own(), patch))); } catch (_) {} };
+  // Every page without a character (front page, sign-in, the account pages, Privacy & terms) wears the pirate look
+  // with a symbol of every look among the background dice; only light/dark follows this device's choice.
+  // index.js still calls Skin.front(true/false) when it shows or leaves a screen.
+  let front = !who;
+  let cur = own().skin || get('dt-skin');
+  // Apply skin s and mode m ('light', 'dark', anything else = auto) to <html>. Public pages keep the pirate look.
   const apply = (s, m) => {
     cur = s;
     if (s && s !== 'pirate' && !front) d.setAttribute('data-skin', s); else d.removeAttribute('data-skin');
     d.classList.toggle('pub', front);   // public pages: a symbol of every look among the background dice
     if (m === 'light' || m === 'dark') d.setAttribute('data-theme', m); else d.removeAttribute('data-theme');
   };
-  apply(get('dt-skin'), get('dt-mode'));
-  // list: the skins for the picker; skin()/mode(): the current choice; front(on): entering/leaving the front page;
-  // set(s, m): save a new choice and apply it
+  // light/dark for this page: the character's own, else the device's
+  const modeNow = () => own().mode || get('dt-mode');
+  apply(cur, modeNow());
+  // list: the skins for the picker; who: this page's character ('' if none); skin()/mode(): the current choice;
+  // front(on): entering/leaving a public screen; set(s, m): save a new choice for this page's character and apply it
+  // (on a page without one, only m is kept, as this device's light/dark); own(): this character's saved choices; dice(look) / setDice(look, k):
+  // this character's dice set for a look; asked(): mark that "Pick a theme" was shown for this character
   window.Skin = {
     list: SKINS,
+    who,
     skin: () => cur || 'pirate',
-    front(on) { if (front === !!on) return; front = !!on; apply(cur, get('dt-mode')); },
+    front(on) { if (front === !!on) return; front = !!on; apply(cur, modeNow()); },
     mode: () => d.getAttribute('data-theme') || 'auto',
-    set(s, m) { try { localStorage.setItem('dt-skin', s); localStorage.setItem('dt-mode', m); } catch (_) {} apply(s, m); },
+    set(s, m) {
+      if (KEY) { keep({ skin: s, mode: m }); return apply(s, m); }
+      try { localStorage.setItem('dt-mode', m); } catch (_) {}   // no character here: only the device's light/dark
+      apply(cur, m);
+    },
+    own,
+    dice: look => (own().dice || {})[look] || null,
+    setDice(look, k) { keep({ dice: Object.assign({}, own().dice, { [look]: k }) }); },
+    asked() { keep({ asked: 1 }); },
   };
 })();
 // ── Page titles ────────────────────────────────────────────────────────────────────────────────────────────

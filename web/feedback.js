@@ -24,7 +24,7 @@
     p.innerHTML = `<form class="fbcard" novalidate>
       <button type="button" class="fbx" aria-label="Close">×</button>
       <h2 id="fbtitle">Feedback</h2>
-      <p class="fbsub">Found a bug, or have an idea? Tell Menno, who builds Dungeon Tracker. Every message gets read.</p>
+      <p class="fbsub">Found a bug, or have an idea? It goes straight to the person who builds Dungeon Tracker. Every message gets read.</p>
       <div class="fbkinds" role="radiogroup" aria-label="What is it?">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
       <label class="fblbl" for="fbtext">What happened, or what would you like?</label>
       <textarea id="fbtext" rows="5" maxlength="4000" placeholder="For a bug: what you did, what you expected, what happened instead."></textarea>
