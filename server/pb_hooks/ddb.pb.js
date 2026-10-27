@@ -88,6 +88,8 @@ onRecordUpdateRequest((e) => {
   const u = require(`${__hooks}/ddb_utils.js`), o = e.record.original(), id = e.record.getInt("ddb_id");
   if (id !== o.getInt("ddb_id")) throw new BadRequestError("A sheet can't switch to another character.");
   e.record.set("pack", u.packFor(id)); e.record.set("handle", u.ownerHandle(e.record));
+  // only the three known choices: an empty or odd value means private (the party rule treats "not private" as shared)
+  if (["private", "party", "public"].indexOf(e.record.getString("visibility")) < 0) e.record.set("visibility", "private");
   // name and campaign are the server's, never the browser's: the campaign decides who counts as your party, so a
   // player must not be able to write someone else's campaign id into their own (verified) character
   e.record.set("name", o.getString("name")); e.record.set("campaign", o.getString("campaign"));
@@ -167,7 +169,10 @@ onRecordRequestOTPRequest((e) => {
   if (email) {
     const key = "otp-mail:" + email, now = Date.now();
     const times = String($app.store().get(key) || "").split(",").map(Number).filter(t => t && now - t < 3600000);
-    if (times.length >= 5) throw new TooManyRequestsError("Too many codes asked for this email. Wait an hour, or sign in with your password.");
+    // anyone can ask codes for any address, so this can hold up a stranger's sign-in for an hour: the message only
+    // offers the password route to accounts that have one
+    if (times.length >= 5) throw new TooManyRequestsError("Too many codes were asked for this email. Wait an hour and try again"
+      + (e.record && e.record.getBool("pw_set") ? ", or sign in with your password." : "."));
     times.push(now); $app.store().set(key, times.join(","));
   }
   if (!e.record) {
@@ -232,18 +237,26 @@ onRecordUpdate((e) => {
 
 // ── Hourly clean-up ────────────────────────────────────────────────────────────────────────────────────────
 // 1. Accounts that never got further than asking for a code: a code request for an unknown email creates an
-//    account (see above), so typos and strangers' addresses would pile up forever. Unverified (the code was never
-//    used), older than a day and without characters → deleted. Nothing of value is lost: nobody ever signed in.
+//    account (see above), so typos and strangers' addresses would pile up forever. Deleted when all of these hold:
+//    never verified (the code was never used), no password chosen, never signed in with a code, older than a day,
+//    no code asked in the last hour, and nothing attached (characters, notes, feedback). Password sign-ups are never
+//    verified (PocketBase's verification mail is off), so pw_set is what keeps them. Nothing of value is lost.
 // 2. Short-lived counters in $app.store() (memory) that would otherwise only grow: code tries, per-email code
-//    times, the one-a-minute account code limit, remembered D&D Beyond facts. Each is dropped once it's older than what it guards.
+//    times, the one-a-minute account code limit, remembered D&D Beyond facts. Each is dropped once it's older than
+//    what it guards.
 cronAdd("hourly-cleanup", "23 * * * *", () => {
-  const cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString().replace("T", " ");
+  const iso = ms => new Date(ms).toISOString().replace("T", " ");   // PocketBase's stored date format
   let gone = 0;
   try {
-    for (const u of $app.findRecordsByFilter("users", "verified = false && created < {:cut}", "created", 500, 0, { cut })) {
-      if ($app.countRecords("characters", $dbx.hashExp({ owner: u.id })) > 0) continue;
-      try { $app.delete(u); gone++; } catch (_) {}
-    }
+    const rows = arrayOf(new DynamicModel({ id: "" }));
+    $app.db().newQuery("SELECT u.id FROM users u WHERE u.verified = false AND u.pw_set = false AND (u.otp_at = '' OR u.otp_at IS NULL)"
+      + " AND u.created < {:day}"
+      + " AND NOT EXISTS (SELECT 1 FROM characters c WHERE c.owner = u.id)"
+      + " AND NOT EXISTS (SELECT 1 FROM notes n WHERE n.author = u.id)"
+      + " AND NOT EXISTS (SELECT 1 FROM feedback f WHERE f.author = u.id)"
+      + " AND NOT EXISTS (SELECT 1 FROM _otps o WHERE o.recordRef = u.id AND o.created > {:hour})"
+      + " LIMIT 500").bind({ day: iso(Date.now() - 24 * 3600000), hour: iso(Date.now() - 3600000) }).all(rows);
+    for (const r of rows) { try { $app.delete($app.findRecordById("users", r.id)); gone++; } catch (_) {} }
   } catch (err) { console.log("cleanup accounts: " + err); }
   const st = $app.store(), now = Date.now();
   for (const k of Object.keys(st.getAll() || {})) {

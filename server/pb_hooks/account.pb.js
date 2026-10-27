@@ -28,10 +28,6 @@ routerAdd("POST", "/api/account/code", (e) => {
     if (to === me.email().toLowerCase()) throw new BadRequestError("That’s already your email.");
   }
   $app.store().set(ask, String(Date.now()));   // from here on the request counts (a typo above doesn't)
-  if (purpose === "email") {
-    // an address that already has an account gets the same answer as any other, so this can't be used to find out who
-    // has one; no code goes there, so the change can never be confirmed
-  }
   // an address that already has an account is handled like any other, so the answer can't tell who has one: the
   // current address gets its code as usual, a pending change is stored, but no code goes to the taken address, so
   // the change can never be confirmed. A pause about as long as one mail send keeps the timing the same too.
@@ -159,9 +155,11 @@ routerUse((e) => {
 // (then real sign-in codes stop arriving), and the email change one is a way around the two-code check above.
 // So every one of them is refused for players (the "users" collection). The dashboard's own superuser reset is not
 // affected. Security review, 27 Oct 2026.
-onRecordRequestPasswordResetRequest(() => { throw new NotFoundError(); }, "users");
+// The two "request" routes answer 204 without sending anything: PocketBase already answers 204 for an unknown address
+// before these hooks run, so any other answer for a known one would tell a stranger which emails have an account.
+onRecordRequestPasswordResetRequest((e) => e.noContent(204), "users");
 onRecordConfirmPasswordResetRequest(() => { throw new NotFoundError(); }, "users");
-onRecordRequestVerificationRequest(() => { throw new NotFoundError(); }, "users");
+onRecordRequestVerificationRequest((e) => e.noContent(204), "users");
 onRecordConfirmVerificationRequest(() => { throw new NotFoundError(); }, "users");
 onRecordRequestEmailChangeRequest(() => { throw new NotFoundError(); }, "users");
 onRecordConfirmEmailChangeRequest(() => { throw new NotFoundError(); }, "users");

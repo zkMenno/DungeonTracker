@@ -134,8 +134,10 @@ s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author'
 s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'goblins<orcs, and <3','at':4},ta); check('…but a < in normal text is fine', s==200)
 # ── Review, 27 Oct 2026 ─────────────────────────────────────────────────────────────────────────────────────
 # PocketBase's own account mails are off (they could drain the email quota and skip the two-code email change).
+# The two "request" routes answer 204 for every address (known or not), so they can't reveal who has an account.
 for path in ['request-password-reset','request-verification']:
-    s,_ = req('POST','/api/collections/users/'+path,{'email':'alice@example.test'}); check('built-in '+path+' is off', s==404)
+    s1,_ = req('POST','/api/collections/users/'+path,{'email':'alice@example.test'}); s2,_ = req('POST','/api/collections/users/'+path,{'email':'nobody-here@example.test'})
+    check('built-in '+path+' is off and answers the same for any address', s1==204 and s2==204)
 s,_ = req('POST','/api/collections/users/request-email-change',{'newEmail':'x@example.test'},ta); check('built-in request-email-change is off', s==404)
 s,_ = req('POST','/api/collections/users/confirm-email-change',{'token':'x','password':'y'}); check('built-in confirm-email-change is off', s in (400,404))
 # The three-tries guard on sign-in codes can't be dodged by naming the collection by id or in capitals.
@@ -156,6 +158,11 @@ verify(wa['id']); req('PATCH','/api/collections/characters/records/'+wa['id'],{'
 s,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote("campaign='"+C1+"'"),tok=tb)
 others = [i for i in l.get('items',[]) if i['owner']!=ib]
 check('a party list shows the party\'s sheets without their data', s==200 and others and all('data' not in i for i in others) and any('data' in i for i in l['items'] if i['owner']==ib))
+# The hourly clean-up (run now, as the superuser) keeps password accounts, even unverified ones without characters.
+s,_ = req('POST','/api/crons/hourly-cleanup',{},SU); check('the hourly clean-up runs', s==204)
+s,x = req('GET','/api/collections/users/records/'+ib,tok=tb); check('…and keeps password accounts', s==200)
+s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'visibility':''},ta)
+s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta); check('an empty sharing choice means private', x['visibility']=='private')
 with urllib.request.urlopen(B+'/health') as f: check('/health answers (it asks the database)', f.status==200 and f.read()==b'ok')
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)
