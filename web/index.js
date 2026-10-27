@@ -2,8 +2,10 @@
 // The front page, sign-in and the signed-in home, drawn into #main (index.html is built by tools/build.js). States:
 //   signed out  → the front page (#landing, static HTML from src/landing.html) and, on "Get started" or #signin, the sign-in card
 //   new player  → onboarding: ① add your D&D Beyond character (how to make it public, read-only promise), ② pick a username
-//   returning   → tabs: Characters (yours, add, invite) · Party (shared with you) · Account (username, theme,
-//                 sign-in & security, help) · Your data (download, delete the account)
+//   returning   → tabs: Characters (add one, yours, who can see a tracker) · Party (shared with you, invite) ·
+//                 Account (username, sign-in & security, help) · Your data (download, delete the account), under a
+//                 top bar with a ☰ menu (@username, light/dark, feedback, sign out). Signed-in pages wear the front
+//                 page's look; each character's own look is picked on its sheet (☰ → Theme).
 // Sign-in: an emailed code (new emails get an account on the way), Google / Microsoft / Apple when set up in the
 // dashboard (OAuth2; only providers that are filled in show), or email + password, folded away.
 // Uses: PocketBase (web/pocketbase.umd.js, loaded first), window.Skin (web/sw-register.js), the account routes in
@@ -225,16 +227,50 @@ async function signedIn() {
   return count ? renderHome() : renderOnboarding();
 }
 
-// ── New player: ① add your character ───────────────────────────────────────────────────────────────────────
-// The signed-in top bar (@username · Sign out); leaves the front page and points the logo at /#front.
+// ── Signed-in top bar: the ☰ menu ──────────────────────────────────────────────────────────────────────────
+// The signed-in top bar: leaves the front page and points the logo at /#front. These pages keep the front page's
+// pirate look (Skin.front: every look's symbol among the background dice); only light/dark follows the device's
+// choice. Looks belong to characters now: each sheet's ☰ → Theme.
 function header() {
   const me = pb.authStore.record;
   window.pageTitle(me.username ? window.possessive(me.username) + ' Account Page' : 'Your Account Page');
-  $('#landing').hidden = true; document.body.classList.remove('front'); window.Skin && window.Skin.front(false);
-  $('#who').innerHTML = '<span title="' + esc(me.email) + '">@' + esc(me.username || me.email) + '</span> · <a href="#" id="out">Sign out</a>';
+  $('#landing').hidden = true; document.body.classList.remove('front'); window.Skin && window.Skin.front(true);
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
-  $('#out').onclick = e => { e.preventDefault(); signOut(); };
+  topMenu(me);
 }
+// The ☰ button and its box, in the place of the old "@name · Sign out": who is signed in, light / dark for these
+// pages, Report a bug or share an idea (web/feedback.js opens it from [data-feedback]) and Sign out. One list of
+// rows, so more can join later. A disclosure (button + box, aria-expanded): Escape or a tap outside closes it and
+// focus goes back to the button; focus leaving the box closes it too.
+function topMenu(me) {
+  const K = window.Skin, ML = { auto: '🖥️ Auto', light: '☀️ Light', dark: '🌙 Dark' };
+  $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-expanded="false" aria-controls="tmbox" aria-label="Menu">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <div id="tmbox" class="tmbox" hidden>
+      <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
+      ${K ? `<p class="tmlbl" id="tmlbl">Light or dark</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
+      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to the person who builds Dungeon Tracker</span></span></button>
+      <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>Sign out</b><span>Also forgets the sheets saved on this device</span></span></button>
+    </div>`;
+  const btn = $('#tmbtn'), box = $('#tmbox');
+  // opens or closes the box; closing by keyboard puts focus back on the button
+  const show = (on, refocus) => { box.hidden = !on; btn.setAttribute('aria-expanded', String(on));
+    if (on) { const f = box.querySelector('button'); if (f) f.focus(); } else if (refocus) btn.focus(); };
+  btn.onclick = () => show(box.hidden);
+  box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); show(false, true); } });
+  btn.addEventListener('keydown', e => { if (e.key === 'Escape' && !box.hidden) show(false, true); });
+  box.addEventListener('focusout', e => { if (!box.hidden && e.relatedTarget && !$('#who').contains(e.relatedTarget)) show(false); });
+  // light / dark / auto for these pages (this device's dt-mode: also what a character without its own choice wears)
+  box.querySelectorAll('[data-tmode]').forEach(b => b.onclick = () => { K.set(null, b.dataset.tmode);
+    box.querySelectorAll('[data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
+  $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
+}
+// a tap anywhere outside the open ☰ menu closes it
+document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who');
+  if (box && !box.hidden && !who.contains(e.target)) { box.hidden = true; $('#tmbtn').setAttribute('aria-expanded', 'false'); } });
+
+// ── New player: ① add your character ───────────────────────────────────────────────────────────────────────
 // Step 1 of 2: paste your D&D Beyond link, with how to make the character public.
 function renderOnboarding() {
   header();
@@ -300,6 +336,17 @@ async function signOut(force) {
 }
 
 // ── Returning player: the home tabs ────────────────────────────────────────────────────────────────────────
+// A section heading with its icon (an emoji from src/icons.json: web/icons.js draws it as the app's own icon).
+const secH = (emoji, title) => `<h2 class="sech"><span class="emo" aria-hidden="true">${emoji}</span>${title}</h2>`;
+// Characters tab → Who can see your tracker?: one row per choice of the rows' dropdown (VIS), with what it means.
+const visCard = () => `<section class="card viscard">${secH('👁️', 'Who can see your tracker?')}
+    <p class="small muted">Choose it for each character in the dropdown on its row.</p>
+    <ul class="visopts">
+      <li><span class="visico" aria-hidden="true">🔑</span><span class="vistxt"><b>${VIS.private}</b><span class="muted">Just you.</span></span></li>
+      <li><span class="visico" aria-hidden="true">🍻</span><span class="vistxt"><b>${VIS.party}</b><span class="muted">Other verified players whose characters are in the same D&amp;D Beyond campaign can look at it (read-only), and you share a party log under Notes.</span></span></li>
+      <li><span class="visico" aria-hidden="true">🔗</span><span class="vistxt"><b>${VIS.public}</b><span class="muted">Anyone signed in to Dungeon Tracker who has the sheet’s link can look at it (read-only).</span></span></li>
+    </ul>
+    <p class="vishint"><span class="vtick" aria-hidden="true">✓</span><span><b>Verify a character first</b> to share it with your party: tap <b>Verify</b> on its row.</span></p></section>`;
 // Draws the signed-in home: the username card on top while it's still player-xxxxx, then the four tabs. Binds
 // every card, then loads the character lists.
 async function renderHome() {
@@ -310,13 +357,14 @@ async function renderHome() {
   $('#main').innerHTML = (auto ? nameCard(me) : '')
     + '<nav class="hometabs" role="tablist" aria-label="Sections">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
-    <section class="card"><h2>Your characters</h2><div id="mine" class="list"><p class="muted">Loading…</p></div>
-      <form id="add" class="addrow"><input name="url" placeholder="Add a character: paste its D&amp;D Beyond link" required autocomplete="off" inputmode="url" aria-label="D&amp;D Beyond character link"><button class="btn primary">Add</button></form>
-      <p class="small muted visinfo"><b>Who can see your tracker?</b> <i>Only me</i>: just you. <i>My party can see</i>: other verified players whose characters are in the same D&amp;D Beyond campaign can look at it (read-only), and you share a party log under Notes. <i>Anyone signed in</i>: anyone with the link. Verify a character first to share it with your party.</p>
-      <p class="small muted">The character must be public on D&amp;D Beyond (Character Settings → Character Privacy → Public). Dungeon Tracker only reads it.</p></section>
+    <section class="card addcard">${secH('➕', 'Add a character')}
+      <form id="add" class="addrow"><input name="url" placeholder="Paste its D&amp;D Beyond link" required autocomplete="off" inputmode="url" aria-label="D&amp;D Beyond character link"><button class="btn primary">Add</button></form>
+      <p class="small muted addnote">The character must be public on D&amp;D Beyond (<b>Character Settings → Character Privacy → Public</b>). Dungeon Tracker only reads it.</p></section>
+    <section class="card mycard">${secH('🎲', 'My characters')}<div id="mine" class="list"><p class="muted">Loading…</p></div></section>
+    ${visCard()}
     </div>
-    <div class="htab" data-tab="party"><section class="card"><h2>Shared with you</h2><div id="shared" class="list"><p class="muted">Loading…</p></div></section>` + inviteCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + looksCard() + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
+    <div class="htab" data-tab="party"><section class="card">${secH('🍻', 'Shared with you')}<div id="shared" class="list"><p class="muted">Loading…</p></div></section>` + inviteCard() + '</div>'
+    + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; });
     document.querySelectorAll('[data-hometab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.hometab === k))); try { localStorage.setItem('home-tab', k); } catch (_) {} };
@@ -327,7 +375,7 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  bindSec(); bindLooks(); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite();
+  bindSec(); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite();
   await loadLists();
 }
 
@@ -357,7 +405,7 @@ async function adminTab(showTab, last){
 // No referral codes or tracking: the link is the plain front page.
 const INVITE = 'Hey! I found an awesome new way to track my D&D Beyond character, check it out!';
 // the invite card's HTML
-const inviteCard = () => `<section class="card invite"><h2>Invite your party</h2>
+const inviteCard = () => `<section class="card invite">${secH('✉️', 'Invite your party')}
     <p class="small muted">Playing with friends who use D&amp;D Beyond? Send them the link. Once their characters are in the same campaign, you can share trackers and a party log.</p>
     <div class="row saverow"><button class="btn" id="invcopy">🔗 Copy link</button><button class="btn primary" id="invshare">✉️ Share invite</button></div></section>`;
 // Copy puts note + link on the clipboard; Share uses the share sheet where there is one, else copies.
@@ -380,7 +428,7 @@ const sheetLink = c => '/' + c.handle + '/' + c.ddb_id;
 // Your username: it's in every sheet link. New accounts get player-xxxxx; the card sits on top until it's changed.
 function nameCard(me) {
   const auto = isAuto(me.username);
-  return `<form id="uname" class="card"><h2>Your username</h2>
+  return `<form id="uname" class="card">${secH('👤', 'Your username')}
       <p class="small muted">Your sheet links look like <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' — pick your own before you share any.' : '. Changing it changes those links.'}</p>
       <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{1,18}[a-zA-Z0-9]" aria-label="Username" required>
       <button class="btn${auto ? ' primary' : ''}">Save</button></div></form>`;
@@ -440,14 +488,14 @@ function pwPrompt(me) {
   let skip = false; try { skip = !!localStorage.getItem('pw-later-' + me.id); } catch (_) {}
   if (!reset && (me.pw_set || skip)) return;
   const card = document.createElement('section'); card.className = 'card pwprompt';
-  card.innerHTML = `<h2>🔑 ${reset ? 'Choose a new password' : 'Save a password for next time'}</h2>
+  card.innerHTML = `${secH('🔑', reset ? 'Choose a new password' : 'Save a password for next time')}
     <p class="muted">${reset ? 'You’re signed in with the emailed code. Pick a new password for next time.' : 'Sign in straight away next time, without waiting for an email. You can still use emailed codes too.'}</p>
     <div class="pwpair"><input id="firstpw" type="password" autocomplete="new-password" minlength="8" placeholder="New password (at least 8 characters)" aria-label="New password">
       <input id="firstpw2" type="password" autocomplete="new-password" minlength="8" placeholder="The same password again" aria-label="Repeat the password"></div>
     <div id="firstcode"></div>
     <div class="row authsub saverow"><button class="btn" type="button" id="firstpwno">Not now</button>
       <button class="btn primary" type="button" id="firstpwok">Save password ✓</button></div>`;
-  const list = $('#mine') && $('#mine').closest('section'); (list ? list.parentNode.insertBefore(card, list) : $('#main').prepend(card));
+  const tab = document.querySelector('.htab[data-tab=chars]'); (tab ? tab.prepend(card) : $('#main').prepend(card));   // on top of the Characters tab
   const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); done('Password saved', 'Next time, sign in with your email and this password.'); };
   $('#firstpwno').onclick = () => { if (!reset) try { localStorage.setItem('pw-later-' + me.id, '1'); } catch (_) {} card.remove(); };
   $('#firstpwok').onclick = async () => {
@@ -469,7 +517,7 @@ function pwPrompt(me) {
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
 // Account tab → Sign-in & security: change email · set, change or remove the password · sign out on other devices
-const secCard = me => `<section class="card sec"><h2>Sign-in &amp; security</h2>
+const secCard = me => `<section class="card sec">${secH('🛡️', 'Sign-in &amp; security')}
     <div class="secrow"><div><b>Email</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">Change email <span class="xchev" aria-hidden="true"></span></button></div>
     <div class="secbox" id="secembox" hidden></div>
     <div class="secrow"><div><b>Password</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn danger small" type="button" id="secpwrm" hidden>Remove</button><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
@@ -555,30 +603,16 @@ function askYes(title, text, yes) {
     document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show')); p.querySelector('[data-a="1"]').focus();
   });
 }
-// Theme: the same looks (src/looks/) and light/dark as ☰ → Theme on a sheet (web/sw-register.js: window.Skin), saved on
-// this device.
-const looksCard = () => `<section class="card looks"><h2>Theme</h2><p class="small muted">How Dungeon Tracker and your sheets look on this device.</p><div id="looks"></div></section>`;
-// Draws the look and light/dark buttons; a tap applies it straight away (no reload: the home page has no dice sets).
-function bindLooks() {
-  const K = window.Skin, box = $('#looks'); if (!K || !box) return;
-  const ML = { auto: '🖥️ Auto', light: '☀️ Light', dark: '🌙 Dark' };
-  const paint = () => { const cur = K.skin(), mode = K.mode();
-    box.innerHTML = '<div class="skingrid">' + K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => `<button type="button" class="skinopt${k === cur ? ' on' : ''}" data-skin="${k}" aria-pressed="${k === cur}"><span class="skinsw" style="--sd:${dk};--sa:${ac};--sl:${lt};--ss:${sea || ac};--sh:${hp || ac}"><span class="skini" aria-hidden="true">${e}</span><i></i><i></i></span><span class="skinn">${esc(n)}</span></button>`).join('') + '</div>'
-      + '<div class="skinmode" role="group" aria-label="Light or dark">' + Object.entries(ML).map(([m, t]) => `<button type="button" data-mode="${m}" aria-pressed="${m === mode}">${t}</button>`).join('') + '</div>';
-    box.querySelectorAll('[data-skin]').forEach(b => b.onclick = () => { K.set(b.dataset.skin, K.mode()); paint(); });
-    box.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { K.set(K.skin(), b.dataset.mode); paint(); }); };
-  paint();
-}
 // Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])
-const helpCard = () => `<section class="card"><h2>Help &amp; feedback</h2>
-    <p class="muted">Something broken, confusing or missing? Tell Menno, who builds Dungeon Tracker. Every message gets read.</p>
+const helpCard = () => `<section class="card">${secH('💬', 'Help &amp; feedback')}
+    <p class="muted">Something broken, confusing or missing? It goes straight to the person who builds Dungeon Tracker. Every message gets read.</p>
     <div class="row"><button class="btn" type="button" data-feedback="bug">🐞 Report a bug</button><button class="btn" type="button" data-feedback="idea">💡 Share an idea</button></div></section>`;
 // ── Your data tab (GDPR, see /legal.html) ──────────────────────────────────────────────────────────────────
 // Your data: download everything, and (in the danger zone) delete the account
-const dataCard = () => `<section class="card"><h2>Your data</h2>
+const dataCard = () => `<section class="card">${secH('🗄️', 'Your data')}
     <p class="small muted">Everything this app keeps about you, stored in the EU.</p>
     <div class="row"><button class="btn" id="export">⬇️ Download my data</button></div></section>
-  <section class="card dangerzone"><h2>The danger zone</h2>
+  <section class="card dangerzone">${secH('⚠️', 'The danger zone')}
     <p class="small muted">Deleting your account removes your characters, trackers and notes for good. Download your data first if you want a copy.</p>
     <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">Delete my account <span class="xchev" aria-hidden="true"></span></button></div>
     <div id="delbox" hidden></div></section>`;
@@ -677,7 +711,7 @@ async function loadLists() {
   const order = (a, b) => (b.pinned - a.pinned) || ((a.sort || 1e6) - (b.sort || 1e6)) || String(a.name).localeCompare(String(b.name));
   const mine = list.filter(c => c.owner === me).sort(order), shared = list.filter(c => c.owner !== me);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
-  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted">' + (arch.length ? 'All your characters are archived.' : 'None yet. Paste a D&amp;D Beyond link below.') + '</p>')
+  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted">' + (arch.length ? 'All your characters are archived.' : 'None yet. Paste a D&amp;D Beyond link above.') + '</p>')
     + (arch.length ? `<details class="archlist"><summary>🗄️ Archived (${arch.length})</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
   $('#shared').innerHTML = shared.length ? shared.map(card).join('') : '<p class="muted">Nobody has shared a sheet with you yet. Party members can share theirs from their own list.</p>';

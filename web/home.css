@@ -13,7 +13,7 @@
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);margin:0;position:relative;min-height:100vh}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;max-width:760px;margin:0 auto;position:relative;z-index:2}
 .top h1{font-family:var(--f-display,var(--f-body));font-size:2rem;margin:0}
-#who{font-size:.9rem;color:var(--muted);text-align:right}
+#who{font-size:.9rem;color:var(--muted);text-align:right;position:relative}
 #who a{color:var(--ink);font-weight:700}
 main{max-width:760px;margin:0 auto;padding:0 16px 60px;display:grid;gap:14px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);padding:16px}
@@ -226,8 +226,8 @@ body.front .top{max-width:1080px;padding-left:20px;padding-right:20px}
 body.front #main:empty,body.front #msg:empty{display:none}
 .auth a,.onb a,.foot a{color:var(--ink)} .auth a:hover,.onb a:hover,.foot a:hover{color:var(--brass)}
 .auth .btn.primary,.onb .btn.primary,.addrow .btn.primary{background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c)}
-/* Your characters: until you have one, the add box stands out; gold buttons keep a gold edge on hover */
-section:not(:has(#mine .ch)) .addrow input{border:1.5px solid color-mix(in srgb,var(--brass) 75%,transparent)}
+/* Add a character: until you have one, the add box stands out; gold buttons keep a gold edge on hover */
+.htab:not(:has(#mine .ch)) .addrow input{border:1.5px solid color-mix(in srgb,var(--brass) 75%,transparent)}
 .addrow input:focus{border-color:var(--brass)}
 .auth .btn.primary{transition:filter .15s,transform .15s,box-shadow .15s}
 .auth .btn.primary:hover{transform:translateY(-1px);box-shadow:0 6px 18px color-mix(in srgb,var(--brass) 35%,transparent)}
@@ -661,23 +661,45 @@ body:not(.front) main h2{font-size:1.35rem}
 .xchev{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
 .xbtn[aria-expanded="true"] .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
 
-/* ── Account → Theme: same picker as ☰ → Theme on a sheet (bindLooks in index.js) ──────────────────────── */
-.looks .skingrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-top:6px}
-/* theme picker: rows of four on wider screens (8 looks = two even rows) */
-@media (min-width:640px){ .looks .skingrid{grid-template-columns:repeat(4,minmax(0,1fr))} }
-.looks .skinopt{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
-.looks .skinopt:hover{border-color:var(--brass)} .looks .skinopt.on{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))}
-.looks .skinsw{position:relative;flex:none;border:1px solid var(--line);overflow:hidden;width:40px;height:34px;border-radius:9px;
-  background:linear-gradient(135deg,var(--sd) 0 64%,var(--sl) 64%)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
-.looks .skinsw span{position:absolute;right:4px;bottom:4px;width:10px;height:10px;border-radius:50%;box-shadow:0 0 0 1.5px rgba(0,0,0,.35)}
-.looks .skinsw .skini{background:none!important;position:absolute;left:5px;top:5px;color:var(--sa);font-size:17px;line-height:1;--ia:var(--sa);--iao:.28;width:auto;height:auto;border-radius:0;box-shadow:none;right:auto;bottom:auto}
-/* the two small dots: the same look-coloured tiles as the sheet menu (src/app.css) */
-.looks .skinsw > i{position:absolute;width:7px;height:7px;border-radius:50%;right:4px;bottom:11px;background:var(--ss);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
-.looks .skinsw > i + i{right:12px;bottom:4px;background:var(--sh)}
-.looks .skinmode{display:flex;gap:6px;margin-top:10px}
-.looks .skinmode button{flex:1;padding:9px 10px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.95rem;cursor:pointer}
-.looks .skinmode button:hover{border-color:var(--brass)}
-.looks .skinmode button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+/* ── Account pages: section headings with icons, the Characters tab's cards ─────────────────────────────── */
+/* secH in index.js: every card's title has its icon in front (web/icons.js draws the emoji as the app's icon) */
+.sech{display:flex;align-items:center;gap:10px}
+.sech .emo{flex:none;display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:10px;font-size:.9em;line-height:1;
+  color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent)}
+.dangerzone .sech .emo{color:var(--hp);--ia:var(--hp);background:color-mix(in srgb,var(--hp) 12%,transparent)}
+/* Add a character: the link box, then the note on making it public */
+.addcard .addrow{margin:0 0 8px}
+.addnote{margin:0}
+/* Who can see your tracker?: one row per choice, with its icon and what it means; the verify hint under them */
+.visopts{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.visopts li{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.visico{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;font-size:1.2rem;line-height:1;background:color-mix(in srgb,var(--brass) 14%,transparent)}
+.vistxt{display:grid;gap:2px;min-width:0}
+.vishint{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:12px;line-height:1.45;
+  border:1px dashed color-mix(in srgb,var(--good) 60%,var(--line));background:color-mix(in srgb,var(--good) 7%,transparent)}
+.vishint .vtick{flex:none;margin:.2em 0 0;cursor:default}
+
+/* ── Top bar ☰ menu on the signed-in pages (topMenu in index.js): the sheet's ☰ button and menu rows ─────── */
+body > header.top{z-index:3}   /* the open menu lies over the page (main is z-index 1 too) */
+.tmbtn{display:inline-grid;place-items:center;padding:6px 12px;color:var(--ink)}
+.tmbtn[aria-expanded="true"]{border-color:var(--brass);color:var(--brass)}
+.tmbox{position:absolute;right:0;top:calc(100% + 8px);z-index:30;width:min(340px,calc(100vw - 28px));box-sizing:border-box;display:grid;gap:8px;padding:12px;
+  border-radius:16px;border:1px solid var(--line);background:var(--surface);box-shadow:0 18px 40px -12px rgba(0,0,0,.55);text-align:left;font-size:1rem;color:var(--ink)}
+.tmbox[hidden]{display:none}
+.tmhead{display:flex;align-items:center;gap:12px;padding:2px 2px 10px;border-bottom:1px solid var(--line)}
+.tmbox .mico{flex:none;width:34px;text-align:center;font-size:1.35rem;line-height:1;color:var(--brass)}
+.tmbox .dst{display:grid;gap:1px;min-width:0;flex:1}
+.tmbox .dst span{font-size:.86rem;color:var(--muted);overflow-wrap:anywhere}
+.tmlbl{margin:2px 2px 0;font-size:.86rem;font-weight:700;color:var(--muted)}
+.tmmode{display:flex;gap:6px}
+.tmmode button{flex:1;padding:8px 6px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.92rem;cursor:pointer;white-space:nowrap}
+.tmmode button:hover{border-color:var(--brass)}
+.tmmode button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.tmmode [aria-pressed="true"] .ic{--ia:currentColor;--iao:.18}
+.tmlink{display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+  background:var(--raised);color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background-color .15s}
+.tmlink:hover{border-color:var(--sea)}
+.tmlink:focus-visible,.tmmode button:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
 /* ── Sign-in: the password part (Roll in / new password toggle, the error box) ─────────────────────────── */
 .pwseg{display:flex;gap:6px;margin:0 0 6px}
