@@ -1,15 +1,20 @@
-// The front page's dice tray (web/home-anim.js "Dice tray"): tapping a set makes its three dice wait on screen to be
+// The front page's dice tray (web/home-anim.js "Dice tray"): eight sets, one of every colour in rainbow order, in two
+// rows of four (four rows of two on the narrowest phones); tapping a set makes its three dice wait on screen to be
 // thrown, as in the app (src/engine/06b-throw-dice.js, bundled into web/home-dice.js); a drag throws them, they land on
 // the values rolled, and the result card shows those values and their total. Also: the hint (what to do, the dice as
 // the sheet writes them, the quick way), "Roll for me" (it throws the waiting dice, no automatic overlay), Enter, Roll again,
 // closing the card (×, Escape, a tap outside), reduced motion (no waiting, the card at once) and no WebGL (the card
-// still shows the numbers). Screenshots of the waiting dice and the card at 390 and 1200 px, light and dark.
+// still shows the numbers). Scrolling to the tray: three dice lie waiting inside it (nothing is thrown, nothing covers
+// the page, scrolling goes on); dragging, clicking or pressing Enter on them throws them, "Roll for me" too. The card:
+// gold Roll again with a hover state, × turns on hover, bigger type on phones. Also on the page: the party tooltips'
+// parchment and the try-out characters opening in a new tab. Screenshots of the tray, the waiting dice and the card
+// at 390 and 1200 px, light and dark.
 // Needs no PocketBase: it serves dist/web itself (the page's own account calls just fail, which the front page allows).
 // Run: node tools/test/home-dice.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 //      node tools/test/home-dice.js http://127.0.0.1:8092   the same against a running server (PocketBase, with its
 //                                                            security headers) instead of the built-in one
 const http = require('http'), fs = require('fs'), path = require('path');
-const { check, withBrowser, shot } = require('./lib');
+const { check, withBrowser, shot, OUT } = require('./lib');
 const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -23,19 +28,23 @@ function serve(){
   });
   return new Promise(r => server.listen(0, '127.0.0.1', () => r({ server, base: 'http://127.0.0.1:' + server.address().port })));
 }
-// Opens the front page in a fresh context (width, colour scheme, options: reducedMotion, noGL) with the first-view
-// demo throw already "seen", scrolls to the tray and waits for it (and, with 3D, for three.js and the set pictures).
-// page.errs collects uncaught page errors.
+// the colours of the eight sets, in the order the tray shows them
+const COLOURS = ['white', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'black'];
+// Opens the front page in a fresh context (width, colour scheme, options: reducedMotion, noGL, stay: stay at the top),
+// scrolls to the tray and waits for it (and, with 3D, for three.js, the set pictures and the dice waiting in it).
+// page.errs collects uncaught page errors; page.ctx is its browser context.
 async function openHome(browser, base, width, scheme, o = {}){
   const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, colorScheme: scheme, serviceWorkers: 'block', reducedMotion: o.reducedMotion || 'no-preference' });
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(10000);
   await p.addInitScript(noGL => {
-    try { sessionStorage.setItem('dt-demo', '1'); } catch (_) {}
     if (noGL) { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(t, a){ return /webgl/.test(t) ? null : get.call(this, t, a); }; }
   }, !!o.noGL);
   await p.goto(base + '/'); await p.waitForSelector('#tray:not([hidden]) .sw');
+  p.ctx = ctx; p.close2 = () => ctx.close();
+  if (o.stay) return p;
   await p.evaluate(() => document.querySelector('#tray').scrollIntoView({ block: 'center' }));
-  if (!o.noGL) { await p.waitForFunction(() => !!window.THREE && document.querySelectorAll('.sw.d3').length === 3, null, { timeout: 15000 }).catch(() => {}); }
+  if (!o.noGL) { await p.waitForFunction(() => !!window.THREE && document.querySelectorAll('.sw.d3').length === 8, null, { timeout: 15000 }).catch(() => {});
+    if (o.reducedMotion !== 'reduce') await matReady(p); }
   await p.waitForTimeout(600);
   // remember every throw the tray asks for: window.__thrown = the dice ([{s, v}]) of the last one
   await p.evaluate(() => { const D = window.HomeDice;
@@ -64,6 +73,15 @@ const diePos = p => p.evaluate(() => {
   const v = m.position.clone().project(D3.cam);
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
 });
+// Waits up to ms for the dice waiting in the tray (#mat: three pictures, shown, not stepped aside); true if so
+const matReady = async (p, ms = 15000) => { try { await p.waitForFunction(() => { const m = document.querySelector('#mat');
+  return m && !m.hidden && !m.classList.contains('away') && m.querySelectorAll('.matdice img').length === 3; }, null, { timeout: ms }); return true; } catch (_) { return false; } };
+// The swatches as laid out: their colours in order, how many rows they take, how many looks and styles they come
+// from, and whether all of them are on screen at a usable size
+const swatchLayout = p => p.evaluate(() => { const b = [...document.querySelectorAll('.sw')], set = x => window.HomeDice.sets[x.dataset.k];
+  return { colours: b.map(x => x.dataset.c), rows: new Set(b.map(x => x.offsetTop)).size,   // (offsetTop: the chosen one is scaled up)
+    looks: new Set(b.map(x => set(x).look)).size, styles: new Set(b.map(x => set(x).style)).size, names: b.map(x => set(x).name),
+    fits: b.every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width >= 44; }) }; });
 // Waits up to ms for the waiting dice; true if they showed (and haven't been thrown yet)
 const waitsForThrow = async (p, ms = 5000) => { try { await p.waitForSelector('.throwfx:not(.thrown)', { timeout: ms }); return true; } catch (_) { return false; } };
 // Waits up to ms for the result card, then for its slide-in to end; true if it showed
@@ -100,9 +118,34 @@ const cardMatches = r => !!r && !!r.thrown && r.dice.length === r.thrown.length 
 withBrowser(async browser => {
   const { server, base } = process.argv[2] ? { server: { close(){} }, base: process.argv[2].replace(/\/$/, '') } : await serve();
   try {
+    // ── Scrolling down to the tray: dice wait in it, nothing is thrown, nothing covers the page ──────────────
+    for (const [w, scheme] of [[390, 'light'], [1280, 'dark']]) {
+      const v = await openHome(browser, base, w, scheme, { stay: true });
+      await v.evaluate(() => { const D = window.HomeDice; for (const k of ['throw', 'roll']) { const f = D[k]; D[k] = (dice, done) => { window.__how = k; return f(dice, done); }; } });
+      for (let i = 0; i < 60; i++) { await v.mouse.move(w / 2, 300); await v.mouse.wheel(0, 140); await v.waitForTimeout(50);
+        if (await v.evaluate(() => document.querySelector('#tray').getBoundingClientRect().top < innerHeight * .25)) break; }
+      const ready = await matReady(v); await v.waitForTimeout(2500);
+      check(w + ': scrolled to the tray, three dice wait in it (tumbled in)', ready && await v.evaluate(() => document.querySelector('#mat').classList.contains('in')));
+      check(w + ': nothing is thrown by itself, nothing covers the page', await v.evaluate(() => !window.__how && !document.querySelector('.fx') && !document.querySelector('.diceresult')));
+      await v.evaluate(() => document.querySelector('#mat').scrollIntoView({ block: 'center' })); await v.waitForTimeout(300);
+      const y0 = await v.evaluate(() => scrollY), m = await v.locator('.matdice').boundingBox();
+      await v.mouse.move(m.x + m.width / 2, m.y + m.height / 2); await v.mouse.wheel(0, 250); await v.waitForTimeout(400);
+      check(w + ': scrolling over the waiting dice still scrolls the page', (await v.evaluate(() => scrollY)) > y0 + 100);
+      await v.evaluate(() => document.querySelector('#tray').scrollIntoView({ block: 'center' })); await v.waitForTimeout(800);
+      await shot(v, 'home-dice-tray-' + w + '-' + scheme);
+      const L = await swatchLayout(v);
+      check(w + ': eight sets, one of every colour, in rainbow order, two rows of four', JSON.stringify(L.colours) === JSON.stringify(COLOURS) && L.rows === 2 && L.fits, L);
+      check(w + ': the eight come from different looks and styles', L.looks >= 6 && L.styles >= 4, L);
+      check(w + ': no page errors', !v.errs.length, v.errs); await v.close2();
+    }
+    // the narrowest phones: four rows of two
+    { const n = await openHome(browser, base, 320, 'dark'), L = await swatchLayout(n);
+      check('320: eight sets in four rows of two, all on screen', L.rows === 4 && L.fits && JSON.stringify(L.colours) === JSON.stringify(COLOURS), L);
+      await shot(n, 'home-dice-tray-320-dark'); await n.close2(); }
+
     // ── The whole flow at 390 px, dark ───────────────────────────────────────────────────────────────────
     const p = await openHome(browser, base, 390, 'dark');
-    check('tray: three sets with their 3D pictures', await p.evaluate(() => document.querySelectorAll('.sw.d3').length === 3));
+    check('tray: eight sets with their 3D pictures', await p.evaluate(() => document.querySelectorAll('.sw.d3').length === 8));
     await recordFaces(p);
     await p.click('.sw[aria-checked="true"]');
     check('tap a set: its three dice wait to be thrown', await waitsForThrow(p) && (await p.evaluate(() => window.HomeDice.d3.scene.children.filter(c => c.isMesh).length)) === 3);
@@ -122,8 +165,13 @@ withBrowser(async browser => {
     check('card: says every theme has its own sets, and is on screen', /Every theme has its own sets/.test(r1.note) && r1.inView, r1);
     check('card: the dice overlay is gone, the page is usable', await p.evaluate(() => !document.querySelector('.throwfx') && !document.querySelector('.fxdice')));
     await p.waitForTimeout(400); await shot(p, 'home-dice-card-390-dark');
+    const look = await p.evaluate(() => { const c = document.querySelector('.diceresult'), b = getComputedStyle(c.querySelector('.again'));
+      return { bg: b.backgroundImage, n: parseFloat(getComputedStyle(c.querySelector('.n')).fontSize), t: parseFloat(getComputedStyle(c.querySelector('.title')).fontSize) }; });
+    check('card (phone): Roll again is brass gold, not sea blue; bigger type', /linear-gradient/.test(look.bg) && /rgb\(220, 170, 69\)/.test(look.bg) && look.n >= 38 && look.t >= 24, look);
+    check('card: the waiting dice step aside while it is up', await p.evaluate(() => document.querySelector('#mat').classList.contains('away')));
     await p.keyboard.press('Escape');
     check('Escape closes the card', await p.evaluate(() => !document.querySelector('.diceresult')));
+    check('after the card: three fresh dice wait in the tray again', await matReady(p, 3000));
 
     // ── Roll for me, then Roll again with Enter, then × and a tap outside ─────────────────────────────────
     await recordFaces(p);
@@ -154,7 +202,59 @@ withBrowser(async browser => {
       if (waits) await flick(q, -60, -240);
       check(w + ' ' + scheme + ': waits, is thrown, and the card shows its values', waits && await cardShows(q) && cardMatches(await readCard(q)), await readCard(q));
       await q.waitForTimeout(400); await shot(q, 'home-dice-card-' + w + '-' + scheme);
+      if (w === 1200) {
+        // Roll again's hover state, and × turning a quarter like the app's roll card
+        const st = sel => q.evaluate(s => { const e = getComputedStyle(document.querySelector(s)); return { f: e.filter, t: e.transform, sh: e.boxShadow }; }, sel);
+        const b0 = await st('.diceresult .again'); await q.hover('.diceresult .again'); await q.waitForTimeout(300); const b1 = await st('.diceresult .again');
+        check(w + ' ' + scheme + ': Roll again lights up on hover', /brightness/.test(b1.f) && !/brightness/.test(b0.f) && b0.sh !== b1.sh, { b0, b1 });
+        await shot(q, 'home-dice-card-hover-' + w + '-' + scheme);
+        await q.hover('.diceresult .x'); await q.waitForTimeout(400); const x1 = await st('.diceresult .x');
+        // rotate(90deg) is matrix(0, 1, -1, 0, 0, 0), give or take rounding
+        check(w + ' ' + scheme + ': × turns on hover', /^matrix\([-0-9.e]+, 1, -1, /.test(x1.t), x1);
+      }
       check(w + ' ' + scheme + ': no page errors', !q.errs.length, q.errs); await q.close2();
+    }
+
+    // ── The dice waiting in the tray: a mouse drag throws them, a click tosses them, Enter picks them up, Roll for me ──
+    const t = await openHome(browser, base, 1200, 'light');
+    await recordFaces(t);
+    const mb = await t.locator('.matdice').boundingBox(), mx = mb.x + mb.width / 2, my = mb.y + mb.height / 2;
+    await t.mouse.move(mx, my); await t.mouse.down(); await t.waitForTimeout(120);
+    await t.mouse.move(mx - 30, my - 120, { steps: 3 }); await t.mouse.move(mx - 60, my - 300, { steps: 4 }); await t.mouse.up();
+    check('waiting dice: a mouse drag on them throws them straight away', await t.evaluate(() => !!document.querySelector('.throwfx.thrown') && window.__how === 'throw'));
+    check('waiting dice: the card shows what was thrown', await cardShows(t) && cardMatches(await readCard(t)), await readCard(t));
+    const tf = await t.evaluate(() => window.__faces), tr = await readCard(t);
+    check('waiting dice: they landed on the values the card shows', JSON.stringify(tf) === JSON.stringify(tr && tr.thrown), { faces: tf, thrown: tr && tr.thrown });
+    await t.click('.diceresult .x'); check('waiting dice: back after the card closes', await matReady(t, 3000));
+    await t.click('.matdice'); await t.waitForTimeout(200);
+    check('waiting dice: a click is a gentle toss', await t.evaluate(() => !!document.querySelector('.throwfx.thrown')) && await cardShows(t) && cardMatches(await readCard(t)));
+    await t.keyboard.press('Escape'); await matReady(t, 3000);
+    await t.focus('.matdice'); await t.keyboard.press('Enter');
+    check('waiting dice: Enter picks them up, waiting to be thrown', await waitsForThrow(t, 3000));
+    await t.keyboard.press('Enter'); check('… and Enter throws them', await cardShows(t) && cardMatches(await readCard(t)));
+    await t.keyboard.press('Escape'); await matReady(t, 3000);
+    await t.click('.matauto');
+    check('waiting dice: Roll for me rolls them by themselves', await t.evaluate(() => !document.querySelector('.throwfx') && window.__how === 'roll') && await cardShows(t) && cardMatches(await readCard(t)));
+    check('waiting dice: no page errors', !t.errs.length, t.errs); await t.evaluate(() => cancelAnimationFrame(window.__rec)); await t.close2();
+
+    // ── The rest of the front page: try-out characters in a new tab, the party tooltips on parchment ────────
+    for (const scheme of ['light', 'dark']) {
+      const h = await openHome(browser, base, 1200, scheme, { stay: true });
+      const links = await h.evaluate(() => [...document.querySelectorAll('#landing a[href*="try.html"]')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
+      check(scheme + ': every try-out link opens in a new tab', links.length >= 2 && links.every(l => l.target === '_blank' && /noopener/.test(l.rel)), links);
+      if (scheme === 'light') {
+        await h.click('.trybtn'); await h.waitForSelector('#try[open]');
+        const [tab] = await Promise.all([h.ctx.waitForEvent('page'), h.click('.trycard[href*="brute"]')]);
+        await tab.waitForLoadState('domcontentloaded'); await h.waitForTimeout(200);
+        check('Torgan opens in a new tab, the dialog closes behind it', /try\.html\?c=brute/.test(tab.url()) && !/try\.html/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
+        await tab.close();
+      }
+      await h.evaluate(() => document.querySelector('.party').scrollIntoView({ block: 'center' })); await h.waitForTimeout(900);
+      await h.focus('.pc-barbarian'); await h.waitForTimeout(400);
+      const bg = await h.evaluate(() => getComputedStyle(document.querySelector('.pc-barbarian figcaption')).backgroundImage);
+      check(scheme + ': the party tooltip has the parchment texture', (bg.match(/url\(/g) || []).length >= 2, bg.slice(0, 80));
+      await h.locator('.party').screenshot({ path: path.join(OUT, 'home-party-tooltip-' + scheme + '.png') }).catch(() => {});
+      check(scheme + ': front page, no page errors', !h.errs.length, h.errs); await h.close2();
     }
 
     // ── Reduced motion: no waiting, the card at once ─────────────────────────────────────────────────────
@@ -165,6 +265,7 @@ withBrowser(async browser => {
     check('reduced motion: no dice to throw, the card shows straight away', await m.evaluate(() => !document.querySelector('.fx') && !window.__thrown) && cardMatches(own)
       && new Set(rm.dice.map(d => d.s)).size === 3 && rm.dice.every(d => d.v >= 1 && d.v <= d.s), rm);
     await shot(m, 'home-dice-card-390-reduced');
+    check('reduced motion: no dice waiting in the tray', await m.evaluate(() => document.querySelector('#mat').hidden));
     check('reduced motion: no page errors', !m.errs.length, m.errs); await m.close2();
 
     // ── No WebGL: the card still shows the numbers ───────────────────────────────────────────────────────
