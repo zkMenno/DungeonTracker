@@ -62,8 +62,12 @@ routerUse((e) => {
 // ── D&D Beyond proxy ───────────────────────────────────────────────────────────────────────────────────────
 // GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only; rate limited in the settings migration.
 // ddbGet checks the id, limits and pauses fetches, and turns D&D Beyond's errors into readable messages.
+// The answer goes out as the text D&D Beyond sent, not re-encoded from the parsed object: re-encoding a 1 MB sheet
+// took about half the time and a large share of the memory of a sync (measured 27 Oct 2026).
 routerAdd("GET", "/api/ddb/{id}", (e) => {
-  return e.json(200, require(`${__hooks}/ddb_utils.js`).ddbGet(e.request.pathValue("id")).json);
+  const r = require(`${__hooks}/ddb_utils.js`).ddbGet(e.request.pathValue("id"));
+  e.response.header().set("Content-Type", "application/json");
+  return e.string(200, r.raw);
 }, $apis.requireAuth());
 
 // ── Characters ─────────────────────────────────────────────────────────────────────────────────────────────
