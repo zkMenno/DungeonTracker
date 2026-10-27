@@ -2,7 +2,8 @@
 // A second way to roll, next to the automatic throw (dice3d, §6). With ☰ → Rolling → "Throw it yourself", the dice
 // a roll needs appear resting near the bottom of the screen and wait. The player grabs them (touch or mouse), drags
 // and lets go: the release speed and direction set the throw. A tap without a drag gives a gentle toss, and Enter or
-// Space throws from the keyboard. "Roll for me" (or Escape) hands over to the automatic throw instead.
+// Space throws from the keyboard. "Roll for me" (or Escape) throws them for the player: the same throw from where
+// they rest, a little livelier than a tap.
 // The numbers are still rolled first, by the roll flows (§8, §8b, §18), exactly as before. The throw is worked out
 // in full the moment the dice leave the hand (a small 2D table with walls, friction, bounces and dice knocking into
 // each other), and the dice's turning is then wound back from the face they must show, so each die rolls naturally
@@ -36,8 +37,9 @@ const FEATURES = {
 // ── The setting ────────────────────────────────────────────────────────────────────────────────────────────
 // ui.rolling (this device): 'throw' (the default since 23 Oct 2026, also when unset) or 'auto'.
 // ARCHIVED, KEPT UNTIL ABOUT 22 DEC 2026 (see CLEANUP.md): the 'auto' choice ("🎲 Automatic" in the menu), the old
-// way where every roll throws itself. The automatic throw itself (dice3d, §6) is NOT dead code and stays: "Roll for
-// me", reduced motion, devices without 3D and the dice-set previews all use it. What may go after that date is only
+// way where every roll throws itself. The automatic throw itself (dice3d, §6) is NOT dead code and stays: reduced
+// motion, devices without 3D and the dice-set previews all use it ("Roll for me" no longer does since 27 Oct 2026:
+// it throws the waiting dice from where they rest). What may go after that date is only
 // the menu choice and the ui.rolling === 'auto' branch, if nobody missed it. Ask Menno before deleting.
 // True when this device throws its own dice: the feature is on here and the setting isn't 'auto'.
 const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'auto';
@@ -77,11 +79,16 @@ function thFace(s, v){
   const q2 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1), Math.atan2(up.x, up.y));
   return new T.Quaternion().setFromEuler(new T.Euler(-.32, .18, 0)).multiply(q2.multiply(q1));
 }
-// "d20", "2d20", "2d6 + d4": what the hint says is being rolled
-function thWhat(dice){
+// The dice being rolled, biggest first, as the sheet writes them: ["d20"], ["2d20"] (advantage), ["2d6", "d4"]
+function thParts(dice){
   const c = {}; dice.forEach(d => { c[d.s] = (c[d.s] || 0) + 1; });
-  return Object.keys(c).sort((a, b) => b - a).map(s => (c[s] > 1 ? c[s] : '')+'d'+s).join(' + ');
+  return Object.keys(c).sort((a, b) => b - a).map(s => (c[s] > 1 ? c[s] : '')+'d'+s);
 }
+// "d20 + d6" as plain text (for screen readers)
+const thWhat = dice => thParts(dice).join(' + ');
+// The same as the hint shows it, like the dice on the sheet (throwHtml, §10): each type in brass with the small d20
+// icon in front (the .dice class), "+" between them. Each "+ d6" stays together, so a long list wraps between dice.
+const thWhatHtml = dice => thParts(dice).map((p, i) => (i ? '<span class="tpart"><span class="tplus">+</span>' : '')+'<span class="dice">'+p+'</span>'+(i ? '</span>' : '')).join('');
 
 // ── The flight ─────────────────────────────────────────────────────────────────────────────────────────────
 // Works out a whole throw before it plays. objs: the dice ({x, y, r, fin}); v: the throw velocity in world units/s
@@ -145,30 +152,41 @@ function thSimulate(objs, v, box){
 // ── The throw ──────────────────────────────────────────────────────────────────────────────────────────────
 // Same contract as dice3d(dice, done) (§6): dice = [{s, v, off?}], the values already rolled; done() runs once they
 // have landed and faded. The dice wait, resting, until the player throws them (drag and let go, a tap, Enter or
-// Space); "Roll for me" or Escape plays the automatic throw instead. Without WebGL it is the automatic one (which
-// falls back to the flat dice itself).
+// Space); "Roll for me" or Escape throws them from where they rest, a bit harder than a tap. Without WebGL it is the
+// automatic one (which falls back to the flat dice itself).
 function throwDice(dice, done){
   if (!d3Ready()) return dice3d(dice, done);
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight, fine = matchMedia('(pointer:fine)').matches;
   D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
-  // the overlay: the canvas, and the hint with its skip button. It takes every touch while the dice wait.
+  // the overlay: the canvas, and the hint with its "Roll for me" button. It takes every touch while the dice wait.
   const wrap = document.createElement('div'); wrap.className = 'fx fxdice throwfx'; wrap.tabIndex = -1;
-  wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Throw the dice: drag and let go, tap, or press Enter');
+  wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Throw the dice ('+thWhat(dice)+'): drag and let go, tap, or press Enter');
   wrap.appendChild(D3.canvas);
-  const many = dice.length > 1, hint = document.createElement('div'); hint.className = 'throwhint';
-  hint.innerHTML = '<span class="throwtxt"><b>'+(fine ? 'Drag and let go to roll' : 'Flick the '+(many ? 'dice' : 'die')+' to roll')+'</b>'
-    + '<small>'+thWhat(dice)+' · '+(fine ? 'or click · Enter throws' : 'or tap for a gentle toss')+'</small></span>'
+  // the hint: what to do and the dice being rolled on top ("Flick to roll  d20 + d6"), the quick way below. Mouse
+  // and touch get their own words; one line each on a desktop, the top one may wrap on a phone with many dice.
+  const hint = document.createElement('div'); hint.className = 'throwhint';
+  hint.innerHTML = '<span class="throwtxt"><span class="throwtop"><b>'+(fine ? 'Drag and let go to roll' : 'Flick to roll')+'</b>'
+    + '<span class="throwwhat">'+thWhatHtml(dice)+'</span></span>'
+    + '<small>'+(fine ? 'Click or press Enter for an automatic throw' : 'Tap for an automatic throw')+'</small></span>'
     + '<button type="button" class="btn small throwskip">Roll for me</button>';
   wrap.appendChild(hint); document.body.appendChild(wrap);
   try { wrap.focus({preventScroll:true}); } catch(_){}
   const visH = 2 * Math.tan(T.MathUtils.degToRad(17.5)) * 12, px = visH / Hh;   // world units per pixel
-  const n = dice.length, perRow = Math.min(n, 4), gapPx = n > 2 ? 78 : 104, size = (n > 2 ? 46 : 58) * px;
+  // ── Where the dice rest ──
+  // dieK: a die's size in screen px (it shows about 2 × dieK wide); one or two dice are bigger, and many dice a bit
+  // smaller on a phone. Rows: three across at most (four on a wide screen with seven or more), four dice as 2 × 2.
+  // The gap between centres is roomy (about a die's width of space between two dice), and shrinks only as far as
+  // needed to keep every die on screen: six dice fit a 390 × 844 phone in two rows of three.
+  const n = dice.length, dieK = n > 2 ? (W < 480 ? 42 : 46) : 58;
+  const perRow = n <= 3 ? n : n === 4 ? 2 : n > 6 && W >= 600 ? 4 : 3, rowsN = Math.ceil(n / perRow);
+  const fitW = perRow > 1 ? (W - 32 - dieK * 2.3) / (perRow - 1) : Infinity, fitH = rowsN > 1 ? (Hh - TH.hintPx - 80 - dieK * 2.3) / (rowsN - 1) : Infinity;
+  const gapPx = Math.max(dieK * 1.9, Math.min(n > 2 ? 140 : 170, fitW, fitH)), size = dieK * px;
   // the table: the whole screen less a die's width at each edge, and above the hint at the bottom
   const box = { maxX: W/2*px - size*1.15, minX: -(W/2*px - size*1.15), maxY: Hh/2*px - size*1.15, minY: -(Hh/2 - TH.hintPx)*px + size*1.15 };
   // the dice rest in a small group a little below the middle of the screen (above the roll sheet), each showing a
   // random face
-  const rows = Math.ceil(n / perRow), baseY = -Math.min(Hh * .16, Hh/2 - TH.hintPx - 70 - (rows - 1) * gapPx / 2) * px;
+  const rows = rowsN, baseY = -Math.min(Hh * .16, Hh/2 - TH.hintPx - 70 - (rows - 1) * gapPx / 2) * px;
   const objs = dice.map((d, i) => {
     const { die, mat, fin } = d3Die(d, diceSet());
     const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row*perRow), col = i % perRow;
@@ -179,7 +197,7 @@ function throwDice(dice, done){
     die.scale.setScalar(size); die.position.set(x, y, 0); die.quaternion.copy(q); D3.scene.add(die);
     return { die, mat, d, fin, r: size, hx: x, hy: y, x, y, z: 0, rest, q, ph: Math.random() * 6, landed: 0, path: null, stop: 0 };
   });
-  // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up or handed to dice3d)
+  // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up)
   let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null;
   const samples = [];   // recent pointer positions while dragging: {x, y, t}, for the release speed
   // leaves the overlay: stop listening, take the dice off the scene, remove the overlay
@@ -187,19 +205,21 @@ function throwDice(dice, done){
     mode = 'gone'; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey, true);
     objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); });
   };
-  // "Roll for me": the automatic throw takes over with the same values (it moves the canvas into its own overlay)
-  const skip = () => { if (mode === 'gone' || mode === 'fly') return; teardown(); wrap.remove(); dice3d(dice, done); };
-  // throws the dice with a velocity in screen px/ms ({x, y}, y down). Too slow (a tap) = a gentle toss up the table.
-  const launch = vs => {
+  // throws the dice from where they are with a velocity in screen px/ms ({x, y}, y down). Too slow (a tap, Enter) =
+  // a gentle toss up the table; lively ("Roll for me", Escape) = a firmer one, a little to either side.
+  const launch = (vs, lively) => {
     if (mode !== 'wait' && mode !== 'hold') return;
     let vx = vs.x * 1000 * px * .55, vy = -vs.y * 1000 * px * .55, sp = Math.hypot(vx, vy);
-    if (sp < TH.vMin * .6) { const a = Math.PI/2 + (Math.random() - .5) * .7; sp = TH.vMin * 1.6 + Math.random() * 1.5; vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; }
+    if (lively || sp < TH.vMin * .6) { const a = Math.PI/2 + (Math.random() - .5) * (lively ? 1 : .7);
+      sp = lively ? TH.vMin * 2.6 + Math.random() * 2.4 : TH.vMin * 1.6 + Math.random() * 1.5; vx = Math.cos(a) * sp; vy = Math.sin(a) * sp; }
     const k = Math.max(TH.vMin, Math.min(TH.vMax, sp)) / sp; vx *= k; vy *= k;
     objs.forEach(o => { o.x = o.die.position.x; o.y = o.die.position.y; o.z = Math.max(0, o.die.position.z); });
     thSimulate(objs, {x: vx, y: vy}, box);
     blendFrom = objs.map(o => o.die.quaternion.clone());
-    mode = 'fly'; t0 = performance.now(); wrap.classList.add('thrown');
+    grab = null; mode = 'fly'; t0 = performance.now(); wrap.classList.add('thrown');
   };
+  // "Roll for me" (and Escape): throws the waiting dice for the player, from where they rest, with the same values
+  const skip = () => launch({ x: 0, y: 0 }, true);
   // ── Pointer: grab, drag, let go ──
   // Grabbing anywhere on the overlay picks up all the dice (they follow the finger, keeping their spacing), so a
   // near miss of a small die still works.
@@ -233,9 +253,9 @@ function throwDice(dice, done){
   wrap.addEventListener('pointerup', release);
   // the browser took the touch away: the dice go back to rest, nothing is thrown
   wrap.addEventListener('pointercancel', () => { if (mode !== 'hold') return; grab = null; mode = 'wait'; objs.forEach(o => { o.die.position.x = o.hx; o.die.position.y = o.hy; }); });
-  // clicks stay inside the overlay (the page's own click handlers never see them); the skip button skips
+  // clicks stay inside the overlay (the page's own click handlers never see them); "Roll for me" throws for the player
   wrap.addEventListener('click', e => { e.stopPropagation(); if (e.target.closest('.throwskip')) skip(); });
-  // ── Keyboard: Enter or Space throws, Escape rolls for me (Enter on the focused skip button skips) ──
+  // ── Keyboard: Enter or Space throws gently; Escape, or Enter on the focused "Roll for me", is Roll for me ──
   function onKey(e){
     if (mode === 'gone' || e.key === 'Tab') return;
     if (mode === 'fly') { if (e.key !== 'Shift') { e.stopPropagation(); e.preventDefault(); } return; }

@@ -1,7 +1,9 @@
 // "Throw it yourself" (src/engine/06b-throw-dice.js): the dice wait until the player flicks them, then land on the
 // values the roll already uses. Checks the host gate (claude.ai sheets never get it), the ☰ menu setting, a check
-// that waits, a mouse drag that throws, a tap and Enter that throw, "Roll for me", the damage step with several dice,
-// and that reduced motion and the Automatic setting never show the waiting dice.
+// that waits, a mouse drag that throws, a tap and Enter that throw, "Roll for me" and Escape (they throw the waiting
+// dice from where they rest, no automatic overlay), the hint (what to do, the dice as the sheet writes them, the quick
+// way), the room between several dice (six fit a 390 × 844 phone), the damage step with several dice, and that
+// reduced motion and the Automatic setting never show the waiting dice.
 // The claude.ai test sheets open from file:// (no host, no window.SHEET), so the feature is off there, as it must be;
 // the test checks that first and then switches it on directly (FEATURES.throwDice = true), as the engine allows.
 // Run: node tools/test/throw.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
@@ -29,6 +31,20 @@ const diePos = p => p.evaluate(() => {
   const v = m.position.clone().project(D3.cam);
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
 });
+// Every waiting die's centre on screen (CSS px), from its 3D position, and the closest two centres (Infinity for one)
+const diceLayout = p => p.evaluate(() => {
+  const at = D3.scene.children.filter(c => c.isMesh).map(m => { const v = m.position.clone().project(D3.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; });
+  let gap = Infinity; at.forEach((a, i) => at.slice(i + 1).forEach(b => { gap = Math.min(gap, Math.hypot(a.x - b.x, a.y - b.y)); }));
+  return { at, gap, W: innerWidth, H: innerHeight, hintTop: document.querySelector('.throwhint').getBoundingClientRect().top };
+});
+// The hint as shown: the top line's words, the dice ("d20", "2d20", "+"), the line below, and the hint's lines/width
+const readHint = p => p.evaluate(() => { const h = document.querySelector('.throwhint'), sm = h.querySelector('.throwtxt small'), lh = parseFloat(getComputedStyle(sm).lineHeight) || 16;
+  return { top: h.querySelector('.throwtop b').textContent, dice: [...h.querySelectorAll('.throwwhat .dice')].map(e => e.textContent), plus: h.querySelectorAll('.throwwhat .tplus').length,
+    icon: getComputedStyle(h.querySelector('.throwwhat .dice'), '::before').content !== 'none', small: sm.textContent, smallLines: Math.round(sm.getBoundingClientRect().height / lh),
+    skip: !!h.querySelector('.throwskip'), inView: (r => r.left >= 0 && r.right <= innerWidth)(h.getBoundingClientRect()) }; });
+// True if the automatic dice (dice3d's own overlay: .fxdice without .throwfx) show up at any point in the next ms
+const everAuto = (p, ms) => p.evaluate(ms => new Promise(res => { const t0 = Date.now();
+  (function poll(){ if (document.querySelector('.fxdice:not(.throwfx)')) return res(true); if (Date.now() - t0 > ms) return res(false); setTimeout(poll, 30); })(); }), ms);
 // Waits up to ms for the waiting dice overlay; true if it showed (and hasn't been thrown yet)
 const waitsForThrow = async (p, ms = 4000) => { try { await p.waitForSelector('.throwfx:not(.thrown)', { timeout: ms }); return true; } catch (_) { return false; } };
 // True if the waiting dice overlay shows up at any point in the next ms
@@ -78,7 +94,9 @@ withBrowser(async browser => {
   check('check: the dice wait to be thrown', await waitsForThrow(p));
   await p.waitForTimeout(1500);
   check('check: still waiting a while later, sheet still veiled', await p.evaluate(() => !!document.querySelector('.throwfx:not(.thrown)') && checkRoll && checkRoll.veil === true));
-  check('check: the hint says what to do', /Drag and let go|Flick the die/.test(await p.evaluate(() => document.querySelector('.throwhint').innerText)));
+  const h1 = await readHint(p);
+  check('hint: "Drag and let go to roll" with the d20 as the sheet writes it (icon + "d20"), the quick way below on one line, Roll for me',
+    h1.top === 'Drag and let go to roll' && JSON.stringify(h1.dice) === '["d20"]' && !h1.plus && h1.icon && h1.small === 'Click or press Enter for an automatic throw' && h1.smallLines <= 2 && h1.skip && h1.inView, h1);
   await shot(p, 'throw-waiting-390');
   await flick(p);
   check('check: the drag throws the die', await p.evaluate(() => !!document.querySelector('.throwfx.thrown')));
@@ -92,6 +110,10 @@ withBrowser(async browser => {
   await recordFaces(p);
   await p.evaluate(() => rollCheckMode('Dexterity', 1, 'adv'));
   check('advantage: two dice wait', await waitsForThrow(p) && (await p.evaluate(() => D3.scene.children.filter(c => c.isMesh).length)) === 2);
+  const h2 = await readHint(p), l2 = await diceLayout(p);
+  check('advantage: the hint says 2d20, as the sheet writes it', JSON.stringify(h2.dice) === '["2d20"]', h2);
+  check('advantage: the two dice rest well apart (160 px or more between centres)', l2.gap >= 160, l2);
+  await p.waitForTimeout(500); await shot(p, 'throw-hint-2d20-390');
   await p.keyboard.press('Enter');
   check('advantage: Enter throws', await p.evaluate(() => !!document.querySelector('.throwfx.thrown')));
   await waitCheck(p);
@@ -99,17 +121,28 @@ withBrowser(async browser => {
   check('advantage: both dice landed on their rolled values', !r2.veil && JSON.stringify(r2.faces) === JSON.stringify(r2.dice), r2);
   await p.evaluate(() => closeRoll()); await p.waitForTimeout(500);
 
-  // ── A tap (no drag) throws gently; "Roll for me" hands over to the automatic throw ─────────────────────
+  // ── A tap (no drag) throws gently; "Roll for me" and Escape throw the waiting dice themselves ──────────
   await p.evaluate(() => rollCheckMode('Wisdom', 0, 'norm'));
   if (await waitsForThrow(p)) { const at = await diePos(p); await p.mouse.click(at.x, at.y); }
   check('tap: a tap without a drag throws', await p.evaluate(() => !!document.querySelector('.throwfx.thrown')));
   await waitCheck(p); await p.evaluate(() => closeRoll()); await p.waitForTimeout(500);
-  await p.evaluate(() => rollCheckMode('Wisdom', 0, 'norm'));
-  if (await waitsForThrow(p)) await p.click('.throwskip');
-  check('skip: Roll for me plays the automatic dice', await p.evaluate(() => !document.querySelector('.throwfx') && !!document.querySelector('.fxdice')));
-  await waitCheck(p);
-  check('skip: the result is written in', await p.evaluate(() => checkRoll && checkRoll.veil === false));
-  await p.evaluate(() => closeRoll()); await p.waitForTimeout(500);
+  for (const how of ['Roll for me', 'Escape']) {
+    await recordFaces(p);
+    await p.evaluate(() => rollCheckMode('Wisdom', 0, 'adv'));
+    const ok = await waitsForThrow(p), from = ok && await diceLayout(p);
+    // where the dice are the moment they are thrown (the overlay gets .thrown in the same step, before any frame)
+    await p.evaluate(() => { window.__launch = null; const w = document.querySelector('.throwfx'); new MutationObserver((_, ob) => { if (!w.classList.contains('thrown')) return; ob.disconnect();
+      window.__launch = D3.scene.children.filter(c => c.isMesh).map(x => { const v = x.position.clone().project(D3.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }); })
+      .observe(w, { attributes: true, attributeFilter: ['class'] }); });
+    if (how === 'Escape') await p.keyboard.press('Escape'); else if (ok) await p.click('.throwskip');
+    const first = await p.evaluate(() => ({ thrown: !!document.querySelector('.throwfx.thrown'), at: window.__launch }));
+    check(how + ': throws the waiting dice from where they rest', ok && first.thrown && first.at && first.at.length === 2 && first.at.every((a, i) => Math.hypot(a.x - from.at[i].x, a.y - from.at[i].y) < 25), { from, first });
+    check(how + ': no automatic dice overlay', !(await everAuto(p, 1500)));
+    await waitCheck(p);
+    const rr = await p.evaluate(() => ({ faces: window.__faces.map(f => f.v), dice: checkRoll.t.dice, veil: checkRoll.veil, gone: !document.querySelector('.fx') }));
+    check(how + ': the dice landed on the rolled values and the result is written in', !rr.veil && rr.gone && JSON.stringify(rr.faces) === JSON.stringify(rr.dice), rr);
+    await p.evaluate(() => closeRoll()); await p.waitForTimeout(500);
+  }
 
   // ── Attack: hit, then damage with its dice, each thrown; the damage shown is the dice that landed ──────
   const weapon = await p.evaluate(() => (D.weapons.find(w => !w.spell) || D.weapons[0]).name);
@@ -132,12 +165,32 @@ withBrowser(async browser => {
   await recordFaces(p);
   await p.evaluate(() => { window.__done = false; fx(null, () => { window.__done = true; }, [{s:4, v:3}, {s:6, v:5}, {s:8, v:7}, {s:10, v:9}, {s:12, v:11}]); });
   check('all shapes: five dice wait', await waitsForThrow(p) && (await p.evaluate(() => D3.scene.children.filter(c => c.isMesh).length)) === 5);
+  const h5 = await readHint(p), l5 = await diceLayout(p);
+  check('all shapes: the hint lists them biggest first with "+" between', JSON.stringify(h5.dice) === '["d12","d10","d8","d6","d4"]' && h5.plus === 4 && h5.inView, h5);
+  check('all shapes: room between the dice (120 px or more between centres), all on screen above the hint', l5.gap >= 120 && l5.at.every(a => a.x >= 45 && a.x <= l5.W - 45 && a.y >= 45 && a.y <= l5.hintTop - 40), l5);
   await shot(p, 'throw-five-waiting-390');
   await flick(p, 30, -300);
   try { await p.waitForFunction(() => window.__done, null, { timeout: 15000 }); } catch (_) {}
   const r4 = await p.evaluate(() => ({ done: window.__done, faces: window.__faces.map(f => f.s+':'+f.v) }));
   check('all shapes: d4 d6 d8 d10 d12 each landed on its value', r4.done && JSON.stringify(r4.faces) === '["4:3","6:5","8:7","10:9","12:11"]', r4);
   await p.waitForTimeout(500);   // the overlay fades out after done()
+
+  // ── Six dice on a 390 × 844 phone: two rows of three, room between them, all on screen; a tap throws them ────
+  await p.setViewportSize({ width: 390, height: 844 });
+  await recordFaces(p);
+  const six = [{s:6, v:1}, {s:6, v:2}, {s:6, v:3}, {s:6, v:4}, {s:8, v:5}, {s:20, v:6}];
+  await p.evaluate(six => { window.__done = false; fx(null, () => { window.__done = true; }, six); }, six);
+  check('six dice: they wait', await waitsForThrow(p));
+  const l6 = await diceLayout(p), h6 = await readHint(p);
+  check('six dice: two rows, 120 px or more between centres, all on a 390 × 844 screen above the hint', l6.at.length === 6 && l6.at.map(a => a.y).sort((x, y) => x - y).filter((y, i, ys) => i && y - ys[i-1] > 40).length === 1 && l6.gap >= 120
+    && l6.at.every(a => a.x >= 45 && a.x <= 345 && a.y >= 45 && a.y <= l6.hintTop - 40), l6);
+  check('six dice: the hint says d20 + d8 + 4d6', JSON.stringify(h6.dice) === '["d20","d8","4d6"]' && h6.inView, h6);
+  await p.waitForTimeout(500); await shot(p, 'throw-six-waiting-390x844');
+  await p.keyboard.press('Enter');
+  try { await p.waitForFunction(() => window.__done, null, { timeout: 15000 }); } catch (_) {}
+  const r6 = await p.evaluate(() => ({ done: window.__done, faces: window.__faces.map(f => f.s+':'+f.v) }));
+  check('six dice: each landed on its value', r6.done && JSON.stringify(r6.faces) === JSON.stringify(six.map(d => d.s+':'+d.v)), r6);
+  await p.waitForTimeout(500); await p.setViewportSize({ width: 390, height: 900 });
 
   // ── Reduced motion and Automatic: never wait ───────────────────────────────────────────────────────────
   await p.emulateMedia({ reducedMotion: 'reduce' });

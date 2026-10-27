@@ -395,12 +395,21 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .throwfx:active{cursor:grabbing}
 .throwfx.thrown{cursor:default}
 .throwhint{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1;
-  display:flex;align-items:center;gap:12px;width:min(calc(100vw - 32px),420px);box-sizing:border-box;padding:10px 10px 10px 16px;border-radius:16px;
+  display:flex;align-items:center;gap:12px;width:min(calc(100vw - 32px),480px);box-sizing:border-box;padding:10px 10px 10px 16px;border-radius:16px;
   background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));
   color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity .2s,transform .2s;animation:throwhint 1.8s ease-in-out infinite}
 .throwtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left}
-.throwtxt b{font-size:1rem}
+.throwtop{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px}
+.throwtop b{font-size:1rem}
 .throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:.82rem}
+/* the dice being rolled, as the sheet writes them (throwHtml): brass "d20" with the small d20 icon, "+" between.
+   The front page has no .dice / .tplus of its own, so the sheet's (src/app.css) are copied here for the hint only. */
+.throwwhat{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:2px}
+.throwwhat .tpart{white-space:nowrap}
+.throwwhat .dice{font-family:var(--f-num);font-weight:700;color:var(--brass);white-space:nowrap;font-size:1rem}
+.throwwhat .dice::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.18em;vertical-align:-.12em;background:currentColor;opacity:.85;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.throwwhat .tplus{margin:0 .3em;color:var(--muted);font-family:var(--f-num);font-weight:700;font-size:.95rem}
 .throwhint .throwskip{flex:0 0 auto}
 .throwfx.thrown .throwhint{opacity:0;transform:translate(-50%,12px);pointer-events:none;animation:none}
 @keyframes throwhint{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.35)}50%{box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 0 3px color-mix(in srgb,var(--brass) 35%,transparent)}}
