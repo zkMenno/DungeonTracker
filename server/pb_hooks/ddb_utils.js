@@ -52,7 +52,7 @@ module.exports.packFor = id => PACKS[id] || "bare";
 
 // ── D&D Beyond ─────────────────────────────────────────────────────────────────────────────────────────────
 // Every fetch comes from this server's one IP, to an unofficial endpoint whose limits nobody knows, so it is careful:
-//   • at most 6 fetches at once (a whole party pulling at session start is fine; a stampede is not);
+//   • at most 6 fetches at once; more wait their turn for up to 10 s (a stampede queues instead of crashing);
 //   • after D&D Beyond answers 429 or 503, nobody asks again for 60 s (it's struggling or telling us to slow down);
 //   • an 8 s timeout, and a user-agent that says who we are.
 // Only the small facts (name, campaign) are kept, for 5 minutes: a sync fetches the sheet through the proxy and then
@@ -84,7 +84,10 @@ module.exports.ddbGet = function ddbGet(id) {
   // two fetches starting together can miscount by one; a count untouched for 20 s (longer than any fetch) is
   // stale and starts again from 0, so a miscount can never lock everyone out.
   const inFlight = () => { const [n, t] = String(st.get("ddb-busy") || "0|0").split("|").map(Number); return Date.now() - t > 20000 ? 0 : (n || 0); };
-  const busy = inFlight();
+  // a full house waits its turn (checking every 250 ms, up to 10 s) instead of failing: a burst of syncs at session
+  // start then takes a few seconds longer, and memory stays bounded by MAX_AT_ONCE answers being read at a time
+  let busy = inFlight();
+  for (let waited = 0; busy >= MAX_AT_ONCE && waited < 10000; waited += 250) { sleep(250); busy = inFlight(); }
   if (busy >= MAX_AT_ONCE) throw new BadRequestError("Lots of sheets are loading at once. Try again in a few seconds.");
   st.set("ddb-busy", (busy + 1) + "|" + Date.now());
   let res;
