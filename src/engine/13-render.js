@@ -42,6 +42,8 @@ function bindCrest(){
 // header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
 function render(msg){
   document.body.classList.toggle('viewonly', VIEW);
+  // a saved tab this sheet doesn't have (another character's, an older version's) would leave every panel hidden
+  if (!TABS.some(t => t[0] === ui.tab)) ui.tab = TABS[0][0];
   $('#app').innerHTML =
     '<header class="top"><div class="wrap"><div class="idrow"><button class="crest'+(AVATAR?' pic':'')+'" data-act="reload" aria-label="Reload the sheet" title="Reload">'+crestHtml()+'</button><div class="who"><h1><button class="namebtn" data-act="reload" title="Tap to reload">'+esc(DATA.name)+'</button></h1><button class="sub subbtn" data-act="reload" title="Tap to reload">'+esc(DATA.race.name)+' · '+esc(D.line)+' · Level '+D.totalLevel+' · PB '+sgn(D.pb)+'</button></div>'
     + '<div class="sync"><div class="hbtns"><button class="btn" data-act="rest" aria-expanded="false" id="restbtn">⛺ Rest</button><button class="btn menubtn" id="menubtn" data-act="menu" aria-label="Menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div></div>'

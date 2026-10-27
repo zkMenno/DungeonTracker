@@ -296,13 +296,14 @@ async function openItemPicker(){
   wrap.innerHTML = '<div class="mbox ibox"><p class="muted">Opening the item list…</p></div>';
   document.body.appendChild(wrap); itemBox = wrap;
   const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); itemBox = null; if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} };
+  // the picker's state, declared before the Escape handler reads it (Escape pressed while the list loads: no pick yet)
+  let cat = 'all', q = '', pick = null, qty = 1, eq = true, base = null, scroll = 0;
   const key = e => { if (e.key === 'Escape') { e.stopPropagation(); if (pick) { pick = null; paint(); } else close(); } };
   document.addEventListener('keydown', key, true);
   let list;
   try { list = (await loadItems()).items; }
   catch (e) { wrap.querySelector('.ibox').innerHTML = '<p>Couldn’t load the item list. Check your connection and try again.</p><div class="mbtns"><button class="btn" data-i="close">Close</button></div>'; wrap.addEventListener('click', ev => { if (ev.target.closest('[data-i="close"]') || ev.target === wrap) close(); }); return; }
   const bases = { weapon: list.filter(i => i.k==='weapon'), armor: list.filter(i => i.k==='armor' && i.arm !== 4) };
-  let cat = 'all', q = '', pick = null, qty = 1, eq = true, base = null, scroll = 0;
   const box = wrap.querySelector('.ibox');
   const matches = () => { const t = q.trim().toLowerCase();
     return list.filter(it => (cat==='all' || itCat(it)===cat) && (!t || (it.n+' '+(it.mk||'')+' '+(it.rar||'')+' '+(it.dt||'')).toLowerCase().includes(t))); };

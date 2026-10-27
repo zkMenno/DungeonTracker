@@ -60,6 +60,7 @@ const navLabel = (dir, t) => deskFine() || dir!=='back' ? t+' '+navArrow(dir) : 
 // between sheets (sideways on phones, up/down on desktop), or 'up' / 'down' for the older vertical step changes.
 // The old card is kept as a fixed "ghost" while it animates away. Adds .landed (and .inked when fresh values show).
 function showRoll(html, again, trans){
+  clearTimeout(closeTimer); closeTimer = null;   // a card closing just now must not hide this one (closeRoll)
   fitDock();
   // desktop: a roll made from inside the rest / menu window sits centred under it, at the window's width
   const dkw = $('#dock'); if (dkw) dkw.classList.toggle('inwin', !!(typeof modalBox === 'function' && modalBox()));
@@ -99,6 +100,9 @@ function showRoll(html, again, trans){
 }
 // set by the 3D dice (§06) when the first throw happened inside a roll sheet: the "different dice?" note waits for it
 let dicePromptAfterRoll = false;
+// closeRoll's timer that hides the dock once the card has slid away; showRoll cancels it, so a roll that opens within
+// those 200 ms isn't hidden with the old one
+let closeTimer = null;
 // Slides the roll sheet out ('left', 'right', else down) and hides the dock (× or Done/Confirm at the end of a roll);
 // doesn't touch cur / checkRoll (§8). If the first
 // throw asked to offer another dice set, that note appears once the sheet has gone.
@@ -109,7 +113,7 @@ function closeRoll(dir){
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';
   roll.classList.remove('stepup','reveal','rolling'); roll.style.animation = 'none';
   roll.style.transition = 'transform .2s ease-in, opacity .2s ease-in'; roll.style.transform = to; roll.style.opacity = '0';
-  setTimeout(() => { dk.hidden = true; }, 200);
+  clearTimeout(closeTimer); closeTimer = setTimeout(() => { closeTimer = null; dk.hidden = true; }, 200);
 }
 // ── Swipe gestures ─────────────────────────────────────────────────────────────────────────────────────────
 // swipe gestures on a roll card: left = next sheet, right = previous sheet. Swipes never close it (× and Done do).

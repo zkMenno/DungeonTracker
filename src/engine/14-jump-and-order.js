@@ -114,6 +114,8 @@ document.addEventListener('click', e => { if (!e.target.closest('#jumpmenu,#jump
 // and refresh the strip edges, pager and jump button. On desktop Stats is the sidebar, so it opens Combat instead.
 function showTab(k){
   if (k==='stats' && window.matchMedia('(min-width:1040px)').matches) k = 'combat';
+  // an unknown tab (a saved one this sheet doesn't have) would hide every panel: fall back to the first tab
+  const vis = visTabs(); if (!vis.includes(k)) k = vis.includes(TABS[0][0]) ? TABS[0][0] : vis[0];
   ui.tab = k; saveUi();
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab===k)));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
