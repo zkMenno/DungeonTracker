@@ -79,7 +79,9 @@ function paintMenu(){
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'">'+sw(DICE_SETS[cur]).replace('class="dsw"','class="dsw one"')+'<span class="dst"><b>Dice Sets</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     // web app: report a bug or share an idea (web/feedback.js opens the box)
-    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to the person who builds Dungeon Tracker</span></span></button>' : '')
+    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to the person who builds Dungeon Tracker</span></span></button>'
+      // web app: support the project (Ko-fi, a new tab)
+      + '<div style="height:8px"></div><a class="menulink" href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>Support Dungeon Tracker</b><span>Buy a coffee on Ko-fi: it keeps the server running</span></span></a>' : '')
     + (diceEdit ? '' : done);
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,

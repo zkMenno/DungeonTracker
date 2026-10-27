@@ -90,7 +90,7 @@ fs.mkdirSync(out+'/web/trial', {recursive:true});
 for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirname,'..','data',t+'.json'), out+'/web/trial/'+t+'.json');
 fs.writeFileSync(out+'/web/try.html', sheetFrame(TITLE('Try a Character Sheet'), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'));
 // The site's footer, shared by the home page and Privacy & terms.
-const SITE_FOOT = '<footer class="foot"><p>Made with 🎲 by <a href="https://github.com/zkMenno" target="_blank" rel="noopener">Menno</a></p>'
+const SITE_FOOT = '<footer class="foot"><p>Made with 🎲 by <a href="https://github.com/zkMenno" target="_blank" rel="noopener">Menno</a> · <a href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener">❤️ Support it on Ko-fi</a></p>'
   + '<p class="small">This is an unofficial fan project. Dungeon Tracker is not affiliated with Wizards of the Coast or D&amp;D Beyond.</p>'
   + '<p class="small"><a href="#" data-feedback="bug">🐞 Report a bug or share an idea</a> · <a href="/legal.html">Privacy &amp; Terms</a> · Hosted by Hetzner in Germany.</p></footer>\n';
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js).
