@@ -53,7 +53,7 @@ module.exports.packFor = id => PACKS[id] || "bare";
 // ── D&D Beyond ─────────────────────────────────────────────────────────────────────────────────────────────
 // Every fetch comes from this server's one IP, to an unofficial endpoint whose limits nobody knows, so it is careful:
 //   • at most 6 fetches at once (a whole party pulling at session start is fine; a stampede is not);
-//   • after D&D Beyond answers 429 or 5xx, nobody asks again for 60 s (it's struggling or telling us to slow down);
+//   • after D&D Beyond answers 429 or 503, nobody asks again for 60 s (it's struggling or telling us to slow down);
 //   • an 8 s timeout, and a user-agent that says who we are.
 // Only the small facts (name, campaign) are kept, for 5 minutes: a sync fetches the sheet through the proxy and then
 // saves it, and the save needs the facts. The raw answer (up to 3 MB) is never kept in memory: holding those for
@@ -96,7 +96,9 @@ module.exports.ddbGet = function ddbGet(id) {
     });
   } catch (_) { throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute."); }
   finally { st.set("ddb-busy", Math.max(0, inFlight() - 1) + "|" + Date.now()); }
-  if (res.statusCode === 429 || res.statusCode >= 500) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
+  // only "slow down" (429) and "overloaded" (503) pause everyone: other 5xx can come from one broken sheet, and
+  // anyone signed in could ask for that sheet every minute to pause fetches for the whole site
+  if (res.statusCode === 429 || res.statusCode === 503) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
   if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.");
   if (res.statusCode === 404) throw new BadRequestError("D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.");
   if (res.statusCode !== 200) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
