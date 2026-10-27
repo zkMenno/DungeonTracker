@@ -52,13 +52,13 @@ module.exports.packFor = id => PACKS[id] || "bare";
 
 // ── D&D Beyond ─────────────────────────────────────────────────────────────────────────────────────────────
 // Every fetch comes from this server's one IP, to an unofficial endpoint whose limits nobody knows, so it is careful:
-//   • at most 6 fetches at once; more wait their turn for up to 10 s (a stampede queues instead of crashing);
+//   • at most 8 fetches at once; more wait their turn for up to 10 s (a stampede queues instead of crashing);
 //   • after D&D Beyond answers 429 or 503, nobody asks again for 60 s (it's struggling or telling us to slow down);
 //   • an 8 s timeout, and a user-agent that says who we are.
 // Only the small facts (name, campaign) are kept, for 5 minutes: a sync fetches the sheet through the proxy and then
 // saves it, and the save needs the facts. The raw answer (up to 3 MB) is never kept in memory: holding those for
 // many characters at once is what ran the 512 MB server out of memory in the scale review (27 Oct 2026).
-const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 6;
+const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 8;
 // Test mode: with DDB_FIXTURES=<dir> set on the PocketBase process (tools/devserver.sh fixtures, CI), D&D Beyond is
 // never asked; <dir>/<id>.json (a saved raw API answer, tools/test/fixtures/ddb/) stands in for it. Returns what
 // $http.send would: { statusCode, raw }, 404 for an id without a file, so the checks below run unchanged.
@@ -90,24 +90,30 @@ module.exports.ddbGet = function ddbGet(id) {
   for (let waited = 0; busy >= MAX_AT_ONCE && waited < 10000; waited += 250) { sleep(250); busy = inFlight(); }
   if (busy >= MAX_AT_ONCE) throw new BadRequestError("Lots of sheets are loading at once. Try again in a few seconds.");
   st.set("ddb-busy", (busy + 1) + "|" + Date.now());
-  let res;
+  // The slot is held until the answer is read and parsed, not just fetched: turning a 1 MB answer into objects is
+  // where the memory goes (measured: about 10 MB per sync), so the cap bounds that, not only the network calls.
+  let raw, json;
   try {
-    res = fixtures ? ddbFixture(fixtures, id) : $http.send({
-      url: "https://character-service.dndbeyond.com/character/v5/character/" + id + "?includeCustomItems=true",
-      method: "GET", timeout: 8,
-      headers: { "accept": "application/json", "user-agent": "DungeonTracker/1.0 (+https://dungeontracker.com)" },
-    });
-  } catch (_) { throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute."); }
+    let res;
+    try {
+      res = fixtures ? ddbFixture(fixtures, id) : $http.send({
+        url: "https://character-service.dndbeyond.com/character/v5/character/" + id + "?includeCustomItems=true",
+        method: "GET", timeout: 8,
+        headers: { "accept": "application/json", "user-agent": "DungeonTracker/1.0 (+https://dungeontracker.com)" },
+      });
+    } catch (_) { throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute."); }
+    // only "slow down" (429) and "overloaded" (503) pause everyone: other 5xx can come from one broken sheet, and
+    // anyone signed in could ask for that sheet every minute to pause fetches for the whole site
+    if (res.statusCode === 429 || res.statusCode === 503) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
+    if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.");
+    if (res.statusCode === 404) throw new BadRequestError("D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.");
+    if (res.statusCode !== 200) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
+    raw = String(res.raw);
+    if (raw.length > MAX_BYTES) throw new BadRequestError("That character is too big to read.");
+    json = JSON.parse(raw);
+    st.set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(json)));   // a plain string: hook VMs don't share JS objects
+  }
   finally { st.set("ddb-busy", Math.max(0, inFlight() - 1) + "|" + Date.now()); }
-  // only "slow down" (429) and "overloaded" (503) pause everyone: other 5xx can come from one broken sheet, and
-  // anyone signed in could ask for that sheet every minute to pause fetches for the whole site
-  if (res.statusCode === 429 || res.statusCode === 503) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
-  if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.");
-  if (res.statusCode === 404) throw new BadRequestError("D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.");
-  if (res.statusCode !== 200) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
-  if (res.raw.length > MAX_BYTES) throw new BadRequestError("That character is too big to read.");
-  const raw = String(res.raw), json = JSON.parse(raw);
-  st.set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(json)));   // a plain string: hook VMs don't share JS objects
   return { raw, json };
 };
 
