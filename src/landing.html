@@ -52,19 +52,20 @@
     <li class="reveal"><h3><span class="ficon">❤️</span>Track as you play</h3><p>HP, spell slots, class uses and concentration. Rests reset what they should.</p></li>
     <li class="reveal"><h3><span class="ficon">📜</span>Notes and a party log</h3><p>Your own session notes, plus a running log shared with your party.</p></li>
     <li class="reveal"><h3><span class="ficon">💥</span>Explore combos</h3><p>See which of your (bonus) actions and spells work well together.</p></li>
-    <li class="reveal"><h3><span class="ficon">⭐</span>Make it yours</h3><p>Reorder your sheet and star your favourite spells and attacks.</p></li>
+    <li class="reveal"><h3><span class="ficon">⭐</span>Your sheet</h3><p>Set favourite actions, pick themes and dice sets, and more.</p></li>
   </ul>
 
   <section class="dicebox reveal" aria-labelledby="dice-h">
     <div class="dice-text">
       <p class="eyebrow">Roll in style</p>
       <h2 id="dice-h">Pick your dice</h2>
-      <p>Roll attacks and checks with real-looking 3D dice. Every theme has its own sets, <span id="dice-count">190</span> in all. Here are three to try.</p>
-      <p><b>Tap a set</b>, then throw the dice yourself.</p>
+      <p>Roll attacks and checks with real-looking 3D dice. Every theme has its own sets, <span id="dice-count">190</span> in all, in metal, wood, stone, glass, gems and elemental styles. Here are eight to try, one in every colour.</p>
+      <p><b>Tap a set</b> or the waiting dice, then throw them yourself.</p>
     </div>
     <div class="tray" id="tray" hidden>
       <div class="swatches" id="swatches" role="radiogroup" aria-label="Dice sets"></div>
       <p class="setname" id="setname"></p>
+      <div class="mat" id="mat" hidden></div>
     </div>
   </section>
 
@@ -106,10 +107,10 @@
   <dialog id="try" class="trydlg" aria-labelledby="try-h">
     <form method="dialog" class="tryclose"><button class="btn" aria-label="Close">×</button></form>
     <h2 id="try-h">Try a sample character</h2>
-    <p class="muted">No account needed. Roll attacks, cast spells, take damage and rest: what you change stays on this device.</p>
+    <p class="muted">No account needed. Roll attacks, cast spells, take damage and rest: what you change stays on this device. The sheet opens in a new tab.</p>
     <div class="trypick">
-      <a class="trycard" href="/try.html?c=brute"><span class="tryhead"><span class="tryico" aria-hidden="true">⚔️</span><span><b>Torgan Ironvow</b><span class="trycls">Barbarian 7 / Paladin 4</span></span></span><span class="bk">Goliath · level 11</span><span class="trytxt">Rages, cleaves with a greataxe and adds a smite or a blessing.</span></a>
-      <a class="trycard" href="/try.html?c=mage"><span class="tryhead"><span class="tryico" aria-hidden="true">🔮</span><span><b>Vexa Emberscale</b><span class="trycls">Warlock 4 · Fiend Patron</span></span></span><span class="bk">Dragonborn · level 4</span><span class="trytxt">Eldritch Blast and Hex first, a pact blade when foes get close.</span></a>
+      <a class="trycard" href="/try.html?c=brute" target="_blank" rel="noopener"><span class="tryhead"><span class="tryico" aria-hidden="true">⚔️</span><span><b>Torgan Ironvow</b><span class="trycls">Barbarian 7 / Paladin 4</span></span></span><span class="bk">Goliath · level 11</span><span class="trytxt">Rages, cleaves with a greataxe and adds a smite or a blessing.</span></a>
+      <a class="trycard" href="/try.html?c=mage" target="_blank" rel="noopener"><span class="tryhead"><span class="tryico" aria-hidden="true">🔮</span><span><b>Vexa Emberscale</b><span class="trycls">Warlock 4 · Fiend Patron</span></span></span><span class="bk">Dragonborn · level 4</span><span class="trytxt">Eldritch Blast and Hex first, a pact blade when foes get close.</span></a>
     </div>
   </dialog>
   <!-- phones: Get started stays in reach while scrolling (shown by web/home-anim.js when no other Get started is on screen) -->
