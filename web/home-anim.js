@@ -4,11 +4,12 @@
 // "reduce motion" on the page stays still (rolls just show the number).
 //   reveal:  cards and steps fade up as they scroll into view (html.anim turns it on)
 //   bgdice:  pick up a background die and throw it; it bounces off the edges and knocks the others
-//   tray:    the sheet's dice sets, grouped, as pictures of each set's 3D d20; tap one and three random dice of it
-//            appear resting on screen for the visitor to throw, as in the app ("Throw it yourself", with "Roll for
+//   tray:    eight dice sets, one of every colour, as pictures of each set's 3D d20; tap one and three random dice of
+//            it appear resting on screen for the visitor to throw, as in the app ("Throw it yourself", with "Roll for
 //            me"); a result card with the numbers follows (window.HomeDice: src/home-dice-api.js + the sheet's 3D
 //            dice, built into home-dice.js by tools/build.js). three.js (600 KB) loads only when the tray comes near.
-//   demo:    the first time the tray is in view and the visitor pauses, three dice are thrown for them (once per visit)
+//   waiting: three dice of the chosen set lie in the tray, inviting a throw (a tap picks them up); they tumble in
+//            the first time the tray is in view, and never take over the page
 // Everything is inside one closure: no globals.
 (() => {
   const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -134,13 +135,15 @@
 
   // ── Try a sample character: the picker dialog ────────────────────────────────────────────────────────────
   // Links to #try open the dialog (they also work on their own, without this file); #try in the address opens it too.
+  // The two characters open in a new tab (target=_blank in src/landing.html), so the dialog closes behind them.
   {
     const dlg = $('#try');
     if (dlg && dlg.showModal) {
       // open the dialog unless it's already open
       const open = () => { if (!dlg.open) dlg.showModal(); };
       document.addEventListener('click', e => { if (e.target.closest('a[href="#try"]')) { e.preventDefault(); open(); } });
-      dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });   // a tap on the backdrop closes it
+      // a tap on the backdrop closes it, and so does picking a character (its sheet opens in a new tab)
+      dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); else if (e.target.closest('.trycard')) setTimeout(() => dlg.close(), 0); });
       if (location.hash === '#try') open();
     }
   }
@@ -174,25 +177,28 @@
   }
 
   // ── Dice tray ────────────────────────────────────────────────────────────────────────────────────────────
-  // Swatches grouped like the sheet's ☰ → Dice Sets. Each starts as a flat d20 shape in the set's colours and becomes a
-  // picture of that set's real 3D d20 once three.js is here. Tap a set: it's chosen and three random dice of it wait
-  // on screen to be thrown (flick, drag, tap, Enter; "Roll for me" throws them automatically); once they land, the
-  // result card shows the numbers. With reduced motion or without 3D the card shows straight away.
-  // The chosen set is remembered on this device (dt-front-dice). Pages without home-dice.js stop here.
+  // Eight sets to try, one of every colour in rainbow order (picked by src/home-dice-api.js), in two rows of four.
+  // Each swatch starts as a flat d20 shape in the set's colours and becomes a picture of that set's real 3D d20 once
+  // three.js is here. Tap a set: it's chosen and three random dice of it wait on screen to be thrown (flick, drag,
+  // tap, Enter; "Roll for me" throws them automatically); once they land, the result card shows the numbers. With
+  // reduced motion or without 3D the card shows straight away. The chosen set is remembered on this device
+  // (dt-front-dice); it must still be one of this visit's eight. Pages without home-dice.js stop here.
   const D = window.HomeDice; if (!D) return;
-  const keys = D.order.flatMap(g => g[1]), tray = $('#tray'), sw = $('#swatches');
-  let cur = keys.includes(store.get('dt-front-dice')) ? store.get('dt-front-dice') : D.def, rolling = false, rolled = false;
+  const keys = D.order.flatMap(g => g[1]), tray = $('#tray'), sw = $('#swatches'), mat = $('#mat');
+  let cur = keys.includes(store.get('dt-front-dice')) ? store.get('dt-front-dice') : D.def, rolling = false;
   $('#dice-count').textContent = D.total || keys.length;
-  sw.innerHTML = D.order.map(([label, ks]) => '<div class="sgroup" role="group" aria-label="' + label + '"><h4>' + label + '</h4><div class="srow">'
-    + ks.map(k => { const s = D.sets[k]; return '<button type="button" class="sw" role="radio" data-k="' + k + '" aria-label="' + s.name + ': ' + s.desc + '"><span>20</span></button>'; }).join('')
+  sw.innerHTML = D.order.map(([label, ks]) => '<div class="sgroup" role="group" aria-label="' + label + '"><div class="srow">'
+    + ks.map(k => { const s = D.sets[k]; return '<button type="button" class="sw" role="radio" data-k="' + k + '" data-c="' + (s.colour || '') + '" aria-label="' + s.name + ': ' + s.desc + '"><span>20</span></button>'; }).join('')
     + '</div></div>').join('');
   sw.querySelectorAll('.sw').forEach(b => { const c = D.sets[b.dataset.k].css;
     b.style.setProperty('--a', c[0]); b.style.setProperty('--b', c[1]); b.style.setProperty('--ink', c[2]); });
+  // where a set comes from, for its name line and tooltip: "Underdark · Gems" (just "Pirate" for the pirate look's own)
+  const origin = s => [...new Set([s.look, s.style].filter(Boolean))].join(' · ');
   // choose set k: use it for the next throw, remember it, mark its swatch and show its name
   const pick = k => {
     cur = k; D.use(k); store.set('dt-front-dice', k);
     sw.querySelectorAll('.sw').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + s.name + ':</b> <span>' + s.desc + (s.look ? ' · from ' + s.look : '') + '</span>';
+    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + s.name + ':</b> <span>' + s.desc + (origin(s) ? ' · ' + origin(s) : '') + '</span>';
   };
   pick(cur); tray.hidden = false;
 
@@ -205,7 +211,8 @@
     s.onload = () => res(true); s.onerror = () => res(false); document.head.appendChild(s);
     setTimeout(() => res(!!window.THREE), 8000);   // slow line: give up on 3D, still show the numbers
   }));
-  // the swatches' 3D pictures: a few per idle moment, so scrolling stays smooth (still pictures, so also with reduce-motion)
+  // the swatches' 3D pictures: a few per idle moment, so scrolling stays smooth (still pictures, so also with
+  // reduce-motion); then the waiting dice (see "the waiting dice" below)
   let thumbsDone = false;
   async function thumbs(){
     if (thumbsDone || !(await loadThree())) return; thumbsDone = true; await D.fonts();
@@ -213,42 +220,100 @@
     const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 400 }) : setTimeout(f, 30));
     const step = () => { todo.splice(0, 4).forEach(b => { const url = D.thumb(b.dataset.k, px); if (!url) return;
       b.firstChild.innerHTML = '<img src="' + url + '" alt="" width="84" height="84" draggable="false">'; b.classList.add('d3'); });
-      if (todo.length) idle(step); };
+      if (todo.length) idle(step); else fillMat(); };
     idle(step);
   }
   // a fair random whole number from 1 to n
   const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return 1 + (a[0] % n); };
   const SIZES = [4, 6, 8, 10, 12, 20];
-  // Throw dice ([{s: sides, v: value}]) in the current set. One throw at a time. own: the visitor throws them (a tapped
-  // set, Roll again) and the result card follows; otherwise they roll by themselves with no card (the demo, which
-  // never runs with reduced motion). With reduced motion, or when three.js can't load, the card shows at once.
-  async function roll(dice, own){
-    if (rolling) return; closeCard();
-    if (still && !own) return;
-    rolling = rolled = true;
+  // three different dice (never two d20s), each with its rolled value: shuffle the six shapes, take three
+  const pick3 = () => { const z = SIZES.slice(); for (let i = z.length - 1; i > 0; i--) { const j = rnd(i + 1) - 1; [z[i], z[j]] = [z[j], z[i]]; }
+    return z.slice(0, 3).map(s => ({ s, v: rnd(s) })); };
+  // Throw dice ([{s: sides, v: value}]) in the current set, then show the result card. One throw at a time. auto:
+  // they roll by themselves ("Roll for me" on the waiting dice); otherwise they wait on screen for the visitor. With
+  // reduced motion, or when three.js can't load, the card shows at once. Resolves once the throw has started.
+  async function roll(dice, auto){
+    if (rolling) return; closeCard(true); away(true);
+    rolling = true;
     // when the dice have landed (or straight away): ready for the next throw, and the numbers
-    const landed = () => { rolling = false; if (own) openCard(dice); };
+    const landed = () => { rolling = false; openCard(dice); };
     if (still || !(await loadThree())) return landed();
     await D.fonts();   // the numerals' fonts, so no face is drawn (and cached) in a fallback font
-    D.use(cur); (own ? D.throw : D.roll)(dice, landed);
+    D.use(cur); (auto ? D.roll : D.throw)(dice, landed);
   }
-  // three different dice (never two d20s): shuffle the six shapes, take three
-  const three3 = own => { const z = SIZES.slice(); for (let i = z.length - 1; i > 0; i--) { const j = rnd(i + 1) - 1; [z[i], z[j]] = [z[j], z[i]]; }
-    roll(z.slice(0, 3).map(s => ({ s, v: rnd(s) })), own); };
   // tap a swatch: choose that set and get three of its dice to throw
-  sw.addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; pick(b.dataset.k); three3(true); });
+  sw.addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; pick(b.dataset.k); roll(pick3()); });
+
+  // ── Dice tray: the waiting dice ──────────────────────────────────────────────────────────────────────────
+  // Three dice of the chosen set lie in the tray (#mat), drawn as still 3D pictures, gently rocking, with "Tap to
+  // throw" and "Roll for me". They are drawn as soon as the set pictures are (before the tray is on screen, so
+  // nothing jumps), and tumble in the first time the tray comes into view: the section invites a throw instead of
+  // throwing for the visitor. They live inside the tray, so scrolling past (or swiping across them) just scrolls:
+  // only a tap picks them up. A tap (or Enter) opens the app's "Throw it yourself" with these very dice waiting to
+  // be flicked; with a mouse, pressing on them and dragging throws them straight away (the press is handed to the
+  // throw). After a throw, once the card is closed, three fresh dice lie ready again. Not shown with reduced motion
+  // or without 3D (there, tapping a set shows the card at once).
+  let matDice = null, matSeen = false;
+  // hides the waiting dice while a throw or the card is up (on = true), or shows them again; keeps their space
+  const away = on => { if (mat) mat.classList.toggle('away', !!on); };
+  // draws three new waiting dice of the current set (when 3D works and motion is allowed)
+  function fillMat(){
+    if (!mat || still || !thumbsDone || !D.ready()) return;
+    const px = Math.round(Math.min(2, devicePixelRatio || 1) * 96), dice = pick3();
+    // each die shows a random face and lies at its own angle, like dice that came to rest by themselves
+    const pics = dice.map(d => D.die(cur, px, d.s, rnd(d.s), (Math.random() - .5) * 1.4));
+    if (pics.some(u => !u)) return;
+    matDice = dice; const s = D.sets[cur], fine = matchMedia('(pointer:fine)').matches;
+    mat.innerHTML = '<button type="button" class="matdice" aria-label="Throw three ' + s.name + ' dice: ' + dice.map(d => 'd' + d.s).join(', ') + '">'
+      + pics.map((u, i) => '<img src="' + u + '" alt="" width="96" height="96" draggable="false" style="--i:' + i + '">').join('') + '</button>'
+      + '<p class="mathint"><b>Your dice are waiting</b><span>' + (fine ? 'Click or drag them to throw' : 'Tap to pick them up and throw') + '</span></p>'
+      + '<button type="button" class="btn small matauto">Roll for me</button>';
+    mat.hidden = false; away(false);
+    // a redraw after the first view (a new set, after the card): they tumble in again
+    mat.classList.remove('in'); if (matSeen) { void mat.offsetWidth; mat.classList.add('in'); }
+  }
+  if (mat) {
+    // a tap or Enter: the waiting dice go into the app's throw ("Throw it yourself"); Roll for me: they roll by themselves
+    mat.addEventListener('click', e => {
+      if (!matDice || rolling) return;
+      if (e.target.closest('.matauto')) roll(matDice, true); else if (e.target.closest('.matdice')) roll(matDice);
+    });
+    // a mouse press on the dice throws them in one go: the throw starts, and the same press is handed to its overlay,
+    // which then follows the drag and throws on release (a click without a drag is a gentle toss)
+    mat.addEventListener('pointerdown', async e => {
+      if (e.pointerType !== 'mouse' || e.button || !matDice || rolling || !e.target.closest('.matdice')) return;
+      e.preventDefault(); const at = { clientX: e.clientX, clientY: e.clientY, pointerId: e.pointerId };
+      // where the mouse is meanwhile, and whether it was already let go
+      let x = at.clientX, y = at.clientY, up = false; const track = m => { x = m.clientX; y = m.clientY; }, lift = () => { up = true; };
+      addEventListener('pointermove', track); addEventListener('pointerup', lift);
+      await roll(matDice);
+      removeEventListener('pointermove', track); removeEventListener('pointerup', lift);
+      const fx = document.querySelector('.throwfx:not(.thrown)'), ev = (type, px, py, buttons) => fx.dispatchEvent(new PointerEvent(type,
+        { bubbles: true, cancelable: true, pointerId: at.pointerId, pointerType: 'mouse', isPrimary: true, button: 0, buttons, clientX: px, clientY: py }));
+      if (fx) try {
+        ev('pointerdown', at.clientX, at.clientY, 1);
+        ev('pointermove', x, y, 1);   // the mouse may have moved while the throw started: catch up to where it is now
+        if (up) ev('pointerup', x, y, 0);   // already let go: a click, so a gentle toss
+      } catch (_) {}
+    });
+    // the first time the tray is properly in view, the waiting dice tumble in
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; matSeen = true; mat.classList.add('in'); io.disconnect(); }), { threshold: 0.5 });
+      io.observe(tray);
+    } else matSeen = true;
+  }
 
   // ── Dice tray: the result card ───────────────────────────────────────────────────────────────────────────
   // After a test roll: a card like the app's roll sheet (the pirate parchment, .diceresult in web/home.css) with the
   // set's name, each die and its value, the total, a line about the app and Roll again. On wide screens it sits in the
-  // tray's empty right side (inside #tray, so it scrolls with it); on smaller ones it docks on the bottom edge like
-  // the app's roll sheet. It never blocks the page: ×, Escape or a tap anywhere else closes it, and tapping a set or
-  // Roll again replaces it with a new throw.
+  // tray's empty right side (inside #tray, so it scrolls with it, where the waiting dice were); on smaller ones it
+  // docks on the bottom edge like the app's roll sheet. It never blocks the page: ×, Escape or a tap anywhere else
+  // closes it, and tapping a set or Roll again replaces it with a new throw.
   let card = null;
   const wide = matchMedia('(min-width: 1000px)');   // the same width as the .tray > .diceresult rules in web/home.css
   // the result card for dice ([{s, v}]): built, shown and focused (without scrolling) so Enter rolls again
   const openCard = dice => {
-    closeCard();
+    closeCard(true); away(true);
     const s = D.sets[cur], total = dice.reduce((a, d) => a + d.v, 0), d20 = dice.find(d => d.s === 20);
     const img = sw.querySelector('.sw[data-k="' + cur + '"] img');   // the set's own 3D d20 picture, once drawn
     const icon = img ? '<img class="rdie" src="' + img.src + '" alt="" width="34" height="34">' : '<svg class="rdie" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg>';
@@ -264,17 +329,19 @@
     (wide.matches ? tray : document.body).appendChild(card);
     try { card.querySelector('.again').focus({ preventScroll: true }); } catch (_) {}
   };
-  // removes the result card, if any; focus inside it goes back to the chosen set
-  const closeCard = () => {
+  // Removes the result card, if any; focus inside it goes back to the chosen set. Unless keep (a new throw is
+  // starting), three fresh dice lie waiting in the tray again.
+  const closeCard = keep => {
     if (!card) return; const had = card.contains(document.activeElement); card.remove(); card = null;
     if (had) { const b = sw.querySelector('.sw.on'); if (b) try { b.focus({ preventScroll: true }); } catch (_) {} }
+    if (!keep) fillMat();
   };
   // × closes, Roll again throws three new dice of the same set; a tap outside the card closes it (a tap on a set
   // starts a new throw, which replaces it)
   document.addEventListener('click', e => {
     if (!card) return;
-    if (!card.contains(e.target)) { if (!e.target.closest('.sw')) closeCard(); return; }
-    if (e.target.closest('.x')) closeCard(); else if (e.target.closest('.again')) three3(true);
+    if (!card.contains(e.target)) { if (!e.target.closest('.sw, .mat')) closeCard(); return; }
+    if (e.target.closest('.x')) closeCard(); else if (e.target.closest('.again')) roll(pick3());
   });
   document.addEventListener('keydown', e => { if (card && e.key === 'Escape') closeCard(); });
   // the set's name in a bubble above it, like the app's tooltips: on mouse hover and keyboard focus (on touch the
@@ -283,7 +350,7 @@
   // show the bubble for swatch b, centred above it and kept on screen
   const showTip = b => {
     hideTip(); const s = D.sets[b.dataset.k]; tip = document.createElement('div'); tip.className = 'dtip'; tip.setAttribute('aria-hidden', 'true');
-    tip.innerHTML = '<span class="bk">' + (D.order.find(g => g[1].includes(b.dataset.k)) || [''])[0] + '</span><span class="bt">' + s.name + '</span>' + s.desc;
+    tip.innerHTML = '<span class="bk">' + origin(s) + '</span><span class="bt">' + s.name + '</span>' + s.desc;
     document.body.appendChild(tip);
     const r = b.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, cx = r.left + r.width / 2;
     const left = Math.max(12, Math.min(innerWidth - w - 12, cx - w / 2));
@@ -296,22 +363,15 @@
   sw.addEventListener('focusin', e => { const b = e.target.closest('.sw'); if (b && b.matches(':focus-visible')) showTip(b); });
   sw.addEventListener('focusout', hideTip); addEventListener('scroll', hideTip, { passive: true });
 
-  // arrow keys move between swatches (a radio group), in the order shown
+  // arrow keys move between swatches (a radio group), in the order shown; the waiting dice follow the set
   sw.addEventListener('keydown', e => {
     const i = keys.indexOf(cur), d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return;
-    e.preventDefault(); pick(keys[(i + d + keys.length) % keys.length]); sw.querySelector('.sw.on').focus();
+    e.preventDefault(); pick(keys[(i + d + keys.length) % keys.length]); sw.querySelector('.sw.on').focus(); if (!card && !rolling) fillMat();
   });
 
-  // three.js and the 3D pictures when the tray comes near; one demo throw the first time it's properly in view
+  // three.js and the 3D pictures (then the waiting dice) when the tray comes near
   if ('IntersectionObserver' in window) {
-    let timer = 0;
-    new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) thumbs(); }), { rootMargin: '400px 0px' }).observe(tray);
-    const demo = new IntersectionObserver(es => es.forEach(e => {
-      clearTimeout(timer);
-      let seen = false; try { seen = !!sessionStorage.getItem('dt-demo'); } catch (_) {}
-      if (!e.isIntersecting || still || rolled || seen) return;
-      timer = setTimeout(() => { if (rolled) return; try { sessionStorage.setItem('dt-demo', '1'); } catch (_) {} demo.disconnect(); three3(false); }, 900);
-    }), { threshold: 0.6 });
-    demo.observe(tray);
+    const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { near.disconnect(); thumbs(); } }), { rootMargin: '400px 0px' });
+    near.observe(tray);
   } else thumbs();
 })();

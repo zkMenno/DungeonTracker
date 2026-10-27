@@ -261,7 +261,8 @@ section:not(:has(#mine .ch)) .addrow input{border:1.5px solid color-mix(in srgb,
 @keyframes rise{from{opacity:0;transform:translateY(24px)}}
 
 /* ── Dice tray: the dice-set swatches and a sample roll ────────────────────────────────────────────────── */
-/* one column: the text, then the sets grouped like ☰ → Dice sets (3D d20 pictures), then the set name */
+/* one column: the text, then eight sets in two rows of four (3D d20 pictures, one of every colour, rainbow order),
+   the set name, and the waiting dice ("Dice tray: throw it yourself" below) */
 .dicebox{max-width:1080px;box-sizing:border-box;margin:0 auto 46px;display:grid;align-items:center;padding:30px 30px 26px;
   border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);
   background:radial-gradient(ellipse 60% 80% at 85% 20%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 70%),var(--surface);
@@ -281,9 +282,7 @@ section:not(:has(#mine .ch)) .addrow input{border:1.5px solid color-mix(in srgb,
 .setname b{font-family:var(--f-display);margin-right:6px;font-size:1.3rem}
 .setname span{color:var(--muted)}
 @media (max-width:860px){ .dicebox{grid-template-columns:1fr;gap:18px;padding:22px 18px 20px;margin:0 0 40px} }
-.swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:22px 28px}
-@media (max-width:860px){ .swatches{grid-template-columns:repeat(2,1fr)} }
-@media (max-width:520px){ .swatches{grid-template-columns:1fr;gap:14px} }
+.swatches{display:block}
 /* the 3D dice overlay, as in the sheet (src/app.css: .fx, .fxdice, .dice3d); web/home-dice.js draws into it */
 .fx{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;animation:fxin .12s ease-out}
 .fx.out{animation:fxout .16s ease-in forwards}
@@ -291,10 +290,10 @@ section:not(:has(#mine .ch)) .addrow input{border:1.5px solid color-mix(in srgb,
 .fxdice{background:radial-gradient(circle at 50% 50%,rgba(8,12,18,.7) 0,rgba(8,12,18,.45) 40%,rgba(8,12,18,.1) 75%)}
 .dice3d{position:fixed;inset:0;display:block;pointer-events:none}
 @media (prefers-reduced-motion:reduce){ .fx{display:none} }
-.sgroup h4{margin:0 0 6px;font-family:var(--f-num);font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis;font-size:.78rem}
-.srow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-@media (max-width:520px){ .srow{grid-template-columns:repeat(4,minmax(0,72px));gap:10px} }
+.srow{display:grid;grid-template-columns:repeat(4,84px);gap:14px 20px}
+@media (max-width:520px){ .srow{grid-template-columns:repeat(4,minmax(0,72px));gap:12px 10px;justify-content:center} }
+/* the narrowest phones: four 56 px swatches don't fit in a row any more, so four rows of two */
+@media (max-width:340px){ .srow{grid-template-columns:repeat(2,72px)} }
 .dice-text p{margin:0 0 6px}
 .dice-text p b{color:var(--brass)}
 
@@ -367,7 +366,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .foot p{margin:0 0 6px} .foot p.small{display:block;margin:0 0 6px}
 
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
-/* same colours, arrow, pop and parchment (the parchment texture in dark mode) */
+/* same colours, arrow, pop and parchment (the parchment texture in dark mode; the party's tooltips share it) */
 .dtip{position:fixed;z-index:60;width:max-content;max-width:min(300px,calc(100vw - 24px));background:var(--ink);color:var(--bg);border-radius:12px;
   padding:9px 13px 10px;box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:.92rem;line-height:1.4;pointer-events:none;text-align:left}
 .dtip::after{content:"";position:absolute;left:var(--tx,50%);bottom:-5px;width:12px;height:12px;background:var(--ink);transform:translateX(-50%) rotate(45deg);border-radius:2px}
@@ -378,9 +377,9 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
   @keyframes dtpop{from{transform:translateY(8px);opacity:.4}to{transform:none;opacity:1}}
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]) .dtip{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
+  :root:not([data-theme="light"]) .dtip,:root:not([data-theme="light"]) .pc figcaption{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
 }
-:root[data-theme="dark"] .dtip{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
+:root[data-theme="dark"] .dtip,:root[data-theme="dark"] .pc figcaption{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='300'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .09' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .28 0 0 0 0 .1 0 0 0 .3 -.12'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='500'%3E%3Cfilter id='b'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .32 0 0 0 0 .1 0 0 0 1.1 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23b)'/%3E%3C/svg%3E"),radial-gradient(ellipse 90px 60px at 88% 82%,rgba(140,90,30,.16),rgba(140,90,30,.06) 60%,transparent 72%),radial-gradient(ellipse 140px 90px at 70% 12%,rgba(150,100,40,.10),transparent 70%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);background-size:600px 300px,700px 500px,100% 100%,100% 100%,180px 180px,420px 420px,100% 100%,100% 100%;box-shadow:0 12px 32px rgba(0,0,0,.45),inset 0 0 18px rgba(120,70,20,.28),inset 0 0 60px rgba(110,64,18,.16)}
 
 /* ── Dice tray: throw it yourself, and the result card (web/home-anim.js "Dice tray") ───────────────────────────
    The tray's test rolls work like the app's: the three dice wait on screen until the visitor throws them
@@ -390,7 +389,12 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
    the pirate roll card (.roll and #dock .roll: dark ink with a fine grain in light mode, aged parchment in dark).
    The card docks on the bottom edge like the app's roll sheet (across the width on phones); on wide screens it sits
    in the tray's empty right side instead (web/home-anim.js puts it inside #tray there), with the note and Roll again
-   on one line so it stays clear of the text above. */
+   on one line so it stays clear of the text above.
+   The waiting dice (#mat): three still pictures of the chosen set's dice lying in a sunken dice tray, rocking a
+   little, with "Your dice are waiting" and Roll for me. They tumble in when the tray first comes into view (.in) and
+   step aside (.away, keeping their space so nothing jumps) while a throw or the card is up; on wide screens they lie
+   in the tray's empty right side, where the card then appears. They are plain page content: swiping over them
+   scrolls the page, only a tap picks them up. */
 .throwfx{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:none}
 .throwfx:active{cursor:grabbing}
 .throwfx.thrown{cursor:default}
@@ -404,6 +408,33 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .throwhint .throwskip{flex:0 0 auto}
 .throwfx.thrown .throwhint{opacity:0;transform:translate(-50%,12px);pointer-events:none;animation:none}
 @keyframes throwhint{0%,100%{box-shadow:0 8px 24px rgba(0,0,0,.35)}50%{box-shadow:0 8px 24px rgba(0,0,0,.35),0 0 0 3px color-mix(in srgb,var(--brass) 35%,transparent)}}
+.mat{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"dice dice" "hint btn";align-items:center;gap:6px 14px;
+  margin:16px 0 0;padding:10px 16px 14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));
+  background:radial-gradient(ellipse 70% 90% at 50% 30%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 75%),color-mix(in srgb,var(--bg) 65%,var(--surface));
+  box-shadow:inset 0 3px 14px rgba(0,0,0,.28),inset 0 0 0 1px color-mix(in srgb,var(--bg) 40%,transparent);transition:opacity .2s,visibility .2s}
+.mat[hidden]{display:none}
+.mat.away{visibility:hidden;opacity:0}
+.matdice{grid-area:dice;justify-self:center;appearance:none;border:0;background:none;padding:2px 6px;margin:0;display:flex;gap:2px;cursor:grab;border-radius:14px;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.matdice:active{cursor:grabbing}
+.matdice:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.matdice img{display:block;width:92px;height:92px;filter:drop-shadow(0 7px 5px rgba(0,0,0,.38));transition:transform .2s ease}
+.matdice:hover img{transform:translateY(-4px) rotate(-4deg)}
+.mathint{grid-area:hint;margin:0;display:grid;gap:1px;line-height:1.3;min-width:0}
+.mathint b{font-family:var(--f-display);font-size:1.12rem;color:var(--ink)}
+.mathint span{color:var(--muted);font-size:.92rem}
+.matauto{grid-area:btn;white-space:nowrap}
+@media (prefers-reduced-motion:no-preference){
+  .mat.in .matdice img{animation:matin .7s cubic-bezier(.2,.9,.25,1.15) backwards,matrock 3.4s ease-in-out infinite;
+    animation-delay:calc(var(--i) * .11s),calc(.9s + var(--i) * .5s)}
+  .mat.in{animation:matglow 2.6s ease-in-out .9s infinite}
+  @keyframes matin{from{opacity:0;transform:translate(-90px,-46px) rotate(-260deg) scale(.7)}}
+  @keyframes matrock{0%,100%{transform:none}50%{transform:translateY(-3px) rotate(5deg)}}
+  @keyframes matglow{0%,100%{border-color:color-mix(in srgb,var(--brass) 35%,var(--line))}50%{border-color:color-mix(in srgb,var(--brass) 85%,var(--line))}}
+}
+@media (max-width:520px){ .matdice img{width:84px;height:84px} }
+/* the narrowest phones: the line and Roll for me under each other */
+@media (max-width:360px){ .mat{grid-template-columns:1fr;grid-template-areas:"dice" "hint" "btn"} .matauto{justify-self:start} .matdice img{width:72px;height:72px} }
 /* the result card; --dr-accent is the app's --roll-accent-ink (the Natural 20 / Natural 1 flag) */
 .diceresult{--dr-accent:#F4A07A;position:fixed;z-index:65;bottom:0;right:max(16px,calc((100vw - 1080px) / 2));width:min(400px,calc(100vw - 32px));box-sizing:border-box;
   display:grid;gap:6px;padding:12px 14px calc(14px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);text-align:left;
@@ -414,8 +445,11 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .diceresult .rdie{width:34px;height:34px;flex:none;color:var(--brass);filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .diceresult .title{font-family:var(--f-pirate);font-weight:400;font-size:1.3rem;letter-spacing:.02em;line-height:1.15;min-width:0;overflow-wrap:anywhere}
 .diceresult .x{margin-left:auto;flex:none;display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;cursor:pointer;
-  font:inherit;font-size:1.3rem;line-height:1;color:var(--bg);background:color-mix(in srgb,var(--bg) 14%,transparent);transition:background-color .15s}
-.diceresult .x:hover{background:color-mix(in srgb,var(--bg) 26%,transparent)}
+  font:inherit;font-size:1.3rem;line-height:1;color:var(--bg);background:color-mix(in srgb,var(--bg) 14%,transparent);
+  transition:background-color .15s,transform .25s cubic-bezier(.2,.8,.2,1)}
+/* × turns a quarter on hover and on press, like the app's roll card (src/app.css .roll .x) */
+.diceresult .x:hover{background:color-mix(in srgb,var(--bg) 26%,transparent);transform:rotate(90deg)}
+.diceresult .x:active{transform:rotate(90deg) scale(.92)}
 .diceresult .x:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .diceresult .nums{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
 .diceresult .n{font-family:var(--f-num);font-size:1.9rem;line-height:1;font-weight:700}
@@ -426,11 +460,30 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
   background:color-mix(in srgb,var(--bg) 16%,transparent)}
 .diceresult .rnote{margin:4px 0 0;font-size:.92rem;line-height:1.35;opacity:.85}
 .diceresult .rbtns{display:flex;justify-content:flex-end;margin-top:4px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--bg) 22%,transparent)}
-.diceresult .btn{background:var(--sea);color:var(--sea-ink,#fff);border-color:var(--sea)}   /* Roll again: the sea-blue action colour, not a black block on the parchment */
-@media (max-width:640px){ .diceresult{left:0;right:0;width:auto;border-radius:14px 14px 0 0} }
+.diceresult .btn{display:inline-flex;align-items:center;gap:6px;color:#2a1a04;border:1px solid #b9862a;
+  background:linear-gradient(100deg,#dcaa45 0%,#efc96f 45%,#e4b350 60%,#d9a643 100%);
+  box-shadow:inset 0 1px 0 rgba(255,244,205,.7),inset 0 -1px 0 rgba(140,95,20,.3),0 3px 10px rgba(0,0,0,.25);transition:filter .15s,transform .15s,box-shadow .15s}   /* Roll again: brass gold like the page's Get started, at home on the parchment */
+.diceresult .btn:hover{filter:brightness(1.1);transform:translateY(-1px);border-color:#c9963a;
+  box-shadow:inset 0 1px 0 rgba(255,244,205,.8),inset 0 -1px 0 rgba(140,95,20,.3),0 6px 18px rgba(226,176,74,.45)}
+.diceresult .btn:active{transform:translateY(1px) scale(.98);filter:brightness(.97)}
+/* phones: across the width, with bigger type (it is read at arm's length, often mid-game) */
+@media (max-width:640px){
+  .diceresult{left:0;right:0;width:auto;border-radius:14px 14px 0 0;gap:8px;padding-left:18px;padding-right:18px}
+  .diceresult .rdie{width:40px;height:40px}
+  .diceresult .title{font-size:1.6rem}
+  .diceresult .x{width:42px;height:42px;font-size:1.55rem}
+  .diceresult .n{font-size:2.5rem}
+  .diceresult .n small{font-size:.85rem}
+  .diceresult .flag{font-size:1.02rem}
+  .diceresult .rdice{font-size:1.1rem;gap:8px 20px}
+  .diceresult .die{font-size:1.22rem}
+  .diceresult .rnote{font-size:1.05rem}
+  .diceresult .btn{font-size:1.05rem;min-height:44px;padding:8px 18px}
+}
 @media (min-width:1000px){
   .tray{position:relative}
   .setname{max-width:calc(100% - 430px)}
+  .mat{position:absolute;right:0;bottom:0;width:400px;max-width:55%;box-sizing:border-box;margin:0}
   .tray > .diceresult{position:absolute;right:0;bottom:0;z-index:2;width:400px;max-width:55%;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
     padding-bottom:12px;border-bottom-width:2px;border-radius:6px;box-shadow:0 14px 40px -10px rgba(0,0,0,.5)}
   .tray > .diceresult > *{grid-column:1 / -1}
@@ -452,14 +505,17 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 
 /* ── The party: five characters in a row under the hero ────────────────────────────────────────────────── */
 /* Each fades out at the bottom into the page; hover or focus lifts one and shows its class in the app's
-   tooltip style. Phones show the middle three. */
+   tooltip style, on the pirate parchment of the roll card (.diceresult: fine grain in light mode, aged parchment in
+   dark, under "Dice-set names on hover"). Phones show the middle three. */
 .party{display:flex;justify-content:center;align-items:flex-end;height:320px;margin:4px auto -10px;position:relative;overflow-x:clip}
 .pc{position:relative;margin:0 -30px;flex:none;outline:none;transition:transform .25s ease,filter .25s ease;pointer-events:none}
 .pc img{display:block;height:100%;width:auto;-webkit-mask-image:linear-gradient(#000 70%,transparent 100%);mask-image:linear-gradient(#000 70%,transparent 100%);user-select:none}
 .pc-barbarian{height:320px;z-index:3} .pc-pirate,.pc-bard{height:290px;z-index:2} .pc-wizard,.pc-ranger{z-index:1}
 .pc-ranger{height:275px}
 .pc figcaption{position:absolute;left:50%;bottom:6%;transform:translate(-50%,6px);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 13px 9px;
-  font-size:.92rem;line-height:1.35;white-space:nowrap;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .14s,transform .14s;z-index:6}
+  font-size:.92rem;line-height:1.35;white-space:nowrap;text-align:left;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .14s,transform .14s;z-index:6;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);
+  background-size:180px 180px,420px 420px,100% 100%,100% 100%}
 .pc figcaption::after{content:"";position:absolute;left:50%;top:-5px;width:12px;height:12px;background:var(--ink);transform:translateX(-50%) rotate(45deg);border-radius:2px}
 .pc figcaption .bk{display:block;font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;opacity:.65}
 .pc figcaption .bt{display:block;font-family:var(--f-display);font-weight:700;font-size:1.05rem;margin:1px 0 2px}
