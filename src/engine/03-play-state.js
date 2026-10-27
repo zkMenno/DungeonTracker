@@ -4,8 +4,8 @@
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, S, save, DIRTY, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
-//   stampChanges, pushPlay, ui + saveUi (this device's view prefs), ARROW_N, HEAL_POTION, healPotion, COINS,
-//   freshState, normalizeState.
+//   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
+//   character), ARROW_N, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
 // Uses: DATA, D, RES, ADDED, keepAdded, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
@@ -137,6 +137,10 @@ const save = () => {
 // merges the other's when it arrives and sends the result again (§17), so no change is lost. One write at a time: a
 // save during a write sends again right after. The dirty mark is cleared only if no newer change came in meanwhile;
 // offline the write fails, the mark stays, and going back online tries again.
+// A stored copy from a newer sync (stamps are ISO times, so they compare as text) means another device synced D&D
+// Beyond since this page loaded: writing now would put this page's older tracker over it. So nothing is written; a
+// short note says why and the page reloads to get the new character (at most every 30 s, so a page that can't get a
+// newer version, such as an older claude.ai sheet, doesn't keep reloading).
 let pushing = null, pushAgain = false;
 function pushPlay(){
   clearTimeout(remoteTimer); remoteTimer = null;
@@ -145,6 +149,7 @@ function pushPlay(){
   const doc = DB.doc(PLAY_DOC), at = ls.get(DIRTY);
   pushing = (async () => {
     let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
+    if (now && newerSync(now.stamp)) return syncedElsewhere();
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
     await doc.set(JSON.parse(JSON.stringify(S)));
     if (ls.get(DIRTY) === at) ls.set(DIRTY, 0);
@@ -153,10 +158,31 @@ function pushPlay(){
 }
 // back online with unsaved changes: push them
 addEventListener('online', () => { if (ls.get(DIRTY)) save(); });
+// stamp s (a stored tracker's sync time) is from a later sync than this page's DATA
+const newerSync = s => typeof s === 'string' && typeof DATA.syncedAt === 'string' && s > DATA.syncedAt;
+// Another device synced since this page loaded (see pushPlay): say so briefly, then reload, at most every 30 s.
+function syncedElsewhere(){
+  let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
+  if (Date.now() - last < 30000) return;
+  try { sessionStorage.setItem('synced-reload', Date.now()); } catch(_){}
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = 'Synced on another device. Reloading…';
+  document.body.appendChild(t);
+  setTimeout(() => location.reload(), 1200);
+}
 
 // UI prefs (this device only): tab, roll mode, dice set, rolling style (rolling: 'auto' / 'throw', §6b), card/section
-// order, favourites, filters, last bardic die
-let ui = ls.get(PACK.id+'-ui') || { tab: PACK.tabs[0][0], mode: 'adv' };
+// order, favourites, filters, last bardic die. Kept per character (UI_KEY): in the web app every character on the
+// pack "bare" shares PACK.id, so one key for all of them mixed their tabs, favourites and orders (and a tab another
+// character doesn't have left the sheet blank). The first time a character opens, it takes the old shared key's
+// settings: in the web app only the ones that belong to the device (UI_DEVICE: rolling style, roll mode, dice), on a
+// claude.ai sheet all of them, since there each sheet has its own storage and the old key was this character's.
+const UI_KEY = PACK.id+'-ui-'+DATA.id;
+const UI_DEVICE = ['rolling', 'mode', 'bardDie', 'dice', 'diceAuto', 'dicePrompted', 'diceBySkin', 'diceOrder', 'diceGroupOrder'];
+let ui = ls.get(UI_KEY) || (() => {
+  const old = ls.get(PACK.id+'-ui'), o = { tab: PACK.tabs[0][0], mode: 'adv' };
+  if (old && typeof old === 'object') Object.keys(old).forEach(k => { if (!window.SHEET || UI_DEVICE.includes(k)) o[k] = old[k]; });
+  return o;
+})();
 // persist UI prefs on this device
-const saveUi = () => ls.set(PACK.id+'-ui', ui);
+const saveUi = () => ls.set(UI_KEY, ui);
 

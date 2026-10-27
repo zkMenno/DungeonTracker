@@ -113,7 +113,7 @@ function spellsPanel(){
     const tags = (x.conc ? ic('Concentration', '🧠') : '') + (x.ritual ? ic('Ritual', '📖') : '')
       + (/bonus action/.test(x.castTime||'') ? ic('Bonus action', '⚡') : /reaction/.test(x.castTime||'') ? ic('Reaction', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
-    return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+spellFlags(x)+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'Remove from':'Add to')+' favourites">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
+    return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'Remove from':'Add to')+' favourites">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
       + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ' · '+esc([x.from].concat(x.alsoFrom||[]).join(' / ')) : '')+'</div>'
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
       + (free ? '<div class="spfree"><span class="small">Free cast</span>'+pipsHtml(free.max, S[free.key], free.key)+'</div>' : '')
@@ -195,10 +195,11 @@ function spellSearchText(x){
   return [x.name, x.school, x.from, (x.dmg||[]).map(g => g.type).join(' '), x.heal ? 'healing heal' : '', x.conc ? 'concentration' : '', x.ritual ? 'ritual' : '', x.castTime, x.text].join(' ').toLowerCase();
 }
 // the filter keys a spell matches, space-separated (atk save dmg heal conc rit bonus react free, and el-<type>
-// for each element); stored on its row as data-f
+// for each element); stored on its row as data-f. The damage type comes from stored character data, so only a-z and
+// "-" are kept from it (and the row escapes the whole value too): a crafted type can't break out of the attribute.
 const spellFlags = x => [x.attack && 'atk', x.save && 'save', ((x.dmg||[]).length) && 'dmg', x.heal && 'heal', x.conc && 'conc', x.ritual && 'rit',
   /bonus action/.test(x.castTime||'') && 'bonus', /reaction/.test(x.castTime||'') && 'react', (!x.level || !x.slot) && 'free',
-  ...(x.dmg||[]).map(g => 'el-'+g.type), x.heal && 'el-heal'].filter(Boolean).join(' ');
+  ...(x.dmg||[]).map(g => String(g.type||'').replace(/[^a-z-]/g, '')).filter(Boolean).map(t => 'el-'+t), x.heal && 'el-heal'].filter(Boolean).join(' ');
 // search words that stand for an element or effect: "flame" finds fire spells, "ice" finds cold ones…
 const SPELL_WORDS = {
   fire:['fire','flame','flames','burn','burning','heat','fiery','blaze','inferno','scorch'], cold:['cold','ice','icy','frost','freeze','freezing','snow','chill','winter'],

@@ -411,8 +411,21 @@ function dice3d(dice, done){
   const t0 = performance.now(), end = Math.max(...objs.map(o => o.dur + o.delay)) + 1400;   // landed dice stay on screen a while before the sheet
   const minD = size * 1.9, maxX = W/2*px - size, maxY = Hh/2*px - size, kickQ = new T.Quaternion();
   const spinQ = new T.Quaternion();
+  // Each frame runs inside a guard, like the thrown dice (§6b): on any error the dice come off the screen and the
+  // roll finishes (done: the card shows and fxBusy clears), so a broken frame never leaves dice stuck over the sheet
+  // and every later animation skipped. over: the throw has ended (cleaned up, done called).
+  let over = false;
+  const frame = now => {
+    if (over) return;
+    try { step(now); } catch (e) {
+      if (!over) { over = true;
+        try { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); } catch(_){}
+        wrap.remove(); done(); }
+      setTimeout(() => { throw e; });   // still reported in the console, without breaking whoever started the roll
+    }
+  };
   // one animation frame: place, spin and knock every die, then render; at the end fade out and clean up
-  (function frame(now){
+  const step = now => {
     const el = now - t0;
     objs.forEach(o => {
       const t = Math.max(0, Math.min(1, (el - o.delay) / o.dur)); o.t = t;
@@ -451,6 +464,7 @@ function dice3d(dice, done){
     objs.forEach(o => { o.px = o.die.position.x; o.py = o.die.position.y; });
     D3.r.render(D3.scene, D3.cam);
     if (el < end) return requestAnimationFrame(frame);
+    over = true;
     wrap.classList.add('out');
     setTimeout(() => { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); wrap.remove(); }, 160);
     done();
@@ -458,7 +472,8 @@ function dice3d(dice, done){
     // closeRoll); a throw without an open roll sheet asks straight away
     if (typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
       if (dk && !dk.hidden && dk.querySelector('.roll')) dicePromptAfterRoll = true; else dicePromptMaybe(); }
-  })(t0);
+  };
+  frame(t0);
 }
 // ── Roll-card helpers ──────────────────────────────────────────────────────────────────────────────────────
 // a d20 roll as 3D dice (the dropped die of advantage/disadvantage shown dimmed)
