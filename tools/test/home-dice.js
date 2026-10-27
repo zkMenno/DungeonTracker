@@ -1,6 +1,7 @@
 // The front page's dice tray (web/home-anim.js "Dice tray"): tapping a set makes its three dice wait on screen to be
 // thrown, as in the app (src/engine/06b-throw-dice.js, bundled into web/home-dice.js); a drag throws them, they land on
-// the values rolled, and the result card shows those values and their total. Also: "Roll for me", Enter, Roll again,
+// the values rolled, and the result card shows those values and their total. Also: the hint (what to do, the dice as
+// the sheet writes them, the quick way), "Roll for me" (it throws the waiting dice, no automatic overlay), Enter, Roll again,
 // closing the card (×, Escape, a tap outside), reduced motion (no waiting, the card at once) and no WebGL (the card
 // still shows the numbers). Screenshots of the waiting dice and the card at 390 and 1200 px, light and dark.
 // Needs no PocketBase: it serves dist/web itself (the page's own account calls just fail, which the front page allows).
@@ -67,6 +68,17 @@ const diePos = p => p.evaluate(() => {
 const waitsForThrow = async (p, ms = 5000) => { try { await p.waitForSelector('.throwfx:not(.thrown)', { timeout: ms }); return true; } catch (_) { return false; } };
 // Waits up to ms for the result card, then for its slide-in to end; true if it showed
 const cardShows = async (p, ms = 15000) => { try { await p.waitForSelector('.diceresult', { timeout: ms }); await p.waitForTimeout(350); return true; } catch (_) { return false; } };
+// The hint as shown: the top line's words, the dice ("d20" …, with their icon), the line below and how many lines it
+// takes, and whether it is all on screen
+const readHint = p => p.evaluate(() => { const h = document.querySelector('.throwhint'), sm = h.querySelector('.throwtxt small'), lh = parseFloat(getComputedStyle(sm).lineHeight) || 16;
+  return { top: h.querySelector('.throwtop b').textContent, dice: [...h.querySelectorAll('.throwwhat .dice')].map(e => e.textContent), plus: h.querySelectorAll('.throwwhat .tplus').length,
+    icon: getComputedStyle(h.querySelector('.throwwhat .dice'), '::before').content !== 'none', small: sm.textContent, smallLines: Math.round(sm.getBoundingClientRect().height / lh),
+    skip: !!h.querySelector('.throwskip'), inView: (r => r.left >= 0 && r.right <= innerWidth)(h.getBoundingClientRect()), thrown: window.__thrown }; });
+// The dice a throw shows in the hint, biggest first, as the sheet writes them: [{s:20},{s:6},{s:6}] → ["d20", "2d6"]
+const hintDice = thrown => { const c = {}; (thrown || []).forEach(d => { c[d.s] = (c[d.s] || 0) + 1; }); return Object.keys(c).sort((a, b) => b - a).map(s => (c[s] > 1 ? c[s] : '') + 'd' + s); };
+// True if the automatic dice (dice3d's own overlay: .fxdice without .throwfx) show up at any point in the next ms
+const everAuto = (p, ms) => p.evaluate(ms => new Promise(res => { const t0 = Date.now();
+  (function poll(){ if (document.querySelector('.fxdice:not(.throwfx)')) return res(true); if (Date.now() - t0 > ms) return res(false); setTimeout(poll, 30); })(); }), ms);
 // Drags from the first die upwards and lets go quickly: a flick
 async function flick(p, dx = 40, dy = -260){
   const at = await diePos(p);
@@ -96,8 +108,10 @@ withBrowser(async browser => {
     check('tap a set: its three dice wait to be thrown', await waitsForThrow(p) && (await p.evaluate(() => window.HomeDice.d3.scene.children.filter(c => c.isMesh).length)) === 3);
     await p.waitForTimeout(1500);
     check('still waiting a while later, no card yet', await p.evaluate(() => !!document.querySelector('.throwfx:not(.thrown)') && !document.querySelector('.diceresult') && window.__how === 'throw'));
-    check('the hint says what to do and offers Roll for me', /Drag and let go|Flick the dice/.test(await p.evaluate(() => document.querySelector('.throwhint').innerText))
-      && await p.evaluate(() => !!document.querySelector('.throwhint .throwskip')));
+    const h1 = await readHint(p);
+    check('the hint: "Drag and let go to roll" and the dice with their icon, the quick way on one line, Roll for me', h1.top === 'Drag and let go to roll'
+      && JSON.stringify(h1.dice) === JSON.stringify(hintDice(h1.thrown)) && h1.plus === h1.dice.length - 1 && h1.icon
+      && h1.small === 'Click or press Enter for an automatic throw' && h1.smallLines <= 2 && h1.skip && h1.inView, h1);
     await shot(p, 'home-dice-waiting-390-dark');
     await flick(p);
     check('a drag throws the dice', await p.evaluate(() => !!document.querySelector('.throwfx.thrown')));
@@ -112,10 +126,13 @@ withBrowser(async browser => {
     check('Escape closes the card', await p.evaluate(() => !document.querySelector('.diceresult')));
 
     // ── Roll for me, then Roll again with Enter, then × and a tap outside ─────────────────────────────────
+    await recordFaces(p);
     await p.click('.sw[aria-checked="true"]');
     if (await waitsForThrow(p)) await p.click('.throwskip');
-    check('Roll for me: the dice roll by themselves', await p.evaluate(() => !document.querySelector('.throwfx') && !!document.querySelector('.fxdice')));
+    check('Roll for me: the waiting dice are thrown, no automatic overlay', await p.evaluate(() => !!document.querySelector('.throwfx.thrown')) && !(await everAuto(p, 1500)));
     check('Roll for me: the card shows the values', await cardShows(p) && cardMatches(await readCard(p)), await readCard(p));
+    const f2 = await p.evaluate(() => window.__faces), r2 = await readCard(p);
+    check('Roll for me: the dice landed on the values the card shows', JSON.stringify(f2) === JSON.stringify(r2 && r2.thrown), { faces: f2, thrown: r2 && r2.thrown });
     await p.click('.diceresult .again');
     check('Roll again: three new dice wait', await waitsForThrow(p) && await p.evaluate(() => !document.querySelector('.diceresult')));
     await p.keyboard.press('Enter');
