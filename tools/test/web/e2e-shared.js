@@ -1,5 +1,6 @@
 // A sheet shared with the party opens read-only for the others: live numbers, a banner, nothing changes, nothing
-// is stored on the viewer's device, and the owner's server copy stays the owner's.
+// is stored on the viewer's device, and the owner's server copy stays the owner's. A public sheet opened by its link
+// works the same for a signed-in player outside the party (sheet, live tracker, story notes).
 // Run: node tools/test/web/e2e-shared.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses fresh email addresses each run.
@@ -51,5 +52,22 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const rec = await api('/api/collections/play/records?filter='+encodeURIComponent('character="'+h.cid+'"'), {headers:{Authorization: htok}});
   ok('server copy still the owner\'s (12)', rec.items && rec.items[0] && rec.items[0].state.hp === 12);
   await a.screenshot({path: watch.shot('shared-view.png')});
-  { const bad = [a.errs, h.errs].flat(); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); } await b.close();
+
+  // ── A public sheet opened by its link, by someone outside the party ──
+  // Public sheets are link-only: the server lets a stranger read the character only when the request names the link
+  // (query h + d, findSheet in web/sheet-boot.js), and its tracker and notes only with the character's id (query c).
+  // A signed-in player with no shared campaign (Kestra, in no campaign, not verified) opens Corwin's link and sees the
+  // sheet, the live tracker and the owner's story notes.
+  const z = await player('stranger'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000003');   // Kestra
+  await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'public'})});
+  await h.evaluate(() => DB.collection('notes').doc().set({ text: 'Link-only story note', kind: 'story', done: false, at: Date.now() }));
+  await z.goto(B+h.path); await z.waitForSelector('#vitals'); await z.waitForTimeout(1500);
+  ok('public link: a stranger opens the sheet read-only', await z.evaluate(n => VIEW && DATA.name === n, await h.evaluate(() => DATA.name)));
+  ok('public link: the stranger sees the owner\'s tracker (12)', await z.evaluate(() => S.hp) === 12, await z.evaluate(() => S.hp));
+  await z.evaluate(() => showTab('notes')); await z.waitForTimeout(800);
+  ok('public link: the stranger sees the owner\'s story notes', await z.evaluate(() => NOTES.some(n => n.text === 'Link-only story note')), await z.evaluate(() => NOTES.map(n => n.text)));
+  await h.evaluate(() => { S.hp = 21; save(); }); await h.waitForTimeout(2500);
+  ok('public link: the owner\'s change shows up live (21)', await z.evaluate(() => S.hp) === 21, await z.evaluate(() => S.hp));
+  await z.screenshot({path: watch.shot('public-link-view.png')});
+  { const bad = [a.errs, h.errs, z.errs].flat(); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); } await b.close();
 })();

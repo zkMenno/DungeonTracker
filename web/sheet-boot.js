@@ -98,10 +98,13 @@ window.withV = withV;
 // ── Helpers ────────────────────────────────────────────────────────────────────────────────────────────────
 // The character record for this address. /<D&D Beyond id> is "my copy": when there isn't one yet, it's added
 // (the server checks the character is public, like ➕ Add on the home page). No route match throws {status: 404}.
+// Why the query {h, d}: public sheets are link-only. The server lists someone else's public character only when the
+// request names the exact link (handle + D&D Beyond id), so nobody can list every public sheet. Sent always (also for
+// your own and party sheets): the rule ignores it there.
 async function findSheet(pb, me, route) {
   if (!route) throw { status: 404 };
   const [, handle, ddb] = route, col = pb.collection('characters');
-  if (handle) return col.getFirstListItem(pb.filter('handle = {:h} && ddb_id = {:d}', { h: handle, d: +ddb }));
+  if (handle) return col.getFirstListItem(pb.filter('handle = {:h} && ddb_id = {:d}', { h: handle, d: +ddb }), { query: { h: handle, d: +ddb } });
   try { return await col.getFirstListItem(pb.filter('owner = {:o} && ddb_id = {:d}', { o: me, d: +ddb })); }
   catch (e) { if (e && e.status === 404) return col.create({ ddb_id: +ddb, owner: me, visibility: 'private', data: {} }); throw e; }
 }
@@ -127,11 +130,17 @@ function loadScript(src) {
 //   collection('partynotes') .doc() .onSnapshot(cb)          → collection "notes", scope "party", this campaign
 //   doc('notes/<id>') / doc('partynotes/<id>') .update(patch) .delete()
 // Snapshots are re-sent on PocketBase realtime events. Built once per page (SHEET_DB).
+// Every read and subscription of this character's play / notes carries query {c: <character record id>}: the server
+// lets a non-owner read the tracker and notes of a link-only public sheet only when the request names the character
+// (see findSheet). Harmless for owners and party members, so it is always sent.
 let SHEET_DB = null;
 // Build (or return) the db stand-in for character ch. me = the signed-in user id, mine = it's their own sheet.
 function sheetDb(pb, ch, me, mine) {
   if (SHEET_DB) return SHEET_DB;
   const byChar = pb.filter('character = {:c}', { c: ch.id });
+  // the query every play / notes read sends (above); a new object each time, because the SDK adds the call's own
+  // options (filter, sort…) into the query object it is given, so a shared one would carry them to the next call
+  const Q = () => ({ c: ch.id });
   // a new record id: 15 random characters from a–z0–9, PocketBase's id format (so offline notes keep their id)
   const id15 = () => { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; return Array.from(crypto.getRandomValues(new Uint8Array(15)), x => a[x % 36]).join(''); };
   // only the note fields a player writes; the server sets the rest
@@ -143,37 +152,51 @@ function sheetDb(pb, ch, me, mine) {
   // while one of ours is on its way (the engine merges them field by field, see save() and takeRemote()).
   let playId = null;
   const sent = [];
+  // Realtime on the one play record (topic play/<id>), not play/*: with a wildcard the server checks every page
+  // subscribed to play/* against every save anyone makes, which grows with players × saves. The record id is known
+  // once the first read finds it, or once the owner's first save creates it (the engine saves at once when there is
+  // none, see bootStore in §17). Until then there is nothing to watch: a shared sheet whose owner never saved a
+  // tracker shows D&D Beyond's numbers and picks up the first tracker on the next open.
+  let onRemote = null, watching = null, unwatch = null;
+  const watch = id => {
+    if (!id || !onRemote || watching === id) return;
+    if (unwatch) { unwatch(); unwatch = null; }
+    watching = id;
+    pb.collection('play').subscribe(id, ev => { if (onRemote) onRemote(ev); }, { query: Q() })
+      .then(u => { if (watching === id) unwatch = u; else u(); })
+      .catch(() => { if (watching === id) watching = null; });   // tried again the next time the id is seen
+  };
   const play = {
     // save the tracker (creates the record the first time); does nothing on someone else's sheet
     async set(state) {
       if (!mine) return;                                    // shared sheets are read-only
       sent.push(JSON.stringify(state)); if (sent.length > 5) sent.shift();
-      if (!playId) { try { playId = (await pb.collection('play').getFirstListItem(byChar, { requestKey: null })).id; } catch (_) {} }
+      if (!playId) { try { playId = (await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() })).id; } catch (_) {} }
       if (playId) await pb.collection('play').update(playId, { state }, { requestKey: null });
       else playId = (await pb.collection('play').create({ character: ch.id, state }, { requestKey: null })).id;
+      watch(playId);
     },
     // the stored tracker right now, as a snapshot (exists: false when there is none). The engine reads it just before
     // each save, to merge in what other devices saved since. A network error is thrown.
     async get() {
       let r = null;
-      try { r = playId ? await pb.collection('play').getOne(playId, { requestKey: null }) : await pb.collection('play').getFirstListItem(byChar, { requestKey: null }); }
+      try { r = playId ? await pb.collection('play').getOne(playId, { requestKey: null, query: Q() }) : await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() }); }
       catch (e) { if (!e || e.status !== 404) throw e; }
-      if (r) playId = r.id;
+      if (r) { playId = r.id; watch(playId); }
       return { exists: !!r, data: () => (r ? r.state : null), metadata: { hasPendingWrites: false } };
     },
     // send the stored tracker now (exists: false when there is none) and again whenever another device saves one;
     // returns an unsubscribe function
     onSnapshot(cb, err) {
       const emit = r => cb({ exists: !!r, data: () => (r ? r.state : null), metadata: { hasPendingWrites: false } });
-      pb.collection('play').getFirstListItem(byChar).then(r => { playId = r.id; emit(r); })
-        .catch(e => (e && e.status === 404 ? emit(null) : err && err(e)));
-      let unsub = null;
-      pb.collection('play').subscribe('*', ev => {
-        if (ev.record.character !== ch.id || ev.action === 'delete') return;
+      onRemote = ev => {
+        if (ev.action === 'delete' || !ev.record || ev.record.character !== ch.id) return;
         if (sent.includes(JSON.stringify(ev.record.state))) return;   // our own echo
-        playId = ev.record.id; emit(ev.record);
-      }, { filter: byChar }).then(u => (unsub = u)).catch(() => {});
-      return () => unsub && unsub();
+        emit(ev.record);
+      };
+      pb.collection('play').getFirstListItem(byChar, { query: Q() }).then(r => { playId = r.id; watch(playId); emit(r); })
+        .catch(e => (e && e.status === 404 ? emit(null) : err && err(e)));
+      return () => { onRemote = null; watching = null; if (unwatch) { unwatch(); unwatch = null; } };
     },
   };
 
@@ -198,6 +221,35 @@ function sheetDb(pb, ch, me, mine) {
       q = q.slice(1); try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (_) {} } }
     finally { flushing = false; } };
   window.addEventListener('online', () => flush()); flush();
+
+  // A live note list (oldest first) for one filter, as an onSnapshot(cb, err) function: loaded once, then kept up to
+  // date from realtime events. A list has no single record to watch, so this stays on notes/* with the filter (the
+  // server only sends matching records). Each event is applied to the list in place (no reload of the whole list),
+  // and a burst of them (another device flushing its offline queue, a busy party log) reaches the engine as one
+  // snapshot at most every 300 ms. belongs(record): the record is in this list; shape(record): what the engine sees.
+  const liveNotes = (filter, belongs, shape) => (cb, err) => {
+    let rows = null, loading = false, again = false, timer = null, unsub = null, gone = false;
+    const send = () => { timer = null; if (!gone && rows) cb({ docs: [...rows.values()].map(r => ({ id: r.id, data: () => shape(r) })) }); };
+    const soon = () => { if (!timer) timer = setTimeout(send, 300); };
+    // the full list; an event that arrives while it loads may be older or newer than what comes back, so load again after
+    const load = () => { loading = true;
+      pb.collection('notes').getFullList({ filter, sort: 'at', requestKey: null, query: Q() })
+        .then(list => { rows = new Map(list.map(r => [r.id, r])); send(); })
+        .catch(e => err && err(e))
+        .finally(() => { loading = false; if (again && !gone) { again = false; load(); } }); };
+    load();
+    pb.collection('notes').subscribe('*', ev => {
+      if (gone || !ev.record) return;
+      if (loading || !rows) { again = true; return; }
+      const r = ev.record;
+      if (ev.action === 'delete' || !belongs(r)) rows.delete(r.id);
+      else if (rows.has(r.id)) rows.set(r.id, r);
+      else rows = new Map([...rows.values(), r].sort((a, b) => (+a.at || 0) - (+b.at || 0)).map(x => [x.id, x]));   // a new note: in time order
+      soon();
+    }, { filter, query: Q() }).then(u => { if (gone) u(); else unsub = u; }).catch(() => {});
+    return () => { gone = true; clearTimeout(timer); if (unsub) unsub(); };
+  };
+
   // the character's own notes (Notes → My notes)
   const notesFilter = pb.filter('character = {:c} && scope = "own"', { c: ch.id });
   const notes = {
@@ -207,15 +259,8 @@ function sheetDb(pb, ch, me, mine) {
       return { id, set: n => tryOrQueue({ op: 'create', data: Object.assign({ id, character: ch.id, author: me, scope: 'own' }, noteFields(n)) }) };
     },
     // send the whole list (oldest first) now and again on every change; returns an unsubscribe function
-    onSnapshot(cb, err) {
-      const load = () => pb.collection('notes').getFullList({ filter: notesFilter, sort: 'at', requestKey: null })
-        .then(list => cb({ docs: list.map(r => ({ id: r.id, data: () => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session }) })) }))
-        .catch(e => err && err(e));
-      load();
-      let unsub = null;
-      pb.collection('notes').subscribe('*', ev => { if (ev.record.character === ch.id) load(); }, { filter: notesFilter }).then(u => (unsub = u)).catch(() => {});
-      return () => unsub && unsub();
-    },
+    onSnapshot: liveNotes(notesFilter, r => r.character === ch.id && r.scope === 'own',
+      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session })),
   };
 
   // Party log: every verified party member's notes for this character's campaign (the server decides who may read
@@ -226,15 +271,8 @@ function sheetDb(pb, ch, me, mine) {
       const id = id15();
       return { id, set: n => tryOrQueue({ op: 'create', data: Object.assign({ id, character: ch.id, author: me, scope: 'party', campaign: ch.campaign }, noteFields(n)) }) };
     },
-    onSnapshot(cb, err) {
-      const load = () => pb.collection('notes').getFullList({ filter: partyFilter, sort: 'at', requestKey: null })
-        .then(list => cb({ docs: list.map(r => ({ id: r.id, data: () => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, by: r.by, mine: r.author === me }) })) }))
-        .catch(e => err && err(e));
-      load();
-      let unsub = null;
-      pb.collection('notes').subscribe('*', ev => { if (ev.record.scope === 'party' && ev.record.campaign === ch.campaign) load(); }, { filter: partyFilter }).then(u => (unsub = u)).catch(() => {});
-      return () => unsub && unsub();
-    },
+    onSnapshot: liveNotes(partyFilter, r => r.scope === 'party' && r.campaign === ch.campaign,
+      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, by: r.by, mine: r.author === me })),
   };
 
   // the db object itself: paths and names the engine uses, anything else throws

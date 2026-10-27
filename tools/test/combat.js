@@ -124,4 +124,49 @@ withBrowser(async browser => {
     check(at+'Damage-type tooltip opens on top of the roll sheet', await p.evaluate(() => { const b = document.querySelector('#bubble'); if (!b) return false; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2); return !!(e && e.closest('#bubble')); }));
     check(at+'Kestra Galeborn: no page errors', !p.errs.length, p.errs); await p.close2();
   }
+
+  // ── Small fixes (27 Oct 2026): view settings per character, unknown tab, roll dock timer, picker Escape, spell
+  // flags, a failing 3D dice frame, a tracker from a newer sync ────────────────────────────────────────────────
+  {
+    const at = 'fixes @390: ';
+    let p = await openSheet(browser, 'trial-mage', 390);
+    // the old shared key ("<pack>-ui") is copied into this character's own key on first use; a tab the sheet doesn't
+    // have falls back to the first one instead of leaving the sheet blank
+    await p.evaluate(() => { localStorage.removeItem(UI_KEY); localStorage.setItem(PACK.id + '-ui', JSON.stringify({ tab: 'no-such-tab', rolling: 'auto', favs: ['x'] })); });
+    await p.reload(); await p.waitForTimeout(900);
+    check(at+'view settings live under a per-character key', await p.evaluate(() => UI_KEY === PACK.id + '-ui-' + DATA.id && !!localStorage.getItem(UI_KEY)));
+    check(at+'old shared settings carried over (claude.ai sheet: all of them)', await p.evaluate(() => ui.rolling === 'auto' && JSON.stringify(ui.favs) === '["x"]'));
+    check(at+'an unknown saved tab opens the first tab', await p.evaluate(() => ui.tab === TABS[0][0] && !!document.querySelector('.panel.on')));
+    await p.evaluate(() => showTab('no-such-tab'));
+    check(at+'showTab with an unknown tab shows a panel', await p.evaluate(() => visTabs().includes(ui.tab) && !!document.querySelector('.panel.on')));
+    // a card that opens within closeRoll's 200 ms stays up
+    await p.evaluate(() => { showRoll('<p>one</p>'); closeRoll(); showRoll('<p>two</p>'); }); await p.waitForTimeout(450);
+    check(at+'a roll opened right after closing one stays on screen', await p.evaluate(() => !document.querySelector('#dock').hidden && /two/.test(document.querySelector('#dock').textContent)));
+    await p.evaluate(() => closeRoll()); await p.waitForTimeout(300);
+    // Escape while the item list is still loading: closes the picker, no error
+    await p.evaluate(() => { openItemPicker(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }); await p.waitForTimeout(300);
+    check(at+'Escape on a loading item picker closes it', await p.evaluate(() => !document.querySelector('.itemmodal')));
+    // a damage type from stored data can't break out of data-f
+    check(at+'spell flags keep only a-z and - from a damage type', await p.evaluate(() => spellFlags({ level: 1, slot: 1, dmg: [{ type: 'fire" onmouseover="x' }] }) === 'dmg el-fireonmouseoverx'));
+    check(at+'no page errors', !p.errs.length, p.errs);
+    // a 3D dice frame that throws: the dice go, the roll finishes, later animations still play
+    const d3 = await p.evaluate(async () => {
+      if (!d3Ready()) return 'no-webgl';
+      ui.rolling = 'auto'; const r = D3.r.render; D3.r.render = () => { D3.r.render = r; throw new Error('test: broken frame'); };
+      let ok = false; fx(null, () => { ok = true; }, [{ s: 20, v: 7 }]);
+      await new Promise(f => setTimeout(f, 300));
+      return ok && !fxBusy && !document.querySelector('.fxdice') ? 'ok' : 'stuck';
+    });
+    check(at+'a failing 3D dice frame clears the dice and finishes the roll ('+d3+')', d3 !== 'stuck');
+    check(at+'…and the error is still reported', d3 === 'no-webgl' || p.errs.some(e => /broken frame/.test(e)), p.errs);
+    // the stored tracker is from a newer sync: nothing written, a note, then a reload
+    const pushed = await p.evaluate(async () => {
+      let wrote = false;
+      DB = { doc: () => ({ get: async () => ({ exists: true, data: () => ({ stamp: '9999-01-01T00:00:00.000Z' }) }), set: async () => { wrote = true; } }) };
+      await pushPlay(); const t = document.querySelector('.toast');
+      return { wrote, toast: t && t.textContent };
+    });
+    check(at+'a newer synced copy is not overwritten', !pushed.wrote && pushed.toast === 'Synced on another device. Reloading…', pushed);
+    await p.close2();
+  }
 });

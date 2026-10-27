@@ -174,6 +174,9 @@ async function bootStore(){
     // a shared sheet whose owner synced since we opened it: reload to get the new character data (at most every 30 s)
     if (VIEW && r.stamp !== DATA.syncedAt) { let last = 0; try { last = +sessionStorage.getItem('view-reload') || 0; } catch(_){}
       if (Date.now() - last > 30000) { try { sessionStorage.setItem('view-reload', Date.now()); } catch(_){} return location.reload(); } }
+    // the stored copy is from an older sync than this page (another device still on the old data saved it, or it
+    // was never replaced after a sync): this page's fresh tracker takes its place
+    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) return save();
     if (r.stamp !== DATA.syncedAt) return;
     // merge it in; when this device has something the db's copy lacks (changes made offline, or a write that
     // crossed another device's), send the merged tracker back

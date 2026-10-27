@@ -83,7 +83,7 @@ withBrowser(async browser => {
     const b = [...document.querySelectorAll('[data-act="rollstyle"]')]; return b.length === 2 && b[0].dataset.m === 'throw' && b[1].getAttribute('aria-pressed') === 'true'; }));
   check('default: with no choice saved, the dice wait to be thrown', await p.evaluate(() => { const was = ui.rolling; delete ui.rolling; const on = throwOn(); ui.rolling = was; return on; }));
   await p.click('[data-act="rollstyle"][data-m="throw"]'); await p.waitForTimeout(200);
-  check('menu: picking Throw it yourself is saved on this device', await p.evaluate(() => ui.rolling === 'throw' && JSON.parse(localStorage.getItem(PACK.id + '-ui')).rolling === 'throw'
+  check('menu: picking Throw it yourself is saved on this device', await p.evaluate(() => ui.rolling === 'throw' && JSON.parse(localStorage.getItem(UI_KEY)).rolling === 'throw'
     && document.querySelector('[data-act="rollstyle"][data-m="throw"]').getAttribute('aria-pressed') === 'true'));
   await shot(p, 'throw-menu-390');
   await p.click('#menubox [data-act="menu"]'); await p.waitForTimeout(300);

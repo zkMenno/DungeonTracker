@@ -182,15 +182,23 @@ async function renderLogin(mode) {
       if (!email) return msg('Type your email first.', true);
       msg('Sending a code…');
       try { otpId = (await pb.collection('users').requestOTP(email)).otpId; otpEmail = email; otpAt = Date.now(); msg(''); renderLogin(mode); const c = document.querySelector('[name=code]'); if (c) c.focus(); }
-      catch (err) { msg('Couldn’t send the email right now. Use a password for the moment (below).', true); }
+      // 429: this email (or this connection) asked for too many codes lately. The server's message says what to do
+      // (it differs for accounts with and without a password), so it is shown as it is; the fixed text is the fallback.
+      // Anything else: the mail didn't go out.
+      catch (err) { const m = String((err && err.response && err.response.message) || '');
+        msg(err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : 'Too many codes asked for this email. Wait an hour or use your password.')
+          : 'Couldn’t send the email right now. Use a password for the moment (below).', true); }
       return;
     }
     if (go === 'otp') {
       const code = f.code.value.trim(); if (!/^\d{6}$/.test(code)) return msg('The code is 6 digits.', true);
       msg('Signing in…');
       try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(); }
+      // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
+      // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(/Too many/.test(m) ? 'Three wrong tries: that code has stopped working. Send a new one.' : 'That code didn’t work. Check it, or send a new one (3 tries per code).', true); }
+        msg(err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? 'Too many tries for this email. Wait a few minutes, or sign in with your password.'
+          : /Too many/.test(m) ? 'Three wrong tries: that code has stopped working. Send a new one.' : 'That code didn’t work. Check it, or send a new one (3 tries per code).', true); }
       return;
     }
     const perr = (t, bad) => { const p = $('#pwerr'); if (!p) return msg(t, bad); msg(''); p.textContent = t || ''; p.hidden = !t; };
