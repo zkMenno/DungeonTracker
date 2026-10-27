@@ -1,4 +1,5 @@
-// The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus one extra route for sheet links.
+// The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus one extra route for sheet links,
+// and database and JS-engine pool settings sized for a small container (see main).
 // Built by the Dockerfile (go build, CGO off), run as `pocketbase serve --hooksDir … --migrationsDir … --publicDir …`;
 // tools/devserver.sh runs the same flags locally. Relies on server/pb_hooks (routes, checks, email codes),
 // server/pb_migrations (collections, access rules, settings) and the built web app (dist/web) as the public dir.
@@ -13,6 +14,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -33,14 +35,23 @@ var sheetPath = regexp.MustCompile(`^/(?:[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]/)?\d{4
 // The catch-all GET route serves the public dir, except that sheet links get sheet.html. It is only added when
 // no hook has claimed "/{path...}" already.
 func main() {
-	app := pocketbase.New()
+	app := pocketbase.NewWithConfig(pocketbase.Config{
+		// The data database's connection pool. PocketBase's default allows 120 open connections, each with its own
+		// 32 MB page cache: far more memory than this 512 MB container has. 30 is plenty for one CPU (SQLite writes
+		// one at a time anyway); idle ones are closed down to 4. Scale review, 27 Oct 2026.
+		DataMaxOpenConns: 30,
+		DataMaxIdleConns: 4,
+		DBConnect:        dbConnect,
+	})
 	var hooksDir, migrationsDir, publicDir string
 	app.RootCmd.PersistentFlags().StringVar(&hooksDir, "hooksDir", "", "the directory with the JS app hooks")
 	app.RootCmd.PersistentFlags().StringVar(&migrationsDir, "migrationsDir", "", "the directory with the JS migrations")
 	app.RootCmd.PersistentFlags().StringVar(&publicDir, "publicDir", defaultPublicDir(), "the directory to serve static files")
 	app.RootCmd.ParseFlags(os.Args[1:])
 
-	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir})
+	// HooksPoolSize: JS engines kept ready for hooks and routes, like the official binary (its --hooksPool flag,
+	// default 15). Without it every request built a fresh JS engine and reloaded the hook helpers.
+	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: 15})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
@@ -59,6 +70,14 @@ func main() {
 	if err := app.Start(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// dbConnect opens a SQLite database the way PocketBase's DefaultDBConnect does (same pragmas, same order), except
+// for a smaller page cache: 8 MB per connection instead of 32 MB, so the pool above can't outgrow the container.
+// Copied from core/db_connect.go (v0.40.5): check it again when upgrading PocketBase.
+func dbConnect(dbPath string) (*dbx.DB, error) {
+	pragmas := "?_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=journal_size_limit(200000000)&_pragma=synchronous(NORMAL)&_pragma=foreign_keys(ON)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)&_defensive=1"
+	return dbx.Open("sqlite", dbPath+pragmas)
 }
 
 // defaultPublicDir is pb_public next to the binary, or ./pb_public under `go run` (the binary then sits in the

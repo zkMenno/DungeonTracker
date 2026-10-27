@@ -36,8 +36,9 @@ onBootstrap((e) => {
   } catch (err) { console.log("email templates: " + err); }
 });
 
-// GET /health: 200 while the server runs (the shared Caddy and Docker check it)
-routerAdd("GET", "/health", (e) => e.string(200, "ok"));
+// GET /health: 200 while the server runs and its database answers (the shared Caddy and Docker check it). A tiny
+// query, so a stuck or broken database shows up as unhealthy instead of a cheerful "ok".
+routerAdd("GET", "/health", (e) => { $app.db().newQuery("SELECT 1").execute(); return e.string(200, "ok"); });
 
 // ── Security headers ───────────────────────────────────────────────────────────────────────────────────────
 // Adds headers to every response. A strict Content-Security-Policy: scripts only from this server (no inline
@@ -60,7 +61,7 @@ routerUse((e) => {
 
 // ── D&D Beyond proxy ───────────────────────────────────────────────────────────────────────────────────────
 // GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only; rate limited in the settings migration.
-// ddbGet checks the id, keeps answers for 60 s and turns D&D Beyond's errors into readable messages.
+// ddbGet checks the id, limits and pauses fetches, and turns D&D Beyond's errors into readable messages.
 routerAdd("GET", "/api/ddb/{id}", (e) => {
   return e.json(200, require(`${__hooks}/ddb_utils.js`).ddbGet(e.request.pathValue("id")).json);
 }, $apis.requireAuth());
@@ -70,7 +71,12 @@ routerAdd("GET", "/api/ddb/{id}", (e) => {
 // New character: name and campaign from D&D Beyond, pack by id, handle = owner's username, private unless said
 // otherwise, and the stored sheet may not hold markup.
 onRecordCreateRequest((e) => {
-  const u = require(`${__hooks}/ddb_utils.js`), id = e.record.getInt("ddb_id"), f = u.ddbFacts(id);
+  const u = require(`${__hooks}/ddb_utils.js`), id = e.record.getInt("ddb_id");
+  // at most 50 characters per account: plenty for any player or DM, and it caps how much one account can store
+  // (each copy is up to 300 KB). Checked before the D&D Beyond fetch, so a full account costs nothing.
+  if (e.auth && $app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id })) >= 50)
+    throw new BadRequestError("You have 50 characters already. Remove one on the home page to add another.");
+  const f = u.ddbFacts(id);
   e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("pack", u.packFor(id));
   e.record.set("handle", u.ownerHandle(e.record));
   if (!e.record.getString("visibility")) e.record.set("visibility", "private");
@@ -91,6 +97,15 @@ onRecordUpdateRequest((e) => {
     const f = u.ddbFacts(id);
     e.record.set("name", f.name); e.record.set("campaign", f.campaign);
   }
+  e.next();
+}, "characters");
+
+// Lists of characters never carry other players' full sheets: with more than one record in the answer, the `data`
+// of every character the requester doesn't own is left out. Opening one shared sheet (one record, found by its link)
+// still gets it. Stops a script from pulling hundreds of 100 KB sheets per request (review, 27 Oct 2026).
+onRecordsListRequest((e) => {
+  const me = e.auth ? e.auth.id : "";
+  if (e.records.length > 1) for (const r of e.records) if (r.getString("owner") !== me) r.hide("data");
   e.next();
 }, "characters");
 
@@ -145,9 +160,17 @@ onRecordUpdateRequest((e) => {
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────
 // A code asked for an unknown email creates the account first (random password nobody knows; they can set one
 // later). Without the code nobody gets in, so this only adds an empty account. Rate limited per IP (settings).
+// Each address gets at most 5 codes an hour (on top of the per-IP limit): protects the daily email quota and the
+// inbox of whoever owns the address. Times kept in $app.store() as "otp-mail:<email>" → "t1,t2,…" (cleaned hourly).
 onRecordRequestOTPRequest((e) => {
+  const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
+  if (email) {
+    const key = "otp-mail:" + email, now = Date.now();
+    const times = String($app.store().get(key) || "").split(",").map(Number).filter(t => t && now - t < 3600000);
+    if (times.length >= 5) throw new TooManyRequestsError("Too many codes asked for this email. Wait an hour, or sign in with your password.");
+    times.push(now); $app.store().set(key, times.join(","));
+  }
   if (!e.record) {
-    const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
     if (email) {
       const r = new Record(e.collection);
       r.setEmail(email); r.setRandomPassword();
@@ -206,3 +229,29 @@ onRecordUpdate((e) => {
   if (before === after) return;
   for (const ch of $app.findRecordsByFilter("characters", "owner = {:o}", "", 0, 0, { o: e.record.id })) { ch.set("handle", after); $app.save(ch); }
 }, "users");
+
+// ── Hourly clean-up ────────────────────────────────────────────────────────────────────────────────────────
+// 1. Accounts that never got further than asking for a code: a code request for an unknown email creates an
+//    account (see above), so typos and strangers' addresses would pile up forever. Unverified (the code was never
+//    used), older than a day and without characters → deleted. Nothing of value is lost: nobody ever signed in.
+// 2. Short-lived counters in $app.store() (memory) that would otherwise only grow: code tries, per-email code
+//    times, the one-a-minute account code limit, remembered D&D Beyond facts. Each is dropped once it's older than what it guards.
+cronAdd("hourly-cleanup", "23 * * * *", () => {
+  const cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString().replace("T", " ");
+  let gone = 0;
+  try {
+    for (const u of $app.findRecordsByFilter("users", "verified = false && created < {:cut}", "created", 500, 0, { cut })) {
+      if ($app.countRecords("characters", $dbx.hashExp({ owner: u.id })) > 0) continue;
+      try { $app.delete(u); gone++; } catch (_) {}
+    }
+  } catch (err) { console.log("cleanup accounts: " + err); }
+  const st = $app.store(), now = Date.now();
+  for (const k of Object.keys(st.getAll() || {})) {
+    const v = String(st.get(k) || "");
+    if (k.indexOf("otp-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);          // a code lives 10 minutes
+    else if (k.indexOf("otp-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed
+    else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
+    else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes
+  }
+  if (gone) console.log("cleanup: removed " + gone + " unused accounts");
+});

@@ -1,5 +1,6 @@
-// Shared helpers for the server hooks: usernames, character packs, the D&D Beyond fetch (with a 60 s cache, and saved
-// answers instead of the network when DDB_FIXTURES is set, for tests), the player's own text for verify codes, and
+// Shared helpers for the server hooks: usernames, character packs, the D&D Beyond fetch (limited and paused when
+// D&D Beyond struggles, the name and campaign kept for 5 minutes, and saved answers instead of the network when
+// DDB_FIXTURES is set, for tests), the player's own text for verify codes, and
 // the no-markup check on stored JSON.
 // Not a hook file itself (no .pb.js), so PocketBase doesn't load it on its own. Each hook handler runs in its own
 // JS VM and can't see the hook file's top-level constants, so handlers in ddb.pb.js call
@@ -50,7 +51,14 @@ const PACKS = { 170557047: "henry" };
 module.exports.packFor = id => PACKS[id] || "bare";
 
 // ── D&D Beyond ─────────────────────────────────────────────────────────────────────────────────────────────
-const TTL_MS = 60000, MAX_BYTES = 3000000;
+// Every fetch comes from this server's one IP, to an unofficial endpoint whose limits nobody knows, so it is careful:
+//   • at most 6 fetches at once (a whole party pulling at session start is fine; a stampede is not);
+//   • after D&D Beyond answers 429 or 5xx, nobody asks again for 60 s (it's struggling or telling us to slow down);
+//   • an 8 s timeout, and a user-agent that says who we are.
+// Only the small facts (name, campaign) are kept, for 5 minutes: a sync fetches the sheet through the proxy and then
+// saves it, and the save needs the facts. The raw answer (up to 3 MB) is never kept in memory: holding those for
+// many characters at once is what ran the 512 MB server out of memory in the scale review (27 Oct 2026).
+const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 6;
 // Test mode: with DDB_FIXTURES=<dir> set on the PocketBase process (tools/devserver.sh fixtures, CI), D&D Beyond is
 // never asked; <dir>/<id>.json (a saved raw API answer, tools/test/fixtures/ddb/) stands in for it. Returns what
 // $http.send would: { statusCode, raw }, 404 for an id without a file, so the checks below run unchanged.
@@ -59,37 +67,51 @@ function ddbFixture(dir, id) {
   try { return { statusCode: 200, raw: toString($os.readFile(dir + "/" + id + ".json")) }; }
   catch (_) { return { statusCode: 404, raw: "" }; }
 }
-// One public character as D&D Beyond's JSON: { raw, json }. Answers are kept for 60 s in the app store, so a sync
-// (proxy fetch + record update) or a burst of opens costs D&D Beyond one request, not several.
-// Private, missing or failing sheets, and answers over 3 MB, become a BadRequestError the player can act on.
+// The name and campaign id from a D&D Beyond answer.
+function factsOf(json) {
+  const d = (json || {}).data || {};
+  return { name: String(d.name || "").slice(0, 120), campaign: d.campaign && d.campaign.id ? String(d.campaign.id) : "" };
+}
+// One public character as D&D Beyond's JSON: { raw, json }, always fetched fresh (see above for the limits).
+// Private, missing or failing sheets, answers over 3 MB, a busy moment and a pause become a BadRequestError the
+// player can act on. Remembers the facts of every good answer for ddbFacts.
 module.exports.ddbGet = function ddbGet(id) {
   id = String(id);
   if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("Bad character id.");
-  const key = "ddb:" + id, hit = String($app.store().get(key) || ""), cut = hit.indexOf("|");   // "<time>|<json>"
-  if (cut > 0 && Date.now() - Number(hit.slice(0, cut)) < TTL_MS) { const raw = hit.slice(cut + 1); return { raw, json: JSON.parse(raw) }; }
-  const fixtures = $os.getenv("DDB_FIXTURES");   // tests only (read here: each hook VM has its own globals)
-  const res = fixtures ? ddbFixture(fixtures, id) : $http.send({
-    url: "https://character-service.dndbeyond.com/character/v5/character/" + id + "?includeCustomItems=true",
-    method: "GET", timeout: 20,
-    headers: { "accept": "application/json", "user-agent": "sheet-app/1.0" },
-  });
+  const st = $app.store(), fixtures = $os.getenv("DDB_FIXTURES");   // tests only (read here: each hook VM has its own globals)
+  if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new BadRequestError("D&D Beyond is busy right now. Try again in a minute.");
+  // a rough count of fetches in flight, as "<count>|<last change>". Store reads and writes aren't one atomic step, so
+  // two fetches starting together can miscount by one; a count untouched for 20 s (longer than any fetch) is
+  // stale and starts again from 0, so a miscount can never lock everyone out.
+  const inFlight = () => { const [n, t] = String(st.get("ddb-busy") || "0|0").split("|").map(Number); return Date.now() - t > 20000 ? 0 : (n || 0); };
+  const busy = inFlight();
+  if (busy >= MAX_AT_ONCE) throw new BadRequestError("Lots of sheets are loading at once. Try again in a few seconds.");
+  st.set("ddb-busy", (busy + 1) + "|" + Date.now());
+  let res;
+  try {
+    res = fixtures ? ddbFixture(fixtures, id) : $http.send({
+      url: "https://character-service.dndbeyond.com/character/v5/character/" + id + "?includeCustomItems=true",
+      method: "GET", timeout: 8,
+      headers: { "accept": "application/json", "user-agent": "DungeonTracker/1.0 (+https://dungeontracker.com)" },
+    });
+  } catch (_) { throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute."); }
+  finally { st.set("ddb-busy", Math.max(0, inFlight() - 1) + "|" + Date.now()); }
+  if (res.statusCode === 429 || res.statusCode >= 500) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
   if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.");
   if (res.statusCode === 404) throw new BadRequestError("D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.");
   if (res.statusCode !== 200) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
   if (res.raw.length > MAX_BYTES) throw new BadRequestError("That character is too big to read.");
-  const raw = String(res.raw);
-  const st = $app.store(), now = Date.now();
-  for (const k of Object.keys(st.getAll() || {})) {   // drop expired answers so the cache never grows
-    if (k.indexOf("ddb:") === 0 && now - Number(String(st.get(k)).split("|")[0]) >= TTL_MS) st.remove(k);
-  }
-  st.set(key, now + "|" + raw);   // a plain string: hook VMs don't share JS objects
-  return { raw, json: JSON.parse(raw) };
+  const raw = String(res.raw), json = JSON.parse(raw);
+  st.set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(json)));   // a plain string: hook VMs don't share JS objects
+  return { raw, json };
 };
 
-// The character's name and campaign id. These decide who counts as party, so they always come from D&D Beyond.
+// The character's name and campaign id. These decide who counts as party, so they always come from D&D Beyond:
+// from the facts remembered by a fetch in the last 5 minutes (the proxy call just before a save), or a fresh fetch.
 module.exports.ddbFacts = function ddbFacts(id) {
-  const d = (module.exports.ddbGet(id).json || {}).data || {};
-  return { name: String(d.name || "").slice(0, 120), campaign: d.campaign && d.campaign.id ? String(d.campaign.id) : "" };
+  const hit = String($app.store().get("ddbf:" + id) || ""), cut = hit.indexOf("|");
+  if (cut > 0 && Date.now() - Number(hit.slice(0, cut)) < FACTS_MS) { try { return JSON.parse(hit.slice(cut + 1)); } catch (_) {} }
+  return factsOf(module.exports.ddbGet(id).json);
 };
 
 // The text fields a player can write in on D&D Beyond (Notes, Backstory and traits), joined into one string.

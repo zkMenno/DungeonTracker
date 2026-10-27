@@ -13,8 +13,8 @@
 // POST /api/account/code {purpose: "password"} | {purpose: "email", email} → {sent, current}
 // Sends the code(s) and stores {purpose, to, code, code2, at, tries} under "acct:<user id>".
 // The one-a-minute limit is checked before anything else, so the "address already has an account" branch can't be
-// probed in bulk. That branch answers exactly like a real send (no code goes out), so it doesn't reveal who has an
-// account; the change can then never be confirmed.
+// probed in bulk. That branch answers exactly like a real send, in about the same time (no code goes to the taken
+// address), so it doesn't reveal who has an account; the change can then never be confirmed.
 routerAdd("POST", "/api/account/code", (e) => {
   const body = e.requestInfo().body || {}, me = e.auth;
   const purpose = body.purpose === "email" ? "email" : "password";
@@ -31,9 +31,12 @@ routerAdd("POST", "/api/account/code", (e) => {
   if (purpose === "email") {
     // an address that already has an account gets the same answer as any other, so this can't be used to find out who
     // has one; no code goes there, so the change can never be confirmed
-    let taken = false; try { $app.findAuthRecordByEmail("users", to); taken = true; } catch (_) {}
-    if (taken) return e.json(200, { sent: to, current: me.email() });
   }
+  // an address that already has an account is handled like any other, so the answer can't tell who has one: the
+  // current address gets its code as usual, a pending change is stored, but no code goes to the taken address, so
+  // the change can never be confirmed. A pause about as long as one mail send keeps the timing the same too.
+  let taken = false;
+  if (purpose === "email") { try { $app.findAuthRecordByEmail("users", to); taken = true; } catch (_) {} }
   const code = $security.randomStringWithAlphabet(6, "0123456789");
   const code2 = purpose === "email" ? $security.randomStringWithAlphabet(6, "0123456789") : "";
   $app.store().set(key, JSON.stringify({ purpose, to, code, code2, at: Date.now(), tries: 0 }));
@@ -42,7 +45,10 @@ routerAdd("POST", "/api/account/code", (e) => {
   const mail = (addr, c, what) => { const m = require(`${__hooks}/mail_utils.js`).codeMail(c, what);
     $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: addr }], subject: m.subject, html: m.html })); };
   // email change: code → new address, code2 → current address (the new address is stripped of markup characters)
-  if (purpose === "email") { mail(to, code, "change your email to this address"); mail(me.email(), code2, "move your account to a new email address (" + to.replace(/[<>&"]/g, "") + ")"); }
+  if (purpose === "email") {
+    if (taken) sleep(150 + Math.floor(Math.random() * 250)); else mail(to, code, "change your email to this address");
+    mail(me.email(), code2, "move your account to a new email address (" + to.replace(/[<>&"]/g, "") + ")");
+  }
   else mail(to, code, "set a new password");
   return e.json(200, { sent: to, current: purpose === "email" ? me.email() : "" });
 }, $apis.requireAuth("users"));
@@ -66,7 +72,8 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   if (st.purpose === "password") { rec.setPassword(pw); rec.set("pw_set", true); }
   else {
     let taken = false; try { $app.findAuthRecordByEmail("users", st.to); taken = true; } catch (_) {}
-    if (taken) { $app.store().remove(key); throw new BadRequestError("That email already has a Dungeon Tracker account."); }
+    // signed up by someone else since the code went out: a plain refusal that doesn't say why (no account lookups)
+    if (taken) { $app.store().remove(key); throw new BadRequestError("That email can’t be used. Try another address."); }
     rec.setEmail(st.to); rec.setVerified(true);
   }
   const old = e.auth.email();
@@ -86,13 +93,14 @@ routerAdd("POST", "/api/account/confirm", (e) => {
 // POST /api/account/first-password {password} → {ok, email, token, record}
 // Sets a password with no second code: the emailed code just proved the address. The window starts at users.otp_at
 // (set by the code sign-in hook in ddb.pb.js):
-//  - no password yet (the "Save a password for next time" card): within a day of that code sign-in
+//  - no password yet (the "Save a password for next time" card): within an hour of that code sign-in (was a day
+//    until 27 Oct 2026: shorter, so a borrowed signed-in phone can't quietly add a password much later)
 //  - "Forgot your password?" on the sign-in page (sign in with a code, then choose a new one): within 15 minutes
 // Outside those windows the answer is "fresh-code-needed" and the page asks for a code (POST /code, then /confirm).
 // otp_at is cleared afterwards, so one code sign-in allows one password.
 routerAdd("POST", "/api/account/first-password", (e) => {
   const rec = $app.findRecordById("users", e.auth.id), pw = String((e.requestInfo().body || {}).password || "");
-  const at = rec.getDateTime("otp_at"), window = rec.getBool("pw_set") ? 15 * 60 * 1000 : 24 * 60 * 60 * 1000;
+  const at = rec.getDateTime("otp_at"), window = rec.getBool("pw_set") ? 15 * 60 * 1000 : 60 * 60 * 1000;
   if (at.isZero() || Date.now() - at.unix() * 1000 > window) throw new BadRequestError("fresh-code-needed");
   if (pw.length < 8 || pw.length > 72) throw new BadRequestError("Passwords are 8 to 72 characters.");
   rec.setPassword(pw); rec.set("pw_set", true);
@@ -124,19 +132,36 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // PocketBase's emailed sign-in code (users.otp: 10 minutes, one use — it's deleted once it works). On top of that,
 // three wrong tries end it: the code record is deleted and the player asks for a new one. Counted in memory
 // ($app.store(), key "otp-try:<otp id>"), which is fine because a restart only gives back a few tries on a
-// 10-minute code that the IP rate limit already slows down.
+// 10-minute code that the IP rate limit already slows down. Stored as "<tries>|<time>" so the hourly clean-up in
+// ddb.pb.js can drop old entries.
+// The path is matched by pattern, not exact text: PocketBase also answers the same route under the collection's id
+// ("_pb_users_auth_") or another letter case, and those must not skip the count (security review, 27 Oct 2026).
 routerUse((e) => {
-  if (e.request.method !== "POST" || e.request.url.path !== "/api/collections/users/auth-with-otp") return e.next();
+  if (e.request.method !== "POST" || !/^\/api\/collections\/[^/]+\/auth-with-otp$/i.test(e.request.url.path)) return e.next();
   let id = ""; try { id = String((e.requestInfo().body || {}).otpId || ""); } catch (_) {}
   if (!id) return e.next();
-  const key = "otp-try:" + id, tries = Number($app.store().get(key) || 0);
+  const key = "otp-try:" + id, tries = Number(String($app.store().get(key) || "0").split("|")[0]) || 0;
   if (tries >= 3) throw new BadRequestError("Too many wrong codes. Ask for a new one.");
   try { return e.next(); }
   catch (err) {
     const n = tries + 1;
-    if (n >= 3) { $app.store().remove(key); try { $app.delete($app.findRecordById("_otps", id)); } catch (_) {} $app.store().set(key, "3");
+    if (n >= 3) { try { $app.delete($app.findRecordById("_otps", id)); } catch (_) {} $app.store().set(key, "3|" + Date.now());
       throw new BadRequestError("Too many wrong codes. Ask for a new one."); }
-    $app.store().set(key, String(n));
+    $app.store().set(key, n + "|" + Date.now());
     throw err;
   }
 });
+
+// ── PocketBase's own account mails: off ─────────────────────────────────────────────────────────────────────
+// PocketBase has built-in routes that email an account (password reset, verification, email change). The app never
+// uses them: codes cover sign-in and "forgot password", and /api/account/* above handles password and email
+// changes with codes to both addresses. Left on, anyone could use them to burn the daily email quota in seconds
+// (then real sign-in codes stop arriving), and the email change one is a way around the two-code check above.
+// So every one of them is refused for players (the "users" collection). The dashboard's own superuser reset is not
+// affected. Security review, 27 Oct 2026.
+onRecordRequestPasswordResetRequest(() => { throw new NotFoundError(); }, "users");
+onRecordConfirmPasswordResetRequest(() => { throw new NotFoundError(); }, "users");
+onRecordRequestVerificationRequest(() => { throw new NotFoundError(); }, "users");
+onRecordConfirmVerificationRequest(() => { throw new NotFoundError(); }, "users");
+onRecordRequestEmailChangeRequest(() => { throw new NotFoundError(); }, "users");
+onRecordConfirmEmailChangeRequest(() => { throw new NotFoundError(); }, "users");

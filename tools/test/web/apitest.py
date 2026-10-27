@@ -113,8 +113,14 @@ s,_ = req('PATCH','/api/collections/users/records/'+ib,{'username':'admin'},tb);
 s,_ = req('PATCH','/api/collections/users/records/'+ib,{'username':'-x'},tb); check('bad usernames are refused', s==400)
 s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta); check('characters follow their owner\'s new username', x['handle']=='alice-plays')
 s,x = req('PATCH','/api/collections/characters/records/'+wa['id'],{'handle':'bob'},ta); check('the handle is the server\'s, not the browser\'s', s==200 and x['handle']=='alice-plays')
-q = '/api/collections/characters/records?filter=' + urllib.parse.quote("handle='alice-plays' && ddb_id=900000002")
+# Public sheets are link-only (review, 27 Oct): a list needs the link's handle and id as query h and d.
+q = '/api/collections/characters/records?h=alice-plays&d=900000002&filter=' + urllib.parse.quote("handle='alice-plays' && ddb_id=900000002")
 s,l = req('GET',q,tok=tc); check('a link finds the sheet for someone it\'s shared with (public)', s==200 and len(l['items'])==1)
+s,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote('visibility="public"'),tok=tc)
+check('public sheets can\'t be listed without their link', s==200 and all(i['owner']==ic for i in l['items']))
+s,l = req('GET','/api/collections/play/records?filter='+urllib.parse.quote("character='"+wa['id']+"'"),tok=tc); check('…nor their trackers', s==200 and len(l['items'])==0)
+s,l = req('GET','/api/collections/play/records?c='+wa['id']+'&filter='+urllib.parse.quote("character='"+wa['id']+"'"),tok=tc); check('the tracker of an opened public sheet is readable (query c)', s==200 and len(l['items'])==1)
+s,l = req('GET','/api/collections/notes/records?filter='+urllib.parse.quote('scope="own"'),tok=tc); check('story notes of public sheets can\'t be listed', s==200 and all(i['author']==ic for i in l['items']))
 req('PATCH','/api/collections/characters/records/'+wa['id'],{'visibility':'private'},ta)
 s,l = req('GET',q,tok=tc); check('…and not once it\'s private again', s==200 and len(l['items'])==0)
 # ── Security review ─────────────────────────────────────────────────────────────────────────────────────────
@@ -126,5 +132,30 @@ s,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote
 check('no filtering characters by their owner\'s account fields', s>=400 or all(i['owner']==ic for i in l.get('items',[])))
 s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'<img src=x onerror=alert(1)>','at':3},ta); check('notes with HTML tags are refused', s==400)
 s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'goblins<orcs, and <3','at':4},ta); check('…but a < in normal text is fine', s==200)
+# ── Review, 27 Oct 2026 ─────────────────────────────────────────────────────────────────────────────────────
+# PocketBase's own account mails are off (they could drain the email quota and skip the two-code email change).
+for path in ['request-password-reset','request-verification']:
+    s,_ = req('POST','/api/collections/users/'+path,{'email':'alice@example.test'}); check('built-in '+path+' is off', s==404)
+s,_ = req('POST','/api/collections/users/request-email-change',{'newEmail':'x@example.test'},ta); check('built-in request-email-change is off', s==404)
+s,_ = req('POST','/api/collections/users/confirm-email-change',{'token':'x','password':'y'}); check('built-in confirm-email-change is off', s in (400,404))
+# The three-tries guard on sign-in codes can't be dodged by naming the collection by id or in capitals.
+s,o = req('POST','/api/collections/users/request-otp',{'email':'bob@example.test'})
+for _ in range(3): req('POST','/api/collections/_pb_users_auth_/auth-with-otp',{'otpId':o['otpId'],'password':'000000'})
+s,r = req('POST','/api/collections/USERS/auth-with-otp',{'otpId':o['otpId'],'password':'000000'}); check('three wrong codes end it, by any path', s==400 and 'Too many' in r.get('message',''))
+# At most 5 codes an hour per email address (that was the 1st for bob).
+for _ in range(4): req('POST','/api/collections/users/request-otp',{'email':'bob@example.test'})
+s,_ = req('POST','/api/collections/users/request-otp',{'email':'bob@example.test'}); check('a 6th code within the hour for one email is refused', s==429)
+# Size limits that fit real sheets: a 400 KB sheet is refused.
+s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'pad':'x'*400000}},ta); check('a sheet over 300 KB is refused', s==400)
+s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'pad':'x'*150000}},ta); check('a tracker over 100 KB is refused', s==400)
+# Party logs need a real campaign: a verified character without one can't post a party note.
+verify(tc_['id'])
+s,_ = req('POST','/api/collections/notes/records',{'character':tc_['id'],'author':ic,'scope':'party','campaign':'','text':'hi','at':5},tc); check('no party notes without a campaign', s>=400)
+# Lists of more than one character leave out other players' full sheets.
+verify(wa['id']); req('PATCH','/api/collections/characters/records/'+wa['id'],{'visibility':'party'},ta)
+s,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote("campaign='"+C1+"'"),tok=tb)
+others = [i for i in l.get('items',[]) if i['owner']!=ib]
+check('a party list shows the party\'s sheets without their data', s==200 and others and all('data' not in i for i in others) and any('data' in i for i in l['items'] if i['owner']==ib))
+with urllib.request.urlopen(B+'/health') as f: check('/health answers (it asks the database)', f.status==200 and f.read()==b'ok')
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)

@@ -26,8 +26,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // the superuser stands in for a found code
   const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
   await fetch(B + '/api/collections/characters/records/' + cid, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su }, body: JSON.stringify({ verified: true }) });
+  // the list paints twice after a reload (the saved copy, then the server's), so wait for the verified version of the
+  // sharing menu itself rather than reading it the moment the badge appears (that raced and failed now and then)
   await p.reload(); await p.waitForSelector('.vtick');
-  ok('verified: ✓ badge, and party sharing can be chosen', !(await p.$eval('[data-vis] option[value=party]', o => o.disabled)));
+  const unlocked = await p.waitForSelector('[data-vis] option[value=party]:not([disabled])', { state: 'attached', timeout: 15000 }).then(() => true, () => false);
+  ok('verified: ✓ badge, and party sharing can be chosen', unlocked);
   await p.screenshot({ path: watch.shot('verify.png'), fullPage: true });
   { const bad = errs; ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
   await b.close();
