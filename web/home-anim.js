@@ -3,7 +3,7 @@
 // parts find nothing and skip. Nothing here is needed to sign up: Get started works before this file loads, and with
 // "reduce motion" on the page stays still (rolls just show the number).
 //   reveal:  cards and steps fade up as they scroll into view, once (html.anim turns it on)
-//   words:   the big sentence (.tagline-text) lights up word by word while scrolling (html.words)
+//   typing:  the big sentence (.tagline-text) is typed out letter by letter while scrolling (html.typing)
 //   bgdice:  pick up a background die and throw it; it bounces off the edges and knocks the others
 //   tray:    eight dice sets, one of every colour, as pictures of each set's 3D d20; tap one and three random dice of
 //            it appear resting on screen for the visitor to throw, as in the app ("Throw it yourself", with "Roll for
@@ -31,17 +31,17 @@
       document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.bottom < 0) show(el); }); }); }, { passive: true });
   }
 
-  // ── The big sentence: its words light up one by one ──────────────────────────────────────────────────────
-  // .tagline-text (src/landing.html, one text: landing.tagline.text) is split into words (.tw) here, so the text
-  // editor keeps one sentence. html.words makes them faint (web/home.css); each word lights up (.on) once it has
-  // crossed a line 35% above the bottom of the screen, and dims again when scrolled back below it. Words that cross
-  // in the same moment (one line of text) follow each other 70 ms apart, in reading order. One IntersectionObserver
-  // for all the words, no scroll handler. With reduce motion (or no IntersectionObserver) nothing is split: the
-  // sentence just shows in full.
+  // ── The big sentence: typed out as you scroll ───────────────────────────────────────────────────────────
+  // .tagline-text (src/landing.html, one text: landing.tagline.text) is split here into words (.tw, which never break
+  // inside) and letters (.tc), so the text editor keeps one sentence. html.typing hides the letters (web/home.css)
+  // without removing them, so the sentence keeps its final shape and nothing below it moves. How much is typed
+  // follows the scroll: nothing while the sentence's top is below 85% of the screen, all of it once its bottom has
+  // risen to 45%, letter by letter in between, with a blinking cursor after the last typed letter (.cur). Scrolling
+  // back up "deletes" again. One scroll listener, drawn once per frame. With reduce motion the sentence just shows.
   {
     const line = document.querySelector('.tagline-text');
-    if (line && !still && 'IntersectionObserver' in window) {
-      // wrap every word of every text node (a <b> or <i> in the text stays as it is around its words)
+    if (line && !still) {
+      // wrap every word of every text node in .tw, each of its letters in .tc (a <b> or <i> in the text stays around them)
       const tw = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), nodes = [];
       while (tw.nextNode()) nodes.push(tw.currentNode);
       nodes.forEach(n => {
@@ -49,20 +49,28 @@
         n.textContent.split(/(\s+)/).forEach(part => {
           if (!part) return;
           if (/^\s+$/.test(part)) { f.appendChild(document.createTextNode(part)); return; }
-          const s = document.createElement('span'); s.className = 'tw'; s.textContent = part; f.appendChild(s);
+          const w = document.createElement('span'); w.className = 'tw';
+          [...part].forEach(ch => { const c = document.createElement('span'); c.className = 'tc'; c.textContent = ch; w.appendChild(c); });
+          f.appendChild(w);
         });
         n.replaceWith(f);
       });
-      const words = [...line.querySelectorAll('.tw')];
-      document.documentElement.classList.add('words');
-      // past the line: inside the observed area, or already above it (scrolled up out of view)
-      const past = e => e.isIntersecting || e.boundingClientRect.bottom <= (e.rootBounds ? e.rootBounds.top : 0);
-      const io = new IntersectionObserver(es => {
-        const on = es.filter(past).map(e => e.target).sort((a, b) => words.indexOf(a) - words.indexOf(b));
-        on.forEach((w, i) => { w.style.transitionDelay = (i * 70) + 'ms'; w.classList.add('on'); });
-        es.filter(e => !past(e)).forEach(e => { e.target.style.transitionDelay = '0ms'; e.target.classList.remove('on'); });
-      }, { rootMargin: '0px 0px -35% 0px' });
-      words.forEach(w => io.observe(w));
+      const letters = [...line.querySelectorAll('.tc')];
+      document.documentElement.classList.add('typing');
+      let shown = -1, queued = false;
+      const draw = () => {
+        queued = false;
+        const r = line.getBoundingClientRect(), from = innerHeight * 0.85, to = innerHeight * 0.45;
+        // 0 while the top is below the 85% line, 1 once the bottom is up at the 45% line
+        const p = Math.min(1, Math.max(0, (from - r.top) / Math.max(1, (from - to) + r.height)));
+        const n = Math.round(p * letters.length);
+        if (n === shown) return;
+        letters.forEach((c, i) => { c.classList.toggle('on', i < n); c.classList.toggle('cur', i === n - 1 && n < letters.length); });
+        line.classList.toggle('done', n === letters.length); shown = n;
+      };
+      addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(draw); } }, { passive: true });
+      addEventListener('resize', () => { shown = -1; draw(); });
+      draw();
     }
   }
 
@@ -228,8 +236,8 @@
     + '</div></div>').join('');
   sw.querySelectorAll('.sw').forEach(b => { const c = D.sets[b.dataset.k].css;
     b.style.setProperty('--a', c[0]); b.style.setProperty('--b', c[1]); b.style.setProperty('--ink', c[2]); });
-  // where a set comes from, for its name line and tooltip: "Underdark · Gems" (just "Pirate" for the pirate look's own)
-  const origin = s => [...new Set([s.look, s.style].filter(Boolean))].join(' · ');
+  // where a set comes from, for its name line: "Theme: Underdark · Gems" (just "Theme: Pirate" for the pirate look's own)
+  const origin = s => [...new Set([s.look, s.style].filter(Boolean))].map((x, i) => i === 0 && x === s.look ? '{{plain:landing.dice.theme}} ' + x : x).join(' · ');
   // choose set k: use it for the next throw, remember it, mark its swatch and show its name
   const pick = k => {
     cur = k; D.use(k); store.set('dt-front-dice', k);

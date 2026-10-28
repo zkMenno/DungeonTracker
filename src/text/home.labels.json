@@ -328,5 +328,17 @@
     "deleteAsk": "Delete account: the question",
     "deleteType": "Delete account: type your username",
     "deleteLast": "Delete account: last check"
+  },
+  "coffee": {
+    "_": [
+      "Coffee card",
+      "The occasional thank-you card on the home page (after the 3rd play day, then every 10)."
+    ],
+    "title": "Heading",
+    "text": "Text",
+    "already": "Button: already bought one (hides the card for good)",
+    "later": "Button: not now",
+    "go": "Button: open Buy Me a Coffee",
+    "thanks": "After “I already did”"
   }
 }

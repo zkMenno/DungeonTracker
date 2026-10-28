@@ -85,6 +85,10 @@ window.withV = withV;
   window.pageTitle(ch.name ? '{{plain:common.sheetLoad.pageTitle name='+window.possessive(ch.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
   // the home page's "Continue with …" button: the last sheet opened on this device
   try { localStorage.setItem('last-sheet', JSON.stringify({ path: location.pathname, id: ch.id, name: ch.name || '{{plain:common.sheetLoad.yourCharacter}}', at: Date.now() })); } catch (_) {}
+  // a play day for the home page's coffee card (coffeeCard in web/index.js): the first sheet opened on a calendar day
+  // counts once, however often it's opened that day. Kept on this device only (dt-coffee), never sent anywhere.
+  try { const c = JSON.parse(localStorage.getItem('dt-coffee') || '{}'), d = new Date().toLocaleDateString('sv');
+    if (c.last !== d) localStorage.setItem('dt-coffee', JSON.stringify(Object.assign(c, { last: d, days: (c.days || 0) + 1 }))); } catch (_) {}
 
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {

@@ -60,6 +60,7 @@
     "sheetText": "Set favourite actions, pick themes and dice sets, and more."
   },
   "dice": {
+    "theme": "Theme:",
     "eyebrow": "Roll in style",
     "title": "Pick your dice",
     "textBefore": "Roll attacks and checks with real-looking 3D dice. Every theme has its own sets,",
@@ -107,7 +108,7 @@
     "ctaNote": "It only takes a minute."
   },
   "tagline": {
-    "text": "Every bonus added up. Every rule one tap away. More time for the story."
+    "text": "Every bonus added up. Every rule one tap away. More time to get back at the DM."
   },
   "faq": {
     "eyebrow": "Before you roll",
@@ -118,8 +119,8 @@
     "ddbA": "No. Dungeon Tracker only reads your public sheet and can’t change anything on D&D Beyond. Level up or add spells there, then tap <b>☰ → Sync</b> on your sheet to copy the changes over. What changes in play (HP, slots, uses) stays here, and what you may want to copy back is listed under <b>Notes</b>.",
     "homebrewQ": "Does homebrew work?",
     "homebrewA": "Mostly. Whatever D&D Beyond shows on your public character comes along: homebrew items, spells, feats and actions appear with the text D&D Beyond gives them, and you roll and track them like any other. The rules explanations and <b>Add item</b> only know the official rules, so add homebrew items on D&D Beyond and sync.",
-    "rulesQ": "2024 or 2014 rules?",
-    "rulesA": "Both. Dungeon Tracker reads which rules each of your classes uses on D&D Beyond, so rests, Rage, Channel Divinity, Ki or Focus Points and the like follow the right ones, even for a multiclass character that mixes the two.",
+    "rulesQ": "2024 (5.5e) or 2014 (5e) rules?",
+    "rulesA": "Both: the 2024 rules (often called 5.5e) and the 2014 rules (5e). Dungeon Tracker reads which rules each of your classes uses on D&D Beyond, so rests, Rage, Channel Divinity, Ki or Focus Points and the like follow the right ones, even for a multiclass character that mixes the two.",
     "offlineQ": "Does it work offline?",
     "offlineA": "Yes, once you’ve opened your sheet on that device while online. What you change offline is kept on the device and saved when you’re back. For a sheet someone shared with you, tap <b>🎭 Play a copy</b> to keep your own private copy on the device.",
     "partyQ": "Can my party see my sheet?",

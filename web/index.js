@@ -360,6 +360,33 @@ const visCard = () => `<section class="card viscard">${secH('👁️', '{{home.l
       <li><span class="visico" aria-hidden="true">🔗</span><span class="vistxt"><b>${VIS.public}</b><span class="muted">{{home.list.anyoneSignedInTo}}</span></span></li>
     </ul>
     <p class="vishint"><span class="vtick" aria-hidden="true">✓</span><span>{{home.list.verifyACharacterFirst}}</span></p></section>`;
+// ── Coffee card: a now-and-then thank-you nudge ─────────────────────────────────────────────────────────────
+// Free app, a tip jar: like Sublime Text's occasional "please buy", but rarer and never mid-game. The sheet counts
+// play days on this device (dt-coffee: {days, last, next, done}, web/sheet-boot.js); the card shows on the home page
+// (never on the sheet) once days reaches next: the 3rd play day first, then 10 play days after each Not now or
+// coffee tap. "I already did" hides it for good on this device (honour system). Nothing leaves the device.
+const COFFEE_FIRST = 3, COFFEE_AGAIN = 10;
+// reads or saves the counter (never throws: private windows and full storage just mean no card)
+const coffeeState = c => { try { if (c) localStorage.setItem('dt-coffee', JSON.stringify(c)); return JSON.parse(localStorage.getItem('dt-coffee') || '{}'); } catch (_) { return {}; } };
+// the card's HTML, or '' when it isn't time
+function coffeeCard() {
+  const c = coffeeState(); if (c.done || (c.days || 0) < (c.next || COFFEE_FIRST)) return '';
+  return `<section class="card coffeecard" id="coffee" aria-labelledby="coffee-h"><h2 id="coffee-h">{{home.coffee.title}}</h2><p>{{home.coffee.text}}</p>
+    <div class="row btnrow"><button type="button" class="btn quiet" data-coffee="done">{{home.coffee.already}}</button><button type="button" class="btn" data-coffee="later">{{home.coffee.later}}</button>
+    <a class="btn primary" data-coffee="go" href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{home.coffee.go}}</a></div></section>`;
+}
+// its buttons: Not now and the coffee link push the next one 10 play days on; I already did stops it, with a thank-you
+function bindCoffee() {
+  const card = $('#coffee'); if (!card) return;
+  card.addEventListener('click', e => {
+    const b = e.target.closest('[data-coffee]'); if (!b) return;
+    const c = coffeeState(), k = b.dataset.coffee;
+    coffeeState(Object.assign(c, k === 'done' ? { done: true } : { next: (c.days || 0) + COFFEE_AGAIN }));
+    if (k === 'done') { card.innerHTML = '<p class="coffeethanks">{{home.coffee.thanks}}</p>'; setTimeout(() => card.remove(), 2500); }
+    else card.remove();   // the link still opens (new tab): only the card goes
+  });
+}
+
 // Draws the signed-in home: the username card on top while it's still player-xxxxx, then the four tabs. Binds
 // every card, then loads the character lists.
 async function renderHome() {
@@ -374,7 +401,7 @@ async function renderHome() {
       <form id="add" class="addrow"><input name="url" placeholder="{{attr:home.list.pasteItsDndBeyond}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
       <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
-    ${visCard()}
+    ${coffeeCard()}${visCard()}
     </div>
     <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
@@ -388,7 +415,7 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  bindSec(); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite();
+  bindSec(); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite(); bindCoffee();
   await loadLists();
 }
 
