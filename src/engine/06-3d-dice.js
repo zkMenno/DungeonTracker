@@ -3,7 +3,8 @@
 // dice3d() throws dice that land on given values; fx() (§5) calls it. Surfaces and numerals are drawn on canvases
 // once and cached in D3.tex; shapes are cached in D3.geo.
 // Defines: D3, d3Ready, d3Lights, d3Die, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
-//   the player's own sets (CD_*, cdClean, cdEntry, cdLoad, cdSave, cdSet, cdFont, DICE_CUSTOM; editor in §18b),
+//   d3Legible and d3Contrast (numerals readable on the built-in sets),
+//   the player's own sets (CD_*, cdClean, cdEntry, cdLoad, cdSave, cdSet, cdSets, cdFont, DICE_CUSTOM; editor in §18b),
 //   and small roll-card helpers (d20Dice, asDice, flipKeys, dieF).
 // Uses: THEME, SKIN (§2), ui and saveUi (§3), diceFx (§5), dicePromptMaybe (§18).
 // Also built into the front page's dice (tools/build.js → web/home-dice.js) with only THEME, ui and a stub diceFx
@@ -327,13 +328,18 @@ function skinDiceSets(sd){
   }
   return out;
 }
-// Keeps every set's numerals readable: a numeral with too little contrast on its die's body colour (below 3:1) is
-// redrawn white or near-black, whichever reads better, with the rim the other way. Returns a new {key: set}.
-function d3Legible(sets){
+// The contrast ratio (WCAG, 1–21) of two colours, each '#rrggbb' or a three.js colour number
+function d3Contrast(a, b){
   const L = c => { const n = typeof c === 'number' ? c : parseInt(String(c).slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v/12.92 : ((v+.055)/1.055) ** 2.4; };
     return .2126*f(n >> 16 & 255) + .7152*f(n >> 8 & 255) + .0722*f(n & 255); };
-  const cr = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-  const out = {};
+  const x = L(a), y = L(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+}
+// Keeps every set's numerals readable: a numeral with too little contrast on its die's body colour (below 3:1) is
+// redrawn white or near-black, whichever reads better, with the rim the other way. Returns a new {key: set}.
+// Only for the built-in sets (the looks'): a player's own set keeps the numeral colour they chose (cdSets, below);
+// the maker only hints when it's faint.
+function d3Legible(sets){
+  const cr = d3Contrast, out = {};
   for (const [k, s0] of Object.entries(sets)) {
     const s = Object.assign({}, s0);
     if (typeof s.ink === 'string' && /^#[0-9a-f]{6}$/i.test(s.ink) && s.body != null && cr(s.ink, s.body) < 3) {
@@ -361,10 +367,12 @@ function d3Legible(sets){
 //       finish  one of CD_FINISHES (unknown → 'glossy')
 //       font    one of the keys of CD_FONTS (unknown → 'pirate')
 //       size    the numerals' size, CD_SIZE.min – CD_SIZE.max (clamped, in steps of .05; not a number → 1)
-// Bad colours drop the whole entry (there is no sensible stand-in); anything else falls back to its default. Contrast
-// isn't stored: d3Legible() swaps an ink that's hard to read on the body for white or near-black whenever the set is
-// used, and the editor says so.
+// Bad colours drop the whole entry (there is no sensible stand-in); anything else falls back to its default. The ink
+// is drawn as chosen, even when it's faint on the body (the player's call: the editor only hints, CD_FAINT).
 const CD_KEY = 'dt-dice-custom', CD_MAX = 10, CD_SIZE = { min: .8, max: 1.3 };
+// below this contrast between the numerals and the body (d3Contrast), the maker says they may be hard to read (the
+// same floor d3Legible keeps for the built-in sets)
+const CD_FAINT = 3;
 // finishes: matte, glossy (clear coat), metal, pearl (soft sheen), glass (see-through), and two surfaces drawn in code
 // on a canvas like the theme sets' (no image files): wood grain (d3Grain) and stone (d3Pattern 'stone')
 const CD_FINISHES = ['matte', 'glossy', 'metal', 'pearl', 'glass', 'wood', 'stone'];
@@ -453,7 +461,7 @@ function cdSave(list){
 }
 // The engine set (as d3Die draws it) for a saved entry: the gradient, a body colour between light and dark (for the
 // contrast check and the flat dice), the numerals' rim the other way from the ink, the finish's material (d3Finish),
-// the font, and the numerals' size (fit: a big numeral shrinks to stay on its face). Run d3Legible over it before use.
+// the font, and the numerals' size (fit: a big numeral shrinks to stay on its face). The ink is the player's, as chosen.
 function cdSet(e){
   const cd = e.cd, [l, d, ink, edge] = cd.col, hex = c => parseInt(c.slice(1), 16), a = hex(l), b = hex(d), F = CD_FONTS[cd.font];
   const mid = [16, 8, 0].reduce((v, sh) => v | (Math.round((((a >> sh) & 255) + ((b >> sh) & 255)) / 2) << sh), 0);
@@ -488,12 +496,10 @@ function d3Finish(S){
 }
 // This device's own sets (sheets only: the front page's dice bundle has no saveUi and shows only the theme sets)
 const DICE_CUSTOM = typeof saveUi === 'function' ? cdLoad() : [];
-// Engine sets for a list of saved entries, keyed 'my-<id>', numerals made legible (and the menu swatch shows the ink
-// actually used)
+// Engine sets for a list of saved entries, keyed 'my-<id>'. No d3Legible here: the player's numeral colour is used
+// as chosen (it used to be swapped for white or black when faint, which made picking one seem to do nothing).
 function cdSets(list){
-  const out = d3Legible(Object.fromEntries(list.map(e => ['my-' + e.id, cdSet(e)])));
-  Object.values(out).forEach(x => { x.css = [x.css[0], x.css[1], x.ink]; });
-  return out;
+  return Object.fromEntries(list.map(e => ['my-' + e.id, cdSet(e)]));
 }
 // the sets, their group labels, which look they belong to, and the first-time default. The player's own sets come
 // after the look's (so the default and a new player's random pick are always one of the look's), but their group

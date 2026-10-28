@@ -90,7 +90,7 @@
     "supportDungeonTracker": "Support Dungeon Tracker",
     "buyACoffeeOn": "Buy me a coffee: it keeps the server running",
     "signOut": "Sign out",
-    "alsoForgetsTheSheets": "Also forgets the sheets saved on this device",
+    "signOutSub": "Your characters stay in your account. Offline copies and played copies on this device are cleared.",
     "signOutWithUnsent": "Sign out with unsent changes?",
     "signOutAnyway": "Sign out anyway",
     "unsentOne": "{n} change on this device hasn’t reached the server yet (made offline). Go online and open the sheet first to send it, or sign out and lose it.",

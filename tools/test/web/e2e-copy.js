@@ -2,7 +2,8 @@
 // makes a private copy on their device, plays it (also offline), and nothing of it ever reaches the server or mixes
 // with the owner's tracker or the viewer's own sheet of the same character. Recopy takes the original's newer data,
 // Delete removes every key of it, at most 10 copies stay on a device, a full device says so, and a copy whose
-// original is no longer shared is removed when it is opened online.
+// original is no longer shared is removed when it is opened online. Signing out clears the copies too (and the
+// account menu says what signing out keeps and clears).
 // Run: node tools/test/web/e2e-copy.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Uses fresh email addresses each run. Modelled on e2e-shared.js: Corwin (900000001) shared with the party, the
@@ -128,6 +129,26 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'private'})});
   await a.reload(); await a.waitForSelector('.boot p');
   ok('8. once the original is private, opening the copy online removes it', /isn’t shared with you any more/.test(await a.textContent('.boot')) && !(await copyKeys(a)).length, [await a.textContent('.boot'), await copyKeys(a)]);
+
+  // 9. signing out on a shared device: the line under Sign out says what stays (the characters, in the account) and
+  //    what goes; the played copies go too (another account's view), without an "unsent changes" question for them
+  //    (a copy never sends anything). Screenshots of the account menu at 390 and 1280, dark and light.
+  await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'party'})});
+  await a.goto(B+h.path+'?copy=1'); await a.waitForSelector('.copybar');
+  await a.evaluate(() => { S.hp = 4; save(); }); await a.waitForTimeout(300);
+  ok('9. (a played copy with a tracker on the device again)', (await copyKeys(a)).length >= 2, await copyKeys(a));
+  await a.goto(B+'/'); await a.waitForSelector('#tmbtn'); await a.click('#tmbtn'); await a.waitForSelector('#tmbox:not([hidden])');
+  { const line = await a.textContent('#out .dst span');
+    ok('9. Sign out: "Your characters stay in your account. Offline copies and played copies on this device are cleared."', line === 'Your characters stay in your account. Offline copies and played copies on this device are cleared.', line); }
+  for (const [w, hh, scheme] of [[390, 844, 'dark'], [390, 844, 'light'], [1280, 800, 'dark'], [1280, 800, 'light']]) {
+    await a.setViewportSize({ width: w, height: hh }); await a.emulateMedia({ colorScheme: scheme }); await a.waitForTimeout(250);
+    if (await a.$('#tmbox[hidden]')) await a.click('#tmbtn');
+    await a.screenshot({ path: watch.shot('account-menu-' + w + '-' + scheme + '.png') });
+  }
+  await a.setViewportSize({ width: 390, height: 844 }); await a.emulateMedia({ colorScheme: 'dark' });
+  if (await a.$('#tmbox[hidden]')) await a.click('#tmbtn');
+  await a.click('#out'); await a.waitForTimeout(800);
+  ok('9. signing out asks nothing about a played copy\'s changes and clears its snapshot, tracker and notes', !(await a.$('.askcard')) && !(await copyKeys(a)).length, [!!(await a.$('.askcard')), await copyKeys(a)]);
 
   ok('no tracker or notes writes from a copy page at any point', !writes.length, writes);
   { const bad = [a.errs, h.errs].flat(); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); } await b.close();
