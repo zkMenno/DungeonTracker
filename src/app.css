@@ -1027,26 +1027,30 @@ section.card.jumped{box-shadow:0 0 0 2px var(--brass);transition:box-shadow .3s}
 .menulink .chev{font-size:1.6rem;line-height:1;color:var(--muted)}
 /* menu icons in the look's accent colour, like the dice-set preview */
 .menulink .mico{color:var(--brass);--ia:var(--brass)}
-/* ☰ menu: the "Back to all characters" row looks like the other rows (a link, so no visited purple) */
-a.menulink.homelink{text-decoration:none;color:var(--ink);border-color:var(--brass);transition:background .15s,color .15s}
+/* ☰ menu: "Back to all characters" (a link, so no visited purple) stands out with a gold edge and a light gold wash
+   that deepens on hover and press. Its text stays the page's ink in every state: a solid gold fill with page-colour
+   text read dim, like a disabled row, in light looks and while the fill faded in or out. Ink on the wash reads at
+   4.5:1 or more in every look, light and dark (tools/test/dice-custom.js measures it). */
+a.menulink.homelink{text-decoration:none;color:var(--ink);border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised));transition:background-color .15s,border-color .15s}
 a.menulink.homelink:visited{color:var(--ink)}
 a.menulink.homelink .mico{font-size:1.6rem;line-height:1;font-weight:700;color:var(--brass);width:28px;text-align:center}
-/* ☰ menu: "Back to all characters" stands out (gold edge), and fills gold on hover */
-a.menulink.homelink:hover{background:var(--brass);color:var(--bg)} a.menulink.homelink:hover .mico{color:var(--bg)}
+a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised));color:var(--ink)}
 .dsopt{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;cursor:pointer}
 .dsopt.on{border:2px solid var(--brass);box-shadow:0 0 0 1px var(--brass) inset}
 .dsrow{padding:0;gap:0;cursor:default}
 .dsprev{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 4px 10px 12px;border:0;background:none;color:inherit;
   font:inherit;cursor:pointer;border-radius:12px}
 .dsroll{margin-left:auto;font-size:1.05rem;opacity:.35;transition:opacity .15s,transform .2s}
-.dspick{flex:none;width:30px;height:30px;margin:0 14px 0 8px;border-radius:50%;border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);background:transparent;color:var(--bg);font-weight:800;font-size:1rem;line-height:1;display:grid;place-items:center;cursor:pointer;transition:background-color .15s,border-color .15s,transform .15s}
-.dspick.on{background:var(--brass);border-color:var(--brass)}
+/* the pick box: a 44 px target around the 30 px circle you see (.dsdot) */
+.dspick{flex:none;width:44px;height:44px;margin:0 6px 0 2px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--bg);font-weight:800;font-size:1rem;line-height:1;display:grid;place-items:center;cursor:pointer;transition:transform .15s}
+.dsdot{width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);display:grid;place-items:center;transition:background-color .15s,border-color .15s}
+.dspick.on .dsdot{background:var(--brass);border-color:var(--brass)}
 /* trying a set: the press shows on the whole rounded card, not just the left part */
-.dsprev:active,.dsprev.pressing{background:none!important;box-shadow:none!important;filter:none!important}
+.dsprev:active,.dsprev.pressing{background:none!important;box-shadow:none!important;filter:none!important;transform:none!important}
 /* press look: mouse uses :active; touch only after a real tap (.pressing), so scrolling the list doesn't light rows up */
-.dsrow.tapped{background:color-mix(in srgb,var(--sea) 16%,var(--raised));border-color:var(--sea);transform:scale(.99)}
+.dsrow.tapped{background:color-mix(in srgb,var(--sea) 16%,var(--raised));border-color:var(--sea)}
 @media (hover:hover) and (pointer:fine){
-  .dsrow:has(.dsprev:active){background:color-mix(in srgb,var(--sea) 16%,var(--raised));border-color:var(--sea);transform:scale(.99)}
+  .dsrow:has(.dsprev:active){background:color-mix(in srgb,var(--sea) 16%,var(--raised));border-color:var(--sea)}
 }
 @media (hover:none){ .dsprev,.dspick{-webkit-tap-highlight-color:transparent} .dsrow:hover{background:var(--raised)} }
 .dspick:active{transform:scale(.9)}
@@ -1054,7 +1058,7 @@ a.menulink.homelink:hover{background:var(--brass);color:var(--bg)} a.menulink.ho
   .dsrow:hover{transform:none;box-shadow:none}
   .dsrow:has(.dsprev:hover){background:color-mix(in srgb,var(--ink) 6%,var(--raised));border-color:var(--sea)}
   .dsprev:hover .dsroll{opacity:1;transform:rotate(-15deg) scale(1.1)}
-  .dspick:not(.on):hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 18%,transparent)}
+  .dspick:not(.on):hover .dsdot{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 18%,transparent)}
 }
 .dsw{display:flex;gap:4px;flex:none}
 .dsw20,.dsw6{display:grid;place-items:center;font-family:"Pirata One",Georgia,serif;font-size:1rem;line-height:1}
@@ -1068,12 +1072,30 @@ a.menulink.homelink:hover{background:var(--brass);color:var(--bg)} a.menulink.ho
 .dsmake .mico{font-size:1.4rem;width:36px;text-align:center}
 .dsmake:disabled{cursor:default;opacity:.6}
 @media (hover:hover) and (pointer:fine){ .dsmake:not(:disabled):hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
-.dsedit{flex:none;width:34px;height:34px;margin-left:4px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:1rem;line-height:1;cursor:pointer;display:grid;place-items:center}
-.dsedit:hover,.dsedit:focus-visible{border-color:var(--brass);color:var(--brass)}
+/* ✎ and 🗑 on your own sets: 44 px targets, the ring you see drawn 4 px inside (::before), 4 px apart */
+.dsmine{display:flex;align-items:center;gap:4px;flex:none}
+.dsedit,.dsdel{position:relative;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink);font:inherit;font-size:1rem;line-height:1;cursor:pointer;display:grid;place-items:center}
+.dsedit::before,.dsdel::before{content:"";position:absolute;inset:4px;border-radius:50%;border:1px solid var(--line);transition:border-color .15s}
+.dsedit:hover,.dsedit:focus-visible,.dsdel:hover,.dsdel:focus-visible{color:var(--brass)}
+.dsedit:hover::before,.dsedit:focus-visible::before,.dsdel:hover::before,.dsdel:focus-visible::before{border-color:var(--brass)}
+.dsdel{color:var(--hp)}
+/* 🗑 after its first press: "Delete <name>?" on a red pill (the confirm box comes next) */
+.dsdel.arm{width:auto;max-width:9em;min-height:44px;height:auto;padding:6px 12px;border-radius:999px;background:var(--hp);color:var(--bg);font-weight:700;font-size:.85rem;line-height:1.2;text-align:center}
+.dsdel.arm::before{display:none}
+/* while it asks, ✎ and the swatch's d6 step aside so the question fits beside the name (a long name is cut, not run
+   under it); on a narrow phone your own sets skip the preview cube too (the row still previews), leaving their name
+   room next to ✎ 🗑 and the pick box */
+.dsmine:has(.dsdel.arm) .dsedit,.dsrow:has(.dsdel.arm) .dsw6{display:none}
+.dsrow .dst{overflow:hidden}
+@media (max-width:420px){ .dsrow:has(.dsmine) .dsroll{display:none} }
+/* the window: a header, a body that scrolls, and the footer (Delete, Cancel, Save and use) always in view, on a phone
+   and on a desktop; the box is never taller than the screen */
 .modal.dmaker{align-items:flex-start;overflow-y:auto;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
-.mbox.dmbox{max-width:560px;display:grid;gap:12px;margin:auto 0}
-.dmbox .cardhead{display:flex;justify-content:space-between;align-items:center;margin:0}
+.mbox.dmbox{max-width:560px;display:flex;flex-direction:column;margin:auto 0;padding:0;overflow:hidden;
+  max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+.dmbox .cardhead{display:flex;justify-content:space-between;align-items:center;margin:0;padding:14px 16px 12px 18px;border-bottom:1px solid var(--line);flex:none}
 .dmbox .cardhead h3{margin:0}
+.dmbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;gap:16px;padding:16px 18px 18px;scrollbar-width:thin}
 .dmbox p{margin:0}
 .dmtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
 .dmview{display:grid;gap:6px;justify-items:center}
@@ -1085,16 +1107,35 @@ a.menulink.homelink:hover{background:var(--brass);color:var(--bg)} a.menulink.ho
 .dmshapes{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:150px}
 .dmshapes button{min-width:44px;min-height:32px;padding:2px 6px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-family:var(--f-num);font-size:.8rem;font-weight:700;cursor:pointer}
 .dmshapes button[aria-pressed="true"],.dmseg button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
-.dmfields{display:grid;gap:10px;min-width:0}
-.dmfield{display:grid;gap:4px;font-size:.85rem;font-weight:700;color:var(--muted)}
+.dmfields{display:grid;gap:12px;min-width:0}
+/* section headings (Name, Start from, Colours, Finish, Numerals): a size up from the labels they used to be, in the
+   page's ink, each with its "?"; the sections below the top one are split by a thin line in the theme's line colour */
+.dmfield{display:grid;gap:6px;min-width:0}
+.dmfield > .dmlab,.dmgroup legend{font-size:1rem;font-weight:700;color:var(--ink);letter-spacing:.01em}
 .dmfield input,.dmfield select{font:inherit;font-weight:400;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;box-sizing:border-box;width:100%;min-width:0}
-.dmgroup{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
-.dmgroup legend{padding:0;margin:0 0 6px;font-size:.85rem;font-weight:700;color:var(--muted)}
-.dmcols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.dmcol{display:grid;justify-items:center;gap:4px;font-size:.8rem;text-align:center;cursor:pointer}
-.dmcol input[type=color]{width:100%;max-width:64px;height:40px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
-.dmcol input[type=color]:disabled{opacity:.35;cursor:default}
-.dmedge label{display:flex;align-items:center;gap:4px;cursor:pointer;order:2}
+.dmgroup{border:0;border-top:1px solid var(--line);margin:0;padding:14px 0 0;display:grid;gap:8px;min-width:0}
+/* float takes the legend off the fieldset's border (no gap cut into the line); in the grid it's just the first row */
+.dmgroup legend{float:left;width:100%;padding:0;margin:0 0 2px}
+.dmlab{display:inline-flex;align-items:center;gap:8px;min-width:0}
+/* "?": small to look at, with a hit area of 44 px around it (::after) */
+.dmq{position:relative;flex:none;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid color-mix(in srgb,var(--brass) 65%,var(--line));
+  background:color-mix(in srgb,var(--brass) 12%,transparent);color:var(--brass);font:inherit;font-size:.8rem;font-weight:800;line-height:1;cursor:help;display:inline-grid;place-items:center}
+.dmq::after{content:"";position:absolute;inset:-10px -10px -6px}
+.dmq[aria-expanded="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+@media (hover:hover) and (pointer:fine){ .dmq:hover{background:var(--brass);border-color:var(--brass);color:var(--bg)} }
+/* the tooltip: the app's tooltip bubble (§16 style, parchment in dark looks), short and without a close button */
+.bubble.dmtip{z-index:5;width:max-content;max-width:min(320px,calc(100vw - 24px));padding:9px 12px 10px;font-size:.9rem;line-height:1.4;box-sizing:border-box;pointer-events:none}
+/* colours: a swatch (opens the picker) over its name and "?"; four across, two by two on a narrow phone */
+.dmcols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
+.dmcol{display:grid;justify-items:center;gap:6px;font-size:.88rem;text-align:center;min-width:0}
+.dmsw{width:100%;max-width:72px;height:44px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;display:block}
+.dmsw span{display:block;width:100%;height:100%;border-radius:8px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.dmsw[aria-expanded="true"]{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+.dmsw:disabled{opacity:.35;cursor:default}
+@media (hover:hover) and (pointer:fine){ .dmsw:not(:disabled):hover{border-color:var(--brass)} }
+.dmcol .dmlab{flex-wrap:wrap;justify-content:center;gap:6px}
+.dmcol .dmlab label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.dmcol input[type=checkbox]{width:20px;height:20px;margin:0;accent-color:var(--brass);cursor:pointer}
 .dmseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .dmseg button{min-width:0;min-height:40px;padding:6px 4px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer;overflow:hidden;text-overflow:ellipsis}
 /* the 26 numeral fonts under four group headings (Fantasy, Handwritten, Modern, Sci-fi), each button "20" + the name
@@ -1107,21 +1148,45 @@ a.menulink.homelink:hover{background:var(--brass);color:var(--bg)} a.menulink.ho
 .dmfgh{grid-column:1/-1;position:sticky;top:0;z-index:1;padding:6px 4px 3px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
   background:color-mix(in srgb,var(--bg) 35%,var(--raised));border-bottom:1px solid var(--line)}
 .dmfonts button{border-radius:12px;display:grid;justify-items:center;align-content:center;gap:1px;padding:4px 4px;min-height:58px}
-@media (min-width:600px){ .dmseg{grid-template-columns:repeat(7,minmax(0,1fr))} .dmseg.dmfonts{grid-template-columns:repeat(6,minmax(0,1fr));max-height:min(60vh,420px)} }
+@media (min-width:600px){ .dmseg{grid-template-columns:repeat(7,minmax(0,1fr))} .dmseg.dmfonts{grid-template-columns:repeat(6,minmax(0,1fr));max-height:min(46vh,420px)} }
 .dmf{font-size:1.5rem;line-height:1.1}
 .dmfonts small{font-size:.8rem;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dmsize{display:grid;grid-template-columns:auto minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:.85rem;font-weight:700;color:var(--muted);margin-top:4px}
+/* the numerals' size: the first row of the Numerals section, above the fonts */
+.dmsize{display:grid;grid-template-columns:auto minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:.92rem;font-weight:700;color:var(--muted);margin:0 0 4px}
 .dmsize input{width:100%;accent-color:var(--brass);min-height:32px}
 .dmsize output{font-family:var(--f-num);color:var(--ink);text-align:right}
 .dmnote{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--brass) 16%,transparent);color:var(--ink);font-size:.88rem}
 .dmnote[hidden]{display:none}
-.dmbox .mbtns{flex-wrap:wrap}
+.dmbox .dmfoot{flex:none;flex-wrap:wrap;margin:0;padding:12px 18px 14px;border-top:1px solid var(--line);background:var(--raised)}
 .dmbox .dmdel{margin-right:auto;color:var(--hp);border-color:color-mix(in srgb,var(--hp) 50%,var(--line))}
 .dmbox .dmdel.arm{background:var(--hp);color:var(--bg);border-color:var(--hp)}
+/* ── The colour picker (makerPick, §18b): a popover beside its swatch; a bottom sheet on a phone (.sheet) ─────── */
+.dmpick{position:fixed;z-index:6;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;display:grid;gap:12px;padding:12px 14px 14px;border-radius:16px;
+  border:1px solid var(--brass);background:var(--raised);color:var(--ink);box-shadow:0 18px 44px -10px rgba(0,0,0,.6)}
+.dmpick.sheet{left:0;right:0;bottom:0;width:auto;max-width:none;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px))}
+@media (prefers-reduced-motion:no-preference){ .dmpick{animation:pop .14s ease-out} .dmpick.sheet{animation:dmsheet .2s cubic-bezier(.2,.8,.2,1)} }
+@keyframes dmsheet{from{transform:translateY(40px);opacity:0}}
+.dmphead{display:flex;align-items:center;gap:10px}
+.dmphead b{flex:1;min-width:0}
+.dmpnow{flex:none;width:28px;height:28px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.3)}
+.dmpal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.dmpc{aspect-ratio:1;min-height:36px;padding:0;border-radius:10px;border:2px solid transparent;background:var(--c);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.28)}
+.dmpc[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--brass),inset 0 0 0 1px rgba(0,0,0,.28)}
+.dmpick.sheet .dmpc{min-height:44px}
+.dmpcustom{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.dmpcl{font-size:.85rem;font-weight:700;color:var(--muted)}
+.dmpsl,.dmphex{display:grid;grid-template-columns:6em minmax(0,1fr);align-items:center;gap:8px;font-size:.88rem}
+/* the sliders show their own range: every hue, or dark to light in this hue (background set by makerPickShow) */
+.dmpsl input{-webkit-appearance:none;appearance:none;width:100%;height:16px;margin:10px 0;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.3);cursor:pointer}
+.dmpsl input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #1b1712;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.dmpsl input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #1b1712;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.dmphex input{font:inherit;font-family:var(--f-num);font-size:1rem;width:9em;max-width:100%;min-height:40px;box-sizing:border-box;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 @media (max-width:420px){
   .dmtop{grid-template-columns:1fr}
   .dmview{grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start}
   .dmshapes{justify-content:flex-start}
+  .dmcols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dmsw{max-width:120px}
 }
 .dsw.one{width:34px;justify-content:center}
 .menuh.dsgh{margin:12px 0 6px}
@@ -1688,10 +1753,17 @@ body:has(#menubox:not([hidden])) #dock,body:has(#restbox:not([hidden])) #dock{vi
 /* ── Press beats hover ──────────────────────────────────────────────────────────────────────────────────────
    With a mouse, the hover lift (translateY) used to win over the press, so a click on Done or Reroll showed
    nothing. The press look comes last and is instant on the way in; it eases back out on release. */
-button.btn:not(:disabled):is(:active,.pressing),.restopt:is(:active,.pressing),.atkopt:is(:active,.pressing),.menulink:is(:active,.pressing),.dsopt:is(:active,.pressing){transform:scale(.95);transition-duration:0s;box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
+button.btn:not(:disabled):is(:active,.pressing){transform:scale(.95);transition-duration:0s;box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
+/* Wide rows (menu rows, dice sets, rest and attack options) don't shrink when pressed: a scale moved the small buttons
+   inside them (✎, 🗑, the pick box) several pixels away from the finger, and clicks missed. They press in by 1 px and
+   shade instead; only small buttons scale. (:is(button,a,div) lifts these over button:not(:disabled):active.) */
+:is(button,a,div):is(.restopt,.atkopt,.menulink,.dsopt):is(:active,.pressing){transform:translateY(1px);transition-duration:0s;box-shadow:inset 0 0 0 999px rgba(0,0,0,.16);filter:none}
+/* a dice-set row holds its own buttons: it doesn't move at all while one of them is pressed (its preview press
+   shades the row, .dsrow:has(.dsprev:active) and .dsrow.tapped) */
+div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 :is(#dock,body) .roll button.btn:not(:disabled):is(:active,.pressing){transform:scale(.94);filter:brightness(.88)}
 @media (prefers-reduced-motion:reduce){
-  button.btn:not(:disabled):is(:active,.pressing),.restopt:is(:active,.pressing),.atkopt:is(:active,.pressing),.menulink:is(:active,.pressing),.dsopt:is(:active,.pressing){transform:none}
+  button.btn:not(:disabled):is(:active,.pressing),:is(button,a,div):is(.restopt,.atkopt,.menulink,.dsopt):is(:active,.pressing){transform:none}
 }
 
 /* ── Carrying capacity (Gear tab and ➕ Add item) and the picker's "what it does" list ───────────────────── */

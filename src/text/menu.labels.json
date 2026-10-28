@@ -111,14 +111,12 @@
     "colours": "Heading: the colours",
     "light": "Label: the body's light colour",
     "dark": "Label: the body's dark colour",
-    "ink": "Label: the numbers' colour",
+    "ink": "Label: the numerals' colour",
     "edge": "Label: the edge line tick box",
-    "edgeColour": "Label (for screen readers): the edge line's colour",
     "finishLabel": "Heading: the finishes",
-    "fontLabel": "Heading: the numbers' styles",
-    "size": "Label: the numbers' size slider",
-    "contrastWhite": "Text: when the numbers' colour is too faint and white is used instead",
-    "contrastDark": "Text: when the numbers' colour is too faint and black is used instead",
+    "fontLabel": "Heading: the numerals' font and size",
+    "size": "Label: the numerals' size slider",
+    "lowContrast": "Text: when the numerals' colour is faint on the dice (they stay the colour you picked)",
     "savedOnDevice": "Text: where the set is kept",
     "noStorage": "Text: when the browser blocks saving",
     "save": "Button: Save and use",
@@ -129,6 +127,80 @@
       "Text: the note after deleting a set",
       "{name}: the set's name"
     ],
+    "deleteSet": [
+      "Button (for screen readers): 🗑 on one of your own sets in the dice list",
+      "{name}: the set's name"
+    ],
+    "deleteAsk": [
+      "Button: the 🗑 after its first press (press again to confirm)",
+      "{name}: the set's name"
+    ],
+    "deleteTitle": [
+      "Title: the box that confirms deleting a set from the list",
+      "{name}: the set's name"
+    ],
+    "deleteBody": "Text: in that box",
+    "deleteOk": "Button: Delete, in that box",
+    "deleteKeep": "Button: keep the set, in that box",
+    "helpFor": [
+      "Button (for screen readers): a \"?\" next to a heading or colour",
+      "{what}: the heading or colour it explains"
+    ],
+    "help": {
+      "_": [
+        "\"?\" tooltips",
+        "The short explanations behind each \"?\" in the window."
+      ],
+      "name": "Tooltip: Name",
+      "startFrom": "Tooltip: Start from",
+      "colours": "Tooltip: Colours",
+      "finish": "Tooltip: Finish",
+      "numerals": "Tooltip: Numerals: font & size",
+      "size": "Tooltip: Size",
+      "light": "Tooltip: the Light colour",
+      "dark": "Tooltip: the Dark colour",
+      "ink": "Tooltip: the Numerals colour",
+      "edge": "Tooltip: the Edge line colour"
+    },
+    "pickTitle": [
+      "Title (for screen readers): the colour picker",
+      "{what}: which colour (Light, Dark, Numerals, Edge line)"
+    ],
+    "custom": "Heading: the sliders and code box under the palette",
+    "hue": "Label: the hue slider",
+    "lightness": "Label: the lightness slider",
+    "hex": "Label: the colour code box (#rrggbb)",
+    "palette": {
+      "_": [
+        "Colour picker palette",
+        "The names of the 24 colours in the picker (shown on hover, read by screen readers)."
+      ],
+      "label": "Text (for screen readers): the palette",
+      "gold": "Colour name: Gold",
+      "brass": "Colour name: Brass",
+      "silver": "Colour name: Silver",
+      "copper": "Colour name: Copper",
+      "iron": "Colour name: Iron",
+      "pitch": "Colour name: Pitch",
+      "ruby": "Colour name: Ruby",
+      "amethyst": "Colour name: Amethyst",
+      "sapphire": "Colour name: Sapphire",
+      "emerald": "Colour name: Emerald",
+      "topaz": "Colour name: Topaz",
+      "jade": "Colour name: Jade",
+      "bone": "Colour name: Bone",
+      "parchment": "Colour name: Parchment",
+      "pearl": "Colour name: Pearl",
+      "ash": "Colour name: Ash",
+      "ink": "Colour name: Ink",
+      "navy": "Colour name: Navy",
+      "blood": "Colour name: Blood",
+      "rust": "Colour name: Rust",
+      "oak": "Colour name: Oak",
+      "moss": "Colour name: Moss",
+      "sea": "Colour name: Sea",
+      "rose": "Colour name: Rose"
+    },
     "finish": {
       "_": [
         "Finishes",
