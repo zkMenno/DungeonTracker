@@ -376,7 +376,8 @@
     card.innerHTML = '<div class="head">' + icon + '<span class="title" id="diceresult-t">' + s.name + '</span>'
       + '<button type="button" class="x" aria-label="{{attr:landing.tray.close}}">×</button></div>'
       + '<div class="nums"><span class="n">' + total + '<small>total</small></span>' + flag + '</div>'
-      + '<div class="rdice">' + dice.map(d => '<span class="rd" data-s="' + d.s + '" data-v="' + d.v + '">d' + d.s + ' <b class="die">' + d.v + '</b></span>').join('') + '</div>'
+      // each die as in the app (a small d20 icon, then "d8"), with "+" between them: d8 7 + d6 1 + d4 4
+      + '<div class="rdice">' + dice.map((d, i) => (i ? '<span class="rplus" aria-hidden="true">+</span>' : '') + '<span class="rd" data-s="' + d.s + '" data-v="' + d.v + '"><span class="rdn">d' + d.s + '</span> <b class="die">' + d.v + '</b></span>').join('') + '</div>'
       + '<p class="rnote">{{landing.tray.likeTheDiceEvery}}</p>'
       + '<div class="rbtns"><button type="button" class="btn small again">{{landing.tray.rollAgain}}</button></div>';
     (wide.matches ? tray : document.body).appendChild(card);

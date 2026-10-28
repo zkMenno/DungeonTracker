@@ -495,7 +495,11 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .diceresult .n{font-family:var(--f-num);font-size:1.875rem;line-height:1;font-weight:700}
 .diceresult .n small{font-size:.75rem;opacity:.7;margin-left:4px;font-family:var(--f-body);font-weight:400;letter-spacing:.06em;text-transform:uppercase}
 .diceresult .flag{font-weight:700;font-size:.875rem;color:var(--dr-accent)}
-.diceresult .rdice{display:flex;flex-wrap:wrap;gap:4px 16px;font-family:var(--f-num);font-size:.875rem}
+.diceresult .rdice{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-family:var(--f-num);font-size:.875rem}
+.diceresult .rplus{opacity:.6;font-weight:700}
+/* the small d20 in front of a die, the same mark the app puts before every dice mention (.dice::before in src/app.css) */
+.diceresult .rdn::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.18em;vertical-align:-.12em;background:currentColor;opacity:.85;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z' fill='black' fill-opacity='.25' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 .diceresult .die{font-weight:700;font-size:1rem;display:inline-block;min-width:1.4em;text-align:center;padding:0 4px;margin-left:2px;border-radius:4px;
   background:color-mix(in srgb,var(--bg) 16%,transparent)}
 .diceresult .rnote{margin:4px 0 0;font-size:.875rem;line-height:1.35;opacity:.85}
@@ -625,8 +629,10 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 /* ── Try a sample character: a quiet link under the hero buttons, and the picker dialog ────────────────── */
 /* cards: emoji beside name + class, race and level under it, no gold side stripe; the × spins like the app's */
 .tryrow{margin:12px 0 16px;color:var(--muted);font-size:1rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.btn.trybtn{text-decoration:none;font-size:1rem;padding:8px 16px;background:transparent;border:1.5px dashed color-mix(in srgb,var(--brass) 70%,transparent);color:var(--ink)}
-.btn.trybtn:hover{border-style:solid;border-color:var(--brass);color:var(--brass)}
+/* the try-out button: second in rank after the gold "Open my character", so outlined rather than filled, but with
+   presence: a solid brass edge, a faint brass wash, the text size of the main button */
+.btn.trybtn{text-decoration:none;font-size:1.125rem;font-weight:600;padding:12px 24px;min-height:48px;background:color-mix(in srgb,var(--brass) 6%,transparent);border:2px solid color-mix(in srgb,var(--brass) 85%,transparent);color:var(--ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--brass) 8%,transparent)}
+.btn.trybtn:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--ink)}
 .trydlg{max-width:min(620px,calc(100vw - 32px));width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:18px;padding:24px 24px 24px;
   background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.5)}
 .trydlg::backdrop{background:rgba(5,10,15,.6);backdrop-filter:blur(2px)}
