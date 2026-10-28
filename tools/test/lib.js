@@ -11,7 +11,12 @@ fs.mkdirSync(OUT, { recursive: true });
 // has (rogue-fighter: a halfling Rogue 3 / Fighter 3 Battle Master, for Sneak Attack, Steady Aim, superiority dice
 // and Halfling Luck; sorc-warlock-bard: Kestra Galeborn, a dragonborn Sorcerer 8 / Warlock 6 / Bard 6, the same
 // character as the web tests' D&D Beyond fixture 900000003, made from it by the engine: a spellcaster with three
-// casting classes, pact slots and sorcery points). Each is written to $OUT/fixture-<name>.html: a copy of the built trial-brute.html with that
+// casting classes, pact slots and sorcery points; and four for the class modules of 28 Oct, all invented, in D&D
+// Beyond's compact format with names guessed from its style: cleric-wizard, Odila Brannock, a 2024 Life Cleric 6 /
+// Evoker 5 (Channel Divinity, Arcane Recovery); druid-sorc, Tamsin Reedwater, a 2024 Land Druid 6 / Sorcerer 6 (Wild
+// Shape, Natural Recovery, Flexible Casting); warlock-high, Corvin Ashgrave, a 2024 Warlock 13 (Magical Cunning,
+// Mystic Arcanum); legacy-2014, Brakka Stonejaw, a 2014 Barbarian 5 / Paladin 3 / Monk 4 (2014 rest rules, Ki Points,
+// half the hit dice back on a long rest)). Each is written to $OUT/fixture-<name>.html: a copy of the built trial-brute.html with that
 // data in its #trial-brute-data script and the character's name as the title (same pack, so same storage prefix).
 const FIXTURES = path.join(__dirname, 'fixtures', 'sheets');
 function fixtureSheet(name) {
@@ -24,7 +29,8 @@ function fixtureSheet(name) {
 }
 // The test names for the sheets: built ones (the output names in tools/build.js) and fixture sheets (absolute paths).
 const SHEETS = { tester2: 'apptester2.html', 'trial-brute': 'trial-brute.html', 'trial-mage': 'trial-mage.html',
-  'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard') };
+  'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard'),
+  'cleric-wizard': fixtureSheet('cleric-wizard'), 'druid-sorc': fixtureSheet('druid-sorc'), 'warlock-high': fixtureSheet('warlock-high'), 'legacy-2014': fixtureSheet('legacy-2014') };
 const ROLL_MS = 4500;   // a roll's burst + 3D dice before the numbers are written in
 
 let failed = 0;
@@ -45,6 +51,11 @@ async function withBrowser(fn) {
 // localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
 async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+  // Sandboxes without outside internet: requests to Google Fonts and cdnjs hang until the load times out, so with
+  // TEST_OFFLINE_EXTERNAL set they fail at once instead (system fonts, as offline), except three.js, which comes from
+  // the web app's own copy (web/three.min.js, the same r128) so the 3D dice still run. Tests only.
+  if (process.env.TEST_OFFLINE_EXTERNAL) await ctx.route(/^https?:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r =>
+    /\/three\.min\.js$/.test(r.request().url()) ? r.fulfill({ path: path.join(__dirname, '..', '..', 'web', 'three.min.js'), contentType: 'text/javascript' }) : r.abort());
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
   const f = SHEETS[sheet] || sheet;

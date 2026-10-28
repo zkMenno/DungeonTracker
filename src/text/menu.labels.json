@@ -131,8 +131,17 @@
     "abilities": "Text: ⚡ Abilities",
     "featuresBack": "Text: {list} back",
     "longRestDoneFull": "Text: Long rest done: full HP, all hit dice and abilities back.",
+    "longRestDoneHalf": "Text: Long rest done (2014 rules: half the hit dice)",
     "longRestDone": "Text: Long rest done",
     "allBack": "Text: all back ({dice})",
+    "halfBack": [
+      "Text: hit dice back after a 2014 long rest",
+      "In the long rest summary. 2024 characters get all back instead (\"all back\")."
+    ],
+    "halfPreview": [
+      "Text: hit dice a 2014 long rest will give back",
+      "On the long rest screen, before you take it."
+    ],
     "allSpellSlots": "Text: all spell slots",
     "hitDie": "Text: Hit die · {cls}",
     "classDice": [

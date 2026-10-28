@@ -436,6 +436,76 @@
         "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
       ]
     },
+    "magicalCunning": {
+      "_": [
+        "Magical Cunning",
+        "The bubble for “Magical Cunning”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Magical Cunning” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "arcaneRecovery": {
+      "_": [
+        "Arcane Recovery",
+        "The bubble for “Arcane Recovery”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Arcane Recovery” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "flexibleCasting": {
+      "_": [
+        "Flexible Casting",
+        "The bubble for “Flexible Casting”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Flexible Casting” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "wildShape": {
+      "_": [
+        "Wild Shape",
+        "The bubble for “Wild Shape”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Wild Shape” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "channelDivinity": {
+      "_": [
+        "Channel Divinity",
+        "The bubble for “Channel Divinity”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Channel Divinity” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
     "halflingLuck": {
       "_": [
         "Halfling Luck",

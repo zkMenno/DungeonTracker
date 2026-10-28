@@ -3,7 +3,7 @@
 // compacts it into DATA, merges items added in the app, and derives D (read-only sheet numbers).
 // Defines: DATA, DATA_V, DATA_OLD, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
-//   itemKey, ddbQty, keepAdded, mergeAdded, fillTpl, spellBy, spellStats, resBy, resWord, srcTag.
+//   itemKey, ddbQty, keepAdded, mergeAdded, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
 // Order-sensitive: RES is filled here before §3 builds the play state from it; esc is defined near the end, so code
@@ -12,12 +12,15 @@
 // so older saved data still works (missing fields get safe defaults; the menu suggests a sync).
 //   v1  first format            v2  actions keep their activation type (act); traits/feats keep paragraphs, lists and tables
 //   v3  items keep their base weapon, magic +N bonus and extra damage (Flame Tongue…)
-const DATA_V = 3;
+//   v4  classes keep their rules edition (ed: 2014 or 2024)
+const DATA_V = 4;
 // Brings stored DATA from an older format up to DATA_V with safe defaults. Mutates d; d.vFrom keeps the old version.
 function upgradeData(d){
   const from = d.v || 1;
   if (from < 2) { (d.actions||[]).forEach(a => { if (!('act' in a)) a.act = null; }); }
   if (from < 3) { (d.inventory||[]).forEach(i => { if (!('xdmg' in i)) { i.base = null; i.xdmg = []; i.bonus = i.bonus || 0; } }); }
+  // before v4 the engine only knew the 2024 rules: keep them until a sync says otherwise
+  if (from < 4) { (d.classes||[]).forEach(k => { if (!k.ed) k.ed = 2024; }); }
   d.vFrom = from; d.v = DATA_V; return d;
 }
 // The data script holds this page's compact DATA, or (web app, first open) D&D Beyond's raw JSON, compacted here.
@@ -77,12 +80,23 @@ function fillTpl(t, lv, ex){
 // Automatic counters: any limited-use action from D&D Beyond that no module already tracks becomes a resource
 // (key x_<slug>, made unique). Max uses: D&D Beyond's number, else the ability modifier (min 1), else the proficiency
 // bonus. reset 1 = short rest; anything else (long rest, dawn…) is treated as a long rest.
+// A module can adjust one without taking it over (autos in src/classes.js): its rest rule, a pool, buttons, a toggle.
+// Why not a module resource: the maximum and the used count stay D&D Beyond's, whatever name or formula it uses.
+// More than 10 uses (Sorcery Points) show as a pool (−5 / −1 / +1) instead of a row of pips.
+// The automatic resource key for a D&D Beyond action name, as the loop below makes it (before any clash suffix).
+const autoKey = name => 'x_'+slug(name);
+// module overrides for automatic counters: [{test(name), fn}] from every active module's autos (a key is an exact
+// action name or a RegExp source, matched whole)
+const AUTOS = MODS.flatMap(m => Object.entries(m.autos || {}).map(([k, fn]) => { let re = null; try { re = new RegExp('^(?:'+k+')$'); } catch(_) {}
+  return { test: n => n === k || !!(re && re.test(n)), fn }; }));
 (() => {
   const claimed = new Set(RES.flatMap(r => [r.name, ...(r.terms||[])]));
   const used = new Set(RES.map(r => r.key));
   (DATA.actions||[]).forEach(a => {
     if (claimed.has(a.name)) return;
     let max = a.max || 0;
+    // a fixed number plus an ability modifier ("1 + your Charisma modifier", 2014 Divine Sense): both are set
+    if (max && a.statUses) max = Math.max(1, max + (D.mod[ABIL[a.statUses-1]] || 0));
     if (!max && a.statUses) max = Math.max(1, D.mod[ABIL[a.statUses-1]] || 0);
     if (!max && a.pbUses) max = D.pb;
     if (!max) return;
@@ -95,12 +109,20 @@ function fillTpl(t, lv, ex){
     const lv = owner ? owner.level : D.totalLevel;
     // What {{limiteduse}} and {{scalevalue}} mean here: {{limiteduse}} and "{{scalevalue}} times" are the use count;
     // any other {{scalevalue}} is the class's die where we know it (Monk Martial Arts, Bard Bardic Inspiration).
-    const cls = owner ? owner.name : '', die = cls === 'Monk' ? '1d'+(lv >= 17 ? 12 : lv >= 11 ? 10 : lv >= 5 ? 8 : 6) : cls === 'Bard' ? 'd'+(lv >= 15 ? 12 : lv >= 10 ? 10 : lv >= 5 ? 8 : 6) : undefined;
+    const cls = owner ? owner.name : '', die = cls === 'Monk' ? '1d'+MA_DIE(lv, owner.ed) : cls === 'Bard' ? 'd'+(lv >= 15 ? 12 : lv >= 10 ? 10 : lv >= 5 ? 8 : 6) : undefined;
     const fill = t => fillTpl(String(t||'').replace(/\{\{scalevalue\}\}(?= times)/g, String(max)), lv, { limiteduse: max, scalevalue: die });
     const text = ftText(fill(a.text)).replace(/\s+/g,' ').trim();
-    RES.push({ key, name:a.name, emoji:'🔋', max, used: Math.min(max, a.used||0), auto:true,
-      desc: htmlEsc(text.length > 160 ? text.slice(0,157).replace(/\s\S*$/,'')+'…' : text) + (text ? ' ' : '') + (short ? '{{sheet.trackers.backShortRest}}' : '{{sheet.trackers.backLongRest}}'),
-      short: short ? 'all' : 0, unit:[a.name, '{{sheet.trackers.usesUnit name='+a.name+'}}'], terms:[a.name], ddb:'{{sheet.trackers.ddbActions name='+a.name+'}}' });
+    const res = { key, name:a.name, emoji:'🔋', max, used: Math.min(max, a.used||0), auto:true, short: short ? 'all' : 0, pool: max > 10 || undefined,
+      unit:[a.name, '{{sheet.trackers.usesUnit name='+a.name+'}}'], terms:[a.name], ddb:'{{sheet.trackers.ddbActions name='+a.name+'}}' };
+    // a module's override (autos): merged on top; terms are added to, never replaced, so the action stays claimed
+    const ov = AUTOS.filter(o => o.test(a.name)).reduce((acc, o) => Object.assign(acc, o.fn(D, (owner && owner.ed) || 2024, a, key) || {}), {});
+    const terms = res.terms.concat(ov.terms || []);
+    Object.assign(res, ov, { key, max, used: res.used, terms });
+    // the rest rule after the override: what comes back when (an override with its own desc says it itself)
+    const back = res.short === 'all' ? '{{sheet.trackers.backShortRest}}' : res.short ? '{{sheet.trackers.backSomeShortRest n='+res.short+'}}' : '{{sheet.trackers.backLongRest}}';
+    if (!ov.desc) res.desc = htmlEsc(text.length > 160 ? text.slice(0,157).replace(/\s\S*$/,'')+'…' : text) + (text ? ' ' : '') + back;
+    terms.forEach(t => claimed.add(t));
+    RES.push(res);
   });
 })();
 // ── Spellcasting ───────────────────────────────────────────────────────────────────────────────────────────
@@ -115,8 +137,10 @@ const CASTER = {Bard:1, Cleric:1, Druid:1, Sorcerer:1, Wizard:1, Paladin:2, Rang
 const SPELL = (() => {
   const cls = DATA.classes, third = k => /Eldritch Knight|Arcane Trickster/.test(k.sub||'');
   const multi = cls.filter(k => CASTER[k.name] || third(k)).length > 1;
-  // full casters count every level, half casters half (rounded up), third casters a third (rounded down when multiclassed)
-  const lv = cls.reduce((t,k) => t + (CASTER[k.name]===1 ? k.level : CASTER[k.name]===2 ? Math.ceil(k.level/2) : third(k) ? (multi ? Math.floor(k.level/3) : Math.ceil(k.level/3)) : 0), 0);
+  // full casters count every level, half casters half (rounded up; rounded down when multiclassed on 2014 rules),
+  // third casters a third (rounded down when multiclassed)
+  const half = k => multi && k.ed === 2014 ? Math.floor(k.level/2) : Math.ceil(k.level/2);
+  const lv = cls.reduce((t,k) => t + (CASTER[k.name]===1 ? k.level : CASTER[k.name]===2 ? half(k) : third(k) ? (multi ? Math.floor(k.level/3) : Math.ceil(k.level/3)) : 0), 0);
   const wl = (cls.find(k => k.name==='Warlock') || {level:0}).level;
   const casters = cls.filter(k => k.spellAbility).map(k => { const ab = ABIL[k.spellAbility-1], atk = D.pb + D.mod[ab]; return {cls:k.name, ab, atk, dc: 8 + atk}; });
   return { slots: SLOT_TABLE[Math.min(20, lv)] || [], pact: wl ? {n: wl >= 17 ? 4 : wl >= 11 ? 3 : wl >= 2 ? 2 : 1, lvl: Math.min(5, Math.ceil(wl/2))} : null, casters };
@@ -141,6 +165,9 @@ function spellStats(sp){
 }
 // a tracked resource by key
 const resBy = k => RES.find(r => r.key === k);
+// a tracked resource by key, else by its name (button effects in src/classes.js may name a D&D Beyond action), or
+// by a function returning either (for a resource whose name D&D Beyond spells in more than one way)
+const resFind = k => { if (typeof k === 'function') k = k(); return k ? resBy(k) || RES.find(r => r.name === k) || resBy(autoKey(k)) : undefined; };
 // glossary term → resource key (a resource's terms, or its name)
 const USE_RES = Object.fromEntries(RES.flatMap(r => (r.terms||[r.name]).map(t => [t, r.key])));
 const shortBack = r => r.short === 'all' ? S[r.key] : Math.min(r.short||0, S[r.key]);   // uses a short rest gives back now

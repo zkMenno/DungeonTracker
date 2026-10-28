@@ -512,14 +512,22 @@ function finishShortRest(){
     restBackList().length && ['{{menu.rest.abilities}}', wasRestored ? 'restored' : '{{menu.rest.featuresBack list='+esc(restBackList().join(', '))+'}}']
   ].filter(Boolean)));
 }
-// Long rest: full HP, all hit dice and uses back, temporary HP and concentration end; then the summary.
+// Hit dice a long rest gives back, per class: {cls: n}. 2024 rules: all of them. 2014 rules: up to half the
+// character's total (at least 1), the biggest dice first (they heal the most). D.ed is the starting class's edition.
+function hdLongBack(){
+  const out = {}; if (D.ed !== 2014) { D.hitDice.forEach(h => { out[h.cls] = S.hd[h.cls]||0; }); return out; }
+  let left = Math.max(1, Math.floor(D.hitDice.reduce((a, h) => a + h.total, 0) / 2));
+  D.hitDice.slice().sort((x, y) => +y.die.slice(1) - +x.die.slice(1)).forEach(h => { const n = Math.min(left, S.hd[h.cls]||0); out[h.cls] = n; left -= n; });
+  return out;
+}
+// Long rest: full HP, hit dice (all, or half on 2014 rules) and uses back, temporary HP and concentration end; then the summary.
 function finishLongRest(){
-  const hp = S.hp;
-  RES.forEach(r => { S[r.key] = 0; }); S.conc = null; S.hp = D.hpMax; S.temp = 0; Object.keys(S.hd).forEach(k => S.hd[k] = 0); save(); paintRes();
-  restLog = ['{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
+  const hp = S.hp, back = hdLongBack(), half = D.ed === 2014, nBack = Object.values(back).reduce((a, n) => a + n, 0);
+  RES.forEach(r => { S[r.key] = 0; }); S.conc = null; S.hp = D.hpMax; S.temp = 0; Object.keys(S.hd).forEach(k => S.hd[k] = Math.max(0, (S.hd[k]||0) - (back[k]||0))); save(); paintRes();
+  restLog = [half ? '{{plain:menu.rest.longRestDoneHalf}}' : '{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
   fx('longrest', () => restSummary('{{menu.rest.longRestDone}}', [
     ['{{menu.rest.hitPoints}}', hp+' → <b>'+D.hpMax+'</b> / '+D.hpMax],
-    ['{{menu.rest.hitDice}}', '{{menu.rest.allBack dice='+D.hitDice.map(h => h.total+h.die).join(' + ')+'}}'],
+    ['{{menu.rest.hitDice}}', half ? '{{menu.rest.halfBack n='+nBack+'}}' : '{{menu.rest.allBack dice='+D.hitDice.map(h => h.total+h.die).join(' + ')+'}}'],
     RES.length && ['{{menu.rest.abilities}}', '{{menu.rest.featuresBack list='+esc(RES.filter(r => !r.spell).map(r => r.max === 1 ? r.name : '{{menu.rest.allOf what='+r.unit[1]+'}}').concat(RES.some(r => r.spell) ? ['{{menu.rest.allSpellSlots}}'] : []).join(', '))+'}}']
   ].filter(Boolean)));
 }
@@ -601,7 +609,7 @@ function paintRest(){
     box.innerHTML = head('{{menu.rest.longRest8Hours}}')
       + '<p class="small muted" style="margin:0 0 10px">{{menu.rest.everythingComesBack}}</p><div class="lrgrid">'
       + grp('❤️', '{{menu.rest.health}}', '<div class="lrrow"><span>'+tm('Hit points')+'</span><b>'+S.hp+' → '+D.hpMax+'</b></div>'+(S.temp ? '<div class="lrrow small muted"><span>{{menu.rest.temporaryHp}}</span><span>ends</span></div>' : '')
-          + '<div class="lrrow"><span>'+tm('Hit dice')+'</span><b>'+D.hitDice.map(h => h.total+h.die).join(' + ')+'</b></div>')
+          + '<div class="lrrow"><span>'+tm('Hit dice')+'</span><b>'+(D.ed === 2014 ? '{{menu.rest.halfPreview n='+Object.values(hdLongBack()).reduce((a, n) => a + n, 0)+'}}' : D.hitDice.map(h => h.total+h.die).join(' + '))+'</b></div>')
       + (abil.length ? grp('⚡', '{{menu.rest.abilities2}}', '<div class="lrchips">'+abil.map(r => chip(r.emoji && r.emoji !== '🔋' ? r.emoji : '', r.label || r.name.replace(/^Font of Magic: /,''), r.max > 1 ? r.max : 0, resTerm(r))).join('')+'</div>') : '')
       + (slots.length || free.length ? grp('🪄', '{{menu.rest.spellcasting}}', '<div class="lrchips">'+slots.map(r => chip('', r.key==='pact' ? 'Pact Magic' : ORD(r.slotLevel), r.max, r.key==='pact' ? 'Pact Magic' : 'Spell slots')).join('')+free.map(r => chip('✨', r.freeOf, r.max > 1 ? r.max : 0, G[r.freeOf] ? r.freeOf : resTerm(r))).join('')+'</div>'
           + (slots.length ? '<div class="small muted" style="margin-top:6px">{{menu.rest.spellSlotsByLevel}}</div>' : '')) : '')
