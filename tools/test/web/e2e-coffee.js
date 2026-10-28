@@ -30,6 +30,22 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       href: go.getAttribute('href'), blank: go.target === '_blank', after: !!c.previousElementSibling && c.previousElementSibling.classList.contains('mycard') }; });
   ok('day 3: the card shows under My characters, the coffee button last and on the right, opening Buy Me a Coffee in a new tab', L && L.right && L.after && L.blank && /buymeacoffee\.com/.test(L.href), L);
   await p.locator('#coffee').screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'home-coffee-card-390.png') });
+  // the coffee button opens the support dialog (not straight to one site): three ways, each a new tab; Escape closes
+  const dlg = () => p.evaluate(() => { const d = document.querySelector('#dnpop'); return d && { ways: [...d.querySelectorAll('.dnway')].map(a => a.getAttribute('href')), blank: [...d.querySelectorAll('.dnway')].every(a => a.target === '_blank' && /noopener/.test(a.rel)) }; });
+  await p.click('#coffee [data-coffee=go]'); await p.waitForSelector('#dnpop.show');
+  const D1 = await dlg();
+  ok('the coffee button opens the support dialog: Buy Me a Coffee, PayPal, Revolut, each in a new tab', D1 && D1.blank && D1.ways.length === 3 && /buymeacoffee\.com/.test(D1.ways[0]) && /paypal\.me\//.test(D1.ways[1]) && /revolut\.me\//.test(D1.ways[2]), D1);
+  ok('…and the card has gone (put off for 10 play days)', !(await p.$('#coffee')) && (await state()).next === 13, await state());
+  await p.locator('#dnpop .fbcard').screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'support-dialog-390.png') });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  ok('Escape closes it', !(await p.$('#dnpop')));
+  // the sheet's ☰ menu row and the front page footer open the same dialog
+  await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.evaluate(() => { menuOpen = true; paintMenu(); });
+  await p.click('#menubox [data-donate]'); await p.waitForSelector('#dnpop.show');
+  ok('the sheet menu’s Support row opens it too', ((await dlg()) || {}).ways.length === 3);
+  await p.goto(B + '/legal.html'); await p.click('footer [data-donate]'); await p.waitForSelector('#dnpop.show');
+  ok('…and the footer’s coffee button', ((await dlg()) || {}).ways.length === 3);
+  await setState(Object.assign(await state(), { days: 3, next: 3 })); await home();
   await p.click('#coffee [data-coffee=later]');
   ok('Not now: the card goes, back in 10 play days', !(await p.$('#coffee')) && (await state()).next === 13, await state());
   await home(); ok('…and stays away on the next visit', !(await p.$('#coffee')));

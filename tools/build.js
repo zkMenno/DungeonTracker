@@ -143,7 +143,7 @@ for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirnam
 fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.trySheet')), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'), 'try.html'));
 // The site's footer, shared by the home page and Privacy & terms.
 // Four blocks, spaced apart: the coffee (a gold button with why), the links, the beta line, then the small print.
-const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p>'
+const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p>'
   + '<p class="foot-links"><a href="#" data-feedback="bug">{{common.footer.report}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
   + '<p class="small foot-fine">{{common.footer.madeBy}} · {{common.footer.fan}}</p></footer>\n';

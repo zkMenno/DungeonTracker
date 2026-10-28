@@ -114,6 +114,20 @@
     "feedback": "Dungeon Tracker is in public beta. Every bug report and idea helps shape it."
   },
   "support": {
-    "url": "https://buymeacoffee.com/zkmenno"
+    "url": "https://buymeacoffee.com/zkmenno",
+    "paypal": "https://www.paypal.me/mennovginkel",
+    "revolut": "https://revolut.me/mennovg"
+  },
+  "donate": {
+    "title": "Support Dungeon Tracker",
+    "text": "It’s free, with no ads. Any amount helps keep the server running. Pick whatever’s easiest:",
+    "coffee": "Buy Me a Coffee",
+    "coffeeSub": "Card, Apple Pay or Google Pay, no account needed",
+    "paypal": "PayPal",
+    "paypalSub": "With your PayPal account",
+    "revolut": "Revolut",
+    "revolutSub": "Instant if you have Revolut",
+    "thanks": "Thank you, it really helps! 🎲",
+    "close": "Close"
   }
 }

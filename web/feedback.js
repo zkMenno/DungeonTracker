@@ -75,6 +75,36 @@
     requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => p.querySelector('#fbtext').focus(), 50);
   }
   window.openFeedback = openFeedback;
+
+  // ── Support: one small dialog with every way to chip in ───────────────────────────────────────────────────
+  // Any [data-donate] link (footer, home menu and coffee card, the sheet's ☰ menu) opens it; the link itself points at
+  // Buy Me a Coffee, so with scripts off (or a cmd/ctrl-click) it still works. Three big choices, each opening in a new
+  // tab: Buy Me a Coffee (card, Apple Pay, Google Pay: works for anyone), PayPal, Revolut. The addresses are texts
+  // (common.support.*), so they can be changed in the text editor; an empty one drops its button. Same card and
+  // backdrop as the feedback dialog (.fbpop/.fbcard), its own .dn* classes in /feedback.css.
+  const WAYS = [['{{attr:common.support.url}}', '☕', '{{common.donate.coffee}}', '{{common.donate.coffeeSub}}'],
+    ['{{attr:common.support.paypal}}', '💳', '{{common.donate.paypal}}', '{{common.donate.paypalSub}}'],
+    ['{{attr:common.support.revolut}}', '⚡', '{{common.donate.revolut}}', '{{common.donate.revolutSub}}']].filter(w => /^https:\/\//.test(w[0]));
+  function openDonate() {
+    css(); if (document.getElementById('dnpop')) return;
+    const p = document.createElement('div');
+    p.id = 'dnpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'dntitle');
+    p.innerHTML = `<div class="fbcard dncard">
+      <button type="button" class="fbx" aria-label="{{attr:common.donate.close}}">×</button>
+      <h2 id="dntitle">{{common.donate.title}}</h2>
+      <p class="fbsub">{{common.donate.text}}</p>
+      <div class="dnlist">${WAYS.map(([href, e, t, sub]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span></span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
+      <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
+    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    // the backdrop and × close; choosing a way opens it in a new tab and closes the dialog
+    p.addEventListener('click', e => { if (e.target === p || e.target.closest('.fbx')) return close(); if (e.target.closest('.dnway')) setTimeout(close, 150); });
+    document.addEventListener('keydown', key); document.body.appendChild(p);
+    requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => { const a = p.querySelector('.dnway'); if (a) a.focus(); }, 50);
+  }
+  window.openDonate = openDonate;
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-donate]');
+    if (t && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); openDonate(); } });
   // any [data-feedback] link or button opens it, with its value as the kind (footer, Account tab)
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-feedback]'); if (t) { e.preventDefault(); openFeedback(t.dataset.feedback || 'bug'); } });
 })();
