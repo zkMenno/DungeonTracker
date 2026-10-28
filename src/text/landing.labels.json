@@ -12,10 +12,10 @@
     "perk2": "Top: list, second point",
     "perk3": "Top: list, third point",
     "perk4": "Top: list, fourth point",
-    "or": "Top: the word between the two buttons",
-    "logIn": "Top: Log in button",
-    "tryAsk": "Top: the line before the try-out button",
-    "tryButton": "Top: try-out button"
+    "or": "Top: the word between Create account and the box to paste a link",
+    "createAccount": "Front page, top: the main button (opens sign-up)",
+    "tryAsk": "Under the six features, above the dice: the line before the try-out button",
+    "tryButton": "Under the six features, above the dice: the try-out button"
   },
   "cta": {
     "_": [
