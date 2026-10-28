@@ -5,7 +5,7 @@
    Defines: cur (the open attack) and checkRoll (the open check; only one is set at a time), the card builders and
    paint functions (paintCur, paintCheck), ob() / nb() / optRow() buttons, findW(), riders, AMMO and ammo helpers.
    Relies on: §4 dice and dock, §5 fx, §7 boosts, D / RES / MODS / WORD (§2), S / ui (§3), dieF / d20Dice / asDice /
-   flipKeys (§6), G (§16, at run time), SPELL_W (§8b), ARROW_N (§3), arrowsLeft / invQty (§11, at run time).
+   flipKeys (§6), G (§16, at run time), SPELL_W (§8b), ARROW_N, plainAmmo (§3), itemLeft / invQty (§11, at run time).
    Every sheet is shown "veiled" (a ? for each die) first, and its numbers are written in once the dice land.
    ============================================================================ */
 let cur = null, checkRoll = null;
@@ -111,7 +111,7 @@ const nb = (act, txt, extra) => '<button class="btn primary" data-act="'+act+'"'
 
 // ── Attacks: mode step, hit, damage ────────────────────────────────────────────────────────────────────────
 // Roll to hit with weapon (or spell attack) w. o: {mode, title, label, step, queue, n, sneak, savage, noMod}.
-// Spends one piece of ammunition first (the picked magic ammo, else a plain arrow) and adds automatic hit riders.
+// Spends one piece of ammunition first (the picked magic ammo, else a plain one of the weapon's kind: arrow, bolt…) and adds automatic hit riders.
 // The empty sheet slides in, then the burst and dice play, then the numbers are written in (unless the card
 // was closed or replaced meanwhile).
 function startAttack(w, o){
@@ -120,7 +120,10 @@ function startAttack(w, o){
     S.spent = Object.assign({}, S.spent, {[am.name]: ((S.spent||{})[am.name]||0) + 1}); save(); paintRes();
     w = Object.assign({}, w, { hit: w.hit + am.bonus, dmgMod: w.dmgMod + am.bonus, xdmg: (w.xdmg||[]).concat(am.xdmg.map(x => Object.assign({src: am.name}, x))), ammoName: am.name });
     o = Object.assign({}, o, { label: (o.label ? o.label+' · ' : '')+am.name });
-  } else if (w.ranged && !w.spell && w.ammoKind === 'Arrow' && arrowsLeft() > 0){ S.spent = Object.assign({}, S.spent, {[ARROW_N]: ((S.spent||{})[ARROW_N]||0) + 1}); S.fired = (S.fired||0) + 1; save(); paintRes(); }
+  } else if (w.ranged && !w.spell && w.ammoKind) {   // plain ammunition of this weapon's kind (arrows, bolts, sling bullets, needles)
+    const n = plainAmmo(w.ammoKind);
+    if (n && itemLeft(n) > 0) { S.spent = Object.assign({}, S.spent, {[n]: ((S.spent||{})[n]||0) + 1}); if (n === ARROW_N) S.fired = (S.fired||0) + 1; save(); paintRes(); }
+  }
   const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit' }; checkRoll = null;
   ridersFor(w, cur, 'hit').filter(x => x.auto).forEach(x => applyRider(x, true, 'hit'));   // Sacred Weapon and the like
   const k = w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash', nat = cur.t.pick===20 ? 'crit' : cur.t.pick===1 ? 'fumble' : null;
@@ -254,7 +257,7 @@ function attackSetup(name, again){
   const disWhy = w.spell ? (w.ranged ? '{{plain:rolls.setup.anEnemyWithin1}}' : '{{plain:rolls.setup.youCanTSee}}') : '{{plain:rolls.setup.beyondNormalRangeOr}}'+(saOK(w)?'. No Sneak Attack.':'');
   showRoll('<div class="head"><span class="title">'+esc(w.name)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.setup.close}}">×</button></div>'
     + (am.length ? '<div class="ammopick"><span class="optlb">{{rolls.setup.ammunition}}</span><div class="chips">'
-        + [{name:'', label:'{{rolls.setup.plainS ammo='+w.ammoKind.toLowerCase()+'}}', left: w.ammoKind === 'Arrow' ? arrowsLeft() : null}].concat(am.map(a => ({name:a.name, label:a.name, left:a.left})))
+        + [{name:'', label:'{{rolls.setup.plainS ammo='+w.ammoKind.toLowerCase()+'}}', left: plainAmmo(w.ammoKind) ? itemLeft(plainAmmo(w.ammoKind)) : null}].concat(am.map(a => ({name:a.name, label:a.name, left:a.left})))
           .map(a => '<button class="chip toggle'+((pick ? pick.name : '') === a.name ? ' on' : '')+'" data-act="ammo" data-w="'+esc(w.name)+'" data-n="'+esc(a.name)+'" aria-pressed="'+((pick ? pick.name : '') === a.name)+'"'+(a.left === 0 ? ' disabled' : '')+'>'+esc(a.label)+(a.left != null ? ' <span class="cost">'+a.left+'</span>' : '')+'</button>').join('')
         + '</div>'+(pick ? '<p class="small" style="margin:6px 0 0">'+ammoNote(pick)+'</p>' : '')+'</div>' : '')
     + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>'

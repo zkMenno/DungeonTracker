@@ -62,7 +62,12 @@
         if (!r.ok) throw new Error(navigator.onLine ? '{{common.feedback.couldnTSendThat}}' : '{{common.feedback.youReOfflineTry}}');
         p.querySelector('.fbcard').innerHTML = '<span class="fbtick-big" aria-hidden="true">✓</span><h2>{{common.feedback.thankYou}}</h2><p class="fbsub">{{common.feedback.yourMessageIsIn}} ' + (body.contact || me ? '{{common.feedback.ifAReplyHelps}}' : '') + '</p><div class="fbrow"><button type="button" class="btn primary fbx2">{{common.feedback.close2}}</button></div>';
         p.querySelector('.fbx2').addEventListener('click', close); p.querySelector('.fbx2').focus();
-      } catch (x) { send.disabled = false; err(x.message); }
+      } catch (x) {
+        // fetch() itself failing (TypeError: "Failed to fetch", "Load failed"…) means the message never got through:
+        // say that in words instead of the browser's own error text
+        send.disabled = false;
+        err(x instanceof TypeError ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}') : x.message);
+      }
     });
     document.addEventListener('keydown', key); document.body.appendChild(p);
     requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => p.querySelector('#fbtext').focus(), 50);
