@@ -154,7 +154,15 @@ function thSimulate(objs, v, box){
 // have landed and faded. The dice wait, resting, until the player throws them (drag and let go, a tap, Enter or
 // Space); "Roll for me" or Escape throws them from where they rest, a bit harder than a tap. Without WebGL it is the
 // automatic one (which falls back to the flat dice itself).
-function throwDice(dice, done){
+// opt (optional; the sheet never passes it, so there the dice rest in their usual group): opt.from = one entry per
+// die, [{x, y, face?, turn?, k?}], where that die already lies on screen. The front page's tray (web/home-anim.js)
+// passes its pictures' centres, so the dice are picked up from where they lay instead of appearing somewhere else.
+//   x, y   the die's centre in CSS px (clientX / clientY); kept on the table (inside the edges, above the hint)
+//   face   the face it shows there (1 … sides), turn: its twist as homeDie() drew it (src/home-dice-api.js), so the
+//          die keeps its pose; without face it rests on a random face as usual
+//   k      its size relative to the others (the tray draws a d4 a little bigger); opt.dieK: the dice's size in px
+//          (see dieK below), to match the pictures
+function throwDice(dice, done, opt){
   if (!d3Ready()) return dice3d(dice, done);
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight, fine = matchMedia('(pointer:fine)').matches;
   D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
@@ -178,7 +186,8 @@ function throwDice(dice, done){
   // smaller on a phone. Rows: three across at most (four on a wide screen with seven or more), four dice as 2 × 2.
   // The gap between centres is roomy (about a die's width of space between two dice), and shrinks only as far as
   // needed to keep every die on screen: six dice fit a 390 × 844 phone in two rows of three.
-  const n = dice.length, dieK = n > 2 ? (W < 480 ? 42 : 46) : 58;
+  const n = dice.length, from = opt && Array.isArray(opt.from) && opt.from.length === n && opt.from.every(f => f && isFinite(f.x) && isFinite(f.y)) ? opt.from : null;
+  const dieK = from && opt.dieK > 10 && opt.dieK < 200 ? opt.dieK : n > 2 ? (W < 480 ? 42 : 46) : 58;
   const perRow = n <= 3 ? n : n === 4 ? 2 : n > 6 && W >= 600 ? 4 : 3, rowsN = Math.ceil(n / perRow);
   const fitW = perRow > 1 ? (W - 32 - dieK * 2.3) / (perRow - 1) : Infinity, fitH = rowsN > 1 ? (Hh - TH.hintPx - 80 - dieK * 2.3) / (rowsN - 1) : Infinity;
   const gapPx = Math.max(dieK * 1.9, Math.min(n > 2 ? 140 : 170, fitW, fitH)), size = dieK * px;
@@ -188,14 +197,19 @@ function throwDice(dice, done){
   // random face
   const rows = rowsN, baseY = -Math.min(Hh * .16, Hh/2 - TH.hintPx - 70 - (rows - 1) * gapPx / 2) * px;
   const objs = dice.map((d, i) => {
-    const { die, mat, fin } = d3Die(d, diceSet());
+    const { die, mat, fin } = d3Die(d, diceSet()), f = from && from[i], sz = size * (f && f.k > .5 && f.k < 2 ? f.k : 1);
     const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row*perRow), col = i % perRow;
-    const x = (col - (inRow-1)/2) * gapPx * px, y = baseY + ((rows-1)/2 - row) * gapPx * px;
-    // a random face up, and turned and tipped at random like a die that came to rest by itself (each die its own)
-    const rest = thFace(d.s, 1 + Math.floor(Math.random() * d.s)).premultiply(new T.Quaternion().setFromEuler(new T.Euler(
-      (Math.random() - .5) * .5, (Math.random() - .5) * .5, (Math.random() - .5) * 2 * Math.PI))), q = rest.clone();
-    die.scale.setScalar(size); die.position.set(x, y, 0); die.quaternion.copy(q); D3.scene.add(die);
-    return { die, mat, d, fin, r: size, hx: x, hy: y, x, y, z: 0, rest, q, ph: Math.random() * 6, landed: 0, path: null, stop: 0 };
+    // where it rests: its spot in the group, or where it already lay on screen (opt.from), kept on the table
+    const x = f ? Math.max(box.minX, Math.min(box.maxX, (f.x - W/2) * px)) : (col - (inRow-1)/2) * gapPx * px;
+    const y = f ? Math.max(box.minY, Math.min(box.maxY, -(f.y - Hh/2) * px)) : baseY + ((rows-1)/2 - row) * gapPx * px;
+    // a random face up, and turned and tipped at random like a die that came to rest by itself (each die its own);
+    // a die picked up from the page keeps the face and twist it showed there (the same turn as homeDie's pictures)
+    const tw = f && f.face >= 1 && f.face <= d.s ? (+f.turn || 0) : null;
+    const rest = tw !== null ? thFace(d.s, Math.round(f.face)).premultiply(new T.Quaternion().setFromEuler(new T.Euler(tw * .12, -tw * .1, tw)))
+      : thFace(d.s, 1 + Math.floor(Math.random() * d.s)).premultiply(new T.Quaternion().setFromEuler(new T.Euler(
+        (Math.random() - .5) * .5, (Math.random() - .5) * .5, (Math.random() - .5) * 2 * Math.PI))), q = rest.clone();
+    die.scale.setScalar(sz); die.position.set(x, y, 0); die.quaternion.copy(q); D3.scene.add(die);
+    return { die, mat, d, fin, r: size, sz, hx: x, hy: y, x, y, z: 0, rest, q, ph: Math.random() * 6, landed: 0, path: null, stop: 0 };
   });
   // state: 'wait' (resting), 'hold' (being dragged), 'fly' (thrown), 'gone' (cleaned up)
   let mode = 'wait', grab = null, t0 = 0, raf = 0, blendFrom = null;
@@ -295,7 +309,7 @@ function throwDice(dice, done){
         if (k >= o.stop && bl >= 1 && !o.landed) { o.landed = now; if (o.d.off) o.mat.opacity = .38; if (o.d.s===20 && o.d.v===1) o.mat.color.setHex(0x8A8A8A); }
         if (!o.landed) all = false;
         const lk = o.landed ? Math.min(1, (now - o.landed) / 220) : 0;
-        o.die.scale.setScalar(size * (1 + (o.landed ? .16 * Math.sin(Math.PI * lk) : 0) + (o.d.s===20 && o.d.v===20 && o.landed ? .08 : 0)));
+        o.die.scale.setScalar(o.sz * (1 + (o.landed ? .16 * Math.sin(Math.PI * lk) : 0) + (o.d.s===20 && o.d.v===20 && o.landed ? .08 : 0)));
       });
       // every die at rest: hold the result a moment (as the automatic throw does), then fade out
       if (all && now - Math.max(...objs.map(o => o.landed)) > 1200) {
