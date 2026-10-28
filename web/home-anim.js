@@ -8,8 +8,8 @@
 //            it appear resting on screen for the visitor to throw, as in the app ("Throw it yourself", with "Roll for
 //            me"); a result card with the numbers follows (window.HomeDice: src/home-dice-api.js + the sheet's 3D
 //            dice, built into home-dice.js by tools/build.js). three.js (600 KB) loads only when the tray comes near.
-//   waiting: three dice of the chosen set lie in the tray, inviting a throw (a tap picks them up); they tumble in
-//            the first time the tray is in view, and never take over the page
+//   waiting: three dice of the chosen set lie in the tray, inviting a throw (a tap picks them up right where they lie,
+//            in the same pose); they tumble in the first time the tray is in view, and never take over the page
 // Everything is inside one closure: no globals.
 (() => {
   const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -232,14 +232,15 @@
   // Throw dice ([{s: sides, v: value}]) in the current set, then show the result card. One throw at a time. auto:
   // they roll by themselves ("Roll for me" on the waiting dice); otherwise they wait on screen for the visitor. With
   // reduced motion, or when three.js can't load, the card shows at once. Resolves once the throw has started.
-  async function roll(dice, auto){
+  // from: where these dice already lie on screen (the waiting dice, see matFrom), so the throw picks them up there.
+  async function roll(dice, auto, from){
     if (rolling) return; closeCard(true); away(true);
     rolling = true;
     // when the dice have landed (or straight away): ready for the next throw, and the numbers
     const landed = () => { rolling = false; openCard(dice); };
     if (still || !(await loadThree())) return landed();
     await D.fonts();   // the numerals' fonts, so no face is drawn (and cached) in a fallback font
-    D.use(cur); (auto ? D.roll : D.throw)(dice, landed);
+    D.use(cur); if (auto) D.roll(dice, landed); else D.throw(dice, landed, from || undefined);
   }
   // tap a swatch: choose that set and get three of its dice to throw
   sw.addEventListener('click', e => { const b = e.target.closest('.sw'); if (!b) return; pick(b.dataset.k); roll(pick3()); });
@@ -253,7 +254,8 @@
   // be flicked; with a mouse, pressing on them and dragging throws them straight away (the press is handed to the
   // throw). After a throw, once the card is closed, three fresh dice lie ready again. Not shown with reduced motion
   // or without 3D (there, tapping a set shows the card at once).
-  let matDice = null, matSeen = false;
+  // matDice: the dice lying there ([{s, v}]); matPose: how each picture shows it ([{face, turn}], see fillMat)
+  let matDice = null, matPose = null, matSeen = false;
   // hides the waiting dice while a throw or the card is up (on = true), or shows them again; keeps their space
   const away = on => { if (mat) mat.classList.toggle('away', !!on); };
   // draws three new waiting dice of the current set (when 3D works and motion is allowed)
@@ -261,22 +263,37 @@
     if (!mat || still || !thumbsDone || !D.ready()) return;
     const px = Math.round(Math.min(2, devicePixelRatio || 1) * 96), dice = pick3();
     // each die shows a random face and lies at its own angle, like dice that came to rest by themselves
-    const pics = dice.map(d => D.die(cur, px, d.s, rnd(d.s), (Math.random() - .5) * 1.4));
+    const pose = dice.map(d => ({ face: rnd(d.s), turn: (Math.random() - .5) * 1.4 }));
+    const pics = dice.map((d, i) => D.die(cur, px, d.s, pose[i].face, pose[i].turn));
     if (pics.some(u => !u)) return;
-    matDice = dice; const s = D.sets[cur], fine = matchMedia('(pointer:fine)').matches;
+    matDice = dice; matPose = pose; const s = D.sets[cur], fine = matchMedia('(pointer:fine)').matches;
     mat.innerHTML = '<button type="button" class="matdice" aria-label="{{attr:landing.tray.throwThreeDice set=' + s.name + ' dice=' + dice.map(d => 'd' + d.s).join(', ') + '}}">'
-      + pics.map((u, i) => '<img src="' + u + '" alt="" width="96" height="96" draggable="false" style="--i:' + i + '">').join('') + '</button>'
+      + pics.map((u, i) => '<img src="' + u + '" alt="" width="96" height="96" draggable="false" data-s="' + dice[i].s + '" data-face="' + pose[i].face + '" style="--i:' + i + '">').join('') + '</button>'
       + '<p class="mathint"><b>{{landing.tray.yourDiceAreWaiting}}</b><span>' + (fine ? '{{landing.tray.clickOrDragThem}}' : '{{landing.tray.tapToPickThem}}') + '</span></p>'
       + '<button type="button" class="btn small matauto">{{landing.tray.rollForMe}}</button>';
     mat.hidden = false; away(false);
     // a redraw after the first view (a new set, after the card): they tumble in again
     mat.classList.remove('in'); if (matSeen) { void mat.offsetWidth; mat.classList.add('in'); }
   }
+  // Where each waiting die lies on screen, for the throw to pick them up there (throwDice's opt, §6b): its picture's
+  // centre, the face and twist it was drawn with, plus the picture's own tilt right now (the rocking or hover turn of
+  // the image, in CSS: clockwise on screen, the 3D turn is the other way). dieK: the dice's size in px, so the 3D
+  // dice come up the size of the pictures (homeDie draws a die 3 units big, 3.2 for a d4, and a lying one 15%
+  // bigger, in a picture 2·tan(17.5°)·12 units high). Null if the pictures aren't laid out.
+  const matFrom = () => {
+    const imgs = mat ? [...mat.querySelectorAll('.matdice img')] : [];
+    if (!matDice || !matPose || imgs.length !== matDice.length) return null;
+    const viewH = 2 * Math.tan(17.5 * Math.PI / 180) * 12, h = imgs[0].offsetHeight; if (!h) return null;
+    const from = imgs.map((im, i) => { const r = im.getBoundingClientRect(), t = getComputedStyle(im).transform, m = new DOMMatrix(t === 'none' ? undefined : t);
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, face: matPose[i].face, turn: matPose[i].turn - Math.atan2(m.b, m.a), k: matDice[i].s === 4 ? 3.2 / 3 : 1 }; });
+    return { from, dieK: 3 * 1.15 * h / viewH };
+  };
   if (mat) {
-    // a tap or Enter: the waiting dice go into the app's throw ("Throw it yourself"); Roll for me: they roll by themselves
+    // a tap or Enter: the waiting dice go into the app's throw ("Throw it yourself"), picked up from where they lie;
+    // Roll for me: they roll by themselves
     mat.addEventListener('click', e => {
       if (!matDice || rolling) return;
-      if (e.target.closest('.matauto')) roll(matDice, true); else if (e.target.closest('.matdice')) roll(matDice);
+      if (e.target.closest('.matauto')) roll(matDice, true); else if (e.target.closest('.matdice')) roll(matDice, false, matFrom());
     });
     // a mouse press on the dice throws them in one go: the throw starts, and the same press is handed to its overlay,
     // which then follows the drag and throws on release (a click without a drag is a gentle toss)
@@ -286,7 +303,7 @@
       // where the mouse is meanwhile, and whether it was already let go
       let x = at.clientX, y = at.clientY, up = false; const track = m => { x = m.clientX; y = m.clientY; }, lift = () => { up = true; };
       addEventListener('pointermove', track); addEventListener('pointerup', lift);
-      await roll(matDice);
+      await roll(matDice, false, matFrom());
       removeEventListener('pointermove', track); removeEventListener('pointerup', lift);
       const fx = document.querySelector('.throwfx:not(.thrown)'), ev = (type, px, py, buttons) => fx.dispatchEvent(new PointerEvent(type,
         { bubbles: true, cancelable: true, pointerId: at.pointerId, pointerType: 'mouse', isPrimary: true, button: 0, buttons, clientX: px, clientY: py }));

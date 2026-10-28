@@ -3,7 +3,8 @@
 // or tool, with favourites) and the rest window (short rest with hit dice, long rest). Also bindDragList(), the
 // drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
 // Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows.
-// Uses: S, save, ui, saveUi (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW (§6);
+// Uses: S, save, ui, saveUi (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
+//   openDiceMaker (§18b, "Make your own" and ✎ in the dice list);
 //   rollStyleRow (§6b); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
 // State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling'), diceEdit, restMode, rollBoxOpen, restLog, restSpent.
@@ -52,9 +53,13 @@ function paintMenu(){
     + (!window.SHEET ? opt('moveout', '📦', '{{menu.menu.moveToTheWeb}}', '{{menu.menu.copyThisTrackerAnd}}')
       : !VIEW && !window.SHEET.trial ? opt('movein', '📥', '{{menu.menu.bringOverFromClaude}}', '{{menu.menu.pasteTheCodeFrom}}') : '')
     + '</div></div>';
-  // the dice-set list, grouped; in edit mode each group and set gets ↑ ↓ buttons
+  // the dice-set list, grouped; in edit mode each group and set gets ↑ ↓ buttons. First "Make your own" (§18b; greyed
+  // out with the reason once this device has CD_MAX sets of its own), and ✎ on each of those sets to change it
+  const full = DICE_CUSTOM.length >= CD_MAX;
+  const makeRow = diceEdit ? '' : '<button class="dsopt dsmake" data-act="dsmake"'+(full ? ' disabled' : '')+'><span class="mico" aria-hidden="true">🎨</span><span class="dst"><b>{{menu.maker.make}}</b><span>'
+      + (full ? '{{menu.maker.full n='+CD_MAX+'}}' : '{{menu.maker.makeSub}}')+'</span></span></button>';
   const diceBody = '<div class="msub"><div class="jumprow dshint" style="margin:0 0 6px"><span class="small muted">'+(diceEdit?'{{menu.menu.moveGroupsOrSets}}':'{{menu.menu.tapASetTo}}')+'</span><button class="btn small'+(diceEdit?' done':'')+'" data-act="diceedit">'+(diceEdit?''+WORD.ok+'':'{{menu.menu.reorder}}')+'</button></div>'
-      + diceGroups().map(([gl, keys, gk], gi, groups) => (gl ? (diceEdit && gk
+      + makeRow + diceGroups().map(([gl, keys, gk], gi, groups) => (gl ? (diceEdit && gk
             ? '<div class="dsgh jumprow"><h4 class="menuh" style="margin:0">'+esc(gl)+'</h4><span class="jarrows"><button class="btn small" data-act="dsgmove" data-g="'+gk+'" data-d="-1"'+(gi?'':' disabled')+' aria-label="{{attr:menu.menu.moveGroupUp}}">▲</button><button class="btn small" data-act="dsgmove" data-g="'+gk+'" data-d="1"'+(gi<groups.filter(x=>x[2]).length-1?'':' disabled')+' aria-label="{{attr:menu.menu.moveGroupDown}}">▼</button></span></div>'
             : '<h4 class="menuh dsgh">'+esc(gl)+'</h4>') : '') + '<div class="diceset">'+keys.map((k,i,all) => { const s = DICE_SETS[k];
           return diceEdit
@@ -62,6 +67,7 @@ function paintMenu(){
             // the row previews a throw; the round box on the right is what picks the set
             : '<div class="dsopt dsrow'+(k===cur?' on':'')+'"><button class="dsprev" data-act="dsprev" data-k="'+k+'" aria-label="{{attr:menu.menu.preview name='+esc(s.name)+'}}">'+sw(s)
               + '<span class="dst"><b>'+esc(s.name)+'</b><span>'+esc(s.desc)+'</span></span><span class="dsroll" aria-hidden="true">🎲</span></button>'
+              + (s.custom ? '<button class="dsedit" data-act="dsmine" data-id="'+esc(s.custom)+'" aria-label="{{attr:menu.maker.editSet name='+esc(s.name)+'}}">✎</button>' : '')
               + '<button class="dspick'+(k===cur?' on':'')+'" data-act="diceset" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+(k===cur?'{{attr:menu.menu.inUse}} ':'{{attr:menu.menu.use}} ')+esc(s.name)+'">'+(k===cur?'✓':'')+'</button></div>'; }).join('')+'</div>').join('') + '</div>';
   // web app: one Sync row that opens its own window (§21); claude.ai sheets fold the options open instead
   const webSync = window.SHEET && !VIEW
