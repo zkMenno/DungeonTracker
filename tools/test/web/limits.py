@@ -26,6 +26,16 @@ check('app pages send a strict CSP (no inline scripts)', "script-src 'self'" in 
 check('app pages refuse framing', "frame-ancestors 'none'" in csp)
 check('nosniff on every answer', (h.get('X-Content-Type-Options') or '') == 'nosniff')
 s,h = get('/_/'); check('the dashboard keeps PocketBase\'s own policy', "base-uri 'none'" not in (h.get('Content-Security-Policy') or ''))
+# Caching (server/pocketbase-main.go): a file at its content-hash address (?v=, as the built pages link it) may be
+# kept a year; the same file with a wrong hash, the pages, and untagged files get no such header.
+import re
+with urllib.request.urlopen(B+'/') as f: page = f.read().decode()
+tag = re.search(r'src="(/sw-register\.js\?v=[0-9a-f]{10})"', page)
+s,h = get(tag.group(1)) if tag else (0, {})
+check('a content-hashed file is cached for a year (immutable)', s == 200 and (h.get('Cache-Control') or '') == 'public, max-age=31536000, immutable')
+s,h = get('/sw-register.js?v=0000000000'); check('…but not at a wrong hash', s == 200 and 'immutable' not in (h.get('Cache-Control') or ''))
+s,h = get('/sw-register.js'); check('…nor untagged', 'immutable' not in (h.get('Cache-Control') or ''))
+s,h = get('/'); check('…nor a page', 'immutable' not in (h.get('Cache-Control') or ''))
 # ── Rate limits ─────────────────────────────────────────────────────────────────────────────────────────────
 # Over the limit, the server answers 429: 30 wrong passwords in a row, then 26 code requests.
 codes = [post('/api/collections/users/auth-with-password', {'identity':'nobody@example.test','password':'wrong-%d' % i}) for i in range(30)]
