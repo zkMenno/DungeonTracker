@@ -8,9 +8,8 @@
     "perk2": "See which dice to roll at the table, or roll the built-in 3D dice.",
     "perk3": "Find strong combos between your abilities.",
     "perk4": "Track HP, spell slots and class uses as you play.",
-    "proof": "Works with any public D&D Beyond character · 2024 and 2014 rules",
+    "proof": "Works with any public D&D Beyond character (both 2024 and 2014 rules)",
     "risk": "Free, no password needed. Nothing changes on D&D Beyond.",
-    "or": "or",
     "tryAsk": "Want to look around first?",
     "tryButton": "🎲 Try a sample character"
   },
@@ -95,7 +94,7 @@
     "videoLabel": "A halfling warlock: taking 10 damage, then rolling initiative with advantage: two 3D d20s land and the higher one counts",
     "step1Title": "Make your character public",
     "step1a": "Open your character on D&D Beyond",
-    "step1b": "Go to <b>Character Settings</b> → <b>Character Privacy</b>",
+    "step1b": "Go to <b>Manage</b> → <b>Character Settings</b> → <b>Character Privacy</b>",
     "step1c": "Pick <b>Public</b>",
     "step1Text": "Your character can now be imported into Dungeon Tracker (read-only).",
     "step2Title": "Paste the link",
@@ -104,8 +103,8 @@
     "step3Title": "Enjoy your session",
     "step3a": "Play at the table on your phone, tablet or laptop",
     "step3b": "What changes in play is listed under <b>Notes</b>, ready to copy back into D&D Beyond",
-    "limits": "Levelling up and adding actions or spells happen on D&D Beyond.<br>Then sync your sheet here with one tap.",
-    "ctaNote": "From link to sheet in under a minute."
+    "limits": "Levelling up and adding actions or spells happen on D&D Beyond. Sync your sheet with one tap.",
+    "ctaNote": "It only takes a minute."
   },
   "tagline": {
     "text": "Every bonus added up. Every rule one tap away. More time for the story."

@@ -191,8 +191,11 @@
     "madeBy": [
       "Footer: made by"
     ],
-    "support": [
-      "Footer: support link (Buy Me a Coffee)"
+    "supportWhy": [
+      "Footer: the line before the coffee button"
+    ],
+    "coffee": [
+      "Footer: the coffee button (links to the support address set under Support link)"
     ],
     "fan": [
       "Footer: not affiliated"

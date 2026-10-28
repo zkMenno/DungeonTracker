@@ -90,7 +90,7 @@ footer.foot a{white-space:nowrap}
 .offline{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:300;background:#7a4b12;color:#fff;padding:8px 16px;border-radius:999px;font-size:.875rem;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100vw - 24px);text-align:center}
 /* footer and the legal page (/legal.html): sections fold open like the sheet's menus (the rest of the legal page is
    in "Privacy & terms") */
-.foot{max-width:760px;margin:0 auto;padding:0 16px 40px;text-align:center;color:var(--muted);font-size:1rem;padding-top:32px}
+.foot{max-width:760px;margin:24px auto 0;padding:32px 16px 40px;text-align:center;color:var(--muted);font-size:1rem;display:grid;gap:20px;justify-items:center;border-top:1px solid var(--line)}
 .legal details{border:1px solid var(--line);border-radius:12px;padding:0;margin:8px 0 0;background:var(--raised)}
 .legal details:first-of-type{border-top:1px solid var(--line)}
 .legal h3{font-size:1rem;margin:12px 0 4px} .legal p,.legal li{line-height:1.5} .legal ul{padding-left:24px}
@@ -238,8 +238,6 @@ body.front{background:
 .perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;
   clip-path:polygon(50% 3%,93% 27%,93% 73%,50% 97%,7% 73%,7% 27%)}
 .or-word{color:var(--muted);font-size:1rem}
-.or-line{color:var(--muted);font-size:1rem;margin:-8px 0 8px}
-@media (max-width:520px){ .or-line{text-align:center} }
 .tryrow-usp{justify-content:center;margin:4px auto 32px}
 .btn.login{display:inline-flex;align-items:center;gap:8px;font-size:1.125rem;padding:12px 24px;background:transparent;border:1.5px solid var(--line);color:var(--ink);text-decoration:none}
 @media (max-width:520px){ .or-word{text-align:center} }
@@ -258,9 +256,11 @@ body.front{background:
 .howto h3{margin:0 0 4px;font-size:1rem} .howto ol{margin:0 0 8px;padding-left:24px;display:grid;gap:4px;line-height:1.45}
 .promise{margin:0;font-size:1rem}
 .linkpreview code{font-family:var(--f-num);word-break:normal;overflow-wrap:anywhere;font-size:.875rem}
+.formerr{margin:12px 0 4px;padding:12px 16px 12px 40px;border-radius:12px;position:relative;line-height:1.5;font-size:1rem;color:var(--ink);
+  background:color-mix(in srgb,var(--hp) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--hp) 45%,transparent)}
+.formerr::before{content:"⚠️";position:absolute;left:12px;top:12px}
 .addrow{display:flex;gap:8px;margin:12px 0 4px} .addrow input{flex:1;min-width:0;border:1px solid var(--line)}
 .ch:hover{border-color:var(--brass)}
-.foot .small{display:inline-block;margin-top:4px}
 body.front .top{max-width:1080px;padding-left:16px;padding-right:16px}
 body.front #main:empty,body.front #msg:empty{display:none}
 .auth a,.onb a,.foot a{color:var(--ink)} .auth a:hover,.onb a:hover,.foot a:hover{color:var(--brass)}
@@ -404,8 +404,16 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .archlist[open] > summary{margin-bottom:8px}
 .rmbox{border:1px solid var(--hp);border-radius:12px;padding:12px 16px;margin:4px 0 8px}
 
-/* ── Footer: three short lines ─────────────────────────────────────────────────────────────────────────── */
-.foot p{margin:0 0 4px} .foot p.small{display:block;margin:0 0 4px}
+/* ── Footer: four separate blocks, the coffee first ───────────────────────────────────────────────────────
+   (tools/build.js SITE_FOOT) a gold coffee button with its reason, then the links, the beta line, the small print */
+.foot p{margin:0} .foot p.small{display:block;margin:0}
+.foot-support{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 16px;color:var(--ink)}
+.foot .btn.coffee{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;box-sizing:border-box;padding:10px 20px;line-height:1.2;text-decoration:none;
+  background:var(--brass);border-color:var(--brass);color:var(--sea-ink,#0c141c);white-space:nowrap}
+.foot .btn.coffee:hover{background:color-mix(in srgb,var(--brass) 88%,#fff);color:var(--sea-ink,#0c141c)}
+.foot .btn.coffee:active{transform:translateY(1px)}
+.foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px}
+.foot-fine{max-width:560px;line-height:1.5}
 
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
 /* same colours, arrow, pop and parchment (the parchment texture in dark mode; the party's tooltips share it) */
@@ -642,7 +650,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .tryrow{margin:12px 0 16px;color:var(--muted);font-size:1rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 /* the try-out button: second in rank after the gold "Open my character", so outlined rather than filled, but with
    presence: a solid brass edge, a faint brass wash, the text size of the main button */
-.btn.trybtn{text-decoration:none;font-size:1.125rem;font-weight:600;padding:12px 24px;min-height:48px;background:color-mix(in srgb,var(--brass) 6%,transparent);border:2px solid color-mix(in srgb,var(--brass) 85%,transparent);color:var(--ink);box-shadow:0 0 0 4px color-mix(in srgb,var(--brass) 8%,transparent)}
+.btn.trybtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;line-height:1.2;text-decoration:none;font-size:1.0625rem;font-weight:600;padding:10px 20px;min-height:44px;box-sizing:border-box;background:color-mix(in srgb,var(--brass) 6%,transparent);border:2px solid color-mix(in srgb,var(--brass) 85%,transparent);color:var(--ink)}
 .btn.trybtn:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--ink)}
 .trydlg{max-width:min(620px,calc(100vw - 32px));width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:18px;padding:24px 24px 24px;
   background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.5)}
@@ -669,7 +677,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
    html.words: the words then start faint (30%) and light up (.on) one by one as they cross a line low on the screen.
    Without the script, or with reduce motion, the sentence is simply all there. */
 .tagline{margin:16px auto 64px;padding:64px 0;text-align:center;position:relative}
-.tagline::before,.tagline::after{content:"";position:absolute;left:50%;width:min(520px,80%);height:1px;transform:translateX(-50%);
+.tagline::before,.tagline::after,.faq::before{content:"";position:absolute;left:50%;width:min(520px,80%);height:1px;transform:translateX(-50%);
   background:linear-gradient(90deg,transparent,var(--brass),transparent);opacity:.7}
 .tagline::before{top:0} .tagline::after{bottom:0}
 .tagline-text{font-family:var(--f-display);font-weight:700;font-size:3rem;line-height:1.1;letter-spacing:-.005em;max-width:680px;margin:0 auto;color:var(--ink)}
@@ -681,7 +689,9 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 /* ── Questions: folding rows near the bottom of the front page (src/landing.html .faq) ───────────────────── */
 /* each question a card with a chevron that turns on opening; the answer in the body font under it. The row is the
    card's full width, so its focus ring and the card share the same corners (16 px, no gap between them). */
-.faq{max-width:760px;margin:64px auto}
+/* the FAQ opens with the tagline band's gold line (the rule above), so it reads as a section of its own */
+.faq{max-width:760px;margin:64px auto;padding-top:64px;position:relative} .faq::before{top:0}
+@media (max-width:860px){ .faq{padding-top:48px} }
 .faq > .eyebrow{text-align:center}
 .faq h2{font-family:var(--f-display);text-align:center;font-size:2.25rem;margin:0 0 24px}
 .faqlist{display:grid;gap:12px}
@@ -729,7 +739,7 @@ body > #msg{position:fixed;left:50%;z-index:90;margin:0;width:max-content;opacit
 body > #msg:empty{display:none}
 body > #msg.show{opacity:1;pointer-events:auto;transform:translate(-50%,0)}
 /* an error pop-up: a red edge and the ⚠️ */
-body > #msg.bad{background:var(--ink);color:var(--bg);border:0;border-left:4px solid var(--hp);padding-left:40px}
+body > #msg.bad{background:var(--ink);color:var(--bg);border:0;padding-left:40px}
 body > #msg.bad::before{top:9px}
 
 /* ── Your data → Delete my account ─────────────────────────────────────────────────────────────────────── */

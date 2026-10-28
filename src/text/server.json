@@ -35,7 +35,7 @@
     "badCharacterId": "Bad character id.",
     "lotsOfPlayersAre": "Lots of players are syncing right now.",
     "dndBeyondDidnT": "D&D Beyond didn’t answer just now. Try again in a minute.",
-    "thisCharacterSheetIsn": "This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.",
+    "thisCharacterSheetIsn": "This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings → Character Privacy (scroll all the way down) and pick Public. Then try again.",
     "dndBeyondCanT": "D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.",
     "thatCharacterIsToo": "That character is too big to read.",
     "canTContainHtml": "{what} can't contain HTML.",
