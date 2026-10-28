@@ -23,7 +23,8 @@
     "notesHint": "Who you met, what you found, what {name} wants next…"
   },
   "sync": {
-    "reloading": "Synced on another device. Reloading…"
+    "reloading": "Synced on another device. Reloading…",
+    "deviceFull": "This device is full: changes can’t be saved on it. While you’re online they still reach the server. Free up some space on this device to keep working offline."
   },
   "combos": {
     "favourites": "Favourites",

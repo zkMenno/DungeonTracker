@@ -39,6 +39,7 @@
     "thatSALot": "That’s a lot of messages in a short time. Try again in a few minutes.",
     "couldnTSendThat": "Couldn’t send that. Try again in a moment.",
     "youReOfflineTry": "You’re offline. Try again when you’re back online.",
+    "cantReach": "Couldn’t reach Dungeon Tracker. Check your connection and try again.",
     "thankYou": "Thank you!",
     "yourMessageIsIn": "Your message is in.",
     "ifAReplyHelps": "If a reply helps, you’ll get one by email.",
@@ -57,7 +58,8 @@
     "yourCharacter": "your character",
     "onlyTheOwnerCan": "Only the owner can sync this sheet.",
     "couldnTOpenThe": "Couldn’t open the sheet. <a href=\"\">Try again</a>",
-    "offlineChangesAreKept": "📴 Offline: changes are kept on this device and saved when you’re back"
+    "offlineChangesAreKept": "📴 Offline: changes are kept on this device and saved when you’re back",
+    "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device"
   },
   "pages": {
     "brand": "Dungeon Tracker",

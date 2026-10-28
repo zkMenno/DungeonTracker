@@ -88,7 +88,7 @@ const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
 function setNoteScope(sc){
   if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null;
   const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); linkify(el); decorate(el); }
-  paintNotes(); if (DB) subscribeNotes(DB);
+  paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
 }
 // Add, update, delete. Each changes NOTES first and rolls back if the db refuses (the error is rethrown for the
 // caller's message). Without a db (notesLocal) they write to localStorage instead.
@@ -117,19 +117,26 @@ function noteMsg(t){ const m = $('#notemsg'); if (m) m.textContent = t; }
 // Saves the composer's note to the page db (or this device without one). On failure the text goes back in the box.
 async function addNote(){
   const ta = $('#note-text'); const text = ta.value.trim(); if (!text) { ta.focus(); return; }
-  ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(()=>noteMsg(''), 1500);
+  // "Added." goes after 1.5 s, unless a "Couldn't save" took its place meanwhile (that one stays)
+  ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(() => { const m = $('#notemsg'); if (m && m.textContent === '{{plain:sheet.notes.added}}') noteMsg(''); }, 1500);
   try { await notesStore.add({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}); }
   catch(e){ if (!ta.value) ta.value = text; noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
 }
 // A dropped connection must never blank the list: keep what's shown, fall back to the
 // last copy cached on this device (NCACHE, own notes only), and quietly reconnect.
 const NCACHE = PACK.id+'-notes-cache-' + DATA.id;
-let notesOffline = false, notesRetry = 0, notesUnsub = null;
+let notesOffline = false, notesRetry = 0, notesUnsub = null, notesSub = 0, notesRetryTimer = null;
 // Live note updates from the db for the current scope (replaces any earlier subscription). On an error it shows the
 // cached copy and retries with backoff (2 s, doubling, up to 30 s).
+// Each subscription gets a number (notesSub): a callback from an older one is ignored. Without that, switching
+// My notes → Party log while "My notes" was still loading filled the party list with your own notes, and an old
+// subscription's error scheduled a second, extra resubscribe next to the current one.
 function subscribeNotes(db){
   if (notesUnsub) { try { notesUnsub(); } catch(_){} notesUnsub = null; }
+  clearTimeout(notesRetryTimer); notesRetryTimer = null;
+  const mine = ++notesSub, live = () => mine === notesSub;
   notesUnsub = db.collection(NOTE_COL()).onSnapshot(snap => {
+    if (!live()) return;
     notesRetry = 0; notesOffline = false;
     if (noteScope === 'own' && !snap.docs.length && !VIEW) moveLocalNotes(db);
     // store data wins, except for notes and edits still on their way
@@ -140,11 +147,12 @@ function subscribeNotes(db){
     if (noteScope === 'own') ls.set(NCACHE, NOTES.filter(n => !pendingIds.has(n.id)));
     notesReady = true; if (!editing) paintNotes();
   }, () => {
+    if (!live()) return;
     notesOffline = true;
-    if (!NOTES.length) NOTES = ls.get(NCACHE) || [];
+    if (!NOTES.length && noteScope === 'own') NOTES = ls.get(NCACHE) || [];   // the cache holds own notes only
     notesReady = true; if (!editing) paintNotes();
     const wait = Math.min(30000, 2000 * Math.pow(2, notesRetry++));
-    setTimeout(() => subscribeNotes(db), wait);
+    notesRetryTimer = setTimeout(() => { if (live()) subscribeNotes(db); }, wait);
   });
 }
 // Notes written while this page had no db (an older version, or a sheet published without storage) live only on
@@ -189,7 +197,7 @@ async function bootStore(){
 // Returns true when the merged tracker differs from r, i.e. the db should get it back.
 function takeRemote(r){
   r = normalizeState(JSON.parse(JSON.stringify(r)));
-  if (VIEW) { if (!sameState(r, S)) { S = r; ls.set(SKEY, S); paintRemote(); } return false; }
+  if (VIEW) { if (!sameState(r, S)) { S = r; paintRemote(); } return false; }   // shown, never kept on this device (§3)
   stampChanges();   // anything changed here but not saved yet gets its time first
   seeTimes(r);
   const next = mergeState(S, r), changed = !sameState(next, S);

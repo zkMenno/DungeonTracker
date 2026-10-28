@@ -14,8 +14,11 @@ fs.mkdirSync(OUT, { recursive: true });
 // casting classes, pact slots and sorcery points). Each is written to $OUT/fixture-<name>.html: a copy of the built trial-brute.html with that
 // data in its #trial-brute-data script and the character's name as the title (same pack, so same storage prefix).
 const FIXTURES = path.join(__dirname, 'fixtures', 'sheets');
-function fixtureSheet(name) {
-  const data = fs.readFileSync(path.join(FIXTURES, name + '.json'), 'utf8').trim(), title = JSON.parse(data).name;
+// edit(data), optional: changes the character first (a test's own variant: then pass as: a name for the file).
+function fixtureSheet(name, edit, as) {
+  let data = fs.readFileSync(path.join(FIXTURES, name + '.json'), 'utf8').trim();
+  if (edit) { const d = JSON.parse(data); edit(d); data = JSON.stringify(d); name = as || name + '-edited'; }
+  const title = JSON.parse(data).name;
   const src = fs.readFileSync(path.join(DIST, 'trial-brute.html'), 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
   if (!re.test(src)) throw new Error('fixtureSheet: no #trial-brute-data script in dist/claude/trial-brute.html');
   const f = path.join(OUT, 'fixture-' + name + '.html');
@@ -41,10 +44,21 @@ async function withBrowser(fn) {
   finally { await browser.close(); }
   if (failed) { console.log(failed + ' failed'); process.exitCode = 1; }
 }
+// TEST_OFFLINE_EXTERNAL=1: for machines whose network can't reach (or hangs on) other sites. The claude.ai sheets
+// load Google Fonts and three.js from cdnjs; with this set, font requests are refused at once (the system fonts
+// stand in) and three.js comes from the app's own copy (web/three.min.js, the same r128), so page loads don't wait
+// for a connection that never comes. Off by default: normally the tests load what a real claude.ai sheet loads.
+async function offlineExternal(ctx) {
+  if (!process.env.TEST_OFFLINE_EXTERNAL) return;
+  const three = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js'));
+  await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r =>
+    /\/three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: three }) : r.abort());
+}
 // Opens a sheet (a SHEETS name, a file name in dist/claude, or an absolute path) in a fresh context: empty
 // localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
 async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+  await offlineExternal(ctx);
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
   const f = SHEETS[sheet] || sheet;
@@ -61,4 +75,4 @@ const wait = async (page, ms = ROLL_MS) => {
 };
 // Saves a screenshot as $OUT/<name>.png.
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
-module.exports = { check, withBrowser, openSheet, wait, shot, fixtureSheet, SHEETS, OUT, DIST };
+module.exports = { check, withBrowser, openSheet, offlineExternal, wait, shot, fixtureSheet, SHEETS, OUT, DIST };
