@@ -62,7 +62,7 @@ module.exports.packFor = id => PACKS[id] || "bare";
 // the JS engine, and the proxy sends the bytes on untouched. Only the name and campaign are kept, for 5 minutes (the
 // save after a sync needs them); the answer itself is never kept in memory.
 // Load test (tools/test/load-sync.py, 1 CPU, GOMEMLIMIT 384 MiB, D&D Beyond answering in 1 s): see the numbers there.
-const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 24, RATE = 40;
+const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 48, RATE = 50;
 // Test mode: with DDB_FIXTURES=<dir> set on the PocketBase process (tools/devserver.sh fixtures, CI), D&D Beyond is
 // never asked; <dir>/<id>.json (a saved raw API answer, tools/test/fixtures/ddb/) stands in for it. Returns what
 // $http.send would: { statusCode, body, json }, 404 for an id without a file, so the checks below run unchanged.
