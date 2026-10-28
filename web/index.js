@@ -259,7 +259,7 @@ function topMenu(me) {
       ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{home.top.reportABugOr}}</b><span>{{home.top.goesStraightToThe}}</span></span></button>
       <a class="tmlink" href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{home.top.buyACoffeeOn}}</span></span></a>
-      <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.alsoForgetsTheSheets}}</span></span></button>
+      <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
   // opens or closes the box; closing by keyboard puts focus back on the button
@@ -330,17 +330,21 @@ function renderUsernameStep(c) {
   });
 }
 
-// Sign out: forget the login and everything this device kept for offline use (sheets, list, trackers, notes, unsent
-// notes), so the next person on a shared phone or laptop can't read them (the app files themselves stay cached).
-// force: skip the unsent-changes question (after deleting the account).
+// Sign out: forget the login and everything this device kept for offline use, so the next person on a shared phone or
+// laptop can't read them: the offline copies of your sheets (sheet-cache-, sheet-at-), the list, the last sheet,
+// trackers and notes kept here (…-play-…, …-notes-…, also those of shared sheets and try-out sheets), unsent notes and
+// failed ones, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id> snapshots; their trackers and
+// notes are -play- / -notes- keys too): they're another account's view, not yours. Nothing on the server changes: the
+// characters stay in the account. Kept on the device: its settings (looks, light or dark, dice sets made here) and the
+// app files. force: skip the unsent-changes question (after deleting the account).
 async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { Object.keys(localStorage).forEach(k => {
     if (/^note-queue-/.test(k)) unsent += (JSON.parse(localStorage.getItem(k)) || []).length;
-    else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && +localStorage.getItem(k)) unsent += 1; }); } catch (_) {}   // try-out sheets never send anything
+    else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) unsent += 1; }); } catch (_) {}   // try-out sheets and played copies never send anything
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
   pb.authStore.clear();
-  try { Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$)/.test(k) || /-play-|-notes-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  try { Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$)/.test(k) || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-play-|-notes-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
   msg(''); history.replaceState(null, '', '/'); showLanding();
 }
 

@@ -98,7 +98,7 @@
     "supportDungeonTracker": "Title: Support Dungeon Tracker",
     "buyACoffeeOn": "Text: Buy me a coffee: it keeps the server running",
     "signOut": "Title: Sign out",
-    "alsoForgetsTheSheets": "Text: Also forgets the sheets saved on this device",
+    "signOutSub": "Text: under Sign out (what signing out keeps and clears)",
     "signOutWithUnsent": "Text: Sign out with unsent changes?",
     "signOutAnyway": "Text: Sign out anyway",
     "unsentOne": "Question before signing out: one unsent change",

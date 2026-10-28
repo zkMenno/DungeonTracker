@@ -8,7 +8,7 @@
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
 const VIEW_OK = new Set(['close','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
-  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','jump','jumpto','jumpedit','secmove','wmove',
+  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','feedback']);
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
@@ -53,6 +53,8 @@ document.addEventListener('click', e => {
   if (ds.inv) { const n = ds.inv, d = +ds.d; if (d < 0 && itemLeft(n) <= 0) return; S.spent = Object.assign({}, S.spent, {[n]: ((S.spent||{})[n]||0) - d}); if (n === ARROW_N && d < 0) S.fired = (S.fired||0) + 1; save(); paintRes(); paintAmmo(); return paintInv(n); }
   // the hit dice tile opens a short rest
   if (ds.hd) { window.scrollTo({top:0, behavior: reduceMotion() ? 'auto' : 'smooth'}); return openRest('short'); }
+  // a 🗑 waiting for its second press in the dice list (§18) stands down when anything else is pressed
+  if (diceDel && ds.act !== 'dsdel') { diceDel = null; if (!['diceset', 'menu', 'menuview', 'diceedit'].includes(ds.act) && menuOpen) paintMenu(); }
   switch (ds.act){
     case 'close': return closeRoll();
     case 'inspmenu': return openDrawer('insp');
@@ -169,6 +171,7 @@ document.addEventListener('click', e => {
     case 'dsprev': return previewDiceSet(ds.k);
     case 'dsmake': return openDiceMaker();            // ☰ → Dice sets → Make your own (§18b)
     case 'dsmine': return openDiceMaker(ds.id);       // ✎ on one of this device's own sets
+    case 'dsdel': return diceDelete(ds.id);           // 🗑 on one of them: asks twice (§18)
     case 'diceedit': diceEdit = !diceEdit; return paintMenu();
     case 'dsmove': return moveDiceSet(ds.k, +ds.d);
     case 'fav': return toggleFav(ds.k);
