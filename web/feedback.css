@@ -13,6 +13,8 @@
 /* ── Heading, intro, close button ──────────────────────────────────────────────────────────────────────── */
 .fbcard h2{margin:0 0 6px;font-family:var(--f-display);font-size:1.45rem}
 .fbsub{margin:0 0 14px;color:var(--muted);line-height:1.5}
+.fbbeta{margin:-6px 0 14px;font-size:.875rem;color:var(--muted);line-height:1.5}
+.fbbeta .betatag{display:inline-block;font-size:.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:3px 7px;margin-right:4px;border-radius:999px;border:1px solid var(--brass);color:var(--brass)}
 .fbx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;font-size:1.4rem;line-height:1;
   color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent);transition:background .15s,transform .25s}
 .fbx:hover{background:color-mix(in srgb,var(--ink) 18%,transparent);transform:rotate(90deg)}

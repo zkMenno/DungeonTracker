@@ -229,5 +229,26 @@
     "text": "Page not found: the text",
     "home": "Page not found: the button home",
     "try": "Page not found: the try-out link"
+  },
+  "beta": {
+    "_": [
+      "Public beta",
+      "The \"public beta\" notice: a small badge next to the logo, a line in the footer and in the feedback window."
+    ],
+    "tag": [
+      "Beta badge: its word",
+      "Shown next to the logo, in the footer and in the feedback window. Keep it to one short word."
+    ],
+    "title": [
+      "Beta badge next to the logo: tooltip"
+    ],
+    "footer": [
+      "Footer, every page: the beta line",
+      "Comes right before \"Report a bug or share an idea\"."
+    ],
+    "feedback": [
+      "Feedback window: the beta line",
+      "Under the intro line of the feedback window."
+    ]
   }
 }

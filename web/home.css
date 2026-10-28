@@ -51,6 +51,11 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 .btn.small{padding:8px 12px;font-size:.875rem}
 .claim{border:1px dashed var(--brass);border-radius:12px;padding:12px 12px;margin:-2px 0 4px}
 .claim ol{margin:4px 0;padding-left:24px;display:grid;gap:4px}
+/* the "public beta" badge: a small brass pill (next to the logo, in the footer; the feedback window has its own copy) */
+.betatag{display:inline-block;font-family:var(--f-body,inherit);font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--brass) 70%,transparent);color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,transparent);vertical-align:.15em}
+.brand .betatag{margin-left:4px;font-size:.625rem}
+/* footer links are short: never split one over two lines ("Privacy / & Terms") */
+footer.foot a{white-space:nowrap}
 /* button rows: the main action always sits on the right, with the way out (Not now, Cancel) to its left */
 .btnrow{justify-content:flex-end}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
