@@ -10,7 +10,7 @@
 
   <details open><summary>{{legal.who.title}}</summary>
     <p>{{site.operator}}{{legal.who.text}}
-    {{legal.who.contact}} <b>{{site.contact}}</b>.</p>
+    {{legal.who.contact}} <a href="mailto:{{attr:site.contact}}">{{site.contact}}</a>. {{legal.who.support}}</p>
   </details>
 
   <details><summary>{{legal.stored.title}}</summary>
@@ -34,6 +34,7 @@
     <ul>
       <li>{{legal.where.hosting}}</li>
       <li>{{legal.where.emailBefore}} {{site.emailProvider}}{{legal.where.emailAfter}}</li>
+      <li>{{legal.where.mailbox}}</li>
       <li>{{legal.where.ddb}}</li>
       <li>{{legal.where.portraits}}</li>
       <li>{{legal.where.nothingElse}}</li>
@@ -49,7 +50,7 @@
     <p>{{legal.rights.text}}</p>
     <ul>
       <li>{{legal.rights.download}}</li>
-      <li>{{legal.rights.emailBefore}} <b>{{site.contact}}</b>{{legal.rights.emailAfter}}</li>
+      <li>{{legal.rights.emailBefore}} <a href="mailto:{{attr:site.contact}}">{{site.contact}}</a>{{legal.rights.emailAfter}}</li>
       <li>{{legal.rights.complain}}</li>
     </ul>
     <p>{{legal.rights.age}}</p>

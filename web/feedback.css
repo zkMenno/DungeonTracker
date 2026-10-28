@@ -33,6 +33,8 @@
 .fbtick input{margin-top:3px;accent-color:var(--brass);width:18px;height:18px;flex:none}
 .fberr{margin:0 0 12px;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);background:color-mix(in srgb,var(--hp) 12%,var(--surface))}
 /* ── Buttons (own copy of .btn: the sheet pages don't load home.css) ───────────────────────────────────── */
+.fbmailto{margin:14px 0 0;font-size:.875rem;color:var(--muted);text-align:right;line-height:1.5}
+.fbmailto a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}.fbmailto a:hover{color:var(--brass)}.fbmailto a:active{opacity:.7}
 .fbrow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .fbcard .btn{font:inherit;font-weight:700;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
 .fbcard .btn:hover{border-color:var(--brass)}

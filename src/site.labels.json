@@ -8,6 +8,10 @@
     "Contact email",
     "Shown under “Who runs this app” and “Your rights”. Write the address as it should appear."
   ],
+  "support": [
+    "Support email",
+    "Where feedback from the 🐞 box is emailed, and the address shown for help. Must be a real inbox."
+  ],
   "emailProvider": [
     "Email service",
     "The company that sends the sign-in emails, with where it is based. Shown under “Where your data lives”: if it changes, check that the sentence about data outside the EU is still true."

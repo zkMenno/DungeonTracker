@@ -15,7 +15,8 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 module.exports.esc = esc;
 
 // The whole email as HTML. o: { title, lead (HTML), code (text, or a {PLACEHOLDER}), after (HTML), button: {href, text},
-// note (HTML: the small print, e.g. "Didn't ask for this?…") }. Every part but title is optional.
+// note (HTML: the small print, e.g. "Didn't ask for this?…"), foot (HTML: replaces the footer's last words) }. Every part but
+// title is optional.
 module.exports.layout = function layout(o) {
   const p = (html, extra) => '<p style="margin:0 0 14px;font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.ink + ';' + (extra || "") + '">' + html + "</p>";
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>' + esc(o.title) + "</title></head>"
@@ -38,7 +39,7 @@ module.exports.layout = function layout(o) {
     + "</td></tr>"
     // the footer
     + '<tr><td style="padding:16px 4px 0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.muted + '">'
-    + '<a href="' + SITE + '" style="color:' + C.muted + '">dungeontracker.com</a> · {{emails.layout.footer}}</td></tr>'
+    + '<a href="' + SITE + '" style="color:' + C.muted + '">dungeontracker.com</a> · ' + (o.foot || "{{emails.layout.footer}}") + '</td></tr>'
     + "</table></td></tr></table></body></html>";
 };
 
@@ -63,4 +64,22 @@ module.exports.pbTemplates = function pbTemplates() {
     confirmEmailChange: { subject: "{{plain:emails.pb.changeSubject}}", body: L({ title: "{{plain:emails.pb.changeTitle}}", lead: "{{emails.pb.changeLead}}",
       button: { href: "{ACTION_URL}", text: "{{plain:emails.pb.changeButton}}" }, note: "{{emails.pb.changeNote}}" }) },
   };
+};
+
+// The note to the support address when someone sends feedback (feedback.pb.js): { subject, html }.
+// f: { kind: "bug"|"idea"|"other", text, from (plain text: who sent it), page, device }. Everything the sender typed
+// is escaped, and the subject loses line breaks and other control characters, so a message can't add mail headers or
+// markup. The sender's address, if any, goes in Reply-To (set by the hook), so replying answers them.
+module.exports.feedbackMail = function feedbackMail(f) {
+  const kinds = { bug: "{{plain:emails.feedback.kindBug}}", idea: "{{plain:emails.feedback.kindIdea}}", other: "{{plain:emails.feedback.kindOther}}" };
+  const kind = kinds[f.kind] || kinds.other;
+  const flat = String(f.text || "").replace(/[\u0000-\u001f\u007f  ]+/g, " ").replace(/\s+/g, " ").trim();
+  const start = flat.length > 60 ? flat.slice(0, 57).trim() + "…" : flat;
+  const row = (label, v) => v ? "<b>" + label + "</b> " + esc(v) + "<br>" : "";
+  return { subject: "{{plain:emails.feedback.subject}} (" + kind + "): " + start,
+    html: module.exports.layout({ title: "{{plain:emails.feedback.title}} (" + kind + ")",
+      lead: esc(String(f.text || "")).replace(/\r?\n/g, "<br>"),
+      after: row("{{plain:emails.feedback.from}}", f.from) + row("{{plain:emails.feedback.page}}", f.page) + row("{{plain:emails.feedback.device}}", f.device),
+      button: { href: SITE + "/", text: "{{plain:emails.feedback.button}}" },
+      note: f.replyTo ? "{{emails.feedback.noteReply}}" : "{{emails.feedback.noteNoReply}}", foot: "{{emails.feedback.footer}}" }) };
 };
