@@ -104,5 +104,11 @@
     "text": "There’s no page at this address. Maybe the map was wrong, or a mimic ate it.",
     "home": "Back to the front page",
     "try": "🎲 Try a sample character"
+  },
+  "beta": {
+    "tag": "Beta",
+    "title": "Dungeon Tracker is in public beta",
+    "footer": "Dungeon Tracker is in public beta: things may still change or break.",
+    "feedback": "Dungeon Tracker is in public beta. Every bug report and idea helps shape it."
   }
 }

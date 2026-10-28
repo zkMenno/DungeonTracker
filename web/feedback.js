@@ -25,6 +25,7 @@
       <button type="button" class="fbx" aria-label="{{attr:common.feedback.close}}">×</button>
       <h2 id="fbtitle">{{common.feedback.feedback}}</h2>
       <p class="fbsub">{{common.feedback.foundABugOr}}</p>
+      <p class="fbbeta"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.feedback}}</p>
       <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
       <label class="fblbl" for="fbtext">{{common.feedback.whatHappenedOrWhat}}</label>
       <textarea id="fbtext" rows="5" maxlength="4000" placeholder="{{attr:common.feedback.forABugWhat}}"></textarea>

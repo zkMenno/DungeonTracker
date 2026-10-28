@@ -144,13 +144,13 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 // The site's footer, shared by the home page and Privacy & terms.
 const SITE_FOOT = '<footer class="foot"><p>{{common.footer.madeBy}} · {{common.footer.kofi}}</p>'
   + '<p class="small">{{common.footer.fan}}</p>'
-  + '<p class="small"><a href="#" data-feedback="bug">{{common.footer.report}}</a> · <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
+  + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}} <a href="#" data-feedback="bug">{{common.footer.report}}</a> · <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
 // signed-in #main, so it works whichever of the two is showing.
 const TOPBAR = who => '<a class="skip" href="#content">{{common.pages.skip}}</a>\n' + R('src/bgdice.html')
-  + '<header class="top"><nav class="topnav" aria-label="{{attr:common.pages.navLabel}}"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span></a>'
+  + '<header class="top"><nav class="topnav" aria-label="{{attr:common.pages.navLabel}}"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span><span class="betatag" title="{{attr:common.beta.title}}">{{common.beta.tag}}</span></a>'
   + '<span id="who">' + who + '</span></nav></header>\n<span id="content" tabindex="-1"></span>\n';
 // The front page's questions and answers (landing.faq.*Q / *A, shown in src/landing.html) as schema.org FAQPage
 // JSON-LD for search engines. A data block, not a script: browsers never run it, so the CSP (scripts from this server
