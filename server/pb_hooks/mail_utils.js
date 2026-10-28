@@ -73,7 +73,7 @@ module.exports.pbTemplates = function pbTemplates() {
 module.exports.feedbackMail = function feedbackMail(f) {
   const kinds = { bug: "{{plain:emails.feedback.kindBug}}", idea: "{{plain:emails.feedback.kindIdea}}", other: "{{plain:emails.feedback.kindOther}}" };
   const kind = kinds[f.kind] || kinds.other;
-  const flat = String(f.text || "").replace(/[\u0000-\u001f\u007f  ]+/g, " ").replace(/\s+/g, " ").trim();
+  const flat = String(f.text || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
   const start = flat.length > 60 ? flat.slice(0, 57).trim() + "…" : flat;
   const row = (label, v) => v ? "<b>" + label + "</b> " + esc(v) + "<br>" : "";
   return { subject: "{{plain:emails.feedback.subject}} (" + kind + "): " + start,

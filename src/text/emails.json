@@ -34,6 +34,7 @@
     "from": "From:",
     "page": "Page:",
     "device": "Browser:",
+    "unchecked": "(typed in, not checked)",
     "anonymous": "someone signed out, no email given",
     "button": "Open Site admin",
     "noteReply": "Reply to this email to answer them. Delete the note in Site admin once it’s dealt with.",
