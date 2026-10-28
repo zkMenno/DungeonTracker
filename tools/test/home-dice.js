@@ -298,7 +298,7 @@ withBrowser(async browser => {
         const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.previousElementSibling;
         return !!r && r.classList.contains('risk') && r.textContent.trim().length > 0 && !!p && p.classList.contains('proof'); }));
       // questions: seven closed rows that open on a tap; the same seven in the FAQPage data (no CSP: it's not run)
-      const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.trim(), open: d.open })),
+      const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
         data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
       check('seven questions, all closed at first', faq.rows.length === 7 && faq.rows.every(r => !r.open), faq.rows);
       check('the FAQPage data has the same seven questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 7
