@@ -72,14 +72,22 @@ document.addEventListener('click', e => {
     case 'resoff': { const a = Object.assign({}, S.active); delete a[ds.k]; S.active = a; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); return paintSpells(); }
     // a resource's quick button (Focus…): spend n uses, then heal, switch something on, restore, roll a heal or attack
     case 'resbtn': { const rr = resBy(ds.k), b = rr && rr.buttons && rr.buttons[+ds.i]; if (!b) return;
-      if ((b.n||0) > rr.max - S[rr.key]) return; S[rr.key] += (b.n||0); let healed = null; if (b.heal) healed = healMe(b.heal);
+      if ((b.n||0) > rr.max - S[rr.key] || !effectReady(b)) return;
+      if (b.choices || b.recover) return openEffect(rr, +ds.i);   // a sheet to pick from first: nothing is spent yet (§10)
+      S[rr.key] += (b.n||0); let healed = null; if (b.heal) healed = healMe(b.heal);
+      const moved = b.gain || b.make ? applyEffect(b) : '';   // Sorcerous Restoration, Magical Cunning… (§10)
       if (b.activate) { S.active = Object.assign({}, S.active, {[b.activate]: true}); paintCombat(); }   // switch on a state (Sacred Weapon)
       save(); paintRes(); paintUse(); paintVitals();
       if (b.restore) { S[b.restore] = 0; save(); paintRes(); }   // Uncanny Metabolism: all Focus Points back
       if (b.healRoll) { const p = parseDice(b.healRoll), flat = +(String(b.healRoll).match(/[+-]\d+$/)||[0])[0], dice = rollDice(p.n, p.d), v = sum(dice) + flat;   // a rolled self-heal
         return fx('heal', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+p.n+'d'+p.d+' ['+dice.join(', ')+'] '+(flat ? sgn(flat) : '')+(b.note ? '<p>'+b.note+'</p>' : '')+'</div>') || autoCloseRoll(); }, asDice(dice, p.d)); }
       if (b.attacks) { const w = findW(b.attacks.w); if (w) { const s1 = {w, mode:'norm', sneak:false, savage:true, label:b.title}; return startAttack(w, b.attacks.n > 1 ? {...s1, title:b.title, queue: Array.from({length:b.attacks.n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+b.attacks.n+'}}', n:b.attacks.n} : s1); } }
-      return showRoll('<div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+b.note+(healed != null ? ' <b>'+healNote(b.heal, healed)+'</b>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+      if (moved) { save(); paintRes(); paintUse(); }
+      return showRoll('<div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+(b.note||'')+(healed != null ? ' <b>'+healNote(b.heal, healed)+'</b>' : '')+(moved ? '<p><b>'+moved+'</b></p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+    // the choices sheet and the slot-recovery picker of a resource button (§10)
+    case 'reschoice': return pickChoice(ds.k, +ds.i, +ds.j);
+    case 'recadj': return adjRecover(ds.l, +ds.d);
+    case 'recdo': return doRecover();
     // attacks, damage, boosts and spells
     case 'rider': return toggleRider(ds.k, ds.kind || 'dmg');
     case 'ammo': AMMO[ds.w] = ds.n || ''; return attackSetup(ds.w, true);

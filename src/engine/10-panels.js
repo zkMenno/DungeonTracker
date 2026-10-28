@@ -280,12 +280,14 @@ function activeBar(){
   if (!on.length) return '';
   return on.map(a => '<section class="card activebar"><div class="cardhead"><h2>'+a.chip+'</h2><button class="btn small" data-act="resoff" data-k="'+a.key+'">'+a.off+'</button></div><p class="small" style="margin:0">'+a.desc+'</p></section>').join('');
 }
-// A resource's quick buttons: an on/off switch (Rage), a row of spend buttons (Focus: Flurry…) with their cost, or a
-// single module button. Disabled when there's not enough left (or a button's when() says no).
+// A resource's quick buttons: an on/off switch (Rage), a row of spend buttons (Focus: Flurry…) with their cost, both
+// (Wild Shape: the beast-form switch and Wild Companion), or a single module button. Disabled when there's not enough
+// left, a button's when() says no, or its effect would do nothing (effectReady, below).
 function resButtons(x){
-  if (x.toggle) return S.active[x.key] ? '<button class="btn actbtn" data-act="resoff" data-k="'+x.key+'">'+x.toggle.off+'</button>'
-    : '<button class="btn primary actbtn" data-act="reson" data-k="'+x.key+'"'+(S[x.key]>=x.max?' disabled':'')+'>'+x.toggle.on+'</button>';
-  if (x.buttons) return '<div class="resbtns">'+x.buttons.map((b,i) => '<button class="btn small actbtn'+(i?'':' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+b.label+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
+  const tog = x.toggle && (S.active[x.key] ? '<button class="btn actbtn" data-act="resoff" data-k="'+x.key+'">'+x.toggle.off+'</button>'
+    : '<button class="btn primary actbtn" data-act="reson" data-k="'+x.key+'"'+(S[x.key]>=x.max?' disabled':'')+'>'+x.toggle.on+'</button>');
+  if (tog && !x.buttons) return tog;
+  if (x.buttons) return '<div class="resbtns">'+(tog || '')+x.buttons.map((b,i) => '<button class="btn small actbtn'+(i || tog ? '' : ' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+b.label+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
   return x.button ? '<button class="btn primary actbtn" data-act="'+x.button.act+'" '+(S[x.key]>=x.max?'disabled':'')+'>'+x.button.label+'</button>' : '';
 }
 // A pool of points (Lay on Hands): spend 1 or 5, give 1 back
@@ -295,6 +297,80 @@ function poolCtl(x){
     + '<output class="num"><b>'+left+'</b><small>/'+x.max+'</small></output><button class="iconbtn" data-pool="'+x.key+'" data-d="1" aria-label="{{attr:sheet.resources.give1PointBack}}"'+(left>=x.max?' disabled':'')+'>+1</button></div>'
     + '<span class="piplbl'+(left?'':' none')+'">'+(left ? '{{sheet.resources.ofPointsLeft left='+left+' max='+x.max+'}}' : '{{sheet.resources.poolEmpty}}')+'</span>';
 }
+// ── Resource button effects: gain, make, choices, recover ──────────────────────────────────────────────────
+// Effects that move uses between resources (documented in the src/classes.js header). Kept as data on the button
+// so a module only says what happens; these functions check, apply and describe it.
+//   gain {key, n}                up to n used uses of another resource come back (Sorcerous Restoration, Magical Cunning)
+//   make {from, cost, to, n?}    spend cost uses of one resource to refill n (default 1) of another (Flexible Casting)
+//   choices [{label, gain|make}] a sheet of options to pick from (one per slot level)
+//   recover {budget, maxLevel}   the slot-recovery picker (Arcane Recovery, Natural Recovery)
+// Keys may be a resource key or its name (resFind, §2). effectReady is false when the effect would do nothing, so
+// its button is greyed out instead of spending a use for nothing.
+function effectReady(e){
+  if (e.gain) { const t = resFind(e.gain.key); return !!t && S[t.key] > 0; }
+  if (e.make) { const f = resFind(e.make.from), t = resFind(e.make.to); return !!f && !!t && f.max - S[f.key] >= e.make.cost && S[t.key] > 0; }
+  if (e.choices) return e.choices.some(effectReady);
+  if (e.recover) return recoverSlots(e.recover).length > 0;
+  return true;
+}
+// Does every resource this effect names exist on this sheet? (A Sorcerer 3 has no 3rd-level slots to create.)
+const effectExists = e => e.gain ? !!resFind(e.gain.key) : e.make ? !!(resFind(e.make.from) && resFind(e.make.to)) : true;
+// Applies a gain or make effect to S (no saving or painting) and returns a line saying what happened.
+function applyEffect(e){
+  if (e.gain) { const t = resFind(e.gain.key), n = Math.min(e.gain.n, S[t.key]); S[t.key] -= n;
+    return '{{sheet.effects.back n='+n+' what='+esc(resWord(t, n))+'}}'; }
+  if (e.make) { const f = resFind(e.make.from), t = resFind(e.make.to), n = Math.min(e.make.n || 1, S[t.key]); S[f.key] += e.make.cost; S[t.key] -= n;
+    return '{{sheet.effects.made cost='+e.make.cost+' from='+esc(resWord(f, e.make.cost))+' n='+n+' what='+esc(resWord(t, n))+'}}'; }
+  return '';
+}
+// The spell slots a recover effect can refill: regular slots (not Pact Magic) up to maxLevel with some used.
+function recoverSlots(rc){ return RES.filter(r => r.spell && !r.freeOf && r.key !== 'pact' && r.slotLevel <= rc.maxLevel && S[r.key] > 0); }
+// The open choices sheet or recovery picker: {k: resource key, i: button index, pick: {slot key: n}, done: [lines]}
+let effectSheet = null;
+// slot levels picked so far on the recovery picker
+const pickedLevels = () => Object.entries(effectSheet.pick).reduce((a, [k, n]) => a + n * resBy(k).slotLevel, 0);
+// The sheet for a button with choices: one button per option (greyed when it can't be done), and what was done so far.
+function choicesHtml(rr, b){
+  const done = effectSheet.done;
+  return '<div class="head"><span class="title">'+esc(b.title || b.label)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div>'
+    + '<div class="bd">'+(b.note ? '<p>'+b.note+'</p>' : '')+'<div class="choicelist">'+b.choices.map((c, j) => effectExists(c) ? '<button class="btn" data-act="reschoice" data-k="'+rr.key+'" data-i="'+effectSheet.i+'" data-j="'+j+'"'+(effectReady(c) ? '' : ' disabled')+'>'+c.label+'</button>' : '').join('')+'</div>'
+    + (done.length ? '<ul class="restlog">'+done.map(x => '<li>'+x+'</li>').join('')+'</ul>' : '')+'</div>'
+    + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
+}
+// The slot-recovery picker: − / + per slot level with a used slot, the budget in slot levels, and Recover.
+function recoverHtml(rr, b){
+  const rc = b.recover, pick = effectSheet.pick, spent = pickedLevels();
+  return '<div class="head"><span class="title">'+esc(b.title || b.label)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div>'
+    + '<div class="bd recpick">'+(b.note ? '<p>'+b.note+'</p>' : '')
+    + '<div class="ln"><span class="lb">{{sheet.effects.budget}}</span><b>{{sheet.effects.budgetUsed used='+spent+' total='+rc.budget+'}}</b></div>'
+    + recoverSlots(rc).map(r => { const n = pick[r.key] || 0, canUp = n < S[r.key] && spent + r.slotLevel <= rc.budget;
+        return '<div class="ln"><span class="lb">'+esc(r.label || r.name)+'</span><span class="small muted">{{sheet.effects.usedNow n='+S[r.key]+'}}</span><div class="stepper">'
+          + '<button class="iconbtn" data-act="recadj" data-l="'+r.key+'" data-d="-1" aria-label="{{attr:sheet.effects.oneFewer}}"'+(n ? '' : ' disabled')+'>−</button><output class="num">'+n+'</output>'
+          + '<button class="iconbtn" data-act="recadj" data-l="'+r.key+'" data-d="1" aria-label="{{attr:sheet.effects.oneMore}}"'+(canUp ? '' : ' disabled')+'>+</button></div></div>'; }).join('')
+    + '</div><div class="nextrow"><button class="btn" data-act="close">{{sheet.effects.cancel}}</button><button class="btn primary" data-act="recdo"'+(spent ? '' : ' disabled')+'>{{sheet.effects.recover}}</button></div>';
+}
+// Opens the choices sheet or the recovery picker for a resource button (nothing is spent until something is picked).
+function openEffect(rr, i){ const b = rr.buttons[i]; effectSheet = { k: rr.key, i, pick: {}, done: [] };
+  showRoll(b.recover ? recoverHtml(rr, b) : choicesHtml(rr, b)); }
+// Redraws the open effect sheet in place (after a pick or a − / +).
+function repaintEffect(){ const rr = effectSheet && resBy(effectSheet.k), b = rr && rr.buttons[effectSheet.i]; if (!b) return;
+  showRoll(b.recover ? recoverHtml(rr, b) : choicesHtml(rr, b), true); }
+// One option on a choices sheet: apply it, save, and keep the sheet open with what happened (a few can be done in a row).
+function pickChoice(k, i, j){ const rr = resBy(k), b = rr && rr.buttons && rr.buttons[i], c = b && b.choices && b.choices[j]; if (!c || !effectReady(c)) return;
+  if (!effectSheet || effectSheet.k !== k || effectSheet.i !== i) effectSheet = { k, i, pick: {}, done: [] };
+  effectSheet.done.push(applyEffect(c)); save(); paintRes(); paintUse(); repaintEffect(); }
+// − / + on the recovery picker, within the budget and the used slots of that level.
+function adjRecover(key, d){ if (!effectSheet) return; const rr = resBy(effectSheet.k), b = rr && rr.buttons[effectSheet.i], r = resBy(key); if (!r || !b || !b.recover) return;
+  const n = (effectSheet.pick[key] || 0) + d;
+  if (n < 0 || n > S[key] || (d > 0 && pickedLevels() + r.slotLevel > b.recover.budget)) return;
+  effectSheet.pick[key] = n; repaintEffect(); }
+// Recover on the picker: spends the button's use(s), gives the picked slots back, and says which.
+function doRecover(){ if (!effectSheet) return; const rr = resBy(effectSheet.k), b = rr && rr.buttons[effectSheet.i]; if (!b) return;
+  const picks = Object.entries(effectSheet.pick).filter(([, n]) => n > 0);
+  if (!picks.length || rr.max - S[rr.key] < (b.n||0)) return;
+  S[rr.key] += (b.n||0); picks.forEach(([k, n]) => { S[k] = Math.max(0, S[k] - n); }); effectSheet = null; save(); paintRes(); paintUse();
+  showRoll('<div class="head"><span class="title">'+esc(b.title || b.label)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">{{sheet.effects.recovered list='+esc(picks.map(([k, n]) => n+' '+resWord(resBy(k), n)).join(', '))+'}}</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', true);
+  autoCloseRoll(); }
 // The usual repaint after S changes: Action Resources, the change list, the vitals row, ammo and the Spells tab.
 // (Trackers in open bubbles repaint with paintUse().)
 function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); linkify(el); decorate(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }

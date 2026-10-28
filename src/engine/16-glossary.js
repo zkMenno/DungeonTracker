@@ -153,6 +153,14 @@ const CORE_PROF = new Set();   // proficiency terms added here: tappable in the 
   put('Bardic Inspiration', ['{{plain:glossary.core.bardicInspiration.label}}', '{{plain:glossary.core.bardicInspiration.text}}']);
   put('Tactical Mind', ['{{plain:glossary.core.tacticalMind.label}}', '{{plain:glossary.core.tacticalMind.text}}']);
   put('Halfling Luck', ['{{plain:glossary.core.halflingLuck.label}}', '{{plain:glossary.core.halflingLuck.text}}']);
+  // class features the trackers move uses with (src/classes.js), for the classes on this sheet only: their bubbles
+  // explain the rule, the tracker's own entry (resTerm, below) would only repeat its description
+  const has = n => DATA.classes.some(k => k.name === n);
+  if (has('Cleric') || has('Paladin')) put('Channel Divinity', ['{{plain:glossary.core.channelDivinity.label}}', '{{plain:glossary.core.channelDivinity.text}}']);
+  if (has('Druid')) put('Wild Shape', ['{{plain:glossary.core.wildShape.label}}', '{{plain:glossary.core.wildShape.text}}']);
+  if (has('Sorcerer')) put('Flexible Casting', ['{{plain:glossary.core.flexibleCasting.label}}', '{{plain:glossary.core.flexibleCasting.text}}']);
+  if (has('Wizard')) put('Arcane Recovery', ['{{plain:glossary.core.arcaneRecovery.label}}', '{{plain:glossary.core.arcaneRecovery.text}}']);
+  if (has('Warlock')) put('Magical Cunning', ['{{plain:glossary.core.magicalCunning.label}}', '{{plain:glossary.core.magicalCunning.text}}']);
   // coins (the purse's coin names open these); n, the abbreviation, isn't used in the entry
   const coin = (n, v) => ['{{plain:glossary.coins.coin}}', '**'+v+'**'];
   put('Platinum', coin('pp', '1 pp = 10 gp.')); put('Gold', coin('gp', '{{plain:glossary.core.gold.label}}'));
