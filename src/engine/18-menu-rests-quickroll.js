@@ -87,8 +87,8 @@ function paintMenu(){
     + (diceOpen ? diceBody : '')
     // web app: report a bug or share an idea (web/feedback.js opens the box)
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span>{{menu.menu.goesStraightToThe}}</span></span></button>'
-      // web app: support the project (Ko-fi, a new tab)
-      + '<div style="height:8px"></div><a class="menulink" href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
+      // web app: support the project (Buy Me a Coffee, a new tab; the address is a text, common.support.url)
+      + '<div style="height:8px"></div><a class="menulink" href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     + (diceEdit ? '' : done);
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,

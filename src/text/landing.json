@@ -114,7 +114,7 @@
     "eyebrow": "Before you roll",
     "title": "Questions players ask",
     "freeQ": "Is it free?",
-    "freeA": "Yes. No ads, no tracking and no paid version: Dungeon Tracker is a free, open source hobby project. If you enjoy it, you can <a href=\"https://ko-fi.com/zkmenno\" target=\"_blank\" rel=\"noopener\">support it on Ko-fi</a>.",
+    "freeA": "Yes. No ads, no tracking and no paid version: Dungeon Tracker is a free, open source hobby project. If you enjoy it, you can <a href=\"https://buymeacoffee.com/zkmenno\" target=\"_blank\" rel=\"noopener\">buy me a coffee</a>.",
     "ddbQ": "Does it change my D&D Beyond sheet?",
     "ddbA": "No. Dungeon Tracker only reads your public sheet and can’t change anything on D&D Beyond. Level up or add spells there, then tap <b>☰ → Sync</b> on your sheet to copy the changes over. What changes in play (HP, slots, uses) stays here, and what you may want to copy back is listed under <b>Notes</b>.",
     "homebrewQ": "Does homebrew work?",
