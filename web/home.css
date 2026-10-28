@@ -158,7 +158,9 @@ body.front{background:
 .steps .substeps{margin:6px 0 8px;padding-left:1.2em;line-height:1.55}
 .steps .substeps li::marker{color:var(--brass)}
 @media (max-width:560px){ .steps .substeps{padding-left:1.1em;margin:4px 0 8px} }
-.steps .ql-step{margin:8px 0 8px;max-width:none;padding:10px 12px}
+/* inside a step card the form needs no frame of its own: only the card and the input box are outlined */
+.steps .ql-step{margin:8px 0 8px;max-width:none;padding:0;border:0;background:none;box-shadow:none}
+.steps .ql-step:focus-within,.steps .ql-step:hover{border:0;box-shadow:none}
 @media (max-width:560px){ .steps .ql-step{margin:8px 0} }
 .steps > li > div{flex:1;min-width:0}
 /* How it works boxes: no gold stripe on the left after all (thinner than the .steps li border) */
@@ -202,6 +204,9 @@ body.front{background:
 .perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;
   clip-path:polygon(50% 3%,93% 27%,93% 73%,50% 97%,7% 73%,7% 27%)}
 .or-word{color:var(--muted);font-size:1rem}
+.or-line{color:var(--muted);font-size:1rem;margin:-14px 0 10px}
+@media (max-width:520px){ .or-line{text-align:center} }
+.tryrow-usp{justify-content:center;margin:6px auto 30px}
 .btn.login{display:inline-flex;align-items:center;gap:8px;font-size:1.1rem;padding:12px 22px;background:transparent;border:1.5px solid var(--line);color:var(--ink);text-decoration:none}
 @media (max-width:520px){ .or-word{text-align:center} }
 

@@ -14,12 +14,12 @@
         <li>{{landing.hero.perk3}}</li>
         <li>{{landing.hero.perk4}}</li>
       </ul>
+      <!-- two ways in: make an account, or paste a character link (which leads to the same sign-up). Log in lives in the
+           header; "Try a sample character" sits under the features, above the dice -->
       <div class="cta-row">
-        <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.getStarted}}</a>
-        <span class="or-word">{{landing.hero.or}}</span>
-        <a class="btn login" href="#signin" data-go="signin">{{landing.hero.logIn}} <span aria-hidden="true">→</span></a>
+        <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.hero.createAccount}}</a>
       </div>
-      <p class="tryrow">{{landing.hero.tryAsk}} <a class="btn trybtn" href="#try">{{landing.hero.tryButton}}</a></p>
+      <p class="or-line">{{landing.hero.or}}</p>
       <form id="quicklink" class="quicklink">
         <label for="ql-url">{{landing.quick.label}}</label>
         <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
@@ -54,6 +54,8 @@
     <li class="reveal"><h3><span class="ficon">💥</span>{{landing.features.combosTitle}}</h3><p>{{landing.features.combosText}}</p></li>
     <li class="reveal"><h3><span class="ficon">⭐</span>{{landing.features.sheetTitle}}</h3><p>{{landing.features.sheetText}}</p></li>
   </ul>
+
+  <p class="tryrow tryrow-usp reveal">{{landing.hero.tryAsk}} <a class="btn trybtn" href="#try">{{landing.hero.tryButton}}</a></p>
 
   <section class="dicebox reveal" aria-labelledby="dice-h">
     <div class="dice-text">
