@@ -5,7 +5,8 @@
 // the sheet writes them, the quick way), "Roll for me" (it throws the waiting dice, no automatic overlay), Enter, Roll again,
 // closing the card (×, Escape, a tap outside), reduced motion (no waiting, the card at once) and no WebGL (the card
 // still shows the numbers). Scrolling to the tray: three dice lie waiting inside it (nothing is thrown, nothing covers
-// the page, scrolling goes on); dragging, clicking or pressing Enter on them throws them, "Roll for me" too. The card:
+// the page, scrolling goes on); dragging, clicking or pressing Enter on them throws them, "Roll for me" too; picked up,
+// the 3D dice appear right where the pictures lay, showing the same faces (phone, 1000 and 1200 px). The card:
 // gold Roll again with a hover state, × turns on hover, bigger type on phones. Also on the page: the party tooltips'
 // parchment and the try-out characters opening in a new tab. Screenshots of the tray, the waiting dice and the card
 // at 390 and 1200 px, light and dark.
@@ -48,7 +49,7 @@ async function openHome(browser, base, width, scheme, o = {}){
   await p.waitForTimeout(600);
   // remember every throw the tray asks for: window.__thrown = the dice ([{s, v}]) of the last one
   await p.evaluate(() => { const D = window.HomeDice;
-    for (const k of ['throw', 'roll']) { const f = D[k]; D[k] = (dice, done) => { window.__thrown = dice.map(d => ({ s: d.s, v: d.v })); window.__how = k; return f(dice, done); }; } });
+    for (const k of ['throw', 'roll']) { const f = D[k]; D[k] = (dice, done, opt) => { window.__thrown = dice.map(d => ({ s: d.s, v: d.v })); window.__how = k; return f(dice, done, opt); }; } });
   p.close2 = () => ctx.close();
   return p;
 }
@@ -73,6 +74,19 @@ const diePos = p => p.evaluate(() => {
   const v = m.position.clone().project(D3.cam);
   return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
 });
+// The waiting dice's pictures in the tray: each one's centre on screen (CSS px), its die and the face it shows
+const matSpots = p => p.evaluate(() => [...document.querySelectorAll('#mat .matdice img')].map(im => { const r = im.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: +im.dataset.s, face: +im.dataset.face }; }));
+// The 3D dice waiting in the throw overlay: each one's centre on screen and the face it shows (the resting tilt taken
+// off, as in recordFaces), in the order they were added
+const overlaySpots = p => p.evaluate(() => {
+  const D3 = window.HomeDice.d3, untilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.32, .18, 0)).invert();
+  return D3.scene.children.filter(c => c.isMesh).map(m => { const v = m.position.clone().project(D3.cam), s = +Object.keys(D3.geo).find(k => D3.geo[k].g === m.geometry);
+    let best = -2, face = 0; D3.geo[s].faces.forEach((f, k) => { const z = f.n.clone().applyQuaternion(untilt.clone().multiply(m.quaternion)).z; if (z > best) { best = z; face = k + 1; } });
+    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, s, face }; });
+});
+// True when the overlay's dice lie where the tray's pictures were (within tol px), the same dice showing the same faces
+const sameSpots = (a, b, tol = 16) => a.length === 3 && b.length === 3 && a.every((m, i) => m.s === b[i].s && m.face === b[i].face && Math.hypot(m.x - b[i].x, m.y - b[i].y) <= tol);
 // Waits up to ms for the dice waiting in the tray (#mat: three pictures, shown, not stepped aside); true if so
 const matReady = async (p, ms = 15000) => { try { await p.waitForFunction(() => { const m = document.querySelector('#mat');
   return m && !m.hidden && !m.classList.contains('away') && m.querySelectorAll('.matdice img').length === 3; }, null, { timeout: ms }); return true; } catch (_) { return false; } };
@@ -229,13 +243,30 @@ withBrowser(async browser => {
     await t.click('.matdice'); await t.waitForTimeout(200);
     check('waiting dice: a click is a gentle toss', await t.evaluate(() => !!document.querySelector('.throwfx.thrown')) && await cardShows(t) && cardMatches(await readCard(t)));
     await t.keyboard.press('Escape'); await matReady(t, 3000);
+    await t.waitForTimeout(600); const spots = await matSpots(t);
     await t.focus('.matdice'); await t.keyboard.press('Enter');
     check('waiting dice: Enter picks them up, waiting to be thrown', await waitsForThrow(t, 3000));
+    await t.waitForTimeout(500); const lifted = await overlaySpots(t);
+    check('waiting dice (1200): picked up right where they lay in the tray, same dice, same faces', sameSpots(spots, lifted), { tray: spots, overlay: lifted });
     await t.keyboard.press('Enter'); check('… and Enter throws them', await cardShows(t) && cardMatches(await readCard(t)));
     await t.keyboard.press('Escape'); await matReady(t, 3000);
     await t.click('.matauto');
     check('waiting dice: Roll for me rolls them by themselves', await t.evaluate(() => !document.querySelector('.throwfx') && window.__how === 'roll') && await cardShows(t) && cardMatches(await readCard(t)));
     check('waiting dice: no page errors', !t.errs.length, t.errs); await t.evaluate(() => cancelAnimationFrame(window.__rec)); await t.close2();
+
+    // ── A phone: a tap on the waiting dice picks them up where they lie (the throw starts from the tray) ────
+    for (const [w, scheme] of [[390, 'light'], [1000, 'dark']]) {
+      const q = await openHome(browser, base, w, scheme);
+      await q.evaluate(() => document.querySelector('#mat').scrollIntoView({ block: 'center' })); await q.waitForTimeout(700);
+      // (a tap: a click without a mouse press; a mouse press on them is a throw straight away, tested above)
+      const spots = await matSpots(q); await q.evaluate(() => document.querySelector('.matdice').click());
+      const waits = await waitsForThrow(q, 3000); await q.waitForTimeout(500); const lifted = waits ? await overlaySpots(q) : [];
+      check(w + ': a tap on the waiting dice picks them up where they lay in the tray, same dice, same faces', waits && sameSpots(spots, lifted), { tray: spots, overlay: lifted });
+      await shot(q, 'home-dice-lifted-' + w + '-' + scheme);
+      if (waits) await flick(q, 30, -240);
+      check(w + ': … and thrown from there, they land on the values the card shows', await cardShows(q) && cardMatches(await readCard(q)), await readCard(q));
+      check(w + ': no page errors', !q.errs.length, q.errs); await q.close2();
+    }
 
     // ── The rest of the front page: try-out characters in a new tab, the party tooltips on parchment ────────
     for (const scheme of ['light', 'dark']) {
