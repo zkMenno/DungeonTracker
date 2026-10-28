@@ -34,7 +34,12 @@ D&D Beyond answers for the characters the web tests use, all invented: Corwin Ti
 Warlock 6 / Bard 6 in no campaign). They are hand-made from real answers' structure, every name, id and player text
 made up: edit them, don't refresh them, and never save a real character's answer here (it holds the player's D&D
 Beyond username and user id). The claude.ai sheet tests use the built sheets plus the fixture sheets in
-`tools/test/fixtures/sheets` (Pip Marrowby, and Kestra again, compacted by the engine from 900000003).
+`tools/test/fixtures/sheets` (Pip Marrowby, and Kestra again, compacted by the engine from 900000003; and four invented
+class sheets for the class modules: cleric-wizard, druid-sorc, warlock-high and legacy-2014, a 2014-rules character;
+their D&D Beyond action names are guesses in D&D Beyond's style, see the note at the top of `src/classes.js`).
+`tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
+`expect.json`; `UPDATE=1` rewrites them, like smoke.js). In a sandbox without outside internet, set
+`TEST_OFFLINE_EXTERNAL=1`: the sheet tests then refuse Google Fonts and cdnjs at once (three.js comes from `web/`).
 
 ## Texts (and the text editor)
 Every sentence, button, message and email the app shows lives in `src/text/*.json` (grouped by screen) and
