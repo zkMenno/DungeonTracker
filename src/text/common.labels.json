@@ -263,6 +263,30 @@
     "url": [
       "Support page address",
       "The full https:// address of the Buy Me a Coffee page."
+    ],
+    "paypal": [
+      "PayPal link",
+      "Full address, e.g. https://www.paypal.me/… Leave empty to hide the PayPal button."
+    ],
+    "revolut": [
+      "Revolut link",
+      "Full address, e.g. https://revolut.me/… Leave empty to hide the Revolut button."
     ]
+  },
+  "donate": {
+    "_": [
+      "Support dialog",
+      "Opens from every “Buy me a coffee” button: the ways to chip in."
+    ],
+    "title": "Heading",
+    "text": "Text under the heading",
+    "coffee": "Buy Me a Coffee: name",
+    "coffeeSub": "Buy Me a Coffee: hint",
+    "paypal": "PayPal: name",
+    "paypalSub": "PayPal: hint",
+    "revolut": "Revolut: name",
+    "revolutSub": "Revolut: hint",
+    "thanks": "Small line at the bottom",
+    "close": "Close button (for screen readers)"
   }
 }
