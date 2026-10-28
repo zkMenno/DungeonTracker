@@ -102,13 +102,27 @@ function lookup(texts, key) {
 const TAG = /<\/?([a-zA-Z][\w-]*)\b[^>]*>/g;
 const OK_TAG = /^<(?:b|\/b|i|\/i|br|\/a|a href="(?:(?:https?:\/\/|mailto:|\/|#)[^"<>\s]*)?"(?: target="_blank")?(?: rel="noopener")?)>$/;
 // What's wrong with a text, or '' when it's fine. kind: 'html' (tags above allowed), 'attr' or 'plain' (none).
+// Besides whole tags, any "<" that could START a tag ("<" + a letter, "/", "!" or "?") is refused outside an allowed
+// tag: an unclosed "<meta …" in a plain text would otherwise close on the next ">" in the code's own HTML (independent
+// review, 28 Oct 2026). A plain "<" in text ("HP < 10", "<3") stays fine. HTML texts must also close what they open
+// (<b>, <i>, <a>), and links may not start with "//" or "/\" (those leave the site). Attribute texts can't hold line
+// breaks (a header or attribute value split in two).
 function markupProblem(text, kind) {
   if (typeof text !== 'string') return 'is not a text';
   if (/<\s*script|javascript:|(?:^|[\s"'\/])on[a-z]+\s*=/i.test(text)) return 'contains a script, an on…= attribute or a javascript: link';
   for (const m of text.match(TAG) || []) {
     if (kind !== 'html') return 'contains ' + m + ': this text takes no tags';
     if (!OK_TAG.test(m)) return 'contains ' + m + ': only <b>, <i>, <br> and <a href="…"> are allowed';
+    if (/^<a href="\/[\/\\]/.test(m)) return 'contains ' + m + ': a link starting with // leaves the site; write https:// in full';
   }
+  const rest = kind === 'html' ? text.replace(TAG, m => OK_TAG.test(m) ? '' : m) : text;
+  const start = rest.match(/<\s*[a-zA-Z\/!?][^<]{0,20}/);
+  if (start) return 'contains "' + start[0] + '": a "<" followed by a letter starts a tag; write it differently (e.g. "less than")';
+  if (kind === 'html') for (const t of ['b', 'i', 'a']) {
+    const open = (text.match(new RegExp('<' + t + '[\\s>]', 'g')) || []).length, close = (text.match(new RegExp('</' + t + '>', 'g')) || []).length;
+    if (open !== close) return 'opens <' + t + '> ' + open + ' time(s) but closes it ' + close + ' time(s)';
+  }
+  if (kind === 'attr' && /[\r\n]/.test(text)) return 'contains a line break: this text must stay on one line';
   return '';
 }
 // Escapes a text for HTML, outside the allowed tags (html) or everywhere (attr): & → &amp; (existing entities like
@@ -131,7 +145,8 @@ const KEYWORD = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'd
 const MARKER = /^\{\{(?:(attr|plain):)?([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9_]+)+)/;
 const JS_ESC = { "'": "\\'", '"': '\\"', '`': '\\`', '\\': '\\\\', '\n': '\\n', '\r': '\\r', '\t': '\\t', '\u2028': '\\u2028', '\u2029': '\\u2029' };
 // A text as the inside of a JS literal with quote q (' " or `).
-const jsEsc = (s, q) => s.replace(/[\\\n\r\t\u2028\u2029'"`]|\$\{/g, c => c === '${' ? (q === '`' ? '\\${' : c) : (c === q || !"'\"`".includes(c) ? JS_ESC[c] : c));
+// "</" becomes "<\/" (same string in JS) so a text can never end the <script> it's inlined in (claude.ai sheets).
+const jsEsc = (s, q) => s.replace(/[\\\n\r\t\u2028\u2029'"`]|\$\{|<\//g, c => c === '</' ? '<\\/' : c === '${' ? (q === '`' ? '\\${' : c) : (c === q || !"'\"`".includes(c) ? JS_ESC[c] : c));
 
 // Fills every marker in a JavaScript (or JSON) source and returns the result. ctx: { texts, file (for errors),
 // used (optional Map key → Set of kinds, filled in), markers (optional array, gets each marker's offset in src) }. Throws on an unknown key, a text with bad markup, or
