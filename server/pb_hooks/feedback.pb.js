@@ -14,14 +14,17 @@ onRecordCreateRequest((e) => {
   try {
     const MAX_A_DAY = 20, to = "{{plain:site.support}}";
     if (!/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(to)) return;
-    const key = "fbmail:" + new Date().toISOString().slice(0, 10), n = Number($app.store().get(key) || 0);
-    if (n >= MAX_A_DAY) return;
-    $app.store().set(key, n + 1);
+    // counted in one step (setFunc), so feedback sent at the same moment can't slip past the cap
+    const key = "fbmail:" + new Date().toISOString().slice(0, 10);
+    $app.store().setFunc(key, n => Number(n || 0) + 1);
+    if (Number($app.store().get(key)) > MAX_A_DAY) return;
     const r = e.record, ok = a => /^[^\s@<>",;:]+@[^\s@<>",;:]+\.[a-z0-9-]{2,}$/i.test(a) ? a : "";
     const typed = ok(r.getString("contact")), acct = e.auth && e.auth.collection().name === "users" ? e.auth : null;
     const replyTo = typed || (acct ? ok(acct.email()) : "");
-    const from = acct ? "@" + acct.getString("username") + (acct.email() ? " · " + acct.email() : "") + (typed && typed !== acct.email() ? " · " + typed : "")
-      : (typed || "{{plain:emails.feedback.anonymous}}");
+    // an address typed into the box is anyone's: marked as not checked, unlike a signed-in account's own
+    const unchecked = a => a + " {{plain:emails.feedback.unchecked}}";
+    const from = acct ? "@" + acct.getString("username") + (acct.email() ? " · " + acct.email() : "") + (typed && typed !== acct.email() ? " · " + unchecked(typed) : "")
+      : (typed ? unchecked(typed) : "{{plain:emails.feedback.anonymous}}");
     const m = require(`${__hooks}/mail_utils.js`).feedbackMail({ kind: r.getString("kind"), text: r.getString("text"), from,
       page: r.getString("page"), device: r.getString("device"), replyTo });
     const s = $app.settings().meta;

@@ -81,6 +81,7 @@
     "from": "Label before who sent it",
     "page": "Label before the page it came from",
     "device": "Label before the browser and screen size",
+    "unchecked": "After an email address someone typed in the box (it may not be theirs)",
     "anonymous": "Who sent it, when signed out without an email",
     "button": "Button to the app",
     "noteReply": "Small print when the sender can get a reply",
