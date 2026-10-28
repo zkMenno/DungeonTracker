@@ -61,6 +61,17 @@
     "offlineChangesAreKept": "📴 Offline: changes are kept on this device and saved when you’re back",
     "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device"
   },
+  "copy": {
+    "neverSyncs": "This is your private copy: it never syncs. Recopy it from the original sheet.",
+    "offlineNoCopy": "You’re offline, and this device has no copy of this sheet yet. Make one while you’re online.",
+    "noLongerShared": "The original sheet isn’t shared with you any more, so your copy of it on this device was deleted.",
+    "full": "This device is full, so the copy couldn’t be saved. Delete a copy you don’t play any more, or free some space.",
+    "tooMany": "This device already holds {n} copies of shared sheets, the most it keeps.",
+    "deleteOldest": "Delete the oldest ({name}) and copy this one",
+    "backToShared": "← Back to the shared sheet",
+    "pageTitle": "{name} Copy",
+    "recopyOffline": "You’re offline: recopy once you’re back online."
+  },
   "pages": {
     "brand": "Dungeon Tracker",
     "description": "Dungeon Tracker turns your D&D Beyond character into a quick play sheet: every roll one tap away, HP, spell slots and uses tracked as you play. Read-only, free, hosted in the EU.",

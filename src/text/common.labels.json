@@ -100,6 +100,39 @@
       "The pill at the top of a sheet when the server took too long to answer and the sheet opened from this device’s copy. It goes once the server answers."
     ]
   },
+  "copy": {
+    "_": [
+      "Playing a copy of a shared sheet (web app)",
+      "Messages while a private copy of someone’s shared sheet opens (the 🎭 Play a copy link). A copy lives on one device only and never syncs."
+    ],
+    "neverSyncs": [
+      "Text: This is your private copy: it never syncs…",
+      "Shown if a copy is asked to sync."
+    ],
+    "offlineNoCopy": "Text: You’re offline, and this device has no copy of this sheet yet…",
+    "noLongerShared": [
+      "Text: The original sheet isn’t shared with you any more…",
+      "Shown when a copy is opened online and its owner has made the original private (or removed it)."
+    ],
+    "full": "Text: This device is full, so the copy couldn’t be saved…",
+    "tooMany": [
+      "Text: This device already holds {n} copies…",
+      "Shown when making one more copy than a device keeps; the two buttons below follow."
+    ],
+    "deleteOldest": [
+      "Button: Delete the oldest ({name}) and copy this one",
+      "{name} is the character of the oldest copy."
+    ],
+    "backToShared": "Link: ← Back to the shared sheet",
+    "pageTitle": [
+      "Browser tab title of a copy",
+      "{name} is e.g. \"Corwin’s\"."
+    ],
+    "recopyOffline": [
+      "Text: You’re offline: recopy once you’re back online.",
+      "Shown under the header of a copy when Recopy… can’t reach the server."
+    ]
+  },
   "pages": {
     "_": [
       "Pages",

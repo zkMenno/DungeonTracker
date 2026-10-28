@@ -89,6 +89,9 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
   `campaign` and `name` are set by the server from D&D Beyond. `verified` is set only by the verify flow.
 - `play`: live tracker state; `notes`: scope `own` (character log) or `party` (campaign log, Notes → Party log sub-tab, `by` = posting character, server-set).
 - Visibility: private · party (verified characters in the same campaign) · public (anyone signed in). Read-only for others.
+- 🎭 Play a copy (`?copy=1` on a shared sheet): a private copy on the viewer's device only, never on the server and never
+  synced (snapshot `copy-<handle>-<id>`, tracker and notes under keys ending `-copy-<record id>`; at most 10 per device;
+  removed when opened online after the original stopped being shared). See `playCopy` in `web/sheet-boot.js`.
 
 ## Moving a claude.ai sheet to the web app
 On the claude.ai sheet: ☰ → Sync → 📦 Move to the web app → Copy code. In the web app, open your own copy of the same
