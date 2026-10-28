@@ -46,7 +46,7 @@ window.withV = withV;
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
   // ?copy=1: a private copy of someone's sheet (playCopy). Only on /<username>/<id>: /<id> is your own sheet.
   if (route && route[1] && new URLSearchParams(location.search).get('copy') === '1') return playCopy(pb, me, route, app, fail, offline, quick);
-  const ALIAS = 'sheet-at-' + location.pathname;  // offline: which saved sheet this address showed last time
+  const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
   // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and
   // its pretty one
   const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id); };
@@ -60,7 +60,7 @@ window.withV = withV;
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
   // /<id> → /<username>/<id>: one address per sheet (a stray ?copy=1 on /<id>, your own sheet, goes too)
-  if (location.pathname + location.search !== pretty) history.replaceState(null, '', pretty);
+  if (location.pathname !== pretty || /[?&]copy=/.test(location.search)) history.replaceState(null, '', pretty);
   const badge = offlineBadge();
   // Opened from this device's copy while the device thinks it's online (a weak signal, a slow or restarting server):
   // say so, and keep asking the server without a time limit; once it answers, the copy is refreshed and the pill goes.
