@@ -1,9 +1,12 @@
-// Builds everything in dist/ from src/, packs/, data/ and web/. No dependencies beyond Node itself.
+// Builds everything in dist/ from src/, packs/, data/ and web/. Needs Node and the devDependency esbuild (npm ci):
+// the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
 //                 sheet.html, try.html, legal.html, home-dice.js, sw.js and cms-config.yml (the rest is copied from web/)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in)
 //   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
+//   dist/engine.js       the web engine before minifying, for the lint step of tools/test.sh (not served)
+// dist/web is emptied first, so a file removed from web/ (or no longer built) can't linger in the service worker's list.
 // usage: node tools/build.js   (also run by tools/test.sh, the Dockerfile and tools/refresh.js)
 //        node tools/build.js --stamp <dir>   only the last step (stamp(), below) on an already built web app in <dir>:
 //                                            tools/test/web/e2e-sw.js uses it to make "the next build" with one change
@@ -68,13 +71,20 @@ for (const s of SHEETS) fs.writeFileSync(out+'/claude/'+s.out, claudeDoc(s));
 // ── Web app: engine, packs and static files ────────────────────────────────────────────────────────────────
 // Engine parts as files, plus packs; the shell pages live in web/ (sw.template.js is only the source of sw.js).
 // The web engine gets the looks filled in: skins.css (built), each look's dice (themes.js) and words (main.js).
+fs.rmSync(out+'/web', { recursive: true, force: true });
 fs.mkdirSync(out+'/web/engine', {recursive:true}); fs.mkdirSync(out+'/web/packs', {recursive:true});
 for (const f of ['theme.css','app.css','classes.js']) fs.copyFileSync(path.join(__dirname,'..','src',f), out+'/web/engine/'+f);
 fs.writeFileSync(out+'/web/engine/skins.css', LOOKS.css);
 fs.writeFileSync(out+'/web/engine/themes.js', inject(R('src/themes.js'), 'SKIN_DICE', LOOKS.dice, 'src/themes.js'));
 fs.writeFileSync(out+'/web/engine/main.js', inject(engine(), 'SKIN_WORDS', LOOKS.words, 'src/engine/02-boot.js'));
+fs.copyFileSync(out+'/web/engine/main.js', out+'/engine.js');   // linted before minifying (tools/test.sh)
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
-for (const f of fs.readdirSync(path.join(__dirname,'..','packs'))) fs.copyFileSync(path.join(__dirname,'..','packs',f), out+'/web/packs/'+f);
+// Packs: only the ones the web app can load: bare (everyone), the try-out characters' (web/try-boot.js) and those the
+// server hands out (PACKS in server/pb_hooks/ddb_utils.js). The others (wick, tester2) are for claude.ai sheets only.
+{ const served = (R('server/pb_hooks/ddb_utils.js').match(/const PACKS = \{([^}]*)\}/) || [, ''])[1].match(/"([a-z0-9-]+)"/g) || [];
+  const WEB_PACKS = new Set(['bare', 'trial-brute', 'trial-mage', ...served.map(q => q.slice(1, -1))]);
+  for (const n of WEB_PACKS) { if (!fs.existsSync(path.join(__dirname,'..','packs',n+'.js'))) { console.error('❌ the web app needs packs/'+n+'.js'); process.exit(1); }
+    fs.copyFileSync(path.join(__dirname,'..','packs',n+'.js'), out+'/web/packs/'+n+'.js'); } }
 fs.cpSync(path.join(__dirname,'..','web'), out+'/web', { recursive: true, filter: f => !f.endsWith('sw.template.js') });   // incl. fonts/
 // web/*.js and the manifest with their texts filled in (the two vendored libraries have none)
 for (const f of fs.readdirSync(path.join(__dirname,'..','web'))) if (/\.js$|\.webmanifest$/.test(f) && !/^(?:pocketbase\.umd|three\.min|sw\.template)\.js$/.test(f))
@@ -162,8 +172,31 @@ fs.writeFileSync(out+'/web/cms-config.yml', TEXT.cmsConfig(TEXTS, USED));
 // dist/text-used.json (not served): which keys the build used and as what markup, and the JavaScript files it filled,
 // for tools/test/text-check.js (a key no code uses fails there, so the editor never shows a text that does nothing).
 fs.writeFileSync(out+'/text-used.json', JSON.stringify({ used: Object.fromEntries([...USED].map(([k, v]) => [k, [...v].sort()])), js: [...FILLED].sort() }, null, 1) + '\n');
+minifyWeb(out + '/web');
 stamp(out + '/web');
 console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
+
+// ── Minifying ──────────────────────────────────────────────────────────────────────────────────────────────
+// minifyWeb(W): every JavaScript file of the built web app, minified in place with esbuild (whitespace, comments,
+// local names), so a phone downloads about a third of it. The sources stay as they are (readable, commented); the
+// claude.ai sheets aren't minified (each keeps its engine as written, see buildDoc). Left alone: the two vendored
+// libraries (already minified) and sw.js (written later by stamp). No source maps: the code is in the repository.
+// Top-level names are kept (esbuild doesn't rename them in a plain script): the engine's files share one global scope
+// (themes → classes → pack → main), and the tests read globals such as S and DATA by name.
+// The ASSET_V markers (/*__ASSET_V__*/{…}, filled in by stamp, also on an already built copy: --stamp) are comments,
+// which minifying would drop, so each is swapped for a placeholder name first and put back after.
+function minifyWeb(W) {
+  let esbuild; try { esbuild = require('esbuild'); } catch (_) { console.error('❌ esbuild is missing: run npm ci (it minifies the web app)'); process.exit(1); }
+  const MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/g, HOLD = '__ASSET_V_HOLD__';
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of walk(W).filter(f => f.endsWith('.js') && !/(?:^|\/)(?:pocketbase\.umd|three\.min|sw)\.js$/.test(f))) {
+    const src = fs.readFileSync(f, 'utf8'), marks = src.match(MARK) || [];
+    const res = textErr(() => esbuild.transformSync(src.replace(MARK, HOLD), { loader: 'js', minify: true, legalComments: 'none', charset: 'utf8' }));
+    let i = 0; const code = res.code.replace(new RegExp(HOLD, 'g'), () => marks[i++]);
+    if (i !== marks.length) { console.error('❌ minify: ' + path.relative(W, f) + ' lost an ASSET_V marker'); process.exit(1); }
+    fs.writeFileSync(f, code);
+  }
+}
 
 // ── Content hashes and the service worker ──────────────────────────────────────────────────────────────────
 // stamp(W): the last step of a build, on the web app in directory W (dist/web, or a copy of it: --stamp).
@@ -171,25 +204,35 @@ console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
 //      try-boot.js, feedback.js), in place of the map after their __ASSET_V__ marker.
 //   2. The pages' <script src>/<link href> get ?v=<content hash of that file>: a changed file gets a new address (the
 //      browser and the service worker can't hand a page an older copy), an unchanged one keeps it from build to build.
-//   3. sw.js (from web/sw.template.js) gets FILES, [path, hash] for every file it may cache plus a third element 1
-//      for the app shell (SHELL), and VERSION, a hash of that list. Not in FILES: sw.js itself, the videos
-//      (media/*.webm, *.mp4: streamed with range requests, never cached) and cms-config.yml (the text editor's
+//   3. sw.js (from web/sw.template.js) gets FILES, [path, hash] for every file it may cache plus a third element for
+//      the app shell (SHELL: the group mask), and VERSION, a hash of that list. Not in FILES: sw.js itself, the videos
+//      (media/*.mp4: streamed with range requests, never cached) and cms-config.yml (the text editor's
 //      settings: always fresh from the server). index.html is listed as "/".
 // Hash = the first 10 hex digits of the file's sha1; the service worker checks the same of what it saves.
 // Every step re-runs cleanly on its own output (the map and the tags are replaced, not added).
 function stamp(W) {
   // The app shell: what the service worker saves on install, so the home page and a sheet open with no connection
-  // (pattern per group, paths relative to dist/web). Everything else is saved the first time it's used (three.js, the
-  // other looks' fonts, latin-ext fonts, items.json, try-out data, icons, artwork) and kept across builds while unchanged.
-  // Every script and stylesheet the home page and sheet.html load by tag must be in here: stamp() stops otherwise.
+  // (pattern per group, paths relative to dist/web), in three groups (the mask in FILES, see web/sw.template.js):
+  //   3 every page: the <head> files, the default look's fonts, and sheet.html with its boot script and styles, so
+  //     any sheet address opens offline (and says so when this device has no copy of that sheet)
+  //   1 the home page: its page, script, styles and the front page's dice tray. Saved when the home page is open or
+  //     was used before on this device (a phone that only opens shared sheet links never downloads it)
+  //   2 a sheet: the engine and the bare pack (550 KB of engine a front-page visitor doesn't need). Saved when a
+  //     sheet is open or was used before; the other packs are saved the first time they're used.
+  // Everything else is saved the first time it's used (three.js, the other looks' fonts, latin-ext fonts, items.json,
+  // try-out data, icons, artwork) and kept across builds while unchanged.
+  // Every script and stylesheet the home page and sheet.html load by tag must be in its page's groups: stamp() stops
+  // otherwise.
+  const ALL = 3, HOME = 1, SHEET = 2;
   const SHELL = [
-    /^(?:index|sheet)\.html$/,                                              // the home page ("/") and every sheet address
-    /^(?:sw-register|feedback|home-anim|icons)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/,   // every page's <head> (+ the icon sprite)
-    /^(?:index|home-dice|pocketbase\.umd)\.js$|^home\.css$/,                // the home page
-    /^sheet-boot\.js$|^sheet\.css$|^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/[^/]+\.js$/,   // a sheet: boot, engine, every pack
+    [ALL, /^sheet\.html$/],                                                // every sheet address
+    [ALL, /^(?:sw-register|feedback|home-anim|icons)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
+    [ALL, /^pocketbase\.umd\.js$|^sheet-boot\.js$|^sheet\.css$/],          // sheet.html's own scripts (pocketbase: the home page's too)
+    [HOME, /^index\.html$|^(?:index|home-dice)\.js$|^home\.css$/],          // the home page
+    [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets
     // the default (pirate) look's fonts, latin only (latin-ext loads only for letters outside it): Pirata One,
     // Alegreya SC 500/700, Alegreya Sans 400/500/700, IBM Plex Mono 500/700 (--f-* in src/theme.css)
-    /^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-sans-(?:400|500|700)|ibm-plex-mono-(?:500|700))-latin\.woff2$/,
+    [ALL, /^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-sans-(?:400|500|700)|ibm-plex-mono-(?:500|700))-latin\.woff2$/],
   ];
   const hashOf = rel => createHash('sha1').update(fs.readFileSync(path.join(W, rel))).digest('hex').slice(0, 10);
   const files = [], walk = d => fs.readdirSync(path.join(W, d)).forEach(f => { const rel = d ? d + '/' + f : f;
@@ -205,13 +248,13 @@ function stamp(W) {
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
   for (const page of ['index.html', 'sheet.html', 'legal.html', 'try.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
-  // 3. the service worker's file list, after checking the shell is complete
-  const shell = f => SHELL.some(re => re.test(f));
-  for (const re of SHELL) if (!files.some(f => re.test(f))) throw new Error('sw: no file matches ' + re + ' (SHELL in tools/build.js)');
-  for (const page of ['index.html', 'sheet.html']) for (const m of fs.readFileSync(path.join(W, page), 'utf8').matchAll(TAG))
-    if (!shell(m[2])) throw new Error('sw: ' + page + ' loads /' + m[2] + ', which is not in the app shell (SHELL in tools/build.js)');
-  const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f))
-    .map(f => [f === 'index.html' ? '/' : '/' + f, hashOf(f)].concat(shell(f) ? [1] : []));
+  // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
+  const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];
+  for (const [, re] of SHELL) if (!files.some(f => re.test(f))) throw new Error('sw: no file matches ' + re + ' (SHELL in tools/build.js)');
+  for (const [page, g] of [['index.html', HOME], ['sheet.html', SHEET]]) for (const m of fs.readFileSync(path.join(W, page), 'utf8').matchAll(TAG))
+    if (!(shell(m[2]) & g)) throw new Error('sw: ' + page + ' loads /' + m[2] + ', which is not in its app shell groups (SHELL in tools/build.js)');
+  const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map'))
+    .map(f => [f === 'index.html' ? '/' : '/' + f, hashOf(f)].concat(shell(f) ? [shell(f)] : []));
   const version = createHash('sha1').update(JSON.stringify(list)).digest('hex').slice(0, 12);
   fs.writeFileSync(path.join(W, 'sw.js'), R('web/sw.template.js').replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)));
 }

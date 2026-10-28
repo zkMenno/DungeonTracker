@@ -3,9 +3,9 @@
 // localStorage at once (key SKEY) and to the page db doc PLAY_DOC 800 ms later; bootStore() (§17) connects the db and
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
-// Defines: VIEW, SKEY, S, save, DIRTY, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
+// Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
-//   character), ARROW_N, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
+//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
 // Uses: DATA, D, RES, ADDED, keepAdded, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
@@ -16,6 +16,15 @@ const SKEY = PACK.id+'-play-' + DATA.id + (VIEW ? '-view-'+window.SHEET.characte
 // Consumables are counted one way: S.spent[item name] = how many were used at the table since the sync (negative when
 // some were added), so what's left = the inventory quantity − spent. Arrows and healing potions work like any other item.
 const ARROW_N = (DATA.inventory.find(i => /^Arrows?$/.test(i.name)) || {name:'Arrows'}).name;   // plain arrows, as D&D Beyond names them
+// The plain (non-magic) ammunition for each weapon ammo kind (w.ammoKind, §1), as D&D Beyond (2014 names: "Crossbow
+// Bolts", "Sling Bullets", "Blowgun Needles") or the 2024 item list ("Bolts", "Bullets, Sling", "Needles") names it.
+// Firearm bullets are a different item, so they don't match. Looked up at use time, because ➕ Add item can add the
+// ammunition after the page loaded. Arrows keep ARROW_N, which the arrow counter and Recover share.
+const PLAIN_AMMO = { Bolt: [/^(?:Crossbow )?Bolts?(?:, Crossbow)?$/, 'Bolts'], Bullet: [/^(?:Sling )?Bullets?(?:, Sling)?$/, 'Bullets, Sling'],
+  Needle: [/^(?:Blowgun )?Needles?(?:, Blowgun)?$/, 'Needles'] };
+// the plain ammunition item name for ammo kind k ('Arrow', 'Bolt', 'Bullet', 'Needle'); null for anything else
+const plainAmmo = k => { if (k === 'Arrow') return ARROW_N; const a = PLAIN_AMMO[k]; if (!a) return null;
+  const i = DATA.inventory.find(x => a[0].test(x.name) && !(x.bonus > 0) && !(x.xdmg || []).length); return i ? i.name : a[1]; };
 // healing potions → their dice (2024 names and D&D Beyond's "Potion of Healing (Greater)" style)
 const HEAL_POTION = { '':[2,4,2], greater:[4,4,4], superior:[8,4,8], supreme:[10,4,20] };
 const healPotion = n => { const m = String(n).match(/^Potion of (?:(Greater|Superior|Supreme) )?Healing(?: \((Greater|Superior|Supreme)\))?$/i); return m ? HEAL_POTION[(m[1]||m[2]||'').toLowerCase()] : null; };
@@ -29,8 +38,11 @@ function freshState(){
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
     coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, active: {}, at: {} };
 }
-// this device's saved state, unless D&D Beyond was synced since (then start fresh)
-let S = ls.get(SKEY);
+// this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
+// here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
+// older version kept for it is removed.
+if (VIEW) try { localStorage.removeItem(SKEY); } catch(_){}
+let S = VIEW ? null : ls.get(SKEY);
 if (!S || S.stamp !== DATA.syncedAt) S = freshState();
 // Until 21 Oct arrows and Potions of Healing had their own counters (S.arrows / S.potions = how many are left).
 // Turn them into spent counts, so trackers saved by an older page (or another device still on it) carry over.
@@ -69,6 +81,11 @@ const PLAY_DOC = 'play/' + PACK.id;   // shared play state in the page's db (col
 // SKEY+'-dirty' marks a change this device hasn't stored remotely yet (offline, or closed within the 800 ms): on the
 // next load it is merged with the stored copy and sent (bootStore), and going back online sends it.
 const DIRTY = SKEY + '-dirty';
+// A full device (localStorage quota) can't store S or the mark: the mark is then kept here, in memory (DIRTY_MEM), so
+// this visit still sends the change and clears it only once sent, and a toast says once that nothing is kept on the
+// device (deviceFull). dirtyAt(): the newest unsent change time, from either.
+let DIRTY_MEM = 0, fullSaid = false;
+const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // ── Two devices, one tracker: merging field by field ──
 // Phone A spends a Rage while phone B changes HP: saving the whole of S would let the later save wipe the other
 // change. So every field of S carries the time it was last changed, in S.at (a map entry such as spent['Arrows'] is
@@ -117,7 +134,7 @@ function mergeState(mine, theirs){
 let PREV = JSON.parse(JSON.stringify(S));
 // Trackers saved before change times existed (or a sync reset) have none: when such a tracker still has unsent
 // changes, every field that differs from D&D Beyond's numbers counts as changed now, so the merge keeps them.
-if (!VIEW && ls.get(DIRTY) && !Object.keys(S.at).length) { PREV = freshState(); stampChanges(); }
+if (!VIEW && dirtyAt() && !Object.keys(S.at).length) { PREV = freshState(); stampChanges(); }
 // Give every field that changed since PREV a fresh change time (in S.at), then make S the new PREV.
 function stampChanges(){
   const now = fieldsOf(S), was = fieldsOf(PREV);
@@ -129,9 +146,23 @@ function stampChanges(){
 const save = () => {
   if (VIEW) { try { paintChanges(); } catch(_){} return; }
   stampChanges();
-  ls.set(SKEY, S); ls.set(DIRTY, Date.now()); try { paintChanges(); } catch(_){}
+  keepLocal(); try { paintChanges(); } catch(_){}
   if (DB) { clearTimeout(remoteTimer); remoteTimer = setTimeout(pushPlay, 800); }
 };
+// Stores S and the dirty mark on this device. A full device: the web app first drops its older offline copies of
+// other sheets (window.sheetCache, web/sw-register.js) and tries again; still full, the mark stays in memory and
+// deviceFull() says so once.
+function keepLocal(){
+  const at = Date.now(), put = () => ls.set(SKEY, S) && ls.set(DIRTY, at);
+  if (put() || (window.sheetCache && (window.sheetCache.prune(1), put()))) { DIRTY_MEM = 0; return; }
+  DIRTY_MEM = at; deviceFull();
+}
+// once per visit: a toast that this device is full, so changes aren't kept on it (they still go to the db when online)
+function deviceFull(){
+  if (fullSaid) return; fullSaid = true;
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = '{{plain:sheet.sync.deviceFull}}';
+  document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
+}
 // Sends S to the db now. First it reads the db's current copy (when the db can: doc.get) and merges it in
 // (takeRemote, §17), so the write carries what other devices saved meanwhile. If two writes still cross, each device
 // merges the other's when it arrives and sends the result again (§17), so no change is lost. One write at a time: a
@@ -146,18 +177,18 @@ function pushPlay(){
   clearTimeout(remoteTimer); remoteTimer = null;
   if (!DB || VIEW) return Promise.resolve();
   if (pushing) { pushAgain = true; return pushing; }
-  const doc = DB.doc(PLAY_DOC), at = ls.get(DIRTY);
+  const doc = DB.doc(PLAY_DOC), at = dirtyAt();
   pushing = (async () => {
     let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
     if (now && newerSync(now.stamp)) return syncedElsewhere();
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
     await doc.set(JSON.parse(JSON.stringify(S)));
-    if (ls.get(DIRTY) === at) ls.set(DIRTY, 0);
+    if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
   })().catch(() => {}).finally(() => { pushing = null; if (pushAgain) { pushAgain = false; pushPlay(); } });
   return pushing;
 }
 // back online with unsaved changes: push them
-addEventListener('online', () => { if (ls.get(DIRTY)) save(); });
+addEventListener('online', () => { if (dirtyAt()) save(); });
 // stamp s (a stored tracker's sync time) is from a later sync than this page's DATA
 const newerSync = s => typeof s === 'string' && typeof DATA.syncedAt === 'string' && s > DATA.syncedAt;
 // Another device synced since this page loaded (see pushPlay): say so briefly, then reload, at most every 30 s.

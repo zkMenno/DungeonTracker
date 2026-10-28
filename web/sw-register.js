@@ -4,7 +4,8 @@
 //            (engine) and the account pages' light/dark (web/index.js)
 //   offline: registers the service worker (/sw.js, built from web/sw.template.js)
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
-//   plus two small helpers every page uses: pageTitle()/possessive() and busyRetry() (D&D Beyond rush hour)
+//   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour) and sheetCache
+//   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -93,6 +94,44 @@ window.busyRetry = async (fn, onWait) => {
     }
   }
 };
+// ── Saved sheets (offline copies of character records) ─────────────────────────────────────────────────────
+// sheet-boot.js keeps a copy of each of your own sheets opened on this device, so it opens with a weak or no
+// connection: localStorage sheet-cache-<record id> (the whole record with its D&D Beyond data, 30–95 KB each), and
+// sheet-at-<address> → record id for the addresses it was opened at. A phone's localStorage holds about 5 MB for the
+// whole site, and the tracker and notes need room too, so only the MAX most recently opened copies are kept (the
+// times are in sheet-cache-lru, {record id: last opened}; a copy without a time counts as oldest). Shared sheets are
+// never kept (web/sheet-boot.js), Remove on the home page drops that character's copy, sign out drops all (web/index.js).
+//   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
+//   get(id): the saved record (null if none) · drop(id): forget it and its addresses · prune(keep): keep the newest `keep`
+window.sheetCache = (() => {
+  const MAX = 10, P = 'sheet-cache-', LRU = 'sheet-cache-lru', AT = 'sheet-at-';
+  const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
+  const lru = () => { try { const o = JSON.parse(localStorage.getItem(LRU) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
+  const ids = () => keys().filter(k => k.startsWith(P) && k !== LRU).map(k => k.slice(P.length));
+  function drop(id) {
+    try {
+      localStorage.removeItem(P + id);
+      keys().filter(k => k.startsWith(AT) && localStorage.getItem(k) === id).forEach(k => localStorage.removeItem(k));
+      const l = lru(); if (id in l) { delete l[id]; localStorage.setItem(LRU, JSON.stringify(l)); }
+    } catch (_) {}
+  }
+  function prune(keep) { const l = lru(); ids().sort((a, b) => (l[b] || 0) - (l[a] || 0)).slice(Math.max(0, keep)).forEach(drop); }
+  function put(ch, addresses) {
+    const v = JSON.stringify(ch);
+    const write = () => { localStorage.setItem(P + ch.id, v); addresses.forEach(a => localStorage.setItem(AT + a, ch.id));
+      const l = lru(); l[ch.id] = Date.now(); localStorage.setItem(LRU, JSON.stringify(l)); };
+    // a full device: the other copies are only a convenience, so they make room for this one (oldest first)
+    let ok = false;
+    try { write(); ok = true; } catch (_) {
+      const l = lru(), others = ids().filter(i => i !== ch.id).sort((a, b) => (l[a] || 0) - (l[b] || 0));
+      while (!ok && others.length) { drop(others.shift()); try { write(); ok = true; } catch (_) {} }
+    }
+    prune(MAX);
+    return ok;
+  }
+  const get = id => { try { return JSON.parse(localStorage.getItem(P + id)); } catch (_) { return null; } };
+  return { put, get, drop, prune, MAX };
+})();
 // ── Offline ────────────────────────────────────────────────────────────────────────────────────────────────
 // Register the service worker (dist/web/sw.js, built from web/sw.template.js). Failing is fine: the site just has no
 // offline copy.

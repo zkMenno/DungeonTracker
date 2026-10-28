@@ -6,7 +6,8 @@
 // it yet, then shown as /<username>/<D&D Beyond id>).
 // Paths are absolute ("/engine/…"): the page is served at /<username>/<id> too, where relative paths would miss.
 // Offline: keeps going on the saved login and the last copy of the sheet saved on this device (localStorage).
-// Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, loadScript, sheetDb.
+// Weak signal: the first requests have a time limit (quick()); past it, the device's copy opens with a pill saying so.
+// Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, timeout, loadScript, sheetDb.
 
 // ── Build tags ─────────────────────────────────────────────────────────────────────────────────────────────
 // ASSET_V: path → content hash (first 10 hex of its sha1) of each file loaded by script (engine, packs, item list),
@@ -25,26 +26,42 @@ window.withV = withV;
   const app = document.getElementById('app');
   // replace the loading card with a message (HTML) and a way back
   const fail = msg => { app.innerHTML = '<div class="boot"><p>' + msg + '</p><p><a href="/">{{common.sheetLoad.yourCharacters}}</a></p></div>'; };
-  // offline (no network, or the server unreachable): keep going on the saved login and the last saved copy of the sheet
-  const offline = e => !navigator.onLine || !e || !e.status;
+  // Offline: no network, the server unreachable, too slow (a timed-out request, below) or failing (5xx, e.g. while a
+  // deploy restarts it). Keep going on the saved login and the last saved copy of the sheet. A 5xx must never count
+  // as "signed out": that would throw a player's login away whenever the server hiccups.
+  const offline = e => !navigator.onLine || !e || !e.status || e.status >= 500;
+  // Boot requests give up after a few seconds: on one bar of signal a request can hang for a minute, and a sheet
+  // this device has a copy of is better shown now (with the "weak connection" pill) than after a minute of
+  // "Opening your sheet…". requestKey null: the SDK's auto-cancel would replace our signal with its own.
+  const quick = ms => ({ requestKey: null, signal: timeout(ms) });
   if (!pb.authStore.isValid && navigator.onLine) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
-  try { await pb.collection('users').authRefresh(); } catch (e) { if (!offline(e)) { pb.authStore.clear(); location.href = '/'; return; } }
+  try { await pb.collection('users').authRefresh(quick(4000)); } catch (e) { if (!offline(e)) { pb.authStore.clear(); location.href = '/'; return; } }
 
-  // find the character (and keep a copy for offline use); offline, fall back to the copy this address showed last
+  // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
+  // offline or slow, fall back to the copy this address showed last
   const me = pb.authStore.record && pb.authStore.record.id;
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
   const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
-  let ch;
-  try { ch = await findSheet(pb, me, route);
-    try { localStorage.setItem('sheet-cache-' + ch.id, JSON.stringify(ch)); localStorage.setItem(ALIAS, ch.id); } catch (_) {} }
+  // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and
+  // its pretty one
+  const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id); };
+  let ch, fromCopy = false;
+  try { ch = await findSheet(pb, me, route, quick(6000)); keepCopy(ch); }
   catch (e) {
-    try { const id = localStorage.getItem(ALIAS); ch = offline(e) && id ? JSON.parse(localStorage.getItem('sheet-cache-' + id)) : null; } catch (_) { ch = null; }
+    try { const id = localStorage.getItem(ALIAS); ch = offline(e) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
     if (!ch) return fail(offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && e.message) || '{{common.sheetLoad.thatCharacterIsnT}}');
+    fromCopy = true;
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
   if (location.pathname !== pretty) history.replaceState(null, '', pretty);   // /<id> → /<username>/<id>: one address per sheet
-  offlineBadge();
+  const badge = offlineBadge();
+  // Opened from this device's copy while the device thinks it's online (a weak signal, a slow or restarting server):
+  // say so, and keep asking the server without a time limit; once it answers, the copy is refreshed and the pill goes.
+  if (fromCopy && navigator.onLine) {
+    badge.weak(true);
+    findSheet(pb, me, route, { requestKey: null }).then(fresh => { keepCopy(fresh); badge.weak(false); }).catch(() => {});
+  }
 
   // the pack decides the data element's id
   // (a record can still name a pack that has since been removed: it gets the bare one until the server resets it)
@@ -110,22 +127,32 @@ function busyToast(text) {
 // Why the query {h, d}: public sheets are link-only. The server lists someone else's public character only when the
 // request names the exact link (handle + D&D Beyond id), so nobody can list every public sheet. Sent always (also for
 // your own and party sheets): the rule ignores it there.
-async function findSheet(pb, me, route) {
+// opts: extra request options for the lookups (a time limit: see quick() above); the create has none, since it may
+// have to wait its turn (busyRetry).
+async function findSheet(pb, me, route, opts) {
   if (!route) throw { status: 404 };
   const [, handle, ddb] = route, col = pb.collection('characters');
-  if (handle) return col.getFirstListItem(pb.filter('handle = {:h} && ddb_id = {:d}', { h: handle, d: +ddb }), { query: { h: handle, d: +ddb } });
-  try { return await col.getFirstListItem(pb.filter('owner = {:o} && ddb_id = {:d}', { o: me, d: +ddb })); }
+  if (handle) return col.getFirstListItem(pb.filter('handle = {:h} && ddb_id = {:d}', { h: handle, d: +ddb }), Object.assign({ query: { h: handle, d: +ddb } }, opts));
+  try { return await col.getFirstListItem(pb.filter('owner = {:o} && ddb_id = {:d}', { o: me, d: +ddb }), Object.assign({}, opts)); }
   catch (e) { if (e && e.status === 404) return window.busyRetry(() => col.create({ ddb_id: +ddb, owner: me, visibility: 'private', data: {} })); throw e; }
 }
 
 // A small "offline" pill while there's no connection. Back online, the tracker is saved to the server again
-// (the engine's save(), if it has loaded).
+// (the engine's save(), if it has loaded). weak(on): the "weak connection" wording, shown even though the device
+// says it's online (the sheet came from this device's copy because the server didn't answer in time).
 function offlineBadge() {
-  const b = document.createElement('div'); b.className = 'offline'; b.textContent = '{{plain:common.sheetLoad.offlineChangesAreKept}}';
-  const set = () => { b.hidden = navigator.onLine; };
+  const b = document.createElement('div'); b.className = 'offline'; let weak = false;
+  const set = () => { b.textContent = navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
+    b.hidden = navigator.onLine && !weak; };
   window.addEventListener('offline', set);
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
+  return { weak(on) { weak = !!on; set(); } };
+}
+// An AbortSignal that fires after ms (AbortSignal.timeout where the browser has it: Safari before 16 doesn't).
+function timeout(ms) {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const c = new AbortController(); setTimeout(() => c.abort(), ms); return c.signal;
 }
 // Load one script and wait for it; rejects when it fails to load.
 function loadScript(src) {
@@ -214,20 +241,29 @@ function sheetDb(pb, ch, me, mine) {
   const QKEY = 'note-queue-' + ch.id, net = e => !navigator.onLine || !e || !e.status;
   // the queue in localStorage: read, add one write, run one write
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
-  const enqueue = op => { try { localStorage.setItem(QKEY, JSON.stringify(queue().concat([op]))); } catch (_) {} };
+  // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
+  const enqueue = op => { localStorage.setItem(QKEY, JSON.stringify(queue().concat([op]))); };
   const run = op => op.op === 'create' ? pb.collection('notes').create(op.data, { requestKey: null })
     : op.op === 'update' ? pb.collection('notes').update(op.id, op.data, { requestKey: null }) : pb.collection('notes').delete(op.id, { requestKey: null });
-  // send a write now; offline (or on a network error) queue it instead. A server refusal is thrown to the engine.
-  const tryOrQueue = async op => { if (!navigator.onLine) return enqueue(op); try { await run(op); } catch (e) { if (net(e)) enqueue(op); else throw e; } };
+  // Send a write now; offline (or on a network error) queue it instead. A server refusal is thrown to the engine.
+  // While older writes still wait in the queue (back online, but flush() hasn't sent them yet), this one joins the end
+  // of the queue instead: sent straight away it could overtake them (an edit reaching the server before the note it
+  // edits was created, or a delete before an earlier edit), and the server would refuse or undo it.
   let flushing = false;
+  const tryOrQueue = async op => {
+    if (!navigator.onLine) return enqueue(op);
+    if (queue().length || flushing) { enqueue(op); return flush(); }
+    try { await run(op); } catch (e) { if (net(e)) enqueue(op); else throw e; }
+  };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
   // A write the server refuses (not a network problem) is kept aside in note-failed-<id> (the last 50) instead of
   // vanishing.
-  // Runs at start and on every 'online' event.
+  // Runs at start and on every 'online' event. The queue is read again after each write, so a write queued while a
+  // flush runs (tryOrQueue) is sent by that same flush, after the older ones, and never overwritten.
   const flush = async () => { if (flushing || !navigator.onLine) return; flushing = true;
-    try { let q = queue(); while (q.length) { try { await run(q[0]); } catch (e) { if (net(e)) break;
+    try { for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
         try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, q[0])); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
-      q = q.slice(1); try { localStorage.setItem(QKEY, JSON.stringify(q)); } catch (_) {} } }
+      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { break; } } }
     finally { flushing = false; } };
   window.addEventListener('online', () => flush()); flush();
 
@@ -244,7 +280,7 @@ function sheetDb(pb, ch, me, mine) {
     const load = () => { loading = true;
       pb.collection('notes').getFullList({ filter, sort: 'at', requestKey: null, query: Q() })
         .then(list => { rows = new Map(list.map(r => [r.id, r])); send(); })
-        .catch(e => err && err(e))
+        .catch(e => { if (err && !gone) err(e); })   // a closed list (the player switched tabs) reports nothing
         .finally(() => { loading = false; if (again && !gone) { again = false; load(); } }); };
     load();
     pb.collection('notes').subscribe('*', ev => {
