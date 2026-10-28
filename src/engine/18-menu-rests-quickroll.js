@@ -4,10 +4,10 @@
 // drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
 // Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows.
 // Uses: S, save, ui, saveUi (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
-//   openDiceMaker (§18b, "Make your own" and ✎ in the dice list);
+//   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
 //   rollStyleRow (§6b); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling'), diceEdit, restMode, rollBoxOpen, restLog, restSpent.
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling'), diceEdit, diceDel, restMode, rollBoxOpen, restLog, restSpent.
 
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
 let menuOpen = false;
@@ -18,7 +18,7 @@ function paintMenu(){
   const box = $('#menubox'), btn = $('#menubtn'); if (!box) return;
   fitDock();
   box.hidden = !menuOpen; if (btn) btn.setAttribute('aria-expanded', String(menuOpen));
-  if (!menuOpen) { box.innerHTML = ''; menuView = 'main'; diceEdit = false; return; }
+  if (!menuOpen) { box.innerHTML = ''; menuView = 'main'; diceEdit = false; diceDel = null; return; }
   // sw(set): a small d20 + d6 swatch in the set's colours, with a CSS hint of its texture (wood grain, frost…)
   const cur = DICE_SETS[ui.dice] ? ui.dice : DEFAULT_DICE, sw = s => { const bg = (s.tex === 'wood' ? 'repeating-linear-gradient(12deg,rgba(110,62,28,.28) 0 1px,transparent 1px 4px),' : s.tex === 'bone' ? 'radial-gradient(circle at 70% 30%,rgba(120,12,10,.6) 0 2px,transparent 3px),radial-gradient(circle at 30% 75%,rgba(120,12,10,.45) 0 1.5px,transparent 2.5px),'
       : s.tex === 'tar' ? 'radial-gradient(ellipse at 30% 25%,rgba(255,255,255,.22),transparent 55%),repeating-linear-gradient(8deg,rgba(255,255,255,.05) 0 1px,transparent 1px 5px),'
@@ -64,11 +64,15 @@ function paintMenu(){
             : '<h4 class="menuh dsgh">'+esc(gl)+'</h4>') : '') + '<div class="diceset">'+keys.map((k,i,all) => { const s = DICE_SETS[k];
           return diceEdit
             ? '<div class="dsopt dsord">'+sw(s)+'<span class="dst"><b>'+esc(s.name)+'</b></span><span class="jarrows"><button class="btn small" data-act="dsmove" data-k="'+k+'" data-d="-1"'+(i?'':' disabled')+' aria-label="{{attr:menu.menu.moveUp}}">▲</button><button class="btn small" data-act="dsmove" data-k="'+k+'" data-d="1"'+(i<all.length-1?'':' disabled')+' aria-label="{{attr:menu.menu.moveDown}}">▼</button></span></div>'
-            // the row previews a throw; the round box on the right is what picks the set
+            // the row previews a throw; the round box on the right is what picks the set. A player's own set also has
+            // ✎ (the maker) and 🗑 (delete: asks on the button, then in a confirm box; diceDelete). Each small button is
+            // a 44 px target; the visible circle of the pick box is its inner span.
             : '<div class="dsopt dsrow'+(k===cur?' on':'')+'"><button class="dsprev" data-act="dsprev" data-k="'+k+'" aria-label="{{attr:menu.menu.preview name='+esc(s.name)+'}}">'+sw(s)
               + '<span class="dst"><b>'+esc(s.name)+'</b><span>'+esc(s.desc)+'</span></span><span class="dsroll" aria-hidden="true">🎲</span></button>'
-              + (s.custom ? '<button class="dsedit" data-act="dsmine" data-id="'+esc(s.custom)+'" aria-label="{{attr:menu.maker.editSet name='+esc(s.name)+'}}">✎</button>' : '')
-              + '<button class="dspick'+(k===cur?' on':'')+'" data-act="diceset" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+(k===cur?'{{attr:menu.menu.inUse}} ':'{{attr:menu.menu.use}} ')+esc(s.name)+'">'+(k===cur?'✓':'')+'</button></div>'; }).join('')+'</div>').join('') + '</div>';
+              + (s.custom ? '<span class="dsmine"><button class="dsedit" data-act="dsmine" data-id="'+esc(s.custom)+'" aria-label="{{attr:menu.maker.editSet name='+esc(s.name)+'}}">✎</button>'
+                + (diceDel === s.custom ? '<button class="dsdel arm" data-act="dsdel" data-id="'+esc(s.custom)+'">{{menu.maker.deleteAsk name='+esc(s.name)+'}}</button>'
+                  : '<button class="dsdel" data-act="dsdel" data-id="'+esc(s.custom)+'" aria-label="{{attr:menu.maker.deleteSet name='+esc(s.name)+'}}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>')+'</span>' : '')
+              + '<button class="dspick'+(k===cur?' on':'')+'" data-act="diceset" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+(k===cur?'{{attr:menu.menu.inUse}} ':'{{attr:menu.menu.use}} ')+esc(s.name)+'"><span class="dsdot" aria-hidden="true">'+(k===cur?'✓':'')+'</span></button></div>'; }).join('')+'</div>').join('') + '</div>';
   // web app: one Sync row that opens its own window (§21); claude.ai sheets fold the options open instead. Not on a
   // shared sheet (only its owner syncs) nor on a private copy of one (it never syncs: Recopy… on its banner, §13)
   const webSync = window.SHEET && !VIEW && !window.SHEET.copy
@@ -173,6 +177,18 @@ function toggleMenu(){
 // ── Dice sets in the menu ──────────────────────────────────────────────────────────────────────────────────
 // diceEdit: the dice list shows ↑ ↓ arrows to reorder instead of picking
 let diceEdit = false;
+// diceDel: the id of the player's own set whose 🗑 was pressed once (its button now asks "Delete <name>?"), or null
+let diceDel = null;
+// 🗑 on one of this device's own sets in the list: the first press turns the button into "Delete <name>?"; pressing
+// that opens the app's confirm box, and only Delete there removes the set (cdForget, §18b: a character using it goes
+// back to the look's default set). Any other press in the menu, or Keep, leaves the set alone.
+async function diceDelete(id){
+  const own = DICE_CUSTOM.find(e => e.id === id); if (!own) return;
+  if (diceDel !== id) { diceDel = id; paintMenu(); const b = document.querySelector('#menubox .dsdel.arm'); if (b) try { b.focus({ preventScroll: true }); } catch (_) {} return; }
+  const yes = await confirmBox('{{menu.maker.deleteTitle name='+esc(own.name)+'}}', '{{menu.maker.deleteBody}}', '{{menu.maker.deleteOk}}', true, null, '{{menu.maker.deleteKeep}}');
+  diceDel = null;
+  if (!yes || !cdForget(id)) paintMenu();
+}
 // Dice set keys in this device's order (ui.diceOrder), any new sets appended in the theme's order.
 function diceKeys(){
   const all = Object.keys(DICE_SETS), saved = (ui.diceOrder || []).filter(k => all.includes(k));
