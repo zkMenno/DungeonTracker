@@ -1,5 +1,6 @@
 /* Self-hosted copies of the Google Fonts the sheets use (SIL Open Font License), latin + latin-ext only.
-   Served from this server so visitors' browsers never contact Google (GDPR). Made by hand from the Google Fonts CSS. */
+   Served from this server so visitors' browsers never contact Google (GDPR). Made by hand from the Google Fonts CSS.
+   Each font's copyright notice and the licence text: web/fonts/OFL.txt (keep it up to date when adding a font). */
 @font-face {
   font-family: 'Alegreya SC';
   font-style: normal;
@@ -289,5 +290,144 @@
   font-weight: 700;
   font-display: swap;
   src: url(/fonts/grenze-gotisch-700-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Dice-maker numeral fonts (☰ → Dice sets → Make your own; CD_FONTS in src/engine/06-3d-dice.js), same licence and
+   self-hosting, latin only, one weight each (400; Rubik and Spectral SC 700). From the @fontsource npm packages: a font without a
+   Reserved Font Name is cut down to basic latin (U+0020-007E) with fonttools' pyftsubset; one with a Reserved Font
+   Name stays exactly as published (the OFL wants a changed copy of those renamed).
+   A browser downloads one only when a die or the maker's font picker uses it (the service worker keeps it then; it
+   is not in the app shell). Copyright notices and the licence texts: web/fonts/OFL.txt (Permanent Marker, under the
+   Apache License 2.0: web/fonts/APACHE-2.0.txt). First the fantasy ones: */
+@font-face {
+  font-family: 'MedievalSharp';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/medievalsharp-400-latin.woff2) format('woff2');
+  unicode-range: U+0020-007E, U+00A0;
+}
+@font-face {
+  font-family: 'UnifrakturMaguntia';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/unifrakturmaguntia-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Spectral SC';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/spectral-sc-700-latin.woff2) format('woff2');
+  unicode-range: U+0020-007E, U+00A0;
+}
+@font-face {
+  font-family: 'Almendra';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/almendra-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Metamorphous';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/metamorphous-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'New Rocker';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/new-rocker-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Macondo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/macondo-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Eagle Lake';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/eagle-lake-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Creepster';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/creepster-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* handwritten, modern and sci-fi numeral fonts. Cut down to basic latin (no Reserved Font Name, or Apache 2.0 for
+   Permanent Marker): Caveat, Patrick Hand, Permanent Marker, Bebas Neue, Rubik (700). As published (they have a
+   Reserved Font Name): Audiowide, Share Tech Mono. */
+@font-face {
+  font-family: 'Caveat';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/caveat-400-latin.woff2) format('woff2');
+  unicode-range: U+0020-007E, U+00A0;
+}
+@font-face {
+  font-family: 'Patrick Hand';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/patrick-hand-400-latin.woff2) format('woff2');
+  unicode-range: U+0020-007E, U+00A0;
+}
+@font-face {
+  font-family: 'Permanent Marker';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/permanent-marker-400-latin.woff2) format('woff2');
+  unicode-range: U+0020-007E, U+00A0;
+}
+@font-face {
+  font-family: 'Bebas Neue';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/bebas-neue-400-latin.woff2) format('woff2');
+  unicode-range: U+0020-007E, U+00A0;
+}
+@font-face {
+  font-family: 'Rubik';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/rubik-700-latin.woff2) format('woff2');
+  unicode-range: U+0020-007E, U+00A0;
+}
+@font-face {
+  font-family: 'Audiowide';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/audiowide-400-latin.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Share Tech Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/share-tech-mono-400-latin.woff2) format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }

@@ -1097,11 +1097,19 @@ a.menulink.homelink:hover{background:var(--brass);color:var(--bg)} a.menulink.ho
 .dmedge label{display:flex;align-items:center;gap:4px;cursor:pointer;order:2}
 .dmseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .dmseg button{min-width:0;min-height:40px;padding:6px 4px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer;overflow:hidden;text-overflow:ellipsis}
-.dmseg.dmfonts{grid-template-columns:repeat(5,minmax(0,1fr))}
-.dmfonts button{border-radius:12px;display:grid;justify-items:center;gap:0;padding:4px 2px}
-@media (min-width:600px){ .dmseg{grid-template-columns:repeat(7,minmax(0,1fr))} }
+/* the 26 numeral fonts under four group headings (Fantasy, Handwritten, Modern, Sci-fi), each button "20" + the name
+   in that font, in a box that scrolls on its own: on a phone 3 across with about 4½ rows showing (the cut-off row says
+   there's more), from 600 px 6 across. A group's heading spans the row and sticks to the box's top while its fonts
+   scroll by. The chosen font is scrolled into view (makerShowFont); position:relative makes the box the buttons'
+   offsetParent for that. */
+.dmseg.dmfonts{grid-template-columns:repeat(3,minmax(0,1fr));position:relative;max-height:calc(4.5 * 58px + 5 * 6px + 2 * 26px);overflow-y:auto;overscroll-behavior:contain;
+  padding:0 6px 6px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--bg) 35%,var(--raised));scrollbar-width:thin}
+.dmfgh{grid-column:1/-1;position:sticky;top:0;z-index:1;padding:6px 4px 3px;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+  background:color-mix(in srgb,var(--bg) 35%,var(--raised));border-bottom:1px solid var(--line)}
+.dmfonts button{border-radius:12px;display:grid;justify-items:center;align-content:center;gap:1px;padding:4px 4px;min-height:58px}
+@media (min-width:600px){ .dmseg{grid-template-columns:repeat(7,minmax(0,1fr))} .dmseg.dmfonts{grid-template-columns:repeat(6,minmax(0,1fr));max-height:min(60vh,420px)} }
 .dmf{font-size:1.5rem;line-height:1.1}
-.dmfonts small{font-family:var(--f-body);font-weight:600;font-size:.72rem;opacity:.85}
+.dmfonts small{font-size:.8rem;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dmsize{display:grid;grid-template-columns:auto minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:.85rem;font-weight:700;color:var(--muted);margin-top:4px}
 .dmsize input{width:100%;accent-color:var(--brass);min-height:32px}
 .dmsize output{font-family:var(--f-num);color:var(--ink);text-align:right}

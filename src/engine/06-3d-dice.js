@@ -368,19 +368,57 @@ const CD_KEY = 'dt-dice-custom', CD_MAX = 10, CD_SIZE = { min: .8, max: 1.3 };
 // finishes: matte, glossy (clear coat), metal, pearl (soft sheen), glass (see-through), and two surfaces drawn in code
 // on a canvas like the theme sets' (no image files): wood grain (d3Grain) and stone (d3Pattern 'stone')
 const CD_FINISHES = ['matte', 'glossy', 'metal', 'pearl', 'glass', 'wood', 'stone'];
-// numeral fonts: only ones the app already has (web/fonts, self-hosted under the CSP's font-src 'self'; claude.ai
-// sheets load the first four from Google Fonts with the page, Royal's Cinzel there falls back to Georgia)
+// numeral fonts (26), in four groups (CD_FONT_GROUPS, the picker's headings): free fonts under the SIL Open Font
+// License (Permanent Marker: Apache 2.0), self-hosted in web/fonts (the CSP is font-src 'self'; @font-face in
+// web/fonts/fonts.css, copyright notices in web/fonts/OFL.txt). Each one is downloaded only when it's used (cdFont, or
+// the maker's picker drawing its buttons), and the service worker then keeps it: none is in the app shell beyond the
+// pirate look's own. claude.ai sheets get the same families from the Google Fonts link in src/head.html. The order
+// here is the picker's. bold: drawn at weight 700 (the files there are 700, or 500 + 700); the others have one
+// weight, 400. scale (optional): the numerals drawn that much bigger, for a font whose digits come out small or
+// thin next to the others (the player's size on top; a numeral too wide still shrinks to fit). A key is lower-case a-z (it's stored with the set, and will travel with shared rolls): never rename
+// one; a font can move to another group freely (the group isn't stored).
 const CD_FONTS = {
-  pirate: { stack: '"Pirata One", Georgia, serif', bold: false },
-  carved: { stack: '"Alegreya SC", Georgia, serif', bold: true },
-  clean:  { stack: '"Alegreya Sans", "Segoe UI", system-ui, sans-serif', bold: true },
-  mono:   { stack: '"IBM Plex Mono", ui-monospace, Menlo, monospace', bold: true },
-  royal:  { stack: '"Cinzel", Georgia, serif', bold: true },
+  pirate:      { stack: '"Pirata One", Georgia, serif', bold: false, group: 'fantasy' },
+  carved:      { stack: '"Alegreya SC", Georgia, serif', bold: true, group: 'fantasy' },
+  royal:       { stack: '"Cinzel", Georgia, serif', bold: true, group: 'fantasy' },
+  ornate:      { stack: '"Cinzel Decorative", Georgia, serif', bold: true, group: 'fantasy' },                   // Dragon Keep's titles
+  medieval:    { stack: '"MedievalSharp", Georgia, serif', bold: false, group: 'fantasy' },
+  celtic:      { stack: '"Uncial Antiqua", Georgia, serif', bold: false, group: 'fantasy' },                     // Feywild's titles and dice
+  elven:       { stack: '"Almendra", Georgia, serif', bold: false, scale: 1.1, group: 'fantasy' },
+  fey:         { stack: '"Macondo", Georgia, serif', bold: false, scale: 1.1, group: 'fantasy' },
+  tome:        { stack: '"Spectral SC", Georgia, serif', bold: true, group: 'fantasy' },
+  scribe:      { stack: '"Eagle Lake", Georgia, serif', bold: false, group: 'fantasy' },
+  arcane:      { stack: '"Metamorphous", Georgia, serif', bold: false, group: 'fantasy' },
+  gothic:      { stack: '"Grenze Gotisch", Georgia, serif', bold: true, group: 'fantasy' },                      // Ravenloft / Underdark / Avernus
+  blackletter: { stack: '"UnifrakturMaguntia", Georgia, serif', bold: false, scale: 1.1, group: 'fantasy' },
+  infernal:    { stack: '"New Rocker", Georgia, serif', bold: false, group: 'fantasy' },
+  spooky:      { stack: '"Creepster", Georgia, serif', bold: false, group: 'fantasy' },
+  notebook:    { stack: '"Caveat", "Segoe Print", cursive', bold: false, scale: 1.25, group: 'handwritten' },
+  hand:        { stack: '"Patrick Hand", "Segoe Print", cursive', bold: false, scale: 1.1, group: 'handwritten' },
+  marker:      { stack: '"Permanent Marker", "Segoe Print", cursive', bold: false, group: 'handwritten' },       // Apache License 2.0
+  clean:       { stack: '"Alegreya Sans", "Segoe UI", system-ui, sans-serif', bold: true, group: 'modern' },
+  mono:        { stack: '"IBM Plex Mono", ui-monospace, Menlo, monospace', bold: true, group: 'modern' },
+  poster:      { stack: '"Bebas Neue", Impact, "Arial Narrow", sans-serif', bold: false, group: 'modern' },
+  rounded:     { stack: '"Rubik", "Segoe UI", system-ui, sans-serif', bold: true, group: 'modern' },
+  starship:    { stack: '"Orbitron", system-ui, sans-serif', bold: true, group: 'scifi' },                       // Starfarer's titles and dice
+  future:      { stack: '"Exo 2", system-ui, sans-serif', bold: true, group: 'scifi' },                          // Starfarer's body text
+  racer:       { stack: '"Audiowide", system-ui, sans-serif', bold: false, group: 'scifi' },
+  terminal:    { stack: '"Share Tech Mono", ui-monospace, Menlo, monospace', bold: false, group: 'scifi' },
 };
+// the picker's groups, in order, and their headings
+const CD_FONT_GROUPS = { fantasy: '{{plain:menu.maker.fontGroup.fantasy}}', handwritten: '{{plain:menu.maker.fontGroup.handwritten}}', modern: '{{plain:menu.maker.fontGroup.modern}}', scifi: '{{plain:menu.maker.fontGroup.scifi}}' };
 // their names in the editor and the picker
 const CD_FINISH_NAMES = { matte: '{{plain:menu.maker.finish.matte}}', glossy: '{{plain:menu.maker.finish.glossy}}', metal: '{{plain:menu.maker.finish.metal}}', pearl: '{{plain:menu.maker.finish.pearl}}',
   glass: '{{plain:menu.maker.finish.glass}}', wood: '{{plain:menu.maker.finish.wood}}', stone: '{{plain:menu.maker.finish.stone}}' };
-const CD_FONT_NAMES = { pirate: '{{plain:menu.maker.font.pirate}}', carved: '{{plain:menu.maker.font.carved}}', clean: '{{plain:menu.maker.font.clean}}', mono: '{{plain:menu.maker.font.mono}}', royal: '{{plain:menu.maker.font.royal}}' };
+const CD_FONT_NAMES = { pirate: '{{plain:menu.maker.font.pirate}}', carved: '{{plain:menu.maker.font.carved}}',
+  royal: '{{plain:menu.maker.font.royal}}', ornate: '{{plain:menu.maker.font.ornate}}', medieval: '{{plain:menu.maker.font.medieval}}',
+  celtic: '{{plain:menu.maker.font.celtic}}', elven: '{{plain:menu.maker.font.elven}}', fey: '{{plain:menu.maker.font.fey}}',
+  tome: '{{plain:menu.maker.font.tome}}', scribe: '{{plain:menu.maker.font.scribe}}', arcane: '{{plain:menu.maker.font.arcane}}',
+  gothic: '{{plain:menu.maker.font.gothic}}', blackletter: '{{plain:menu.maker.font.blackletter}}', infernal: '{{plain:menu.maker.font.infernal}}',
+  spooky: '{{plain:menu.maker.font.spooky}}', notebook: '{{plain:menu.maker.font.notebook}}', hand: '{{plain:menu.maker.font.hand}}',
+  marker: '{{plain:menu.maker.font.marker}}', clean: '{{plain:menu.maker.font.clean}}', mono: '{{plain:menu.maker.font.mono}}',
+  poster: '{{plain:menu.maker.font.poster}}', rounded: '{{plain:menu.maker.font.rounded}}', starship: '{{plain:menu.maker.font.starship}}',
+  future: '{{plain:menu.maker.font.future}}', racer: '{{plain:menu.maker.font.racer}}', terminal: '{{plain:menu.maker.font.terminal}}' };
 // A clean copy of a set's look (cd, see THE SET FORMAT), or null when its colours aren't valid.
 function cdClean(cd){
   if (!cd || typeof cd !== 'object' || !Array.isArray(cd.col) || cd.col.length < 3 || cd.col.length > 4) return null;
@@ -422,7 +460,7 @@ function cdSet(e){
   const lum = parseInt(ink.slice(1, 3), 16) * .299 + parseInt(ink.slice(3, 5), 16) * .587 + parseInt(ink.slice(5, 7), 16) * .114;
   return { name: e.name, desc: '{{plain:menu.maker.desc finish='+CD_FINISH_NAMES[cd.finish]+' font='+CD_FONT_NAMES[cd.font]+'}}', group: 'custom', custom: e.id, cd,
     grad: [a, b], body: mid, ink, rim: lum < 128 ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.6)', css: [l, d, ink],
-    font: F.stack, bold: F.bold, fscale: cd.size, fit: true, finish: cd.finish, edge: edge ? hex(edge) : null,
+    font: F.stack, bold: F.bold, fscale: Math.round(cd.size * (F.scale || 1) * 100) / 100, fit: true, finish: cd.finish, edge: edge ? hex(edge) : null,
     studio: (mid >> 16) >= (mid & 255) ? 'warm' : 'cool', tex: cd.finish === 'wood' ? 'wood' : cd.finish === 'stone' ? 'stone' : undefined };
 }
 // Loads a numeral font (a CD_FONTS key) before faces are drawn in it; faces drawn while it was still loading are

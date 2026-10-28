@@ -3,12 +3,15 @@
 // broken stored data falls back without errors, a set made in the editor is saved, picked and comes back after a
 // reload, its look reaches the dice of a roll (the automatic throw, "Throw it yourself", reduced motion), the contrast
 // floor swaps unreadable numerals, the size has a floor, ✎ changes and deletes a set, a full device can't make an
-// eleventh, and a try-out sheet in the web app (served from dist/web, real fonts) keeps the pick per character.
+// eleventh, a try-out sheet in the web app (served from dist/web, real fonts) keeps the pick per character, and the
+// 26 numeral fonts: the format keeps their keys, each loads from the app (not Google) only once the maker opens, its
+// digits are its own and fit a face, the picker on a phone (four group headings, its own scrolling box), and a d20 in
+// each font (dice-custom-fonts-all-d20.png, dice-custom-font-d20-<key>.png; the picker: dice-custom-fonts-picker-390*).
 // Screenshots of the editor at 390 and 1200 px (try-out sheet, light and dark) and of a throw in a custom set.
 // Run: node tools/test/dice-custom.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // TEST_OFFLINE_EXTERNAL=1 answers the claude.ai sheets' Google Fonts / cdnjs requests locally (tools/test/lib.js).
 const http = require('http'), fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, wait, shot, offlineExternal } = require('./lib');
+const { check, withBrowser, openSheet, wait, shot, offlineExternal, OUT } = require('./lib');
 const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -70,6 +73,11 @@ withBrowser(async browser => {
   check('format: only the known fields are kept', JSON.stringify(fmt.extra) === JSON.stringify(['col', 'finish', 'font', 'size']), fmt.extra);
   check('format: the name is plain text, 24 characters at most', fmt.name && !/[<>\u0007]/.test(fmt.name.name) && fmt.name.name.length <= 24 && fmt.empty === 'My dice', fmt.name);
   check('format: bad ids or looks drop the entry', fmt.badId.every(x => x === null), fmt.badId);
+  // claude.ai sheets get the numeral fonts from Google Fonts: every family is in the page's own link (the built sheet)
+  // and the theme's (written into the page head on sync)
+  const gf = await p.evaluate(() => { const href = decodeURIComponent((document.querySelector('link[href^="https://fonts.googleapis.com/css2"]') || {}).href || '');
+    return Object.values(CD_FONTS).map(F => F.stack.match(/"([^"]+)"/)[1]).filter(n => { const q = 'family=' + n.replace(/ /g, '+'); return !THEME.fonts.includes(q) || !href.includes(q); }); });
+  check('claude.ai: all 26 numeral font families are in the Google Fonts link (page head and the theme\'s)', !gf.length, gf);
   await p.close2();
 
   // ── Broken stored data falls back: no errors, only the good sets, a missing pick rolls a real set ─────────
@@ -243,5 +251,90 @@ withBrowser(async browser => {
       await t.waitForTimeout(300); await shot(t, 'dice-custom-menu-' + w + '-' + scheme);
       check(w + ': try-out sheet: no page errors', !t.errs.length, t.errs); await ctx.close();
     }
+
+    // ── The 26 numeral fonts, in the web app (its own font files, as players get them) ────────────────────────
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', serviceWorkers: 'block' });
+    const t = await ctx.newPage(); t.errs = []; t.on('pageerror', e => t.errs.push(e.message));
+    const fontReqs = []; t.on('request', r => { if (r.resourceType() === 'font' || /fonts\.(?:googleapis|gstatic)\.com/.test(r.url())) fontReqs.push(r.url()); });
+    await t.goto(base + '/try.html?c=brute'); await t.waitForFunction(() => typeof DICE_SETS !== 'undefined' && !!document.querySelector('#menubtn'), null, { timeout: 15000 });
+    await t.waitForTimeout(800); await t.evaluate(() => { ui.dicePrompted = true; saveUi(); }); await three(t);
+    const before = fontReqs.slice();
+    // nothing beyond the look's own fonts is downloaded before the maker is opened
+    check('fonts: only the look\'s own fonts are downloaded before the maker opens', !before.some(u => /medievalsharp|creepster|almendra|macondo|unifraktur|spectral|eagle-lake|metamorphous|new-rocker|caveat|patrick|permanent|bebas|rubik|audiowide|share-tech/.test(u)), before);
+    const meta = await t.evaluate(() => ({ keys: Object.keys(CD_FONTS), names: Object.keys(CD_FONTS).map(k => CD_FONT_NAMES[k]),
+      kept: Object.keys(CD_FONTS).filter(k => cdClean({ col: ['#aabbcc', '#112233', '#ffffff'], font: k }).font === k),
+      unknown: ['comic', 'Gothic', 'gothic ', '', 'constructor', 'hasOwnProperty'].map(f => cdClean({ col: ['#aabbcc', '#112233', '#ffffff'], font: f }).font),
+      groups: Object.fromEntries(Object.keys(CD_FONT_GROUPS).map(g => [g, Object.values(CD_FONTS).filter(F => F.group === g).length])) }));
+    check('fonts: 26 numeral fonts, keys a-z, each with a name and one of the four groups', meta.keys.length === 26 && meta.keys.every(k => /^[a-z]+$/.test(k)) && meta.names.every(n => typeof n === 'string' && n && !/\{\{/.test(n)) && new Set(meta.names).size === 26
+      && JSON.stringify(meta.groups) === JSON.stringify({ fantasy: 15, handwritten: 3, modern: 4, scifi: 4 }), meta);
+    check('fonts: the set format keeps every one of the 26 keys, an unknown one → pirate', meta.kept.length === 26 && meta.unknown.every(f => f === 'pirate'), meta);
+    await openDiceMenu(t); await t.click('[data-act="dsmake"]'); await t.waitForSelector('.dmaker');
+    await t.evaluate(() => Promise.all(Object.keys(CD_FONTS).map(cdFont))); await t.evaluate(() => document.fonts.ready); await t.waitForTimeout(600);
+    // each family: a face of it in the app's fonts.css has loaded (document.fonts.check alone says true for a family
+    // with no face at all), and its digits draw differently from the fallback (so they are the font's own)
+    const fam = await t.evaluate(() => Object.entries(CD_FONTS).map(([k, F]) => {
+      const name = F.stack.match(/"([^"]+)"/)[1], w = F.bold ? '700 ' : '', faces = [...document.fonts].filter(f => f.family.replace(/["']/g, '') === name);
+      const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 700; c.height = 90;
+      const draw = font => { x.clearRect(0, 0, 700, 90); x.font = w + '66px ' + font; x.textBaseline = 'middle'; x.fillText('0123456789', 4, 45); return x.getImageData(0, 0, 700, 90).data; };
+      const real = draw(F.stack), fb = draw(F.stack.replace(/^"[^"]+",\s*/, '')); let diff = 0; for (let i = 3; i < real.length; i += 4) if (Math.abs(real[i] - fb[i]) > 60) diff++;
+      return { k, name, check: document.fonts.check(w + '66px ' + F.stack), loaded: faces.some(f => f.status === 'loaded'), diff };
+    }));
+    const badFam = fam.filter(f => !f.check || !f.loaded || f.diff < 200);
+    check('fonts: all 26 families loaded from the app, digits drawn in the font itself (not a fallback)', fam.length === 26 && !badFam.length, badFam.length ? badFam : fam);
+    check('fonts: every font file came from the app itself (never Google)', fontReqs.length > 0 && fontReqs.every(u => u.startsWith(base + '/fonts/')), fontReqs.filter(u => !u.startsWith(base + '/fonts/')));
+    // the digits fit a die face in every font, at the biggest size: the widest d20 and d100 numerals stay inside the
+    // 128 px face picture (the maker shrinks a wide numeral, fit), and are big enough to read (at least 40 % of it)
+    const fit = await t.evaluate(() => Object.keys(CD_FONTS).map(k => { const out = { k };
+      for (const n of ['20', '18', '00', '8']) { const S = cdSets([{ id: 'fit000', name: 'x', cd: { col: ['#202020', '#000000', '#ffffff'], finish: 'matte', font: k, size: 1.3 } }])['my-fit000'];
+        const tx = d3Label(n, S.ink, S.rim, false, S.bold, S.font, S.fscale, S.fit), d = tx.image.getContext('2d').getImageData(0, 0, 128, 128).data;
+        let x0 = 128, x1 = -1, y0 = 128, y1 = -1; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) { const p = i >> 2, px = p % 128, py = p >> 7; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+        out[n] = [x0, x1, y0, y1]; }
+      return out; }));
+    const badFit = fit.filter(f => ['20', '18', '00', '8'].some(n => { const [x0, x1, y0, y1] = f[n]; return x0 < 1 || x1 > 126 || y0 < 1 || y1 > 126 || (y1 - y0) < 40; }));
+    check('fonts: every font\'s numerals fit a die face at the biggest size, and stay big enough to read', !badFit.length, badFit.length ? badFit : fit);
+    // the picker on a phone: 26 buttons under four headings, each in its own font, 3 across in a box that scrolls on its
+    // own, no wider than the window
+    const pick = await t.evaluate(() => { const box = document.querySelector('.dmaker .dmfonts'), bs = [...box.querySelectorAll('button[data-m="font"]')], r = box.getBoundingClientRect();
+      const cols = new Set(bs.map(b => Math.round(b.getBoundingClientRect().left))).size;
+      return { n: bs.length, cols, scrolls: box.scrollHeight > box.clientHeight + 10, inside: r.left >= 0 && r.right <= innerWidth, own: bs.every(b => b.querySelector('small').style.fontFamily.includes(CD_FONTS[b.dataset.v].stack.match(/"([^"]+)"/)[1])),
+        heads: [...box.querySelectorAll('.dmfgh')].map(h => h.textContent), order: [...box.children].map(c => c.matches('.dmfgh') ? '#' + c.textContent : c.dataset.v),
+        tall: bs.every(b => b.getBoundingClientRect().height >= 44), page: document.documentElement.scrollWidth <= innerWidth }; });
+    check('picker (390 px): 26 fonts, 3 across in their own scrolling box, each name in its own font, buttons ≥ 44 px, nothing wider than the screen', pick.n === 26 && pick.cols === 3 && pick.scrolls && pick.inside && pick.own && pick.tall && pick.page, pick);
+    check('picker: four group headings, Fantasy / Handwritten / Modern / Sci-fi, each followed by its own fonts', JSON.stringify(pick.heads) === JSON.stringify(['Fantasy', 'Handwritten', 'Modern', 'Sci-fi'])
+      && pick.order[0] === '#Fantasy' && pick.order.indexOf('#Handwritten') === 16 && pick.order[17] === 'notebook' && pick.order.indexOf('#Sci-fi') < pick.order.indexOf('starship'), pick.order);
+    // picking the last one (scrolled to) draws the preview in it; reopening the maker scrolls the chosen one into view
+    await t.evaluate(() => document.querySelector('.dmaker .dmfonts').scrollTop = 1e4); await t.click('.dmaker [data-m="font"][data-v="terminal"]'); await t.waitForTimeout(400);
+    check('picker: picking a font lower down the list sets it for the set, and only that one is pressed', await t.evaluate(() => MAKER.cd.font === 'terminal' && MAKER.set.font.includes('Share Tech Mono')
+      && [...document.querySelectorAll('.dmaker [data-m="font"][aria-pressed="true"]')].map(b => b.dataset.v).join() === 'terminal'));
+    await t.evaluate(() => { document.querySelector('.dmaker .dmfonts').scrollTop = 0; makerShowFont(); });
+    check('picker: the chosen font is scrolled into view', await t.evaluate(() => { const box = document.querySelector('.dmaker .dmfonts'), b = box.querySelector('[aria-pressed="true"]'), br = b.getBoundingClientRect(), r = box.getBoundingClientRect(); return br.top >= r.top - 1 && br.bottom <= r.bottom + 1; }));
+    await t.evaluate(() => { const g = document.querySelector('.dmaker .dmfonts').closest('fieldset'); g.scrollIntoView({ block: 'center' }); document.querySelector('.dmaker .dmfonts').scrollTop = 0; });
+    await t.waitForTimeout(300); await shot(t, 'dice-custom-fonts-picker-390');
+    await t.evaluate(() => { document.querySelector('.dmaker .dmfonts').scrollTop = 1e4; }); await t.waitForTimeout(200); await shot(t, 'dice-custom-fonts-picker-390-end');
+    // a d20 per font, all 26 on one picture: one renderer, each die drawn in turn and copied to a 2D canvas, then
+    // the picture shown over the page for the screenshot (and each one saved on its own too)
+    const tiles = await t.evaluate(() => {
+      const T = THREE, r = new T.WebGLRenderer({ antialias: true, alpha: true }); r.setPixelRatio(1); r.setSize(210, 210, false);
+      const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .1, 100); cam.position.set(0, 0, 12); d3Lights(scene);
+      const keys = Object.keys(CD_FONTS), sheet = document.createElement('canvas'), cols = 5, W = 210, H = 236; sheet.width = cols * W; sheet.height = Math.ceil(keys.length / cols) * H;
+      const x = sheet.getContext('2d'); x.fillStyle = '#1b1712'; x.fillRect(0, 0, sheet.width, sheet.height); const one = {};
+      keys.forEach((k, i) => {
+        const S = cdSets([{ id: 'tile' + String(i).padStart(2, '0'), name: 'x', cd: { col: ['#f4ecd8', '#a89270', '#1e140a'], finish: 'matte', font: k, size: 1 } }])['my-tile' + String(i).padStart(2, '0')];
+        const made = d3Die({ s: 20, v: 20 }, S); made.die.scale.setScalar(2.7); made.die.quaternion.copy(made.fin); scene.add(made.die); r.render(scene, cam);
+        const cx = (i % cols) * W, cy = Math.floor(i / cols) * H; x.drawImage(r.domElement, cx, cy, W, W);
+        x.fillStyle = '#e8dcc0'; x.font = '600 15px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(CD_FONT_NAMES[k] + ' · ' + S.font.match(/"([^"]+)"/)[1], cx + W / 2, cy + W + 16);
+        one[k] = r.domElement.toDataURL('image/png');
+        scene.remove(made.die); made.mat.dispose(); made.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); });
+      });
+      r.dispose(); r.forceContextLoss();
+      const img = document.createElement('img'); img.id = 'fonttiles'; img.src = sheet.toDataURL('image/png');
+      img.style.cssText = 'position:fixed;left:0;top:0;z-index:99999;width:' + sheet.width + 'px;height:' + sheet.height + 'px'; document.body.appendChild(img);
+      return { one, w: sheet.width, h: sheet.height };
+    });
+    await t.setViewportSize({ width: tiles.w, height: tiles.h }); await t.waitForTimeout(300);
+    await t.locator('#fonttiles').screenshot({ path: path.join(OUT, 'dice-custom-fonts-all-d20.png') });
+    for (const [k, url] of Object.entries(tiles.one)) fs.writeFileSync(path.join(OUT, 'dice-custom-font-d20-' + k + '.png'), Buffer.from(url.split(',')[1], 'base64'));
+    check('fonts: a d20 drawn in each of the 26 fonts (screenshots dice-custom-fonts-all-d20.png, dice-custom-font-d20-<key>.png)', Object.keys(tiles.one).length === 26);
+    check('fonts: no page errors', !t.errs.length, t.errs); await ctx.close();
   } finally { server.close(); }
 });

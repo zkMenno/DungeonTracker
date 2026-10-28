@@ -115,7 +115,34 @@
       "carved": "Carved",
       "clean": "Clean",
       "mono": "Ledger",
-      "royal": "Royal"
+      "royal": "Royal",
+      "ornate": "Ornate",
+      "medieval": "Medieval",
+      "celtic": "Celtic",
+      "elven": "Elven",
+      "fey": "Fey",
+      "tome": "Tome",
+      "scribe": "Scribe",
+      "arcane": "Arcane",
+      "gothic": "Gothic",
+      "blackletter": "Blackletter",
+      "infernal": "Infernal",
+      "spooky": "Spooky",
+      "starship": "Starship",
+      "notebook": "Notebook",
+      "hand": "Hand",
+      "marker": "Marker",
+      "poster": "Poster",
+      "rounded": "Rounded",
+      "future": "Future",
+      "racer": "Racer",
+      "terminal": "Terminal"
+    },
+    "fontGroup": {
+      "fantasy": "Fantasy",
+      "handwritten": "Handwritten",
+      "modern": "Modern",
+      "scifi": "Sci-fi"
     }
   },
   "quickRoll": {
