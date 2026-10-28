@@ -322,6 +322,8 @@ withBrowser(async browser => {
       check('the sentence reads the same as its text (nothing lost in the split)', await h.evaluate(() => document.querySelector('.tagline-text').textContent.replace(/\s+/g, ' ').trim().split(' ').length === document.querySelectorAll('.tagline-text .tw').length));
       // keyboard: "Skip to content" is the first stop and shows; one main landmark at a time
       // (a fresh load: after a click, Tab would carry on from the clicked question)
+      // (back to the top first: a reload can restore the old scroll, leaving the top-of-page link above the screen)
+      await h.evaluate(() => { history.scrollRestoration = 'manual'; scrollTo(0, 0); });
       await h.reload(); await h.waitForSelector('#landing:not([hidden])'); await h.keyboard.press('Tab'); await h.waitForTimeout(700);
       check('Tab first reaches "Skip to content", which then shows', await h.evaluate(() => { const a = document.activeElement; return a && a.classList.contains('skip') && +getComputedStyle(a).opacity > 0.95 && a.getBoundingClientRect().top >= 0; }));
       await h.keyboard.press('Enter'); await h.waitForTimeout(200);
