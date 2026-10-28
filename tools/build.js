@@ -144,7 +144,7 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 // The site's footer, shared by the home page and Privacy & terms.
 const SITE_FOOT = '<footer class="foot"><p>{{common.footer.madeBy}} · {{common.footer.kofi}}</p>'
   + '<p class="small">{{common.footer.fan}}</p>'
-  + '<p class="small"><a href="#" data-feedback="bug">{{common.footer.report}}</a> · <a href="/legal.html">{{common.footer.legal}}</a> · {{common.footer.hosted}}</p></footer>\n';
+  + '<p class="small"><a href="#" data-feedback="bug">{{common.footer.report}}</a> · <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the

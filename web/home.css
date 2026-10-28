@@ -51,6 +51,8 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 .btn.small{padding:8px 12px;font-size:.875rem}
 .claim{border:1px dashed var(--brass);border-radius:12px;padding:12px 12px;margin:-2px 0 4px}
 .claim ol{margin:4px 0;padding-left:24px;display:grid;gap:4px}
+/* button rows: the main action always sits on the right, with the way out (Not now, Cancel) to its left */
+.btnrow{justify-content:flex-end}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
 @media (max-width:520px){ .ch{flex-wrap:wrap} .ch .open{flex-basis:100%} }
 .ch .open span{text-wrap:pretty}
@@ -197,7 +199,6 @@ body.front{background:
 /* bottom of the front page: a divider above the read-only / free / EU line; the EU flag is drawn (Windows shows
    the 🇪🇺 emoji as the letters "EU") */
 .rule-trust{margin:32px auto 24px}
-.euflag{width:1.35em;height:.9em;vertical-align:-.08em;margin-right:.1em}
 @media (max-width:860px){
   .hero{grid-template-columns:1fr;gap:8px}
   .hero-art{min-height:0;order:-1;margin:0 auto 4px}
@@ -686,6 +687,13 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .faqlist details[open] .faqchev{transform:rotate(-135deg);margin-top:4px}
 .faqlist details > p{margin:0;padding:0 24px 24px;font-size:1rem;line-height:1.6;color:var(--ink);opacity:.92}
 .faqlist details a{color:var(--brass)}
+/* Text links everywhere on these pages (inline links in sentences, not buttons or link-cards): a visible hover and a
+   pressed state, like every other clickable thing. Hover: the underline thickens and the colour warms; pressed: dims. */
+:is(p,li,dd,small,.small,.faqlist details,.trust,.foot) a:not(.btn):not([class*="card"]){text-underline-offset:.18em;text-decoration-thickness:1px;
+  transition:color .3s var(--ease,ease-out),text-decoration-color .3s var(--ease,ease-out),opacity .2s}
+:is(p,li,dd,small,.small,.faqlist details,.trust,.foot) a:not(.btn):not([class*="card"]):hover{color:color-mix(in srgb,var(--brass) 75%,var(--ink));text-decoration-thickness:2px}
+:is(p,li,dd,small,.small,.faqlist details,.trust,.foot) a:not(.btn):not([class*="card"]):active{opacity:.7}
+
 @media (max-width:520px){ .faq h2{font-size:1.875rem} .faqlist summary{padding:16px;font-size:1.125rem} .faqlist details > p{padding:0 16px 16px} }
 
 /* ── Final call: the last band before the promises, with the same gold button as the top ─────────────────── */

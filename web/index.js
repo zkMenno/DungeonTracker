@@ -778,7 +778,7 @@ async function startClaim(id) {
       <ol class="small"><li>{{home.list.onDndBeyondOpen}} <code class="code">${esc(code)}</code> anywhere. Save.</li>
       <li>{{home.list.comeBackAndTap}}</li></ol>
       <p class="small muted">{{home.list.thisOnlyProvesYou}}</p>
-      <div class="row"><button class="btn primary" data-check>{{home.list.check}}</button><button class="btn" data-cancel>{{home.list.notNow}}</button></div>`;
+      <div class="row btnrow"><button class="btn" data-cancel>{{home.list.notNow}}</button><button class="btn primary" data-check>{{home.list.check}}</button></div>`;
     box.querySelector('[data-cancel]').onclick = () => { box.hidden = true; };
     box.querySelector('[data-check]').onclick = async () => {
       msg('{{plain:home.list.readingDndBeyond}}');

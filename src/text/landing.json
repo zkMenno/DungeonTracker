@@ -134,7 +134,8 @@
   },
   "trust": {
     "readOnly": "📖 Read-only: never changes your D&D Beyond sheet",
-    "free": "✨ Free & open-source: no ads, no tracking"
+    "free": "✨ Free & open-source: no ads, no tracking",
+    "eu": "🇪🇺 Hosted in the EU"
   },
   "try": {
     "close": "Close",
