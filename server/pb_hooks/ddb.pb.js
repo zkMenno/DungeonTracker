@@ -62,12 +62,10 @@ routerUse((e) => {
 // ── D&D Beyond proxy ───────────────────────────────────────────────────────────────────────────────────────
 // GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only; rate limited in the settings migration.
 // ddbGet checks the id, limits and pauses fetches, and turns D&D Beyond's errors into readable messages.
-// The answer goes out as the text D&D Beyond sent, not re-encoded from the parsed object: re-encoding a 1 MB sheet
+// The answer goes out as the bytes D&D Beyond sent, never re-encoded from a parsed object: re-encoding a 1 MB sheet
 // took about half the time and a large share of the memory of a sync (measured 27 Oct 2026).
 routerAdd("GET", "/api/ddb/{id}", (e) => {
-  const r = require(`${__hooks}/ddb_utils.js`).ddbGet(e.request.pathValue("id"));
-  e.response.header().set("Content-Type", "application/json");
-  return e.string(200, r.raw);
+  return e.blob(200, "application/json", require(`${__hooks}/ddb_utils.js`).ddbGet(e.request.pathValue("id")).body);
 }, $apis.requireAuth());
 
 // ── Characters ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -84,7 +82,7 @@ onRecordCreateRequest((e) => {
   e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("pack", u.packFor(id));
   e.record.set("handle", u.ownerHandle(e.record));
   if (!e.record.getString("visibility")) e.record.set("visibility", "private");
-  u.assertNoMarkup(JSON.parse(e.record.getString("data") || "null"), "Character data");
+  u.assertNoMarkup(e.record.getString("data"), "Character data");
   e.next();
 }, "characters");
 // Character update: the D&D Beyond id is fixed; pack, handle, name and campaign are reset to the server's values.
@@ -99,7 +97,7 @@ onRecordUpdateRequest((e) => {
   e.record.set("name", o.getString("name")); e.record.set("campaign", o.getString("campaign"));
   // a new copy of the sheet (☰ Pull): check it, and refresh name + campaign. A sharing change alone costs no fetch.
   if (e.record.getString("data") !== o.getString("data")) {
-    u.assertNoMarkup(JSON.parse(e.record.getString("data") || "null"), "Character data");
+    u.assertNoMarkup(e.record.getString("data"), "Character data");
     const f = u.ddbFacts(id);
     e.record.set("name", f.name); e.record.set("campaign", f.campaign);
   }
@@ -116,8 +114,8 @@ onRecordsListRequest((e) => {
 }, "characters");
 
 // Trackers (play.state) are shown to the party / public when shared: no markup in them either (create and update).
-onRecordCreateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(JSON.parse(e.record.getString("state") || "null"), "Tracker"); e.next(); }, "play");
-onRecordUpdateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(JSON.parse(e.record.getString("state") || "null"), "Tracker"); e.next(); }, "play");
+onRecordCreateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "Tracker"); e.next(); }, "play");
+onRecordUpdateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "Tracker"); e.next(); }, "play");
 
 // ── Verify (optional): prove this account can edit the D&D Beyond sheet ────────────────────────────────────
 // POST /api/claim/{id} → {code}: a one-time code to paste into the character's Notes or Backstory on D&D Beyond.

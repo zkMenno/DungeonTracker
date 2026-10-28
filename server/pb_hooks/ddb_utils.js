@@ -1,6 +1,6 @@
-// Shared helpers for the server hooks: usernames, character packs, the D&D Beyond fetch (limited and paused when
-// D&D Beyond struggles, the name and campaign kept for 5 minutes, and saved answers instead of the network when
-// DDB_FIXTURES is set, for tests), the player's own text for verify codes, and
+// Shared helpers for the server hooks: usernames, character packs, the D&D Beyond fetch (limited, with a ticket queue
+// for rushes and a pause when D&D Beyond struggles, the name and campaign kept for 5 minutes, and saved answers
+// instead of the network when DDB_FIXTURES is set, for tests), the player's own text for verify codes, and
 // the no-markup check on stored JSON.
 // Not a hook file itself (no .pb.js), so PocketBase doesn't load it on its own. Each hook handler runs in its own
 // JS VM and can't see the hook file's top-level constants, so handlers in ddb.pb.js call
@@ -52,52 +52,64 @@ module.exports.packFor = id => PACKS[id] || "bare";
 
 // ── D&D Beyond ─────────────────────────────────────────────────────────────────────────────────────────────
 // Every fetch comes from this server's one IP, to an unofficial endpoint whose limits nobody knows, so it is careful:
-//   • at most 8 fetches at once; more wait their turn for up to 10 s (a stampede queues instead of crashing);
+//   • at most MAX_AT_ONCE fetches at once. When all are busy, the answer is an immediate 429 with a "ticket": retryIn,
+//     the seconds until a slot should be free for this request (in the message), worked out from a queue of tickets handed out at
+//     RATE per second. The browser waits exactly that long (busyRetry in web/sw-register.js), so a rush is served in
+//     order at full speed, and nothing waits on the server (a waiting request would hold one of its JS engines);
 //   • after D&D Beyond answers 429 or 503, nobody asks again for 60 s (it's struggling or telling us to slow down);
 //   • an 8 s timeout, and a user-agent that says who we are.
-// Only the small facts (name, campaign) are kept, for 5 minutes: a sync fetches the sheet through the proxy and then
-// saves it, and the save needs the facts. The raw answer (up to 3 MB) is never kept in memory: holding those for
-// many characters at once is what ran the 512 MB server out of memory in the scale review (27 Oct 2026).
-const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 8;
+// The answer is read and parsed by PocketBase in Go ($http.send's body and json): far cheaper than parsing it again in
+// the JS engine, and the proxy sends the bytes on untouched. Only the name and campaign are kept, for 5 minutes (the
+// save after a sync needs them); the answer itself is never kept in memory.
+// Load test (tools/test/load-sync.py, 1 CPU, GOMEMLIMIT 384 MiB, D&D Beyond answering in 1 s): see the numbers there.
+const MAX_BYTES = 3000000, FACTS_MS = 5 * 60000, PAUSE_MS = 60000, MAX_AT_ONCE = 24, RATE = 40;
 // Test mode: with DDB_FIXTURES=<dir> set on the PocketBase process (tools/devserver.sh fixtures, CI), D&D Beyond is
 // never asked; <dir>/<id>.json (a saved raw API answer, tools/test/fixtures/ddb/) stands in for it. Returns what
-// $http.send would: { statusCode, raw }, 404 for an id without a file, so the checks below run unchanged.
-// Never set in production (the Dockerfile and AppInfra don't set it). id is digits only (checked by ddbGet).
+// $http.send would: { statusCode, body, json }, 404 for an id without a file, so the checks below run unchanged.
+// DDB_URL (load tests only) points the fetch at another server instead, e.g. tools/test/load-sync.py's stand-in.
+// Neither is ever set in production (the Dockerfile and AppInfra don't set them). id is digits only (checked by ddbGet).
 function ddbFixture(dir, id) {
-  try { return { statusCode: 200, raw: toString($os.readFile(dir + "/" + id + ".json")) }; }
-  catch (_) { return { statusCode: 404, raw: "" }; }
+  try { const body = $os.readFile(dir + "/" + id + ".json"); return { statusCode: 200, body, json: JSON.parse(toString(body)) }; }
+  catch (_) { return { statusCode: 404, body: [], json: null }; }
 }
 // The name and campaign id from a D&D Beyond answer.
 function factsOf(json) {
   const d = (json || {}).data || {};
   return { name: String(d.name || "").slice(0, 120), campaign: d.campaign && d.campaign.id ? String(d.campaign.id) : "" };
 }
-// One public character as D&D Beyond's JSON: { raw, json }, always fetched fresh (see above for the limits).
-// Private, missing or failing sheets, answers over 3 MB, a busy moment and a pause become a BadRequestError the
-// player can act on. Remembers the facts of every good answer for ddbFacts.
+// A busy answer: 429 whose message ends "Your turn in <n> s.", the request's place in the queue of tickets handed out
+// at RATE a second ("ddb-next" is when the last ticket handed out comes due). The seconds are in the message because
+// PocketBase strips custom data from error answers; busyRetry reads them back with /turn in (\d+) s/.
+function busyTicket(st, msg) {
+  // Tickets go out at a fixed, slightly optimistic RATE. Too slow would leave the server idle while players wait;
+  // too fast only costs an early player one more cheap 429 and a new ticket. (A rate measured from recent fetch
+  // times was tried and was worse: during the first second of a rush every fetch looks slow, so it spread the whole
+  // queue thin and the server sat idle for the second half.)
+  const now = Date.now(), next = Math.max(now, Number(st.get("ddb-next") || 0)) + 1000 / RATE;
+  st.set("ddb-next", String(next));
+  throw new TooManyRequestsError(msg + " Your turn in " + Math.max(1, Math.ceil((next - now) / 1000)) + " s.");
+}
+// One public character from D&D Beyond: { body (the bytes as sent), json (parsed) }, always fetched fresh.
+// Private, missing or failing sheets and answers over 3 MB become a BadRequestError the player can act on; a busy
+// moment or a pause a 429 the browser retries by itself. Remembers the facts of every good answer for ddbFacts.
 module.exports.ddbGet = function ddbGet(id) {
   id = String(id);
   if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("Bad character id.");
-  const st = $app.store(), fixtures = $os.getenv("DDB_FIXTURES");   // tests only (read here: each hook VM has its own globals)
-  if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new BadRequestError("D&D Beyond is busy right now. Try again in a minute.");
-  // a rough count of fetches in flight, as "<count>|<last change>". Store reads and writes aren't one atomic step, so
-  // two fetches starting together can miscount by one; a count untouched for 20 s (longer than any fetch) is
-  // stale and starts again from 0, so a miscount can never lock everyone out.
+  const st = $app.store(), fixtures = $os.getenv("DDB_FIXTURES"), base = $os.getenv("DDB_URL");   // tests only
+  if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new TooManyRequestsError("D&D Beyond asked us to slow down. Your turn in 30 s.");
+  // A rough count of fetches in flight, kept as "<count>|<last change>". Store reads and writes aren't one atomic
+  // step, so two requests starting together can miscount by one; a count untouched for 20 s (longer than any fetch)
+  // is stale and starts again from 0, so a miscount can never lock everyone out.
   const inFlight = () => { const [n, t] = String(st.get("ddb-busy") || "0|0").split("|").map(Number); return Date.now() - t > 20000 ? 0 : (n || 0); };
-  // a full house waits its turn (checking every 250 ms, up to 10 s) instead of failing: a burst of syncs at session
-  // start then takes a few seconds longer, and memory stays bounded by MAX_AT_ONCE answers being read at a time
-  let busy = inFlight();
-  for (let waited = 0; busy >= MAX_AT_ONCE && waited < 10000; waited += 250) { sleep(250); busy = inFlight(); }
-  if (busy >= MAX_AT_ONCE) throw new BadRequestError("Lots of sheets are loading at once. Try again in a few seconds.");
+  const busy = inFlight();
+  if (busy >= MAX_AT_ONCE) busyTicket(st, "Lots of players are syncing right now.");
   st.set("ddb-busy", (busy + 1) + "|" + Date.now());
-  // The slot is held until the answer is read and parsed, not just fetched: turning a 1 MB answer into objects is
-  // where the memory goes (measured: about 10 MB per sync), so the cap bounds that, not only the network calls.
-  let raw, json;
+  let body, json;
   try {
     let res;
     try {
       res = fixtures ? ddbFixture(fixtures, id) : $http.send({
-        url: "https://character-service.dndbeyond.com/character/v5/character/" + id + "?includeCustomItems=true",
+        url: (base || "https://character-service.dndbeyond.com") + "/character/v5/character/" + id + "?includeCustomItems=true",
         method: "GET", timeout: 8,
         headers: { "accept": "application/json", "user-agent": "DungeonTracker/1.0 (+https://dungeontracker.com)" },
       });
@@ -108,13 +120,13 @@ module.exports.ddbGet = function ddbGet(id) {
     if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.");
     if (res.statusCode === 404) throw new BadRequestError("D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.");
     if (res.statusCode !== 200) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
-    raw = String(res.raw);
-    if (raw.length > MAX_BYTES) throw new BadRequestError("That character is too big to read.");
-    json = JSON.parse(raw);
+    if (res.body.length > MAX_BYTES) throw new BadRequestError("That character is too big to read.");
+    if (!res.json) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
+    body = res.body; json = res.json;
     st.set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(json)));   // a plain string: hook VMs don't share JS objects
   }
   finally { st.set("ddb-busy", Math.max(0, inFlight() - 1) + "|" + Date.now()); }
-  return { raw, json };
+  return { body, json };
 };
 
 // The character's name and campaign id. These decide who counts as party, so they always come from D&D Beyond:
@@ -140,15 +152,11 @@ module.exports.ownText = function ownText(json) {
 // refuse it. The engine escapes what it shows as well; this is the second lock.
 // A "<" that starts a tag, comment or doctype. A plain "<" in text ("HP < 10", "<3") is fine.
 const TAG = /<\s*[a-zA-Z!/?]/;
-// Throws a BadRequestError ("<what> can't contain HTML.") if any string or key in v looks like markup. Walks at most
-// 200,000 values, so a huge or deeply nested body is refused instead of tying up the server.
-module.exports.assertNoMarkup = function assertNoMarkup(v, what) {
-  let n = 0;
-  const walk = x => {
-    if (++n > 200000) throw new BadRequestError(what + " is too big.");
-    if (typeof x === "string") { if (TAG.test(x)) throw new BadRequestError(what + " can't contain HTML."); }
-    else if (Array.isArray(x)) x.forEach(walk);
-    else if (x && typeof x === "object") Object.keys(x).forEach(k => { if (TAG.test(k)) throw new BadRequestError(what + " can't contain HTML."); walk(x[k]); });
-  };
-  walk(v);
+// Throws a BadRequestError ("<what> can't contain HTML.") if the stored JSON, as the text that is saved, holds markup.
+// Checking the text instead of walking every parsed value is the same check (a tag can only sit inside a string or a
+// key, and both are in the text) at a fraction of the cost (walking a 100 KB sheet value by value in the JS engine was a
+// large part of the CPU cost of a sync in the load test). JSON can also spell "<" as \u003c: no part of the app ever writes that, so it's refused too.
+module.exports.assertNoMarkup = function assertNoMarkup(text, what) {
+  const t = String(text || "");
+  if (TAG.test(t) || /\\u003c/i.test(t)) throw new BadRequestError(what + " can't contain HTML.");
 };
