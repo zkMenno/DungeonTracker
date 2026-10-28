@@ -151,6 +151,7 @@ I['puzzle'] = a('M4 8h4a2 2 0 114 0h4v4a2 2 0 110 4v4H4v-4a2 2 0 100-4z')+s('M4 
 # right (the thumb up, so it reads as a hand), and the die it just sent flying (a small cube like 'dice', top right)
 # with two short flick marks over the fingertip
 HANDF = 'M3.5 14a2.5 2.5 0 012.5-2.5h.1L12.05 5.55A1.8 1.8 0 0114.6 8.1L11.2 11.5h.3a2.5 2.5 0 012.5 2.5v3a4.5 4.5 0 01-4.5 4.5H8A4.5 4.5 0 013.5 17z'
+I['coffee'] = a('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5z')+s('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 11h1.5a2.6 2.6 0 010 5.2H16M8.5 3.2c-1.1 1.1 1.1 2.1 0 3.6M12.5 3.2c-1.1 1.1 1.1 2.1 0 3.6')   # a cup with steam (Buy me a coffee)
 I['flick'] = (a(HANDF) + s(HANDF + 'M7 15.6h4.4M7 18.3h3.4') + a('M5.3 11.6L3.9 8.7a1.35 1.35 0 012.4-1.2l1.9 3.9z') + s('M5.3 11.5L3.9 8.7a1.35 1.35 0 012.4-1.2l1.9 3.9')
   + a('M16.2 4.4l3-1.6 3 1.6-3 1.6z') + s('M16.2 4.4l3-1.6 3 1.6v3.6l-3 1.6-3-1.6zM16.2 4.4l3 1.6 3-1.6M19.2 6v3.6')
   + s('M11.4 2.6l1 1.4M14.4 1.6v1.6'))
@@ -168,7 +169,7 @@ MAP = {
  'wizardhat':'🧙','gradcap':'🎓','memo':'📝','hourglass':'⏳','storm':'🌩️','speaker':'🔊','poison':'☣️','skull':'💀','dizzy':'💫','hammer':'🔨',
  'pouch':'👝','zzz':'💤','quill':'✍️','palette':'🎨','cloud':'☁️','boot':'👢','note':'🎵','dove':'🕊️','footprints':'👣','monocle':'🧐',
  'angry':'😠','paw':'🐾','feather':'🪶','moneybag':'💰','moneywings':'💸','cart':'🛒','castle':'🏰','rocket':'🚀','dot':'🟣','envelope':'📧 ✉️',
- 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚',
+ 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕',
 }
 import json, sys, os
 R=sys.argv[1] if len(sys.argv)>1 else '.'

@@ -799,7 +799,7 @@ async function startClaim(id) {
 function addCharacter(e) {
   e.preventDefault();
   const id = ddbId(e.target.url.value);
-  if (!id) return msg('{{plain:home.onboarding.thatDoesnTLook}}', true);
+  if (!id) return addErr('{{plain:home.onboarding.thatDoesnTLook}}');
   return addById(id, !!document.querySelector('form.onb'));
 }
 // A short "reading your character" overlay while the import runs (a spinning d20; still with reduce-motion), then
@@ -816,7 +816,7 @@ function importFx(state, name) {
 // Adds the character, then opens it. first = during onboarding: go on to the username step (if the name is still
 // player-xxxxx). Already in your list: back home with a note. Other errors: the server's D&D Beyond message, or a hint.
 async function addById(id, first) {
-  msg(''); importFx('on');
+  msg(''); addErr(''); importFx('on');
   try {
     // a busy server (429: lots of players syncing at once) is tried again on its own, saying so in the import box
     const c = await window.busyRetry(() => pb.collection('characters').create({ ddb_id: id, owner: pb.authStore.record.id, visibility: 'private', data: {} }),
@@ -829,8 +829,17 @@ async function addById(id, first) {
     const t = (err && err.response && (err.response.message || JSON.stringify(err.response.data || ''))) || '';
     if (/ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
     if (!document.querySelector('#add')) renderOnboarding();
-    msg(t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}', true);
+    addErr(t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}');
   }
+}
+// A problem adding a character, shown right under the box you pasted the link in (not as a pop-up at the bottom, where
+// it's easy to miss and gone after a few seconds); '' clears it. Without the box on screen it falls back to msg().
+function addErr(t) {
+  const f = $('#add'), old = $('#adderr'); if (old && !t) return old.remove(); if (!t) return;
+  if (!f) return msg(t, true);
+  const e = old || Object.assign(document.createElement('p'), { id: 'adderr', className: 'formerr' }); e.setAttribute('role', 'alert'); e.textContent = t;
+  const b = f.classList.contains('onb') && f.querySelector('button.btn.primary'); if (b) b.after(e); else f.after(e);
+  e.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 // ── Logo ─────────────────────────────────────────────────────────────────────────────────────────────────

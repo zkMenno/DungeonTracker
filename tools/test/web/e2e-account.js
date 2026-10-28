@@ -22,7 +22,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const email = 'acct'+Date.now()+'@example.test', email2 = 'new'+Date.now()+'@example.test';
   // Sign up with a password and add Corwin, then open Account on the home page.
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'First-pass-123'); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo');
-  await p.waitForSelector('#add'); await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await p.click('#add button'); await watch.onboard(p);
+  // a problem adding shows right under the Add button (not a pop-up at the bottom): a link that isn't one, then a
+  // character D&D Beyond doesn't give (no saved answer for 900000099); the next try clears it
+  await p.waitForSelector('#add'); await p.fill('#add input[name=url]', 'not a link'); await p.click('#add button.primary');
+  const under = () => p.evaluate(() => { const e = document.querySelector('#adderr'), b = document.querySelector('#add button.primary');
+    return !!e && e.previousElementSibling === b && !!e.textContent.trim() && !document.querySelector('#msg').textContent && getComputedStyle(e).borderLeftWidth === getComputedStyle(e).borderTopWidth; });
+  ok('a wrong link: the message sits under the Add button, same edge all round, no pop-up', await under());
+  await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000099'); await p.click('#add button.primary');
+  await p.waitForFunction(() => { const e = document.querySelector('#adderr'); return e && !/look like/.test(e.textContent); });
+  ok('a character that can’t be read: its message in the same place', await under());
+  if (process.env.OUT) await p.screenshot({ path: require('path').join(process.env.OUT, 'onboarding-add-error-390.png') });
+  await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await p.click('#add button'); await watch.onboard(p);
+  ok('…and gone once a character is added', !(await p.$('#adderr')));
   await p.waitForSelector('#vitals'); await p.goto(B + '/'); await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
   // change email: wrong code refused, right code changes it
   await p.click('#secem'); await p.fill('#newemail', email2); await p.click('#emsend'); await p.waitForSelector('#emcode');
