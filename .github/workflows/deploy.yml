@@ -1,5 +1,5 @@
 # From AppInfra's templates/app-deploy.yml, set up for the D&D app (service dnd, image dnd-tracker).
-# On every push to main (live) or staging (staging copy), or when run by hand: test natively on GitHub's Arm runner
+# On every push to main (live) or staging (staging copy), or when run by hand (other branches: tests only): test natively on GitHub's Arm runner
 # (dnd: build + lint, then the server rules and web browser tests against a fresh PocketBase built from server/),
 # build an Arm image there too, push it to GHCR, then tell the server to pull and restart just this app, and wait
 # for its /health to answer. Jobs run in order: test → build → deploy; one deploy at a time (concurrency group).
@@ -19,6 +19,8 @@ env:
   APP: dnd                                 # service name in infra/compose.yml
   # Where this push goes: `main` deploys the live service, the `staging` branch its staging copy (AppInfra PR #11).
   # Same image either way; APP stays `dnd` so both share one build cache.
+  # Only these two branches ever deploy (the build and deploy jobs check it): a run by hand on any other branch only
+  # tests, so a half-finished branch can never reach live (security review L6, 28 Oct 2026).
   SERVICE: ${{ github.ref_name == 'staging' && 'dnd-staging' || 'dnd' }}
   IMAGE_NAME: dnd-tracker                   # image name compose.yml expects (garden-app / dnd-tracker / french-app); independent of the repo's name
   # Optional second image: the folder with the app's worker Dockerfile (garden: worker → image
@@ -139,6 +141,7 @@ jobs:
           python -m pytest -q
   build:
     needs: test
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'   # other branches: tests only
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
     # A cold garden worker build compiles WhiteboxTools with LTO and one codegen unit (~15 min on the
     # runner); the GHA layer cache skips it while its build script is unchanged.
@@ -185,6 +188,7 @@ jobs:
           cache-from: type=gha,scope=${{ env.APP }}-worker
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'   # never live from another branch
     runs-on: ubuntu-24.04
     environment: production
     permissions: {}                        # only talks to the server over SSH
