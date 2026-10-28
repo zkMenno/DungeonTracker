@@ -69,13 +69,14 @@ function paintMenu(){
               + '<span class="dst"><b>'+esc(s.name)+'</b><span>'+esc(s.desc)+'</span></span><span class="dsroll" aria-hidden="true">🎲</span></button>'
               + (s.custom ? '<button class="dsedit" data-act="dsmine" data-id="'+esc(s.custom)+'" aria-label="{{attr:menu.maker.editSet name='+esc(s.name)+'}}">✎</button>' : '')
               + '<button class="dspick'+(k===cur?' on':'')+'" data-act="diceset" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+(k===cur?'{{attr:menu.menu.inUse}} ':'{{attr:menu.menu.use}} ')+esc(s.name)+'">'+(k===cur?'✓':'')+'</button></div>'; }).join('')+'</div>').join('') + '</div>';
-  // web app: one Sync row that opens its own window (§21); claude.ai sheets fold the options open instead
-  const webSync = window.SHEET && !VIEW
+  // web app: one Sync row that opens its own window (§21); claude.ai sheets fold the options open instead. Not on a
+  // shared sheet (only its owner syncs) nor on a private copy of one (it never syncs: Recopy… on its banner, §13)
+  const webSync = window.SHEET && !VIEW && !window.SHEET.copy
     ? '<button class="menulink" data-act="syncwin"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncWithDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' '+(pend===1 ? '{{menu.menu.differenceOne}}' : '{{menu.menu.differenceMany n='+pend+'}}') : '')+(DATA_OLD && !window.SHEET.trial ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span><span class="mchev" aria-hidden="true">›</span></button>'
     : null;
   box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h3>{{menu.menu.menu}}</h3><button class="x2" data-act="menu" aria-label="{{attr:menu.menu.close}}">×</button></div>'
     // web app: first the way back to your characters (claude.ai sheets have none), then sync, then dice
-    + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
+    + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
     + (window.SHEET ? (webSync || '') : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' {{menu.menu.toPush n='+pend+'}}' : '')+(DATA_OLD ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span>'+chev(syncOpen)+'</button>'
     + (syncOpen ? syncBody : ''))
     + skinRow(skinOpen, chev)

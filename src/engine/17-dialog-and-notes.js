@@ -4,7 +4,7 @@
 // bootStore() connects that db at startup (called from §21): notes, plus the shared play state S (§3).
 // Defines: confirmBox, NOTES and the notes UI state, notesPanel, paintNotes, notesStore, addNote, setNoteScope,
 //   subscribeNotes, bootStore, takeRemote, paintRemote, PARTY_LOG, pendingIds.
-// Uses: S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges (§3); changesHtml,
+// Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges (§3); changesHtml,
 //   paintRes, paintCoins, paintVitals, paintChanges, addedChanged, linkify, decorate (other sections, called later).
 //   Without a db, notes stay on this device.
 // ── Confirm dialog ─────────────────────────────────────────────────────────────────────────────────────────
@@ -29,8 +29,8 @@ function confirmBox(title, body, ok, danger, read, no){
 // NOTES: the notes on show; notesReady: loaded at least once; notesLocal: no db, kept on this device (NKEY);
 // noteKind / noteFilter: the composer's type and the list filter; editing: id of the note being edited.
 let NOTES = [], notesReady = false, notesLocal = false, noteKind = 'story', noteFilter = 'all', editing = null;
-// localStorage key for notes kept on this device
-const NKEY = PACK.id+'-notes-' + DATA.id;
+// localStorage key for notes kept on this device (a private copy of a shared sheet keeps its notes here; STORE_SFX, §2)
+const NKEY = PACK.id+'-notes-' + DATA.id + STORE_SFX;
 // Session number: follows the highest session in the log unless you pick one with − / +
 let pickedSession = null;
 // session number for a new note (at least PACK.firstSession)
@@ -124,7 +124,7 @@ async function addNote(){
 }
 // A dropped connection must never blank the list: keep what's shown, fall back to the
 // last copy cached on this device (NCACHE, own notes only), and quietly reconnect.
-const NCACHE = PACK.id+'-notes-cache-' + DATA.id;
+const NCACHE = PACK.id+'-notes-cache-' + DATA.id + STORE_SFX;
 let notesOffline = false, notesRetry = 0, notesUnsub = null, notesSub = 0, notesRetryTimer = null;
 // Live note updates from the db for the current scope (replaces any earlier subscription). On an error it shows the
 // cached copy and retries with backoff (2 s, doubling, up to 30 s).
@@ -144,7 +144,7 @@ function subscribeNotes(db){
     const fromStore = snap.docs.map(d => local.get(d.id) || Object.assign({id: d.id}, d.data()));
     const ids = new Set(fromStore.map(n=>n.id));
     NOTES = fromStore.concat([...local.values()].filter(n => !ids.has(n.id)));
-    if (noteScope === 'own') ls.set(NCACHE, NOTES.filter(n => !pendingIds.has(n.id)));
+    if (noteScope === 'own' && !VIEW) ls.set(NCACHE, NOTES.filter(n => !pendingIds.has(n.id)));   // a shared sheet keeps nothing here (§3)
     notesReady = true; if (!editing) paintNotes();
   }, () => {
     if (!live()) return;

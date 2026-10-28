@@ -1,8 +1,9 @@
 /* ============================================================================
    §13 RENDER — the whole page, built once; panels repaint themselves after that
-   Defines: TABS ([key, label]) and TAB_EMO, CORE_PANELS, panelFn(), PANEL_ORDER, crestHtml(), bindCrest(), render().
+   Defines: TABS ([key, label]) and TAB_EMO, CORE_PANELS, panelFn(), PANEL_ORDER, crestHtml(), bindCrest(), COPY_OF,
+   viewBar(), copyBar(), copyAgain(), copyDelete(), render().
    Relies on: PACK, DATA, D, VIEW, INITIALS, AVATAR, esc, $ (§2–§3), ui (§3), autoCombos (§9), every panel builder (§8b–§11,
-   §17) and, inside render(), the binders and painters of §4 and §10–§19. The tab list is fixed as this file loads,
+   §17), confirmBox (§17) and setMsg (§15) for the copy banner, and, inside render(), the binders and painters of §4 and §10–§19. The tab list is fixed as this file loads,
    so autoCombos() runs here once. render() runs at start-up (end of §21) and again whenever the whole page changes.
    ============================================================================ */
 // ── Tabs ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -37,6 +38,29 @@ function bindCrest(){
     if (img.complete && !img.naturalWidth) drop(); else img.addEventListener('error', drop, {once:true});
   });
 }
+// ── Banners: a shared sheet, a private copy of one (web app) ───────────────────────────────────────────────
+// A sheet someone shares with you (VIEW) says so, with a link to play a private copy of it on this device
+// (?copy=1, web/sheet-boot.js; "Play my copy" once there is one). An <a>, not a button, so the read-only guard
+// (§20) lets it through. The copy itself (COPY_OF, set by sheet-boot.js: {name, handle, copiedAt, original}) says
+// where it came from, with Open original · Recopy… · Delete copy (copyAgain / copyDelete below).
+const COPY_OF = window.SHEET && window.SHEET.copy ? window.SHEET.copyOf : null;
+const viewBar = () => '<div class="viewbar"><span class="vic" aria-hidden="true">👀</span><span><b>'+esc(DATA.name)+'</b> {{sheet.page.sharedWithYouYou}}</span>'
+  + '<a class="btn small" href="?copy=1">'+(window.SHEET.hasCopy ? '{{sheet.page.playMyCopy}}' : '{{sheet.page.playACopy}}')+'</a></div>';
+const copyBar = () => '<div class="copybar"><span class="vic" aria-hidden="true">🎭</span><span>{{sheet.page.copyBanner name='+esc(COPY_OF.name || DATA.name)+' handle='+esc(COPY_OF.handle)
+  + ' when='+new Date(COPY_OF.copiedAt).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})+'}}</span>'
+  + '<span class="copybtns"><a class="btn small" href="'+esc(COPY_OF.original)+'">{{sheet.page.openOriginal}}</a><button class="btn small" data-act="copyagain">{{sheet.page.recopy}}</button>'
+  + '<button class="btn small danger" data-act="copydelete">{{sheet.page.deleteCopy}}</button></span></div>';
+// Recopy…: asks first, then sheet-boot.js takes the original's data as it is now and reloads (a new syncedAt starts
+// the tracker over, §3). It can fail (offline, no longer shared): said under the header.
+async function copyAgain(){
+  if (!await confirmBox('{{sheet.page.recopyTitle name='+esc(DATA.name)+'}}', '{{sheet.page.recopyBody}}', '{{sheet.page.recopyOk}}', false)) return;
+  try { await window.SHEET.recopy(); } catch(e) { setMsg('{{sheet.page.recopyFailed error='+esc((e && e.message) || e)+'}}'); }
+}
+// Delete copy: asks first, then sheet-boot.js removes the copy and every tracker and notes key of it, and opens the original.
+async function copyDelete(){
+  if (!await confirmBox('{{sheet.page.deleteTitle name='+esc(DATA.name)+'}}', '{{sheet.page.deleteBody}}', '{{sheet.page.deleteCopy}}')) return;
+  window.SHEET.drop();
+}
 // Build the whole page into #app: header (name, Rest, ☰, vitals, drawers, tabs), the desktop sidebars, every panel,
 // the ↕ Sections button and the roll dock; then bind and paint the live parts. msg = an optional line under the
 // header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
@@ -53,7 +77,7 @@ function render(msg){
     + '<nav class="tabs" id="tabs" role="tablist" aria-label="{{attr:sheet.page.sheetSections}}">'+TABS.map(([k,l])=>'<button class="tab" role="tab" data-tab="'+k+'" aria-selected="'+(ui.tab===k)+'"><span class="emo" aria-hidden="true">'+TAB_EMO[k]+'</span>'+l+'</button>').join('')+'</nav>'
     + '<button class="tabarrow r" data-act="tabr" aria-label="{{attr:sheet.page.showMoreTabs}}" tabindex="-1">›</button>'
     + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div></div></header>'
-    + '<main><div class="wrap">'+(VIEW ? '<div class="viewbar"><span class="vic" aria-hidden="true">👀</span><span><b>'+esc(DATA.name)+'</b> {{sheet.page.sharedWithYouYou}}</span></div>' : '')+'<div class="grid">'
+    + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div class="grid">'
     + '<aside class="col-stats">'+statsCards()+'</aside><aside class="col-skills">'+skillsCard()+'</aside>'
     + '<div id="panes" class="panes">'
     + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelFn(k)() : '')+'</div>').join('')

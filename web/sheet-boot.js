@@ -7,7 +7,10 @@
 // Paths are absolute ("/engine/…"): the page is served at /<username>/<id> too, where relative paths would miss.
 // Offline: keeps going on the saved login and the last copy of the sheet saved on this device (localStorage).
 // Weak signal: the first requests have a time limit (quick()); past it, the device's copy opens with a pill saying so.
-// Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, timeout, loadScript, sheetDb.
+// ?copy=1 on someone's sheet: your private copy of it, kept on this device only and never synced (playCopy below).
+// Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, timeout, loadScript, sheetDb,
+//   loadPack, putData, startEngine, playCopy and the copy helpers (COPY_MAX, copyKey, readCopy, copies, saveCopy,
+//   dropCopy, askDropOldest, escHtml).
 
 // ── Build tags ─────────────────────────────────────────────────────────────────────────────────────────────
 // ASSET_V: path → content hash (first 10 hex of its sha1) of each file loaded by script (engine, packs, item list),
@@ -41,6 +44,8 @@ window.withV = withV;
   // offline or slow, fall back to the copy this address showed last
   const me = pb.authStore.record && pb.authStore.record.id;
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
+  // ?copy=1: a private copy of someone's sheet (playCopy). Only on /<username>/<id>: /<id> is your own sheet.
+  if (route && route[1] && new URLSearchParams(location.search).get('copy') === '1') return playCopy(pb, me, route, app, fail, offline, quick);
   const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
   // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and
   // its pretty one
@@ -54,7 +59,8 @@ window.withV = withV;
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
-  if (location.pathname !== pretty) history.replaceState(null, '', pretty);   // /<id> → /<username>/<id>: one address per sheet
+  // /<id> → /<username>/<id>: one address per sheet (a stray ?copy=1 on /<id>, your own sheet, goes too)
+  if (location.pathname !== pretty || /[?&]copy=/.test(location.search)) history.replaceState(null, '', pretty);
   const badge = offlineBadge();
   // Opened from this device's copy while the device thinks it's online (a weak signal, a slow or restarting server):
   // say so, and keep asking the server without a time limit; once it answers, the copy is refreshed and the pill goes.
@@ -64,11 +70,7 @@ window.withV = withV;
   }
 
   // the pack decides the data element's id
-  // (a record can still name a pack that has since been removed: it gets the bare one until the server resets it)
-  let packName = /^[a-z0-9-]+$/.test(ch.pack || '') ? ch.pack : 'bare', packRes = await fetch(withV('/packs/' + packName + '.js'));
-  if (!packRes.ok && packName !== 'bare') { packName = 'bare'; packRes = await fetch(withV('/packs/bare.js')); }
-  const packSrc = await packRes.text();
-  const pid = (packSrc.match(/\bid:\s*["']([a-z0-9-]+)["'],\s*theme:/) || [])[1] || 'sheet';
+  const { packName, pid } = await loadPack(ch.pack);
 
   // first open: no compact data yet → hand the engine D&D Beyond's raw JSON, save what it makes of it
   let firstSync = false, payload = ch.data;
@@ -79,10 +81,7 @@ window.withV = withV;
     try { payload = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}')); firstSync = true; }
     catch (e) { return fail((e && e.message) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
   }
-  // the character data goes into the page where the engine looks for it (§02); "<" escaped so it can't end the script
-  const dj = document.createElement('script');
-  dj.type = 'application/json'; dj.id = pid + '-data'; dj.textContent = JSON.stringify(payload).replace(/</g, '\\u003c');
-  document.body.appendChild(dj);
+  putData(pid, payload);
   window.pageTitle(ch.name ? '{{plain:common.sheetLoad.pageTitle name='+window.possessive(ch.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
   // the home page's "Continue with …" button: the last sheet opened on this device
   try { localStorage.setItem('last-sheet', JSON.stringify({ path: location.pathname, id: ch.id, name: ch.name || '{{plain:common.sheetLoad.yourCharacter}}', at: Date.now() })); } catch (_) {}
@@ -90,6 +89,7 @@ window.withV = withV;
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
     pb, character: ch, mine,
+    hasCopy: !mine && !!readCopy(copyKey(ch.handle, ch.ddb_id)),   // "Play my copy" instead of "Play a copy" (§13)
     partyLog: !!(mine && ch.verified && ch.campaign),          // Notes → Party log sub-tab
     // ☰ → Sync → Get D&D Beyond's version (§21 syncWindow): the server fetches it, the engine's compact() shrinks it
     async pull(compact) {
@@ -101,12 +101,7 @@ window.withV = withV;
   };
   window.claude = { use: async name => name === 'db' ? sheetDb(pb, ch, me, mine) : null };
 
-  // a script that doesn't load (bad connection, a deploy mid-way) or an engine that stops before drawing the sheet:
-  // say so with a way out, instead of leaving "Opening your sheet…" up forever
-  const stuck = () => { if (app.querySelector('.boot')) fail('{{common.sheetLoad.couldnTOpenThe}}'); };
-  try { for (const src of ['/engine/themes.js', '/engine/classes.js', '/packs/' + packName + '.js', '/engine/main.js']) await loadScript(withV(src)); }
-  catch (_) { return stuck(); }
-  setTimeout(stuck, 10000);
+  if (!await startEngine(app, fail, packName)) return;
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it)
   /* global DATA */   // the engine's compact character, defined by engine/main.js
   window.SHEET.saved = firstSync && typeof DATA === 'object'
@@ -121,7 +116,123 @@ function busyToast(text) {
   document.body.appendChild(t); setTimeout(() => t.remove(), 6000);
 }
 
+// ── Play a copy (?copy=1) ──────────────────────────────────────────────────────────────────────────────────
+// A private copy of a sheet someone shares with you, to play it as your own (also offline) without touching theirs.
+// It lives on this device only and never syncs: the character data is a snapshot in localStorage
+// copy-<handle>-<D&D Beyond id> = {v:1, of: <original's record id>, handle, ddb_id, name, pack, data, copiedAt}, and
+// the tracker and notes are the engine's own on-device ones, under keys ending "-copy-<of>" (STORE_SFX, engine §2).
+// Why on the device and not a server record: no server change is needed, a record would clash with the server's
+// one-character-per-account rule (UNIQUE owner + ddb_id), and the server's hooks always fetch D&D Beyond.
+// Nothing can reach the server from a copy: window.claude is never set, so the engine has no db (DB stays null) and
+// keeps everything in localStorage, the way the try-out sheets do. The address keeps ?copy=1 (history.replaceState).
+// Skipped on purpose: the offline alias (sheet-at-), the record copies (sheet-cache-) and the home page's last sheet.
+const COPY_MAX = 10;   // copies per device: 30–120 KB each, out of the ~5 MB a phone gives the whole site
+const COPY_RE = /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/;
+// the snapshot key of the copy of handle's sheet of D&D Beyond character ddb
+const copyKey = (handle, ddb) => 'copy-' + handle + '-' + (+ddb);
+// the snapshot at key (null when there's none, or it isn't one)
+function readCopy(key) {
+  try { const c = JSON.parse(localStorage.getItem(key)); return c && c.v === 1 && c.of && c.data && c.data.id ? c : null; } catch (_) { return null; }
+}
+// every copy on this device, oldest first: [{key, copy}]
+function copies() {
+  let keys = []; try { keys = Object.keys(localStorage); } catch (_) {}
+  return keys.filter(k => COPY_RE.test(k)).map(key => ({ key, copy: readCopy(key) })).filter(x => x.copy)
+    .sort((a, b) => (a.copy.copiedAt || 0) - (b.copy.copiedAt || 0));
+}
+// save a snapshot; false when the device is full (or storage is blocked)
+function saveCopy(key, c) { try { localStorage.setItem(key, JSON.stringify(c)); return true; } catch (_) { return false; } }
+// forget a copy: its snapshot and every tracker and notes key of it (they all contain "-copy-<of>")
+function dropCopy(key, of) {
+  try { localStorage.removeItem(key); Object.keys(localStorage).filter(k => k.includes('-copy-' + of)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+}
+// HTML-escape a name for the loading card (the engine's esc isn't loaded yet)
+const escHtml = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The device already holds COPY_MAX copies: offer, on the loading card, to delete the oldest. Resolves true to go
+// ahead; the other choice is a link back to the shared sheet (back), so the promise just never resolves then.
+function askDropOldest(app, oldest, back) {
+  return new Promise(ok => {
+    app.innerHTML = '<div class="boot"><p>{{common.copy.tooMany n=' + COPY_MAX + '}}</p><p><button class="btn primary" data-go>{{common.copy.deleteOldest name=' + escHtml(oldest.name || '?') + '}}</button></p><p><a href="">{{common.copy.backToShared}}</a></p></div>';
+    app.querySelector('.boot a').href = back;
+    app.querySelector('[data-go]').addEventListener('click', () => ok(true), { once: true });
+  });
+}
+
+// Open the copy of the sheet at route ([, handle, D&D Beyond id]): made first when this device has none (from the
+// shared sheet as it is now); otherwise, when online, a check that the original is still shared with you (if not, the
+// copy is deleted: it was only ever a way to play a sheet you may see). A network error or a slow server doesn't
+// stop it, so a copy opens offline (the service worker keeps sheet.html, its scripts, the engine and the pack).
+async function playCopy(pb, me, route, app, fail, offline, quick) {
+  const [, handle, ddb] = route, key = copyKey(handle, ddb), original = '/' + handle + '/' + (+ddb);
+  if (location.pathname + location.search !== original + '?copy=1') history.replaceState(null, '', original + '?copy=1');
+  let copy = readCopy(key);
+  if (copy && navigator.onLine) {
+    // only the id comes back (a whole record is up to 120 KB); h + d name the link, as in findSheet
+    try { await pb.collection('characters').getOne(copy.of, Object.assign({ fields: 'id', query: { h: handle, d: +ddb } }, quick(5000))); }
+    catch (e) { if (e && (e.status === 403 || e.status === 404)) { dropCopy(key, copy.of); return fail('{{common.copy.noLongerShared}}'); } }
+  }
+  if (!copy) {
+    let ch;
+    try { ch = await findSheet(pb, me, route, quick(8000)); }
+    catch (e) { return fail(offline(e) ? '{{common.copy.offlineNoCopy}}' : '{{common.sheetLoad.thatCharacterIsnT}}'); }
+    if (ch.owner === me) { location.replace(original); return; }   // your own sheet: just play it
+    if (!ch.data || !ch.data.id) return fail('{{common.sheetLoad.thisCharacterHasnT}}');
+    const all = copies();
+    if (all.length >= COPY_MAX) { await askDropOldest(app, all[0].copy, original); dropCopy(all[0].key, all[0].copy.of); }
+    copy = { v: 1, of: ch.id, handle: ch.handle, ddb_id: ch.ddb_id, name: ch.name, pack: ch.pack, data: ch.data, copiedAt: Date.now() };
+    if (!saveCopy(key, copy)) return fail('{{common.copy.full}}');
+  }
+  const { packName, pid } = await loadPack(copy.pack);
+  putData(pid, copy.data);
+  window.pageTitle(copy.name ? '{{plain:common.copy.pageTitle name='+window.possessive(copy.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
+  // What the engine reads (§02, §03, §13, §18): your own sheet as far as it can tell (mine), no sync and no party log
+  // (trial), its own storage keys (copy) and the banner's details (copyOf). No window.claude, so no db.
+  window.SHEET = {
+    copy: copy.of, mine: true, trial: true, partyLog: false, character: { id: 'copy-' + copy.of },
+    copyOf: { name: copy.name, handle: copy.handle, copiedAt: copy.copiedAt, original },
+    async pull() { throw new Error('{{plain:common.copy.neverSyncs}}'); },
+    // Recopy… (banner, §13): the original's data as it is now; a new syncedAt starts the tracker over (§3), the same
+    // one keeps it. Errors are thrown to the banner, which says so.
+    async recopy() {
+      let ch;
+      try { ch = await findSheet(pb, me, route, quick(8000)); }
+      catch (e) { throw new Error(e && (e.status === 403 || e.status === 404) ? '{{plain:common.sheetLoad.thatCharacterIsnT}}' : offline(e) ? '{{plain:common.copy.recopyOffline}}' : (e && e.message) || String(e)); }
+      if (!ch.data || !ch.data.id) throw new Error('{{plain:common.sheetLoad.thisCharacterHasnT}}');
+      if (ch.id !== copy.of) dropCopy(key, copy.of);   // the owner removed and added it again: the old keys would be orphans
+      if (!saveCopy(key, { v: 1, of: ch.id, handle: ch.handle, ddb_id: ch.ddb_id, name: ch.name, pack: ch.pack, data: ch.data, copiedAt: Date.now() })) throw new Error('{{plain:common.copy.full}}');
+      location.reload();
+    },
+    // Delete copy (banner, §13): gone from this device, back to the original
+    drop() { dropCopy(key, copy.of); location.href = original; },
+  };
+  await startEngine(app, fail, packName);
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────────────────────────────────────
+// The pack a record (or a copy) names: {packName, pid}, pid being the id of the data element the engine reads.
+// A record can still name a pack that has since been removed: it gets the bare one until the server resets it.
+async function loadPack(name) {
+  let packName = /^[a-z0-9-]+$/.test(name || '') ? name : 'bare', packRes = await fetch(withV('/packs/' + packName + '.js'));
+  if (!packRes.ok && packName !== 'bare') { packName = 'bare'; packRes = await fetch(withV('/packs/bare.js')); }
+  const packSrc = await packRes.text();
+  return { packName, pid: (packSrc.match(/\bid:\s*["']([a-z0-9-]+)["'],\s*theme:/) || [])[1] || 'sheet' };
+}
+// The character data goes into the page where the engine looks for it (§02); "<" escaped so it can't end the script.
+function putData(pid, payload) {
+  const dj = document.createElement('script');
+  dj.type = 'application/json'; dj.id = pid + '-data'; dj.textContent = JSON.stringify(payload).replace(/</g, '\\u003c');
+  document.body.appendChild(dj);
+}
+// Load the engine: themes → classes → pack → main; resolves false when a script didn't load. A script that doesn't
+// load (bad connection, a deploy mid-way) or an engine that stops before drawing the sheet: say so with a way out,
+// instead of leaving "Opening your sheet…" up forever.
+async function startEngine(app, fail, packName) {
+  const stuck = () => { if (app.querySelector('.boot')) fail('{{common.sheetLoad.couldnTOpenThe}}'); };
+  try { for (const src of ['/engine/themes.js', '/engine/classes.js', '/packs/' + packName + '.js', '/engine/main.js']) await loadScript(withV(src)); }
+  catch (_) { stuck(); return false; }
+  setTimeout(stuck, 10000);
+  return true;
+}
 // The character record for this address. /<D&D Beyond id> is "my copy": when there isn't one yet, it's added
 // (the server checks the character is public, like ➕ Add on the home page). No route match throws {status: 404}.
 // Why the query {h, d}: public sheets are link-only. The server lists someone else's public character only when the

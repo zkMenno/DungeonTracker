@@ -6,13 +6,14 @@
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
-// Uses: DATA, D, RES, ADDED, keepAdded, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
+// Uses: DATA, D, RES, ADDED, STORE_SFX, keepAdded, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
 const VIEW = !!(window.SHEET && window.SHEET.mine === false);
-// localStorage key for S; a shared sheet gets its own key, apart from your own copy of the same character
-const SKEY = PACK.id+'-play-' + DATA.id + (VIEW ? '-view-'+window.SHEET.character.id : '');
+// localStorage key for S; a shared sheet and a private copy of one get their own keys (STORE_SFX, §2), apart from
+// your own sheet of the same character
+const SKEY = PACK.id+'-play-' + DATA.id + STORE_SFX;
 // Consumables are counted one way: S.spent[item name] = how many were used at the table since the sync (negative when
 // some were added), so what's left = the inventory quantity − spent. Arrows and healing potions work like any other item.
 const ARROW_N = (DATA.inventory.find(i => /^Arrows?$/.test(i.name)) || {name:'Arrows'}).name;   // plain arrows, as D&D Beyond names them

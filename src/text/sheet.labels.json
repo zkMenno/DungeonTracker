@@ -366,7 +366,28 @@
     "previousAndNextSection": "Screen-reader label: Previous and next section",
     "jumpToASection": "Screen-reader label: Jump to a section",
     "sections": "Button: ↕ Sections",
-    "subtitle": "Under the character name: species, classes, level, proficiency bonus"
+    "subtitle": "Under the character name: species, classes, level, proficiency bonus",
+    "playACopy": [
+      "Link: 🎭 Play a copy",
+      "In the banner of a sheet shared with you: opens a private copy on this device that you can play."
+    ],
+    "playMyCopy": [
+      "Link: 🎭 Play my copy",
+      "The same link once this device has a copy of the sheet."
+    ],
+    "copyBanner": [
+      "Text: Your private copy of {name} (from @{handle}, copied {when})…",
+      "The banner on top of a copy. {handle} is the owner’s username, {when} the day it was copied."
+    ],
+    "openOriginal": "Link: Open original",
+    "recopy": "Button: Recopy…",
+    "deleteCopy": "Button: Delete copy",
+    "recopyTitle": "Title: Recopy {name}?",
+    "recopyBody": "Text: Your copy takes the original’s character data as it is now…",
+    "recopyOk": "Button: Recopy",
+    "recopyFailed": "Text: Couldn’t recopy: {error}",
+    "deleteTitle": "Title: Delete your copy of {name}?",
+    "deleteBody": "Text: Its tracker and notes on this device go too…"
   },
   "jump": {
     "_": [
