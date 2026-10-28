@@ -25,25 +25,24 @@ function moveCode(){
 // Refuses empty, oversized, untagged, cut-short or incomplete codes, and codes for another character.
 function readMoveCode(text){
   const t = String(text || '').trim();
-  if (!t) return { ok: false, why: 'Paste the code first.' };
-  if (t.length > MOVE_MAX) return { ok: false, why: 'That code is too long.' };
-  if (t.indexOf(MOVE_TAG) !== 0) return { ok: false, why: 'That isn’t a moving code. Copy it again from the claude.ai sheet (☰ → Sync → 📦 Move).' };
-  let d; try { d = JSON.parse(t.slice(MOVE_TAG.length)); } catch (_) { return { ok: false, why: 'The code is cut short. Copy all of it and try again.' }; }
-  if (!d || typeof d !== 'object' || !d.state || typeof d.state !== 'object' || !Array.isArray(d.notes)) return { ok: false, why: 'The code is incomplete. Copy it again.' };
-  if (+d.ddb !== +DATA.id) return { ok: false, why: 'This code is for ' + esc(d.name || 'another character') + ', not ' + esc(DATA.name) + '.' };
+  if (!t) return { ok: false, why: '{{menu.move.pasteTheCodeFirst}}' };
+  if (t.length > MOVE_MAX) return { ok: false, why: '{{menu.move.thatCodeIsToo}}' };
+  if (t.indexOf(MOVE_TAG) !== 0) return { ok: false, why: '{{menu.move.thatIsnTA}}' };
+  let d; try { d = JSON.parse(t.slice(MOVE_TAG.length)); } catch (_) { return { ok: false, why: '{{menu.move.theCodeIsCut}}' }; }
+  if (!d || typeof d !== 'object' || !d.state || typeof d.state !== 'object' || !Array.isArray(d.notes)) return { ok: false, why: '{{menu.move.theCodeIsIncomplete}}' };
+  if (+d.ddb !== +DATA.id) return { ok: false, why: '{{menu.move.thisCodeIsFor code=' + esc(d.name || '{{plain:menu.move.anotherCharacter}}') + ' sheet=' + esc(DATA.name) + '}}' };
   return { ok: true, data: d };
 }
 
 // claude.ai: 📦 Move. Show the code in a dialog; its button copies it (or press and hold the code to copy by hand).
 async function moveOut(){
   const code = moveCode(), n = noteScope === 'own' ? NOTES.length : 0;
-  const ok = await confirmBox('📦 Move to the web app',
-    '<p>This code holds the tracker (HP, uses, slots, coins, added items) and ' + n + ' note' + (n === 1 ? '' : 's') + '. In the web app, open ' + esc(DATA.name)
-      + ', then ☰ → Sync → <b>📥 Bring over from claude.ai</b> and paste it. This sheet stays as it is.</p>'
-      + '<textarea class="movecode" readonly rows="4" aria-label="Moving code">' + esc(code) + '</textarea>', '📋 Copy code', false);
+  const ok = await confirmBox('{{menu.move.moveToTheWeb}}',
+    '<p>' + (n === 1 ? '{{menu.move.holdsOne n=' + n + ' name=' + esc(DATA.name) + '}}' : '{{menu.move.holdsMany n=' + n + ' name=' + esc(DATA.name) + '}}') + '</p>'
+      + '<textarea class="movecode" readonly rows="4" aria-label="{{attr:menu.move.movingCode}}">' + esc(code) + '</textarea>', '{{menu.move.copyCode}}', false);
   if (!ok) return;
   const copied = await copyText(code);
-  setMsg(copied ? '📋 Code copied. Paste it in the web app.' : 'Couldn’t copy by itself. Open 📦 Move again, press and hold the code, and copy it.');
+  setMsg(copied ? '{{menu.move.codeCopiedPasteIt}}' : '{{menu.move.couldnTCopyBy}}');
 }
 // Copy text to the clipboard, with the old execCommand fallback (some embedded views block the clipboard API).
 // Resolves true when it worked.
@@ -58,22 +57,22 @@ async function copyText(t){
 // here, matched on time + text). The tracker takes this copy's sync stamp, so it isn't reset as out of date.
 // Needs the stored tracker (DB) and your own sheet, not a shared view.
 async function moveIn(){
-  if (VIEW || !DB) return setMsg('Open your own copy of this sheet in the web app to bring a tracker over.');
+  if (VIEW || !DB) return setMsg('{{menu.move.openYourOwnCopy}}');
   let pasted = '';
-  const go = await confirmBox('📥 Bring over from claude.ai',
-    '<p>On the claude.ai sheet: ☰ → Sync → <b>📦 Move to the web app</b> → Copy code. Paste it here.</p>'
-      + '<textarea class="movecode" id="movepaste" rows="4" placeholder="SHEETMOVE1 {…}" aria-label="Paste the moving code"></textarea>',
-    'Next', false, w => { pasted = w.querySelector('#movepaste').value; });
+  const go = await confirmBox('{{menu.move.bringOverFromClaude}}',
+    '<p>{{menu.move.onTheClaudeAi}}</p>'
+      + '<textarea class="movecode" id="movepaste" rows="4" placeholder="SHEETMOVE1 {…}" aria-label="{{attr:menu.move.pasteTheMovingCode}}"></textarea>',
+    '{{menu.move.next}}', false, w => { pasted = w.querySelector('#movepaste').value; });
   if (!go) return;
   const r = readMoveCode(pasted);
   if (!r.ok) return setMsg(r.why);
   const d = r.data, have = new Set(NOTES.map(n => n.at + '|' + n.text)), add = d.notes.map(noteOnly).filter(n => typeof n.text === 'string' && !have.has(n.at + '|' + n.text));
   const drift = d.syncedAt !== DATA.syncedAt;
-  if (!await confirmBox('Replace this tracker?', '<p>The tracker here becomes the one from claude.ai, and ' + add.length + ' note' + (add.length === 1 ? '' : 's') + ' go into My notes.</p>'
-      + (drift ? '<p class="small">The two copies were synced from D&amp;D Beyond at different times: check HP and uses afterwards.</p>' : ''), 'Bring it over', true)) return;
+  if (!await confirmBox('{{menu.move.replaceThisTracker}}', '<p>' + (add.length === 1 ? '{{menu.move.replaceOne n=' + add.length + '}}' : '{{menu.move.replaceMany n=' + add.length + '}}') + '</p>'
+      + (drift ? '<p class="small">{{menu.move.theTwoCopiesWere}}</p>' : ''), '{{menu.move.bringItOver}}', true)) return;
   const st = JSON.parse(JSON.stringify(d.state)); st.stamp = DATA.syncedAt;   // this copy's sync is the reset point now
   S = normalizeState(st); save();
   for (const n of add) { try { await DB.collection('notes').doc().set(n); } catch (_) {} }
   if (JSON.stringify(S.added) !== JSON.stringify(ADDED)) addedChanged(); else render();
-  setMsg('📥 Brought over: tracker' + (add.length ? ' and ' + add.length + ' note' + (add.length === 1 ? '' : 's') : '') + '.');
+  setMsg((add.length === 1 ? '{{menu.move.broughtOne n=' + add.length + '}}' : add.length ? '{{menu.move.broughtMany n=' + add.length + '}}' : '{{menu.move.broughtNone}}'));
 }

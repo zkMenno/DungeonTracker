@@ -1,0 +1,81 @@
+{
+  "_about": "The Privacy & terms page (/legal.html). This is a legal text: change what it says only when the app really works differently. The operator, contact, email provider and date are under “Privacy & terms page details”. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "title": "Privacy & terms",
+  "short": {
+    "text": "<b>In short.</b> This is a free, unofficial hobby app for tracking D&D characters at the table. It stores only what it needs to work: your email, a username, your trackers and your notes. Everything is kept on a server in Germany (Hetzner), inside the EU, under European data protection law (GDPR). No ads, no tracking, no analytics, nothing sold or shared. You can download or delete your data yourself at any time on the <a href=\"/\">home page</a>.",
+    "updated": "Last updated"
+  },
+  "who": {
+    "title": "Who runs this app",
+    "text": ", runs this app as a personal, non-commercial project and is the data controller under the GDPR.",
+    "contact": "Contact:"
+  },
+  "stored": {
+    "title": "What is stored, and why",
+    "colWhat": "What",
+    "colWhy": "Why",
+    "colHowLong": "How long",
+    "accountWhat": "Your email address, username, and a password if you set one (stored as a one-way hash, never readable)",
+    "accountWhy": "To sign you in and keep your sheets yours",
+    "accountHowLong": "Until you delete your account",
+    "charsWhat": "Characters you add: the D&D Beyond character number and a copy of that character's <i>public</i> D&D Beyond sheet",
+    "charsWhy": "To show the sheet",
+    "charsHowLong": "Until you remove it or delete your account",
+    "trackersWhat": "Your trackers (HP, uses, slots, coins, items added in the app) and your notes",
+    "trackersWhy": "That's what the app is for",
+    "trackersHowLong": "Until you delete them or your account",
+    "partyWhat": "Party log notes, with your character's name",
+    "partyWhy": "Shared with verified players in the same D&D Beyond campaign, as you chose",
+    "partyHowLong": "Until you delete them or your account",
+    "feedbackWhat": "Feedback and bug reports you send: your message, the page it came from, your browser and screen size (only if you tick the box), and an email address if you give one for a reply",
+    "feedbackWhy": "To fix bugs and improve the app",
+    "feedbackHowLong": "Until it's dealt with, at most 12 months; deleted with your account",
+    "logsWhat": "Server logs of refused or failed requests, including IP addresses",
+    "logsWhy": "Security: spotting abuse, limiting sign-in attempts",
+    "logsHowLong": "5 days",
+    "backupsWhat": "Nightly, encrypted backups of all of the above",
+    "backupsWhy": "So a server fault doesn't lose your data",
+    "backupsHowLong": "Up to 15 days, then deleted",
+    "basisTitle": "Legal basis",
+    "basisText": "Providing the app you signed up for (GDPR Art. 6(1)(b)), and a legitimate interest in keeping it secure for the request logs (Art. 6(1)(f)).",
+    "neverTitle": "What we never do",
+    "neverText": "No advertising, no tracking or analytics tools, no profiling, no selling or sharing of data. Your trackers and notes are private unless <i>you</i> share a sheet with your party or with everyone signed in; shared sheets are read-only for others."
+  },
+  "where": {
+    "title": "Where your data lives, and who else touches it",
+    "hosting": "<b>Hosting:</b> Hetzner Online GmbH (Gunzenhausen, Germany), in its data centre in Falkenstein, Germany. All app data and backups stay there, inside the EU. Hetzner's data centres are ISO/IEC 27001 certified and Hetzner acts as a data processor bound by the GDPR.",
+    "emailBefore": "<b>Email:</b> sign-in codes are sent through",
+    "emailAfter": ", which only receives your email address and the message, to deliver it.",
+    "ddb": "<b>D&D Beyond:</b> the server reads <i>public</i> character sheets from D&D Beyond by their character number. Nothing about you is sent to D&D Beyond, and this app never changes anything there.",
+    "portraits": "<b>Character portraits:</b> a character's portrait picture, when it has one on D&D Beyond, is loaded by your browser straight from D&D Beyond (www.dndbeyond.com), as on their own site. D&D Beyond then sees your IP address, as with any picture on the web; this app sends them nothing else (no link to the page you're on).",
+    "nothingElse": "<b>Nothing else.</b> Fonts, scripts and all other images are served from this server itself, so your browser doesn't contact Google or any other third party while you use the app.",
+    "outsideEu": "App data is not transferred outside the European Union. Only the portrait pictures come from D&D Beyond, which may serve them from outside the EU."
+  },
+  "cookies": {
+    "title": "Cookies and storage on your device",
+    "text": "The app uses no cookies. It keeps a few things in your browser's own storage so it works quickly and offline: your sign-in, your last-opened sheets and unsent notes, and view settings like your dice set. These are strictly necessary for the app to work, so no consent banner is needed; nothing is used for tracking. Signing out clears your sheets and notes from that device."
+  },
+  "rights": {
+    "title": "Your rights",
+    "text": "Under the GDPR you can see, correct, download, and delete your data, object to how it's used, and limit it.",
+    "download": "<b>Download your data</b> and <b>delete your account</b> yourself on the <a href=\"/\">home page</a> (Your data). Deleting removes your account, characters, trackers and notes straight away; they leave the backups within 15 days.",
+    "emailBefore": "For anything else, email",
+    "emailAfter": ". You'll get an answer within a month.",
+    "complain": "You can also complain to a data protection authority, in France the CNIL (<a href=\"https://www.cnil.fr\" rel=\"noopener\">cnil.fr</a>), or the one where you live.",
+    "age": "To use the app you need to be old enough to agree to this under your country's law (15 in France, 16 in many EU countries), or have permission from a parent."
+  },
+  "terms": {
+    "title": "Terms of use",
+    "asIs": "The app is free and offered as is, by a hobbyist: no guarantee it's always available, error-free, or that data is never lost. Keep your real character on D&D Beyond; this app is a table companion.",
+    "allowed": "Only add characters you're allowed to look at (public D&D Beyond sheets), and verify only your own.",
+    "decent": "Be decent in party logs. Don't use the app to harass anyone, to break the law, or to attack or overload the service. Accounts that do can be removed.",
+    "yours": "You keep everything you write. You let the app store and show it to the people you share it with, nothing more.",
+    "changes": "These terms may change as the app grows; the date at the top shows the latest version."
+  },
+  "credits": {
+    "title": "Credits and licences",
+    "fan": "Unofficial fan content. Not approved or endorsed by Wizards of the Coast or D&D Beyond. Dungeons & Dragons and D&D Beyond are trademarks of their owners.",
+    "srd": "This work includes material from the System Reference Document 5.2 (\"SRD 5.2\") by Wizards of the Coast LLC, available at <a href=\"https://www.dndbeyond.com/srd\" rel=\"noopener\">dndbeyond.com/srd</a>. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License (<a href=\"https://creativecommons.org/licenses/by/4.0/legalcode\" rel=\"noopener\">CC BY 4.0</a>).",
+    "built": "Built with <a href=\"https://pocketbase.io\" rel=\"noopener\">PocketBase</a> (MIT licence) and <a href=\"https://threejs.org\" rel=\"noopener\">three.js</a> (MIT licence). Fonts: Pirata One, Alegreya SC, Alegreya Sans and IBM Plex Mono, under the SIL Open Font License."
+  }
+}

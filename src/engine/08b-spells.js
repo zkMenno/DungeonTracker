@@ -42,8 +42,8 @@ function spellMeta(sp){
 // a spell's roll line for the spell list: to hit (× beams), save DC, and damage or healing at its base level (HTML)
 function spellRollLine(sp){
   const st = spellStats(sp), out = [];
-  if (sp.attack) out.push('To hit d20 '+sgn(st.atk)+(spellCount(sp, sp.level) > 1 ? ' × '+spellCount(sp, sp.level) : ''));
-  if (sp.save) out.push('DC '+st.dc+' '+ABIL[sp.save-1].toUpperCase()+' save');
+  if (sp.attack) out.push('{{spells.tab.toHitD20}} '+sgn(st.atk)+(spellCount(sp, sp.level) > 1 ? ' × '+spellCount(sp, sp.level) : ''));
+  if (sp.save) out.push('{{spells.tab.dcSave dc='+st.dc+' ability='+ABIL[sp.save-1].toUpperCase()+'}}');
   const groups = spellGroups(sp, sp.level);
   if (groups.length) out.push(groups.map(g => diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+' '+(g.heal ? '💚' : g.type.split(' / ').map(t => dmgIcon(t)).join(''))+' '+(g.type||'')).join(' + ')+(groups[0].heal ? ' healing' : ''));
   return out.join(' · ');
@@ -72,23 +72,23 @@ function concBox(sp){
   const list = sp.filter(x => x.conc), lock = RES.find(r => r.toggle && r.toggle.noSpells && S.active[r.key]);
   if (!list.length && !S.conc) return '';
   const cur = S.conc ? spellBy(S.conc) : null, con = D.saves.find(x => x.a === 'con');
-  const dur = x => x && x.duration && !/^Instant/.test(x.duration) ? 'up to '+x.duration.toLowerCase().replace(/^(\d+) (minute|hour|day|round)s?$/, (_, n, u) => n+' '+u+(+n > 1 ? 's' : '')) : '';
+  const dur = x => x && x.duration && !/^Instant/.test(x.duration) ? '{{spells.concentration.upTo}} '+x.duration.toLowerCase().replace(/^(\d+) (minute|hour|day|round)s?$/, (_, n, u) => n+' '+u+(+n > 1 ? 's' : '')) : '';
   const opt = x => '<button class="concopt'+(S.conc === x.name ? ' on' : '')+'" data-act="concset" data-k="'+esc(x.name)+'" aria-pressed="'+(S.conc === x.name)+'"'+(lock ? ' disabled' : '')+'>'
-    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? ORD(x.level)+' level' : 'Cantrip', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? x.from : ''].filter(Boolean).join(' · ')+'</span></span>'
+    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? '{{spells.concentration.level level='+ORD(x.level)+'}}' : '{{spells.concentration.cantrip}}', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? x.from : ''].filter(Boolean).join(' · ')+'</span></span>'
     + (S.conc === x.name ? '<span class="cchk" aria-hidden="true">✓</span>' : '')+'</button>';
   const picker = '<div class="concopts">'+list.map(opt).join('')+'</div>';
   // the list folds away; this button opens and closes it (▾ / ▴)
-  const toggle = label => list.length ? '<button class="btn small concopen'+(concOpen ? ' open' : '')+'" data-act="concopen" aria-expanded="'+concOpen+'">'+(concOpen ? 'Close' : label)+' <span class="cchev" aria-hidden="true">▾</span></button>' : '';
+  const toggle = label => list.length ? '<button class="btn small concopen'+(concOpen ? ' open' : '')+'" data-act="concopen" aria-expanded="'+concOpen+'">'+(concOpen ? '{{spells.concentration.close}}' : label)+' <span class="cchev" aria-hidden="true">▾</span></button>' : '';
   if (S.conc) return '<div class="concbox on">'
-    + '<div class="concnow"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><span class="eyebrow">Concentrating on</span><b class="cname">'+esc(S.conc)+'</b>'
-    + '<span class="small muted">'+[dur(cur), 'a CON save when you take damage: DC 10 or half the damage'].filter(Boolean).join(' · ')+'</span></div></div>'
-    + '<div class="concact">'+toggle('🔁 Change')+'<span class="concr">'
-    + '<button class="btn small primary" data-save="con">🎲 CON save '+sgn(con.bonus)+'</button><button class="btn small" data-act="concend">End</button></span></div>'
+    + '<div class="concnow"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><span class="eyebrow">{{spells.concentration.concentratingOn}}</span><b class="cname">'+esc(S.conc)+'</b>'
+    + '<span class="small muted">'+[dur(cur), '{{spells.concentration.aConSaveWhen}}'].filter(Boolean).join(' · ')+'</span></div></div>'
+    + '<div class="concact">'+toggle('{{spells.concentration.change}}')+'<span class="concr">'
+    + '<button class="btn small primary" data-save="con">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
     + (concOpen ? picker : '')+'</div>';
   return '<div class="concbox">'
-    + '<div class="concnow off"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><b class="cname">Not concentrating</b>'
-    + '<span class="small muted">'+(lock ? esc(lock.name)+' is on: no concentration until it ends.' : 'Casting a 🧠 spell sets it. Holding one from earlier? Pick it.')+'</span></div>'
-    + (lock ? '' : toggle('🧠 Pick a spell'))+'</div>'
+    + '<div class="concnow off"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><b class="cname">{{spells.concentration.notConcentrating}}</b>'
+    + '<span class="small muted">'+(lock ? '{{spells.concentration.isOnNoConcentration name='+esc(lock.name)+'}}' : '{{spells.concentration.castingASpellSets}}')+'</span></div>'
+    + (lock ? '' : toggle('{{spells.concentration.pickASpell}}'))+'</div>'
     + (concOpen && !lock ? picker : '')+'</div>';
 }
 // ── Spells tab ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -96,45 +96,45 @@ function concBox(sp){
 // the filter card, then the prepared spells by level. Clears saved filter picks that no longer match any spell.
 function spellsPanel(){
   const sp = (DATA.spells||[]).filter(x => x.prepared);
-  if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>Spells</h2><p class="small muted">No spells on the D&amp;D Beyond sheet yet.</p></section>';
-  const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>Spellcasting</h2><button type="button" class="term hovertip" data-term="Concentration">🧠 Concentration</button></div>' + concBox(sp)
-    + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(' · ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>Spell attack <b>d20 '+sgn(c.atk)+'</b></span><span>Save DC <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
+  if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spells}}</h2><p class="small muted">{{spells.tab.noSpellsOnThe}}</p></section>';
+  const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2><button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button></div>' + concBox(sp)
+    + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(' · ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
   const slots = RES.filter(r => r.spell && !r.freeOf);
   // two columns: 1st–4th level on the left, 5th–9th and Pact Magic on the right (each fills in as you level)
-  const slotRow = r => '<div class="resrow"><div><b>'+(r.key==='pact' ? 'Pact Magic' : ORD(r.slotLevel)+'<span class="lvw"> level</span>')+'</b>'+(r.chip ? ' <span class="chip brass">'+esc(r.chip)+'</span>' : '')+(r.key==='pact' ? '<div class="small muted">Back on a short rest.</div>' : '')+'</div><div class="rctl">'+pipsHtml(r.max, S[r.key], r.key)+'</div></div>';
+  const slotRow = r => '<div class="resrow"><div><b>'+(r.key==='pact' ? '{{spells.tab.pactMagic}}' : ORD(r.slotLevel)+'<span class="lvw"> level</span>')+'</b>'+(r.chip ? ' <span class="chip brass">'+esc(r.chip)+'</span>' : '')+(r.key==='pact' ? '<div class="small muted">{{spells.tab.backOnAShort}}</div>' : '')+'</div><div class="rctl">'+pipsHtml(r.max, S[r.key], r.key)+'</div></div>';
   const lo = slots.filter(r => r.key!=='pact' && r.slotLevel <= 4), hi = slots.filter(r => r.key==='pact' || r.slotLevel > 4);
-  const slotCard = slots.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🔮</span>Spell slots</h2><div class="res slotcols'+(lo.length && hi.length ? ' two' : '')+'">'
+  const slotCard = slots.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🔮</span>{{spells.tab.spellSlots}}</h2><div class="res slotcols'+(lo.length && hi.length ? ' two' : '')+'">'
     + (lo.length ? '<div class="slotcol">'+lo.map(slotRow).join('')+'</div>' : '') + (hi.length ? '<div class="slotcol">'+hi.map(slotRow).join('')+'</div>' : '') + '</div></section>' : '';
   const levels = [...new Set(sp.map(x => x.level))].sort((a,b) => a-b);
   // one spell: star, name (a glossary term), tags, meta line, roll line, free-cast pips and 🪄 Cast
   const row = x => { const free = RES.find(r => r.freeOf === x.name);
     // tag icons are glossary terms: tap (or hover on desktop) to see what they mean
     const ic = (term, e) => '<button type="button" class="chip ic term hovertip" data-term="'+term+'" aria-label="'+term+'">'+e+'</button>';
-    const tags = (x.conc ? ic('Concentration', '🧠') : '') + (x.ritual ? ic('Ritual', '📖') : '')
-      + (/bonus action/.test(x.castTime||'') ? ic('Bonus action', '⚡') : /reaction/.test(x.castTime||'') ? ic('Reaction', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
+    const tags = (x.conc ? ic('{{spells.tab.concentration2}}', '🧠') : '') + (x.ritual ? ic('{{spells.tab.ritual}}', '📖') : '')
+      + (/bonus action/.test(x.castTime||'') ? ic('{{spells.tab.bonusAction}}', '⚡') : /reaction/.test(x.castTime||'') ? ic('{{spells.tab.reaction}}', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
-    return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'Remove from':'Add to')+' favourites">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
+    return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
       + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ' · '+esc([x.from].concat(x.alsoFrom||[]).join(' / ')) : '')+'</div>'
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
-      + (free ? '<div class="spfree"><span class="small">Free cast</span>'+pipsHtml(free.max, S[free.key], free.key)+'</div>' : '')
-      + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' Cast</button></div>'; };
+      + (free ? '<div class="spfree"><span class="small">{{spells.tab.freeCast}}</span>'+pipsHtml(free.max, S[free.key], free.key)+'</div>' : '')
+      + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' {{spells.tab.cast}}</button></div>'; };
   // only the filters this sheet's spells can match (no 🎯 Attack chip without attack spells); a saved pick that no longer
   // matches anything (after a sync or a respec) is dropped so it can't hide the whole list
   const has = new Set(sp.flatMap(x => spellFlags(x).split(' ')));
-  const F = [['all','All'],['atk','🎯 Attack'],['save','🛡️ Save'],['dmg','💥 Damage'],['conc','🧠 Concentration'],['rit','📖 Ritual'],['bonus','⚡ Bonus action'],['react','↩️ Reaction'],['free','✨ No slot']]
+  const F = [['all','{{spells.tab.all2}}'],['atk','{{spells.tab.attack}}'],['save','{{spells.tab.save2}}'],['dmg','{{spells.tab.damage}}'],['conc','{{spells.tab.concentration}}'],['rit','{{spells.tab.ritual2}}'],['bonus','{{spells.tab.bonusAction2}}'],['react','{{spells.tab.reaction2}}'],['free','{{spells.tab.noSlot}}']]
     .filter(([k]) => k === 'all' || has.has(k));
   if (Array.isArray(ui.spF) && ui.spF.some(k => !has.has(k))) { ui.spF = ui.spF.filter(k => has.has(k)); saveUi(); }
   if (Array.isArray(ui.spE) && ui.spE.some(k => !has.has('el-'+k))) { ui.spE = ui.spE.filter(k => has.has('el-'+k)); saveUi(); }
   const f = spSel('spF'), e = spSel('spE'), favs = sp.filter(x => spIsFav(x.name));
   // elements that actually occur in this character's spells, in a fixed order
   const present = new Set(sp.flatMap(x => (x.dmg||[]).map(g => g.type).concat(x.heal ? ['heal'] : [])));
-  const els = ['heal', ...Object.keys(DMG_ICON)].filter(k => present.has(k)).map(k => [k, k==='heal' ? 'Healing' : k[0].toUpperCase()+k.slice(1), k==='heal' ? '💚' : DMG_ICON[k]]);
-  const finder = '<section class="card spfind"><h2><span class="emo" aria-hidden="true">🔎</span>Filter spells</h2><input id="spq" class="qrsearch" type="search" placeholder="Search: fire, heal, ice, Fireball…" autocomplete="off" value="'+esc(ui.spQ||'')+'">'
+  const els = ['heal', ...Object.keys(DMG_ICON)].filter(k => present.has(k)).map(k => [k, k==='heal' ? '{{spells.tab.healing2}}' : k[0].toUpperCase()+k.slice(1), k==='heal' ? '💚' : DMG_ICON[k]]);
+  const finder = '<section class="card spfind"><h2><span class="emo" aria-hidden="true">🔎</span>{{spells.tab.filterSpells}}</h2><input id="spq" class="qrsearch" type="search" placeholder="{{attr:spells.tab.searchFireHealIce}}" autocomplete="off" value="'+esc(ui.spQ||'')+'">'
     + '<div class="spfilters">'+F.map(([k,t]) => { const on = k==='all' ? !f.length : f.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="spf" data-f="'+k+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>'
-    + (els.length > 1 ? '<div class="spfilters spels">'+[['all','All elements','']].concat(els).map(([k,t,ic]) => { const on = k==='all' ? !e.length : e.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="spe" data-e="'+k+'" aria-pressed="'+on+'">'+(ic ? ic+' ' : '')+t+'</button>'; }).join('')+'</div>' : '')
-    + '<p class="small muted spnone" hidden>No spells match. Try an element (fire, cold, lightning…), a spell name or another filter.</p></section>';
-  const favCard = favs.length ? '<section class="card spsec"><h2><span class="emo" aria-hidden="true">⭐</span>Favourites'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? 'drag to reorder' : 'hold and drag to reorder')+'</span>' : '')+'</h2><div class="splist spfavlist">'+favs.sort((a,b) => (ui.spFav||[]).indexOf(a.name) - (ui.spFav||[]).indexOf(b.name)).map(row).join('')+'</div></section>' : '';
-  return casting + slotCard + favCard + finder + levels.map(l => '<section class="card spsec"><h2><span class="emo" aria-hidden="true">'+(l ? '📜' : '✨')+'</span>'+(l ? ORD(l)+' level' : 'Cantrips')+'</h2><div class="splist">'
+    + (els.length > 1 ? '<div class="spfilters spels">'+[['all','{{spells.tab.allElements}}','']].concat(els).map(([k,t,ic]) => { const on = k==='all' ? !e.length : e.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="spe" data-e="'+k+'" aria-pressed="'+on+'">'+(ic ? ic+' ' : '')+t+'</button>'; }).join('')+'</div>' : '')
+    + '<p class="small muted spnone" hidden>{{spells.tab.noSpellsMatchTry}}</p></section>';
+  const favCard = favs.length ? '<section class="card spsec"><h2><span class="emo" aria-hidden="true">⭐</span>{{spells.tab.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{spells.tab.dragToReorder}}' : '{{spells.tab.holdAndDragTo}}')+'</span>' : '')+'</h2><div class="splist spfavlist">'+favs.sort((a,b) => (ui.spFav||[]).indexOf(a.name) - (ui.spFav||[]).indexOf(b.name)).map(row).join('')+'</div></section>' : '';
+  return casting + slotCard + favCard + finder + levels.map(l => '<section class="card spsec"><h2><span class="emo" aria-hidden="true">'+(l ? '📜' : '✨')+'</span>'+(l ? '{{spells.tab.level2 l='+ORD(l)+'}}' : '{{spells.tab.cantrips}}')+'</h2><div class="splist">'
     + sp.filter(x => x.level === l).sort((a,b) => a.name.localeCompare(b.name)).map(row).join('')+'</div></section>').join('');
 }
 // repaint the Spells tab in place and re-apply the filters; keeps the search box focused (cursor at the end) if it was
@@ -171,14 +171,14 @@ function spellTip(sp){
   const rest = spellParas(t.slice(gist.length).trim());
   const g = spellGroups(sp, sp.level)[0];
   return '**'+gist+'**' + (rest ? '\n'+rest : '')
-    + (up ? '\n## 📈 Cantrip upgrade\n'+up.replace(/\s*\(([^)]+)\)/g, ' ($1)') + (g && sp.scale === 'characterlevel' ? '\n• At your level ('+D.totalLevel+'): **'+diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+'**' : '') : '')
-    + (hi ? '\n## ⬆️ Higher slot\n'+hi : (sp.level && sp.higher ? '\n## ⬆️ Higher slot\n• Stronger when cast with a higher slot' : ''))
-    + '\n## 📋 Casting'
-    + (sp.castTime ? '\n• Time: '+sp.castTime : '')
-    + (sp.origin==='Touch' ? '\n• Range: touch' : sp.range ? '\n• Range: '+ftM(sp.range)+' m' : sp.origin==='Self' ? '\n• Range: self' : '')
-    + (sp.aoe ? '\n• Area: '+sp.aoe[0]+' '+ftM(sp.aoe[1])+' m' : '')
-    + (sp.duration ? '\n• Duration: '+sp.duration.toLowerCase() : '')
-    + (sp.conc ? '\n• 🧠 Concentration' : '') + (sp.ritual ? '\n• 📖 Ritual: no slot, takes 10 minutes longer' : '');
+    + (up ? '\n{{plain:spells.tip.cantripUpgrade}}\n'+up.replace(/\s*\(([^)]+)\)/g, ' ($1)') + (g && sp.scale === 'characterlevel' ? '\n{{plain:spells.tip.atYourLevel level='+D.totalLevel+' dice='+(diceTxt(g.x)+(g.mod ? sgn(g.mod) : ''))+'}}' : '') : '')
+    + (hi ? '\n{{plain:spells.tip.higherSlot text='+hi+'}}' : (sp.level && sp.higher ? '\n{{plain:spells.tip.higherSlotStrongerWhen}}' : ''))
+    + '\n{{plain:spells.tip.casting}}'
+    + (sp.castTime ? '\n{{plain:spells.tip.time castTime='+sp.castTime+'}}' : '')
+    + (sp.origin==='Touch' ? '\n{{plain:spells.tip.rangeTouch}}' : sp.range ? '\n{{plain:spells.tip.rangeM range='+ftM(sp.range)+'}}' : sp.origin==='Self' ? '\n{{plain:spells.tip.rangeSelf}}' : '')
+    + (sp.aoe ? '\n{{plain:spells.tip.areaM size='+sp.aoe[0]+' shape='+ftM(sp.aoe[1])+'}}' : '')
+    + (sp.duration ? '\n{{plain:spells.tip.duration duration='+sp.duration.toLowerCase()+'}}' : '')
+    + (sp.conc ? '\n{{plain:spells.tip.concentration}}' : '') + (sp.ritual ? '\n{{plain:spells.tip.ritualNoSlotTakes}}' : '');
 }
 // ── Spell filters and search ───────────────────────────────────────────────────────────────────────────────
 // the picks in one filter row (k = 'spF' types, 'spE' elements) as an array; older saves kept a single string
@@ -244,19 +244,19 @@ function castSpell(name){
   const sp = spellBy(name); if (!sp) return;
   cur = null; checkRoll = null; closeTip();
   const lock = RES.find(r => r.toggle && r.toggle.noSpells && S.active[r.key]);
-  if (lock) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="bd">'+lock.toggle.noSpells+'</div><div class="nextrow"><button class="btn" data-act="resoff" data-k="'+lock.key+'">'+lock.toggle.off+'</button><button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
+  if (lock) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">'+lock.toggle.noSpells+'</div><div class="nextrow"><button class="btn" data-act="resoff" data-k="'+lock.key+'">'+lock.toggle.off+'</button><button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
   if (!sp.level) return castAt(name, 0, '');
   const opts = [];
   const free = RES.find(r => r.freeOf === sp.name);
-  if (free && S[free.key] < free.max) opts.push(['free', sp.level, '✨ Free cast', (free.max - S[free.key])+' left · '+(free.short ? 'back on a short rest' : 'back on a long rest')]);
+  if (free && S[free.key] < free.max) opts.push(['free', sp.level, '{{spells.cast.freeCast}}', '{{spells.cast.left n='+(free.max - S[free.key])+' when='+(free.short ? '{{spells.cast.backOnAShort}}' : '{{spells.cast.backOnALong}}')+'}}']);
   RES.filter(r => r.spell && !r.freeOf && r.slotLevel >= sp.level).sort((a,b) => a.slotLevel - b.slotLevel).forEach(r => {
     const left = r.max - S[r.key]; if (left <= 0) return;
-    opts.push([r.key, r.slotLevel, (r.key==='pact' ? '🔮 Pact slot · ' : '🪄 ')+ORD(r.slotLevel)+' level', left+' left'+(r.slotLevel > sp.level && sp.higher ? ' · stronger' : '')]); });
-  if (sp.ritual) opts.push(['ritual', sp.level, '📖 As a ritual', 'No slot · takes 10 minutes longer']);
-  if (!sp.slot && !free) opts.unshift(['', sp.level, '✨ Cast it', 'No slot needed']);
-  if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="bd">No slots of level '+sp.level+' or higher left. A long rest brings them back.</div>');
-  showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
-    + '<div class="stepnote"><b>🪄 Which slot?</b> '+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'</div>'
+    opts.push([r.key, r.slotLevel, (r.key==='pact' ? '{{spells.cast.pactSlot}} ' : '🪄 ')+ORD(r.slotLevel)+' level', '{{spells.cast.left2 left='+left+'}}'+(r.slotLevel > sp.level && sp.higher ? ' {{spells.cast.stronger}}' : '')]); });
+  if (sp.ritual) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);
+  if (!sp.slot && !free) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
+  if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">{{spells.cast.noSlotsOfLevel level='+sp.level+'}}</div>');
+  showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
+    + '<div class="stepnote">{{spells.cast.whichSlot sp='+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'}}</div>'
     + '<div class="atkpick slotpick">'+opts.map(([k,l,t,why]) => '<button class="atkopt slotopt" data-act="castat" data-spell="'+esc(sp.name)+'" data-l="'+l+'" data-k="'+k+'"><b>'+t+'</b><span>'+why+'</span></button>').join('')+'</div>', false, 'next');
 }
 // Cast a spell at level lvl with key = a slot's resource key, 'free', 'ritual' or '' (no slot): spend it, start
@@ -280,11 +280,11 @@ function castAt(name, lvl, key){
   const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
   if (!rider && (sp.heal || (sp.dmg||[]).length)) return spellEffect(sp, lvl, ended);
   // no roll: a short confirmation
-  showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' · '+ORD(lvl)+' level' : '')+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
-    + '<div class="bd"><div class="ln"><span class="lb">Cast</span>'+(key==='ritual' ? 'as a ritual' : r ? (key==='free' ? 'free cast' : ORD(r.slotLevel)+'-level '+(r.key==='pact'?'Pact slot':'slot')) : 'no slot')+'</div>'
-    + (sp.save ? '<div class="ln"><span class="lb">Save</span>DC '+st.dc+' '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
-    + (rider ? '<div class="ln"><span class="lb">Each hit</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+g.type).join(' + ')+'</div>' : '')
-    + (sp.conc ? '<div class="ln"><span class="lb">🧠 Concentration</span>'+(ended ? esc(ended)+' ends' : 'on')+'</div>' : '') + '</div>'
+  showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
+    + '<div class="bd"><div class="ln"><span class="lb">{{spells.cast.cast}}</span>'+(key==='ritual' ? '{{spells.cast.asARitual2}}' : r ? (key==='free' ? '{{spells.cast.freeCast2}}' : '{{spells.cast.level3 slotLevel='+ORD(r.slotLevel)+'}} '+(r.key==='pact'?'{{spells.cast.pactSlot2}}':'slot')) : '{{spells.cast.noSlot}}')+'</div>'
+    + (sp.save ? '<div class="ln"><span class="lb">{{spells.cast.save}}</span>{{spells.cast.dc dc='+st.dc+'}} '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
+    + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+g.type).join(' + ')+'</div>' : '')
+    + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next');
   autoCloseRoll();
 }
@@ -295,13 +295,13 @@ function spellEffect(sp, lvl, ended){
   const total = groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0), heal = !!sp.heal;
   const half = /half as much|half damage|half the damage/i.test(sp.text||'');
   const card = veil => (heal ? '<span hidden data-heal></span>' : '')
-    + '<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' · '+ORD(lvl)+' level' : '')+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
-    + (sp.save ? '<div class="stepnote dmgc"><b>🛡️ DC '+st.dc+' '+ABIL[sp.save-1].toUpperCase()+' save</b> '+(half ? 'Half damage on a success.' : 'Targets roll to resist.')+'</div>' : '')
-    + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':(heal?'+':'')+total)+'<small>'+(heal ? 'HP healed' : esc(groups.map(g => g.type).join(' + '))+' damage')+'</small></span></div>'
+    + '<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
+    + (sp.save ? '<div class="stepnote dmgc"><b>{{spells.cast.dcSave dc='+st.dc+' ability='+ABIL[sp.save-1].toUpperCase()+'}}</b> '+(half ? '{{spells.cast.halfDamageOnA}}' : '{{spells.cast.targetsRollToResist}}')+'</div>' : '')
+    + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':(heal?'+':'')+total)+'<small>'+(heal ? '{{spells.cast.hpHealed}}' : '{{spells.cast.damage types='+esc(groups.map(g => g.type).join(' + '))+'}}')+'</small></span></div>'
     + '<div class="bd">'+groups.map((g,i) => '<div class="ln"><span class="lb">'+(groups.length > 1 ? esc(g.type) : esc(sp.name))+'</span><span class="dc">'+g.x.n+'d'+g.x.d+'</span> '
         + (veil ? g.v.map(() => '<b class="die q">?</b>').join(' + ') : g.v.map(v => dieF(v, 'sp'+i)).join(' + '))+((g.x.flat + g.mod) ? ' <span class="mod">'+sgn(g.x.flat + g.mod)+'</span>' : '')+' = <b>'+(veil?'?':sum(g.v)+g.x.flat+g.mod)+'</b></div>').join('')
-    + (sp.conc ? '<div class="ln"><span class="lb">🧠 Concentration</span>'+(ended ? esc(ended)+' ends' : 'on')+'</div>' : '') + '</div>'
-    + (veil ? '' : '<div class="nextrow">'+(heal ? '<button class="btn" data-act="healself" data-v="'+total+'">❤️ Heal myself</button>' : '<span></span>')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
+    + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'
+    + (veil ? '' : '<div class="nextrow">'+(heal ? '<button class="btn" data-act="healself" data-v="'+total+'">{{spells.cast.healMyself}}</button>' : '<span></span>')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
   const dice = groups.flatMap(g => asDice(g.v, g.x.d)).slice(0, 12);
   showRoll(card(true), false, 'next');
   const fk = heal ? 'heal' : FX['el_'+String(spellEl(sp)).toLowerCase()] ? 'el_'+String(spellEl(sp)).toLowerCase() : 'spell';

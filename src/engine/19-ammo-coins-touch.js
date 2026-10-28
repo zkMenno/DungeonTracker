@@ -17,15 +17,15 @@ function paintAmmo(msg){
   const quivers = DATA.inventory.filter(i => i.name === 'Quiver' && i.equipped).length || 1;
   const cap = quivers * 20, back = Math.floor((S.fired||0) / 2);
   const ddb = DATA.inventory.filter(i => /Arrow/.test(i.name)).map(i => i.qty).join(' + ');
-  box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">🪶</span>Quiver</h2><span class="small muted">'+quivers+' quiver'+(quivers>1?'s':'')+' · room for '+cap+'</span></div>'
-    + '<div class="ammo"><div class="coin c-arrows"><span class="cn">Arrows</span><span class="cv num">'+arrowsLeft()+'</span>'
-    + '<div class="cstep"><button class="iconbtn" data-inv="'+esc(ARROW_N)+'" data-d="-1" aria-label="Spend 1 arrow">−</button><button class="iconbtn" data-inv="'+esc(ARROW_N)+'" data-d="1" aria-label="Add 1 arrow">+</button></div></div>'
-    + '<div class="ammoinfo"><p style="margin:0">Fired since last pickup: <b class="num">'+(S.fired||0)+'</b></p>'
-    + '<button class="btn small" data-act="recover"'+(back ? '' : ' disabled')+'>Recover '+(back ? back+' arrow'+(back>1?'s':'') : 'arrows')+'</button>'
-    + '<p class="small muted" style="margin:0">After a fight, a minute of searching gets back half of what you fired.</p></div></div>'
+  box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">🪶</span>{{sheet.ammo.quiver}}</h2><span class="small muted">'+quivers+' quiver'+(quivers>1?'s':'')+' {{sheet.ammo.roomFor n='+cap+'}}</span></div>'
+    + '<div class="ammo"><div class="coin c-arrows"><span class="cn">{{sheet.ammo.arrows}}</span><span class="cv num">'+arrowsLeft()+'</span>'
+    + '<div class="cstep"><button class="iconbtn" data-inv="'+esc(ARROW_N)+'" data-d="-1" aria-label="{{attr:sheet.ammo.spend1Arrow}}">−</button><button class="iconbtn" data-inv="'+esc(ARROW_N)+'" data-d="1" aria-label="{{attr:sheet.ammo.add1Arrow}}">+</button></div></div>'
+    + '<div class="ammoinfo"><p style="margin:0">{{sheet.ammo.firedSinceLastPickup}} <b class="num">'+(S.fired||0)+'</b></p>'
+    + '<button class="btn small" data-act="recover"'+(back ? '' : ' disabled')+'>'+(back ? (back>1 ? '{{sheet.ammo.recoverMany n='+back+'}}' : '{{sheet.ammo.recoverOne n='+back+'}}') : '{{sheet.ammo.recoverNone}}')+'</button>'
+    + '<p class="small muted" style="margin:0">{{sheet.ammo.afterAFightA}}</p></div></div>'
     + (msg ? '<p class="small" style="margin:8px 0 0">'+esc(msg)+'</p>' : '')
-    + (arrowsLeft() > cap ? '<p class="small muted" style="margin:8px 0 0">That’s more than your quivers hold; the rest rides in your pack.</p>' : '')
-    + '<p class="small muted" style="margin:8px 0 0">D&amp;D Beyond lists '+esc(ddb)+' = '+D.ammo+' at the last sync. Rolling to hit with '+(SIG_W && SIG_W.ranged ? 'the '+esc(SIG_W.name.toLowerCase()) : 'a ranged weapon')+' spends an arrow.</p>';
+    + (arrowsLeft() > cap ? '<p class="small muted" style="margin:8px 0 0">{{sheet.ammo.thatSMoreThan}}</p>' : '')
+    + '<p class="small muted" style="margin:8px 0 0">{{sheet.ammo.ddbLists ddb='+esc(ddb)+' n='+D.ammo+' weapon='+(SIG_W && SIG_W.ranged ? '{{sheet.ammo.theWeapon name='+esc(SIG_W.name.toLowerCase())+'}}' : '{{sheet.ammo.aRangedWeapon}}')+'}}</p>';
 }
 
 // ── Purse ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -55,16 +55,16 @@ function paintCoins(msg){
   const shown = COINS.filter(([k]) => ['gp','sp','cp'].includes(k) || S.coins[k]);
   if (!shown.some(([k]) => k === coinKind)) coinKind = 'gp';
   const kname = COINS.find(c=>c[0]===coinKind)[1];
-  const step = (k, n, d) => '<button class="iconbtn" data-act="coinstep" data-c="'+k+'" data-d="'+d+'" aria-label="'+(d<0?'Spend ':'Gain ')+Math.abs(d)+' '+n.toLowerCase()+'">'+(d<0?'−':'+')+Math.abs(d)+'</button>';
-  box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">💰</span>Purse &amp; plunder</h2><span class="small muted">worth '+fmtGp(coinValue(S.coins))+' in total</span></div>'
-    + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'" role="radio" aria-checked="'+(coinKind===k)+'" tabindex="0" aria-label="'+n+', '+(S.coins[k]||0)+'. Tap to pick for the amount box">'
+  const step = (k, n, d) => '<button class="iconbtn" data-act="coinstep" data-c="'+k+'" data-d="'+d+'" aria-label="'+(d<0?'{{attr:sheet.coins.spend}} ':'{{attr:sheet.coins.gain}} ')+Math.abs(d)+' '+n.toLowerCase()+'">'+(d<0?'−':'+')+Math.abs(d)+'</button>';
+  box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">💰</span>{{sheet.coins.pursePlunder}}</h2><span class="small muted">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins))+'}}</span></div>'
+    + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'" role="radio" aria-checked="'+(coinKind===k)+'" tabindex="0" aria-label="{{attr:sheet.coins.tapToPickFor n='+n+' coin='+(S.coins[k]||0)+'}}">'
       + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div><span class="cv num">'+(S.coins[k]||0)+'</span>'
       + '<div class="cstep">'+step(k,n,-1)+step(k,n,1)+step(k,n,-5)+step(k,n,5)+'</div></div>').join('')+'</div>'
-    + '<div class="coinform"><label for="coin-amt" class="amtlabel">'+coinSvg(coinKind, 18)+'<span>Amount of <b>'+esc(kname)+'</b></span></label>'
+    + '<div class="coinform"><label for="coin-amt" class="amtlabel">'+coinSvg(coinKind, 18)+'<span>{{sheet.coins.amountOf}} <b>'+esc(kname)+'</b></span></label>'
     + '<div class="amtrow"><input id="coin-amt" type="number" inputmode="numeric" enterkeyhint="done" min="1" placeholder="0">'
-    + '<button class="btn" data-act="coinspend">💸 Spend</button><button class="btn" data-act="coingain">🪙 Gain</button></div></div>'
-    + (coinNeed ? '<div class="coinwarn">You only have '+(S.coins[coinNeed.k]||0)+' '+coinNeed.k+'. <button class="btn small" data-act="coinchange">Pay '+coinNeed.n+' '+coinNeed.k+' using change</button></div>' : '')
-    + '<p class="small muted" id="coinmsg" style="margin:8px 0 0">'+(msg ? esc(msg) : 'Tap a coin to pick it for the amount box. Tap its name for what it’s worth.')+'</p>'
+    + '<button class="btn" data-act="coinspend">{{sheet.coins.spend2}}</button><button class="btn" data-act="coingain">{{sheet.coins.gain2}}</button></div></div>'
+    + (coinNeed ? '<div class="coinwarn">{{sheet.coins.youOnlyHave n='+(S.coins[coinNeed.k]||0)+' coin='+coinNeed.k+'}} <button class="btn small" data-act="coinchange">{{sheet.coins.payUsingChange n='+coinNeed.n+' coin='+coinNeed.k+'}}</button></div>' : '')
+    + '<p class="small muted" id="coinmsg" style="margin:8px 0 0">'+(msg ? esc(msg) : '{{sheet.coins.tapACoinTo}}')+'</p>'
     + (S.coinLog && S.coinLog.length ? '<ul class="coinlog">'+S.coinLog.slice(-5).reverse().map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '');
 }
 // Pick the coin the amount box spends or adds. Repaints the purse, keeping what was typed in the amount box.
@@ -74,32 +74,32 @@ function pickCoin(k){ if (coinKind === k) return; coinKind = k; coinNeed = null;
 function spendCoins(k, n){
   if ((S.coins[k]||0) < n) {
     const need = n * COINS.find(c=>c[0]===k)[2];
-    if (coinValue(S.coins) < need) { coinNeed = null; return paintCoins('Not enough money: that costs '+fmtGp(need)+' and you have '+fmtGp(coinValue(S.coins))+'.'); }
+    if (coinValue(S.coins) < need) { coinNeed = null; return paintCoins('{{plain:sheet.coins.notEnoughMoneyThat need='+fmtGp(need)+' have='+fmtGp(coinValue(S.coins))+'}}'); }
     coinNeed = {k, n}; return paintCoins();
   }
-  S.coins[k] -= n; coinLog('−'+n+' '+k); coinNeed = null; save(); paintRes(); return paintCoins('Spent '+n+' '+k+'.');
+  S.coins[k] -= n; coinLog('−'+n+' '+k); coinNeed = null; save(); paintRes(); return paintCoins('{{plain:sheet.coins.spent n='+n+' coin='+k+'}}');
 }
 // Add n coins of kind k, log it and save.
-function gainCoins(k, n){ S.coins[k] = (S.coins[k]||0) + n; coinLog('+'+n+' '+k); coinNeed = null; save(); paintRes(); return paintCoins('Added '+n+' '+k+'.'); }
+function gainCoins(k, n){ S.coins[k] = (S.coins[k]||0) + n; coinLog('+'+n+' '+k); coinNeed = null; save(); paintRes(); return paintCoins('{{plain:sheet.coins.added n='+n+' coin='+k+'}}'); }
 
 // The ±1 buttons on a coin tile (d > 0 gains, else spends). Spending a coin you're out of breaks the smallest
 // bigger coin you have into change, one step at a time, and notes it in the log. Electrum is never made as change.
 function quickCoin(k, d){
   if (!S.coins) S = normalizeState(S);
   const name = COINS.find(c=>c[0]===k)[1].toLowerCase();
-  if (d > 0) { S.coins[k] = (S.coins[k]||0) + 1; coinLog('+1 '+k); save(); paintRes(); return paintCoins('Gained 1 '+name+'.'); }
+  if (d > 0) { S.coins[k] = (S.coins[k]||0) + 1; coinLog('+1 '+k); save(); paintRes(); return paintCoins('{{plain:sheet.coins.gained1 coin='+name+'}}'); }
   let note = '';
-  if (!(S.coins[k] > 0) && k === 'ep') return paintCoins('No electrum left.');
+  if (!(S.coins[k] > 0) && k === 'ep') return paintCoins('{{plain:sheet.coins.noElectrumLeft}}');
   if (!(S.coins[k] > 0)) {
     // break the smallest bigger coin step by step: pp→10 gp, gp→10 sp, ep→5 sp, sp→10 cp
     const v = COINS.find(c=>c[0]===k)[2], down = {pp:['gp',10], gp:['sp',10], ep:['sp',5], sp:['cp',10]};
     const bigger = COINS.filter(c => c[2] > v && S.coins[c[0]] > 0).sort((x,y)=>x[2]-y[2])[0];
-    if (!bigger) return paintCoins('No coins left to pay with.');
+    if (!bigger) return paintCoins('{{plain:sheet.coins.noCoinsLeftTo}}');
     let cur = bigger[0];
     while (cur !== k) { const [to, n] = down[cur]; S.coins[cur] -= 1; S.coins[to] = (S.coins[to]||0) + n; cur = to; if (COINS.find(c=>c[0]===cur)[2] < v) break; }
-    note = ' (broke 1 '+bigger[0]+' into change)';
+    note = ' {{plain:sheet.coins.broke1IntoChange coin='+bigger[0]+'}}';
   }
-  S.coins[k] -= 1; coinLog('−1 '+k+note); coinNeed = null; save(); paintRes(); paintCoins('Spent 1 '+name+note+'.');
+  S.coins[k] -= 1; coinLog('−1 '+k+note); coinNeed = null; save(); paintRes(); paintCoins('{{plain:sheet.coins.spent1}} '+name+note+'.');
 }
 // Read the amount box: a whole number ≥ 1 (and the keyboard closes), or 0 with the box focused so you can type one.
 function coinAmt(){ const i = $('#coin-amt'); const n = parseInt(i && i.value, 10); if (!n || n < 1) { if (i) i.focus(); return 0; } blurField(); return n; }

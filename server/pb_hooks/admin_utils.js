@@ -22,5 +22,5 @@ module.exports.requireUnlocked = function requireUnlocked(e) {
   if (!module.exports.isAdmin(e.auth)) throw new NotFoundError("Not found.");
   const sent = String(e.request.header.get("X-Admin-Token") || ""), raw = String($app.store().get("admtok:" + e.auth.id) || "");
   let t = null; try { t = JSON.parse(raw); } catch (_) {}
-  if (!t || !sent || t.exp < Date.now() || !$security.equal(sent, t.token)) throw new ForbiddenError("Locked. Ask for a new code.");
+  if (!t || !sent || t.exp < Date.now() || !$security.equal(sent, t.token)) throw new ForbiddenError("{{plain:server.admin.lockedAskForA}}");
 };

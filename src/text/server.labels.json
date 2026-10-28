@@ -1,0 +1,65 @@
+{
+  "_about": "About this file",
+  "account": {
+    "_": [
+      "Account messages",
+      "Answers the server gives on the account page (email, password, codes)."
+    ],
+    "aCodeIsOn": "Text: A code is on its way. Wait a minute before asking for…",
+    "thatDoesnTLook": "Text: That doesn’t look like an email address.",
+    "thatSAlreadyYour": "Text: That’s already your email.",
+    "askForACode": "Text: Ask for a code first.",
+    "thatCodeHasExpired": "Text: That code has expired. Ask for a new one.",
+    "passwordsAre8To": "Text: Passwords are 8 to 72 characters.",
+    "tooManyWrongCodes": "Text: Too many wrong codes. Ask for a new one.",
+    "oneOfTheCodes": "Text: One of the codes isn’t right.",
+    "thatCodeIsnT": "Text: That code isn’t right.",
+    "thatEmailCanT": "Text: That email can’t be used. Try another address.",
+    "youDonTHave": "Text: You don’t have a password to remove."
+  },
+  "admin": {
+    "_": [
+      "Site admin messages",
+      "Answers the server gives on the Site admin tab."
+    ],
+    "aCodeIsOn": "Text: A code is on its way. Wait a minute before asking for…",
+    "thatCodeHasRun": "Text: That code has run out. Ask for a new one.",
+    "thatCodeIsnT": "Text: That code isn’t right.",
+    "lockedAskForA": "Text: Locked. Ask for a new code."
+  },
+  "ddb": {
+    "_": [
+      "Characters and D&D Beyond",
+      "Answers the server gives when adding, syncing, verifying characters and saving notes."
+    ],
+    "youHave50Characters": "Text: You have 50 characters already. Remove one on the home…",
+    "whatCharacterData": [
+      "Name for “character data” in the no-HTML message",
+      "Fills {what} in “{what} can’t contain HTML.”"
+    ],
+    "aSheetCanT": "Text: A sheet can't switch to another character.",
+    "whatTracker": [
+      "Name for “tracker” in the no-HTML message",
+      "Fills {what} in “{what} can’t contain HTML.”"
+    ],
+    "notYourTracker": "Text: Not your tracker.",
+    "askForACode": "Text: Ask for a code first.",
+    "notesCanTContain": "Text: Notes can't contain HTML tags.",
+    "tooManyCodesPw": "Sign-in: too many codes (account has a password)",
+    "tooManyCodes": "Sign-in: too many codes",
+    "usernamesAre320": "Text: Usernames are 3–20 letters, digits, dashes or…",
+    "thatUsernameIsTaken": "Text: That username is taken.",
+    "couldnTPickA": "Text: Couldn't pick a username. Try again.",
+    "badCharacterId": "Text: Bad character id.",
+    "lotsOfPlayersAre": "Text: Lots of players are syncing right now.",
+    "dndBeyondDidnT": "Text: D&D Beyond didn’t answer just now. Try again in a minute.",
+    "thisCharacterSheetIsn": "Text: This character sheet isn’t public yet. On D&D Beyond,…",
+    "dndBeyondCanT": "Text: D&D Beyond can’t find that character. Check the link: it…",
+    "thatCharacterIsToo": "Text: That character is too big to read.",
+    "canTContainHtml": "Text: {what} can't contain HTML.",
+    "slowDown": [
+      "Busy: D&D Beyond asked us to wait",
+      "The app adds “Your turn in 30 s.” after it (the sheet reads that part to wait, so it stays in the code)."
+    ]
+  }
+}

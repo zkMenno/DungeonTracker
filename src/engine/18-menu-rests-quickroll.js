@@ -43,62 +43,62 @@ function paintMenu(){
   const when = new Date(DATA.syncedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}), pend = changes().length;
   const syncOpen = menuView === 'sync', diceOpen = menuView === 'dice', skinOpen = menuView === 'skin';
   // one sync option button (disabled while a sync runs)
-  const opt = (act, ico, t, sub, off) => '<button class="dsopt syncopt" id="'+act+'btn" data-act="'+act+'"'+(off||syncing?' disabled':'')+'><span class="mico" aria-hidden="true">'+ico+'</span><span class="dst"><b data-label="'+t+'">'+(syncing?'Working…':t)+'</b><span>'+sub+'</span></span></button>';
+  const opt = (act, ico, t, sub, off) => '<button class="dsopt syncopt" id="'+act+'btn" data-act="'+act+'"'+(off||syncing?' disabled':'')+'><span class="mico" aria-hidden="true">'+ico+'</span><span class="dst"><b data-label="'+t+'">'+(syncing?'{{menu.menu.working}}':t)+'</b><span>'+sub+'</span></span></button>';
   const syncBody = '<div class="msub"><div class="diceset">'
-    + opt('pull', '⬇️', 'Pull from D&amp;D Beyond', 'D&amp;D Beyond → this app. Works on any device.')
+    + opt('pull', '⬇️', '{{menu.menu.pullFromDndBeyond}}', '{{menu.menu.dndBeyondThisApp}}')
     // push needs the pack's scheduled tasks (PACK.sync, claude.ai only); the web app only reads D&D Beyond
-    + (PACK.sync && PACK.sync.pushTask && !window.SHEET ? opt('push', '⬆️', pend ? 'Push '+pend+' change'+(pend===1?'':'s') : 'Push changes', pend ? 'This app → D&amp;D Beyond, via Chrome on your computer.' : 'Nothing to push: matches D&amp;D Beyond.', !pend) : '')
+    + (PACK.sync && PACK.sync.pushTask && !window.SHEET ? opt('push', '⬆️', pend ? (pend===1 ? '{{menu.menu.pushOne}}' : '{{menu.menu.pushMany n='+pend+'}}') : '{{menu.menu.pushChanges}}', pend ? '{{menu.menu.thisAppDndBeyond}}' : '{{menu.menu.nothingToPushMatches}}', !pend) : '')
     // moving to the web app: the claude.ai sheet gives a code, your own web-app copy takes it (§22)
-    + (!window.SHEET ? opt('moveout', '📦', 'Move to the web app', 'Copy this tracker and your notes as a code to paste there.')
-      : !VIEW && !window.SHEET.trial ? opt('movein', '📥', 'Bring over from claude.ai', 'Paste the code from the claude.ai sheet.') : '')
+    + (!window.SHEET ? opt('moveout', '📦', '{{menu.menu.moveToTheWeb}}', '{{menu.menu.copyThisTrackerAnd}}')
+      : !VIEW && !window.SHEET.trial ? opt('movein', '📥', '{{menu.menu.bringOverFromClaude}}', '{{menu.menu.pasteTheCodeFrom}}') : '')
     + '</div></div>';
   // the dice-set list, grouped; in edit mode each group and set gets ↑ ↓ buttons
-  const diceBody = '<div class="msub"><div class="jumprow dshint" style="margin:0 0 6px"><span class="small muted">'+(diceEdit?'Move groups or sets up and down.':'Tap a set to see it roll · tick the circle to use it.')+'</span><button class="btn small'+(diceEdit?' done':'')+'" data-act="diceedit">'+(diceEdit?''+WORD.ok+'':'↕ Reorder')+'</button></div>'
+  const diceBody = '<div class="msub"><div class="jumprow dshint" style="margin:0 0 6px"><span class="small muted">'+(diceEdit?'{{menu.menu.moveGroupsOrSets}}':'{{menu.menu.tapASetTo}}')+'</span><button class="btn small'+(diceEdit?' done':'')+'" data-act="diceedit">'+(diceEdit?''+WORD.ok+'':'{{menu.menu.reorder}}')+'</button></div>'
       + diceGroups().map(([gl, keys, gk], gi, groups) => (gl ? (diceEdit && gk
-            ? '<div class="dsgh jumprow"><h4 class="menuh" style="margin:0">'+esc(gl)+'</h4><span class="jarrows"><button class="btn small" data-act="dsgmove" data-g="'+gk+'" data-d="-1"'+(gi?'':' disabled')+' aria-label="Move group up">▲</button><button class="btn small" data-act="dsgmove" data-g="'+gk+'" data-d="1"'+(gi<groups.filter(x=>x[2]).length-1?'':' disabled')+' aria-label="Move group down">▼</button></span></div>'
+            ? '<div class="dsgh jumprow"><h4 class="menuh" style="margin:0">'+esc(gl)+'</h4><span class="jarrows"><button class="btn small" data-act="dsgmove" data-g="'+gk+'" data-d="-1"'+(gi?'':' disabled')+' aria-label="{{attr:menu.menu.moveGroupUp}}">▲</button><button class="btn small" data-act="dsgmove" data-g="'+gk+'" data-d="1"'+(gi<groups.filter(x=>x[2]).length-1?'':' disabled')+' aria-label="{{attr:menu.menu.moveGroupDown}}">▼</button></span></div>'
             : '<h4 class="menuh dsgh">'+esc(gl)+'</h4>') : '') + '<div class="diceset">'+keys.map((k,i,all) => { const s = DICE_SETS[k];
           return diceEdit
-            ? '<div class="dsopt dsord">'+sw(s)+'<span class="dst"><b>'+esc(s.name)+'</b></span><span class="jarrows"><button class="btn small" data-act="dsmove" data-k="'+k+'" data-d="-1"'+(i?'':' disabled')+' aria-label="Move up">▲</button><button class="btn small" data-act="dsmove" data-k="'+k+'" data-d="1"'+(i<all.length-1?'':' disabled')+' aria-label="Move down">▼</button></span></div>'
+            ? '<div class="dsopt dsord">'+sw(s)+'<span class="dst"><b>'+esc(s.name)+'</b></span><span class="jarrows"><button class="btn small" data-act="dsmove" data-k="'+k+'" data-d="-1"'+(i?'':' disabled')+' aria-label="{{attr:menu.menu.moveUp}}">▲</button><button class="btn small" data-act="dsmove" data-k="'+k+'" data-d="1"'+(i<all.length-1?'':' disabled')+' aria-label="{{attr:menu.menu.moveDown}}">▼</button></span></div>'
             // the row previews a throw; the round box on the right is what picks the set
-            : '<div class="dsopt dsrow'+(k===cur?' on':'')+'"><button class="dsprev" data-act="dsprev" data-k="'+k+'" aria-label="Preview '+esc(s.name)+'">'+sw(s)
+            : '<div class="dsopt dsrow'+(k===cur?' on':'')+'"><button class="dsprev" data-act="dsprev" data-k="'+k+'" aria-label="{{attr:menu.menu.preview name='+esc(s.name)+'}}">'+sw(s)
               + '<span class="dst"><b>'+esc(s.name)+'</b><span>'+esc(s.desc)+'</span></span><span class="dsroll" aria-hidden="true">🎲</span></button>'
-              + '<button class="dspick'+(k===cur?' on':'')+'" data-act="diceset" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+(k===cur?'In use: ':'Use ')+esc(s.name)+'">'+(k===cur?'✓':'')+'</button></div>'; }).join('')+'</div>').join('') + '</div>';
+              + '<button class="dspick'+(k===cur?' on':'')+'" data-act="diceset" data-k="'+k+'" aria-pressed="'+(k===cur)+'" aria-label="'+(k===cur?'{{attr:menu.menu.inUse}} ':'{{attr:menu.menu.use}} ')+esc(s.name)+'">'+(k===cur?'✓':'')+'</button></div>'; }).join('')+'</div>').join('') + '</div>';
   // web app: one Sync row that opens its own window (§21); claude.ai sheets fold the options open instead
   const webSync = window.SHEET && !VIEW
-    ? '<button class="menulink" data-act="syncwin"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>Sync with D&amp;D Beyond</b><span>Last synced '+esc(when)+(pend ? ' · '+pend+' difference'+(pend===1?'':'s') : '')+(DATA_OLD && !window.SHEET.trial ? ' · sync for new details' : '')+'</span></span><span class="mchev" aria-hidden="true">›</span></button>'
+    ? '<button class="menulink" data-act="syncwin"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncWithDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' '+(pend===1 ? '{{menu.menu.differenceOne}}' : '{{menu.menu.differenceMany n='+pend+'}}') : '')+(DATA_OLD && !window.SHEET.trial ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span><span class="mchev" aria-hidden="true">›</span></button>'
     : null;
-  box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h3>☰ Menu</h3><button class="x2" data-act="menu" aria-label="Close">×</button></div>'
+  box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h3>{{menu.menu.menu}}</h3><button class="x2" data-act="menu" aria-label="{{attr:menu.menu.close}}">×</button></div>'
     // web app: first the way back to your characters (claude.ai sheets have none), then sync, then dice
-    + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial ? 'Back to Dungeon Tracker' : 'Back to all characters')+'</b></span></a><div style="height:8px"></div>' : '')
-    + (window.SHEET ? (webSync || '') : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>Sync D&amp;D Beyond</b><span>Last synced '+esc(when)+(pend ? ' · '+pend+' to push' : '')+(DATA_OLD ? ' · sync for new details' : '')+'</span></span>'+chev(syncOpen)+'</button>'
+    + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
+    + (window.SHEET ? (webSync || '') : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' {{menu.menu.toPush n='+pend+'}}' : '')+(DATA_OLD ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span>'+chev(syncOpen)+'</button>'
     + (syncOpen ? syncBody : ''))
     + skinRow(skinOpen, chev)
     // Dice rolling: Throw it yourself · Automatic (§6b; only where that feature is on)
     + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))
     + '<div style="height:8px"></div>'
-    + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'">'+sw(DICE_SETS[cur]).replace('class="dsw"','class="dsw one"')+'<span class="dst"><b>Dice Sets</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
+    + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'">'+sw(DICE_SETS[cur]).replace('class="dsw"','class="dsw one"')+'<span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     // web app: report a bug or share an idea (web/feedback.js opens the box)
-    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to the person who builds Dungeon Tracker</span></span></button>'
+    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span>{{menu.menu.goesStraightToThe}}</span></span></button>'
       // web app: support the project (Ko-fi, a new tab)
-      + '<div style="height:8px"></div><a class="menulink" href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>Support Dungeon Tracker</b><span>Buy a coffee on Ko-fi: it keeps the server running</span></span></a>' : '')
+      + '<div style="height:8px"></div><a class="menulink" href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     + (diceEdit ? '' : done);
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,
 // saved for this character on this device (Skin.set). Empty on claude.ai sheets.
 function skinRow(open, chev){
   const K = window.Skin; if (!K || !window.SHEET) return '';
-  const cur = K.skin(), mode = K.mode(), it = K.list.find(x => x[0] === cur) || K.list[0], ML = {auto:'Auto', light:'Light', dark:'Dark'};
-  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="skin" aria-expanded="'+open+'"><span class="mico" aria-hidden="true">🎨</span><span class="dst"><b>Theme</b><span>'+esc(it[1])+' · '+ML[mode]+'</span></span>'+chev(open)+'</button>'
+  const cur = K.skin(), mode = K.mode(), it = K.list.find(x => x[0] === cur) || K.list[0], ML = {auto:'{{menu.theme.auto}}', light:'{{menu.theme.light}}', dark:'{{menu.theme.dark}}'};
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="skin" aria-expanded="'+open+'"><span class="mico" aria-hidden="true">🎨</span><span class="dst"><b>{{menu.theme.theme}}</b><span>'+esc(it[1])+' · '+ML[mode]+'</span></span>'+chev(open)+'</button>'
     + (open ? '<div class="msub skinpick"><div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-act="skinpick" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
           + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
-        + '<div class="skinmode" role="group" aria-label="Light or dark">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
-        + '<p class="small muted" style="margin:6px 2px 0">Saved for '+esc(DATA.name || 'this character')+' on this device: your other characters keep their own. Auto follows your phone or computer’s light/dark setting.</p></div>' : '');
+        + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
+        + '<p class="small muted" style="margin:6px 2px 0">{{menu.theme.savedForOnThis name='+esc(DATA.name || '{{menu.theme.thisCharacter}}')+'}}</p></div>' : '');
 }
 // picks a look; a different look reloads the page (theme words and dice sets are read at load)
 function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(); K.set(k, K.mode());
   const n = (K.list.find(x => x[0] === k) || [k, k])[1];
-  if (k !== was) { try { sessionStorage.setItem('dt-saved', 'Theme: '+n); } catch (_) {} location.reload(); } else settingSaved('Theme: '+n); }
+  if (k !== was) { try { sessionStorage.setItem('dt-saved', '{{plain:menu.theme.savedTheme n='+n+'}}'); } catch (_) {} location.reload(); } else settingSaved('{{plain:menu.theme.savedTheme n='+n+'}}'); }
 // ── Setting saved ────────────────────────────────────────────────────────────────────────────────────────
 // After any ☰ setting changes (theme, light/dark, dice set, dice rolling): a small sheet with a check that draws
 // itself and what changed ("Theme: Icebreaker"), gone after 2 seconds. A look change reloads the page, so its
@@ -106,7 +106,7 @@ function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(
 function settingSaved(what){
   const old = document.querySelector('.setsaved'); if (old) old.remove();
   const el = document.createElement('div'); el.className = 'setsaved'; el.setAttribute('role', 'status');
-  el.innerHTML = '<svg class="setcheck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M7 12.5l3.2 3.2L17 9"/></svg><span><b>Saved</b> '+esc(what)+'</span>';
+  el.innerHTML = '<svg class="setcheck" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5"/><path d="M7 12.5l3.2 3.2L17 9"/></svg><span>{{menu.theme.savedNote what='+esc(what)+'}}</span>';
   document.body.appendChild(el);
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 260); }, 2000);
 }
@@ -123,15 +123,15 @@ function lookAskMaybe(){
   K.asked(); if (!K.own().asked) return;   // storage blocked: never ask (it couldn't remember the answer)
   if (document.querySelector('.modal') || (document.querySelector('#dock') || {}).childElementCount) return;   // something else is open: skip this time
   const prev = document.activeElement, wrap = document.createElement('div');
-  wrap.className = 'modal lookask'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'Pick a theme');
+  wrap.className = 'modal lookask'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', '{{plain:menu.theme.pickATheme}}');
   const paint = () => {
-    const cur = K.skin(), mode = K.mode(), ML = {auto:'Auto', light:'Light', dark:'Dark'};
-    wrap.innerHTML = '<div class="mbox lookbox"><div class="cardhead"><h3>🎨 Pick a theme</h3><button class="x2" data-i="close" aria-label="Not now">×</button></div>'
-      + '<p class="small muted">How '+esc(DATA.name && window.possessive ? window.possessive(DATA.name) : 'this character’s')+' sheet looks on this device: colours, fonts, dice and a few words. Each character keeps its own. Change it any time in ☰ → Theme.</p>'
+    const cur = K.skin(), mode = K.mode(), ML = {auto:'{{menu.theme.auto}}', light:'{{menu.theme.light}}', dark:'{{menu.theme.dark}}'};
+    wrap.innerHTML = '<div class="mbox lookbox"><div class="cardhead"><h3>{{menu.theme.pickATheme2}}</h3><button class="x2" data-i="close" aria-label="{{attr:menu.theme.notNow}}">×</button></div>'
+      + '<p class="small muted">{{menu.theme.howSheetLooksOn name='+esc(DATA.name && window.possessive ? window.possessive(DATA.name) : '{{menu.theme.thisCharacterS}}')+'}}</p>'
       + '<div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-i="look" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
         + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
-      + '<div class="skinmode" role="group" aria-label="Light or dark">'+['auto','light','dark'].map(m => '<button data-i="mode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
-      + '<div class="mbtns"><button class="btn" data-i="close">Not now</button></div></div>';
+      + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-i="mode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
+      + '<div class="mbtns"><button class="btn" data-i="close">{{menu.theme.notNow2}}</button></div></div>';
   };
   const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); if (prev && prev.focus && prev.isConnected) try { prev.focus({preventScroll:true}); } catch(_){} };
   const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
@@ -148,7 +148,7 @@ function lookAskMaybe(){
 }
 if (window.SHEET) setTimeout(lookAskMaybe, 1200);
 // light / dark / auto: no reload needed (CSS only)
-function skinMode(m){ const K = window.Skin; if (!K) return; K.set(K.skin(), m); paintMenu(); settingSaved({auto:'Light / dark: follows your device', light:'Light mode', dark:'Dark mode'}[m] || m); }
+function skinMode(m){ const K = window.Skin; if (!K) return; K.set(K.skin(), m); paintMenu(); settingSaved({auto:'{{plain:menu.theme.lightDarkFollowsYour}}', light:'{{plain:menu.theme.lightMode}}', dark:'{{plain:menu.theme.darkMode}}'}[m] || m); }
 // Desktop windows (rest, menu, Quick roll) leave the way they arrived: fade, lift and shrink a touch; then done().
 function winOut(box, done){
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
@@ -176,7 +176,7 @@ function diceKeys(){
 function diceGroups(){
   const keys = diceKeys(), labels = DICE_GROUPS, out = [];
   diceGroupKeys().forEach(g => { const ks = keys.filter(k => DICE_SETS[k].group === g); if (ks.length) out.push([labels[g], ks, g]); });
-  const rest = keys.filter(k => !labels[DICE_SETS[k].group]); if (rest.length) out.push([out.length ? 'Other' : '', rest]);
+  const rest = keys.filter(k => !labels[DICE_SETS[k].group]); if (rest.length) out.push([out.length ? '{{plain:menu.dice.other}}' : '', rest]);
   return out;
 }
 // Group order: this device's (ui.diceGroupOrder), new groups appended in the theme's order.
@@ -215,8 +215,8 @@ function dicePromptMaybe(){
   if (!ui.diceAuto || ui.dicePrompted || VIEW || (window.SHEET && window.SHEET.rec)) return;   // not while recording (try.html?rec=1)
   ui.dicePrompted = true; saveUi();
   const s = DICE_SETS[ui.dice] || {}, el = document.createElement('div'); el.className = 'diceask'; el.setAttribute('role', 'status');
-  el.innerHTML = '<span>🎲 You just rolled the <b>'+esc(s.name||'')+'</b> dice. Fancy a different set?</span>'
-    + '<span class="diceaskbtns"><button class="btn small" data-act="diceask">Choose dice</button><button class="btn small ghost" data-act="diceaskno">Keep these</button></span>';
+  el.innerHTML = '<span>{{menu.dice.youJustRolledThe}} <b>'+esc(s.name||'')+'</b> {{menu.dice.diceFancyADifferent}}</span>'
+    + '<span class="diceaskbtns"><button class="btn small" data-act="diceask">{{menu.dice.chooseDice}}</button><button class="btn small ghost" data-act="diceaskno">{{menu.dice.keepThese}}</button></span>';
   document.body.appendChild(el); setTimeout(() => el.remove(), 15000);
 }
 // removes that note
@@ -227,7 +227,7 @@ function pickDiceSet(k){
   if (!DICE_SETS[k]) return; const same = ui.dice === k; ui.dice = k; ui.diceAuto = false;
   if (window.SHEET && window.Skin && window.Skin.setDice) window.Skin.setDice(DICE_LOOK, k); else ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: k });
   saveUi(); paintMenu();
-  if (!same) settingSaved('Dice: '+DICE_SETS[k].name);
+  if (!same) settingSaved('{{plain:menu.dice.savedDice name='+DICE_SETS[k].name+'}}');
   const b = document.querySelector('.dspick.on'); if (b && b.animate && !reduceMotion()) b.animate([{transform:'scale(.6)'},{transform:'scale(1.15)'},{transform:'scale(1)'}], {duration:260, easing:'cubic-bezier(.2,.8,.2,1)'});
 }
 // ── Rest window: open and close ────────────────────────────────────────────────────────────────────────────
@@ -319,7 +319,7 @@ function qrRows(){
     return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolProf(base)?' · proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
   // ⭐ Favourites: starred rolls, in the order they were starred
   const all = [].concat(skills, saves, checks, tools), fav = qrFavs().map(l => all.find(r => r.label === l)).filter(Boolean);
-  return [['⭐ Favourites', fav, 'fav'], ['Skills', skills], ['Saving throws', saves], ['Ability checks', checks], ['Tools', tools]];
+  return [['{{menu.quickRoll.favourites}}', fav, 'fav'], ['{{menu.quickRoll.skills}}', skills], ['{{menu.quickRoll.savingThrows}}', saves], ['{{menu.quickRoll.abilityChecks}}', checks], ['{{menu.quickRoll.tools}}', tools]];
 }
 // Quick roll favourites (labels). Starts with the old "most used" set until the player changes it.
 const qrFavs = () => Array.isArray(ui.qrFav) ? ui.qrFav : ['Initiative','Perception','Stealth','Insight','Investigation','Athletics','Acrobatics'];
@@ -405,15 +405,15 @@ function paintRollBox(){
   box.hidden = !rollBoxOpen; if (btn) btn.setAttribute('aria-expanded', String(rollBoxOpen));
   if (!rollBoxOpen) { box.innerHTML = ''; return; }
   // title and search stay pinned at the top while the list scrolls
-  box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h3>🎲 Quick roll</h3><button class="x2" data-act="rollboxclose" aria-label="Close">×</button></div>'
-    + '<input id="qrsearch" class="qrsearch" type="search" placeholder="Search: perception, initiative, stealth, lock…" autocomplete="off">'
+  box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h3>{{menu.quickRoll.quickRoll}}</h3><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
+    + '<input id="qrsearch" class="qrsearch" type="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
     + '</div>'
-    + '<div class="qrlist">'+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h4 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? 'drag to reorder' : 'hold and drag to reorder')+'</span>' : '')+'</h4>'
-        + (kind === 'fav' && !rows.length ? '<p class="small muted qrhint">Tap ☆ next to a roll to pin it here.</p>' : '')
+    + '<div class="qrlist">'+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h4 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h4>'
+        + (kind === 'fav' && !rows.length ? '<p class="small muted qrhint">{{menu.quickRoll.tapNextToA}}</p>' : '')
         + rows.map(r => { const on = qrFavs().includes(r.label);
-          return '<div class="qrrow" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'Remove from':'Add to')+' favourites">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
+          return '<div class="qrrow" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
           + '<button class="btn rollbtn qrgo '+(/ save$/.test(r.label)?'savebtn':'primary')+'" data-act="qroll" data-l="'+esc(r.label)+'" data-b="'+r.bonus+'">'+(/ save$/.test(r.label)?'🛡️ ':'🎲 ')+sgn(r.bonus)+'</button></div>'; }).join('') + '</div>').join('')
-    + '<p class="small muted qrnone" hidden>Nothing matches. Try a skill, save or ability name.</p></div>';
+    + '<p class="small muted qrnone" hidden>{{menu.quickRoll.nothingMatchesTryA}}</p></div>';
   const inp = $('#qrsearch');
   inp.addEventListener('input', () => {
     const q = inp.value.trim().toLowerCase(); let any = false;
@@ -433,23 +433,23 @@ function hdLeft(h){ return h.total - (S.hd[h.cls]||0); }
 function diePips(h, label){
   const left = hdLeft(h);
   return '<div class="pipwrap"><div class="pips">'+pipMask('hd:'+h.cls, h.total, h.total - left).map((u,i)=>{ const ready = !u;
-      return '<button class="pip '+(ready?'ready':'used')+'" data-act="hdpip" data-cls="'+esc(h.cls)+'" data-i="'+i+'" data-r="'+(ready?1:0)+'" aria-label="'+esc(h.cls)+' '+h.die+' '+(i+1)+(ready?' (ready, tap when rolled)':' (rolled, tap to undo)')+'">'+(ready?'✓':'✕')+'</button>'; }).join('')+'</div>'
-    + '<span class="piplbl'+(left?'':' none')+'">'+(label?label+' · ':'')+(left?left+' of '+h.total+' left':'all used')+'</span></div>';
+      return '<button class="pip '+(ready?'ready':'used')+'" data-act="hdpip" data-cls="'+esc(h.cls)+'" data-i="'+i+'" data-r="'+(ready?1:0)+'" aria-label="'+esc(h.cls)+' '+h.die+' '+(i+1)+(ready?' {{attr:menu.rest.readyTapWhenRolled}}':' {{attr:menu.rest.rolledTapToUndo}}')+'">'+(ready?'✓':'✕')+'</button>'; }).join('')+'</div>'
+    + '<span class="piplbl'+(left?'':' none')+'">'+(label?label+' · ':'')+(left?'{{menu.rest.ofLeft left='+left+' total='+h.total+'}}':'{{menu.rest.allUsed}}')+'</span></div>';
 }
 // hit dice spent during this short rest, per class (for the summary)
 let restSpent = {};
 // What a short rest gives back, as text: "Action Surge", "all Ki points", "2 Superiority Dice"
-const restBackList = () => RES.filter(r => r.short).map(r => r.max === 1 ? r.name : r.short === 'all' ? 'all '+r.unit[1] : r.short+' '+resWord(r, r.short));
+const restBackList = () => RES.filter(r => r.short).map(r => r.max === 1 ? r.name : r.short === 'all' ? '{{menu.rest.allOf what='+r.unit[1]+'}}' : r.short+' '+resWord(r, r.short));
 // "Restore: Action Surge, 3 Superiority Dice, 1 Second Wind" with the counts that will actually come back; each is a
 // tappable term. Says what's already full when nothing needs restoring.
-function restNote(){
+function restNote(bare){
   const t = (term, label) => '<button type="button" class="term" data-term="'+esc(term)+'">'+esc(label)+'</button>';
   const parts = RES.filter(r => r.short && S[r.key] > 0).map(r => { const n = shortBack(r);
     return r.max === 1 ? t(r.name, r.name) : n+' '+t(r.name, resWord(r, n)); });
-  if (restRestored) return 'Restored.';
+  if (restRestored) return '{{menu.rest.restored}}';
   const shorts = RES.filter(r => r.short).map(r => r.name);
-  if (!shorts.length) return 'Nothing comes back on a short rest except what your hit dice heal.';
-  return parts.length ? 'Restore: '+parts.join(', ') : 'Nothing to restore: '+(shorts.length > 1 ? shorts.slice(0,-1).join(', ')+' and '+shorts.slice(-1) : shorts[0])+(shorts.length > 1 ? ' are all full.' : ' is full.');
+  if (!shorts.length) return '{{menu.rest.nothingComesBackOn}}';
+  return parts.length ? (bare ? parts.join(', ') : '{{menu.rest.restore list='+parts.join(', ')+'}}') : '{{menu.rest.nothingToRestore}} '+(shorts.length > 1 ? '{{menu.rest.listAnd list='+shorts.slice(0,-1).join(', ')+' last='+shorts.slice(-1)+'}}' : shorts[0])+(shorts.length > 1 ? ' {{menu.rest.areAllFull}}' : ' {{menu.rest.isFull}}');
 }
 // Short rest: give back the abilities (its own animation and a small result sheet). Done does it silently if you forgot.
 let restRestored = false;
@@ -458,11 +458,11 @@ function restoreShort(quiet){
   if (restRestored) return; restRestored = true;
   const back = RES.filter(r => r.short), before = Object.fromEntries(back.map(r => [r.key, S[r.key]]));
   back.forEach(r => { S[r.key] = Math.max(0, S[r.key] - shortBack(r)); }); save(); paintRes();
-  if (restBackList().length) restLog.push('Short rest: '+restBackList().join(', ')+' back.');
+  if (restBackList().length) restLog.push('{{plain:menu.rest.shortRestBack list='+restBackList().join(', ')+'}}');
   if (quiet) return;
   paintRest();
   const ln = (lb, t) => '<div class="ln"><span class="lb">'+lb+'</span>'+t+'</div>';
-  fx('restore', () => showRoll('<div class="head"><span class="title">Abilities restored</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
+  fx('restore', () => showRoll('<div class="head"><span class="title">{{menu.rest.abilitiesRestored}}</span><button class="x" data-act="close" aria-label="{{attr:menu.rest.close}}">×</button></div>'
     + '<div class="bd">'
     + back.map(r => ln((r.emoji ? r.emoji+' ' : '')+esc(r.label||r.name), (r.max-before[r.key])+' → <b>'+(r.max-S[r.key])+'</b> / '+r.max+(r.die?' '+r.die:''))).join('')
     + '</div><div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next') || autoCloseRoll());
@@ -482,7 +482,7 @@ function markScroll(box){
 // The summary sheet at the end of a rest: lines of [label, html]; closes itself after 5 s.
 function restSummary(title, lines){
   const ln = (lb, t) => '<div class="ln"><span class="lb">'+lb+'</span>'+t+'</div>';
-  showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+title+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
+  showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+title+'</span><button class="x" data-act="close" aria-label="{{attr:menu.rest.close}}">×</button></div>'
     + '<div class="bd">'+lines.map(([a,b]) => ln(a,b)).join('')+'</div><div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next');
   autoCloseRoll(5000);
 }
@@ -506,21 +506,21 @@ function autoCloseRoll(ms){
 function finishShortRest(){
   const hp = S.hp, spent = Object.entries(restSpent).filter(([,n]) => n), wasRestored = restRestored;
   restoreShort(true); restSpent = {}; restRestored = false; closeRest();
-  fx('shortrest', () => restSummary('Short rest done', [
-    ['❤️ Hit points', '<b>'+hp+'</b> / '+D.hpMax],
-    ['🎲 Hit dice', spent.length ? spent.map(([c,n]) => n+' '+esc(c)).join(', ')+' spent' : 'none spent'],
-    restBackList().length && ['⚡ Abilities', wasRestored ? 'restored' : esc(restBackList().join(', '))+' back']
+  fx('shortrest', () => restSummary('{{menu.rest.shortRestDone}}', [
+    ['{{menu.rest.hitPoints}}', '<b>'+hp+'</b> / '+D.hpMax],
+    ['{{menu.rest.hitDice}}', spent.length ? '{{menu.rest.diceSpent list='+spent.map(([c,n]) => n+' '+esc(c)).join(', ')+'}}' : '{{menu.rest.noneSpent}}'],
+    restBackList().length && ['{{menu.rest.abilities}}', wasRestored ? 'restored' : '{{menu.rest.featuresBack list='+esc(restBackList().join(', '))+'}}']
   ].filter(Boolean)));
 }
 // Long rest: full HP, all hit dice and uses back, temporary HP and concentration end; then the summary.
 function finishLongRest(){
   const hp = S.hp;
   RES.forEach(r => { S[r.key] = 0; }); S.conc = null; S.hp = D.hpMax; S.temp = 0; Object.keys(S.hd).forEach(k => S.hd[k] = 0); save(); paintRes();
-  restLog = ['Long rest done: full HP, all hit dice and abilities back.']; restSpent = {}; closeRest();
-  fx('longrest', () => restSummary('Long rest done', [
-    ['❤️ Hit points', hp+' → <b>'+D.hpMax+'</b> / '+D.hpMax],
-    ['🎲 Hit dice', 'all back ('+D.hitDice.map(h => h.total+h.die).join(' + ')+')'],
-    RES.length && ['⚡ Abilities', esc(RES.filter(r => !r.spell).map(r => r.max === 1 ? r.name : 'all '+r.unit[1]).concat(RES.some(r => r.spell) ? ['all spell slots'] : []).join(', '))+' back']
+  restLog = ['{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
+  fx('longrest', () => restSummary('{{menu.rest.longRestDone}}', [
+    ['{{menu.rest.hitPoints}}', hp+' → <b>'+D.hpMax+'</b> / '+D.hpMax],
+    ['{{menu.rest.hitDice}}', '{{menu.rest.allBack dice='+D.hitDice.map(h => h.total+h.die).join(' + ')+'}}'],
+    RES.length && ['{{menu.rest.abilities}}', '{{menu.rest.featuresBack list='+esc(RES.filter(r => !r.spell).map(r => r.max === 1 ? r.name : '{{menu.rest.allOf what='+r.unit[1]+'}}').concat(RES.some(r => r.spell) ? ['{{menu.rest.allSpellSlots}}'] : []).join(', '))+'}}']
   ].filter(Boolean)));
 }
 // Short rest: roll one hit die in the app. Sheet first, then the animation and dice, then the result is written in;
@@ -532,17 +532,17 @@ function rollHitDie(cls){
   const h = D.hitDice.find(x=>x.cls===cls); if (!h || hdLeft(h) <= 0 || hdBusy) return;
   hdBusy = true; cur = null; checkRoll = null;
   const sides = +h.die.slice(1), con = D.mod.con, v = r(sides), heal = Math.max(0, v + con), from = S.hp;
-  const card = veil => '<span hidden data-heal></span><div class="head"><span class="title">Hit die · '+esc(cls)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
-    + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':'+'+heal)+'<small>HP healed</small></span></div>'
-    + '<div class="bd"><div class="ln"><span class="lb">Hit die</span><span class="dc">1'+h.die+'</span> '+(veil?'<b class="die q">?</b>':dieF(v,'hd'))+' <span class="mod">'+sgn(con)+'</span> = <b>'+(veil?'?':heal)+'</b></div>'
+  const card = veil => '<span hidden data-heal></span><div class="head"><span class="title">{{menu.rest.hitDie cls='+esc(cls)+'}}</span><button class="x" data-act="close" aria-label="{{attr:menu.rest.close}}">×</button></div>'
+    + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':'+'+heal)+'<small>{{menu.rest.hpHealed}}</small></span></div>'
+    + '<div class="bd"><div class="ln"><span class="lb">{{menu.rest.hitDie2}}</span><span class="dc">1'+h.die+'</span> '+(veil?'<b class="die q">?</b>':dieF(v,'hd'))+' <span class="mod">'+sgn(con)+'</span> = <b>'+(veil?'?':heal)+'</b></div>'
     + (veil ? '' : '<div class="ln"><span class="lb">Hit points</span>'+from+' → <b>'+S.hp+'</b> / '+D.hpMax+'</div>') + '</div>'
-    + (veil ? '' : '<div class="nextrow">'+(hdLeft(h) ? '<button class="btn" data-act="hdroll" data-cls="'+esc(cls)+'">🎲 Roll another</button>' : '')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
+    + (veil ? '' : '<div class="nextrow">'+(hdLeft(h) ? '<button class="btn" data-act="hdroll" data-cls="'+esc(cls)+'">{{menu.rest.rollAnother}}</button>' : '')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
   showRoll(card(true), false, 'next');
   // the same healing animation as potions and healing spells (the tent one if the die heals nothing)
   afterSheet(() => fx(heal > 0 ? 'heal' : 'rest', () => {
     hdBusy = false;
     S.hd[cls] = (S.hd[cls]||0) + 1; restSpent[cls] = (restSpent[cls]||0) + 1; S.hp = Math.min(D.hpMax, S.hp + heal);
-    restLog.push(cls+' '+h.die+': rolled '+v+' '+sgn(con)+' → +'+heal+' HP');
+    restLog.push(cls+' {{plain:menu.rest.rolledHp die='+h.die+' roll='+v+' con='+sgn(con)+' heal='+heal+'}}');
     save(); paintRes(); paintRest();
     flipKeys.add('hd'); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear();   // stays until you tap Aye: easy to miss otherwise
   }, [{s:sides, v}]));
@@ -562,16 +562,16 @@ function unspendHitDie(cls){
 function resTerm(r){
   const k = [r.name, ...(r.terms||[]), r.label].find(x => x && G[x]); if (k) return k;
   const txt = String(r.desc||'').replace(/<\/?b>/g, '**').replace(/<[^>]+>/g, '').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"');
-  G[r.name] = [r.short ? 'Short rest' : 'Long rest', txt || ('**'+r.max+' use'+(r.max>1?'s':'')+'.**')];
+  G[r.name] = [r.short ? '{{plain:glossary.restTerms.shortRest}}' : '{{plain:glossary.restTerms.longRest}}', txt || (r.max>1 ? '{{plain:glossary.restTerms.usesMany n='+r.max+'}}' : '{{plain:glossary.restTerms.usesOne n='+r.max+'}}')];
   return r.name;
 }
 // Glossary entries for the rest screens (hit points, hit dice, spell slots, Pact Magic), added only when G has none.
 function lrTerms(){
   const put = (k, v) => { if (!G[k]) G[k] = v; };
-  put('Hit points', ['Health', '**'+D.hpMax+' at full.** At 0 you fall unconscious and make death saves.\n• A long rest heals you to full\n• Temporary HP go first and end on a long rest']);
-  put('Hit dice', ['Rule', '**Heal on a short rest: roll a hit die + CON ('+sgn(D.mod.con)+').**\n• Yours: '+D.hitDice.map(h => h.total+h.die).join(' + ')+'\n• All of them come back on a long rest']);
-  put('Spell slots', ['Spellcasting', '**Spend one to cast a spell of that level or lower.**\n• A higher slot often makes the spell stronger\n• Cantrips never use a slot\n• All come back on a long rest']);
-  put('Pact Magic', ['Spellcasting', '**Warlock slots, all the same level.**\n• Every Pact Magic spell is cast at that level\n• All come back on a short or long rest']);
+  put('Hit points', ['{{plain:glossary.restTerms.health}}', '{{plain:glossary.restTerms.atFullAt0 hpMax='+D.hpMax+'}}']);
+  put('Hit dice', ['{{plain:glossary.restTerms.rule}}', '{{plain:glossary.restTerms.healOnAShort con='+sgn(D.mod.con)+' dice='+D.hitDice.map(h => h.total+h.die).join(' + ')+'}}']);
+  put('Spell slots', ['{{plain:glossary.restTerms.spellcasting}}', '{{plain:glossary.restTerms.spendOneToCast}}']);
+  put('Pact Magic', ['{{plain:glossary.restTerms.spellcasting}}', '{{plain:glossary.restTerms.warlockSlotsAllThe}}']);
 }
 // Draws the rest window for restMode: choose, short rest (free restores + hit dice), long rest (what comes back), done.
 function paintRest(){
@@ -579,16 +579,16 @@ function paintRest(){
   fitDock();
   box.hidden = !restMode; if (btn) btn.setAttribute('aria-expanded', String(!!restMode));
   if (!restMode) { box.innerHTML = ''; return; }
-  const head = (t) => '<div class="cardhead" style="margin-bottom:6px"><h3>'+t+'</h3><button class="x2" data-act="restclose" aria-label="Close">×</button></div>';
+  const head = (t) => '<div class="cardhead" style="margin-bottom:6px"><h3>'+t+'</h3><button class="x2" data-act="restclose" aria-label="{{attr:menu.rest.close}}">×</button></div>';
   const log = restLog.length ? '<ul class="restlog">'+restLog.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '';
   if (restMode === 'choose') {
-    box.innerHTML = head('Take a rest') + '<div class="restpick">'
-      + '<button class="restopt" data-act="restmode" data-rest="short"><b>⛺ Short rest</b><span>1 hour. Spend hit dice to heal.'+(restBackList().length ? ' '+esc(restBackList().join(', ').replace(/, ([^,]*)$/, ' and $1')).replace(/^./, ch => ch.toUpperCase())+' come back.' : '')+'</span></button>'
-      + '<button class="restopt" data-act="restmode" data-rest="long"><b>🌙 Long rest</b><span>8 hours. Everything comes back: HP, hit dice and all uses.</span></button></div>'
-      + '<div class="mode btnrow" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="restclose">Close</button></div>';
+    box.innerHTML = head('{{menu.rest.takeARest}}') + '<div class="restpick">'
+      + '<button class="restopt" data-act="restmode" data-rest="short"><b>{{menu.rest.shortRest}}</b><span>{{menu.rest.ourSpendHit}}'+(restBackList().length ? ' {{menu.rest.comeBack list='+esc(restBackList().join(', ').replace(/, ([^,]*)$/, ' and $1')).replace(/^./, ch => ch.toUpperCase())+'}}' : '')+'</span></button>'
+      + '<button class="restopt" data-act="restmode" data-rest="long"><b>{{menu.rest.longRest}}</b><span>{{menu.rest.oursEverythingComes}}</span></button></div>'
+      + '<div class="mode btnrow" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-act="restclose">{{menu.rest.close2}}</button></div>';
     return;
   }
-  if (restMode === 'done') { box.innerHTML = head('Rested') + log + '<div class="mode" style="justify-content:flex-end"><button class="btn done" data-act="restclose">'+WORD.ok+'</button></div>'; return; }
+  if (restMode === 'done') { box.innerHTML = head('{{menu.rest.rested}}') + log + '<div class="mode" style="justify-content:flex-end"><button class="btn done" data-act="restclose">'+WORD.ok+'</button></div>'; return; }
   if (restMode === 'long') {
     // grouped cards: health, abilities, spellcasting, extras
     // every chip opens its tooltip (the feature, the spell, or how slots work)
@@ -597,37 +597,37 @@ function paintRest(){
     lrTerms();
     const abil = RES.filter(r => !r.spell), slots = RES.filter(r => r.spell && !r.freeOf), free = RES.filter(r => r.freeOf);
     const grp = (ic, t, body) => '<div class="lrgrp"><div class="lrh"><span aria-hidden="true">'+ic+'</span> '+t+'</div>'+body+'</div>';
-    const notes = MODS.map(m => m.longRestNote).filter(Boolean).concat('your DM may hand out Heroic Inspiration');
-    box.innerHTML = head('🌙 Long rest · 8 hours')
-      + '<p class="small muted" style="margin:0 0 10px">Everything comes back:</p><div class="lrgrid">'
-      + grp('❤️', 'Health', '<div class="lrrow"><span>'+tm('Hit points')+'</span><b>'+S.hp+' → '+D.hpMax+'</b></div>'+(S.temp ? '<div class="lrrow small muted"><span>Temporary HP</span><span>ends</span></div>' : '')
+    const notes = MODS.map(m => m.longRestNote).filter(Boolean).concat('{{plain:menu.rest.yourDmMayHand}}');
+    box.innerHTML = head('{{menu.rest.longRest8Hours}}')
+      + '<p class="small muted" style="margin:0 0 10px">{{menu.rest.everythingComesBack}}</p><div class="lrgrid">'
+      + grp('❤️', '{{menu.rest.health}}', '<div class="lrrow"><span>'+tm('Hit points')+'</span><b>'+S.hp+' → '+D.hpMax+'</b></div>'+(S.temp ? '<div class="lrrow small muted"><span>{{menu.rest.temporaryHp}}</span><span>ends</span></div>' : '')
           + '<div class="lrrow"><span>'+tm('Hit dice')+'</span><b>'+D.hitDice.map(h => h.total+h.die).join(' + ')+'</b></div>')
-      + (abil.length ? grp('⚡', 'Abilities', '<div class="lrchips">'+abil.map(r => chip(r.emoji && r.emoji !== '🔋' ? r.emoji : '', r.label || r.name.replace(/^Font of Magic: /,''), r.max > 1 ? r.max : 0, resTerm(r))).join('')+'</div>') : '')
-      + (slots.length || free.length ? grp('🪄', 'Spellcasting', '<div class="lrchips">'+slots.map(r => chip('', r.key==='pact' ? 'Pact Magic' : ORD(r.slotLevel), r.max, r.key==='pact' ? 'Pact Magic' : 'Spell slots')).join('')+free.map(r => chip('✨', r.freeOf, r.max > 1 ? r.max : 0, G[r.freeOf] ? r.freeOf : resTerm(r))).join('')+'</div>'
-          + (slots.length ? '<div class="small muted" style="margin-top:6px">Spell slots by level, plus free casts.</div>' : '')) : '')
-      + grp('📜', 'Also', '<ul class="lrnotes">'+notes.map(n => '<li>'+esc(n.replace(/^./, ch => ch.toUpperCase()))+'</li>').join('')+'</ul>')
+      + (abil.length ? grp('⚡', '{{menu.rest.abilities2}}', '<div class="lrchips">'+abil.map(r => chip(r.emoji && r.emoji !== '🔋' ? r.emoji : '', r.label || r.name.replace(/^Font of Magic: /,''), r.max > 1 ? r.max : 0, resTerm(r))).join('')+'</div>') : '')
+      + (slots.length || free.length ? grp('🪄', '{{menu.rest.spellcasting}}', '<div class="lrchips">'+slots.map(r => chip('', r.key==='pact' ? 'Pact Magic' : ORD(r.slotLevel), r.max, r.key==='pact' ? 'Pact Magic' : 'Spell slots')).join('')+free.map(r => chip('✨', r.freeOf, r.max > 1 ? r.max : 0, G[r.freeOf] ? r.freeOf : resTerm(r))).join('')+'</div>'
+          + (slots.length ? '<div class="small muted" style="margin-top:6px">{{menu.rest.spellSlotsByLevel}}</div>' : '')) : '')
+      + grp('📜', '{{menu.rest.also}}', '<ul class="lrnotes">'+notes.map(n => '<li>'+esc(n.replace(/^./, ch => ch.toUpperCase()))+'</li>').join('')+'</ul>')
       + '</div>'
-      + '<div class="mode btnrow restnav"><span class="navl"><button class="btn" data-act="restmode" data-rest="choose">‹ Back</button><button class="btn" data-act="restclose">Cancel</button></span><button class="btn primary" data-act="finishlong">🌙 Take long rest</button></div>';
+      + '<div class="mode btnrow restnav"><span class="navl"><button class="btn" data-act="restmode" data-rest="choose">{{menu.rest.back3}}</button><button class="btn" data-act="restclose">{{menu.rest.cancel}}</button></span><button class="btn primary" data-act="finishlong">{{menu.rest.takeLongRest}}</button></div>';
     return;
   }
   // short rest: a dice reminder; you throw them yourself and add the total with the HP tile
   const missing = D.hpMax - S.hp, con = D.mod.con;
   const order = D.hitDice.slice().sort((x,y)=> +y.die.slice(1) - +x.die.slice(1));
-  box.innerHTML = head('⛺ Short rest · 1 hour')
-    + '<div class="srhp"><span>HP <b class="num">'+S.hp+'/'+D.hpMax+'</b></span>'+(missing ? '<span class="srmiss">missing <b class="num">'+missing+'</b></span>' : '<span class="srfull">already full</span>')+'</div>'
+  box.innerHTML = head('{{menu.rest.shortRest1Hour}}')
+    + '<div class="srhp"><span>{{menu.rest.hp}} <b class="num">'+S.hp+'/'+D.hpMax+'</b></span>'+(missing ? '<span class="srmiss">missing <b class="num">'+missing+'</b></span>' : '<span class="srfull">{{menu.rest.alreadyFull}}</span>')+'</div>'
     // first: what comes back for free, with its own Restore button (no dice needed)
-    + (RES.some(r => r.short) ? '<div class="srdice srfree"><div class="srhead"><span class="eyebrow">⚡ Comes back for free</span></div>'
-        + '<div class="srfrow"><div class="srfnote">'+restNote().replace(/^Restore: /, '')+'</div>'
-        + '<button class="btn '+(restRestored?'srdone':'primary')+'" data-act="srrestore"'+(restRestored || !RES.some(r => r.short && S[r.key] > 0)?' disabled':'')+'>'+(restRestored?'✓ Restored':'⚡ Restore')+'</button></div></div>' : '')
-    + '<div class="srdice"><div class="srhead"><span class="eyebrow">❤️‍🩹 Each die you roll heals you</span><button type="button" class="qbtn term" data-term="Rolling hit dice" aria-label="How hit dice work">?</button></div>'
+    + (RES.some(r => r.short) ? '<div class="srdice srfree"><div class="srhead"><span class="eyebrow">{{menu.rest.comesBackForFree}}</span></div>'
+        + '<div class="srfrow"><div class="srfnote">'+restNote(true)+'</div>'
+        + '<button class="btn '+(restRestored?'srdone':'primary')+'" data-act="srrestore"'+(restRestored || !RES.some(r => r.short && S[r.key] > 0)?' disabled':'')+'>'+(restRestored?'{{menu.rest.restored3}}':'{{menu.rest.restore3}}')+'</button></div></div>' : '')
+    + '<div class="srdice"><div class="srhead"><span class="eyebrow">{{menu.rest.eachDieYouRoll}}</span><button type="button" class="qbtn term" data-term="Rolling hit dice" aria-label="{{attr:menu.rest.howHitDiceWork}}">?</button></div>'
     + order.map((h,i) => { const left = hdLeft(h);
         return '<div class="srrow'+(left?'':' out')+'"><div class="srformula">'+throwHtml('1'+h.die+sgn(con))+'</div>'
-          + '<div class="srinfo">'+esc(h.cls)+' dice'+'</div>'
+          + '<div class="srinfo">{{menu.rest.classDice cls='+esc(h.cls)+'}}</div>'
           + '<div class="srbtns">'+diePips(h)+'</div>'
-          + '<div class="srroll"><button class="btn primary rollbtn hdroll" data-act="hdroll" data-cls="'+esc(h.cls)+'"'+(left?'':' disabled')+'>🎲 Roll</button></div></div>'; }).join('')
+          + '<div class="srroll"><button class="btn primary rollbtn hdroll" data-act="hdroll" data-cls="'+esc(h.cls)+'"'+(left?'':' disabled')+'>{{menu.rest.roll}}</button></div></div>'; }).join('')
     + '</div>'
-    + '<div class="srend restnav"><span class="navl"><button class="btn" data-act="restmode" data-rest="choose">‹ Back</button><button class="btn" data-act="restclose">Cancel</button></span>'
-    + '<span class="navr"><button class="btn primary" data-act="finishshort">⛺ Short rest done</button></span></div>';
+    + '<div class="srend restnav"><span class="navl"><button class="btn" data-act="restmode" data-rest="choose">{{menu.rest.back3}}</button><button class="btn" data-act="restclose">{{menu.rest.cancel}}</button></span>'
+    + '<span class="navr"><button class="btn primary" data-act="finishshort">{{menu.rest.shortRestDone2}}</button></span></div>';
 }
 
 

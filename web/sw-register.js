@@ -74,7 +74,7 @@
 //   pageTitle("Sign In") → "Sign In - Dungeon Tracker"; pageTitle() → the front page's title.
 // Also used for possessives: possessive("Henry Gibbs") → "Henry Gibbs's".
 window.possessive = n => String(n || '') + "'s";
-window.pageTitle = what => { document.title = what ? what + ' - Dungeon Tracker' : 'Dungeon Tracker: the easiest way to role-play your D&D Beyond character'; };
+window.pageTitle = what => { document.title = what ? '{{plain:common.titles.page what='+what + '}}' : '{{plain:common.titles.home}}'; };
 // ── Busy server: try again on our own ──────────────────────────────────────────────────────────────────────
 // When lots of players sync from D&D Beyond in the same moment, the server answers some of them 429 ("busy") with a
 // ticket: "… Your turn in <n> s.", the seconds until a slot should be free for them (server/pb_hooks/ddb_utils.js). busyRetry(fn,
@@ -103,7 +103,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').cat
 // header itself because the home page and the sheets have different widths; re-measured when the window resizes.
 if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', () => {
   const b = document.createElement('div'); b.className = 'stagebar'; b.setAttribute('role', 'note');
-  b.innerHTML = '<b style="flex:none">🧪 Staging</b><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Test copy · data may be wiped</span>';
+  b.innerHTML = '<b style="flex:none">{{common.staging.staging}}</b><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{common.staging.testCopyDataMay}}</span>';
   b.style.cssText = 'display:flex;gap:10px;align-items:baseline;box-sizing:border-box;margin-top:10px;padding:8px 14px;border-radius:12px;'
     + 'background:#c2410c;color:#fff;font:500 14px/1.4 system-ui,sans-serif;position:relative;z-index:30';
   document.body.insertBefore(b, document.body.firstChild);

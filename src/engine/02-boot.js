@@ -99,8 +99,8 @@ function fillTpl(t, lv, ex){
     const fill = t => fillTpl(String(t||'').replace(/\{\{scalevalue\}\}(?= times)/g, String(max)), lv, { limiteduse: max, scalevalue: die });
     const text = ftText(fill(a.text)).replace(/\s+/g,' ').trim();
     RES.push({ key, name:a.name, emoji:'🔋', max, used: Math.min(max, a.used||0), auto:true,
-      desc: htmlEsc(text.length > 160 ? text.slice(0,157).replace(/\s\S*$/,'')+'…' : text) + (text ? ' ' : '') + (short ? 'Back on a short rest.' : 'Back on a long rest.'),
-      short: short ? 'all' : 0, unit:[a.name, a.name+' uses'], terms:[a.name], ddb:'Actions → '+a.name });
+      desc: htmlEsc(text.length > 160 ? text.slice(0,157).replace(/\s\S*$/,'')+'…' : text) + (text ? ' ' : '') + (short ? '{{sheet.trackers.backShortRest}}' : '{{sheet.trackers.backLongRest}}'),
+      short: short ? 'all' : 0, unit:[a.name, '{{sheet.trackers.usesUnit name='+a.name+'}}'], terms:[a.name], ddb:'{{sheet.trackers.ddbActions name='+a.name+'}}' });
   });
 })();
 // ── Spellcasting ───────────────────────────────────────────────────────────────────────────────────────────
@@ -123,12 +123,12 @@ const SPELL = (() => {
 })();
 // spell slots (sl1…sl9, long rest), Pact Magic slots (short rest) and limited free casts become resources too
 SPELL.slots.forEach((n, i) => RES.push({ key:'sl'+(i+1), name: ORD(i+1)+'-level slots', label: ORD(i+1)+'-level slots', emoji:'🪄', spell:true, slotLevel:i+1, max:n,
-  used: Math.min(n, (DATA.slotsUsed||[])[i]||0), short:0, unit:[ORD(i+1)+'-level slot', ORD(i+1)+'-level slots'], terms:[], ddb:'Spells → '+ORD(i+1)+' level slots' }));
-if (SPELL.pact) RES.push({ key:'pact', name:'Pact Magic slots', emoji:'🪄', spell:true, slotLevel:SPELL.pact.lvl, max:SPELL.pact.n, chip: ORD(SPELL.pact.lvl)+' level',
-  used: Math.min(SPELL.pact.n, (DATA.pactUsed||[])[SPELL.pact.lvl-1]||0), short:'all', unit:['Pact Magic slot','Pact Magic slots'], terms:['Pact Magic'], ddb:'Spells → Pact Magic slots' });
+  used: Math.min(n, (DATA.slotsUsed||[])[i]||0), short:0, unit:[ORD(i+1)+'-level slot', ORD(i+1)+'-level slots'], terms:[], ddb:'{{sheet.trackers.ddbSlots level='+ORD(i+1)+'}}' }));
+if (SPELL.pact) RES.push({ key:'pact', name:'Pact Magic slots', emoji:'🪄', spell:true, slotLevel:SPELL.pact.lvl, max:SPELL.pact.n, chip: '{{sheet.trackers.pactLevelChip level='+ORD(SPELL.pact.lvl)+'}}',
+  used: Math.min(SPELL.pact.n, (DATA.pactUsed||[])[SPELL.pact.lvl-1]||0), short:'all', unit:['Pact Magic slot','Pact Magic slots'], terms:['Pact Magic'], ddb:'{{sheet.trackers.ddbPact}}' });
 (DATA.spells||[]).filter(sp => sp.lu).forEach(sp => { const key = 'sp_'+slug(sp.name);
   if (!RES.some(r => r.key === key)) RES.push({ key, name: sp.name+' (free cast)', emoji:'✨', spell:true, freeOf: sp.name, max: sp.lu.max, used: Math.min(sp.lu.max, sp.lu.used),
-    short: sp.lu.reset===1 ? 'all' : 0, unit:[sp.name+' free cast', sp.name+' free casts'], terms:[], ddb:'Spells → '+sp.name+': limited use' }); });
+    short: sp.lu.reset===1 ? 'all' : 0, unit:['{{sheet.trackers.freeCastOne name='+sp.name+'}}', '{{sheet.trackers.freeCastMany name='+sp.name+'}}'], terms:[], ddb:'{{sheet.trackers.ddbFreeCast name='+sp.name+'}}' }); });
 // ── Lookups and helpers ────────────────────────────────────────────────────────────────────────────────────
 // a spell on this sheet by name
 const spellBy = n => (DATA.spells||[]).find(x => x.name === n);
@@ -151,8 +151,8 @@ const resWord = (r, n) => n === 1 ? r.unit[0] : r.unit[1];
 const FEATURE_SRC = {};
 DATA.classes.forEach(c => c.features.forEach(f => { FEATURE_SRC[f.name] = c.name+' '+f.level; }));
 DATA.race.traits.forEach(t => { FEATURE_SRC[t.name] = DATA.race.name; });
-if (DATA.background) FEATURE_SRC[DATA.background.feat] = DATA.background.name+' background';
-(DATA.feats||[]).forEach(f => { FEATURE_SRC[f.name] = 'Feat'; });
+if (DATA.background) FEATURE_SRC[DATA.background.feat] = '{{sheet.trackers.fromBackground name='+DATA.background.name+'}}';
+(DATA.feats||[]).forEach(f => { FEATURE_SRC[f.name] = '{{sheet.trackers.fromFeat}}'; });
 // where a feature comes from on this sheet ("Rogue 3", "Halfling"), or null
 const srcTag = term => FEATURE_SRC[term] || null;
 // the claude.ai browser tool that Sync (§21) reads D&D Beyond through
@@ -166,8 +166,8 @@ const SKIN = document.documentElement.getAttribute('data-skin') || '';
 // claude.ai sheets are always pirate, so theirs stays empty).
 const SKIN_WORDS = /*__SKIN_WORDS__*/{};
 // a skin's words replace the theme's; plain English fills any gaps
-const WORD = Object.assign({ ok:'Done ✓', cancel:'Cancel', log:'Notes', turn:'Your turn at a glance', clean:'✓ All clear.',
-  notesHint: n => 'Who you met, what you found, what '+n+' wants next…', critIcon:'✦' }, SKIN && SKIN_WORDS[SKIN] ? SKIN_WORDS[SKIN] : THEME.words);
+const WORD = Object.assign({ ok:'{{sheet.words.ok}}', cancel:'{{sheet.words.cancel}}', log:'{{sheet.words.log}}', turn:'{{sheet.words.turn}}', clean:'{{sheet.words.clean}}',
+  notesHint: n => '{{sheet.words.notesHint name='+n+'}}', critIcon:'✦' }, SKIN && SKIN_WORDS[SKIN] ? SKIN_WORDS[SKIN] : THEME.words);
 // the character's first name and initials (for hints and the avatar)
 const FIRST_NAME = DATA.name.split(/\s+/)[0];
 const INITIALS = DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');

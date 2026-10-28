@@ -21,11 +21,11 @@ routerAdd("POST", "/api/account/code", (e) => {
   let to = me.email();
   // one request a minute, checked first (so the "already has an account" answer below can't be asked for in bulk)
   const key = "acct:" + me.id, ask = "acct-ask:" + me.id, prev = Number($app.store().get(ask) || 0);
-  if (prev && Date.now() - prev < 60000) throw new BadRequestError("A code is on its way. Wait a minute before asking for another.");
+  if (prev && Date.now() - prev < 60000) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
   if (purpose === "email") {
     to = String(body.email || "").trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || to.length > 200) throw new BadRequestError("That doesn’t look like an email address.");
-    if (to === me.email().toLowerCase()) throw new BadRequestError("That’s already your email.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
+    if (to === me.email().toLowerCase()) throw new BadRequestError("{{plain:server.account.thatSAlreadyYour}}");
   }
   $app.store().set(ask, String(Date.now()));   // from here on the request counts (a typo above doesn't)
   // an address that already has an account is handled like any other, so the answer can't tell who has one: the
@@ -42,10 +42,10 @@ routerAdd("POST", "/api/account/code", (e) => {
     $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: addr }], subject: m.subject, html: m.html })); };
   // email change: code → new address, code2 → current address (the new address is stripped of markup characters)
   if (purpose === "email") {
-    if (taken) sleep(150 + Math.floor(Math.random() * 250)); else mail(to, code, "change your email to this address");
-    mail(me.email(), code2, "move your account to a new email address (" + to.replace(/[<>&"]/g, "") + ")");
+    if (taken) sleep(150 + Math.floor(Math.random() * 250)); else mail(to, code, "{{plain:emails.codeFor.changeEmail}}");
+    mail(me.email(), code2, "{{plain:emails.codeFor.moveAccount email=" + to.replace(/[<>&"]/g, "") + "}}");
   }
-  else mail(to, code, "set a new password");
+  else mail(to, code, "{{plain:emails.codeFor.newPassword}}");
   return e.json(200, { sent: to, current: purpose === "email" ? me.email() : "" });
 }, $apis.requireAuth("users"));
 
@@ -55,21 +55,21 @@ routerAdd("POST", "/api/account/code", (e) => {
 // again here, because one may have signed up with it since the code went out. The old address gets a notice.
 routerAdd("POST", "/api/account/confirm", (e) => {
   const body = e.requestInfo().body || {}, key = "acct:" + e.auth.id, raw = String($app.store().get(key) || "");
-  if (!raw) throw new BadRequestError("Ask for a code first.");
+  if (!raw) throw new BadRequestError("{{plain:server.account.askForACode}}");
   const st = JSON.parse(raw);
-  if (Date.now() - st.at > 10 * 60 * 1000) { $app.store().remove(key); throw new BadRequestError("That code has expired. Ask for a new one."); }
+  if (Date.now() - st.at > 10 * 60 * 1000) { $app.store().remove(key); throw new BadRequestError("{{plain:server.account.thatCodeHasExpired}}"); }
   const pw = String(body.password || "");
-  if (st.purpose === "password" && (pw.length < 8 || pw.length > 72)) throw new BadRequestError("Passwords are 8 to 72 characters.");
+  if (st.purpose === "password" && (pw.length < 8 || pw.length > 72)) throw new BadRequestError("{{plain:server.account.passwordsAre8To}}");
   if (String(body.code || "").trim() !== st.code || (st.code2 && String(body.code2 || "").trim() !== st.code2)) {
     st.tries++; if (st.tries >= 3) $app.store().remove(key); else $app.store().set(key, JSON.stringify(st));
-    throw new BadRequestError(st.tries >= 3 ? "Too many wrong codes. Ask for a new one." : (st.code2 ? "One of the codes isn’t right." : "That code isn’t right."));
+    throw new BadRequestError(st.tries >= 3 ? "{{plain:server.account.tooManyWrongCodes}}" : (st.code2 ? "{{plain:server.account.oneOfTheCodes}}" : "{{plain:server.account.thatCodeIsnT}}"));
   }
   const rec = $app.findRecordById("users", e.auth.id);
   if (st.purpose === "password") { rec.setPassword(pw); rec.set("pw_set", true); }
   else {
     let taken = false; try { $app.findAuthRecordByEmail("users", st.to); taken = true; } catch (_) {}
     // signed up by someone else since the code went out: a plain refusal that doesn't say why (no account lookups)
-    if (taken) { $app.store().remove(key); throw new BadRequestError("That email can’t be used. Try another address."); }
+    if (taken) { $app.store().remove(key); throw new BadRequestError("{{plain:server.account.thatEmailCanT}}"); }
     rec.setEmail(st.to); rec.setVerified(true);
   }
   const old = e.auth.email();
@@ -77,9 +77,9 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   if (st.purpose === "email") {   // a heads-up to the address the account just left (best effort)
     const s = $app.settings().meta;
     try { $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: old }],
-      subject: "Your Dungeon Tracker account moved to a new email",
-      html: (u => u.layout({ title: "Your email was changed", lead: "Your Dungeon Tracker account now signs in with <b>" + u.esc(st.to) + "</b> instead of this address.",
-        note: "Wasn’t you? Sign in with this address’s password if you have one, or write to the contact address on dungeontracker.com/legal.html straight away." }))(require(`${__hooks}/mail_utils.js`)) })); } catch (_) {}
+      subject: "{{plain:emails.moved.subject}}",
+      html: (u => u.layout({ title: "{{plain:emails.moved.title}}", lead: "{{emails.moved.lead email=" + u.esc(st.to) + "}}",
+        note: "{{emails.moved.note}}" }))(require(`${__hooks}/mail_utils.js`)) })); } catch (_) {}
   }
   // a new email or password signs out old sessions (PocketBase rotates the token key): hand this one a fresh token
   return e.json(200, { ok: true, purpose: st.purpose, email: rec.email(), token: rec.newAuthToken(), record: rec });
@@ -98,7 +98,7 @@ routerAdd("POST", "/api/account/first-password", (e) => {
   const rec = $app.findRecordById("users", e.auth.id), pw = String((e.requestInfo().body || {}).password || "");
   const at = rec.getDateTime("otp_at"), window = rec.getBool("pw_set") ? 15 * 60 * 1000 : 60 * 60 * 1000;
   if (at.isZero() || Date.now() - at.unix() * 1000 > window) throw new BadRequestError("fresh-code-needed");
-  if (pw.length < 8 || pw.length > 72) throw new BadRequestError("Passwords are 8 to 72 characters.");
+  if (pw.length < 8 || pw.length > 72) throw new BadRequestError("{{plain:server.account.passwordsAre8To}}");
   rec.setPassword(pw); rec.set("pw_set", true);
   rec.set("otp_at", null);   // one password per code sign-in
   $app.save(rec);
@@ -119,7 +119,7 @@ routerAdd("POST", "/api/account/signout-all", (e) => {
 // this device gets a fresh token.
 routerAdd("POST", "/api/account/remove-password", (e) => {
   const rec = $app.findRecordById("users", e.auth.id);
-  if (!rec.getBool("pw_set")) throw new BadRequestError("You don’t have a password to remove.");
+  if (!rec.getBool("pw_set")) throw new BadRequestError("{{plain:server.account.youDonTHave}}");
   rec.setRandomPassword(); rec.set("pw_set", false); $app.save(rec);
   return e.json(200, { ok: true, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
@@ -137,12 +137,12 @@ routerUse((e) => {
   let id = ""; try { id = String((e.requestInfo().body || {}).otpId || ""); } catch (_) {}
   if (!id) return e.next();
   const key = "otp-try:" + id, tries = Number(String($app.store().get(key) || "0").split("|")[0]) || 0;
-  if (tries >= 3) throw new BadRequestError("Too many wrong codes. Ask for a new one.");
+  if (tries >= 3) throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}");
   try { return e.next(); }
   catch (err) {
     const n = tries + 1;
     if (n >= 3) { try { $app.delete($app.findRecordById("_otps", id)); } catch (_) {} $app.store().set(key, "3|" + Date.now());
-      throw new BadRequestError("Too many wrong codes. Ask for a new one."); }
+      throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
     $app.store().set(key, n + "|" + Date.now());
     throw err;
   }

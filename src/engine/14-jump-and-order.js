@@ -83,17 +83,17 @@ function openJump(keep){
   const wasShut = m.hidden || b.getAttribute('aria-expanded') !== 'true';
   if (jumpEdit) {
     const panel = document.querySelector('.panel.on'), blocks = panel ? secBlocks(panel).filter(x => x.t) : [];
-    m.innerHTML = '<div class="jumph jumprow"><span>Reorder sections</span><button class="btn small done" data-act="jumpedit">'+WORD.ok+'</button></div>'
-      + blocks.map((x,i) => '<div class="jumpi jumpord"><span class="jt">'+esc(x.t)+'</span><span class="jarrows"><button class="btn small" data-act="secmove" data-i="'+i+'" data-d="-1"'+(i?'':' disabled')+' aria-label="Move up">▲</button><button class="btn small" data-act="secmove" data-i="'+i+'" data-d="1"'+(i<blocks.length-1?'':' disabled')+' aria-label="Move down">▼</button></span></div>').join('');
+    m.innerHTML = '<div class="jumph jumprow"><span>{{sheet.jump.reorderSections}}</span><button class="btn small done" data-act="jumpedit">'+WORD.ok+'</button></div>'
+      + blocks.map((x,i) => '<div class="jumpi jumpord"><span class="jt">'+esc(x.t)+'</span><span class="jarrows"><button class="btn small" data-act="secmove" data-i="'+i+'" data-d="-1"'+(i?'':' disabled')+' aria-label="{{attr:sheet.jump.moveUp}}">▲</button><button class="btn small" data-act="secmove" data-i="'+i+'" data-d="1"'+(i<blocks.length-1?'':' disabled')+' aria-label="{{attr:sheet.jump.moveDown}}">▼</button></span></div>').join('');
     if (ui.tab === 'combat') {   // weapon order lives here too
       const items = atkItems(), n = items.length;
-      m.innerHTML += '<div class="jumph jumprow"><span>Reorder attacks</span></div>'
-        + items.map(([k],i) => '<div class="jumpi jumpord"><span class="jt">'+esc(k)+'</span><span class="jarrows"><button class="btn small" data-act="wmove" data-k="'+esc(k)+'" data-d="-1"'+(i?'':' disabled')+' aria-label="Move up">▲</button><button class="btn small" data-act="wmove" data-k="'+esc(k)+'" data-d="1"'+(i<n-1?'':' disabled')+' aria-label="Move down">▼</button></span></div>').join('');
+      m.innerHTML += '<div class="jumph jumprow"><span>{{sheet.jump.reorderAttacks}}</span></div>'
+        + items.map(([k],i) => '<div class="jumpi jumpord"><span class="jt">'+esc(k)+'</span><span class="jarrows"><button class="btn small" data-act="wmove" data-k="'+esc(k)+'" data-d="-1"'+(i?'':' disabled')+' aria-label="{{attr:sheet.jump.moveUp}}">▲</button><button class="btn small" data-act="wmove" data-k="'+esc(k)+'" data-d="1"'+(i<n-1?'':' disabled')+' aria-label="{{attr:sheet.jump.moveDown}}">▼</button></span></div>').join('');
     }
     m.hidden = false; b.setAttribute('aria-expanded','true'); if (wasShut && !reduceMotion() && m.animate) jumpAnim(m, true); return;
   }
   const secs = jumpSecs(), emo = s => { const e = s.el.querySelector('h2 .emo'); return e ? e.textContent : '•'; };
-  m.innerHTML = '<div class="jumph jumprow"><span>Jump to</span><button class="btn small" data-act="jumpedit">↕ Reorder</button></div><button class="jumpi" data-act="jumpto" data-i="-1"><span class="je">⬆️</span>Top of the page</button>'
+  m.innerHTML = '<div class="jumph jumprow"><span>{{sheet.jump.jumpTo}}</span><button class="btn small" data-act="jumpedit">{{sheet.jump.reorder}}</button></div><button class="jumpi" data-act="jumpto" data-i="-1"><span class="je">⬆️</span>{{sheet.jump.topOfThePage}}</button>'
     + secs.map((s,i) => '<button class="jumpi" data-act="jumpto" data-i="'+i+'"><span class="je">'+emo(s)+'</span>'+esc(s.t.replace(emo(s),'').trim())+'</button>').join('');
   m.hidden = false; b.setAttribute('aria-expanded','true'); if (wasShut && !reduceMotion() && m.animate) jumpAnim(m, true);
 }

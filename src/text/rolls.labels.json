@@ -1,0 +1,297 @@
+{
+  "_about": "About this file",
+  "burst": {
+    "_": [
+      "Bursts",
+      "The big animated words before a roll lands."
+    ],
+    "crit": [
+      "Big word in the critical-hit burst"
+    ],
+    "surge": [
+      "Big word in the Action Surge burst"
+    ]
+  },
+  "heal": {
+    "_": [
+      "Healing results",
+      "What a healing roll card says."
+    ],
+    "full": [
+      "Healing: nothing to heal"
+    ],
+    "cappedNow": "Healing card: the roll was more than you were missing",
+    "cappedAlready": "Healing card: you were already at full HP",
+    "gained": [
+      "Healing: HP gained",
+      "e.g. \"+9 HP\""
+    ]
+  },
+  "rolling": {
+    "_": [
+      "Dice rolling (☰ → Dice rolling)",
+      "Choosing between throwing the dice yourself and automatic rolls."
+    ],
+    "diceRolling": "Title: Dice rolling",
+    "throwItYourselfFlick": "Text: Throw it yourself: flick the dice, or let them roll for you",
+    "automaticTheDiceRoll": "Text: Automatic: the dice roll by themselves",
+    "diceRollingGroup": "Screen-reader label: Dice rolling",
+    "throwItYourself": "Text: 🤚 Throw it yourself",
+    "automatic": "Text: 🎲 Automatic",
+    "theDiceWaitFor": "Text: The dice wait for you: flick them, tap for a gentle…",
+    "everyRollThrowsIts": "Text: Every roll throws its own dice.",
+    "savedOnThisDevice": "Text: Saved on this device.",
+    "diceRollingThrowIt": "Text: Dice rolling: throw it yourself",
+    "diceRollingAutomatic": "Text: Dice rolling: automatic"
+  },
+  "throw": {
+    "_": [
+      "Throw it yourself",
+      "The tray where you flick or drag the dice."
+    ],
+    "dialogLabel": "Text: Throw the dice ({dice}): drag and let go, tap, or press…",
+    "dragAndLetGo": "Title: Drag and let go to roll",
+    "flickToRoll": "Title: Flick to roll",
+    "clickOrPressEnter": "Small print: Click or press Enter for an automatic throw",
+    "tapForAnAutomatic": "Small print: Tap for an automatic throw",
+    "rollForMe": "Button: Roll for me"
+  },
+  "boosts": {
+    "_": [
+      "Inspiration and blessings",
+      "The boosts box on roll cards: Heroic Inspiration, Bless, Guidance, Bardic Inspiration."
+    ],
+    "added": "Text: {v} added",
+    "noneYet": "Text: none yet",
+    "inspirationBlessings": "Text: Inspiration & Blessings",
+    "ready": "Text: ⭐ ready",
+    "reroll": "Text: 🎲 Reroll",
+    "rerollYourLowestUses": "Text: {term}: reroll your lowest {what}. Uses it up.",
+    "add": "Text: ➕ Add",
+    "fromTheDmAdd": "Text: {term} from the DM? Add it, then reroll.",
+    "rollD4": "Text: 🎲 Roll d4",
+    "guidance": "Text: {term}: add a d4.",
+    "bardicInspirationDie": "Screen-reader label: Bardic Inspiration die",
+    "rollD": "Text: 🎲 Roll d{die}",
+    "haveIt": "Text: ⭐ have it",
+    "bless": [
+      "Boosts box: Bless on a check",
+      "{term} is the tappable word \"Bless\"."
+    ],
+    "blessSave": [
+      "Boosts box: Bless on a saving throw",
+      "{term} is the tappable word \"Bless\"."
+    ],
+    "bardPick": [
+      "Boosts box: Bardic Inspiration",
+      "{term} is the tappable words \"Bardic Inspiration\"."
+    ]
+  },
+  "d20": {
+    "_": [
+      "d20 roll lines",
+      "The lines under a d20 roll (advantage, Halfling Luck, Inspiration)."
+    ],
+    "advantageKeptTheHigher": "Text: Advantage: kept the higher die",
+    "disadvantageKeptTheLower": "Text: Disadvantage: kept the lower die",
+    "halflingLuck": "Text: Halfling Luck: {rolls}",
+    "inspiration": "Text: Inspiration: {roll}",
+    "toHit": "Text: To hit"
+  },
+  "attack": {
+    "_": [
+      "Attack card",
+      "The attack roll card: hit, then damage."
+    ],
+    "advantage": "Text: · advantage",
+    "disadvantage": "Text: · disadvantage",
+    "close": "Screen-reader label: Close",
+    "step1DidIt": "Title: 🎯 Step 1 · Did it hit? Meet or beat the target’s AC.",
+    "aNatural20Always": "Text: A natural 20 always hits.",
+    "aNatural1Always": "Text: A natural 1 always misses.",
+    "toHitVsAc": "Small print: to hit vs AC",
+    "natural20ACrit": "Text: ⚓ Natural 20: a crit!",
+    "natural1AMiss": "Text: ☠️ Natural 1: a miss",
+    "rerolls": "Text: Rerolls",
+    "halflingLuck": "Text: 🍀 Halfling Luck",
+    "rolledA1Reroll": "Text: Rolled a 1? Reroll it once and take the new roll.",
+    "missedNext": "Button: Missed · next →",
+    "missed": "Button: ✕ Missed",
+    "oneHanded": "Text: 💥 One-handed",
+    "twoHanded": "Text: 💥 Two-handed",
+    "rollDamage": "Text: 💥 Roll damage",
+    "damageRoll": "Text: Damage roll",
+    "step2": "Title: Step 2 ·",
+    "damage": "Title: Damage",
+    "onlyIfItHit": "Title: Only if it hit.",
+    "more": "Button: + more",
+    "afterType": [
+      "Word after the damage type",
+      "As in “fire damage”."
+    ],
+    "unknownType": "Damage type when the weapon has none",
+    "critDiceDoubled": "Text: ⚓ Crit: dice doubled",
+    "twoHanded2": "Text: Two-handed",
+    "greatWeaponFightingRolled": "Text: Great Weapon Fighting: rolled {rolls}, the 1s and 2s…",
+    "inspiration": "Text: Inspiration",
+    "rerolledADie": "Text: rerolled a die: {roll}",
+    "savageAttacker": "Text: 🪓 Savage Attacker",
+    "rerollTheWeaponDice": "Text: Reroll the weapon dice and keep the better. Once per turn.",
+    "damageDie": "Text: damage die",
+    "next": "Text: Next: {label} →",
+    "hitRoll": "Text: Hit roll",
+    "stepFirst": "Text: 1 of {total}",
+    "stepOf": "Text: {n} of {total}",
+    "savageRerolled": "Damage card: Savage Attacker result"
+  },
+  "mode": {
+    "_": [
+      "Advantage and disadvantage",
+      "How advantage works, and the bubbles on the attack and check setup. Bubble texts: `**bold**`; a line starting with `•` is a bullet."
+    ],
+    "rollTwoD20sKeep": "Text: Roll two d20s, keep the higher one.",
+    "rollOneD20": "Text: Roll one d20.",
+    "rollTwoD20sKeep2": "Text: Roll two d20s, keep the lower one.",
+    "bubbleTitle": "Text: When you have {what}",
+    "bubbleBody": "Text: **When you might have {what} here:** {list}",
+    "whenMightYouHave": "Text: When might you have {terms}?"
+  },
+  "setup": {
+    "_": [
+      "Attack setup",
+      "The sheet before an attack: ammunition, how you are rolling, and why you might have advantage."
+    ],
+    "hiddenOrTheTarget": "Text: Hidden, or the target can’t see you",
+    "vexFromYourLast": "Text: Vex from your last hit on this target",
+    "anEnemyWithin1": "Text: An enemy within 1.5 m of you",
+    "youCanTSee": "Text: You can’t see the target",
+    "beyondNormalRangeOr": "Text: Beyond normal range, or an enemy within 1.5 m of you",
+    "close": "Screen-reader label: Close",
+    "ammunition": "Text: 🏹 Ammunition",
+    "plainS": "Text: Plain {ammo}s",
+    "howAreYouRolling": "Title: 🎲 How are you rolling? Tap one to roll to hit.",
+    "advantage": "Text: Advantage",
+    "normal": "Text: Normal",
+    "disadvantage": "Text: Disadvantage",
+    "toHitAndDamage": "Text: +{bonus} to hit and damage.",
+    "extraToAddOn": "Text: Extra {dice} to add on the damage step (see the item for…",
+    "oneIsUsedUp": "Text: One is used up per shot.",
+    "sneakOn": "Advantage bubble on an attack: Sneak Attack applies"
+  },
+  "riders": {
+    "_": [
+      "Extra damage",
+      "Extra damage and features added to a hit (riders)."
+    ],
+    "remove": "Text: ✕ Remove",
+    "oncePer": "Text: · once per {once}",
+    "addToTheRoll": "Text: Add to the roll",
+    "extraDamage": "Text: Extra damage",
+    "fromItemIf": "Extra damage from an item that only counts against some targets",
+    "fromItemMagic": "Extra damage from an item whose magic must be on",
+    "slotOne": "Rider: spell slots left, one",
+    "slotMany": "Rider: spell slots left, several"
+  },
+  "check": {
+    "_": [
+      "Check and save card",
+      "Rolling a check or saving throw."
+    ],
+    "invisibleOrAFeature": "Text: Invisible, or a feature says so",
+    "noEdgeEitherWay": "Text: No edge either way",
+    "surprised": "Text: Surprised",
+    "braveVsFrightenedOr": "Text: Brave vs Frightened, or a feature says so",
+    "restrainedDexSavesOr": "Text: Restrained (Dex saves), or a feature says so",
+    "anAllyHelpsOr": "Text: An ally helps, or a feature says so",
+    "frightenedOrPoisoned": "Text: Frightened or Poisoned",
+    "close": "Screen-reader label: Close",
+    "howAreYouRolling": "Title: 🎲 How are you rolling? Roll d20 {bonus}",
+    "advantage": "Text: Advantage",
+    "normal": "Text: Normal",
+    "disadvantage": "Text: Disadvantage",
+    "advantage2": "Text: · advantage",
+    "disadvantage2": "Text: · disadvantage",
+    "natural20": "Text: ⚓ Natural 20",
+    "natural1": "Text: ☠️ Natural 1",
+    "roll": "Text: Roll",
+    "commanding": "Text: Commanding",
+    "commandingAdded": "Text: {die} added →",
+    "rerolls": "Text: Rerolls",
+    "halflingLuck": "Text: 🍀 Halfling Luck",
+    "rolledA1Reroll": "Text: Rolled a 1? Reroll it once and take the new roll."
+  },
+  "combos": {
+    "_": [
+      "Combos (automatic)",
+      "The turn recipes the Combat tab builds from any sheet: titles, when to use them, and their steps."
+    ],
+    "cast": "Button: 🪄 Cast",
+    "spellAttack": "Button: spell attack",
+    "save": "Button: {ability} save",
+    "setItUpOnce": "Text: Set it up once, then every hit hurts more. Lasts while…",
+    "castOnYourTarget": "Text: Cast {name} on your target (concentration, a level…",
+    "castAtIt": "Text: Cast {name} at it ({how}).",
+    "twoSpellsInOne": "Text: Two spells in one turn. Only one of them can use a slot,…",
+    "quickenedSpell2Sorcery": "Text: Quickened Spell (2 Sorcery Points): cast {name} as a…",
+    "castWithYourAction": "Text: Cast {name} with your action ({how}).",
+    "healAndHit": "Text: Heal and hit",
+    "blinkAndBlast": "Text: Blink and blast",
+    "rallyAndBlast": "Text: Rally and blast",
+    "pickAnAllyBack": "Text: Pick an ally back up and still deal damage.",
+    "teleport9MOut": "Text: Teleport 9 m out of trouble (or into a better angle),…",
+    "aBonusActionSpell": "Text: A bonus-action spell and a cantrip in the same turn.",
+    "cast2": "Text: Cast {name}.",
+    "cast3": "Text: Cast {name} ({how}).",
+    "breatheAndVanish": "Text: Breathe and vanish",
+    "hitAGroupWith": "Text: Hit a group with your breath, then get out before they…",
+    "takeTheAttackAction": "Text: Take the Attack action and use {name} instead of an…",
+    "castTeleport9M": "Text: Cast {name}: teleport 9 m away.",
+    "firstAttack": "Text: First attack",
+    "rageAndSwing": "Text: Rage and swing",
+    "yourBigMeleeTurn": "Text: Your big melee turn. Reckless Attack gives you advantage…",
+    "rageBonusActionDamage": "Text: Rage (bonus action): +{damage} damage on every Strength hit.",
+    "rage2": "Button: 🔥 Rage",
+    "frenzyYourFirstHit": "Text: Frenzy: your first hit adds {dice}d6.",
+    "attackAndFlurry": "Text: Attack and Flurry",
+    "theMostHitsIn": "Text: The most hits in one turn: {n} attacks.",
+    "flurryOfBlowsTwo": "Text: Flurry of Blows: two unarmed strikes (1 Focus Point).",
+    "spend1": "Text: ☯️ Spend 1",
+    "flurry1": "Text: Flurry 1",
+    "flurry2": "Text: Flurry 2",
+    "markAndShoot": "Text: Mark and shoot",
+    "markOneTargetThen": "Text: Mark one target, then every hit adds 1d6 force. Lasts…",
+    "castHunterSMark": "Text: Cast Hunter’s Mark on your target.",
+    "hitThenSmite": "Text: Hit, then Smite",
+    "saveYourSlotUntil": "Text: Save your slot until you know it hit (or crit: the smite…",
+    "attackWithYour": "Text: Attack with your {weapon}.",
+    "itHitDivineSmite": "Text: It hit? Divine Smite: spend a slot for 2d8 radiant (+1d8…",
+    "twoAttacksWithOne": "Text: Two attacks with one Attack action.",
+    "attackWithYourTo": "Text: Attack with your {weapon} ({hit} to hit).",
+    "extraAttackASecond": "Text: Extra Attack: a second swing.",
+    "riderEvery": [
+      "Concentration combo: step 3",
+      "{beams} is the line below, only for spells with several beams."
+    ],
+    "riderBeams": "Concentration combo: note for spells with several beams",
+    "rageAttack": [
+      "Rage combo: the attack step",
+      "{twice} is the \"twice (Extra Attack)\" text below, when you attack twice."
+    ],
+    "twiceExtra": "Rage combo: attacking twice",
+    "flurryAttack": [
+      "Flurry combo: the attack step",
+      "{twice} is the word \"twice\" below, when you attack twice."
+    ],
+    "markShoot": [
+      "Hunter’s Mark combo: the attack step",
+      "{twice} is the word \"twice\" below."
+    ],
+    "twice": "Attacking twice",
+    "markEach": [
+      "Hunter’s Mark combo: the extra damage",
+      "{colossus} is the Colossus Slayer note below, when it applies."
+    ],
+    "colossus": "Hunter’s Mark combo: Colossus Slayer note",
+    "quickTitle": "Combo title: Quickened Spell"
+  }
+}

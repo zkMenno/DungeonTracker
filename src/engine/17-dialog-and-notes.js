@@ -43,36 +43,36 @@ const noteDate = at => new Date(at).toLocaleDateString('en-GB',{day:'numeric',mo
 function notesPanel(){
   const k = (v,l) => '<button aria-pressed="'+(noteKind===v)+'" data-act="notekind" data-k="'+v+'">'+l+'</button>';
   return '<section class="card" id="notechanges">'+changesHtml()+'</section>'
-    + (PARTY_LOG() ? '<div class="seg notescope" role="group" aria-label="Which notes">'
-        + '<button aria-pressed="'+(noteScope==='own')+'" data-act="notescope" data-k="own">📜 My notes</button><button aria-pressed="'+(noteScope==='party')+'" data-act="notescope" data-k="party">🍻 Party log</button></div>' : '')
-    + '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">'+(noteScope==='party'?'🍻':'📜')+'</span>'+(noteScope==='party' ? 'Party log' : WORD.log)+'</h2><span class="small muted" id="notewhere"></span></div>'
-    + '<div class="composer"><div class="comphead"><label for="note-text" class="eyebrow">New note</label><div class="sess" role="group" aria-label="Session number"><span class="eyebrow">Session</span><button class="iconbtn" data-act="sessstep" data-d="-1" aria-label="Previous session">−</button><output id="sessnum" class="num">'+curSession()+'</output><button class="iconbtn" data-act="sessstep" data-d="1" aria-label="Next session">+</button></div></div>'
+    + (PARTY_LOG() ? '<div class="seg notescope" role="group" aria-label="{{attr:sheet.notes.whichNotes}}">'
+        + '<button aria-pressed="'+(noteScope==='own')+'" data-act="notescope" data-k="own">{{sheet.notes.myNotes}}</button><button aria-pressed="'+(noteScope==='party')+'" data-act="notescope" data-k="party">{{sheet.notes.partyLog}}</button></div>' : '')
+    + '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">'+(noteScope==='party'?'🍻':'📜')+'</span>'+(noteScope==='party' ? '{{sheet.notes.partyLog2}}' : WORD.log)+'</h2><span class="small muted" id="notewhere"></span></div>'
+    + '<div class="composer"><div class="comphead"><label for="note-text" class="eyebrow">{{sheet.notes.newNote}}</label><div class="sess" role="group" aria-label="{{attr:sheet.notes.sessionNumber}}"><span class="eyebrow">{{sheet.notes.session}}</span><button class="iconbtn" data-act="sessstep" data-d="-1" aria-label="{{attr:sheet.notes.previousSession}}">−</button><output id="sessnum" class="num">'+curSession()+'</output><button class="iconbtn" data-act="sessstep" data-d="1" aria-label="{{attr:sheet.notes.nextSession}}">+</button></div></div>'
     + '<textarea id="note-text" rows="3" placeholder="'+esc(WORD.notesHint(FIRST_NAME))+'"></textarea>'
-    + '<div class="mode"><div class="seg" role="group" aria-label="Note type" id="notekinds">'+k('story','Story')+k('todo','To do')+'</div><button class="btn primary" data-act="addnote">✍️ Add note</button><span class="small muted" id="notemsg"></span></div></div></section>'
-    + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">Loading notes…</p></div></section>';
+    + '<div class="mode"><div class="seg" role="group" aria-label="{{attr:sheet.notes.noteType}}" id="notekinds">'+k('story','{{sheet.notes.story2}}')+k('todo','{{sheet.notes.toDo}}')+'</div><button class="btn primary" data-act="addnote">{{sheet.notes.addNote}}</button><span class="small muted" id="notemsg"></span></div></div></section>'
+    + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">{{sheet.notes.loadingNotes}}</p></div></section>';
 }
 // Repaints the note list, filters and the where-it's-saved line. Notes still saving show "saving…".
 // On the party log, notes by other characters (mine === false) can't be edited or deleted here.
 function paintNotes(){
   const list = $('#notelist'); if (!list) return; paintSession();
-  const w = $('#notewhere'); if (w) w.textContent = !notesReady ? '' : notesLocal ? 'Saved on this device only' : notesOffline ? 'Reconnecting… showing your last copy' : noteScope === 'party' ? 'Shared with your party' : 'Private to you, on every device';
+  const w = $('#notewhere'); if (w) w.textContent = !notesReady ? '' : notesLocal ? '{{plain:sheet.notes.savedOnThisDevice}}' : notesOffline ? '{{plain:sheet.notes.reconnectingShowingYourLast}}' : noteScope === 'party' ? '{{plain:sheet.notes.sharedWithYourParty}}' : '{{plain:sheet.notes.privateToYouOn}}';
   const open = NOTES.filter(n=>n.kind==='todo' && !n.done).length;
   const f = (v,l) => '<button class="chip toggle '+(noteFilter===v?'on':'')+'" data-act="notefilter" data-f="'+v+'">'+l+'</button>';
-  const fl = $('#notefilters'); if (fl) fl.innerHTML = f('all','All '+NOTES.length) + f('story','Story') + f('todo','To do'+(open?' · '+open+' open':''));
+  const fl = $('#notefilters'); if (fl) fl.innerHTML = f('all','{{sheet.notes.allCount n='+NOTES.length+'}}') + f('story','{{sheet.notes.story2}}') + f('todo','{{sheet.notes.toDo}}'+(open?' {{sheet.notes.openCount n='+open+'}}':''));
   if (!notesReady) return;
   const shown = NOTES.filter(n => noteFilter==='all' || n.kind===noteFilter)
     .sort((a,b) => (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));
-  if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? 'Nothing here yet.' : 'The log is empty. Write what happened last session, or a plan for '+esc(FIRST_NAME)+', and add it above.')+'</p>'; return; }
+  if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+esc(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
-    const date = (n.session ? 'Session '+n.session+' · ' : '') + noteDate(n.at);
+    const date = (n.session ? '{{sheet.notes.sessionDate n='+n.session+'}} ' : '') + noteDate(n.at);
     const body = editing === n.id
-      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">Session</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">Cancel</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">Save</button></span></div>'
+      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}}</button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
     return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'">'
-      + (n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'Mark not done':'Mark done')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
-      + '<div class="nbody"><div class="nmeta"><span class="chip '+(n.kind==='todo'?'brass':'')+'">'+(n.kind==='todo'?'To do':'Story')+'</span><span class="small muted">'+date+(pendingIds.has(n.id)?' · saving…':'')+'</span>'
+      + (n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
+      + '<div class="nbody"><div class="nmeta"><span class="chip '+(n.kind==='todo'?'brass':'')+'">'+(n.kind==='todo'?'{{sheet.notes.toDo}}':'{{sheet.notes.story2}}')+'</span><span class="small muted">'+date+(pendingIds.has(n.id)?' {{sheet.notes.saving}}':'')+'</span>'
       + (n.by && noteScope === 'party' ? '<span class="small nby">'+esc(n.by)+'</span>' : '')
-      + (editing===n.id || (noteScope === 'party' && n.mine === false) ? '' : '<span class="nact"><button class="linkbtn" data-act="noteedit" data-id="'+esc(n.id)+'">Edit</button><button class="linkbtn" data-act="notedel" data-id="'+esc(n.id)+'">Delete</button></span>')
+      + (editing===n.id || (noteScope === 'party' && n.mine === false) ? '' : '<span class="nact"><button class="linkbtn" data-act="noteedit" data-id="'+esc(n.id)+'">{{sheet.notes.edit}}</button><button class="linkbtn" data-act="notedel" data-id="'+esc(n.id)+'">{{sheet.notes.delete}}</button></span>')
       + '</div>'+body+'</div></article>';
   }).join('');
 }
@@ -117,9 +117,9 @@ function noteMsg(t){ const m = $('#notemsg'); if (m) m.textContent = t; }
 // Saves the composer's note to the page db (or this device without one). On failure the text goes back in the box.
 async function addNote(){
   const ta = $('#note-text'); const text = ta.value.trim(); if (!text) { ta.focus(); return; }
-  ta.value = ''; ta.blur(); noteMsg('Added.'); setTimeout(()=>noteMsg(''), 1500);
+  ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(()=>noteMsg(''), 1500);
   try { await notesStore.add({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}); }
-  catch(e){ if (!ta.value) ta.value = text; noteMsg(e && e.code==='quota_exceeded' ? 'Notes are full. Delete a few old ones first.' : 'Couldn’t save that note, so it’s back in the box. Try again.'); }
+  catch(e){ if (!ta.value) ta.value = text; noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
 }
 // A dropped connection must never blank the list: keep what's shown, fall back to the
 // last copy cached on this device (NCACHE, own notes only), and quietly reconnect.

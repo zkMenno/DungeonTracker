@@ -13,32 +13,32 @@
 // ── Skills and abilities ───────────────────────────────────────────────────────────────────────────────────
 // One plain line per skill: what it's for at the table.
 const SKILL_INFO = {
-  'Acrobatics': 'Stay on your feet on ice, ropes or a rocking deck, tumble past enemies, or slip out of a grapple.',
-  'Animal Handling': 'Calm, control or read an animal: keep a horse steady, soothe a guard dog, tell if a beast is about to attack.',
-  'Arcana': 'Recall lore about spells, magic items, symbols and other planes. You need proficiency in it to brew magic potions.',
-  'Athletics': 'Climb, jump, swim, shove, grapple, or break free from a grapple.',
-  'Deception': 'Lie convincingly, bluff, wear a disguise well, or hide what you really intend.',
-  'History': 'Remember events, wars, kingdoms, famous people and old ruins.',
-  'Insight': 'Read someone’s true intentions: spot a lie, nerves or a hidden motive.',
-  'Intimidation': 'Get your way through threats, hostile body language or sheer menace.',
-  'Investigation': 'Work things out: search for clues, find a hidden compartment, understand how a trap or lock works.',
-  'Medicine': 'Stabilise a dying ally (DC 10) or figure out what illness or poison you’re dealing with.',
-  'Nature': 'Recall lore about terrain, plants, animals and weather. Handy for identifying herbs to brew with.',
-  'Perception': 'Spot, hear or otherwise notice things: an ambush, a sneaking enemy, a hidden door.',
-  'Performance': 'Entertain a crowd with music, dance, storytelling or acting.',
-  'Persuasion': 'Convince someone honestly: negotiate, make a good impression, rally people.',
-  'Religion': 'Recall lore about gods, rites, holy symbols and cults.',
-  'Sleight of Hand': 'Pick a pocket, plant something on someone, palm an object or hide it on yourself.',
-  'Stealth': 'Sneak past without being seen or heard. The Hide action is a Stealth check against DC 15.',
-  'Survival': 'Track creatures, forage, find your way in the wild, and read the weather.'
+  'Acrobatics': '{{plain:glossary.skills.acrobatics}}',
+  'Animal Handling': '{{plain:glossary.skills.animalHandling}}',
+  'Arcana': '{{plain:glossary.skills.arcana}}',
+  'Athletics': '{{plain:glossary.skills.athletics}}',
+  'Deception': '{{plain:glossary.skills.deception}}',
+  'History': '{{plain:glossary.skills.history}}',
+  'Insight': '{{plain:glossary.skills.insight}}',
+  'Intimidation': '{{plain:glossary.skills.intimidation}}',
+  'Investigation': '{{plain:glossary.skills.investigation}}',
+  'Medicine': '{{plain:glossary.skills.medicine}}',
+  'Nature': '{{plain:glossary.skills.nature}}',
+  'Perception': '{{plain:glossary.skills.perception}}',
+  'Performance': '{{plain:glossary.skills.performance}}',
+  'Persuasion': '{{plain:glossary.skills.persuasion}}',
+  'Religion': '{{plain:glossary.skills.religion}}',
+  'Sleight of Hand': '{{plain:glossary.skills.sleightOfHand}}',
+  'Stealth': '{{plain:glossary.skills.stealth}}',
+  'Survival': '{{plain:glossary.skills.survival}}'
 };
 // Glossary entries for each skill: what it's for, your bonus and how it's made up, and a roll button.
 function skillTips(){
   const out = {};
   D.skills.forEach(s => {
-    const parts = s.exp ? abbr(s.a)+' '+sgn(D.mod[s.a])+' + expertise '+sgn(2*D.pb) : s.prof ? abbr(s.a)+' '+sgn(D.mod[s.a])+' + proficiency '+sgn(D.pb) : abbr(s.a)+' '+sgn(D.mod[s.a])+', not proficient';
-    out[s.name] = ['Skill · '+ABIL_NAME[s.a], (SKILL_INFO[s.name]||'') + '\n## 🎲 Your bonus: '+sgn(s.bonus)+'\n• '+parts, null,
-      '<button class="btn primary rollbtn" data-skill="'+esc(s.name)+'">🎲 Roll '+sgn(s.bonus)+'</button>'];
+    const parts = s.exp ? abbr(s.a)+' {{plain:glossary.abilities.expertise mod='+sgn(D.mod[s.a])+' bonus='+sgn(2*D.pb)+'}}' : s.prof ? abbr(s.a)+' {{plain:glossary.abilities.proficiency mod='+sgn(D.mod[s.a])+' bonus='+sgn(D.pb)+'}}' : abbr(s.a)+' {{plain:glossary.abilities.notProficient mod='+sgn(D.mod[s.a])+'}}';
+    out[s.name] = ['{{plain:glossary.abilities.skill ability='+ABIL_NAME[s.a]+'}}', '{{plain:glossary.abilities.yourBonus info='+(SKILL_INFO[s.name]||'') + ' bonus='+sgn(s.bonus)+' parts='+parts+'}}', null,
+      '<button class="btn primary rollbtn" data-skill="'+esc(s.name)+'">{{glossary.abilities.roll bonus='+sgn(s.bonus)+'}}</button>'];
   });
   return out;
 }
@@ -55,12 +55,12 @@ function abilityTips(){
   const out = {};
   ['str','dex','con','int','wis','cha'].forEach(a => {
     const save = D.saves.find(s=>s.a===a);
-    const sk = D.skills.filter(s=>s.a===a).map(s=>s.name+' '+sgn(s.bonus)+(s.exp?' (expertise)':s.prof?' (proficient)':''));
-    out[ABIL_NAME[a]] = ['Ability · score '+D.score[a],
-      '**Modifier '+sgn(D.mod[a])+' · Save '+sgn(save.bonus)+'**'+(save.prof?' (proficient)':'')+(use[a] ? '\n'+use[a] : '')
+    const sk = D.skills.filter(s=>s.a===a).map(s=>s.name+' '+sgn(s.bonus)+(s.exp?' {{plain:glossary.abilities.expertise2}}':s.prof?' {{plain:glossary.abilities.proficient}}':''));
+    out[ABIL_NAME[a]] = ['{{plain:glossary.abilities.abilityScore score='+D.score[a]+'}}',
+      '{{plain:glossary.abilities.modifierSave mod='+sgn(D.mod[a])+' save='+sgn(save.bonus)+'}}'+(save.prof?' {{plain:glossary.abilities.proficient}}':'')+(use[a] ? '\n'+use[a] : '')
         + (sk.length ? '\n## 🎯 Skills\n'+sk.map(x=>'• '+x).join('\n') : ''),
       null,
-      '<button class="btn rollbtn savebtn" data-save="'+a+'">🛡️ Save '+sgn(save.bonus)+'</button> <button class="btn primary rollbtn" data-check="'+a+'">🎲 Check '+sgn(D.mod[a])+'</button>'];
+      '<button class="btn rollbtn savebtn" data-save="'+a+'">{{glossary.abilities.save bonus='+sgn(save.bonus)+'}}</button> <button class="btn primary rollbtn" data-check="'+a+'">{{glossary.abilities.check mod='+sgn(D.mod[a])+'}}</button>'];
   });
   return out;
 }
@@ -73,11 +73,11 @@ const dmgTerm = t => { const k = String(t||'').trim(); return k ? k.charAt(0).to
 function ruleTips(){
   const pb = D.pb, L = D.totalLevel, next = [[5,3],[9,4],[13,5],[17,6]].find(([lv]) => lv > L);
   return {
-    'Rolling hit dice': ['Short rest', '**Each hit die heals the die + CON ('+sgn(D.mod.con)+').**\n## 🎲 In the app\n• Tap 🎲 Roll: it rolls, heals you and ticks the die off\n## ✋ Real dice\n• Tap a ✓ for each die you roll\n• Add the healing with the ❤️ Hit points tile'],
-    'Expertise': ['Rule', '**Add double your proficiency bonus (+'+(pb*2)+') to that skill.**\n• Instead of the usual +'+pb+'\n• Comes from class features (Rogue, Bard) or a feat'
+    'Rolling hit dice': ['{{plain:glossary.rules.rollingHitDice.label}}', '{{plain:glossary.rules.rollingHitDice.text con='+sgn(D.mod.con)+'}}'],
+    'Expertise': ['{{plain:glossary.rules.expertise.label}}', '{{plain:glossary.rules.expertise.text pb='+(pb*2)+' pb2='+pb+'}}'
       + (D.skills.some(s => s.exp) ? '\n## 🎯 Yours\n'+D.skills.filter(s => s.exp).map(s => '• '+s.name+' '+sgn(s.bonus)).join('\n') : '')],
-    'Proficient': ['Rule', '**Add your proficiency bonus (+'+pb+') to the roll.**\n• Skills, saves, tools and weapons you’re trained in\n• Comes from your class, background and species'
-      + '\n## 🧮 Your bonus\n• +'+pb+' at character level '+L + (next ? '\n## 📈 Progression\n• +'+next[1]+' at level '+next[0] : '')]
+    'Proficient': ['{{plain:glossary.rules.proficient.label}}', '{{plain:glossary.rules.proficient.text pb='+pb+'}}'
+      + '\n{{plain:glossary.rules.proficient.yourBonus pb='+pb+' level='+L+'}}' + (next ? '\n{{plain:glossary.rules.proficient.progression pb='+next[1]+' level='+next[0]+'}}' : '')]
   };
 }
 // G: every tappable term → [category, body, (unused, keep empty), button html, footer]. Later sources overwrite earlier ones here;
@@ -87,82 +87,82 @@ const G = Object.assign({}, ruleTips(), PACK.glossary ? PACK.glossary() : {}, ab
 (DATA.spells||[]).forEach(sp => { if (!G[sp.name]) G[sp.name] = [(sp.level ? ORD(sp.level)+'-level ' : '')+(sp.school||'')+(sp.level ? '' : ' cantrip')+(sp.from && !/^(class|race|feat|item|background)$/.test(sp.from) ? ' · '+[sp.from].concat(sp.alsoFrom||[]).join(' / ') : ''), spellTip(sp)]; });
 // the header tiles (Armour, Speed, Initiative) open these in their drawers; a pack may write richer ones
 if (!G['Armour Class']) { const ua = !D.armor && D.c.mods.some(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) ? D.c.mods.find(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) : null;
-  G['Armour Class'] = ['Defence', '**AC '+D.ac+': an attack hits you if it meets or beats this.**\n## 🧮 Made of'
-    + (D.armor ? '\n• '+D.armor.name+' '+D.armor.ac + (D.armor.armorType===1 ? '\n• DEX '+sgn(D.mod.dex) : D.armor.armorType===2 ? '\n• DEX '+sgn(Math.min(D.mod.dex,2))+' (max +2)' : '')
-      : ua ? '\n• 10 + DEX '+sgn(D.mod.dex)+' + '+ABIL[ua.statId-1].toUpperCase()+' '+sgn(D.mod[ABIL[ua.statId-1]])+' (no armour)' : '\n• 10 + DEX '+sgn(D.mod.dex)+' (no armour)')
-    + (D.shield ? '\n• Shield +'+(D.shield.ac||2) : '')]; }
-if (!G['Speed']) G['Speed'] = ['Movement', '**'+D.speedM+' m per turn** ('+D.speedFt+' ft, '+(D.speedFt/5)+' squares).\n• Split it before and after your action\n• Dash: move your speed again this turn\n• Difficult terrain: every metre costs 2'];
-if (!G['Initiative']) G['Initiative'] = ['Combat', '**d20 '+sgn(D.initiative)+' when a fight starts.** Highest goes first.\n## 🧮 Yours\n• DEX '+sgn(D.mod.dex)
-  + (D.initNote ? D.initNote.split(' · ').map(t => '\n• '+t).join('') : ''), null, '<button class="btn primary rollbtn" data-act="rollinit">🎲 Roll</button>'];
+  G['Armour Class'] = ['{{plain:glossary.core.armourClass.label}}', '{{plain:glossary.core.armourClass.text ac='+D.ac+'}}'
+    + (D.armor ? '\n• '+D.armor.name+' '+D.armor.ac + (D.armor.armorType===1 ? '\n{{plain:glossary.core.dex dex='+sgn(D.mod.dex)+'}}' : D.armor.armorType===2 ? '\n{{plain:glossary.core.dexMax2 dex='+sgn(Math.min(D.mod.dex,2))+'}}' : '')
+      : ua ? '\n{{plain:glossary.core.exNoArmour dex='+sgn(D.mod.dex)+' ability='+ABIL[ua.statId-1].toUpperCase()+' mod='+sgn(D.mod[ABIL[ua.statId-1]])+'}}' : '\n{{plain:glossary.core.exNoArmour2 dex='+sgn(D.mod.dex)+'}}')
+    + (D.shield ? '\n{{plain:glossary.core.shield ac='+(D.shield.ac||2)+'}}' : '')]; }
+if (!G['Speed']) G['Speed'] = ['{{plain:glossary.core.speed.label}}', '{{plain:glossary.core.speed.text m='+D.speedM+' ft='+D.speedFt+' squares='+(D.speedFt/5)+'}}'];
+if (!G['Initiative']) G['Initiative'] = ['{{plain:glossary.core.initiative.label}}', '{{plain:glossary.core.initiative.text initiative='+sgn(D.initiative)+'}} '+sgn(D.mod.dex)
+  + (D.initNote ? D.initNote.split(' · ').map(t => '\n• '+t).join('') : ''), null, '<button class="btn primary rollbtn" data-act="rollinit">{{glossary.core.roll}}</button>'];
 // Proficiencies and senses: a plain explanation for any the pack doesn't describe, so every character's taps work.
 const CORE_PROF = new Set();   // proficiency terms added here: tappable in the Proficiencies card, never auto-linked in prose
 (() => {
   // put(key, entry, prof): add an entry if missing; prof === false keeps it out of CORE_PROF (so it can link in prose)
   const pb = '+'+D.pb, put = (k, v, prof) => { if (!G[k]) { G[k] = v; if (prof !== false) CORE_PROF.add(k); } };
   const ARM = {
-    'Light armour': ['Armour', '**Wear it with no penalty: AC = armour + your full DEX.**\n• Padded 11, leather 11, studded leather 12\n• Padded makes Stealth harder'],
-    'Medium armour': ['Armour', '**AC = armour + DEX (max +2).**\n• Hide 12, chain shirt 13, scale 14, breastplate 14, half plate 15\n• Scale and half plate make Stealth harder'],
-    'Heavy armour': ['Armour', '**Fixed AC, DEX doesn’t count.**\n• Ring mail 14, chain mail 16, splint 17, plate 18\n• Stealth is harder; chain mail and up need STR 13–15'],
-    'Shields': ['Armour', '**+2 AC while you hold one.**\n• Takes a hand, so no two-handed weapons or second weapon\n• Donning or doffing it takes an action']};
+    'Light armour': ['{{plain:glossary.proficiencies.lightArmour.label}}', '{{plain:glossary.proficiencies.lightArmour.text}}'],
+    'Medium armour': ['{{plain:glossary.proficiencies.mediumArmour.label}}', '{{plain:glossary.proficiencies.mediumArmour.text}}'],
+    'Heavy armour': ['{{plain:glossary.proficiencies.heavyArmour.label}}', '{{plain:glossary.proficiencies.heavyArmour.text}}'],
+    'Shields': ['{{plain:glossary.proficiencies.shields.label}}', '{{plain:glossary.proficiencies.shields.text}}']};
   const WPN = {
-    'Simple weapons': ['Weapons', '**Add your proficiency bonus ('+pb+') to hit with them.**\n• Club, dagger, handaxe, javelin, light hammer, mace, quarterstaff, sickle, spear\n• Light crossbow, dart, shortbow, sling'],
-    'Martial weapons': ['Weapons', '**Add your proficiency bonus ('+pb+') to hit with them.**\n• Swords, axes, polearms, rapier, whip…\n• Longbow, hand and heavy crossbow']};
+    'Simple weapons': ['{{plain:glossary.proficiencies.simpleWeapons.label}}', '{{plain:glossary.proficiencies.simpleWeapons.text pb='+pb+'}}'],
+    'Martial weapons': ['{{plain:glossary.proficiencies.martialWeapons.label}}', '{{plain:glossary.proficiencies.martialWeapons.text pb='+pb+'}}']};
   const TOOL = {
-    "Thieves' Tools": 'Pick locks and disarm traps.', "Herbalism Kit": 'Identify plants, make antitoxin and healing potions.', "Alchemist's Supplies": 'Identify substances, make acid, alchemist’s fire and smoke.',
-    "Disguise Kit": 'Change your look: makeup, props, costumes.', "Forgery Kit": 'Copy handwriting, seals and documents.', "Poisoner's Kit": 'Make and identify poisons.',
-    "Navigator's Tools": 'Plot a course and read the stars.', "Healer's Kit": 'Stabilise a dying creature without a Medicine check.', "Calligrapher's Supplies": 'Fine writing, spot forged script.',
-    "Smith's Tools": 'Work metal, repair armour and weapons.', "Tinker's Tools": 'Repair and build small gadgets.', "Cook's Utensils": 'Cook meals that help on a rest.'};
-  const LANG = {Common:'The trade tongue: nearly everyone speaks it.', Dwarvish:'Dwarves; rune script also used by gnomes and giants.', Elvish:'Elves; flowing script.', Gnomish:'Gnomes; written in Dwarvish runes.',
-    Halfling:'Halflings.', Draconic:'Dragons, dragonborn and kobolds; the language of magic.', Giant:'Giants and ogres.', Goblin:'Goblins, hobgoblins and bugbears.', Orc:'Orcs.',
-    Infernal:'Devils and tieflings.', Abyssal:'Demons.', Celestial:'Angels and celestials.', Primordial:'Elementals.', Sylvan:'Fey creatures.', Undercommon:'Traders of the Underdark.',
-    'Deep Speech':'Aberrations and mind flayers.', "Thieves' Cant":'Secret slang and signs of rogues.', Druidic:'Secret language of druids.'};
+    "Thieves' Tools": '{{plain:glossary.tools.thievesTools}}', "Herbalism Kit": '{{plain:glossary.tools.herbalismKit}}', "Alchemist's Supplies": '{{plain:glossary.tools.alchemistsSupplies}}',
+    "Disguise Kit": '{{plain:glossary.tools.disguiseKit}}', "Forgery Kit": '{{plain:glossary.tools.forgeryKit}}', "Poisoner's Kit": '{{plain:glossary.tools.poisonersKit}}',
+    "Navigator's Tools": '{{plain:glossary.tools.navigatorsTools}}', "Healer's Kit": '{{plain:glossary.tools.healersKit}}', "Calligrapher's Supplies": '{{plain:glossary.tools.calligraphersSupplies}}',
+    "Smith's Tools": '{{plain:glossary.tools.smithsTools}}', "Tinker's Tools": '{{plain:glossary.tools.tinkersTools}}', "Cook's Utensils": '{{plain:glossary.tools.cooksUtensils}}'};
+  const LANG = {Common:'{{plain:glossary.languages.common}}', Dwarvish:'{{plain:glossary.languages.dwarvish}}', Elvish:'{{plain:glossary.languages.elvish}}', Gnomish:'{{plain:glossary.languages.gnomish}}',
+    Halfling:'{{plain:glossary.languages.halfling}}', Draconic:'{{plain:glossary.languages.draconic}}', Giant:'{{plain:glossary.languages.giant}}', Goblin:'{{plain:glossary.languages.goblin}}', Orc:'{{plain:glossary.languages.orc}}',
+    Infernal:'{{plain:glossary.languages.infernal}}', Abyssal:'{{plain:glossary.languages.abyssal}}', Celestial:'{{plain:glossary.languages.celestial}}', Primordial:'{{plain:glossary.languages.primordial}}', Sylvan:'{{plain:glossary.languages.sylvan}}', Undercommon:'{{plain:glossary.languages.undercommon}}',
+    'Deep Speech':'{{plain:glossary.languages.deepSpeech}}', "Thieves' Cant":'{{plain:glossary.languages.thievesCant}}', Druidic:'{{plain:glossary.languages.druidic}}'};
   const pf = D.profs || {armor:[], weapons:[], tools:[], langs:[]};
-  (pf.armor||[]).forEach(x => { const k = x==='Shields' ? 'Shields' : x+' armour'; put(k, ARM[k] || ['Armour', '**You can wear '+x.toLowerCase()+' armour without penalty.**']); });
-  (pf.weapons||[]).forEach(x => { const k = x+' weapons'; put(k, WPN[k] || ['Weapons', '**Add your proficiency bonus ('+pb+') to hit with '+x.toLowerCase()+' weapons.**']); });
-  (pf.tools||[]).forEach(x => { const k = profKey(x); put(k, ['Tool', '**Add your proficiency bonus ('+pb+') to checks with it.**'+(TOOL[k] ? '\n• '+TOOL[k] : '')]); });
-  (pf.langs||[]).forEach(x => { const k = profKey(x); put(k, ['Language', '**You speak, read and write it.**'+(LANG[k] ? '\n• '+LANG[k] : '')]); });
-  put('Passive Perception', ['Rule', '**'+D.passive.perception+' = 10 + Perception.** Noticing things without rolling.\n• The DM checks it against hidden creatures, traps and ambushes'], false);
-  put('Passive Investigation', ['Rule', '**'+D.passive.investigation+' = 10 + Investigation.** Working things out without rolling.\n• Hidden compartments, forgeries, clues'], false);
-  put('Passive Insight', ['Rule', '**'+D.passive.insight+' = 10 + Insight.** Sensing lies without rolling.\n• The DM compares it to a creature’s Deception'], false);
+  (pf.armor||[]).forEach(x => { const k = x==='Shields' ? 'Shields' : x+' armour'; put(k, ARM[k] || ['{{plain:glossary.core.armour}}', '{{plain:glossary.core.youCanWearArmour kind='+x.toLowerCase()+'}}']); });
+  (pf.weapons||[]).forEach(x => { const k = x+' weapons'; put(k, WPN[k] || ['{{plain:glossary.core.weapons}}', '{{plain:glossary.core.addYourProficiencyBonus pb='+pb+' kind='+x.toLowerCase()+'}}']); });
+  (pf.tools||[]).forEach(x => { const k = profKey(x); put(k, ['{{plain:glossary.core.tool}}', '{{plain:glossary.core.addYourProficiencyBonus2 pb='+pb+'}}'+(TOOL[k] ? '\n• '+TOOL[k] : '')]); });
+  (pf.langs||[]).forEach(x => { const k = profKey(x); put(k, ['{{plain:glossary.core.language}}', '{{plain:glossary.core.youSpeakReadAnd}}'+(LANG[k] ? '\n• '+LANG[k] : '')]); });
+  put('Passive Perception', ['{{plain:glossary.core.passivePerception.label}}', '{{plain:glossary.core.passivePerception.text perception='+D.passive.perception+'}}'], false);
+  put('Passive Investigation', ['{{plain:glossary.core.passiveInvestigation.label}}', '{{plain:glossary.core.passiveInvestigation.text investigation='+D.passive.investigation+'}}'], false);
+  put('Passive Insight', ['{{plain:glossary.core.passiveInsight.label}}', '{{plain:glossary.core.passiveInsight.text insight='+D.passive.insight+'}}'], false);
 })();
 // Core rules every sheet links to (actions, damage types, advantage, rests, boosts, coins, tracked features).
 // A pack may have written richer, character-specific ones already; those are kept.
 (() => {
   const put = (k, v) => { if (!G[k]) G[k] = v; };
   const shortBack = RES.filter(r => r.short).map(r => '• '+(r.label || r.name)).join('\n');
-  put('Action', ['Your turn', '**One per turn.** Attack, cast a spell, Dash, Disengage, Dodge, Help, Hide, Search, or use an item or feature.']);
-  put('Bonus action', ['Your turn', '**At most one per turn,** and only if something lets you use one (a spell, feature or potion).']);
-  put('Reaction', ['Any time', '**One per round,** on your turn or someone else’s, when its trigger happens.\n• Back at the start of your turn']);
-  put('Ritual', ['Spellcasting', '**Cast it without a spell slot** by taking 10 minutes longer.\n• Only spells with the ritual tag\n• The spell must be prepared (or in your book, for wizards)']);
-  put('Free / once per turn', ['Your turn', '**No action needed.** Moving, talking, one object interaction, and features that say once per turn.']);
+  put('Action', ['{{plain:glossary.core.action.label}}', '{{plain:glossary.core.action.text}}']);
+  put('Bonus action', ['{{plain:glossary.core.bonusAction.label}}', '{{plain:glossary.core.bonusAction.text}}']);
+  put('Reaction', ['{{plain:glossary.core.reaction.label}}', '{{plain:glossary.core.reaction.text}}']);
+  put('Ritual', ['{{plain:glossary.core.ritual.label}}', '{{plain:glossary.core.ritual.text}}']);
+  put('Free / once per turn', ['{{plain:glossary.core.freeOncePerTurn.label}}', '{{plain:glossary.core.freeOncePerTurn.text}}']);
   // damage types: what they are and what usually resists them (roll cards and spell lines link here)
-  const DT = {Acid:'Corrosive liquid or digestive enzymes.', Bludgeoning:'Blunt force: hammers, falling, constriction.', Cold:'Freezing: ice, frigid water, cold breath.',
-    Fire:'Flames and heat. Common resistance for fiends; burns webs and some plants.', Force:'Pure magical energy. Almost nothing resists it.', Lightning:'Electricity. Metal armour doesn’t help.',
-    Necrotic:'Withering life energy. Undead often resist it.', Piercing:'Puncturing: arrows, spears, bites.', Poison:'Venom and toxins. Many undead, fiends and constructs are immune.',
-    Psychic:'Mental assault. Mindless creatures often ignore it.', Radiant:'Searing holy light. Hurts undead and fiends most.', Slashing:'Cuts: swords, axes, claws.', Thunder:'A concussive burst of sound.'};
-  Object.entries(DT).forEach(([k, t]) => put(k, ['Damage type', '**'+t+'**\n• Resistance halves it, vulnerability doubles it, immunity ignores it']));
-  put('Damage', ['Rule', '**Subtract it from hit points.** Temporary HP go first.\n• Resistance halves it, vulnerability doubles it']);
-  put('Advantage', ['Rule', '**Roll two d20s and keep the higher.**\n• Advantage and disadvantage cancel out\n• Several sources still only give one extra die']);
-  put('Disadvantage', ['Rule', '**Roll two d20s and keep the lower.**\n• Cancels out with advantage']);
-  put('Short rest', ['Rule', '**At least 1 hour of downtime.**\n• Spend hit dice to heal'+(shortBack ? '\n## 🔁 Comes back\n'+shortBack : '')]);
-  put('Long rest', ['Rule', '**8 hours, at most once a day.**\n• Full HP and all hit dice\n• All spell slots and limited uses']);
-  put('Heroic Inspiration', ['Rule', '**Reroll any one die right after you roll it.** You must keep the new roll.\n• You can only hold one\n• The DM hands it out for great play']);
+  const DT = {Acid:'{{plain:glossary.damageTypes.acid}}', Bludgeoning:'{{plain:glossary.damageTypes.bludgeoning}}', Cold:'{{plain:glossary.damageTypes.cold}}',
+    Fire:'{{plain:glossary.damageTypes.fire}}', Force:'{{plain:glossary.damageTypes.force}}', Lightning:'{{plain:glossary.damageTypes.lightning}}',
+    Necrotic:'{{plain:glossary.damageTypes.necrotic}}', Piercing:'{{plain:glossary.damageTypes.piercing}}', Poison:'{{plain:glossary.damageTypes.poison}}',
+    Psychic:'{{plain:glossary.damageTypes.psychic}}', Radiant:'{{plain:glossary.damageTypes.radiant}}', Slashing:'{{plain:glossary.damageTypes.slashing}}', Thunder:'{{plain:glossary.damageTypes.thunder}}'};
+  Object.entries(DT).forEach(([k, t]) => put(k, ['{{plain:glossary.core.damageType}}', '{{plain:glossary.core.resistanceHalvesItVulnerabil text='+t+'}}']));
+  put('Damage', ['{{plain:glossary.core.damage.label}}', '{{plain:glossary.core.damage.text}}']);
+  put('Advantage', ['{{plain:glossary.core.advantage.label}}', '{{plain:glossary.core.advantage.text}}']);
+  put('Disadvantage', ['{{plain:glossary.core.disadvantage.label}}', '{{plain:glossary.core.disadvantage.text}}']);
+  put('Short rest', ['{{plain:glossary.core.shortRest.label}}', '{{plain:glossary.core.shortRest.text}}'+(shortBack ? '\n## 🔁 Comes back\n'+shortBack : '')]);
+  put('Long rest', ['{{plain:glossary.core.longRest.label}}', '{{plain:glossary.core.longRest.text}}']);
+  put('Heroic Inspiration', ['{{plain:glossary.core.heroicInspiration.label}}', '{{plain:glossary.core.heroicInspiration.text}}']);
   // the Inspiration & Blessings box on roll cards links to these (a pack or a tracked feature may have written richer ones)
-  put('Guidance', ['Cantrip', '**Add a d4 to one ability check.** An ally touches you and casts it before you roll.\n• Lasts up to a minute while they concentrate\n• Not for attacks or saving throws']);
-  put('Bless', ['1st-level spell', '**Add a d4 to attack rolls and saving throws** for up to a minute.\n• Up to three creatures\n• The caster has to keep concentrating']);
-  put('Bardic Inspiration', ['Bard', '**Add the bard’s die to a d20 roll you just failed.** It can turn a miss into a hit or a failed save into a success.\n• A bard gives it to you as a Bonus Action; it lasts an hour\n• The die grows with the bard: d6, d8 at level 5, d10 at 10, d12 at 15']);
-  put('Tactical Mind', ['Fighter', '**Failed an ability check? Spend a Second Wind use to add a d10.**\n• If you still fail, the use isn’t spent']);
-  put('Halfling Luck', ['Species', '**Roll a natural 1 on a d20 test → reroll it.** You must use the new roll.']);
+  put('Guidance', ['{{plain:glossary.core.guidance.label}}', '{{plain:glossary.core.guidance.text}}']);
+  put('Bless', ['{{plain:glossary.core.bless.label}}', '{{plain:glossary.core.bless.text}}']);
+  put('Bardic Inspiration', ['{{plain:glossary.core.bardicInspiration.label}}', '{{plain:glossary.core.bardicInspiration.text}}']);
+  put('Tactical Mind', ['{{plain:glossary.core.tacticalMind.label}}', '{{plain:glossary.core.tacticalMind.text}}']);
+  put('Halfling Luck', ['{{plain:glossary.core.halflingLuck.label}}', '{{plain:glossary.core.halflingLuck.text}}']);
   // coins (the purse's coin names open these); n, the abbreviation, isn't used in the entry
-  const coin = (n, v) => ['Coin', '**'+v+'**'];
-  put('Platinum', coin('pp', '1 pp = 10 gp.')); put('Gold', coin('gp', '1 gp = 10 sp = 100 cp. Prices are mostly in gold.'));
-  put('Electrum', coin('ep', '1 ep = 5 sp, half a gold piece.')); put('Silver', coin('sp', '1 sp = 10 cp; 10 sp make 1 gp.')); put('Copper', coin('cp', '100 cp make 1 gp.'));
+  const coin = (n, v) => ['{{plain:glossary.coins.coin}}', '**'+v+'**'];
+  put('Platinum', coin('pp', '1 pp = 10 gp.')); put('Gold', coin('gp', '{{plain:glossary.core.gold.label}}'));
+  put('Electrum', coin('ep', '{{plain:glossary.core.electrum.label}}')); put('Silver', coin('sp', '{{plain:glossary.core.silver.label}}')); put('Copper', coin('cp', '{{plain:glossary.core.copper.label}}'));
   // rest-screen terms (§18): hit points, hit dice, spell slots, Pact Magic
   lrTerms(); if (!G['Pact Magic slots']) G['Pact Magic slots'] = G['Pact Magic'];
   RES.forEach(r => { try { resTerm(r); } catch(_){} });   // every tracked feature (Bardic Inspiration, Sorcery Points…) gets a tooltip and links in text
 })();
 // Concentration, unless the pack explained it
-if (!G['Concentration']) G['Concentration'] = ['Rule', '**One concentration spell at a time.**\n• Casting another ends the first\n• Taking damage: CON save, DC 10 or half the damage (max 30)\n• Incapacitated → it ends'];
+if (!G['Concentration']) G['Concentration'] = ['{{plain:glossary.core.concentration.label}}', '{{plain:glossary.core.concentration.text}}'];
 
 // ── Linking terms in text ──────────────────────────────────────────────────────────────────────────────────
 // Aliases: words in prose that open an existing term (null = never link that word).
@@ -272,7 +272,7 @@ function toggleTip(el){
   closeTip();
   const g = G[el.dataset.term]; if (!g) return;
   const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','tooltip');
-  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="Close"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc(srcTag(el.dataset.term) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
+  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc(srcTag(el.dataset.term) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
     + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);

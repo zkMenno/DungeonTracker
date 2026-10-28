@@ -1,0 +1,44 @@
+{
+  "_about": "Messages the server answers with, shown in the app (a wrong code, a character that can’t be read, too many tries…). Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "account": {
+    "aCodeIsOn": "A code is on its way. Wait a minute before asking for another.",
+    "thatDoesnTLook": "That doesn’t look like an email address.",
+    "thatSAlreadyYour": "That’s already your email.",
+    "askForACode": "Ask for a code first.",
+    "thatCodeHasExpired": "That code has expired. Ask for a new one.",
+    "passwordsAre8To": "Passwords are 8 to 72 characters.",
+    "tooManyWrongCodes": "Too many wrong codes. Ask for a new one.",
+    "oneOfTheCodes": "One of the codes isn’t right.",
+    "thatCodeIsnT": "That code isn’t right.",
+    "thatEmailCanT": "That email can’t be used. Try another address.",
+    "youDonTHave": "You don’t have a password to remove."
+  },
+  "admin": {
+    "aCodeIsOn": "A code is on its way. Wait a minute before asking for another.",
+    "thatCodeHasRun": "That code has run out. Ask for a new one.",
+    "thatCodeIsnT": "That code isn’t right.",
+    "lockedAskForA": "Locked. Ask for a new code."
+  },
+  "ddb": {
+    "youHave50Characters": "You have 50 characters already. Remove one on the home page to add another.",
+    "whatCharacterData": "Character data",
+    "aSheetCanT": "A sheet can't switch to another character.",
+    "whatTracker": "Tracker",
+    "notYourTracker": "Not your tracker.",
+    "askForACode": "Ask for a code first.",
+    "notesCanTContain": "Notes can't contain HTML tags.",
+    "tooManyCodesPw": "Too many codes were asked for this email. Wait an hour and try again, or sign in with your password.",
+    "tooManyCodes": "Too many codes were asked for this email. Wait an hour and try again.",
+    "usernamesAre320": "Usernames are 3–20 letters, digits, dashes or underscores (not at the start or end, and not two in a row).",
+    "thatUsernameIsTaken": "That username is taken.",
+    "couldnTPickA": "Couldn't pick a username. Try again.",
+    "badCharacterId": "Bad character id.",
+    "lotsOfPlayersAre": "Lots of players are syncing right now.",
+    "dndBeyondDidnT": "D&D Beyond didn’t answer just now. Try again in a minute.",
+    "thisCharacterSheetIsn": "This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.",
+    "dndBeyondCanT": "D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.",
+    "thatCharacterIsToo": "That character is too big to read.",
+    "canTContainHtml": "{what} can't contain HTML.",
+    "slowDown": "D&D Beyond asked us to slow down."
+  }
+}

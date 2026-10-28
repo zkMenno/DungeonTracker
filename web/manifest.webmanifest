@@ -1,6 +1,6 @@
 {
- "name": "Dungeon Tracker",
- "short_name": "Dungeon Tracker",
+ "name": "{{plain:common.app.name}}",
+ "short_name": "{{plain:common.app.shortName}}",
  "start_url": "/",
  "display": "standalone",
  "background_color": "#0f1720",
@@ -19,5 +19,5 @@
    "purpose": "any maskable"
   }
  ],
- "description": "Your D&D Beyond character at the table"
+ "description": "{{plain:common.app.description}}"
 }

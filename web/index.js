@@ -18,7 +18,7 @@ const $ = s => document.querySelector(s);
 // HTML-escape a value
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 // tracker visibility values → their labels
-const VIS = { private: 'Only me', party: 'My party can see', public: 'Anyone signed in' };
+const VIS = { private: '{{home.list.onlyMe}}', party: '{{home.list.myPartyCanSee}}', public: '{{home.list.anyoneSignedIn}}' };
 const PENDING = 'pending-ddb';   // a character link pasted on the front page, added right after sign-in (this tab only)
 const isAuto = u => /^player-[a-z0-9]{5}$/.test(u || '');   // the name every new account starts with
 
@@ -59,8 +59,8 @@ function showLanding() {
   window.pageTitle();
   const l = $('#landing'); l.hidden = false; $('#main').innerHTML = '';
   // signed in: the front page is still there to look at (logo or /#front); the button leads back to your characters
-  $('#who').innerHTML = pb.authStore.isValid ? '<a class="btn login toplogin" href="/" id="tohome">Your characters <span aria-hidden="true">→</span></a>'
-    : '<a class="btn login toplogin" href="#signin" data-go="signin">Log in <span aria-hidden="true">→</span></a>';
+  $('#who').innerHTML = pb.authStore.isValid ? '<a class="btn login toplogin" href="/" id="tohome">{{home.top.yourCharacters}} <span aria-hidden="true">→</span></a>'
+    : '<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>';
   if (pb.authStore.isValid) $('#tohome').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); };
   document.body.classList.add('front'); window.Skin && window.Skin.front(true);
 }
@@ -75,7 +75,7 @@ document.addEventListener('click', e => { const a = e.target.closest('[data-go]'
 document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('submit', e => {
   e.preventDefault();
   const id = ddbId(e.target.url.value), m = e.target.querySelector('.ql-msg');
-  if (!id) { m.textContent = 'That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.'; return; }
+  if (!id) { m.textContent = '{{plain:home.top.thatDoesnTLook}}'; return; }
   ss.set(PENDING, String(id)); if (pb.authStore.isValid) signedIn(); else renderLogin('signup');   // signed in: add it straight away
 }));
 
@@ -95,8 +95,8 @@ function otpTimers(){
   const tick = () => {
     const left = $('#otpleft'), life = $('#otplife'), re = $('#otpresend'); if (!left || !re) return clearInterval(otpTick);
     const gone = Math.floor((Date.now() - otpAt) / 1000), l = Math.max(0, OTP_LIFE - gone), w = Math.max(0, OTP_RESEND - gone);
-    if (l > 0) left.textContent = mmss(l); else life.innerHTML = '<b>This code has run out.</b> Send a new one.';
-    re.disabled = w > 0; re.textContent = w > 0 ? 'Send a new code (' + mmss(w) + ')' : 'Send a new code';
+    if (l > 0) left.textContent = mmss(l); else life.innerHTML = '{{home.login.thisCodeHasRun}}';
+    re.disabled = w > 0; re.textContent = w > 0 ? '{{plain:home.login.sendANewCode time=' + mmss(w) + '}}' : '{{plain:home.login.sendANewCode2}}';
   };
   tick(); otpTick = setInterval(tick, 1000);
 }
@@ -104,7 +104,7 @@ async function renderLogin(mode) {
   // signed out, the sign-in card wears the front page's (pirate) look like the landing page; your own look comes
   // back once you're in (header() switches it)
   $('#landing').hidden = true; document.body.classList.remove('front'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
-  window.pageTitle('Sign In');
+  window.pageTitle('{{plain:home.login.signIn}}');
   if (location.hash !== '#signin') history.replaceState(null, '', '/#signin');
   if (providers === null) { try { const m = await pb.collection('users').listAuthMethods(); providers = (m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []; } catch (_) { providers = []; } }
   const pend = ss.get(PENDING);
@@ -113,51 +113,51 @@ async function renderLogin(mode) {
   const ICON = { google: 'G', apple: '', microsoft: '⊞', proton: '🟣' };
   $('#main').innerHTML = `
     <form id="login" class="card auth">
-      <p class="eyebrow">${mode === 'signin' ? 'Sign in' : 'Create your account'}</p>
-      <h2>${mode === 'signin' ? 'Welcome back' : 'Start your adventure'}</h2>
-      <p class="muted authlede">${pend ? 'Sign in and we’ll add your character straight away. ' : ''}New here? Signing in makes your account. No password needed.</p>
-      ${providers.length ? `<div class="oauth">${providers.map(p => `<button class="btn oauthbtn" type="button" data-oauth="${esc(p.name)}"><span class="oico" aria-hidden="true">${esc(ICON[p.name] || '🔑')}</span>Continue with ${esc(p.displayName || p.name)}</button>`).join('')}</div>
-        <p class="or"><span>or with your email</span></p>` : ''}
-      <label class="authlbl" for="authemail">Email</label>
+      <p class="eyebrow">${mode === 'signin' ? '{{home.login.signIn2}}' : '{{home.login.createYourAccount}}'}</p>
+      <h2>${mode === 'signin' ? '{{home.login.welcomeBack}}' : '{{home.login.startYourAdventure}}'}</h2>
+      <p class="muted authlede">${pend ? '{{home.login.signInAndWe}} ' : ''}{{home.login.newHereSigningIn}}</p>
+      ${providers.length ? `<div class="oauth">${providers.map(p => `<button class="btn oauthbtn" type="button" data-oauth="${esc(p.name)}"><span class="oico" aria-hidden="true">${esc(ICON[p.name] || '🔑')}</span>{{home.login.continueWith name=${esc(p.displayName || p.name)}}}</button>`).join('')}</div>
+        <p class="or"><span>{{home.login.orWithYourEmail}}</span></p>` : ''}
+      <label class="authlbl" for="authemail">{{home.login.email}}</label>
       <div class="authrow">
         <input id="authemail" name="email" type="email" autocomplete="email" required value="${esc(otpEmail)}" placeholder="you@example.com">
-        ${otpId ? '' : '<button class="btn primary" name="go" value="code">📧 Email me a code</button>'}
+        ${otpId ? '' : '<button class="btn primary" name="go" value="code">{{home.login.emailMeACode}}</button>'}
       </div>
       ${otpId ? `<div id="codebox" class="codebox">
-        <p>We sent a 6-digit code to <b>${esc(otpEmail)}</b>. <span id="otplife">It works for <b class="num" id="otpleft">10:00</b>.</span></p>
-        <div class="authrow"><input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" aria-label="Code">
-          <button class="btn primary" name="go" value="otp">Roll in <span aria-hidden="true">→</span></button></div>
-        <div class="row authsub"><button class="btn" name="go" value="resend" id="otpresend" formnovalidate>Send a new code</button><button class="btn" type="button" id="otpback">Use another email</button></div>
-        <p class="small muted">Not there? Check your spam folder.</p>
-      </div>` : '<p class="small muted authhint">We email you a 6-digit code. No password to remember.</p>'}
-      ${/^staging\./.test(location.hostname) ? '<p class="small authhint"><b>Staging copy:</b> it sends no emails, so sign in or make an account with a password (below).</p>' : ''}
-      <details class="pwbox"${pwKnown(otpEmail) || mode === 'signup-pw' ? ' open' : ''}><summary class="btn">🔑 Use a password instead <span class="xchev" aria-hidden="true"></span></summary>
+        <p>{{home.login.weSentA6}} <b>${esc(otpEmail)}</b>. <span id="otplife">{{home.login.itWorksFor}} <b class="num" id="otpleft">10:00</b>.</span></p>
+        <div class="authrow"><input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" aria-label="{{attr:home.login.code}}">
+          <button class="btn primary" name="go" value="otp">{{home.login.rollIn}} <span aria-hidden="true">→</span></button></div>
+        <div class="row authsub"><button class="btn" name="go" value="resend" id="otpresend" formnovalidate>{{home.login.sendANewCode3}}</button><button class="btn" type="button" id="otpback">{{home.login.useAnotherEmail}}</button></div>
+        <p class="small muted">{{home.login.notThereCheckYour}}</p>
+      </div>` : '<p class="small muted authhint">{{home.login.weEmailYouA}}</p>'}
+      ${/^staging\./.test(location.hostname) ? '<p class="small authhint">{{home.login.stagingCopyItSends}}</p>' : ''}
+      <details class="pwbox"${pwKnown(otpEmail) || mode === 'signup-pw' ? ' open' : ''}><summary class="btn">{{home.login.useAPasswordInstead}} <span class="xchev" aria-hidden="true"></span></summary>
         <div class="pwpanel">
-          <div class="pwseg" role="group" aria-label="Sign in or make a new account">
-            <button type="button" data-pwmode="in" aria-pressed="true">I have a password</button><button type="button" data-pwmode="up" aria-pressed="false">New account</button></div>
-          <label class="authlbl" for="authpw">Password</label>
-          <input id="authpw" name="password" type="password" autocomplete="current-password" minlength="8" placeholder="Your password">
-          <div id="pw2box" hidden><label class="authlbl" for="authpw2">Repeat the password</label>
-            <input id="authpw2" name="password2" type="password" autocomplete="new-password" minlength="8" placeholder="The same password again"></div>
-          <div class="row authsub pwgorow"><button class="btn primary" name="go" value="in" id="pwgo">Roll in <span aria-hidden="true">→</span></button>
-            <button class="linkbtn" type="button" id="pwforgot">Forgot your password?</button></div>
+          <div class="pwseg" role="group" aria-label="{{attr:home.login.signInOrMake}}">
+            <button type="button" data-pwmode="in" aria-pressed="true">{{home.login.iHaveAPassword}}</button><button type="button" data-pwmode="up" aria-pressed="false">{{home.login.newAccount}}</button></div>
+          <label class="authlbl" for="authpw">{{home.login.password}}</label>
+          <input id="authpw" name="password" type="password" autocomplete="current-password" minlength="8" placeholder="{{attr:home.login.yourPassword}}">
+          <div id="pw2box" hidden><label class="authlbl" for="authpw2">{{home.login.repeatThePassword}}</label>
+            <input id="authpw2" name="password2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.login.theSamePasswordAgain}}"></div>
+          <div class="row authsub pwgorow"><button class="btn primary" name="go" value="in" id="pwgo">{{home.login.rollIn}} <span aria-hidden="true">→</span></button>
+            <button class="linkbtn" type="button" id="pwforgot">{{home.login.forgotYourPassword}}</button></div>
           <p class="pwerr" id="pwerr" role="alert" hidden></p>
         </div>
       </details>
-      <div class="authfoot"><a class="btn" href="/" id="tofront">← Roll back to home</a></div>
+      <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
     </form>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
   // the password box: sign in with one ('in'), or make a new account with it ('up', asked twice)
   const pwMode = m => { document.querySelectorAll('[data-pwmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pwmode === m))); $('#pwforgot').hidden = m === 'up';
     $('#pw2box').hidden = m !== 'up'; $('#authpw').autocomplete = m === 'up' ? 'new-password' : 'current-password';
-    $('#authpw').placeholder = m === 'up' ? 'At least 8 characters' : 'Your password';
-    $('#pwgo').value = m; $('#pwgo').innerHTML = m === 'up' ? 'Create account <span aria-hidden="true">→</span>' : 'Roll in <span aria-hidden="true">→</span>'; };
+    $('#authpw').placeholder = m === 'up' ? '{{plain:home.login.atLeast8Characters}}' : '{{plain:home.login.yourPassword2}}';
+    $('#pwgo').value = m; $('#pwgo').innerHTML = m === 'up' ? '{{home.login.createAccount}} <span aria-hidden="true">→</span>' : '{{home.login.rollIn}} <span aria-hidden="true">→</span>'; };
   document.querySelectorAll('[data-pwmode]').forEach(b => b.onclick = () => { pwMode(b.dataset.pwmode); $('#authpw').focus(); });
   if (mode === 'signup') pwMode('up');
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
   $('#pwforgot').onclick = () => {
-    if (!$('#authemail').value.trim()) { $('#authemail').focus(); fieldErr($('.pwpanel'), 'Type your email first, then press Forgot your password? again.'); return; }
+    if (!$('#authemail').value.trim()) { $('#authemail').focus(); fieldErr($('.pwpanel'), '{{plain:home.login.typeYourEmailFirst}}'); return; }
     ss.set('pw-reset', '1'); fieldErr($('.pwpanel'), '');
     const send = document.querySelector('button[value=code]');
     if (send) $('#login').requestSubmit(send); else { const c = document.querySelector('[name=code]'); if (c) c.focus(); }
@@ -169,9 +169,9 @@ async function renderLogin(mode) {
   $('#tofront').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); msg(''); showLanding(); };
   // OAuth2: PocketBase opens the provider in a pop-up and resolves when it's done
   document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async () => {
-    msg('Opening ' + b.textContent.replace('Continue with ', '') + '…');
+    msg('{{plain:home.login.opening name=' + b.textContent.replace('{{plain:home.login.continueWith name=' + '' + '}}', '') + '}}');
     try { await pb.collection('users').authWithOAuth2({ provider: b.dataset.oauth }); msg(''); signedIn(); }
-    catch (err) { msg('That sign-in didn’t finish. Try again, or use your email.', true); }
+    catch (err) { msg('{{plain:home.login.thatSignInDidn}}', true); }
   });
   // One submit handler for every button (e.submitter.value): code / resend → email a code; otp → sign in with it;
   // in / up → sign in with a password, or make the account first. Errors stay vague on purpose (no "no such email").
@@ -179,34 +179,34 @@ async function renderLogin(mode) {
     e.preventDefault();
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim();
     if (go === 'code' || go === 'resend') {
-      if (!email) return msg('Type your email first.', true);
-      msg('Sending a code…');
+      if (!email) return msg('{{plain:home.login.typeYourEmailFirst2}}', true);
+      msg('{{plain:home.login.sendingACode}}');
       try { otpId = (await pb.collection('users').requestOTP(email)).otpId; otpEmail = email; otpAt = Date.now(); msg(''); renderLogin(mode); const c = document.querySelector('[name=code]'); if (c) c.focus(); }
       // 429: this email (or this connection) asked for too many codes lately. The server's message says what to do
       // (it differs for accounts with and without a password), so it is shown as it is; the fixed text is the fallback.
       // Anything else: the mail didn't go out.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : 'Too many codes asked for this email. Wait an hour or use your password.')
-          : 'Couldn’t send the email right now. Use a password for the moment (below).', true); }
+        msg(err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
+          : '{{plain:home.login.couldnTSendThe}}', true); }
       return;
     }
     if (go === 'otp') {
-      const code = f.code.value.trim(); if (!/^\d{6}$/.test(code)) return msg('The code is 6 digits.', true);
-      msg('Signing in…');
+      const code = f.code.value.trim(); if (!/^\d{6}$/.test(code)) return msg('{{plain:home.login.theCodeIs6}}', true);
+      msg('{{plain:home.login.signingIn}}');
       try { await pb.collection('users').authWithOTP(otpId, code); otpId = null; msg(''); signedIn(); }
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? 'Too many tries for this email. Wait a few minutes, or sign in with your password.'
-          : /Too many/.test(m) ? 'Three wrong tries: that code has stopped working. Send a new one.' : 'That code didn’t work. Check it, or send a new one (3 tries per code).', true); }
+        msg(err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
+          : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}', true); }
       return;
     }
     const perr = (t, bad) => { const p = $('#pwerr'); if (!p) return msg(t, bad); msg(''); p.textContent = t || ''; p.hidden = !t; };
     const password = f.password.value, up = go === 'up';
-    if (!email) { f.email.focus(); return perr('Type your email first.', true); }
-    if (password.length < 8) { f.querySelector('.pwbox').open = true; return perr('Passwords are at least 8 characters.', true); }
-    if (up && f.password2.value !== password) { $('#authpw2').focus(); return perr('The two passwords aren’t the same.', true); }
-    perr(''); msg(up ? 'Creating your account…' : 'Signing in…');
+    if (!email) { f.email.focus(); return perr('{{plain:home.login.typeYourEmailFirst2}}', true); }
+    if (password.length < 8) { f.querySelector('.pwbox').open = true; return perr('{{plain:home.login.passwordsAreAtLeast}}', true); }
+    if (up && f.password2.value !== password) { $('#authpw2').focus(); return perr('{{plain:home.login.theTwoPasswordsAren}}', true); }
+    perr(''); msg(up ? '{{plain:home.login.creatingYourAccount}}' : '{{plain:home.login.signingIn}}');
     try {
       if (up) await pb.collection('users').create({ email, password, passwordConfirm: password });
       await pb.collection('users').authWithPassword(email, password);
@@ -214,9 +214,9 @@ async function renderLogin(mode) {
     } catch (err) {
       msg('');
       const taken = up && err && err.response && err.response.data && err.response.data.email;
-      if (taken) return perr('That email already has an account. Sign in with your password, or press “Email me a code” if you never set one: you can save a password on your account page after.', true);
-      perr(up ? 'Couldn’t create that account. Check the email, and use at least 8 characters for the password.'
-        : 'Email or password not right. Forgot it, or never set one? Press “Forgot your password?” and we’ll email you a code.', true);
+      if (taken) return perr('{{plain:home.login.thatEmailAlreadyHas}}', true);
+      perr(up ? '{{plain:home.login.couldnTCreateThat}}'
+        : '{{plain:home.login.emailOrPasswordNot}}', true);
     }
   });
 }
@@ -241,7 +241,7 @@ async function signedIn() {
 // choice. Looks belong to characters now: each sheet's ☰ → Theme.
 function header() {
   const me = pb.authStore.record;
-  window.pageTitle(me.username ? window.possessive(me.username) + ' Account Page' : 'Your Account Page');
+  window.pageTitle(me.username ? '{{plain:home.top.accountPage name='+window.possessive(me.username) + '}}' : '{{plain:home.top.yourAccountPage}}');
   $('#landing').hidden = true; document.body.classList.remove('front'); window.Skin && window.Skin.front(true);
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
   topMenu(me);
@@ -251,15 +251,15 @@ function header() {
 // rows, so more can join later. A disclosure (button + box, aria-expanded): Escape or a tap outside closes it and
 // focus goes back to the button; focus leaving the box closes it too.
 function topMenu(me) {
-  const K = window.Skin, ML = { auto: '🖥️ Auto', light: '☀️ Light', dark: '🌙 Dark' };
-  $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-expanded="false" aria-controls="tmbox" aria-label="Menu">
+  const K = window.Skin, ML = { auto: '{{home.top.auto}}', light: '{{home.top.light}}', dark: '{{home.top.dark}}' };
+  $('#who').innerHTML = `<button type="button" class="btn tmbtn" id="tmbtn" aria-expanded="false" aria-controls="tmbox" aria-label="{{attr:home.top.menu}}">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
     <div id="tmbox" class="tmbox" hidden>
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
-      ${K ? `<p class="tmlbl" id="tmlbl">Light or dark</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
-      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>Report a bug or share an idea</b><span>Goes straight to the person who builds Dungeon Tracker</span></span></button>
-      <a class="tmlink" href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>Support Dungeon Tracker</b><span>Buy a coffee on Ko-fi: it keeps the server running</span></span></a>
-      <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>Sign out</b><span>Also forgets the sheets saved on this device</span></span></button>
+      ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
+      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{home.top.reportABugOr}}</b><span>{{home.top.goesStraightToThe}}</span></span></button>
+      <a class="tmlink" href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{home.top.buyACoffeeOn}}</span></span></a>
+      <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.alsoForgetsTheSheets}}</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
   // opens or closes the box; closing by keyboard puts focus back on the button
@@ -285,16 +285,16 @@ function renderOnboarding() {
   header();
   $('#main').innerHTML = `
     <form id="add" class="card onb">
-      <p class="stepno">Step 1 of 2</p>
-      <h2>Add your character</h2>
-      <label>Your D&amp;D Beyond character link <input name="url" placeholder="https://www.dndbeyond.com/characters/12345678" required autocomplete="off" inputmode="url"></label>
-      <button class="btn primary">Add my character</button>
+      <p class="stepno">{{home.onboarding.step1Of2}}</p>
+      <h2>{{home.onboarding.addYourCharacter}}</h2>
+      <label>{{home.onboarding.yourDndBeyondCharacter}} <input name="url" placeholder="https://www.dndbeyond.com/characters/12345678" required autocomplete="off" inputmode="url"></label>
+      <button class="btn primary">{{home.onboarding.addMyCharacter}}</button>
       <div class="howto">
-        <h3>First, make it public on D&amp;D Beyond</h3>
-        <ol><li>Open your character on <b>dndbeyond.com</b>.</li>
-          <li>Go to <b>Character Settings</b> → <b>Character Privacy</b> and pick <b>Public</b>.</li>
-          <li>Copy the address from your browser (it looks like dndbeyond.com/characters/12345678) and paste it above.</li></ol>
-        <p class="promise">📖 <b>Read-only.</b> Dungeon Tracker only reads your sheet. It never changes anything on D&amp;D Beyond.</p>
+        <h3>{{home.onboarding.firstMakeItPublic}}</h3>
+        <ol><li>{{home.onboarding.openYourCharacterOn}}</li>
+          <li>{{home.onboarding.goToCharacterSettings}}</li>
+          <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
+        <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
     </form>`;
   $('#add').addEventListener('submit', addCharacter);
@@ -309,13 +309,13 @@ function renderUsernameStep(c) {
   const me = pb.authStore.record;
   $('#main').innerHTML = `
     <form id="ustep" class="card onb">
-      <p class="stepno">Step 2 of 2</p>
-      <h2>${esc(c.name || 'Your character')} is in!</h2>
-      <p>Pick a username for Dungeon Tracker. It’s in your sheet links, so your party can find your character:</p>
+      <p class="stepno">{{home.onboarding.step2Of2}}</p>
+      <h2>{{home.onboarding.isIn name=${esc(c.name || '{{plain:home.onboarding.yourCharacter}}')}}}</h2>
+      <p>{{home.onboarding.pickAUsernameFor}}</p>
       <p class="linkpreview"><code>${esc(location.host)}/<b id="upv">${esc(me.username)}</b>/${esc(c.ddb_id)}</code></p>
-      <label>Username <input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" required></label>
-      <p class="small muted">3–20 letters, digits, dashes or underscores. You can change it later.</p>
-      <div class="row"><button class="btn primary" value="go">Open my sheet</button></div>
+      <label>{{home.onboarding.username}} <input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" required></label>
+      <p class="small muted">{{home.onboarding.ettersDigits}}</p>
+      <div class="row"><button class="btn primary" value="go">{{home.onboarding.openMySheet}}</button></div>
     </form>`;
   const inp = $('#ustep [name=u]');
   inp.oninput = () => { $('#upv').textContent = inp.value.trim().toLowerCase() || '…'; };
@@ -324,7 +324,7 @@ function renderUsernameStep(c) {
     const u = inp.value.trim().toLowerCase();
     if (u !== me.username) {
       try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); }
-      catch (err) { return msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || (err && err.message) || 'Couldn’t save that username.', true); }
+      catch (err) { return msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}', true); }
     }
     location.href = '/' + (pb.authStore.record.username) + '/' + c.ddb_id;
   });
@@ -338,7 +338,7 @@ async function signOut(force) {
   let unsent = 0; try { Object.keys(localStorage).forEach(k => {
     if (/^note-queue-/.test(k)) unsent += (JSON.parse(localStorage.getItem(k)) || []).length;
     else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && +localStorage.getItem(k)) unsent += 1; }); } catch (_) {}   // try-out sheets never send anything
-  if (unsent && !force && !await askYes('Sign out with unsent changes?', unsent + ' change' + (unsent === 1 ? '' : 's') + ' on this device haven’t reached the server yet (made offline). Go online and open the sheet first to send them, or sign out and lose them.', 'Sign out anyway')) return;
+  if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
   pb.authStore.clear();
   try { Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$)/.test(k) || /-play-|-notes-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
   msg(''); history.replaceState(null, '', '/'); showLanding();
@@ -348,31 +348,31 @@ async function signOut(force) {
 // A section heading with its icon (an emoji from src/icons.json: web/icons.js draws it as the app's own icon).
 const secH = (emoji, title) => `<h2 class="sech"><span class="emo" aria-hidden="true">${emoji}</span>${title}</h2>`;
 // Characters tab → Who can see your tracker?: one row per choice of the rows' dropdown (VIS), with what it means.
-const visCard = () => `<section class="card viscard">${secH('👁️', 'Who can see your tracker?')}
-    <p class="small muted">Choose it for each character in the dropdown on its row.</p>
+const visCard = () => `<section class="card viscard">${secH('👁️', '{{home.list.whoCanSeeYour}}')}
+    <p class="small muted">{{home.list.chooseItForEach}}</p>
     <ul class="visopts">
-      <li><span class="visico" aria-hidden="true">🔑</span><span class="vistxt"><b>${VIS.private}</b><span class="muted">Just you.</span></span></li>
-      <li><span class="visico" aria-hidden="true">🍻</span><span class="vistxt"><b>${VIS.party}</b><span class="muted">Other verified players whose characters are in the same D&amp;D Beyond campaign can look at it (read-only), and you share a party log under Notes.</span></span></li>
-      <li><span class="visico" aria-hidden="true">🔗</span><span class="vistxt"><b>${VIS.public}</b><span class="muted">Anyone signed in to Dungeon Tracker who has the sheet’s link can look at it (read-only).</span></span></li>
+      <li><span class="visico" aria-hidden="true">🔑</span><span class="vistxt"><b>${VIS.private}</b><span class="muted">{{home.list.justYou}}</span></span></li>
+      <li><span class="visico" aria-hidden="true">🍻</span><span class="vistxt"><b>${VIS.party}</b><span class="muted">{{home.list.otherVerifiedPlayersWhose}}</span></span></li>
+      <li><span class="visico" aria-hidden="true">🔗</span><span class="vistxt"><b>${VIS.public}</b><span class="muted">{{home.list.anyoneSignedInTo}}</span></span></li>
     </ul>
-    <p class="vishint"><span class="vtick" aria-hidden="true">✓</span><span><b>Verify a character first</b> to share it with your party: tap <b>Verify</b> on its row.</span></p></section>`;
+    <p class="vishint"><span class="vtick" aria-hidden="true">✓</span><span>{{home.list.verifyACharacterFirst}}</span></p></section>`;
 // Draws the signed-in home: the username card on top while it's still player-xxxxx, then the four tabs. Binds
 // every card, then loads the character lists.
 async function renderHome() {
   header();
   const me = pb.authStore.record, auto = isAuto(me.username);
   // tabs keep the page short: Characters · Party · Account · Your data (the last one opened is remembered)
-  const TABS = [['chars', '🎲', 'Characters'], ['party', '🍻', 'Party'], ['account', '⚙️', 'Account'], ['data', '🗄️', 'Your data']];
+  const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🍻', '{{home.list.party2}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
   $('#main').innerHTML = (auto ? nameCard(me) : '')
-    + '<nav class="hometabs" role="tablist" aria-label="Sections">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
+    + '<nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
-    <section class="card addcard">${secH('➕', 'Add a character')}
-      <form id="add" class="addrow"><input name="url" placeholder="Paste its D&amp;D Beyond link" required autocomplete="off" inputmode="url" aria-label="D&amp;D Beyond character link"><button class="btn primary">Add</button></form>
-      <p class="small muted addnote">The character must be public on D&amp;D Beyond (<b>Character Settings → Character Privacy → Public</b>). Dungeon Tracker only reads it.</p></section>
-    <section class="card mycard">${secH('🎲', 'My characters')}<div id="mine" class="list"><p class="muted">Loading…</p></div></section>
+    <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
+      <form id="add" class="addrow"><input name="url" placeholder="{{attr:home.list.pasteItsDndBeyond}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
+      <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
+    <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     ${visCard()}
     </div>
-    <div class="htab" data-tab="party"><section class="card">${secH('🍻', 'Shared with you')}<div id="shared" class="list"><p class="muted">Loading…</p></div></section>` + inviteCard() + '</div>'
+    <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; });
@@ -399,31 +399,31 @@ async function adminTab(showTab, last){
   if (!ok || document.querySelector('[data-hometab=admin]')) return;
   const nav = document.querySelector('.hometabs'), main = $('#main'); if (!nav || !main) return;
   const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.hometab = 'admin';
-  b.innerHTML = '<span aria-hidden="true">🛡️</span> Site admin'; b.onclick = () => showTab('admin'); nav.appendChild(b);
-  const t = document.createElement('div'); t.className = 'htab'; t.dataset.tab = 'admin'; t.hidden = true; t.innerHTML = '<section class="card"><p class="muted">Loading…</p></section>'; main.appendChild(t);
+  b.innerHTML = '<span aria-hidden="true">🛡️</span> {{home.list.siteAdmin}}'; b.onclick = () => showTab('admin'); nav.appendChild(b);
+  const t = document.createElement('div'); t.className = 'htab'; t.dataset.tab = 'admin'; t.hidden = true; t.innerHTML = '<section class="card"><p class="muted">{{home.list.loading}}</p></section>'; main.appendChild(t);
   if (last === 'admin') showTab('admin');
   try {
     if (!document.querySelector('link[data-admin-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/admin.css'); l.dataset.adminCss = ''; document.head.appendChild(l); }
     await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = withV('/admin.js'); sc.onload = res; sc.onerror = rej; document.body.appendChild(sc); });
     window.SiteAdmin.mount(t, pb);
-  } catch (_) { t.innerHTML = '<section class="card"><p>Couldn’t load Site admin. Reload to try again.</p></section>'; }
+  } catch (_) { t.innerHTML = '<section class="card"><p>{{home.list.couldnTLoadSite}}</p></section>'; }
 }
 
 // ── Characters tab: invite, last sheet, username ───────────────────────────────────────────────────────────
 // Invite your party: the front page's address with a short note, through the phone's share sheet or the clipboard.
 // No referral codes or tracking: the link is the plain front page.
-const INVITE = 'Hey! I found an awesome new way to track my D&D Beyond character, check it out!';
+const INVITE = '{{plain:home.invite.heyIFoundAn}}';
 // the invite card's HTML
-const inviteCard = () => `<section class="card invite">${secH('✉️', 'Invite your party')}
-    <p class="small muted">Playing with friends who use D&amp;D Beyond? Send them the link. Once their characters are in the same campaign, you can share trackers and a party log.</p>
-    <div class="row saverow"><button class="btn" id="invcopy">🔗 Copy link</button><button class="btn primary" id="invshare">✉️ Share invite</button></div></section>`;
+const inviteCard = () => `<section class="card invite">${secH('✉️', '{{home.invite.inviteYourParty}}')}
+    <p class="small muted">{{home.invite.playingWithFriendsWho}}</p>
+    <div class="row saverow"><button class="btn" id="invcopy">{{home.invite.copyLink}}</button><button class="btn primary" id="invshare">{{home.invite.shareInvite}}</button></div></section>`;
 // Copy puts note + link on the clipboard; Share uses the share sheet where there is one, else copies.
 function bindInvite() {
   const url = location.origin + '/';
-  const copy = async () => { try { await navigator.clipboard.writeText(INVITE + ' ' + url); msg('Copied. Paste it in your group chat.'); } catch (_) { msg('Copy this link: ' + url); } };
+  const copy = async () => { try { await navigator.clipboard.writeText(INVITE + ' ' + url); msg('{{plain:home.invite.copiedPasteItIn}}'); } catch (_) { msg('{{plain:home.invite.copyThisLink url=' + url+'}}'); } };
   $('#invcopy').onclick = copy;
   $('#invshare').onclick = async () => {
-    if (navigator.share) { try { await navigator.share({ title: 'Dungeon Tracker', text: INVITE, url }); } catch (_) {} } else copy();
+    if (navigator.share) { try { await navigator.share({ title: '{{home.invite.dungeonTracker}}', text: INVITE, url }); } catch (_) {} } else copy();
   };
 }
 
@@ -437,18 +437,18 @@ const sheetLink = c => '/' + c.handle + '/' + c.ddb_id;
 // Your username: it's in every sheet link. New accounts get player-xxxxx; the card sits on top until it's changed.
 function nameCard(me) {
   const auto = isAuto(me.username);
-  return `<form id="uname" class="card">${secH('👤', 'Your username')}
-      <p class="small muted">Your sheet links look like <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' — pick your own before you share any.' : '. Changing it changes those links.'}</p>
-      <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{1,18}[a-zA-Z0-9]" aria-label="Username" required>
-      <button class="btn${auto ? ' primary' : ''}">Save</button></div></form>`;
+  return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
+      <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '. Changing it changes those links.'}</p>
+      <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
+      <button class="btn${auto ? ' primary' : ''}">{{home.account.save}}</button></div></form>`;
 }
 // Saves a new username (the server checks it); the session record is updated so the page shows it at once.
 async function saveName(e) {
   e.preventDefault();
   const me = pb.authStore.record, u = e.target.u.value.trim().toLowerCase();
-  if (u === me.username) return msg('That’s already your username.');
-  try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('Saved. Your links now use ' + r.username + '.'); renderHome(); }
-  catch (err) { msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || (err && err.message) || 'Couldn’t save that username.', true); }
+  if (u === me.username) return msg('{{plain:home.account.thatSAlreadyYour}}');
+  try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('{{plain:home.account.savedYourLinksNow name=' + r.username + '}}'); renderHome(); }
+  catch (err) { msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}', true); }
 }
 
 // ── Passwords ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -457,8 +457,8 @@ async function saveName(e) {
 function peek() {
   document.querySelectorAll('input[type=password]:not([data-peek])').forEach(inp => {
     inp.dataset.peek = '1'; const w = document.createElement('span'); w.className = 'pwwrap'; inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pwpeek'; b.setAttribute('aria-label', 'Show password'); b.textContent = '👁';
-    b.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.classList.toggle('on', show); b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); };
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pwpeek'; b.setAttribute('aria-label', '{{plain:home.account.showPassword}}'); b.textContent = '👁';
+    b.onclick = () => { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; b.classList.toggle('on', show); b.setAttribute('aria-label', show ? '{{plain:home.account.hidePassword}}' : '{{plain:home.account.showPassword}}'); };
     w.appendChild(b);
   });
 }
@@ -473,15 +473,15 @@ function fieldErr(box, text) {
   if (text) msg('');
 }
 // the server's message for a failed request, or a general one
-const apiErr = e => (e && e.response && e.response.message) || (e && e.message) || 'That didn’t work. Try again.';
+const apiErr = e => (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';
 // POST to an account route (server/pb_hooks/account.pb.js) as the signed-in user
 const account = (path, body) => pb.send('/api/account/' + path, { method: 'POST', body: body || {} });
 // The two password boxes of a pair: {pw} (8–72 characters, both the same), or {err} for under the boxes.
 function readPair(a, b) {
   const pw = a.value;
-  if (pw.length < 8) return { err: 'Passwords are at least 8 characters.' };
-  if (pw.length > 72) return { err: 'Passwords are at most 72 characters.' };
-  if (b.value !== pw) return { err: 'The two passwords aren’t the same. Type them again (👁 shows what you typed).' };
+  if (pw.length < 8) return { err: '{{home.account.passwordsAreAtLeast}}' };
+  if (pw.length > 72) return { err: '{{home.account.passwordsAreAtMost}}' };
+  if (b.value !== pw) return { err: '{{home.account.theTwoPasswordsAren}}' };
   return { pw };
 }
 // A fresh token after a password or email change (the server ends the old sessions): keep this device signed in.
@@ -497,15 +497,15 @@ function pwPrompt(me) {
   let skip = false; try { skip = !!localStorage.getItem('pw-later-' + me.id); } catch (_) {}
   if (!reset && (me.pw_set || skip)) return;
   const card = document.createElement('section'); card.className = 'card pwprompt';
-  card.innerHTML = `${secH('🔑', reset ? 'Choose a new password' : 'Save a password for next time')}
-    <p class="muted">${reset ? 'You’re signed in with the emailed code. Pick a new password for next time.' : 'Sign in straight away next time, without waiting for an email. You can still use emailed codes too.'}</p>
-    <div class="pwpair"><input id="firstpw" type="password" autocomplete="new-password" minlength="8" placeholder="New password (at least 8 characters)" aria-label="New password">
-      <input id="firstpw2" type="password" autocomplete="new-password" minlength="8" placeholder="The same password again" aria-label="Repeat the password"></div>
+  card.innerHTML = `${secH('🔑', reset ? '{{home.account.chooseANewPassword}}' : '{{home.account.saveAPasswordFor}}')}
+    <p class="muted">${reset ? '{{home.account.youReSignedIn}}' : '{{home.account.signInStraightAway}}'}</p>
+    <div class="pwpair"><input id="firstpw" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.newPasswordAtLeast}}" aria-label="{{attr:home.account.newPassword}}">
+      <input id="firstpw2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.theSamePasswordAgain}}" aria-label="{{attr:home.account.repeatThePassword}}"></div>
     <div id="firstcode"></div>
-    <div class="row authsub saverow"><button class="btn" type="button" id="firstpwno">Not now</button>
-      <button class="btn primary" type="button" id="firstpwok">Save password ✓</button></div>`;
+    <div class="row authsub saverow"><button class="btn" type="button" id="firstpwno">{{home.account.notNow}}</button>
+      <button class="btn primary" type="button" id="firstpwok">{{home.account.savePassword}}</button></div>`;
   const tab = document.querySelector('.htab[data-tab=chars]'); (tab ? tab.prepend(card) : $('#main').prepend(card));   // on top of the Characters tab
-  const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); done('Password saved', 'Next time, sign in with your email and this password.'); };
+  const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.nextTimeSignIn}}'); };
   $('#firstpwno').onclick = () => { if (!reset) try { localStorage.setItem('pw-later-' + me.id, '1'); } catch (_) {} card.remove(); };
   $('#firstpwok').onclick = async () => {
     const { pw, err } = readPair($('#firstpw'), $('#firstpw2')); if (err) return fieldErr(card, err);
@@ -517,8 +517,8 @@ function pwPrompt(me) {
       if (apiErr(e) !== 'fresh-code-needed') return fieldErr(card, apiErr(e));
       // the code sign-in was a while ago: email a code and ask for it here, then save with it
       try { const r = await account('code', { purpose: 'password' });
-        $('#firstcode').innerHTML = `<p class="pwnote">For safety, we just emailed a 6-digit code to <b>${esc(r.sent)}</b>. Type it here, then press Save password again.</p>
-          <input id="firstcodein" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="Code from the email">`;
+        $('#firstcode').innerHTML = `<p class="pwnote">{{home.account.forSafetyWeJust}} <b>${esc(r.sent)}</b>. Type it here, then press Save password again.</p>
+          <input id="firstcodein" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="{{attr:home.account.codeFromTheEmail}}">`;
         $('#firstcodein').focus();
       } catch (e2) { fieldErr(card, apiErr(e2)); }
     }
@@ -526,12 +526,12 @@ function pwPrompt(me) {
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
 // Account tab → Sign-in & security: change email · set, change or remove the password · sign out on other devices
-const secCard = me => `<section class="card sec">${secH('🛡️', 'Sign-in &amp; security')}
-    <div class="secrow"><div><b>Email</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">Change email <span class="xchev" aria-hidden="true"></span></button></div>
+const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}
+    <div class="secrow"><div><b>{{home.account.email}}</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">{{home.account.changeEmail}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div class="secbox" id="secembox" hidden></div>
-    <div class="secrow"><div><b>Password</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn danger small" type="button" id="secpwrm" hidden>Remove</button><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
+    <div class="secrow"><div><b>{{home.account.password2}}</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn danger small" type="button" id="secpwrm" hidden>{{home.account.remove}}</button><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
     <div class="secbox" id="secpwbox" hidden></div>
-    <div class="secrow"><div><b>Other devices</b><span class="muted">Lost a phone, or signed in on someone else’s computer? End those sessions.</span></div><button class="btn" type="button" id="secout">Sign out everywhere else</button></div></section>`;
+    <div class="secrow"><div><b>{{home.account.otherDevices}}</b><span class="muted">{{home.account.lostAPhoneOr}}</span></div><button class="btn" type="button" id="secout">{{home.account.signOutEverywhereElse}}</button></div></section>`;
 // Binds the security card. Email and password each fold open a box (one at a time): ask for code(s) first, then
 // confirm. Remove password and Sign out elsewhere ask yes/no first. Every change keeps this device signed in.
 function bindSec() {
@@ -542,62 +542,62 @@ function bindSec() {
   const close = (box, btn) => { $(box).hidden = true; $(btn).setAttribute('aria-expanded', 'false'); };
   // the password row says whether there is one, and offers Set or Change (+ Remove)
   const paintPw = () => { const has = !!(pb.authStore.record && pb.authStore.record.pw_set);
-    $('#secpwtxt').textContent = has ? 'Set. You can also sign in with an emailed code.' : 'Not set: you sign in with an emailed code.';
-    $('#secpwlbl').textContent = has ? 'Change password' : 'Set a password'; $('#secpwrm').hidden = !has; };
+    $('#secpwtxt').textContent = has ? '{{plain:home.account.setYouCanAlso}}' : '{{plain:home.account.notSetYouSign}}';
+    $('#secpwlbl').textContent = has ? '{{plain:home.account.changePassword}}' : '{{plain:home.account.setAPassword}}'; $('#secpwrm').hidden = !has; };
   paintPw();
   // change email: one code to the new address, one to the current one
   $('#secem').onclick = () => {
-    if (!toggle('#secembox', `<label class="authlbl" for="newemail">New email</label><div class="authrow"><input id="newemail" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn primary" type="button" id="emsend">Send codes</button></div>
-      <p class="muted">We send a 6-digit code to the new address and one to your current address, to check both are yours.</p><div id="emstep2"></div>`, '#secpwbox')) return;
+    if (!toggle('#secembox', `<label class="authlbl" for="newemail">{{home.account.newEmail}}</label><div class="authrow"><input id="newemail" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn primary" type="button" id="emsend">{{home.account.sendCodes}}</button></div>
+      <p class="muted">{{home.account.weSendA6}}</p><div id="emstep2"></div>`, '#secpwbox')) return;
     const box = $('#secembox');
     $('#emsend').onclick = async () => {
-      const email = $('#newemail').value.trim(); if (!email) return fieldErr(box, 'Type the new email first.');
+      const email = $('#newemail').value.trim(); if (!email) return fieldErr(box, '{{plain:home.account.typeTheNewEmail}}');
       fieldErr(box, '');
       try { const sent = await account('code', { purpose: 'email', email });
-        $('#emstep2').innerHTML = `<label class="authlbl" for="emcode">Code sent to ${esc(email)}</label><input id="emcode" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
-          <label class="authlbl" for="emcode2">Code sent to ${esc(sent.current || 'your current email')}</label><input id="emcode2" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
-          <div class="row authsub saverow"><button class="btn primary" type="button" id="emok">Change email ✓</button></div>`;
+        $('#emstep2').innerHTML = `<label class="authlbl" for="emcode">{{home.account.codeSentTo email=${esc(email)}}}</label><input id="emcode" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
+          <label class="authlbl" for="emcode2">{{home.account.codeSentTo email=${esc(sent.current || '{{plain:home.account.yourCurrentEmail}}')}}}</label><input id="emcode2" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
+          <div class="row authsub saverow"><button class="btn primary" type="button" id="emok">{{home.account.changeEmail2}}</button></div>`;
         $('#emcode').focus();
         $('#emok').onclick = async () => {
           fieldErr(box, '');
           try { const r = await account('confirm', { code: $('#emcode').value, code2: $('#emcode2').value }); keepSignedIn(r);
-            $('#secemail').textContent = r.email; close('#secembox', '#secem'); done('Email changed', 'You now sign in with ' + r.email + '.'); }
+            $('#secemail').textContent = r.email; close('#secembox', '#secem'); done('{{plain:home.account.emailChanged}}', '{{plain:home.account.youNowSignIn email=' + r.email + '}}'); }
           catch (e) { fieldErr(box, apiErr(e)); } };
       } catch (e) { fieldErr(box, apiErr(e)); }
     };
   };
   // set or change the password: a code to your email first, then the new password twice
   $('#secpw').onclick = () => {
-    if (!toggle('#secpwbox', `<p class="muted">First we email you a code, to check it’s you.</p><button class="btn primary" type="button" id="pwsend">Email me a code</button><div id="pwstep2"></div>`, '#secembox')) return;
+    if (!toggle('#secpwbox', `<p class="muted">{{home.account.firstWeEmailYou}}</p><button class="btn primary" type="button" id="pwsend">{{home.account.emailMeACode}}</button><div id="pwstep2"></div>`, '#secembox')) return;
     const box = $('#secpwbox');
     $('#pwsend').onclick = async () => {
       fieldErr(box, '');
       try { const r = await account('code', { purpose: 'password' }); $('#pwsend').hidden = true;
-        $('#pwstep2').innerHTML = `<p class="pwnote">Code sent to <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="pwcode">Code</label><input id="pwcode" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
-          <label class="authlbl" for="pwnew">New password</label><input id="pwnew" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters">
-          <label class="authlbl" for="pwnew2">Repeat it</label><input id="pwnew2" type="password" autocomplete="new-password" minlength="8" placeholder="The same password again">
-          <div class="row authsub saverow"><button class="btn primary" type="button" id="pwok">Save password ✓</button></div>`;
+        $('#pwstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="pwcode">{{home.account.code2}}</label><input id="pwcode" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
+          <label class="authlbl" for="pwnew">{{home.account.newPassword2}}</label><input id="pwnew" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.atLeast8Characters}}">
+          <label class="authlbl" for="pwnew2">{{home.account.repeatIt}}</label><input id="pwnew2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.theSamePasswordAgain}}">
+          <div class="row authsub saverow"><button class="btn primary" type="button" id="pwok">{{home.account.savePassword}}</button></div>`;
         $('#pwcode').focus();
         $('#pwok').onclick = async () => {
           const { pw, err } = readPair($('#pwnew'), $('#pwnew2')); if (err) return fieldErr(box, err);
           fieldErr(box, '');
           try { const r = await account('confirm', { code: $('#pwcode').value, password: pw }); keepSignedIn(r);
-            pwRemember(r.email); close('#secpwbox', '#secpw'); paintPw(); done('Password saved', 'Sign in with it, or with an emailed code.'); }
+            pwRemember(r.email); close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.signInWithIt}}'); }
           catch (e) { fieldErr(box, apiErr(e)); } };
       } catch (e) { fieldErr(box, apiErr(e)); }
     };
   };
   // remove the password: back to codes only (also signs out other devices)
   $('#secpwrm').onclick = async () => {
-    if (!await askYes('Remove your password?', 'You’ll sign in with an emailed code from then on. Other devices are signed out.', 'Remove password')) return;
+    if (!await askYes('{{plain:home.account.removeYourPassword}}', '{{plain:home.account.youLlSignIn}}', '{{plain:home.account.removePassword}}')) return;
     try { keepSignedIn(await account('remove-password')); try { localStorage.setItem('pw-later-' + pb.authStore.record.id, '1'); } catch (_) {}
-      close('#secpwbox', '#secpw'); paintPw(); done('Password removed', 'Sign in with an emailed code from now on.'); }
+      close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordRemoved}}', '{{plain:home.account.signInWithAn}}'); }
     catch (e) { msg(apiErr(e), true); }
   };
   // sign out everywhere else
   $('#secout').onclick = async () => {
-    if (!await askYes('Sign out everywhere else?', 'Every other phone, tablet and computer signed in to your account is signed out. This one stays signed in.', 'Sign them out')) return;
-    try { keepSignedIn(await account('signout-all')); done('Signed out elsewhere', 'Only this device is still signed in.'); }
+    if (!await askYes('{{plain:home.account.signOutEverywhereElse2}}', '{{plain:home.account.everyOtherPhoneTablet}}', '{{plain:home.account.signThemOut}}')) return;
+    try { keepSignedIn(await account('signout-all')); done('{{plain:home.account.signedOutElsewhere}}', '{{plain:home.account.onlyThisDeviceIs}}'); }
     catch (e) { msg(apiErr(e), true); }
   };
 }
@@ -605,7 +605,7 @@ function bindSec() {
 function askYes(title, text, yes) {
   return new Promise(res => {
     const p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
-    p.innerHTML = `<div class="donecard askcard"><b>${esc(title)}</b><span>${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">Cancel</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
+    p.innerHTML = `<div class="donecard askcard"><b>${esc(title)}</b><span>${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">{{home.account.cancel}}</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
     const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); res(v); };
     const key = e => { if (e.key === 'Escape') end(false); };
     p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
@@ -613,23 +613,23 @@ function askYes(title, text, yes) {
   });
 }
 // Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])
-const helpCard = () => `<section class="card">${secH('💬', 'Help &amp; feedback')}
-    <p class="muted">Something broken, confusing or missing? It goes straight to the person who builds Dungeon Tracker. Every message gets read.</p>
-    <div class="row"><button class="btn" type="button" data-feedback="bug">🐞 Report a bug</button><button class="btn" type="button" data-feedback="idea">💡 Share an idea</button></div></section>`;
+const helpCard = () => `<section class="card">${secH('💬', '{{home.help.helpFeedback}}')}
+    <p class="muted">{{home.help.somethingBrokenConfusingOr}}</p>
+    <div class="row"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;
 // ── Your data tab (GDPR, see /legal.html) ──────────────────────────────────────────────────────────────────
 // Your data: download everything, and (in the danger zone) delete the account
-const dataCard = () => `<section class="card">${secH('🗄️', 'Your data')}
-    <p class="small muted">Everything this app keeps about you, stored in the EU.</p>
-    <div class="row"><button class="btn" id="export">⬇️ Download my data</button></div></section>
-  <section class="card dangerzone">${secH('⚠️', 'The danger zone')}
-    <p class="small muted">Deleting your account removes your characters, trackers and notes for good. Download your data first if you want a copy.</p>
-    <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">Delete my account <span class="xchev" aria-hidden="true"></span></button></div>
+const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.yourData}}')}
+    <p class="small muted">{{home.data.everythingThisAppKeeps}}</p>
+    <div class="row"><button class="btn" id="export">{{home.data.downloadMyData}}</button></div></section>
+  <section class="card dangerzone">${secH('⚠️', '{{home.data.theDangerZone}}')}
+    <p class="small muted">{{home.data.deletingYourAccountRemoves}}</p>
+    <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div id="delbox" hidden></div></section>`;
 // Downloads everything this app keeps about you as one JSON file: the account, your characters, their trackers and
 // the notes you wrote (own and party log).
 async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id };
-  msg('Collecting your data…');
+  msg('{{plain:home.data.collectingYourData}}');
   try {
     const [account, characters, trackers, notes] = await Promise.all([
       pb.collection('users').getOne(me.id),
@@ -642,29 +642,28 @@ async function exportData() {
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    msg('Downloaded: your account, ' + characters.length + ' character' + (characters.length === 1 ? '' : 's') + ', trackers and ' + notes.length + ' note' + (notes.length === 1 ? '' : 's') + '.');
-  } catch (e) { msg('Couldn’t collect your data. Try again in a moment.', true); }
+    msg('{{plain:home.data.downloaded characters=' + (characters.length === 1 ? '{{plain:home.data.characterOne n=' + characters.length + '}}' : '{{plain:home.data.characterMany n=' + characters.length + '}}') + ' notes=' + (notes.length === 1 ? '{{plain:home.data.noteOne n=' + notes.length + '}}' : '{{plain:home.data.noteMany n=' + notes.length + '}}') + '}}');
+  } catch (e) { msg('{{plain:home.data.couldnTCollectYour}}', true); }
 }
 // Delete: say exactly what goes, ask for the username typed out (with or without quotes), then one last yes/no.
 // The server's cascade deletes take the characters, trackers and notes with the account.
 function askDelete() {
   const me = pb.authStore.record, box = $('#delbox'); box.hidden = false; $('#delacct').setAttribute('aria-expanded', 'true');
-  box.innerHTML = `<div class="claim delclaim"><p><b>Delete your account?</b> Your account, all your characters, trackers and notes (party log posts too)
-      are deleted straight away and leave the backups within 15 days. This can’t be undone. Your D&amp;D Beyond characters aren’t touched.</p>
-    <p class="delask"><label for="delname">Type your username, “<b>${esc(me.username)}</b>”, to confirm.</label></p>
+  box.innerHTML = `<div class="claim delclaim"><p>{{home.data.deleteAsk}}</p>
+    <p class="delask"><label for="delname">{{home.data.deleteType name=${esc(me.username)}}}</label></p>
     <input id="delname" autocomplete="off" autocapitalize="none" spellcheck="false">
-    <div class="row"><button class="btn danger" id="delgo">Delete everything</button><button class="btn" id="delno">Keep my account</button></div></div>`;
+    <div class="row"><button class="btn danger" id="delgo">{{home.data.deleteEverything}}</button><button class="btn" id="delno">{{home.data.keepMyAccount}}</button></div></div>`;
   $('#delno').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
   $('#delgo').onclick = () => {
     const typed = $('#delname').value.trim().toLowerCase().replace(/^["“”'‘’]+|["“”'‘’]+$/g, '');
-    if (typed !== me.username) return msg('That’s not your username.', true);
+    if (typed !== me.username) return msg('{{plain:home.data.thatSNotYour}}', true);
     msg('');
-    box.innerHTML = `<div class="claim delclaim dellast"><p><b>Last check.</b> Delete <b>@${esc(me.username)}</b> and everything in it, for good?</p>
-      <div class="row"><button class="btn danger solid" id="delyes">Yes, delete forever</button><button class="btn" id="delno2">No, keep my account</button></div></div>`;
+    box.innerHTML = `<div class="claim delclaim dellast"><p>{{home.data.deleteLast name=${esc(me.username)}}}</p>
+      <div class="row"><button class="btn danger solid" id="delyes">{{home.data.yesDeleteForever}}</button><button class="btn" id="delno2">{{home.data.noKeepMyAccount}}</button></div></div>`;
     $('#delno2').onclick = () => { box.hidden = true; $('#delacct').setAttribute('aria-expanded', 'false'); };
     $('#delyes').onclick = async () => {
-      try { await pb.collection('users').delete(me.id); signOut(true); msg('Your account and everything in it are deleted.'); }
-      catch (e) { msg('Couldn’t delete the account. Try again, or email the contact on the Privacy & terms page.', true); }
+      try { await pb.collection('users').delete(me.id); signOut(true); msg('{{plain:home.data.yourAccountAndEverything}}'); }
+      catch (e) { msg('{{plain:home.data.couldnTDeleteThe}}', true); }
     };
   };
 }
@@ -694,25 +693,25 @@ async function loadLists() {
     try { localStorage.setItem('sheet-list', JSON.stringify(list)); } catch (_) {} }
   catch (e) {   // offline: the last list this device saw (sheets opened before open offline too)
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
-    msg(navigator.onLine ? 'Couldn’t load your characters.' : '📴 Offline: showing the sheets saved on this device.', navigator.onLine); }
+    msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
   const lastId = lastSheetId();
   // one character row: ⭐, the link (portrait or initials, name, race · classes · campaign), Verify, visibility, the ⋯ menu, Continue
   const card = c => {
-    const cont = c.id === lastId && !c.archived ? `<a class="btn primary small contbtn" href="${esc(sheetLink(c))}" title="Open ${esc(c.name || 'this character')} again"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> Continue <span aria-hidden="true">→</span></a>` : '';
+    const cont = c.id === lastId && !c.archived ? `<a class="btn primary small contbtn" href="${esc(sheetLink(c))}" title="{{attr:home.list.openAgain name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{home.list.continue}} <span aria-hidden="true">→</span></a>` : '';
     const d = c.data || {}, cls = (d.classes || []).map(k => k.name + ' ' + k.level).join(' / ');
     const camp = d.campaign && d.campaign.name ? d.campaign.name : '';
     const own = c.owner === me;
-    const tools = own ? `<button class="chstar${c.pinned ? ' on' : ''}" data-pin="${esc(c.id)}" aria-pressed="${!!c.pinned}" title="${c.pinned ? 'Playing now' : 'Mark as playing now'}" aria-label="${c.pinned ? 'Playing now: tap to unmark' : 'Mark as playing now'}">${c.pinned ? '★' : '☆'}</button>` : '';
-    const more = own ? `<details class="chmore"><summary aria-label="More for ${esc(c.name || 'this character')}">⋯</summary><div class="chmenu">
-        ${c.archived ? '' : `<button class="btn small" data-move="${esc(c.id)}" data-d="-1">↑ Move up</button><button class="btn small" data-move="${esc(c.id)}" data-d="1">↓ Move down</button>`}
-        <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '↩︎ Unarchive' : '🗄️ Archive'}</button>
-        <button class="btn small danger" data-rm="${esc(c.id)}">Remove…</button></div></details>` : '';
+    const tools = own ? `<button class="chstar${c.pinned ? ' on' : ''}" data-pin="${esc(c.id)}" aria-pressed="${!!c.pinned}" title="${c.pinned ? '{{home.list.playingNow}}' : '{{home.list.markAsPlayingNow}}'}" aria-label="${c.pinned ? '{{home.list.playingNowTapTo}}' : '{{home.list.markAsPlayingNow}}'}">${c.pinned ? '★' : '☆'}</button>` : '';
+    const more = own ? `<details class="chmore"><summary aria-label="{{attr:home.list.moreFor name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}">⋯</summary><div class="chmenu">
+        ${c.archived ? '' : `<button class="btn small" data-move="${esc(c.id)}" data-d="-1">{{home.list.moveUp}}</button><button class="btn small" data-move="${esc(c.id)}" data-d="1">{{home.list.moveDown}}</button>`}
+        <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '{{home.list.unarchive}}' : '{{home.list.archive}}'}</button>
+        <button class="btn small danger" data-rm="${esc(c.id)}">{{home.list.remove}}</button></div></details>` : '';
     const pic = avatarSrc(d.avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
     const face = `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
-    return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || 'Character')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="Verified" data-tip="Verified: you proved this is your D&amp;D Beyond character, so you can share it with your party.">✓</span>' : ''}</b>
-        <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' · ') || 'Not synced yet')}${camp ? ' · ' + esc(camp) : ''}${!own && c.handle ? ' · @' + esc(c.handle) : ''}</span></a>
-      ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">Verify</button>`}
-        <select data-vis="${esc(c.id)}" aria-label="Who can see the tracker">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified ? ' (verify first)' : ''}</option>`).join('')}</select></div>`
+    return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
+        <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' · ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ' · ' + esc(camp) : ''}${!own && c.handle ? ' · @' + esc(c.handle) : ''}</span></a>
+      ${own ? `<div class="chctl">${c.verified ? '' : `<button class="btn small" data-claim="${esc(c.id)}">{{home.list.verify}}</button>`}
+        <select data-vis="${esc(c.id)}" aria-label="{{attr:home.list.whoCanSeeThe}}">${Object.entries(VIS).map(([k, t]) => `<option value="${k}"${c.visibility === k ? ' selected' : ''}${k === 'party' && !c.verified ? ' disabled' : ''}>${t}${k === 'party' && !c.verified ? ' {{home.list.verifyFirst}}' : ''}</option>`).join('')}</select></div>`
         : `<span class="small muted">${esc(VIS[c.visibility] || '')}</span>`}${more}${cont}</div>
       <div class="claim" id="claim-${esc(c.id)}" hidden></div>`;
   };
@@ -720,16 +719,16 @@ async function loadLists() {
   const order = (a, b) => (b.pinned - a.pinned) || ((a.sort || 1e6) - (b.sort || 1e6)) || String(a.name).localeCompare(String(b.name));
   const mine = list.filter(c => c.owner === me).sort(order), shared = list.filter(c => c.owner !== me);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
-  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted">' + (arch.length ? 'All your characters are archived.' : 'None yet. Paste a D&amp;D Beyond link above.') + '</p>')
-    + (arch.length ? `<details class="archlist"><summary>🗄️ Archived (${arch.length})</summary>${arch.map(card).join('')}</details>` : '');
+  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>')
+    + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
-  $('#shared').innerHTML = shared.length ? shared.map(card).join('') : '<p class="muted">Nobody has shared a sheet with you yet. Party members can share theirs from their own list.</p>';
+  $('#shared').innerHTML = shared.length ? shared.map(card).join('') : '<p class="muted">{{home.list.nobodyHasSharedA}}</p>';
   // a portrait that can't load (offline, gone from D&D Beyond) leaves the initials circle (no inline onerror: CSP)
   document.querySelectorAll('.chpic img').forEach(img => { if (img.complete && !img.naturalWidth && img.src) img.remove(); else img.addEventListener('error', () => img.remove(), { once: true }); });
   document.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', () => startClaim(b.dataset.claim)));
   document.querySelectorAll('[data-vis]').forEach(s => s.addEventListener('change', async () => {
-    try { await pb.collection('characters').update(s.dataset.vis, { visibility: s.value }); msg('Saved: ' + VIS[s.value] + '.'); }
-    catch (e) { msg('Couldn’t change who can see it.', true); }
+    try { await pb.collection('characters').update(s.dataset.vis, { visibility: s.value }); msg('{{plain:home.list.saved who=' + VIS[s.value] + '}}'); }
+    catch (e) { msg('{{plain:home.list.couldnTChangeWho}}', true); }
   }));
 }
 
@@ -739,28 +738,27 @@ document.addEventListener('click', e => { document.querySelectorAll('details.chm
 // stays). Each change saves the character record and redraws the lists.
 function bindListTools(active) {
   // update one character, then show `done` (if any) and reload the lists
-  const save = async (id, data, done) => { try { await pb.collection('characters').update(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('Couldn’t save that. Try again.', true); } };
+  const save = async (id, data, done) => { try { await pb.collection('characters').update(id, data); if (done) msg(done); loadLists(); } catch (e) { msg('{{plain:home.list.couldnTSaveThat}}', true); } };
   document.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => save(b.dataset.pin, { pinned: b.getAttribute('aria-pressed') !== 'true' }));
   document.querySelectorAll('[data-arch]').forEach(b => b.onclick = () => { const c = active.find(x => x.id === b.dataset.arch);
-    save(b.dataset.arch, c ? { archived: true, pinned: false } : { archived: false }, c ? 'Archived. It’s under “Archived” at the bottom of your list.' : 'Back in your list.'); });
+    save(b.dataset.arch, c ? { archived: true, pinned: false } : { archived: false }, c ? '{{home.list.archivedItSUnder}}' : '{{home.list.backInYourList}}'); });
   document.querySelectorAll('[data-move]').forEach(b => b.onclick = async () => {
     // number the active list in its shown order, swap this one with its neighbour, save the changed ones
     const ids = active.map(c => c.id), i = ids.indexOf(b.dataset.move), j = i + +b.dataset.d;
     if (i < 0 || j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
     try { await Promise.all(ids.map((id, k) => (active.find(c => c.id === id).sort !== k + 1) ? pb.collection('characters').update(id, { sort: k + 1 }) : null)); loadLists(); }
-    catch (e) { msg('Couldn’t save the order. Try again.', true); }
+    catch (e) { msg('{{plain:home.list.couldnTSaveThe}}', true); }
   });
   document.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
     const ch = b.closest('.ch'), name = ch.querySelector('.open b').textContent, box = document.getElementById('claim-' + b.dataset.rm);
     ch.querySelector('.chmore').open = false; box.hidden = false;
-    box.innerHTML = `<div class="rmbox"><p><b>Remove ${esc(name)} from Dungeon Tracker?</b> Its tracker here (HP, slots, uses) and your notes for it are deleted,
-        party log posts too. Don’t worry: ${esc(name)} is still on D&amp;D Beyond, and you can import it again any time.</p>
-      <div class="row"><button class="btn danger" data-rmgo>Remove</button><button class="btn" data-rmno>Keep</button></div></div>`;
+    box.innerHTML = `<div class="rmbox"><p>{{home.list.removeAsk name=${esc(name)}}}</p>
+      <div class="row"><button class="btn danger" data-rmgo>{{home.list.remove2}}</button><button class="btn" data-rmno>{{home.list.keep}}</button></div></div>`;
     box.querySelector('[data-rmno]').onclick = () => { box.hidden = true; };
     box.querySelector('[data-rmgo]').onclick = async () => {
-      try { await pb.collection('characters').delete(b.dataset.rm); msg(name + ' is removed. Paste its D&D Beyond link to bring it back.'); loadLists(); }
-      catch (e) { msg('Couldn’t remove it. Try again.', true); }
+      try { await pb.collection('characters').delete(b.dataset.rm); msg('{{plain:home.list.isRemovedPasteIts name='+name + '}}'); loadLists(); }
+      catch (e) { msg('{{plain:home.list.couldnTRemoveIt}}', true); }
     };
   });
 }
@@ -769,23 +767,23 @@ function bindListTools(active) {
 // Optional: prove this account can edit the D&D Beyond sheet. Unlocks party sharing and the party log.
 // Gets a code (POST /api/claim/<id>), says where to paste it, and Check asks the server to read the sheet.
 async function startClaim(id) {
-  const box = document.getElementById('claim-' + id); box.hidden = false; box.innerHTML = '<p class="small muted">Getting a code…</p>';
+  const box = document.getElementById('claim-' + id); box.hidden = false; box.innerHTML = '<p class="small muted">{{home.list.gettingACode}}</p>';
   try {
     const { code } = await pb.send('/api/claim/' + id, { method: 'POST' });
-    box.innerHTML = `<p><b>Verify it’s your character</b> (optional)</p>
-      <ol class="small"><li>On D&amp;D Beyond, open this character → <b>Notes</b> (or Backstory) and paste <code class="code">${esc(code)}</code> anywhere. Save.</li>
-      <li>Come back and tap <b>Check</b>. You can delete the code from D&amp;D Beyond afterwards.</li></ol>
-      <p class="small muted">This only proves you can edit the sheet. The app never changes anything on D&amp;D Beyond.</p>
-      <div class="row"><button class="btn primary" data-check>Check</button><button class="btn" data-cancel>Not now</button></div>`;
+    box.innerHTML = `<p>{{home.list.verifyItSYour}}</p>
+      <ol class="small"><li>{{home.list.onDndBeyondOpen}} <code class="code">${esc(code)}</code> anywhere. Save.</li>
+      <li>{{home.list.comeBackAndTap}}</li></ol>
+      <p class="small muted">{{home.list.thisOnlyProvesYou}}</p>
+      <div class="row"><button class="btn primary" data-check>{{home.list.check}}</button><button class="btn" data-cancel>{{home.list.notNow}}</button></div>`;
     box.querySelector('[data-cancel]').onclick = () => { box.hidden = true; };
     box.querySelector('[data-check]').onclick = async () => {
-      msg('Reading D&D Beyond…');
+      msg('{{plain:home.list.readingDndBeyond}}');
       try { const r = await pb.send('/api/claim/' + id + '/check', { method: 'POST' });
-        if (r.verified) { msg('Verified. You can now share this tracker with your party.'); loadLists(); }
-        else msg('The code isn’t on the sheet yet. Saved it on D&D Beyond? It can take a minute to show.', true); }
-      catch (e) { msg((e && e.message) || 'Couldn’t check D&D Beyond. Try again in a moment.', true); }
+        if (r.verified) { msg('{{plain:home.list.verifiedYouCanNow}}'); loadLists(); }
+        else msg('{{plain:home.list.theCodeIsnT}}', true); }
+      catch (e) { msg((e && e.message) || '{{plain:home.list.couldnTCheckDnd}}', true); }
     };
-  } catch (e) { box.innerHTML = '<p class="small muted">Couldn’t get a code. Try again.</p>'; }
+  } catch (e) { box.innerHTML = '<p class="small muted">{{home.list.couldnTGetA}}</p>'; }
 }
 
 // Add a character by D&D Beyond link (the server checks it is public and fills name and campaign). Submit handler
@@ -793,7 +791,7 @@ async function startClaim(id) {
 function addCharacter(e) {
   e.preventDefault();
   const id = ddbId(e.target.url.value);
-  if (!id) return msg('That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.', true);
+  if (!id) return msg('{{plain:home.onboarding.thatDoesnTLook}}', true);
   return addById(id, !!document.querySelector('form.onb'));
 }
 // A short "reading your character" overlay while the import runs (a spinning d20; still with reduce-motion), then
@@ -803,8 +801,8 @@ function importFx(state, name) {
   if (state === 'off') { if (el) el.remove(); return Promise.resolve(); }
   if (!el) { el = document.createElement('div'); el.id = 'importfx'; el.className = 'importfx'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.innerHTML = state === 'done'
-    ? '<div class="ifbox done"><span class="ifok" aria-hidden="true">✓</span><p><b>' + esc(name || 'Your character') + '</b> is in!</p></div>'
-    : '<div class="ifbox"><svg class="ifd20" viewBox="0 0 100 100" aria-hidden="true"><use href="#d20"/></svg><p>Reading your character from D&amp;D Beyond…</p></div>';
+    ? '<div class="ifbox done"><span class="ifok" aria-hidden="true">✓</span><p>{{home.onboarding.importedIsIn name=' + esc(name || '{{plain:home.onboarding.yourCharacter}}') + '}}</p></div>'
+    : '<div class="ifbox"><svg class="ifd20" viewBox="0 0 100 100" aria-hidden="true"><use href="#d20"/></svg><p>{{home.onboarding.readingYourCharacterFrom}}</p></div>';
   return new Promise(r => setTimeout(r, state === 'done' ? 450 : 0));
 }
 // Adds the character, then opens it. first = during onboarding: go on to the username step (if the name is still
@@ -814,16 +812,16 @@ async function addById(id, first) {
   try {
     // a busy server (429: lots of players syncing at once) is tried again on its own, saying so in the import box
     const c = await window.busyRetry(() => pb.collection('characters').create({ ddb_id: id, owner: pb.authStore.record.id, visibility: 'private', data: {} }),
-      s => { const p = document.querySelector('#importfx .ifbox p'); if (p) p.textContent = 'Lots of players are adding characters right now. Trying again in ' + s + ' s…'; });
+      s => { const p = document.querySelector('#importfx .ifbox p'); if (p) p.textContent = '{{plain:home.onboarding.lotsOfPlayersAre s=' + s + '}}'; });
     await importFx('done', c.name); importFx('off');
     if (first && isAuto(pb.authStore.record.username)) return renderUsernameStep(c);
     location.href = sheetLink(c);
   } catch (err) {
     importFx('off');
     const t = (err && err.response && (err.response.message || JSON.stringify(err.response.data || ''))) || '';
-    if (/ddb_id|unique/i.test(t)) { msg('That character is already in your list.'); return renderHome(); }
+    if (/ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
     if (!document.querySelector('#add')) renderOnboarding();
-    msg(t.includes('D&D Beyond') ? t : 'Couldn’t add it. Is the character public on D&D Beyond? (Manage → Character Settings → Character Privacy → Public)', true);
+    msg(t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}', true);
   }
 }
 

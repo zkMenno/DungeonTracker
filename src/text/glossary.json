@@ -1,0 +1,269 @@
+{
+  "_about": "The rules bubbles that open when you tap a game term on a sheet (Proficient, Advantage, Speed…). The names of D&D rules and spells stay in English as D&D Beyond writes them. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "restTerms": {
+    "shortRest": "Short rest",
+    "longRest": "Long rest",
+    "health": "Health",
+    "atFullAt0": "**{hpMax} at full.** At 0 you fall unconscious and make death saves.\n• A long rest heals you to full\n• Temporary HP go first and end on a long rest",
+    "rule": "Rule",
+    "healOnAShort": "**Heal on a short rest: roll a hit die + CON ({con}).**\n• Yours: {dice}\n• All of them come back on a long rest",
+    "spellcasting": "Spellcasting",
+    "spendOneToCast": "**Spend one to cast a spell of that level or lower.**\n• A higher slot often makes the spell stronger\n• Cantrips never use a slot\n• All come back on a long rest",
+    "warlockSlotsAllThe": "**Warlock slots, all the same level.**\n• Every Pact Magic spell is cast at that level\n• All come back on a short or long rest",
+    "usesOne": "**{n} use.**",
+    "usesMany": "**{n} uses.**"
+  },
+  "skills": {
+    "acrobatics": "Stay on your feet on ice, ropes or a rocking deck, tumble past enemies, or slip out of a grapple.",
+    "animalHandling": "Calm, control or read an animal: keep a horse steady, soothe a guard dog, tell if a beast is about to attack.",
+    "arcana": "Recall lore about spells, magic items, symbols and other planes. You need proficiency in it to brew magic potions.",
+    "athletics": "Climb, jump, swim, shove, grapple, or break free from a grapple.",
+    "deception": "Lie convincingly, bluff, wear a disguise well, or hide what you really intend.",
+    "history": "Remember events, wars, kingdoms, famous people and old ruins.",
+    "insight": "Read someone’s true intentions: spot a lie, nerves or a hidden motive.",
+    "intimidation": "Get your way through threats, hostile body language or sheer menace.",
+    "investigation": "Work things out: search for clues, find a hidden compartment, understand how a trap or lock works.",
+    "medicine": "Stabilise a dying ally (DC 10) or figure out what illness or poison you’re dealing with.",
+    "nature": "Recall lore about terrain, plants, animals and weather. Handy for identifying herbs to brew with.",
+    "perception": "Spot, hear or otherwise notice things: an ambush, a sneaking enemy, a hidden door.",
+    "performance": "Entertain a crowd with music, dance, storytelling or acting.",
+    "persuasion": "Convince someone honestly: negotiate, make a good impression, rally people.",
+    "religion": "Recall lore about gods, rites, holy symbols and cults.",
+    "sleightOfHand": "Pick a pocket, plant something on someone, palm an object or hide it on yourself.",
+    "stealth": "Sneak past without being seen or heard. The Hide action is a Stealth check against DC 15.",
+    "survival": "Track creatures, forage, find your way in the wild, and read the weather."
+  },
+  "abilities": {
+    "expertise": "{mod} + expertise {bonus}",
+    "proficiency": "{mod} + proficiency {bonus}",
+    "notProficient": "{mod}, not proficient",
+    "skill": "Skill · {ability}",
+    "yourBonus": "{info}\n## 🎲 Your bonus: {bonus}\n• {parts}",
+    "roll": "🎲 Roll {bonus}",
+    "expertise2": "(expertise)",
+    "proficient": "(proficient)",
+    "abilityScore": "Ability · score {score}",
+    "modifierSave": "**Modifier {mod} · Save {save}**",
+    "save": "🛡️ Save {bonus}",
+    "check": "🎲 Check {mod}"
+  },
+  "rules": {
+    "rollingHitDice": {
+      "label": "Short rest",
+      "text": "**Each hit die heals the die + CON ({con}).**\n## 🎲 In the app\n• Tap 🎲 Roll: it rolls, heals you and ticks the die off\n## ✋ Real dice\n• Tap a ✓ for each die you roll\n• Add the healing with the ❤️ Hit points tile"
+    },
+    "expertise": {
+      "label": "Rule",
+      "text": "**Add double your proficiency bonus (+{pb}) to that skill.**\n• Instead of the usual +{pb2}\n• Comes from class features (Rogue, Bard) or a feat"
+    },
+    "proficient": {
+      "label": "Rule",
+      "text": "**Add your proficiency bonus (+{pb}) to the roll.**\n• Skills, saves, tools and weapons you’re trained in\n• Comes from your class, background and species",
+      "yourBonus": "## 🧮 Your bonus\n• +{pb} at character level {level}",
+      "progression": "## 📈 Progression\n• +{pb} at level {level}"
+    }
+  },
+  "core": {
+    "armourClass": {
+      "label": "Defence",
+      "text": "**AC {ac}: an attack hits you if it meets or beats this.**\n## 🧮 Made of"
+    },
+    "dex": "• DEX {dex}",
+    "dexMax2": "• DEX {dex} (max +2)",
+    "exNoArmour": "• 10 + DEX {dex} + {ability} {mod} (no armour)",
+    "exNoArmour2": "• 10 + DEX {dex} (no armour)",
+    "shield": "• Shield +{ac}",
+    "speed": {
+      "label": "Movement",
+      "text": "**{m} m per turn** ({ft} ft, {squares} squares).\n• Split it before and after your action\n• Dash: move your speed again this turn\n• Difficult terrain: every metre costs 2"
+    },
+    "initiative": {
+      "label": "Combat",
+      "text": "**d20 {initiative} when a fight starts.** Highest goes first.\n## 🧮 Yours\n• DEX"
+    },
+    "roll": "🎲 Roll",
+    "armour": "Armour",
+    "youCanWearArmour": "**You can wear {kind} armour without penalty.**",
+    "weapons": "Weapons",
+    "addYourProficiencyBonus": "**Add your proficiency bonus ({pb}) to hit with {kind} weapons.**",
+    "tool": "Tool",
+    "addYourProficiencyBonus2": "**Add your proficiency bonus ({pb}) to checks with it.**",
+    "language": "Language",
+    "youSpeakReadAnd": "**You speak, read and write it.**",
+    "passivePerception": {
+      "label": "Rule",
+      "text": "**{perception} = 10 + Perception.** Noticing things without rolling.\n• The DM checks it against hidden creatures, traps and ambushes"
+    },
+    "passiveInvestigation": {
+      "label": "Rule",
+      "text": "**{investigation} = 10 + Investigation.** Working things out without rolling.\n• Hidden compartments, forgeries, clues"
+    },
+    "passiveInsight": {
+      "label": "Rule",
+      "text": "**{insight} = 10 + Insight.** Sensing lies without rolling.\n• The DM compares it to a creature’s Deception"
+    },
+    "action": {
+      "label": "Your turn",
+      "text": "**One per turn.** Attack, cast a spell, Dash, Disengage, Dodge, Help, Hide, Search, or use an item or feature."
+    },
+    "bonusAction": {
+      "label": "Your turn",
+      "text": "**At most one per turn,** and only if something lets you use one (a spell, feature or potion)."
+    },
+    "reaction": {
+      "label": "Any time",
+      "text": "**One per round,** on your turn or someone else’s, when its trigger happens.\n• Back at the start of your turn"
+    },
+    "ritual": {
+      "label": "Spellcasting",
+      "text": "**Cast it without a spell slot** by taking 10 minutes longer.\n• Only spells with the ritual tag\n• The spell must be prepared (or in your book, for wizards)"
+    },
+    "freeOncePerTurn": {
+      "label": "Your turn",
+      "text": "**No action needed.** Moving, talking, one object interaction, and features that say once per turn."
+    },
+    "damageType": "Damage type",
+    "resistanceHalvesItVulnerabil": "**{text}**\n• Resistance halves it, vulnerability doubles it, immunity ignores it",
+    "damage": {
+      "label": "Rule",
+      "text": "**Subtract it from hit points.** Temporary HP go first.\n• Resistance halves it, vulnerability doubles it"
+    },
+    "advantage": {
+      "label": "Rule",
+      "text": "**Roll two d20s and keep the higher.**\n• Advantage and disadvantage cancel out\n• Several sources still only give one extra die"
+    },
+    "disadvantage": {
+      "label": "Rule",
+      "text": "**Roll two d20s and keep the lower.**\n• Cancels out with advantage"
+    },
+    "shortRest": {
+      "label": "Rule",
+      "text": "**At least 1 hour of downtime.**\n• Spend hit dice to heal"
+    },
+    "longRest": {
+      "label": "Rule",
+      "text": "**8 hours, at most once a day.**\n• Full HP and all hit dice\n• All spell slots and limited uses"
+    },
+    "heroicInspiration": {
+      "label": "Rule",
+      "text": "**Reroll any one die right after you roll it.** You must keep the new roll.\n• You can only hold one\n• The DM hands it out for great play"
+    },
+    "guidance": {
+      "label": "Cantrip",
+      "text": "**Add a d4 to one ability check.** An ally touches you and casts it before you roll.\n• Lasts up to a minute while they concentrate\n• Not for attacks or saving throws"
+    },
+    "bless": {
+      "label": "1st-level spell",
+      "text": "**Add a d4 to attack rolls and saving throws** for up to a minute.\n• Up to three creatures\n• The caster has to keep concentrating"
+    },
+    "bardicInspiration": {
+      "label": "Bard",
+      "text": "**Add the bard’s die to a d20 roll you just failed.** It can turn a miss into a hit or a failed save into a success.\n• A bard gives it to you as a Bonus Action; it lasts an hour\n• The die grows with the bard: d6, d8 at level 5, d10 at 10, d12 at 15"
+    },
+    "tacticalMind": {
+      "label": "Fighter",
+      "text": "**Failed an ability check? Spend a Second Wind use to add a d10.**\n• If you still fail, the use isn’t spent"
+    },
+    "halflingLuck": {
+      "label": "Species",
+      "text": "**Roll a natural 1 on a d20 test → reroll it.** You must use the new roll."
+    },
+    "gold": {
+      "label": "1 gp = 10 sp = 100 cp. Prices are mostly in gold."
+    },
+    "electrum": {
+      "label": "1 ep = 5 sp, half a gold piece."
+    },
+    "silver": {
+      "label": "1 sp = 10 cp; 10 sp make 1 gp."
+    },
+    "copper": {
+      "label": "100 cp make 1 gp."
+    },
+    "concentration": {
+      "label": "Rule",
+      "text": "**One concentration spell at a time.**\n• Casting another ends the first\n• Taking damage: CON save, DC 10 or half the damage (max 30)\n• Incapacitated → it ends"
+    }
+  },
+  "proficiencies": {
+    "lightArmour": {
+      "label": "Armour",
+      "text": "**Wear it with no penalty: AC = armour + your full DEX.**\n• Padded 11, leather 11, studded leather 12\n• Padded makes Stealth harder"
+    },
+    "mediumArmour": {
+      "label": "Armour",
+      "text": "**AC = armour + DEX (max +2).**\n• Hide 12, chain shirt 13, scale 14, breastplate 14, half plate 15\n• Scale and half plate make Stealth harder"
+    },
+    "heavyArmour": {
+      "label": "Armour",
+      "text": "**Fixed AC, DEX doesn’t count.**\n• Ring mail 14, chain mail 16, splint 17, plate 18\n• Stealth is harder; chain mail and up need STR 13–15"
+    },
+    "shields": {
+      "label": "Armour",
+      "text": "**+2 AC while you hold one.**\n• Takes a hand, so no two-handed weapons or second weapon\n• Donning or doffing it takes an action"
+    },
+    "simpleWeapons": {
+      "label": "Weapons",
+      "text": "**Add your proficiency bonus ({pb}) to hit with them.**\n• Club, dagger, handaxe, javelin, light hammer, mace, quarterstaff, sickle, spear\n• Light crossbow, dart, shortbow, sling"
+    },
+    "martialWeapons": {
+      "label": "Weapons",
+      "text": "**Add your proficiency bonus ({pb}) to hit with them.**\n• Swords, axes, polearms, rapier, whip…\n• Longbow, hand and heavy crossbow"
+    }
+  },
+  "tools": {
+    "thievesTools": "Pick locks and disarm traps.",
+    "herbalismKit": "Identify plants, make antitoxin and healing potions.",
+    "alchemistsSupplies": "Identify substances, make acid, alchemist’s fire and smoke.",
+    "disguiseKit": "Change your look: makeup, props, costumes.",
+    "forgeryKit": "Copy handwriting, seals and documents.",
+    "poisonersKit": "Make and identify poisons.",
+    "navigatorsTools": "Plot a course and read the stars.",
+    "healersKit": "Stabilise a dying creature without a Medicine check.",
+    "calligraphersSupplies": "Fine writing, spot forged script.",
+    "smithsTools": "Work metal, repair armour and weapons.",
+    "tinkersTools": "Repair and build small gadgets.",
+    "cooksUtensils": "Cook meals that help on a rest."
+  },
+  "languages": {
+    "common": "The trade tongue: nearly everyone speaks it.",
+    "dwarvish": "Dwarves; rune script also used by gnomes and giants.",
+    "elvish": "Elves; flowing script.",
+    "gnomish": "Gnomes; written in Dwarvish runes.",
+    "halfling": "Halflings.",
+    "draconic": "Dragons, dragonborn and kobolds; the language of magic.",
+    "giant": "Giants and ogres.",
+    "goblin": "Goblins, hobgoblins and bugbears.",
+    "orc": "Orcs.",
+    "infernal": "Devils and tieflings.",
+    "abyssal": "Demons.",
+    "celestial": "Angels and celestials.",
+    "primordial": "Elementals.",
+    "sylvan": "Fey creatures.",
+    "undercommon": "Traders of the Underdark.",
+    "deepSpeech": "Aberrations and mind flayers.",
+    "thievesCant": "Secret slang and signs of rogues.",
+    "druidic": "Secret language of druids."
+  },
+  "damageTypes": {
+    "acid": "Corrosive liquid or digestive enzymes.",
+    "bludgeoning": "Blunt force: hammers, falling, constriction.",
+    "cold": "Freezing: ice, frigid water, cold breath.",
+    "fire": "Flames and heat. Common resistance for fiends; burns webs and some plants.",
+    "force": "Pure magical energy. Almost nothing resists it.",
+    "lightning": "Electricity. Metal armour doesn’t help.",
+    "necrotic": "Withering life energy. Undead often resist it.",
+    "piercing": "Puncturing: arrows, spears, bites.",
+    "poison": "Venom and toxins. Many undead, fiends and constructs are immune.",
+    "psychic": "Mental assault. Mindless creatures often ignore it.",
+    "radiant": "Searing holy light. Hurts undead and fiends most.",
+    "slashing": "Cuts: swords, axes, claws.",
+    "thunder": "A concussive burst of sound."
+  },
+  "coins": {
+    "coin": "Coin"
+  },
+  "bubble": {
+    "close": "Close"
+  }
+}

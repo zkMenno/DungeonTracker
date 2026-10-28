@@ -1,0 +1,50 @@
+{
+  "_about": "The emails the app sends: sign-in codes, codes for account changes and Site admin, and the note to your old address after an email change. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "codeFor": {
+    "changeEmail": "change your email to this address",
+    "moveAccount": "move your account to a new email address ({email})",
+    "newPassword": "set a new password",
+    "openAdmin": "open Site admin"
+  },
+  "moved": {
+    "subject": "Your Dungeon Tracker account moved to a new email",
+    "title": "Your email was changed",
+    "lead": "Your Dungeon Tracker account now signs in with <b>{email}</b> instead of this address.",
+    "note": "Wasn’t you? Sign in with this address’s password if you have one, or write to the contact address on dungeontracker.com/legal.html straight away."
+  },
+  "codes": {
+    "adminNote": "Didn’t ask for this? Someone may be signed in to your account: sign out everywhere and change your password.",
+    "adminSubject": "Your Dungeon Tracker admin code: {code}",
+    "subject": "Your Dungeon Tracker code: {code}",
+    "title": "Your code",
+    "lead": "Here’s your code to {what}:",
+    "after": "It works for 10 minutes.",
+    "note": "Didn’t ask for this? You can ignore this email: nothing changes without the code."
+  },
+  "layout": {
+    "brand": "Dungeon Tracker",
+    "footer": "an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond. This is an automatic email; replies aren’t read."
+  },
+  "pb": {
+    "signInTitle": "Your sign-in code",
+    "signInLead": "Type this code into the sign-in screen:",
+    "signInAfter": "It works for 10 minutes.",
+    "signInNote": "Didn’t ask for a code? You can ignore this email: nothing happens without it.",
+    "verifySubject": "Confirm your email for Dungeon Tracker",
+    "verifyTitle": "Confirm your email",
+    "verifyLead": "One tap to confirm this address for your Dungeon Tracker account.",
+    "verifyButton": "Confirm my email",
+    "verifyNote": "Didn’t sign up? You can ignore this email.",
+    "resetSubject": "Reset your Dungeon Tracker password",
+    "resetTitle": "Reset your password",
+    "resetLead": "Choose a new password for your Dungeon Tracker account.",
+    "resetButton": "Choose a new password",
+    "resetNote": "Didn’t ask for this? You can ignore this email: your password stays as it is.",
+    "changeSubject": "Confirm your new email for Dungeon Tracker",
+    "changeTitle": "Confirm your new email",
+    "changeLead": "Confirm that your Dungeon Tracker account should sign in with this address from now on.",
+    "changeButton": "Confirm the new email",
+    "changeNote": "Didn’t ask for this? You can ignore this email: nothing changes.",
+    "otpSubject": "{OTP} is your Dungeon Tracker code"
+  }
+}

@@ -1,0 +1,164 @@
+{
+  "_about": "About this file",
+  "titles": {
+    "_": [
+      "Page titles",
+      "What the browser tab says."
+    ],
+    "page": [
+      "Browser tab title of a page",
+      "{what} is the page, e.g. \"Henry’s Character Sheet\"."
+    ],
+    "home": [
+      "Browser tab title of the home page"
+    ]
+  },
+  "staging": {
+    "_": [
+      "Staging banner",
+      "The strip on staging.dungeontracker.com (never on the live app)."
+    ],
+    "staging": "Title: 🧪 Staging",
+    "testCopyDataMay": "Text: Test copy · data may be wiped"
+  },
+  "tryout": {
+    "_": [
+      "Try-out sheets",
+      "The two sample characters anyone can open without an account (try.html)."
+    ],
+    "dungeonTracker": "Link: ← Dungeon Tracker",
+    "couldnTLoadThe": "Text: Couldn’t load the try-out character.",
+    "pageTitle": [
+      "Browser tab title of a try-out sheet",
+      "{name} is e.g. \"Torgan’s\"."
+    ],
+    "thisIsATry": "Text: This is a try-out character. Import your own from D&D…",
+    "tryOutCharacterSheet": "Text: 🎲 Try-out character sheet. Tap around: your changes…",
+    "yourChangesStayOn": "Hover text: Your changes stay on this device",
+    "tryOutSheet": "Text: 🎲 Try-out sheet",
+    "useMyOwnCharacter": "Link: Use my own character →",
+    "couldnTOpenThe": "Text: Couldn’t open the sheet. Try again"
+  },
+  "feedback": {
+    "_": [
+      "🐞 Feedback box",
+      "The box behind “Report a bug or share an idea”."
+    ],
+    "kindBug": "Text: Bug",
+    "kindIdea": "Text: Idea",
+    "kindOther": "Text: Other",
+    "close": "Screen-reader label: Close",
+    "feedback": "Heading: Feedback",
+    "foundABugOr": "Text: Found a bug, or have an idea? It goes straight to the…",
+    "whatIsIt": "Screen-reader label: What is it?",
+    "whatHappenedOrWhat": "Field label: What happened, or what would you like?",
+    "forABugWhat": "Empty-box hint: For a bug: what you did, what you expected, what…",
+    "yourEmail": "Field label: Your email",
+    "optionalIfYouD": "Text: (optional, if you’d like a reply)",
+    "includeThisPageAnd": "Text: Include this page and my browser and screen size (helps…",
+    "cancel": "Button: Cancel",
+    "send": "Button: Send",
+    "writeAFewWords": "Text: Write a few words first.",
+    "thatEmailDoesnT": "Text: That email doesn’t look right (or leave it empty).",
+    "thatSALot": "Text: That’s a lot of messages in a short time. Try again in a…",
+    "couldnTSendThat": "Text: Couldn’t send that. Try again in a moment.",
+    "youReOfflineTry": "Text: You’re offline. Try again when you’re back online.",
+    "thankYou": "Heading: Thank you!",
+    "yourMessageIsIn": "Text: Your message is in.",
+    "ifAReplyHelps": "Text: If a reply helps, you’ll get one by email.",
+    "close2": "Button: Close"
+  },
+  "sheetLoad": {
+    "_": [
+      "Opening a sheet (web app)",
+      "Messages while a sheet loads in the web app, and when it can’t."
+    ],
+    "yourCharacters": "Link: ← Your characters",
+    "youReOfflineAnd": "Text: You’re offline, and this sheet hasn’t been opened on…",
+    "thatCharacterIsnT": "Text: That character isn’t here, or isn’t shared with you.",
+    "thisCharacterHasnT": "Text: This character hasn’t been synced by its owner yet.",
+    "readingDndBeyond": "Text: Reading D&D Beyond…",
+    "lotsOfPlayersAre": "Text: Lots of players are syncing right now. Trying again in…",
+    "dndBeyondDidnT": "Text: D&D Beyond didn’t answer. Is the character public?",
+    "pageTitle": [
+      "Browser tab title of a sheet",
+      "{name} is e.g. \"Henry’s\"."
+    ],
+    "pageTitleNoName": [
+      "Browser tab title of a sheet without a name yet"
+    ],
+    "yourCharacter": "Text: your character",
+    "onlyTheOwnerCan": "Text: Only the owner can sync this sheet.",
+    "couldnTOpenThe": "Text: Couldn’t open the sheet. Try again",
+    "offlineChangesAreKept": "Text: 📴 Offline: changes are kept on this device and saved…"
+  },
+  "pages": {
+    "_": [
+      "Pages",
+      "Parts of the web app pages made by the build: name, titles, the loading card."
+    ],
+    "brand": [
+      "The app’s name at the top left of the home page and Privacy & terms"
+    ],
+    "description": [
+      "Front page description for search engines and link previews",
+      "Not shown on the page itself."
+    ],
+    "sheet": [
+      "Browser tab title of a sheet before it has loaded",
+      "Followed by the page title pattern above."
+    ],
+    "trySheet": [
+      "Browser tab title of a try-out sheet before it has loaded"
+    ],
+    "legal": [
+      "Browser tab title of Privacy & terms"
+    ],
+    "opening": [
+      "Loading card on a sheet"
+    ],
+    "back": [
+      "Privacy & terms: the back button at the top"
+    ]
+  },
+  "footer": {
+    "_": [
+      "Footer",
+      "The small print at the bottom of the home page and Privacy & terms."
+    ],
+    "madeBy": [
+      "Footer: made by"
+    ],
+    "kofi": [
+      "Footer: Ko-fi link"
+    ],
+    "fan": [
+      "Footer: not affiliated"
+    ],
+    "report": [
+      "Footer: bug report link"
+    ],
+    "legal": [
+      "Footer: Privacy & terms link"
+    ],
+    "hosted": [
+      "Footer: where it is hosted"
+    ]
+  },
+  "app": {
+    "_": [
+      "Installed app",
+      "How the app is named when someone adds it to their home screen."
+    ],
+    "name": [
+      "App name"
+    ],
+    "shortName": [
+      "Short name under the icon",
+      "Keep it short: about 12 letters show."
+    ],
+    "description": [
+      "App description"
+    ]
+  }
+}

@@ -5,27 +5,27 @@
 <section id="landing" class="landing" hidden>
   <div class="hero">
     <div class="hero-text">
-      <p class="eyebrow">For D&amp;D Beyond players</p>
-      <h1 class="hero-title">Your character, ready at the table.</h1>
-      <p class="lede">The easiest way to role-play your D&amp;D Beyond character.</p>
+      <p class="eyebrow">{{landing.hero.eyebrow}}</p>
+      <h1 class="hero-title">{{landing.hero.title}}</h1>
+      <p class="lede">{{landing.hero.lede}}</p>
       <ul class="perks">
-        <li>Tap any rule, spell or feature for a quick explanation.</li>
-        <li>See which dice to roll at the table, or roll the built-in 3D dice.</li>
-        <li>Find strong combos between your abilities.</li>
-        <li>Track HP, spell slots and class uses as you play.</li>
+        <li>{{landing.hero.perk1}}</li>
+        <li>{{landing.hero.perk2}}</li>
+        <li>{{landing.hero.perk3}}</li>
+        <li>{{landing.hero.perk4}}</li>
       </ul>
       <div class="cta-row">
-        <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> Get started</a>
-        <span class="or-word">or</span>
-        <a class="btn login" href="#signin" data-go="signin">Log in <span aria-hidden="true">→</span></a>
+        <a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.getStarted}}</a>
+        <span class="or-word">{{landing.hero.or}}</span>
+        <a class="btn login" href="#signin" data-go="signin">{{landing.hero.logIn}} <span aria-hidden="true">→</span></a>
       </div>
-      <p class="tryrow">Want to look around first? <a class="btn trybtn" href="#try">🎲 Try a sample character</a></p>
+      <p class="tryrow">{{landing.hero.tryAsk}} <a class="btn trybtn" href="#try">{{landing.hero.tryButton}}</a></p>
       <form id="quicklink" class="quicklink">
-        <label for="ql-url">Have your character link ready? Paste it here.</label>
-        <div class="ql-row"><input id="ql-url" name="url" placeholder="https://www.dndbeyond.com/characters/12345678" autocomplete="off" inputmode="url">
-          <button class="btn">Start</button></div>
+        <label for="ql-url">{{landing.quick.label}}</label>
+        <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
+          <button class="btn">{{landing.quick.start}}</button></div>
         <p class="ql-msg small" aria-live="polite"></p>
-        <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>Dungeon Tracker only reads your sheet and can’t change anything on D&amp;D Beyond.</span><span>If you levelled up there with new stats and actions, sync the changes over with one tap.</span></span></p>
+        <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>{{landing.quick.readOnly}}</span><span>{{landing.quick.sync}}</span></span></p>
       </form>
     </div>
     <div class="hero-art" aria-hidden="true">
@@ -37,84 +37,84 @@
 
   <!-- the party: five example characters (Menno's Midjourney art, backgrounds cut out), standing shoulder to shoulder -->
   <div class="party">
-    <figure class="pc pc-wizard reveal" tabindex="0"><img src="/media/party/wizard.webp?v=3" alt="A human wizard with a glowing crystal staff" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">Human</span><span class="bt">Wizard 15</span>School of Evocation</figcaption></figure>
-    <figure class="pc pc-bard reveal" tabindex="0"><img src="/media/party/bard.webp" alt="A dragonborn bard playing a lute" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">Dragonborn</span><span class="bt">Bard 9</span>College of Lore</figcaption></figure>
-    <figure class="pc pc-barbarian reveal" tabindex="0"><img src="/media/party/barbarian.webp" alt="A half-orc barbarian with a greataxe on his back" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">Half-Orc</span><span class="bt">Barbarian 3</span>Path of the Berserker</figcaption></figure>
-    <figure class="pc pc-pirate reveal" tabindex="0"><img src="/media/party/pirate.webp" alt="A tiefling pirate captain with a flintlock pistol" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">Tiefling</span><span class="bt">Rogue 6 / Fighter 3</span>Swashbuckler · Battle Master</figcaption></figure>
-    <figure class="pc pc-ranger reveal" tabindex="0"><img src="/media/party/ranger.webp" alt="A wood elf ranger drawing his bow" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">Wood Elf</span><span class="bt">Ranger 11</span>Gloom Stalker</figcaption></figure>
+    <figure class="pc pc-wizard reveal" tabindex="0"><img src="/media/party/wizard.webp?v=3" alt="{{attr:landing.party.wizardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.wizardSpecies}}</span><span class="bt">{{landing.party.wizardClass}}</span>{{landing.party.wizardSub}}</figcaption></figure>
+    <figure class="pc pc-bard reveal" tabindex="0"><img src="/media/party/bard.webp" alt="{{attr:landing.party.bardAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.bardSpecies}}</span><span class="bt">{{landing.party.bardClass}}</span>{{landing.party.bardSub}}</figcaption></figure>
+    <figure class="pc pc-barbarian reveal" tabindex="0"><img src="/media/party/barbarian.webp" alt="{{attr:landing.party.barbarianAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.barbarianSpecies}}</span><span class="bt">{{landing.party.barbarianClass}}</span>{{landing.party.barbarianSub}}</figcaption></figure>
+    <figure class="pc pc-pirate reveal" tabindex="0"><img src="/media/party/pirate.webp" alt="{{attr:landing.party.pirateAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.pirateSpecies}}</span><span class="bt">{{landing.party.pirateClass}}</span>{{landing.party.pirateSub}}</figcaption></figure>
+    <figure class="pc pc-ranger reveal" tabindex="0"><img src="/media/party/ranger.webp" alt="{{attr:landing.party.rangerAlt}}" loading="lazy" decoding="async" draggable="false"><figcaption><span class="bk">{{landing.party.rangerSpecies}}</span><span class="bt">{{landing.party.rangerClass}}</span>{{landing.party.rangerSub}}</figcaption></figure>
   </div>
 
   <div class="rule" aria-hidden="true"><span></span></div>
 
   <ul class="features">
-    <li class="reveal"><h3><span class="ficon">🎲</span>Every roll, one tap</h3><p>Bonuses added up for every attack, save and spell. Roll 3D dice or use your own.</p></li>
-    <li class="reveal"><h3><span class="ficon">💡</span>Every rule explained</h3><p>Tap any item, action, spell or ability for a clear explanation, right where you play.</p></li>
-    <li class="reveal"><h3><span class="ficon">❤️</span>Track as you play</h3><p>HP, spell slots, class uses and concentration. Rests reset what they should.</p></li>
-    <li class="reveal"><h3><span class="ficon">📜</span>Notes and a party log</h3><p>Your own session notes, plus a running log shared with your party.</p></li>
-    <li class="reveal"><h3><span class="ficon">💥</span>Explore combos</h3><p>See which of your (bonus) actions and spells work well together.</p></li>
-    <li class="reveal"><h3><span class="ficon">⭐</span>Your sheet</h3><p>Set favourite actions, pick themes and dice sets, and more.</p></li>
+    <li class="reveal"><h3><span class="ficon">🎲</span>{{landing.features.rollTitle}}</h3><p>{{landing.features.rollText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">💡</span>{{landing.features.rulesTitle}}</h3><p>{{landing.features.rulesText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">❤️</span>{{landing.features.trackTitle}}</h3><p>{{landing.features.trackText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">📜</span>{{landing.features.notesTitle}}</h3><p>{{landing.features.notesText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">💥</span>{{landing.features.combosTitle}}</h3><p>{{landing.features.combosText}}</p></li>
+    <li class="reveal"><h3><span class="ficon">⭐</span>{{landing.features.sheetTitle}}</h3><p>{{landing.features.sheetText}}</p></li>
   </ul>
 
   <section class="dicebox reveal" aria-labelledby="dice-h">
     <div class="dice-text">
-      <p class="eyebrow">Roll in style</p>
-      <h2 id="dice-h">Pick your dice</h2>
-      <p>Roll attacks and checks with real-looking 3D dice. Every theme has its own sets, <span id="dice-count">190</span> in all, in metal, wood, stone, glass, gems and elemental styles. Here are eight to try, one in every colour.</p>
-      <p><b>Tap a set</b> or the waiting dice, then throw them yourself.</p>
+      <p class="eyebrow">{{landing.dice.eyebrow}}</p>
+      <h2 id="dice-h">{{landing.dice.title}}</h2>
+      <p>{{landing.dice.textBefore}} <span id="dice-count">190</span> {{landing.dice.textAfter}}</p>
+      <p>{{landing.dice.tapHint}}</p>
     </div>
     <div class="tray" id="tray" hidden>
-      <div class="swatches" id="swatches" role="radiogroup" aria-label="Dice sets"></div>
+      <div class="swatches" id="swatches" role="radiogroup" aria-label="{{attr:landing.dice.setsLabel}}"></div>
       <p class="setname" id="setname"></p>
       <div class="mat" id="mat" hidden></div>
     </div>
   </section>
 
   <section class="how">
-    <h2 class="reveal">How it works</h2>
+    <h2 class="reveal">{{landing.how.title}}</h2>
     <div class="howgrid">
       <div class="clip reveal">
         <div class="clipphone"><video muted loop playsinline preload="none" width="544" height="916" poster="/media/hp-initiative.webp"
-          aria-label="A halfling warlock: taking 10 damage, then rolling initiative with advantage: two 3D d20s land and the higher one counts">
+          aria-label="{{attr:landing.how.videoLabel}}">
           <source src="/media/hp-initiative.webm" type="video/webm"><source src="/media/hp-initiative.mp4" type="video/mp4"></video></div>
       </div>
     <div class="howside">
     <ol class="steps">
-      <li class="reveal"><span class="num">I</span><div><h3>Make your character public</h3>
-        <ul class="substeps"><li>Open your character on D&amp;D Beyond</li><li>Go to <b>Character Settings</b> → <b>Character Privacy</b></li><li>Pick <b>Public</b></li></ul>
-        <p>Your character can now be imported into Dungeon Tracker (read-only).</p></div></li>
-      <li class="reveal"><span class="num">II</span><div><h3>Paste the link</h3>
-        <form class="quicklink ql-step"><div class="ql-row"><input name="url" aria-label="Your D&amp;D Beyond character link" placeholder="https://www.dndbeyond.com/characters/12345678" autocomplete="off" inputmode="url">
-          <button class="btn">Start</button></div><p class="ql-msg small" aria-live="polite"></p></form>
-        <p>Sign in with your email, no password needed.</p></div></li>
-      <li class="reveal"><span class="num">III</span><div><h3>Enjoy your session</h3>
-        <ul class="substeps"><li>Play at the table on your phone, tablet or laptop</li>
-          <li>What changes in play is listed under <b>Notes</b>, ready to copy back into D&amp;D Beyond</li></ul></div></li>
+      <li class="reveal"><span class="num">I</span><div><h3>{{landing.how.step1Title}}</h3>
+        <ul class="substeps"><li>{{landing.how.step1a}}</li><li>{{landing.how.step1b}}</li><li>{{landing.how.step1c}}</li></ul>
+        <p>{{landing.how.step1Text}}</p></div></li>
+      <li class="reveal"><span class="num">II</span><div><h3>{{landing.how.step2Title}}</h3>
+        <form class="quicklink ql-step"><div class="ql-row"><input name="url" aria-label="{{attr:landing.how.linkLabel}}" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
+          <button class="btn">{{landing.quick.start}}</button></div><p class="ql-msg small" aria-live="polite"></p></form>
+        <p>{{landing.how.step2Text}}</p></div></li>
+      <li class="reveal"><span class="num">III</span><div><h3>{{landing.how.step3Title}}</h3>
+        <ul class="substeps"><li>{{landing.how.step3a}}</li>
+          <li>{{landing.how.step3b}}</li></ul></div></li>
     </ol>
-    <p class="limits">Levelling up and adding actions or spells happen on D&amp;D Beyond.<br>Then sync your sheet here with one tap.</p>
-    <div class="howcta"><a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> Get started</a>
-      <span>From link to sheet in under a minute.</span></div>
+    <p class="limits">{{landing.how.limits}}</p>
+    <div class="howcta"><a class="btn cta" href="#signin" data-go="signup"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.getStarted}}</a>
+      <span>{{landing.how.ctaNote}}</span></div>
     </div>
     </div>
   </section>
 
   <div class="rule rule-trust" aria-hidden="true"><span></span></div>
   <ul class="trust reveal">
-    <li>📖 Read-only: never changes your D&amp;D Beyond sheet</li>
-    <li>✨ Free &amp; open-source: no ads, no tracking</li>
+    <li>{{landing.trust.readOnly}}</li>
+    <li>{{landing.trust.free}}</li>
     <li><svg class="euflag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" rx="2" fill="#003399"/><g fill="#FFCC00"><circle cx="21.00" cy="10.00" r="1.15"/><circle cx="20.20" cy="13.00" r="1.15"/><circle cx="18.00" cy="15.20" r="1.15"/><circle cx="15.00" cy="16.00" r="1.15"/><circle cx="12.00" cy="15.20" r="1.15"/><circle cx="9.80" cy="13.00" r="1.15"/><circle cx="9.00" cy="10.00" r="1.15"/><circle cx="9.80" cy="7.00" r="1.15"/><circle cx="12.00" cy="4.80" r="1.15"/><circle cx="15.00" cy="4.00" r="1.15"/><circle cx="18.00" cy="4.80" r="1.15"/><circle cx="20.20" cy="7.00" r="1.15"/></g></svg> Hosted in the EU</li>
   </ul>
   <!-- "Try a sample character": two made-up characters (data/trial-*.json), opened by web/try-boot.js without an account -->
   <dialog id="try" class="trydlg" aria-labelledby="try-h">
-    <form method="dialog" class="tryclose"><button class="btn" aria-label="Close">×</button></form>
-    <h2 id="try-h">Try a sample character</h2>
-    <p class="muted">No account needed. Roll attacks, cast spells, take damage and rest: what you change stays on this device. The sheet opens in a new tab.</p>
+    <form method="dialog" class="tryclose"><button class="btn" aria-label="{{attr:landing.try.close}}">×</button></form>
+    <h2 id="try-h">{{landing.try.title}}</h2>
+    <p class="muted">{{landing.try.text}}</p>
     <div class="trypick">
-      <a class="trycard" href="/try.html?c=brute" target="_blank" rel="noopener"><span class="tryhead"><span class="tryico" aria-hidden="true">⚔️</span><span><b>Torgan Ironvow</b><span class="trycls">Barbarian 7 / Paladin 4</span></span></span><span class="bk">Goliath · level 11</span><span class="trytxt">Rages, cleaves with a greataxe and adds a smite or a blessing.</span></a>
-      <a class="trycard" href="/try.html?c=mage" target="_blank" rel="noopener"><span class="tryhead"><span class="tryico" aria-hidden="true">🔮</span><span><b>Vexa Emberscale</b><span class="trycls">Warlock 4 · Fiend Patron</span></span></span><span class="bk">Dragonborn · level 4</span><span class="trytxt">Eldritch Blast and Hex first, a pact blade when foes get close.</span></a>
+      <a class="trycard" href="/try.html?c=brute" target="_blank" rel="noopener"><span class="tryhead"><span class="tryico" aria-hidden="true">⚔️</span><span><b>Torgan Ironvow</b><span class="trycls">{{landing.try.bruteClass}}</span></span></span><span class="bk">{{landing.try.bruteKind}}</span><span class="trytxt">{{landing.try.bruteText}}</span></a>
+      <a class="trycard" href="/try.html?c=mage" target="_blank" rel="noopener"><span class="tryhead"><span class="tryico" aria-hidden="true">🔮</span><span><b>Vexa Emberscale</b><span class="trycls">{{landing.try.mageClass}}</span></span></span><span class="bk">{{landing.try.mageKind}}</span><span class="trytxt">{{landing.try.mageText}}</span></a>
     </div>
   </dialog>
   <!-- phones: Get started stays in reach while scrolling (shown by web/home-anim.js when no other Get started is on screen) -->
-  <div class="stickycta" aria-hidden="true"><a class="btn cta" href="#signin" data-go="signup" tabindex="-1"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> Get started</a></div>
+  <div class="stickycta" aria-hidden="true"><a class="btn cta" href="#signin" data-go="signup" tabindex="-1"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{landing.cta.getStarted}}</a></div>
 </section>
 
 <!-- the dice drawn above (d4 … d20, each seen face-on), defined once -->

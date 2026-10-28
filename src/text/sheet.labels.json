@@ -1,0 +1,457 @@
+{
+  "_about": "About this file",
+  "trackers": {
+    "_": [
+      "Trackers made from D&D Beyond",
+      "Texts for the uses, slots and free casts the sheet tracks for any character."
+    ],
+    "backShortRest": [
+      "Tracker text: comes back on a short rest",
+      "Added after a D&D Beyond limited-use feature’s description."
+    ],
+    "backLongRest": [
+      "Tracker text: comes back on a long rest",
+      "Added after a D&D Beyond limited-use feature’s description."
+    ],
+    "usesUnit": [
+      "Tracker: \"… uses\" (several)",
+      "e.g. \"all Channel Divinity uses\" on the rest screens."
+    ],
+    "ddbActions": [
+      "Where to tick it in D&D Beyond: a feature",
+      "Shown in the change list."
+    ],
+    "ddbSlots": [
+      "Where to tick it in D&D Beyond: spell slots",
+      "{level} is \"1st\", \"2nd\"…"
+    ],
+    "pactLevelChip": [
+      "Pact Magic chip: slot level",
+      "{level} is \"1st\", \"2nd\"…"
+    ],
+    "ddbPact": [
+      "Where to tick it in D&D Beyond: Pact Magic"
+    ],
+    "freeCastOne": [
+      "Tracker: one free cast of a spell"
+    ],
+    "freeCastMany": [
+      "Tracker: several free casts of a spell"
+    ],
+    "ddbFreeCast": [
+      "Where to tick it in D&D Beyond: a free cast"
+    ],
+    "fromBackground": [
+      "Bubble header: a feature from a background"
+    ],
+    "fromFeat": [
+      "Bubble header: a feature from a feat"
+    ]
+  },
+  "words": {
+    "_": [
+      "Theme words (plain English)",
+      "The few words a theme can say its own way; these are used when it doesn’t (the pirate look says \"Aye ✓\" instead of \"Done ✓\")."
+    ],
+    "ok": [
+      "Button that closes a drawer or confirms",
+      "The plain-English word; each theme can say it its own way (src/looks)."
+    ],
+    "cancel": [
+      "Button that cancels a question",
+      "Plain English; each theme can say it its own way."
+    ],
+    "log": [
+      "Notes tab heading",
+      "Plain English; each theme can say it its own way."
+    ],
+    "turn": [
+      "Combat tab: the action economy card",
+      "Plain English; each theme can say it its own way."
+    ],
+    "clean": [
+      "Notes: nothing to enter in D&D Beyond",
+      "Plain English; each theme can say it its own way."
+    ],
+    "notesHint": [
+      "Notes: hint in the empty notes box",
+      "Plain English; each theme can say it its own way."
+    ]
+  },
+  "sync": {
+    "_": [
+      "Syncing between devices",
+      "What the sheet says when another device changed it."
+    ],
+    "reloading": [
+      "Text: the sheet was synced on another device",
+      "Shows briefly before the page reloads."
+    ]
+  },
+  "combos": {
+    "_": [
+      "Combos tab",
+      "Headings on the Combos tab and the combo cards."
+    ],
+    "favourites": "Text: Favourites",
+    "dragToReorder": "Text: drag to reorder",
+    "holdAndDragTo": "Text: hold and drag to reorder",
+    "allCombos": "Text: All combos",
+    "roll": "Button: 🎲 Roll"
+  },
+  "stats": {
+    "_": [
+      "Stats tab",
+      "Abilities, saving throws, skills, senses and proficiencies."
+    ],
+    "explain": "Screen-reader label: {ability} {mod}, explain",
+    "rollBonus": "Small print: roll bonus",
+    "roll": "Screen-reader label: Roll {what} {bonus}",
+    "rollBonusTapTo": "Text: = roll bonus, tap to roll",
+    "armour": "Name: Armour",
+    "weapons": "Name: Weapons",
+    "tools": "Name: Tools",
+    "languages": "Name: Languages",
+    "tapAnyProficiencyFor": "Text: Tap any proficiency for what it lets you do.",
+    "abilities": "Text: Abilities",
+    "tapForDetails": "Text: tap for details",
+    "savingThrows": "Text: Saving throws",
+    "senses": "Text: Senses",
+    "proficiencies": "Text: Proficiencies",
+    "skills": "Text: Skills"
+  },
+  "combat": {
+    "_": [
+      "Combat tab",
+      "Attacks, weapons and the turn-at-a-glance card."
+    ],
+    "pickThisWeaponAs": "Hover text: Pick this weapon as a mastery to use it",
+    "spare": "Text: (spare)",
+    "attack": "Button: 🎲 Attack",
+    "range": "Text: Range {range}",
+    "toHit": "Text: To hit",
+    "damage": "Text: Damage",
+    "twoHanded": "Text: Two-handed",
+    "hit": "Text: Hit",
+    "attack2": "Text: Attack",
+    "cantrip": "Text: Cantrip:",
+    "castASpell": "Text: Cast a spell:",
+    "dashDisengageDodgeHelp": "Text: Dash, Disengage, Dodge, Help, Hide, Search",
+    "cast": "Text: Cast:",
+    "drinkAPotion": "Text: Drink a potion",
+    "opportunityAttackWhenAn": "Text: Opportunity attack when an enemy leaves your reach",
+    "metamagic": "Text: Metamagic: {list}",
+    "moveUpToM": "Text: Move up to {m} m, split around your action",
+    "talkOrInteractWith": "Text: Talk, or interact with one object",
+    "attacks": "Text: Attacks",
+    "iGettingAdvantage": "Button: ⓘ Getting advantage",
+    "attackWith": "Turn card: the Attack line",
+    "twiceExtra": "Turn card: two attacks"
+  },
+  "changes": {
+    "_": [
+      "Change list (Notes tab)",
+      "What to enter in D&D Beyond after playing: each line, how to enter it, and the sync table."
+    ],
+    "hpOf": "Text: HP {from} → {to} (of {max})",
+    "tapHitPointsEnter": "Text: Tap Hit Points, enter {n} and press {button}",
+    "damage": "Text: Damage",
+    "heal": "Text: Heal",
+    "hitPoints": "Text: Hit points",
+    "temporaryHp": "Text: Temporary HP {from} → {to}",
+    "hitPointsPanelTemp": "Text: Hit Points panel → Temp HP: set to {n}",
+    "temporaryHp2": "Text: Temporary HP",
+    "actions": "Text: Actions → {name}",
+    "inventoryQuantity": "Text: Inventory → {name}: quantity {n}",
+    "inventoryCurrencySetTo": "Text: Inventory → Currency: set {coin} to {n}",
+    "hitDiceSpentOf": "Text: {cls} hit dice spent {from} → {to} (of {total} {die})",
+    "shortRestUsed": "Text: Short Rest → {cls} {die}: {n} used",
+    "hitDice": "Text: {cls} hit dice ({die})",
+    "ofUsed": "Text: {n} of {total} used",
+    "inventoryAddItemsSearch": "Text: Inventory → Add Items → search “{name}”",
+    "pick": "Text: , pick {pick}",
+    "quantity": "Text: , quantity {n}",
+    "addItAndTick": "Text: , add it and tick Equipped",
+    "addIt": "Text: , add it",
+    "addedHere": "Text: {n} (added here)",
+    "notThereYet": "Text: not there yet",
+    "matchesDndBeyondNothing": "Text: Matches D&D Beyond, nothing to enter.",
+    "toEnterInDnd": "Text: To enter in D&D Beyond",
+    "copy": "Button: Copy",
+    "clear": "Button: Clear",
+    "changeTheseOnDnd": "Text: Change these on D&D Beyond (website or app), then tap…",
+    "enterTheseInThe": "Text: Enter these in the D&D Beyond app, then tap Clear.…",
+    "inspGained": "Change list: you gained Heroic Inspiration",
+    "inspUsed": "Change list: you used Heroic Inspiration",
+    "inspOn": "Change list, how to enter it in D&D Beyond: gained",
+    "inspOff": "Change list, how to enter it in D&D Beyond: used",
+    "yes": "Sync table: has it",
+    "no": "Sync table: hasn’t",
+    "poolLine": "Change list: a pool of points (Lay on Hands…)",
+    "poolWhere": [
+      "Change list, how to enter it: a pool",
+      "{where} is the place in D&D Beyond, e.g. \"Actions → Lay on Hands\"."
+    ],
+    "leftOf": "Sync table: points left",
+    "oneSpent": "Change list: a one-use feature was used",
+    "oneRecovered": "Change list: a one-use feature came back",
+    "tickBox": "Change list, how to enter it: tick",
+    "untickBox": "Change list, how to enter it: untick",
+    "used": "Sync table: one-use feature used",
+    "ready": "Sync table: one-use feature ready",
+    "manySpent": "Change list: uses spent",
+    "boxTicked": "Change list, how to enter it: one box",
+    "boxesTicked": "Change list, how to enter it: several boxes",
+    "usedOf": "Sync table: uses used",
+    "bbSpilled": "Change list: ball bearings",
+    "bbBack": "Change list: ball bearings",
+    "bbRemove": "Change list, how to enter it",
+    "bbKeep": "Change list, how to enter it",
+    "spilled": "Sync table: ball bearings",
+    "inBag": "Sync table: ball bearings",
+    "addMany": "Change list: items added here, several",
+    "addOne": "Change list: an item added here",
+    "copyHead": [
+      "Copied change list: first line",
+      "{since} is one of the two texts below."
+    ],
+    "sinceCleared": "Copied change list: since the list was last cleared",
+    "sinceSync": "Copied change list: since the last sync"
+  },
+  "resources": {
+    "_": [
+      "Action Resources",
+      "Trackers for uses, points, hit dice, arrows and Heroic Inspiration."
+    ],
+    "use": "Screen-reader label: {name} use",
+    "readyTapToSpend": "Screen-reader label: (ready, tap to spend)",
+    "spentTapToRestore": "Screen-reader label: (spent, tap to restore)",
+    "ofLeft": "Text: {left} of {max} left",
+    "allUsed": "Text: all used",
+    "youHaveIt": "Title: ⭐ You have it",
+    "noneRightNow": "Title: ⭐ None right now",
+    "usedIt": "Button: Used it",
+    "add": "Button: ➕ Add",
+    "uses": "Title: 🔋 Uses",
+    "oneLess": "Screen-reader label: One less {label}",
+    "oneMore": "Screen-reader label: One more {label}",
+    "actionResources": "Text: Action Resources",
+    "theirTrackerLive": "Text: 👀 their tracker, live",
+    "savedToYourAccount": "Text: saved to your account",
+    "trackedOnThisDevice": "Text: tracked on this device",
+    "arrows": "Title: Arrows",
+    "recoverHalfAfterA": "Text: Recover half after a fight (1 minute).",
+    "drink": "Button: 🧪 Drink",
+    "hitDice": "Title: Hit dice",
+    "yourHealingDiceFor": "Text: Your healing dice for short rests: each heals the roll…",
+    "shortRest": "Button: ⛺ Short rest",
+    "longRest": "Button: 🌙 Long rest",
+    "spend5Points": "Screen-reader label: Spend 5 points",
+    "spend1Point": "Screen-reader label: Spend 1 point",
+    "give1PointBack": "Screen-reader label: Give 1 point back",
+    "ofPointsLeft": "Text: {left} of {max} points left",
+    "poolEmpty": "Text: pool empty"
+  },
+  "header": {
+    "_": [
+      "Header tiles",
+      "The tiles at the top of a sheet (HP, Armour, Speed, Initiative, Roll) and their drawers."
+    ],
+    "down": "Text: Down",
+    "hitPoints": "Text: Hit points",
+    "full": "Button: Full",
+    "amount": "Field label: Amount",
+    "damage": "Button: Damage",
+    "heal": "Button: Heal",
+    "tempHp": "Button: Temp HP",
+    "damageComesOffTemporary": "Text: Damage comes off temporary HP first.",
+    "done": "Screen-reader label: Done",
+    "reroll": "Text: Reroll",
+    "yes": "Text: Yes",
+    "no": "Text: No",
+    "spendItRightAfter": "Text: Spend it right after a roll to reroll any one die: an…",
+    "youGetItFrom": "Text: You get it from the DM for great play, or from another…",
+    "ifTheBardGives": "Text: If the bard gives you a Bardic Inspiration die instead…",
+    "usedIt": "Button: 🎲 Used it",
+    "addHeroicInspiration": "Button: ➕ Add Heroic Inspiration",
+    "close": "Screen-reader label: Close",
+    "armourClassExplain": "Screen-reader label: Armour Class {ac}, explain",
+    "armour": "Text: Armour",
+    "speedMetresExplain": "Screen-reader label: Speed {m} metres, explain",
+    "speed": "Text: Speed",
+    "initiativeExplain": "Screen-reader label: Initiative {bonus}, explain",
+    "initiative": "Text: Initiative",
+    "quickRollAnyCheck": "Screen-reader label: Quick roll: any check, save or skill",
+    "roll": "Text: Roll",
+    "hpLabel": [
+      "Screen-reader label: the HP tile",
+      "{temp} is the \"plus … temporary\" text below, when you have temporary HP."
+    ],
+    "hpTemp": "Screen-reader label: temporary HP on the HP tile"
+  },
+  "page": {
+    "_": [
+      "Sheet page",
+      "The top bar, tabs and arrows of a sheet."
+    ],
+    "tabSpells": [
+      "Tab name: Spells",
+      "Only when the character has spells."
+    ],
+    "tabCombos": [
+      "Tab name: Combos"
+    ],
+    "reloadTheSheet": "Screen-reader label: Reload the sheet",
+    "reload": "Hover text: Reload",
+    "tapToReload": "Hover text: Tap to reload",
+    "rest": "Button: ⛺ Rest",
+    "menu": "Screen-reader label: Menu",
+    "previousSectionLeftArrow": "Screen-reader label: Previous section (left arrow key)",
+    "previousSection": "Hover text: Previous section (←)",
+    "showEarlierTabs": "Screen-reader label: Show earlier tabs",
+    "sheetSections": "Screen-reader label: Sheet sections",
+    "showMoreTabs": "Screen-reader label: Show more tabs",
+    "nextSectionRightArrow": "Screen-reader label: Next section (right arrow key)",
+    "nextSection": "Hover text: Next section (→)",
+    "sharedWithYouYou": "Title: · shared with you. You see their tracker live; only they…",
+    "previousAndNextSection": "Screen-reader label: Previous and next section",
+    "jumpToASection": "Screen-reader label: Jump to a section",
+    "sections": "Button: ↕ Sections",
+    "subtitle": "Under the character name: species, classes, level, proficiency bonus"
+  },
+  "jump": {
+    "_": [
+      "↕ Sections",
+      "The Sections window: jump to a section, or reorder sections and attacks."
+    ],
+    "reorderSections": "Text: Reorder sections",
+    "moveUp": "Screen-reader label: Move up",
+    "moveDown": "Screen-reader label: Move down",
+    "reorderAttacks": "Text: Reorder attacks",
+    "jumpTo": "Text: Jump to",
+    "reorder": "Button: ↕ Reorder",
+    "topOfThePage": "Text: Top of the page"
+  },
+  "ammo": {
+    "_": [
+      "Arrows and quivers",
+      "The quiver card in Action Resources."
+    ],
+    "quiver": "Text: Quiver",
+    "roomFor": "Text: · room for {n}",
+    "arrows": "Text: Arrows",
+    "spend1Arrow": "Screen-reader label: Spend 1 arrow",
+    "add1Arrow": "Screen-reader label: Add 1 arrow",
+    "firedSinceLastPickup": "Text: Fired since last pickup:",
+    "afterAFightA": "Text: After a fight, a minute of searching gets back half of…",
+    "thatSMoreThan": "Text: That’s more than your quivers hold; the rest rides in…",
+    "recoverMany": "Button: recover arrows after a fight, several",
+    "recoverOne": "Button: recover arrows after a fight, one",
+    "recoverNone": "Button: recover arrows (nothing fired yet)",
+    "ddbLists": [
+      "Quiver card: small print",
+      "{weapon} is one of the two texts below."
+    ],
+    "theWeapon": "Quiver card: your bow",
+    "aRangedWeapon": "Quiver card: no bow found",
+    "recoveredMany": "Message after recovering arrows, several",
+    "recoveredOne": "Message after recovering arrows, one"
+  },
+  "coins": {
+    "_": [
+      "Coins",
+      "The purse: spending, gaining and change."
+    ],
+    "spend": "Screen-reader label: Spend",
+    "gain": "Screen-reader label: Gain",
+    "pursePlunder": "Text: Purse & plunder",
+    "worthInTotal": "Text: worth {coins} in total",
+    "tapToPickFor": "Screen-reader label: {n}, {coin}. Tap to pick for the amount box",
+    "amountOf": "Text: Amount of",
+    "spend2": "Button: 💸 Spend",
+    "gain2": "Button: 🪙 Gain",
+    "youOnlyHave": "Text: You only have {n} {coin}.",
+    "payUsingChange": "Button: Pay {n} {coin} using change",
+    "tapACoinTo": "Text: Tap a coin to pick it for the amount box. Tap its name…",
+    "notEnoughMoneyThat": "Text: Not enough money: that costs {need} and you have {have}.",
+    "spent": "Text: Spent {n} {coin}.",
+    "added": "Text: Added {n} {coin}.",
+    "gained1": "Text: Gained 1 {coin}.",
+    "noElectrumLeft": "Text: No electrum left.",
+    "noCoinsLeftTo": "Text: No coins left to pay with.",
+    "broke1IntoChange": "Text: (broke 1 {coin} into change)",
+    "spent1": "Text: Spent 1"
+  },
+  "messages": {
+    "_": [
+      "Messages and questions",
+      "Small messages and the “are you sure?” questions on a sheet."
+    ],
+    "readOnlyThisTracker": "Text: 👀 Read-only: this tracker belongs to {name}’s player.",
+    "haveIt": "Text: ⭐ have it",
+    "noneYet": "Text: none yet",
+    "close2": "Screen-reader label: Close",
+    "noUsesLeftA": "Text: No uses left. A short rest gives one back.",
+    "spent": "Text: ✓ Spent",
+    "foldAll": "Text: Fold all",
+    "openAll": "Text: Open all",
+    "notEnoughMoney": "Text: Not enough money.",
+    "paidWithChange": "Text: −{n} {coin} (paid with change)",
+    "paidAndCountedOut": "Text: Paid {n} {coin} and counted out the change.",
+    "couldnTUpdateThat": "Text: Couldn’t update that note.",
+    "couldnTSaveThat": "Text: Couldn’t save that edit.",
+    "deleteThisNote": "Text: Delete this note?",
+    "thisCanTBe": "Text: This can’t be undone.",
+    "delete": "Text: Delete",
+    "couldnTDeleteThat": "Text: Couldn’t delete that note.",
+    "remove": "Text: Remove {name}?",
+    "itComesOffThis": "Text: It comes off this sheet and the change list. Nothing…",
+    "remove2": "Text: Remove",
+    "clearTheChangeList": "Text: Clear the change list?",
+    "clearList": "Text: Clear list",
+    "copied": "Text: Copied",
+    "copy": "Text: Copy",
+    "copyBlocked": "Text: Copy blocked",
+    "clearOne": "Question: clear the change list (one change)",
+    "clearMany": "Question: clear the change list (several changes)"
+  },
+  "notes": {
+    "_": [
+      "Notes tab",
+      "Your notes and the party log: tabs, the new-note box, labels and messages."
+    ],
+    "whichNotes": "Screen-reader label: Which notes",
+    "myNotes": "Button: 📜 My notes",
+    "partyLog": "Button: 🍻 Party log",
+    "partyLog2": "Text: Party log",
+    "newNote": "Field label: New note",
+    "sessionNumber": "Screen-reader label: Session number",
+    "session": "Field label: Session",
+    "previousSession": "Screen-reader label: Previous session",
+    "nextSession": "Screen-reader label: Next session",
+    "noteType": "Screen-reader label: Note type",
+    "story2": "Text: Story",
+    "toDo": "Text: To do",
+    "addNote": "Button: ✍️ Add note",
+    "loadingNotes": "Text: Loading notes…",
+    "savedOnThisDevice": "Text: Saved on this device only",
+    "reconnectingShowingYourLast": "Text: Reconnecting… showing your last copy",
+    "sharedWithYourParty": "Text: Shared with your party",
+    "privateToYouOn": "Text: Private to you, on every device",
+    "allCount": "Text: All {n}",
+    "openCount": "Text: · {n} open",
+    "nothingHereYet": "Text: Nothing here yet.",
+    "theLogIsEmpty": "Text: The log is empty. Write what happened last session, or a…",
+    "sessionDate": "Text: Session {n} ·",
+    "cancel": "Button: Cancel",
+    "save": "Button: Save",
+    "markNotDone": "Screen-reader label: Mark not done",
+    "markDone": "Screen-reader label: Mark done",
+    "saving": "Text: · saving…",
+    "edit": "Button: Edit",
+    "delete": "Button: Delete",
+    "added": "Text: Added.",
+    "notesAreFullDelete": "Text: Notes are full. Delete a few old ones first.",
+    "couldnTSaveThat": "Text: Couldn’t save that note, so it’s back in the box. Try again."
+  }
+}

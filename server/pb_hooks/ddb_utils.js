@@ -26,9 +26,9 @@ const NAME = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
 // BadRequestError saying why not. A failed lookup means nobody has it.
 module.exports.checkUsername = function checkUsername(name, selfId) {
   const n = String(name || "").trim().toLowerCase();
-  if (!NAME.test(n) || /[-_]{2}/.test(n)) throw new BadRequestError("Usernames are 3–20 letters, digits, dashes or underscores (not at the start or end, and not two in a row).");
-  if (RESERVED.indexOf(n) >= 0) throw new BadRequestError("That username is taken.");
-  try { const u = $app.findFirstRecordByFilter("users", "username = {:n}", { n }); if (u && u.id !== selfId) throw new BadRequestError("That username is taken."); }
+  if (!NAME.test(n) || /[-_]{2}/.test(n)) throw new BadRequestError("{{plain:server.ddb.usernamesAre320}}");
+  if (RESERVED.indexOf(n) >= 0) throw new BadRequestError("{{plain:server.ddb.thatUsernameIsTaken}}");
+  try { const u = $app.findFirstRecordByFilter("users", "username = {:n}", { n }); if (u && u.id !== selfId) throw new BadRequestError("{{plain:server.ddb.thatUsernameIsTaken}}"); }
   catch (e) { if (e instanceof BadRequestError) throw e; }   // not found: free
   return n;
 };
@@ -41,7 +41,7 @@ module.exports.newUsername = function newUsername() {
     const n = "player-" + $security.randomStringWithAlphabet(5, "abcdefghjkmnpqrstuvwxyz23456789");
     try { $app.findFirstRecordByFilter("users", "username = {:n}", { n }); } catch (_) { return n; }
   }
-  throw new BadRequestError("Couldn't pick a username. Try again.");
+  throw new BadRequestError("{{plain:server.ddb.couldnTPickA}}");
 };
 
 // ── Character packs ────────────────────────────────────────────────────────────────────────────────────────
@@ -94,15 +94,15 @@ function busyTicket(st, msg) {
 // moment or a pause a 429 the browser retries by itself. Remembers the facts of every good answer for ddbFacts.
 module.exports.ddbGet = function ddbGet(id) {
   id = String(id);
-  if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("Bad character id.");
+  if (!/^\d{4,12}$/.test(id)) throw new BadRequestError("{{plain:server.ddb.badCharacterId}}");
   const st = $app.store(), fixtures = $os.getenv("DDB_FIXTURES"), base = $os.getenv("DDB_URL");   // tests only
-  if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new TooManyRequestsError("D&D Beyond asked us to slow down. Your turn in 30 s.");
+  if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 30 s.");
   // A rough count of fetches in flight, kept as "<count>|<last change>". Store reads and writes aren't one atomic
   // step, so two requests starting together can miscount by one; a count untouched for 20 s (longer than any fetch)
   // is stale and starts again from 0, so a miscount can never lock everyone out.
   const inFlight = () => { const [n, t] = String(st.get("ddb-busy") || "0|0").split("|").map(Number); return Date.now() - t > 20000 ? 0 : (n || 0); };
   const busy = inFlight();
-  if (busy >= MAX_AT_ONCE) busyTicket(st, "Lots of players are syncing right now.");
+  if (busy >= MAX_AT_ONCE) busyTicket(st, "{{plain:server.ddb.lotsOfPlayersAre}}");
   st.set("ddb-busy", (busy + 1) + "|" + Date.now());
   let body, json;
   try {
@@ -113,15 +113,15 @@ module.exports.ddbGet = function ddbGet(id) {
         method: "GET", timeout: 8,
         headers: { "accept": "application/json", "user-agent": "DungeonTracker/1.0 (+https://dungeontracker.com)" },
       });
-    } catch (_) { throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute."); }
+    } catch (_) { throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}"); }
     // only "slow down" (429) and "overloaded" (503) pause everyone: other 5xx can come from one broken sheet, and
     // anyone signed in could ask for that sheet every minute to pause fetches for the whole site
     if (res.statusCode === 429 || res.statusCode === 503) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
-    if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("This character sheet isn’t public yet. On D&D Beyond, open your character and go to Manage → Character Settings (scroll all the way down) → Character Privacy, and change it to Public. Then try again.");
-    if (res.statusCode === 404) throw new BadRequestError("D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.");
-    if (res.statusCode !== 200) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
-    if (res.body.length > MAX_BYTES) throw new BadRequestError("That character is too big to read.");
-    if (!res.json) throw new BadRequestError("D&D Beyond didn’t answer just now. Try again in a minute.");
+    if (res.statusCode === 403 || res.statusCode === 401) throw new BadRequestError("{{plain:server.ddb.thisCharacterSheetIsn}}");
+    if (res.statusCode === 404) throw new BadRequestError("{{plain:server.ddb.dndBeyondCanT}}");
+    if (res.statusCode !== 200) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
+    if (res.body.length > MAX_BYTES) throw new BadRequestError("{{plain:server.ddb.thatCharacterIsToo}}");
+    if (!res.json) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
     body = res.body; json = res.json;
     st.set("ddbf:" + id, Date.now() + "|" + JSON.stringify(factsOf(json)));   // a plain string: hook VMs don't share JS objects
   }
@@ -158,5 +158,5 @@ const TAG = /<\s*[a-zA-Z!/?]/;
 // large part of the CPU cost of a sync in the load test). JSON can also spell "<" as \u003c: no part of the app ever writes that, so it's refused too.
 module.exports.assertNoMarkup = function assertNoMarkup(text, what) {
   const t = String(text || "");
-  if (TAG.test(t) || /\\u003c/i.test(t)) throw new BadRequestError(what + " can't contain HTML.");
+  if (TAG.test(t) || /\\u003c/i.test(t)) throw new BadRequestError("{{plain:server.ddb.canTContainHtml what="+what + "}}");
 };

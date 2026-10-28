@@ -15,13 +15,13 @@ routerAdd("POST", "/api/admin/code", (e) => {
   const u = require(`${__hooks}/admin_utils.js`);
   if (!u.isAdmin(e.auth)) throw new NotFoundError("Not found.");
   const key = "adm:" + e.auth.id, prev = (() => { try { return JSON.parse(String($app.store().get(key) || "")); } catch (_) { return null; } })();
-  if (prev && Date.now() - prev.at < 60000) throw new BadRequestError("A code is on its way. Wait a minute before asking for another.");
+  if (prev && Date.now() - prev.at < 60000) throw new BadRequestError("{{plain:server.admin.aCodeIsOn}}");
   const code = $security.randomStringWithAlphabet(6, "0123456789");
   $app.store().set(key, JSON.stringify({ code, at: Date.now(), tries: 0 }));
   const s = $app.settings().meta;
-  const m = require(`${__hooks}/mail_utils.js`).codeMail(code, "open Site admin", "Didn’t ask for this? Someone may be signed in to your account: sign out everywhere and change your password.");
+  const m = require(`${__hooks}/mail_utils.js`).codeMail(code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
   $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: e.auth.email() }],
-    subject: m.subject.replace("code", "admin code"), html: m.html }));
+    subject: "{{plain:emails.codes.adminSubject code=" + code + "}}", html: m.html }));
   return e.json(200, { sent: e.auth.email() });
 }, $apis.requireAuth("users"));
 
@@ -30,9 +30,9 @@ routerAdd("POST", "/api/admin/unlock", (e) => {
   const u = require(`${__hooks}/admin_utils.js`);
   if (!u.isAdmin(e.auth)) throw new NotFoundError("Not found.");
   const key = "adm:" + e.auth.id; let p = null; try { p = JSON.parse(String($app.store().get(key) || "")); } catch (_) {}
-  if (!p || Date.now() - p.at > 600000 || p.tries >= 3) { $app.store().remove(key); throw new BadRequestError("That code has run out. Ask for a new one."); }
+  if (!p || Date.now() - p.at > 600000 || p.tries >= 3) { $app.store().remove(key); throw new BadRequestError("{{plain:server.admin.thatCodeHasRun}}"); }
   const code = String((e.requestInfo().body || {}).code || "").replace(/\D/g, "");
-  if (!$security.equal(code, p.code)) { p.tries++; $app.store().set(key, JSON.stringify(p)); throw new BadRequestError("That code isn’t right."); }
+  if (!$security.equal(code, p.code)) { p.tries++; $app.store().set(key, JSON.stringify(p)); throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}"); }
   $app.store().remove(key);
   const token = $security.randomString(40), until = Date.now() + u.UNLOCK_MS;
   $app.store().set("admtok:" + e.auth.id, JSON.stringify({ token, exp: until }));

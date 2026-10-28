@@ -30,7 +30,7 @@ const FX = {
   spell:   { d:800, html:() => '<span class="e twirl">✨</span>'+fxParts('✦',8,'spark') },
   heal:    { d:800, html:() => '<span class="e twirl">💚</span>'+fxParts('✚',8,'spark') },
   impact:  { d:800, html:() => '<span class="e boom">💥</span>'+fxParts('✦',8,'spark') },
-  crit:    { d:1100,html:() => '<span class="rays"></span><span class="e boom">'+WORD.critIcon+'</span><span class="word">CRIT!</span>'+fxParts('✦',12,'spark') },
+  crit:    { d:1100,html:() => '<span class="rays"></span><span class="e boom">'+WORD.critIcon+'</span><span class="word">{{rolls.burst.crit}}</span>'+fxParts('✦',12,'spark') },
   fumble:  { d:900, html:() => '<span class="e wob">☠️</span>' },
   d20:     { d:850, html:() => '<span class="e spin">'+DIE_SVG.replace('width="30" height="30"','width="120" height="120"')+'</span>' },
   init:    { d:750, html:() => '<span class="e flash">⚡</span>'+fxParts('✦',6,'spark') },
@@ -51,7 +51,7 @@ const FX = {
   restore: { d:900, html:() => '<span class="e flash">⚡</span>'+fxParts('✨',10,'spark') },
   shortrest:{ d:1000, html:() => '<span class="e tilt">⛺</span>'+fxParts('🔥',5,'rise late')+fxParts('✨',6,'spark') },
   longrest: { d:1200, html:() => '<span class="e twirl">🌙</span>'+fxParts('⭐',10,'spark')+fxParts('💤',4,'rise late') },
-  surge:   { d:850, html:() => '<span class="e flash">⚡</span><span class="word">SURGE!</span>' }
+  surge:   { d:850, html:() => '<span class="e flash">⚡</span><span class="word">{{rolls.burst.surge}}</span>' }
 };
 // one burst per damage type (el_fire 🔥, el_cold ❄️…), for spells and spell attacks
 Object.entries(DMG_ICON).forEach(([k, e]) => { FX['el_'+k] = { d:800, html:() => '<span class="e twirl">'+e+'</span>'+fxParts('✦',8,'spark') }; });
@@ -86,13 +86,13 @@ function fx(kind, then, dice, after){
 function healMe(v){
   const before = S.hp; S.hp = Math.min(D.hpMax, S.hp + Math.max(0, v)); const gained = S.hp - before;
   save(); paintRes(); paintVitals();
-  HEAL_WORD = gained ? '+'+gained+' HP' : 'HP full';
+  HEAL_WORD = gained ? '{{rolls.heal.gained n='+gained+'}}' : '{{rolls.heal.full}}';
   const tile = $('.hptile'); if (tile && tile.animate && !reduceMotion()) tile.animate([{transform:'scale(1)'},{transform:'scale(1.08)', boxShadow:'0 0 0 4px color-mix(in srgb,var(--good) 55%,transparent)'},{transform:'scale(1)'}], {duration:700, easing:'ease-out'});
   setTimeout(() => fx('hearts'), 30);
   return gained;
 }
 // "+9 HP", or "+9 HP (rolled 12, now at full HP)" when the max cut it short, for a heal result card
-const healNote = (v, gained) => '+'+gained+' HP'+(gained < v ? ' <span class="small">(rolled '+v+', '+(gained ? 'now' : 'already')+' at full HP)</span>' : '');
+const healNote = (v, gained) => '{{rolls.heal.gained n='+gained+'}}'+(gained < v ? ' <span class="small">'+(gained ? '{{rolls.heal.cappedNow v='+v+'}}' : '{{rolls.heal.cappedAlready v='+v+'}}')+'</span>' : '');
 // ── Flat dice fallback ─────────────────────────────────────────────────────────────────────────────────────
 // die size → CSS shape class for the flat dice (d12s and anything else are drawn as d6)
 const DIE_SHAPE = s => s===20 ? 'd20' : s===8 ? 'd8' : s===4 ? 'd4' : s===10 ? 'd10' : 'd6';
