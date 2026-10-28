@@ -71,7 +71,8 @@ staging app gets the new wording. `tools/text.js` explains it all at the top; in
    The fields are explained at the top of `tools/looks.js`.
 2. Draw its four floating symbols in `src/landing.html` (`<symbol id="g-<key>-0">` … `-3`) and give them slots in
    `src/bgdice.html` (`class="bd bdg bdg-<key>"`; copy another look's six).
-3. New fonts: the files in `web/fonts/`, their `@font-face` in `web/fonts/fonts.css`, and the look's `fontFiles`.
+3. New fonts: the files in `web/fonts/`, their `@font-face` in `web/fonts/fonts.css`, their copyright notice in
+   `web/fonts/OFL.txt` (and the credits line, `built` in `src/text/legal.json`), and the look's `fontFiles`.
 4. `node tools/build.js` (or `node tools/looks.js` for just the check): the build stops and lists anything still missing
    (colour tokens, words, fonts, symbols, dice groups and sets).
 
@@ -116,3 +117,6 @@ Not covered by that licence:
 - the name and logo "Dungeon Tracker", and the character artwork in `web/media/` (all rights reserved);
 - rules text: `data/items.json` comes from the System Reference Document 5.2 by Wizards of the Coast LLC, used under
   CC-BY-4.0. Dungeon Tracker is an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond.
+- the fonts in `web/fonts/` (26 families from Google Fonts, used on the sheets, in the looks and as the dice maker's
+  26 numeral fonts): each under the SIL Open Font License 1.1 (Permanent Marker: Apache License 2.0,
+  `web/fonts/APACHE-2.0.txt`), with its copyright notice in `web/fonts/OFL.txt`.

@@ -21,12 +21,13 @@
 //              group: menu section (labels in diceGroups). The order here is the default order within each group
 //              (players can reorder in ☰ → Dice sets). defaultDice: the fallback when no set is picked.
 //   4. fonts:  the Google Fonts stylesheet the tokens' --f-* families need (claude.ai sheets: written into the page
-//              head on sync, §21; the web app serves its own copies instead).
+//              head on sync, §21; the web app serves its own copies instead), plus the dice maker's numeral fonts
+//              (CD_FONTS, §6: the browser downloads one only when a die uses it). Keep it the same as src/head.html's.
 // Add a theme: copy "pirate", rename the key, change words/dice/fonts, ship matching #theme-css tokens.
 const THEMES = {
   pirate: {
     name: 'Pirate',
-    fonts: 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&display=swap',
+    fonts: 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&family=Cinzel:wght@700&family=Cinzel+Decorative:wght@700&family=MedievalSharp&family=Uncial+Antiqua&family=Almendra&family=Macondo&family=Spectral+SC:wght@700&family=Eagle+Lake&family=Metamorphous&family=Grenze+Gotisch:wght@700&family=UnifrakturMaguntia&family=New+Rocker&family=Creepster&family=Orbitron:wght@700&family=Caveat&family=Patrick+Hand&family=Permanent+Marker&family=Bebas+Neue&family=Rubik:wght@700&family=Exo+2:wght@700&family=Audiowide&family=Share+Tech+Mono&display=swap',
     words: {
       ok: 'Aye ✓',                       // closes a drawer / confirms
       cancel: 'Belay that',              // dismisses a confirm dialog

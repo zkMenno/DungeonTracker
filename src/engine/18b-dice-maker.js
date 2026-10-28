@@ -1,10 +1,11 @@
 // ── §18b Make your own dice: the dice-set editor ───────────────────────────────────────────────────────────
 // ☰ → Dice sets → "Make your own" (and ✎ on one of your own sets) opens this window. Start from any set (the one in
 // use by default), then change its colours (the body's light and dark, the numerals, an optional edge line), its
-// finish (matte, glossy, metal, pearl, glass, wood, stone), the numerals' font and size, and give it a name. A die in
-// the corner shows the set as you go: it turns slowly, and stands still with reduced motion (a flat swatch without
-// WebGL). Save keeps the set on this device for every character (localStorage dt-dice-custom: the set format and its
-// checks are in §6) and picks it for this character, like its ✓ in the list. Up to CD_MAX sets; ✎ edits or deletes one.
+// finish (matte, glossy, metal, pearl, glass, wood, stone), the numerals' font (26 in four groups, each shown in
+// itself) and size, and give it a name. A die in the corner shows the set as you go: it turns slowly, and stands still
+// with reduced motion (a flat swatch without WebGL). Save keeps the set on this device for every character
+// (localStorage dt-dice-custom: the set format and its checks are in §6) and picks it for this character, like its ✓
+// in the list. Up to CD_MAX sets; ✎ edits or deletes one.
 // Numbers stay readable: when the ink would be too faint on the body, the preview and every throw use white or
 // near-black instead (d3Legible, §6) and the window says so; their size has a floor (CD_SIZE.min).
 // The sets then roll like any other: the automatic throw (§6), "Throw it yourself" (§6b), previews, reduced motion.
@@ -25,7 +26,10 @@ function cdFromSet(s, k){
   const t = s.tex, fn = String(s.font || '');
   const finish = t === 'wood' || t === 'char' ? 'wood' : t === 'marble' || t === 'moss' ? 'stone' : s.alpha < 1 ? 'glass' : s.metal >= .6 ? 'metal'
     : s.matte || s.rough >= .6 ? 'matte' : 'glossy';
-  const font = !fn || /Pirata/.test(fn) ? 'pirate' : /Cinzel|Uncial/.test(fn) ? 'royal' : /Plex|Mono/i.test(fn) ? 'mono' : /Sans|Exo|Orbitron/.test(fn) ? 'clean' : 'carved';
+  // the maker's font whose family the set's numerals use (the looks' dice fonts are all in CD_FONTS); anything else
+  // by its kind
+  const fam = (fn.match(/"([^"]+)"/) || [])[1], own = fam && Object.keys(CD_FONTS).find(k => CD_FONTS[k].stack.startsWith('"' + fam + '"'));
+  const font = !fn ? 'pirate' : own || (/Plex|Mono/i.test(fn) ? 'mono' : /Sans|Exo/.test(fn) ? 'clean' : 'carved');
   return cdClean({ base: k, col: col.concat(ink), finish, font, size: 1 }) || { col: ['#f2ead8', '#9a8a6c', '#1e140a'], finish: 'glossy', font: 'pirate', size: 1 };
 }
 
@@ -61,8 +65,12 @@ function openDiceMaker(id){
       + '<span class="dmcol dmedge"><label><input type="checkbox" data-m="edgeon"'+(cd.col[3] ? ' checked' : '')+'><span>{{menu.maker.edge}}</span></label>'
       + '<input type="color" data-m="col" data-i="3" value="'+(cd.col[3] || '#1a1208')+'" aria-label="{{attr:menu.maker.edgeColour}}"'+(cd.col[3] ? '' : ' disabled')+'></span></div></fieldset>'
     + '<fieldset class="dmgroup"><legend>{{menu.maker.finishLabel}}</legend><div class="dmseg">'+CD_FINISHES.map(f => seg('finish', f, esc(CD_FINISH_NAMES[f]), f === cd.finish)).join('')+'</div></fieldset>'
-    + '<fieldset class="dmgroup"><legend>{{menu.maker.fontLabel}}</legend><div class="dmseg dmfonts">'+Object.keys(CD_FONTS).map(f => seg('font', f,
-        '<span class="dmf" style=\''+'font-family:'+CD_FONTS[f].stack+';font-weight:'+(CD_FONTS[f].bold ? 700 : 400)+'\'>20</span><small>'+esc(CD_FONT_NAMES[f])+'</small>', f === cd.font)).join('')+'</div>'
+    // the fonts, under their group headings (CD_FONT_GROUPS): each button shows "20" and the font's name in that font
+    // (a scrolling grid on a phone, see .dmfonts in src/app.css). Headings and buttons are siblings in one grid, so a
+    // pick un-presses every other font (makerClick). The stacks are the app's own constants, never stored data.
+    + '<fieldset class="dmgroup"><legend>{{menu.maker.fontLabel}}</legend><div class="dmseg dmfonts">'+Object.keys(CD_FONT_GROUPS).map(g =>
+        '<span class="dmfgh">'+esc(CD_FONT_GROUPS[g])+'</span>'+Object.keys(CD_FONTS).filter(f => CD_FONTS[f].group === g).map(f => { const st = ' style=\'font-family:'+CD_FONTS[f].stack+';font-weight:'+(CD_FONTS[f].bold ? 700 : 400)+'\'';
+        return seg('font', f, '<span class="dmf"'+st+'>20</span><small'+st+'>'+esc(CD_FONT_NAMES[f])+'</small>', f === cd.font); }).join('')).join('')+'</div>'
       + '<label class="dmsize"><span>{{menu.maker.size}}</span><input type="range" data-m="size" min="'+Math.round(CD_SIZE.min * 100)+'" max="'+Math.round(CD_SIZE.max * 100)+'" step="5" value="'+Math.round(cd.size * 100)+'"><output>'+Math.round(cd.size * 100)+'%</output></label></fieldset>'
     + '<p class="dmnote small" role="status" aria-live="polite"></p>'
     + '<p class="small muted dmwhere">{{menu.maker.savedOnDevice}}</p>'
@@ -75,7 +83,7 @@ function openDiceMaker(id){
   wrap.addEventListener('change', makerInput);
   document.addEventListener('keydown', makerKey, true);
   document.body.appendChild(wrap);
-  makerPreview(); makerRefresh();
+  makerPreview(); makerRefresh(); makerShowFont();
   // the numeral fonts, so no face is drawn (and cached) in a fallback; then draw again in the real one
   Promise.all(Object.keys(CD_FONTS).map(cdFont)).then(() => { if (MAKER && MAKER.el === wrap) makerRefresh(); });
   try { wrap.querySelector('[data-m="name"]').focus({ preventScroll: true }); } catch (_) {}
@@ -140,6 +148,14 @@ function makerFill(){
   el.querySelectorAll('[data-m="font"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cd.font)));
   set('[data-m="size"]', Math.round(cd.size * 100)); el.querySelector('.dmsize output').textContent = Math.round(cd.size * 100) + '%';
   cdFont(cd.font).then(() => { if (MAKER) makerRefresh(); });
+  makerShowFont();
+}
+// Scrolls the font grid (it scrolls on its own on a phone) so the chosen font shows, without moving the window itself
+// (scrollIntoView would scroll the dialog too). The grid is position:relative, so a button's offsetTop is inside it.
+function makerShowFont(){
+  const box = MAKER.el.querySelector('.dmfonts'), b = box && box.querySelector('[aria-pressed="true"]'); if (!b || box.scrollHeight <= box.clientHeight) return;
+  const top = b.offsetTop, bottom = top + b.offsetHeight;
+  if (top < box.scrollTop || bottom > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, top - (box.clientHeight - b.offsetHeight) / 2);
 }
 // Redraws soon (dragging the ink or size slider: once it rests for a moment, not on every step, so the preview
 // doesn't draw a new set of face pictures for every shade passed on the way)

@@ -151,7 +151,38 @@
       "carved": "Text: Carved",
       "clean": "Text: Clean",
       "mono": "Text: Ledger (a plain, even font)",
-      "royal": "Text: Royal"
+      "royal": "Text: Royal",
+      "ornate": "Text: Ornate (Cinzel Decorative, fancy capitals)",
+      "medieval": "Text: Medieval (MedievalSharp, a sharp pen hand)",
+      "celtic": "Text: Celtic (Uncial Antiqua, round old letters)",
+      "elven": "Text: Elven (Almendra, an elegant fantasy hand)",
+      "fey": "Text: Fey (Macondo, playful and curly)",
+      "tome": "Text: Tome (Spectral SC, a printed book's small capitals)",
+      "scribe": "Text: Scribe (Eagle Lake, calligraphy)",
+      "arcane": "Text: Arcane (Metamorphous, a mystic display font)",
+      "gothic": "Text: Gothic (Grenze Gotisch, narrow blackletter)",
+      "blackletter": "Text: Blackletter (UnifrakturMaguntia, old German letters)",
+      "infernal": "Text: Infernal (New Rocker, heavy metal spikes)",
+      "spooky": "Text: Spooky (Creepster, dripping horror letters)",
+      "starship": "Text: Starship (Orbitron, sci-fi)",
+      "notebook": "Text: Notebook (Caveat, quick handwriting)",
+      "hand": "Text: Hand (Patrick Hand, neat handwriting)",
+      "marker": "Text: Marker (Permanent Marker, a thick felt pen)",
+      "poster": "Text: Poster (Bebas Neue, tall bold capitals)",
+      "rounded": "Text: Rounded (Rubik, bold and friendly)",
+      "future": "Text: Future (Exo 2, a sci-fi sans)",
+      "racer": "Text: Racer (Audiowide, wide and fast)",
+      "terminal": "Text: Terminal (Share Tech Mono, a computer screen)"
+    },
+    "fontGroup": {
+      "_": [
+        "Number style groups",
+        "The headings that sort the number styles in the dice maker."
+      ],
+      "fantasy": "Heading: Fantasy",
+      "handwritten": "Heading: Handwritten",
+      "modern": "Heading: Modern",
+      "scifi": "Heading: Sci-fi"
     }
   },
   "quickRoll": {
