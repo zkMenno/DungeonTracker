@@ -296,8 +296,36 @@ function fillHtml(src, ctx) {
     if (bad) throw new Error(where(at) + ': the text "' + key + '" in ' + fileOf(key) + ' ' + bad);
     if (placeholders(t).length) throw new Error(where(at) + ': the text "' + key + '" in ' + fileOf(key) + ' has placeholders, which HTML pages can\'t fill');
     if (ctx.used) { if (!ctx.used.has(key)) ctx.used.set(key, new Set()); ctx.used.get(key).add(kind); }
-    return forKind(t, kind);
+    return kind === 'html' ? noWidow(forKind(t, kind)) : forKind(t, kind);
   });
+}
+
+// No lonely words at the end of a paragraph (the owner's rule: never just 1–2 words on the last line, on any screen).
+// For an HTML text on a page: the words of a short link ("Privacy & terms") stay together, and the last two words of a
+// text of 6+ words (last three for 12+) are joined with non-breaking spaces, so the final line always carries a few
+// words. Only spaces in the text itself are touched, never inside tags. CSS text-wrap: pretty does the rest where
+// browsers support it, but it doesn't cover every case (seen on Chromium with short FAQ answers).
+function noWidow(html) {
+  const parts = html.split(/(<[^>]*>)/);
+  let inA = false;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (i % 2) { if (/^<a[\s>]/i.test(p)) inA = true; else if (/^<\/a>/i.test(p)) inA = false; continue; }
+    if (inA && p.trim().split(/\s+/).length <= 4) parts[i] = p.replace(/ +/g, '\u00a0');
+  }
+  const words = parts.filter((_, i) => !(i % 2)).join('').trim().split(/\s+/).length;
+  let join = words >= 12 ? 2 : words >= 6 ? 1 : 0;
+  for (let i = parts.length - 1; i >= 0 && join > 0; i--) {
+    if (i % 2) continue;
+    let p = parts[i], end = p.length;
+    while (join > 0) {
+      const at = p.slice(0, end).replace(/\s+$/, '').lastIndexOf(' ');
+      if (at < 0) break;
+      p = p.slice(0, at) + '\u00a0' + p.slice(at + 1); end = at; join--;
+    }
+    parts[i] = p;
+  }
+  return parts.join('');
 }
 
 // One text for HTML that tools/build.js puts together itself (page titles): escaped for kind, with its placeholders
