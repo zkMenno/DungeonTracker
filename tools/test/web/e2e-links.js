@@ -48,7 +48,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and the character is there after signing up', /^\/player-[a-z0-9]{5}\/900000001$/.test(await sheet(r)));
   // someone else opening a private sheet's link gets "isn't here"
   const q = await page(); await signUp(q, 'stranger');
-  await q.goto(B + '/menno-two/900000002'); await q.waitForSelector('.boot');
+  // the boot card first says "Opening…": wait for the answer itself, not just the card (that raced)
+  await q.goto(B + '/menno-two/900000002'); await q.waitForFunction(() => /isn’t here/.test((document.querySelector('.boot') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
   ok('someone else gets nothing from a private sheet\'s link', /isn’t here/.test(await q.textContent('.boot')));
   { const bad = errs.filter(e => !/404|Failed to load resource/.test(e)); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
   await b.close();
