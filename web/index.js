@@ -812,7 +812,9 @@ function importFx(state, name) {
 async function addById(id, first) {
   msg(''); importFx('on');
   try {
-    const c = await pb.collection('characters').create({ ddb_id: id, owner: pb.authStore.record.id, visibility: 'private', data: {} });
+    // a busy server (429: lots of players syncing at once) is tried again on its own, saying so in the import box
+    const c = await window.busyRetry(() => pb.collection('characters').create({ ddb_id: id, owner: pb.authStore.record.id, visibility: 'private', data: {} }),
+      s => { const p = document.querySelector('#importfx .ifbox p'); if (p) p.textContent = 'Lots of players are adding characters right now. Trying again in ' + s + ' s…'; });
     await importFx('done', c.name); importFx('off');
     if (first && isAuto(pb.authStore.record.username)) return renderUsernameStep(c);
     location.href = sheetLink(c);

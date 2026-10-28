@@ -58,7 +58,8 @@ window.withV = withV;
   if (!payload || !payload.id) {
     if (!mine) return fail('This character hasn’t been synced by its owner yet.');
     app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>Reading D&amp;D Beyond…</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
-    try { payload = await pb.send('/api/ddb/' + ch.ddb_id, {}); firstSync = true; }
+    const bootMsg = t => { const p = app.querySelector('.boot p'); if (p) p.textContent = t; };
+    try { payload = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('Lots of players are syncing right now. Trying again in ' + s + ' s…')); firstSync = true; }
     catch (e) { return fail((e && e.message) || 'D&D Beyond didn’t answer. Is the character public?'); }
   }
   // the character data goes into the page where the engine looks for it (§02); "<" escaped so it can't end the script
@@ -76,7 +77,8 @@ window.withV = withV;
     // ☰ → Sync → Get D&D Beyond's version (§21 syncWindow): the server fetches it, the engine's compact() shrinks it
     async pull(compact) {
       if (!mine) throw new Error('Only the owner can sync this sheet.');
-      const raw = await pb.send('/api/ddb/' + ch.ddb_id, {});
+      // a busy server (429) is tried again on its own; a toast says so, since the sync window only shows a spinner
+      const raw = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => busyToast('Lots of players are syncing right now. Trying again in ' + s + ' s…'));
       await pb.collection('characters').update(ch.id, { data: compact(raw) });   // the sync window (§21) shows ✓ and reloads
     },
   };
@@ -95,6 +97,13 @@ window.withV = withV;
     : Promise.resolve();
 })();
 
+// A short message at the top of the sheet (the sheet's .toast style), replacing the previous one; gone after 6 s.
+function busyToast(text) {
+  document.querySelectorAll('.toast.busy').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast busy'; t.setAttribute('role', 'status'); t.textContent = text;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 6000);
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────────────────────────────────────
 // The character record for this address. /<D&D Beyond id> is "my copy": when there isn't one yet, it's added
 // (the server checks the character is public, like ➕ Add on the home page). No route match throws {status: 404}.
@@ -106,7 +115,7 @@ async function findSheet(pb, me, route) {
   const [, handle, ddb] = route, col = pb.collection('characters');
   if (handle) return col.getFirstListItem(pb.filter('handle = {:h} && ddb_id = {:d}', { h: handle, d: +ddb }), { query: { h: handle, d: +ddb } });
   try { return await col.getFirstListItem(pb.filter('owner = {:o} && ddb_id = {:d}', { o: me, d: +ddb })); }
-  catch (e) { if (e && e.status === 404) return col.create({ ddb_id: +ddb, owner: me, visibility: 'private', data: {} }); throw e; }
+  catch (e) { if (e && e.status === 404) return window.busyRetry(() => col.create({ ddb_id: +ddb, owner: me, visibility: 'private', data: {} })); throw e; }
 }
 
 // A small "offline" pill while there's no connection. Back online, the tracker is saved to the server again

@@ -1,9 +1,10 @@
-// Loaded in the <head> of every web app page (tools/build.js), before anything is drawn. Three jobs:
+// Loaded in the <head> of every web app page (tools/build.js), before anything is drawn. Its jobs:
 //   theme:   sets <html data-skin> and <html data-theme> from the choice saved for this page's character (or this
 //            device's), so the first paint already has the right colours, and exposes window.Skin for ☰ → Theme
 //            (engine) and the account pages' light/dark (web/index.js)
 //   offline: registers the service worker (/sw.js, built from web/sw.template.js)
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
+//   plus two small helpers every page uses: pageTitle()/possessive() and busyRetry() (D&D Beyond rush hour)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -74,6 +75,24 @@
 // Also used for possessives: possessive("Henry Gibbs") → "Henry Gibbs's".
 window.possessive = n => String(n || '') + "'s";
 window.pageTitle = what => { document.title = what ? what + ' - Dungeon Tracker' : 'Dungeon Tracker: the easiest way to role-play your D&D Beyond character'; };
+// ── Busy server: try again on our own ──────────────────────────────────────────────────────────────────────
+// When lots of players sync from D&D Beyond in the same moment, the server answers some of them 429 ("busy") with a
+// ticket: "… Your turn in <n> s.", the seconds until a slot should be free for them (server/pb_hooks/ddb_utils.js). busyRetry(fn,
+// onWait) runs fn and, on a 429, waits that long (plus up to half a second, so retries don't land in one instant)
+// and runs it again, up to 12 times. A 429 without a ticket (a per-IP limit) waits a random 5–15 s instead.
+// onWait(seconds) lets the page say what's happening. Anything other than a 429 is thrown as is.
+window.busyRetry = async (fn, onWait) => {
+  for (let k = 0; ; k++) {
+    try { return await fn(); }
+    catch (e) {
+      if (!e || e.status !== 429 || k >= 12) throw e;
+      const ticket = Number((/turn in (\d+) s/.exec(String((e.response && e.response.message) || e.message || '')) || [])[1]) || 0;
+      const s = ticket > 0 ? Math.min(ticket, 120) : 5 + Math.random() * 10;
+      if (onWait) try { onWait(Math.ceil(s)); } catch (_) {}
+      await new Promise(r => setTimeout(r, (s + Math.random() * 0.5) * 1000));
+    }
+  }
+};
 // ── Offline ────────────────────────────────────────────────────────────────────────────────────────────────
 // Register the service worker (dist/web/sw.js, built from web/sw.template.js). Failing is fine: the site just has no
 // offline copy.

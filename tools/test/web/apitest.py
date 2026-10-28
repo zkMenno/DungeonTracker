@@ -83,6 +83,11 @@ s,x = req('GET','/api/collections/notes/records/'+n2['id'],tok=ta); check('party
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'hp':{'override':'<img src=x onerror=alert(1)>'}}},ta); check('character data with HTML is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'hp':'<svg onload=alert(1)>'}},ta); check('a tracker with HTML is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'hp':12,'note':'HP < 10 is bad'}},ta); check('a plain "<" in text is fine', s==200)
+# the check reads the saved text, so "<" spelled as a JSON escape (\u003c) must be refused as well
+r = urllib.request.Request(B+'/api/collections/play/records/'+pa['id'], method='PATCH', data=b'{"state":{"hp":"\\u003cimg src=x onerror=alert(1)>"}}', headers={'content-type':'application/json','Authorization':ta})
+try: urllib.request.urlopen(r); s=200
+except urllib.error.HTTPError as e: s=e.code
+check('a tag spelled with \\u003c is refused too', s==400)
 s,x = req('PATCH','/api/collections/characters/records/'+wa['id'],{'pack':'henry'},ta); check('the pack is the server\'s choice', s==200 and x['pack']=='bare')
 # The same when a character is added: whatever pack the browser sends, the server stores its own (bare for the
 # invented characters; PACKS in ddb_utils.js).
