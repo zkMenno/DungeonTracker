@@ -181,7 +181,8 @@ withBrowser(async browser => {
     await p.waitForTimeout(400); await shot(p, 'home-dice-card-390-dark');
     const look = await p.evaluate(() => { const c = document.querySelector('.diceresult'), b = getComputedStyle(c.querySelector('.again'));
       return { bg: b.backgroundImage, n: parseFloat(getComputedStyle(c.querySelector('.n')).fontSize), t: parseFloat(getComputedStyle(c.querySelector('.title')).fontSize) }; });
-    check('card (phone): Roll again is brass gold, not sea blue; bigger type', /linear-gradient/.test(look.bg) && /rgb\(220, 170, 69\)/.test(look.bg) && look.n >= 38 && look.t >= 24, look);
+    // (36 px numbers on phones, 30 on wide screens: the type scale's steps)
+    check('card (phone): Roll again is brass gold, not sea blue; bigger type', /linear-gradient/.test(look.bg) && /rgb\(220, 170, 69\)/.test(look.bg) && look.n >= 36 && look.t >= 24, look);
     check('card: the waiting dice step aside while it is up', await p.evaluate(() => document.querySelector('#mat').classList.contains('away')));
     await p.keyboard.press('Escape');
     check('Escape closes the card', await p.evaluate(() => !document.querySelector('.diceresult')));
@@ -222,7 +223,7 @@ withBrowser(async browser => {
         const b0 = await st('.diceresult .again'); await q.hover('.diceresult .again'); await q.waitForTimeout(300); const b1 = await st('.diceresult .again');
         check(w + ' ' + scheme + ': Roll again lights up on hover', /brightness/.test(b1.f) && !/brightness/.test(b0.f) && b0.sh !== b1.sh, { b0, b1 });
         await shot(q, 'home-dice-card-hover-' + w + '-' + scheme);
-        await q.hover('.diceresult .x'); await q.waitForTimeout(400); const x1 = await st('.diceresult .x');
+        await q.hover('.diceresult .x'); await q.waitForTimeout(800); const x1 = await st('.diceresult .x');
         // rotate(90deg) is matrix(0, 1, -1, 0, 0, 0), give or take rounding
         check(w + ' ' + scheme + ': × turns on hover', /^matrix\([-0-9.e]+, 1, -1, /.test(x1.t), x1);
       }

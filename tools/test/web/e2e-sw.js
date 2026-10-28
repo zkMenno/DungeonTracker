@@ -27,7 +27,7 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
   fs.rmSync(path.join(B, 'items.json'));
   const swA = swOf(A), swB = swOf(B);
   const changed = swB.files.filter(([p, h]) => (swA.files.find(f => f[0] === p) || [])[1] !== h).map(f => f[0]).sort();
-  ok('build B changes home.css and the pages that link it', JSON.stringify(changed) === JSON.stringify(['/', '/home.css', '/legal.html']), changed);
+  ok('build B changes home.css and the pages that link it', JSON.stringify(changed) === JSON.stringify(['/', '/404.html', '/home.css', '/legal.html']), changed);
 
   // The server: root (A or B) as the public dir, sheet addresses get sheet.html like server/pocketbase-main.go, /api/
   // answers 404. Every request is logged as path+query. no-cache: the browser's own cache can't hide a download.
