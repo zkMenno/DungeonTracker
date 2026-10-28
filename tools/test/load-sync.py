@@ -76,8 +76,11 @@ print('  not synced:', dict(collections.Counter((r[0], r[1], r[3]) for r in res 
 # RESULTS (28 Oct 2026; PocketBase on 1 CPU with GOMEMLIMIT=384MiB, D&D Beyond stand-in answering in 1 s; the load
 # generator on the other CPU). Settings in server/pb_hooks/ddb_utils.js: MAX_AT_ONCE slots, tickets at RATE a second.
 #   before (8 slots, a 10 s server-side wait, random browser retries):   200 → 40 s · 1,000 → 149 s, peak 242 MB
-#   24 slots, tickets at 40/s (chosen):                                  1,000 → 70 s, peak 264 MB
+#   24 slots, tickets at 40/s:                                          1,000 → 70 s, peak 264 MB
 #   32 slots, 35/s:  200 → 13 s, peak 235 MB · 1,000 → 65 s, peak 377 MB  (too close to the 512 MB container)
 #   64 slots, 40/s:  1,000 → 51 s, peak 428 MB (too much memory)
 # One sync costs about 32 ms of server CPU (23 ms for PocketBase reading D&D Beyond's 1 MB answer, 10 ms for saving
 # the sheet), so one CPU can't do 1,000 in much under 35–45 s whatever the settings; under 30 s needs 2 CPUs.
+# Live runs dnd at 2 CPUs / 1 GB, GOMEMLIMIT 768 MiB (AppInfra PR #22), so the limits were raised:
+#   48 slots, 50/s (chosen), 1 CPU with GOMEMLIMIT 768 MiB: 1,000 → 51 s, peak 418 MB. At 2 CPUs: not measured yet
+#   (this machine had 2 cores, one needed by the load generator); expect clearly faster.
