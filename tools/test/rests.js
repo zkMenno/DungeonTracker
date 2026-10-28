@@ -3,7 +3,8 @@
 // long rest: half the hit dice), so each tracker's result is pinned in expect.json:
 //   afterShort    every tracker spent to its maximum, then restoreShort(): the used count of each key
 //   hdAfterLong   every hit die spent, then finishLongRest(): the spent hit dice per class
-// After a long rest every tracker must be back at 0 used. After an intended change:
+// After a long rest every tracker must be back at 0 used. Also checks the edition flag compact() sets. After an
+// intended change:
 //   UPDATE=1 node tools/test/rests.js   writes those two keys into expect.json (smoke.js keeps them); review the diff.
 // Run: node tools/test/rests.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
@@ -26,6 +27,15 @@ withBrowser(async browser => {
     got[sheet] = { afterShort: r.afterShort, hdAfterLong: r.hdAfterLong };
     await p.close2();
   }
+  // The edition flag itself: compact() on a raw D&D Beyond answer (Kestra, tools/test/fixtures/ddb) gives 2024 by
+  // source 145, still 2024 by the Epic Boon feature alone, and 2014 with neither.
+  const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'ddb', '900000003.json'), 'utf8'));
+  const p = await openSheet(browser, 'trial-mage');
+  const eds = await p.evaluate(j => { const copy = f => { const o = JSON.parse(JSON.stringify(j)); (o.data || o).classes.forEach(f); return compact(o).classes.map(k => k.ed); };
+    return { source: copy(() => {}), boon: copy(c => { c.definition.sources = []; }),
+      none: copy(c => { c.definition.sources = [{ sourceId: 1 }]; c.classFeatures = c.classFeatures.filter(f => f.definition.name !== 'Epic Boon'); }) }; }, raw);
+  check('edition: 2024 from source 145, 2024 from Epic Boon alone, 2014 without either', eds.source.concat(eds.boon).every(e => e === 2024) && eds.none.every(e => e === 2014), eds);
+  await p.close2();
   if (process.env.UPDATE) {
     Object.entries(got).forEach(([s, g]) => { expect[s] = Object.assign({}, expect[s], g); });
     fs.writeFileSync(EXPECT, JSON.stringify(expect, null, 1)+'\n'); console.log('expect.json updated (afterShort, hdAfterLong)'); return;
