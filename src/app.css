@@ -1499,8 +1499,15 @@ button.chip.ic.term{text-decoration:none}
 
 /* ── Read-only view of a shared sheet (web app) ────────────────────────────────────────────────────────── */
 /* read-only view of a shared sheet (web app): a banner, controls that would change the tracker dimmed */
-.viewbar{display:flex;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--sea);background:color-mix(in srgb,var(--sea) 12%,var(--surface));font-size:.92rem}
-.viewbar .vic{font-size:1.3rem}
+.viewbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--sea);background:color-mix(in srgb,var(--sea) 12%,var(--surface));font-size:.92rem}
+.viewbar .vic,.copybar .vic{font-size:1.3rem}
+/* "Play a copy" (an <a>, so the read-only guard lets it through): on the right, never dimmed */
+.viewbar .btn,.copybtns .btn{text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center}
+.viewbar .btn{margin-left:auto}
+/* a private copy of a shared sheet (web app, ?copy=1): where it came from, and Open original · Recopy… · Delete copy */
+.copybar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--surface));font-size:.92rem}
+.copybar > span:nth-child(2){flex:1 1 220px;min-width:0}
+.copybtns{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .viewonly .pip,.viewonly .pool button,.viewonly .stepper button,.viewonly .cstep button,.viewonly .actbtn,.viewonly .resbtns button,.viewonly .rest .btn,
 .viewonly .atkbtn,.viewonly .spbtn,.viewonly .rollbtn,.viewonly .rollpill,.viewonly .composer,.viewonly .addcard,.viewonly .chbtns,.viewonly .concbox button:not([data-act="concopen"]),.viewonly .itemdel,.viewonly .eqbtn{opacity:.4;cursor:not-allowed}
 .viewonly .composer,.viewonly .addcard{display:none}

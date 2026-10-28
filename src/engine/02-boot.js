@@ -1,7 +1,7 @@
 // ── §2 Boot: parse the data, derive the sheet, resources, theme words, small helpers ───────────────────────
 // Runs once at load, top to bottom. Reads the page's data script (<script id="<PACK.id>-data">), upgrades and
 // compacts it into DATA, merges items added in the app, and derives D (read-only sheet numbers).
-// Defines: DATA, DATA_V, DATA_OLD, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
+// Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
 //   itemKey, ddbQty, keepAdded, mergeAdded, fillTpl, spellBy, spellStats, resBy, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
@@ -33,9 +33,15 @@ const itemKey = n => String(n||'').toLowerCase().replace(/[’']/g,'').replace(/
 const ddbQty = n => { const k = itemKey(n); return DDB_INV.filter(i => itemKey(i.name) === k).reduce((a,i) => a+(i.qty||1), 0); };
 // Added items that D&D Beyond doesn't have yet (the rest were entered there and synced in): those are dropped.
 const keepAdded = list => (Array.isArray(list) ? list : []).filter(a => a && a.inv && ddbQty(a.inv.name) < (a.had||0) + (a.inv.qty||1));
+// What this page adds to its localStorage keys (tracker §3, notes §17), so three sheets of the same character on one
+// device never share a key: your own sheet (''), someone's sheet shared with you ('-view-<record id>') and your
+// private copy of one (web/sheet-boot.js, ?copy=1: '-copy-<original's record id>'). All three have the same PACK.id
+// and DATA.id. The copy's "Delete copy" removes every key containing its suffix. UI_KEY (§3) stays shared on purpose.
+const STORE_SFX = window.SHEET && window.SHEET.mine === false ? '-view-'+window.SHEET.character.id
+  : window.SHEET && window.SHEET.copy ? '-copy-'+window.SHEET.copy : '';
 // This device's saved list of added items (empty for a shared sheet: the owner's list comes with their tracker).
 let ADDED = keepAdded((() => { if (window.SHEET && window.SHEET.mine === false) return null;   // a shared sheet: its owner's list arrives with their tracker
-  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id)); return s && s.added; } catch(_) { return null; } })());
+  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.added; } catch(_) { return null; } })());
 // Rebuilds DATA.inventory = D&D Beyond's items + the ones added in the app (copies, so edits don't leak back).
 const mergeAdded = () => { DATA.inventory = DDB_INV.concat(ADDED.map(a => Object.assign({}, a.inv))); };
 mergeAdded();

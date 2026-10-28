@@ -100,5 +100,6 @@
   "when": "a date or time",
   "where": "where to find it in D&D Beyond",
   "who": "who can see it",
-  "oilDC": "a save DC, a number"
+  "oilDC": "a save DC, a number",
+  "handle": "the owner's username"
 }
