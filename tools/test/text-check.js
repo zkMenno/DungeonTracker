@@ -88,7 +88,9 @@ check('every placeholder has help for the editor (tools/text-placeholders.json)'
 check('every text passes the markup rule for how it is used', Object.values(texts).flatMap(f => leaves(f.data).flatMap(([k, v]) =>
   (USED.used[f.name + '.' + k] || []).map(kind => { const p = TEXT.markupProblem(v, kind); return p ? f.path + ': "' + k + '" (' + kind + ') ' + p : ''; }))));
 
-{ const refuse = [['<script>alert(1)</script>', 'html'], ['<SCRIPT src=x>', 'html'], ['<img src=x onerror=alert(1)>', 'html'],
+{ const refuse = [['Feats<meta http-equiv=refresh content=0;url=https://evil.example/ x=', 'plain'], ['Feats</script x', 'plain'],
+    ['<u class=x data-k=y x=', 'plain'], ['<b>HP', 'html'], ['<a href="https://e.example/">open', 'html'], ['<a href="//evil.example">x</a>', 'html'],
+    ['two\nlines', 'attr'], ['<script>alert(1)</script>', 'html'], ['<SCRIPT src=x>', 'html'], ['<img src=x onerror=alert(1)>', 'html'],
     ['<b onclick="x()">hi</b>', 'html'], ['<a href="javascript:alert(1)">x</a>', 'html'], ['<a href="data:text/html,x">x</a>', 'html'],
     ['<a href="x" onmouseover="y">x</a>', 'html'], ['<div>x</div>', 'html'], ['<iframe src="/">', 'html'], ['<style>', 'html'],
     ['x onload=y', 'plain'], ['<b>x</b>', 'attr'], ['<br>', 'plain'], ['javascript:void(0)', 'attr']];

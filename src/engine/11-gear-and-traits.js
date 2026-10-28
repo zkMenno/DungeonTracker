@@ -460,7 +460,7 @@ function traitsPanel(){
   return supportNote() + finder
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
-    + sec('🏅', '{{plain:gear.traits.featsMasteries}}', 'feats', D.realFeats.map(x => traitRow(x.name, x.text, 'feats'))
+    + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, x.text, 'feats'))
         .concat(Object.keys(D.masteries||{}).length ? [traitRow('{{gear.traits.weaponMasteries}}', Object.entries(D.masteries).map(([w,m]) => w+' ('+m+')').join(', '), 'feats')] : []))
     + '<section class="card trsec" data-src="background"><h2><span class="emo" aria-hidden="true">🎖️</span>{{gear.traits.background3}} '+esc(DATA.background?DATA.background.name:'—')+'</h2>'+(PACK.backgroundBlurb ? '<p class="muted" style="margin:0">'+PACK.backgroundBlurb()+'</p>' : '<p class="muted" style="margin:0">'+esc((DATA.background && DATA.background.text) || '{{plain:gear.traits.skillsAToolAnd}}')+'</p>')+'</section>';
 }
