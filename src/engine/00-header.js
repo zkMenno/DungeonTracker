@@ -1,7 +1,7 @@
 
 /* ============================================================================
    CHARACTER SHEET ENGINE
-   A live D&D 2024 play sheet built from D&D Beyond data, for one character at a time. It runs in two places:
+   A live D&D play sheet (2024 rules, and the 2014 rest rules where a class differs) built from D&D Beyond data, for one character at a time. It runs in two places:
    as a standalone claude.ai artifact (everything in one HTML page) and in the web app (web/sheet-boot.js sets
    window.SHEET, then loads the same engine as /engine/main.js). This file holds no code: it is the map.
 

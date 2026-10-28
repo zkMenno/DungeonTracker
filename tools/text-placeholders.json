@@ -17,6 +17,7 @@
   "coins": "an amount of money",
   "colossus": "an extra note about Colossus Slayer, or nothing",
   "con": "the Constitution modifier, like +2",
+  "cost": "how many uses it costs, a number",
   "damage": "an amount of damage",
   "dc": "a save DC, a number",
   "ddb": "the ammunition's name on D&D Beyond",

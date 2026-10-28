@@ -1,7 +1,7 @@
 /* ============================================================================
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
-   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, CAMPAIGN_FEATS, slug(), richText(), clean(),
-   compact() (used by Sync, §21), activeModules() and derive() (re-run whenever the inventory changes).
+   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), clean(),
+   compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
    Both transforms are pure: no DOM, no S. This file runs before DATA and D exist (§2 builds them).
    ============================================================================ */
@@ -20,6 +20,8 @@ const MASTERY_WORDS = ['Vex','Sap','Nick','Slow','Topple','Push','Cleave','Graze
 const CAMPAIGN_FEATS = PACK.campaignFeats || [];
 const TOOL_IDS = PACK.toolNames || {};   // D&D Beyond stores custom tool proficiencies by item id only
 // XP needed for each level: XP_TABLE[level - 1]; XP_TABLE[totalLevel] is the next level's threshold
+// Monk Martial Arts die sides by Monk level and rules edition: 2024 d6 → d12, 2014 d4 → d10 (same level steps)
+const MA_DIE = (lv, ed) => (lv >= 17 ? 12 : lv >= 11 ? 10 : lv >= 5 ? 8 : 6) - (ed === 2014 ? 2 : 0);
 const XP_TABLE = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
 
 // ── Text helpers ───────────────────────────────────────────────────────────────────────────────────────────
@@ -49,6 +51,10 @@ function compact(full){
       hitDie: c.definition.hitDice, used: c.hitDiceUsed||0,
       sub: c.subclassDefinition ? c.subclassDefinition.name : null,
       coreId: core ? core.definition.id : null,
+      // rules edition: 2024 when the class comes from the 2024 Player's Handbook (D&D Beyond source 145) or has the
+      // 2024-only "Epic Boon" feature (checked on the unfiltered list, since it's a level 19 feature); else 2014.
+      // Rest rules differ between them (Channel Divinity, Wild Shape, Rage, hit dice), see src/classes.js.
+      ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
       features: (c.classFeatures||[]).map(f => f.definition)
         .filter(f => f.requiredLevel <= c.level && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
         .map(f => ({name:f.name, level:f.requiredLevel, text: richText(f.description || f.snippet, 1400)}))
@@ -221,7 +227,7 @@ function derive(c){
   // proficient with this weapon: simple / martial category, or the base weapon by name
   const profWith = w => (w.category===1 && has('proficiency','simple-weapons')) || (w.category===2 && has('proficiency','martial-weapons')) || has('proficiency', slug(w.base || w.name));
   // Monk Martial Arts: unarmed strikes and Monk weapons (simple melee, martial melee with Light) may use DEX and the Martial Arts die
-  const monk = lvl('Monk'), maDie = monk ? (monk >= 17 ? 12 : monk >= 11 ? 10 : monk >= 5 ? 8 : 6) : 0;
+  const monk = lvl('Monk'), maDie = monk ? MA_DIE(monk, (c.classes.find(k => k.name === 'Monk') || {}).ed) : 0;
   const monkWeapon = w => monk && w.attackType !== 2 && (w.category === 1 || (w.category === 2 && w.props.includes('Light'))) && !w.props.some(p => /^(Heavy|Two-Handed)/.test(p));
   // one entry per weapon name (an equipped copy wins over a spare); ranged weapons first, then equipped ones
   const seen = new Set(); const weapons = [];
@@ -258,9 +264,16 @@ function derive(c){
   // class / species modules (#classes) add their own numbers on top of these defaults; each derive(x) gets
   // x = { c, lvl, act, mod, pb, sgn }. attacksPerAction keeps the highest, so Extra Attack never stacks.
   const act = n => c.actions.find(a=>a.name===n);
+  // the first action whose name matches a RegExp: for features whose exact D&D Beyond name we haven't seen yet
+  // (Cleric, Druid, Wizard, the 2014 classes), so the modules match loosely
+  const actRe = re => c.actions.find(a => re.test(a.name));
+  // a class's rules edition (2014 or 2024; data from before v4 counts as 2024, see upgradeData §2)
+  const ed = name => ((c.classes.find(k => k.name === name) || {}).ed) || 2024;
+  // the character's edition, for rules that aren't one class's (hit dice on a long rest): its starting class's
+  const edAll = ed((c.classes.find(k => k.starting) || c.classes[0] || {}).name);
   const modular = { rogue:0, fighter:0, sneakDice:0, attacksPerAction:1, secondWind:null, actionSurge:null, superiorityDice:null,
     maneuvers:[], maneuverDC:0, luck:false };
-  const x = { c, lvl, act, mod, pb, sgn };
+  const x = { c, lvl, act, actRe, ed, mod, pb, sgn };
   activeModules(c).forEach(m => { if (!m.derive) return; const o = m.derive(x) || {};
     Object.entries(o).forEach(([k,v]) => { modular[k] = k==='attacksPerAction' ? Math.max(modular[k]||1, v||1) : v; }); });
   const feats = c.feats.map(f=>f.name);
@@ -279,7 +292,7 @@ function derive(c){
     langs: [...new Set(mods.filter(m=>m.type==='language').map(m=>m.label))]
   };
 
-  return { c, sgn, totalLevel, pb, score, mod, saves, saveNotes, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote,
+  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote,
     speedFt, speedM: ftToM(speedFt), weapons, unarmed, masteries, archery, ...modular,
     savage, ammo, nextXp, line, profs, feats,
     passive: {perception: 10+sk('Perception'), investigation: 10+sk('Investigation'), insight: 10+sk('Insight')},

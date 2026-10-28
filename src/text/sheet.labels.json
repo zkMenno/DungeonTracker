@@ -13,6 +13,10 @@
       "Tracker text: comes back on a long rest",
       "Added after a D&D Beyond limited-use feature’s description."
     ],
+    "backSomeShortRest": [
+      "Tracker text: some come back on a short rest",
+      "Added after a D&D Beyond limited-use feature’s description when a class module says only some come back (Channel Divinity, Wild Shape)."
+    ],
     "usesUnit": [
       "Tracker: \"… uses\" (several)",
       "e.g. \"all Channel Divinity uses\" on the rest screens."
@@ -255,6 +259,47 @@
     "give1PointBack": "Screen-reader label: Give 1 point back",
     "ofPointsLeft": "Text: {left} of {max} points left",
     "poolEmpty": "Text: pool empty"
+  },
+  "effects": {
+    "_": [
+      "Tracker buttons that move uses",
+      "Sheets from buttons that give uses back or swap them between trackers: Sorcerous Restoration, Magical Cunning, Flexible Casting (Create slot, Slot → points), and the slot picker of Arcane Recovery and Natural Recovery."
+    ],
+    "back": [
+      "Result: uses back",
+      "e.g. \"4 Sorcery Points back.\" {what} is the tracker’s unit."
+    ],
+    "made": [
+      "Result: one tracker spent for another",
+      "e.g. \"Spent 3 Sorcery Points: 1 2nd-level slot back.\""
+    ],
+    "budget": [
+      "Slot picker: budget row label",
+      "Arcane Recovery and Natural Recovery give back slots up to a total of slot levels."
+    ],
+    "budgetUsed": [
+      "Slot picker: budget used",
+      "e.g. \"3 of 5\" slot levels picked."
+    ],
+    "usedNow": [
+      "Slot picker: slots of that level used now"
+    ],
+    "oneFewer": [
+      "Slot picker: − button (screen readers)"
+    ],
+    "oneMore": [
+      "Slot picker: + button (screen readers)"
+    ],
+    "cancel": [
+      "Slot picker: Cancel button"
+    ],
+    "recover": [
+      "Slot picker: Recover button"
+    ],
+    "recovered": [
+      "Slot picker: result",
+      "{list} is e.g. \"2 1st-level slots, 1 3rd-level slot\"."
+    ]
   },
   "header": {
     "_": [

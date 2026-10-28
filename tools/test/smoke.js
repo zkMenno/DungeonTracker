@@ -29,7 +29,9 @@ withBrowser(async browser => {
     }
     await p.close2();
   }
-  if (process.env.UPDATE) { fs.writeFileSync(EXPECT, JSON.stringify(got, null, 1)+'\n'); console.log('expect.json updated'); return; }
+  // keys other tests keep in expect.json (rests.js: afterShort, hdAfterLong) stay as they are
+  if (process.env.UPDATE) { const out = Object.fromEntries(Object.entries(got).map(([s, g]) => [s, Object.assign({}, expect[s], g)]));
+    fs.writeFileSync(EXPECT, JSON.stringify(out, null, 1)+'\n'); console.log('expect.json updated'); return; }
   for (const [sheet, g] of Object.entries(got)) for (const [k, v] of Object.entries(g))
     check(sheet+' '+k, JSON.stringify(v) === JSON.stringify((expect[sheet]||{})[k]), { expected: (expect[sheet]||{})[k], got: v });
 });
