@@ -10,7 +10,7 @@
     "subject": "Your Dungeon Tracker account moved to a new email",
     "title": "Your email was changed",
     "lead": "Your Dungeon Tracker account now signs in with <b>{email}</b> instead of this address.",
-    "note": "Wasn’t you? Sign in with this address’s password if you have one, or write to the contact address on dungeontracker.com/legal.html straight away."
+    "note": "Wasn’t you? Sign in with this address’s password if you have one, or write to support@dungeontracker.com straight away."
   },
   "codes": {
     "adminNote": "Didn’t ask for this? Someone may be signed in to your account: sign out everywhere and change your password.",
@@ -23,7 +23,22 @@
   },
   "layout": {
     "brand": "Dungeon Tracker",
-    "footer": "an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond. This is an automatic email; replies aren’t read."
+    "footer": "an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond. This is an automatic email; replies aren’t read. Need help? Write to support@dungeontracker.com."
+  },
+  "feedback": {
+    "subject": "Feedback",
+    "title": "New feedback",
+    "kindBug": "bug",
+    "kindIdea": "idea",
+    "kindOther": "other",
+    "from": "From:",
+    "page": "Page:",
+    "device": "Browser:",
+    "anonymous": "someone signed out, no email given",
+    "button": "Open Site admin",
+    "noteReply": "Reply to this email to answer them. Delete the note in Site admin once it’s dealt with.",
+    "footer": "sent by the 🐞 Feedback box. Only you get this email.",
+    "noteNoReply": "They left no email address, so a reply can’t reach them. Delete the note in Site admin once it’s dealt with."
   },
   "pb": {
     "signInTitle": "Your sign-in code",

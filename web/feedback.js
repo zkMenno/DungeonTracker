@@ -33,6 +33,7 @@
       <label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>
       <p class="fberr" role="alert" hidden></p>
       <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}} <span aria-hidden="true">→</span></button></div>
+      <p class="fbmailto">{{common.feedback.orEmail}}</p>
     </form>`;
     // closes with a fade, then removes the dialog and its Escape listener
     const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); };

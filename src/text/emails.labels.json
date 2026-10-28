@@ -71,6 +71,22 @@
       "After the link “dungeontracker.com · ”."
     ]
   },
+  "feedback": {
+    "_": ["Email: new feedback (to the support address)", "Sent to the support address in Privacy & terms page details each time someone uses the 🐞 Feedback box. Only you see it."],
+    "subject": ["Subject start", "Followed by the kind and the first words, e.g. “Feedback (bug): The dice…”."],
+    "title": "Heading",
+    "kindBug": "Kind: bug",
+    "kindIdea": "Kind: idea",
+    "kindOther": "Kind: other",
+    "from": "Label before who sent it",
+    "page": "Label before the page it came from",
+    "device": "Label before the browser and screen size",
+    "anonymous": "Who sent it, when signed out without an email",
+    "button": "Button to the app",
+    "noteReply": "Small print when the sender can get a reply",
+    "footer": "Footer of this email (after “dungeontracker.com ·”)",
+    "noteNoReply": "Small print when the sender left no address"
+  },
   "pb": {
     "_": [
       "Sign-in and account emails",

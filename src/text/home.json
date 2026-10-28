@@ -278,7 +278,7 @@
     "yesDeleteForever": "Yes, delete forever",
     "noKeepMyAccount": "No, keep my account",
     "yourAccountAndEverything": "Your account and everything in it are deleted.",
-    "couldnTDeleteThe": "Couldn’t delete the account. Try again, or email the contact on the Privacy & terms page.",
+    "couldnTDeleteThe": "Couldn’t delete the account. Try again, or email privacy@dungeontracker.com.",
     "downloaded": "Downloaded: your account, {characters}, trackers and {notes}.",
     "characterOne": "{n} character",
     "characterMany": "{n} characters",

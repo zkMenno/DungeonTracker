@@ -21,7 +21,8 @@
     ],
     "title": "Who runs this app: fold-out title",
     "text": "Who runs this app: the text after the operator’s name",
-    "contact": "Who runs this app: “Contact:” before the email"
+    "contact": "Who runs this app: the words before the privacy email",
+    "support": "Who runs this app: where to write for help (support@)"
   },
   "stored": {
     "_": [
@@ -67,6 +68,7 @@
     "hosting": "Where your data lives: hosting",
     "emailBefore": "Where your data lives: email, before the provider’s name",
     "emailAfter": "Where your data lives: email, after the provider’s name",
+    "mailbox": "Where your data lives: email sent to @dungeontracker.com addresses (Proton)",
     "ddb": "Where your data lives: D&D Beyond",
     "portraits": "Where your data lives: character portraits",
     "nothingElse": "Where your data lives: nothing else",
