@@ -13,12 +13,13 @@ One engine, two ways to run it:
 - `packs/` per-character packs (`henry.js` is the full pirate pack; `bare.js` for everyone else, with the list of pack fields in its header)
 - `data/` synced D&D Beyond data for the claude.ai sheets, and `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`)
 - `web/` web app pages: `index.html` (built), `index.js` (sign in, characters, add by link, verify, sharing), `sheet-boot.js` (loads a sheet; db on PocketBase), `home.css`,
-  `sw.template.js` + `sw-register.js` (offline: the app shell is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
+  `sw.template.js` + `sw-register.js` (offline: the app shell of the pages this device uses, home page and/or sheet, is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
 - `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (security headers, D&D Beyond proxy with a 60 s cache, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks, and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; build with `go build`)
 - `Dockerfile`: the app image (see Deploy)
 - `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `devserver.sh`, `apitest.py`, browser tests (`*.js`)
 
 ## Build and test
+    npm ci                               # once: esbuild (the build minifies the web app's JavaScript), eslint, playwright
     node tools/build.js
     bash tools/test.sh                   # everything, ~10 min (or: sheets ~5 min · web ~2 min)
     bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
@@ -27,6 +28,8 @@ One engine, two ways to run it:
     bash tools/devserver.sh reset        # needs the pocketbase binary at /home/claude/pbbin/pocketbase
     bash tools/devserver.sh reset fixtures   # same, but D&D Beyond answers come from tools/test/fixtures/ddb (no network)
     DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI runs
+On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
+and take three.js from `web/three.min.js` instead of cdnjs (see `tools/test/lib.js`), so page loads don't hang.
 Paths and ports are environment variables with this machine's values as defaults (PB_BIN, APP_DIR, PB_WORK, PB_PORT,
 CHROMIUM, OUT, MAILSINK, MAILSINK_PORT: see the top of `tools/devserver.sh` and `tools/test.sh`). The fixtures are raw
 D&D Beyond answers for the characters the web tests use, all invented: Corwin Tidewell (900000001) and Pip Mossbottom

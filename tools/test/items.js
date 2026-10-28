@@ -3,7 +3,7 @@
 // Run: node tools/test/items.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, shot, DIST, OUT } = require('./lib');
+const { check, withBrowser, openSheet, shot, fixtureSheet, wait, DIST, OUT } = require('./lib');
 withBrowser(async browser => {
   // ── Add item ─────────────────────────────────────────────────────────────────────────────────────────────
   // Adding gear, a weapon, a +1 weapon on a chosen base, two potions and a shield: AC, attack cards, counts and the
@@ -66,6 +66,35 @@ withBrowser(async browser => {
     if (base.pots - 1 > 0) { await p.click('[data-act="useitem"][data-item="Potion of Healing"]'); await p.waitForFunction(h => S.hp > h, hp0, {timeout: 12000}).catch(() => {}); await p.waitForTimeout(300);
       check('🧪 Drink heals and uses one', await p.evaluate(h => S.hp > h && itemLeft('Potion of Healing'), hp0) === base.pots - 2); }
     check('no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+  // ── Plain ammunition other than arrows ───────────────────────────────────────────────────────────────────
+  // A light crossbow shoots crossbow bolts (D&D Beyond's 2014 name), a sling the 2024 list's "Bullets, Sling": each
+  // shot uses one of that weapon's own ammunition (until 28 Oct only arrows counted down). With a magic bolt in the
+  // bag, the ammunition picker's plain chip shows how many plain bolts are left. The Rogue / Fighter fixture with a
+  // crossbow, a sling and their ammunition added (a test variant, written to $OUT).
+  {
+    const bow = d => d.inventory.find(i => i.name === 'Shortbow'), gear = d => d.inventory.find(i => i.name === 'Arrows');
+    const F = fixtureSheet('rogue-fighter', d => {
+      d.inventory.push(Object.assign({}, bow(d), { name: 'Light Crossbow', type: 'Light Crossbow', base: 'Light Crossbow', damage: '1d8', props: ['Ammunition', 'Loading', 'Range', 'Two-Handed'], id: 900100901 }),
+        Object.assign({}, bow(d), { name: 'Sling', type: 'Sling', base: 'Sling', damage: '1d4', props: ['Ammunition', 'Range'], range: 30, longRange: 120, id: 900100902 }),
+        Object.assign({}, gear(d), { name: 'Crossbow Bolts', qty: 20, text: 'Ammunition for a crossbow.', id: 900100903 }),
+        Object.assign({}, gear(d), { name: 'Crossbow Bolts, +1', qty: 3, bonus: 1, magic: true, rarity: 'Uncommon', id: 900100904 }),
+        Object.assign({}, gear(d), { name: 'Bullets, Sling', qty: 20, text: 'Ammunition for a sling.', id: 900100905 }));
+    }, 'rogue-fighter-ammo');
+    const p = await openSheet(browser, F, 390);
+    const before = await p.evaluate(() => ({ bolts: itemLeft('Crossbow Bolts'), bullets: itemLeft('Bullets, Sling'), arrows: itemLeft(ARROW_N),
+      kinds: D.weapons.filter(w => w.ammoKind).map(w => w.name + ':' + w.ammoKind + ':' + plainAmmo(w.ammoKind)) }));
+    check('ammo: the crossbow shoots plain Crossbow Bolts, the sling Bullets, Sling', before.kinds.includes('Light Crossbow:Bolt:Crossbow Bolts') && before.kinds.includes('Sling:Bullet:Bullets, Sling'), before);
+    await p.evaluate(() => attackSetup('Light Crossbow')); await p.waitForTimeout(400);
+    check('ammo: the plain-bolts chip shows how many are left', await p.evaluate(n => { const c = document.querySelector('#dock [data-act="ammo"][data-n=""] .cost'); return !!c && +c.textContent === n; }, before.bolts));
+    await p.click('#dock .atkopt.norm'); await wait(p);
+    await p.evaluate(() => closeRoll()); await p.waitForTimeout(600);
+    await p.evaluate(() => startAttack(D.weapons.find(w => w.name === 'Sling'), { mode: 'norm' })); await wait(p);
+    const after = await p.evaluate(() => ({ bolts: itemLeft('Crossbow Bolts'), magic: itemLeft('Crossbow Bolts, +1'), bullets: itemLeft('Bullets, Sling'), arrows: itemLeft(ARROW_N), fired: S.fired || 0, ch: changes().map(c => c.t) }));
+    check('ammo: a crossbow shot uses one bolt (not a magic one, not an arrow)', after.bolts === before.bolts - 1 && after.magic === 3 && after.arrows === before.arrows, { before, after });
+    check('ammo: a sling shot uses one sling bullet', after.bullets === before.bullets - 1, { before, after });
+    check('ammo: both on the change list; arrow recovery untouched', after.ch.some(t => t.startsWith('Crossbow Bolts ')) && after.ch.some(t => t.startsWith('Bullets, Sling ')) && after.fired === 0, after);
+    check('ammo: no page errors', !p.errs.length, p.errs); await p.close2();
   }
   // ── Healing (AppTester-02) ───────────────────────────────────────────────────────────────────────────────
   // AppTester-02: every healing potion size can be drunk, with its own dice

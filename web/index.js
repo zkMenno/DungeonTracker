@@ -757,7 +757,11 @@ function bindListTools(active) {
       <div class="row"><button class="btn danger" data-rmgo>{{home.list.remove2}}</button><button class="btn" data-rmno>{{home.list.keep}}</button></div></div>`;
     box.querySelector('[data-rmno]').onclick = () => { box.hidden = true; };
     box.querySelector('[data-rmgo]').onclick = async () => {
-      try { await pb.collection('characters').delete(b.dataset.rm); msg('{{plain:home.list.isRemovedPasteIts name='+name + '}}'); loadLists(); }
+      // removed: this device's offline copy of it goes too (window.sheetCache, web/sw-register.js), and the home
+      // page's "Continue with …" if it pointed there
+      try { await pb.collection('characters').delete(b.dataset.rm); window.sheetCache.drop(b.dataset.rm);
+        if (lastSheetId() === b.dataset.rm) try { localStorage.removeItem('last-sheet'); } catch (_) {}
+        msg('{{plain:home.list.isRemovedPasteIts name='+name + '}}'); loadLists(); }
       catch (e) { msg('{{plain:home.list.couldnTRemoveIt}}', true); }
     };
   });

@@ -63,6 +63,10 @@
     "thatSALot": "Text: That’s a lot of messages in a short time. Try again in a…",
     "couldnTSendThat": "Text: Couldn’t send that. Try again in a moment.",
     "youReOfflineTry": "Text: You’re offline. Try again when you’re back online.",
+    "cantReach": [
+      "Text: Couldn’t reach Dungeon Tracker. Check your connection…",
+      "When the message can’t get through (weak or no signal) although the device says it is online."
+    ],
     "thankYou": "Heading: Thank you!",
     "yourMessageIsIn": "Text: Your message is in.",
     "ifAReplyHelps": "Text: If a reply helps, you’ll get one by email.",
@@ -90,7 +94,11 @@
     "yourCharacter": "Text: your character",
     "onlyTheOwnerCan": "Text: Only the owner can sync this sheet.",
     "couldnTOpenThe": "Text: Couldn’t open the sheet. Try again",
-    "offlineChangesAreKept": "Text: 📴 Offline: changes are kept on this device and saved…"
+    "offlineChangesAreKept": "Text: 📴 Offline: changes are kept on this device and saved…",
+    "slowShowingSaved": [
+      "Text: 📶 Weak connection: showing the copy saved on this device",
+      "The pill at the top of a sheet when the server took too long to answer and the sheet opened from this device’s copy. It goes once the server answers."
+    ]
   },
   "pages": {
     "_": [

@@ -184,9 +184,10 @@ WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, ' <span class="okmk">$1</span
 const sgn = D.sgn;
 // first element matching a selector
 const $ = s => document.querySelector(s);
-// localStorage as JSON; never throws (private mode, full storage): get returns null, set does nothing
+// localStorage as JSON; never throws (private mode, full storage): get returns null, set returns false when it
+// couldn't save (true when it did), so the tracker can tell a full device (§3 save)
 const ls = {
   get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } },
-  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 };
 
