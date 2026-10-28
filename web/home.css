@@ -106,6 +106,11 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 /* the Dungeon Tracker name keeps its own lettering in every theme (until there's a proper logo) */
 .brand span{white-space:nowrap;font-family:"Alegreya SC",Georgia,"Times New Roman",serif;letter-spacing:normal}
 .btn:hover{border-color:var(--brass)} .btn:active{transform:translateY(1px) scale(.98)}
+/* full-width buttons and rows on the signed-in pages (the ☰ menu's rows, "Use a password instead") press in by 1 px
+   and shade, without the scale: on a wide row a scale moves its far ends several pixels, as it did in the sheet's
+   menus, where it pulled the small buttons inside a row away from the finger. The character rows (.ch) have no
+   press of their own, so their ☆, list, ⋯ and Continue stay put. */
+.btn.wide:active,summary.btn:active,.tmlink:active{transform:translateY(1px);box-shadow:inset 0 0 0 999px rgba(0,0,0,.12)}
 /* keyboard focus: one brass ring on every button, link, card and folding row; pressed: a small press-in on the
    cards and rows you can tap (.btn has its own, above) */
 .btn:focus-visible,a:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible,[tabindex="0"]:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
