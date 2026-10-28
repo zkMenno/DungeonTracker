@@ -27,9 +27,9 @@ step build;  node tools/build.js || exit 1
 
 step lint
 # Each pack is linted as the browser sees it: themes + class modules + pack + engine in one file, so eslint can
-# check names across them.
+# check names across them. dist/engine.js is the engine before minifying (tools/build.js), so the names are readable.
 mkdir -p dist/lint
-for pack in packs/*.js; do n=$(basename "$pack" .js); cat src/themes.js src/classes.js "$pack" dist/web/engine/main.js > "dist/lint/$n.js"; done
+for pack in packs/*.js; do n=$(basename "$pack" .js); cat src/themes.js src/classes.js "$pack" dist/engine.js > "dist/lint/$n.js"; done
 if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web tools src/looks || fail=1
 else echo "(skipped: run npm install once to get eslint)"; fi
 # CSS: one rule per selector, so a component's styles stay in one place (tools/css-check.js)

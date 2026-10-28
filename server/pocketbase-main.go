@@ -8,11 +8,16 @@
 package main
 
 import (
+	"crypto/sha1"
+	"encoding/hex"
+	"io/fs"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
@@ -29,11 +34,40 @@ import (
 // The username part is the same rule as NAME in pb_hooks/ddb_utils.js (and the users.username pattern).
 var sheetPath = regexp.MustCompile(`^/(?:[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]/)?\d{4,12}/?$`)
 
+// ── Long-lived caching for content-hashed files ────────────────────────────────────────────────────────────
+
+// The build (tools/build.js, stamp) gives every script and stylesheet a ?v=<first 10 hex of its sha1> address, so a
+// file at such an address never changes: browsers may keep it a year without asking again ("immutable"), which saves
+// a round trip per file on every page load. The header is only sent when the file on disk really has that hash, so a
+// wrong or old ?v= (a stale page, someone typing one) never gets pinned in a browser for a year. Pages (.html) and
+// untagged files keep the default (the browser asks each time; the service worker has its own copies anyway).
+var taggedV = regexp.MustCompile(`^[0-9a-f]{10}$`)
+
+// contentHashes: public-dir path → content hash, worked out on first request. The public dir is fixed for the life
+// of the process (the image's read-only filesystem); after a rebuild under tools/devserver.sh, restart the server.
+// Only files that exist are remembered, so random addresses can't grow it.
+var contentHashes sync.Map
+
+// contentHash returns the first 10 hex digits of the sha1 of name in fsys ("" when it can't be read).
+func contentHash(fsys fs.FS, name string) string {
+	if h, ok := contentHashes.Load(name); ok {
+		return h.(string)
+	}
+	b, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return ""
+	}
+	sum := sha1.Sum(b)
+	h := hex.EncodeToString(sum[:])[:10]
+	contentHashes.Store(name, h)
+	return h
+}
+
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
-// The catch-all GET route serves the public dir, except that sheet links get sheet.html. It is only added when
-// no hook has claimed "/{path...}" already.
+// The catch-all GET route serves the public dir, except that sheet links get sheet.html, and content-hashed files get
+// a year-long Cache-Control (above). It is only added when no hook has claimed "/{path...}" already.
 func main() {
 	app := pocketbase.NewWithConfig(pocketbase.Config{
 		// The data database's connection pool. PocketBase's default allows 120 open connections, each with its own
@@ -61,6 +95,12 @@ func main() {
 			se.Router.GET("/{path...}", func(e *core.RequestEvent) error {
 				if sheetPath.MatchString(e.Request.URL.Path) {
 					return e.FileFS(public, "sheet.html")
+				}
+				if v := e.Request.URL.Query().Get("v"); taggedV.MatchString(v) {
+					name := strings.TrimPrefix(path.Clean(e.Request.URL.Path), "/")
+					if !strings.HasSuffix(name, ".html") && fs.ValidPath(name) && contentHash(public, name) == v {
+						e.Response.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+					}
 				}
 				return static(e)
 			})

@@ -45,6 +45,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await a.waitForTimeout(300);
   ok('tapping a tracker changes nothing and says why', await a.evaluate(b => JSON.stringify(S) === b && !document.querySelector('#viewnote').hidden, before));
   ok('nothing of it is kept on the viewer\'s device', await a.evaluate(() => !Object.keys(localStorage).some(k => /-play-900000001$/.test(k))));
+  ok('…neither its tracker (view key) nor a copy of the sheet', await a.evaluate(() => !localStorage.getItem(SKEY) && !localStorage.getItem('sheet-cache-' + window.SHEET.character.id)));
   // the owner changes HP: the viewer sees it without reloading
   await h.evaluate(() => { S.hp = 12; save(); }); await h.waitForTimeout(2500);
   ok('owner\'s change shows up live (12)', await a.evaluate(() => S.hp) === 12, await a.evaluate(() => S.hp));

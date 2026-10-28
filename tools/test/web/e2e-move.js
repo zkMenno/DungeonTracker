@@ -5,7 +5,7 @@
 // Run: node tools/test/web/e2e-move.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Also opens the built claude.ai sheets in dist/claude. Uses a fixed account (mover): run it on a fresh database.
-const { chromium } = require('playwright'), path = require('path'), watch = require('./watch'), { fixtureSheet } = require('../lib');
+const { chromium } = require('playwright'), path = require('path'), watch = require('./watch'), { fixtureSheet, offlineExternal } = require('../lib');
 const B = process.argv[2] || 'http://127.0.0.1:8090', DIST = path.join(__dirname, '..', '..', '..', 'dist', 'claude');
 (async () => {
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
@@ -16,7 +16,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', DIST = path.join(__dirname
   const menuBtn = async (p, act) => { await p.evaluate(() => { menuOpen = true; menuView = 'sync'; paintMenu(); }); await p.click('#' + act + 'btn'); await p.waitForSelector('.mbox'); };
 
   // 1. claude.ai sheet (file, no db: tracker and notes on this device)
-  const c = await (await b.newContext({ viewport: { width: 390, height: 900 } })).newPage(); watch(c, errs); c.setDefaultTimeout(15000);
+  const cc = await b.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(cc);   // TEST_OFFLINE_EXTERNAL (lib.js)
+  const c = await cc.newPage(); watch(c, errs); c.setDefaultTimeout(15000);
   await c.goto('file://' + fixtureSheet('sorc-warlock-bard')); await c.waitForSelector('#vitals'); await c.waitForTimeout(800);
   await c.evaluate(() => { S.hp = Math.max(1, S.hp - 4); S.coins.gp += 7; save(); notesStore.add({ text: 'Moved with Kestra: the lighthouse key', kind: 'story', done: false, at: 1700000000000, session: 3 }); });
   await c.waitForTimeout(300);
@@ -26,7 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', DIST = path.join(__dirname
   ok('claude.ai sheet shows a moving code', code.startsWith('SHEETMOVE1 ') && /lighthouse key/.test(code));
   await c.click('.mbtns [data-m="0"]');
   // a code from another character's sheet (Torgan, the trial-brute sheet), to try on the wrong sheet
-  const h = await (await b.newContext()).newPage(); await h.goto('file://' + path.join(DIST, 'trial-brute.html')); await h.waitForSelector('#vitals');
+  const hc = await b.newContext(); await offlineExternal(hc); const h = await hc.newPage(); await h.goto('file://' + path.join(DIST, 'trial-brute.html')); await h.waitForSelector('#vitals');
   const otherCode = await h.evaluate(() => moveCode());
 
   // 2. web app: a new player adds Kestra, then brings the tracker over
