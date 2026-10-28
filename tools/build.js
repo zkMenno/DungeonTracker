@@ -142,7 +142,7 @@ fs.mkdirSync(out+'/web/trial', {recursive:true});
 for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirname,'..','data',t+'.json'), out+'/web/trial/'+t+'.json');
 fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.trySheet')), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'), 'try.html'));
 // The site's footer, shared by the home page and Privacy & terms.
-const SITE_FOOT = '<footer class="foot"><p>{{common.footer.madeBy}} · {{common.footer.kofi}}</p>'
+const SITE_FOOT = '<footer class="foot"><p>{{common.footer.madeBy}} · {{common.footer.support}}</p>'
   + '<p class="small">{{common.footer.fan}}</p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}} <a href="#" data-feedback="bug">{{common.footer.report}}</a> · <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,

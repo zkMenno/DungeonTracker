@@ -190,8 +190,8 @@
     "madeBy": [
       "Footer: made by"
     ],
-    "kofi": [
-      "Footer: Ko-fi link"
+    "support": [
+      "Footer: support link (Buy Me a Coffee)"
     ],
     "fan": [
       "Footer: not affiliated"
@@ -249,6 +249,16 @@
     "feedback": [
       "Feedback window: the beta line",
       "Under the intro line of the feedback window."
+    ]
+  },
+  "support": {
+    "_": [
+      "Support link",
+      "Where the \"Support Dungeon Tracker\" rows in both ☰ menus go."
+    ],
+    "url": [
+      "Support page address",
+      "The full https:// address of the Buy Me a Coffee page."
     ]
   }
 }
