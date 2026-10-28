@@ -58,6 +58,13 @@ input,select{font:inherit;padding:12px 12px;border-radius:10px;border:1px solid 
 footer.foot a{white-space:nowrap}
 /* button rows: the main action always sits on the right, with the way out (Not now, Cancel) to its left */
 .btnrow{justify-content:flex-end}
+/* the coffee card (web/index.js coffeeCard): a soft brass wash so it reads as a note, not a warning; Buy on the right */
+.coffeecard{background:color-mix(in srgb,var(--brass) 8%,var(--surface));border-color:color-mix(in srgb,var(--brass) 45%,var(--line))}
+.coffeecard h2{margin:0 0 8px;font-size:1.25rem} .coffeecard p{margin:0 0 16px;line-height:1.5}
+.coffeecard .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box}
+.coffeecard .btn.quiet{background:transparent;border-color:transparent;color:var(--muted);font-weight:600;margin-right:auto;padding-left:4px}
+.coffeecard .btn.quiet:hover{color:var(--ink);text-decoration:underline} .coffeecard .btn:active{transform:translateY(1px)}
+.coffeecard .coffeethanks{margin:0;font-weight:700}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
 @media (max-width:520px){ .ch{flex-wrap:wrap} .ch .open{flex-basis:100%} }
 .ch .open span{text-wrap:pretty}
@@ -673,16 +680,15 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 @media (prefers-reduced-motion:reduce){ .trycard{transition:none} .trycard:hover{transform:none} }
 
 /* ── Big sentence: the page's promise on its own band (src/landing.html .tagline) ──────────────────────── */
-/* In the display font, centred, as wide as the hero's headline. web/home-anim.js wraps each word in .tw and turns on
-   html.words: the words then start faint (30%) and light up (.on) one by one as they cross a line low on the screen.
-   Without the script, or with reduce motion, the sentence is simply all there. */
-.tagline{margin:16px auto 64px;padding:64px 0;text-align:center;position:relative}
-.tagline::before,.tagline::after,.faq::before{content:"";position:absolute;left:50%;width:min(520px,80%);height:1px;transform:translateX(-50%);
-  background:linear-gradient(90deg,transparent,var(--brass),transparent);opacity:.7}
-.tagline::before{top:0} .tagline::after{bottom:0}
+/* In the display font, centred, as wide as the hero's headline. web/home-anim.js wraps each word in .tw and each letter
+   in .tc and turns on html.typing: letters stay hidden (but keep their place) until typed (.on); a gold cursor blinks
+   after the last typed one (.cur). */
 .tagline-text{font-family:var(--f-display);font-weight:700;font-size:3rem;line-height:1.1;letter-spacing:-.005em;max-width:680px;margin:0 auto;color:var(--ink)}
-.words .tagline-text .tw{opacity:.3;transition:opacity var(--t-move) var(--ease)}
-.words .tagline-text .tw.on{opacity:1}
+.tagline-text .tw{white-space:nowrap}
+.typing .tagline-text .tc{opacity:0} .typing .tagline-text .tc.on{opacity:1}
+.typing .tagline-text .tc.cur{position:relative}
+.typing .tagline-text .tc.cur::after{content:"";position:absolute;left:100%;top:.08em;bottom:.04em;width:.08em;margin-left:.04em;background:var(--brass);animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
 @media (max-width:860px){ .tagline{padding:48px 0;margin-bottom:48px} }
 @media (max-width:520px){ .tagline-text{font-size:2.25rem} }
 

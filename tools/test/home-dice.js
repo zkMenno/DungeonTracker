@@ -307,19 +307,23 @@ withBrowser(async browser => {
       await h.click('.faqlist details:first-child summary'); await h.waitForTimeout(600);
       check('a tap on a question opens its answer', await h.evaluate(() => document.querySelector('.faqlist details').open && document.querySelector('.faqlist details > p').getBoundingClientRect().height > 20));
       await shot(h, 'home-faq-open-390-dark');
-      // the big sentence: split into words, faint below the line, lit once scrolled past it
+      // the big sentence: typed out letter by letter as it scrolls up, with a cursor after the last typed letter
+      const typed = () => h.evaluate(() => { const L = [...document.querySelectorAll('.tagline-text .tc')], h0 = document.querySelector('.tagline-text').offsetHeight;
+        return { n: L.length, on: L.map(c => c.classList.contains('on')), op: L.map(c => +getComputedStyle(c).opacity), cur: L.findIndex(c => c.classList.contains('cur')), h: h0 }; });
       await h.evaluate(() => scrollTo(0, 0)); await h.waitForTimeout(400);
-      const before = await h.evaluate(() => [...document.querySelectorAll('.tagline-text .tw')].map(w => +getComputedStyle(w).opacity));
-      check('the big sentence is split into words that start faint', before.length >= 8 && before.every(o => o < 0.5), before);
-      await h.evaluate(() => { const t = document.querySelector('.tagline-text'); scrollTo(0, t.getBoundingClientRect().top + scrollY - innerHeight * 0.65 + t.offsetHeight * 0.4); });
-      await h.waitForTimeout(1500);
-      const mid = await h.evaluate(() => [...document.querySelectorAll('.tagline-text .tw')].map(w => w.classList.contains('on')));
-      check('…halfway past the line: the first words lit, the last still faint, in reading order', mid[0] && !mid[mid.length - 1] && mid.indexOf(false) > 0 && mid.slice(mid.indexOf(false)).every(x => !x), mid);
+      const t0 = await typed();
+      check('the big sentence is split into letters, none typed yet (hidden, not removed)', t0.n >= 40 && t0.op.every(o => o === 0) && t0.h > 40, { n: t0.n, h: t0.h });
+      await h.evaluate(() => { const t = document.querySelector('.tagline-text'), r = t.getBoundingClientRect(), from = innerHeight * 0.85, to = innerHeight * 0.45;
+        scrollTo(0, scrollY + r.top - (from - ((from - to) + r.height) * 0.5)); });
+      await h.waitForTimeout(500);
+      const t1 = await typed(), k = t1.on.indexOf(false);
+      check('…halfway: the start typed, the rest not, in reading order, the cursor after the last typed letter, same height', k > 5 && k < t1.n - 5
+        && t1.on.slice(k).every(x => !x) && t1.cur === k - 1 && t1.h === t0.h, { typed: k, of: t1.n, cur: t1.cur, h: t1.h });
       await h.screenshot({ path: path.join(OUT, 'home-tagline-half-390-dark.png') });
-      await h.evaluate(() => document.querySelector('.tagline').scrollIntoView({ block: 'start' })); await h.waitForTimeout(1500);
-      const after = await h.evaluate(() => [...document.querySelectorAll('.tagline-text .tw')].map(w => +getComputedStyle(w).opacity));
-      check('…scrolled past: every word lit', after.every(o => o > 0.95), after);
-      check('the sentence reads the same as its text (nothing lost in the split)', await h.evaluate(() => document.querySelector('.tagline-text').textContent.replace(/\s+/g, ' ').trim().split(' ').length === document.querySelectorAll('.tagline-text .tw').length));
+      await h.evaluate(() => document.querySelector('.tagline').scrollIntoView({ block: 'start' })); await h.waitForTimeout(500);
+      const t2 = await typed();
+      check('…scrolled up: all typed, no cursor left', t2.op.every(o => o === 1) && t2.cur === -1, { cur: t2.cur });
+      check('the sentence reads the same as its text (nothing lost in the split)', await h.evaluate(() => [...document.querySelectorAll('.tagline-text .tc')].map(c => c.textContent).join('') === document.querySelector('.tagline-text').textContent.replace(/\s+/g, '')));
       // keyboard: "Skip to content" is the first stop and shows; one main landmark at a time
       // (a fresh load: after a click, Tab would carry on from the clicked question)
       // (back to the top first: a reload can restore the old scroll, leaving the top-of-page link above the screen)
@@ -342,8 +346,8 @@ withBrowser(async browser => {
       && new Set(rm.dice.map(d => d.s)).size === 3 && rm.dice.every(d => d.v >= 1 && d.v <= d.s), rm);
     await shot(m, 'home-dice-card-390-reduced');
     check('reduced motion: no dice waiting in the tray', await m.evaluate(() => document.querySelector('#mat').hidden));
-    check('reduced motion: the big sentence shows in full at once (not split, not faint)', await m.evaluate(() => !document.querySelector('.tagline-text .tw')
-      && +getComputedStyle(document.querySelector('.tagline-text')).opacity === 1 && !document.documentElement.classList.contains('words')));
+    check('reduced motion: the big sentence shows in full at once (not split, not faint)', await m.evaluate(() => !document.querySelector('.tagline-text .tc')
+      && +getComputedStyle(document.querySelector('.tagline-text')).opacity === 1 && !document.documentElement.classList.contains('typing')));
     check('reduced motion: no page errors', !m.errs.length, m.errs); await m.close2();
 
     // ── No WebGL: the card still shows the numbers ───────────────────────────────────────────────────────

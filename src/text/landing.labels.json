@@ -92,6 +92,7 @@
       "Pick your dice",
       "The dice section."
     ],
+    "theme": "Dice set name line: the word before the theme (“… · Theme: Pirate · Gems”)",
     "eyebrow": "Dice: small line above the heading",
     "title": "Dice: heading",
     "textBefore": "Dice: text before the number of sets",
