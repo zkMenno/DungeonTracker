@@ -8,7 +8,7 @@
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
 const VIEW_OK = new Set(['close','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
-  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','jump','jumpto','jumpedit','secmove','wmove',
+  'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','feedback']);
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
@@ -159,6 +159,8 @@ document.addEventListener('click', e => {
     case 'wmove': moveAtk(ds.k, +ds.d); if (jumpEdit) openJump(true); return;
     case 'diceset': return pickDiceSet(ds.k);
     case 'dsprev': return previewDiceSet(ds.k);
+    case 'dsmake': return openDiceMaker();            // ☰ → Dice sets → Make your own (§18b)
+    case 'dsmine': return openDiceMaker(ds.id);       // ✎ on one of this device's own sets
     case 'diceedit': diceEdit = !diceEdit; return paintMenu();
     case 'dsmove': return moveDiceSet(ds.k, +ds.d);
     case 'fav': return toggleFav(ds.k);

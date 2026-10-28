@@ -83,6 +83,77 @@
     "keepThese": "Button: Keep these",
     "savedDice": "Text: Dice: {name}"
   },
+  "maker": {
+    "_": [
+      "Make your own dice",
+      "☰ → Dice sets → Make your own: the window where players make their own dice set, and its row in the list."
+    ],
+    "group": "Heading: the group of a player's own sets in the dice list",
+    "make": "Button: Make your own",
+    "makeSub": "Text: under Make your own",
+    "full": [
+      "Text: under Make your own when there's no room for another",
+      "{n}: how many sets a device can keep"
+    ],
+    "editSet": "Button (for screen readers): ✎ on one of your own sets",
+    "defaultName": "Text: the name a set gets when none is typed",
+    "desc": [
+      "Text: the line under one of your own sets in the list",
+      "{finish}: its finish, {font}: its numbers' style (both from the lists below)"
+    ],
+    "title": "Title: the window, making a new set",
+    "titleEdit": "Title: the window, changing one of your own sets",
+    "close": "Button (for screen readers): ×",
+    "preview": "Text (for screen readers): the turning die",
+    "shapes": "Text (for screen readers): the d4 … d20 buttons under the die",
+    "name": "Label: the name box",
+    "startFrom": "Label: the list of sets to start from",
+    "colours": "Heading: the colours",
+    "light": "Label: the body's light colour",
+    "dark": "Label: the body's dark colour",
+    "ink": "Label: the numbers' colour",
+    "edge": "Label: the edge line tick box",
+    "edgeColour": "Label (for screen readers): the edge line's colour",
+    "finishLabel": "Heading: the finishes",
+    "fontLabel": "Heading: the numbers' styles",
+    "size": "Label: the numbers' size slider",
+    "contrastWhite": "Text: when the numbers' colour is too faint and white is used instead",
+    "contrastDark": "Text: when the numbers' colour is too faint and black is used instead",
+    "savedOnDevice": "Text: where the set is kept",
+    "noStorage": "Text: when the browser blocks saving",
+    "save": "Button: Save and use",
+    "cancel": "Button: Cancel",
+    "delete": "Button: Delete (only when changing a set)",
+    "deleteSure": "Button: Delete after the first press",
+    "deleted": [
+      "Text: the note after deleting a set",
+      "{name}: the set's name"
+    ],
+    "finish": {
+      "_": [
+        "Finishes",
+        "The finishes a set can have."
+      ],
+      "matte": "Text: Matte",
+      "glossy": "Text: Glossy",
+      "metal": "Text: Metal",
+      "pearl": "Text: Pearl",
+      "glass": "Text: Glass",
+      "wood": "Text: Wood",
+      "stone": "Text: Stone"
+    },
+    "font": {
+      "_": [
+        "Number styles",
+        "The fonts the numbers can have."
+      ],
+      "pirate": "Text: Pirate",
+      "carved": "Text: Carved",
+      "clean": "Text: Clean",
+      "mono": "Text: Ledger (a plain, even font)",
+      "royal": "Text: Royal"
+    }
+  },
   "quickRoll": {
     "_": [
       "🎲 Quick roll",
