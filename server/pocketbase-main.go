@@ -10,8 +10,10 @@ package main
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"errors"
 	"io/fs"
 	"log"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -25,6 +27,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/jsvm"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
+	"github.com/pocketbase/pocketbase/tools/router"
 )
 
 // ── Sheet links ────────────────────────────────────────────────────────────────────────────────────────────
@@ -63,11 +66,32 @@ func contentHash(fsys fs.FS, name string) string {
 	return h
 }
 
+// ── Page not found ─────────────────────────────────────────────────────────────────────────────────────────
+
+// An address that is no file in the public dir (and no sheet link, which never gets this far) gets the site's own
+// "page not found" page (404.html, built from src/404.html) with status 404, instead of PocketBase's JSON error.
+// Not under /api/ or /_/: API clients and the dashboard keep PocketBase's own JSON answer (those paths normally have
+// their own routes; this is for the unknown ones that fall through to the catch-all).
+func notFoundPage(urlPath string) bool {
+	return !strings.HasPrefix(urlPath, "/api/") && urlPath != "/api" && !strings.HasPrefix(urlPath, "/_/") && urlPath != "/_"
+}
+
+// serveNotFound answers with 404.html and status 404; without that file (an older build), PocketBase's own 404.
+// Never cached for long: the page is small, and a wrong address may exist after the next deploy.
+func serveNotFound(e *core.RequestEvent, public fs.FS) error {
+	b, err := fs.ReadFile(public, "404.html")
+	if err != nil {
+		return router.ErrFileNotFound
+	}
+	e.Response.Header().Set("Cache-Control", "no-cache")
+	return e.HTML(http.StatusNotFound, string(b))
+}
+
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
-// The catch-all GET route serves the public dir, except that sheet links get sheet.html, and content-hashed files get
-// a year-long Cache-Control (above). It is only added when no hook has claimed "/{path...}" already.
+// The catch-all GET route serves the public dir, except that sheet links get sheet.html, content-hashed files get
+// a year-long Cache-Control, and addresses that aren't there get 404.html with status 404 (all above). It is only added when no hook has claimed "/{path...}" already.
 func main() {
 	app := pocketbase.NewWithConfig(pocketbase.Config{
 		// The data database's connection pool. PocketBase's default allows 120 open connections, each with its own
@@ -102,7 +126,11 @@ func main() {
 						e.Response.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 					}
 				}
-				return static(e)
+				err := static(e)
+				if errors.Is(err, router.ErrFileNotFound) && notFoundPage(e.Request.URL.Path) {
+					return serveNotFound(e, public)
+				}
+				return err
 			})
 		}
 		return se.Next()

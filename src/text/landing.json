@@ -8,13 +8,14 @@
     "perk2": "See which dice to roll at the table, or roll the built-in 3D dice.",
     "perk3": "Find strong combos between your abilities.",
     "perk4": "Track HP, spell slots and class uses as you play.",
+    "proof": "Works with any public D&D Beyond character · 2024 and 2014 rules",
+    "risk": "Free, no password needed. Nothing changes on D&D Beyond.",
     "or": "or",
-    "createAccount": "Create account",
     "tryAsk": "Want to look around first?",
     "tryButton": "🎲 Try a sample character"
   },
   "cta": {
-    "getStarted": "Get started"
+    "button": "Open my character"
   },
   "quick": {
     "label": "Have your character link ready? Paste it here.",
@@ -105,6 +106,31 @@
     "step3b": "What changes in play is listed under <b>Notes</b>, ready to copy back into D&D Beyond",
     "limits": "Levelling up and adding actions or spells happen on D&D Beyond.<br>Then sync your sheet here with one tap.",
     "ctaNote": "From link to sheet in under a minute."
+  },
+  "tagline": {
+    "text": "Every bonus added up. Every rule one tap away. More time for the story."
+  },
+  "faq": {
+    "eyebrow": "Before you roll",
+    "title": "Questions players ask",
+    "freeQ": "Is it free?",
+    "freeA": "Yes. No ads, no tracking and no paid version: Dungeon Tracker is a free, open source hobby project. If you enjoy it, you can <a href=\"https://ko-fi.com/zkmenno\" target=\"_blank\" rel=\"noopener\">support it on Ko-fi</a>.",
+    "ddbQ": "Does it change my D&D Beyond sheet?",
+    "ddbA": "No. Dungeon Tracker only reads your public sheet and can’t change anything on D&D Beyond. Level up or add spells there, then tap <b>☰ → Sync</b> on your sheet to copy the changes over. What changes in play (HP, slots, uses) stays here, and what you may want to copy back is listed under <b>Notes</b>.",
+    "homebrewQ": "Does homebrew work?",
+    "homebrewA": "Mostly. Whatever D&D Beyond shows on your public character comes along: homebrew items, spells, feats and actions appear with the text D&D Beyond gives them, and you roll and track them like any other. The rules explanations and <b>Add item</b> only know the official rules, so add homebrew items on D&D Beyond and sync.",
+    "rulesQ": "2024 or 2014 rules?",
+    "rulesA": "Both. Dungeon Tracker reads which rules each of your classes uses on D&D Beyond, so rests, Rage, Channel Divinity, Ki or Focus Points and the like follow the right ones, even for a multiclass character that mixes the two.",
+    "offlineQ": "Does it work offline?",
+    "offlineA": "Yes, once you’ve opened your sheet on that device while online. What you change offline is kept on the device and saved when you’re back. For a sheet someone shared with you, tap <b>🎭 Play a copy</b> to keep your own private copy on the device.",
+    "partyQ": "Can my party see my sheet?",
+    "partyA": "Only if you want them to. Every character starts as <b>Only me</b>. Pick <b>My party can see</b> to share it with verified players in the same D&D Beyond campaign, or <b>Anyone signed in</b> for everyone with the link. Others can look, but never change anything.",
+    "dataQ": "What happens to my data?",
+    "dataA": "Only what the app needs is stored: your email, a username, your characters, trackers and notes, on a server in Germany. Nothing is sold or shared, and you can download or delete it all yourself. The details are in <a href=\"/legal.html\">Privacy & terms</a>."
+  },
+  "final": {
+    "title": "Bring your character to the table",
+    "text": "One link from D&D Beyond, and your sheet is ready for every session after."
   },
   "trust": {
     "readOnly": "📖 Read-only: never changes your D&D Beyond sheet",

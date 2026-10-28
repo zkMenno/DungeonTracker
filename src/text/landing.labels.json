@@ -12,18 +12,25 @@
     "perk2": "Top: list, second point",
     "perk3": "Top: list, third point",
     "perk4": "Top: list, fourth point",
-    "or": "Top: the word between Create account and the box to paste a link",
-    "createAccount": "Front page, top: the main button (opens sign-up)",
+    "proof": [
+      "Top: the short line above the big gold button",
+      "Keep it true: no numbers or quotes we can’t back up."
+    ],
+    "risk": [
+      "Top: the small line right under the big gold button",
+      "What takes the worry away: free, no password, nothing changes on D&D Beyond."
+    ],
+    "or": "Top: the word between the big gold button and the box to paste a link",
     "tryAsk": "Under the six features, above the dice: the line before the try-out button",
     "tryButton": "Under the six features, above the dice: the try-out button"
   },
   "cta": {
     "_": [
-      "Get started buttons"
+      "Big gold button"
     ],
-    "getStarted": [
-      "Button: Get started",
-      "The big gold buttons (top, “How it works”, and the bar that sticks to the bottom on phones)."
+    "button": [
+      "Button: the big gold button",
+      "One text for every big gold button on the page: the top, “How it works”, the end of the page and the bar that sticks to the bottom on phones. It opens sign-up."
     ]
   },
   "quick": {
@@ -141,6 +148,46 @@
     "step3b": "Step III: second line",
     "limits": "How it works: the note under the steps",
     "ctaNote": "How it works: next to the button"
+  },
+  "tagline": {
+    "_": [
+      "Big sentence",
+      "The one big sentence on its own band, under the try-out button. Its words light up one by one while scrolling."
+    ],
+    "text": [
+      "Big sentence: the text",
+      "At least two lines on a phone. Plain words work best: it is split into words for the scroll effect."
+    ]
+  },
+  "faq": {
+    "_": [
+      "Questions",
+      "The questions and answers near the bottom. Search engines read them too: keep answers true to how the app works."
+    ],
+    "eyebrow": "Questions: small line above the heading",
+    "title": "Questions: heading",
+    "freeQ": "Question 1",
+    "freeA": "Answer 1",
+    "ddbQ": "Question 2",
+    "ddbA": "Answer 2",
+    "homebrewQ": "Question 3",
+    "homebrewA": "Answer 3",
+    "rulesQ": "Question 4",
+    "rulesA": "Answer 4",
+    "offlineQ": "Question 5",
+    "offlineA": "Answer 5",
+    "partyQ": "Question 6",
+    "partyA": "Answer 6",
+    "dataQ": "Question 7",
+    "dataA": "Answer 7"
+  },
+  "final": {
+    "_": [
+      "End of the page",
+      "The last band, with the big gold button again."
+    ],
+    "title": "End of the page: heading",
+    "text": "End of the page: the one line under the heading"
   },
   "trust": {
     "_": [
