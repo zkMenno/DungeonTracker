@@ -2,7 +2,8 @@
 // page, Privacy & terms, and the sheet pages (sheet.html, try.html), where only the background dice apply: the other
 // parts find nothing and skip. Nothing here is needed to sign up: Get started works before this file loads, and with
 // "reduce motion" on the page stays still (rolls just show the number).
-//   reveal:  cards and steps fade up as they scroll into view (html.anim turns it on)
+//   reveal:  cards and steps fade up as they scroll into view, once (html.anim turns it on)
+//   words:   the big sentence (.tagline-text) lights up word by word while scrolling (html.words)
 //   bgdice:  pick up a background die and throw it; it bounces off the edges and knocks the others
 //   tray:    eight dice sets, one of every colour, as pictures of each set's 3D d20; tap one and three random dice of
 //            it appear resting on screen for the visitor to throw, as in the app ("Throw it yourself", with "Roll for
@@ -30,6 +31,41 @@
       document.querySelectorAll('.reveal:not(.in)').forEach(el => { const r = el.getBoundingClientRect(); if (r.height && r.bottom < 0) show(el); }); }); }, { passive: true });
   }
 
+  // ── The big sentence: its words light up one by one ──────────────────────────────────────────────────────
+  // .tagline-text (src/landing.html, one text: landing.tagline.text) is split into words (.tw) here, so the text
+  // editor keeps one sentence. html.words makes them faint (web/home.css); each word lights up (.on) once it has
+  // crossed a line 35% above the bottom of the screen, and dims again when scrolled back below it. Words that cross
+  // in the same moment (one line of text) follow each other 70 ms apart, in reading order. One IntersectionObserver
+  // for all the words, no scroll handler. With reduce motion (or no IntersectionObserver) nothing is split: the
+  // sentence just shows in full.
+  {
+    const line = document.querySelector('.tagline-text');
+    if (line && !still && 'IntersectionObserver' in window) {
+      // wrap every word of every text node (a <b> or <i> in the text stays as it is around its words)
+      const tw = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), nodes = [];
+      while (tw.nextNode()) nodes.push(tw.currentNode);
+      nodes.forEach(n => {
+        const f = document.createDocumentFragment();
+        n.textContent.split(/(\s+)/).forEach(part => {
+          if (!part) return;
+          if (/^\s+$/.test(part)) { f.appendChild(document.createTextNode(part)); return; }
+          const s = document.createElement('span'); s.className = 'tw'; s.textContent = part; f.appendChild(s);
+        });
+        n.replaceWith(f);
+      });
+      const words = [...line.querySelectorAll('.tw')];
+      document.documentElement.classList.add('words');
+      // past the line: inside the observed area, or already above it (scrolled up out of view)
+      const past = e => e.isIntersecting || e.boundingClientRect.bottom <= (e.rootBounds ? e.rootBounds.top : 0);
+      const io = new IntersectionObserver(es => {
+        const on = es.filter(past).map(e => e.target).sort((a, b) => words.indexOf(a) - words.indexOf(b));
+        on.forEach((w, i) => { w.style.transitionDelay = (i * 70) + 'ms'; w.classList.add('on'); });
+        es.filter(e => !past(e)).forEach(e => { e.target.style.transitionDelay = '0ms'; e.target.classList.remove('on'); });
+      }, { rootMargin: '0px 0px -35% 0px' });
+      words.forEach(w => io.observe(w));
+    }
+  }
+
   // ── Background dice: pick one up, throw it, knock others ─────────────────────────────────────────────────
   // The dice sit behind the page (.bgdice, no pointer events), so a press is matched to a die by position, and only
   // when it doesn't land on something you can use (link, button, video, dice tray). Mouse: hovering one lights it up,
@@ -40,7 +76,7 @@
   {
     const layer = document.querySelector('.bgdice'), dice = layer ? [...layer.querySelectorAll('.bd')] : [];
     // presses on these never pick up a die (things you can use or read)
-    const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg';
+    const busy = 'a,button,input,textarea,select,label,summary,video,.sw,#tray,.phone,.clip,.card,.features li,.steps > li,.dicebox,.quicklink,.pc,.msg,.faqlist details,.finalcta,.lostcard';
     // The die under point (x, y), topmost first, with at least a 44 px target; null if the press target t is busy.
     const hit = (x, y, t) => { if (!t || (t.closest && t.closest(busy))) return null;
       for (let i = dice.length - 1; i >= 0; i--) { const r = dice[i].getBoundingClientRect(), pad = Math.max(0, 22 - r.width / 2); if (!r.width) continue;   // another theme's symbol (hidden)
@@ -148,8 +184,8 @@
     }
   }
 
-  // ── Phones: the sticky Get started bar ───────────────────────────────────────────────────────────────────
-  // It shows while no other Get started button (hero, How it works) is on screen, once the page is scrolled a bit.
+  // ── Phones: the sticky gold button bar ───────────────────────────────────────────────────────────────────
+  // It shows while no other gold button (hero, How it works, the final call) is on screen, once the page is scrolled a bit.
   {
     const bar = $('.stickycta'), own = [...document.querySelectorAll('#landing .btn.cta')].filter(b => !bar || !bar.contains(b)), seen = new Set();
     if (bar && 'IntersectionObserver' in window) {

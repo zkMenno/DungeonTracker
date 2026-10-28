@@ -160,6 +160,26 @@
     ],
     "back": [
       "Privacy & terms: the back button at the top"
+    ],
+    "shareTitle": [
+      "Link previews: the title",
+      "What a shared link to the front page shows as its title (chat apps, social media). Not shown on the page itself."
+    ],
+    "shareImageAlt": [
+      "Link previews: the picture, for screen readers",
+      "Describes the preview picture (the party under the headline)."
+    ],
+    "skip": [
+      "Keyboard: the “skip to content” link",
+      "Only shows when someone moves through the page with the Tab key."
+    ],
+    "navLabel": [
+      "Top bar, for screen readers",
+      "The name screen readers give the top bar with the logo and Log in."
+    ],
+    "notFound": [
+      "Browser tab title of the “page not found” page",
+      "Followed by the page title pattern above."
     ]
   },
   "footer": {
@@ -201,5 +221,16 @@
     "description": [
       "App description"
     ]
+  },
+  "notFound": {
+    "_": [
+      "Page not found",
+      "The page for an address that doesn’t exist (a mistyped or old link)."
+    ],
+    "eyebrow": "Page not found: small line above the heading",
+    "title": "Page not found: heading",
+    "text": "Page not found: the text",
+    "home": "Page not found: the button home",
+    "try": "Page not found: the try-out link"
   }
 }

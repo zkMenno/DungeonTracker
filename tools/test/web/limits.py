@@ -36,6 +36,22 @@ check('a content-hashed file is cached for a year (immutable)', s == 200 and (h.
 s,h = get('/sw-register.js?v=0000000000'); check('…but not at a wrong hash', s == 200 and 'immutable' not in (h.get('Cache-Control') or ''))
 s,h = get('/sw-register.js'); check('…nor untagged', 'immutable' not in (h.get('Cache-Control') or ''))
 s,h = get('/'); check('…nor a page', 'immutable' not in (h.get('Cache-Control') or ''))
+# Page not found (server/pocketbase-main.go): an address that isn't there gets the site's own page with status 404
+# (and the same strict CSP); the API and the dashboard keep PocketBase's JSON answer; sheet links and the service
+# worker still work.
+# GET a path: (status, content type, body text), errors included.
+def page_of(path):
+    try:
+        with urllib.request.urlopen(B+path) as f: return f.status, f.headers.get('Content-Type') or '', f.read().decode()
+    except urllib.error.HTTPError as e: return e.code, e.headers.get('Content-Type') or '', e.read().decode()
+s,t,body = page_of('/nope')
+check('an unknown address gets the 404 page with status 404', s == 404 and t.startswith('text/html') and 'class="lost"' in body and 'href="/"' in body)
+s,h = get('/nope'); check('…with the strict CSP', "script-src 'self'" in (h.get('Content-Security-Policy') or ''))
+s,t,body = page_of('/media/nope.webp'); check('…also for a missing file', s == 404 and 'class="lost"' in body)
+s,t,body = page_of('/api/nope'); check('an unknown API address keeps the JSON 404', s == 404 and t.startswith('application/json'))
+s,t,body = page_of('/someone-else/12345678'); check('a sheet link still opens the sheet page', s == 200 and 'sheet-boot.js' in body)
+s,t,body = page_of('/sw.js'); check('the service worker is still served', s == 200 and 'javascript' in t)
+s,t,body = page_of('/404.html'); check('/404.html itself is a plain page (200)', s == 200 and 'class="lost"' in body)
 # ── Rate limits ─────────────────────────────────────────────────────────────────────────────────────────────
 # Over the limit, the server answers 429: 30 wrong passwords in a row, then 26 code requests.
 codes = [post('/api/collections/users/auth-with-password', {'identity':'nobody@example.test','password':'wrong-%d' % i}) for i in range(30)]

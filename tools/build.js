@@ -2,7 +2,8 @@
 // the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, home-dice.js, sw.js and cms-config.yml (the rest is copied from web/)
+//                 sheet.html, try.html, legal.html, 404.html, home-dice.js, sw.js and cms-config.yml (the rest is copied
+//                 from web/)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in)
 //   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
 //   dist/engine.js       the web engine before minifying, for the lint step of tools/test.sh (not served)
@@ -103,7 +104,24 @@ fs.writeFileSync(out+'/web/sw-register.js', inject(RJ('web/sw-register.js'), 'LO
 // common.titles.page, filled with what (HTML).
 const TX = (key, vars) => textErr(() => TEXT.fillOne(TEXTS, key, 'attr', vars || {}, USED));
 const TITLE = what => TX('common.titles.page', { what });
-const head = title => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
+// Link previews (chat apps, social media): share(opts) is the Open Graph + Twitter card tags every page gets, put inside
+// the real <head> (src/head.html opens <body> before its <title>, and some preview fetchers only read <head>). The
+// picture is web/media/share.png (1200 × 630, made by tools/share-image.js); previews need absolute addresses, so
+// they point at the live site (SITE) even on staging. opts.title: the preview title (default: the page's own
+// title); opts.url: the page's address on the site, for og:url and the search engines' description (only the public
+// pages with one fixed address have it).
+const SITE = 'https://dungeontracker.com';
+const share = (title, opts) => [
+  opts.url ? '<meta name="description" content="' + TX('common.pages.description') + '">' : '',
+  '<meta property="og:type" content="website">', '<meta property="og:site_name" content="' + TX('common.pages.brand') + '">',
+  '<meta property="og:title" content="' + (opts.title || title) + '">', '<meta property="og:description" content="' + TX('common.pages.description') + '">',
+  opts.url ? '<meta property="og:url" content="' + SITE + opts.url + '">' : '',
+  '<meta property="og:image" content="' + SITE + '/media/share.png">', '<meta property="og:image:width" content="1200">', '<meta property="og:image:height" content="630">',
+  '<meta property="og:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
+  '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
+].filter(Boolean).join('');
+const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
+    .replace('</head>', share(title, opts) + '</head>')
     .replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
   + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=4" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=4" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">'
   + '<meta name="theme-color" content="#0f1720"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'
@@ -127,13 +145,33 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 const SITE_FOOT = '<footer class="foot"><p>{{common.footer.madeBy}} · {{common.footer.kofi}}</p>'
   + '<p class="small">{{common.footer.fan}}</p>'
   + '<p class="small"><a href="#" data-feedback="bug">{{common.footer.report}}</a> · <a href="/legal.html">{{common.footer.legal}}</a> · {{common.footer.hosted}}</p></footer>\n';
-// Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js).
-fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'))
-  + '<meta name="description" content="{{attr:common.pages.description}}">\n'
+// The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
+// shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
+// link's target, right before the page's content. On the home page #content sits before both the front page and the
+// signed-in #main, so it works whichever of the two is showing.
+const TOPBAR = who => '<a class="skip" href="#content">{{common.pages.skip}}</a>\n' + R('src/bgdice.html')
+  + '<header class="top"><nav class="topnav" aria-label="{{attr:common.pages.navLabel}}"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span></a>'
+  + '<span id="who">' + who + '</span></nav></header>\n<span id="content" tabindex="-1"></span>\n';
+// The front page's questions and answers (landing.faq.*Q / *A, shown in src/landing.html) as schema.org FAQPage
+// JSON-LD for search engines. A data block, not a script: browsers never run it, so the CSP (scripts from this server
+// only) doesn't apply to it. The answers lose their tags (<b>, links) and entities; "<" is written as < so no
+// text can close the block.
+function faqData() {
+  const plain = k => textErr(() => TEXT.fillOne(TEXTS, k, 'html', {}, USED)).replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const qs = Object.keys(TEXTS.landing.data.faq).filter(k => /Q$/.test(k)).map(k => k.slice(0, -1));
+  if (!qs.length || qs.some(q => !R('src/landing.html').includes('{{landing.faq.' + q + 'Q}}')))
+    throw new Error('faqData: every question in src/text/landing.json (faq.*Q) must be on the front page (src/landing.html)');
+  const data = { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: qs.map(q => ({ '@type': 'Question', name: plain('landing.faq.' + q + 'Q'),
+    acceptedAnswer: { '@type': 'Answer', text: plain('landing.faq.' + q + 'A') } })) };
+  return '<script type="application/ld+json">' + JSON.stringify(data).replace(/</g, '\\u003c') + '</script>\n';
+}
+// Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js),
+// with the questions as structured data (faqData).
+fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/' })
   + '<link rel="stylesheet" href="/home.css">\n'
-  + R('src/bgdice.html') + '<header class="top"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span></a><span id="who"></span></header>\n'
+  + TOPBAR('')
   + R('src/landing.html') + '\n<p id="msg" class="msg"></p><main id="main"></main>\n'
-  + SITE_FOOT
+  + SITE_FOOT + faqData()
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-dice.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
 // Front page dice (web/home-anim.js): the sheet's own 3D dice (src/engine/06-3d-dice.js) with the theme's dice sets,
@@ -153,11 +191,17 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'))
 // ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
 { const site = JSON.parse(R('src/site.json'));
   for (const [k, v] of Object.entries(site)) if (/^\[.*\]$/.test(String(v))) console.warn('⚠️  src/site.json: "' + k + '" is still a placeholder (' + v + '): fill it in before inviting players');
-  fs.writeFileSync(out+'/web/legal.html', H(head(TITLE(TX('common.pages.legal'))) + '<link rel="stylesheet" href="/home.css">\n'
-    + R('src/bgdice.html') + '<header class="top"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span></a><span id="who"><a class="btn login toplogin" href="/">{{common.pages.back}}</a></span></header>\n'
+  fs.writeFileSync(out+'/web/legal.html', H(head(TITLE(TX('common.pages.legal')), { url: '/legal.html' }) + '<link rel="stylesheet" href="/home.css">\n'
+    + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
     + R('src/legal.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
     + DICE_DEFS   // the dice shapes (<symbol>s)
     + '<script src="/home-anim.js" defer></script>\n</body></html>', 'legal.html (src/legal.html, tools/build.js)')); }
+// ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
+// 404.html (src/404.html): what server/pocketbase-main.go answers, with status 404, for an address that doesn't exist.
+// The same frame as Privacy & terms (top bar, dice behind, footer); not indexed.
+fs.writeFileSync(out+'/web/404.html', H(head(TITLE(TX('common.pages.notFound'))) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
+  + TOPBAR('') + R('src/404.html').replace(/<!--[\s\S]*?-->\n?/, '') + SITE_FOOT + DICE_DEFS
+  + '<script src="/home-anim.js" defer></script>\n</body></html>', '404.html (src/404.html, tools/build.js)'));
 // ── Server hooks ───────────────────────────────────────────────────────────────────────────────────────────
 // server/pb_hooks with their texts (emails, messages players see) filled in → dist/pb_hooks, which the Dockerfile and
 // tools/devserver.sh give PocketBase. Only .js files have markers; anything else is copied as it is.
@@ -246,7 +290,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'try.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'try.html', '404.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];

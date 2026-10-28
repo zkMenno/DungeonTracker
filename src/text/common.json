@@ -79,7 +79,12 @@
     "trySheet": "Try a Character Sheet",
     "legal": "Privacy & Terms",
     "opening": "Opening your sheet…",
-    "back": "‹ Back"
+    "back": "‹ Back",
+    "shareTitle": "Dungeon Tracker: your D&D Beyond character, ready at the table",
+    "shareImageAlt": "Dungeon Tracker: five fantasy adventurers under the words “Your character, ready at the table.”",
+    "skip": "Skip to content",
+    "navLabel": "Site",
+    "notFound": "Page not found"
   },
   "footer": {
     "madeBy": "Made with 🎲 by <a href=\"https://github.com/zkMenno\" target=\"_blank\" rel=\"noopener\">Menno</a>",
@@ -93,5 +98,12 @@
     "name": "Dungeon Tracker",
     "shortName": "Dungeon Tracker",
     "description": "Your D&D Beyond character at the table"
+  },
+  "notFound": {
+    "eyebrow": "Natural 1",
+    "title": "This path leads nowhere, adventurer.",
+    "text": "There’s no page at this address. Maybe the map was wrong, or a mimic ate it.",
+    "home": "Back to the front page",
+    "try": "🎲 Try a sample character"
   }
 }

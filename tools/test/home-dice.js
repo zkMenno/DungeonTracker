@@ -288,6 +288,48 @@ withBrowser(async browser => {
       check(scheme + ': front page, no page errors', !h.errs.length, h.errs); await h.close2();
     }
 
+    // ── The front page's sections: gold buttons, questions, the big sentence, skip link, landmarks ──────────
+    {
+      const h = await openHome(browser, base, 390, 'dark', { stay: true });
+      const ctas = await h.evaluate(() => [...document.querySelectorAll('#landing .btn.cta')].map(b => b.textContent.trim()));
+      check('every big gold button says the same (hero, How it works, the end, the phone bar)', ctas.length === 4 && new Set(ctas).size === 1 && ctas[0].length > 0, ctas);
+      check('the promise line sits right under the hero button, the proof line above it', await h.evaluate(() => {
+        const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.previousElementSibling;
+        return !!r && r.classList.contains('risk') && r.textContent.trim().length > 0 && !!p && p.classList.contains('proof'); }));
+      // questions: seven closed rows that open on a tap; the same seven in the FAQPage data (no CSP: it's not run)
+      const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.trim(), open: d.open })),
+        data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
+      check('seven questions, all closed at first', faq.rows.length === 7 && faq.rows.every(r => !r.open), faq.rows);
+      check('the FAQPage data has the same seven questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 7
+        && faq.data.mainEntity.every((e, i) => e.name === faq.rows[i].q && e.acceptedAnswer.text.length > 20 && !/[<>]/.test(e.acceptedAnswer.text)), faq.data && faq.data.mainEntity[0]);
+      await h.evaluate(() => document.querySelector('.faq').scrollIntoView({ block: 'center' })); await h.waitForTimeout(800);
+      await h.click('.faqlist details:first-child summary'); await h.waitForTimeout(600);
+      check('a tap on a question opens its answer', await h.evaluate(() => document.querySelector('.faqlist details').open && document.querySelector('.faqlist details > p').getBoundingClientRect().height > 20));
+      await shot(h, 'home-faq-open-390-dark');
+      // the big sentence: split into words, faint below the line, lit once scrolled past it
+      await h.evaluate(() => scrollTo(0, 0)); await h.waitForTimeout(400);
+      const before = await h.evaluate(() => [...document.querySelectorAll('.tagline-text .tw')].map(w => +getComputedStyle(w).opacity));
+      check('the big sentence is split into words that start faint', before.length >= 8 && before.every(o => o < 0.5), before);
+      await h.evaluate(() => { const t = document.querySelector('.tagline-text'); scrollTo(0, t.getBoundingClientRect().top + scrollY - innerHeight * 0.65 + t.offsetHeight * 0.4); });
+      await h.waitForTimeout(1500);
+      const mid = await h.evaluate(() => [...document.querySelectorAll('.tagline-text .tw')].map(w => w.classList.contains('on')));
+      check('…halfway past the line: the first words lit, the last still faint, in reading order', mid[0] && !mid[mid.length - 1] && mid.indexOf(false) > 0 && mid.slice(mid.indexOf(false)).every(x => !x), mid);
+      await h.screenshot({ path: path.join(OUT, 'home-tagline-half-390-dark.png') });
+      await h.evaluate(() => document.querySelector('.tagline').scrollIntoView({ block: 'start' })); await h.waitForTimeout(1500);
+      const after = await h.evaluate(() => [...document.querySelectorAll('.tagline-text .tw')].map(w => +getComputedStyle(w).opacity));
+      check('…scrolled past: every word lit', after.every(o => o > 0.95), after);
+      check('the sentence reads the same as its text (nothing lost in the split)', await h.evaluate(() => document.querySelector('.tagline-text').textContent.replace(/\s+/g, ' ').trim().split(' ').length === document.querySelectorAll('.tagline-text .tw').length));
+      // keyboard: "Skip to content" is the first stop and shows; one main landmark at a time
+      // (a fresh load: after a click, Tab would carry on from the clicked question)
+      await h.reload(); await h.waitForSelector('#landing:not([hidden])'); await h.keyboard.press('Tab'); await h.waitForTimeout(700);
+      check('Tab first reaches "Skip to content", which then shows', await h.evaluate(() => { const a = document.activeElement; return a && a.classList.contains('skip') && +getComputedStyle(a).opacity > 0.95 && a.getBoundingClientRect().top >= 0; }));
+      await h.keyboard.press('Enter'); await h.waitForTimeout(200);
+      check('…and Enter on it moves past the top bar', await h.evaluate(() => document.activeElement && document.activeElement.id === 'content'));
+      check('one main landmark on show (the front page), the top bar is a nav', await h.evaluate(() => [...document.querySelectorAll('main,[role=main]')].filter(m => m.offsetParent || m.getClientRects().length).length === 1
+        && !!document.querySelector('header.top nav .brand')));
+      check('front page sections: no page errors', !h.errs.length, h.errs); await h.close2();
+    }
+
     // ── Reduced motion: no waiting, the card at once ─────────────────────────────────────────────────────
     const m = await openHome(browser, base, 390, 'light', { reducedMotion: 'reduce' });
     await m.click('.sw[aria-checked="true"]'); await m.waitForTimeout(300);
@@ -297,6 +339,8 @@ withBrowser(async browser => {
       && new Set(rm.dice.map(d => d.s)).size === 3 && rm.dice.every(d => d.v >= 1 && d.v <= d.s), rm);
     await shot(m, 'home-dice-card-390-reduced');
     check('reduced motion: no dice waiting in the tray', await m.evaluate(() => document.querySelector('#mat').hidden));
+    check('reduced motion: the big sentence shows in full at once (not split, not faint)', await m.evaluate(() => !document.querySelector('.tagline-text .tw')
+      && +getComputedStyle(document.querySelector('.tagline-text')).opacity === 1 && !document.documentElement.classList.contains('words')));
     check('reduced motion: no page errors', !m.errs.length, m.errs); await m.close2();
 
     // ── No WebGL: the card still shows the numbers ───────────────────────────────────────────────────────
