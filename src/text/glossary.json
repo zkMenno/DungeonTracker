@@ -164,6 +164,26 @@
       "label": "Fighter",
       "text": "**Failed an ability check? Spend a Second Wind use to add a d10.**\n• If you still fail, the use isn’t spent"
     },
+    "magicalCunning": {
+      "label": "Warlock",
+      "text": "**A 1-minute rite: half your Pact Magic slots back** (rounded up).\n• Once per long rest"
+    },
+    "arcaneRecovery": {
+      "label": "Wizard",
+      "text": "**Once a day, after a short rest, get spent spell slots back.**\n• Their levels add up to at most half your Wizard level (rounded up)\n• None of 6th level or higher"
+    },
+    "flexibleCasting": {
+      "label": "Sorcerer",
+      "text": "**Turn Sorcery Points into spell slots, or slots into points.**\n• A slot costs 2 / 3 / 5 / 6 / 7 points for levels 1–5 (bonus action); it vanishes on a long rest\n• A slot gives as many points as its level"
+    },
+    "wildShape": {
+      "label": "Druid",
+      "text": "**Become a beast you know for hours at a time.** You can’t cast spells while in beast form.\n• 2024 rules: a bonus action; you keep your Hit Points and gain Temporary HP; one use back on a short rest\n• 2014 rules: an action; you take the beast’s Hit Points; all uses back on a short rest"
+    },
+    "channelDivinity": {
+      "label": "Cleric · Paladin",
+      "text": "**Divine power for your class’s Channel Divinity options** (Turn Undead, Divine Spark, Sacred Weapon…).\n• 2024 rules: one use back on a short rest, all on a long rest\n• 2014 rules: all back on a short or long rest"
+    },
     "halflingLuck": {
       "label": "Species",
       "text": "**Roll a natural 1 on a d20 test → reroll it.** You must use the new roll."

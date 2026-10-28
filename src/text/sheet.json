@@ -3,6 +3,7 @@
   "trackers": {
     "backShortRest": "Back on a short rest.",
     "backLongRest": "Back on a long rest.",
+    "backSomeShortRest": "{n} back on a short rest, all on a long rest.",
     "usesUnit": "{name} uses",
     "ddbActions": "Actions → {name}",
     "ddbSlots": "Spells → {level} level slots",
@@ -163,6 +164,18 @@
     "give1PointBack": "Give 1 point back",
     "ofPointsLeft": "{left} of {max} points left",
     "poolEmpty": "pool empty"
+  },
+  "effects": {
+    "back": "{n} {what} back.",
+    "made": "Spent {cost} {from}: {n} {what} back.",
+    "budget": "Slot levels",
+    "budgetUsed": "{used} of {total}",
+    "usedNow": "{n} used",
+    "oneFewer": "One fewer",
+    "oneMore": "One more",
+    "cancel": "Cancel",
+    "recover": "✨ Recover",
+    "recovered": "Back: {list}."
   },
   "header": {
     "down": "Down",

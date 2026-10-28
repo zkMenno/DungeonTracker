@@ -11,7 +11,12 @@ fs.mkdirSync(OUT, { recursive: true });
 // has (rogue-fighter: a halfling Rogue 3 / Fighter 3 Battle Master, for Sneak Attack, Steady Aim, superiority dice
 // and Halfling Luck; sorc-warlock-bard: Kestra Galeborn, a dragonborn Sorcerer 8 / Warlock 6 / Bard 6, the same
 // character as the web tests' D&D Beyond fixture 900000003, made from it by the engine: a spellcaster with three
-// casting classes, pact slots and sorcery points). Each is written to $OUT/fixture-<name>.html: a copy of the built trial-brute.html with that
+// casting classes, pact slots and sorcery points; and four for the class modules of 28 Oct, all invented, in D&D
+// Beyond's compact format with names guessed from its style: cleric-wizard, Odila Brannock, a 2024 Life Cleric 6 /
+// Evoker 5 (Channel Divinity, Arcane Recovery); druid-sorc, Tamsin Reedwater, a 2024 Land Druid 6 / Sorcerer 6 (Wild
+// Shape, Natural Recovery, Flexible Casting); warlock-high, Corvin Ashgrave, a 2024 Warlock 13 (Magical Cunning,
+// Mystic Arcanum); legacy-2014, Brakka Stonejaw, a 2014 Barbarian 5 / Paladin 3 / Monk 4 (2014 rest rules, Ki Points,
+// half the hit dice back on a long rest)). Each is written to $OUT/fixture-<name>.html: a copy of the built trial-brute.html with that
 // data in its #trial-brute-data script and the character's name as the title (same pack, so same storage prefix).
 const FIXTURES = path.join(__dirname, 'fixtures', 'sheets');
 // edit(data), optional: changes the character first (a test's own variant: then pass as: a name for the file).
@@ -27,7 +32,8 @@ function fixtureSheet(name, edit, as) {
 }
 // The test names for the sheets: built ones (the output names in tools/build.js) and fixture sheets (absolute paths).
 const SHEETS = { tester2: 'apptester2.html', 'trial-brute': 'trial-brute.html', 'trial-mage': 'trial-mage.html',
-  'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard') };
+  'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard'),
+  'cleric-wizard': fixtureSheet('cleric-wizard'), 'druid-sorc': fixtureSheet('druid-sorc'), 'warlock-high': fixtureSheet('warlock-high'), 'legacy-2014': fixtureSheet('legacy-2014') };
 const ROLL_MS = 4500;   // a roll's burst + 3D dice before the numbers are written in
 
 let failed = 0;

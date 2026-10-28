@@ -2,7 +2,9 @@
 // spell tag icons explain themselves (tap on phones, hover on desktop), only useful spell filters, combo favourites.
 // Run: node tools/test/spells.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
-// All on AppTester-02, at phone and desktop width.
+// All on AppTester-02, at phone and desktop width. Then the tracker buttons that move uses between trackers on the
+// class fixtures: Flexible Casting both ways, Sorcerous Restoration, Arcane Recovery's slot picker and budget,
+// Magical Cunning, Mystic Arcanum, and the 2014 Ki Points / Divine Sense / half hit dice.
 const { check, withBrowser, openSheet, shot } = require('./lib');
 withBrowser(async browser => {
   for (const width of [390, 1400]) {
@@ -45,5 +47,76 @@ withBrowser(async browser => {
     await p.click('.cbfavlist [data-act="cbfav"][data-k="auto-rage"]'); await p.waitForTimeout(300);
     check(at+'combos: no headings with no favourites', await p.evaluate(() => !document.querySelector('[data-panel="combos"] .sechead')));
     check(at+'no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+  // ── Tracker buttons that move uses (src/classes.js: gain, make, choices, recover), on the class fixtures ──────
+  // Each at phone and desktop width. The buttons are found by their label, the way a player sees them.
+  for (const width of [390, 1400]) {
+    const at = '@'+width+' ';
+    // the index of a resource's button whose label matches re, then a click on it
+    const press = (p, key, re) => p.evaluate(([k, src]) => { const r = resBy(k), i = r.buttons.findIndex(b => new RegExp(src).test(b.label));
+      const b = document.querySelector('#res [data-act="resbtn"][data-k="'+k+'"][data-i="'+i+'"]'); if (!b || b.disabled) return false; b.click(); return true; }, [key, re]);
+    const sheetBtn = (p, re) => p.evaluate(src => { const b = [...document.querySelectorAll('#dock button')].find(x => new RegExp(src).test(x.textContent)); if (!b || b.disabled) return false; b.click(); return true; }, re);
+    const sheetBtnOff = (p, re) => p.evaluate(src => { const b = [...document.querySelectorAll('#dock button')].find(x => new RegExp(src).test(x.textContent)); return !!b && b.disabled; }, re);
+    const closeSheet = async p => { await p.evaluate(() => closeRoll()); await p.waitForTimeout(400); };
+
+    // Druid / Sorcerer: Flexible Casting both ways, Sorcerous Restoration, Wild Shape with Wild Companion
+    let p = await openSheet(browser, 'druid-sorc', width);
+    const sp = 'x_font-of-magic-sorcery-points';
+    check(at+'Druid/Sorc: Sorcery Points are a pool', await p.evaluate(k => !!document.querySelector('#res [data-pool="'+k+'"]'), sp));
+    check(at+'Druid/Sorc: Wild Shape has its beast-form switch and Wild Companion', await p.evaluate(() => !!document.querySelector('#res [data-act="reson"][data-k="wild"]') && !!document.querySelector('#res [data-act="resbtn"][data-k="wild"]')));
+    const s0 = await p.evaluate(k => ({ sp: S[k], sl1: S.sl1, sl2: S.sl2 }), sp);
+    check(at+'Create slot opens its choices', await press(p, sp, 'Create slot')); await p.waitForTimeout(400);
+    check(at+'…a 4th-level slot (6 points) is greyed out with 4 points left', await sheetBtnOff(p, '^4th-level slot'));
+    check(at+'…the 2nd-level slot (3 points)', await sheetBtn(p, '^2nd-level slot')); await p.waitForTimeout(300);
+    let s1 = await p.evaluate(k => ({ sp: S[k], sl2: S.sl2 }), sp);
+    check(at+'…spends 3 points and refills one 2nd-level slot', s1.sp === s0.sp + 3 && s1.sl2 === s0.sl2 - 1, { s0, s1 });
+    await shot(p, 'flexible-casting-'+width); await closeSheet(p);
+    check(at+'Slot → points opens its choices', await press(p, sp, 'Slot → points')); await p.waitForTimeout(400);
+    check(at+'…a 1st-level slot', await sheetBtn(p, '^1st-level slot')); await p.waitForTimeout(300);
+    const s2 = await p.evaluate(k => ({ sp: S[k], sl1: S.sl1 }), sp);
+    check(at+'…spends the slot for 1 point back (round trip)', s2.sl1 === s0.sl1 + 1 && s2.sp === s1.sp - 1, { s0, s1, s2 });
+    await closeSheet(p);
+    await p.evaluate(k => { S[k] = 6; save(); paintRes(); }, sp);
+    check(at+'Sorcerous Restoration', await press(p, 'x_sorcerous-restoration', 'Regain points')); await p.waitForTimeout(300);
+    check(at+'…half the Sorcerer level (3) back, one use spent', await p.evaluate(k => S[k] === 3 && S['x_sorcerous-restoration'] === 1, sp));
+    check(at+'…and then it is greyed out', await p.evaluate(() => document.querySelector('#res [data-act="resbtn"][data-k="x_sorcerous-restoration"]').disabled));
+    await closeSheet(p);
+    check(at+'Druid/Sorc: no page errors', !p.errs.length, p.errs); await p.close2();
+
+    // Cleric / Wizard: Arcane Recovery's budget (Wizard 5: 3 slot levels, nothing above 5th), Channel Divinity buttons
+    p = await openSheet(browser, 'cleric-wizard', width);
+    check(at+'Cleric/Wizard: Turn Undead, Divine Spark and the domain’s Preserve Life', await p.evaluate(() => resBy('ccd').buttons.map(b => b.title).join() === 'Turn Undead,Divine Spark,Preserve Life'));
+    await p.evaluate(() => { S.sl1 = 3; S.sl2 = 2; S.sl3 = 1; S.sl6 = 1; save(); paintRes(); });
+    check(at+'Arcane Recovery opens the slot picker', await press(p, 'arcrec', 'Recover slots')); await p.waitForTimeout(400);
+    check(at+'…no 6th-level row', await p.evaluate(() => !document.querySelector('#dock [data-act="recadj"][data-l="sl6"]')));
+    await p.click('#dock [data-act="recadj"][data-l="sl3"][data-d="1"]'); await p.waitForTimeout(200);
+    check(at+'…3 of 3 slot levels picked: no more + on 1st or 2nd', await p.evaluate(() => /3 of 3/.test(document.querySelector('#dock .recpick').innerText)
+      && document.querySelector('#dock [data-act="recadj"][data-l="sl1"][data-d="1"]').disabled && document.querySelector('#dock [data-act="recadj"][data-l="sl2"][data-d="1"]').disabled));
+    await p.click('#dock [data-act="recadj"][data-l="sl3"][data-d="-1"]'); await p.waitForTimeout(200);
+    await p.click('#dock [data-act="recadj"][data-l="sl1"][data-d="1"]'); await p.waitForTimeout(200);
+    await p.click('#dock [data-act="recadj"][data-l="sl2"][data-d="1"]'); await p.waitForTimeout(200);
+    await shot(p, 'arcane-recovery-'+width);
+    await p.click('#dock [data-act="recdo"]'); await p.waitForTimeout(400);
+    check(at+'…Recover gives back one 1st and one 2nd and spends the use', await p.evaluate(() => S.sl1 === 2 && S.sl2 === 1 && S.sl3 === 1 && S.sl6 === 1 && S.arcrec === 1), await p.evaluate(() => [S.sl1, S.sl2, S.sl3, S.arcrec]));
+    check(at+'…then it is greyed out until a long rest', await p.evaluate(() => document.querySelector('#res [data-act="resbtn"][data-k="arcrec"]').disabled));
+    await closeSheet(p);
+    check(at+'Cleric/Wizard: no page errors', !p.errs.length, p.errs); await p.close2();
+
+    // Warlock 13: Magical Cunning (half of 3 pact slots, rounded up), Mystic Arcanum as a free cast
+    p = await openSheet(browser, 'warlock-high', width);
+    check(at+'Warlock 13: Circle of Death is a once-a-day Mystic Arcanum cast', await p.evaluate(() => { const r = RES.find(x => x.freeOf === 'Circle of Death'); return !!r && r.max === 1 && r.short === 0; }));
+    await p.evaluate(() => { S.pact = 3; save(); paintRes(); });
+    check(at+'Magical Cunning', await press(p, 'x_magical-cunning', 'Regain slots')); await p.waitForTimeout(300);
+    check(at+'…2 pact slots back, the use spent', await p.evaluate(() => S.pact === 1 && S['x_magical-cunning'] === 1), await p.evaluate(() => [S.pact, S['x_magical-cunning']]));
+    await closeSheet(p);
+    check(at+'Warlock 13: no page errors', !p.errs.length, p.errs); await p.close2();
+
+    // 2014 rules: Ki Points, Divine Sense as its own counter (1 + CHA), the long rest screen says half the hit dice
+    p = await openSheet(browser, 'legacy-2014', width);
+    check(at+'2014: Ki Points, with the 2014 Patient Defense', await p.evaluate(() => resBy('focus').name === 'Ki Points' && /Dodge action/.test(resBy('focus').buttons[1].note)));
+    check(at+'2014: Divine Sense is its own counter, 2 uses', await p.evaluate(() => { const r = resBy('x_divine-sense'); return !!r && r.max === 2 && !resBy('cd').terms.includes('Divine Sense'); }));
+    await p.evaluate(() => { D.hitDice.forEach(h => { S.hd[h.cls] = h.total; }); save(); openRest('long'); }); await p.waitForTimeout(500);
+    check(at+'2014: the long rest screen says 6 hit dice back (half of 12)', await p.evaluate(() => /6 back/.test(document.querySelector('#restbox').innerText)));
+    check(at+'2014: no page errors', !p.errs.length, p.errs); await p.close2();
   }
 });

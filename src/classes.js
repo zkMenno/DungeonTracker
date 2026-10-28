@@ -9,7 +9,9 @@
 
    A module may define:
      match(DATA)   → true when it applies (default: a class with the module's name)
-     derive(x)     → numbers merged into D. x = {c, lvl(name), act(name), mod, pb, sgn}.
+     derive(x)     → numbers merged into D. x = {c, lvl(name), act(name), actRe(RegExp), ed(name), mod, pb, sgn}.
+                     act finds a D&D Beyond action by exact name, actRe by pattern; ed(name) is that class's rules
+                     edition (2014 or 2024, from compact(); D.ed is the starting class's, D.edOf(name) the same as x.ed).
                      attacksPerAction is merged with Math.max; everything else by assignment.
      resources(D)  → [{ key, name, max, used,           key = short id in the play state S (not a core key)
                         die?, chip?, desc,               shown in Action Resources
@@ -21,18 +23,39 @@
                         pool?: true,                     a pool of points (Lay on Hands): −5 / −1 / +1 instead of pips
                         toggle?: {on, off, onChip, onDesc, noSpells?, start?},   an on/off state (Rage): on spends a use
                         buttons?: [{label, n, title, tip?, when?, note | attacks:{w, n} | heal | healRoll | activate,
-                                    restore?}],          spend buttons (Focus); healRoll: a rolled self-heal;
-                                                         restore: a tracker key to refill
+                                    restore?, gain?, make?, choices?, recover?}],
+                                                         spend buttons (Focus); healRoll: a rolled self-heal;
+                                                         restore: a tracker key to refill (all of it);
+                                                         gain {key, n}: up to n used uses of another tracker back;
+                                                         make {from, cost, to, n?}: spend cost of one tracker to
+                                                           refill n (default 1) of another (Flexible Casting);
+                                                         choices [{label, gain | make}]: a sheet to pick one from;
+                                                         recover {budget, maxLevel}: the slot-recovery picker
+                                                           (Arcane Recovery). Keys: a tracker key or its name, or a
+                                                           function returning one. See effectReady() in 10-panels.
                         spell?, freeOf?,                 a spell resource; freeOf = free casts of that spell (not a slot)
                         ddb: 'Actions → …' }]            where to tick it in D&D Beyond
      checkRows(k)  → [html] extra option rows on a check or save sheet (k = the open check)
+     autos         → { '<D&D Beyond action name, or a RegExp source matched whole>': (D, ed, a, key) => overrides }:
+                     adjusts an automatic counter (02-boot) without taking it over: short, pool, emoji, label, desc,
+                     buttons, toggle, terms (added). Its maximum and used count stay D&D Beyond's. key = its tracker key.
+                     Runs while the trackers are built: engine helpers defined later in 02-boot (esc, ORD…) aren't there yet.
      riders(w, c)    → extra damage on a hit (see §8 Riders in 08-roll-flow): Sneak Attack, Rage, Divine Smite…
      hitRiders(w, c) → the same for the attack roll: Precision Attack, Sacred Weapon
      actives(D)      → [{ key, chip, desc, off }] on/off states switched on by a resource button (activate: key)
      advNote(w)      → a reason this weapon attack can have advantage, shown on the attack setup (Reckless Attack)
      longRestNote  → string, a reminder on the long-rest drawer
      subs          → the subclass names (or parts of them) this module tracks; any other subclass gets a note
+
+   EDITIONS: the 2024 and 2014 rules differ mostly in what comes back on a rest (Rage, Channel Divinity, Wild Shape,
+   hit dice). Modules read x.ed / D.edOf and pick the rule; data saved before v4 counts as 2024.
+   NAMES: only some D&D Beyond action names have been seen in real data (Rage (Enter), Channel Divinity, Font of
+   Magic: Sorcery Points, Magical Cunning…). For the rest (Cleric, Druid, Wizard, every 2014 class) modules match
+   loosely (actRe, RegExp keys in autos) and fall back to the rules' numbers when nothing matches.
+   resources(D) also runs while the trackers are built, before esc() exists: escape D&D Beyond text with plainEsc.
    ============================================================================ */
+// HTML-escapes D&D Beyond text for a module's notes (the engine's esc() isn't defined yet when resources() run)
+const plainEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const CLASS_MODULES = {
   // ---- Fighter (Battle Master tracked) ----
   Fighter: {
@@ -103,11 +126,12 @@ const CLASS_MODULES = {
   Barbarian: {
     subs: ['Berserker'],   // subclasses with their own tracking (subclassNote, §11); others show as text
     // Rage uses (from D&D Beyond, or by level), rage damage +2/+3/+4, Berserker subclass, Extra Attack at 5
-    derive: x => { const b = x.lvl('Barbarian'), r = x.act('Rage (Enter)') || x.act('Rage'), k = x.c.classes.find(c => c.name === 'Barbarian');
-      return { barbarian: b, attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''),
+    derive: x => { const b = x.lvl('Barbarian'), r = x.act('Rage (Enter)') || x.act('Rage') || x.actRe(/^Rage\b(?!.*Damage)/i), k = x.c.classes.find(c => c.name === 'Barbarian');
+      return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''),
         rage: { max: (r && r.max) || (b >= 17 ? 6 : b >= 12 ? 5 : b >= 6 ? 4 : b >= 3 ? 3 : 2), used: r ? r.used : 0 } }; },
-    resources: D => [{ key:'rage', name:'Rage', emoji:'🔥', max:D.rage.max, used:D.rage.used, short:1, unit:['Rage','Rages'], terms:['Rage','Rage (Enter)'], ddb:'Actions → Rage (Enter)',
-      desc:'Bonus action, lasts 10 minutes. +'+D.rageDmg+' damage on Strength attacks, advantage on Strength checks and saves, resistance to bludgeoning, piercing and slashing. One use back on a short rest.',
+    // 2024: one Rage back on a short rest; 2014: back on a long rest only
+    resources: D => [{ key:'rage', name:'Rage', emoji:'🔥', max:D.rage.max, used:D.rage.used, short: D.barbEd === 2014 ? 0 : 1, unit:['Rage','Rages'], terms:['Rage','Rage (Enter)'], ddb:'Actions → Rage (Enter)',
+      desc:'Bonus action, lasts 10 minutes. +'+D.rageDmg+' damage on Strength attacks, advantage on Strength checks and saves, resistance to bludgeoning, piercing and slashing. '+(D.barbEd === 2014 ? 'All back on a long rest.' : 'One use back on a short rest.'),
       toggle:{ on:'🔥 Rage', off:'End rage', onChip:'🔥 Raging',
         onDesc:'<b>+'+D.rageDmg+' damage</b> on Strength attacks (added for you). <b>Advantage</b> on Strength checks and saves. <b>Resistance</b> to bludgeoning, piercing and slashing. <b>No spells, no concentration.</b> Ends early if you don’t attack, take damage or keep it going with a bonus action each turn.'+(D.berserker ? ' <b>Frenzy:</b> attack recklessly and your first hit each turn adds '+D.rageDmg+'d6.' : ''),
         noSpells:'You can’t cast spells while raging.',
@@ -127,53 +151,63 @@ const CLASS_MODULES = {
   Monk: {
     subs: ['Open Hand'],   // subclasses with their own tracking (subclassNote, §11); others show as text
     // Focus Points, martial arts die (d6 → d12), save DC, Open Hand subclass, Wholeness of Body, Uncanny Metabolism
-    derive: x => { const m = x.lvl('Monk'), f = x.act('Focus Points'), wb = x.act('Wholeness of Body'), um = x.act('Uncanny Metabolism');
-      return { monk: m, attacksPerAction: m >= 5 ? 2 : 1, focusDC: 8 + x.pb + x.mod.wis, openHand: x.c.classes.some(c => c.name === 'Monk' && /Open Hand/.test(c.sub || '')),
-        maDie: 'd'+(m >= 17 ? 12 : m >= 11 ? 10 : m >= 5 ? 8 : 6),
+    // 2014 rules: Ki Points (same pool, other name and texts), d4 → d10 Martial Arts, Wholeness of Body heals 3 × level
+    derive: x => { const m = x.lvl('Monk'), ed = x.ed('Monk'), f = x.act('Focus Points') || x.act('Ki Points') || x.actRe(/^(Focus|Ki)( Points)?$/i), wb = x.act('Wholeness of Body'), um = x.act('Uncanny Metabolism');
+      return { monk: m, monkEd: ed, attacksPerAction: m >= 5 ? 2 : 1, focusDC: 8 + x.pb + x.mod.wis, openHand: x.c.classes.some(c => c.name === 'Monk' && /Open Hand/.test(c.sub || '')),
+        maDie: 'd'+MA_DIE(m, ed), focusName: ed === 2014 ? 'Ki Points' : 'Focus Points', focusAct: f ? f.name : (ed === 2014 ? 'Ki Points' : 'Focus Points'),
         focus: { max: (f && f.max) || m, used: f ? f.used : 0 },
         wholeness: wb && wb.max ? { max: wb.max, used: wb.used } : (wb ? { max: Math.max(1, x.mod.wis), used: wb.used } : null),
         metabolism: um ? { max: um.max || 1, used: um.used } : null }; },
     // Focus Points with Flurry / Patient Defense / Step of the Wind buttons, then the two once-per-rest heals
-    resources: D => [{ key:'focus', name:'Focus Points', emoji:'☯️', max:D.focus.max, used:D.focus.used, short:'all', unit:['Focus Point','Focus Points'], ddb:'Actions → Focus Points',
-      terms:['Focus Points','Monk’s Focus','Flurry of Blows','Patient Defense','Step of the Wind','Stunning Strike'],
+    resources: D => { const old = D.monkEd === 2014, flurry = !old && D.monk >= 10 ? 3 : 2;
+      return [{ key:'focus', name:D.focusName, emoji:'☯️', max:D.focus.max, used:D.focus.used, short:'all', unit: old ? ['Ki Point','Ki Points'] : ['Focus Point','Focus Points'], ddb:'Actions → '+D.focusAct,
+      terms:['Focus Points','Ki Points','Ki',D.focusAct,'Monk’s Focus','Flurry of Blows','Patient Defense','Step of the Wind','Stunning Strike'],
       desc:'Fuel for Monk techniques (bonus actions). Stunning Strike costs 1 on a hit. All back on a short rest.',
       buttons:[
-        { label:'👊 Flurry', n:1, title:'Flurry of Blows', tip:'Bonus action: '+(D.monk >= 10 ? 'three' : 'two')+' unarmed strikes', attacks:{ w:'Unarmed Strike', n: D.monk >= 10 ? 3 : 2 } },
-        { label:'🛡️ Patient', n:1, title:'Patient Defense', note:'Bonus action: Disengage <b>and</b> Dodge until the start of your next turn. (Free version, no Focus: Disengage only.)' },
-        { label:'💨 Step', n:1, title:'Step of the Wind', note:'Bonus action: Disengage <b>and</b> Dash, and your jump distance doubles this turn. (Free version, no Focus: Dash only.)' } ] },
-      D.wholeness && { key:'wholeness', name:'Wholeness of Body', emoji:'💚', max:D.wholeness.max, used:D.wholeness.used, short:0, unit:['use','uses'], terms:['Wholeness of Body'], ddb:'Actions → Wholeness of Body',
+        { label:'👊 Flurry', n:1, title:'Flurry of Blows', tip:'Bonus action: '+(flurry === 3 ? 'three' : 'two')+' unarmed strikes', attacks:{ w:'Unarmed Strike', n: flurry } },
+        { label:'🛡️ Patient', n:1, title:'Patient Defense', note: old ? 'Bonus action: take the Dodge action.' : 'Bonus action: Disengage <b>and</b> Dodge until the start of your next turn. (Free version, no Focus: Disengage only.)' },
+        { label:'💨 Step', n:1, title:'Step of the Wind', note: old ? 'Bonus action: Disengage <b>or</b> Dash, and your jump distance doubles this turn.' : 'Bonus action: Disengage <b>and</b> Dash, and your jump distance doubles this turn. (Free version, no Focus: Dash only.)' } ] },
+      D.wholeness && (old
+        ? { key:'wholeness', name:'Wholeness of Body', emoji:'💚', max:D.wholeness.max, used:D.wholeness.used, short:0, unit:['use','uses'], terms:['Wholeness of Body'], ddb:'Actions → Wholeness of Body',
+            desc:'Action: heal yourself '+(3*D.monk)+' Hit Points (three times your Monk level). Once per long rest.',
+            buttons:[{ label:'💚 Heal', n:1, title:'Wholeness of Body', heal:3*D.monk, note:'You heal yourself.' }] }
+        : { key:'wholeness', name:'Wholeness of Body', emoji:'💚', max:D.wholeness.max, used:D.wholeness.used, short:0, unit:['use','uses'], terms:['Wholeness of Body'], ddb:'Actions → Wholeness of Body',
         desc:'Bonus action: heal yourself 1'+D.maDie+(D.mod.wis > 0 ? D.sgn(D.mod.wis) : '')+'. Back on a long rest.',
-        buttons:[{ label:'💚 Heal', n:1, title:'Wholeness of Body', healRoll:'1'+D.maDie+(D.mod.wis > 0 ? D.sgn(D.mod.wis) : '') }] },
+        buttons:[{ label:'💚 Heal', n:1, title:'Wholeness of Body', healRoll:'1'+D.maDie+(D.mod.wis > 0 ? D.sgn(D.mod.wis) : '') }] }),
       D.metabolism && { key:'metabolism', name:'Uncanny Metabolism', emoji:'🍃', max:D.metabolism.max, used:D.metabolism.used, short:0, unit:['use','uses'], terms:['Uncanny Metabolism'], ddb:'Actions → Uncanny Metabolism',
         desc:'When you roll Initiative: all Focus Points back, and heal 1'+D.maDie+D.sgn(D.monk)+'. Once per long rest.',
-        buttons:[{ label:'🍃 Use', n:1, title:'Uncanny Metabolism', restore:'focus', healRoll:'1'+D.maDie+D.sgn(D.monk), note:'All your Focus Points are back.' }] }],
+        buttons:[{ label:'🍃 Use', n:1, title:'Uncanny Metabolism', restore:'focus', healRoll:'1'+D.maDie+D.sgn(D.monk), note:'All your Focus Points are back.' }] }]; },
     // Stunning Strike (Monk 5+) on a melee monk-weapon hit; Open Hand Technique on Flurry of Blows hits
     riders: (w, c) => {
       if (w.spell || w.ranged || !w.monkWeapon) return [];
       return [D.monk >= 5 && { key:'stun', label:'Stunning Strike', emoji:'⚡', cost:{ key:'focus', n:1 }, once:'turn', after:'DC '+D.focusDC+' Constitution save',
-          note:'Target makes a <b>DC '+D.focusDC+' CON save</b> or is Stunned until the start of your next turn. On a success: speed halved, and the next attack against it has advantage.' },
+          note: D.monkEd === 2014 ? 'Target makes a <b>DC '+D.focusDC+' CON save</b> or is Stunned until the end of your next turn.'
+            : 'Target makes a <b>DC '+D.focusDC+' CON save</b> or is Stunned until the start of your next turn. On a success: speed halved, and the next attack against it has advantage.' },
         D.openHand && c.o.label === 'Flurry of Blows' && { key:'openhand', label:'Open Hand Technique', emoji:'🖐️', once:'hit', after:'push, topple or no reactions',
-          note:'Pick one: <b>Addle</b> (no reactions until its next turn), <b>Push</b> (STR save DC '+D.focusDC+' or pushed 4.5 m), or <b>Topple</b> (DEX save DC '+D.focusDC+' or Prone).' }];
+          note: D.monkEd === 2014 ? 'Pick one: <b>Prone</b> (DEX save DC '+D.focusDC+'), <b>Push</b> 4.5 m (STR save DC '+D.focusDC+'), or <b>no reactions</b> until the end of your next turn.'
+            : 'Pick one: <b>Addle</b> (no reactions until its next turn), <b>Push</b> (STR save DC '+D.focusDC+' or pushed 4.5 m), or <b>Topple</b> (DEX save DC '+D.focusDC+' or Prone).' }];
     }
   },
   Paladin: {
     subs: ['Devotion'],   // subclasses with their own tracking (subclassNote, §11); others show as text
     // Lay on Hands pool (5 × level), Channel Divinity, Sacred Weapon bonus (CHA, at least 1), Devotion subclass
-    derive: x => { const p = x.lvl('Paladin'), l = x.act('Lay On Hands: Healing Pool') || x.act('Lay on Hands'), cd = x.act('Channel Divinity');
-      return { paladin: p, attacksPerAction: p >= 5 ? 2 : 1, loh: { max: (l && l.max) || 5*p, used: l ? l.used : 0 },
+    derive: x => { const p = x.lvl('Paladin'), l = x.act('Lay On Hands: Healing Pool') || x.act('Lay on Hands') || x.actRe(/^Lay on Hands/i), cd = x.act('Channel Divinity');
+      return { paladin: p, palEd: x.ed('Paladin'), attacksPerAction: p >= 5 ? 2 : 1, loh: { max: (l && l.max) || 5*p, used: l ? l.used : 0 },
         channel: cd ? { max: cd.max, used: cd.used } : null, sacredBonus: Math.max(1, x.mod.cha),
         devotion: x.c.classes.some(c => c.name === 'Paladin' && /Devotion/.test(c.sub || '')) }; },
-    // Lay on Hands as a pool; Channel Divinity with Sacred Weapon (Devotion) and Divine Sense buttons
+    // Lay on Hands as a pool; Channel Divinity with Sacred Weapon (Devotion) and Divine Sense buttons.
+    // 2014 rules: Channel Divinity comes all back on a short rest, and Divine Sense is its own feature (1 + CHA uses
+    // a long rest), so it isn't claimed here and becomes an automatic counter.
     resources: D => [{ key:'loh', name:'Lay on Hands', emoji:'🙌', pool:true, max:D.loh.max, used:D.loh.used, short:0, unit:['point','points'], ddb:'Actions → Lay On Hands: Healing Pool',
       terms:['Lay on Hands','Lay On Hands','Lay On Hands: Healing Pool','Lay On Hands: Heal'],
       desc:'Bonus action: touch a creature and restore Hit Points from this pool. 5 points also end the Poisoned condition. Refills on a long rest.',
       buttons:[{ label:'🙌 Heal me 5', n:5, title:'Lay on Hands', heal:5, note:'You restore 5 Hit Points to yourself.' }] },
-      D.channel && D.channel.max && { key:'cd', name:'Channel Divinity', emoji:'✨', max:D.channel.max, used:D.channel.used, short:1, unit:['use','uses'],
-        terms:['Channel Divinity','Sacred Weapon','Divine Sense'], ddb:'Actions → Channel Divinity',
-        desc:'One use back on a short rest, all on a long rest.'+(D.devotion ? ' Sacred Weapon: +'+D.sacredBonus+' to hit with a melee weapon for 10 minutes.' : ''),
+      D.channel && D.channel.max && { key:'cd', name:'Channel Divinity', emoji:'✨', max:D.channel.max, used:D.channel.used, short: D.palEd === 2014 ? 'all' : 1, unit:['use','uses'],
+        terms: D.palEd === 2014 ? ['Channel Divinity','Sacred Weapon'] : ['Channel Divinity','Sacred Weapon','Divine Sense'], ddb:'Actions → Channel Divinity',
+        desc:(D.palEd === 2014 ? 'All back on a short or long rest.' : 'One use back on a short rest, all on a long rest.')+(D.devotion ? ' Sacred Weapon: +'+D.sacredBonus+' to hit with a melee weapon for 10 minutes.' : ''),
         buttons:[D.devotion && { label:'⚔️ Sacred Weapon', n:1, title:'Sacred Weapon', activate:'sacred',
             note:'As part of the Attack action: your melee weapon shines (bright light 6 m) and you add <b>+'+D.sacredBonus+'</b> to its attack rolls for 10 minutes. Its damage can be radiant. The sheet adds it for you.' },
-          { label:'👁️ Divine Sense', n:1, title:'Divine Sense', note:'Bonus action: for 10 minutes you know the location of any Celestial, Fiend or Undead within 18 m, and of any consecrated or desecrated place.' }].filter(Boolean) }],
+          D.palEd !== 2014 && { label:'👁️ Divine Sense', n:1, title:'Divine Sense', note:'Bonus action: for 10 minutes you know the location of any Celestial, Fiend or Undead within 18 m, and of any consecrated or desecrated place.' }].filter(Boolean) }],
     // on/off states this class can have (shown as a strip on the Combat tab while on)
     actives: D => [D.devotion && { key:'sacred', chip:'⚔️ Sacred Weapon', off:'End', desc:'<b>+'+D.sacredBonus+'</b> to hit with your melee weapon (added for you). 10 minutes; ends if you drop the weapon.' }],
     // Sacred Weapon: +CHA to hit with melee weapons while it is on
@@ -202,6 +236,129 @@ const CLASS_MODULES = {
       const marked = /^Hunter.s Mark$/.test(S.conc || '');
       return [{ key:'hm', label:'Hunter’s Mark', emoji:'🎯', dice:'1d6', type:'Force', auto: marked, note: marked ? 'Added: you’re concentrating on Hunter’s Mark. Only against the marked creature.' : 'Only against a creature you’ve marked (cast it as a bonus action first).' },
         D.colossus && { key:'colossus', label:'Colossus Slayer', emoji:'🗿', dice:'1d8', type:w.dmgType, once:'turn', note:'If the target is already missing any of its Hit Points.' }];
+    }
+  },
+  // ---- Spellcasters (2024 and 2014 rules; D&D Beyond names matched loosely, see the note at the top) ----
+  Cleric: {
+    subs: [],   // domain options show as Channel Divinity buttons when D&D Beyond lists them ("Channel Divinity: …")
+    // Channel Divinity uses (D&D Beyond's, else by level), the domain's own options, Turn Undead DC, Divine Spark dice
+    derive: x => { const c = x.lvl('Cleric'), ed = x.ed('Cleric'), cd = x.act('Channel Divinity') || x.actRe(/^Channel Divinity(?!:)/i);
+      // the domain's options and the core ones D&D Beyond lists as their own actions ("Channel Divinity: Turn Undead")
+      const opts = x.c.actions.filter(a => /^Channel Divinity:\s*/i.test(a.name)).map(a => ({ name: a.name, title: a.name.replace(/^Channel Divinity:\s*/i, ''), text: a.text }));
+      return { cleric: c, clericEd: ed, clericDC: 8 + x.pb + x.mod.wis,
+        clericCD: c >= 2 ? { max: (cd && cd.max) || (ed === 2014 ? (c >= 18 ? 3 : c >= 6 ? 2 : 1) : (c >= 18 ? 4 : c >= 6 ? 3 : 2)), used: cd ? cd.used : 0, name: cd ? cd.name : 'Channel Divinity', opts } : null,
+        sparkDice: (c >= 18 ? 4 : c >= 13 ? 3 : c >= 7 ? 2 : 1)+'d8',
+        // 2014 Destroy Undead (Cleric 5+): Undead up to this challenge rating are destroyed when turned
+        destroyCR: ed === 2014 && c >= 5 ? (c >= 17 ? '4' : c >= 14 ? '3' : c >= 11 ? '2' : c >= 8 ? '1' : '½') : null }; },
+    // Channel Divinity: one use back on a short rest (2024) or all of them (2014), with Turn Undead, Divine Spark
+    // (2024) and the domain's options as buttons. A Paladin's module already tracks Channel Divinity: then it's that one.
+    resources: D => { if (!D.clericCD || D.paladin) return [];
+      const ed = D.clericEd, core = /^(Turn Undead|Divine Spark|Destroy Undead)$/i;
+      return [{ key:'ccd', name:'Channel Divinity', emoji:'✨', max:D.clericCD.max, used:D.clericCD.used, short: ed === 2014 ? 'all' : 1, unit:['use','uses'],
+        terms:['Channel Divinity', D.clericCD.name, 'Turn Undead', 'Divine Spark'].concat(D.clericCD.opts.map(o => o.name)), ddb:'Actions → Channel Divinity',
+        desc: ed === 2014 ? 'Fuel for Turn Undead and your domain’s Channel Divinity. All back on a short or long rest.'
+          : 'Fuel for Turn Undead, Divine Spark and your domain’s Channel Divinity. One use back on a short rest, all on a long rest.',
+        buttons: [{ label:'☀️ Turn Undead', n:1, title:'Turn Undead', note: ed === 2014
+            ? 'Action: each Undead within 9 m that can see or hear you makes a <b>DC '+D.clericDC+' WIS save</b> or is turned for 1 minute (or until it takes damage).'+(D.destroyCR ? ' Undead of challenge rating '+D.destroyCR+' or lower that fail are destroyed (Destroy Undead).' : '')
+            : 'Magic action: each Undead of your choice within 9 m makes a <b>DC '+D.clericDC+' WIS save</b> or is Frightened and Incapacitated for 1 minute (ends early if it takes damage).' },
+          ed !== 2014 && { label:'✨ Divine Spark', n:1, title:'Divine Spark', note:'Magic action: point your holy symbol at a creature within 9 m and roll <b>'+D.sparkDice+D.sgn(D.mod.wis)+'</b>. Heal it that much, or it makes a <b>DC '+D.clericDC+' CON save</b> and takes that much Necrotic or Radiant damage (half on a success).' }]
+          .concat(D.clericCD.opts.filter(o => !core.test(o.title)).map(o => ({ label:'✨ '+o.title, n:1, title:o.title, note: plainEsc(o.text) })))
+          .filter(Boolean) }]; },
+    longRestNote: 'all Channel Divinity uses come back'
+  },
+  Druid: {
+    subs: ['Land'],   // Circle of the Land: Natural Recovery
+    // Wild Shape uses (D&D Beyond's, else by level), Circle of the Land, Natural Recovery
+    derive: x => { const d = x.lvl('Druid'), ed = x.ed('Druid'), ws = x.act('Wild Shape') || x.actRe(/^Wild Shape(?!:)/i), k = x.c.classes.find(c => c.name === 'Druid'),
+        land = /Land/.test(k && k.sub || ''), nr = x.actRe(/^Natural Recovery/i);
+      return { druid: d, druidEd: ed,
+        wildShape: d >= 2 ? { max: (ws && ws.max) || (ed === 2014 ? 2 : d >= 17 ? 4 : d >= 6 ? 3 : 2), used: ws ? ws.used : 0, name: ws ? ws.name : 'Wild Shape' } : null,
+        // Natural Recovery: Circle of the Land, Druid 6 (2024) or 2 (2014); slot levels up to half the Druid level
+        natRec: land && (d >= (ed === 2014 ? 2 : 6) || nr) ? { max: (nr && nr.max) || 1, used: nr ? nr.used : 0, name: nr ? nr.name : 'Natural Recovery', budget: Math.ceil(d/2) } : null }; },
+    // Wild Shape with the beast-form switch (and Wild Companion in 2024); Natural Recovery opens the slot picker
+    resources: D => [D.wildShape && { key:'wild', name:'Wild Shape', emoji:'🐾', max:D.wildShape.max, used:D.wildShape.used, short: D.druidEd === 2014 ? 'all' : 1, unit:['use','uses'],
+        terms:['Wild Shape', D.wildShape.name, 'Wild Companion'], ddb:'Actions → Wild Shape',
+        desc: D.druidEd === 2014 ? 'Action: become a beast you have seen, for up to '+Math.floor(D.druid/2)+' hours. All back on a short or long rest.'
+          : 'Bonus action: become a beast you know, for up to '+Math.floor(D.druid/2)+' hours. One use back on a short rest, all on a long rest.',
+        toggle:{ on:'🐾 Wild Shape', off:'Back to normal', onChip:'🐾 In beast form',
+          onDesc: D.druidEd === 2014
+            ? 'You use the beast’s game statistics and <b>its Hit Points</b>; at 0 you change back and any extra damage carries over to you. You keep your Intelligence, Wisdom and Charisma. <b>No spells</b> (concentration you already had goes on).'
+            : 'You use the beast’s statistics, keep your own Hit Points and gain <b>'+D.druid+' Temporary HP</b>. You keep your Intelligence, Wisdom and Charisma. <b>No spells</b> (concentration you already had goes on).',
+          noSpells:'You can’t cast spells in beast form.' },
+        buttons: D.druidEd === 2014 ? undefined : [{ label:'🦉 Wild Companion', n:1, title:'Wild Companion', note:'Magic action: cast <b>Find Familiar</b> without material components. The familiar is a Fey and vanishes after '+Math.floor(D.druid/2)+' hours.' }] },
+      D.natRec && { key:'natrec', name:'Natural Recovery', emoji:'🌿', max:D.natRec.max, used:D.natRec.used, short:0, unit:['use','uses'], terms:['Natural Recovery', D.natRec.name], ddb:'Actions → Natural Recovery',
+        desc:'During a short rest, get back spent spell slots with a combined level of up to '+D.natRec.budget+' (none of 6th level or higher). Once per long rest.',
+        buttons:[{ label:'🌿 Recover slots', n:1, title:'Natural Recovery', recover:{ budget:D.natRec.budget, maxLevel:5 }, note:'Pick the slots to get back: up to <b>'+D.natRec.budget+' slot levels</b> in all, none of 6th level or higher.' }] }],
+    longRestNote: 'all Wild Shape uses come back'
+  },
+  Sorcerer: {
+    subs: [],
+    // Sorcerer level and the Pact Magic slot level (a Sorcerer / Warlock can turn pact slots into points)
+    derive: x => { const w = x.lvl('Warlock'); return { sorcerer: x.lvl('Sorcerer'), pactLvl: w ? Math.min(5, Math.ceil(w/2)) : 0 }; },
+    // D&D Beyond tracks these itself (maximum and uses); the module adds the pool, buttons and toggle
+    autos: {
+      // Sorcery Points as a pool, with Flexible Casting both ways: points → a slot (levels 1–5) and a slot → points
+      'Font of Magic: Sorcery Points|Sorcery Points|Font of Magic': (D, ed, a, key) => {
+        const cost = [0, 2, 3, 5, 6, 7], ord = n => n+(['th','st','nd','rd'][n] || 'th');
+        return { label:'Sorcery Points', emoji:'🔮', pool:true, unit:['Sorcery Point','Sorcery Points'], terms:['Sorcery Points','Font of Magic','Flexible Casting'],
+          desc:'Fuel for Metamagic, and Flexible Casting: turn points into a spell slot or a slot into points (bonus action). All back on a long rest.',
+          buttons:[
+            { label:'🪄 Create slot', title:'Create a spell slot', note:'Bonus action: spend Sorcery Points for a spell slot (gone at the end of a long rest).',
+              choices:[1, 2, 3, 4, 5].map(l => ({ label: ord(l)+'-level slot · '+cost[l]+' points', make:{ from:key, cost:cost[l], to:'sl'+l } })) },
+            { label:'🔁 Slot → points', title:'Convert a spell slot', note:'Spend a spell slot for as many Sorcery Points as its level.',
+              choices:[1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => ({ label: ord(l)+'-level slot → '+l+' points', make:{ from:'sl'+l, cost:1, to:key, n:l } }))
+                .concat(D.pactLvl ? [{ label:'Pact Magic slot → '+D.pactLvl+' points', make:{ from:'pact', cost:1, to:key, n:D.pactLvl } }] : []) }] };
+      },
+      // Sorcerous Restoration (2024, Sorcerer 5): after a short rest, up to half your Sorcerer level in points
+      'Sorcerous Restoration': D => ({ emoji:'🔄', buttons:[{ label:'🔄 Regain points', n:1, title:'Sorcerous Restoration', note:'At the end of a short rest.',
+        gain:{ key: () => (RES.find(r => /Sorcery Points|^Font of Magic$/.test(r.name)) || {}).key, n: Math.floor(D.sorcerer/2) } }] }),
+      // Innate Sorcery (2024): an on/off state for its minute
+      'Innate Sorcery': () => ({ emoji:'✨', toggle:{ on:'✨ Innate Sorcery', off:'End', onChip:'✨ Innate Sorcery',
+        onDesc:'For 1 minute: your Sorcerer spells’ <b>save DC is 1 higher</b>, and you have <b>advantage</b> on attack rolls with Sorcerer spells.' } })
+    },
+    longRestNote: 'all Sorcery Points come back; slots you created vanish'
+  },
+  Warlock: {
+    subs: [],
+    // Pact Magic slot count (for Magical Cunning) and the Mystic Arcanum levels from the class features
+    derive: x => { const w = x.lvl('Warlock'), k = x.c.classes.find(c => c.name === 'Warlock');
+      const arc = [...new Set(((k && k.features) || []).map(f => (String(f.name).match(/^Mystic Arcanum\b.*?(\d)/i) || [])[1]).filter(Boolean).map(Number))].filter(l => l >= 6 && l <= 9).sort();
+      return { warlock: w, pactN: w >= 17 ? 4 : w >= 11 ? 3 : w >= 2 ? 2 : 1, arcanum: arc.length ? arc : [6, 7, 8, 9].filter(l => w >= 2*l - 1) }; },
+    // Mystic Arcanum: one cast per long rest of each arcanum spell. D&D Beyond may already give the spell a limited
+    // use (then it's an ordinary free cast, §2); otherwise one tracker per arcanum level, tied to the spell if known.
+    resources: D => D.arcanum.map(l => { const sp = (DATA.spells||[]).find(s => s.level === l && (s.from === 'Warlock' || (s.alsoFrom||[]).includes('Warlock')));
+      if (sp && sp.lu) return null;
+      const name = 'Mystic Arcanum ('+l+'th level)';
+      return sp ? { key:'sp_'+slug(sp.name), name: sp.name+' (Mystic Arcanum)', emoji:'📜', spell:true, freeOf: sp.name, max:1, used:0, short:0, unit:['free cast','free casts'], terms:[name], ddb:'Spells → '+sp.name }
+        : { key:'arc'+l, name, label:'Arcanum '+l, emoji:'📜', max:1, used:0, short:0, unit:['cast','casts'], terms:[name], ddb:'Spells → Mystic Arcanum',
+            desc:'Cast your '+l+'th-level arcanum spell once without a slot. Back on a long rest.' }; }),
+    autos: {
+      // Magical Cunning (2024, Warlock 2): a 1-minute rite, half your Pact Magic slots back (rounded up)
+      'Magical Cunning': D => ({ emoji:'🌀', buttons:[{ label:'🌀 Regain slots', n:1, title:'Magical Cunning', note:'A 1-minute rite.', gain:{ key:'pact', n: Math.ceil(D.pactN/2) } }] })
+    }
+  },
+  Wizard: {
+    subs: [],
+    // Arcane Recovery: D&D Beyond's limited use if it lists one, else once per long rest
+    derive: x => { const w = x.lvl('Wizard'), ar = x.actRe(/^Arcane Recovery/i);
+      return { wizard: w, arcRec: { max: (ar && ar.max) || 1, used: ar ? ar.used : 0, name: ar ? ar.name : 'Arcane Recovery', budget: Math.ceil(w/2) } }; },
+    // Arcane Recovery opens the slot picker: slot levels up to half the Wizard level (rounded up), none of 6th or higher
+    resources: D => [{ key:'arcrec', name:'Arcane Recovery', emoji:'📖', max:D.arcRec.max, used:D.arcRec.used, short:0, unit:['use','uses'],
+      terms:['Arcane Recovery', D.arcRec.name], ddb:'Actions → Arcane Recovery',
+      desc:'When you finish a short rest, get back spent spell slots with a combined level of up to '+D.arcRec.budget+' (none of 6th level or higher). Once per long rest.',
+      buttons:[{ label:'📖 Recover slots', n:1, title:'Arcane Recovery', recover:{ budget:D.arcRec.budget, maxLevel:5 }, note:'Pick the slots to get back: up to <b>'+D.arcRec.budget+' slot levels</b> in all, none of 6th level or higher.' }] }],
+    longRestNote: 'you can change your prepared spells'
+  },
+  Bard: {
+    subs: ['Lore'],   // College of Lore: Cutting Words
+    // Bardic Inspiration die (d6 → d12, the same in both editions) and College of Lore
+    derive: x => { const b = x.lvl('Bard'), k = x.c.classes.find(c => c.name === 'Bard');
+      return { bard: b, biDie: 'd'+(b >= 15 ? 12 : b >= 10 ? 10 : b >= 5 ? 8 : 6), lore: /Lore/.test(k && k.sub || '') }; },
+    autos: {
+      // Bardic Inspiration (counted by D&D Beyond): give a die, and Cutting Words for College of Lore
+      'Bardic Inspiration': D => ({ emoji:'🎵', terms:['Bardic Inspiration','Cutting Words'], buttons:[
+        { label:'🎵 Inspire', n:1, title:'Bardic Inspiration', note:'Bonus action: a creature within 18 m that can see or hear you gains a <b>'+D.biDie+'</b>. Once within the next hour it can roll it and add it to a D20 Test.' },
+        D.lore && { label:'✂️ Cutting Words', n:1, title:'Cutting Words', note:'Reaction: when a creature within 18 m makes a damage roll or succeeds on an ability check or attack roll, roll a <b>'+D.biDie+'</b> and subtract it from that roll.' }].filter(Boolean) })
     }
   },
   // ---- Species ----
