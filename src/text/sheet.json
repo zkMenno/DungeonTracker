@@ -226,7 +226,19 @@
     "previousAndNextSection": "Previous and next section",
     "jumpToASection": "Jump to a section",
     "sections": "↕ Sections",
-    "subtitle": "{species} · {classes} · Level {level} · PB {pb}"
+    "subtitle": "{species} · {classes} · Level {level} · PB {pb}",
+    "playACopy": "🎭 Play a copy",
+    "playMyCopy": "🎭 Play my copy",
+    "copyBanner": "Your private copy of <b>{name}</b> (from @{handle}, copied {when}). Changes stay on this device; it never syncs.",
+    "openOriginal": "Open original",
+    "recopy": "Recopy…",
+    "deleteCopy": "Delete copy",
+    "recopyTitle": "Recopy {name}?",
+    "recopyBody": "Your copy takes the original’s character data as it is now. If its owner synced with D&D Beyond since you copied it, your copy’s tracker starts over.",
+    "recopyOk": "Recopy",
+    "recopyFailed": "Couldn’t recopy: {error}",
+    "deleteTitle": "Delete your copy of {name}?",
+    "deleteBody": "Its tracker and notes on this device go too. The original sheet stays as it is."
   },
   "jump": {
     "reorderSections": "Reorder sections",

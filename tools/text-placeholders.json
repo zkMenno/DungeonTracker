@@ -103,5 +103,6 @@
   "who": "who can see it",
   "oilDC": "a save DC, a number",
   "finish": "a dice finish, like Glass",
-  "font": "a style of numbers on dice, like Royal"
+  "font": "a style of numbers on dice, like Royal",
+  "handle": "the owner's username"
 }

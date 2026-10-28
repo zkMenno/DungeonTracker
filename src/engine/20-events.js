@@ -179,6 +179,9 @@ document.addEventListener('click', e => {
     case 'diceask': closeDiceAsk(); if (!menuOpen) toggleMenu(); menuView = 'dice'; return paintMenu();
     case 'diceaskno': ui.diceAuto = false; saveUi(); return closeDiceAsk();
     case 'menuview': menuView = menuView === ds.v ? 'main' : ds.v; if (menuView !== 'dice') diceEdit = false; return paintMenu();
+    // a private copy of a shared sheet: its banner's Recopy… and Delete copy (§13)
+    case 'copyagain': return copyAgain();
+    case 'copydelete': return copyDelete();
     case 'tabprev': return stepTab(-1);
     case 'tabnext': return stepTab(1);
     // the crest reloads the page, first saving any tracker change still waiting for its debounced db write
