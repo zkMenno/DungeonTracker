@@ -2,7 +2,8 @@
 // three.js loads in the background; until it's there (or without WebGL) the flat dice play instead (diceFx, §5).
 // dice3d() throws dice that land on given values; fx() (§5) calls it. Surfaces and numerals are drawn on canvases
 // once and cached in D3.tex; shapes are cached in D3.geo.
-// Defines: D3, d3Ready, d3Die, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
+// Defines: D3, d3Ready, d3Lights, d3Die, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
+//   the player's own sets (CD_*, cdClean, cdEntry, cdLoad, cdSave, cdSet, cdFont, DICE_CUSTOM; editor in §18b),
 //   and small roll-card helpers (d20Dice, asDice, flipKeys, dieF).
 // Uses: THEME, SKIN (§2), ui and saveUi (§3), diceFx (§5), dicePromptMaybe (§18).
 // Also built into the front page's dice (tools/build.js → web/home-dice.js) with only THEME, ui and a stub diceFx
@@ -24,12 +25,18 @@ function d3Ready(){
     const r = new T.WebGLRenderer({canvas, antialias:true, alpha:true});
     r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, .1, 100); cam.position.set(0, 0, 12);
-    scene.add(new T.AmbientLight(0xfff1d6, .5)); scene.add(new T.HemisphereLight(0xffe6b0, 0x1a2a3a, .35));
-    const l1 = new T.DirectionalLight(0xffffff, .95); l1.position.set(-3, 5, 8); scene.add(l1);
-    const l2 = new T.DirectionalLight(0xffb560, .45); l2.position.set(4, -3, 5); scene.add(l2);
+    d3Lights(scene);
     try { document.fonts && document.fonts.load('84px "Pirata One"'); } catch(_){}
     Object.assign(D3, {r, scene, cam, canvas}); return true;
   } catch(e) { D3.failed = true; return false; }
+}
+// The dice's lighting: warm ambient and sky, a white key light above left, an amber fill below right. Also lights
+// the dice maker's preview (§18b), so a set looks there as it will on the table.
+function d3Lights(scene){
+  const T = THREE;
+  scene.add(new T.AmbientLight(0xfff1d6, .5)); scene.add(new T.HemisphereLight(0xffe6b0, 0x1a2a3a, .35));
+  const l1 = new T.DirectionalLight(0xffffff, .95); l1.position.set(-3, 5, 8); scene.add(l1);
+  const l2 = new T.DirectionalLight(0xffb560, .45); l2.position.set(4, -3, 5); scene.add(l2);
 }
 // ── Shapes ─────────────────────────────────────────────────────────────────────────────────────────────────
 // Groups a polyhedron geometry's triangles into faces: [{n: outward normal, c: centre}], in geometry order.
@@ -230,6 +237,14 @@ function d3Pattern(kind){
       const lit = R() < .45; g.addColorStop(0, lit ? 'rgba(255,255,255,.4)' : 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(128,128,128,0)'); x.fillStyle = g; x.fillRect(px-rr, py-rr, rr*2, rr*2); }
     for (let i = 0; i < 1400; i++) dot(R()*256, R()*256, .4 + R()*.8, R() < .5 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.25)');
     for (let i = 0; i < 14; i++) dot(R()*256, R()*256, 2 + R()*3.5, 'rgba(255,255,255,.75)');
+  } else if (kind === 'stone') {    // granite (the players' own sets, finish "stone"): soft clouds, dense mixed grains, a few faint seams
+    x.fillStyle = '#d6d6d6'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 18; i++) { const px = R()*256, py = R()*256, rr = 26 + R()*50, g = x.createRadialGradient(px, py, 0, px, py, rr);
+      g.addColorStop(0, R() < .5 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.16)'); g.addColorStop(1, 'rgba(128,128,128,0)'); x.fillStyle = g; x.fillRect(px-rr, py-rr, rr*2, rr*2); }
+    for (let i = 0; i < 2600; i++) { const v = R(); dot(R()*256, R()*256, .4 + R()*(v < .08 ? 2.2 : 1), v < .5 ? 'rgba(0,0,0,'+(.12 + R()*.3).toFixed(2)+')' : 'rgba(255,255,255,'+(.15 + R()*.35).toFixed(2)+')'); }
+    x.lineCap = 'round';
+    for (let i = 0; i < 4; i++) { let px = R()*256, py = R()*256, a = R()*7; x.strokeStyle = 'rgba(0,0,0,'+(.1 + R()*.12).toFixed(2)+')'; x.lineWidth = .6 + R();
+      x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 18; k++) { a += (R()-.5)*.9; px += Math.cos(a)*10; py += Math.sin(a)*10; x.lineTo(px, py); } x.stroke(); }
   } else {                          // sea glass: frosted speckle, tiny trapped bubbles, faint swirls
     x.fillStyle = '#b4b4b4'; x.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 1800; i++) dot(R()*256, R()*256, .4 + R()*.9, R() < .55 ? 'rgba(255,255,255,.6)' : 'rgba(0,30,30,.15)');
@@ -268,15 +283,17 @@ function d3Grain(){
 // ── Numerals ───────────────────────────────────────────────────────────────────────────────────────────────
 // One face label (cached per look): a numeral with a light rim offset like a carved cut, or bold with a pale halo
 // for busy surfaces; pips for sets with pips:true on a d6. font / scale: the look's numeral font (default Pirata One).
-// 6 and 9 get an underline.
-function d3Label(text, ink, rim, pips, bold, font, scale){
-  const key = text + ink + rim + (pips?'p':'') + (bold?'b':'') + (font||'') + (scale||''); if (D3.tex[key]) return D3.tex[key];
+// 6 and 9 get an underline. fit: shrink a numeral that would run off its face (the players' own sets can make the
+// numbers bigger, §18b); the other sets never set it, so their faces stay exactly as they were.
+function d3Label(text, ink, rim, pips, bold, font, scale, fit){
+  const key = text + ink + rim + (pips?'p':'') + (bold?'b':'') + (font||'') + (scale||'') + (fit?'f':''); if (D3.tex[key]) return D3.tex[key];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
   if (pips) {
     const P = {1:[[64,64]],2:[[36,36],[92,92]],3:[[34,34],[64,64],[94,94]],4:[[36,36],[92,36],[36,92],[92,92]],5:[[34,34],[94,34],[64,64],[34,94],[94,94]],6:[[38,30],[90,30],[38,64],[90,64],[38,98],[90,98]]}[+text] || [];
     P.forEach(([px,py]) => { x.beginPath(); x.arc(px+2, py+2, 12, 0, 7); x.fillStyle = rim; x.fill(); x.beginPath(); x.arc(px, py, 12, 0, 7); x.fillStyle = ink; x.fill(); });
   } else {
     x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = font ? (bold ? '700 ' : '')+Math.round((text.length > 1 ? 66 : 80)*(scale||1))+'px '+font : (text.length > 1 ? 70 : 84)+'px "Pirata One", Georgia, serif';
+    if (fit && font) { const w = x.measureText(text).width; if (w > 112) x.font = (bold ? '700 ' : '')+Math.floor((text.length > 1 ? 66 : 80)*(scale||1)*112/w)+'px '+font; }
     if (bold) {   // legible on a busy surface: a pale halo, then a solid numeral with a thin same-colour stroke
       x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = rim; x.strokeText(text, 64, 69);
       x.lineWidth = 2.5; x.strokeStyle = ink; x.strokeText(text, 64, 69); x.fillStyle = ink; x.fillText(text, 64, 69);
@@ -322,9 +339,126 @@ function d3Legible(sets){
   }
   return out;
 }
-// the sets, their group labels, which look they belong to, and the first-time default
-const DICE_SETS = d3Legible(DICE_SKIN ? skinDiceSets(DICE_SKIN) : THEME.dice);
-const DICE_GROUPS = DICE_SKIN ? DICE_SKIN.groups : (THEME.diceGroups || {});
+// ── The player's own sets ("Make your own", §18b) ──────────────────────────────────────────────────────────
+// Players can make up to CD_MAX sets of their own: start from any set, then pick colours, a finish, a numeral font and
+// size. They are saved on this device for every character and look (localStorage CD_KEY, below); a character picks one
+// like any other set (key 'my-<id>' in ui.dice / ui.diceBySkin, in the web app Skin.setDice), so a deleted set falls
+// back the way any missing set does. They show first in ☰ → Dice sets, in their own group.
+// THE SET FORMAT. Kept small, and checked on every read (cdEntry / cdClean): it will later travel with shared rolls, so
+// it is treated as untrusted data, never as markup or code.
+//   localStorage dt-dice-custom = { v: 1, sets: [entry, …] }      at most CD_MAX entries; an invalid entry is dropped
+//   entry = { id, name, cd }
+//     id      6 characters a-z 0-9, unique on this device; the set's key is 'my-' + id
+//     name    1–24 characters of plain text (tags, control characters and < > removed); empty → "My dice"
+//     cd      the look itself (what a shared roll will carry):
+//       base?   the set it was started from: a set key, [a-z][a-z0-9]{0,31}. Only a note: never needed to draw it
+//       col     [light, dark, ink] or [light, dark, ink, edge], each '#rrggbb' (^#[0-9a-f]{6}$ after lower-casing):
+//               the body's gradient (light top-left, dark bottom-right), the numerals, and an optional edge line
+//       finish  one of CD_FINISHES (unknown → 'glossy')
+//       font    one of the keys of CD_FONTS (unknown → 'pirate')
+//       size    the numerals' size, CD_SIZE.min – CD_SIZE.max (clamped, in steps of .05; not a number → 1)
+// Bad colours drop the whole entry (there is no sensible stand-in); anything else falls back to its default. Contrast
+// isn't stored: d3Legible() swaps an ink that's hard to read on the body for white or near-black whenever the set is
+// used, and the editor says so.
+const CD_KEY = 'dt-dice-custom', CD_MAX = 10, CD_SIZE = { min: .8, max: 1.3 };
+// finishes: matte, glossy (clear coat), metal, pearl (soft sheen), glass (see-through), and two surfaces drawn in code
+// on a canvas like the theme sets' (no image files): wood grain (d3Grain) and stone (d3Pattern 'stone')
+const CD_FINISHES = ['matte', 'glossy', 'metal', 'pearl', 'glass', 'wood', 'stone'];
+// numeral fonts: only ones the app already has (web/fonts, self-hosted under the CSP's font-src 'self'; claude.ai
+// sheets load the first four from Google Fonts with the page, Royal's Cinzel there falls back to Georgia)
+const CD_FONTS = {
+  pirate: { stack: '"Pirata One", Georgia, serif', bold: false },
+  carved: { stack: '"Alegreya SC", Georgia, serif', bold: true },
+  clean:  { stack: '"Alegreya Sans", "Segoe UI", system-ui, sans-serif', bold: true },
+  mono:   { stack: '"IBM Plex Mono", ui-monospace, Menlo, monospace', bold: true },
+  royal:  { stack: '"Cinzel", Georgia, serif', bold: true },
+};
+// their names in the editor and the picker
+const CD_FINISH_NAMES = { matte: '{{plain:menu.maker.finish.matte}}', glossy: '{{plain:menu.maker.finish.glossy}}', metal: '{{plain:menu.maker.finish.metal}}', pearl: '{{plain:menu.maker.finish.pearl}}',
+  glass: '{{plain:menu.maker.finish.glass}}', wood: '{{plain:menu.maker.finish.wood}}', stone: '{{plain:menu.maker.finish.stone}}' };
+const CD_FONT_NAMES = { pirate: '{{plain:menu.maker.font.pirate}}', carved: '{{plain:menu.maker.font.carved}}', clean: '{{plain:menu.maker.font.clean}}', mono: '{{plain:menu.maker.font.mono}}', royal: '{{plain:menu.maker.font.royal}}' };
+// A clean copy of a set's look (cd, see THE SET FORMAT), or null when its colours aren't valid.
+function cdClean(cd){
+  if (!cd || typeof cd !== 'object' || !Array.isArray(cd.col) || cd.col.length < 3 || cd.col.length > 4) return null;
+  const col = cd.col.map(c => typeof c === 'string' ? c.toLowerCase() : '');
+  if (!col.every(c => /^#[0-9a-f]{6}$/.test(c))) return null;
+  const n = typeof cd.size === 'number' ? cd.size : NaN, size = isFinite(n) ? Math.round(Math.max(CD_SIZE.min, Math.min(CD_SIZE.max, n)) * 20) / 20 : 1;
+  const out = { col, finish: CD_FINISHES.includes(cd.finish) ? cd.finish : 'glossy', font: Object.prototype.hasOwnProperty.call(CD_FONTS, cd.font) ? cd.font : 'pirate', size };
+  if (typeof cd.base === 'string' && /^[a-z][a-z0-9]{0,31}$/.test(cd.base)) out.base = cd.base;
+  return out;
+}
+// A set's name as plain text: anything tag-like, control characters and any other < > removed, spaces tidied, at
+// most 24 characters
+const cdName = v => String(typeof v === 'string' ? v : '').replace(/<[^<>]*>/g, '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim() || '{{plain:menu.maker.defaultName}}';
+// A clean saved entry ({id, name, cd}), or null when it can't be used
+function cdEntry(e){
+  if (!e || typeof e !== 'object' || typeof e.id !== 'string' || !/^[a-z0-9]{6}$/.test(e.id)) return null;
+  const cd = cdClean(e.cd); return cd ? { id: e.id, name: cdName(e.name), cd } : null;
+}
+// This device's own sets, checked (bad or doubled entries dropped, at most CD_MAX); [] when there are none, the
+// stored value is broken, or storage is blocked
+function cdLoad(){
+  let o = null; try { o = JSON.parse(localStorage.getItem(CD_KEY) || 'null'); } catch (_) { return []; }
+  if (!o || typeof o !== 'object' || !Array.isArray(o.sets)) return [];
+  const out = [], ids = new Set();
+  for (const e of o.sets) { const c = cdEntry(e); if (c && !ids.has(c.id) && out.length < CD_MAX) { ids.add(c.id); out.push(c); } }
+  return out;
+}
+// Saves this device's own sets (each checked again); true if storage took them
+function cdSave(list){
+  const v = JSON.stringify({ v: 1, sets: (list || []).map(cdEntry).filter(Boolean).slice(0, CD_MAX) });
+  try { localStorage.setItem(CD_KEY, v); return localStorage.getItem(CD_KEY) === v; } catch (_) { return false; }
+}
+// The engine set (as d3Die draws it) for a saved entry: the gradient, a body colour between light and dark (for the
+// contrast check and the flat dice), the numerals' rim the other way from the ink, the finish's material (d3Finish),
+// the font, and the numerals' size (fit: a big numeral shrinks to stay on its face). Run d3Legible over it before use.
+function cdSet(e){
+  const cd = e.cd, [l, d, ink, edge] = cd.col, hex = c => parseInt(c.slice(1), 16), a = hex(l), b = hex(d), F = CD_FONTS[cd.font];
+  const mid = [16, 8, 0].reduce((v, sh) => v | (Math.round((((a >> sh) & 255) + ((b >> sh) & 255)) / 2) << sh), 0);
+  const lum = parseInt(ink.slice(1, 3), 16) * .299 + parseInt(ink.slice(3, 5), 16) * .587 + parseInt(ink.slice(5, 7), 16) * .114;
+  return { name: e.name, desc: '{{plain:menu.maker.desc finish='+CD_FINISH_NAMES[cd.finish]+' font='+CD_FONT_NAMES[cd.font]+'}}', group: 'custom', custom: e.id, cd,
+    grad: [a, b], body: mid, ink, rim: lum < 128 ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.6)', css: [l, d, ink],
+    font: F.stack, bold: F.bold, fscale: cd.size, fit: true, finish: cd.finish, edge: edge ? hex(edge) : null,
+    studio: (mid >> 16) >= (mid & 255) ? 'warm' : 'cool', tex: cd.finish === 'wood' ? 'wood' : cd.finish === 'stone' ? 'stone' : undefined };
+}
+// Loads a numeral font (a CD_FONTS key) before faces are drawn in it; faces drawn while it was still loading are
+// dropped from the cache once it's there, so the next die draws them again in the real font. Resolves when done.
+function cdFont(k){
+  const F = CD_FONTS[k]; if (!F || !document.fonts) return Promise.resolve();
+  const spec = (F.bold ? '700 ' : '') + '66px ' + F.stack;
+  try { if (document.fonts.check(spec)) return Promise.resolve(); } catch (_) {}
+  return document.fonts.load(spec).then(() => { Object.keys(D3.tex).forEach(key => { if (key.includes(F.stack)) delete D3.tex[key]; }); }, () => {});
+}
+// The material for a player's set by its finish (r128's MeshPhysicalMaterial has clearcoat, sheen and transmission;
+// transmission there lets the background through where there's no highlight, which reads as glass). Every one uses
+// the set's gradient as vertex colours, flat facets like the other dice, and stays transparent so a dropped die can dim.
+function d3Finish(S){
+  const T = THREE, o = { color: 0xffffff, vertexColors: true, flatShading: true, transparent: true, opacity: 1 };
+  switch (S.finish) {
+    case 'matte': return new T.MeshStandardMaterial(Object.assign(o, { roughness: .95, metalness: 0 }));
+    case 'metal': return new T.MeshStandardMaterial(Object.assign(o, { roughness: .2, metalness: .9, envMap: d3Studio(S.studio), envMapIntensity: 1.15 }));
+    case 'pearl': return new T.MeshPhysicalMaterial(Object.assign(o, { roughness: .32, metalness: .12, clearcoat: .8, clearcoatRoughness: .2, sheen: new T.Color(0xfff2f8), envMap: d3Studio('rose'), envMapIntensity: .9 }));
+    case 'glass': return new T.MeshPhysicalMaterial(Object.assign(o, { roughness: .05, metalness: 0, transmission: .7, clearcoat: 1, clearcoatRoughness: .03, envMap: d3Studio('cool'), envMapIntensity: 1.2 }));
+    case 'wood':  return new T.MeshStandardMaterial(Object.assign(o, { roughness: .72, metalness: 0, map: d3Grain() }));
+    case 'stone': return new T.MeshStandardMaterial(Object.assign(o, { roughness: .88, metalness: .04, map: d3Pattern('stone') }));
+    default:      return new T.MeshPhysicalMaterial(Object.assign(o, { roughness: .3, metalness: 0, clearcoat: 1, clearcoatRoughness: .05, envMap: d3Studio(S.studio), envMapIntensity: .7 }));   // glossy
+  }
+}
+// This device's own sets (sheets only: the front page's dice bundle has no saveUi and shows only the theme sets)
+const DICE_CUSTOM = typeof saveUi === 'function' ? cdLoad() : [];
+// Engine sets for a list of saved entries, keyed 'my-<id>', numerals made legible (and the menu swatch shows the ink
+// actually used)
+function cdSets(list){
+  const out = d3Legible(Object.fromEntries(list.map(e => ['my-' + e.id, cdSet(e)])));
+  Object.values(out).forEach(x => { x.css = [x.css[0], x.css[1], x.ink]; });
+  return out;
+}
+// the sets, their group labels, which look they belong to, and the first-time default. The player's own sets come
+// after the look's (so the default and a new player's random pick are always one of the look's), but their group
+// shows first in the picker.
+const DICE_SETS = Object.assign(d3Legible(DICE_SKIN ? skinDiceSets(DICE_SKIN) : THEME.dice), cdSets(DICE_CUSTOM));
+const DICE_GROUPS = Object.assign({ custom: '{{plain:menu.maker.group}}' }, DICE_SKIN ? DICE_SKIN.groups : (THEME.diceGroups || {}));
+DICE_CUSTOM.forEach(e => cdFont(e.cd.font));
 const DICE_LOOK = DICE_SKIN ? SKIN : 'pirate';
 const DEFAULT_DICE = DICE_SKIN ? Object.keys(DICE_SETS)[0] : (THEME.defaultDice || Object.keys(DICE_SETS)[0]);
 if (DICE_SKIN) try { document.fonts && document.fonts.load('84px ' + DICE_SKIN.font); } catch (_) {}
@@ -336,7 +470,7 @@ if (typeof saveUi === 'function') {
   const mine = (ui.diceBySkin || {})[DICE_LOOK];
   if (DICE_SETS[mine]) { if (ui.dice !== mine) { ui.dice = mine; saveUi(); } }
   else if (ui.dice && DICE_SETS[ui.dice]) { ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: ui.dice }); saveUi(); }   // picked before looks remembered their own
-  else { const ks = Object.keys(DICE_SETS); ui.dice = ks[Math.floor(Math.random() * ks.length)]; ui.diceAuto = true;
+  else { const ks = Object.keys(DICE_SETS).filter(k => !DICE_SETS[k].custom); ui.dice = ks[Math.floor(Math.random() * ks.length)]; ui.diceAuto = true;
     ui.diceBySkin = Object.assign({}, ui.diceBySkin, { [DICE_LOOK]: ui.dice }); saveUi(); }
   // web app: a set picked for this character (☰ → Dice Sets, per look, web/sw-register.js Skin.dice) wins over the
   // device's; a character without one rolls the device's set above
@@ -363,13 +497,18 @@ function d3Die(d, SET){
     shp.g.setAttribute('color', new T.BufferAttribute(col, 3));
   }
   // matte sets use a light-only (Lambert) material: no highlight at all, like raw wood
-  const mat = SET.matte ? new T.MeshLambertMaterial({color: SET.dim ? new T.Color(SET.dim, SET.dim, SET.dim) : SET.grad ? 0xffffff : SET.body, vertexColors: !!SET.grad, flatShading: true, transparent: true, opacity: SET.alpha || 1, map: SET.tex ? d3Surface(SET.tex) : null})
+  // a player's own set (finish) gets its finish's material (d3Finish); every other set is drawn as it always was
+  const mat = SET.finish ? d3Finish(SET) : SET.matte ? new T.MeshLambertMaterial({color: SET.dim ? new T.Color(SET.dim, SET.dim, SET.dim) : SET.grad ? 0xffffff : SET.body, vertexColors: !!SET.grad, flatShading: true, transparent: true, opacity: SET.alpha || 1, map: SET.tex ? d3Surface(SET.tex) : null})
                         : new T.MeshStandardMaterial({color: SET.grad ? 0xffffff : SET.body, vertexColors: !!SET.grad, roughness: SET.rough, metalness: SET.metal, flatShading: true, transparent: true, opacity: SET.alpha || 1, map: SET.tex ? d3Surface(SET.tex) : null, envMap: SET.shine ? d3Studio(SET.studio) : null, emissive: SET.tex === 'char' ? 0xff6a1a : SET.glow != null ? SET.glow : 0x000000, emissiveMap: SET.tex === 'char' || SET.glow != null ? d3Glow(SET.tex) : null, emissiveIntensity: SET.tex === 'char' ? 1.2 : SET.glow != null ? 1.3 : 1, envMapIntensity: SET.shine ? 1.15 : 1});
   const die = new T.Mesh(shp.g, mat);
   shp.faces.forEach((f, k) => {
-    const lbl = new T.Mesh(new T.PlaneGeometry(ls, ls), new T.MeshBasicMaterial({map: d3Label(String(k+1), SET.ink, SET.rim, pips, SET.bold, SET.font, SET.fscale), transparent: true, depthWrite: false}));
+    const lbl = new T.Mesh(new T.PlaneGeometry(ls, ls), new T.MeshBasicMaterial({map: d3Label(String(k+1), SET.ink, SET.rim, pips, SET.bold, SET.font, SET.fscale, SET.fit), transparent: true, depthWrite: false}));
     lbl.position.copy(f.c).addScaledVector(f.n, .004); lbl.lookAt(new T.Vector3().copy(f.c).add(f.n)); die.add(lbl); f.lbl = lbl;
   });
+  // an edge colour (players' own sets): a thin line along the die's edges (EdgesGeometry skips the seams inside a
+  // flat face), a hair outside the surface so it never flickers into it. Disposed with the labels by whoever drops the die.
+  if (SET.edge != null) { const e = new T.LineSegments(new T.EdgesGeometry(shp.g, 20), new T.LineBasicMaterial({color: SET.edge, transparent: true, opacity: .9}));
+    e.scale.setScalar(1.006); die.add(e); }
   // orientation that shows face (value) to the camera, number upright, tipped back a little so it reads as 3D
   const face = shp.faces[Math.max(0, Math.min(shp.faces.length-1, d.v-1))];
   const q1 = new T.Quaternion().setFromUnitVectors(face.n.clone().normalize(), new T.Vector3(0,0,1));

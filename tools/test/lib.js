@@ -27,6 +27,17 @@ const SHEETS = { tester2: 'apptester2.html', 'trial-brute': 'trial-brute.html', 
   'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard') };
 const ROLL_MS = 4500;   // a roll's burst + 3D dice before the numbers are written in
 
+// Test machines without a way out (TEST_OFFLINE_EXTERNAL=1): the claude.ai sheets' Google Fonts and cdnjs requests
+// would hang until the page load times out, so they're answered here instead: three.js r128 from the app's own copy
+// (web/three.min.js, the same file), everything else on those hosts refused (the fonts fall back, as offline).
+// Test-only; without the variable nothing changes. ctx: a Playwright browser context.
+const THREE_LOCAL = path.join(__dirname, '..', '..', 'web', 'three.min.js');
+async function offlineExternal(ctx) {
+  if (!process.env.TEST_OFFLINE_EXTERNAL) return;
+  await ctx.route(/^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r =>
+    /\/three\.js\/r128\/three\.min\.js$/.test(r.request().url()) ? r.fulfill({ path: THREE_LOCAL, contentType: 'text/javascript' }) : r.abort());
+}
+
 let failed = 0;
 // Prints PASS/FAIL for one check (with the detail on a failure) and counts failures. Returns ok.
 function check(name, ok, detail) {
@@ -45,6 +56,7 @@ async function withBrowser(fn) {
 // localStorage, the given width and colour scheme. page.errs collects uncaught page errors; page.close2() closes it.
 async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
+  await offlineExternal(ctx);
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
   const f = SHEETS[sheet] || sheet;
@@ -61,4 +73,4 @@ const wait = async (page, ms = ROLL_MS) => {
 };
 // Saves a screenshot as $OUT/<name>.png.
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
-module.exports = { check, withBrowser, openSheet, wait, shot, fixtureSheet, SHEETS, OUT, DIST };
+module.exports = { check, withBrowser, openSheet, wait, shot, fixtureSheet, offlineExternal, SHEETS, OUT, DIST };
