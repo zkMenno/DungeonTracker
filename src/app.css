@@ -1063,6 +1063,58 @@ a.menulink.homelink:hover{background:var(--brass);color:var(--bg)} a.menulink.ho
 .dst{display:grid;gap:1px;min-width:0;flex:1}
 .dsord{cursor:default}
 .dsw.one .dsw6{display:none}
+/* ── Make your own dice (§18b): the list's first row, ✎ on your own sets, and the editor window ─────────── */
+.dsmake{width:100%;margin:0 0 10px;border-style:dashed;border-color:color-mix(in srgb,var(--brass) 60%,var(--line))}
+.dsmake .mico{font-size:1.4rem;width:36px;text-align:center}
+.dsmake:disabled{cursor:default;opacity:.6}
+@media (hover:hover) and (pointer:fine){ .dsmake:not(:disabled):hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
+.dsedit{flex:none;width:34px;height:34px;margin-left:4px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:1rem;line-height:1;cursor:pointer;display:grid;place-items:center}
+.dsedit:hover,.dsedit:focus-visible{border-color:var(--brass);color:var(--brass)}
+.modal.dmaker{align-items:flex-start;overflow-y:auto;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
+.mbox.dmbox{max-width:560px;display:grid;gap:12px;margin:auto 0}
+.dmbox .cardhead{display:flex;justify-content:space-between;align-items:center;margin:0}
+.dmbox .cardhead h3{margin:0}
+.dmbox p{margin:0}
+.dmtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:start}
+.dmview{display:grid;gap:6px;justify-items:center}
+.dmprev{width:140px;height:140px;border-radius:16px;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--brass) 16%,transparent),transparent 70%),color-mix(in srgb,var(--bg) 60%,var(--surface));
+  box-shadow:inset 0 2px 10px rgba(0,0,0,.25)}
+.dmprev canvas{width:140px;height:140px;display:block}
+.dmflat{width:92px;height:92px;display:grid;place-items:center;font-size:2.2rem;clip-path:polygon(50% 0,94% 25%,94% 75%,50% 100%,6% 75%,6% 25%)}
+.dmshapes{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:150px}
+.dmshapes button{min-width:44px;min-height:32px;padding:2px 6px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-family:var(--f-num);font-size:.8rem;font-weight:700;cursor:pointer}
+.dmshapes button[aria-pressed="true"],.dmseg button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.dmfields{display:grid;gap:10px;min-width:0}
+.dmfield{display:grid;gap:4px;font-size:.85rem;font-weight:700;color:var(--muted)}
+.dmfield input,.dmfield select{font:inherit;font-weight:400;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;box-sizing:border-box;width:100%;min-width:0}
+.dmgroup{border:0;margin:0;padding:0;display:grid;gap:6px;min-width:0}
+.dmgroup legend{padding:0;margin:0 0 6px;font-size:.85rem;font-weight:700;color:var(--muted)}
+.dmcols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.dmcol{display:grid;justify-items:center;gap:4px;font-size:.8rem;text-align:center;cursor:pointer}
+.dmcol input[type=color]{width:100%;max-width:64px;height:40px;padding:2px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer}
+.dmcol input[type=color]:disabled{opacity:.35;cursor:default}
+.dmedge label{display:flex;align-items:center;gap:4px;cursor:pointer;order:2}
+.dmseg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.dmseg button{min-width:0;min-height:40px;padding:6px 4px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer;overflow:hidden;text-overflow:ellipsis}
+.dmseg.dmfonts{grid-template-columns:repeat(5,minmax(0,1fr))}
+.dmfonts button{border-radius:12px;display:grid;justify-items:center;gap:0;padding:4px 2px}
+@media (min-width:600px){ .dmseg{grid-template-columns:repeat(7,minmax(0,1fr))} }
+.dmf{font-size:1.5rem;line-height:1.1}
+.dmfonts small{font-family:var(--f-body);font-weight:600;font-size:.72rem;opacity:.85}
+.dmsize{display:grid;grid-template-columns:auto minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:.85rem;font-weight:700;color:var(--muted);margin-top:4px}
+.dmsize input{width:100%;accent-color:var(--brass);min-height:32px}
+.dmsize output{font-family:var(--f-num);color:var(--ink);text-align:right}
+.dmnote{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--brass) 16%,transparent);color:var(--ink);font-size:.88rem}
+.dmnote[hidden]{display:none}
+.dmbox .mbtns{flex-wrap:wrap}
+.dmbox .dmdel{margin-right:auto;color:var(--hp);border-color:color-mix(in srgb,var(--hp) 50%,var(--line))}
+.dmbox .dmdel.arm{background:var(--hp);color:var(--bg);border-color:var(--hp)}
+@media (max-width:420px){
+  .dmtop{grid-template-columns:1fr}
+  .dmview{grid-template-columns:auto minmax(0,1fr);align-items:center;justify-items:start}
+  .dmshapes{justify-content:flex-start}
+}
 .dsw.one{width:34px;justify-content:center}
 .menuh.dsgh{margin:12px 0 6px}
 div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-mix(in srgb,var(--brass) 10%,transparent)}
