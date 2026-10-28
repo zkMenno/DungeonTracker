@@ -1,0 +1,168 @@
+{
+  "_about": "About this file",
+  "hero": {
+    "_": [
+      "Top of the page",
+      "The headline, the list and the buttons at the top."
+    ],
+    "eyebrow": "Top: small line above the headline",
+    "title": "Top: the big headline",
+    "lede": "Top: the line under the headline",
+    "perk1": "Top: list, first point",
+    "perk2": "Top: list, second point",
+    "perk3": "Top: list, third point",
+    "perk4": "Top: list, fourth point",
+    "or": "Top: the word between the two buttons",
+    "logIn": "Top: Log in button",
+    "tryAsk": "Top: the line before the try-out button",
+    "tryButton": "Top: try-out button"
+  },
+  "cta": {
+    "_": [
+      "Get started buttons"
+    ],
+    "getStarted": [
+      "Button: Get started",
+      "The big gold buttons (top, “How it works”, and the bar that sticks to the bottom on phones)."
+    ]
+  },
+  "quick": {
+    "_": [
+      "Quick link box",
+      "The “paste your character link” box at the top and in step II."
+    ],
+    "label": "Quick link box: the line above it",
+    "placeholder": "Quick link box: the example in the empty box",
+    "start": "Quick link box: Start button",
+    "readOnly": "Quick link box: the note, first line",
+    "sync": "Quick link box: the note, second line"
+  },
+  "party": {
+    "_": [
+      "Party pictures",
+      "The five example characters."
+    ],
+    "wizardAlt": "Party: the wizard picture, for screen readers",
+    "wizardSpecies": "Party: wizard species",
+    "wizardClass": "Party: wizard class and level",
+    "wizardSub": "Party: wizard subclass",
+    "bardSpecies": "Party: bard species",
+    "bardClass": "Party: bard class and level",
+    "bardSub": "Party: bard subclass",
+    "barbarianSpecies": "Party: barbarian species",
+    "barbarianClass": "Party: barbarian class and level",
+    "barbarianSub": "Party: barbarian subclass",
+    "pirateSpecies": "Party: pirate species",
+    "pirateClass": "Party: pirate class and level",
+    "pirateSub": "Party: pirate subclass",
+    "rangerSpecies": "Party: ranger species",
+    "rangerClass": "Party: ranger class and level",
+    "rangerSub": "Party: ranger subclass",
+    "bardAlt": "Party: the bard picture, for screen readers",
+    "barbarianAlt": "Party: the barbarian picture, for screen readers",
+    "pirateAlt": "Party: the pirate picture, for screen readers",
+    "rangerAlt": "Party: the ranger picture, for screen readers"
+  },
+  "features": {
+    "_": [
+      "Features",
+      "The six features under the party."
+    ],
+    "rollTitle": "Features: 🎲 heading",
+    "rollText": "Features: 🎲 text",
+    "rulesTitle": "Features: 💡 heading",
+    "rulesText": "Features: 💡 text",
+    "trackTitle": "Features: ❤️ heading",
+    "trackText": "Features: ❤️ text",
+    "notesTitle": "Features: 📜 heading",
+    "notesText": "Features: 📜 text",
+    "combosTitle": "Features: 💥 heading",
+    "combosText": "Features: 💥 text",
+    "sheetTitle": "Features: ⭐ heading",
+    "sheetText": "Features: ⭐ text"
+  },
+  "dice": {
+    "_": [
+      "Pick your dice",
+      "The dice section."
+    ],
+    "eyebrow": "Dice: small line above the heading",
+    "title": "Dice: heading",
+    "textBefore": "Dice: text before the number of sets",
+    "textAfter": "Dice: text after the number of sets",
+    "tapHint": "Dice: the line under it",
+    "setsLabel": "Dice: the row of sets, for screen readers"
+  },
+  "tray": {
+    "_": [
+      "Dice tray",
+      "The “Pick your dice” tray on the front page and its result card."
+    ],
+    "throwThreeDice": "Screen-reader label: Throw three {set} dice: {dice}",
+    "yourDiceAreWaiting": "Title: Your dice are waiting",
+    "clickOrDragThem": "Text: Click or drag them to throw",
+    "tapToPickThem": "Text: Tap to pick them up and throw",
+    "rollForMe": "Button: Roll for me",
+    "natural20": "Text: ⚓ Natural 20",
+    "natural1": "Text: ☠️ Natural 1",
+    "close": "Screen-reader label: Close",
+    "likeTheDiceEvery": "Text: Like the dice? Every theme has its own sets in the app.",
+    "rollAgain": "Button: 🎲 Roll again",
+    "metal": "Text: Metal",
+    "wood": "Text: Wood",
+    "stone": "Text: Stone",
+    "glass": "Text: Glass",
+    "gems": "Text: Gems",
+    "elemental": "Text: Elemental",
+    "sea": "Text: Sea",
+    "pirate": "Text: Pirate",
+    "other": "Text: Other",
+    "eightToTry": [
+      "Dice tray: heading of the sample sets"
+    ]
+  },
+  "how": {
+    "_": [
+      "How it works",
+      "The three steps."
+    ],
+    "title": "How it works: heading",
+    "videoLabel": "How it works: the video, for screen readers",
+    "step1Title": "Step I: heading",
+    "step1a": "Step I: first line",
+    "step1b": "Step I: second line",
+    "step1c": "Step I: third line",
+    "step1Text": "Step I: text under it",
+    "step2Title": "Step II: heading",
+    "linkLabel": "Step II: the link box, for screen readers",
+    "step2Text": "Step II: text under it",
+    "step3Title": "Step III: heading",
+    "step3a": "Step III: first line",
+    "step3b": "Step III: second line",
+    "limits": "How it works: the note under the steps",
+    "ctaNote": "How it works: next to the button"
+  },
+  "trust": {
+    "_": [
+      "Promises",
+      "The two lines at the bottom."
+    ],
+    "readOnly": "Bottom: first promise",
+    "free": "Bottom: second promise"
+  },
+  "try": {
+    "_": [
+      "Try a sample character",
+      "The window with the two sample characters."
+    ],
+    "close": "Try-out window: close button, for screen readers",
+    "title": "Try-out window: heading",
+    "text": "Try-out window: text",
+    "bruteClass": "Try-out: Torgan’s classes",
+    "bruteKind": "Try-out: Torgan’s species and level",
+    "bruteText": "Try-out: Torgan in one line",
+    "mageClass": "Try-out: Vexa’s class",
+    "mageKind": "Try-out: Vexa’s species and level",
+    "mageText": "Try-out: Vexa in one line"
+  }
+}

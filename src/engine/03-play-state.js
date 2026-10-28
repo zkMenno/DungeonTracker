@@ -165,7 +165,7 @@ function syncedElsewhere(){
   let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
   if (Date.now() - last < 30000) return;
   try { sessionStorage.setItem('synced-reload', Date.now()); } catch(_){}
-  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = 'Synced on another device. Reloading…';
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = '{{plain:sheet.sync.reloading}}';
   document.body.appendChild(t);
   setTimeout(() => location.reload(), 1200);
 }

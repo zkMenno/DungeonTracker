@@ -24,7 +24,7 @@ window.withV = withV;
   const pb = new PocketBase(location.origin);
   const app = document.getElementById('app');
   // replace the loading card with a message (HTML) and a way back
-  const fail = msg => { app.innerHTML = '<div class="boot"><p>' + msg + '</p><p><a href="/">← Your characters</a></p></div>'; };
+  const fail = msg => { app.innerHTML = '<div class="boot"><p>' + msg + '</p><p><a href="/">{{common.sheetLoad.yourCharacters}}</a></p></div>'; };
   // offline (no network, or the server unreachable): keep going on the saved login and the last saved copy of the sheet
   const offline = e => !navigator.onLine || !e || !e.status;
   if (!pb.authStore.isValid && navigator.onLine) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
@@ -39,7 +39,7 @@ window.withV = withV;
     try { localStorage.setItem('sheet-cache-' + ch.id, JSON.stringify(ch)); localStorage.setItem(ALIAS, ch.id); } catch (_) {} }
   catch (e) {
     try { const id = localStorage.getItem(ALIAS); ch = offline(e) && id ? JSON.parse(localStorage.getItem('sheet-cache-' + id)) : null; } catch (_) { ch = null; }
-    if (!ch) return fail(offline(e) ? 'You’re offline, and this sheet hasn’t been opened on this device before.' : (e && e.status === 400 && e.message) || 'That character isn’t here, or isn’t shared with you.');
+    if (!ch) return fail(offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && e.message) || '{{common.sheetLoad.thatCharacterIsnT}}');
   }
   const mine = ch.owner === me;
   const pretty = '/' + ch.handle + '/' + ch.ddb_id;
@@ -56,19 +56,19 @@ window.withV = withV;
   // first open: no compact data yet → hand the engine D&D Beyond's raw JSON, save what it makes of it
   let firstSync = false, payload = ch.data;
   if (!payload || !payload.id) {
-    if (!mine) return fail('This character hasn’t been synced by its owner yet.');
-    app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>Reading D&amp;D Beyond…</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
+    if (!mine) return fail('{{common.sheetLoad.thisCharacterHasnT}}');
+    app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.sheetLoad.readingDndBeyond}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
     const bootMsg = t => { const p = app.querySelector('.boot p'); if (p) p.textContent = t; };
-    try { payload = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('Lots of players are syncing right now. Trying again in ' + s + ' s…')); firstSync = true; }
-    catch (e) { return fail((e && e.message) || 'D&D Beyond didn’t answer. Is the character public?'); }
+    try { payload = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}')); firstSync = true; }
+    catch (e) { return fail((e && e.message) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
   }
   // the character data goes into the page where the engine looks for it (§02); "<" escaped so it can't end the script
   const dj = document.createElement('script');
   dj.type = 'application/json'; dj.id = pid + '-data'; dj.textContent = JSON.stringify(payload).replace(/</g, '\\u003c');
   document.body.appendChild(dj);
-  window.pageTitle(ch.name ? window.possessive(ch.name) + ' Character Sheet' : 'Character Sheet');
+  window.pageTitle(ch.name ? '{{plain:common.sheetLoad.pageTitle name='+window.possessive(ch.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
   // the home page's "Continue with …" button: the last sheet opened on this device
-  try { localStorage.setItem('last-sheet', JSON.stringify({ path: location.pathname, id: ch.id, name: ch.name || 'your character', at: Date.now() })); } catch (_) {}
+  try { localStorage.setItem('last-sheet', JSON.stringify({ path: location.pathname, id: ch.id, name: ch.name || '{{plain:common.sheetLoad.yourCharacter}}', at: Date.now() })); } catch (_) {}
 
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
@@ -76,9 +76,9 @@ window.withV = withV;
     partyLog: !!(mine && ch.verified && ch.campaign),          // Notes → Party log sub-tab
     // ☰ → Sync → Get D&D Beyond's version (§21 syncWindow): the server fetches it, the engine's compact() shrinks it
     async pull(compact) {
-      if (!mine) throw new Error('Only the owner can sync this sheet.');
+      if (!mine) throw new Error('{{common.sheetLoad.onlyTheOwnerCan}}');
       // a busy server (429) is tried again on its own; a toast says so, since the sync window only shows a spinner
-      const raw = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => busyToast('Lots of players are syncing right now. Trying again in ' + s + ' s…'));
+      const raw = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => busyToast('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}'));
       await pb.collection('characters').update(ch.id, { data: compact(raw) });   // the sync window (§21) shows ✓ and reloads
     },
   };
@@ -86,7 +86,7 @@ window.withV = withV;
 
   // a script that doesn't load (bad connection, a deploy mid-way) or an engine that stops before drawing the sheet:
   // say so with a way out, instead of leaving "Opening your sheet…" up forever
-  const stuck = () => { if (app.querySelector('.boot')) fail('Couldn’t open the sheet. <a href="">Try again</a>'); };
+  const stuck = () => { if (app.querySelector('.boot')) fail('{{common.sheetLoad.couldnTOpenThe}}'); };
   try { for (const src of ['/engine/themes.js', '/engine/classes.js', '/packs/' + packName + '.js', '/engine/main.js']) await loadScript(withV(src)); }
   catch (_) { return stuck(); }
   setTimeout(stuck, 10000);
@@ -121,7 +121,7 @@ async function findSheet(pb, me, route) {
 // A small "offline" pill while there's no connection. Back online, the tracker is saved to the server again
 // (the engine's save(), if it has loaded).
 function offlineBadge() {
-  const b = document.createElement('div'); b.className = 'offline'; b.textContent = '📴 Offline: changes are kept on this device and saved when you’re back';
+  const b = document.createElement('div'); b.className = 'offline'; b.textContent = '{{plain:common.sheetLoad.offlineChangesAreKept}}';
   const set = () => { b.hidden = navigator.onLine; };
   window.addEventListener('offline', set);
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef

@@ -19,15 +19,15 @@ function d20Line(t, bonus, mode, label){
   const pickI = t.dice.length>1 && t.dice[0]===t.dice[1] ? 0 : t.dice.indexOf(t.pick);
   const dice = t.dice.map((v,i) => i===pickI ? dieF(v,'d20') : '<s class="die off'+(flipKeys.has('d20')?' flip':'')+'">'+v+'</s>').join(' ');
   const notes = [];
-  if (mode==='adv') notes.push('Advantage: kept the higher die');
-  if (mode==='dis') notes.push('Disadvantage: kept the lower die');
-  if (t.luck.length) notes.push('Halfling Luck: '+esc(t.luck.join(', ')));
-  if (t.insp) notes.push('Inspiration: '+esc(t.insp));
-  return '<div class="ln"><span class="lb">'+esc(label||'To hit')+'</span><span class="dc">d20</span> '+dice+' <span class="mod">'+sgn(bonus)+'</span> = <b>'+(t.pick+bonus)+'</b>'+(notes.length?'<span class="rn">'+notes.join(' · ')+'</span>':'')+'</div>';
+  if (mode==='adv') notes.push('{{rolls.d20.advantageKeptTheHigher}}');
+  if (mode==='dis') notes.push('{{rolls.d20.disadvantageKeptTheLower}}');
+  if (t.luck.length) notes.push('{{rolls.d20.halflingLuck rolls='+esc(t.luck.join(', '))+'}}');
+  if (t.insp) notes.push('{{rolls.d20.inspiration roll='+esc(t.insp)+'}}');
+  return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+dice+' <span class="mod">'+sgn(bonus)+'</span> = <b>'+(t.pick+bonus)+'</b>'+(notes.length?'<span class="rn">'+notes.join(' · ')+'</span>':'')+'</div>';
 }
 // the d20 line before the roll lands: one "?" per die
 function d20Veil(n, bonus, label){
-  return '<div class="ln"><span class="lb">'+esc(label||'To hit')+'</span><span class="dc">d20</span> '+Array(n).fill('<b class="die q">?</b>').join(' ')+' <span class="mod">'+sgn(bonus)+'</span> = <b>?</b></div>';
+  return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+Array(n).fill('<b class="die q">?</b>').join(' ')+' <span class="mod">'+sgn(bonus)+'</span> = <b>?</b></div>';
 }
 // which d20 counts for a mode
 const pickOf = (dice, mode) => mode==='adv' ? Math.max(...dice) : mode==='dis' ? Math.min(...dice) : dice[0];
@@ -46,7 +46,7 @@ function inspReroll(t, mode){
   const i = t.dice.indexOf(Math.min(...t.dice)), old = t.dice[i], n = r(20);
   t.dice[i] = n; t.insp = old+'→'+n; t.pick = pickOf(t.dice, mode);
   S.insp = false; save(); paintRes();
-  const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = 'none yet'; }
+  const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
 }
 // ── Inspiration & Blessings box ────────────────────────────────────────────────────────────────────────────
 // The roll the box belongs to: the open check, else the open attack. The box is closed on every new roll and
@@ -57,32 +57,32 @@ const boostTgt = () => checkRoll || cur;
 function boostBox(items){
   items = items.filter(Boolean); if (!items.length) return '';
   const t = boostTgt();
-  return '<details class="bd boosts'+(t && t.boostOpen?' isopen':'')+'"'+(t && t.boostOpen?' open':'')+'><summary><span class="optlb">Inspiration &amp; Blessings</span>'+(S.insp?'<span class="chip brass">⭐ ready</span>':'')+'<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary><div class="boostlist">'
+  return '<details class="bd boosts'+(t && t.boostOpen?' isopen':'')+'"'+(t && t.boostOpen?' open':'')+'><summary><span class="optlb">{{rolls.boosts.inspirationBlessings}}</span>'+(S.insp?'<span class="chip brass">{{rolls.boosts.ready}}</span>':'')+'<span class="chev" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></summary><div class="boostlist">'
     + items.map(x => x.html || '<div class="opt"><span class="od">'+x[1]+'</span>'+x[0]+'</div>').join('') + '</div></details>';
 }
 // a boost's name as a tappable term (its tooltip from the glossary, §16), plain bold when there's none
 const bterm = n => '<b>'+(G[n] ? '<button type="button" class="term" data-term="'+esc(n)+'">'+esc(n)+'</button>' : esc(n))+'</b>';
 // Heroic Inspiration row for the boost box: Reroll if you have it, ➕ Add if not (the DM just gave it), nothing once used on this roll
 const inspItem = (act, what, used) => used ? null : S.insp
-  ? [ob(act,'🎲 Reroll'), bterm('Heroic Inspiration')+': reroll your lowest '+what+'. Uses it up.']
-  : [ob('inspgain','➕ Add'), bterm('Heroic Inspiration')+' from the DM? Add it, then reroll.'];
+  ? [ob(act,'{{rolls.boosts.reroll}}'), '{{rolls.boosts.rerollYourLowestUses term='+bterm('Heroic Inspiration')+' what='+what+'}}']
+  : [ob('inspgain','{{rolls.boosts.add}}'), '{{rolls.boosts.fromTheDmAdd term='+bterm('Heroic Inspiration')+'}}'];
 // Bless row for the boost box (save = word it for a saving throw)
-const blessItem = save => [ob('boost','🎲 Roll d4',' data-k="bless" data-s="4"'), bterm('Bless')+': add a d4'+(save?' to this save':'')+'.'];
+const blessItem = save => [ob('boost','{{rolls.boosts.rollD4}}',' data-k="bless" data-s="4"'), (save ? '{{rolls.boosts.blessSave term='+bterm('Bless')+'}}' : '{{rolls.boosts.bless term='+bterm('Bless')+'}}')];
 // Guidance row for the boost box
-const guidanceItem = () => [ob('boost','🎲 Roll d4',' data-k="guidance" data-s="4"'), bterm('Guidance')+': add a d4.'];
+const guidanceItem = () => [ob('boost','{{rolls.boosts.rollD4}}',' data-k="guidance" data-s="4"'), '{{rolls.boosts.guidance term='+bterm('Guidance')+'}}'];
 // Bardic Inspiration row: pick the bard's die (d6–d12, default d8), then roll
 function bardItem(){
   const s = ui.bardDie || 8;
-  return { html: '<div class="opt bardopt"><span class="od">'+bterm('Bardic Inspiration')+': pick the bard’s die, then roll.</span></div>'
-    + '<div class="bardrow"><div class="seg bardseg" role="group" aria-label="Bardic Inspiration die">'+[6,8,10,12].map(d=>'<button data-act="bardsel" data-s="'+d+'" aria-pressed="'+(d===s)+'">d'+d+'</button>').join('')+'</div>'
-    + ob('boost','🎲 Roll d'+s,' data-k="bardic" data-s="'+s+'"')+'</div>' };
+  return { html: '<div class="opt bardopt"><span class="od">{{rolls.boosts.bardPick term='+bterm('Bardic Inspiration')+'}}</span></div>'
+    + '<div class="bardrow"><div class="seg bardseg" role="group" aria-label="{{attr:rolls.boosts.bardicInspirationDie}}">'+[6,8,10,12].map(d=>'<button data-act="bardsel" data-s="'+d+'" aria-pressed="'+(d===s)+'">d'+d+'</button>').join('')+'</div>'
+    + ob('boost','{{rolls.boosts.rollD die='+s+'}}',' data-k="bardic" data-s="'+s+'"')+'</div>' };
 }
 // pick the bardic die size (remembered on this device) and repaint the open card with the box open
 function bardSel(s){ ui.bardDie = s; saveUi(); const t = boostTgt(); if (t) t.boostOpen = true; if (checkRoll) paintCheck(false); else if (cur) paintCur([]); }
 // mark Heroic Inspiration gained (from the DM, a nat 20 house rule, etc.): saved, and the open card repaints
 function inspGain(){
   S.insp = true; save(); paintRes(); paintUse();
-  const c = $('#inspchip'); if (c) { c.className = 'chip brass'; c.textContent = '⭐ have it'; }
+  const c = $('#inspchip'); if (c) { c.className = 'chip brass'; c.textContent = '{{plain:rolls.boosts.haveIt}}'; }
   const t = boostTgt(); if (t) t.boostOpen = true;
   if (checkRoll) return paintCheck(false); if (cur) paintCur([]);
 }
@@ -160,48 +160,48 @@ function savageReroll(){
 function curSheetHtml(anim){
   const c = cur, w = c.w, o = c.o, d = c.dmg;
   const view = (c.view==='hit' && c.t) || !d ? 'hit' : 'dmg';
-  const modeTxt = c.t && view==='hit' ? (c.mode==='adv'?' · advantage':c.mode==='dis'?' · disadvantage':'') : '';
-  let h = '<span hidden data-flow></span><div class="head"><span class="title">'+esc((o.title||w.name)+modeTxt)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>';
+  const modeTxt = c.t && view==='hit' ? (c.mode==='adv'?' {{rolls.attack.advantage}}':c.mode==='dis'?' {{rolls.attack.disadvantage}}':'') : '';
+  let h = '<span hidden data-flow></span><div class="head"><span class="title">'+esc((o.title||w.name)+modeTxt)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.attack.close}}">×</button></div>';
   const veil = c.veil === view;   // veil: the sheet is up, the dice aren't rolled yet
   if (view==='hit') {
-    h += '<div class="stepnote hitc"><b>🎯 Step 1 · Did it hit?</b> Meet or beat the target’s AC.'+(veil?'':curCrit()?'<br>A natural 20 always hits.':c.t.pick===1?'<br>A natural 1 always misses.':'')+'</div>';
+    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>{{rolls.attack.aNatural20Always}}':c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?' · '+o.step:'')+'</div>';
-    h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>to hit vs AC</small></span>'
-      + (veil ? '' : curCrit() ? '<span class="flag">⚓ Natural 20: a crit!</span>' : c.t.pick===1 ? '<span class="flag">☠️ Natural 1: a miss</span>' : '') + '</div>';
+    h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'
+      + (veil ? '' : curCrit() ? '<span class="flag">{{rolls.attack.natural20ACrit}}</span>' : c.t.pick===1 ? '<span class="flag">{{rolls.attack.natural1AMiss}}</span>' : '') + '</div>';
     let bd = veil ? d20Veil(c.t.dice.length, w.hit) : d20Line(c.t, w.hit, c.mode);
     bd += riderLines(c.hrid);
     bd += boostLines(c);
     h += '<div class="bd hitl">'+bd+'</div>';
     if (veil) { /* options appear once the roll is in */ }
     else if (!d) {
-      h += optRow('Rerolls', [canLuck(c.t) && [ob('luck','🍀 Halfling Luck'), 'Rolled a 1? Reroll it once and take the new roll.']]);
+      h += optRow('{{rolls.attack.rerolls}}', [canLuck(c.t) && [ob('luck','{{rolls.attack.halflingLuck}}'), '{{rolls.attack.rolledA1Reroll}}']]);
       h += riderRows(w, c, 'hit');
       h += boostBox([inspItem('inspre','d20'), !hasBoost(c,'bless') && blessItem(), !hasBoost(c,'bardic') && bardItem()]);
       const more = o.queue && o.queue.length;
-      h += '<div class="nextrow navrow"><button class="btn" data-act="'+(more?'nextatk':'close')+'">'+(more?'Missed · next →':'✕ Missed')+'</button><span class="dmgbtns">'+(w.versatile ? nb('rolldmg','💥 One-handed',' data-v="main"')+nb('rolldmg','💥 Two-handed',' data-v="two"') : nb('rolldmg','💥 Roll damage',' data-v="main"'))+'</span></div>';
+      h += '<div class="nextrow navrow"><button class="btn" data-act="'+(more?'nextatk':'close')+'">'+(more?'{{rolls.attack.missedNext}}':'{{rolls.attack.missed}}')+'</button><span class="dmgbtns">'+(w.versatile ? nb('rolldmg','{{rolls.attack.oneHanded}}',' data-v="main"')+nb('rolldmg','{{rolls.attack.twoHanded}}',' data-v="two"') : nb('rolldmg','{{rolls.attack.rollDamage}}',' data-v="main"'))+'</span></div>';
     } else {
-      h += '<div class="nextrow navrow"><span></span><button class="btn" data-act="rollview" data-v="dmg">'+navLabel('next','Damage roll')+'</button></div>';
+      h += '<div class="nextrow navrow"><span></span><button class="btn" data-act="rollview" data-v="dmg">'+navLabel('next','{{rolls.attack.damageRoll}}')+'</button></div>';
     }
   } else {
-    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'Step 2 · ':'')+'Damage</b> Only if it hit.</div>';
+    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> {{rolls.attack.onlyIfItHit}}</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?' · '+o.step:'')+'</div>';
-    h += '<div class="nums"><span class="n dmgn'+(anim.includes('dmg')?'':' still')+'">'+(veil?'?':curDmg())+'<small>'+(dmgIcon(w.dmgType) ? dmgIcon(w.dmgType)+' ' : '')+'<button type="button" class="term dt" data-term="'+esc(dmgTerm(w.dmgType))+'">'+esc((w.dmgType||'damage').toLowerCase())+'</button>'+(Object.values(d.rid||{}).some(x => x.type && x.type.toLowerCase() !== String(w.dmgType||'').toLowerCase() && (x.vals.length || x.flat)) ? ' + more' : ' damage')+'</small></span>'
-      + (curCrit() ? '<span class="flag">⚓ Crit: dice doubled</span>' : '') + '</div>';
+    h += '<div class="nums"><span class="n dmgn'+(anim.includes('dmg')?'':' still')+'">'+(veil?'?':curDmg())+'<small>'+(dmgIcon(w.dmgType) ? dmgIcon(w.dmgType)+' ' : '')+'<button type="button" class="term dt" data-term="'+esc(dmgTerm(w.dmgType))+'">'+esc((w.dmgType||'{{plain:rolls.attack.unknownType}}').toLowerCase())+'</button>'+(Object.values(d.rid||{}).some(x => x.type && x.type.toLowerCase() !== String(w.dmgType||'').toLowerCase() && (x.vals.length || x.flat)) ? ' {{rolls.attack.more}}' : ' {{rolls.attack.afterType}}')+'</small></span>'
+      + (curCrit() ? '<span class="flag">{{rolls.attack.critDiceDoubled}}</span>' : '') + '</div>';
     if (veil) {
-      h += '<div class="bd dmgl"><div class="ln"><span class="lb">'+esc(d.variant==='two'?'Two-handed':w.name)+'</span><span class="dc">'+d.wdie+'</span> '+d.wd.map(()=>'<b class="die q">?</b>').join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>?</b></div></div>';
+      h += '<div class="bd dmgl"><div class="ln"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="dc">'+d.wdie+'</span> '+d.wd.map(()=>'<b class="die q">?</b>').join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>?</b></div></div>';
       return h;
     }
-    let bd = '<div class="ln hang"><span class="lb">'+esc(d.variant==='two'?'Two-handed':w.name)+'</span><span class="lnv"><span class="dc">'+d.wdie+'</span> '+d.wd.map(v=>dieF(v,'wd')).join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>'+(sum(d.wd)+d.flat)+'</b></span>'
-      + (d.alt ? '<span class="rn">Savage Attacker: rerolled, kept '+sum(d.wd)+' over '+sum(d.alt)+'</span>' : '') + '</div>';
-    if (d.gwf && d.raw && d.raw.some(v => v < 3)) bd += '<div class="ln"><span class="rn lnote" style="padding-left:0;flex-basis:auto">Great Weapon Fighting: rolled '+d.raw.join(', ')+', the 1s and 2s count as 3</span></div>';
+    let bd = '<div class="ln hang"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="lnv"><span class="dc">'+d.wdie+'</span> '+d.wd.map(v=>dieF(v,'wd')).join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>'+(sum(d.wd)+d.flat)+'</b></span>'
+      + (d.alt ? '<span class="rn">{{rolls.attack.savageRerolled kept='+sum(d.wd)+' other='+sum(d.alt)+'}}</span>' : '') + '</div>';
+    if (d.gwf && d.raw && d.raw.some(v => v < 3)) bd += '<div class="ln"><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.greatWeaponFightingRolled rolls='+d.raw.join(', ')+'}}</span></div>';
     bd += riderLines(d.rid);
-    if (d.insp) bd += '<div class="ln"><span class="lb">Inspiration</span><span class="rn lnote" style="padding-left:0;flex-basis:auto">rerolled a die: '+esc(d.insp)+'</span></div>';
+    if (d.insp) bd += '<div class="ln"><span class="lb">{{rolls.attack.inspiration}}</span><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.rerolledADie roll='+esc(d.insp)+'}}</span></div>';
     h += '<div class="bd dmgl">'+bd+'</div>';
     h += riderRows(w, c, 'dmg');
-    h += optRow('Rerolls', [D.savage && o.savage!==false && !d.alt && [ob('savage','🪓 Savage Attacker'), 'Reroll the weapon dice and keep the better. Once per turn.']]);
-    h += boostBox([inspItem('inspdmg','damage die', d.insp)]);
-    const next = o.queue && o.queue.length ? nb('nextatk','Next: '+esc(o.queue[0].label)+' →') : '<button class="btn done" data-act="close">'+WORD.ok+'</button>';
-    h += '<div class="nextrow navrow">'+(c.t ? '<button class="btn" data-act="rollview" data-v="hit">'+navLabel('back','Hit roll')+'</button>' : '<span></span>')+next+'</div>';
+    h += optRow('{{rolls.attack.rerolls}}', [D.savage && o.savage!==false && !d.alt && [ob('savage','{{rolls.attack.savageAttacker}}'), '{{rolls.attack.rerollTheWeaponDice}}']]);
+    h += boostBox([inspItem('inspdmg','{{rolls.attack.damageDie}}', d.insp)]);
+    const next = o.queue && o.queue.length ? nb('nextatk','{{rolls.attack.next label='+esc(o.queue[0].label)+'}}') : '<button class="btn done" data-act="close">'+WORD.ok+'</button>';
+    h += '<div class="nextrow navrow">'+(c.t ? '<button class="btn" data-act="rollview" data-v="hit">'+navLabel('back','{{rolls.attack.hitRoll}}')+'</button>' : '<span></span>')+next+'</div>';
   }
   return h;
 }
@@ -231,16 +231,16 @@ function rollNav(dir){ return dir==='right' ? rollView('hit') : rollView('dmg');
 // The three option cards say only the mode and one plain line of what to roll, so they stay two lines. This roll's
 // own reasons for advantage / disadvantage go in tooltips, opened from one line under the cards ("When might you
 // have advantage or disadvantage?"): glossary entries made for this roll, keyed "When: <mode> · <what>".
-const MODE_PLAIN = { adv: 'Roll two d20s, keep the higher one.', norm: 'Roll one d20.', dis: 'Roll two d20s, keep the lower one.' };
+const MODE_PLAIN = { adv: '{{rolls.mode.rollTwoD20sKeep}}', norm: '{{rolls.mode.rollOneD20}}', dis: '{{rolls.mode.rollTwoD20sKeep2}}' };
 // One option card. act + attrs: the card's data-act and data-* attributes (attacks and checks differ).
 const modeOpt = (m, icon, t, act, attrs) => '<button class="restopt atkopt '+m+(m==='norm'?' last':'')+'" data-act="'+act+'" data-m="'+m+'"'+attrs+'><b>'+icon+' '+t+'</b><span>'+MODE_PLAIN[m]+'</span></button>';
 // The line under the cards: the reasons (". "-separated text per mode) as tooltips for this roll (what).
 function modeWhen(what, advWhy, disWhy){
   const term = (t, why) => { const r = String(why || '').split(/\.\s+|\.$/).map(x => x.trim()).filter(Boolean); if (!r.length) return '';
-    const key = 'When you have '+t.toLowerCase(); G[key] = [t, '**When you might have '+t.toLowerCase()+' here:**\n'+r.map(x => '• '+x).join('\n')];
+    const key = '{{plain:rolls.mode.bubbleTitle what='+t.toLowerCase()+'}}'; G[key] = [t, '{{plain:rolls.mode.bubbleBody what='+t.toLowerCase()+' list='+r.map(x => '• '+x).join('\n')+'}}'];
     return '<button type="button" class="term" data-term="'+esc(key)+'">'+t.toLowerCase()+'</button>'; };
   const a = term('Advantage', advWhy), d = term('Disadvantage', disWhy);
-  return a || d ? '<p class="small atkwhen">When might you have '+[a, d].filter(Boolean).join(' or ')+'?</p>' : '';
+  return a || d ? '<p class="small atkwhen">{{rolls.mode.whenMightYouHave terms='+[a, d].filter(Boolean).join(' or ')+'}}</p>' : '';
 }
 // Step 0 for an attack: pick how you roll (advantage / normal / disadvantage, with reasons that fit this weapon),
 // and the ammunition when there's magic ammo for it. One tap on a mode rolls (pickMode). Clears any open roll.
@@ -250,16 +250,16 @@ function attackSetup(name, again){
   const am = ammoChoices(w), pick = ammoPick(w);
   // Normal is highlighted as the usual pick; Disadvantage gets its own warning colour
   const opt = (m, icon, t) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"');
-  const advWhy = w.spell ? 'Hidden, or the target can’t see you' : [MODS.map(m => m.advNote ? m.advNote(w) : '').filter(Boolean).join('. '), 'Hidden, or the target can’t see you', w.mastery === 'Vex' ? 'Vex from your last hit on this target' : ''].filter(Boolean).join('. ')+(saOK(w)?'. Sneak Attack is on.':'');
-  const disWhy = w.spell ? (w.ranged ? 'An enemy within 1.5 m of you' : 'You can’t see the target') : 'Beyond normal range, or an enemy within 1.5 m of you'+(saOK(w)?'. No Sneak Attack.':'');
-  showRoll('<div class="head"><span class="title">'+esc(w.name)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
-    + (am.length ? '<div class="ammopick"><span class="optlb">🏹 Ammunition</span><div class="chips">'
-        + [{name:'', label:'Plain '+w.ammoKind.toLowerCase()+'s', left: w.ammoKind === 'Arrow' ? arrowsLeft() : null}].concat(am.map(a => ({name:a.name, label:a.name, left:a.left})))
+  const advWhy = w.spell ? '{{plain:rolls.setup.hiddenOrTheTarget}}' : [MODS.map(m => m.advNote ? m.advNote(w) : '').filter(Boolean).join('. '), '{{plain:rolls.setup.hiddenOrTheTarget}}', w.mastery === 'Vex' ? '{{plain:rolls.setup.vexFromYourLast}}' : ''].filter(Boolean).join('. ')+(saOK(w)?'. {{plain:rolls.setup.sneakOn}}':'');
+  const disWhy = w.spell ? (w.ranged ? '{{plain:rolls.setup.anEnemyWithin1}}' : '{{plain:rolls.setup.youCanTSee}}') : '{{plain:rolls.setup.beyondNormalRangeOr}}'+(saOK(w)?'. No Sneak Attack.':'');
+  showRoll('<div class="head"><span class="title">'+esc(w.name)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.setup.close}}">×</button></div>'
+    + (am.length ? '<div class="ammopick"><span class="optlb">{{rolls.setup.ammunition}}</span><div class="chips">'
+        + [{name:'', label:'{{rolls.setup.plainS ammo='+w.ammoKind.toLowerCase()+'}}', left: w.ammoKind === 'Arrow' ? arrowsLeft() : null}].concat(am.map(a => ({name:a.name, label:a.name, left:a.left})))
           .map(a => '<button class="chip toggle'+((pick ? pick.name : '') === a.name ? ' on' : '')+'" data-act="ammo" data-w="'+esc(w.name)+'" data-n="'+esc(a.name)+'" aria-pressed="'+((pick ? pick.name : '') === a.name)+'"'+(a.left === 0 ? ' disabled' : '')+'>'+esc(a.label)+(a.left != null ? ' <span class="cost">'+a.left+'</span>' : '')+'</button>').join('')
         + '</div>'+(pick ? '<p class="small" style="margin:6px 0 0">'+ammoNote(pick)+'</p>' : '')+'</div>' : '')
-    + '<div class="stepnote"><b>🎲 How are you rolling?</b> Tap one to roll to hit.</div>'
+    + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>'
     + '<div class="restpick atkpick">'
-    + opt('adv','⬆️','Advantage') + opt('norm','🎯','Normal') + opt('dis','⬇️','Disadvantage')
+    + opt('adv','⬆️','{{rolls.setup.advantage}}') + opt('norm','🎯','{{rolls.setup.normal}}') + opt('dis','⬇️','{{rolls.setup.disadvantage}}')
     + '</div>' + modeWhen(w.name, advWhy, disWhy)
     , again);
 }
@@ -276,13 +276,13 @@ let AMMO = {};   // weapon name → the magic ammunition picked for it (this vis
 // the magic ammunition picked for this weapon, or null (none picked, or none of it left)
 const ammoPick = w => { const n = AMMO[w.name]; return n ? ammoChoices(w).find(a => a.name === n && a.left > 0) || null : null; };
 // one line on what the picked ammunition does
-const ammoNote = a => (a.bonus ? '+'+a.bonus+' to hit and damage. ' : '')+(a.xdmg.length ? 'Extra '+a.xdmg.map(x => x.dice+' '+x.type.toLowerCase()).join(' + ')+' to add on the damage step (see the item for when it counts). ' : '')+'One is used up per shot.';
+const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'}} ' : '')+(a.xdmg.length ? '{{rolls.setup.extraToAddOn dice='+a.xdmg.map(x => x.dice+' '+x.type.toLowerCase()).join(' + ')+'}} ' : '')+'{{rolls.setup.oneIsUsedUp}}';
 // a mode was picked on the mode step: roll to hit. Weapons can add Sneak Attack and Savage Attacker; spells can't.
 function pickMode(m, name){
   const w = findW(name); if (!w) return;
   // spells with several beams / rays (Eldritch Blast, Scorching Ray) queue one attack per beam
   if (w.spell) { const n = w.beams || 1, s1 = {w, mode:m, sneak:false, savage:false, label:w.name+(n > 1 ? ' · '+w.beamWord : '')};
-    return startAttack(w, n > 1 ? {...s1, title:w.name, queue: Array.from({length:n-1}, () => s1), step:'1 of '+n, n} : s1); }
+    return startAttack(w, n > 1 ? {...s1, title:w.name, queue: Array.from({length:n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+n+'}}', n} : s1); }
   startAttack(w, {mode:m, sneak:true, savage:true});
 }
 // a weapon by name, or a spell attack set up by castSpell()
@@ -300,7 +300,7 @@ function ridersFor(w, c, kind){
   const hook = kind === 'hit' ? 'hitRiders' : 'riders';
   const list = MODS.flatMap(m => m[hook] ? (m[hook](w, c) || []) : []).filter(Boolean).sort((a, b) => (a.pri||0) - (b.pri||0));
   if (kind !== 'hit') (w.xdmg||[]).forEach((x, i) => list.push({ key:'item'+i, label: x.src || w.name, emoji:'✨', dice: x.dice, type: x.type,
-    note: '+'+x.dice+' '+x.type.toLowerCase()+' from '+esc(x.src || w.name)+(x.src ? ', if it counts against this target (see the item).' : ', when its magic is on (see the item).') }));
+    note: (x.src ? '{{rolls.riders.fromItemIf dice='+x.dice+' type='+x.type.toLowerCase()+' src='+esc(x.src || w.name)+'}}' : '{{rolls.riders.fromItemMagic dice='+x.dice+' type='+x.type.toLowerCase()+' src='+esc(x.src || w.name)+'}}') }));
   return list;
 }
 // where a kind of rider lives on the current attack: cur.hrid (hit) or cur.dmg.rid (damage)
@@ -342,9 +342,9 @@ function riderRows(w, c, kind){
   const rows = list.map(x => { const on = !!box[x.key], rr = x.cost && resBy(x.cost.key), left = rr ? rr.max - S[rr.key] : null;
     if (!on && rr && left < x.cost.n) return null;
     const dice = x.dice ? (mult > 1 ? x.dice.replace(/^(\d+)/, n => n*mult) : x.dice) : '';
-    return [on ? ob('rider','✕ Remove',' data-k="'+esc(x.key)+'" data-kind="'+kind+'"') : ob('rider', (x.emoji||'➕')+' '+esc(x.short||x.label)+(dice ? ' +'+dice : x.flat ? ' '+sgn(x.flat) : ''), ' data-k="'+esc(x.key)+'" data-kind="'+kind+'"'),
-      '<b>'+esc(x.label)+'</b>'+(x.once ? ' <span class="sa1">· once per '+x.once+'</span>' : '')+'<br>'+x.note+(rr ? ' <span class="rleft">('+left+' '+(rr.spell ? 'lvl '+rr.slotLevel+' slot'+(left===1?'':'s') : esc(rr.unit[left===1?0:1]))+' left)</span>' : '')]; });
-  return optRow(kind === 'hit' ? 'Add to the roll' : 'Extra damage', rows);
+    return [on ? ob('rider','{{rolls.riders.remove}}',' data-k="'+esc(x.key)+'" data-kind="'+kind+'"') : ob('rider', (x.emoji||'➕')+' '+esc(x.short||x.label)+(dice ? ' +'+dice : x.flat ? ' '+sgn(x.flat) : ''), ' data-k="'+esc(x.key)+'" data-kind="'+kind+'"'),
+      '<b>'+esc(x.label)+'</b>'+(x.once ? ' <span class="sa1">{{rolls.riders.oncePer once='+x.once+'}}</span>' : '')+'<br>'+x.note+(rr ? ' <span class="rleft">('+left+' '+(rr.spell ? (left===1 ? '{{rolls.riders.slotOne level='+rr.slotLevel+'}}' : '{{rolls.riders.slotMany level='+rr.slotLevel+'}}') : esc(rr.unit[left===1?0:1]))+' left)</span>' : '')]; });
+  return optRow(kind === 'hit' ? '{{rolls.riders.addToTheRoll}}' : '{{rolls.riders.extraDamage}}', rows);
 }
 // can this weapon deliver Sneak Attack?
 const saOK = w => D.sneakDice && !w.spell && (w.ranged || w.finesse);
@@ -352,7 +352,7 @@ const saOK = w => D.sneakDice && !w.spell && (w.ranged || w.finesse);
 function nextAttack(){
   const q = cur && cur.o.queue; if (!q || !q.length) return;
   const [s, ...rest] = q;
-  startAttack(s.w, {...s, title:cur.o.title, queue:rest, step:(cur.o.n - rest.length)+' of '+cur.o.n, n:cur.o.n});
+  startAttack(s.w, {...s, title:cur.o.title, queue:rest, step:'{{rolls.attack.stepOf n='+(cur.o.n - rest.length)+' total='+cur.o.n+'}}', n:cur.o.n});
 }
 // ── Checks and saves ───────────────────────────────────────────────────────────────────────────────────────
 // Commanding Presence: spend a superiority die and add it to the open check, once per check. 'commanding' is the
@@ -367,13 +367,13 @@ function useManeuver(kind){
 function rollCheck(label, bonus){
   cur = null; checkRoll = null;
   const save = / save$/.test(label), init = label==='Initiative';
-  const why = init ? ['Invisible, or a feature says so','No edge either way','Surprised']
-    : save ? ['Brave vs Frightened, or a feature says so','No edge either way','Restrained (Dex saves), or a feature says so']
-    : ['An ally helps, or a feature says so','No edge either way','Frightened or Poisoned'];
+  const why = init ? ['{{plain:rolls.check.invisibleOrAFeature}}','{{plain:rolls.check.noEdgeEitherWay}}','{{plain:rolls.check.surprised}}']
+    : save ? ['{{plain:rolls.check.braveVsFrightenedOr}}','{{plain:rolls.check.noEdgeEitherWay}}','{{plain:rolls.check.restrainedDexSavesOr}}']
+    : ['{{plain:rolls.check.anAllyHelpsOr}}','{{plain:rolls.check.noEdgeEitherWay}}','{{plain:rolls.check.frightenedOrPoisoned}}'];
   const opt = (m, icon, t) => modeOpt(m, icon, t, 'chkmode', ' data-l="'+esc(label)+'" data-b="'+bonus+'"');
-  showRoll('<div class="head"><span class="title">'+esc(label)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
-    + '<div class="stepnote"><b>🎲 How are you rolling?</b> Roll d20 '+sgn(bonus)+'</div>'
-    + '<div class="restpick atkpick">'+opt('adv','⬆️','Advantage')+opt('norm','🎯','Normal')+opt('dis','⬇️','Disadvantage')+'</div>'+modeWhen(label, why[0], why[2]));
+  showRoll('<div class="head"><span class="title">'+esc(label)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.check.close}}">×</button></div>'
+    + '<div class="stepnote">{{rolls.check.howAreYouRolling bonus='+sgn(bonus)+'}}</div>'
+    + '<div class="restpick atkpick">'+opt('adv','⬆️','{{rolls.check.advantage}}')+opt('norm','🎯','{{rolls.check.normal}}')+opt('dis','⬇️','{{rolls.check.disadvantage}}')+'</div>'+modeWhen(label, why[0], why[2]));
 }
 // roll the check with the picked mode: veiled sheet, then the check (or initiative) burst and dice, then the total
 function rollCheckMode(label, bonus, mode){
@@ -390,11 +390,11 @@ const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : 340);
 function paintCheck(animate, fresh, trans){
   const k = checkRoll;
   const total = k.t.pick + k.bonus + k.cmd + boostSum(k), isSave = / save$/.test(k.label);
-  showRoll('<div class="head"><span class="title">'+esc(k.label)+(k.mode==='adv'?' · advantage':k.mode==='dis'?' · disadvantage':'')+'</span><button class="x" data-act="close" aria-label="Close">×</button></div>'
-    + '<div class="nums"><span class="n'+(animate?'':' still')+'">'+(k.veil?'?':total)+'<small>total</small></span>'+(k.veil?'':k.t.pick===20?'<span class="flag">⚓ Natural 20</span>':k.t.pick===1?'<span class="flag">☠️ Natural 1</span>':'')+'</div>'
-    + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, 'Roll') : d20Line(k.t, k.bonus, k.mode, 'Roll'))
-      + (k.cmd ? '<div class="ln"><span class="lb">Commanding</span><span class="dc">'+D.superiorityDice.die+'</span> '+dieB(k.cmd)+' added → <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
-    + (k.veil ? '' : optRow('Rerolls', [canLuck(k.t) && [ob('luck','🍀 Halfling Luck'), 'Rolled a 1? Reroll it once and take the new roll.']])
+  showRoll('<div class="head"><span class="title">'+esc(k.label)+(k.mode==='adv'?' {{rolls.check.advantage2}}':k.mode==='dis'?' {{rolls.check.disadvantage2}}':'')+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.check.close}}">×</button></div>'
+    + '<div class="nums"><span class="n'+(animate?'':' still')+'">'+(k.veil?'?':total)+'<small>total</small></span>'+(k.veil?'':k.t.pick===20?'<span class="flag">{{rolls.check.natural20}}</span>':k.t.pick===1?'<span class="flag">{{rolls.check.natural1}}</span>':'')+'</div>'
+    + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, '{{plain:rolls.check.roll}}') : d20Line(k.t, k.bonus, k.mode, '{{plain:rolls.check.roll}}'))
+      + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
+    + (k.veil ? '' : optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && [ob('luck','{{rolls.check.halflingLuck}}'), '{{rolls.check.rolledA1Reroll}}']])
     + MODS.flatMap(m => m.checkRows ? m.checkRows(k) : []).join('')
     + boostBox([inspItem('inspre','d20'), isSave ? !hasBoost(k,'bless') && blessItem(true) : !hasBoost(k,'guidance') && guidanceItem(), !hasBoost(k,'bardic') && bardItem()])
     + '<div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'), !fresh, trans);

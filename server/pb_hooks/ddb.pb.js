@@ -77,18 +77,18 @@ onRecordCreateRequest((e) => {
   // at most 50 characters per account: plenty for any player or DM, and it caps how much one account can store
   // (each copy is up to 300 KB). Checked before the D&D Beyond fetch, so a full account costs nothing.
   if (e.auth && $app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id })) >= 50)
-    throw new BadRequestError("You have 50 characters already. Remove one on the home page to add another.");
+    throw new BadRequestError("{{plain:server.ddb.youHave50Characters}}");
   const f = u.ddbFacts(id);
   e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("pack", u.packFor(id));
   e.record.set("handle", u.ownerHandle(e.record));
   if (!e.record.getString("visibility")) e.record.set("visibility", "private");
-  u.assertNoMarkup(e.record.getString("data"), "Character data");
+  u.assertNoMarkup(e.record.getString("data"), "{{plain:server.ddb.whatCharacterData}}");
   e.next();
 }, "characters");
 // Character update: the D&D Beyond id is fixed; pack, handle, name and campaign are reset to the server's values.
 onRecordUpdateRequest((e) => {
   const u = require(`${__hooks}/ddb_utils.js`), o = e.record.original(), id = e.record.getInt("ddb_id");
-  if (id !== o.getInt("ddb_id")) throw new BadRequestError("A sheet can't switch to another character.");
+  if (id !== o.getInt("ddb_id")) throw new BadRequestError("{{plain:server.ddb.aSheetCanT}}");
   e.record.set("pack", u.packFor(id)); e.record.set("handle", u.ownerHandle(e.record));
   // only the three known choices: an empty or odd value means private (the party rule treats "not private" as shared)
   if (["private", "party", "public"].indexOf(e.record.getString("visibility")) < 0) e.record.set("visibility", "private");
@@ -97,7 +97,7 @@ onRecordUpdateRequest((e) => {
   e.record.set("name", o.getString("name")); e.record.set("campaign", o.getString("campaign"));
   // a new copy of the sheet (☰ Pull): check it, and refresh name + campaign. A sharing change alone costs no fetch.
   if (e.record.getString("data") !== o.getString("data")) {
-    u.assertNoMarkup(e.record.getString("data"), "Character data");
+    u.assertNoMarkup(e.record.getString("data"), "{{plain:server.ddb.whatCharacterData}}");
     const f = u.ddbFacts(id);
     e.record.set("name", f.name); e.record.set("campaign", f.campaign);
   }
@@ -114,15 +114,15 @@ onRecordsListRequest((e) => {
 }, "characters");
 
 // Trackers (play.state) are shown to the party / public when shared: no markup in them either (create and update).
-onRecordCreateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "Tracker"); e.next(); }, "play");
-onRecordUpdateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "Tracker"); e.next(); }, "play");
+onRecordCreateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "{{plain:server.ddb.whatTracker}}"); e.next(); }, "play");
+onRecordUpdateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "{{plain:server.ddb.whatTracker}}"); e.next(); }, "play");
 
 // ── Verify (optional): prove this account can edit the D&D Beyond sheet ────────────────────────────────────
 // POST /api/claim/{id} → {code}: a one-time code to paste into the character's Notes or Backstory on D&D Beyond.
 // Owner only. The same code is handed out again until a check succeeds.
 routerAdd("POST", "/api/claim/{id}", (e) => {
   const rec = $app.findRecordById("characters", e.request.pathValue("id"));
-  if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("Not your tracker.");
+  if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
   let code = rec.getString("claim_code");
   if (!code) { code = "SHEET-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); rec.set("claim_code", code); $app.save(rec); }
   return e.json(200, { code });
@@ -133,9 +133,9 @@ routerAdd("POST", "/api/claim/{id}", (e) => {
 routerAdd("POST", "/api/claim/{id}/check", (e) => {
   const u = require(`${__hooks}/ddb_utils.js`);
   const rec = $app.findRecordById("characters", e.request.pathValue("id"));
-  if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("Not your tracker.");
+  if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
   const code = rec.getString("claim_code");
-  if (!code) throw new BadRequestError("Ask for a code first.");
+  if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
   $app.store().remove("ddb:" + rec.getInt("ddb_id"));   // always read the sheet fresh here
   if (u.ownText(u.ddbGet(rec.getInt("ddb_id")).json).indexOf(code) < 0) return e.json(200, { verified: false });
   const others = $app.findRecordsByFilter("characters", "ddb_id = {:d} && verified = true && id != {:id}", "", 50, 0, { d: rec.getInt("ddb_id"), id: rec.id });
@@ -150,7 +150,7 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
 // New note: refuse HTML tags, then set by + campaign (empty for the character's own log).
 onRecordCreateRequest((e) => {
   // no HTML tags in notes (they're shown to the party): a whole tag like <b> or <img …> is refused, "a<b" or "<3" is fine
-  if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("Notes can't contain HTML tags.");
+  if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
   const ch = $app.findRecordById("characters", e.record.getString("character")), party = e.record.getString("scope") === "party";
   e.record.set("by", party ? ch.getString("name") : "");
   e.record.set("campaign", party ? ch.getString("campaign") : "");
@@ -158,7 +158,7 @@ onRecordCreateRequest((e) => {
 }, "notes");
 // Edited note: the same tag check; the author name stays as it was.
 onRecordUpdateRequest((e) => {
-  if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("Notes can't contain HTML tags.");
+  if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
   e.record.set("by", e.record.original().getString("by")); e.next(); }, "notes");
 
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────
@@ -173,8 +173,7 @@ onRecordRequestOTPRequest((e) => {
     const times = String($app.store().get(key) || "").split(",").map(Number).filter(t => t && now - t < 3600000);
     // anyone can ask codes for any address, so this can hold up a stranger's sign-in for an hour: the message only
     // offers the password route to accounts that have one
-    if (times.length >= 5) throw new TooManyRequestsError("Too many codes were asked for this email. Wait an hour and try again"
-      + (e.record && e.record.getBool("pw_set") ? ", or sign in with your password." : "."));
+    if (times.length >= 5) throw new TooManyRequestsError((e.record && e.record.getBool("pw_set") ? "{{plain:server.ddb.tooManyCodesPw}}" : "{{plain:server.ddb.tooManyCodes}}"));
     times.push(now); $app.store().set(key, times.join(","));
   }
   if (!e.record) {

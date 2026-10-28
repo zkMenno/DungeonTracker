@@ -1,0 +1,19 @@
+{
+  "_about": "About this file",
+  "operator": [
+    "Who runs the app",
+    "Shown at the start of “Who runs this app”, before “, runs this app as a personal, non-commercial project…”."
+  ],
+  "contact": [
+    "Contact email",
+    "Shown under “Who runs this app” and “Your rights”. Write the address as it should appear."
+  ],
+  "emailProvider": [
+    "Email service",
+    "The company that sends the sign-in emails, with where it is based. Shown under “Where your data lives”: if it changes, check that the sentence about data outside the EU is still true."
+  ],
+  "updated": [
+    "Last updated (date)",
+    "Shown at the top as “Last updated …”. Change it whenever the privacy or terms texts change, e.g. 21 October 2026."
+  ]
+}

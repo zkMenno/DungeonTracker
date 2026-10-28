@@ -1,0 +1,120 @@
+{
+  "_about": "About this file",
+  "title": "Page heading",
+  "short": {
+    "_": [
+      "In short",
+      "The summary at the top of the page."
+    ],
+    "text": [
+      "In short: the summary at the top",
+      "Mentions where the data is kept: keep it true to what the app does."
+    ],
+    "updated": [
+      "In short: “Last updated” before the date",
+      "The date itself is under “Privacy & terms page details”."
+    ]
+  },
+  "who": {
+    "_": [
+      "Who runs this app"
+    ],
+    "title": "Who runs this app: fold-out title",
+    "text": "Who runs this app: the text after the operator’s name",
+    "contact": "Who runs this app: “Contact:” before the email"
+  },
+  "stored": {
+    "_": [
+      "What is stored, and why",
+      "The table and the two paragraphs under it."
+    ],
+    "title": "What is stored: fold-out title",
+    "colWhat": "What is stored: column “What”",
+    "colWhy": "What is stored: column “Why”",
+    "colHowLong": "What is stored: column “How long”",
+    "accountWhat": "Row “account”: what",
+    "accountWhy": "Row “account”: why",
+    "accountHowLong": "Row “account”: how long",
+    "charsWhat": "Row “characters”: what",
+    "charsWhy": "Row “characters”: why",
+    "charsHowLong": "Row “characters”: how long",
+    "trackersWhat": "Row “trackers”: what",
+    "trackersWhy": "Row “trackers”: why",
+    "trackersHowLong": "Row “trackers”: how long",
+    "partyWhat": "Row “party log”: what",
+    "partyWhy": "Row “party log”: why",
+    "partyHowLong": "Row “party log”: how long",
+    "feedbackWhat": "Row “feedback”: what",
+    "feedbackWhy": "Row “feedback”: why",
+    "feedbackHowLong": "Row “feedback”: how long",
+    "logsWhat": "Row “server logs”: what",
+    "logsWhy": "Row “server logs”: why",
+    "logsHowLong": "Row “server logs”: how long",
+    "backupsWhat": "Row “backups”: what",
+    "backupsWhy": "Row “backups”: why",
+    "backupsHowLong": "Row “backups”: how long",
+    "basisTitle": "Legal basis: heading",
+    "basisText": "Legal basis: text",
+    "neverTitle": "What we never do: heading",
+    "neverText": "What we never do: text"
+  },
+  "where": {
+    "_": [
+      "Where your data lives",
+      "Hosting, email, D&D Beyond, portraits."
+    ],
+    "title": "Where your data lives: fold-out title",
+    "hosting": "Where your data lives: hosting",
+    "emailBefore": "Where your data lives: email, before the provider’s name",
+    "emailAfter": "Where your data lives: email, after the provider’s name",
+    "ddb": "Where your data lives: D&D Beyond",
+    "portraits": "Where your data lives: character portraits",
+    "nothingElse": "Where your data lives: nothing else",
+    "outsideEu": [
+      "Where your data lives: transfers outside the EU",
+      "Keep it true: if a provider outside the EU (like the email service) gets data, say so here."
+    ]
+  },
+  "cookies": {
+    "_": [
+      "Cookies and storage"
+    ],
+    "title": "Cookies: fold-out title",
+    "text": "Cookies: text"
+  },
+  "rights": {
+    "_": [
+      "Your rights"
+    ],
+    "title": "Your rights: fold-out title",
+    "text": "Your rights: first line",
+    "download": "Your rights: download and delete",
+    "emailBefore": "Your rights: before the contact email",
+    "emailAfter": "Your rights: after the contact email",
+    "complain": "Your rights: complaints",
+    "age": "Your rights: age"
+  },
+  "terms": {
+    "_": [
+      "Terms of use"
+    ],
+    "title": "Terms of use: fold-out title",
+    "asIs": "Terms: as is",
+    "allowed": "Terms: which characters",
+    "decent": "Terms: behaviour",
+    "yours": "Terms: what you write",
+    "changes": "Terms: changes"
+  },
+  "credits": {
+    "_": [
+      "Credits and licences"
+    ],
+    "title": "Credits: fold-out title",
+    "fan": "Credits: fan content",
+    "srd": [
+      "Credits: SRD licence",
+      "The licence asks for this wording: keep its meaning."
+    ],
+    "built": "Credits: software and fonts"
+  }
+}

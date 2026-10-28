@@ -24,26 +24,26 @@ window.withV = withV;
   if (rec && q.get('fresh') === '1') { try { Object.keys(localStorage).filter(k => k.indexOf(T) >= 0).forEach(k => localStorage.removeItem(k)); } catch (_) {} }
   if (rec) document.documentElement.classList.add('rec');
   // replace the loading card with a message (HTML) and a way back
-  const tfail = m => { app.innerHTML = '<div class="boot"><p>' + m + '</p><p><a href="/">← Dungeon Tracker</a></p></div>'; };
+  const tfail = m => { app.innerHTML = '<div class="boot"><p>' + m + '</p><p><a href="/">{{common.tryout.dungeonTracker}}</a></p></div>'; };
   let data;
   try { data = await (await fetch(withV('/trial/' + T + '.json'))).json(); }
-  catch (_) { app.innerHTML = '<div class="boot"><p>Couldn’t load the try-out character.</p><p><a href="/">← Dungeon Tracker</a></p></div>'; return; }
+  catch (_) { app.innerHTML = '<div class="boot"><p>{{common.tryout.couldnTLoadThe}}</p><p><a href="/">{{common.tryout.dungeonTracker}}</a></p></div>'; return; }
   const dj = document.createElement('script');
   dj.type = 'application/json'; dj.id = T + '-data'; dj.textContent = JSON.stringify(data).replace(/</g, '\\u003c');
   document.body.appendChild(dj);
-  window.pageTitle(window.possessive(data.name) + ' Character Sheet (try-out)');
+  window.pageTitle('{{plain:common.tryout.pageTitle name='+window.possessive(data.name) + '}}');
   // the engine reads this like the real web app's window.SHEET; pull explains there's nothing to sync
   window.SHEET = {
     trial: true, rec, mine: true, partyLog: false, character: { id: T },
-    async pull() { throw new Error('This is a try-out character. Import your own from D&amp;D Beyond to sync it.'); },
+    async pull() { throw new Error('{{common.tryout.thisIsATry}}'); },
   };
   if (!rec) { const bar = document.createElement('div'); bar.className = 'trialbar wrap';
-  bar.innerHTML = '<div class="trialin"><span class="trialtxt">🎲 <b>Try-out character sheet.</b> Tap around: your changes stay on this device.</span>'
-    + '<span class="trialshort" title="Your changes stay on this device">🎲 <b>Try-out sheet</b></span><a class="btn" href="/#signin">Use my own character →</a></div>';
+  bar.innerHTML = '<div class="trialin"><span class="trialtxt">{{common.tryout.tryOutCharacterSheet}}</span>'
+    + '<span class="trialshort" title="{{attr:common.tryout.yourChangesStayOn}}">{{common.tryout.tryOutSheet}}</span><a class="btn" href="/#signin">{{common.tryout.useMyOwnCharacter}}</a></div>';
   document.body.insertBefore(bar, app); }
   // a script that doesn't load (bad connection, a deploy mid-way) or an engine that stops before drawing the sheet:
   // say so with a way out, instead of leaving "Opening your sheet…" up forever
-  const stuck = () => { if (app.querySelector('.boot')) tfail('Couldn’t open the sheet. <a href="">Try again</a>'); };
+  const stuck = () => { if (app.querySelector('.boot')) tfail('{{common.tryout.couldnTOpenThe}}'); };
   try { for (const src of ['/engine/themes.js', '/engine/classes.js', '/packs/' + T + '.js', '/engine/main.js']) await loadScript(withV(src)); }
   catch (_) { return stuck(); }
   setTimeout(stuck, 10000);

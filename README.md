@@ -9,13 +9,14 @@ One engine, two ways to run it:
   and `engine/` (the main script, one file per section, joined in name order by the build; the map is in `engine/00-header.js`)
 - `src/looks/` the looks players pick in ☰ → Theme (web app only), one file per look: colours, fonts, textures, words, dice (see below)
 - `src/legal.html` + `src/site.json`: the web app's Privacy & terms page (operator, contact, email provider filled in from site.json)
+- `src/text/` every user-facing text, one JSON file per screen, each with a `.labels.json` for the text editor (see Texts below)
 - `packs/` per-character packs (`henry.js` is the full pirate pack; `bare.js` for everyone else, with the list of pack fields in its header)
 - `data/` synced D&D Beyond data for the claude.ai sheets, and `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`)
 - `web/` web app pages: `index.html` (built), `index.js` (sign in, characters, add by link, verify, sharing), `sheet-boot.js` (loads a sheet; db on PocketBase), `home.css`,
   `sw.template.js` + `sw-register.js` (offline: the app shell is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
 - `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (security headers, D&D Beyond proxy with a 60 s cache, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks, and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; build with `go build`)
 - `Dockerfile`: the app image (see Deploy)
-- `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `devserver.sh`, `apitest.py`, browser tests (`*.js`)
+- `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `devserver.sh`, `apitest.py`, browser tests (`*.js`)
 
 ## Build and test
     node tools/build.js
@@ -34,6 +35,27 @@ Warlock 6 / Bard 6 in no campaign). They are hand-made from real answers' struct
 made up: edit them, don't refresh them, and never save a real character's answer here (it holds the player's D&D
 Beyond username and user id). The claude.ai sheet tests use the built sheets plus the fixture sheets in
 `tools/test/fixtures/sheets` (Pip Marrowby, and Kestra again, compacted by the engine from 900000003).
+
+## Texts (and the text editor)
+Every sentence, button, message and email the app shows lives in `src/text/*.json` (grouped by screen) and
+`src/site.json` (the Privacy & terms operator details). They can be changed in the text editor at
+edit.dungeontracker.com (Sveltia CMS): each save is a commit to the `staging` branch, so CI runs the checks and the
+staging app gets the new wording. `tools/text.js` explains it all at the top; in short:
+- Code holds a marker where a text goes, filled in by `node tools/build.js`, so the built files are plain JavaScript
+  and HTML (no lookup while the app runs, no inline scripts). In JS strings: `'{{menu.rest.restored}}'`,
+  `'{{attr:…}}'` (attribute values), `'{{plain:…}}'` (textContent, alerts, emails), with placeholders
+  `'{{menu.rest.featuresBack list='+names+'}}'`; in the HTML templates `{{landing.hero.title}}`. The server hooks
+  are built too: PocketBase runs `dist/pb_hooks`, not `server/pb_hooks`.
+- Plurals and other choices stay in code, with one text per case (`1 change` / `{n} changes`).
+- Markup in texts: plain text plus `<b>`, `<i>`, `<br>` and `<a href="…">`; the build escapes everything else and
+  refuses scripts, `on…=` attributes and `javascript:` links.
+- A new text needs a label (and maybe a hint) in the matching `.labels.json`, and a new placeholder name a help text in
+  `tools/text-placeholders.json`. The build writes the editor's settings, `dist/web/cms-config.yml`, from them.
+- `tools/test/text-check.js` (part of `bash tools/test.sh lint`, which CI runs) fails on broken JSON, a missing label,
+  an unused text, bad markup, or an editor setting that doesn't match the files; the build stops on a missing text or
+  a changed `{placeholder}`.
+- Stays in code on purpose: D&D Beyond's own names (spells, features, conditions, skills, class data in
+  `src/classes.js`, per-character packs, the looks' theme words in `src/looks/`), and anything players never read.
 
 ## How to add a look (☰ → Theme)
 1. Copy a file in `src/looks/` to the next number with the new key (`08-<key>.js`; the key becomes `<html data-skin>`) and

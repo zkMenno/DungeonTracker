@@ -8,7 +8,7 @@
 // No inline scripts or handlers (CSP); styles live in /feedback.css, added the first time the dialog opens.
 (function () {
   // the three kinds: [value, emoji, label]
-  const KINDS = [['bug', '🐞', 'Bug'], ['idea', '💡', 'Idea'], ['other', '💬', 'Other']];
+  const KINDS = [['bug', '🐞', '{{common.feedback.kindBug}}'], ['idea', '💡', '{{common.feedback.kindIdea}}'], ['other', '💬', '{{common.feedback.kindOther}}']];
   // the signed-in player's token and id, if any (PocketBase keeps them in localStorage under pocketbase_auth)
   const auth = () => { try { const a = JSON.parse(localStorage.getItem('pocketbase_auth') || 'null'); return a && a.token && a.record ? a : null; } catch (_) { return null; } };
   // feedback.css's content hash (?v=), filled in by tools/build.js (the same map as in web/sheet-boot.js)
@@ -22,16 +22,16 @@
     const me = auth(), p = document.createElement('div');
     p.id = 'fbpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'fbtitle');
     p.innerHTML = `<form class="fbcard" novalidate>
-      <button type="button" class="fbx" aria-label="Close">×</button>
-      <h2 id="fbtitle">Feedback</h2>
-      <p class="fbsub">Found a bug, or have an idea? It goes straight to the person who builds Dungeon Tracker. Every message gets read.</p>
-      <div class="fbkinds" role="radiogroup" aria-label="What is it?">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
-      <label class="fblbl" for="fbtext">What happened, or what would you like?</label>
-      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="For a bug: what you did, what you expected, what happened instead."></textarea>
-      ${me ? '' : '<label class="fblbl" for="fbmail">Your email <span>(optional, if you’d like a reply)</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com">'}
-      <label class="fbtick"><input type="checkbox" id="fbdev" checked> Include this page and my browser and screen size (helps with bugs)</label>
+      <button type="button" class="fbx" aria-label="{{attr:common.feedback.close}}">×</button>
+      <h2 id="fbtitle">{{common.feedback.feedback}}</h2>
+      <p class="fbsub">{{common.feedback.foundABugOr}}</p>
+      <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
+      <label class="fblbl" for="fbtext">{{common.feedback.whatHappenedOrWhat}}</label>
+      <textarea id="fbtext" rows="5" maxlength="4000" placeholder="{{attr:common.feedback.forABugWhat}}"></textarea>
+      ${me ? '' : '<label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com">'}
+      <label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>
       <p class="fberr" role="alert" hidden></p>
-      <div class="fbrow"><button type="button" class="btn fbcancel">Cancel</button><button type="submit" class="btn primary fbsend">Send <span aria-hidden="true">→</span></button></div>
+      <div class="fbrow"><button type="button" class="btn fbcancel">{{common.feedback.cancel}}</button><button type="submit" class="btn primary fbsend">{{common.feedback.send}} <span aria-hidden="true">→</span></button></div>
     </form>`;
     // closes with a fade, then removes the dialog and its Escape listener
     const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); };
@@ -49,8 +49,8 @@
     p.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
       const text = p.querySelector('#fbtext').value.trim(), mail = p.querySelector('#fbmail'), dev = p.querySelector('#fbdev').checked;
-      if (text.length < 3) { p.querySelector('#fbtext').focus(); return err('Write a few words first.'); }
-      if (mail && mail.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.value.trim())) { mail.focus(); return err('That email doesn’t look right (or leave it empty).'); }
+      if (text.length < 3) { p.querySelector('#fbtext').focus(); return err('{{plain:common.feedback.writeAFewWords}}'); }
+      if (mail && mail.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.value.trim())) { mail.focus(); return err('{{plain:common.feedback.thatEmailDoesnT}}'); }
       const body = { kind: (p.querySelector('[data-kind][aria-checked="true"]') || {}).dataset.kind || 'other', text,
         contact: mail ? mail.value.trim() : '', page: dev ? location.pathname.slice(0, 300) : '',
         device: dev ? (navigator.userAgent.slice(0, 220) + ' · ' + innerWidth + '×' + innerHeight + ' · ' + (document.documentElement.getAttribute('data-skin') || 'pirate')).slice(0, 300) : '',
@@ -58,9 +58,9 @@
       const send = p.querySelector('.fbsend'); send.disabled = true; err('');
       try {
         const r = await fetch('/api/collections/feedback/records', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, me ? { Authorization: me.token } : {}), body: JSON.stringify(body) });
-        if (r.status === 429) throw new Error('That’s a lot of messages in a short time. Try again in a few minutes.');
-        if (!r.ok) throw new Error(navigator.onLine ? 'Couldn’t send that. Try again in a moment.' : 'You’re offline. Try again when you’re back online.');
-        p.querySelector('.fbcard').innerHTML = '<span class="fbtick-big" aria-hidden="true">✓</span><h2>Thank you!</h2><p class="fbsub">Your message is in. ' + (body.contact || me ? 'If a reply helps, you’ll get one by email.' : '') + '</p><div class="fbrow"><button type="button" class="btn primary fbx2">Close</button></div>';
+        if (r.status === 429) throw new Error('{{common.feedback.thatSALot}}');
+        if (!r.ok) throw new Error(navigator.onLine ? '{{common.feedback.couldnTSendThat}}' : '{{common.feedback.youReOfflineTry}}');
+        p.querySelector('.fbcard').innerHTML = '<span class="fbtick-big" aria-hidden="true">✓</span><h2>{{common.feedback.thankYou}}</h2><p class="fbsub">{{common.feedback.yourMessageIsIn}} ' + (body.contact || me ? '{{common.feedback.ifAReplyHelps}}' : '') + '</p><div class="fbrow"><button type="button" class="btn primary fbx2">{{common.feedback.close2}}</button></div>';
         p.querySelector('.fbx2').addEventListener('click', close); p.querySelector('.fbx2').focus();
       } catch (x) { send.disabled = false; err(x.message); }
     });

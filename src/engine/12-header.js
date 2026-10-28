@@ -32,18 +32,18 @@ const ICON = (()=>{
 function hpTile(){
   const c = hpColour();
   const low = S.hp < D.hpMax * 0.1;
-  return '<button class="vt hptile'+(low?' low':'')+'" data-act="hpmenu" aria-expanded="'+(drawerKind==='hp')+'" aria-label="Hit points '+S.hp+' of '+D.hpMax+(S.temp?', plus '+S.temp+' temporary':'')+'. Tap to change." style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bg+'">'
-    + '<div class="k">'+(S.hp<=0?'Down':'Hit points')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
+  return '<button class="vt hptile'+(low?' low':'')+'" data-act="hpmenu" aria-expanded="'+(drawerKind==='hp')+'" aria-label="{{attr:sheet.header.hpLabel hp='+S.hp+' max='+D.hpMax+' temp='+(S.temp?'{{attr:sheet.header.hpTemp n='+S.temp+'}}':'')+'}}" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bg+'">'
+    + '<div class="k">'+(S.hp<=0?'{{sheet.header.down}}':'{{sheet.header.hitPoints}}')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
 }
 // HP drawer: −5 / −1 / +1 / +5 / Full, and an amount box for Damage, Heal or Temp HP
 function hpMenu(){
-  return '<div class="hpm">'+dhead('❤️','Hit points', hpVal(), 'hpval')+'<div class="hpq">'
+  return '<div class="hpm">'+dhead('❤️','{{sheet.header.hitPoints}}', hpVal(), 'hpval')+'<div class="hpq">'
     + '<button class="btn" data-act="hpadj" data-n="-5">−5</button><button class="btn" data-act="hpadj" data-n="-1">−1</button>'
     + '<button class="btn" data-act="hpadj" data-n="1">+1</button><button class="btn" data-act="hpadj" data-n="5">+5</button>'
-    + '<button class="btn primary" data-act="hpfull">Full</button></div>'
-    + '<div class="hpedit"><label for="hpamt" class="small muted">Amount</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
-    + '<button class="btn small" data-act="dmg">Damage</button><button class="btn small" data-act="heal">Heal</button><button class="btn small" data-act="temp">Temp HP</button></div>'
-    + '<div class="hpfoot"><p class="small muted" style="margin:0">Damage comes off temporary HP first.</p><button class="btn done" data-act="hpclose" aria-label="Done">'+WORD.ok+'</button></div></div>';
+    + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>'
+    + '<div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
+    + '<button class="btn small" data-act="dmg">{{sheet.header.damage}}</button><button class="btn small" data-act="heal">{{sheet.header.heal}}</button><button class="btn small" data-act="temp">{{sheet.header.tempHp}}</button></div>'
+    + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
 }
 
 // ── Header drawers ─────────────────────────────────────────────────────────────────────────────────────────
@@ -69,26 +69,26 @@ function termDrawer(term){
     if (g[3]) body = body.replace(/(Yours<\/div>)(<ul class="tl">[\s\S]*?<\/ul>)/, (m, a, ul) => { side = true; return a+'<div class="tlrow">'+ul+'<div class="ba">'+g[3]+'</div></div>'; });
     return '<div class="tdr"><div class="bk">'+bk+'</div>'+dhead(h[0], term, String(h[1]()))+'<div class="bx">'+body+'</div>'
     + useBlock(term) + invBlock(term)
-    + '<div class="hpfoot tdfoot"><div class="ba">'+(side ? '' : (g[3]||''))+'</div><button class="btn done" data-act="hpclose" aria-label="Done">'+WORD.ok+'</button></div></div>'; }
+    + '<div class="hpfoot tdfoot"><div class="ba">'+(side ? '' : (g[3]||''))+'</div><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>'; }
   return '<div class="tdr"><div class="bk">'+bk+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div>'
     + ''
     + useBlock(term) + invBlock(term)
-    + '<div class="hpfoot"><div class="ba">'+(g[3]||'')+'</div><button class="btn done" data-act="hpclose" aria-label="Done">'+WORD.ok+'</button></div></div>';
+    + '<div class="hpfoot"><div class="ba">'+(g[3]||'')+'</div><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
 }
 // Heroic Inspiration drawer: what it does, where it comes from, and a Used it / ➕ Add toggle
 function inspDrawer(){
-  return '<div class="tdr"><div class="bk">Reroll</div>'+dhead('⭐','Heroic Inspiration', S.insp ? 'Yes' : 'No', 'inspval')
-    + '<div class="bx">Spend it right after a roll to <b>reroll any one die</b>: an attack, check, save or a damage die. You must keep the new roll, even if it’s worse. You can only hold one.</div>'
+  return '<div class="tdr"><div class="bk">{{sheet.header.reroll}}</div>'+dhead('⭐','Heroic Inspiration', S.insp ? '{{sheet.header.yes}}' : '{{sheet.header.no}}', 'inspval')
+    + '<div class="bx">{{sheet.header.spendItRightAfter}}</div>'
     + ''
-    + '<p class="small muted" style="margin:8px 0 0">You get it from the DM for great play, or from another player: your bard can hand it out. Not the same as Halfling Luck, which rerolls natural 1s for free.</p>'
-    + '<p class="small muted" style="margin:6px 0 0">If the bard gives you a <b>Bardic Inspiration die</b> instead (a d6 you add to a roll), that’s a different thing: it doesn’t go here.</p>'
+    + '<p class="small muted" style="margin:8px 0 0">{{sheet.header.youGetItFrom}}</p>'
+    + '<p class="small muted" style="margin:6px 0 0">{{sheet.header.ifTheBardGives}}</p>'
     + '<div class="hpfoot"><div class="ba">'+(S.insp
-        ? '<button class="btn insptog spend" data-act="insptoggle">🎲 Used it</button>'
-        : '<button class="btn insptog gain" data-act="insptoggle">➕ Add Heroic Inspiration</button>')
-    + '</div><button class="btn done" data-act="hpclose" aria-label="Done">'+WORD.ok+'</button></div></div>';
+        ? '<button class="btn insptog spend" data-act="insptoggle">{{sheet.header.usedIt}}</button>'
+        : '<button class="btn insptog gain" data-act="insptoggle">{{sheet.header.addHeroicInspiration}}</button>')
+    + '</div><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
 }
 // desktop window close ✕ (hidden in the phone drawer)
-const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="Close">×</button>';
+const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:sheet.header.close}}">×</button>';
 // Open one header drawer (kind = 'hp', 'insp' or 'term:<term>'); the same kind again closes it. Closes any bubble,
 // Quick roll, Rest or menu first. Phones: the drawer grows open (or changes height if one was open); desktop: a
 // window that CSS animates in.
@@ -134,10 +134,10 @@ function hurt(n){ const t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0,
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
 function vitalsHtml(){
   return hpTile()
-    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="Armour Class '+D.ac+', explain"><div class="k">Armour</div><div class="v">'+ICON.ac+''+D.ac+'</div></button>'
-    + '<button type="button" class="vt tile" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="Speed '+D.speedM+' metres, explain"><div class="k">Speed</div><div class="v">'+ICON.speed+''+D.speedM+'<small>m</small></div></button>'
-    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="Initiative '+sgn(D.initiative)+', explain"><div class="k">Initiative</div><div class="v">'+ICON.init+''+sgn(D.initiative)+'</div></button>'
-    + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="Quick roll: any check, save or skill"><div class="k">Roll</div><div class="v">🎲</div></button>';
+    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k">{{sheet.header.armour}}</div><div class="v">'+ICON.ac+''+D.ac+'</div></button>'
+    + '<button type="button" class="vt tile" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+D.speedM+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+''+D.speedM+'<small>m</small></div></button>'
+    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k">{{sheet.header.initiative}}</div><div class="v">'+ICON.init+''+sgn(D.initiative)+'</div></button>'
+    + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
 function paintVitals(){ const v = $('#vitals'); if (v) v.innerHTML = vitalsHtml(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); }

@@ -42,7 +42,7 @@ const homeThumb = (k, px) => homeDie(k, px);
 const HOME_COLOURS = ['white', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 'black'];
 // The style a set belongs to, in plain words; the pirate look names its groups differently (gem, sea), so those
 // are folded into the shared ones
-const HOME_STYLES = { metal: 'Metal', wood: 'Wood', stone: 'Stone', glass: 'Glass', gems: 'Gems', gem: 'Gems', elemental: 'Elemental', sea: 'Sea', pirate: 'Pirate' };
+const HOME_STYLES = { metal: '{{landing.tray.metal}}', wood: '{{landing.tray.wood}}', stone: '{{landing.tray.stone}}', glass: '{{landing.tray.glass}}', gems: '{{landing.tray.gems}}', gem: '{{landing.tray.gems}}', elemental: '{{landing.tray.elemental}}', sea: '{{landing.tray.sea}}', pirate: '{{landing.tray.pirate}}' };
 // Hue (0–360), saturation and lightness (0–1) of a css colour '#rrggbb'
 function homeHsl(c){
   const n = parseInt(c.slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
@@ -79,9 +79,9 @@ function homeColour(css){
 // Returns { sets: {key: set with look, style, colour}, order: [[label, [keys in colour order]]], total, colours }.
 function homePick(){
   const all = {}, look = {}, names = Object.fromEntries(((window.Skin && window.Skin.list) || []).map(l => [l[0], l[1]]));
-  Object.entries(d3Legible(THEME.dice)).forEach(([k, s]) => { all['pirate:' + k] = s; look['pirate:' + k] = 'Pirate'; });
+  Object.entries(d3Legible(THEME.dice)).forEach(([k, s]) => { all['pirate:' + k] = s; look['pirate:' + k] = '{{landing.tray.pirate}}'; });
   Object.entries(THEME.skinDice || {}).forEach(([lk, sd]) => { try { Object.entries(d3Legible(skinDiceSets(sd))).forEach(([k, s]) => { all[lk + ':' + k] = s; look[lk + ':' + k] = names[lk] || lk; }); } catch (_) {} });
-  const keys = Object.keys(all).filter(k => all[k].css), style = k => HOME_STYLES[all[k].group] || 'Other', lookOf = k => k.split(':')[0];
+  const keys = Object.keys(all).filter(k => all[k].css), style = k => HOME_STYLES[all[k].group] || '{{landing.tray.other}}', lookOf = k => k.split(':')[0];
   // the buckets: colour → its clearest sets
   const pool = {};
   keys.forEach(k => { const m = homeColour(all[k].css); if (m.c) (pool[m.c] = pool[m.c] || []).push({ k, q: m.q }); });
@@ -103,7 +103,7 @@ function homePick(){
   for (let i = 0; i < 40; i++) { const t = attempt(); if (!win || t.score > win.score) win = t; }
   const chosen = HOME_COLOURS.filter(c => win.out[c]).map(c => win.out[c]);
   const sets = {}; HOME_COLOURS.forEach(c => { const k = win.out[c]; if (k) sets[k] = Object.assign({}, all[k], { look: look[k], style: style(k), colour: c }); });
-  return { sets, order: [['Eight to try', chosen]], total: keys.length, colours: HOME_COLOURS.filter(c => win.out[c]) };
+  return { sets, order: [['{{landing.tray.eightToTry}}', chosen]], total: keys.length, colours: HOME_COLOURS.filter(c => win.out[c]) };
 }
 const HOME = homePick();
 Object.assign(DICE_SETS, HOME.sets);   // so d3Die / dice3d find the picked sets by their keys

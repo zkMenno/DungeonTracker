@@ -37,7 +37,7 @@ const boostSum = x => (x && x.boosts || []).reduce((a,b)=>a+b.v, 0);
 // is this boost already on the roll?
 const hasBoost = (x, k) => !!(x && x.boosts || []).find(b=>b.k===k);
 // result-card breakdown lines, one per boost die on the roll
-const boostLines = x => (x && x.boosts || []).map(b => '<div class="ln"><span class="lb">'+BOOST_NAME[b.k]+'</span><span class="dc">d'+b.s+'</span> '+dieF(b.v,'boost')+' added</div>').join('');
+const boostLines = x => (x && x.boosts || []).map(b => '<div class="ln"><span class="lb">'+BOOST_NAME[b.k]+'</span><span class="dc">d'+b.s+'</span> {{rolls.boosts.added v='+dieF(b.v,'boost')+'}}</div>').join('');
 // Roll a boost die (k = bless / guidance / bardic / tactical, s = sides) onto the open check, or the open attack
 // while it's still on the hit step. Each kind once per roll. Tactical Mind spends a Second Wind use first (and
 // does nothing without one left). Plays the boost's burst, then repaints the card with the box kept open.
@@ -54,6 +54,6 @@ function inspDmg(){
   const all = d.wd.map((v,i)=>[d.wd,i,v,d.p.d,'wd']).concat(...Object.values(d.rid||{}).map(x => x.vals.map((v,i)=>[x.vals,i,v,x.die,'rid'])));
   const lo = all.reduce((a,b)=> b[2] < a[2] ? b : a); const nv = r(lo[3]);
   lo[0][lo[1]] = nv; d.insp = lo[2]+'→'+nv; S.insp = false; save(); paintRes(); paintUse();
-  const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = 'none yet'; }
+  const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
   flipKeys.add(lo[4]); fx('insp', () => paintCur(['dmg']), [{s:lo[3], v:nv}]);
 }

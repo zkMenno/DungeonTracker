@@ -24,7 +24,7 @@ module.exports.layout = function layout(o) {
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">'
     // the logo row
     + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + SITE + '/icon-192.png" width="32" height="32" alt="" style="vertical-align:middle;border:0;border-radius:8px">'
-    + '<span style="vertical-align:middle;margin-left:10px;font:700 18px/1 Georgia,\'Times New Roman\',serif;letter-spacing:.06em;font-variant:small-caps;color:' + C.gold + '">Dungeon Tracker</span></a></td></tr>'
+    + '<span style="vertical-align:middle;margin-left:10px;font:700 18px/1 Georgia,\'Times New Roman\',serif;letter-spacing:.06em;font-variant:small-caps;color:' + C.gold + '">{{emails.layout.brand}}</span></a></td></tr>'
     // the card
     + '<tr><td style="background:' + C.card + ';border:1px solid ' + C.edge + ';border-radius:16px;padding:26px 24px">'
     + '<h1 style="margin:0 0 14px;font:700 22px/1.25 Georgia,\'Times New Roman\',serif;font-variant:small-caps;letter-spacing:.03em;color:' + C.ink + '">' + esc(o.title) + "</h1>"
@@ -38,15 +38,15 @@ module.exports.layout = function layout(o) {
     + "</td></tr>"
     // the footer
     + '<tr><td style="padding:16px 4px 0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.muted + '">'
-    + '<a href="' + SITE + '" style="color:' + C.muted + '">dungeontracker.com</a> · an unofficial fan project, not affiliated with Wizards of the Coast or D&amp;D Beyond. This is an automatic email; replies aren’t read.</td></tr>'
+    + '<a href="' + SITE + '" style="color:' + C.muted + '">dungeontracker.com</a> · {{emails.layout.footer}}</td></tr>'
     + "</table></td></tr></table></body></html>";
 };
 
 // A ready-to-send code mail for the account and admin routes: { subject, html }. what completes "Your code to …".
 module.exports.codeMail = function codeMail(code, what, note) {
-  return { subject: "Your Dungeon Tracker code: " + code, html: module.exports.layout({
-    title: "Your code", lead: "Here’s your code to " + esc(what) + ":", code: esc(code), after: "It works for 10 minutes.",
-    note: note || "Didn’t ask for this? You can ignore this email: nothing changes without the code." }) };
+  return { subject: "{{plain:emails.codes.subject code=" + code+"}}", html: module.exports.layout({
+    title: "{{plain:emails.codes.title}}", lead: "{{emails.codes.lead what=" + esc(what) + "}}", code: esc(code), after: "{{emails.codes.after}}",
+    note: note || "{{emails.codes.note}}" }) };
 };
 
 // PocketBase's own templates for the users collection (sign-in code, and the rarely used link mails), in this
@@ -54,13 +54,13 @@ module.exports.codeMail = function codeMail(code, what, note) {
 module.exports.pbTemplates = function pbTemplates() {
   const L = module.exports.layout;
   return {
-    otp: { subject: "{OTP} is your Dungeon Tracker code", body: L({ title: "Your sign-in code", lead: "Type this code into the sign-in screen:", code: "{OTP}",
-      after: "It works for 10 minutes.", note: "Didn’t ask for a code? You can ignore this email: nothing happens without it." }) },
-    verification: { subject: "Confirm your email for Dungeon Tracker", body: L({ title: "Confirm your email", lead: "One tap to confirm this address for your Dungeon Tracker account.",
-      button: { href: "{ACTION_URL}", text: "Confirm my email" }, note: "Didn’t sign up? You can ignore this email." }) },
-    resetPassword: { subject: "Reset your Dungeon Tracker password", body: L({ title: "Reset your password", lead: "Choose a new password for your Dungeon Tracker account.",
-      button: { href: "{ACTION_URL}", text: "Choose a new password" }, note: "Didn’t ask for this? You can ignore this email: your password stays as it is." }) },
-    confirmEmailChange: { subject: "Confirm your new email for Dungeon Tracker", body: L({ title: "Confirm your new email", lead: "Confirm that your Dungeon Tracker account should sign in with this address from now on.",
-      button: { href: "{ACTION_URL}", text: "Confirm the new email" }, note: "Didn’t ask for this? You can ignore this email: nothing changes." }) },
+    otp: { subject: "{{plain:emails.pb.otpSubject OTP=" + "{OTP}" + "}}", body: L({ title: "{{plain:emails.pb.signInTitle}}", lead: "{{emails.pb.signInLead}}", code: "{OTP}",
+      after: "{{emails.pb.signInAfter}}", note: "{{emails.pb.signInNote}}" }) },
+    verification: { subject: "{{plain:emails.pb.verifySubject}}", body: L({ title: "{{plain:emails.pb.verifyTitle}}", lead: "{{emails.pb.verifyLead}}",
+      button: { href: "{ACTION_URL}", text: "{{plain:emails.pb.verifyButton}}" }, note: "{{emails.pb.verifyNote}}" }) },
+    resetPassword: { subject: "{{plain:emails.pb.resetSubject}}", body: L({ title: "{{plain:emails.pb.resetTitle}}", lead: "{{emails.pb.resetLead}}",
+      button: { href: "{ACTION_URL}", text: "{{plain:emails.pb.resetButton}}" }, note: "{{emails.pb.resetNote}}" }) },
+    confirmEmailChange: { subject: "{{plain:emails.pb.changeSubject}}", body: L({ title: "{{plain:emails.pb.changeTitle}}", lead: "{{emails.pb.changeLead}}",
+      button: { href: "{ACTION_URL}", text: "{{plain:emails.pb.changeButton}}" }, note: "{{emails.pb.changeNote}}" }) },
   };
 };

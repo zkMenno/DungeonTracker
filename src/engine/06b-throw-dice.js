@@ -53,15 +53,15 @@ function rollStyleRow(open, chev){
   if (!FEATURES.throwDice) return '';
   const on = throwOn(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="rolling" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">'+(on ? '🤚' : '🎲')+'</span>'
-    + '<span class="dst"><b>Dice rolling</b><span>'+(on ? 'Throw it yourself: flick the dice, or let them roll for you' : 'Automatic: the dice roll by themselves')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
-    + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="Dice rolling">'+b('throw', '🤚 Throw it yourself', on)+b('auto', '🎲 Automatic', !on)+'</div>'
-      + '<p class="small muted" style="margin:6px 2px 0">'+(on ? 'The dice wait for you: flick them, tap for a gentle toss, or press Roll for me.' : 'Every roll throws its own dice.')+' Saved on this device.</p></div>' : '');
+    + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on)+'</div>'
+      + '<p class="small muted" style="margin:6px 2px 0">'+(on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
 }
 // Picks the rolling style ('auto' or 'throw') for this device and redraws the menu.
 function setRollStyle(m){
   if (!FEATURES.throwDice) return;
   ui.rolling = m === 'throw' ? 'throw' : 'auto'; saveUi(); paintMenu();
-  if (typeof settingSaved === 'function') settingSaved(ui.rolling === 'throw' ? 'Dice rolling: throw it yourself' : 'Dice rolling: automatic');
+  if (typeof settingSaved === 'function') settingSaved(ui.rolling === 'throw' ? '{{plain:rolls.rolling.diceRollingThrowIt}}' : '{{plain:rolls.rolling.diceRollingAutomatic}}');
 }
 
 // ── Throw tuning ───────────────────────────────────────────────────────────────────────────────────────────
@@ -161,15 +161,15 @@ function throwDice(dice, done){
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
   // the overlay: the canvas, and the hint with its "Roll for me" button. It takes every touch while the dice wait.
   const wrap = document.createElement('div'); wrap.className = 'fx fxdice throwfx'; wrap.tabIndex = -1;
-  wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', 'Throw the dice ('+thWhat(dice)+'): drag and let go, tap, or press Enter');
+  wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-label', '{{plain:rolls.throw.dialogLabel dice='+thWhat(dice)+'}}');
   wrap.appendChild(D3.canvas);
   // the hint: what to do and the dice being rolled on top ("Flick to roll  d20 + d6"), the quick way below. Mouse
   // and touch get their own words; one line each on a desktop, the top one may wrap on a phone with many dice.
   const hint = document.createElement('div'); hint.className = 'throwhint';
-  hint.innerHTML = '<span class="throwtxt"><span class="throwtop"><b>'+(fine ? 'Drag and let go to roll' : 'Flick to roll')+'</b>'
+  hint.innerHTML = '<span class="throwtxt"><span class="throwtop"><b>'+(fine ? '{{rolls.throw.dragAndLetGo}}' : '{{rolls.throw.flickToRoll}}')+'</b>'
     + '<span class="throwwhat">'+thWhatHtml(dice)+'</span></span>'
-    + '<small>'+(fine ? 'Click or press Enter for an automatic throw' : 'Tap for an automatic throw')+'</small></span>'
-    + '<button type="button" class="btn small throwskip">Roll for me</button>';
+    + '<small>'+(fine ? '{{rolls.throw.clickOrPressEnter}}' : '{{rolls.throw.tapForAnAutomatic}}')+'</small></span>'
+    + '<button type="button" class="btn small throwskip">{{rolls.throw.rollForMe}}</button>';
   wrap.appendChild(hint); document.body.appendChild(wrap);
   try { wrap.focus({preventScroll:true}); } catch(_){}
   const visH = 2 * Math.tan(T.MathUtils.degToRad(17.5)) * 12, px = visH / Hh;   // world units per pixel

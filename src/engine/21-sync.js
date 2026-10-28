@@ -62,19 +62,19 @@ function changeListHtml(c, note){
 // to push), and the running one (label 'pull' or 'push') reads "Working…".
 function syncBusy(on, label){
   ['#pullbtn','#pushbtn'].forEach(id => { const b = $(id); if (b) b.disabled = on || (id==='#pushbtn' && !changes().length); });
-  const b = $(label==='push' ? '#pushbtn' : '#pullbtn'), t = b && b.querySelector('b[data-label]'); if (t) t.innerHTML = on ? 'Working…' : t.dataset.label;
+  const b = $(label==='push' ? '#pushbtn' : '#pullbtn'), t = b && b.querySelector('b[data-label]'); if (t) t.innerHTML = on ? '{{menu.sync.working}}' : t.dataset.label;
 }
 // The message for a failed scheduled-task start, by error code. what = 'Pull' or 'Push'.
 function remoteMsg(code, what){
   return ({
-    server_not_connected: what+' needs the Claude Code Remote connector. Check it’s on in claude.ai Settings → Connectors.',
-    needs_reauth: 'Reconnect Claude Code Remote in claude.ai Settings → Connectors, then try again.',
-    not_in_manifest: 'You turned off scheduled tasks for this page. Allow Claude Code Remote in the page’s permissions.',
-    approval_required: what+' needs your OK to start a scheduled task. Tap again and allow it.',
-    not_granted: what+' isn’t available in this view.', capability_disabled: what+' isn’t available in this view.',
-    tool_error: 'The scheduled task didn’t start. Check this character’s “'+(what==='Push'?'push changes':'pull')+'” task in your scheduled tasks.',
-    server_unavailable: 'Couldn’t reach Claude just now. Try again in a minute.'
-  })[code] || (what+' failed'+(code?' ('+esc(code)+')':'')+'. Try again in a moment.');
+    server_not_connected: '{{menu.sync.needsTheClaudeCode what='+what+'}}',
+    needs_reauth: '{{menu.sync.reconnectClaudeCodeRemote}}',
+    not_in_manifest: '{{menu.sync.youTurnedOffScheduled}}',
+    approval_required: '{{menu.sync.needsYourOkTo what='+what+'}}',
+    not_granted: '{{menu.sync.isnTAvailableIn what='+what+'}}', capability_disabled: '{{menu.sync.isnTAvailableIn what='+what+'}}',
+    tool_error: (what==='Push' ? '{{menu.sync.taskPush}}' : '{{menu.sync.taskPull}}'),
+    server_unavailable: '{{menu.sync.couldnTReachClaude}}'
+  })[code] || ('{{menu.sync.failed what='+what+'}}'+(code?' ('+esc(code)+')':'')+'. Try again in a moment.');
 }
 
 // ── Web app: the Sync with D&D Beyond window ───────────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ function remoteMsg(code, what){
 const syncWhen = () => new Date(DATA.syncedAt).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 // Part 1's table: one row per difference, with this sheet's value next to D&D Beyond's.
 function syncTableHtml(c){
-  return '<div class="synctabw"><table class="synctab"><thead><tr><th>What</th><th>This sheet</th><th>D&amp;D Beyond</th></tr></thead><tbody>'
+  return '<div class="synctabw"><table class="synctab"><thead><tr><th>{{menu.sync.what}}</th><th>{{menu.sync.thisSheet}}</th><th>{{menu.sync.dndBeyond}}</th></tr></thead><tbody>'
     + c.map(x => '<tr><td><b>'+esc(x.what || x.t)+'</b><span class="chw">'+esc(x.where)+'</span></td><td class="sv here">'+esc(x.here)+'</td><td class="sv">'+esc(x.ddb)+'</td></tr>').join('')
     + '</tbody></table></div>';
 }
@@ -96,8 +96,8 @@ function syncFx(state, el){
   if (!el) { el = document.createElement('div'); el.className = 'syncfx'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
   el.classList.toggle('done', state === 'done');
   el.innerHTML = state === 'done'
-    ? '<div class="sfxbox"><span class="sfxok" aria-hidden="true">✓</span><b>Synced with D&amp;D Beyond</b><span>Loading '+esc(FIRST_NAME)+'’s fresh sheet…</span></div>'
-    : '<div class="sfxbox"><span class="sfxspin" aria-hidden="true">🎲</span><b>Reading D&amp;D Beyond…</b></div>';
+    ? '<div class="sfxbox"><span class="sfxok" aria-hidden="true">✓</span><b>{{menu.sync.syncedWithDndBeyond}}</b><span>{{menu.sync.loadingSFreshSheet name='+esc(FIRST_NAME)+'}}</span></div>'
+    : '<div class="sfxbox"><span class="sfxspin" aria-hidden="true">🎲</span><b>{{menu.sync.readingDndBeyond}}</b></div>';
   return el;
 }
 // Open the Sync window (closing the ☰ menu). Get D&D Beyond's version → confirm the replacement if values would be
@@ -106,22 +106,22 @@ function syncFx(state, el){
 async function syncWindow(){
   if (syncing || !window.SHEET) return;
   if (menuOpen) { menuOpen = false; paintMenu(); }
-  const c = changes(), n = c.length, vals = n+' value'+(n===1?'':'s');
-  const body = '<p class="small muted synclast">Last synced '+esc(syncWhen())+'</p>'
-    + '<section class="syncpart"><h4 class="synch"><span class="syncno">1</span>Sync the values in this sheet with D&amp;D Beyond</h4>'
-    + (n ? '<p>Dungeon Tracker can only read your D&amp;D Beyond sheet, not write to it. To match this sheet, open D&amp;D Beyond on your phone or laptop and change these:</p>' + syncTableHtml(c)
-         : '<p class="syncok">✓ This sheet and D&amp;D Beyond match. Nothing to change there.</p>') + '</section>'
-    + '<section class="syncpart"><h4 class="synch"><span class="syncno">2</span>Sync the values of D&amp;D Beyond to this sheet</h4>'
-    + '<p>Get your character’s latest version from D&amp;D Beyond: new levels, spells and items'+(n ? ', and D&amp;D Beyond’s numbers for the '+vals+' above.' : '.')+'</p></section>';
-  if (!await confirmBox('Sync with D&amp;D Beyond', '<div class="syncwin">'+body+'</div>', '⬇️ Get D&amp;D Beyond’s version', false, null, '← Back')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
-  if (n && !await confirmBox('Replace '+vals+' in this sheet?', 'Press Replace to use D&amp;D Beyond’s values. The '+vals+' that only this sheet has will be gone. To keep them, change them on D&amp;D Beyond first (part 1).', 'Replace', false, null, 'Go back')) return syncWindow();
+  const c = changes(), n = c.length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
+  const body = '<p class="small muted synclast">{{menu.sync.lastSynced when='+esc(syncWhen())+'}}</p>'
+    + '<section class="syncpart"><h4 class="synch"><span class="syncno">1</span>{{menu.sync.syncTheValuesIn}}</h4>'
+    + (n ? '<p>{{menu.sync.dungeonTrackerCanOnly}}</p>' + syncTableHtml(c)
+         : '<p class="syncok">{{menu.sync.thisSheetAndDnd}}</p>') + '</section>'
+    + '<section class="syncpart"><h4 class="synch"><span class="syncno">2</span>{{menu.sync.syncTheValuesOf}}</h4>'
+    + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+'</p></section>';
+  if (!await confirmBox('{{menu.sync.syncWithDndBeyond}}', '<div class="syncwin">'+body+'</div>', '{{menu.sync.getDndBeyondS}}', false, null, '{{menu.sync.back}}')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
+  if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '{{menu.sync.pressReplaceToUse values='+vals+'}}', '{{menu.sync.replace}}', false, null, '{{menu.sync.goBack}}')) return syncWindow();
   syncing = true; let fx = syncFx('busy');
   try {
     await window.SHEET.pull(compact);
     fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400);
   } catch (e) {
     syncing = false; syncFx('off', fx);
-    await confirmBox('Couldn’t sync', esc((e && e.message) || 'D&D Beyond didn’t answer. Try again in a moment.').replace(/&amp;amp;/g,'&amp;'), WORD.ok, false, null, 'Close');
+    await confirmBox('{{menu.sync.couldnTSync}}', esc((e && e.message) || '{{plain:menu.sync.dndBeyondDidnT}}').replace(/&amp;amp;/g,'&amp;'), WORD.ok, false, null, '{{menu.sync.close}}');
   }
 }
 
@@ -134,36 +134,36 @@ async function pull(){
   if (syncing) return;
   const c = changes();
   if (c.length) {
-    if (!await confirmBox('Pull from D&amp;D Beyond?', changeListHtml(c, 'These '+c.length+' change'+(c.length===1?' isn’t':'s aren’t')+' in D&amp;D Beyond yet. Pulling replaces them with D&amp;D Beyond’s numbers.'), 'Continue', false)) return;
-    if (!await confirmBox('Overwrite '+c.length+' change'+(c.length===1?'':'s')+'?', 'They’ll be gone from this app. Push them first if you want to keep them.', 'Pull anyway', true)) return;
+    if (!await confirmBox('{{menu.sync.pullFromDndBeyond}}', changeListHtml(c, (c.length===1 ? '{{menu.sync.pullLoseOne n='+c.length+'}}' : '{{menu.sync.pullLoseMany n='+c.length+'}}')), '{{menu.sync.continue}}', false)) return;
+    if (!await confirmBox((c.length===1 ? '{{menu.sync.overwriteOne n='+c.length+'}}' : '{{menu.sync.overwriteMany n='+c.length+'}}'), '{{menu.sync.theyLlBeGone}}', '{{menu.sync.pullAnyway}}', true)) return;
   }
   syncing = true; syncBusy(true, 'pull');
   const done = html => { syncing = false; syncBusy(false, 'pull'); setMsg(html); };
   const mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
-  if (!mcp) return done('Syncing needs this page open in Claude (app or claude.ai).');
+  if (!mcp) return done('{{menu.sync.syncingNeedsThisPage}}');
   try {
     await pullHere(mcp);
-    done('Synced. Reloading…');
+    done('{{menu.sync.syncedReloading}}');
   } catch (e) {
     const code = e && e.code;
     if (code === 'no_host' || code === 'server_not_connected') {   // no app browser here: hand it to the cloud
       try {
-        await mcp.callTool(REMOTE, 'fire_trigger', { trigger_id: PACK.sync.pullTask, text: 'Requested from the '+DATA.name+' app.' }, { cache:false });
-        return done('☁️ Claude is pulling from D&amp;D Beyond. This page reloads with the new numbers in a few minutes.');
+        await mcp.callTool(REMOTE, 'fire_trigger', { trigger_id: PACK.sync.pullTask, text: '{{menu.sync.requestedFromTheApp app='+DATA.name+'}}' }, { cache:false });
+        return done('{{menu.sync.claudeIsPullingFrom}}');
       } catch (e2) { return done(remoteMsg(e2 && e2.code, 'Pull')); }
     }
     const msgs = {
-      not_in_manifest: 'You turned off browser access for this page. Allow it from the page’s permissions to sync.',
-      approval_required: 'The Claude app needs your OK to open D&amp;D Beyond. Tap Pull again and allow it.',
-      cancelled: 'Sync cancelled.',
-      not_writer: 'Only '+esc(FIRST_NAME)+'’s owner can save a synced version.', conflict: 'Another save landed first. The page reloaded with it.',
-      tool_error: 'The Claude app’s browser hit an error reading D&amp;D Beyond. Check the site is reachable and try again.',
-      no_data: 'D&amp;D Beyond didn’t send character data. Check the character is still public, then try again.',
-      truncated: 'The character data came back cut short. Try again; if it keeps happening, the cloud pull from your phone works too.',
-      wrong_char: 'That page held a different character. Nothing changed.',
-      no_save: 'Pulled the latest, but this view can’t save the page. Open it in Claude as the owner to keep it.'
+      not_in_manifest: '{{menu.sync.youTurnedOffBrowser}}',
+      approval_required: '{{menu.sync.theClaudeAppNeeds}}',
+      cancelled: '{{menu.sync.syncCancelled}}',
+      not_writer: '{{menu.sync.onlySOwnerCan name='+esc(FIRST_NAME)+'}}', conflict: '{{menu.sync.anotherSaveLandedFirst}}',
+      tool_error: '{{menu.sync.theClaudeAppS}}',
+      no_data: '{{menu.sync.dndBeyondDidnT2}}',
+      truncated: '{{menu.sync.theCharacterDataCame}}',
+      wrong_char: '{{menu.sync.thatPageHeldA}}',
+      no_save: '{{menu.sync.pulledTheLatestBut}}'
     };
-    done(msgs[code] || ('Sync failed'+(code?' ('+esc(code)+')':'')+'. Try again in a moment.'));
+    done(msgs[code] || ('{{menu.sync.syncFailed}}'+(code?' ('+esc(code)+')':'')+'. Try again in a moment.'));
   }
 }
 // The fast path: open D&D Beyond's character JSON in the Claude app's own browser (reusing the tab id saved in ls),
@@ -174,14 +174,14 @@ async function pullHere(mcp){
   const listed = await mcp.listTools(HOST).catch(() => null);
   if (!listed || !listed.servers || !listed.servers.length) fail('no_host');
   const URL = 'https://character-service.dndbeyond.com/character/v5/character/' + DATA.id;
-  setMsg('Opening your character in the Claude app’s browser…');
+  setMsg('{{menu.sync.openingYourCharacterIn}}');
   let tabId = ls.get(PACK.id+'-tab');
   if (tabId) { try { await mcp.callTool(HOST, 'navigate', {tabId, url: URL}, {cache:false}); } catch(e){ if (e && e.code === 'server_not_connected') throw e; tabId = null; } }
   if (!tabId) {
     const res = await mcp.callTool(HOST, 'preview_start', {url: URL}, {cache:false});
     const m = textOf(res).match(/tabId[\s:"]+([A-Za-z0-9_-]+)/); tabId = m ? m[1] : null; ls.set(PACK.id+'-tab', tabId);
   }
-  setMsg('Reading D&amp;D Beyond…');
+  setMsg('{{menu.sync.readingDndBeyond}}');
   const page = await mcp.callTool(HOST, 'get_page_text', tabId ? {tabId, max_chars: 3000000} : {max_chars: 3000000}, {cache:false});
   const text = textOf(page);
   let full = null; try { full = extractJson(text); } catch(e){}
@@ -189,7 +189,7 @@ async function pullHere(mcp){
   if (full.data.id !== DATA.id) fail('wrong_char');
   const art = await window.claude.use('artifact');
   if (!art) fail('no_save');
-  setMsg('Saving the new version…');
+  setMsg('{{menu.sync.savingTheNewVersion}}');
   await art.publish(buildDoc(compact(full)));
 }
 
@@ -199,16 +199,16 @@ async function pullHere(mcp){
 async function push(){
   if (syncing) return;
   const c = changes();
-  if (!c.length) return setMsg('Nothing to push: the app matches D&amp;D Beyond.');
-  if (!await confirmBox('Push '+c.length+' change'+(c.length===1?'':'s')+' to D&amp;D Beyond?', changeListHtml(c, 'Claude will open your character in Chrome on your computer and enter these.'), 'Next', false)) return;
-  if (!await confirmBox('Edit your D&amp;D Beyond sheet now?', 'Keep your computer on, with Chrome open and signed in to D&amp;D Beyond. When Claude is done, this page pulls the new numbers by itself.', 'Push now', false)) return;
+  if (!c.length) return setMsg('{{menu.sync.nothingToPushThe}}');
+  if (!await confirmBox((c.length===1 ? '{{menu.sync.pushAskOne n='+c.length+'}}' : '{{menu.sync.pushAskMany n='+c.length+'}}'), changeListHtml(c, '{{menu.sync.claudeWillOpenYour}}'), '{{menu.sync.next}}', false)) return;
+  if (!await confirmBox('{{menu.sync.editYourDndBeyond}}', '{{menu.sync.keepYourComputerOn}}', '{{menu.sync.pushNow}}', false)) return;
   syncing = true; syncBusy(true, 'push');
   const done = html => { syncing = false; syncBusy(false, 'push'); setMsg(html); };
   const mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
-  if (!mcp) return done('Pushing needs this page open in Claude (app or claude.ai).');
+  if (!mcp) return done('{{menu.sync.pushingNeedsThisPage}}');
   try {
     await mcp.callTool(REMOTE, 'fire_trigger', { trigger_id: PACK.sync.pushTask, text: changesText() }, { cache:false });
-    done('⬆️ Claude is entering '+c.length+' change'+(c.length===1?'':'s')+' in D&amp;D Beyond on your computer. This page reloads when it’s done.');
+    done((c.length===1 ? '{{menu.sync.pushingOne n='+c.length+'}}' : '{{menu.sync.pushingMany n='+c.length+'}}'));
   } catch (e) { done(remoteMsg(e && e.code, 'Push')); }
 }
 

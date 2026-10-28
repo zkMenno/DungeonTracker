@@ -264,10 +264,10 @@
     const pics = dice.map(d => D.die(cur, px, d.s, rnd(d.s), (Math.random() - .5) * 1.4));
     if (pics.some(u => !u)) return;
     matDice = dice; const s = D.sets[cur], fine = matchMedia('(pointer:fine)').matches;
-    mat.innerHTML = '<button type="button" class="matdice" aria-label="Throw three ' + s.name + ' dice: ' + dice.map(d => 'd' + d.s).join(', ') + '">'
+    mat.innerHTML = '<button type="button" class="matdice" aria-label="{{attr:landing.tray.throwThreeDice set=' + s.name + ' dice=' + dice.map(d => 'd' + d.s).join(', ') + '}}">'
       + pics.map((u, i) => '<img src="' + u + '" alt="" width="96" height="96" draggable="false" style="--i:' + i + '">').join('') + '</button>'
-      + '<p class="mathint"><b>Your dice are waiting</b><span>' + (fine ? 'Click or drag them to throw' : 'Tap to pick them up and throw') + '</span></p>'
-      + '<button type="button" class="btn small matauto">Roll for me</button>';
+      + '<p class="mathint"><b>{{landing.tray.yourDiceAreWaiting}}</b><span>' + (fine ? '{{landing.tray.clickOrDragThem}}' : '{{landing.tray.tapToPickThem}}') + '</span></p>'
+      + '<button type="button" class="btn small matauto">{{landing.tray.rollForMe}}</button>';
     mat.hidden = false; away(false);
     // a redraw after the first view (a new set, after the card): they tumble in again
     mat.classList.remove('in'); if (matSeen) { void mat.offsetWidth; mat.classList.add('in'); }
@@ -317,15 +317,15 @@
     const s = D.sets[cur], total = dice.reduce((a, d) => a + d.v, 0), d20 = dice.find(d => d.s === 20);
     const img = sw.querySelector('.sw[data-k="' + cur + '"] img');   // the set's own 3D d20 picture, once drawn
     const icon = img ? '<img class="rdie" src="' + img.src + '" alt="" width="34" height="34">' : '<svg class="rdie" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg>';
-    const flag = !d20 ? '' : d20.v === 20 ? '<span class="flag">⚓ Natural 20</span>' : d20.v === 1 ? '<span class="flag">☠️ Natural 1</span>' : '';
+    const flag = !d20 ? '' : d20.v === 20 ? '<span class="flag">{{landing.tray.natural20}}</span>' : d20.v === 1 ? '<span class="flag">{{landing.tray.natural1}}</span>' : '';
     card = document.createElement('div'); card.className = 'diceresult'; card.tabIndex = -1;
     card.setAttribute('role', 'dialog'); card.setAttribute('aria-labelledby', 'diceresult-t');
     card.innerHTML = '<div class="head">' + icon + '<span class="title" id="diceresult-t">' + s.name + '</span>'
-      + '<button type="button" class="x" aria-label="Close">×</button></div>'
+      + '<button type="button" class="x" aria-label="{{attr:landing.tray.close}}">×</button></div>'
       + '<div class="nums"><span class="n">' + total + '<small>total</small></span>' + flag + '</div>'
       + '<div class="rdice">' + dice.map(d => '<span class="rd" data-s="' + d.s + '" data-v="' + d.v + '">d' + d.s + ' <b class="die">' + d.v + '</b></span>').join('') + '</div>'
-      + '<p class="rnote">Like the dice? Every theme has its own sets in the app.</p>'
-      + '<div class="rbtns"><button type="button" class="btn small again">🎲 Roll again</button></div>';
+      + '<p class="rnote">{{landing.tray.likeTheDiceEvery}}</p>'
+      + '<div class="rbtns"><button type="button" class="btn small again">{{landing.tray.rollAgain}}</button></div>';
     (wide.matches ? tray : document.body).appendChild(card);
     try { card.querySelector('.again').focus({ preventScroll: true }); } catch (_) {}
   };

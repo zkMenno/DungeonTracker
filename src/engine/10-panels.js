@@ -25,10 +25,10 @@ function toggleCbFav(id){ const f = cbFavs().slice(), i = f.indexOf(id); if (i <
 // sections and extra cards) or a plain list of combo cards
 function combosPanel(){
   const all = combos(), favs = cbFavs().map(id => all.find(c => c.id === id)).filter(Boolean);
-  const favSec = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">⭐</span>Favourites'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? 'drag to reorder' : 'hold and drag to reorder')+'</span>' : '')+'</h2></section>'
+  const favSec = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">⭐</span>{{sheet.combos.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{sheet.combos.dragToReorder}}' : '{{sheet.combos.holdAndDragTo}}')+'</span>' : '')+'</h2></section>'
     + '<div class="combos cbfavlist">'+favs.map(comboCard).join('')+'</div>' : '';
   // with favourites on top, the plain list gets its own heading so both read as sections (a pack layout brings its own)
-  const allHead = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>All combos</h2></section>' : '';
+  const allHead = favs.length ? '<section class="card sechead"><h2><span class="emo" aria-hidden="true">💥</span>{{sheet.combos.allCombos}}</h2></section>' : '';
   return favSec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos">'+all.map(comboCard).join('')+'</div>');
 }
 // repaint the Combos tab in place, keeping the scroll position
@@ -39,21 +39,21 @@ const ABIL_EMO = {str:'💪', dex:'🤸', con:'❤️', int:'🧠', wis:'🦉', 
 // six ability tiles: roll bonus big (brass, like dice), score small in its own pill; each opens its glossary bubble
 function abilitiesHtml(){
   return '<div class="abil">' + ['str','dex','con','int','wis','cha'].map(a =>
-    '<button class="ab tile" data-term="'+esc(ABIL_NAME[a])+'" aria-label="'+esc(ABIL_NAME[a])+' '+sgn(D.mod[a])+', explain"><div class="k"><span class="ae" aria-hidden="true">'+ABIL_EMO[a]+'</span>'+esc(ABIL_NAME[a])+'</div><div class="m">'+sgn(D.mod[a])+'<small>roll bonus</small></div><div class="s">'+D.score[a]+'<small>score</small></div></button>').join('') + '</div>';
+    '<button class="ab tile" data-term="'+esc(ABIL_NAME[a])+'" aria-label="{{attr:sheet.stats.explain ability='+esc(ABIL_NAME[a])+' mod='+sgn(D.mod[a])+'}}"><div class="k"><span class="ae" aria-hidden="true">'+ABIL_EMO[a]+'</span>'+esc(ABIL_NAME[a])+'</div><div class="m">'+sgn(D.mod[a])+'<small>{{sheet.stats.rollBonus}}</small></div><div class="s">'+D.score[a]+'<small>score</small></div></button>').join('') + '</div>';
 }
 // a small d20 outline for roll pills and their legend
 const D20 = '<svg class="d20" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M12 7.5l4.3 7.6H7.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 // small d20 roll button next to a save or skill (attr = its data-save / data-skill attribute)
-const rollPill = (attr, label, bonus) => '<button class="rollpill" '+attr+' aria-label="Roll '+esc(label)+' '+sgn(bonus)+'">'+D20+'<span>'+sgn(bonus)+'</span></button>';
+const rollPill = (attr, label, bonus) => '<button class="rollpill" '+attr+' aria-label="{{attr:sheet.stats.roll what='+esc(label)+' bonus='+sgn(bonus)+'}}">'+D20+'<span>'+sgn(bonus)+'</span></button>';
 // saving throw rows (dot = proficient), with any save notes (Brave) under them
 function savesHtml(){
   return '<div class="list">' + D.saves.map(s => '<div class="row"><span class="dot '+(s.prof?'p':'')+'"></span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-save="'+s.a+'"', s.name+' save', s.bonus)+'</div>').join('') + '</div>'
-    + '<p class="small muted" style="margin:8px 0 0">'+D20+' = roll bonus, tap to roll'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join(' · ')):'')+'</p>';
+    + '<p class="small muted" style="margin:8px 0 0">'+D20+' {{sheet.stats.rollBonusTapTo}}'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join(' · ')):'')+'</p>';
 }
 // skill rows (dot = proficient or expertise, then the ability) and the legend
 function skillsHtml(){
   return '<div class="list">' + D.skills.map(s => '<div class="row"><span class="dot '+(s.exp?'e':s.prof?'p':'')+'"></span><span class="ab3">'+abbr(s.a)+'</span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-skill="'+esc(s.name)+'"', s.name, s.bonus)+'</div>').join('') + '</div>'
-   + '<p class="small muted" style="margin:8px 0 0"><span class="dot p" style="display:inline-block"></span> <button type="button" class="term" data-term="Proficient">proficient</button> &nbsp; <span class="dot e" style="display:inline-block"></span> <button type="button" class="term" data-term="Expertise">expertise</button><br>'+D20+' = roll bonus, tap to roll</p>';
+   + '<p class="small muted" style="margin:8px 0 0"><span class="dot p" style="display:inline-block"></span> <button type="button" class="term" data-term="Proficient">proficient</button> &nbsp; <span class="dot e" style="display:inline-block"></span> <button type="button" class="term" data-term="Expertise">expertise</button><br>'+D20+' {{sheet.stats.rollBonusTapTo}}</p>';
 }
 // passive Perception, Investigation and Insight
 function sensesHtml(){
@@ -64,20 +64,20 @@ function profsHtml(){
   const p = D.profs;
   const t = (label, key) => '<button type="button" class="term" data-term="'+esc(key||label)+'">'+esc(label)+'</button>';
   const list = arr => arr.length ? arr.join(', ') : '—';
-  return '<dl class="kv"><dt>Armour</dt><dd>'+list(p.armor.map(x => t(x, x==='Shields' ? 'Shields' : x+' armour')))+'</dd>'
-    + '<dt>Weapons</dt><dd>'+list(p.weapons.map(x => t(x, x+' weapons')))+'</dd>'
-    + '<dt>Tools</dt><dd>'+list(p.tools.map(x => t(x, profKey(x))))+'</dd>'
-    + '<dt>Languages</dt><dd>'+list(p.langs.map(x => t(x, profKey(x))))+'</dd></dl>'
-    + '<p class="small muted" style="margin:8px 0 0">Tap any proficiency for what it lets you do.</p>';
+  return '<dl class="kv"><dt>{{sheet.stats.armour}}</dt><dd>'+list(p.armor.map(x => t(x, x==='Shields' ? 'Shields' : x+' armour')))+'</dd>'
+    + '<dt>{{sheet.stats.weapons}}</dt><dd>'+list(p.weapons.map(x => t(x, x+' weapons')))+'</dd>'
+    + '<dt>{{sheet.stats.tools}}</dt><dd>'+list(p.tools.map(x => t(x, profKey(x))))+'</dd>'
+    + '<dt>{{sheet.stats.languages}}</dt><dd>'+list(p.langs.map(x => t(x, profKey(x))))+'</dd></dl>'
+    + '<p class="small muted" style="margin:8px 0 0">{{sheet.stats.tapAnyProficiencyFor}}</p>';
 }
 // Stats tab left column (also the desktop sidebar)
 const statsCards = () =>
-  '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>Abilities</h2><span class="small muted">tap for details</span></div>'+abilitiesHtml()+'</section>'
-  + '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>Saving throws</h2>'+savesHtml()+'</section>'
-  + '<section class="card"><h2><span class="emo" aria-hidden="true">👁️</span>Senses</h2>'+sensesHtml()+'</section>'
-  + '<section class="card"><h2><span class="emo" aria-hidden="true">🎓</span>Proficiencies</h2>'+profsHtml()+'</section>';
+  '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>'
+  + '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'
+  + '<section class="card"><h2><span class="emo" aria-hidden="true">👁️</span>{{sheet.stats.senses}}</h2>'+sensesHtml()+'</section>'
+  + '<section class="card"><h2><span class="emo" aria-hidden="true">🎓</span>{{sheet.stats.proficiencies}}</h2>'+profsHtml()+'</section>';
 // Stats tab skills card (also the desktop sidebar)
-const skillsCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🎲</span>Skills</h2>'+skillsHtml()+'</section>';
+const skillsCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+skillsHtml()+'</section>';
 
 // ── Combat tab: attacks ────────────────────────────────────────────────────────────────────────────────────
 // What to throw at the table, from "1d8+3 + 2d6": big dice, smaller flat bonus, "+" between the parts. A part that
@@ -92,14 +92,14 @@ function throwHtml(str){
 // one weapon on the Combat tab: star, name, 🎲 Attack, range, hit, damage, mastery (or an unpicked one, greyed)
 // and properties, then the pack's weaponTip if it has one
 function weaponCard(w){
-  const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="Pick this weapon as a mastery to use it">'+esc(w.masteryOnItem)+': not picked</span>' : '');
+  const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="{{attr:sheet.combat.pickThisWeaponAs}}">'+esc(w.masteryOnItem)+': not picked</span>' : '');
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<div class="atk '+(isFav(w.name)?'hero':'')+'">'+favBtn(w.name)+'<div class="atkhead"><div class="t">'+esc(w.name)+(w.equipped?'':' <span class="small muted">(spare)</span>')+'</div><button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">🎲 Attack</button></div>'
-    + (w.range ? '<div class="small muted wrange">Range '+esc(w.range)+'</div>' : '')
+  return '<div class="atk '+(isFav(w.name)?'hero':'')+'">'+favBtn(w.name)+'<div class="atkhead"><div class="t">'+esc(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></div>'
+    + (w.range ? '<div class="small muted wrange">{{sheet.combat.range range='+esc(w.range)+'}}</div>' : '')
     + '<div class="wgrid">'
-    + row('To hit', throwHtml('d20'+sgn(w.hit)), '')
-    + '<span class="wl">Damage</span><span class="wt">'+throwHtml(w.dice+sgn(w.dmgMod))+'</span><span class="wm">'+dmgTag(w.dmgType)+'</span>'
-    + (w.versatile ? '<span class="wl">Two-handed</span><span class="wt">'+throwHtml(w.versatile+sgn(w.dmgMod))+'</span><span class="wm"></span>' : '')
+    + row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(w.hit)), '')
+    + '<span class="wl">{{sheet.combat.damage}}</span><span class="wt">'+throwHtml(w.dice+sgn(w.dmgMod))+'</span><span class="wm">'+dmgTag(w.dmgType)+'</span>'
+    + (w.versatile ? '<span class="wl">{{sheet.combat.twoHanded}}</span><span class="wt">'+throwHtml(w.versatile+sgn(w.dmgMod))+'</span><span class="wm"></span>' : '')
     + '</div>'
     + '<div class="chips">'+m+w.props.map(p=>'<span class="chip ghost">'+esc(p)+'</span>').join('')+'</div>'
     + (PACK.weaponTip ? PACK.weaponTip(w) : '')
@@ -111,7 +111,7 @@ const favs = () => Array.isArray(ui.favs) ? ui.favs : (SIG_W ? [SIG_W.name] : []
 // is this attack starred?
 const isFav = n => favs().includes(n);
 // ☆ / ★ button on an attack card
-const favBtn = n => '<button class="favbtn'+(isFav(n)?' on':'')+'" data-act="fav" data-k="'+esc(n)+'" aria-pressed="'+isFav(n)+'" aria-label="'+(isFav(n)?'Remove from':'Add to')+' favourites">'+(isFav(n)?'★':'☆')+'</button>';
+const favBtn = n => '<button class="favbtn'+(isFav(n)?' on':'')+'" data-act="fav" data-k="'+esc(n)+'" aria-pressed="'+isFav(n)+'" aria-label="'+(isFav(n)?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(isFav(n)?'★':'☆')+'</button>';
 // star or unstar an attack and repaint the Combat tab
 function toggleFav(n){ const f = favs().slice(), i = f.indexOf(n); if (i < 0) f.push(n); else f.splice(i, 1); ui.favs = f; saveUi(); paintCombat(); }
 // Attack list order: your own (ui.wOrder, this device), changed by dragging the cards or in ↕ Sections → Reorder.
@@ -119,7 +119,7 @@ function toggleFav(n){ const f = favs().slice(), i = f.indexOf(n); if (i < 0) f.
 // in this device's saved order; names not in the saved order keep their place at the end
 function atkItems(){
   const items = D.weapons.filter(w=>w.equipped).map(w => [w.name, weaponCard(w)])
-    .concat(!D.unarmed ? [] : [[D.unarmed.name, '<div class="atk'+(isFav(D.unarmed.name)?' hero':'')+'">'+favBtn(D.unarmed.name)+'<div><div class="t">'+esc(D.unarmed.name)+'</div><div class="stats"><span>Hit <b>'+sgn(D.unarmed.hit)+'</b></span><span>Damage <b>'+D.unarmed.flat+'</b> bludgeoning</span></div></div></div>']]);
+    .concat(!D.unarmed ? [] : [[D.unarmed.name, '<div class="atk'+(isFav(D.unarmed.name)?' hero':'')+'">'+favBtn(D.unarmed.name)+'<div><div class="t">'+esc(D.unarmed.name)+'</div><div class="stats"><span>{{sheet.combat.hit}} <b>'+sgn(D.unarmed.hit)+'</b></span><span>{{sheet.combat.damage}} <b>'+D.unarmed.flat+'</b> bludgeoning</span></div></div></div>']]);
   const ord = ui.wOrder || [], pos = k => { const i = ord.indexOf(k); return i < 0 ? 999 : i; };
   return items.map((x,i)=>[x,i]).sort((a,b) => (pos(a[0][0]) - pos(b[0][0])) || (a[1]-b[1])).map(x=>x[0]);
 }
@@ -154,20 +154,20 @@ function autoEconomy(){
   const atkSp = cast(/action$/).filter(n => { const x = sp.find(y => y.name === n); return x && !x.level && (x.dmg||[]).length; });
   const ea = (DATA.classes||[]).some(c => /Fighter|Barbarian|Monk|Paladin|Ranger/.test(c.name) && c.level >= 5);
   return [
-    ['A','Action', [w ? 'Attack: '+w.name.toLowerCase()+' '+sgn(w.hit)+(ea?' (×2 with Extra Attack)':'') : 'Attack',
-      list('Cantrip: ', atkSp, 3), list('Cast a spell: ', cast(/1 action$/).filter(n => (sp.find(y => y.name === n)||{}).level > 0), 4), list('', acts(1), 3),
-      'Dash, Disengage, Dodge, Help, Hide, Search']],
-    ['B','Bonus action', [list('Cast: ', cast(/bonus action/), 5), list('', acts(3).filter(n => !/^Create Spell Slot/.test(n)), 4), 'Drink a potion']],
-    ['R','Reaction', ['Opportunity attack when an enemy leaves your reach', list('Cast: ', cast(/reaction/), 4), list('', acts(4), 3)]],
-    ['F','Free / once per turn', [list('', acts(2), 3), list('', uniq((DATA.actions||[]).filter(a => /^Metamagic/.test(a.name)).map(a => a.name.replace(/^Metamagic: /,''))).length ? ['Metamagic: '+uniq((DATA.actions||[]).filter(a => /^Metamagic/.test(a.name)).map(a => a.name.replace(/^Metamagic: /,''))).join(', ')] : [], 1),
-      'Move up to '+D.speedM+' m, split around your action', 'Talk, or interact with one object']]
+    ['A','Action', [w ? '{{plain:sheet.combat.attackWith weapon='+w.name.toLowerCase()+' hit='+sgn(w.hit)+'}}'+(ea?' {{plain:sheet.combat.twiceExtra}}':'') : '{{plain:sheet.combat.attack2}}',
+      list('{{plain:sheet.combat.cantrip}} ', atkSp, 3), list('{{plain:sheet.combat.castASpell}} ', cast(/1 action$/).filter(n => (sp.find(y => y.name === n)||{}).level > 0), 4), list('', acts(1), 3),
+      '{{plain:sheet.combat.dashDisengageDodgeHelp}}']],
+    ['B','Bonus action', [list('{{plain:sheet.combat.cast}} ', cast(/bonus action/), 5), list('', acts(3).filter(n => !/^Create Spell Slot/.test(n)), 4), '{{plain:sheet.combat.drinkAPotion}}']],
+    ['R','Reaction', ['{{plain:sheet.combat.opportunityAttackWhenAn}}', list('{{plain:sheet.combat.cast}} ', cast(/reaction/), 4), list('', acts(4), 3)]],
+    ['F','Free / once per turn', [list('', acts(2), 3), list('', uniq((DATA.actions||[]).filter(a => /^Metamagic/.test(a.name)).map(a => a.name.replace(/^Metamagic: /,''))).length ? ['{{plain:sheet.combat.metamagic list='+uniq((DATA.actions||[]).filter(a => /^Metamagic/.test(a.name)).map(a => a.name.replace(/^Metamagic: /,''))).join(', ')+'}}'] : [], 1),
+      '{{plain:sheet.combat.moveUpToM m='+D.speedM+'}}', '{{plain:sheet.combat.talkOrInteractWith}}']]
   ].map(([k,t,l]) => [k, t, l.filter(Boolean)]);
 }
 // Combat tab: the strip of active states (Rage…), attacks, the turn-at-a-glance card, and an empty #res card that
 // paintRes() fills with Action Resources
 function combatPanel(){
   const econ = PACK.turnEconomy ? PACK.turnEconomy() : autoEconomy();   // [tag, glossary term, [options…]] rows for the turn card
-  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>Attacks</h2><span class="atktools"><button type="button" class="term modeinfo" data-term="Advantage">ⓘ Getting advantage</button></span></div><div class="atklist">'
+  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools"><button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
     + atkItems().map(([k, html]) => '<div class="atkdrag" data-key="'+esc(k)+'">'+html+'</div>').join('')
     + '</div>'+(PACK.attackNote ? '<p class="small muted" style="margin:10px 0 0">'+PACK.attackNote()+'</p>' : '')+'</section>'
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧭</span>'+WORD.turn+'</h2><div class="econ rows">' + econ.map(([k,t,l],i) => '<div class="ecr"><button class="tag term '+k+'" data-term="'+esc(t)+'"><span class="ecnum" aria-hidden="true">'+(i+1)+'</span>'+esc(t)+'</button><ul class="ecl">'+l.filter(Boolean).map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul></div>').join('') + '</div></section>'
@@ -185,41 +185,41 @@ function snapshotBase(){ const b = {}; TRACKED.forEach(k => b[k] = JSON.parse(JS
 function changes(){
   // each change: t (one line), where (how to enter it on D&D Beyond), and for the sync table: what, here (this sheet), ddb
   const f = baseline(), out = [], add = (t, where, what, here, ddb) => out.push({t, where, what, here: here == null ? '' : String(here), ddb: ddb == null ? '' : String(ddb)});
-  if (S.hp !== f.hp) { const d = S.hp - f.hp; add('HP '+f.hp+' → '+S.hp+' (of '+D.hpMax+')', 'Tap Hit Points, enter '+Math.abs(d)+' and press '+(d<0?'Damage':'Heal'), 'Hit points', S.hp, f.hp); }
-  if (S.temp !== f.temp) add('Temporary HP '+f.temp+' → '+S.temp, 'Hit Points panel → Temp HP: set to '+S.temp, 'Temporary HP', S.temp, f.temp);
-  if (S.insp !== f.insp) add('Heroic Inspiration '+(S.insp?'gained':'used'), (S.insp?'Switch on':'Switch off')+' Inspiration at the top of the sheet', 'Heroic Inspiration', S.insp?'Yes':'No', f.insp?'Yes':'No');
-  RES.forEach(r => { const a = f[r.key]||0, b = S[r.key]||0, where = r.ddb || ('Actions → '+r.name); if (a === b) return;
-    if (r.pool) add(r.name+' '+(r.max-a)+' → '+(r.max-b)+' points left (of '+r.max+')', where+': '+(r.max-b)+' points left ('+b+' used)', r.name, (r.max-b)+' of '+r.max+' left', (r.max-a)+' of '+r.max+' left');
-    else if (r.max === 1) add(r.name+' '+(b>a?'spent':'recovered'), where+': '+(b?'tick':'untick')+' the box', r.name, b?'Used':'Ready', a?'Used':'Ready');
-    else add(r.name+' spent '+a+' → '+b+' (of '+r.max+')', where+': '+b+' box'+(b===1?'':'es')+' ticked', r.name, b+' of '+r.max+' used', a+' of '+r.max+' used'); });
+  if (S.hp !== f.hp) { const d = S.hp - f.hp; add('{{plain:sheet.changes.hpOf from='+f.hp+' to='+S.hp+' max='+D.hpMax+'}}', '{{plain:sheet.changes.tapHitPointsEnter n='+Math.abs(d)+' button='+(d<0?'{{plain:sheet.changes.damage}}':'{{plain:sheet.changes.heal}}')+'}}', '{{plain:sheet.changes.hitPoints}}', S.hp, f.hp); }
+  if (S.temp !== f.temp) add('{{plain:sheet.changes.temporaryHp from='+f.temp+' to='+S.temp+'}}', '{{plain:sheet.changes.hitPointsPanelTemp n='+S.temp+'}}', '{{plain:sheet.changes.temporaryHp2}}', S.temp, f.temp);
+  if (S.insp !== f.insp) add(S.insp ? '{{plain:sheet.changes.inspGained}}' : '{{plain:sheet.changes.inspUsed}}', S.insp ? '{{plain:sheet.changes.inspOn}}' : '{{plain:sheet.changes.inspOff}}', 'Heroic Inspiration', S.insp?'{{plain:sheet.changes.yes}}':'{{plain:sheet.changes.no}}', f.insp?'{{plain:sheet.changes.yes}}':'{{plain:sheet.changes.no}}');
+  RES.forEach(r => { const a = f[r.key]||0, b = S[r.key]||0, where = r.ddb || ('{{plain:sheet.changes.actions name='+r.name+'}}'); if (a === b) return;
+    if (r.pool) add('{{plain:sheet.changes.poolLine name='+r.name+' from='+(r.max-a)+' to='+(r.max-b)+' max='+r.max+'}}', '{{plain:sheet.changes.poolWhere where='+where+' left='+(r.max-b)+' used='+b+'}}', r.name, '{{plain:sheet.changes.leftOf n='+(r.max-b)+' max='+r.max+'}}', '{{plain:sheet.changes.leftOf n='+(r.max-a)+' max='+r.max+'}}');
+    else if (r.max === 1) add(b>a ? '{{plain:sheet.changes.oneSpent name='+r.name+'}}' : '{{plain:sheet.changes.oneRecovered name='+r.name+'}}', b ? '{{plain:sheet.changes.tickBox where='+where+'}}' : '{{plain:sheet.changes.untickBox where='+where+'}}', r.name, b?'{{plain:sheet.changes.used}}':'{{plain:sheet.changes.ready}}', a?'{{plain:sheet.changes.used}}':'{{plain:sheet.changes.ready}}');
+    else add('{{plain:sheet.changes.manySpent name='+r.name+' from='+a+' to='+b+' max='+r.max+'}}', b===1 ? '{{plain:sheet.changes.boxTicked where='+where+' n='+b+'}}' : '{{plain:sheet.changes.boxesTicked where='+where+' n='+b+'}}', r.name, '{{plain:sheet.changes.usedOf n='+b+' max='+r.max+'}}', '{{plain:sheet.changes.usedOf n='+a+' max='+r.max+'}}'); });
   const newOnly = n => !ddbQty(n) && ADDED.some(x => x.inv.name === n);   // counted here, but D&D Beyond doesn't list it yet: the Add line covers it
   const sp0 = f.spent||{}, sp1 = S.spent||{};
   new Set([...Object.keys(sp0), ...Object.keys(sp1)]).forEach(n => { const a = sp0[n]||0, b = sp1[n]||0; if (a === b || newOnly(n)) return;
-    if (n==='Ball Bearings') add('Ball Bearings '+(b?'spilled':'picked back up'), 'Inventory → Ball Bearings: '+(b?'remove the bag':'keep the bag'), 'Ball Bearings', b?'Spilled':'In the bag', a?'Spilled':'In the bag');
-    else { const q = invQty(n); add(n+' '+(q-a)+' → '+(q-b), 'Inventory → '+n+': quantity '+(q-b), n, q-b, q-a); } });
-  COINS.forEach(([k,n]) => { const a = f.coins[k]||0, b = S.coins[k]||0; if (a !== b) add(n+' '+a+' → '+b+' ('+sgn(b-a)+' '+k+')', 'Inventory → Currency: set '+n+' to '+b, n, b+' '+k, a+' '+k); });
-  D.hitDice.forEach(h => { const a = f.hd[h.cls]||0, b = S.hd[h.cls]||0; if (a !== b) add(h.cls+' hit dice spent '+a+' → '+b+' (of '+h.total+' '+h.die+')', 'Short Rest → '+h.cls+' '+h.die+': '+b+' used', h.cls+' hit dice ('+h.die+')', b+' of '+h.total+' used', a+' of '+h.total+' used'); });
+    if (n==='Ball Bearings') add(b ? '{{plain:sheet.changes.bbSpilled}}' : '{{plain:sheet.changes.bbBack}}', b ? '{{plain:sheet.changes.bbRemove}}' : '{{plain:sheet.changes.bbKeep}}', 'Ball Bearings', b?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}', a?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}');
+    else { const q = invQty(n); add(n+' '+(q-a)+' → '+(q-b), '{{plain:sheet.changes.inventoryQuantity name='+n+' n='+(q-b)+'}}', n, q-b, q-a); } });
+  COINS.forEach(([k,n]) => { const a = f.coins[k]||0, b = S.coins[k]||0; if (a !== b) add(n+' '+a+' → '+b+' ('+sgn(b-a)+' '+k+')', '{{plain:sheet.changes.inventoryCurrencySetTo coin='+n+' n='+b+'}}', n, b+' '+k, a+' '+k); });
+  D.hitDice.forEach(h => { const a = f.hd[h.cls]||0, b = S.hd[h.cls]||0; if (a !== b) add('{{plain:sheet.changes.hitDiceSpentOf cls='+h.cls+' from='+a+' to='+b+' total='+h.total+' die='+h.die+'}}', '{{plain:sheet.changes.shortRestUsed cls='+h.cls+' die='+h.die+' n='+b+'}}', '{{plain:sheet.changes.hitDice cls='+h.cls+' die='+h.die+'}}', '{{plain:sheet.changes.ofUsed n='+b+' total='+h.total+'}}', '{{plain:sheet.changes.ofUsed n='+a+' total='+h.total+'}}'); });
   ADDED.filter(x => !x.entered).forEach(x => { let i = x.inv;
     const q = !ddbQty(i.name) && (S.spent||{})[i.name] ? itemLeft(i.name) : i.qty;   // used or topped up at the table before it's in D&D Beyond
     if (q < 1) return;
     i = Object.assign({}, i, {qty: q});
-    add('Add '+(i.qty>1 ? i.qty+'× ' : '')+i.name, 'Inventory → Add Items → search “'+(x.find||i.name)+'”'+(x.pick ? ', pick '+x.pick : '')+(i.qty>1 ? ', quantity '+i.qty : '')+(i.equipped ? ', add it and tick Equipped' : ', add it'), i.name, i.qty+' (added here)', 'not there yet'); });
+    add(i.qty>1 ? '{{plain:sheet.changes.addMany n='+i.qty+' name='+i.name+'}}' : '{{plain:sheet.changes.addOne name='+i.name+'}}', '{{plain:sheet.changes.inventoryAddItemsSearch name='+(x.find||i.name)+'}}'+(x.pick ? '{{plain:sheet.changes.pick pick='+x.pick+'}}' : '')+(i.qty>1 ? '{{plain:sheet.changes.quantity n='+i.qty+'}}' : '')+(i.equipped ? '{{plain:sheet.changes.addItAndTick}}' : '{{plain:sheet.changes.addIt}}'), i.name, '{{plain:sheet.changes.addedHere n='+i.qty+'}}', '{{plain:sheet.changes.notThereYet}}'); });
   return out;
 }
 // the change list as plain text, for the Copy button
 function changesText(){
   const when = new Date(S.base ? S.baseAt : DATA.syncedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  return DATA.name+', changes to enter in D&D Beyond (since '+(S.base?'last cleared':'sync')+', '+when+'):\n' + changes().map(x=>'- '+x.t+'\n    → '+x.where).join('\n');
+  return '{{plain:sheet.changes.copyHead name='+DATA.name+' since='+(S.base?'{{plain:sheet.changes.sinceCleared}}':'{{plain:sheet.changes.sinceSync}}')+' when='+when+'}}\n' + changes().map(x=>'- '+x.t+'\n    → '+x.where).join('\n');
 }
 // the change list card on the Notes tab (Copy, Clear and the table), or a one-line "matches D&D Beyond"
 function changesHtml(){
   const c = changes();
-  if (!c.length) return '<div class="changes ok"><span class="dot p"></span><span>'+WORD.clean+' Matches D&amp;D Beyond, nothing to enter.</span></div>';
-  return '<div class="changes"><div class="cardhead" style="margin-bottom:6px"><h3><span class="emo" aria-hidden="true">📝</span>To enter in D&amp;D Beyond <span class="chip brass">'+c.length+'</span></h3><div class="chbtns"><button class="btn small" data-act="copychanges">Copy</button><button class="btn small" data-act="clearchanges">Clear</button></div></div>'
+  if (!c.length) return '<div class="changes ok"><span class="dot p"></span><span>'+WORD.clean+' {{sheet.changes.matchesDndBeyondNothing}}</span></div>';
+  return '<div class="changes"><div class="cardhead" style="margin-bottom:6px"><h3><span class="emo" aria-hidden="true">📝</span>{{sheet.changes.toEnterInDnd}} <span class="chip brass">'+c.length+'</span></h3><div class="chbtns"><button class="btn small" data-act="copychanges">{{sheet.changes.copy}}</button><button class="btn small" data-act="clearchanges">{{sheet.changes.clear}}</button></div></div>'
     // the same table as the Sync with D&D Beyond window (§21): what, this sheet, D&D Beyond, and where to change it
     + syncTableHtml(c)
-    + '<p class="small muted" style="margin:6px 0 0">'+(window.SHEET ? 'Change these on D&amp;D Beyond (website or app), then tap Clear. Syncing with D&amp;D Beyond clears the list too.'
-      : 'Enter these in the D&amp;D Beyond app, then tap Clear. Syncing clears the list too. Or tell Claude “push '+esc(FIRST_NAME)+'”.')+'</p></div>';
+    + '<p class="small muted" style="margin:6px 0 0">'+(window.SHEET ? '{{sheet.changes.changeTheseOnDnd}}'
+      : '{{sheet.changes.enterTheseInThe name='+esc(FIRST_NAME)+'}}')+'</p></div>';
 }
 // repaint the change list (save() calls this on every change)
 function paintChanges(){ const n = $('#notechanges'); if (n) { n.innerHTML = changesHtml(); } }
@@ -239,17 +239,17 @@ function pipMask(key, max, used){
 // usage pips (✓ ready, ✕ spent, in pipMask's layout) with an "n of m left" label; tap one to flip it (data-pip, §20)
 function pipsHtml(max, used, key){ const left = max - used;
   return '<div class="pipwrap"><div class="pips">'+pipMask(key, max, used).map((u,i)=>{ const ready = !u;
-    return '<button class="pip '+(ready?'ready':'used')+'" data-pip="'+key+'" data-i="'+i+'" data-r="'+(ready?1:0)+'" aria-label="'+key+' use '+(i+1)+(ready?' (ready, tap to spend)':' (spent, tap to restore)')+'">'+(ready?'✓':'✕')+'</button>'; }).join('')+'</div>'
-    + '<span class="piplbl'+(left?'':' none')+'">'+(left?left+' of '+max+' left':'all used')+'</span></div>';
+    return '<button class="pip '+(ready?'ready':'used')+'" data-pip="'+key+'" data-i="'+i+'" data-r="'+(ready?1:0)+'" aria-label="{{attr:sheet.resources.use name='+key+'}} '+(i+1)+(ready?' {{attr:sheet.resources.readyTapToSpend}}':' {{attr:sheet.resources.spentTapToRestore}}')+'">'+(ready?'✓':'✕')+'</button>'; }).join('')+'</div>'
+    + '<span class="piplbl'+(left?'':' none')+'">'+(left?'{{sheet.resources.ofLeft left='+left+' max='+max+'}}':'{{sheet.resources.allUsed}}')+'</span></div>';
 }
 // The usage tracker shown inside a glossary bubble or drawer for a feature with limited uses (Second Wind, Action
 // Surge…, via USE_RES), with its button when the term is the resource itself; Heroic Inspiration gets a toggle.
 // '' for terms without one.
 function useBlock(term){
-  if (term==='Heroic Inspiration') return '<div class="binv buse" data-use="'+esc(term)+'"><span><b>'+(S.insp?'⭐ You have it':'⭐ None right now')+'</b></span><button class="btn small" data-act="insptoggle">'+(S.insp?'Used it':'➕ Add')+'</button></div>';
+  if (term==='Heroic Inspiration') return '<div class="binv buse" data-use="'+esc(term)+'"><span><b>'+(S.insp?'{{sheet.resources.youHaveIt}}':'{{sheet.resources.noneRightNow}}')+'</b></span><button class="btn small" data-act="insptoggle">'+(S.insp?'{{sheet.resources.usedIt}}':'{{sheet.resources.add}}')+'</button></div>';
   const k = USE_RES[term], r = k && resBy(k);
   if (!r) return '';
-  return '<div class="binv buse" data-use="'+esc(term)+'"><span class="ulb"><b>🔋 Uses</b>'+(r.die?' <span class="small">('+r.die+')</span>':'')+'</span>'+pipsHtml(r.max, S[k], k)
+  return '<div class="binv buse" data-use="'+esc(term)+'"><span class="ulb"><b>{{sheet.resources.uses}}</b>'+(r.die?' <span class="small">('+r.die+')</span>':'')+'</span>'+pipsHtml(r.max, S[k], k)
     + (r.button && term===r.name ? '<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+(r.button.use||r.button.label)+'</button>' : '') + '</div>';
 }
 // refresh every usage tracker on screen (in open bubbles and drawers)
@@ -262,15 +262,15 @@ let HAS_ARROWS = (DATA.inventory||[]).some(i => /Arrow/.test(i.name)) || D.weapo
 function resHtml(){
   const pips = pipsHtml;
   // − / + for an inventory count (arrows, potions): moves S.spent for that item
-  const stepper = (item, label) => '<div class="stepper"><button class="iconbtn" data-inv="'+esc(item)+'" data-d="-1" aria-label="One less '+label+'">−</button><output class="num" data-invn="'+esc(item)+'">'+itemLeft(item)+'</output><button class="iconbtn" data-inv="'+esc(item)+'" data-d="1" aria-label="One more '+label+'">+</button></div>';
-  return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>Action Resources</h2><span class="small muted">'+(VIEW ? '👀 their tracker, live' : DB ? 'saved to your account' : 'tracked on this device')+'</span></div><div class="res">'
+  const stepper = (item, label) => '<div class="stepper"><button class="iconbtn" data-inv="'+esc(item)+'" data-d="-1" aria-label="{{attr:sheet.resources.oneLess label='+label+'}}">−</button><output class="num" data-invn="'+esc(item)+'">'+itemLeft(item)+'</output><button class="iconbtn" data-inv="'+esc(item)+'" data-d="1" aria-label="{{attr:sheet.resources.oneMore label='+label+'}}">+</button></div>';
+  return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>{{sheet.resources.actionResources}}</h2><span class="small muted">'+(VIEW ? '{{sheet.resources.theirTrackerLive}}' : DB ? '{{sheet.resources.savedToYourAccount}}' : '{{sheet.resources.trackedOnThisDevice}}')+'</span></div><div class="res">'
     + RES.filter(x => !x.spell).map(x => '<div class="resrow'+(x.toggle && S.active[x.key] ? ' on' : '')+(x.buttons || x.pool ? ' wide' : '')+'"><div><b>'+esc(x.name)+'</b>'+((x.chip||x.die) ? ' <span class="chip brass">'+esc(x.chip||x.die)+'</span>' : '')
         + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+'<div class="small muted">'+(x.toggle && S.active[x.key] ? x.toggle.onDesc : x.desc)+'</div></div>'
         + '<div class="rctl'+(x.button || x.buttons || x.toggle ? ' col' : '')+'">'+resButtons(x)+(x.pool ? poolCtl(x) : pips(x.max,S[x.key],x.key))+'</div></div>').join('')
-    + (HAS_ARROWS ? '<div class="resrow"><div><b>Arrows</b><div class="small muted">Recover half after a fight (1 minute).</div></div><div class="rctl">'+stepper(ARROW_N,'arrow')+'</div></div>' : '')
-    + potionNames().map(n => '<div class="resrow"><div><b>'+esc(n)+'</b><div class="small muted">'+potionDice(n)+'. Bonus action: drink it yourself or give it to an ally within 1.5 m.</div></div><div class="rctl col"><button class="btn primary actbtn" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>🧪 Drink</button>'+stepper(n, 'potion')+'</div></div>').join('')
-    + '<div class="resrow"><div><b>Hit dice</b><div class="small muted">Your healing dice for short rests: each heals the roll '+sgn(D.mod.con)+'.</div></div><div class="rctl col">'+D.hitDice.slice().sort((x,y)=> +y.die.slice(1) - +x.die.slice(1)).map(h=>diePips(h, h.die)).join('')+'</div></div>'
-    + '<div class="rest"><button class="btn" data-act="rest" data-rest="short">⛺ Short rest</button><button class="btn" data-act="rest" data-rest="long">🌙 Long rest</button><span class="small muted" id="restmsg"></span></div></div>';
+    + (HAS_ARROWS ? '<div class="resrow"><div><b>{{sheet.resources.arrows}}</b><div class="small muted">{{sheet.resources.recoverHalfAfterA}}</div></div><div class="rctl">'+stepper(ARROW_N,'arrow')+'</div></div>' : '')
+    + potionNames().map(n => '<div class="resrow"><div><b>'+esc(n)+'</b><div class="small muted">'+potionDice(n)+'. Bonus action: drink it yourself or give it to an ally within 1.5 m.</div></div><div class="rctl col"><button class="btn primary actbtn" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>{{sheet.resources.drink}}</button>'+stepper(n, 'potion')+'</div></div>').join('')
+    + '<div class="resrow"><div><b>{{sheet.resources.hitDice}}</b><div class="small muted">{{sheet.resources.yourHealingDiceFor con='+sgn(D.mod.con)+'}}</div></div><div class="rctl col">'+D.hitDice.slice().sort((x,y)=> +y.die.slice(1) - +x.die.slice(1)).map(h=>diePips(h, h.die)).join('')+'</div></div>'
+    + '<div class="rest"><button class="btn" data-act="rest" data-rest="short">{{sheet.resources.shortRest}}</button><button class="btn" data-act="rest" data-rest="long">{{sheet.resources.longRest}}</button><span class="small muted" id="restmsg"></span></div></div>';
 }
 // On/off states that are on right now (Rage, or states a module's actives() lists, like Sacred Weapon), as cards on
 // top of the Combat tab, each with its off button
@@ -291,9 +291,9 @@ function resButtons(x){
 // A pool of points (Lay on Hands): spend 1 or 5, give 1 back
 function poolCtl(x){
   const left = x.max - S[x.key];
-  return '<div class="pool"><button class="iconbtn" data-pool="'+x.key+'" data-d="-5" aria-label="Spend 5 points"'+(left<5?' disabled':'')+'>−5</button><button class="iconbtn" data-pool="'+x.key+'" data-d="-1" aria-label="Spend 1 point"'+(left<1?' disabled':'')+'>−1</button>'
-    + '<output class="num"><b>'+left+'</b><small>/'+x.max+'</small></output><button class="iconbtn" data-pool="'+x.key+'" data-d="1" aria-label="Give 1 point back"'+(left>=x.max?' disabled':'')+'>+1</button></div>'
-    + '<span class="piplbl'+(left?'':' none')+'">'+(left ? left+' of '+x.max+' points left' : 'pool empty')+'</span>';
+  return '<div class="pool"><button class="iconbtn" data-pool="'+x.key+'" data-d="-5" aria-label="{{attr:sheet.resources.spend5Points}}"'+(left<5?' disabled':'')+'>−5</button><button class="iconbtn" data-pool="'+x.key+'" data-d="-1" aria-label="{{attr:sheet.resources.spend1Point}}"'+(left<1?' disabled':'')+'>−1</button>'
+    + '<output class="num"><b>'+left+'</b><small>/'+x.max+'</small></output><button class="iconbtn" data-pool="'+x.key+'" data-d="1" aria-label="{{attr:sheet.resources.give1PointBack}}"'+(left>=x.max?' disabled':'')+'>+1</button></div>'
+    + '<span class="piplbl'+(left?'':' none')+'">'+(left ? '{{sheet.resources.ofPointsLeft left='+left+' max='+x.max+'}}' : '{{sheet.resources.poolEmpty}}')+'</span>';
 }
 // The usual repaint after S changes: Action Resources, the change list, the vitals row, ammo and the Spells tab.
 // (Trackers in open bubbles repaint with paintUse().)
@@ -304,7 +304,7 @@ function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); l
 // a glossary term), and the damage throw
 function comboCard(cb){
   const fav = cbFavs().includes(cb.id);
-  return '<section class="card combo'+(fav?' fav':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'Remove from':'Add to')+' favourites">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(cb.roll ? '<button class="btn primary" data-combo="'+cb.id+'">🎲 Roll</button>' : '')+'</div>'
+  return '<section class="card combo'+(fav?' fav':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(cb.roll ? '<button class="btn primary" data-combo="'+cb.id+'">{{sheet.combos.roll}}</button>' : '')+'</div>'
     + '<div class="why">'+esc(cb.when)+'</div><ol class="steps">'+cb.steps.map(([k,t,btn])=>'<li'+(btn?' class="hasbtn"':'')+'><button class="tag term '+k+'" data-term="'+({A:'Action',B:'Bonus action',F:G['Free']?'Free':'Free / once per turn',M:'Move',R:'Reaction'})[k]+'">'+({A:'Action',B:'Bonus',F:'Free',M:'Move',R:'Reaction'})[k]+'</button><span>'+esc(t)+'</span>'+(btn||'')+'</li>').join('')+'</ol>'
     + (cb.formula ? '<div class="dmg"><span class="dmgthrow">'+throwHtml(cb.formula)+'</span></div>' : '')+'</section>';
 }

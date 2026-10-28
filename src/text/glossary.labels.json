@@ -1,0 +1,673 @@
+{
+  "_about": "About this file",
+  "restTerms": {
+    "_": [
+      "Rest-screen bubbles",
+      "Bubbles behind the hit points, hit dice and spell slot chips on the rest screens. `**bold**`; a line starting with `•` is a bullet point."
+    ],
+    "shortRest": "Text: Short rest",
+    "longRest": "Text: Long rest",
+    "health": "Text: Health",
+    "atFullAt0": "Text: **{hpMax} at full.** At 0 you fall unconscious and make…",
+    "rule": "Text: Rule",
+    "healOnAShort": "Text: **Heal on a short rest: roll a hit die + CON ({con}).**…",
+    "spellcasting": "Text: Spellcasting",
+    "spendOneToCast": "Text: **Spend one to cast a spell of that level or lower.** •…",
+    "warlockSlotsAllThe": "Text: **Warlock slots, all the same level.** • Every Pact…",
+    "usesOne": [
+      "Bubble for a tracked feature without its own text: one use",
+      "`**bold**`."
+    ],
+    "usesMany": [
+      "Bubble for a tracked feature without its own text: several uses",
+      "`**bold**`."
+    ]
+  },
+  "skills": {
+    "_": [
+      "Skills: what each is for",
+      "The first line of each skill’s bubble."
+    ],
+    "acrobatics": "Acrobatics",
+    "animalHandling": "Animal Handling",
+    "arcana": "Arcana",
+    "athletics": "Athletics",
+    "deception": "Deception",
+    "history": "History",
+    "insight": "Insight",
+    "intimidation": "Intimidation",
+    "investigation": "Investigation",
+    "medicine": "Medicine",
+    "nature": "Nature",
+    "perception": "Perception",
+    "performance": "Performance",
+    "persuasion": "Persuasion",
+    "religion": "Religion",
+    "sleightOfHand": "Sleight of Hand",
+    "stealth": "Stealth",
+    "survival": "Survival"
+  },
+  "abilities": {
+    "_": [
+      "Skill and ability bubbles",
+      "Your bonus and how it is made up, and the roll buttons."
+    ],
+    "expertise": "Text: {mod} + expertise {bonus}",
+    "proficiency": "Text: {mod} + proficiency {bonus}",
+    "notProficient": "Text: {mod}, not proficient",
+    "skill": "Text: Skill · {ability}",
+    "yourBonus": "Text: {info} ## 🎲 Your bonus: {bonus} • {parts}",
+    "roll": "Button: 🎲 Roll {bonus}",
+    "expertise2": "Text: (expertise)",
+    "proficient": "Text: (proficient)",
+    "abilityScore": "Text: Ability · score {score}",
+    "modifierSave": "Text: **Modifier {mod} · Save {save}**",
+    "save": "Button: 🛡️ Save {bonus}",
+    "check": "Button: 🎲 Check {mod}"
+  },
+  "rules": {
+    "_": [
+      "Rule bubbles with your numbers",
+      "Rolling hit dice, Expertise, Proficient."
+    ],
+    "rollingHitDice": {
+      "_": [
+        "Rolling hit dice",
+        "The bubble for “Rolling hit dice”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Rolling hit dice” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "expertise": {
+      "_": [
+        "Expertise",
+        "The bubble for “Expertise”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Expertise” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "proficient": {
+      "_": [
+        "Proficient",
+        "The bubble for “Proficient”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Proficient” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ],
+      "yourBonus": [
+        "Your bonus (under the text)",
+        "{pb} is the bonus, {level} the character level."
+      ],
+      "progression": [
+        "When the bonus goes up next",
+        "Left out at level 17 and up. {pb} is the next bonus, {level} the level it comes at."
+      ]
+    }
+  },
+  "core": {
+    "_": [
+      "Core rules",
+      "Bubbles every sheet has: armour class, speed, initiative, actions, damage, advantage, rests, boosts, concentration. The short word in each pair is the grey label at the top of the bubble."
+    ],
+    "armourClass": {
+      "_": [
+        "Armour Class",
+        "The bubble for “Armour Class”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Armour Class” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "dex": "Text: • DEX {dex}",
+    "dexMax2": "Text: • DEX {dex} (max +2)",
+    "exNoArmour": "Text: • 10 + DEX {dex} + {ability} {mod} (no armour)",
+    "exNoArmour2": "Text: • 10 + DEX {dex} (no armour)",
+    "shield": "Text: • Shield +{ac}",
+    "speed": {
+      "_": [
+        "Speed",
+        "The bubble for “Speed”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Speed” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "initiative": {
+      "_": [
+        "Initiative",
+        "The bubble for “Initiative”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Initiative” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "roll": "Button: 🎲 Roll",
+    "armour": "Text: Armour",
+    "youCanWearArmour": "Text: **You can wear {kind} armour without penalty.**",
+    "weapons": "Text: Weapons",
+    "addYourProficiencyBonus": "Text: **Add your proficiency bonus ({pb}) to hit with {kind}…",
+    "tool": "Text: Tool",
+    "addYourProficiencyBonus2": "Text: **Add your proficiency bonus ({pb}) to checks with it.**",
+    "language": "Text: Language",
+    "youSpeakReadAnd": "Text: **You speak, read and write it.**",
+    "passivePerception": {
+      "_": [
+        "Passive Perception",
+        "The bubble for “Passive Perception”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Passive Perception” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "passiveInvestigation": {
+      "_": [
+        "Passive Investigation",
+        "The bubble for “Passive Investigation”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Passive Investigation” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "passiveInsight": {
+      "_": [
+        "Passive Insight",
+        "The bubble for “Passive Insight”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Passive Insight” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "action": {
+      "_": [
+        "Action",
+        "The bubble for “Action”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Action” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "bonusAction": {
+      "_": [
+        "Bonus action",
+        "The bubble for “Bonus action”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Bonus action” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "reaction": {
+      "_": [
+        "Reaction",
+        "The bubble for “Reaction”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Reaction” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "ritual": {
+      "_": [
+        "Ritual",
+        "The bubble for “Ritual”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Ritual” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "freeOncePerTurn": {
+      "_": [
+        "Free / once per turn",
+        "The bubble for “Free / once per turn”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Free / once per turn” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "damageType": "Text: Damage type",
+    "resistanceHalvesItVulnerabil": "Text: **{text}** • Resistance halves it, vulnerability doubles…",
+    "damage": {
+      "_": [
+        "Damage",
+        "The bubble for “Damage”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Damage” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "advantage": {
+      "_": [
+        "Advantage",
+        "The bubble for “Advantage”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Advantage” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "disadvantage": {
+      "_": [
+        "Disadvantage",
+        "The bubble for “Disadvantage”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Disadvantage” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "shortRest": {
+      "_": [
+        "Short rest",
+        "The bubble for “Short rest”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Short rest” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "longRest": {
+      "_": [
+        "Long rest",
+        "The bubble for “Long rest”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Long rest” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "heroicInspiration": {
+      "_": [
+        "Heroic Inspiration",
+        "The bubble for “Heroic Inspiration”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Heroic Inspiration” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "guidance": {
+      "_": [
+        "Guidance",
+        "The bubble for “Guidance”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Guidance” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "bless": {
+      "_": [
+        "Bless",
+        "The bubble for “Bless”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Bless” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "bardicInspiration": {
+      "_": [
+        "Bardic Inspiration",
+        "The bubble for “Bardic Inspiration”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Bardic Inspiration” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "tacticalMind": {
+      "_": [
+        "Tactical Mind",
+        "The bubble for “Tactical Mind”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Tactical Mind” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "halflingLuck": {
+      "_": [
+        "Halfling Luck",
+        "The bubble for “Halfling Luck”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Halfling Luck” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "gold": {
+      "_": [
+        "Gold",
+        "The bubble for “Gold”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Gold” is."
+      ]
+    },
+    "electrum": {
+      "_": [
+        "Electrum",
+        "The bubble for “Electrum”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Electrum” is."
+      ]
+    },
+    "silver": {
+      "_": [
+        "Silver",
+        "The bubble for “Silver”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Silver” is."
+      ]
+    },
+    "copper": {
+      "_": [
+        "Copper",
+        "The bubble for “Copper”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Copper” is."
+      ]
+    },
+    "concentration": {
+      "_": [
+        "Concentration",
+        "The bubble for “Concentration”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Concentration” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    }
+  },
+  "proficiencies": {
+    "_": [
+      "Armour and weapon proficiencies",
+      "Bubbles for armour and weapon proficiencies."
+    ],
+    "lightArmour": {
+      "_": [
+        "Light armour",
+        "The bubble for “Light armour”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Light armour” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "mediumArmour": {
+      "_": [
+        "Medium armour",
+        "The bubble for “Medium armour”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Medium armour” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "heavyArmour": {
+      "_": [
+        "Heavy armour",
+        "The bubble for “Heavy armour”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Heavy armour” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "shields": {
+      "_": [
+        "Shields",
+        "The bubble for “Shields”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Shields” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "simpleWeapons": {
+      "_": [
+        "Simple weapons",
+        "The bubble for “Simple weapons”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Simple weapons” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "martialWeapons": {
+      "_": [
+        "Martial weapons",
+        "The bubble for “Martial weapons”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Martial weapons” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    }
+  },
+  "tools": {
+    "_": [
+      "Tools: what each is for",
+      "A line in each tool’s bubble."
+    ],
+    "thievesTools": "Thieves’ Tools",
+    "herbalismKit": "Herbalism Kit",
+    "alchemistsSupplies": "Alchemist’s Supplies",
+    "disguiseKit": "Disguise Kit",
+    "forgeryKit": "Forgery Kit",
+    "poisonersKit": "Poisoner’s Kit",
+    "navigatorsTools": "Navigator’s Tools",
+    "healersKit": "Healer’s Kit",
+    "calligraphersSupplies": "Calligrapher’s Supplies",
+    "smithsTools": "Smith’s Tools",
+    "tinkersTools": "Tinker’s Tools",
+    "cooksUtensils": "Cook’s Utensils"
+  },
+  "languages": {
+    "_": [
+      "Languages: who speaks them",
+      "A line in each language’s bubble."
+    ],
+    "common": "Common",
+    "dwarvish": "Dwarvish",
+    "elvish": "Elvish",
+    "gnomish": "Gnomish",
+    "halfling": "Halfling",
+    "draconic": "Draconic",
+    "giant": "Giant",
+    "goblin": "Goblin",
+    "orc": "Orc",
+    "infernal": "Infernal",
+    "abyssal": "Abyssal",
+    "celestial": "Celestial",
+    "primordial": "Primordial",
+    "sylvan": "Sylvan",
+    "undercommon": "Undercommon",
+    "deepSpeech": "Deep Speech",
+    "thievesCant": "Thieves’ Cant",
+    "druidic": "Druidic"
+  },
+  "damageTypes": {
+    "_": [
+      "Damage types",
+      "What each damage type is."
+    ],
+    "acid": "Acid",
+    "bludgeoning": "Bludgeoning",
+    "cold": "Cold",
+    "fire": "Fire",
+    "force": "Force",
+    "lightning": "Lightning",
+    "necrotic": "Necrotic",
+    "piercing": "Piercing",
+    "poison": "Poison",
+    "psychic": "Psychic",
+    "radiant": "Radiant",
+    "slashing": "Slashing",
+    "thunder": "Thunder"
+  },
+  "coins": {
+    "_": [
+      "Coins",
+      "Bubbles for the coins in the purse."
+    ],
+    "coin": "Text: Coin"
+  },
+  "bubble": {
+    "_": [
+      "Bubble",
+      "The bubble itself."
+    ],
+    "close": "Screen-reader label: Close"
+  }
+}

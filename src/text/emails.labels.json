@@ -1,0 +1,141 @@
+{
+  "_about": "About this file",
+  "codeFor": {
+    "_": [
+      "What a code is for",
+      "The end of “Here’s your code to …:” in code emails."
+    ],
+    "changeEmail": [
+      "Code email: what the code is for (changing email, to the new address)",
+      "Completes “Here’s your code to …:”."
+    ],
+    "moveAccount": [
+      "Code email: what the code is for (changing email, to the old address)",
+      "Completes “Here’s your code to …:”."
+    ],
+    "newPassword": [
+      "Code email: what the code is for (setting a password)",
+      "Completes “Here’s your code to …:”."
+    ],
+    "openAdmin": [
+      "Code email: what the code is for (Site admin)",
+      "Completes “Here’s your code to …:”."
+    ]
+  },
+  "moved": {
+    "_": [
+      "Email: your email was changed",
+      "Sent to the old address after an email change."
+    ],
+    "subject": "Email to the old address after an email change: subject",
+    "title": "Email to the old address: heading",
+    "lead": "Email to the old address: text",
+    "note": "Email to the old address: small print"
+  },
+  "codes": {
+    "_": [
+      "Code emails (account and admin)",
+      "The emails with a code for changing your email, setting a password or unlocking Site admin."
+    ],
+    "adminNote": [
+      "Admin code email: small print"
+    ],
+    "adminSubject": "Admin code email: subject",
+    "subject": [
+      "Code email: subject"
+    ],
+    "title": [
+      "Code email: heading"
+    ],
+    "lead": [
+      "Code email: text above the code",
+      "{what} is what the code is for (see “What a code is for” under Server messages)."
+    ],
+    "after": [
+      "Code email: under the code"
+    ],
+    "note": [
+      "Code email: small print"
+    ]
+  },
+  "layout": {
+    "_": [
+      "Every email",
+      "The frame around every email."
+    ],
+    "brand": [
+      "Every email: the name next to the logo"
+    ],
+    "footer": [
+      "Every email: the line at the bottom",
+      "After the link “dungeontracker.com · ”."
+    ]
+  },
+  "pb": {
+    "_": [
+      "Sign-in and account emails",
+      "The sign-in code email, and PocketBase’s rarely used confirm and reset emails."
+    ],
+    "signInTitle": [
+      "Sign-in code email: heading"
+    ],
+    "signInLead": [
+      "Sign-in code email: text above the code"
+    ],
+    "signInAfter": [
+      "Sign-in code email: under the code"
+    ],
+    "signInNote": [
+      "Sign-in code email: small print"
+    ],
+    "verifySubject": [
+      "Confirm-your-email email: subject"
+    ],
+    "verifyTitle": [
+      "Confirm-your-email email: heading"
+    ],
+    "verifyLead": [
+      "Confirm-your-email email: text"
+    ],
+    "verifyButton": [
+      "Confirm-your-email email: button"
+    ],
+    "verifyNote": [
+      "Confirm-your-email email: small print"
+    ],
+    "resetSubject": [
+      "Reset-password email: subject"
+    ],
+    "resetTitle": [
+      "Reset-password email: heading"
+    ],
+    "resetLead": [
+      "Reset-password email: text"
+    ],
+    "resetButton": [
+      "Reset-password email: button"
+    ],
+    "resetNote": [
+      "Reset-password email: small print"
+    ],
+    "changeSubject": [
+      "Confirm-new-email email: subject"
+    ],
+    "changeTitle": [
+      "Confirm-new-email email: heading"
+    ],
+    "changeLead": [
+      "Confirm-new-email email: text"
+    ],
+    "changeButton": [
+      "Confirm-new-email email: button"
+    ],
+    "changeNote": [
+      "Confirm-new-email email: small print"
+    ],
+    "otpSubject": [
+      "Sign-in code email: subject",
+      "{OTP} is the code; PocketBase fills it in."
+    ]
+  }
+}

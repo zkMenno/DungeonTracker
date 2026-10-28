@@ -29,34 +29,34 @@ const oilDC = 8 + D.mod.dex + D.pb;
 // What a piece of kit does, by inventory name: () → {text, roll?: [check label, bonus]}. Texts are built when shown,
 // so bonuses stay current. Healing potions are added by addPotionUses(); packs can read them.
 const USES = {
-  "Thieves' Tools": () => ({text:'Pick a lock (DC 15) or disarm a trap (DC 15). Uses DEX'+(toolProf('Thieves')?'; you’re proficient, so ':', so ')+sgn(toolBonus('dex','Thieves'))+'. Takes your action.', roll:['Thieves’ Tools', toolBonus('dex','Thieves')]}),
-  'Dice': () => ({text:'Gaming set. Spot someone cheating (DC 10) or win a game (DC 20). Uses WIS'+(toolProf('Dice')?'; proficient, so ':' without proficiency, so ')+sgn(toolBonus('wis','Dice'))+'. Good for tavern coin and gossip.', roll:['Dice set', toolBonus('wis','Dice')]}),
-  "Healer's Kit": () => ({text:'Stabilise a creature at 0 HP without a Medicine check. One use per creature, takes your action. Doesn’t restore HP.'}),
-  'Tinderbox': () => ({text:'Light a candle, lantern, torch or spilled oil as a bonus action. Any other fire, like a campfire, takes 1 minute.'}),
-  'Hooded Lantern': () => ({text:'Bright light 9 m, dim light 9 m more. One flask of oil burns 6 hours. Lower the hood as a bonus action to shrink it to dim light 1.5 m when you want to sneak.'}),
-  'Candle': () => ({text:'Bright light 1.5 m, dim 1.5 m more, for an hour. Cheap, quiet light for reading maps or searching a room.'}),
-  'Oil': () => ({text:'Throw instead of one attack: a target within 6 m makes a DC '+oilDC+' DEX save or is covered in oil, and takes 5 extra fire damage if it takes fire damage within a minute. Or pour it on a 1.5 m square and light it: it burns 2 rounds, 5 fire damage to anyone entering or ending their turn there. Also lantern fuel.'}),
-  'Ball Bearings': () => ({text:'Spill a bag to cover a 3 m square within 3 m of you. Anyone entering makes a DC 10 DEX save or falls prone. 10 minutes to collect. Your 1,000 bearings make one bag, so one use.'}),
-  'Rope': () => ({text:'15 m of hemp. Tie a knot with Sleight of Hand DC 10; breaking it takes Athletics DC 20. You can only tie up someone who is grappled, incapacitated or restrained.'}),
-  'Crowbar': () => ({text:'Advantage on Strength checks where leverage helps: forcing doors, prying open chests, lifting grates. Your STR check is '+sgn(D.mod.str)+'.'}),
-  'Bell': () => ({text:'Heard up to 18 m away. Hang it on a string across a doorway or camp entrance as an alarm.'}),
-  'Waterskin': () => ({text:'Holds about 2 litres. You need about 4 litres of water a day, double in hot weather, so refill whenever you can.'}),
-  'Rations': () => ({text:'One day of food each. Going without food or water leads to exhaustion.'}),
-  "Traveler's Clothes": () => ({text:'Sturdy everyday clothes. No game effect, but they let you pass as an ordinary traveller.'}),
-  'Backpack': () => ({text:'Holds up to about 14 kg of gear.'}),
-  'Quiver': () => ({text:'Holds 20 arrows.'}),
-  'Leather': () => ({text:'Light armour: AC 11 + DEX. No penalty to Stealth.'}),
-  'Arrows': () => ({text:'One per shot. After a fight, spend a minute to recover half of what you fired.'})
+  "Thieves' Tools": () => ({text:(toolProf('Thieves') ? '{{plain:gear.items.thievesProf bonus='+sgn(toolBonus('dex','Thieves'))+'}}' : '{{plain:gear.items.thievesNoProf bonus='+sgn(toolBonus('dex','Thieves'))+'}}'), roll:['{{plain:gear.items.thievesTools2}}', toolBonus('dex','Thieves')]}),
+  'Dice': () => ({text:(toolProf('Dice') ? '{{plain:gear.items.diceProf bonus='+sgn(toolBonus('wis','Dice'))+'}}' : '{{plain:gear.items.diceNoProf bonus='+sgn(toolBonus('wis','Dice'))+'}}'), roll:['{{plain:gear.items.diceSet}}', toolBonus('wis','Dice')]}),
+  "Healer's Kit": () => ({text:'{{plain:gear.items.stabiliseACreatureAt}}'}),
+  'Tinderbox': () => ({text:'{{plain:gear.items.lightACandleLantern}}'}),
+  'Hooded Lantern': () => ({text:'{{plain:gear.items.brightLight9M}}'}),
+  'Candle': () => ({text:'{{plain:gear.items.brightLight15}}'}),
+  'Oil': () => ({text:'{{plain:gear.items.throwInsteadOfOne oilDC='+oilDC+'}}'}),
+  'Ball Bearings': () => ({text:'{{plain:gear.items.spillABagTo}}'}),
+  'Rope': () => ({text:'{{plain:gear.items.fHemp}}'}),
+  'Crowbar': () => ({text:'{{plain:gear.items.advantageOnStrengthChecks str='+sgn(D.mod.str)+'}}'}),
+  'Bell': () => ({text:'{{plain:gear.items.heardUpTo18}}'}),
+  'Waterskin': () => ({text:'{{plain:gear.items.holdsAbout2Litres}}'}),
+  'Rations': () => ({text:'{{plain:gear.items.oneDayOfFood}}'}),
+  "Traveler's Clothes": () => ({text:'{{plain:gear.items.sturdyEverydayClothesNo}}'}),
+  'Backpack': () => ({text:'{{plain:gear.items.holdsUpToAbout}}'}),
+  'Quiver': () => ({text:'{{plain:gear.items.holds20Arrows}}'}),
+  'Leather': () => ({text:'{{plain:gear.items.lightArmourAc11}}'}),
+  'Arrows': () => ({text:'{{plain:gear.items.onePerShotAfter}}'})
 };
 // Consumables: item name → the label of the button that spends one (null: counted, but no button, like arrows).
 // How many are left comes from S.spent; every healing potion gets 🧪 Drink.
-const CONSUMABLE = {'Oil':'🔥 Use one','Rations':'🍞 Eat one','Candle':'🕯️ Light one','Ball Bearings':'⚪ Spill the bag',[ARROW_N]:null};
+const CONSUMABLE = {'Oil':'{{gear.items.useOne}}','Rations':'{{gear.items.eatOne}}','Candle':'{{gear.items.lightOne}}','Ball Bearings':'{{gear.items.spillTheBag}}',[ARROW_N]:null};
 // the names of the healing potions in the inventory, each once
 const potionNames = () => [...new Set(DATA.inventory.filter(i => healPotion(i.name)).map(i => i.name))];
 // a healing potion's dice: "2d4+2"
 const potionDice = n => { const [c, d, f] = healPotion(n); return c+'d'+d+'+'+f; };
 // give every healing potion a 🧪 Drink button and a "what it does" text (unless it has one); safe to run again
-function addPotionUses(){ potionNames().forEach(n => { CONSUMABLE[n] = '🧪 Drink'; if (!USES[n]) USES[n] = () => ({text:'Drink as a bonus action: heal '+potionDice(n)+'. Or give it to an ally within 1.5 m.'}); }); }
+function addPotionUses(){ potionNames().forEach(n => { CONSUMABLE[n] = '{{gear.items.drink}}'; if (!USES[n]) USES[n] = () => ({text:'{{gear.items.drinkAsABonus heal='+potionDice(n)+'}}'}); }); }
 addPotionUses();
 // plain arrows left
 const arrowsLeft = () => itemLeft(ARROW_N);
@@ -70,13 +70,13 @@ function itemLeft(n){
   return Math.max(0, (n==='Ball Bearings' ? 1 : invQty(n)) - used);
 }
 // "×3" (or "1 bag" for ball bearings)
-function itemCountTxt(n){ const k = itemLeft(n); return n==='Ball Bearings' ? k+' bag'+(k===1?'':'s') : '×'+k; }
+function itemCountTxt(n){ const k = itemLeft(n); return n==='Ball Bearings' ? (k===1 ? '{{gear.items.bagOne n='+k+'}}' : '{{gear.items.bagMany n='+k+'}}') : '×'+k; }
 // the "use one" button for a consumable ('' if it has none); disabled when none are left
 function useBtn(n, cls){ return CONSUMABLE[n] ? '<button class="btn '+(cls||'small')+'" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>'+CONSUMABLE[n]+'</button>' : ''; }
 // "🎒 You have ×n [use]" row inside an item's glossary bubble or drawer ('' if the term isn't in the inventory)
 function invBlock(term){
   const n = invName(term); if (!n) return '';
-  return '<div class="binv"><span><b>🎒 You have</b> <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span>'+useBtn(n,'primary rollbtn')+'</div>';
+  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span>'+useBtn(n,'primary rollbtn')+'</div>';
 }
 // refresh every counter and use button on screen for one item, without a repaint
 function paintInv(n){
@@ -95,7 +95,7 @@ function useItem(n){
   if (hp){   // a healing potion: roll it, heal, show the roll
     const [c, d, f] = hp, dice = rollDice(c, d), v = sum(dice) + f; save(); paintRes(); paintInv(n);
     return fx('potion', () => { const g = healMe(v);   // HP goes up as the result shows, with a burst of hearts
-      showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(n)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+c+'d'+d+' ['+dice.join(', ')+'] +'+f+'</div>') || autoCloseRoll(); }, asDice(dice, d));
+      showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(n)+'</span><button class="x" data-act="close" aria-label="{{attr:gear.items.close}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+c+'d'+d+' ['+dice.join(', ')+'] +'+f+'</div>') || autoCloseRoll(); }, asDice(dice, d));
   }
   if (n === ARROW_N) S.fired = (S.fired||0) + 1;
   save(); paintRes(); paintInv(n);
@@ -114,23 +114,23 @@ function gearPanel(){
   const row = i => {
     const u = USES[i.name] && !shown.has(i.name) ? USES[i.name]() : null; if (u) shown.add(i.name);
     const live = u && (i.name in CONSUMABLE);
-    return '<div class="item'+(i.added?' added':'')+'"><span class="n"><b class="iname">'+esc(i.name)+'</b>'+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">('+(i.uses.max-i.uses.used)+'/'+i.uses.max+' uses)</span>':'')
-    + (i.added ? '<span class="addline"><span class="chip addtag" title="Added in this app. It’s on the change list for D&amp;D Beyond.">not in D&amp;D Beyond yet</span></span>' : '')
+    return '<div class="item'+(i.added?' added':'')+'"><span class="n"><b class="iname">'+esc(i.name)+'</b>'+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+(i.uses.max-i.uses.used)+' max='+i.uses.max+'}}</span>':'')
+    + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
-    + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">🎲 Roll '+sgn(u.roll[1])+'</button>' : '')
+    + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
     + (live ? useBtn(i.name) : '')
     + (i.added ? addedCtl(i) : i.equipped && (i.filter==='Weapon'||i.filter==='Armor')?'<span class="chip">equipped</span>':i.filter==='Weapon'||i.filter==='Armor'?'<span class="chip ghost">spare</span>':'')+'</div>';
   };
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
-  return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>Carrying capacity</h2>'+carryHTML()+'</section>'
+  return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
-    + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>New gear</h2><button class="btn primary" data-act="additem">➕ Add item</button></div>'
-      + '<p class="small muted" style="margin:0">'+(ADDED.length ? ADDED.length+' item'+(ADDED.length===1?'':'s')+' added here, marked <span class="chip addtag">not in D&amp;D Beyond yet</span>. They go once D&amp;D Beyond has them and you sync.' : 'Picked something up? Add it here. It works straight away and goes on the change list until it’s in D&amp;D Beyond.')+'</p></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>Weapons and armour</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div></section>'
+    + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></div>'
+      + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div></section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>Backpack</h2><div class="items">'+pack.map(row).join('')+'</div></section>'
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>Kits, tools and clothes</h2><div class="items">'+other.filter(i=>!/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
-    + '<p class="small muted" style="margin:8px 0 0">Being proficient with a tool adds your proficiency bonus (+'+D.pb+') to checks with it. If you’re also proficient in the skill involved, you get advantage.</p>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.panel.backpack}}</h2><div class="items">'+pack.map(row).join('')+'</div></section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
+    + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
     + '</section>'
     + (PACK.gearExtras ? PACK.gearExtras(inv) : '');
 }
@@ -149,7 +149,7 @@ async function loadItems(){
   return ITEMS;
 }
 // the picker's category chips (none picked = everything; tapping the picked one again unpicks it)
-const IT_CATS = [['weapon','⚔️ Weapons'],['armor','🛡️ Armour'],['gear','🎒 Gear'],['tool','🧰 Tools'],['potion','🧪 Potions'],['magic','✨ Magic']];
+const IT_CATS = [['weapon','{{gear.add.weapons}}'],['armor','{{gear.add.armour}}'],['gear','{{gear.add.gear2}}'],['tool','{{gear.add.tools}}'],['potion','{{gear.add.potions}}'],['magic','{{gear.add.magic2}}']];
 // picker category of a catalogue item (packs and ammunition count as gear)
 const itCat = it => it.k === 'pack' || it.k === 'ammo' ? 'gear' : it.k;
 // pounds → kilograms, one decimal
@@ -160,38 +160,38 @@ const needsBase = it => it.k === 'magic' && (it.gen === 'weapon' || it.gen === '
 // The SRD item list has no text for plain weapons, armour, ammunition and spellcasting foci, so the picker explains
 // them from their properties. Short versions of the SRD 5.2 rules (CC-BY-4.0).
 const PROP_TXT = {
-  'Ammunition': 'Each attack uses one piece of ammunition. After the fight you can spend a minute to get half of it back.',
-  'Finesse': 'Use STR or DEX, whichever is better, for the attack and the damage.',
-  'Heavy': 'Disadvantage on the attack if your STR (melee) or DEX (ranged) is below 13.',
-  'Light': 'After you attack with it, you can make one more attack as a Bonus Action with a different Light weapon. That second hit adds no ability modifier to its damage, unless the modifier is negative.',
-  'Loading': 'One shot per action, Bonus Action or Reaction, however many attacks you have.',
-  'Range': 'A ranged weapon: past the first range you have Disadvantage, and you can’t hit beyond the second.',
-  'Reach': 'Reaches 1.5 m further than normal, so 3 m.',
-  'Thrown': 'You can throw it for a ranged attack, with the same ability you’d use in melee.',
-  'Two-Handed': 'Takes both hands to attack with.',
-  'Versatile': 'One or two hands. With two, it deals the bigger damage die.',
+  'Ammunition': '{{plain:gear.explain.eachAttackUsesOne}}',
+  'Finesse': '{{plain:gear.explain.useStrOrDex}}',
+  'Heavy': '{{plain:gear.explain.disadvantageOnTheAttack}}',
+  'Light': '{{plain:gear.explain.afterYouAttackWith}}',
+  'Loading': '{{plain:gear.explain.oneShotPerAction}}',
+  'Range': '{{plain:gear.explain.aRangedWeaponPast}}',
+  'Reach': '{{plain:gear.explain.reaches15M}}',
+  'Thrown': '{{plain:gear.explain.youCanThrowIt}}',
+  'Two-Handed': '{{plain:gear.explain.takesBothHandsTo}}',
+  'Versatile': '{{plain:gear.explain.oneOrTwoHands}}',
   // weapon masteries: only for characters whose class lets them use this weapon's mastery
-  'Cleave': 'Hit a creature in melee, and you can attack a second creature within 1.5 m of it and within your reach. On a hit it takes the weapon’s damage without your ability modifier. Once per turn.',
-  'Graze': 'Miss, and the target still takes damage equal to the ability modifier you attacked with.',
-  'Nick': 'The extra Light-weapon attack becomes part of your Attack action instead of a Bonus Action. Once per turn.',
-  'Push': 'On a hit, push a Large or smaller creature up to 3 m straight away from you.',
-  'Sap': 'On a hit, the target has Disadvantage on its next attack roll before your next turn starts.',
-  'Slow': 'Hit and deal damage, and the target’s Speed drops by 3 m until your next turn starts.',
-  'Topple': 'On a hit, the target makes a CON save (DC 8 + your attack’s ability modifier + proficiency bonus) or falls Prone.',
-  'Vex': 'Hit and deal damage, and you have Advantage on your next attack against that creature before the end of your next turn.'};
+  'Cleave': '{{plain:gear.explain.hitACreatureIn}}',
+  'Graze': '{{plain:gear.explain.missAndTheTarget}}',
+  'Nick': '{{plain:gear.explain.theExtraLightWeapon}}',
+  'Push': '{{plain:gear.explain.onAHitPush}}',
+  'Sap': '{{plain:gear.explain.onAHitThe}}',
+  'Slow': '{{plain:gear.explain.hitAndDealDamage}}',
+  'Topple': '{{plain:gear.explain.onAHitThe2}}',
+  'Vex': '{{plain:gear.explain.hitAndDealDamage2}}'};
 // armour by kind (1 light … 4 shield): what counts for AC, and how long putting it on and taking it off takes
 const ARMOR_TXT = {
-  1: ['Light armour', 'AC is the armour’s number plus your full DEX modifier.', 'Takes 1 minute to put on and 1 minute to take off.'],
-  2: ['Medium armour', 'AC is the armour’s number plus your DEX modifier, up to +2.', 'Takes 5 minutes to put on and 1 minute to take off.'],
-  3: ['Heavy armour', 'AC is the armour’s number. DEX doesn’t count, for better or worse.', 'Takes 10 minutes to put on and 5 minutes to take off.'],
-  4: ['Shield', 'Adds 2 to your AC while you hold it. It takes a hand.', 'Takes an action to pick up or put away.']};
+  1: ['{{plain:gear.explain.lightArmour}}', '{{plain:gear.explain.acIsTheArmour}}', '{{plain:gear.explain.takes1MinuteTo}}'],
+  2: ['{{plain:gear.explain.mediumArmour}}', '{{plain:gear.explain.acIsTheArmour2}}', '{{plain:gear.explain.takes5MinutesTo}}'],
+  3: ['{{plain:gear.explain.heavyArmour}}', '{{plain:gear.explain.acIsTheArmour3}}', '{{plain:gear.explain.takes10MinutesTo}}'],
+  4: ['{{plain:gear.explain.shield}}', '{{plain:gear.explain.adds2ToYour}}', '{{plain:gear.explain.takesAnActionTo}}']};
 // ammunition and spellcasting foci (the rest of the SRD list has its own text)
 const GEAR_TXT = {
-  'Arrows': 'Ammunition for shortbows and longbows. The quiver they come in holds 20.', 'Bolts': 'Ammunition for crossbows. The case holds 20.',
-  'Bullets, Firearm': 'Ammunition for pistols and muskets. The pouch holds 10.', 'Bullets, Sling': 'Ammunition for slings. The pouch holds 20.', 'Needles': 'Ammunition for blowguns. The pouch holds 50.',
-  'Crystal': 'Arcane focus', 'Orb': 'Arcane focus', 'Rod': 'Arcane focus', 'Staff': 'Arcane focus (it also works as a quarterstaff)', 'Wand': 'Arcane focus',
-  'Sprig of Mistletoe': 'Druidic focus', 'Yew Wand': 'Druidic focus', "Glassblower's Tools": 'Shape glass: blow, cut and polish it, and tell good glass from bad. Your proficiency bonus counts on checks with them.'};
-const FOCUS_TXT = 'Hold it to cast spells: it stands in for material components that have no cost listed.';
+  'Arrows': '{{plain:gear.explain.ammunitionForShortbowsAnd}}', 'Bolts': '{{plain:gear.explain.ammunitionForCrossbowsThe}}',
+  'Bullets, Firearm': '{{plain:gear.explain.ammunitionForPistolsAnd}}', 'Bullets, Sling': '{{plain:gear.explain.ammunitionForSlingsThe}}', 'Needles': '{{plain:gear.explain.ammunitionForBlowgunsThe}}',
+  'Crystal': '{{plain:gear.explain.arcaneFocus}}', 'Orb': '{{plain:gear.explain.arcaneFocus}}', 'Rod': '{{plain:gear.explain.arcaneFocus}}', 'Staff': '{{plain:gear.explain.arcaneFocusItAlso}}', 'Wand': '{{plain:gear.explain.arcaneFocus}}',
+  'Sprig of Mistletoe': '{{plain:gear.explain.druidicFocus}}', 'Yew Wand': '{{plain:gear.explain.druidicFocus}}', "Glassblower's Tools": '{{plain:gear.explain.shapeGlassBlowCut}}'};
+const FOCUS_TXT = '{{plain:gear.explain.holdItToCast}}';
 // The "what it does" block in the picker for a catalogue item it (and the base weapon / armour picked): the item's
 // own text first, then each weapon property, the armour rules, and whether you're trained with it.
 function itemExplain(it, base){
@@ -201,19 +201,19 @@ function itemExplain(it, base){
   else if (GEAR_TXT[it.n]) out.push('<p>'+esc(GEAR_TXT[it.n])+(/focus/.test(GEAR_TXT[it.n]) ? ': '+esc(FOCUS_TXT.charAt(0).toLowerCase()+FOCUS_TXT.slice(1)) : '')+'</p>');
   const dl = [];
   if (w) {
-    dl.push([(w.cat===2 ? 'Martial' : 'Simple')+' '+(w.at===2 ? 'ranged' : 'melee')+' weapon', w.dmg+' '+String(w.dt||'').toLowerCase()+' damage.'
-      + (typeof D !== 'undefined' && D.profs ? ' '+((w.cat===2 ? D.profs.weapons.includes('Martial') : D.profs.weapons.includes('Simple')) ? 'You’re trained with it: add your proficiency bonus (+'+D.pb+') to hit.' : 'You’re not trained with it, so no proficiency bonus to hit.') : '')]);
+    dl.push([(w.cat===2 ? 'Martial' : 'Simple')+' '+(w.at===2 ? 'ranged' : 'melee')+' weapon', w.dmg+' {{plain:gear.explain.damage type='+String(w.dt||'').toLowerCase()+'}}'
+      + (typeof D !== 'undefined' && D.profs ? ' '+((w.cat===2 ? D.profs.weapons.includes('Martial') : D.profs.weapons.includes('Simple')) ? '{{plain:gear.explain.youReTrainedWith pb='+D.pb+'}}' : '{{plain:gear.explain.youReNotTrained}}') : '')]);
     (w.p||[]).forEach(x => { const k = x.replace(/\s*\(.*\)$/, ''), t = PROP_TXT[k]; if (!t) return;
       const mine = MASTERY_WORDS.includes(k) && typeof D !== 'undefined' && D.masteries && D.masteries[w.n] === k;
-      dl.push([MASTERY_WORDS.includes(k) ? 'Mastery: '+k : x, t + (MASTERY_WORDS.includes(k) ? (mine ? ' You have this mastery.' : ' Only with Weapon Mastery for this weapon.') : '')]); });
+      dl.push([MASTERY_WORDS.includes(k) ? '{{plain:gear.explain.mastery name='+k+'}}' : x, t + (MASTERY_WORDS.includes(k) ? (mine ? ' {{plain:gear.explain.youHaveThisMastery}}' : ' {{plain:gear.explain.onlyWithWeaponMastery}}') : '')]); });
   }
   if (ar && ARMOR_TXT[ar.arm]) { const [nm, ac, time] = ARMOR_TXT[ar.arm];
     const kind = ar.arm===4 ? 'Shields' : nm.split(' ')[0];
     const trained = typeof D !== 'undefined' && D.profs ? D.profs.armor.includes(kind) : null;
     dl.push([nm, ac+' '+time]);
-    if (ar.str) dl.push(['Needs STR '+ar.str, 'Below STR '+ar.str+', your Speed drops by 3 m while you wear it.']);
-    if (ar.sd) dl.push(['Noisy', 'Disadvantage on Stealth checks while you wear it.']);
-    if (trained !== null) dl.push([trained ? 'You’re trained with it' : 'You’re not trained with it', trained ? 'No penalties.' : 'While you wear it: Disadvantage on every STR and DEX roll, and you can’t cast spells.']); }
+    if (ar.str) dl.push(['{{plain:gear.explain.needsStr str='+ar.str+'}}', '{{plain:gear.explain.belowStrYourSpeed str='+ar.str+'}}']);
+    if (ar.sd) dl.push(['{{plain:gear.explain.noisy}}', '{{plain:gear.explain.disadvantageOnStealthChecks}}']);
+    if (trained !== null) dl.push([trained ? '{{plain:gear.explain.youReTrainedWith2}}' : '{{plain:gear.explain.youReNotTrained2}}', trained ? '{{plain:gear.explain.noPenalties}}' : '{{plain:gear.explain.whileYouWearIt}}']); }
   if (dl.length) out.push('<dl class="iexp">'+dl.map(([k, v]) => '<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>');
   return out.join('');
 }
@@ -234,9 +234,9 @@ function carriedLb(){
 // Lives in the Gear tab and the item picker (data-carry), and paintCarry() refreshes it in place.
 function carryHTML(addLb){
   const cap = carryCap(), now = carriedLb(), after = now + (addLb||0), pct = Math.min(100, after / cap * 100), over = after > cap;
-  return '<div class="carry'+(over?' over':'')+'" data-carry'+(addLb ? ' data-add="'+addLb+'"' : '')+'><div class="carryt"><span class="eyebrow">Carrying</span><span><b class="num">'+lbToKg(now)+'</b>'+(addLb ? ' → <b class="num">'+lbToKg(after)+'</b>' : '')+' of '+lbToKg(cap)+' kg</span></div>'
-    + '<div class="carrybar" role="meter" aria-label="Carrying" aria-valuemin="0" aria-valuemax="'+lbToKg(cap)+'" aria-valuenow="'+lbToKg(after)+'"><i style="width:'+pct.toFixed(1)+'%"></i></div>'
-    + (over ? '<p class="small">That’s more than you can carry. Past '+lbToKg(cap)+' kg you can only push or drag it (up to '+lbToKg(cap*2)+' kg), at 1.5 m a turn.</p>' : '')+'</div>';
+  return '<div class="carry'+(over?' over':'')+'" data-carry'+(addLb ? ' data-add="'+addLb+'"' : '')+'><div class="carryt"><span class="eyebrow">{{gear.panel.carrying}}</span><span><b class="num">'+lbToKg(now)+'</b>'+(addLb ? ' → <b class="num">'+lbToKg(after)+'</b>' : '')+' {{gear.panel.ofKg cap='+lbToKg(cap)+'}}</span></div>'
+    + '<div class="carrybar" role="meter" aria-label="{{attr:gear.panel.carrying2}}" aria-valuemin="0" aria-valuemax="'+lbToKg(cap)+'" aria-valuenow="'+lbToKg(after)+'"><i style="width:'+pct.toFixed(1)+'%"></i></div>'
+    + (over ? '<p class="small">{{gear.panel.thatSMoreThan cap='+lbToKg(cap)+' max='+lbToKg(cap*2)+'}}</p>' : '')+'</div>';
 }
 function paintCarry(){ document.querySelectorAll('[data-carry]').forEach(e => { e.outerHTML = carryHTML(+e.dataset.add || 0); }); }
 
@@ -246,8 +246,8 @@ function itemFacts(it, base){
   const w = base && base.k==='weapon' ? base : it.k==='weapon' ? it : null, ar = base && base.k==='armor' ? base : it.k==='armor' ? it : null;
   const ft = n => Math.round(n/5*1.5*10)/10;
   return [w && (w.dmg+(it.b?' +'+it.b:'')+' '+(w.dt||'').toLowerCase()), w && w.at===2 && ft(w.r)+'/'+ft(w.lr)+' m',
-    ar && (ar.arm===4 ? '+'+(ar.ac+(it.b||0))+' AC' : 'AC '+(ar.ac+(it.b||0))+(ar.arm===1?' + DEX':ar.arm===2?' + DEX (max 2)':'')),
-    ar && ar.sd && 'Stealth disadvantage', it.rar, it.mk && it.mk !== 'Wondrous item' && it.mk, it.c, it.w ? lbToKg(it.w)+' kg' : '']
+    ar && (ar.arm===4 ? '{{plain:gear.explain.ac bonus='+(ar.ac+(it.b||0))+'}}' : '{{plain:gear.explain.ac2}} '+(ar.ac+(it.b||0))+(ar.arm===1?' {{plain:gear.explain.dex}}':ar.arm===2?' {{plain:gear.explain.dexMax2}}':'')),
+    ar && ar.sd && '{{plain:gear.explain.stealthDisadvantage}}', it.rar, it.mk && it.mk !== '{{plain:gear.explain.wondrousItem}}' && it.mk, it.c, it.w ? '{{plain:gear.explain.kg kg='+lbToKg(it.w)+'}}' : '']
     .filter(Boolean).join(' · ');
 }
 // The inventory entry for a picked item (same shape compact() makes from D&D Beyond), named the way D&D Beyond
@@ -266,8 +266,8 @@ function invFrom(it, base, qty, eq){
 function addedCtl(i){
   const wa = i.filter==='Weapon' || i.filter==='Armor';
   return '<span class="addctl">'
-    + (wa ? '<button class="chip eqbtn'+(i.equipped?'':' ghost')+'" data-act="itemeq" data-id="'+esc(i.id)+'" aria-pressed="'+i.equipped+'" title="Tap to switch">'+(i.equipped?'equipped':'spare')+'</button>' : '')
-    + '<button class="x2 small itemdel" data-act="itemdel" data-id="'+esc(i.id)+'" aria-label="Remove '+esc(i.name)+'">×</button></span>';
+    + (wa ? '<button class="chip eqbtn'+(i.equipped?'':' ghost')+'" data-act="itemeq" data-id="'+esc(i.id)+'" aria-pressed="'+i.equipped+'" title="{{attr:gear.add.tapToSwitch}}">'+(i.equipped?'equipped':'spare')+'</button>' : '')
+    + '<button class="x2 small itemdel" data-act="itemdel" data-id="'+esc(i.id)+'" aria-label="{{attr:gear.add.remove name='+esc(i.name)+'}}">×</button></span>';
 }
 // the added list changed (here or on another device): rebuild the inventory and D, then render the whole page again
 // at the same scroll position
@@ -292,8 +292,8 @@ let itemBox = null;   // the open picker window, if any
 async function openItemPicker(){
   if (itemBox) return;
   const prev = document.activeElement;
-  const wrap = document.createElement('div'); wrap.className = 'modal itemmodal'; wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-label','Add an item');
-  wrap.innerHTML = '<div class="mbox ibox"><p class="muted">Opening the item list…</p></div>';
+  const wrap = document.createElement('div'); wrap.className = 'modal itemmodal'; wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-label','{{plain:gear.add.addAnItem}}');
+  wrap.innerHTML = '<div class="mbox ibox"><p class="muted">{{gear.add.openingTheItemList}}</p></div>';
   document.body.appendChild(wrap); itemBox = wrap;
   const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); itemBox = null; if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} };
   // the picker's state, declared before the Escape handler reads it (Escape pressed while the list loads: no pick yet)
@@ -302,20 +302,20 @@ async function openItemPicker(){
   document.addEventListener('keydown', key, true);
   let list;
   try { list = (await loadItems()).items; }
-  catch (e) { wrap.querySelector('.ibox').innerHTML = '<p>Couldn’t load the item list. Check your connection and try again.</p><div class="mbtns"><button class="btn" data-i="close">Close</button></div>'; wrap.addEventListener('click', ev => { if (ev.target.closest('[data-i="close"]') || ev.target === wrap) close(); }); return; }
+  catch (e) { wrap.querySelector('.ibox').innerHTML = '<p>{{gear.add.couldnTLoadThe}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>'; wrap.addEventListener('click', ev => { if (ev.target.closest('[data-i="close"]') || ev.target === wrap) close(); }); return; }
   const bases = { weapon: list.filter(i => i.k==='weapon'), armor: list.filter(i => i.k==='armor' && i.arm !== 4) };
   const box = wrap.querySelector('.ibox');
   const matches = () => { const t = q.trim().toLowerCase();
     return list.filter(it => (cat==='all' || itCat(it)===cat) && (!t || (it.n+' '+(it.mk||'')+' '+(it.rar||'')+' '+(it.dt||'')).toLowerCase().includes(t))); };
   const paintList = () => { const m = matches(), l = box.querySelector('.ilist'); if (!l) return;
     l.innerHTML = m.length ? m.map(it => '<button class="irow" data-i="pick" data-n="'+esc(it.n)+'"><span class="irn"><b>'+esc(it.n)+'</b><span class="small muted">'+esc(itemFacts(it))+'</span></span><span class="iplus" aria-hidden="true">＋</span></button>').join('')
-      : '<p class="small muted">Nothing called that in the SRD list. Homebrew or book items: add them in D&amp;D Beyond, then sync.</p>'; };
+      : '<p class="small muted">{{gear.add.nothingCalledThatIn}}</p>'; };
   const paint = () => {
     if (!pick) {
-      box.innerHTML = '<div class="itop"><div class="cardhead"><h3>➕ Add item</h3><button class="x2" data-i="close" aria-label="Close">×</button></div>'
-        + '<input id="itq" class="qrsearch" type="search" placeholder="Search: rope, longsword, healing, bag…" autocomplete="off" value="'+esc(q)+'">'
+      box.innerHTML = '<div class="itop"><div class="cardhead"><h3>{{gear.add.addItem}}</h3><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div>'
+        + '<input id="itq" class="qrsearch" type="search" placeholder="{{attr:gear.add.searchRopeLongswordHealing}}" autocomplete="off" value="'+esc(q)+'">'
         + '<div class="spfilters">'+IT_CATS.map(([k,t]) => '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'">'+t+'</button>').join('')+'</div>'+carryHTML()+'</div>'
-        + '<div class="ilist"></div><p class="small muted isrc">Items from the D&amp;D System Reference Document 5.2 (CC-BY-4.0).</p>';
+        + '<div class="ilist"></div><p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
       paintList(); box.querySelector('.ilist').scrollTop = scroll;
       const inp = box.querySelector('#itq'); inp.addEventListener('input', () => { q = inp.value; paintList(); });
       if (deskFine()) inp.focus({preventScroll:true});
@@ -325,17 +325,17 @@ async function openItemPicker(){
     const bl = nb ? (it.gen === 'armor' || it.mk === 'Armor' ? bases.armor : bases.weapon) : [];
     const wa = (base || it).k === 'weapon' || (base || it).k === 'armor';
     const inv = invFrom(it, base, qty, eq), have = ddbQty(inv.name);
-    box.innerHTML = '<div class="itop"><div class="cardhead"><button class="btn small" data-i="back">‹ Back</button><button class="x2" data-i="close" aria-label="Close">×</button></div></div>'
+    box.innerHTML = '<div class="itop"><div class="cardhead"><button class="btn small" data-i="back">{{gear.add.back}}</button><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div></div>'
       + '<div class="idet"><h3>'+esc(inv.name)+'</h3><p class="small muted">'+esc(itemFacts(it, base))+'</p>'
-      + (it.has ? '<p class="small">Contains: '+esc(it.has.map(([n, x]) => (n>1?n+'× ':'')+x).join(', '))+'</p>' : '')
+      + (it.has ? '<p class="small">{{gear.add.contains}} '+esc(it.has.map(([n, x]) => (n>1?n+'× ':'')+x).join(', '))+'</p>' : '')
       + itemExplain(it, base)
-      + (bl.length ? '<label class="ifield"><span class="eyebrow">Which '+(bl === bases.armor ? 'armour' : 'weapon')+(needsBase(it) ? '' : ' (optional)')+'</span><select id="itbase"><option value="">'+(needsBase(it) ? 'Pick one…' : 'Not a specific one')+'</option>'+bl.map(b => '<option'+(base && base.n===b.n?' selected':'')+'>'+esc(b.n)+'</option>').join('')+'</select></label>' : '')
-      + (wa ? '<label class="ifield irow2 icheck"><span class="eyebrow">Equipped</span><input type="checkbox" id="iteq"'+(eq?' checked':'')+'></label>' : '')
-      + (have ? '<p class="small muted">D&amp;D Beyond already lists '+have+'. This adds '+qty+' more.</p>' : '')
+      + (bl.length ? '<label class="ifield"><span class="eyebrow">{{gear.add.which}} '+(bl === bases.armor ? 'armour' : 'weapon')+(needsBase(it) ? '' : ' {{gear.add.optional}}')+'</span><select id="itbase"><option value="">'+(needsBase(it) ? '{{gear.add.pickOne}}' : '{{gear.add.notASpecificOne}}')+'</option>'+bl.map(b => '<option'+(base && base.n===b.n?' selected':'')+'>'+esc(b.n)+'</option>').join('')+'</select></label>' : '')
+      + (wa ? '<label class="ifield irow2 icheck"><span class="eyebrow">{{gear.add.equipped2}}</span><input type="checkbox" id="iteq"'+(eq?' checked':'')+'></label>' : '')
+      + (have ? '<p class="small muted">{{gear.add.dndBeyondAlreadyLists have='+have+' n='+qty+'}}</p>' : '')
 
       + '</div><div class="icarry">'+carryHTML(((base ? base.w : it.w) || 0) / (!base && it.q > 1 ? it.q : 1) * qty)+'</div>'
       // footer: how many, next to the Add button it changes
-      + '<div class="mbtns iadd"><span class="istep" role="group" aria-label="How many"><span class="eyebrow">How many</span><button class="iconbtn" data-i="qty" data-d="-1" aria-label="One fewer">−</button><output class="num">'+qty+'</output><button class="iconbtn" data-i="qty" data-d="1" aria-label="One more">+</button></span><button class="btn primary" data-i="add"'+(needsBase(it) && !base ? ' disabled' : '')+'>➕ Add '+(qty>1?qty+'× ':'')+esc(inv.name)+'</button></div>';
+      + '<div class="mbtns iadd"><span class="istep" role="group" aria-label="{{attr:gear.add.howMany}}"><span class="eyebrow">{{gear.add.howMany2}}</span><button class="iconbtn" data-i="qty" data-d="-1" aria-label="{{attr:gear.add.oneFewer}}">−</button><output class="num">'+qty+'</output><button class="iconbtn" data-i="qty" data-d="1" aria-label="{{attr:gear.add.oneMore}}">+</button></span><button class="btn primary" data-i="add"'+(needsBase(it) && !base ? ' disabled' : '')+'>{{gear.add.add2}} '+(qty>1?qty+'× ':'')+esc(inv.name)+'</button></div>';
     const sel = box.querySelector('#itbase'); if (sel) sel.addEventListener('change', () => { base = bl.find(b => b.n === sel.value) || null; paint(); });
     const cb = box.querySelector('#iteq'); if (cb) cb.addEventListener('change', () => { eq = cb.checked; });
   };
@@ -355,7 +355,7 @@ async function openItemPicker(){
         close();
         if (!base && bumpCounter(inv.name, qty)) { save(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
         const entry = { inv, had: ddbQty(inv.name), at: Date.now() };
-        if (base && it.b) { entry.find = base.n; entry.pick = 'the +'+it.b+' version'; }
+        if (base && it.b) { entry.find = base.n; entry.pick = '{{plain:gear.add.theVersion bonus='+it.b+'}}'; }
         else if (base) { entry.find = it.n; entry.pick = base.n; }
         return setAdded(ADDED.concat([entry]));
       }
@@ -440,29 +440,29 @@ function supportNote(){
     if (!m) plain.push(k.name);
     else if (k.sub && Array.isArray(m.subs) && !m.subs.some(x => k.sub.includes(x))) plain.push(k.sub.replace(/\s*\(.*\)/, '')+' ('+k.name+')'); });
   if (!plain.length) return '';
-  const list = plain.length === 1 ? plain[0] : plain.slice(0, -1).join(', ')+' and '+plain[plain.length-1];
-  return '<section class="card supnote"><p class="small" style="margin:0"><b>'+esc(list)+'</b> features show as text here; tracking for them is coming. Count their uses in D&amp;D Beyond for now.</p></section>';
+  const list = plain.length === 1 ? plain[0] : '{{gear.traits.and list='+plain.slice(0, -1).join(', ')+' last='+plain[plain.length-1]+'}}';
+  return '<section class="card supnote"><p class="small" style="margin:0">{{gear.traits.supportNote list='+esc(list)+'}}</p></section>';
 }
 function traitsPanel(){
   const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
-  const srcs = [['species', 'Species']].concat(DATA.classes.map(k => [k.name, k.name])).concat([['feats','Feats'],['background','Background']]);
-  const cls = DATA.classes.map(k => sec(classEmo(k.name), 'Class: '+esc(k.name)+' '+k.level+(k.sub?' · '+esc(k.sub.replace(/\s*\(.*\)/,'')):''), k.name,
-      k.features.map(f => traitRow(f.name, fillTpl(f.text, k.level), k.name, 'level '+f.level))
-      .concat(k.name==='Fighter' && D.maneuvers.length ? [traitRow('Maneuvers', 'Save DC '+D.maneuverDC+' when a maneuver calls for one. One maneuver per attack. '+D.superiorityDice.max+' '+D.superiorityDice.die+' superiority dice. Known: '+D.maneuvers.map(m => m.name).join(', ')+'.', k.name)]
+  const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, k.name])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
+  const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' · '+esc(k.sub.replace(/\s*\(.*\)/,'')):''), k.name,
+      k.features.map(f => traitRow(f.name, fillTpl(f.text, k.level), k.name, '{{gear.traits.level level='+f.level+'}}'))
+      .concat(k.name==='Fighter' && D.maneuvers.length ? [traitRow('Maneuvers', '{{gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
   const f = ui.trF || [], so = ui.trS || [];
-  const chips = (act, list, sel) => '<div class="spfilters">'+[['all','All']].concat(list).map(([k,t]) => { const on = k==='all' ? !sel.length : sel.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="'+act+'" data-f="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>';
-  const finder = '<section class="card spfind trfind"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🔎</span>Find a trait</h2><button class="btn small" data-act="trall">'+(ui.trOpen ? 'Fold all' : 'Open all')+'</button></div>'
-    + '<input id="trq" class="qrsearch" type="search" placeholder="Search: flight, rest, advantage, Sneak…" autocomplete="off" value="'+esc(ui.trQ||'')+'">'
-    + chips('trf', [['A','⚔️ Action'],['B','⚡ Bonus'],['R','🛡️ Reaction'],['P','🌀 Passive']], f)
+  const chips = (act, list, sel) => '<div class="spfilters">'+[['all','{{gear.traits.all2}}']].concat(list).map(([k,t]) => { const on = k==='all' ? !sel.length : sel.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="'+act+'" data-f="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>';
+  const finder = '<section class="card spfind trfind"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🔎</span>{{gear.traits.findATrait}}</h2><button class="btn small" data-act="trall">'+(ui.trOpen ? '{{gear.traits.foldAll}}' : '{{gear.traits.openAll}}')+'</button></div>'
+    + '<input id="trq" class="qrsearch" type="search" placeholder="{{attr:gear.traits.searchFlightRestAdvantage}}" autocomplete="off" value="'+esc(ui.trQ||'')+'">'
+    + chips('trf', [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']], f)
     + chips('trs', srcs, so)
-    + '<p class="small muted trnone" hidden>No trait matches. Clear a filter or the search.</p></section>';
+    + '<p class="small muted trnone" hidden>{{gear.traits.noTraitMatchesClear}}</p></section>';
   return supportNote() + finder
-    + sec('🍀', 'Species: '+esc(DATA.race.name), 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
+    + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
-    + sec('🏅', 'Feats & masteries', 'feats', D.realFeats.map(x => traitRow(x.name, x.text, 'feats'))
-        .concat(Object.keys(D.masteries||{}).length ? [traitRow('Weapon masteries', Object.entries(D.masteries).map(([w,m]) => w+' ('+m+')').join(', '), 'feats')] : []))
-    + '<section class="card trsec" data-src="background"><h2><span class="emo" aria-hidden="true">🎖️</span>Background: '+esc(DATA.background?DATA.background.name:'—')+'</h2>'+(PACK.backgroundBlurb ? '<p class="muted" style="margin:0">'+PACK.backgroundBlurb()+'</p>' : '<p class="muted" style="margin:0">'+esc((DATA.background && DATA.background.text) || 'Skills, a tool and an Origin feat (listed under Feats).')+'</p>')+'</section>';
+    + sec('🏅', '{{plain:gear.traits.featsMasteries}}', 'feats', D.realFeats.map(x => traitRow(x.name, x.text, 'feats'))
+        .concat(Object.keys(D.masteries||{}).length ? [traitRow('{{gear.traits.weaponMasteries}}', Object.entries(D.masteries).map(([w,m]) => w+' ('+m+')').join(', '), 'feats')] : []))
+    + '<section class="card trsec" data-src="background"><h2><span class="emo" aria-hidden="true">🎖️</span>{{gear.traits.background3}} '+esc(DATA.background?DATA.background.name:'—')+'</h2>'+(PACK.backgroundBlurb ? '<p class="muted" style="margin:0">'+PACK.backgroundBlurb()+'</p>' : '<p class="muted" style="margin:0">'+esc((DATA.background && DATA.background.text) || '{{plain:gear.traits.skillsAToolAnd}}')+'</p>')+'</section>';
 }
 // show / hide traits for the search and chips (no repaint, so open traits stay open); a search of 3+ letters opens
 // the traits it finds

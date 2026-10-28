@@ -7,7 +7,7 @@
 #             the environment is passed on as it is, with or without this word.
 # Run node tools/build.js first. Every path can be changed with an environment variable (defaults: this machine):
 #   PB_BIN   the PocketBase binary            (/home/claude/pbbin/pocketbase; CI builds it from server/)
-#   APP_DIR  the checkout to serve            (/home/claude/sheetapp: its server/ hooks + migrations and dist/web)
+#   APP_DIR  the checkout to serve            (/home/claude/sheetapp: its server/pb_migrations, dist/pb_hooks, dist/web)
 #   PB_WORK  where pb_data and the copies go  (/home/claude/pbtest; made if missing)
 #   PB_PORT  the port on 127.0.0.1            (8090)
 #   PB_PID, PB_LOG  pid and log files         (/tmp/pb.pid, /tmp/pb.log)
@@ -32,7 +32,9 @@ APP_DIR=$(cd "$APP_DIR" && pwd) || exit 1
 if [ -n "${DDB_FIXTURES:-}" ]; then DDB_FIXTURES=$(cd "$DDB_FIXTURES" && pwd) || exit 1; export DDB_FIXTURES; fi
 mkdir -p "$PB_WORK" && cd "$PB_WORK" || exit 1
 [ -f "$PB_PID" ] && kill "$(cat "$PB_PID")" 2>/dev/null; sleep 1
-rm -rf pb_migrations pb_hooks && cp -r "$APP_DIR/server/pb_migrations" "$APP_DIR/server/pb_hooks" .   # fresh copies: no stale files
+# fresh copies: no stale files. The hooks come from the build (dist/pb_hooks: server/pb_hooks with their texts filled in)
+[ -d "$APP_DIR/dist/pb_hooks" ] || { echo "no $APP_DIR/dist/pb_hooks: run node tools/build.js first" >&2; exit 1; }
+rm -rf pb_migrations pb_hooks && cp -r "$APP_DIR/server/pb_migrations" "$APP_DIR/dist/pb_hooks" .
 [ $reset = 1 ] && rm -rf pb_data
 "$PB_BIN" migrate up --dir=./pb_data --migrationsDir=./pb_migrations >/dev/null
 "$PB_BIN" superuser upsert admin@example.test 'TestPass-12345' --dir=./pb_data >/dev/null 2>&1

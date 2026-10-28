@@ -16,7 +16,7 @@ let viewNoteT = null;
 // A short note at the bottom when a viewer taps something that would change the tracker (hides after 2.2 s).
 function viewNote(){
   let n = $('#viewnote'); if (!n) { n = document.createElement('div'); n.id = 'viewnote'; n.className = 'viewnote'; document.body.appendChild(n); }
-  n.textContent = '👀 Read-only: this tracker belongs to '+DATA.name+'’s player.'; n.hidden = false;
+  n.textContent = '{{plain:sheet.messages.readOnlyThisTracker name='+DATA.name+'}}'; n.hidden = false;
   clearTimeout(viewNoteT); viewNoteT = setTimeout(() => { n.hidden = true; }, 2200);
 }
 // ── The click handler ──────────────────────────────────────────────────────────────────────────────────────
@@ -57,18 +57,18 @@ document.addEventListener('click', e => {
     case 'close': return closeRoll();
     case 'inspmenu': return openDrawer('insp');
     case 'insptoggle': { S.insp = !S.insp; save(); paintVitals(); const box = $('#hpedit'); if (box && drawerKind === 'insp') { box.innerHTML = WINX + inspDrawer(); const v = $('#inspval'); if (v && v.animate && !reduceMotion()) v.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}], {duration:260, easing:'cubic-bezier(.2,.8,.2,1)'}); }
-      const chip = $('#inspchip'); if (chip) { chip.className = 'chip '+(S.insp?'brass':'ghost'); chip.textContent = S.insp?'⭐ have it':'none yet'; }
+      const chip = $('#inspchip'); if (chip) { chip.className = 'chip '+(S.insp?'brass':'ghost'); chip.textContent = S.insp?'{{plain:sheet.messages.haveIt}}':'{{plain:sheet.messages.noneYet}}'; }
       return paintUse(); }
     // Second Wind: heal 1d10 + fighter level, one use
     case 'secondwind': {
-      if (S.sw >= D.secondWind.max) return showRoll('<div class="head"><span class="title">Second Wind</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="bd">No uses left. A short rest gives one back.</div>');
+      if (S.sw >= D.secondWind.max) return showRoll('<div class="head"><span class="title">Second Wind</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">{{sheet.messages.noUsesLeftA}}</div>');
       S.sw++; const v = r(10) + D.fighter; save(); paintRes(); paintUse();
-      return fx('wind', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">Second Wind</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">1d10 '+(v-D.fighter)+' '+sgn(D.fighter)+'</div>') || autoCloseRoll(); }, [{s:10, v:v-D.fighter}]);
+      return fx('wind', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">Second Wind</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">1d10 '+(v-D.fighter)+' '+sgn(D.fighter)+'</div>') || autoCloseRoll(); }, [{s:10, v:v-D.fighter}]);
     }
     // on/off resources (Rage…): switching on spends a use and shows its note; switching off just ends it
     case 'reson': { const rr = resBy(ds.k); if (!rr || S[rr.key] >= rr.max) return; S[rr.key]++; S.active = Object.assign({}, S.active, {[rr.key]: true});
       const msg = rr.toggle.start ? rr.toggle.start() : ''; save(); paintRes(); paintUse(); paintCombat(); paintSpells();
-      return showRoll('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+      return showRoll('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
     case 'resoff': { const a = Object.assign({}, S.active); delete a[ds.k]; S.active = a; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); return paintSpells(); }
     // a resource's quick button (Focus…): spend n uses, then heal, switch something on, restore, roll a heal or attack
     case 'resbtn': { const rr = resBy(ds.k), b = rr && rr.buttons && rr.buttons[+ds.i]; if (!b) return;
@@ -77,13 +77,13 @@ document.addEventListener('click', e => {
       save(); paintRes(); paintUse(); paintVitals();
       if (b.restore) { S[b.restore] = 0; save(); paintRes(); }   // Uncanny Metabolism: all Focus Points back
       if (b.healRoll) { const p = parseDice(b.healRoll), flat = +(String(b.healRoll).match(/[+-]\d+$/)||[0])[0], dice = rollDice(p.n, p.d), v = sum(dice) + flat;   // a rolled self-heal
-        return fx('heal', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+p.n+'d'+p.d+' ['+dice.join(', ')+'] '+(flat ? sgn(flat) : '')+(b.note ? '<p>'+b.note+'</p>' : '')+'</div>') || autoCloseRoll(); }, asDice(dice, p.d)); }
-      if (b.attacks) { const w = findW(b.attacks.w); if (w) { const s1 = {w, mode:'norm', sneak:false, savage:true, label:b.title}; return startAttack(w, b.attacks.n > 1 ? {...s1, title:b.title, queue: Array.from({length:b.attacks.n-1}, () => s1), step:'1 of '+b.attacks.n, n:b.attacks.n} : s1); } }
-      return showRoll('<div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="Close">×</button></div><div class="bd">'+b.note+(healed != null ? ' <b>'+healNote(b.heal, healed)+'</b>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+        return fx('heal', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+p.n+'d'+p.d+' ['+dice.join(', ')+'] '+(flat ? sgn(flat) : '')+(b.note ? '<p>'+b.note+'</p>' : '')+'</div>') || autoCloseRoll(); }, asDice(dice, p.d)); }
+      if (b.attacks) { const w = findW(b.attacks.w); if (w) { const s1 = {w, mode:'norm', sneak:false, savage:true, label:b.title}; return startAttack(w, b.attacks.n > 1 ? {...s1, title:b.title, queue: Array.from({length:b.attacks.n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+b.attacks.n+'}}', n:b.attacks.n} : s1); } }
+      return showRoll('<div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+b.note+(healed != null ? ' <b>'+healNote(b.heal, healed)+'</b>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
     // attacks, damage, boosts and spells
     case 'rider': return toggleRider(ds.k, ds.kind || 'dmg');
     case 'ammo': AMMO[ds.w] = ds.n || ''; return attackSetup(ds.w, true);
-    case 'spendres': { const rr = resBy(ds.k), n = +ds.n || 1; if (!rr || rr.max - S[rr.key] < n) return; S[rr.key] += n; save(); paintRes(); el.disabled = true; el.textContent = '✓ Spent'; return; }
+    case 'spendres': { const rr = resBy(ds.k), n = +ds.n || 1; if (!rr || rr.max - S[rr.key] < n) return; S[rr.key] += n; save(); paintRes(); el.disabled = true; el.textContent = '{{plain:sheet.messages.spent}}'; return; }
     case 'useitem': return useItem(ds.item);
     case 'rolldmg': return cur && rollDamage(ds.v);
     case 'savage': return savageReroll();
@@ -109,7 +109,7 @@ document.addEventListener('click', e => {
       if (ds.f === 'all') ui[key] = []; else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }
       saveUi(); el.closest('.spfilters').querySelectorAll('.chip').forEach(c => { const on = c.dataset.f === 'all' ? !ui[key].length : ui[key].includes(c.dataset.f); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
       return filterTraits(); }
-    case 'trall': { ui.trOpen = !ui.trOpen; saveUi(); document.querySelectorAll('[data-panel="traits"] .tr').forEach(t => { if (!t.hidden) t.open = ui.trOpen; }); el.textContent = ui.trOpen ? 'Fold all' : 'Open all'; return; }
+    case 'trall': { ui.trOpen = !ui.trOpen; saveUi(); document.querySelectorAll('[data-panel="traits"] .tr').forEach(t => { if (!t.hidden) t.open = ui.trOpen; }); el.textContent = ui.trOpen ? '{{plain:sheet.messages.foldAll}}' : '{{plain:sheet.messages.openAll}}'; return; }
     case 'spf': spToggle('spF', ds.f); return paintSpells();
     case 'spe': spToggle('spE', ds.e); return paintSpells();
     // healing from a roll card, checks, potions
@@ -179,11 +179,11 @@ document.addEventListener('click', e => {
       return;
     }
     // arrows (recover half the fired ones) and coins (§19)
-    case 'recover': { const n = Math.floor((S.fired||0)/2); if (!n) return; S.spent = Object.assign({}, S.spent, {[ARROW_N]: ((S.spent||{})[ARROW_N]||0) - n}); S.fired = 0; save(); paintRes(); return paintAmmo('Recovered '+n+' arrow'+(n>1?'s':'')+'. The rest were lost or broken.'); }
+    case 'recover': { const n = Math.floor((S.fired||0)/2); if (!n) return; S.spent = Object.assign({}, S.spent, {[ARROW_N]: ((S.spent||{})[ARROW_N]||0) - n}); S.fired = 0; save(); paintRes(); return paintAmmo(n>1 ? '{{plain:sheet.ammo.recoveredMany n='+n+'}}' : '{{plain:sheet.ammo.recoveredOne n='+n+'}}'); }
     case 'coingain': { const n = coinAmt(); if (!n) return; return gainCoins(coinKind, n); }
     case 'coinstep': { const d = +ds.d, k = ds.c; pickCoin(k); if (Math.abs(d) === 1) return quickCoin(k, d); return d > 0 ? gainCoins(k, d) : spendCoins(k, -d); }
     case 'coinspend': { const n = coinAmt(); if (!n) return; return spendCoins(coinKind, n); }
-    case 'coinchange': { if (!coinNeed) return; const {k, n} = coinNeed; if (!makeChange(k, n)) return paintCoins('Not enough money.'); coinLog('−'+n+' '+k+' (paid with change)'); coinNeed = null; save(); paintRes(); const i = $('#coin-amt'); if (i) i.value=''; return paintCoins('Paid '+n+' '+k+' and counted out the change.'); }
+    case 'coinchange': { if (!coinNeed) return; const {k, n} = coinNeed; if (!makeChange(k, n)) return paintCoins('{{plain:sheet.messages.notEnoughMoney}}'); coinLog('{{sheet.messages.paidWithChange n='+n+' coin='+k+'}}'); coinNeed = null; save(); paintRes(); const i = $('#coin-amt'); if (i) i.value=''; return paintCoins('{{plain:sheet.messages.paidAndCountedOut n='+n+' coin='+k+'}}'); }
     case 'tipclose': { const t = tipFor; closeTip(); if (t && t.isConnected) t.focus({preventScroll:true}); return; }
     case 'rollinit': closeTip(); closeDrawer(); return rollCheck('Initiative', D.initiative);
     case 'tabl': case 'tabr': { const nav = $('#tabs'); if (nav) nav.scrollBy({left: (ds.act==='tabr'?1:-1) * nav.clientWidth * 0.7, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return; }
@@ -193,13 +193,13 @@ document.addEventListener('click', e => {
     case 'notescope': return setNoteScope(ds.k);
     case 'notekind': noteKind = ds.k; document.querySelectorAll('#notekinds button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.k===noteKind))); return;
     case 'notefilter': noteFilter = ds.f; return paintNotes();
-    case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('Couldn’t update that note.')); return; }
+    case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTUpdateThat}}')); return; }
     case 'noteedit': editing = ds.id; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
     case 'notecancel': editing = null; return paintNotes();
-    case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10); const patch = {text}; if (sv > 0) patch.session = sv; editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('Couldn’t save that edit.')); return paintNotes(); }
+    case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10); const patch = {text}; if (sv > 0) patch.session = sv; editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}')); return paintNotes(); }
     case 'notedel': {
       const n = NOTES.find(x=>x.id===ds.id); const peek = n ? esc(n.text.slice(0,90))+(n.text.length>90?'…':'') : '';
-      confirmBox('Delete this note?', (peek?'“'+peek+'”<br>':'')+'This can’t be undone.', 'Delete').then(ok => { if (ok) notesStore.del(ds.id).catch(()=>noteMsg('Couldn’t delete that note.')); });
+      confirmBox('{{sheet.messages.deleteThisNote}}', (peek?'“'+peek+'”<br>':'')+'{{sheet.messages.thisCanTBe}}', '{{sheet.messages.delete}}').then(ok => { if (ok) notesStore.del(ds.id).catch(()=>noteMsg('{{plain:sheet.messages.couldnTDeleteThat}}')); });
       return;
     }
     // items added in the app, and the change list
@@ -207,18 +207,18 @@ document.addEventListener('click', e => {
     case 'itemeq': setAdded(ADDED.map(x => x.inv.id === ds.id ? Object.assign({}, x, {inv: Object.assign({}, x.inv, {equipped: !x.inv.equipped})}) : x)); return;
     case 'itemdel': {
       const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;
-      confirmBox('Remove '+esc(x.inv.name)+'?', 'It comes off this sheet and the change list. Nothing changes in D&amp;D Beyond.', 'Remove').then(ok => { if (ok) { setAdded(ADDED.filter(a => a !== x)); } });
+      confirmBox('{{sheet.messages.remove name='+esc(x.inv.name)+'}}', '{{sheet.messages.itComesOffThis}}', '{{sheet.messages.remove2}}').then(ok => { if (ok) { setAdded(ADDED.filter(a => a !== x)); } });
       return;
     }
     case 'clearchanges': {
       const n = changes().length;
-      confirmBox('Clear the change list?', 'Only do this once the '+n+' change'+(n===1?' is':'s are')+' in D&amp;D Beyond. Your tracker numbers stay as they are.', 'Clear list').then(ok => { if (ok) { S.base = snapshotBase(); S.baseAt = Date.now(); ADDED.forEach(x => { x.entered = true; }); S.added = ADDED; save(); paintRes(); } });
+      confirmBox('{{sheet.messages.clearTheChangeList}}', (n===1 ? '{{sheet.messages.clearOne n='+n+'}}' : '{{sheet.messages.clearMany n='+n+'}}'), '{{sheet.messages.clearList}}').then(ok => { if (ok) { S.base = snapshotBase(); S.baseAt = Date.now(); ADDED.forEach(x => { x.entered = true; }); S.added = ADDED; save(); paintRes(); } });
       return;
     }
     case 'copychanges': {
       const text = changesText();
-      const done = () => { el.textContent = 'Copied'; setTimeout(()=>{ el.textContent = 'Copy'; }, 1500); };
-      try { navigator.clipboard.writeText(text).then(done, () => { el.textContent = 'Copy blocked'; }); } catch(e){ el.textContent = 'Copy blocked'; }
+      const done = () => { el.textContent = '{{plain:sheet.messages.copied}}'; setTimeout(()=>{ el.textContent = '{{plain:sheet.messages.copy}}'; }, 1500); };
+      try { navigator.clipboard.writeText(text).then(done, () => { el.textContent = '{{plain:sheet.messages.copyBlocked}}'; }); } catch(e){ el.textContent = '{{plain:sheet.messages.copyBlocked}}'; }
       return;
     }
   }

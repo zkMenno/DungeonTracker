@@ -24,14 +24,16 @@ RUN go mod download
 COPY server/pocketbase-main.go ./main.go
 RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /pocketbase .
 
-# 2. the web app (engine + packs + pages)
+# 2. the web app (engine + packs + pages) and the server hooks, with their texts (src/text/*.json, tools/text.js)
+#    filled in: the build writes dist/web and dist/pb_hooks
 FROM ${REG}node:22-alpine AS web
 WORKDIR /app
 COPY src ./src
 COPY packs ./packs
 COPY data ./data
 COPY web ./web
-COPY tools/build.js tools/looks.js ./tools/
+COPY server/pb_hooks ./server/pb_hooks
+COPY tools/build.js tools/looks.js tools/text.js tools/text-placeholders.json ./tools/
 RUN node tools/build.js
 
 # 3. runtime
@@ -42,7 +44,7 @@ RUN adduser -D -u 10001 pb
 WORKDIR /pb
 COPY --from=pb /pocketbase /pb/pocketbase
 COPY server/pb_migrations /pb/pb_migrations
-COPY server/pb_hooks /pb/pb_hooks
+COPY --from=web /app/dist/pb_hooks /pb/pb_hooks
 COPY --from=web /app/dist/web /pb/pb_public
 RUN mkdir -p /pb/pb_data && chown -R pb:pb /pb
 USER pb

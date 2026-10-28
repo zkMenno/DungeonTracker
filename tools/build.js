@@ -1,10 +1,16 @@
 // Builds everything in dist/ from src/, packs/, data/ and web/. No dependencies beyond Node itself.
 //   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, home-dice.js and sw.js (everything else is copied from web/)
+//                 sheet.html, try.html, legal.html, home-dice.js, sw.js and cms-config.yml (the rest is copied from web/)
+//   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in)
+//   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
 // usage: node tools/build.js   (also run by tools/test.sh, the Dockerfile and tools/refresh.js)
 //        node tools/build.js --stamp <dir>   only the last step (stamp(), below) on an already built web app in <dir>:
 //                                            tools/test/web/e2e-sw.js uses it to make "the next build" with one change
+// Texts: every user-facing text comes from src/text/*.json (and src/site.json) through tools/text.js, which puts each
+// one where its {{key}} marker stands in the engine, web/*.js, the pages and the server hooks (dist/pb_hooks), and
+// writes the text editor's settings (dist/web/cms-config.yml). A missing text, a bad tag or a changed placeholder stops
+// the build.
 // Order matters at the end: content-hash tags are added once every file is written, and sw.js comes last
 // because its file list covers the finished pages. The looks (☰ → Theme) come from src/looks/ via tools/looks.js,
 // which checks them first: the build stops if one is incomplete.
@@ -12,6 +18,17 @@ const fs = require('fs'), path = require('path'), { createHash } = require('cryp
 // Reads a repo file (path relative to the repo root) as text.
 const R = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 if (process.argv[2] === '--stamp') { stamp(path.resolve(process.argv[3])); process.exit(0); }
+// The texts (tools/text.js). J fills the markers in a JavaScript source, H in an HTML template; file is only for the
+// error message. USED collects which keys are used and how (the editor's hints say which markup a text takes).
+const TEXT = require('./text.js');
+const { texts: TEXTS, USED } = (() => { try { return { texts: TEXT.load(), USED: new Map() }; } catch (e) { console.error('❌ ' + e.message); process.exit(1); } })();
+const textErr = f => { try { return f(); } catch (e) { console.error('❌ ' + e.message); process.exit(1); } };
+const J = (src, file) => textErr(() => TEXT.fillJs(src, { texts: TEXTS, file, used: USED }));
+const H = (src, file) => textErr(() => TEXT.fillHtml(src, { texts: TEXTS, file, used: USED }));
+// A repo file (JavaScript or JSON) with its text markers filled. FILLED lists the JavaScript
+// files, for tools/test/text-check.js (it checks the marker scanner against a real JavaScript parser on each).
+const FILLED = new Set();
+const RJ = p => (FILLED.add(p), J(R(p), p));
 // The claude.ai sheets (dist/claude). tools/test/lib.js knows them by name (and builds its fixture sheets from
 // trial-brute.html).
 const SHEETS = [   // pack file, data file, page title, output name
@@ -26,7 +43,7 @@ const SHEETS = [   // pack file, data file, page title, output name
 // gets engine/main.js.
 const ENGINE_DIR = path.join(__dirname, '..', 'src', 'engine');
 // The whole engine as one script (src/engine/*.js joined in name order).
-const engine = () => fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => fs.readFileSync(path.join(ENGINE_DIR, f), 'utf8')).join('\n');
+const engine = () => fs.readdirSync(ENGINE_DIR).filter(f => f.endsWith('.js')).sort().map(f => RJ('src/engine/' + f)).join('\n');
 // A pack's id, read from its source text (PACK = { id, theme, … }): it names the #<id>-data script.
 const packId = src => (src.match(/\bid:\s*["']([a-z0-9-]+)["'],\s*theme:/) || [])[1];   // PACK = { id, theme, … }
 // ── claude.ai sheets ───────────────────────────────────────────────────────────────────────────────────────
@@ -59,17 +76,23 @@ fs.writeFileSync(out+'/web/engine/main.js', inject(engine(), 'SKIN_WORDS', LOOKS
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
 for (const f of fs.readdirSync(path.join(__dirname,'..','packs'))) fs.copyFileSync(path.join(__dirname,'..','packs',f), out+'/web/packs/'+f);
 fs.cpSync(path.join(__dirname,'..','web'), out+'/web', { recursive: true, filter: f => !f.endsWith('sw.template.js') });   // incl. fonts/
+// web/*.js and the manifest with their texts filled in (the two vendored libraries have none)
+for (const f of fs.readdirSync(path.join(__dirname,'..','web'))) if (/\.js$|\.webmanifest$/.test(f) && !/^(?:pocketbase\.umd|three\.min|sw\.template)\.js$/.test(f))
+  fs.writeFileSync(out+'/web/'+f, RJ('web/'+f));
 // Icons (tools/gen-icons.py): the sprite next to the pages, and the emoji → icon map stamped into icons.js
 fs.copyFileSync(path.join(__dirname,'..','src','icons.svg'), out+'/web/icons.svg');
 fs.writeFileSync(out+'/web/icons.js', fs.readFileSync(out+'/web/icons.js','utf8').replace('/*__ICON_MAP__*/{}', fs.readFileSync(path.join(__dirname,'..','src','icons.json'),'utf8').trim()));
-fs.writeFileSync(out+'/web/sw-register.js', inject(R('web/sw-register.js'), 'LOOKS', LOOKS.list, 'web/sw-register.js'));   // the theme picker's looks
+fs.writeFileSync(out+'/web/sw-register.js', inject(RJ('web/sw-register.js'), 'LOOKS', LOOKS.list, 'web/sw-register.js'));   // the theme picker's looks
 // ── Web app: pages ─────────────────────────────────────────────────────────────────────────────────────────
 // A web page's <head>: the same as the claude.ai sheets (reset, fonts), then engine CSS by link. Every path is
 // absolute: sheet.html is also served at /<username>/<D&D Beyond id> (server/pocketbase-main.go), where relative
 // paths would miss. Fonts: the web app serves its own copies (web/fonts, GDPR: no visitor ever contacts Google);
 // claude.ai sheets keep Google Fonts. Adds the manifest, icons, theme and skin CSS, and the offline script.
 // Page titles: "<what this page is> - Dungeon Tracker", the same pattern as pageTitle() in web/sw-register.js.
-const TITLE = what => what + ' - Dungeon Tracker';
+// TX(key): a text for HTML from the build's own page parts (escaped, no tags); TITLE(what): the title pattern of
+// common.titles.page, filled with what (HTML).
+const TX = (key, vars) => textErr(() => TEXT.fillOne(TEXTS, key, 'attr', vars || {}, USED));
+const TITLE = what => TX('common.titles.page', { what });
 const head = title => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
     .replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
   + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=4" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=4" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">'
@@ -79,28 +102,29 @@ const head = title => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<titl
 // loading card with a gold bar while the character and the engine load. DICE_DEFS is the hidden <svg> of dice
 // shapes (<symbol>s) taken from src/landing.html.
 const DICE_DEFS = (R('src/landing.html').match(/<svg width="0" height="0"[\s\S]*?<\/svg>/) || [''])[0];
-const BOOT = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>Opening your sheet…</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
+const BOOT = H('<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.pages.opening}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>', 'tools/build.js (BOOT)');
 // A sheet page around the given <script> tags (sheet.html, try.html).
 const sheetFrame = (title, scripts) => head(title) + '<link rel="stylesheet" href="/engine/app.css"><link rel="stylesheet" href="/sheet.css">\n'
   + R('src/bgdice.html').replace('class="bgdice"', 'class="bgdice sheetdice"') + DICE_DEFS
   + '<div id="app">' + BOOT + '</div>\n' + scripts + '<script src="/home-anim.js" defer></script>\n</body></html>';
-fs.writeFileSync(out+'/web/sheet.html', sheetFrame(TITLE('Character Sheet'), '<script src="/pocketbase.umd.js"></script>\n<script src="/sheet-boot.js"></script>\n'));
+// Every page goes through H() as a whole, so the texts in its template parts (src/*.html and the strings here) are filled.
+fs.writeFileSync(out+'/web/sheet.html', H(sheetFrame(TITLE(TX('common.pages.sheet')), '<script src="/pocketbase.umd.js"></script>\n<script src="/sheet-boot.js"></script>\n'), 'sheet.html'));
 // Try-out sheets (web/try-boot.js): two made-up characters anyone can open without an account. Not indexed.
 fs.mkdirSync(out+'/web/trial', {recursive:true});
 for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirname,'..','data',t+'.json'), out+'/web/trial/'+t+'.json');
-fs.writeFileSync(out+'/web/try.html', sheetFrame(TITLE('Try a Character Sheet'), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'));
+fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.trySheet')), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'), 'try.html'));
 // The site's footer, shared by the home page and Privacy & terms.
-const SITE_FOOT = '<footer class="foot"><p>Made with 🎲 by <a href="https://github.com/zkMenno" target="_blank" rel="noopener">Menno</a> · <a href="https://ko-fi.com/zkmenno" target="_blank" rel="noopener">❤️ Support it on Ko-fi</a></p>'
-  + '<p class="small">This is an unofficial fan project. Dungeon Tracker is not affiliated with Wizards of the Coast or D&amp;D Beyond.</p>'
-  + '<p class="small"><a href="#" data-feedback="bug">🐞 Report a bug or share an idea</a> · <a href="/legal.html">Privacy &amp; Terms</a> · Hosted by Hetzner in Germany.</p></footer>\n';
+const SITE_FOOT = '<footer class="foot"><p>{{common.footer.madeBy}} · {{common.footer.kofi}}</p>'
+  + '<p class="small">{{common.footer.fan}}</p>'
+  + '<p class="small"><a href="#" data-feedback="bug">{{common.footer.report}}</a> · <a href="/legal.html">{{common.footer.legal}}</a> · {{common.footer.hosted}}</p></footer>\n';
 // Home: the public front page (src/landing.html, signed out) and the app's own screens (#main, drawn by web/index.js).
-fs.writeFileSync(out+'/web/index.html', head('Dungeon Tracker: the easiest way to role-play your D&amp;D Beyond character')
-  + '<meta name="description" content="Dungeon Tracker turns your D&amp;D Beyond character into a quick play sheet: every roll one tap away, HP, spell slots and uses tracked as you play. Read-only, free, hosted in the EU.">\n'
+fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'))
+  + '<meta name="description" content="{{attr:common.pages.description}}">\n'
   + '<link rel="stylesheet" href="/home.css">\n'
-  + R('src/bgdice.html') + '<header class="top"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>Dungeon Tracker</span></a><span id="who"></span></header>\n'
+  + R('src/bgdice.html') + '<header class="top"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span></a><span id="who"></span></header>\n'
   + R('src/landing.html') + '\n<p id="msg" class="msg"></p><main id="main"></main>\n'
   + SITE_FOOT
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-dice.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>');
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-dice.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
 // Front page dice (web/home-anim.js): the sheet's own 3D dice (src/engine/06-3d-dice.js) with the theme's dice sets,
 // in one closure so its names don't meet web/index.js. three.js is loaded by home-anim.js when it's needed, so the
@@ -108,22 +132,36 @@ fs.writeFileSync(out+'/web/index.html', head('Dungeon Tracker: the easiest way t
 // "Throw it yourself" (src/engine/06b-throw-dice.js) comes along for the tray's test rolls: the front page calls only
 // its throwDice(). The few sheet names §6 and §6b read get small stand-ins here: ui (the chosen set), diceFx (no
 // WebGL: the result just shows) and reduceMotion (the visitor's own setting).
-{ const d3 = R('src/engine/06-3d-dice.js'), loader = /^\(function\(\)\{ try \{ const s = document\.createElement\('script'\);.*\n/m;
+{ const d3 = RJ('src/engine/06-3d-dice.js'), loader = /^\(function\(\)\{ try \{ const s = document\.createElement\('script'\);.*\n/m;
   if (!loader.test(d3)) throw new Error('home-dice: the three.js loader line in src/engine/06-3d-dice.js changed; update tools/build.js');
   fs.writeFileSync(out+'/web/home-dice.js', '// Built by tools/build.js from src/themes.js + src/engine/06-3d-dice.js + src/engine/06b-throw-dice.js + src/home-dice-api.js. Do not edit.\n(function(){\n' + inject(R('src/themes.js'), 'SKIN_DICE', LOOKS.dice, 'src/themes.js')
     + '\nconst THEME = THEMES.pirate || THEMES[Object.keys(THEMES)[0]];\nconst ui = { dice: null };\nconst diceFx = (dice, done) => done();   // no WebGL: the result just shows\n'
     + 'const reduceMotion = () => matchMedia(\'(prefers-reduced-motion: reduce)\').matches;\n'
-    + d3.replace(loader, '') + '\n' + R('src/engine/06b-throw-dice.js') + '\n' + R('src/home-dice-api.js') + '})();\n'); }
+    + d3.replace(loader, '') + '\n' + RJ('src/engine/06b-throw-dice.js') + '\n' + RJ('src/home-dice-api.js') + '})();\n'); }
 // ── Web app: Privacy & terms ───────────────────────────────────────────────────────────────────────────────
-// Privacy & terms: src/legal.html with the operator details from src/site.json filled in for {{key}}. Values still
-// in [brackets] are placeholders: the build warns but carries on.
+// Privacy & terms: src/legal.html, its texts from src/text/legal.json and the operator details from src/site.json
+// ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
 { const site = JSON.parse(R('src/site.json'));
   for (const [k, v] of Object.entries(site)) if (/^\[.*\]$/.test(String(v))) console.warn('⚠️  src/site.json: "' + k + '" is still a placeholder (' + v + '): fill it in before inviting players');
-  fs.writeFileSync(out+'/web/legal.html', head(TITLE('Privacy &amp; Terms')) + '<link rel="stylesheet" href="/home.css">\n'
-    + R('src/bgdice.html') + '<header class="top"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>Dungeon Tracker</span></a><span id="who"><a class="btn login toplogin" href="/">‹ Back</a></span></header>\n'
-    + R('src/legal.html').replace(/<!--[\s\S]*?-->\n?/, '').replace(/\{\{(\w+)\}\}/g, (m, k) => (k in site ? site[k] : m)) + '\n' + SITE_FOOT
+  fs.writeFileSync(out+'/web/legal.html', H(head(TITLE(TX('common.pages.legal'))) + '<link rel="stylesheet" href="/home.css">\n'
+    + R('src/bgdice.html') + '<header class="top"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span></a><span id="who"><a class="btn login toplogin" href="/">{{common.pages.back}}</a></span></header>\n'
+    + R('src/legal.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
     + DICE_DEFS   // the dice shapes (<symbol>s)
-    + '<script src="/home-anim.js" defer></script>\n</body></html>'); }
+    + '<script src="/home-anim.js" defer></script>\n</body></html>', 'legal.html (src/legal.html, tools/build.js)')); }
+// ── Server hooks ───────────────────────────────────────────────────────────────────────────────────────────
+// server/pb_hooks with their texts (emails, messages players see) filled in → dist/pb_hooks, which the Dockerfile and
+// tools/devserver.sh give PocketBase. Only .js files have markers; anything else is copied as it is.
+fs.rmSync(out+'/pb_hooks', { recursive: true, force: true }); fs.mkdirSync(out+'/pb_hooks', { recursive: true });
+for (const f of fs.readdirSync(path.join(__dirname,'..','server','pb_hooks')))
+  fs.writeFileSync(out+'/pb_hooks/'+f, f.endsWith('.js') ? RJ('server/pb_hooks/'+f) : R('server/pb_hooks/'+f));
+// ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
+// dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
+// (tools/text.js). Written after every source is filled, so USED knows which markup each text takes. A static file of
+// the staging app; the service worker never keeps it (stamp leaves it out of FILES).
+fs.writeFileSync(out+'/web/cms-config.yml', TEXT.cmsConfig(TEXTS, USED));
+// dist/text-used.json (not served): which keys the build used and as what markup, and the JavaScript files it filled,
+// for tools/test/text-check.js (a key no code uses fails there, so the editor never shows a text that does nothing).
+fs.writeFileSync(out+'/text-used.json', JSON.stringify({ used: Object.fromEntries([...USED].map(([k, v]) => [k, [...v].sort()])), js: [...FILLED].sort() }, null, 1) + '\n');
 stamp(out + '/web');
 console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
 
@@ -134,8 +172,9 @@ console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
 //   2. The pages' <script src>/<link href> get ?v=<content hash of that file>: a changed file gets a new address (the
 //      browser and the service worker can't hand a page an older copy), an unchanged one keeps it from build to build.
 //   3. sw.js (from web/sw.template.js) gets FILES, [path, hash] for every file it may cache plus a third element 1
-//      for the app shell (SHELL), and VERSION, a hash of that list. Not in FILES: sw.js itself, and the videos
-//      (media/*.webm, *.mp4: streamed with range requests, never cached). index.html is listed as "/".
+//      for the app shell (SHELL), and VERSION, a hash of that list. Not in FILES: sw.js itself, the videos
+//      (media/*.webm, *.mp4: streamed with range requests, never cached) and cms-config.yml (the text editor's
+//      settings: always fresh from the server). index.html is listed as "/".
 // Hash = the first 10 hex digits of the file's sha1; the service worker checks the same of what it saves.
 // Every step re-runs cleanly on its own output (the map and the tags are replaced, not added).
 function stamp(W) {
@@ -171,7 +210,7 @@ function stamp(W) {
   for (const re of SHELL) if (!files.some(f => re.test(f))) throw new Error('sw: no file matches ' + re + ' (SHELL in tools/build.js)');
   for (const page of ['index.html', 'sheet.html']) for (const m of fs.readFileSync(path.join(W, page), 'utf8').matchAll(TAG))
     if (!shell(m[2])) throw new Error('sw: ' + page + ' loads /' + m[2] + ', which is not in the app shell (SHELL in tools/build.js)');
-  const list = files.filter(f => f !== 'sw.js' && !/^media\/.*\.(?:webm|mp4)$/.test(f))
+  const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f))
     .map(f => [f === 'index.html' ? '/' : '/' + f, hashOf(f)].concat(shell(f) ? [1] : []));
   const version = createHash('sha1').update(JSON.stringify(list)).digest('hex').slice(0, 12);
   fs.writeFileSync(path.join(W, 'sw.js'), R('web/sw.template.js').replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)));

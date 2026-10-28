@@ -1,0 +1,84 @@
+{
+  "_about": "Bits several pages share: page titles, the test-site banner, the try-out sheets, the feedback box, opening a sheet, the footer, and the app’s name on a home screen. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "titles": {
+    "page": "{what} - Dungeon Tracker",
+    "home": "Dungeon Tracker: the easiest way to role-play your D&D Beyond character"
+  },
+  "staging": {
+    "staging": "🧪 Staging",
+    "testCopyDataMay": "Test copy · data may be wiped"
+  },
+  "tryout": {
+    "dungeonTracker": "← Dungeon Tracker",
+    "couldnTLoadThe": "Couldn’t load the try-out character.",
+    "pageTitle": "{name} Character Sheet (try-out)",
+    "thisIsATry": "This is a try-out character. Import your own from D&D Beyond to sync it.",
+    "tryOutCharacterSheet": "🎲 <b>Try-out character sheet.</b> Tap around: your changes stay on this device.",
+    "yourChangesStayOn": "Your changes stay on this device",
+    "tryOutSheet": "🎲 <b>Try-out sheet</b>",
+    "useMyOwnCharacter": "Use my own character →",
+    "couldnTOpenThe": "Couldn’t open the sheet. <a href=\"\">Try again</a>"
+  },
+  "feedback": {
+    "kindBug": "Bug",
+    "kindIdea": "Idea",
+    "kindOther": "Other",
+    "close": "Close",
+    "feedback": "Feedback",
+    "foundABugOr": "Found a bug, or have an idea? It goes straight to the person who builds Dungeon Tracker. Every message gets read.",
+    "whatIsIt": "What is it?",
+    "whatHappenedOrWhat": "What happened, or what would you like?",
+    "forABugWhat": "For a bug: what you did, what you expected, what happened instead.",
+    "yourEmail": "Your email",
+    "optionalIfYouD": "(optional, if you’d like a reply)",
+    "includeThisPageAnd": "Include this page and my browser and screen size (helps with bugs)",
+    "cancel": "Cancel",
+    "send": "Send",
+    "writeAFewWords": "Write a few words first.",
+    "thatEmailDoesnT": "That email doesn’t look right (or leave it empty).",
+    "thatSALot": "That’s a lot of messages in a short time. Try again in a few minutes.",
+    "couldnTSendThat": "Couldn’t send that. Try again in a moment.",
+    "youReOfflineTry": "You’re offline. Try again when you’re back online.",
+    "thankYou": "Thank you!",
+    "yourMessageIsIn": "Your message is in.",
+    "ifAReplyHelps": "If a reply helps, you’ll get one by email.",
+    "close2": "Close"
+  },
+  "sheetLoad": {
+    "yourCharacters": "← Your characters",
+    "youReOfflineAnd": "You’re offline, and this sheet hasn’t been opened on this device before.",
+    "thatCharacterIsnT": "That character isn’t here, or isn’t shared with you.",
+    "thisCharacterHasnT": "This character hasn’t been synced by its owner yet.",
+    "readingDndBeyond": "Reading D&D Beyond…",
+    "lotsOfPlayersAre": "Lots of players are syncing right now. Trying again in {s} s…",
+    "dndBeyondDidnT": "D&D Beyond didn’t answer. Is the character public?",
+    "pageTitle": "{name} Character Sheet",
+    "pageTitleNoName": "Character Sheet",
+    "yourCharacter": "your character",
+    "onlyTheOwnerCan": "Only the owner can sync this sheet.",
+    "couldnTOpenThe": "Couldn’t open the sheet. <a href=\"\">Try again</a>",
+    "offlineChangesAreKept": "📴 Offline: changes are kept on this device and saved when you’re back"
+  },
+  "pages": {
+    "brand": "Dungeon Tracker",
+    "description": "Dungeon Tracker turns your D&D Beyond character into a quick play sheet: every roll one tap away, HP, spell slots and uses tracked as you play. Read-only, free, hosted in the EU.",
+    "sheet": "Character Sheet",
+    "trySheet": "Try a Character Sheet",
+    "legal": "Privacy & Terms",
+    "opening": "Opening your sheet…",
+    "back": "‹ Back"
+  },
+  "footer": {
+    "madeBy": "Made with 🎲 by <a href=\"https://github.com/zkMenno\" target=\"_blank\" rel=\"noopener\">Menno</a>",
+    "kofi": "<a href=\"https://ko-fi.com/zkmenno\" target=\"_blank\" rel=\"noopener\">❤️ Support it on Ko-fi</a>",
+    "fan": "This is an unofficial fan project. Dungeon Tracker is not affiliated with Wizards of the Coast or D&D Beyond.",
+    "report": "🐞 Report a bug or share an idea",
+    "legal": "Privacy & Terms",
+    "hosted": "Hosted by Hetzner in Germany."
+  },
+  "app": {
+    "name": "Dungeon Tracker",
+    "shortName": "Dungeon Tracker",
+    "description": "Your D&D Beyond character at the table"
+  }
+}
