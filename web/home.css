@@ -1103,3 +1103,4 @@ details.dmbecome:not([open]){gap:0}
 .dmfeed .rlrow.nat1 .srtot{color:var(--hp,#c0392b)}
 .dmtag{font-size:.75rem;font-weight:600;color:var(--brass);white-space:nowrap}
 .onbdm{max-width:520px;margin:12px auto 0;text-align:center}
+.dmkick{display:flex;flex-wrap:wrap;gap:6px}

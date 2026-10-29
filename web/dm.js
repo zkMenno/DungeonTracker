@@ -3,7 +3,8 @@
 //   1. Become the DM: paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
 //      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
-//   2. The table: who's at it, a picker when you run several, and "Stop being the DM".
+//   2. The table: who's at it, a picker when you run several, and "Stop being the DM". A code table (phase 2b) also
+//      shows its code, a new code and ✕ to take a character off; "Run a table without a campaign" makes one.
 //   3. Your dice: d4–d100 with counts, a modifier, advantage / disadvantage on a single d20, a label and "Behind the
 //      screen" (to: 'dm': the players see "the DM rolled", only you see the dice). The server makes every roll.
 //   4. Rolls: the table feed and the DM feed together, newest first, live (PocketBase realtime; read again after a
@@ -27,7 +28,7 @@
     msg: '', bad: false, busy: false,      // the Become card's message
     tray: { d: {}, m: 0, mode: '', label: '', hid: false },
     last: null, rolling: false, trayMsg: '',
-    leaving: false,
+    leaving: false, tableMsg: '', makeMsg: '',
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -120,8 +121,28 @@
     const leave = st.leaving
       ? '<p class="small">' + esc('{{plain:home.dm.leaveSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmleaveyes">{{home.dm.leaveYes}}</button></div>'
       : '<div class="row saverow"><button type="button" class="btn small quiet" id="dmleave">{{home.dm.leave}}</button></div>';
+    // a code table (phase 2b): its code to share, a new one, and a ✕ to take a character off (the code changes too)
+    const code = t.kind === 'code' ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
+        + '<button type="button" class="btn small" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
+        + ((t.members || []).length ? '<div class="dmkick">' + t.members.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + '</div>' : '';
     return '<section class="card dmtable">' + secH('🍻', esc(t.name || '{{plain:home.dm.tableTitle}}')) + picker
-      + '<p class="small muted">' + (names.length ? esc('{{plain:home.dm.atTable names=' + names.join(', ') + '}}') : '{{home.dm.nobody}}') + '</p>' + leave + '</section>';
+      + '<p class="small muted">' + (names.length ? esc('{{plain:home.dm.atTable names=' + names.join(', ') + '}}') : '{{home.dm.nobody}}') + '</p>' + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
+  }
+  // Run a table without a D&D Beyond campaign: a code table with you as its DM (POST /api/tables {name, dm: true})
+  function makeCard(){
+    return '<details class="card dmbecome dmmake" id="dmmake"' + (st.makeMsg ? ' open' : '') + '><summary class="sech"><span class="emo" aria-hidden="true">🎟️</span>{{home.dm.makeTitle}}</summary>'
+      + '<p class="small muted">{{home.dm.makeText}}</p><label class="dmfield"><span class="small muted">{{home.dm.makeName}}</span><input id="dmname" maxlength="60" autocomplete="off" placeholder="{{attr:home.dm.makePh}}"></label>'
+      + (st.makeMsg ? '<p class="small dmmsg bad" role="status">' + esc(st.makeMsg) + '</p>' : '')
+      + '<div class="row saverow"><button type="button" class="btn primary" id="dmmakego">{{home.dm.make}}</button></div></details>';
+  }
+  async function makeTable(){
+    const n = (($('#dmname') || {}).value || '').trim(); if (!n) return;
+    try { const r = await api('/api/tables', { name: n, dm: true }); st.makeMsg = ''; store.set('dm-table', r.table.id); await loadTables(); }
+    catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; paint(); }
+  }
+  async function tableDo(path, body, msg){
+    try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; }
+    await loadTables();   // the same table stays (remembered as dm-table), with its new code and seats
   }
   function trayCard(){
     const t = st.tray, f = formula(), one20 = single20(), L = st.last;
@@ -161,7 +182,7 @@
       + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>') + '</section>';
   }
   function paint(){
-    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + trayCard() + feedCard() : '') + becomeCard();
+    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + trayCard() + feedCard() : '') + becomeCard() + makeCard();
   }
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
@@ -173,10 +194,14 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
+    if (b.dataset.kick) return tableDo('/api/tables/kick', { character: b.dataset.kick }, '{{plain:home.dm.kicked}}');
+    if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) {} return; }
     if (b.dataset.mod) { t.m = Math.max(-50, Math.min(50, t.m + +b.dataset.mod)); return paintTray(); }
     if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }
     switch (b.id) {
       case 'dmcheck': return check();
+      case 'dmmakego': return makeTable();
+      case 'dmnewcode': return tableDo('/api/tables/code', {}, '{{plain:home.dm.codeChanged}}');
       case 'dmcopy': { const code = st.claim && st.claim.code; try { await navigator.clipboard.writeText(code); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) { const c = $('#dmcodev'); if (c) getSelection().selectAllChildren(c); } return; }
       case 'dmhid': t.hid = !t.hid; return paintTray();
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
@@ -188,7 +213,8 @@
   });
   box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; });
   box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) pick(t); } });
-  box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'dmlink') { e.preventDefault(); check(); } });
+  box.addEventListener('keydown', e => { if (e.key !== 'Enter') return;
+    if (e.target.id === 'dmlink') { e.preventDefault(); check(); } else if (e.target.id === 'dmname') { e.preventDefault(); makeTable(); } });
 
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
   (async () => {

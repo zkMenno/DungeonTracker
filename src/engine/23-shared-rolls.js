@@ -104,15 +104,19 @@ function srToBox(){
 // ── The table: which one, its feed ─────────────────────────────────────────────────────────────────────────
 // Asks the server which tables this character is at, picks the one to roll to (the last one picked on this device,
 // else the one rolled to last, else the first) and listens to its feed. Runs once the sheet is up (§13 render).
-async function srBoot(){
-  if (SR.booted || !srPossible()) return; SR.booted = true;
+async function srBoot(pick){
+  if ((SR.booted && pick === undefined) || !srPossible()) return; SR.booted = true;   // pick (a table id, or ''): read again (§23 code tables)
   SR.share = !window.SHEET.character.hide_rolls;
   let list = [];
   try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return; }
   SR.tables = list;
+  if (pick) { ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: pick }); saveUi(); }
+  const was = SR.table && SR.table.id;
   const want = (ui.rollTable || {})[DATA.id];
   SR.table = list.find(t => t.id === want) || list.slice().sort((a, b) => String(b.last).localeCompare(String(a.last)))[0] || null;
-  srListen(); srRepaint();
+  if (pick !== undefined && SR.table && SR.table.id === was) {   // read again, same table: keep listening, fresh names
+    srRepaint(); return; }
+  SR.feed = []; srListen(); srRepaint();
 }
 // Switches the table rolls go to (the "Rolling to" picker), remembered on this device
 function srSetTable(id){
@@ -147,7 +151,7 @@ function srRepaint(feedOnly){
   if (feedOnly) return;
   if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();
   const el = document.querySelector('[data-panel="notes"]'), draft = $('#note-text');
-  if (el && SR.table && noteScope !== 'rolls' && !el.querySelector('[data-k="rolls"]') && !(draft && draft.value)) { el.innerHTML = notesPanel(); linkify(el); decorate(el); paintNotes(); }
+  if (el && (SR.table || srPossible()) && noteScope !== 'rolls' && !el.querySelector('[data-k="rolls"]') && !(draft && draft.value)) { el.innerHTML = notesPanel(); linkify(el); decorate(el); paintNotes(); }
 }
 
 // ── How a roll reads ───────────────────────────────────────────────────────────────────────────────────────
@@ -183,13 +187,70 @@ function srToast(e){
 // The 🎲 Rolls sub-tab (Notes, §17): the "Rolling to" picker when there's more than one table, then the feed, newest
 // first. #srpanel is redrawn in place when the feed changes.
 function srPanel(){
-  if (!SR.table) return '<section class="card" id="srpanel"><p class="muted" style="margin:0">{{sheet.shared.noTable}}</p></section>';
+  if (!SR.table) return '<section class="card" id="srpanel"><p class="muted" style="margin:0">{{sheet.shared.noTable}}</p></section>' + srTablesCard();
   const pick = SR.tables.length > 1 ? '<label class="srpick"><span class="small muted">{{sheet.shared.rollingTo}}</span><select data-act="srtable">'+SR.tables.map(t => '<option value="'+esc(t.id)+'"'+(t === SR.table ? ' selected' : '')+'>'+esc(t.name || '{{plain:sheet.shared.yourTable}}')+'</option>').join('')+'</select></label>' : '';
   const list = SR.feed.slice().reverse();
   return '<section class="card" id="srpanel"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.shared.rolls}}</h2><span class="small muted">'+esc(SR.table.name || '')+'</span></div>'+pick
     + (SR.share ? '' : '<p class="small srwarn">{{sheet.shared.youreNotSharing}}</p>')
     + (list.length ? '<div class="srlist">'+list.map(srRow).join('')+'</div>' : '<p class="muted" style="margin:0">{{sheet.shared.empty}}</p>')
-    + '<p class="small muted" style="margin:10px 0 0">{{sheet.shared.kept}}</p></section>';
+    + '<p class="small muted" style="margin:10px 0 0">{{sheet.shared.kept}}</p></section>' + srTablesCard();
+}
+
+// ── Code tables (phase 2b): join, make, leave, manage ─────────────────────────────────────────────────────────
+// For groups outside a D&D Beyond campaign (or a second group for the same character). Under the Rolls list: this
+// character's tables (a code table with its code to share, Leave, and for its maker or DM a new code, removing a
+// character and Delete), then Join with a code and Make a table. srTab holds what's being typed and the last message.
+var srTab = { msg: '', bad: false, busy: false, open: '' };   // open: the table whose manage row is showing
+function srTablesCard(){
+  if (!window.SHEET || !window.SHEET.tableDo || VIEW || window.SHEET.copy || window.SHEET.trial) return '';
+  const me = window.SHEET.character.id;
+  const rows = SR.tables.map(t => {
+    const code = t.kind === 'code', others = (t.members || []).filter(m => m.character !== me);
+    const manage = code && t.manage && srTab.open === t.id ? '<div class="srmanage">'
+        + (others.length ? '<p class="small muted">{{sheet.shared.removeWho}}</p><div class="srkick">'+others.map(m => '<button type="button" class="btn small" data-act="srtkick" data-t="'+esc(t.id)+'" data-c="'+esc(m.character)+'">✕ '+esc(m.name)+'</button>').join('')+'</div>' : '')
+        + '<div class="saverow"><button type="button" class="btn small" data-act="srtdel" data-t="'+esc(t.id)+'">{{sheet.shared.deleteTable}}</button><button type="button" class="btn small" data-act="srtcode" data-t="'+esc(t.id)+'">{{sheet.shared.newCode}}</button></div></div>' : '';
+    return '<div class="srtrow"><div class="srtname"><b>'+esc(t.name || '{{plain:sheet.shared.yourTable}}')+'</b><span class="small muted">'+(code ? '{{sheet.shared.kindCode}}' : '{{sheet.shared.kindCampaign}}')+(t.dm ? ' · {{sheet.shared.youRun}}' : '')+'</span></div>'
+      + (code ? '<div class="srtcode"><code>'+esc(t.code)+'</code><button type="button" class="btn small" data-act="srtcopy" data-code="'+esc(t.code)+'">{{sheet.shared.copyCode}}</button>'
+          + (t.manage ? '<button type="button" class="btn small" data-act="srtmanage" data-t="'+esc(t.id)+'" aria-expanded="'+(srTab.open === t.id)+'">{{sheet.shared.manage}}</button>' : '')
+          + '<button type="button" class="btn small" data-act="srtleave" data-t="'+esc(t.id)+'">{{sheet.shared.leave}}</button></div>' : '')
+      + manage + '</div>';
+  }).join('');
+  return '<section class="card srtables" id="srtables"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🍻</span>{{sheet.shared.tables}}</h2></div>'
+    + (rows || '<p class="small muted">{{sheet.shared.noTablesYet}}</p>')
+    + '<div class="srjoin"><label class="small muted" for="srcode">{{sheet.shared.joinLabel}}</label><div class="srfield"><input id="srcode" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="TBL-XXXXXX">'
+      + '<button type="button" class="btn primary" data-act="srtjoin"'+(srTab.busy ? ' disabled' : '')+'>{{sheet.shared.join}}</button></div></div>'
+    + '<details class="srmake"><summary>{{sheet.shared.makeTitle}}</summary><p class="small muted">{{sheet.shared.makeText}}</p>'
+      + '<div class="srfield"><input id="srname" maxlength="60" autocomplete="off" placeholder="{{attr:sheet.shared.namePh}}"><button type="button" class="btn primary" data-act="srtmake"'+(srTab.busy ? ' disabled' : '')+'>{{sheet.shared.make}}</button></div></details>'
+    + (srTab.msg ? '<p class="small srtmsg'+(srTab.bad ? ' bad' : '')+'" role="status">'+esc(srTab.msg)+'</p>' : '') + '</section>';
+}
+const srTablesPaint = () => { const b = $('#srtables'); if (b) b.outerHTML = srTablesCard(); };
+// One table action: calls the server, then reads this character's tables again (and switches to a table just joined
+// or made). Errors show under the card in the server's words.
+async function srTableAct(what, body, pick, done){
+  if (srTab.busy) return; srTab.busy = true; srTab.msg = ''; srTablesPaint();
+  try {
+    const res = await window.SHEET.tableDo(what, body || {});
+    srTab.msg = done ? done(res) : ''; srTab.bad = false;
+    await srBoot((pick && pick(res)) || '');   // read the tables again; a table just joined or made becomes the one rolled to
+  } catch (e) { srTab.msg = (e && e.response && e.response.message) || '{{plain:sheet.shared.tableFailed}}'; srTab.bad = true; }
+  srTab.busy = false;
+  const p = $('#srpanel'); if (p) p.outerHTML = srPanel(); else srTablesPaint();
+}
+function srTableJoin(){ const v = ($('#srcode') || {}).value || ''; if (!v.trim()) return; srTableAct('join', { code: v.trim() }, r => r.table.id, r => '{{plain:sheet.shared.joined name='+(r.table.name || '')+'}}'); }
+function srTableMake(){ const v = (($('#srname') || {}).value || '').trim(); if (!v) return; srTableAct('', { name: v }, r => r.table.id, r => '{{plain:sheet.shared.made code='+(r.code || '')+'}}'); }
+function srTableLeave(id){ srTableAct('leave', { table: id }, null, null); }
+function srTableKick(id, c){ srTableAct('kick', { table: id, character: c }, () => id, () => '{{plain:sheet.shared.kicked}}'); }
+function srTableCode(id){ srTableAct('code', { table: id }, () => id, () => '{{plain:sheet.shared.codeChanged}}'); }
+function srTableDel(id){
+  if (srTab.sure !== id) { srTab.sure = id; srTab.msg = '{{plain:sheet.shared.deleteSure}}'; srTab.bad = true; return srTablesPaint(); }
+  srTab.sure = ''; srTableAct('delete', { table: id }, null, null);
+}
+// Enter in the code or name field does what its button does
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target || !e.target.id) return;
+  if (e.target.id === 'srcode') { e.preventDefault(); srTableJoin(); } else if (e.target.id === 'srname') { e.preventDefault(); srTableMake(); } });
+function srTableCopy(code, btn){
+  const ok = () => { if (btn) btn.textContent = '{{plain:sheet.shared.copied}}'; };
+  try { navigator.clipboard.writeText(code).then(ok, () => {}); } catch (_) {}
 }
 // The ☰ menu's Shared rolls row: the Share switch and who's at the table; before verifying, how to join one
 function srMenuRow(){

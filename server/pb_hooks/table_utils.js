@@ -79,7 +79,7 @@ module.exports.trimFeed = function trimFeed(rolls, entry, now) {
 };
 // What the table feed shows of a roll sent to the DM only: who and what kind, no label, no numbers.
 module.exports.stub = e => ({ id: e.id, at: e.at, by: e.by, c: e.c, k: e.k, h: true });
-module.exports.KEEP = KEEP; module.exports.DAY = DAY;
+module.exports.KEEP = KEEP; module.exports.TAG = TAG; module.exports.DAY = DAY;
 
 // ── Server-side parts (PocketBase globals) ─────────────────────────────────────────────────────────────────
 // The campaign table for a D&D Beyond campaign id, made (with its two feeds) if it doesn't exist yet. Two characters
@@ -116,6 +116,9 @@ module.exports.syncMembership = function syncMembership(ch) {
       t = campaignTable(want, () => { try { return String(JSON.parse(ch.getString("data") || "{}").campaign || ""); } catch (_) { return ""; } });   // its name, from the stored sheet
     }
     for (const m of mine) if (!t || m.getString("table") !== t.id) $app.delete(m);
+    // code tables: the character stays where it joined, but only for its owner (a newer proof that moves the
+    // character to another account takes it off them: the new owner joins again with the code)
+    for (const m of $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'code' && user != {:o}", "", 0, 0, { c: ch.id, o: ch.getString("owner") })) $app.delete(m);
     if (!t) return null;
     const keep = mine.find(m => m.getString("table") === t.id);
     if (keep) {
@@ -129,6 +132,56 @@ module.exports.syncMembership = function syncMembership(ch) {
     try { $app.save(m); } catch (_) { /* added by a save running at the same moment */ }
     return m;
   } catch (err) { $app.logger().warn("membership sync failed", "character", ch.id, "error", String(err)); return null; }
+};
+
+// ── Code tables (phase 2b, table.pb.js /api/tables/*) ──────────────────────────────────────────────────────
+// For groups outside a D&D Beyond campaign: someone makes a table, shares its code ("TBL-7KQ3MX"), and each player
+// joins with a character. 31^6 codes; joining is limited per account, so guessing one is hopeless.
+const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+module.exports.TABLE_MAX = 12;          // characters at one table
+module.exports.newTableCode = function newTableCode() {
+  for (let i = 0; i < 5; i++) {
+    const c = "TBL-" + $security.randomStringWithAlphabet(6, CODE_ABC);
+    try { $app.findFirstRecordByFilter("tables", "code = {:c}", { c }); } catch (_) { return c; }
+  }
+  throw new Error("no free code");
+};
+// "tbl 7kq3mx", "7KQ3MX", "TBL-7KQ3MX" → "TBL-7KQ3MX" ('' when it can't be one)
+module.exports.cleanCode = function cleanCode(raw) {
+  const s = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^TBL/, "");
+  return /^[A-Z0-9]{6}$/.test(s) ? "TBL-" + s : "";
+};
+// a character of yours (any, verified or not), or a 404 with the same text as a character that doesn't exist
+module.exports.ownCharacter = function ownCharacter(id, me) {
+  let ch; try { ch = $app.findRecordById("characters", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.noCharacter}}"); }
+  if (ch.getString("owner") !== me) throw new NotFoundError("{{plain:server.table.noCharacter}}");
+  return ch;
+};
+// puts a character at a table (nothing if it's there already); false when the table is full
+module.exports.seat = function seat(t, ch) {
+  try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) {}
+  if ($app.countRecords("memberships", $dbx.hashExp({ table: t.id })) >= module.exports.TABLE_MAX) return false;
+  const m = new Record($app.findCollectionByNameOrId("memberships"));
+  m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
+  try { $app.save(m); } catch (_) {}
+  return true;
+};
+// a code table you may manage (its maker or its DM), else 404
+module.exports.manageTable = function manageTable(id, me) {
+  let t; try { t = $app.findRecordById("tables", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+  if (t.getString("kind") !== "code" || (t.getString("creator") !== me && t.getString("dm") !== me)) throw new NotFoundError("{{plain:server.table.notThere}}");
+  return t;
+};
+// tries at a code per account: 10 in 10 minutes (right ones count too)
+module.exports.allowJoin = function allowJoin(userId) {
+  const key = "join-rl:" + userId, now = Date.now();
+  let ok = true;
+  $app.store().setFunc(key, old => {
+    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 600000);
+    if (times.length >= 10) { ok = false; return times.join(","); }
+    times.push(now); return times.join(",");
+  });
+  return ok;
 };
 
 // Per-account limits on rolls, in the server's memory: 20 in 10 s and 600 an hour. Returns false over a limit.

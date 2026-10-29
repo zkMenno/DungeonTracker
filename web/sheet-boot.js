@@ -102,6 +102,9 @@ window.withV = withV;
     unroll: mine ? (table, id) => pb.send('/api/roll/' + encodeURIComponent(id) + '/withdraw', { method: 'POST', body: { table, character: ch.id }, requestKey: null }) : null,
     // the tables this character is at: {tables: [{id, name, feed, members, last, …}]}
     tables: () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }),
+    // code tables (phase 2b): make one, join, leave, remove a character, a new code, delete. what: '' (make), 'join',
+    // 'leave', 'kick', 'code', 'delete'; this character goes along where a route takes one
+    tableDo: mine ? (what, body) => pb.send('/api/tables' + (what ? '/' + what : ''), { method: 'POST', body: Object.assign({ character: ch.id }, body), requestKey: null }) : null,
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (PocketBase resubscribes by
     // itself but misses what happened meanwhile, so the feed is read again). A first subscribe that fails (a flaky
     // connection while the sheet opens) is tried again after 1, 2, 4… s, six times (about a minute in all).
