@@ -332,13 +332,15 @@
   "coffee": {
     "_": [
       "Coffee card",
-      "The occasional thank-you card on the home page (after the 3rd play day, then every 10)."
+      "The occasional thank-you card on the home page (after the 3rd play day, then every 10; after “I already did”, back after about 3 months)."
     ],
     "title": "Heading",
     "text": "Text",
-    "already": "Button: already bought one (hides the card for good)",
+    "already": "Button: already gave (puts the card away for about 3 months)",
     "later": "Button: not now",
     "go": "Button: open Buy Me a Coffee",
-    "thanks": "After “I already did”"
+    "thanks": "After “I already did”",
+    "backTitle": "Heading when they gave before",
+    "backText": "Text when they gave before"
   }
 }
