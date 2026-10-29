@@ -357,6 +357,9 @@
     "makePh": "Friday one-shot",
     "make": "Make the table",
     "codeChanged": "New code made. The old one doesn’t work any more.",
-    "kicked": "Taken off. The table has a new code: share it with whoever stays."
+    "kicked": "Taken off. The table has a new code: share it with whoever stays.",
+    "deleteTable": "Delete this table",
+    "deleteSure": "Delete {name} for everyone at it? Its rolls go too.",
+    "deleteYes": "Yes, delete"
   }
 }

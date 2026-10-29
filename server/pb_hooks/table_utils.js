@@ -136,20 +136,21 @@ module.exports.syncMembership = function syncMembership(ch) {
 
 // ── Code tables (phase 2b, table.pb.js /api/tables/*) ──────────────────────────────────────────────────────
 // For groups outside a D&D Beyond campaign: someone makes a table, shares its code ("TBL-7KQ3MX"), and each player
-// joins with a character. 31^6 codes; joining is limited per account, so guessing one is hopeless.
+// joins with a character. 31^8 (about 850 billion) codes; joining is limited per account (10 in 10 minutes) and per
+// address (10 a minute, migration 1762300000), so guessing one is hopeless.
 const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 module.exports.TABLE_MAX = 12;          // characters at one table
 module.exports.newTableCode = function newTableCode() {
   for (let i = 0; i < 5; i++) {
-    const c = "TBL-" + $security.randomStringWithAlphabet(6, CODE_ABC);
+    const c = "TBL-" + $security.randomStringWithAlphabet(8, CODE_ABC);
     try { $app.findFirstRecordByFilter("tables", "code = {:c}", { c }); } catch (_) { return c; }
   }
   throw new Error("no free code");
 };
-// "tbl 7kq3mx", "7KQ3MX", "TBL-7KQ3MX" → "TBL-7KQ3MX" ('' when it can't be one)
+// "tbl 7kq3mx2a", "7KQ3MX2A", "TBL-7KQ3MX2A" → "TBL-7KQ3MX2A" ('' when it can't be one)
 module.exports.cleanCode = function cleanCode(raw) {
   const s = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^TBL/, "");
-  return /^[A-Z0-9]{6}$/.test(s) ? "TBL-" + s : "";
+  return /^[A-Z0-9]{8}$/.test(s) ? "TBL-" + s : "";
 };
 // a character of yours (any, verified or not), or a 404 with the same text as a character that doesn't exist
 module.exports.ownCharacter = function ownCharacter(id, me) {
@@ -163,14 +164,29 @@ module.exports.seat = function seat(t, ch) {
   if ($app.countRecords("memberships", $dbx.hashExp({ table: t.id })) >= module.exports.TABLE_MAX) return false;
   const m = new Record($app.findCollectionByNameOrId("memberships"));
   m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
-  try { $app.save(m); } catch (_) {}
-  return true;
+  try { $app.save(m); return true; }
+  catch (_) { try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) { return false; } }   // seated by a save at the same moment, or not at all
+};
+// A code table nobody can reach any more (no character at it, no DM) is deleted with its feeds
+module.exports.dropIfEmpty = function dropIfEmpty(t) {
+  try { if (t.getString("kind") === "code" && !t.getString("dm") && !$app.countRecords("memberships", $dbx.hashExp({ table: t.id }))) $app.delete(t); } catch (_) {}
 };
 // a code table you may manage (its maker or its DM), else 404
 module.exports.manageTable = function manageTable(id, me) {
   let t; try { t = $app.findRecordById("tables", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
   if (t.getString("kind") !== "code" || (t.getString("creator") !== me && t.getString("dm") !== me)) throw new NotFoundError("{{plain:server.table.notThere}}");
   return t;
+};
+// new code tables per account: 10 in 24 hours, counted as they're made (deleting one doesn't give a try back)
+module.exports.allowMake = function allowMake(userId) {
+  const key = "make-rl:" + userId, now = Date.now();
+  let ok = true;
+  $app.store().setFunc(key, old => {
+    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 86400000);
+    if (times.length >= 10) { ok = false; return times.join(","); }
+    times.push(now); return times.join(",");
+  });
+  return ok;
 };
 // tries at a code per account: 10 in 10 minutes (right ones count too)
 module.exports.allowJoin = function allowJoin(userId) {

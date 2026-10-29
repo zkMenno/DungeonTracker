@@ -28,7 +28,7 @@
     msg: '', bad: false, busy: false,      // the Become card's message
     tray: { d: {}, m: 0, mode: '', label: '', hid: false },
     last: null, rolling: false, trayMsg: '',
-    leaving: false, tableMsg: '', makeMsg: '',
+    leaving: false, tableMsg: '', makeMsg: '', working: false,
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -118,7 +118,11 @@
     const t = st.cur, names = [...new Set((t.members || []).map(m => m.name).filter(Boolean))];   // one name once, even with two accounts on it
     const picker = st.tables.length > 1 ? '<label class="dmfield"><span class="small muted">{{home.dm.pickTable}}</span><select id="dmpick">'
       + st.tables.map(x => '<option value="' + esc(x.id) + '"' + (x === t ? ' selected' : '') + '>' + esc(x.name || x.id) + '</option>').join('') + '</select></label>' : '';
-    const leave = st.leaving
+    // a code table you made is deleted, not stepped down from (the server refuses that: nobody would run it)
+    const leave = t.made ? (st.leaving
+      ? '<p class="small">' + esc('{{plain:home.dm.deleteSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmdelyes">{{home.dm.deleteYes}}</button></div>'
+      : '<div class="row saverow"><button type="button" class="btn small quiet" id="dmleave">{{home.dm.deleteTable}}</button></div>')
+      : st.leaving
       ? '<p class="small">' + esc('{{plain:home.dm.leaveSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmleaveyes">{{home.dm.leaveYes}}</button></div>'
       : '<div class="row saverow"><button type="button" class="btn small quiet" id="dmleave">{{home.dm.leave}}</button></div>';
     // a code table (phase 2b): its code to share, a new one, and a ✕ to take a character off (the code changes too)
@@ -136,13 +140,17 @@
       + '<div class="row saverow"><button type="button" class="btn primary" id="dmmakego">{{home.dm.make}}</button></div></details>';
   }
   async function makeTable(){
-    const n = (($('#dmname') || {}).value || '').trim(); if (!n) return;
+    const n = (($('#dmname') || {}).value || '').trim(); if (!n || st.working) return;
+    st.working = true; const b = $('#dmmakego'); if (b) b.disabled = true;
     try { const r = await api('/api/tables', { name: n, dm: true }); st.makeMsg = ''; store.set('dm-table', r.table.id); await loadTables(); }
     catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; paint(); }
+    st.working = false;
   }
   async function tableDo(path, body, msg){
+    if (st.working) return; st.working = true;   // one table action at a time (a double tap)
     try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; }
     await loadTables();   // the same table stays (remembered as dm-table), with its new code and seats
+    st.working = false;
   }
   function trayCard(){
     const t = st.tray, f = formula(), one20 = single20(), L = st.last;
@@ -201,6 +209,7 @@
     switch (b.id) {
       case 'dmcheck': return check();
       case 'dmmakego': return makeTable();
+      case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); } catch (_) {} return loadTables(); }
       case 'dmnewcode': return tableDo('/api/tables/code', {}, '{{plain:home.dm.codeChanged}}');
       case 'dmcopy': { const code = st.claim && st.claim.code; try { await navigator.clipboard.writeText(code); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) { const c = $('#dmcodev'); if (c) getSelection().selectAllChildren(c); } return; }
       case 'dmhid': t.hid = !t.hid; return paintTray();

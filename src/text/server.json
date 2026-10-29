@@ -56,6 +56,7 @@
     "tooManyTables": "You’ve made 20 tables already. Delete one you don’t use first.",
     "tooManyToday": "That’s 10 new tables today. Try again tomorrow.",
     "codeWrong": "That table code doesn’t work. Check it, or ask for the new one.",
-    "tableFull": "That table is full: 12 characters at most."
+    "tableFull": "That table is full: 12 characters at most.",
+    "deleteInstead": "You made this table: delete it instead (on the DM screen or under Notes → 🎲 Rolls → Manage)."
   }
 }
