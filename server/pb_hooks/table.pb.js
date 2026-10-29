@@ -1,0 +1,129 @@
+/// <reference path="../pb_data/types.d.ts" />
+// Shared rolling, phase 1a: the server side (spec: claude/spec-shared-rolling.md in the project; data model:
+// pb_migrations/1762100000_shared_rolls.js; helpers: table_utils.js).
+//   • every character save keeps its campaign-table membership right (verified + campaign = member)
+//   • POST /api/roll: the server rolls fair dice, and shares the result with the table (or only the DM)
+//   • GET /api/tables: the tables a character (or the signed-in player) is at, with their feeds
+//   • a clean-up every 15 minutes: old rolls, unused tables, rate-limit counters
+// Each handler runs in its own VM and require()s table_utils.js itself.
+
+// ── Memberships follow the character ───────────────────────────────────────────────────────────────────────
+// After any save of a character (a new one, verify, un-verify by a newer proof, a sync that changes the campaign,
+// a superuser edit): its campaign membership is made to match. Runs after the save, so a failure never undoes it.
+onRecordAfterCreateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
+onRecordAfterUpdateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
+// hide_rolls is the owner's switch; ddb_user the server's (the update rule refuses it from the browser). Nothing else
+// to do here: the characters update hook in ddb.pb.js already resets the other server-set fields.
+
+// ── POST /api/roll ─────────────────────────────────────────────────────────────────────────────────────────
+// Body {table?, character?, dice:[{n,s,min?}], mode?, mod?, label?, kind?, to?, of?, look?, set?} (table_utils
+// checkRoll has the limits) → {id, vals, d20, total, at, shared, to}.
+// Who may roll to a table: with a character, its owner, and only while that character is a member there (for a
+// campaign table: still verified and still in that campaign, checked again here). Without a character: the table's
+// DM (phase 1c; nobody is a DM yet). Anyone else gets the same 404 as for a table that doesn't exist. Without a table
+// it's simply a fair roll for yourself, never shared. "by" is the character's name from the server, never the body's.
+// Shared when: a table, to is not "self", the character's Share switch is on, and the table is under 60 a minute.
+// A roll "to the DM" goes in full to the DM feed; the table feed gets a stub (who, what kind: no label, no numbers).
+routerAdd("POST", "/api/roll", (e) => {
+  const u = require(`${__hooks}/table_utils.js`);
+  if (!e.auth || e.auth.collection().name !== "users") throw new UnauthorizedError("{{plain:server.table.signIn}}");
+  let r;
+  try { r = u.checkRoll(e.requestInfo().body); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  if (!u.allowRoll(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+
+  let table = null, ch = null, member = null;
+  if (r.table) {
+    try { table = $app.findRecordById("tables", r.table); } catch (_) { throw nope(); }
+    if (r.character) {
+      try { ch = $app.findRecordById("characters", r.character); } catch (_) { throw nope(); }
+      if (ch.getString("owner") !== e.auth.id) throw nope();
+      if (table.getString("kind") === "campaign" && !(ch.getBool("verified") && ch.getString("campaign") && ch.getString("campaign") === table.getString("campaign"))) throw nope();
+      try { member = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: table.id, c: ch.id }); } catch (_) { throw nope(); }
+    } else if (table.getString("dm") !== e.auth.id) throw nope();
+  } else if (r.character) {
+    // a roll for yourself with a character named: it must still be yours (keeps the answer honest, nothing stored)
+    try { ch = $app.findRecordById("characters", r.character); } catch (_) { throw nope(); }
+    if (ch.getString("owner") !== e.auth.id) throw nope();
+  }
+
+  const res = u.rollGroups(r, k => $security.randomStringWithAlphabet(k, "0123456789"));
+  const at = Date.now(), id = $security.randomStringWithAlphabet(12, "abcdefghijkmnopqrstuvwxyz23456789");
+  const shared = !!table && r.to !== "self" && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id);
+  if (shared) {
+    const entry = { id, at, by: ch ? ch.getString("name") : "DM", c: ch ? ch.id : "", k: r.kind, l: r.label,
+      g: r.dice.map((g, i) => Object.assign({ n: g.n, s: g.s, v: res.vals[i] }, g.min ? { min: g.min } : {})),
+      m: r.mode, mod: r.mod, t: res.total, to: r.to };
+    if (res.d20) entry.d20 = res.d20;
+    if (r.of) entry.of = r.of; if (r.look) entry.look = r.look; if (r.set) entry.set = r.set;
+    // both feeds in one transaction: a roll is never half-shared
+    $app.runInTransaction(tx => {
+      const push = (audience, item) => {
+        const f = tx.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: table.id, a: audience });
+        let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
+        list = u.trimFeed(list, item, at);
+        f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); tx.save(f);
+      };
+      if (r.to === "dm") { push("dm", entry); push("table", u.stub(entry)); } else push("table", entry);
+      const t = tx.findRecordById("tables", table.id); t.set("used", new DateTime()); tx.save(t);
+      if (member) { const m = tx.findRecordById("memberships", member.id); m.set("last", new DateTime()); tx.save(m); }
+    });
+  }
+  return e.json(200, { id, vals: res.vals, d20: res.d20, total: res.total, at, shared, to: r.to });
+}, $apis.requireAuth("users"));
+
+// ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
+// ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
+// your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
+// for its DM), last (your last roll there), members: [{character, name}], character (yours, at that table)}.
+routerAdd("GET", "/api/tables", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
+  let chars;
+  if (cid) {
+    let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw new NotFoundError("{{plain:server.table.noCharacter}}"); }
+    if (ch.getString("owner") !== me) throw new NotFoundError("{{plain:server.table.noCharacter}}");
+    u.syncMembership(ch); chars = [ch.id];
+  } else chars = $app.findRecordsByFilter("characters", "owner = {:o}", "", 50, 0, { o: me }).map(c => c.id);
+  const mine = chars.length ? $app.findRecordsByFilter("memberships", chars.map((_, i) => "character = {:c" + i + "}").join(" || "), "-last", 100, 0,
+    Object.fromEntries(chars.map((c, i) => ["c" + i, c]))) : [];
+  const ids = [...new Set(mine.map(m => m.getString("table")))];
+  if (!cid) for (const t of $app.findRecordsByFilter("tables", "dm = {:me}", "", 50, 0, { me })) if (ids.indexOf(t.id) < 0) ids.push(t.id);
+  const out = [];
+  for (const tid of ids) {
+    let t; try { t = $app.findRecordById("tables", tid); } catch (_) { continue; }
+    const isDm = t.getString("dm") === me, feed = (a) => { try { return $app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: tid, a }).id; } catch (_) { return ""; } };
+    const my = mine.find(m => m.getString("table") === tid);
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+      last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "",
+      members: $app.findRecordsByFilter("memberships", "table = {:t}", "name", 50, 0, { t: tid }).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
+  }
+  return e.json(200, { tables: out });
+}, $apis.requireAuth("users"));
+
+// ── Clean-up, every 15 minutes ─────────────────────────────────────────────────────────────────────────────
+// 1. Feeds: entries older than 24 h go (a quiet table's last rolls would otherwise stay until its next roll).
+// 2. Tables: code tables unused for 30 days; campaign tables with nobody at them and no DM, or unused for 30 days
+//    (a campaign table comes back by itself when a verified character in it rolls or opens its sheet).
+// 3. Rate-limit counters in memory older than an hour.
+cronAdd("roll-cleanup", "*/15 * * * *", () => {
+  const u = require(`${__hooks}/table_utils.js`), now = Date.now();
+  try {
+    for (const f of $app.findRecordsByFilter("roll_feeds", "oldest > 0 && oldest < {:cut}", "", 500, 0, { cut: now - u.DAY })) {
+      let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
+      list = u.trimFeed(list, null, now); f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); $app.save(f);
+    }
+  } catch (err) { console.log("roll cleanup feeds: " + err); }
+  try {
+    const month = new Date(now - 30 * u.DAY).toISOString().replace("T", " ");
+    for (const t of $app.findRecordsByFilter("tables", "used < {:m}", "", 200, 0, { m: month })) $app.delete(t);
+    for (const t of $app.findRecordsByFilter("tables", "kind = 'campaign' && dm = ''", "", 500, 0)) {
+      if (!$app.countRecords("memberships", $dbx.hashExp({ table: t.id }))) $app.delete(t);
+    }
+  } catch (err) { console.log("roll cleanup tables: " + err); }
+  const st = $app.store();
+  for (const k of Object.keys(st.getAll() || {})) {
+    if (k.indexOf("roll-rl:") !== 0 && k.indexOf("roll-tbl:") !== 0) continue;
+    const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
+    if (now - last > 3600000) st.remove(k);
+  }
+});
