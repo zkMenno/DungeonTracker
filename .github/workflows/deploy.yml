@@ -3,6 +3,11 @@
 # (dnd: build + lint, then the server rules and web browser tests against a fresh PocketBase built from server/),
 # build an Arm image there too, push it to GHCR, then tell the server to pull and restart just this app, and wait
 # for its /health to answer. Jobs run in order: test → build → deploy; one deploy at a time (concurrency group).
+# Shipping without paying twice (29 Oct 2026, ahead of the repo going private, where Actions minutes count): "ship
+# it" fast-forwards main to the commit staging already tested and built. The `prebuilt` job looks for that commit's
+# image on GHCR; a build only ever exists after its tests passed, so when it's there a push skips test and build and
+# just deploys the same image to live (about 2 billed minutes instead of 9). Pushes that only touch docs (*.md,
+# docs/) don't run at all. This part differs from AppInfra's templates/app-deploy.yml.
 # The garden/PostGIS/worker parts come from the shared template and are switched off for dnd (see env).
 # Repository secrets needed: SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS (same values as the infra repo).
 #
@@ -14,6 +19,7 @@ name: Deploy
 on:
   push:
     branches: [main, staging]               # main → live (dnd), staging → staging.dungeontracker.com (dnd-staging)
+    paths-ignore: ['**.md', 'docs/**']      # notes and docs: nothing to test or deploy
   workflow_dispatch:
 env:
   APP: dnd                                 # service name in infra/compose.yml
@@ -40,7 +46,28 @@ env:
 concurrency: { group: deploy, cancel-in-progress: false }
 permissions: {}                            # per job below
 jobs:
+  # Was this exact commit already tested and built (on staging)? Only for pushes: a run by hand always tests.
+  prebuilt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { packages: read }
+    outputs:
+      exists: ${{ steps.look.outputs.exists }}
+    steps:
+      - id: look
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          exists=false
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            img="${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
+            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
+            docker manifest inspect "ghcr.io/$img:$GITHUB_SHA" >/dev/null 2>&1 && exists=true
+          fi
+          echo "exists=$exists" >> "$GITHUB_OUTPUT"; echo "image for $GITHUB_SHA already built: $exists"
   test:
+    needs: prebuilt
+    if: needs.prebuilt.outputs.exists != 'true'
     # Natively on Arm, like the server: the tests exercise the same arm64 builds of Node, esbuild/rolldown,
     # numpy/scipy/rasterio/GDAL and PostGIS that production runs, not their x86 twins. For dnd: `npm run check`
     # (build + lint), then the web tests (WEB_TESTS); the DATABASE_URL values below are the template's and unused here.
@@ -140,8 +167,8 @@ jobs:
           python -c 'import platform, numpy, rasterio; print(platform.machine(), "numpy", numpy.__version__, "GDAL", rasterio.__gdal_version__)'
           python -m pytest -q
   build:
-    needs: test
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'   # other branches: tests only
+    needs: [prebuilt, test]
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && needs.prebuilt.outputs.exists != 'true'   # other branches: tests only
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
     # A cold garden worker build compiles WhiteboxTools with LTO and one codegen unit (~15 min on the
     # runner); the GHA layer cache skips it while its build script is unchanged.
@@ -187,8 +214,11 @@ jobs:
           tags: ${{ env.WORKER_IMAGE }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ env.APP }}-worker
   deploy:
-    needs: build
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging'   # never live from another branch
+    needs: [prebuilt, build]
+    # never live from another branch; after a fresh build, or straight away when the image was already built
+    if: >-
+      always() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
+      (needs.build.result == 'success' || (needs.prebuilt.result == 'success' && needs.prebuilt.outputs.exists == 'true' && needs.build.result == 'skipped'))
     runs-on: ubuntu-24.04
     environment: production
     permissions: {}                        # only talks to the server over SSH

@@ -110,10 +110,10 @@ character: ☰ → Sync → 📥 Bring over from claude.ai → paste. The tracke
   a password prompt in Caddy. `tools/test/web/limits.py` checks headers and limits.
 
 ## Licence
-The code is © Menno (github.com/zkMenno) and licensed under the **GNU Affero General Public License v3.0 or later** (see `LICENSE`):
-you may use, change and share it, and if you run a changed version as a website, you share its code too.
+The code is © Menno (github.com/zkMenno), **all rights reserved** (see `LICENSE`): private, not to be used, copied or
+shared without permission. Until 29 October 2026 it was public under the AGPL v3; copies from then keep that licence.
 
-Not covered by that licence:
+Third-party parts and other rights:
 - the name and logo "Dungeon Tracker", and the character artwork in `web/media/` (all rights reserved);
 - rules text: `data/items.json` comes from the System Reference Document 5.2 by Wizards of the Coast LLC, used under
   CC-BY-4.0. Dungeon Tracker is an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond.
