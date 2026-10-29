@@ -419,7 +419,7 @@ function rollCheckMode(label, bonus, mode, opts){
   paintCheck(false, true, 'next');
   afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus + me.exh, label, kind: me.ds ? 'save' : checkKind(label) },
     (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
-    () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+    () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // let the incoming sheet settle (340 ms) before the action animation covers it
 const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : 340);

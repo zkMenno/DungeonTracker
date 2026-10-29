@@ -57,8 +57,8 @@ try:
     r = urllib.request.Request(B+'/api/collections/notes/records', data=b'{"text":"' + b'x'*(3<<20) + b'"}', headers={'content-type':'application/json'}, method='POST')
     with urllib.request.urlopen(r) as f: s = f.status
 except urllib.error.HTTPError as e: s = e.code
-except Exception as e: s = -1
-check('a 3 MB request body is refused (413): got %s' % s, s == 413)
+except Exception as e: s = 'reset' if 'reset' in str(e).lower() or 'broken pipe' in str(e).lower() else -1   # refused before it was read: the server hangs up mid-upload
+check('a 3 MB request body is refused (413, or cut off while sending): got %s' % s, s in (413, 'reset'))
 # ── Rate limits ─────────────────────────────────────────────────────────────────────────────────────────────
 # Over the limit, the server answers 429: 30 wrong passwords in a row, then 26 code requests.
 codes = [post('/api/collections/users/auth-with-password', {'identity':'nobody@example.test','password':'wrong-%d' % i}) for i in range(30)]

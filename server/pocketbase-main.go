@@ -132,7 +132,8 @@ func main() {
 					return apis.ErrRequestEntityTooLarge
 				}
 				if e.Request.Body != nil {
-					e.Request.Body = http.MaxBytesReader(e.Response, e.Request.Body, maxBody)
+					// rereadable again (PocketBase's hooks read a body more than once; a plain limited reader gave EOF)
+					e.Request.Body = &router.RereadableReadCloser{ReadCloser: http.MaxBytesReader(e.Response, e.Request.Body, maxBody)}
 				}
 				return e.Next()
 			},
