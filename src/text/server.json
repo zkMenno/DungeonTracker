@@ -40,5 +40,11 @@
     "thatCharacterIsToo": "That character is too big to read.",
     "canTContainHtml": "{what} can't contain HTML.",
     "slowDown": "D&D Beyond asked us to slow down."
+  },
+  "table": {
+    "signIn": "Sign in to roll with your table.",
+    "tooMany": "That’s a lot of rolls at once. Wait a few seconds and roll again.",
+    "notThere": "That table isn’t there any more, or this character isn’t at it.",
+    "noCharacter": "That character isn’t in your list."
   }
 }

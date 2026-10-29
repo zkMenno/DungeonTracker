@@ -61,5 +61,15 @@
       "Busy: D&D Beyond asked us to wait",
       "The app adds “Your turn in 30 s.” after it (the sheet reads that part to wait, so it stays in the code)."
     ]
+  },
+  "table": {
+    "_": [
+      "Shared rolls",
+      "Messages from the server about rolling to a table."
+    ],
+    "signIn": "Rolling while signed out",
+    "tooMany": "Too many rolls in a few seconds",
+    "notThere": "Rolling to a table you're not at (or one that's gone)",
+    "noCharacter": "Asking for tables of a character that isn't yours"
   }
 }

@@ -1,0 +1,152 @@
+// Helpers for shared rolling (table.pb.js; spec: claude/spec-shared-rolling.md in the project). Not a hook file (no
+// .pb.js): handlers require() it inside themselves. The pure parts (checkRoll, rollGroups, trimFeed, stub) use no
+// PocketBase globals, so tools/test/table-utils.js can test them with plain node.
+//
+// Why the server rolls: once rolls are shared, a number from the browser could be anything. The server decides every
+// value (crypto random, no modulo bias), and the 3D dice on the sheet only show the values it chose (they already
+// land on given values, src/engine/06 and 06b). Modifiers are the player's to declare (the table sees them, ±50).
+
+const SIDES = [4, 6, 8, 10, 12, 20, 100];
+const KINDS = ["attack", "damage", "check", "save", "skill", "spell", "heal", "hitdie", "init", "quick", "other"];
+const MODES = ["", "adv", "dis"];
+const TO = ["table", "dm", "self"];
+const KEEP = 30, DAY = 24 * 3600000;
+const KEY = /^[a-z0-9_]{1,24}$/, ID = /^[a-z0-9]{10,15}$/;
+const TAG = /<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/;   // a whole HTML tag (the same test as notes)
+
+// Throws a readable error (the route turns it into a 400) unless the request body is a valid roll. Returns it cleaned:
+// { table, character, dice:[{n,s,min?}], mode, mod, label, kind, to, of, look, set }.
+module.exports.checkRoll = function checkRoll(b) {
+  const bad = m => { throw new Error(m); };
+  b = b || {};
+  const dice = Array.isArray(b.dice) ? b.dice : bad("dice: a list of {n, s}");
+  if (!dice.length || dice.length > 6) bad("dice: 1 to 6 groups");
+  let count = 0;
+  const groups = dice.map(g => {
+    const n = Number(g && g.n), s = Number(g && g.s);
+    if (!Number.isInteger(n) || n < 1 || n > 20) bad("dice: n is 1 to 20");
+    if (SIDES.indexOf(s) < 0) bad("dice: s is one of " + SIDES.join(", "));
+    count += n;
+    const out = { n, s };
+    if (g.min !== undefined && g.min !== null) {
+      const min = Number(g.min);
+      if (!Number.isInteger(min) || min < 1 || min > s - 1) bad("dice: min is 1 to s−1");
+      out.min = min;
+    }
+    return out;
+  });
+  if (count > 40) bad("dice: at most 40 in one roll");
+  const mode = b.mode === undefined || b.mode === null ? "" : String(b.mode);
+  if (MODES.indexOf(mode) < 0) bad("mode: adv, dis or nothing");
+  if (mode && !(groups[0].n === 1 && groups[0].s === 20)) bad("mode: advantage needs 1d20 first");
+  const mod = b.mod === undefined || b.mod === null ? 0 : Number(b.mod);
+  if (!Number.isInteger(mod) || mod < -50 || mod > 50) bad("mod: a whole number from −50 to 50");
+  const label = String(b.label || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
+  if (label.length > 80) bad("label: at most 80 characters");
+  if (TAG.test(label)) bad("label: no HTML tags");
+  const kind = String(b.kind || "other");
+  if (KINDS.indexOf(kind) < 0) bad("kind: one of " + KINDS.join(", "));
+  const to = String(b.to || "table");
+  if (TO.indexOf(to) < 0) bad("to: table, dm or self");
+  const opt = (v, re, what) => { if (v === undefined || v === null || v === "") return ""; v = String(v); if (!re.test(v)) bad(what); return v; };
+  return { table: opt(b.table, ID, "table: a record id"), character: opt(b.character, ID, "character: a record id"),
+    dice: groups, mode, mod, label, kind, to, of: opt(b.of, ID, "of: a roll id"), look: opt(b.look, KEY, "look: a short key"), set: opt(b.set, KEY, "set: a short key") };
+};
+
+// One fair die from 1 to s. rnd(k) gives k random decimal digits (the server passes PocketBase's crypto random);
+// numbers at or above the largest multiple of s are drawn again, so every face is exactly as likely.
+const die = (s, rnd) => { const lim = Math.floor(10000 / s) * s; for (;;) { const x = Number(rnd(4)); if (x < lim) return 1 + (x % s); } };
+
+// Rolls the checked groups: { vals: [[…], …] (raw faces, in order), d20: {dice:[a,b], pick} for adv/dis, total }.
+// A group's min counts faces below it as min (Great Weapon Fighting and the like); vals keep the faces as thrown.
+// With advantage the first group's value is the higher of the two d20s (the lower with disadvantage).
+module.exports.rollGroups = function rollGroups(r, rnd) {
+  const vals = r.dice.map(g => Array.from({ length: g.n }, () => die(g.s, rnd)));
+  let d20 = null;
+  if (r.mode) { const a = vals[0][0], b = die(20, rnd); d20 = { dice: [a, b], pick: r.mode === "adv" ? Math.max(a, b) : Math.min(a, b) }; }
+  let total = r.mod;
+  r.dice.forEach((g, i) => vals[i].forEach((v, j) => { total += (i === 0 && j === 0 && d20) ? d20.pick : Math.max(v, g.min || 0); }));
+  return { vals, d20, total };
+};
+
+// A feed's entries after adding one: older than 24 h dropped, the newest KEEP kept. Pure (now passed in).
+module.exports.trimFeed = function trimFeed(rolls, entry, now) {
+  const list = (Array.isArray(rolls) ? rolls : []).filter(x => x && Number(x.at) > now - DAY);
+  if (entry) list.push(entry);
+  return list.slice(-KEEP);
+};
+// What the table feed shows of a roll sent to the DM only: who and what kind, no label, no numbers.
+module.exports.stub = e => ({ id: e.id, at: e.at, by: e.by, c: e.c, k: e.k, h: true });
+module.exports.KEEP = KEEP; module.exports.DAY = DAY;
+
+// ── Server-side parts (PocketBase globals) ─────────────────────────────────────────────────────────────────
+// The campaign table for a D&D Beyond campaign id, made (with its two feeds) if it doesn't exist yet. Two characters
+// verified at the same moment could both try: the unique index stops the second, which then finds the first one's.
+function campaignTable(campaign, name) {
+  const find = () => { try { return $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: campaign }); } catch (_) { return null; } };
+  let t = find();
+  if (t) { if (name && !t.getString("name")) { t.set("name", name.slice(0, 60)); $app.save(t); } return t; }
+  try {
+    $app.runInTransaction(tx => {
+      const T = new Record(tx.findCollectionByNameOrId("tables"));
+      T.set("kind", "campaign"); T.set("campaign", campaign); T.set("name", String(name || "").slice(0, 60)); T.set("used", new DateTime());
+      tx.save(T);
+      for (const a of ["table", "dm"]) { const F = new Record(tx.findCollectionByNameOrId("roll_feeds")); F.set("table", T.id); F.set("audience", a); F.set("rolls", []); F.set("oldest", 0); tx.save(F); }
+    });
+  } catch (_) { /* made by someone else in the meantime */ }
+  return find();
+}
+module.exports.campaignTable = campaignTable;
+
+// Makes a character's campaign memberships match it: a verified character with a campaign is a member of that
+// campaign's table (name kept up to date), and of no other campaign table; anything else is a member of none.
+// Called after every character save (table.pb.js), and by GET /api/tables as a repair. Code tables (phase 2b) are
+// left alone. Never throws: a failure here must not undo the save that triggered it.
+module.exports.syncMembership = function syncMembership(ch) {
+  try {
+    const want = ch.getBool("verified") && ch.getString("campaign") ? ch.getString("campaign") : "";
+    const mine = $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: ch.id });
+    let t = null;
+    if (want) {
+      let camp = ""; try { camp = String(JSON.parse(ch.getString("data") || "{}").campaign || ""); } catch (_) {}   // its name, from the stored sheet
+      t = campaignTable(want, camp);
+    }
+    for (const m of mine) if (!t || m.getString("table") !== t.id) $app.delete(m);
+    if (!t) return null;
+    const keep = mine.find(m => m.getString("table") === t.id);
+    if (keep) {
+      if (keep.getString("name") !== ch.getString("name") || keep.getString("user") !== ch.getString("owner")) {
+        keep.set("name", ch.getString("name")); keep.set("user", ch.getString("owner")); $app.save(keep);
+      }
+      return keep;
+    }
+    const m = new Record($app.findCollectionByNameOrId("memberships"));
+    m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
+    try { $app.save(m); } catch (_) { /* added by a save running at the same moment */ }
+    return m;
+  } catch (err) { $app.logger().warn("membership sync failed", "character", ch.id, "error", String(err)); return null; }
+};
+
+// Per-account limits on rolls, in the server's memory: 20 in 10 s and 600 an hour. Returns false over a limit.
+// Keys "roll-rl:<user id>" hold the times of the last hour; the clean-up cron drops stale ones.
+module.exports.allowRoll = function allowRoll(userId) {
+  const key = "roll-rl:" + userId, now = Date.now();
+  let ok = true;
+  $app.store().setFunc(key, old => {
+    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 3600000);
+    if (times.length >= 600 || times.filter(t => now - t < 10000).length >= 20) { ok = false; return times.join(","); }
+    times.push(now); return times.join(",");
+  });
+  return ok;
+};
+// Per-table limit on shared entries: 60 a minute (above it a roll still happens, it just isn't shared).
+module.exports.allowShare = function allowShare(tableId) {
+  const key = "roll-tbl:" + tableId, now = Date.now();
+  let ok = true;
+  $app.store().setFunc(key, old => {
+    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 60000);
+    if (times.length >= 60) { ok = false; return times.join(","); }
+    times.push(now); return times.join(",");
+  });
+  return ok;
+};

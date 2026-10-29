@@ -1,0 +1,49 @@
+// Unit test of the pure parts of server/pb_hooks/table_utils.js (shared rolling): input checks, fair dice, the 24 h /
+// 30-entry feed trim and the DM-only stub. Plain node, no server. Run: node tools/test/table-utils.js
+// (part of bash tools/test.sh lint). Prints PASS/FAIL per check and exits non-zero on a failure.
+const u = require('../../server/pb_hooks/table_utils.js'), crypto = require('crypto');
+let failed = 0;
+const check = (n, c, d) => { if (!c) failed++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+const throws = b => { try { u.checkRoll(b); return false; } catch (_) { return true; } };
+const rnd = k => Array.from({ length: k }, () => crypto.randomInt(10)).join('');
+
+// ── input checks ──
+const ok = u.checkRoll({ table: 'abcdefghij12345', dice: [{ n: 1, s: 20 }, { n: 2, s: 6, min: 2 }], mode: 'adv', mod: 5, label: 'Longsword\nattack', kind: 'attack' });
+check('a good roll passes, cleaned (label on one line, defaults filled)', ok.to === 'table' && ok.label === 'Longsword attack' && ok.dice[1].min === 2 && ok.character === '');
+check('refused: no dice, 7 groups, more than 40 dice', throws({ dice: [] }) && throws({ dice: Array(7).fill({ n: 1, s: 6 }) }) && throws({ dice: [{ n: 20, s: 6 }, { n: 20, s: 6 }, { n: 1, s: 6 }] }));
+check('refused: odd sides, n of 0 or 21, a min of 0 or s', throws({ dice: [{ n: 1, s: 7 }] }) && throws({ dice: [{ n: 0, s: 6 }] }) && throws({ dice: [{ n: 21, s: 6 }] })
+  && throws({ dice: [{ n: 1, s: 6, min: 0 }] }) && throws({ dice: [{ n: 1, s: 6, min: 6 }] }));
+check('refused: advantage without 1d20 first, a modifier past ±50 or not whole', throws({ dice: [{ n: 2, s: 6 }], mode: 'adv' }) && throws({ dice: [{ n: 1, s: 20 }], mod: 51 })
+  && throws({ dice: [{ n: 1, s: 20 }], mod: 1.5 }) && throws({ dice: [{ n: 1, s: 20 }], mode: 'super' }));
+check('refused: an HTML tag or 81 characters in the label, an unknown kind, to or key', throws({ dice: [{ n: 1, s: 6 }], label: 'x<img src=x>' }) && throws({ dice: [{ n: 1, s: 6 }], label: 'x'.repeat(81) })
+  && throws({ dice: [{ n: 1, s: 6 }], kind: 'evil' }) && throws({ dice: [{ n: 1, s: 6 }], to: 'everyone' }) && throws({ dice: [{ n: 1, s: 6 }], look: 'BAD KEY' }) && throws({ dice: [{ n: 1, s: 6 }], table: '../x' }));
+check('a plain "<" in a label is fine', !throws({ dice: [{ n: 1, s: 6 }], label: 'HP < 10' }));
+
+// ── fair dice ──
+const counts = Array(7).fill(0);
+for (let i = 0; i < 60000; i++) counts[u.rollGroups(u.checkRoll({ dice: [{ n: 1, s: 6 }] }), rnd).vals[0][0]]++;
+check('d6: only 1–6, each face close to a sixth (60,000 rolls)', counts[0] === 0 && counts.slice(1).every(c => Math.abs(c - 10000) < 600), counts.slice(1));
+const big = u.rollGroups(u.checkRoll({ dice: [{ n: 20, s: 100 }] }), rnd).vals[0];
+check('d100: values 1–100', big.every(v => v >= 1 && v <= 100));
+let advOk = true, disOk = true;
+for (let i = 0; i < 500; i++) {
+  const a = u.rollGroups(u.checkRoll({ dice: [{ n: 1, s: 20 }], mode: 'adv', mod: 2 }), rnd);
+  advOk = advOk && a.d20.dice.length === 2 && a.d20.pick === Math.max(...a.d20.dice) && a.total === a.d20.pick + 2;
+  const d = u.rollGroups(u.checkRoll({ dice: [{ n: 1, s: 20 }], mode: 'dis' }), rnd);
+  disOk = disOk && d.d20.pick === Math.min(...d.d20.dice) && d.total === d.d20.pick;
+}
+check('advantage keeps the higher d20, disadvantage the lower, total = pick + mod', advOk && disOk);
+const fixed = u.rollGroups(u.checkRoll({ dice: [{ n: 4, s: 6, min: 3 }], mod: -1 }), () => '0000');   // every face 1
+check('min counts low faces as min, the faces stay as thrown: 4×(1→3) − 1 = 11', fixed.total === 11 && fixed.vals[0].every(v => v === 1), fixed);
+
+// ── feed trim and stub ──
+const now = 10 * u.DAY, e = i => ({ id: 'r' + i, at: now - i * 1000 });
+const old = [{ id: 'x', at: now - u.DAY - 1 }, ...Array.from({ length: 35 }, (_, i) => e(35 - i))];
+const t = u.trimFeed(old, { id: 'new', at: now }, now);
+check('trim: older than 24 h gone, the newest 30 kept, the new one last', t.length === u.KEEP && t[t.length - 1].id === 'new' && !t.some(x => x.id === 'x'));
+check('trim without a new entry only drops old ones', u.trimFeed([{ at: now - u.DAY - 5 }, { at: now - 5 }], null, now).length === 1);
+const s = u.stub({ id: 'a', at: 1, by: 'Pip', c: 'c1', k: 'check', l: 'Stealth', g: [{ n: 1, s: 20, v: [17] }], t: 21, mod: 4 });
+check('the DM-only stub has who and kind, no label, no numbers', s.h === true && s.by === 'Pip' && !('l' in s) && !('g' in s) && !('t' in s) && !('mod' in s));
+
+console.log(failed ? failed + ' failed' : 'all table-utils checks passed');
+process.exit(failed ? 1 : 0);

@@ -137,10 +137,13 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   const code = rec.getString("claim_code");
   if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
   $app.store().remove("ddb:" + rec.getInt("ddb_id"));   // always read the sheet fresh here
-  if (u.ownText(u.ddbGet(rec.getInt("ddb_id")).json).indexOf(code) < 0) return e.json(200, { verified: false });
+  const json = u.ddbGet(rec.getInt("ddb_id")).json;
+  if (u.ownText(json).indexOf(code) < 0) return e.json(200, { verified: false });
   const others = $app.findRecordsByFilter("characters", "ddb_id = {:d} && verified = true && id != {:id}", "", 50, 0, { d: rec.getInt("ddb_id"), id: rec.id });
   for (const o of others) { o.set("verified", false); $app.save(o); }
-  rec.set("verified", true); rec.set("claim_code", ""); $app.save(rec);
+  // ddb_user: the D&D Beyond account that owns the sheet, now proven to be this player (shared rolling matches it
+  // against a campaign's DM). The save also puts the character at its campaign's table (table.pb.js).
+  rec.set("verified", true); rec.set("claim_code", ""); rec.set("ddb_user", Number(((json || {}).data || {}).userId) || 0); $app.save(rec);
   return e.json(200, { verified: true });
 }, $apis.requireAuth());
 

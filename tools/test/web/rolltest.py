@@ -1,0 +1,118 @@
+# End-to-end test of shared rolling on the server (phase 1a: server/pb_hooks/table.pb.js, table_utils.js,
+# pb_migrations/1762100000_shared_rolls.js). Talks to the API directly, with its own accounts (dave, erin, frank, gus),
+# so it runs after apitest.py on the same fresh database (a second run needs a fresh one too). Uses the saved D&D Beyond answers: Pip (900000002) and
+# Corwin (900000001) share the invented campaign Saltreach Crossing, Kestra (900000003) is in none. A superuser stands
+# in for "the D&D Beyond code was found" (verify).
+# Run: python3 tools/test/web/rolltest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
+import json, urllib.request, urllib.error, urllib.parse, sys, time
+B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+# One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
+def req(method, path, body=None, tok=None):
+    r = urllib.request.Request(B+path, method=method, data=json.dumps(body).encode() if body is not None else None,
+        headers={'content-type':'application/json', **({'Authorization':tok} if tok else {})})
+    try:
+        with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
+# Signs up <n>@example.test with a password and signs in: (token, user id).
+def user(n):
+    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n})
+    s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
+ok = True
+# Prints PASS/FAIL for one check (with what came back when it fails) and remembers a failure.
+def check(name, cond, got=None):
+    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got)[:300]))
+SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
+verify = lambda rid, v=True: req('PATCH','/api/collections/characters/records/'+rid,{'verified':v},SU)
+mk = lambda tok, owner, ddb: req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'data':{'id':ddb},'visibility':'private'},tok)[1]
+roll = lambda tok, body: req('POST','/api/roll',body,tok)
+feed = lambda fid, tok: req('GET','/api/collections/roll_feeds/records/'+fid,tok=tok)
+tables = lambda tok, cid='': req('GET','/api/tables'+('?character='+cid if cid else ''),tok=tok)
+
+(td,idd),(te,ie),(tf,iff),(tg,ig) = user('dave'), user('erin'), user('frank'), user('gus')
+pip, corwin = mk(td,idd,900000002), mk(te,ie,900000001)
+kestra, fpip = mk(tf,iff,900000003), mk(tf,iff,900000002)
+# ── Joining by verifying ────────────────────────────────────────────────────────────────────────────────────
+s,t = tables(td, pip['id']); check('before verifying: Pip is at no table', s==200 and t['tables']==[], t)
+verify(pip['id']); verify(corwin['id'])
+s,t = tables(td, pip['id']); s2,t2 = tables(te, corwin['id'])
+T = t['tables'][0] if t.get('tables') else {}
+check('verified: Pip and Corwin are at the same campaign table, with both names', s==200 and len(t['tables'])==1 and t2['tables'] and t2['tables'][0]['id']==T.get('id')
+    and {pip['id'],corwin['id']} <= {m['character'] for m in T['members']} and T['kind']=='campaign', t)   # (apitest's verified characters in the campaign are there too)
+check('a player gets the table feed, not the DM feed (nobody is DM yet)', T.get('feed') and not T.get('dm_feed') and T.get('dm') is False, T)
+s,t = tables(td); check('without ?character: every table of yours', s==200 and [x['id'] for x in t['tables']]==[T.get('id')], t)
+s,_ = tables(tf, pip['id']); check('someone else\'s character: refused', s==404)
+s,_ = req('GET','/api/tables'); check('signed out: refused', s==401)
+
+# ── Rolling ─────────────────────────────────────────────────────────────────────────────────────────────────
+body = {'table':T['id'],'character':pip['id'],'dice':[{'n':1,'s':20}],'mode':'adv','mod':3,'label':'Shortsword attack','kind':'attack','to':'table','by':'Someone else','look':'pirate'}
+s,r = roll(td, body)
+check('an advantage roll: two d20s, the higher kept, total = pick + 3, shared', s==200 and len(r['d20']['dice'])==2 and r['d20']['pick']==max(r['d20']['dice'])
+    and r['total']==r['d20']['pick']+3 and r['shared'] is True and all(1<=v<=20 for v in r['d20']['dice']), r)
+s,f = feed(T['feed'], te); e = (f.get('rolls') or [{}])[-1]
+check('Corwin\'s player sees it in the table feed: same id and total, name from the server, label, look', s==200 and e.get('id')==r['id'] and e.get('t')==r['total']
+    and e.get('by')==pip['name'] and e.get('l')=='Shortsword attack' and e.get('look')=='pirate' and e.get('d20')==r['d20'], e)
+s,r2 = roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':8,'s':6},{'n':2,'s':4,'min':2}],'mod':-1,'kind':'damage'})
+check('a damage roll: faces in range, total = counted faces − 1', s==200 and all(1<=v<=6 for v in r2['vals'][0]) and r2['total']==sum(r2['vals'][0])+sum(max(v,2) for v in r2['vals'][1])-1, r2)
+s,r3 = roll(td, {'dice':[{'n':1,'s':20}],'kind':'check'}); check('a roll without a table: fair, for yourself, not shared', s==200 and r3['shared'] is False and 1<=r3['total']<=20, r3)
+s,f = feed(T['feed'], te); check('…and it stays out of the feed', s==200 and all(x['id']!=r3['id'] for x in f['rolls']))
+# bad input, refused with 400
+bad = [{'dice':[{'n':1,'s':7}]}, {'dice':[{'n':0,'s':6}]}, {'dice':[{'n':20,'s':6},{'n':20,'s':6},{'n':1,'s':6}]}, {'dice':[{'n':1,'s':20}],'mod':51},
+       {'dice':[{'n':2,'s':6}],'mode':'adv'}, {'dice':[{'n':1,'s':6}],'label':'<img src=x onerror=alert(1)>'}, {'dice':[{'n':1,'s':6}],'kind':'evil'}, {'dice':[{'n':1,'s':6}],'look':'NOT OK'}]
+check('bad rolls are refused (odd sides, 0 dice, 41 dice, mod 51, adv on 2d6, a tag in the label, an unknown kind, a bad key)', all(roll(td, dict(b, table=T['id'], character=pip['id']))[0]==400 for b in bad))
+
+# ── Outsiders ───────────────────────────────────────────────────────────────────────────────────────────────
+s,_ = roll(None, dict(body)); check('signed out: no rolls', s==401)
+s,_ = roll(tf, dict(body, character=fpip['id'])); check('frank\'s unverified Pip can\'t roll to the campaign table', s==404)
+s,_ = roll(tf, dict(body)); check('…nor with dave\'s Pip', s==404)
+s,_ = roll(tf, dict(body, character=kestra['id'])); check('…nor with a character from no campaign (even verified)', verify(kestra['id']) and s==404)
+s,_ = roll(tf, {'table':T['id'],'dice':[{'n':1,'s':20}]}); check('…nor without a character (only a DM could)', s==404)
+s,_ = feed(T['feed'], tf); check('an outsider can\'t read the feed', s==404)
+s,_ = req('GET','/api/collections/tables/records/'+T['id'],tok=tf); check('…nor the table', s==404)
+for coll, flt in [('tables','id!=""'),('memberships','id!=""'),('roll_feeds','id!=""'),('roll_feeds','table="'+T['id']+'"')]:
+    s,l = req('GET','/api/collections/'+coll+'/records?filter='+urllib.parse.quote(flt),tok=tf)
+    check('an outsider lists no '+coll+' (filter '+flt+')', s==200 and l['items']==[], l)
+s,l = req('GET','/api/collections/memberships/records',tok=td); check('a member lists the memberships at their table (names for the feed)', s==200 and {pip['id'],corwin['id']} <= {i['character'] for i in l['items']} and all(i['table']==T['id'] for i in l['items']))
+for coll in ['tables','memberships','roll_feeds']:
+    s,_ = req('POST','/api/collections/'+coll+'/records',{'kind':'campaign','campaign':'X','table':T['id'],'audience':'table','character':pip['id'],'user':idd},td)
+    check('nobody writes '+coll+' directly', s>=400)
+s,_ = req('PATCH','/api/collections/roll_feeds/records/'+T['feed'],{'rolls':[]},td); check('nobody empties a feed directly', s>=400)
+# frank at his own campaign-less table? Kestra has no campaign: no table at all
+s,t = tables(tf, kestra['id']); check('a verified character in no campaign is at no table', s==200 and t['tables']==[], t)
+
+# ── To the DM only, and the Share switch ────────────────────────────────────────────────────────────────────
+s,r4 = roll(td, dict(body, mode='', to='dm', label='Insight on the duke', kind='skill'))
+s,f = feed(T['feed'], te); st = [x for x in f['rolls'] if x['id']==r4['id']]
+check('a roll to the DM: the table feed has a stub (who, kind), no label and no numbers', r4['shared'] and st and st[0].get('h') is True and st[0]['by']==pip['name']
+    and not any(k in st[0] for k in ('l','g','t','mod','d20')), st)
+s,t = tables(te, corwin['id']); check('players get no DM feed id', not t['tables'][0]['dm_feed'])
+s,dmf = req('GET','/api/collections/roll_feeds/records?filter='+urllib.parse.quote('audience="dm"'),tok=te); check('…and can\'t list the DM feed', s==200 and dmf['items']==[])
+s,x = req('PATCH','/api/collections/characters/records/'+pip['id'],{'hide_rolls':True},td); check('the owner can switch sharing off (hide_rolls)', s==200 and x['hide_rolls'] is True)
+n0 = len(feed(T['feed'], te)[1]['rolls'])
+s,r5 = roll(td, body); check('with sharing off: rolled, not shared, the feed unchanged', s==200 and r5['shared'] is False and len(feed(T['feed'], te)[1]['rolls'])==n0, r5)
+req('PATCH','/api/collections/characters/records/'+pip['id'],{'hide_rolls':False},td)
+# PocketBase drops hidden fields from a player's request (the save goes through, the field doesn't change)
+req('PATCH','/api/collections/characters/records/'+pip['id'],{'ddb_user':12345},td)
+s,x = req('GET','/api/collections/characters/records/'+pip['id'],tok=SU); check('ddb_user is the server\'s: the owner can\'t set it', s==200 and x.get('ddb_user')!=12345, x.get('ddb_user'))
+s,x = req('GET','/api/collections/characters/records/'+pip['id'],tok=td); check('…and it\'s never sent to the browser', s==200 and 'ddb_user' not in x)
+
+# ── Leaving by losing verification ──────────────────────────────────────────────────────────────────────────
+verify(pip['id'], False)
+s,t = tables(td, pip['id']); check('un-verified: Pip leaves the table', s==200 and t['tables']==[], t)
+s,_ = roll(td, body); check('…and can\'t roll to it', s==404)
+s,_ = feed(T['feed'], td); check('…nor read its feed (dave has no other character there)', s==404)
+s,_ = feed(T['feed'], te); check('Corwin is still there', s==200)
+verify(pip['id'])
+s,t = tables(td, pip['id']); check('verified again: back at the same table', s==200 and t['tables'] and t['tables'][0]['id']==T['id'], t)
+# newest proof wins: gus verifies his own Pip, which un-verifies dave's (the claim flow does this; the superuser
+# stands in for both steps here)
+gpip = mk(tg,ig,900000002); verify(pip['id'], False); verify(gpip['id'])
+s,t = tables(tg, gpip['id']); s2,t2 = tables(td, pip['id']); check('when another account verifies the same character, the table follows the proof', t['tables'] and t['tables'][0]['id']==T['id'] and t2['tables']==[])
+
+# ── Limits and the clean-up ─────────────────────────────────────────────────────────────────────────────────
+codes = [roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':6}],'kind':'other'})[0] for _ in range(24)]
+check('at most 20 rolls in 10 s per account (then 429)', codes.count(429) >= 3 and codes[:15].count(200) == 15, codes)
+s,f = feed(T['feed'], te); check('the feed keeps the last 30', s==200 and len(f['rolls'])<=30 and f['oldest']==f['rolls'][0]['at'])
+s,_ = req('POST','/api/crons/roll-cleanup',{},SU); check('the clean-up runs', s==204)
+s,f = feed(T['feed'], te); check('…and leaves today\'s rolls alone', s==200 and len(f['rolls'])>=20)
+print('ALL PASS' if ok else 'SOME FAILED')
+sys.exit(0 if ok else 1)
