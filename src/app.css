@@ -767,8 +767,23 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @media (max-width:700px){ .hptile .v.big{font-size:1.05rem} .hptile .v.big small{font-size:.62rem} .hptile .v.big .ico{width:.8em;height:.8em} }
 .hptile[aria-expanded="true"]{outline:2px solid var(--ink);outline-offset:2px}
 .hpmenu{background:var(--surface);border:1px solid var(--rope);border-radius:var(--r);padding:10px 12px;box-shadow:var(--shadow);overflow:hidden}
-.hpm{display:grid;gap:10px}
+/* one column that never grows past the drawer (a row wider than a phone wraps instead of pushing the edge out) */
+.hpm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+/* death saves at 0 HP (§12 dsBox): two rows of three round pips (✓ green, ✕ red), the hint, the roll button;
+   the result line on the check card (dsResult) */
+.dthbox{margin:12px 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--hp,#c0392b) 6%,transparent)}
+.dthh{margin:0 0 8px} .dthrow{display:flex;align-items:center;gap:12px;margin:6px 0}
+.dthlbl{min-width:6.5em;font-weight:600}
+.dthpips{display:flex;gap:8px}
+.dthpip{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:transparent;color:var(--bg,#fff);font-weight:800;font-size:1rem;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s,transform .1s}
+.dthpip:active{transform:scale(.94)} .dthpip:hover{border-color:var(--ink)}
+.dthpip.s.on{background:#2e8b57;border-color:#2e8b57;color:#fff} .dthpip.f.on{background:#c0392b;border-color:#c0392b;color:#fff}
+.dthnote{margin:8px 0} .dthbox .rollbtn{width:100%;min-height:44px}
+.dthres{margin:8px 0 4px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.dthres.nat20,.dthres.ok{background:color-mix(in srgb,#2e8b57 16%,transparent)} .dthres.nat1,.dthres.fail{background:color-mix(in srgb,#c0392b 14%,transparent)}
+.dthtally{margin-left:auto;font-family:var(--f-num);font-weight:700}
 .hpq .btn{min-height:44px;font-family:var(--f-num);font-size:1.05rem;padding:6px 0}
 .hpq .btn.primary{font-family:var(--f-body)}
 @media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:8px} }
@@ -785,7 +800,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    jump menu block, so the jump menu's ✓ keeps it) */
 .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1.05rem;min-height:46px;padding:8px 26px}
 .btn.done:hover{filter:brightness(1.08)}
-@media (max-width:360px){ .hpedit{flex-wrap:wrap} }
+@media (max-width:420px){ .hpedit{flex-wrap:wrap} }
 .hpedit .btn{white-space:nowrap;padding:4px 9px}
 .hpedit label{white-space:nowrap}
 /* the skull on the HP tile at 0 HP */
