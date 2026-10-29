@@ -248,10 +248,16 @@ withBrowser(async browser => {
     await t.keyboard.press('Escape'); await matReady(t, 3000);
     // focus first: focusing scrolls the tray into view if it isn't, so the spots are read after that (as a keyboard
     // player sees them), not before
-    await t.focus('.matdice'); await t.waitForTimeout(600); const spots = await matSpots(t);
+    // and only once the tray has settled (after Escape new dice can still be rolling in): two reads 300 ms apart agree
+    await t.focus('.matdice'); await t.waitForTimeout(600);
+    let spots = await matSpots(t);
+    await t.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.matdice')), null, { timeout: 4000 }).catch(() => {});
+    for (let i = 0; i < 10; i++) { await t.waitForTimeout(300); const again = await matSpots(t); if (sameSpots(spots, again)) break; spots = again; }
     await t.keyboard.press('Enter');
     check('waiting dice: Enter picks them up, waiting to be thrown', await waitsForThrow(t, 3000));
-    await t.waitForTimeout(500); const lifted = await overlaySpots(t);
+    // the scene can still hold the last toss's dice for a moment: wait (up to 3 s) until it holds these dice
+    let lifted = [];
+    for (let i = 0; i < 12; i++) { await t.waitForTimeout(250); lifted = await overlaySpots(t); if (sameSpots(spots, lifted)) break; }
     check('waiting dice (1200): picked up right where they lay in the tray, same dice, same faces', sameSpots(spots, lifted), { tray: spots, overlay: lifted });
     await t.keyboard.press('Enter'); check('… and Enter throws them', await cardShows(t) && cardMatches(await readCard(t)));
     await t.keyboard.press('Escape'); await matReady(t, 3000);
