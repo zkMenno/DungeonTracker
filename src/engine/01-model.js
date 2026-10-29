@@ -42,10 +42,10 @@ const DDB_SKILL = { 1: 'Athletics', 2: 'Acrobatics', 3: 'Sleight of Hand', 4: 'S
   10: 'Animal Handling', 11: 'Insight', 12: 'Medicine', 13: 'Perception', 14: 'Survival', 15: 'Deception', 16: 'Intimidation', 17: 'Performance', 18: 'Persuasion' };
 const DDB_MOVE = { 1: '', 2: 'burrow', 3: 'climb', 4: 'fly', 5: 'swim' }, DDB_SENSE = { 1: 'Blindsight', 2: 'Darkvision', 3: 'Tremorsense', 4: 'Truesight' };
 // one creature: what the card shows and rolls; texts as plain text (richText), never D&D Beyond's HTML
-function compactCreature(x){
+function compactCreature(x, i){
   const d = x.definition || {}, nick = x.name && x.name !== d.name ? x.name : '';
   const ft = v => Math.round((+v || 0) / 5 * 1.5 * 10) / 10 + ' m';   // feet → metres, as derive()'s ftToM
-  return { id: x.id, name: nick || d.name || '?', kind: nick ? d.name : '', avatar: d.avatarUrl || d.largeAvatarUrl || null,
+  return { id: String(x.id || '').replace(/\D/g, '') || String(i + 1), name: nick || d.name || '?', kind: nick ? d.name : '', avatar: d.avatarUrl || d.largeAvatarUrl || null,
     ac: +d.armorClass || 10, hpMax: +d.averageHitPoints || 1, hpDice: (d.hitPointDice || {}).diceString || '', removed: +x.removedHitPoints || 0, temp: +x.temporaryHitPoints || 0,
     speed: (d.movements || []).map(m => (DDB_MOVE[m.movementId] ? DDB_MOVE[m.movementId] + ' ' : '') + ft(m.speed)).join(', '),
     stats: [1, 2, 3, 4, 5, 6].map(i => ((d.stats || []).find(s => s.statId === i) || {}).value || 10),
@@ -151,7 +151,7 @@ function compact(full){
     slotsUsed = (d.spellSlots||[]).map(x => x.used||0); pactUsed = (d.pactMagic||[]).map(x => x.used||0);
   } catch(e) { console.warn('spells skipped', e); }
   return {
-    v:DATA_V, syncedAt: new Date().toISOString(),
+    v:DATA_V, syncedAt: new Date().toISOString(), ddbModified: d.dateModified || null,   // D&D Beyond's own time of its last change (§21 nudge)
     id:d.id, name:d.name, url: d.readonlyUrl, avatar: d.decorations && d.decorations.avatarUrl,
     xp:d.currentXp||0, inspiration: !!d.inspiration, gender:d.gender, age:d.age, hair:d.hair,
     hp:{base:d.baseHitPoints, bonus:d.bonusHitPoints, override:d.overrideHitPoints, removed:d.removedHitPoints||0, temp:d.temporaryHitPoints||0},

@@ -83,6 +83,9 @@ function normalizeState(s){
   s.hd = nums(s.hd); s.coins = nums(s.coins); s.spent = nums(s.spent);
   s.at = s.at && typeof s.at === 'object' ? nums(s.at) : {};   // change times per field (merging, below)
   s.added = keepAdded(s.added);
+  // companions' HP (§12c): only {hp, temp} numbers per creature id (a shared tracker is shown to others)
+  s.pet = Object.fromEntries(Object.entries(s.pet && typeof s.pet === 'object' ? s.pet : {})
+    .filter(([k, v]) => /^\d{1,15}$/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, { hp: Math.max(0, num(v.hp)), temp: Math.max(0, num(v.temp)) }]));
   return s;
 }
 S = normalizeState(S);

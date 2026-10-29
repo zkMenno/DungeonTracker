@@ -47,6 +47,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Advantage: two d20s, the higher counts', /Advantage/.test(adv) && (adv.match(/\d+/g) || []).length >= 3, adv);
   await p.evaluate(() => closeRoll());
   ok('…and the next roll is back to Normal', await p.evaluate(i => document.querySelector('#pet-'+i+' [data-act=petmode][data-m=""]').classList.contains('on'), id));
+  // the stat-block reader on other phrasings: an alternative ("or …") and a saving-throw rider aren't added on
+  const parsed = await p.evaluate(() => [
+    petAttacks('Longsword. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 7 (1d8 + 3) slashing damage, or 8 (1d10 + 3) slashing damage if used with two hands.'),
+    petAttacks('Bite. Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Piercing damage, and the target must succeed on a DC 11 Constitution saving throw or take 7 (2d6) Poison damage.'),
+    petAttacks('Claws. Melee Attack Roll: −1, reach 5 ft. Hit: 1 Slashing damage.'),
+    petAttacks('Multiattack. The wolf makes two Bite attacks.')]);
+  ok('2014 phrasing with "or two hands": only the one-handed damage', parsed[0].length === 1 && parsed[0][0].hit === 5 && JSON.stringify(parsed[0][0].dmg) === JSON.stringify([{ n: 1, s: 8, flat: 3, type: 'slashing' }]), parsed[0]);
+  ok('a saving-throw rider isn\'t added to the hit\'s damage', parsed[1].length === 1 && parsed[1][0].dmg.length === 1 && parsed[1][0].dmg[0].s === 6, parsed[1]);
+  ok('"−1" to hit, flat damage: an attack without dice; Multiattack isn\'t an attack', parsed[2].length === 1 && parsed[2][0].hit === -1 && !parsed[2][0].dmg.length && !parsed[3].length, parsed.slice(2));
   ok('no page errors or CSP blocks', !errs.length, errs);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

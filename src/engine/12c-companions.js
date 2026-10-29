@@ -26,7 +26,8 @@ function petAttacks(text){
     const name = (txt.match(/^([^.]{1,40})\./) || [])[1];
     const hit = txt.match(/Attack(?: Roll)?:?\s*([+−-]\s*\d+)/i);
     if (!name || !hit) return;
-    const after = txt.slice(txt.search(/Hit:/i) >= 0 ? txt.search(/Hit:/i) : txt.length);
+    // what a hit does: up to an alternative ("…, or 9 (1d10 + 3) if used with two hands") or a saving throw rider
+    const after = txt.slice(txt.search(/Hit:/i) >= 0 ? txt.search(/Hit:/i) : txt.length).split(/,?\s+or\s+\d|saving throw|\bDC\s*\d/i)[0];
     const dmg = [...after.matchAll(/\((\d+)d(\d+)(?:\s*([+−-])\s*(\d+))?\)\s*([A-Za-z]+)?\s*damage/gi)]
       .map(m => ({ n: +m[1], s: +m[2], flat: m[3] ? (m[3] === '+' ? 1 : -1) * +m[4] : 0, type: m[5] ? m[5].toLowerCase() : '' }))
       .filter(d => [4, 6, 8, 10, 12, 20, 100].indexOf(d.s) >= 0 && d.n > 0 && d.n <= 20);
@@ -35,7 +36,7 @@ function petAttacks(text){
   return out;
 }
 // this creature's play state: {hp, temp}, from D&D Beyond's numbers until it's changed here
-function petState(c){ const st = (S.pet || {})[c.id]; return st && typeof st === 'object' ? st : { hp: Math.max(0, c.hpMax - (c.removed || 0)), temp: c.temp || 0 }; }
+function petState(c){ const st = (S.pet || {})[c.id]; return st && typeof st === 'object' ? { hp: Math.min(c.hpMax, +st.hp || 0), temp: +st.temp || 0 } : { hp: Math.max(0, c.hpMax - (c.removed || 0)), temp: c.temp || 0 }; }
 function petSet(c, st){ S.pet = Object.assign({}, S.pet, { [c.id]: st }); save(); petPaint(c.id); }
 // − / + on its HP (temp HP goes first), and its temp HP
 function petHp(id, d){ const c = petBy(id); if (!c) return; const st = Object.assign({}, petState(c));
@@ -55,12 +56,12 @@ function petCard(c){
   const saves = (c.saves || []).map(s => chk(ABIL_NAME[PET_ABIL[s.a]] + ' save', s.v));
   const skills = (c.skills || []).map(s => chk(s.name, s.v));
   const fold = (title, text) => text ? '<details class="petfold"><summary>'+title+'</summary><div class="pettext">'+esc(text)+'</div></details>' : '';   // plain text, lines kept by CSS
-  return '<div class="pet'+(dn ? ' down' : '')+'" id="pet-'+esc(c.id)+'"><div class="pethead">'+(c.avatar ? '<img class="petimg" src="'+esc(c.avatar)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="petimg petemo" aria-hidden="true">🐾</span>')
+  return '<div class="pet'+(dn ? ' down' : '')+'" id="pet-'+esc(c.id)+'"><div class="pethead">'+(/^https:\/\//.test(c.avatar || '') ? '<img class="petimg" src="'+esc(c.avatar)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="petimg petemo" aria-hidden="true">🐾</span>')
       + '<div class="petname"><b>'+esc(c.name)+'</b><span class="small muted">'+esc(c.kind || '')+'</span></div>'
       + '<div class="petstats"><span class="petst"><small>AC</small><b>'+(+c.ac)+'</b></span><span class="petst"><small>{{sheet.pets.speed}}</small><b>'+esc(c.speed || '')+'</b></span></div></div>'
     + '<div class="pethp"><span class="pethpl">{{sheet.pets.hp}}</span><button type="button" class="btn small" data-act="pethp" data-id="'+esc(c.id)+'" data-d="-1" aria-label="{{attr:sheet.pets.hpDown}}">−</button>'
-      + '<b class="pethpv">'+st.hp+'<small>/'+c.hpMax+'</small></b><button type="button" class="btn small" data-act="pethp" data-id="'+esc(c.id)+'" data-d="1" aria-label="{{attr:sheet.pets.hpUp}}">+</button>'
-      + '<span class="pettemp">{{sheet.pets.temp}} <button type="button" class="btn small" data-act="pettemp" data-id="'+esc(c.id)+'" data-d="-1" aria-label="{{attr:sheet.pets.tempDown}}">−</button><b>'+(st.temp || 0)+'</b><button type="button" class="btn small" data-act="pettemp" data-id="'+esc(c.id)+'" data-d="1" aria-label="{{attr:sheet.pets.tempUp}}">+</button></span>'
+      + '<b class="pethpv">'+(+st.hp)+'<small>/'+(+c.hpMax)+'</small></b><button type="button" class="btn small" data-act="pethp" data-id="'+esc(c.id)+'" data-d="1" aria-label="{{attr:sheet.pets.hpUp}}">+</button>'
+      + '<span class="pettemp">{{sheet.pets.temp}} <button type="button" class="btn small" data-act="pettemp" data-id="'+esc(c.id)+'" data-d="-1" aria-label="{{attr:sheet.pets.tempDown}}">−</button><b>'+(+st.temp || 0)+'</b><button type="button" class="btn small" data-act="pettemp" data-id="'+esc(c.id)+'" data-d="1" aria-label="{{attr:sheet.pets.tempUp}}">+</button></span>'
       + (dn ? '<span class="petdown">☠️ {{sheet.pets.down}}</span>' : '') + '</div>'
     + '<div class="petmode" role="radiogroup" aria-label="{{attr:sheet.pets.nextRoll}}">'+[['', '{{plain:sheet.pets.normal}}'], ['adv', '{{plain:sheet.pets.adv}}'], ['dis', '{{plain:sheet.pets.dis}}']]
         .map(([k, l]) => '<button type="button" class="btn small tobtn'+(mode === k ? ' on' : '')+'" role="radio" aria-checked="'+(mode === k)+'" data-act="petmode" data-id="'+esc(c.id)+'" data-m="'+k+'">'+l+'</button>').join('')+'</div>'
