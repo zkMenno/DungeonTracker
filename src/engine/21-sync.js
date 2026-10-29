@@ -4,7 +4,8 @@
    claude.ai: ⬇️ Pull reads D&D Beyond in the Claude app's browser and republishes this page (buildDoc), or fires a
    cloud scheduled task when there's no app browser; ⬆️ Push fires a scheduled task that types the changes in.
    Defines: textOf, extractJson, prefixHtml, buildDoc, REMOTE, changeListHtml, syncBusy, remoteMsg, syncWhen,
-   syncTableHtml, syncFx, syncWindow, pull, pullHere, push. Uses changes/changesText (§10), compact (§01),
+   syncTableHtml, syncFx, syncWindow, pull, pullHere, push, and the update nudge: syncSummary, syncDiff, syncRemember,
+   syncChangedCard, syncCard, syncCheck. Uses changes/changesText (§10), compact (§01),
    confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
    Order: this is the last section with code that runs at load. The end of this file wraps three paint functions,
    calls render() and bootStore(), and starts the MutationObserver that decorates new nodes. §22 only defines
@@ -115,7 +116,7 @@ async function syncWindow(){
     + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+'</p></section>';
   if (!await confirmBox('{{menu.sync.syncWithDndBeyond}}', '<div class="syncwin">'+body+'</div>', '{{menu.sync.getDndBeyondS}}', false, null, '{{menu.sync.back}}')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
   if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '{{menu.sync.pressReplaceToUse values='+vals+'}}', '{{menu.sync.replace}}', false, null, '{{menu.sync.goBack}}')) return syncWindow();
-  syncing = true; let fx = syncFx('busy');
+  syncing = true; let fx = syncFx('busy'); syncRemember();   // the "what changed" card after the reload
   try {
     await window.SHEET.pull(compact);
     fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400);
@@ -212,6 +213,84 @@ async function push(){
   } catch (e) { done(remoteMsg(e && e.code, 'Push')); }
 }
 
+// ── Updates from D&D Beyond: the nudge and "what changed" (web app) ────────────────────────────────────────────
+// D&D Beyond stays where characters are built and levelled; this sheet is where they're played. So:
+//   • When your own sheet opens (online, at most once an hour per character), the server reads D&D Beyond once. If
+//     the character was changed there after this sheet's last sync, a card asks whether to update (syncNudge). Not
+//     now hides it until D&D Beyond changes again. Update uses that same reading (no second fetch).
+//   • Before any sync (this card or ☰ → Sync) a summary of the sheet is kept in sessionStorage; after the reload the
+//     new sheet is compared with it and a card lists what changed (level, HP max, AC, abilities, spells, features,
+//     items). The play state starts over with a sync, as always: the card says so when there are changes here that
+//     D&D Beyond doesn't have yet (the Notes change list).
+const SYNC_CHECK_MS = 3600000;
+const syncKey = k => 'dt-sync-' + k + '-' + DATA.id;
+const ss2 = { get: k => { try { return sessionStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (_) {} } };
+// what the "what changed" card compares: plain values and name lists
+function syncSummary(){
+  const names = l => (l || []).map(x => x && x.name).filter(Boolean);
+  return { at: DATA.syncedAt, level: D.totalLevel, classes: (DATA.classes || []).map(k => k.name + (k.sub ? ' (' + k.sub + ')' : '') + ' ' + k.level),
+    hp: D.hpMax, ac: D.ac, speed: D.speedM, pb: D.pb, scores: ABIL.map(a => D.score[a]),
+    spells: names(DATA.spells), feats: names(DATA.feats), actions: names(DATA.actions), items: [...new Set(names(DATA.inventory))] };
+}
+// the lines of the card: "Level 6 → 7: Wizard 7", "New spells: Fireball, Counterspell" …
+function syncDiff(a, b){
+  const out = [], num = (label, x, y, unit) => { if (x !== y && x != null && y != null) out.push(label + ' ' + x + (unit || '') + ' → ' + y + (unit || '')); };
+  const list = (label, gone, x, y) => { const add = y.filter(n => x.indexOf(n) < 0), del = x.filter(n => y.indexOf(n) < 0);
+    if (add.length) out.push(label + ': ' + add.join(', ')); if (del.length) out.push(gone + ': ' + del.join(', ')); };
+  if (a.level !== b.level || a.classes.join() !== b.classes.join()) out.push('{{plain:menu.sync.dLevel}} ' + a.level + ' → ' + b.level + ': ' + b.classes.join(' / '));
+  num('{{plain:menu.sync.dHp}}', a.hp, b.hp); num('{{plain:menu.sync.dAc}}', a.ac, b.ac); num('{{plain:menu.sync.dSpeed}}', a.speed, b.speed, ' m');
+  if (a.pb !== b.pb) out.push('{{plain:menu.sync.dPb}} +' + a.pb + ' → +' + b.pb);
+  ABIL.forEach((ab, i) => num(ABIL_NAME[ab], a.scores[i], b.scores[i]));
+  list('{{plain:menu.sync.dNewSpells}}', '{{plain:menu.sync.dGoneSpells}}', a.spells, b.spells);
+  list('{{plain:menu.sync.dNewFeats}}', '{{plain:menu.sync.dGoneFeats}}', a.feats.concat(a.actions), b.feats.concat(b.actions));
+  list('{{plain:menu.sync.dNewItems}}', '{{plain:menu.sync.dGoneItems}}', a.items, b.items);
+  return out;
+}
+// called before a sync: remember the sheet as it is
+const syncRemember = () => ss2.set(syncKey('before'), JSON.stringify(syncSummary()));
+// After a reload: the "what changed" card, once
+function syncChangedCard(){
+  let a = null; try { a = JSON.parse(ss2.get(syncKey('before')) || 'null'); } catch (_) {}
+  if (!a || a.at === DATA.syncedAt) return;   // nothing remembered, or this is still the same sync
+  ss2.set(syncKey('before'), null);
+  const lines = syncDiff(a, syncSummary());
+  syncCard('<b>{{menu.sync.updatedTitle}}</b>' + (lines.length ? '<ul class="snlist">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '<p class="small muted">{{menu.sync.updatedNothing}}</p>'),
+    '<button type="button" class="btn primary" data-sn="ok">' + WORD.ok + '</button>');
+}
+// a card at the bottom of the screen (one at a time); buttons carry data-sn
+function syncCard(html, buttons){
+  const old = $('#syncnudge'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'syncnudge'; el.className = 'syncnudge'; el.setAttribute('role', 'status');
+  el.innerHTML = '<div class="snbody">' + html + '</div><div class="snrow">' + buttons + '</div>';
+  document.body.appendChild(el); return el;
+}
+// The check on open (own web sheet only; never on try-out, copied or shared sheets)
+async function syncCheck(){
+  if (!window.SHEET || !window.SHEET.peek || VIEW || window.SHEET.copy || window.SHEET.trial || !navigator.onLine) return;
+  const last = +(ls.get(syncKey('checked')) || 0); if (Date.now() - last < SYNC_CHECK_MS) return;
+  ls.set(syncKey('checked'), String(Date.now()));
+  let raw; try { raw = await window.SHEET.peek(); } catch (_) { return; }
+  const when = raw && raw.data && raw.data.dateModified, t = Date.parse(when || '');
+  if (!t || t <= Date.parse(DATA.syncedAt) || ls.get(syncKey('snoozed')) === when) return;
+  const n = changes().length;
+  const el = syncCard('<b>{{menu.sync.nudgeTitle name=' + esc(FIRST_NAME) + '}}</b><p class="small muted">{{menu.sync.nudgeWhen when=' + esc(new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '}}</p>'
+      + (n ? '<p class="small snwarn">' + (n === 1 ? '{{menu.sync.nudgeLoseOne}}' : '{{menu.sync.nudgeLoseMany n=' + n + '}}') + '</p>' : ''),
+    '<button type="button" class="btn" data-sn="later">{{menu.sync.notNow}}</button><button type="button" class="btn primary" data-sn="go">{{menu.sync.update}}</button>');
+  el.raw = raw; el.when = when;
+}
+// the card's buttons
+document.addEventListener('click', async e => {
+  const b = e.target.closest && e.target.closest('#syncnudge [data-sn]'); if (!b) return;
+  const el = $('#syncnudge'), what = b.dataset.sn;
+  if (what === 'later' && el.when) ls.set(syncKey('snoozed'), el.when);
+  if (what !== 'go') return el.remove();
+  if (syncing) return; syncing = true; el.remove(); syncRemember();
+  let fx = syncFx('busy');
+  try { await window.SHEET.pull(compact, el.raw); fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400); }
+  catch (err) { syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
+    await confirmBox('{{menu.sync.couldnTSync}}', esc((err && err.message) || '{{plain:menu.sync.dndBeyondDidnT}}'), WORD.ok, false, null, '{{menu.sync.close}}'); }
+});
+
 // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Every drawer repaint re-checks whether it needs the "scroll for more" strip: the three paint functions are
 // replaced on window with wrappers that call markScroll (§18) after them; done before render() so the first paint
@@ -222,6 +301,8 @@ async function push(){
 // draw the sheet, then connect the tracker and notes store (§17)
 render();
 bootStore();
+// web app: what changed after a sync, else (at most hourly) whether D&D Beyond has a newer version
+if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout(syncCheck, 2500); }
 // Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…)
 new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => {
   if (n.nodeType === 1) decorate(n); else if (n.nodeType === 3 && n.parentElement) decorate(n.parentElement);

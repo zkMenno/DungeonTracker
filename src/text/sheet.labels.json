@@ -625,5 +625,33 @@
     "disadvantage": "Roll step: after a condition that gives disadvantage",
     "cancel": "Roll step: both at once",
     "onTheRoll": "Roll step: after the exhaustion penalty"
+  },
+  "pets": {
+    "_": [
+      "Companions",
+      "The 🐾 Companions card on the Combat tab: familiars, beast companions and other Extras from D&D Beyond."
+    ],
+    "title": "Companions card: title",
+    "speed": "Companions card: speed",
+    "hp": "Companions card: hp",
+    "hpDown": "Companions card: hpDown",
+    "hpUp": "Companions card: hpUp",
+    "temp": "Companions card: temp",
+    "tempDown": "Companions card: tempDown",
+    "tempUp": "Companions card: tempUp",
+    "down": "Companions card: down",
+    "nextRoll": "Companions card: nextRoll",
+    "normal": "Companions card: normal",
+    "adv": "Companions card: adv",
+    "dis": "Companions card: dis",
+    "traits": "Companions card: traits",
+    "actions": "Companions card: actions",
+    "bonus": "Companions card: bonus",
+    "reactions": "Companions card: reactions",
+    "toHit": "Companions card: toHit",
+    "rollDamage": "Companions card: rollDamage",
+    "crit": "Companions card: crit",
+    "damage": "Companions card: damage",
+    "fromDdb": "Companions card: fromDdb"
   }
 }
