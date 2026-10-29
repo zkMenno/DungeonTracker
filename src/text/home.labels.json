@@ -406,6 +406,9 @@
     "makePh": "Make card: placeholder",
     "make": "Make card: button",
     "codeChanged": "After a new code",
-    "kicked": "After taking a character off"
+    "kicked": "After taking a character off",
+    "deleteTable": "Code table you made: button",
+    "deleteSure": "Asking before deleting ({name})",
+    "deleteYes": "Button: yes, delete"
   }
 }

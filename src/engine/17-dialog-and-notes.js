@@ -49,7 +49,7 @@ function notesPanel(){
         + '<button aria-pressed="'+(noteScope==='own')+'" data-act="notescope" data-k="own">{{sheet.notes.myNotes}}</button>'
         + (PARTY_LOG() ? '<button aria-pressed="'+(noteScope==='party')+'" data-act="notescope" data-k="party">{{sheet.notes.partyLog}}</button>' : '')
         + (rolls ? '<button aria-pressed="'+(noteScope==='rolls')+'" data-act="notescope" data-k="rolls">{{sheet.shared.rollsTab}}</button>' : '') + '</div>' : '';
-  if (noteScope === 'rolls') return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg + srPanel();
+  if (noteScope === 'rolls') return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg + srPanel() + srTablesCard();
   return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg
     + '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">'+(noteScope==='party'?'🍻':'📜')+'</span>'+(noteScope==='party' ? '{{sheet.notes.partyLog2}}' : WORD.log)+'</h2><span class="small muted" id="notewhere"></span></div>'
     + '<div class="composer"><div class="comphead"><label for="note-text" class="eyebrow">{{sheet.notes.newNote}}</label><div class="sess" role="group" aria-label="{{attr:sheet.notes.sessionNumber}}"><span class="eyebrow">{{sheet.notes.session}}</span><button class="iconbtn" data-act="sessstep" data-d="-1" aria-label="{{attr:sheet.notes.previousSession}}">−</button><output id="sessnum" class="num">'+curSession()+'</output><button class="iconbtn" data-act="sessstep" data-d="1" aria-label="{{attr:sheet.notes.nextSession}}">+</button></div></div>'

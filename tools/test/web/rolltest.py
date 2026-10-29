@@ -168,12 +168,12 @@ s,_ = req('POST','/api/tables',{'name':'<b>x</b>','character':cy['id']},ty); che
 s,_ = req('POST','/api/tables',{'name':'Tuesday group'},ty); check('…and a character or "I\'m running it"', s==400)
 s,_ = req('POST','/api/tables',{'name':'Tuesday group','character':cz['id']},ty); check('…with your own character only', s==404)
 s,mt = req('POST','/api/tables',{'name':'Tuesday group','character':cy['id']},ty)
-check('made: a TBL- code, the maker\'s character seated', s==200 and mt['code'].startswith('TBL-') and len(mt['code'])==10, mt)
+check('made: a TBL- code, the maker\'s character seated', s==200 and mt['code'].startswith('TBL-') and len(mt['code'])==12, mt)
 CT, CODE = mt['table']['id'], mt['code']
 s,t = tables(ty, cy['id']); Y = [x for x in t['tables'] if x['id']==CT]
 check('the maker sees it with its code, and may manage it', Y and Y[0]['kind']=='code' and Y[0]['code']==CODE and Y[0]['manage'] is True, t)
 s,_ = req('GET','/api/collections/tables/records/'+CT,tok=tq); check('an outsider can\'t see the table', s==404)
-s,_ = req('POST','/api/tables/join',{'code':'TBL-AAAAAA','character':cz['id']},tz); check('a wrong code: refused', s==400)
+s,_ = req('POST','/api/tables/join',{'code':'TBL-AAAAAAAA','character':cz['id']},tz); check('a wrong code: refused', s==400)
 s,_ = req('POST','/api/tables/join',{'code':CODE,'character':cy['id']},tz); check('joining with someone else\'s character: refused', s==404)
 s,j = req('POST','/api/tables/join',{'code':CODE.replace('TBL-','').lower(),'character':cz['id']},tz)
 check('joining with the code (any case, without TBL-): seated, no verification needed', s==200 and j['table']['id']==CT, j)
@@ -199,11 +199,14 @@ s,t = tables(tz); D2 = [x for x in t['tables'] if x['id']==T2]
 check('"I\'m running it": the maker is the DM, sees the DM feed, without a character there', D2 and D2[0]['dm'] is True and D2[0]['dm_feed'] and D2[0]['manage'], t)
 s,r = roll(ty, {'table':T2,'character':cy['id'],'dice':[{'n':1,'s':20}],'to':'dm','label':'Secret check','kind':'check'})
 s2,df = feed(D2[0]['dm_feed'], tz); check('…a roll to its DM reaches them', r['shared'] and any(x['id']==r['id'] and x['l']=='Secret check' for x in df['rolls']), r)
+s,_ = req('POST','/api/dm/leave',{'table':T2},tz); check('the maker can\'t just step down from their code table (delete it instead)', s==400)
+s,m3 = req('POST','/api/tables',{'name':'Solo','character':cq['id']},tq); s2,_ = req('POST','/api/tables/leave',{'table':m3['table']['id'],'character':cq['id']},tq)
+s3,_ = req('GET','/api/collections/tables/records/'+m3['table']['id'],tok=SU); check('the last one out of a code table without a DM: the table goes', s==200 and s2==200 and s3==404)
 s,_ = req('POST','/api/tables/delete',{'table':T2},ty); check('only the maker deletes a table', s==404)
 s,_ = req('POST','/api/tables/delete',{'table':T2},tz); s2,_ = req('GET','/api/collections/tables/records/'+T2,tok=tz)
 s3,t = tables(ty, cy['id']); check('deleted: gone, with its seats', s==200 and s2==404 and not any(x['id']==T2 for x in t['tables']))
-s,_ = req('POST','/api/tables/join',{'code':'TBL-BBBBBB','character':cq['id']},tq)
-codes = [req('POST','/api/tables/join',{'code':'TBL-CCCCC'+str(i),'character':cq['id']},tq)[0] for i in range(10)]
+s,_ = req('POST','/api/tables/join',{'code':'TBL-BBBBBBBB','character':cq['id']},tq)
+codes = [req('POST','/api/tables/join',{'code':'TBL-CCCCCCC'+str(i),'character':cq['id']},tq)[0] for i in range(10)]
 check('at most 10 code tries in 10 minutes per account', codes.count(429) >= 1, codes)
 
 # ── Limits and the clean-up ─────────────────────────────────────────────────────────────────────────────────

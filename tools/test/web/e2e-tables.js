@@ -31,7 +31,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await k.evaluate(() => { document.querySelector('.srmake').open = true; }); await k.fill('#srname', 'Tuesday group'); await k.click('[data-act=srtmake]');
   await k.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
   const code = await k.evaluate(() => SR.table && SR.table.code);
-  ok('made: the table is the one rolled to, its code shows with Copy', /^TBL-[A-Z0-9]{6}$/.test(code || '') && await k.evaluate(c => [...document.querySelectorAll('.srtcode code')].some(e => e.textContent === c), code), code);
+  ok('made: the table is the one rolled to, its code shows with Copy', /^TBL-[A-Z0-9]{8}$/.test(code || '') && await k.evaluate(c => [...document.querySelectorAll('.srtcode code')].some(e => e.textContent === c), code), code);
   await k.screenshot({ path: watch.shot('tables-made-390.png'), fullPage: true });
 
   // Corwin's player joins with it (lower case, no prefix: still fine)
@@ -73,7 +73,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // leaving and deleting
   await rollsTab(k); await k.waitForSelector('#srtables');
   const tuesday = await k.evaluate(() => SR.tables.find(x => x.name === 'Tuesday group').id);
-  await k.click('[data-act=srtmanage][data-t="'+tuesday+'"]'); await k.click('[data-act=srtdel]'); await k.waitForSelector('.srtmsg.bad');
+  if (!await k.$('[data-act=srtdel]')) await k.click('[data-act=srtmanage][data-t="'+tuesday+'"]');   // still open from the kick
+  await k.click('[data-act=srtdel]'); await k.waitForSelector('.srtmsg.bad');
   ok('Delete asks once more', /again to be sure/.test(await k.textContent('.srtmsg')));
   await k.click('[data-act=srtdel]'); await k.waitForFunction(() => SR.tables.length === 1, null, { timeout: 10000 }).catch(() => {});
   ok('…then the table is gone', await k.evaluate(() => SR.tables.length === 1 && SR.tables[0].name === 'Friday one-shot'));

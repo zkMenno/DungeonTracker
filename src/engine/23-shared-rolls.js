@@ -116,6 +116,7 @@ async function srBoot(pick){
   SR.table = list.find(t => t.id === want) || list.slice().sort((a, b) => String(b.last).localeCompare(String(a.last)))[0] || null;
   if (pick !== undefined && SR.table && SR.table.id === was) {   // read again, same table: keep listening, fresh names
     srRepaint(); return; }
+  SR.to = 'table'; SR.toUsed = false;   // another table: a "DM only" choice doesn't come along
   SR.feed = []; srListen(); srRepaint();
 }
 // Switches the table rolls go to (the "Rolling to" picker), remembered on this device
@@ -184,16 +185,16 @@ function srToast(e){
   const bye = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
   el.addEventListener('click', bye); setTimeout(bye, 6000);
 }
-// The 🎲 Rolls sub-tab (Notes, §17): the "Rolling to" picker when there's more than one table, then the feed, newest
+// The 🎲 Rolls sub-tab (Notes, §17) is srPanel() then srTablesCard(), each redrawn on its own: the "Rolling to" picker when there's more than one table, then the feed, newest
 // first. #srpanel is redrawn in place when the feed changes.
 function srPanel(){
-  if (!SR.table) return '<section class="card" id="srpanel"><p class="muted" style="margin:0">{{sheet.shared.noTable}}</p></section>' + srTablesCard();
+  if (!SR.table) return '<section class="card" id="srpanel"><p class="muted" style="margin:0">{{sheet.shared.noTable}}</p></section>';
   const pick = SR.tables.length > 1 ? '<label class="srpick"><span class="small muted">{{sheet.shared.rollingTo}}</span><select data-act="srtable">'+SR.tables.map(t => '<option value="'+esc(t.id)+'"'+(t === SR.table ? ' selected' : '')+'>'+esc(t.name || '{{plain:sheet.shared.yourTable}}')+'</option>').join('')+'</select></label>' : '';
   const list = SR.feed.slice().reverse();
   return '<section class="card" id="srpanel"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.shared.rolls}}</h2><span class="small muted">'+esc(SR.table.name || '')+'</span></div>'+pick
     + (SR.share ? '' : '<p class="small srwarn">{{sheet.shared.youreNotSharing}}</p>')
     + (list.length ? '<div class="srlist">'+list.map(srRow).join('')+'</div>' : '<p class="muted" style="margin:0">{{sheet.shared.empty}}</p>')
-    + '<p class="small muted" style="margin:10px 0 0">{{sheet.shared.kept}}</p></section>' + srTablesCard();
+    + '<p class="small muted" style="margin:10px 0 0">{{sheet.shared.kept}}</p></section>';
 }
 
 // ── Code tables (phase 2b): join, make, leave, manage ─────────────────────────────────────────────────────────
@@ -217,7 +218,7 @@ function srTablesCard(){
   }).join('');
   return '<section class="card srtables" id="srtables"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🍻</span>{{sheet.shared.tables}}</h2></div>'
     + (rows || '<p class="small muted">{{sheet.shared.noTablesYet}}</p>')
-    + '<div class="srjoin"><label class="small muted" for="srcode">{{sheet.shared.joinLabel}}</label><div class="srfield"><input id="srcode" autocomplete="off" autocapitalize="characters" maxlength="12" placeholder="TBL-XXXXXX">'
+    + '<div class="srjoin"><label class="small muted" for="srcode">{{sheet.shared.joinLabel}}</label><div class="srfield"><input id="srcode" autocomplete="off" autocapitalize="characters" maxlength="14" placeholder="TBL-XXXXXXXX">'
       + '<button type="button" class="btn primary" data-act="srtjoin"'+(srTab.busy ? ' disabled' : '')+'>{{sheet.shared.join}}</button></div></div>'
     + '<details class="srmake"><summary>{{sheet.shared.makeTitle}}</summary><p class="small muted">{{sheet.shared.makeText}}</p>'
       + '<div class="srfield"><input id="srname" maxlength="60" autocomplete="off" placeholder="{{attr:sheet.shared.namePh}}"><button type="button" class="btn primary" data-act="srtmake"'+(srTab.busy ? ' disabled' : '')+'>{{sheet.shared.make}}</button></div></details>'
@@ -234,7 +235,7 @@ async function srTableAct(what, body, pick, done){
     await srBoot((pick && pick(res)) || '');   // read the tables again; a table just joined or made becomes the one rolled to
   } catch (e) { srTab.msg = (e && e.response && e.response.message) || '{{plain:sheet.shared.tableFailed}}'; srTab.bad = true; }
   srTab.busy = false;
-  const p = $('#srpanel'); if (p) p.outerHTML = srPanel(); else srTablesPaint();
+  const p = $('#srpanel'); if (p) p.outerHTML = srPanel(); srTablesPaint();
 }
 function srTableJoin(){ const v = ($('#srcode') || {}).value || ''; if (!v.trim()) return; srTableAct('join', { code: v.trim() }, r => r.table.id, r => '{{plain:sheet.shared.joined name='+(r.table.name || '')+'}}'); }
 function srTableMake(){ const v = (($('#srname') || {}).value || '').trim(); if (!v) return; srTableAct('', { name: v }, r => r.table.id, r => '{{plain:sheet.shared.made code='+(r.code || '')+'}}'); }

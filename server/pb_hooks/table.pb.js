@@ -157,7 +157,9 @@ routerAdd("POST", "/api/dm/leave", (e) => {
   const u = require(`${__hooks}/table_utils.js`), id = String((e.requestInfo().body || {}).table || "");
   let t; try { t = $app.findRecordById("tables", id); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
   if (t.getString("dm") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
-  t.set("dm", ""); $app.save(t); u.clearDmFeed(t.id);
+  // a code table you made: delete it instead (stepping down would leave it with nobody to run it)
+  if (t.getString("kind") === "code" && t.getString("creator") === e.auth.id) throw new BadRequestError("{{plain:server.table.deleteInstead}}");
+  t.set("dm", ""); $app.save(t); u.clearDmFeed(t.id); u.dropIfEmpty(t);
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
@@ -174,8 +176,7 @@ routerAdd("POST", "/api/tables", (e) => {
   const ch = b.character ? u.ownCharacter(b.character, me) : null;
   if (!ch && !b.dm) throw new BadRequestError("{{plain:server.table.pickCharacter}}");
   if ($app.countRecords("tables", $dbx.hashExp({ kind: "code", creator: me })) >= 20) throw new BadRequestError("{{plain:server.table.tooManyTables}}");
-  const day = new Date(Date.now() - 86400000).toISOString().replace("T", " ");
-  if ($app.findRecordsByFilter("tables", "kind = 'code' && creator = {:me} && created > {:d}", "", 10, 0, { me, d: day }).length >= 10) throw new BadRequestError("{{plain:server.table.tooManyToday}}");
+  if (!u.allowMake(me)) throw new BadRequestError("{{plain:server.table.tooManyToday}}");
   let t;
   $app.runInTransaction(tx => {
     t = new Record(tx.findCollectionByNameOrId("tables"));
@@ -203,6 +204,7 @@ routerAdd("POST", "/api/tables/leave", (e) => {
   let m; try { m = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c} && table.kind = 'code'", { t: String(b.table || ""), c: ch.id }); }
   catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
   $app.delete(m);
+  try { u.dropIfEmpty($app.findRecordById("tables", String(b.table))); } catch (_) {}   // the last one out: nobody could reach it
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 // POST /api/tables/kick {table, character} → {code}: the maker or DM removes a character; the table gets a new code
@@ -251,7 +253,7 @@ routerAdd("GET", "/api/tables", (e) => {
     const my = mine.find(m => m.getString("table") === tid);
     const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
-    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : "", manage, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "",
       members: $app.findRecordsByFilter("memberships", "table = {:t}", "name", 50, 0, { t: tid }).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
   }
@@ -262,7 +264,7 @@ routerAdd("GET", "/api/tables", (e) => {
 // 1. Feeds: entries older than 24 h go (a quiet table's last rolls would otherwise stay until its next roll).
 // 2. Tables: code tables unused for 30 days; campaign tables only once nobody is at them and they have no DM (one
 //    with players stays, however quiet: its feed ids are what the sheets are listening to).
-// 3. Rate-limit counters in memory older than an hour.
+// 3. Rate-limit counters in memory older than an hour (the new-tables one: a day).
 cronAdd("roll-cleanup", "*/15 * * * *", () => {
   const u = require(`${__hooks}/table_utils.js`), now = Date.now();
   try {
@@ -281,8 +283,8 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   } catch (err) { console.log("roll cleanup tables: " + err); }
   const st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (k.indexOf("roll-rl:") !== 0 && k.indexOf("roll-tbl:") !== 0) continue;
+    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|dmclaim):/.test(k)) continue;
     const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
-    if (now - last > 3600000) st.remove(k);
+    if (now - last > (k.indexOf("make-rl:") === 0 ? 86400000 : 3600000)) st.remove(k);   // the make limit counts a day
   }
 });
