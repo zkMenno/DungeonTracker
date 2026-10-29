@@ -1986,8 +1986,8 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .petmode{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
 .petmode .tobtn{min-height:40px}
 .petatk{display:grid;gap:6px}
-.petatkb{display:flex;justify-content:space-between;gap:10px;text-align:left;min-height:44px}
-.petatkb{flex-wrap:wrap} .petatkb span{color:var(--muted);font-weight:600;font-size:.9rem}
+.petatkb{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;text-align:left;min-height:44px}
+.petatkb span{color:var(--muted);font-weight:600;font-size:.9rem}
 .petchks{display:flex;flex-wrap:wrap;gap:6px}
 .petchk b{font-family:var(--f-num)}
 .petsense{margin:0}
