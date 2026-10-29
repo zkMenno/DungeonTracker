@@ -88,6 +88,13 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 - Arm: the server binary targets Armv8.2 (`GOARM64` in the Dockerfile; `--build-arg GOARM64=v8.0` for older Arm boards).
   Local build: `docker build -t dnd-tracker .` (registry mirror if rate-limited: `--build-arg REG=mirror.gcr.io/library/`).
 
+### GitHub Actions minutes (private repo since 29 Oct 2026)
+The free plan has 2,000 minutes a month, shared with Menno's other private repos. The rules:
+- The full suite (`bash tools/test.sh all`) runs locally before every push; CI never runs "just to check".
+- Work goes to `staging` in batches, not commit by commit: one push is one test + build (~9 billed minutes).
+- "Ship it" fast-forwards `main` to the tested staging commit: CI finds that commit's image and only deploys (~2 minutes).
+- Docs-only pushes (`*.md`, `docs/`) don't start CI at all.
+
 ## Data model (server)
 - `users.username`: in every sheet link (`site/<username>/<D&D Beyond id>`). New accounts get `player-xxxxx`; changeable on the home page (links change with it).
 - `characters`: one per account per D&D Beyond character (anyone can add any public sheet; each gets their own tracker). `handle` = the owner's username, server-set.
