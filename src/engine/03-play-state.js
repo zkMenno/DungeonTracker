@@ -47,7 +47,7 @@ function freshState(){
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, active: {}, at: {} };
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, active: {}, pet: {}, at: {} };
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -108,7 +108,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond'];
+const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet'];   // pet: companions' HP by creature id (§12c)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);

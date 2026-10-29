@@ -149,6 +149,12 @@ document.addEventListener('click', e => {
     case 'frgo': return freeRoll();
     case 'srshare': return srShare(!SR.share);
     case 'srto': return srToSet(ds.to);
+    case 'pethp': return petHp(ds.id, +ds.d);
+    case 'pettemp': return petTemp(ds.id, +ds.d);
+    case 'petmode': return petMode(ds.id, ds.m);
+    case 'petroll': return petRoll(ds.id, ds.l, +ds.b);
+    case 'petatk': { const c = petBy(ds.id), a = c && petAttacks(c.actions)[+ds.i]; return a && petRoll(ds.id, a.name, a.hit, +ds.i); }
+    case 'petdmg': return petDamage(ds.id, +ds.i, ds.crit === '1');
     case 'srtjoin': return srTableJoin();
     case 'srtmake': return srTableMake();
     case 'srtleave': return srTableLeave(ds.t);

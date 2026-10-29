@@ -441,5 +441,29 @@
     "disadvantage": "disadvantage",
     "cancel": "Advantage and disadvantage cancel out: roll normally",
     "onTheRoll": "on the roll (included)"
+  },
+  "pets": {
+    "title": "Companions",
+    "speed": "Speed",
+    "hp": "HP",
+    "hpDown": "Companion HP one lower",
+    "hpUp": "Companion HP one higher",
+    "temp": "Temp",
+    "tempDown": "Companion temp HP one lower",
+    "tempUp": "Companion temp HP one higher",
+    "down": "Down",
+    "nextRoll": "Its next d20 roll",
+    "normal": "Normal",
+    "adv": "Advantage",
+    "dis": "Disadvantage",
+    "traits": "Traits",
+    "actions": "Actions",
+    "bonus": "Bonus actions",
+    "reactions": "Reactions",
+    "toHit": "to hit",
+    "rollDamage": "Roll damage",
+    "crit": "critical hit",
+    "damage": "damage",
+    "fromDdb": "From your character’s Extras on D&D Beyond. HP here is tracked on this sheet; a sync starts it over."
   }
 }

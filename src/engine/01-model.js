@@ -36,6 +36,25 @@ const richText = (s, max) => { let t = String(s||'').replace(/<\/t[dh]>\s*<t[dh]
 // D&D Beyond HTML → one line of plain text (all whitespace collapsed)
 const clean = s => String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&mdash;/g,'—').replace(/&ndash;/g,'–').replace(/\s+/g,' ').trim();
 
+// ── Companions: D&D Beyond's "Extras" (data.creatures) → DATA.creatures (§12c) ─────────────────────────────────
+// D&D Beyond's skill and movement ids (its own numbering; 🟡 checked against its rules data, not its docs)
+const DDB_SKILL = { 1: 'Athletics', 2: 'Acrobatics', 3: 'Sleight of Hand', 4: 'Stealth', 5: 'Arcana', 6: 'History', 7: 'Investigation', 8: 'Nature', 9: 'Religion',
+  10: 'Animal Handling', 11: 'Insight', 12: 'Medicine', 13: 'Perception', 14: 'Survival', 15: 'Deception', 16: 'Intimidation', 17: 'Performance', 18: 'Persuasion' };
+const DDB_MOVE = { 1: '', 2: 'burrow', 3: 'climb', 4: 'fly', 5: 'swim' }, DDB_SENSE = { 1: 'Blindsight', 2: 'Darkvision', 3: 'Tremorsense', 4: 'Truesight' };
+// one creature: what the card shows and rolls; texts as plain text (richText), never D&D Beyond's HTML
+function compactCreature(x){
+  const d = x.definition || {}, nick = x.name && x.name !== d.name ? x.name : '';
+  const ft = v => Math.round((+v || 0) / 5 * 1.5 * 10) / 10 + ' m';   // feet → metres, as derive()'s ftToM
+  return { id: x.id, name: nick || d.name || '?', kind: nick ? d.name : '', avatar: d.avatarUrl || d.largeAvatarUrl || null,
+    ac: +d.armorClass || 10, hpMax: +d.averageHitPoints || 1, hpDice: (d.hitPointDice || {}).diceString || '', removed: +x.removedHitPoints || 0, temp: +x.temporaryHitPoints || 0,
+    speed: (d.movements || []).map(m => (DDB_MOVE[m.movementId] ? DDB_MOVE[m.movementId] + ' ' : '') + ft(m.speed)).join(', '),
+    stats: [1, 2, 3, 4, 5, 6].map(i => ((d.stats || []).find(s => s.statId === i) || {}).value || 10),
+    saves: (d.savingThrows || []).map(s => ({ a: (+s.statId || 1) - 1, v: (+s.bonusModifier || 0) })).filter(s => s.a >= 0 && s.a < 6),
+    skills: (d.skills || []).filter(s => DDB_SKILL[s.skillId]).map(s => ({ name: DDB_SKILL[s.skillId], v: (+s.value || 0) + (+s.additionalBonus || 0) })),
+    senses: (d.senses || []).filter(s => DDB_SENSE[s.senseId]).map(s => DDB_SENSE[s.senseId] + ' ' + String(s.notes || '').replace(/(\d+) ft\.?/, (m, n) => ft(n))).concat(d.passivePerception ? ['passive Perception ' + d.passivePerception] : []).join(', '),
+    traits: richText(d.specialTraitsDescription, 3000), actions: richText(d.actionsDescription, 3000), bonus: richText(d.bonusActionsDescription, 1500), reactions: richText(d.reactionsDescription, 1500) };
+}
+
 // ── compact(): D&D Beyond JSON → DATA ──────────────────────────────────────────────────────────────────────
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
 // only what the sheet uses, long texts trimmed. Stamps DATA_V and syncedAt (a new syncedAt resets the play state).
@@ -147,6 +166,7 @@ function compact(full){
     campaign: d.campaign ? d.campaign.name : null,
     conditions: (d.conditions||[]).map(c=>c.id),
     exhaustion: ((d.conditions||[]).find(c => c.id === 4) || {}).level || 0,   // D&D Beyond's exhaustion level (§12b)
+    creatures: (d.creatures||[]).filter(x => x && x.definition).slice(0, 12).map(compactCreature),   // companions (§12c)
     customTools: (d.characterValues||[]).filter(v=>v.typeId===34 && String(v.valueTypeId)==='2103445194').map(v=>({id:+v.valueId, level:v.value}))
   };
 }

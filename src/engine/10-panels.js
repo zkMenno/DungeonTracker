@@ -170,6 +170,7 @@ function combatPanel(){
   return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools"><button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
     + atkItems().map(([k, html]) => '<div class="atkdrag" data-key="'+esc(k)+'">'+html+'</div>').join('')
     + '</div>'+(PACK.attackNote ? '<p class="small muted" style="margin:10px 0 0">'+PACK.attackNote()+'</p>' : '')+'</section>'
+    + companionsCard()   // 🐾 familiars, beast companions… (§12c), '' without any
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧭</span>'+WORD.turn+'</h2><div class="econ rows">' + econ.map(([k,t,l],i) => '<div class="ecr"><button class="tag term '+k+'" data-term="'+esc(t)+'"><span class="ecnum" aria-hidden="true">'+(i+1)+'</span>'+esc(t)+'</button><ul class="ecl">'+l.filter(Boolean).map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul></div>').join('') + '</div></section>'
     + '<section class="card" id="res"></section>';
 }

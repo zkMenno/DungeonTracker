@@ -435,7 +435,26 @@
     "pushAskOne": "Question title (claude.ai sheets): push one change",
     "pushAskMany": "Question title (claude.ai sheets): push several changes",
     "pushingOne": "Message (claude.ai sheets): pushing one change",
-    "pushingMany": "Message (claude.ai sheets): pushing several changes"
+    "pushingMany": "Message (claude.ai sheets): pushing several changes",
+    "dLevel": "What changed: level line",
+    "dHp": "What changed: HP max",
+    "dAc": "What changed: armour class",
+    "dSpeed": "What changed: speed",
+    "dPb": "What changed: proficiency bonus",
+    "dNewSpells": "What changed: spells added",
+    "dGoneSpells": "What changed: spells removed",
+    "dNewFeats": "What changed: features and actions added",
+    "dGoneFeats": "What changed: features and actions removed",
+    "dNewItems": "What changed: items added",
+    "dGoneItems": "What changed: items removed",
+    "updatedTitle": "Card after a sync: heading",
+    "updatedNothing": "Card after a sync when nothing visible changed",
+    "nudgeTitle": "Update card: heading ({name} = first name)",
+    "nudgeWhen": "Update card: when D&D Beyond last changed ({when})",
+    "nudgeLoseOne": "Update card: warning, 1 change here",
+    "nudgeLoseMany": "Update card: warning, {n} changes here",
+    "notNow": "Update card: hide until D&D Beyond changes again",
+    "update": "Update card: button"
   },
   "move": {
     "_": [

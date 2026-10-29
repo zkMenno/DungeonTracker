@@ -1960,3 +1960,36 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .srmake summary:hover{color:var(--brass)}
 .srmake p{margin:0}
 .srtmsg{margin:0} .srtmsg.bad{color:var(--hp,#c0392b)}
+/* The update card at the bottom (§21 syncCard): D&D Beyond has a newer version, or what changed after a sync */
+.syncnudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(460px,calc(100vw - 32px));box-sizing:border-box;
+  background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:10px;animation:snin .25s ease-out}
+@keyframes snin{from{transform:translate(-50%,16px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.syncnudge{animation:none}}
+.snbody{display:grid;gap:6px;text-wrap:pretty} .snbody p{margin:0}
+.snlist{margin:0;padding-left:18px;display:grid;gap:3px;max-height:40vh;overflow:auto}
+.snwarn{color:var(--hp,#c0392b)}
+.snrow{display:flex;gap:8px;justify-content:flex-end}
+/* 🐾 Companions (§12c): one block per creature: picture, AC, speed, HP tracker, next-roll mode, attacks, checks */
+.pets{display:grid;gap:12px}
+.pet{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.pet.down{opacity:.75;border-style:dashed}
+.pethead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center}
+.petimg{width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none;background:var(--surface);border:1px solid var(--line)}
+.petemo{display:grid;place-items:center;font-size:1.6rem}
+.petname{display:grid;min-width:0;flex:1} .petname b{overflow-wrap:anywhere}
+.petstats{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 14px}
+.petst{display:inline-flex;align-items:baseline;gap:6px} .petst small{font-size:.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em} .petst b{font-size:1rem}
+.pethp{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pethpl{font-weight:700} .pethpv{font-family:var(--f-num);font-size:1.3rem;min-width:3.2em;text-align:center} .pethpv small{font-size:.8rem;color:var(--muted)}
+.pettemp{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--muted)} .pettemp b{font-family:var(--f-num);color:var(--ink);min-width:1.4em;text-align:center}
+.petdown{color:var(--hp,#c0392b);font-weight:700}
+.petmode{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.petmode .tobtn{min-height:40px}
+.petatk{display:grid;gap:6px}
+.petatkb{display:flex;justify-content:space-between;gap:10px;text-align:left;min-height:44px}
+.petatkb{flex-wrap:wrap} .petatkb span{color:var(--muted);font-weight:600;font-size:.9rem}
+.petchks{display:flex;flex-wrap:wrap;gap:6px}
+.petchk b{font-family:var(--f-num)}
+.petsense{margin:0}
+.petfold summary{cursor:pointer;font-weight:700;padding:2px 0} .petfold summary:hover{color:var(--brass)}
+.pettext{white-space:pre-line;font-size:.9rem;margin-top:4px}
