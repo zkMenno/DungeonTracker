@@ -246,8 +246,10 @@ withBrowser(async browser => {
     await t.click('.matdice'); await t.waitForTimeout(200);
     check('waiting dice: a click is a gentle toss', await t.evaluate(() => !!document.querySelector('.throwfx.thrown')) && await cardShows(t) && cardMatches(await readCard(t)));
     await t.keyboard.press('Escape'); await matReady(t, 3000);
-    await t.waitForTimeout(600); const spots = await matSpots(t);
-    await t.focus('.matdice'); await t.keyboard.press('Enter');
+    // focus first: focusing scrolls the tray into view if it isn't, so the spots are read after that (as a keyboard
+    // player sees them), not before
+    await t.focus('.matdice'); await t.waitForTimeout(600); const spots = await matSpots(t);
+    await t.keyboard.press('Enter');
     check('waiting dice: Enter picks them up, waiting to be thrown', await waitsForThrow(t, 3000));
     await t.waitForTimeout(500); const lifted = await overlaySpots(t);
     check('waiting dice (1200): picked up right where they lay in the tray, same dice, same faces', sameSpots(spots, lifted), { tray: spots, overlay: lifted });

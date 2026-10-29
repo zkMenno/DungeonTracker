@@ -88,6 +88,26 @@ routerAdd("POST", "/api/roll", (e) => {
   return e.json(200, { id, vals: res.vals, d20: res.d20, total: res.total, at, shared, to: r.to });
 }, $apis.requireAuth("users"));
 
+// ── POST /api/roll/{id}/withdraw ───────────────────────────────────────────────────────────────────────────
+// Body {table, character} → {removed}. The sheet waits 4 s for a roll; when the answer comes later, the device has
+// already used its own numbers, so the shared one (which the table would see) is taken out again. Only the roll's own
+// character (yours) can withdraw it, and only for two minutes. Unknown or already gone: removed is false.
+routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
+  const b = e.requestInfo().body || {}, id = String(e.request.pathValue("id") || ""), tid = String(b.table || ""), cid = String(b.character || "");
+  if (!/^[a-z0-9]{10,15}$/.test(id) || !/^[a-z0-9]{10,15}$/.test(tid) || !/^[a-z0-9]{10,15}$/.test(cid)) throw new BadRequestError("{{plain:server.table.notThere}}");
+  let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+  if (ch.getString("owner") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
+  let removed = false;
+  $app.runInTransaction(tx => {
+    for (const f of tx.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: tid })) {
+      let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
+      const keep = list.filter(x => !(x && x.id === id && x.c === cid && Date.now() - Number(x.at) < 120000));
+      if (keep.length !== list.length) { removed = true; f.set("rolls", keep); f.set("oldest", keep.length ? keep[0].at : 0); tx.save(f); }
+    }
+  });
+  return e.json(200, { removed });
+}, $apis.requireAuth("users"));
+
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only

@@ -79,6 +79,15 @@ s,_ = req('PATCH','/api/collections/roll_feeds/records/'+T['feed'],{'rolls':[]},
 # frank at his own campaign-less table? Kestra has no campaign: no table at all
 s,t = tables(tf, kestra['id']); check('a verified character in no campaign is at no table', s==200 and t['tables']==[], t)
 
+# ── Withdrawing a roll that came too late ───────────────────────────────────────────────────────────────────
+s,rw = roll(td, body)
+s,x = req('POST','/api/roll/'+rw['id']+'/withdraw',{'table':T['id'],'character':corwin['id']},te); s2,f = feed(T['feed'], te)
+check('nobody withdraws someone else\'s roll (nothing removed, still in the feed)', s==200 and x['removed'] is False and any(e['id']==rw['id'] for e in f['rolls']), x)
+s,_ = req('POST','/api/roll/'+rw['id']+'/withdraw',{'table':T['id'],'character':pip['id']},te); check('…nor through someone else\'s character', s==404)
+s,x = req('POST','/api/roll/'+rw['id']+'/withdraw',{'table':T['id'],'character':pip['id']},td)
+s2,f = feed(T['feed'], te); check('the roller can withdraw it: gone from the feed', s==200 and x['removed'] is True and all(e['id']!=rw['id'] for e in f['rolls']), x)
+s,x = req('POST','/api/roll/'+rw['id']+'/withdraw',{'table':T['id'],'character':pip['id']},td); check('…once (then nothing to remove)', s==200 and x['removed'] is False)
+
 # ── To the DM only, and the Share switch ────────────────────────────────────────────────────────────────────
 s,r4 = roll(td, dict(body, mode='', to='dm', label='Insight on the duke', kind='skill'))
 s,f = feed(T['feed'], te); st = [x for x in f['rolls'] if x['id']==r4['id']]

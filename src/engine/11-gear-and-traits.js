@@ -86,16 +86,20 @@ function paintInv(n){
   document.querySelectorAll('[data-invbtn]').forEach(b => { if (b.dataset.invbtn===n) b.disabled = !left; });
   paintCarry();
 }
+// a healing roll (potion, Second Wind, a healing button) is waiting for its dice: further taps wait too
+let healBusy = false;
 // Spend one of a consumable (saved) and play its animation. A healing potion rolls, heals you (healMe) and shows a
 // result card that closes itself; an arrow also counts as fired (for recovering half after the fight).
 function useItem(n){
   if (!n || itemLeft(n) <= 0) return;
+  if (healPotion(n) && healBusy) return;   // a potion already on its way (shared rolls wait for the server, §23)
   S.spent = Object.assign({}, S.spent, {[n]: ((S.spent||{})[n]||0) + 1});
   const hp = healPotion(n);
   if (hp){   // a healing potion: roll it, heal, show the roll
     const [c, d, f] = hp; save(); paintRes(); paintInv(n);
     // the potion's dice from the server (shared with the table, §23), then the usual animation and heal
-    return withRoll({ dice: [{n: c, s: d}], mod: f, label: n, kind: 'heal' }, null, res => { const dice = res.vals[0], v = sum(dice) + f;
+    healBusy = true;
+    return withRoll({ dice: [{n: c, s: d}], mod: f, label: n, kind: 'heal' }, null, res => { healBusy = false; const dice = res.vals[0], v = sum(dice) + f;
       fx('potion', () => { const g = healMe(v);   // HP goes up as the result shows, with a burst of hearts
         showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(n)+'</span><button class="x" data-act="close" aria-label="{{attr:gear.items.close}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+c+'d'+d+' ['+dice.join(', ')+'] +'+f+srMark(res.srv)+'</div>') || autoCloseRoll(); }, asDice(dice, d)); });
   }
