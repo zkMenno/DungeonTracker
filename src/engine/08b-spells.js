@@ -291,8 +291,8 @@ function castAt(name, lvl, key){
 // Damage or healing from a save spell / auto-hit spell / healing spell: sheet first, then the dice, then the numbers.
 // ended = the concentration spell this cast replaced (shown on the card). Healing offers ❤️ Heal myself.
 function spellEffect(sp, lvl, ended){
-  const st = spellStats(sp), groups = spellGroups(sp, lvl).map(g => ({...g, v: rollDice(g.x.n, g.x.d)}));
-  const total = groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0), heal = !!sp.heal;
+  const st = spellStats(sp), groups = spellGroups(sp, lvl).map(g => ({...g, v: rollDice(g.x.n, g.x.d)})), heal = !!sp.heal;
+  let total = groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0), srv = null;
   const half = /half as much|half damage|half the damage/i.test(sp.text||'');
   const card = veil => (heal ? '<span hidden data-heal></span>' : '')
     + '<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
@@ -300,10 +300,13 @@ function spellEffect(sp, lvl, ended){
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':(heal?'+':'')+total)+'<small>'+(heal ? '{{spells.cast.hpHealed}}' : '{{spells.cast.damage types='+esc(groups.map(g => g.type).join(' + '))+'}}')+'</small></span></div>'
     + '<div class="bd">'+groups.map((g,i) => '<div class="ln"><span class="lb">'+(groups.length > 1 ? esc(g.type) : esc(sp.name))+'</span><span class="dc">'+g.x.n+'d'+g.x.d+'</span> '
         + (veil ? g.v.map(() => '<b class="die q">?</b>').join(' + ') : g.v.map(v => dieF(v, 'sp'+i)).join(' + '))+((g.x.flat + g.mod) ? ' <span class="mod">'+sgn(g.x.flat + g.mod)+'</span>' : '')+' = <b>'+(veil?'?':sum(g.v)+g.x.flat+g.mod)+'</b></div>').join('')
-    + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'
+    + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + (veil ? '' : srMark(srv)) + '</div>'
     + (veil ? '' : '<div class="nextrow">'+(heal ? '<button class="btn" data-act="healself" data-v="'+total+'">{{spells.cast.healMyself}}</button>' : '<span></span>')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
-  const dice = groups.flatMap(g => asDice(g.v, g.x.d)).slice(0, 12);
   showRoll(card(true), false, 'next');
   const fk = heal ? 'heal' : FX['el_'+String(spellEl(sp)).toLowerCase()] ? 'el_'+String(spellEl(sp)).toLowerCase() : 'spell';
-  afterSheet(() => fx(fk, () => { groups.forEach((g,i) => flipKeys.add('sp'+i)); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear(); }, dice));
+  // the spell's dice as one shared roll (§23); the card is a fresh one per cast, so no "still the same roll?" check
+  const me = {}; spellEffect.me = me;
+  afterShared({ dice: groups.map(g => ({n: g.x.n, s: g.x.d})), mod: groups.reduce((t, g) => t + g.x.flat + g.mod, 0), label: sp.name+(lvl > sp.level ? ' ('+ORD(lvl)+')' : ''), kind: heal ? 'heal' : 'spell' },
+    (res, s2) => { srv = res ? res.srv : s2; if (!res) return; groups.forEach((g, i) => { g.v = res.vals[i]; }); total = groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0); },
+    () => fx(fk, () => { if (spellEffect.me !== me) return; groups.forEach((g,i) => flipKeys.add('sp'+i)); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear(); }, groups.flatMap(g => asDice(g.v, g.x.d)).slice(0, 12)));
 }

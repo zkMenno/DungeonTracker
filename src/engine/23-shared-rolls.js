@@ -1,0 +1,170 @@
+/* ============================================================================
+   §23  SHARED ROLLS — rolling with your table (web app; spec: claude/spec-shared-rolling.md, server: table.pb.js)
+   A verified character in a D&D Beyond campaign sits at that campaign's table. Its rolls are made by the server (fair
+   dice nobody can fake) and the others at the table see them: a small live card for each roll, and the 🎲 Rolls list
+   next to the Party log. The 3D dice still play on your own screen: they land on the numbers the server chose.
+   How a roll goes through the server (the call sites in §8, §8b, §7, §11, §18, §20):
+     veiled cards (checks, attacks, damage, spell damage, free roll): afterShared(spec, apply, go) runs instead of
+       afterSheet(go): it asks the server while the card shows "?", writes the server's values in (apply), then plays
+       the dice (go). Without an answer in 2.5 s, or offline, the device's own roll stands and the card says
+       "📴 Rolled on this device · not shared".
+     immediate rolls (rerolls, boosts, potions, hit dice, Second Wind): withRoll(spec, local, go) hands go() the
+       server's numbers (or the local ones).
+   Without a table (claude.ai sheets, try-out sheets, shared or copied sheets, not verified yet) both run exactly as
+   before, synchronously, so nothing about those sheets changes.
+   A spec: { dice: [{n, s, min?}], mode: ''|'adv'|'dis', mod, label, kind, of? }. A result: { vals: [[faces per group]],
+   d20: {dice, pick} | null, srv: {id, shared, local, table} | null }.
+   Defines: SR, srActive, localRoll, afterShared, withRoll, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
+   Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
+   esc, $ (§2), noteScope (§17).
+   ============================================================================ */
+// var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
+var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false };
+// rolls go to a table: the web app, your own sheet, a table to roll to
+const srActive = () => !!(SR.table && window.SHEET && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
+// this sheet could sit at a table (shown in the menu even before the table answers)
+const srPossible = () => !!(window.SHEET && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
+
+// ── Rolling through the server ─────────────────────────────────────────────────────────────────────────────
+// The device's own roll for a spec (the same shape as the server's answer)
+function localRoll(spec){
+  const vals = spec.dice.map(g => Array.from({length: g.n}, () => r(g.s)));
+  let d20 = null;
+  if (spec.mode) { const a = vals[0][0], b = r(20); d20 = { dice: [a, b], pick: spec.mode === 'adv' ? Math.max(a, b) : Math.min(a, b) }; }
+  return { vals, d20, srv: null };
+}
+// The server's limits (table_utils.js checkRoll): groups of at most 20 dice (bigger ones are split and put back
+// together), 6 groups, 40 dice, a modifier within ±50, an 80-character label. A spec past them isn't sent.
+function srBody(spec){
+  const parts = [], back = [];
+  spec.dice.forEach((g, i) => { let n = g.n; while (n > 0) { const k = Math.min(20, n); parts.push(Object.assign({ n: k, s: g.s }, g.min ? { min: g.min } : {})); back.push(i); n -= k; } });
+  if (!parts.length || parts.length > 6 || parts.reduce((t, g) => t + g.n, 0) > 40) return null;
+  if (spec.mode && !(parts[0].n === 1 && parts[0].s === 20)) return null;
+  return { body: { table: SR.table.id, character: window.SHEET.character.id, dice: parts, mode: spec.mode || '', mod: Math.max(-50, Math.min(50, Math.round(spec.mod || 0))),
+    label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: 'table', of: spec.of || undefined }, back };
+}
+// Asks the server; resolves with a result, or with the device's own roll marked local (no answer in 2.5 s, offline,
+// an error, or a spec past the limits).
+function rollSrv(spec){
+  const own = () => Object.assign(localRoll(spec), { srv: { local: true } });
+  const b = srBody(spec); if (!b || !navigator.onLine) return Promise.resolve(own());
+  const asked = window.SHEET.roll(b.body).then(res => {
+    const vals = spec.dice.map(() => []); res.vals.forEach((v, j) => vals[b.back[j]].push(...v));
+    return { vals, d20: res.d20 || null, srv: { id: res.id, shared: !!res.shared, table: SR.table.name || '' } };
+  }, () => own());
+  return Promise.race([asked, new Promise(ok => setTimeout(() => ok(own()), 2500))]);
+}
+// Veiled cards: instead of afterSheet(go). apply(res) writes the server's numbers into the open roll (only server
+// results; a local one keeps the device's own numbers) and gets res.srv for the card's mark.
+function afterShared(spec, apply, go){
+  if (!srActive()) return afterSheet(go);
+  const wait = new Promise(ok => setTimeout(ok, reduceMotion() ? 0 : 340));
+  Promise.all([rollSrv(spec), wait]).then(([res]) => { try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
+}
+// Immediate rolls: go(res) with the server's numbers, or at once with local (a localRoll(spec) made by the caller).
+function withRoll(spec, local, go){
+  if (!srActive()) return go(local || localRoll(spec));
+  rollSrv(spec).then(go);
+}
+// The card's line about where the roll went ('' without a table)
+const srMark = srv => !srv ? '' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
+  : srv.shared ? '<div class="srmark">{{sheet.shared.sharedWith table='+esc(srv.table || '')+'}}</div>' : '<div class="srmark">{{sheet.shared.notSharedOff}}</div>';
+
+// ── The table: which one, its feed ─────────────────────────────────────────────────────────────────────────
+// Asks the server which tables this character is at, picks the one to roll to (the last one picked on this device,
+// else the one rolled to last, else the first) and listens to its feed. Runs once the sheet is up (§13 render).
+async function srBoot(){
+  if (SR.booted || !srPossible()) return; SR.booted = true;
+  SR.share = !window.SHEET.character.hide_rolls;
+  let list = [];
+  try { list = (await window.SHEET.tables()).tables || []; } catch (_) { return; }
+  SR.tables = list;
+  const want = (ui.rollTable || {})[DATA.id];
+  SR.table = list.find(t => t.id === want) || list.slice().sort((a, b) => String(b.last).localeCompare(String(a.last)))[0] || null;
+  srListen(); srRepaint();
+}
+// Switches the table rolls go to (the "Rolling to" picker), remembered on this device
+function srSetTable(id){
+  const t = SR.tables.find(x => x.id === id); if (!t || t === SR.table) return;
+  SR.table = t; ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: id }); saveUi(); SR.feed = []; srListen(); srRepaint();
+}
+// Listens to the table's feed: the first answer only fills the list, later ones also show a live card for every roll
+// by someone else. window.SHEET.feed refetches after a reconnect; rolls already seen (by id) never show twice.
+function srListen(){
+  if (SR.unsub) { try { SR.unsub(); } catch (_) {} SR.unsub = null; }
+  if (!SR.table || !SR.table.feed) return;
+  let first = true;
+  SR.unsub = window.SHEET.feed(SR.table.feed, rolls => {
+    const list = Array.isArray(rolls) ? rolls : [], fresh = list.filter(e => e && e.id && !SR.seen.has(e.id));
+    fresh.forEach(e => SR.seen.add(e.id));
+    SR.feed = list;
+    if (!first) fresh.filter(e => e.c !== window.SHEET.character.id).forEach(srToast);
+    first = false; srRepaint();
+  });
+}
+// The Share switch (☰ menu): stored on the character (hide_rolls), so it holds on every device
+async function srShare(on){
+  SR.share = on; srRepaint();
+  try { await window.SHEET.setShare(on); } catch (_) { SR.share = !on; srRepaint(); }
+}
+// redraws whatever shows shared-roll state: the Rolls tab and an open menu
+function srRepaint(){
+  const p = $('#srpanel'); if (p) p.outerHTML = srPanel();
+  if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();
+  const seg = document.querySelector('.notescope'); if (seg && !seg.querySelector('[data-k="rolls"]') && SR.table) { const el = document.querySelector('[data-panel="notes"]'); if (el && noteScope !== 'rolls') { el.innerHTML = notesPanel(); linkify(el); decorate(el); paintNotes(); } }
+}
+
+// ── How a roll reads ───────────────────────────────────────────────────────────────────────────────────────
+// "d20 14 · 9 + 3", the dice of an entry (the d20 that counts first, the other struck through)
+function srDice(e){
+  const parts = (e.g || []).map((g, i) => (i === 0 && e.d20 ? e.d20.dice.map(v => v === e.d20.pick ? '<b>'+v+'</b>' : '<s>'+v+'</s>').join(' ') : (g.v || []).join(' + ')));
+  const dn = (e.g || []).map(g => g.n+'d'+g.s).join(' + ');
+  return '<span class="srdn">'+esc(dn)+'</span> '+parts.join(' · ')+(e.mod ? ' <span class="srmod">'+(e.mod > 0 ? '+' : '−')+' '+Math.abs(e.mod)+'</span>' : '');
+}
+// a natural 20 or 1 on the d20 that counts
+const srNat = e => { const p = e.d20 ? e.d20.pick : (e.g && e.g[0] && e.g[0].s === 20 && e.g[0].n === 1 ? e.g[0].v[0] : 0); return p === 20 ? 20 : p === 1 ? 1 : 0; };
+// one entry as a row of the Rolls list
+function srRow(e){
+  const time = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), me = window.SHEET && e.c === window.SHEET.character.id;
+  if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">{{sheet.shared.rolledToDm}}</span></div>';
+  const nat = srNat(e);
+  return '<div class="rlrow'+(nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '')+(me ? ' me' : '')+'"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+(me ? ' <span class="small muted">{{sheet.shared.you}}</span>' : '')+'</span>'
+    + '<span class="srwhat">'+(e.of ? '↻ ' : '')+esc(e.l || '')+'<span class="srline">'+srDice(e)+'</span></span><span class="srtot">'+e.t+'</span></div>';
+}
+// A live card at the top of the screen for someone else's roll: who, what, the total; gone after 6 s or a tap; at
+// most three at once (the oldest goes first). A roll to the DM only shows as "rolled to the DM".
+function srToast(e){
+  if (document.hidden) return;
+  const el = document.createElement('div'); el.className = 'srtoast'; el.setAttribute('role', 'status');
+  const nat = srNat(e); if (nat === 20) el.classList.add('nat20'); if (nat === 1) el.classList.add('nat1');
+  el.innerHTML = e.h ? '<span class="srwho">🙈 '+esc(e.by)+'</span> <span class="srwhat">{{sheet.shared.rolledToDm}}</span>'
+    : '<span class="srwho">🎲 '+esc(e.by)+'</span> <span class="srwhat">'+esc(e.l || '')+'</span> <b class="srtot">'+e.t+'</b>'+(nat ? '<span class="srflag">'+(nat === 20 ? '{{sheet.shared.nat20}}' : '{{sheet.shared.nat1}}')+'</span>' : '')+'<span class="srline">'+srDice(e)+'</span>';
+  let stack = $('#srtoasts'); if (!stack) { stack = document.createElement('div'); stack.id = 'srtoasts'; stack.setAttribute('aria-live', 'polite'); document.body.appendChild(stack); }
+  stack.appendChild(el); while (stack.children.length > 3) stack.firstElementChild.remove();
+  const bye = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
+  el.addEventListener('click', bye); setTimeout(bye, 6000);
+}
+// The 🎲 Rolls sub-tab (Notes, §17): the "Rolling to" picker when there's more than one table, then the feed, newest
+// first. #srpanel is redrawn in place when the feed changes.
+function srPanel(){
+  if (!SR.table) return '<section class="card" id="srpanel"><p class="muted" style="margin:0">{{sheet.shared.noTable}}</p></section>';
+  const pick = SR.tables.length > 1 ? '<label class="srpick"><span class="small muted">{{sheet.shared.rollingTo}}</span><select data-act="srtable">'+SR.tables.map(t => '<option value="'+esc(t.id)+'"'+(t === SR.table ? ' selected' : '')+'>'+esc(t.name || '{{plain:sheet.shared.yourTable}}')+'</option>').join('')+'</select></label>' : '';
+  const list = SR.feed.slice().reverse();
+  return '<section class="card" id="srpanel"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.shared.rolls}}</h2><span class="small muted">'+esc(SR.table.name || '')+'</span></div>'+pick
+    + (SR.share ? '' : '<p class="small srwarn">{{sheet.shared.youreNotSharing}}</p>')
+    + (list.length ? '<div class="srlist">'+list.map(srRow).join('')+'</div>' : '<p class="muted" style="margin:0">{{sheet.shared.empty}}</p>')
+    + '<p class="small muted" style="margin:10px 0 0">{{sheet.shared.kept}}</p></section>';
+}
+// The ☰ menu's Shared rolls row: the Share switch and who's at the table; before verifying, how to join one
+function srMenuRow(){
+  if (!srPossible()) return '';
+  if (!SR.table) return window.SHEET.partyLog ? '' : '<div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.rollWithParty}}</b><span>{{sheet.shared.verifyFirst}}</span></span></div>';
+  const others = (SR.table.members || []).filter(m => m.character !== window.SHEET.character.id).map(m => m.name);
+  return '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.shareMyRolls}}</b><span>'
+    + (others.length ? '{{sheet.shared.withNames table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+' names='+esc(others.join(', '))+'}}' : '{{sheet.shared.aloneSoFar table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}')+'</span></span>'
+    + '<button class="sw" role="switch" data-act="srshare" aria-checked="'+SR.share+'" aria-label="{{attr:sheet.shared.shareMyRolls}}"><span></span></button></div>';
+}
+// the "Rolling to" picker is a <select>: a change, not a click
+document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-act="srtable"]'); if (s) srSetTable(s.value); });
+// once the sheet is up: find the table (async; the sheet works the same until it answers)
+srBoot();

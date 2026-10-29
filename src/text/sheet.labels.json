@@ -545,5 +545,31 @@
     "failure": "Result: failure",
     "threeOk": "Added after the third success",
     "threeFails": "Added after the third failure"
+  },
+  "shared": {
+    "_": [
+      "Shared rolls",
+      "Rolling with your table: the Rolls tab, live cards for others’ rolls, the Share switch in the ☰ menu."
+    ],
+    "rollsTab": "Notes sub-tab button",
+    "rolls": "Rolls tab heading",
+    "notShared": "On a roll card: the roll couldn’t reach the server",
+    "sharedWith": "On a roll card: shared ({table} = the table’s name)",
+    "notSharedOff": "On a roll card: not shared because sharing is off",
+    "rolledToDm": "For a roll sent to the DM only",
+    "you": "After your own name in the list",
+    "nat20": "Live card: natural 20",
+    "nat1": "Live card: natural 1",
+    "noTable": "Rolls tab without a table",
+    "yourTable": "A table without a name",
+    "rollingTo": "Picker label when at several tables",
+    "youreNotSharing": "Rolls tab while sharing is off",
+    "empty": "Rolls tab with no rolls yet",
+    "kept": "Rolls tab: how long rolls stay",
+    "rollWithParty": "Menu row before verifying: heading",
+    "verifyFirst": "Menu row before verifying: how",
+    "shareMyRolls": "Menu row: the Share switch",
+    "withNames": "Menu row: who's at the table",
+    "aloneSoFar": "Menu row: nobody else at the table"
   }
 }

@@ -95,6 +95,23 @@ window.withV = withV;
     pb, character: ch, mine,
     hasCopy: !mine && !!readCopy(copyKey(ch.handle, ch.ddb_id)),   // "Play my copy" instead of "Play a copy" (§13)
     partyLog: !!(mine && ch.verified && ch.campaign),          // Notes → Party log sub-tab
+    // ── Shared rolls (engine §23; server: server/pb_hooks/table.pb.js) ──
+    // a roll made by the server: {id, vals, d20, total, at, shared, to}; one try, the engine falls back after 2.5 s
+    roll: mine ? (body) => pb.send('/api/roll', { method: 'POST', body, requestKey: null }) : null,
+    // the tables this character is at: {tables: [{id, name, feed, members, last, …}]}
+    tables: () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }),
+    // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (PocketBase resubscribes by
+    // itself but misses what happened meanwhile, so the feed is read again). Returns a function that stops it.
+    feed(id, cb) {
+      let live = true;
+      const read = () => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (live) cb(r.rolls || []); }, () => {});
+      read();
+      const subs = [pb.collection('roll_feeds').subscribe(id, e => { if (live && e.record) cb(e.record.rolls || []); }).catch(() => null),
+        pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null)];
+      return () => { live = false; subs.forEach(p => p.then(un => un && un()).catch(() => {})); };
+    },
+    // the Share switch: stored on the character, so every device follows it
+    setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
     // ☰ → Sync → Get D&D Beyond's version (§21 syncWindow): the server fetches it, the engine's compact() shrinks it
     async pull(compact) {
       if (!mine) throw new Error('{{common.sheetLoad.onlyTheOwnerCan}}');

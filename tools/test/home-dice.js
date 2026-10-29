@@ -173,6 +173,8 @@ withBrowser(async browser => {
     await flick(p);
     check('a drag throws the dice', await p.evaluate(() => !!document.querySelector('.throwfx.thrown')));
     check('the result card shows once they land', await cardShows(p));
+    // the card scrolls itself into view smoothly once it shows: give that up to 3 s before reading where it is
+    await p.waitForFunction(() => { const c = document.querySelector('.diceresult'); if (!c) return false; const r = c.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }, null, { timeout: 3000 }).catch(() => {});
     const r1 = await readCard(p), f1 = await p.evaluate(() => window.__faces);
     check('card: the set name, each die with its value, and the total', cardMatches(r1), r1);
     check('card: the dice landed on the values the card shows', JSON.stringify(f1) === JSON.stringify(r1 && r1.thrown), { faces: f1, thrown: r1 && r1.thrown });

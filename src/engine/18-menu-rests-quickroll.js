@@ -81,7 +81,7 @@ function paintMenu(){
   box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h3>{{menu.menu.menu}}</h3><button class="x2" data-act="menu" aria-label="{{attr:menu.menu.close}}">×</button></div>'
     // web app: first the way back to your characters (claude.ai sheets have none), then sync, then dice
     + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
-    + (window.SHEET ? (webSync || '') : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' {{menu.menu.toPush n='+pend+'}}' : '')+(DATA_OLD ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span>'+chev(syncOpen)+'</button>'
+    + (window.SHEET ? (webSync || '') + (diceEdit ? '' : srMenuRow()) : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' {{menu.menu.toPush n='+pend+'}}' : '')+(DATA_OLD ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span>'+chev(syncOpen)+'</button>'
     + (syncOpen ? syncBody : ''))
     + skinRow(skinOpen, chev)
     // Dice rolling: Throw it yourself · Automatic (§6b; only where that feature is on)
@@ -478,16 +478,18 @@ function freeRoll(){
   const f = freeState(), groups = FREE_SIDES.filter(s => f.d[s] > 0).map(s => ({ s, vals: rollDice(+f.d[s], s) }));
   if (!groups.length) return;
   closeRollBox(); closeTip(); cur = null; checkRoll = null;
-  const total = groups.reduce((t, g) => t + sum(g.vals), 0) + f.m, formula = freeFormula(f);
+  let total = groups.reduce((t, g) => t + sum(g.vals), 0) + f.m; const formula = freeFormula(f);
   const card = veil => '<div class="head"><span class="title">'+esc(formula)+'</span><button class="x" data-act="close" aria-label="{{attr:menu.free.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : total)+'<small>total</small></span></div>'
     + '<div class="bd">'+groups.map(g => '<div class="ln"><span class="dc">'+g.vals.length+'d'+g.s+'</span> '+(veil ? g.vals.map(() => '<b class="die">?</b>').join(' + ') : g.vals.map(v => dieF(v, 'free')).join(' + '))+(g.vals.length > 1 && !veil ? ' = <b>'+sum(g.vals)+'</b>' : '')+'</div>').join('')
-      + (f.m ? '<div class="ln"><span class="lb">{{menu.free.modifier}}</span> <span class="mod">'+sgn(f.m)+'</span></div>' : '') + '</div>'
+      + (f.m ? '<div class="ln"><span class="lb">{{menu.free.modifier}}</span> <span class="mod">'+sgn(f.m)+'</span></div>' : '') + (veil ? '' : srMark(me.srv)) + '</div>'
     + '<div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
   const me = {}; checkRoll = null; cur = null; freeRoll.me = me;
   showRoll(card(true), false, 'next'); chkEmoji = '🎲';
-  afterSheet(() => fx('chk', () => { if (freeRoll.me !== me || $('#dock').hidden) return; flipKeys.add('free'); showRoll(card(false), true); flipKeys.clear(); },
-    groups.flatMap(g => asDice(g.vals, g.s))));
+  afterShared({ dice: groups.map(g => ({n: g.vals.length, s: g.s})), mod: f.m, label: formula, kind: 'quick' },
+    (res, srv) => { me.srv = res ? res.srv : srv; if (!res) return; groups.forEach((g, i) => { g.vals = res.vals[i]; }); total = groups.reduce((t, g) => t + sum(g.vals), 0) + f.m; },
+    () => fx('chk', () => { if (freeRoll.me !== me || $('#dock').hidden) return; flipKeys.add('free'); showRoll(card(false), true); flipKeys.clear(); },
+      groups.flatMap(g => asDice(g.vals, g.s))));
 }
 // rolls a check from Quick roll (closes the drawer first)
 function quickRoll(label, bonus){ closeRollBox(); closeTip(); rollCheck(label, bonus); }
@@ -604,15 +606,18 @@ let hdBusy = false;
 function rollHitDie(cls){
   const h = D.hitDice.find(x=>x.cls===cls); if (!h || hdLeft(h) <= 0 || hdBusy) return;
   hdBusy = true; cur = null; checkRoll = null;
-  const sides = +h.die.slice(1), con = D.mod.con, v = r(sides), heal = Math.max(0, v + con), from = S.hp;
+  const sides = +h.die.slice(1), con = D.mod.con, from = S.hp;
+  let v = r(sides), heal = Math.max(0, v + con), srv = null;   // the server's die once it answers (§23)
   const card = veil => '<span hidden data-heal></span><div class="head"><span class="title">{{menu.rest.hitDie cls='+esc(cls)+'}}</span><button class="x" data-act="close" aria-label="{{attr:menu.rest.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':'+'+heal)+'<small>{{menu.rest.hpHealed}}</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{menu.rest.hitDie2}}</span><span class="dc">1'+h.die+'</span> '+(veil?'<b class="die q">?</b>':dieF(v,'hd'))+' <span class="mod">'+sgn(con)+'</span> = <b>'+(veil?'?':heal)+'</b></div>'
-    + (veil ? '' : '<div class="ln"><span class="lb">Hit points</span>'+from+' → <b>'+S.hp+'</b> / '+D.hpMax+'</div>') + '</div>'
+    + (veil ? '' : '<div class="ln"><span class="lb">Hit points</span>'+from+' → <b>'+S.hp+'</b> / '+D.hpMax+'</div>' + srMark(srv)) + '</div>'
     + (veil ? '' : '<div class="nextrow">'+(hdLeft(h) ? '<button class="btn" data-act="hdroll" data-cls="'+esc(cls)+'">{{menu.rest.rollAnother}}</button>' : '')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
   showRoll(card(true), false, 'next');
   // the same healing animation as potions and healing spells (the tent one if the die heals nothing)
-  afterSheet(() => fx(heal > 0 ? 'heal' : 'rest', () => {
+  afterShared({ dice: [{n:1, s:sides}], mod: con, label: '{{plain:menu.rest.hitDie cls='+cls+'}}', kind: 'hitdie' },
+    (res, s2) => { srv = res ? res.srv : s2; if (res) { v = res.vals[0][0]; heal = Math.max(0, v + con); } },
+    () => fx(heal > 0 ? 'heal' : 'rest', () => {
     hdBusy = false;
     S.hd[cls] = (S.hd[cls]||0) + 1; restSpent[cls] = (restSpent[cls]||0) + 1; S.hp = Math.min(D.hpMax, S.hp + heal);
     restLog.push(cls+' {{plain:menu.rest.rolledHp die='+h.die+' roll='+v+' con='+sgn(con)+' heal='+heal+'}}');

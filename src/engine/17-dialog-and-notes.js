@@ -43,9 +43,14 @@ const noteDate = at => new Date(at).toLocaleDateString('en-GB',{day:'numeric',mo
 // Notes tab: changes to enter, composer, the log
 function notesPanel(){
   const k = (v,l) => '<button aria-pressed="'+(noteKind===v)+'" data-act="notekind" data-k="'+v+'">'+l+'</button>';
-  return '<section class="card" id="notechanges">'+changesHtml()+'</section>'
-    + (PARTY_LOG() ? '<div class="seg notescope" role="group" aria-label="{{attr:sheet.notes.whichNotes}}">'
-        + '<button aria-pressed="'+(noteScope==='own')+'" data-act="notescope" data-k="own">{{sheet.notes.myNotes}}</button><button aria-pressed="'+(noteScope==='party')+'" data-act="notescope" data-k="party">{{sheet.notes.partyLog}}</button></div>' : '')
+  // the sub-tabs: My notes · Party log (verified, in a campaign) · 🎲 Rolls (at a table, §23)
+  const rolls = typeof SR !== 'undefined' && !!(SR && SR.table);
+  const seg = PARTY_LOG() || rolls ? '<div class="seg notescope" role="group" aria-label="{{attr:sheet.notes.whichNotes}}">'
+        + '<button aria-pressed="'+(noteScope==='own')+'" data-act="notescope" data-k="own">{{sheet.notes.myNotes}}</button>'
+        + (PARTY_LOG() ? '<button aria-pressed="'+(noteScope==='party')+'" data-act="notescope" data-k="party">{{sheet.notes.partyLog}}</button>' : '')
+        + (rolls ? '<button aria-pressed="'+(noteScope==='rolls')+'" data-act="notescope" data-k="rolls">{{sheet.shared.rollsTab}}</button>' : '') + '</div>' : '';
+  if (noteScope === 'rolls') return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg + srPanel();
+  return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg
     + '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">'+(noteScope==='party'?'🍻':'📜')+'</span>'+(noteScope==='party' ? '{{sheet.notes.partyLog2}}' : WORD.log)+'</h2><span class="small muted" id="notewhere"></span></div>'
     + '<div class="composer"><div class="comphead"><label for="note-text" class="eyebrow">{{sheet.notes.newNote}}</label><div class="sess" role="group" aria-label="{{attr:sheet.notes.sessionNumber}}"><span class="eyebrow">{{sheet.notes.session}}</span><button class="iconbtn" data-act="sessstep" data-d="-1" aria-label="{{attr:sheet.notes.previousSession}}">−</button><output id="sessnum" class="num">'+curSession()+'</output><button class="iconbtn" data-act="sessstep" data-d="1" aria-label="{{attr:sheet.notes.nextSession}}">+</button></div></div>'
     + '<textarea id="note-text" rows="3" placeholder="'+esc(WORD.notesHint(FIRST_NAME))+'"></textarea>'
@@ -89,6 +94,7 @@ const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
 function setNoteScope(sc){
   if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null;
   const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); linkify(el); decorate(el); }
+  if (sc === 'rolls') return;   // the Rolls list (§23) has its own feed
   paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
 }
 // Add, update, delete. Each changes NOTES first and rolls back if the db refuses (the error is rethrown for the
