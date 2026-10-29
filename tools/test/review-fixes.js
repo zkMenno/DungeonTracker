@@ -9,7 +9,9 @@ const { check, withBrowser, openSheet } = require('./lib');
 withBrowser(async browser => {
   const p = await openSheet(browser, 'tester2');
   const ring = await p.evaluate(() => {
-    const it = DATA.inventory.find(i => /Ring of Protection/.test(i.name)); if (!it) return null;
+    // (the test sheet was compacted before items kept their ids: give the ring the id its modifiers name)
+    const it = DATA.inventory.find(i => /Ring of Protection/.test(i.name)), m = DATA.mods.find(x => x.src === 'item' && x.sub === 'armor-class');
+    if (!it || !m) return null; it.defId = m.comp; it.attune = true; it.attuned = true;
     const on = { ac: D.ac, save: D.saves[0].bonus };
     it.equipped = false; const off = derive(DATA);
     it.equipped = true; it.attuned = false; const unattuned = derive(DATA);

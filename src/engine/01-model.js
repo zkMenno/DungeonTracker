@@ -73,7 +73,7 @@ function compact(full){
       // rules edition: 2024 when the class comes from the 2024 Player's Handbook (D&D Beyond source 145) or has the
       // 2024-only "Epic Boon" feature (checked on the unfiltered list, since it's a level 19 feature); else 2014.
       // Rest rules differ between them (Channel Divinity, Wild Shape, Rage, hit dice), see src/classes.js.
-      ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
+      ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f && f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
       features: (c.classFeatures||[]).map(f => f && f.definition).filter(Boolean)
         .filter(f => f.requiredLevel <= c.level && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
         .map(f => ({name:f.name, level:f.requiredLevel, text: richText(f.description || f.snippet, 1400)}))
@@ -115,7 +115,7 @@ function compact(full){
   const race = d.race || {};
   // spells, kept compact for the Spells tab. D&D Beyond stores slots *used* only; the app works out the totals.
   const featCls = {};   // class-feature id → class name, to tell which class a feature-granted spell belongs to
-  (d.classes||[]).forEach(c => (c.classFeatures||[]).forEach(f => { if (f.definition) featCls[f.definition.id] = c.definition.name; }));
+  (d.classes||[]).forEach(c => c && c.definition && (c.classFeatures||[]).forEach(f => { if (f && f.definition) featCls[f.definition.id] = c.definition.name; }));
   // "2d6 + 3" → "2d6+3"
   const dieStr = dd => dd && dd.diceString ? String(dd.diceString).replace(/\s+/g,'') : null;
   // a modifier's upcast / cantrip steps: [[level, dice], …]
