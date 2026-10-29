@@ -61,8 +61,8 @@ function compactCreature(x, i){
 function compact(full){
   const d = full.data || full;
   const coreIds = {};
-  const classes = (d.classes||[]).map(c => {
-    const core = (c.classFeatures||[]).find(f => /^Core .* Traits$/.test(f.definition.name));
+  const classes = (d.classes||[]).filter(c => c && c.definition).map(c => {
+    const core = (c.classFeatures||[]).find(f => f && f.definition && /^Core .* Traits$/.test(f.definition.name));
     if (core) coreIds[c.definition.name] = core.definition.id;
     return {
       name: c.definition.name, level: c.level, starting: !!c.isStartingClass, cid: c.id,
@@ -74,7 +74,7 @@ function compact(full){
       // 2024-only "Epic Boon" feature (checked on the unfiltered list, since it's a level 19 feature); else 2014.
       // Rest rules differ between them (Channel Divinity, Wild Shape, Rage, hit dice), see src/classes.js.
       ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
-      features: (c.classFeatures||[]).map(f => f.definition)
+      features: (c.classFeatures||[]).map(f => f && f.definition).filter(Boolean)
         .filter(f => f.requiredLevel <= c.level && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
         .map(f => ({name:f.name, level:f.requiredLevel, text: richText(f.description || f.snippet, 1400)}))
     };
@@ -92,10 +92,12 @@ function compact(full){
       statUses: lu && lu.statModifierUsesId || null, pbUses: !!(lu && lu.useProficiencyBonus), pbOp: lu ? lu.proficiencyBonusOperator : null,
       text: clean(a.snippet || a.description).slice(0,360)});
   }
-  const inventory = (d.inventory||[]).map(i => {
+  // entries without a definition (homebrew gone, D&D Beyond hiccups) are skipped everywhere below, never fatal
+  const inventory = (d.inventory||[]).filter(i => i && i.definition).map(i => {
     const x = i.definition;
     return {
-      id:i.id, name:x.name, type:x.type, filter:x.filterType, sub:x.subType, qty:i.quantity, equipped:!!i.equipped,
+      id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,   // defId: what its modifiers name (derive skips those of items not in use)
+      name:x.name, type:x.type, filter:x.filterType, sub:x.subType, qty:i.quantity, equipped:!!i.equipped,
       inPack: i.containerEntityId !== d.id, isContainer: !!x.isContainer, magic: !!x.magic, rarity:x.rarity,
       weight: x.weight, bundle: x.bundleSize > 1 ? x.bundleSize : 1, damage: x.damage ? x.damage.diceString : null, dmgType: x.damageType,
       props: (x.properties||[]).map(p => p.name + (p.notes ? ' ('+p.notes+')' : '')),
@@ -108,8 +110,8 @@ function compact(full){
       text: clean(x.snippet || x.description).slice(0,260)
     };
   });
-  const masteryOpts = ((d.options||{}).feat||[]).map(o => o.definition.name);
-  const maneuvers = ((d.options||{}).class||[]).map(o => ({name:o.definition.name, text: clean(o.definition.description).slice(0,300)}));
+  const masteryOpts = ((d.options||{}).feat||[]).filter(o => o && o.definition).map(o => o.definition.name);
+  const maneuvers = ((d.options||{}).class||[]).filter(o => o && o.definition).map(o => ({name:o.definition.name, text: clean(o.definition.description).slice(0,300)}));
   const race = d.race || {};
   // spells, kept compact for the Spells tab. D&D Beyond stores slots *used* only; the app works out the totals.
   const featCls = {};   // class-feature id → class name, to tell which class a feature-granted spell belongs to
@@ -157,11 +159,11 @@ function compact(full){
     hp:{base:d.baseHitPoints, bonus:d.bonusHitPoints, override:d.overrideHitPoints, removed:d.removedHitPoints||0, temp:d.temporaryHitPoints||0},
     stats:(d.stats||[]).map(s=>s.value), bonusStats:(d.bonusStats||[]).map(s=>s.value), overrideStats:(d.overrideStats||[]).map(s=>s.value),
     race:{name: race.fullName, walk: race.weightSpeeds && race.weightSpeeds.normal ? race.weightSpeeds.normal.walk : 30,
-      traits:(race.racialTraits||[]).map(t=>t.definition).filter(t=>!t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
+      traits:(race.racialTraits||[]).map(t=>t && t.definition).filter(t=>t && !t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
         .map(t=>({name:t.name, text:richText(t.description, 1000)}))},
     background: d.background && d.background.definition ? {name:d.background.definition.name, feat:d.background.definition.featureName} : null,
     classes, mods, actions, inventory, masteryOpts, maneuvers, spells, slotsUsed, pactUsed,
-    feats:(d.feats||[]).map(f=>({name:f.definition.name, text:richText(f.definition.description || f.definition.snippet, 1000)})),
+    feats:(d.feats||[]).filter(f=>f && f.definition).map(f=>({name:f.definition.name, text:richText(f.definition.description || f.definition.snippet, 1000)})),
     currency: d.currencies || {},
     campaign: d.campaign ? d.campaign.name : null,
     conditions: (d.conditions||[]).map(c=>c.id),
@@ -188,7 +190,12 @@ function derive(c){
   const lvl = name => (c.classes.find(k=>k.name===name)||{level:0}).level;
   // multiclass: proficiencies from a non-starting class's core traits only grant weapons + light/medium armor + shields
   const nonStartCore = new Set(c.classes.filter(k=>!k.starting && k.coreId).map(k=>k.coreId));
-  const mods = c.mods.filter(m => !(nonStartCore.has(m.comp) && m.type==='proficiency' && /saving-throws$|^choose-|heavy-armor/.test(m.sub)));
+  // Magic items count only while in use: equipped, and attuned when they need it (D&D Beyond sends the modifiers of
+  // every item it holds, a Cloak of Protection in the pack included). Modifiers of items not in the list are kept.
+  const inv = c.inventory || [], inUse = i => i.equipped && (!i.attune || i.attuned);
+  const itemsHeld = new Set(inv.map(i => i.defId)), itemsOn = new Set(inv.filter(inUse).map(i => i.defId));
+  const mods = c.mods.filter(m => !(nonStartCore.has(m.comp) && m.type==='proficiency' && /saving-throws$|^choose-|heavy-armor/.test(m.sub)))
+    .filter(m => !(m.src === 'item' && m.comp != null && itemsHeld.has(m.comp) && !itemsOn.has(m.comp)));
   // is there a modifier of this type and subtype (e.g. 'proficiency', 'stealth')?
   const has = (type, sub) => mods.some(m => m.type===type && m.sub===sub);
   // total of the flat 'bonus' modifiers with this subtype (dice bonuses are left out)
@@ -313,7 +320,10 @@ function derive(c){
     langs: [...new Set(mods.filter(m=>m.type==='language').map(m=>m.label))]
   };
 
-  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote,
+  // the lowest d20 that crits on a weapon or unarmed attack: Champion's Improved Critical (19) / Superior Critical (18)
+  const featNames = new Set(c.classes.flatMap(k => (k.features || []).map(f => f.name)));
+  const critMin = featNames.has('Superior Critical') ? 18 : featNames.has('Improved Critical') ? 19 : 20;
+  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
     speedFt, speedM: ftToM(speedFt), weapons, unarmed, masteries, archery, ...modular,
     savage, ammo, nextXp, line, profs, feats,
     passive: {perception: 10+sk('Perception'), investigation: 10+sk('Investigation'), insight: 10+sk('Insight')},

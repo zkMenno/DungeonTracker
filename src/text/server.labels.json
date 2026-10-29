@@ -15,7 +15,8 @@
     "oneOfTheCodes": "Text: One of the codes isn’t right.",
     "thatCodeIsnT": "Text: That code isn’t right.",
     "thatEmailCanT": "Text: That email can’t be used. Try another address.",
-    "youDonTHave": "Text: You don’t have a password to remove."
+    "youDonTHave": "Text: You don’t have a password to remove.",
+    "codeGone": "Sign-in code: a code id that isn't one"
   },
   "admin": {
     "_": [
@@ -60,7 +61,10 @@
     "slowDown": [
       "Busy: D&D Beyond asked us to wait",
       "The app adds “Your turn in 30 s.” after it (the sheet reads that part to wait, so it stays in the code)."
-    ]
+    ],
+    "mailBusy": "A code mail refused because the day's (or hour's) email budget is used up",
+    "tooManyNotes": "More than 30 new notes in a minute",
+    "notesFull": "A character with 2,000 notes"
   },
   "table": {
     "_": [

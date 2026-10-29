@@ -11,7 +11,8 @@
     "oneOfTheCodes": "One of the codes isn’t right.",
     "thatCodeIsnT": "That code isn’t right.",
     "thatEmailCanT": "That email can’t be used. Try another address.",
-    "youDonTHave": "You don’t have a password to remove."
+    "youDonTHave": "You don’t have a password to remove.",
+    "codeGone": "That code has run out. Ask for a new one."
   },
   "admin": {
     "aCodeIsOn": "A code is on its way. Wait a minute before asking for another.",
@@ -39,7 +40,10 @@
     "dndBeyondCanT": "D&D Beyond can’t find that character. Check the link: it looks like dndbeyond.com/characters/12345678.",
     "thatCharacterIsToo": "That character is too big to read.",
     "canTContainHtml": "{what} can't contain HTML.",
-    "slowDown": "D&D Beyond asked us to slow down."
+    "slowDown": "D&D Beyond asked us to slow down.",
+    "mailBusy": "Lots of sign-in codes are going out right now. Try again in a while, or sign in with your password if you set one.",
+    "tooManyNotes": "That’s a lot of notes at once. Wait a minute and try again.",
+    "notesFull": "This character has 2,000 notes. Delete some old ones to write new ones."
   },
   "table": {
     "signIn": "Sign in to roll with your table.",

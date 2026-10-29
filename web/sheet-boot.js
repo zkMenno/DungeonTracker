@@ -28,7 +28,9 @@ window.withV = withV;
   const pb = new PocketBase(location.origin);
   const app = document.getElementById('app');
   // replace the loading card with a message (HTML) and a way back
+  // (msg is HTML from our own texts; a server's message is escaped where it's passed in: safe())
   const fail = msg => { app.innerHTML = '<div class="boot"><p>' + msg + '</p><p><a href="/">{{common.sheetLoad.yourCharacters}}</a></p></div>'; };
+  const safe = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   // Offline: no network, the server unreachable, too slow (a timed-out request, below) or failing (5xx, e.g. while a
   // deploy restarts it). Keep going on the saved login and the last saved copy of the sheet. A 5xx must never count
   // as "signed out": that would throw a player's login away whenever the server hiccups.
@@ -38,7 +40,8 @@ window.withV = withV;
   // "Opening your sheet…". requestKey null: the SDK's auto-cancel would replace our signal with its own.
   const quick = ms => ({ requestKey: null, signal: timeout(ms) });
   if (!pb.authStore.isValid && navigator.onLine) { location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; }
-  try { await pb.collection('users').authRefresh(quick(4000)); } catch (e) { if (!offline(e)) { pb.authStore.clear(); location.href = '/'; return; } }
+  // only a login the server refuses (401/403/404) is dropped; a 429 or a restart keeps it (window.loginGone, sw-register.js)
+  try { await pb.collection('users').authRefresh(quick(4000)); } catch (e) { if (window.loginGone(e)) { pb.authStore.clear(); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return; } }
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
   // offline or slow, fall back to the copy this address showed last
@@ -54,7 +57,7 @@ window.withV = withV;
   try { ch = await findSheet(pb, me, route, quick(6000)); keepCopy(ch); }
   catch (e) {
     try { const id = localStorage.getItem(ALIAS); ch = offline(e) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
-    if (!ch) return fail(offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && e.message) || '{{common.sheetLoad.thatCharacterIsnT}}');
+    if (!ch) return fail(offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
     fromCopy = true;
   }
   const mine = ch.owner === me;
@@ -79,7 +82,7 @@ window.withV = withV;
     app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.sheetLoad.readingDndBeyond}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
     const bootMsg = t => { const p = app.querySelector('.boot p'); if (p) p.textContent = t; };
     try { payload = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}')); firstSync = true; }
-    catch (e) { return fail((e && e.message) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
+    catch (e) { return fail((e && safe(e.message)) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
   }
   putData(pid, payload);
   window.pageTitle(ch.name ? '{{plain:common.sheetLoad.pageTitle name='+window.possessive(ch.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
@@ -96,7 +99,7 @@ window.withV = withV;
     hasCopy: !mine && !!readCopy(copyKey(ch.handle, ch.ddb_id)),   // "Play my copy" instead of "Play a copy" (§13)
     partyLog: !!(mine && ch.verified && ch.campaign),          // Notes → Party log sub-tab
     // ── Shared rolls (engine §23; server: server/pb_hooks/table.pb.js) ──
-    // a roll made by the server: {id, vals, d20, total, at, shared, to}; one try, the engine falls back after 2.5 s
+    // a roll made by the server: {id, vals, d20, total, at, shared, to}; one try, the engine falls back after 4 s (SR_WAIT)
     roll: mine ? (body) => pb.send('/api/roll', { method: 'POST', body, requestKey: null }) : null,
     // withdraws a shared roll whose answer came too late to be used (engine §23 rollSrv)
     unroll: mine ? (table, id) => pb.send('/api/roll/' + encodeURIComponent(id) + '/withdraw', { method: 'POST', body: { table, character: ch.id }, requestKey: null }) : null,

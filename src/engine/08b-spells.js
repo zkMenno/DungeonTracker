@@ -138,7 +138,12 @@ function spellsPanel(){
     + sp.filter(x => x.level === l).sort((a,b) => a.name.localeCompare(b.name)).map(row).join('')+'</div></section>').join('');
 }
 // repaint the Spells tab in place and re-apply the filters; keeps the search box focused (cursor at the end) if it was
-function paintSpells(){ const el = document.querySelector('.panel[data-panel="spells"]'); if (!el) return;
+// Redraws the Spells tab. Hidden (another tab is showing), it's only marked dirty: paintRes() calls this after every
+// tap anywhere, and a long spell list is the slowest thing to redraw. showTab / a swipe's peek (§14/§15) catch up.
+var spellsDirty = false;
+function paintSpells(force){ const el = document.querySelector('.panel[data-panel="spells"]'); if (!el) return;
+  if (!force && el.offsetParent === null && el.innerHTML) { spellsDirty = true; return; }
+  spellsDirty = false;
   const q = document.activeElement && document.activeElement.id === 'spq';
   el.innerHTML = spellsPanel(); linkify(el); decorate(el); filterSpells();
   if (q) { const i = $('#spq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }

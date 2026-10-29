@@ -409,6 +409,7 @@
     "kicked": "After taking a character off",
     "deleteTable": "Code table you made: button",
     "deleteSure": "Asking before deleting ({name})",
-    "deleteYes": "Button: yes, delete"
+    "deleteYes": "Button: yes, delete",
+    "retry": "Offline card: button"
   }
 }

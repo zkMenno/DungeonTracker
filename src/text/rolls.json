@@ -93,7 +93,9 @@
     "hitRoll": "Hit roll",
     "stepFirst": "1 of {total}",
     "stepOf": "{n} of {total}",
-    "savageRerolled": "Savage Attacker: rerolled, kept {kept} over {other}"
+    "savageRerolled": "Savage Attacker: rerolled, kept {kept} over {other}",
+    "critRangeHits": "A {n} is a critical hit for you (Improved Critical): it hits.",
+    "critRange": "⚓ {n}: a crit (Improved Critical)!"
   },
   "mode": {
     "rollTwoD20sKeep": "Roll two d20s, keep the higher one.",

@@ -83,3 +83,36 @@ module.exports.feedbackMail = function feedbackMail(f) {
       button: { href: SITE + "/", text: "{{plain:emails.feedback.button}}" },
       note: f.replyTo ? "{{emails.feedback.noteReply}}" : "{{emails.feedback.noteNoReply}}", foot: "{{emails.feedback.footer}}" }) };
 };
+
+// ── The email budget (security review, 29 Oct 2026) ─────────────────────────────────────────────────────────────
+// Resend's free plan sends 100 mails a day. Codes can be asked for any address, so without a budget a few scripts
+// could use the day up (nobody else gets a code) or flood a stranger's inbox. Every code mail (sign-in codes and
+// account codes) goes through allowMail(email):
+//   • per address: 5 an hour, the address normalised first (Gmail ignores dots and "+anything", so v.i.c+1@gmail.com
+//     and vic@gmail.com are one inbox);
+//   • for everyone together: MAIL_DAY in 24 hours, so a flood stops there rather than at Resend's own limit;
+//   • addresses without a verified account (new sign-ups, typos, strangers): at most MAIL_NEW an hour in total, so the
+//     day's budget stays for players who already have an account.
+// Returns "" when the mail may go, else the reason ("address" | "day" | "new"). Counts live in $app.store()
+// ("mail-to:<address>", "mail-day", "mail-new"), cleaned by the hourly job in ddb.pb.js. Raise MAIL_DAY with a paid plan.
+// (tests: the dev server passes MAIL_DAY / MAIL_NEW much higher, so a full suite of sign-ins doesn't run out)
+const MAIL_DAY = +$os.getenv("MAIL_DAY") || 90, MAIL_NEW = +$os.getenv("MAIL_NEW") || 30;
+module.exports.normAddr = function normAddr(email) {
+  const e = String(email || "").trim().toLowerCase(), at = e.lastIndexOf("@");
+  if (at < 1) return e;
+  let local = e.slice(0, at).split("+")[0]; const dom = e.slice(at + 1);
+  if (dom === "gmail.com" || dom === "googlemail.com") local = local.replace(/\./g, "");
+  return local + "@" + (dom === "googlemail.com" ? "gmail.com" : dom);
+};
+module.exports.allowMail = function allowMail(email, known) {
+  const st = $app.store(), now = Date.now();
+  const recent = (k, ms) => String(st.get(k) || "").split(",").map(Number).filter(t => t && now - t < ms);
+  const addrKey = "mail-to:" + module.exports.normAddr(email);
+  const addr = recent(addrKey, 3600000), day = recent("mail-day", 86400000), fresh = recent("mail-new", 3600000);
+  if (addr.length >= 5) return "address";
+  if (day.length >= MAIL_DAY) return "day";
+  if (!known && fresh.length >= MAIL_NEW) return "new";
+  addr.push(now); day.push(now); st.set(addrKey, addr.join(",")); st.set("mail-day", day.join(","));
+  if (!known) { fresh.push(now); st.set("mail-new", fresh.join(",")); }
+  return "";
+};

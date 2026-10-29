@@ -52,6 +52,13 @@ s,t,body = page_of('/api/nope'); check('an unknown API address keeps the JSON 40
 s,t,body = page_of('/someone-else/12345678'); check('a sheet link still opens the sheet page', s == 200 and 'sheet-boot.js' in body)
 s,t,body = page_of('/sw.js'); check('the service worker is still served', s == 200 and 'javascript' in t)
 s,t,body = page_of('/404.html'); check('/404.html itself is a plain page (200)', s == 200 and 'class="lost"' in body)
+# A request body over 2 MB is refused before it's read (a few 30 MB posts could fill the server's memory)
+try:
+    r = urllib.request.Request(B+'/api/collections/notes/records', data=b'{"text":"' + b'x'*(3<<20) + b'"}', headers={'content-type':'application/json'}, method='POST')
+    with urllib.request.urlopen(r) as f: s = f.status
+except urllib.error.HTTPError as e: s = e.code
+except Exception as e: s = -1
+check('a 3 MB request body is refused (413): got %s' % s, s == 413)
 # ── Rate limits ─────────────────────────────────────────────────────────────────────────────────────────────
 # Over the limit, the server answers 429: 30 wrong passwords in a row, then 26 code requests.
 codes = [post('/api/collections/users/auth-with-password', {'identity':'nobody@example.test','password':'wrong-%d' % i}) for i in range(30)]

@@ -42,6 +42,7 @@ const panelOf = k => document.querySelector('.panel[data-panel="'+k+'"]');
 // Show a neighbouring panel beside the current one (.peek), lined up with what's on screen: its top is moved down to
 // just under the sticky header. Returns that offset in px, so finishSlide can keep the new panel where it was seen.
 function placePeek(el){
+  if (spellsDirty && el && el.dataset && el.dataset.panel === 'spells') paintSpells(true);   // it was skipped while hidden (§8b)
   const panes = $('#panes'), top = $('.top'); if (!panes || !el) return 0;
   const hb = top ? top.getBoundingClientRect().bottom : 0, pt = panes.getBoundingClientRect().top;
   const off = Math.max(0, hb + 8 - pt);
@@ -187,7 +188,8 @@ function bindTabs(){
   const nav = $('#tabs'); if (!nav) return;
   nav.addEventListener('scroll', tabEdges, {passive:true});
   // the strip and its tabs change size when desktop lines it up with the column, or when the fonts arrive
-  if (window.ResizeObserver) { const ro = new ResizeObserver(() => tabEdges()); ro.observe(nav); [...nav.children].forEach(t => ro.observe(t)); }
+  // one observer at a time: render() calls this again (added items, sync), so the old one is let go first
+  if (window.ResizeObserver) { if (bindTabs.ro) bindTabs.ro.disconnect(); const ro = bindTabs.ro = new ResizeObserver(() => tabEdges()); ro.observe(nav); [...nav.children].forEach(t => ro.observe(t)); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => tabEdges());
   tabEdges();
 }

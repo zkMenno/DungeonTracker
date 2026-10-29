@@ -170,7 +170,8 @@ const closeHpMenu = closeDrawer;
 // ── Damage and the vitals row ──────────────────────────────────────────────────────────────────────────────
 // take n damage: temp HP first, then HP (never below 0). Changes S only; the caller saves and repaints.
 // damage: temp HP first; damage taken while already at 0 HP is a failed death save (rules: any damage at 0 HP)
-function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0, S.hp - (n - t)); if (down && n - t > 0) S.dsF = Math.min(3, (S.dsF||0) + 1); }
+function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0, S.hp - (n - t)); if (down && n - t > 0) S.dsF = Math.min(3, (S.dsF||0) + 1);
+  if (S.hp <= 0 && S.conc) S.conc = null; }   // falling unconscious ends concentration
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
 function vitalsHtml(){
   return hpTile()

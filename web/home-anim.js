@@ -209,8 +209,12 @@
   // With reduce-motion they never start by themselves: the poster shows, with the browser's play controls.
   // The hero's phone (.herovid) is decoration: with reduce-motion it just keeps its poster, without controls.
   // Nothing loads before the page itself has (window load), so the videos never slow the first view.
+  // (The same on a thrifty connection: see below.)
   const clips = [...document.querySelectorAll('.clip video, .herovid')];
-  if (still || !('IntersectionObserver' in window)) clips.forEach(v => { if (!v.classList.contains('herovid')) { v.controls = true; v.preload = 'metadata'; } });
+  // Data saver on, or a slow (2G/3G) connection: no autoplay either (the clips are most of the page's weight); the
+  // poster shows with play controls, and the hero's phone keeps its poster
+  const thrifty = (c => !!c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || '')))(navigator.connection);
+  if (still || thrifty || !('IntersectionObserver' in window)) clips.forEach(v => { if (!v.classList.contains('herovid')) { v.controls = true; v.preload = 'metadata'; } });
   else {
     const near = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.preload = 'auto'; near.unobserve(e.target); } }), { rootMargin: '600px 0px' });
     const seen = new IntersectionObserver(es => es.forEach(e => {

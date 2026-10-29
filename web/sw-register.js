@@ -155,3 +155,9 @@ if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', (
   };
   fit(); addEventListener('resize', fit); setTimeout(fit, 600);
 });
+
+// ── One rule for "signed out" (home page, sheet, DM screen) ─────────────────────────────────────────────────────
+// A failed login refresh throws the saved login away only when the server says the login itself is no good (401, 403,
+// or the account is gone: 404). Anything else (offline, a timeout, 429 too many requests, 5xx while a deploy restarts
+// the server) keeps it: the page goes on with what it has and tries again later.
+window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.status === 404));

@@ -38,7 +38,11 @@ routerAdd("POST", "/api/account/code", (e) => {
   $app.store().set(key, JSON.stringify({ purpose, to, code, code2, at: Date.now(), tries: 0 }));
   const s = $app.settings().meta;
   // sends one code mail; `what` completes "Your code to …"
-  const mail = (addr, c, what) => { const m = require(`${__hooks}/mail_utils.js`).codeMail(c, what);
+  // the email budget (mail_utils.js allowMail) counts these too; over it the request fails before anything is sent
+  const mu = require(`${__hooks}/mail_utils.js`);
+  if ((purpose !== "email" || !taken) && mu.allowMail(to, purpose !== "email" && me.verified())) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");
+  if (purpose === "email" && mu.allowMail(me.email(), me.verified())) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");
+  const mail = (addr, c, what) => { const m = mu.codeMail(c, what);
     $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: addr }], subject: m.subject, html: m.html })); };
   // email change: code → new address, code2 → current address (the new address is stripped of markup characters)
   if (purpose === "email") {
@@ -136,6 +140,9 @@ routerUse((e) => {
   if (e.request.method !== "POST" || !/^\/api\/collections\/[^/]+\/auth-with-otp$/i.test(e.request.url.path)) return e.next();
   let id = ""; try { id = String((e.requestInfo().body || {}).otpId || ""); } catch (_) {}
   if (!id) return e.next();
+  // only a real code's id is counted: a made-up (or huge) id would otherwise sit in memory for an hour (review 29 Oct)
+  if (!/^[a-z0-9]{15}$/.test(id)) throw new BadRequestError("{{plain:server.account.codeGone}}");
+  try { $app.findRecordById("_otps", id); } catch (_) { return e.next(); }   // gone or never there: PocketBase says so itself
   const key = "otp-try:" + id, tries = Number(String($app.store().get(key) || "0").split("|")[0]) || 0;
   if (tries >= 3) throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}");
   try { return e.next(); }

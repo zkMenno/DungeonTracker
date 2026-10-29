@@ -152,6 +152,8 @@ s,r = req('POST','/api/collections/USERS/auth-with-otp',{'otpId':o['otpId'],'pas
 # At most 5 codes an hour per email address (that was the 1st for bob).
 for _ in range(4): req('POST','/api/collections/users/request-otp',{'email':'bob@example.test'})
 s,_ = req('POST','/api/collections/users/request-otp',{'email':'bob@example.test'}); check('a 6th code within the hour for one email is refused', s==429)
+s,_ = req('POST','/api/collections/users/request-otp',{'email':'Bob+again@example.test'}); check('…also with a +tag or capitals (one inbox)', s==429)
+s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':'x'*5000,'password':'000000'}); check('a made-up code id is refused before anything is stored', s==400)
 # Size limits that fit real sheets: a 400 KB sheet is refused.
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'pad':'x'*400000}},ta); check('a sheet over 300 KB is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'pad':'x'*150000}},ta); check('a tracker over 100 KB is refused', s==400)
