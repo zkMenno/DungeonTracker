@@ -121,7 +121,7 @@ async function syncWindow(){
     await window.SHEET.pull(compact);
     fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400);
   } catch (e) {
-    syncing = false; syncFx('off', fx);
+    syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
     await confirmBox('{{menu.sync.couldnTSync}}', esc((e && e.message) || '{{plain:menu.sync.dndBeyondDidnT}}').replace(/&amp;amp;/g,'&amp;'), WORD.ok, false, null, '{{menu.sync.close}}');
   }
 }
@@ -271,12 +271,14 @@ async function syncCheck(){
   ls.set(syncKey('checked'), String(Date.now()));
   let raw; try { raw = await window.SHEET.peek(); } catch (_) { return; }
   const when = raw && raw.data && raw.data.dateModified, t = Date.parse(when || '');
-  if (!t || t <= Date.parse(DATA.syncedAt) || ls.get(syncKey('snoozed')) === when) return;
+  // D&D Beyond's time against D&D Beyond's time when the sheet has it (no device clock involved); older sheets: the sync time
+  const newer = DATA.ddbModified ? when !== DATA.ddbModified && t > Date.parse(DATA.ddbModified) : t > Date.parse(DATA.syncedAt) + 60000;
+  if (!t || !newer || ls.get(syncKey('snoozed')) === when) return;
   const n = changes().length;
   const el = syncCard('<b>{{menu.sync.nudgeTitle name=' + esc(FIRST_NAME) + '}}</b><p class="small muted">{{menu.sync.nudgeWhen when=' + esc(new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) + '}}</p>'
       + (n ? '<p class="small snwarn">' + (n === 1 ? '{{menu.sync.nudgeLoseOne}}' : '{{menu.sync.nudgeLoseMany n=' + n + '}}') + '</p>' : ''),
     '<button type="button" class="btn" data-sn="later">{{menu.sync.notNow}}</button><button type="button" class="btn primary" data-sn="go">{{menu.sync.update}}</button>');
-  el.raw = raw; el.when = when;
+  el.raw = raw; el.when = when; el.at = Date.now();
 }
 // the card's buttons
 document.addEventListener('click', async e => {
@@ -286,7 +288,8 @@ document.addEventListener('click', async e => {
   if (what !== 'go') return el.remove();
   if (syncing) return; syncing = true; el.remove(); syncRemember();
   let fx = syncFx('busy');
-  try { await window.SHEET.pull(compact, el.raw); fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400); }
+  // a reading older than two minutes (the card sat open): read D&D Beyond again, so a later edit isn't missed
+  try { await window.SHEET.pull(compact, Date.now() - (el.at || 0) < 120000 ? el.raw : null); fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400); }
   catch (err) { syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
     await confirmBox('{{menu.sync.couldnTSync}}', esc((err && err.message) || '{{plain:menu.sync.dndBeyondDidnT}}'), WORD.ok, false, null, '{{menu.sync.close}}'); }
 });

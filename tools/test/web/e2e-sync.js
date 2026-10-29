@@ -22,7 +22,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const cid = await p.evaluate(() => window.SHEET.character.id);
   const rec = await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } });
   const data = rec.data, gone = data.spells.find(s => s.level > 0) || data.spells[0];
-  data.syncedAt = '2026-10-01T09:00:00.000Z'; data.hp.base = data.hp.base - 5; data.spells = data.spells.filter(s => s !== gone);
+  data.syncedAt = '2026-10-01T09:00:00.000Z'; data.ddbModified = '2026-10-01T08:00:00.000Z'; data.hp.base = data.hp.base - 5; data.spells = data.spells.filter(s => s !== gone);
   await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data }) });
   const fresh = () => p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^dt-sync-(checked|snoozed)-/.test(k)) localStorage.removeItem(k); });
   await fresh(); await p.reload(); await p.waitForSelector('#vitals');
