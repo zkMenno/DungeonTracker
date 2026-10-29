@@ -29,6 +29,10 @@ function d20Line(t, bonus, mode, label){
 function d20Veil(n, bonus, label){
   return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+Array(n).fill('<b class="die q">?</b>').join(' ')+' <span class="mod">'+sgn(bonus)+'</span> = <b>?</b></div>';
 }
+// a shared roll's answer (§23) as a d20() result: its two dice for advantage / disadvantage, else the one
+const srvD20 = res => { const dice = res.d20 ? res.d20.dice.slice() : [res.vals[0][0]]; return { pick: res.d20 ? res.d20.pick : dice[0], dice, luck:[], lucked:[], insp:null }; };
+// the kind a shared check is filed under (the Rolls list shows it with the label)
+const checkKind = label => label === 'Initiative' ? 'init' : / save$/.test(label) ? 'save' : D.skills.some(s => s.name === label) ? 'skill' : 'check';
 // which d20 counts for a mode
 const pickOf = (dice, mode) => mode==='adv' ? Math.max(...dice) : mode==='dis' ? Math.min(...dice) : dice[0];
 // superiority dice left
@@ -36,14 +40,14 @@ const sdLeft = () => D.superiorityDice ? D.superiorityDice.max - S.sd : 0;
 // Halfling Luck applies: a natural 1 is showing and not yet rerolled
 function canLuck(t){ return D.luck && t.pick===1 && t.dice.some((v,k)=>v===1 && !t.lucked.includes(k)); }
 // Halfling Luck: reroll the 1 and keep the new die
-function luckReroll(t, mode){
+function luckReroll(t, mode, n){
   const i = t.dice.findIndex((v,k)=>v===1 && !t.lucked.includes(k)); if (i<0) return;
-  const n = r(20); t.luck.push('1→'+n); t.dice[i] = n; t.lucked.push(i); t.pick = pickOf(t.dice, mode);
+  n = n || r(20); t.luck.push('1→'+n); t.dice[i] = n; t.lucked.push(i); t.pick = pickOf(t.dice, mode);
 }
 // spend Heroic Inspiration to reroll the lowest d20 (saved; the header chip updates)
-function inspReroll(t, mode){
+function inspReroll(t, mode, n){
   if (!S.insp) return;
-  const i = t.dice.indexOf(Math.min(...t.dice)), old = t.dice[i], n = r(20);
+  const i = t.dice.indexOf(Math.min(...t.dice)), old = t.dice[i]; n = n || r(20);
   t.dice[i] = n; t.insp = old+'→'+n; t.pick = pickOf(t.dice, mode);
   S.insp = false; save(); paintRes();
   const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
@@ -126,9 +130,12 @@ function startAttack(w, o){
   }
   const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit' }; checkRoll = null;
   ridersFor(w, cur, 'hit').filter(x => x.auto).forEach(x => applyRider(x, true, 'hit'));   // Sacred Weapon and the like
-  const k = w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash', nat = cur.t.pick===20 ? 'crit' : cur.t.pick===1 ? 'fumble' : null;
+  const k = w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash';
   paintCur([], true, 'next');   // 1. the empty sheet slides in from the right
-  afterSheet(() => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), nat));   // 2. animations, 3. write the roll in
+  // 2. the server rolls (shared with the table, §23), 3. animations, 4. write the roll in
+  afterShared({ dice: [{n:1, s:20}], mode: o.mode === 'norm' ? '' : o.mode, mod: w.hit + riderSum(me.hrid), label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
+    (res, srv) => { if (cur !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
+    () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur);
@@ -147,16 +154,24 @@ function rollDamage(variant){
   cur.dmg.gwf = D.feats.includes('Great Weapon Fighting') && !w.ranged && !w.spell && (w.twoHanded || variant === 'two');
   if (cur.dmg.gwf) cur.dmg.raw = cur.dmg.wd.slice(), cur.dmg.wd = cur.dmg.wd.map(v => Math.max(3, v));
   ridersFor(w, cur, 'dmg').filter(x => x.auto).forEach(x => applyRider(x, true, 'dmg'));
-  const me = cur; me.veil = 'dmg';
+  const me = cur, d = me.dmg; me.veil = 'dmg';
   paintCur([], false, 'next');
-  afterSheet(() => fx(w.spell && FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'impact', () => { if (cur !== me) return; me.veil = null; flipKeys.add('wd'); if (!$('#dock').hidden) paintCur(['dmg'], false); }, asDice(me.dmg.wd, p.d), mult>1 ? 'crit' : null));
+  // one shared roll: the weapon dice (Great Weapon Fighting counts 1s and 2s as 3) and the automatic riders' dice
+  const rk = Object.keys(d.rid).filter(k => d.rid[k].vals.length);
+  afterShared({ dice: [Object.assign({n: d.wd.length, s: p.d}, d.gwf && p.d > 3 ? {min: 3} : {})].concat(rk.map(k => ({n: d.rid[k].vals.length, s: d.rid[k].die}))),
+      mod: d.flat + Object.values(d.rid).reduce((t, x) => t + (x.flat || 0), 0), label: w.name+(variant === 'two' ? ' · {{plain:rolls.attack.twoHanded2}}' : ''), kind: 'damage', of: me.srv && me.srv.id },
+    (res, srv) => { if (cur !== me) return; d.srv = res ? res.srv : srv; if (!res) return;
+      const raw = res.vals[0]; if (d.gwf) { d.raw = raw.slice(); d.wd = raw.map(v => Math.max(3, v)); } else d.wd = raw;
+      rk.forEach((k, i) => { d.rid[k].vals = res.vals[i + 1]; }); },
+    () => fx(w.spell && FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'impact', () => { if (cur !== me) return; me.veil = null; flipKeys.add('wd'); if (!$('#dock').hidden) paintCur(['dmg'], false); }, asDice(d.gwf && d.raw ? d.raw : d.wd, p.d), mult>1 ? 'crit' : null));
 }
 // Savage Attacker: roll the weapon dice again and keep the better set (once per damage roll)
 function savageReroll(){
-  const d = cur && cur.dmg; if (!d || d.alt) return;
-  let alt = rollDice(d.p.n*d.mult, d.p.d); if (d.gwf) alt = alt.map(v => Math.max(3, v));
-  if (sum(alt) > sum(d.wd)) { d.alt = d.wd; d.wd = alt; } else d.alt = alt;
-  flipKeys.add('wd'); fx('savage', () => paintCur(['dmg']), asDice(alt, d.p.d));
+  const d = cur && cur.dmg; if (!d || d.alt || d.savBusy) return; d.savBusy = true;   // a second tap while the server answers does nothing
+  withRoll({ dice: [Object.assign({n: d.p.n*d.mult, s: d.p.d}, d.gwf && d.p.d > 3 ? {min: 3} : {})], label: 'Savage Attacker', kind: 'damage', of: cur.srv && cur.srv.id }, null, res => {
+    d.savBusy = false; let alt = res.vals[0]; if (d.gwf) alt = alt.map(v => Math.max(3, v));
+    if (sum(alt) > sum(d.wd)) { d.alt = d.wd; d.wd = alt; } else d.alt = alt;
+    flipKeys.add('wd'); fx('savage', () => paintCur(['dmg']), asDice(alt, d.p.d)); });
 }
 // The attack sheet's HTML for its current step (cur.view: hit, or damage once rolled). anim lists the totals
 // ('hit', 'dmg') written in fresh this time. The hidden [data-flow] marker tells rollView that an attack card is up.
@@ -174,6 +189,7 @@ function curSheetHtml(anim){
     let bd = veil ? d20Veil(c.t.dice.length, w.hit) : d20Line(c.t, w.hit, c.mode);
     bd += riderLines(c.hrid);
     bd += boostLines(c);
+    if (!veil) bd += srMark(c.srv);
     h += '<div class="bd hitl">'+bd+'</div>';
     if (veil) { /* options appear once the roll is in */ }
     else if (!d) {
@@ -197,7 +213,7 @@ function curSheetHtml(anim){
     let bd = '<div class="ln hang"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="lnv"><span class="dc">'+d.wdie+'</span> '+d.wd.map(v=>dieF(v,'wd')).join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>'+(sum(d.wd)+d.flat)+'</b></span>'
       + (d.alt ? '<span class="rn">{{rolls.attack.savageRerolled kept='+sum(d.wd)+' other='+sum(d.alt)+'}}</span>' : '') + '</div>';
     if (d.gwf && d.raw && d.raw.some(v => v < 3)) bd += '<div class="ln"><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.greatWeaponFightingRolled rolls='+d.raw.join(', ')+'}}</span></div>';
-    bd += riderLines(d.rid);
+    bd += riderLines(d.rid) + srMark(d.srv);
     if (d.insp) bd += '<div class="ln"><span class="lb">{{rolls.attack.inspiration}}</span><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.rerolledADie roll='+esc(d.insp)+'}}</span></div>';
     h += '<div class="bd dmgl">'+bd+'</div>';
     h += riderRows(w, c, 'dmg');
@@ -315,10 +331,14 @@ function applyRider(x, quiet, kind){
   if (x.cost) { const rr = resBy(x.cost.key); if (!rr || rr.max - S[rr.key] < x.cost.n) return; S[rr.key] += x.cost.n; save(); paintRes(); paintUse(); }
   if (x.group) Object.values(box).filter(y => y.group === x.group).forEach(y => dropRider(y.key, kind));
   const p = parseDice(x.dice || ''), vals = p.n ? rollDice(p.n * (kind === 'hit' ? 1 : cur.dmg.mult), p.d) : [];
-  box[x.key] = { key:x.key, label:x.label, emoji:x.emoji||'➕', die:p.d, vals, flat:x.flat||0, type:x.type||'', cost:x.cost||null, group:x.group||null, after:x.after||'' };
+  const rec = box[x.key] = { key:x.key, label:x.label, emoji:x.emoji||'➕', die:p.d, vals, flat:x.flat||0, type:x.type||'', cost:x.cost||null, group:x.group||null, after:x.after||'' };
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
-  flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(vals, p.d));
+  const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
+  if (!vals.length) return go();
+  // a rider with dice (Sneak Attack, Divine Smite…) is its own shared roll, after the attack or damage it adds to
+  withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {}).id },
+    { vals: [vals] }, res => { rec.vals = res.vals[0]; go(); });
 }
 // take a rider off the current roll and give its cost back
 function dropRider(k, kind){
@@ -362,8 +382,9 @@ function nextAttack(){
 // only kind left (Precision and Menacing are riders now).
 function useManeuver(kind){
   if (sdLeft()<=0) return;
-  const roll = r(+D.superiorityDice.die.slice(1));
-  if (kind==='commanding'){ if (!checkRoll || checkRoll.cmd) return; S.sd++; save(); paintRes(); checkRoll.cmd = roll; return fx('commanding', () => paintCheck(true), [{s:+D.superiorityDice.die.slice(1), v:roll}]); }
+  const s = +D.superiorityDice.die.slice(1), k = checkRoll;
+  if (kind==='commanding'){ if (!k || k.cmd) return; S.sd++; save(); paintRes(); k.cmd = -1;   // taken while the server answers
+    withRoll({ dice: [{n:1, s}], label: 'Commanding Presence', kind: checkKind(k.label), of: k.srv && k.srv.id }, null, res => { k.cmd = res.vals[0][0]; if (checkRoll !== k) return; fx('commanding', () => paintCheck(true), [{s, v:k.cmd}]); }); }
 }
 // Step 0 for an ability check, save, skill or tool (label, bonus): pick how you roll, with reasons that fit a check,
 // a save or initiative. One tap picks the mode and rolls (rollCheckMode). Normal is highlighted.
@@ -386,7 +407,9 @@ function rollCheckMode(label, bonus, mode, opts){
   if (opts && opts.ds) { me.ds = true; me.dsBefore = { s: S.dsS, f: S.dsF, hp: S.hp }; }
   chkEmoji = checkEmoji(label);
   paintCheck(false, true, 'next');
-  afterSheet(() => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+  afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus, label, kind: me.ds ? 'save' : checkKind(label) },
+    (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
+    () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // let the incoming sheet settle (340 ms) before the action animation covers it
 const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : 340);
@@ -398,7 +421,7 @@ function paintCheck(animate, fresh, trans){
   showRoll('<div class="head"><span class="title">'+esc(k.label)+(k.mode==='adv'?' {{rolls.check.advantage2}}':k.mode==='dis'?' {{rolls.check.disadvantage2}}':'')+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.check.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(animate?'':' still')+'">'+(k.veil?'?':total)+'<small>total</small></span>'+(k.veil?'':k.t.pick===20?'<span class="flag">{{rolls.check.natural20}}</span>':k.t.pick===1?'<span class="flag">{{rolls.check.natural1}}</span>':'')+'</div>'
     + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, '{{plain:rolls.check.roll}}') : d20Line(k.t, k.bonus, k.mode, '{{plain:rolls.check.roll}}'))
-      + (k.ds && !k.veil ? dsResult(k) : '')
+      + (k.ds && !k.veil ? dsResult(k) : '') + (k.veil ? '' : srMark(k.srv))
       + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
     + (k.veil ? '' : optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && [ob('luck','{{rolls.check.halflingLuck}}'), '{{rolls.check.rolledA1Reroll}}']])
     + MODS.flatMap(m => m.checkRows ? m.checkRows(k) : []).join('')
@@ -408,9 +431,15 @@ function paintCheck(animate, fresh, trans){
 // the d20 that now counts, as one die for the reroll animation
 const newD20 = t => [{s:20, v: t.pick}];
 // Halfling Luck on whichever card is open (check or hit): reroll, play 🍀, repaint
-function doLuck(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t) return; luckReroll(t, checkRoll ? checkRoll.mode : cur.mode); flipKeys.add('d20');
-  if (checkRoll) return fx('luck', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('luck', () => paintCur(['hit']), newD20(t)); }
+function doLuck(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t || t.busy) return; const k = checkRoll, c = cur, of = (k || c).srv;
+  t.busy = true;   // one reroll at a time while the server answers
+  withRoll({ dice: [{n:1, s:20}], label: 'Halfling Luck', kind: k ? checkKind(k.label) : 'attack', of: of && of.id }, null, res => { t.busy = false;
+    if (checkRoll !== k || cur !== c) return; luckReroll(t, k ? k.mode : c.mode, res.vals[0][0]); flipKeys.add('d20');
+    if (k) return fx('luck', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('luck', () => paintCur(['hit']), newD20(t)); }); }
 // Heroic Inspiration on whichever card is open (check or hit): reroll the lowest d20, play ⭐, repaint
-function doInsp(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t) return; inspReroll(t, checkRoll ? checkRoll.mode : cur.mode); flipKeys.add('d20');
-  if (checkRoll) return fx('insp', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('insp', () => paintCur(['hit']), newD20(t)); }
+function doInsp(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t || t.busy || !S.insp) return; const k = checkRoll, c = cur, of = (k || c).srv;
+  t.busy = true;
+  withRoll({ dice: [{n:1, s:20}], label: 'Heroic Inspiration', kind: k ? checkKind(k.label) : 'attack', of: of && of.id }, null, res => { t.busy = false;
+    if (checkRoll !== k || cur !== c) return; inspReroll(t, k ? k.mode : c.mode, res.vals[0][0]); flipKeys.add('d20');
+    if (k) return fx('insp', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('insp', () => paintCur(['hit']), newD20(t)); }); }
 

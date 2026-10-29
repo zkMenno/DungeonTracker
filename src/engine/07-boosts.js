@@ -44,16 +44,20 @@ const boostLines = x => (x && x.boosts || []).map(b => '<div class="ln"><span cl
 function addBoost(k, s){
   const tgt = checkRoll || (cur && cur.t && !cur.dmg ? cur : null); if (!tgt || hasBoost(tgt, k)) return;
   if (k==='tactical') { if (!D.secondWind || S.sw >= D.secondWind.max) return; S.sw++; save(); paintRes(); paintUse(); }
-  const v = r(s); (tgt.boosts = tgt.boosts || []).push({k, s, v}); tgt.boostOpen = true; flipKeys.add('boost');
-  fx(k==='bardic' ? 'bard' : k, () => { if (checkRoll) { paintCheck(true); flipKeys.clear(); } else paintCur(['hit']); }, [{s, v}]);
+  const b = {k, s, v: 0}; (tgt.boosts = tgt.boosts || []).push(b); tgt.boostOpen = true;   // on the roll now (once per kind), its die from the server (§23)
+  withRoll({ dice: [{n:1, s}], label: BOOST_NAME[k], kind: checkRoll ? checkKind(checkRoll.label) : 'attack', of: tgt.srv && tgt.srv.id }, null, res => {
+    b.v = res.vals[0][0]; if (boostTgt() !== tgt) return; flipKeys.add('boost');
+    fx(k==='bardic' ? 'bard' : k, () => { if (checkRoll) { paintCheck(true); flipKeys.clear(); } else paintCur(['hit']); }, [{s, v: b.v}]); });
 }
 // Heroic Inspiration on damage: reroll the lowest damage die (weapon or rider dice) and keep the new roll.
 // Uses up the inspiration (saved) and notes "old→new" on the damage card.
 function inspDmg(){
   const d = cur && cur.dmg; if (!d || !S.insp) return;
   const all = d.wd.map((v,i)=>[d.wd,i,v,d.p.d,'wd']).concat(...Object.values(d.rid||{}).map(x => x.vals.map((v,i)=>[x.vals,i,v,x.die,'rid'])));
-  const lo = all.reduce((a,b)=> b[2] < a[2] ? b : a); const nv = r(lo[3]);
-  lo[0][lo[1]] = nv; d.insp = lo[2]+'→'+nv; S.insp = false; save(); paintRes(); paintUse();
+  const lo = all.reduce((a,b)=> b[2] < a[2] ? b : a), me = cur;
+  S.insp = false; save(); paintRes(); paintUse();
   const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
-  flipKeys.add(lo[4]); fx('insp', () => paintCur(['dmg']), [{s:lo[3], v:nv}]);
+  withRoll({ dice: [{n:1, s: lo[3]}], label: 'Heroic Inspiration', kind: 'damage', of: d.srv && d.srv.id }, null, res => {
+    const nv = res.vals[0][0]; lo[0][lo[1]] = nv; d.insp = lo[2]+'→'+nv; if (cur !== me) return;
+    flipKeys.add(lo[4]); fx('insp', () => paintCur(['dmg']), [{s:lo[3], v:nv}]); });
 }

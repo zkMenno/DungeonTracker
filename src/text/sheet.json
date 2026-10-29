@@ -369,5 +369,27 @@
     "failure": "✖ <b>Failure.</b>",
     "threeOk": "That’s three: you’re stable.",
     "threeFails": "That’s three: your character dies."
+  },
+  "shared": {
+    "rollsTab": "🎲 Rolls",
+    "rolls": "Rolls",
+    "notShared": "📴 Rolled on this device · not shared",
+    "sharedWith": "🎲 Shared with {table}",
+    "notSharedOff": "🎲 Not shared: sharing is off (☰ menu)",
+    "rolledToDm": "rolled to the DM",
+    "you": "(you)",
+    "nat20": "Natural 20!",
+    "nat1": "Natural 1",
+    "noTable": "This character isn’t at a table yet.",
+    "yourTable": "Your table",
+    "rollingTo": "Rolling to",
+    "youreNotSharing": "Your rolls aren’t shared right now. Switch “Share my rolls” on in the ☰ menu.",
+    "empty": "No rolls at this table in the last 24 hours. Roll something!",
+    "kept": "Rolls stay here for 24 hours. A roll to the DM shows only as “rolled to the DM”.",
+    "rollWithParty": "Roll with your party",
+    "verifyFirst": "Verify this character on your character list, and everyone in your D&D Beyond campaign sees each other’s rolls.",
+    "shareMyRolls": "Share my rolls",
+    "withNames": "At {table} with {names}",
+    "aloneSoFar": "At {table}: nobody else here yet"
   }
 }

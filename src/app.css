@@ -770,6 +770,34 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* one column that never grows past the drawer (a row wider than a phone wraps instead of pushing the edge out) */
 .hpm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+/* shared rolls (§23): the card's "shared with" line, live cards for others' rolls (top of the screen), the Rolls
+   list, the menu's Share switch */
+.srmark{margin:6px 0 0;font-size:.875rem;color:var(--muted)} .srmark.local{color:var(--hp,#c0392b)}
+#srtoasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:390;display:grid;gap:6px;width:min(420px,calc(100vw - 24px));pointer-events:none}
+.srtoast{pointer-events:auto;cursor:pointer;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.3);
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;animation:srin .22s cubic-bezier(.2,.8,.2,1);transition:opacity .2s,transform .2s}
+.srtoast.out{opacity:0;transform:translateY(-8px)}
+@keyframes srin{from{opacity:0;transform:translateY(-10px)}}
+@media (prefers-reduced-motion:reduce){ .srtoast{animation:none} }
+.srtoast .srwho{font-weight:700} .srtoast .srtot{margin-left:auto;font-family:var(--f-num);font-size:1.35rem}
+.srtoast .srline{flex-basis:100%;font-size:.85rem;opacity:.8}
+.srtoast.nat20{box-shadow:0 0 0 2px var(--brass),0 10px 30px rgba(0,0,0,.3)} .srtoast.nat1{box-shadow:0 0 0 2px var(--hp,#c0392b),0 10px 30px rgba(0,0,0,.3)}
+.srflag{font-size:.8rem;font-weight:700;color:var(--brass)}
+.srpick{display:flex;align-items:center;gap:8px;margin:0 0 10px} .srpick select{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:4px 8px}
+.srwarn{margin:0 0 10px;color:var(--hp,#c0392b)}
+.srlist{display:grid;gap:2px}
+.rlrow{display:grid;grid-template-columns:3.2em minmax(4em,7em) 1fr auto;gap:4px 10px;align-items:baseline;padding:8px 4px;border-bottom:1px solid var(--line)}
+.rlrow:last-child{border-bottom:0} .rlrow.me{opacity:.85}
+.srt{font-size:.8rem;color:var(--muted);font-family:var(--f-num)} .srwho{font-weight:700;overflow-wrap:anywhere}
+.srwhat{min-width:0} .srline{display:block;font-size:.85rem;color:var(--muted);font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srline s{opacity:.55} .srtot{font-family:var(--f-num);font-weight:800;font-size:1.25rem}
+.rlrow.nat20 .srtot{color:var(--brass)} .rlrow.nat1 .srtot{color:var(--hp,#c0392b)} .rlrow.hid .srwhat{color:var(--muted);grid-column:3 / -1}
+.srmenu{display:flex;align-items:center;gap:12px} .srmenu.static{cursor:default}
+.srmenu .sw{flex:none;width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+.srmenu .sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.srmenu .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
+.srmenu .sw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
+.srmenu .sw:active span{width:26px}
 /* free roll at the top of Quick roll (§18 freeBox): a row of die buttons with counts, the formula with − / + for the
    modifier, Clear and Roll (Roll on the right) */
 .frdice{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}

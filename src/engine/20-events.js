@@ -64,8 +64,9 @@ document.addEventListener('click', e => {
     // Second Wind: heal 1d10 + fighter level, one use
     case 'secondwind': {
       if (S.sw >= D.secondWind.max) return showRoll('<div class="head"><span class="title">Second Wind</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">{{sheet.messages.noUsesLeftA}}</div>');
-      S.sw++; const v = r(10) + D.fighter; save(); paintRes(); paintUse();
-      return fx('wind', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">Second Wind</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">1d10 '+(v-D.fighter)+' '+sgn(D.fighter)+'</div>') || autoCloseRoll(); }, [{s:10, v:v-D.fighter}]);
+      S.sw++; save(); paintRes(); paintUse();
+      return withRoll({ dice: [{n:1, s:10}], mod: D.fighter, label: 'Second Wind', kind: 'heal' }, null, res => { const v = res.vals[0][0] + D.fighter;
+        fx('wind', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">Second Wind</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">1d10 '+(v-D.fighter)+' '+sgn(D.fighter)+srMark(res.srv)+'</div>') || autoCloseRoll(); }, [{s:10, v:v-D.fighter}]); });
     }
     // on/off resources (Rage…): switching on spends a use and shows its note; switching off just ends it
     case 'reson': { const rr = resBy(ds.k); if (!rr || S[rr.key] >= rr.max) return; S[rr.key]++; S.active = Object.assign({}, S.active, {[rr.key]: true});
@@ -81,8 +82,9 @@ document.addEventListener('click', e => {
       if (b.activate) { S.active = Object.assign({}, S.active, {[b.activate]: true}); paintCombat(); }   // switch on a state (Sacred Weapon)
       save(); paintRes(); paintUse(); paintVitals();
       if (b.restore) { S[b.restore] = 0; save(); paintRes(); }   // Uncanny Metabolism: all Focus Points back
-      if (b.healRoll) { const p = parseDice(b.healRoll), flat = +(String(b.healRoll).match(/[+-]\d+$/)||[0])[0], dice = rollDice(p.n, p.d), v = sum(dice) + flat;   // a rolled self-heal
-        return fx('heal', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+p.n+'d'+p.d+' ['+dice.join(', ')+'] '+(flat ? sgn(flat) : '')+(b.note ? '<p>'+b.note+'</p>' : '')+'</div>') || autoCloseRoll(); }, asDice(dice, p.d)); }
+      if (b.healRoll) { const p = parseDice(b.healRoll), flat = +(String(b.healRoll).match(/[+-]\d+$/)||[0])[0];   // a rolled self-heal (its dice from the server, §23)
+        return withRoll({ dice: [{n: p.n, s: p.d}], mod: flat, label: b.title, kind: 'heal' }, null, res => { const dice = res.vals[0], v = sum(dice) + flat;
+          fx('heal', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+p.n+'d'+p.d+' ['+dice.join(', ')+'] '+(flat ? sgn(flat) : '')+(b.note ? '<p>'+b.note+'</p>' : '')+srMark(res.srv)+'</div>') || autoCloseRoll(); }, asDice(dice, p.d)); }); }
       if (b.attacks) { const w = findW(b.attacks.w); if (w) { const s1 = {w, mode:'norm', sneak:false, savage:true, label:b.title}; return startAttack(w, b.attacks.n > 1 ? {...s1, title:b.title, queue: Array.from({length:b.attacks.n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+b.attacks.n+'}}', n:b.attacks.n} : s1); } }
       if (moved) { save(); paintRes(); paintUse(); }
       return showRoll('<div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+(b.note||'')+(healed != null ? ' <b>'+healNote(b.heal, healed)+'</b>' : '')+(moved ? '<p><b>'+moved+'</b></p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
@@ -144,6 +146,7 @@ document.addEventListener('click', e => {
     case 'frmod': return freeMod(+ds.d);
     case 'frclear': return freeClear();
     case 'frgo': return freeRoll();
+    case 'srshare': return srShare(!SR.share);
     case 'qrfav': return toggleQrFav(ds.l);
     case 'maneuver': return useManeuver(ds.man);
     // HP drawer

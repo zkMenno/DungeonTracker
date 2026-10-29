@@ -104,5 +104,7 @@
   "oilDC": "a save DC, a number",
   "finish": "a dice finish, like Glass",
   "font": "a style of numbers on dice, like Royal",
-  "handle": "the owner's username"
+  "handle": "the owner's username",
+  "table": "the name of a table (a D&D Beyond campaign)",
+  "names": "character names, separated by commas"
 }
