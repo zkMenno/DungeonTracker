@@ -1,11 +1,11 @@
 // Unit test of the pure parts of server/pb_hooks/table_utils.js (shared rolling): input checks, fair dice, the 24 h /
 // 30-entry feed trim and the DM-only stub. Plain node, no server. Run: node tools/test/table-utils.js
 // (part of bash tools/test.sh lint). Prints PASS/FAIL per check and exits non-zero on a failure.
-const u = require('../../server/pb_hooks/table_utils.js'), crypto = require('crypto');
+const u = require('../../server/pb_hooks/table_utils.js'), { randomInt } = require('crypto');
 let failed = 0;
 const check = (n, c, d) => { if (!c) failed++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
 const throws = b => { try { u.checkRoll(b); return false; } catch (_) { return true; } };
-const rnd = k => Array.from({ length: k }, () => crypto.randomInt(10)).join('');
+const rnd = k => Array.from({ length: k }, () => randomInt(10)).join('');
 
 // ── input checks ──
 const ok = u.checkRoll({ table: 'abcdefghij12345', dice: [{ n: 1, s: 20 }, { n: 2, s: 6, min: 2 }], mode: 'adv', mod: 5, label: 'Longsword\nattack', kind: 'attack' });
@@ -16,7 +16,7 @@ check('refused: odd sides, n of 0 or 21, a min of 0 or s', throws({ dice: [{ n: 
 check('refused: advantage without 1d20 first, a modifier past ±50 or not whole', throws({ dice: [{ n: 2, s: 6 }], mode: 'adv' }) && throws({ dice: [{ n: 1, s: 20 }], mod: 51 })
   && throws({ dice: [{ n: 1, s: 20 }], mod: 1.5 }) && throws({ dice: [{ n: 1, s: 20 }], mode: 'super' }));
 check('refused: an HTML tag or 81 characters in the label, an unknown kind, to or key', throws({ dice: [{ n: 1, s: 6 }], label: 'x<img src=x>' }) && throws({ dice: [{ n: 1, s: 6 }], label: 'x'.repeat(81) })
-  && throws({ dice: [{ n: 1, s: 6 }], kind: 'evil' }) && throws({ dice: [{ n: 1, s: 6 }], to: 'everyone' }) && throws({ dice: [{ n: 1, s: 6 }], look: 'BAD KEY' }) && throws({ dice: [{ n: 1, s: 6 }], table: '../x' }));
+  && throws({ dice: [{ n: 1, s: 6 }], label: '<img/src=x onerror=alert(1)>' }) && throws({ dice: [{ n: 1, s: 6 }], label: 'a</b>' }) && throws({ dice: [{ n: 1, s: 6 }], kind: 'evil' }) && throws({ dice: [{ n: 1, s: 6 }], to: 'everyone' }) && throws({ dice: [{ n: 1, s: 6 }], look: 'BAD KEY' }) && throws({ dice: [{ n: 1, s: 6 }], table: '../x' }));
 check('a plain "<" in a label is fine', !throws({ dice: [{ n: 1, s: 6 }], label: 'HP < 10' }));
 
 // ── fair dice ──

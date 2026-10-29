@@ -12,7 +12,9 @@ const MODES = ["", "adv", "dis"];
 const TO = ["table", "dm", "self"];
 const KEEP = 30, DAY = 24 * 3600000;
 const KEY = /^[a-z0-9_]{1,24}$/, ID = /^[a-z0-9]{10,15}$/;
-const TAG = /<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/;   // a whole HTML tag (the same test as notes)
+// "<" followed by a letter, "/", "!" or "?" could start a tag (<img/src…, </b>, <!--): refused (the strict test of
+// ddb_utils.js assertNoMarkup). A plain "HP < 10" is fine. The sheet escapes every feed field anyway (1b).
+const TAG = /<\s*[a-zA-Z!/?]/;
 
 // Throws a readable error (the route turns it into a 400) unless the request body is a valid roll. Returns it cleaned:
 // { table, character, dice:[{n,s,min?}], mode, mod, label, kind, to, of, look, set }.
@@ -82,14 +84,15 @@ module.exports.KEEP = KEEP; module.exports.DAY = DAY;
 // ── Server-side parts (PocketBase globals) ─────────────────────────────────────────────────────────────────
 // The campaign table for a D&D Beyond campaign id, made (with its two feeds) if it doesn't exist yet. Two characters
 // verified at the same moment could both try: the unique index stops the second, which then finds the first one's.
+// name() gives the campaign's name, asked only when the table is new (it may parse a whole stored sheet).
 function campaignTable(campaign, name) {
   const find = () => { try { return $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: campaign }); } catch (_) { return null; } };
   let t = find();
-  if (t) { if (name && !t.getString("name")) { t.set("name", name.slice(0, 60)); $app.save(t); } return t; }
+  if (t) return t;
   try {
     $app.runInTransaction(tx => {
       const T = new Record(tx.findCollectionByNameOrId("tables"));
-      T.set("kind", "campaign"); T.set("campaign", campaign); T.set("name", String(name || "").slice(0, 60)); T.set("used", new DateTime());
+      T.set("kind", "campaign"); T.set("campaign", campaign); T.set("name", String((name && name()) || "").slice(0, 60)); T.set("used", new DateTime());
       tx.save(T);
       for (const a of ["table", "dm"]) { const F = new Record(tx.findCollectionByNameOrId("roll_feeds")); F.set("table", T.id); F.set("audience", a); F.set("rolls", []); F.set("oldest", 0); tx.save(F); }
     });
@@ -108,8 +111,7 @@ module.exports.syncMembership = function syncMembership(ch) {
     const mine = $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: ch.id });
     let t = null;
     if (want) {
-      let camp = ""; try { camp = String(JSON.parse(ch.getString("data") || "{}").campaign || ""); } catch (_) {}   // its name, from the stored sheet
-      t = campaignTable(want, camp);
+      t = campaignTable(want, () => { try { return String(JSON.parse(ch.getString("data") || "{}").campaign || ""); } catch (_) { return ""; } });   // its name, from the stored sheet
     }
     for (const m of mine) if (!t || m.getString("table") !== t.id) $app.delete(m);
     if (!t) return null;
@@ -139,14 +141,18 @@ module.exports.allowRoll = function allowRoll(userId) {
   });
   return ok;
 };
-// Per-table limit on shared entries: 60 a minute (above it a roll still happens, it just isn't shared).
-module.exports.allowShare = function allowShare(tableId) {
-  const key = "roll-tbl:" + tableId, now = Date.now();
+// Limits on shared entries: 15 a minute per player at a table, 60 a minute for the whole table (above them a roll
+// still happens, it just isn't shared). The per-player one keeps one busy player from using up the table's minute.
+const recent = (key, max, now) => {
   let ok = true;
   $app.store().setFunc(key, old => {
     const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 60000);
-    if (times.length >= 60) { ok = false; return times.join(","); }
+    if (times.length >= max) { ok = false; return times.join(","); }
     times.push(now); return times.join(",");
   });
   return ok;
+};
+module.exports.allowShare = function allowShare(tableId, userId) {
+  const now = Date.now();
+  return recent("roll-tbl:" + tableId + ":" + userId, 15, now) && recent("roll-tbl:" + tableId, 60, now);
 };
