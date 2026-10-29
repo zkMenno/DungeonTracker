@@ -140,15 +140,16 @@ routerUse((e) => {
   if (e.request.method !== "POST" || !/^\/api\/collections\/[^/]+\/auth-with-otp$/i.test(e.request.url.path)) return e.next();
   let id = ""; try { id = String((e.requestInfo().body || {}).otpId || ""); } catch (_) {}
   if (!id) return e.next();
-  // only a real code's id is counted: a made-up (or huge) id would otherwise sit in memory for an hour (review 29 Oct)
+  // only an id of a record id's shape is counted: a huge made-up one would otherwise sit in memory for an hour (review
+  // 29 Oct). Not looked up: PocketBase makes the code a moment after it answers (so timing can't tell who has an
+  // account), so a quick wrong try could find nothing yet; a 15-character key costs next to nothing anyway.
   if (!/^[a-z0-9]{15}$/.test(id)) throw new BadRequestError("{{plain:server.account.codeGone}}");
-  try { $app.findRecordById("_otps", id); } catch (_) { return e.next(); }   // gone or never there: PocketBase says so itself
   const key = "otp-try:" + id, tries = Number(String($app.store().get(key) || "0").split("|")[0]) || 0;
   if (tries >= 3) throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}");
   try { return e.next(); }
   catch (err) {
     const n = tries + 1;
-    if (n >= 3) { try { $app.delete($app.findRecordById("_otps", id)); } catch (_) {} $app.store().set(key, "3|" + Date.now());
+    if (n >= 3) { try { $app.delete($app.findOTPById(id)); } catch (_) {} $app.store().set(key, "3|" + Date.now());
       throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
     $app.store().set(key, n + "|" + Date.now());
     throw err;
