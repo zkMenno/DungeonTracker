@@ -1942,3 +1942,21 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .tobtn.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised));color:var(--ink)}
 .qrtonote{margin:6px 0 0}
 .srmark.dm{color:var(--brass)}
+/* Tables card under the Rolls list (§23 srTablesCard, code tables): each table with its code, Join, Make */
+.srtables{display:grid;gap:12px}
+.srtables .cardhead{margin:0}
+.srtrow{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.srtrow:first-of-type{border-top:0;padding-top:0}
+.srtname{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.srtcode{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.srtcode code{font-family:var(--f-num);font-weight:700;letter-spacing:.05em;margin-right:4px;user-select:all}
+.srmanage{display:grid;gap:8px;padding:10px;border:1px dashed var(--line);border-radius:10px}
+.srmanage p{margin:0}
+.srkick{display:flex;flex-wrap:wrap;gap:6px}
+.srjoin,.srmake{display:grid;gap:6px}
+.srfield{display:flex;gap:8px}
+.srfield input{flex:1;min-width:0;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box}
+.srmake summary{cursor:pointer;font-weight:700;padding:4px 0}
+.srmake summary:hover{color:var(--brass)}
+.srmake p{margin:0}
+.srtmsg{margin:0} .srtmsg.bad{color:var(--hp,#c0392b)}

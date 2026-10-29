@@ -149,6 +149,14 @@ document.addEventListener('click', e => {
     case 'frgo': return freeRoll();
     case 'srshare': return srShare(!SR.share);
     case 'srto': return srToSet(ds.to);
+    case 'srtjoin': return srTableJoin();
+    case 'srtmake': return srTableMake();
+    case 'srtleave': return srTableLeave(ds.t);
+    case 'srtkick': return srTableKick(ds.t, ds.c);
+    case 'srtcode': return srTableCode(ds.t);
+    case 'srtdel': return srTableDel(ds.t);
+    case 'srtcopy': return srTableCopy(ds.code, el);
+    case 'srtmanage': srTab.open = srTab.open === ds.t ? '' : ds.t; srTab.sure = ''; return srTablesPaint();
     case 'qrfav': return toggleQrFav(ds.l);
     case 'maneuver': return useManeuver(ds.man);
     // HP drawer

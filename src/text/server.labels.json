@@ -75,6 +75,12 @@
     "noPlayersYet": "DM screen: no table for that campaign yet",
     "cantReadCampaign": "DM screen: D&D Beyond couldn't be read",
     "dmName": "How the DM's rolls are signed in the feed",
-    "claimBusy": "DM screen: another account asked for a code for this campaign less than 30 minutes ago"
+    "claimBusy": "DM screen: another account asked for a code for this campaign less than 30 minutes ago",
+    "tableName": "Making a table without a (good) name",
+    "pickCharacter": "Making a table with no character and not as its DM",
+    "tooManyTables": "Making a 21st table",
+    "tooManyToday": "More than 10 new tables in a day",
+    "codeWrong": "Joining with a code that doesn't work",
+    "tableFull": "Joining a table with 12 characters"
   }
 }

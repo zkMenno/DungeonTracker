@@ -43,8 +43,8 @@ const noteDate = at => new Date(at).toLocaleDateString('en-GB',{day:'numeric',mo
 // Notes tab: changes to enter, composer, the log
 function notesPanel(){
   const k = (v,l) => '<button aria-pressed="'+(noteKind===v)+'" data-act="notekind" data-k="'+v+'">'+l+'</button>';
-  // the sub-tabs: My notes · Party log (verified, in a campaign) · 🎲 Rolls (at a table, §23)
-  const rolls = typeof SR !== 'undefined' && !!(SR && SR.table);
+  // the sub-tabs: My notes · Party log (verified, in a campaign) · 🎲 Rolls (your own web sheet: rolls, tables, §23)
+  const rolls = typeof SR !== 'undefined' && !!(SR && (SR.table || (typeof srPossible === 'function' && srPossible())));   // at a table, or could join one (§23)
   const seg = PARTY_LOG() || rolls ? '<div class="seg notescope" role="group" aria-label="{{attr:sheet.notes.whichNotes}}">'
         + '<button aria-pressed="'+(noteScope==='own')+'" data-act="notescope" data-k="own">{{sheet.notes.myNotes}}</button>'
         + (PARTY_LOG() ? '<button aria-pressed="'+(noteScope==='party')+'" data-act="notescope" data-k="party">{{sheet.notes.partyLog}}</button>' : '')

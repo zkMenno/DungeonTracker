@@ -161,6 +161,72 @@ routerAdd("POST", "/api/dm/leave", (e) => {
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
+// ── Code tables (phase 2b) ──────────────────────────────────────────────────────────────────────────────────
+// For groups outside a D&D Beyond campaign. Anyone signed in can make one (20 at a time, 10 a day), with one of their
+// characters seated straight away and/or as its DM ("I'm running this"). Its code lets others join with a character
+// of theirs (verified or not). Its maker and its DM can remove a character (the code changes with it, so a removed
+// player can't come back with the old one), make a new code, or delete the table.
+// POST /api/tables {name, character?, dm?} → {table: {id, name}, code}
+routerAdd("POST", "/api/tables", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
+  const name = String(b.name || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
+  if (!name || name.length > 60 || u.TAG.test(name)) throw new BadRequestError("{{plain:server.table.tableName}}");
+  const ch = b.character ? u.ownCharacter(b.character, me) : null;
+  if (!ch && !b.dm) throw new BadRequestError("{{plain:server.table.pickCharacter}}");
+  if ($app.countRecords("tables", $dbx.hashExp({ kind: "code", creator: me })) >= 20) throw new BadRequestError("{{plain:server.table.tooManyTables}}");
+  const day = new Date(Date.now() - 86400000).toISOString().replace("T", " ");
+  if ($app.findRecordsByFilter("tables", "kind = 'code' && creator = {:me} && created > {:d}", "", 10, 0, { me, d: day }).length >= 10) throw new BadRequestError("{{plain:server.table.tooManyToday}}");
+  let t;
+  $app.runInTransaction(tx => {
+    t = new Record(tx.findCollectionByNameOrId("tables"));
+    t.set("kind", "code"); t.set("name", name); t.set("code", u.newTableCode()); t.set("creator", me); if (b.dm) t.set("dm", me); t.set("used", new DateTime());
+    tx.save(t);
+    for (const a of ["table", "dm"]) { const F = new Record(tx.findCollectionByNameOrId("roll_feeds")); F.set("table", t.id); F.set("audience", a); F.set("rolls", []); F.set("oldest", 0); tx.save(F); }
+  });
+  if (ch) u.seat(t, ch);
+  return e.json(200, { table: { id: t.id, name }, code: t.getString("code") });
+}, $apis.requireAuth("users"));
+// POST /api/tables/join {code, character} → {table: {id, name}}. A wrong code, a used-up old one and one that was
+// never made all get the same answer; at most 10 tries in 10 minutes per account, so guessing gets nowhere.
+routerAdd("POST", "/api/tables/join", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
+  if (!u.allowJoin(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  const ch = u.ownCharacter(b.character, me), code = u.cleanCode(b.code);
+  let t = null; if (code) { try { t = $app.findFirstRecordByFilter("tables", "kind = 'code' && code = {:c}", { c: code }); } catch (_) {} }
+  if (!t) throw new BadRequestError("{{plain:server.table.codeWrong}}");
+  if (!u.seat(t, ch)) throw new BadRequestError("{{plain:server.table.tableFull}}");
+  return e.json(200, { table: { id: t.id, name: t.getString("name") } });
+}, $apis.requireAuth("users"));
+// POST /api/tables/leave {table, character} → {ok}: your character gets up from a code table
+routerAdd("POST", "/api/tables/leave", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, ch = u.ownCharacter(b.character, e.auth.id);
+  let m; try { m = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c} && table.kind = 'code'", { t: String(b.table || ""), c: ch.id }); }
+  catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+  $app.delete(m);
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("users"));
+// POST /api/tables/kick {table, character} → {code}: the maker or DM removes a character; the table gets a new code
+routerAdd("POST", "/api/tables/kick", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, t = u.manageTable(b.table, e.auth.id);
+  let m; try { m = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: String(b.character || "") }); }
+  catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+  $app.delete(m); t.set("code", u.newTableCode()); $app.save(t);
+  return e.json(200, { code: t.getString("code") });
+}, $apis.requireAuth("users"));
+// POST /api/tables/code {table} → {code}: a new code (the old one stops working)
+routerAdd("POST", "/api/tables/code", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id);
+  t.set("code", u.newTableCode()); $app.save(t);
+  return e.json(200, { code: t.getString("code") });
+}, $apis.requireAuth("users"));
+// POST /api/tables/delete {table} → {ok}: its maker deletes a code table (memberships and feeds go with it)
+routerAdd("POST", "/api/tables/delete", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id);
+  if (t.getString("creator") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
+  $app.delete(t);
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("users"));
+
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
@@ -176,13 +242,16 @@ routerAdd("GET", "/api/tables", (e) => {
   const mine = chars.length ? $app.findRecordsByFilter("memberships", chars.map((_, i) => "character = {:c" + i + "}").join(" || "), "-last", 100, 0,
     Object.fromEntries(chars.map((c, i) => ["c" + i, c]))) : [];
   const ids = [...new Set(mine.map(m => m.getString("table")))];
-  if (!cid) for (const t of $app.findRecordsByFilter("tables", "dm = {:me}", "", 50, 0, { me })) if (ids.indexOf(t.id) < 0) ids.push(t.id);
+  // without a character: also the tables you're the DM of, and code tables you made (even with nobody seated)
+  if (!cid) for (const t of $app.findRecordsByFilter("tables", "dm = {:me} || (kind = 'code' && creator = {:me})", "", 50, 0, { me })) if (ids.indexOf(t.id) < 0) ids.push(t.id);
   const out = [];
   for (const tid of ids) {
     let t; try { t = $app.findRecordById("tables", tid); } catch (_) { continue; }
     const isDm = t.getString("dm") === me, feed = (a) => { try { return $app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: tid, a }).id; } catch (_) { return ""; } };
     const my = mine.find(m => m.getString("table") === tid);
-    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+    const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
+    // a code table's code: everyone at it sees it (to invite friends); a kick changes it
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : "", manage, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "",
       members: $app.findRecordsByFilter("memberships", "table = {:t}", "name", 50, 0, { t: tid }).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
   }

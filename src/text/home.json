@@ -347,6 +347,16 @@
     "partyText": "Running a campaign? See your players’ rolls live, including the ones only for you, and roll behind the screen.",
     "open": "Open the DM screen",
     "onboard": "Running the game instead?",
-    "another": "Another campaign"
+    "another": "Another campaign",
+    "codeShare": "Table code: your players join with it",
+    "newCode": "New code",
+    "remove": "Take off the table:",
+    "makeTitle": "Run a table without a D&D Beyond campaign",
+    "makeText": "You get a code to share. Each player joins on their sheet (Notes → 🎲 Rolls) with their own character.",
+    "makeName": "Table name",
+    "makePh": "Friday one-shot",
+    "make": "Make the table",
+    "codeChanged": "New code made. The old one doesn’t work any more.",
+    "kicked": "Taken off. The table has a new code: share it with whoever stays."
   }
 }

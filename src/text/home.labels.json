@@ -396,6 +396,16 @@
     "partyText": "Home page, Party tab: card text",
     "open": "Button / link to the DM screen",
     "onboard": "First step for a new account: a line for DMs, before the link",
-    "another": "DM screen, for a DM who already has a table: the folded “become the DM” card"
+    "another": "DM screen, for a DM who already has a table: the folded “become the DM” card",
+    "codeShare": "Code table: above its code",
+    "newCode": "Code table: button for a new code",
+    "remove": "Code table: ✕ button (screen readers), before the name",
+    "makeTitle": "Folded card: make a code table",
+    "makeText": "Make card: how it works",
+    "makeName": "Make card: field label",
+    "makePh": "Make card: placeholder",
+    "make": "Make card: button",
+    "codeChanged": "After a new code",
+    "kicked": "After taking a character off"
   }
 }
