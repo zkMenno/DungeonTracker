@@ -378,5 +378,16 @@
     "broughtOne": "📥 Brought over: tracker and {n} note.",
     "broughtMany": "📥 Brought over: tracker and {n} notes.",
     "broughtNone": "📥 Brought over: tracker."
+  },
+  "free": {
+    "title": "Free roll",
+    "addDie": "Add a",
+    "pickDice": "Tap dice to add them",
+    "modDown": "Lower the modifier",
+    "modUp": "Raise the modifier",
+    "clear": "Clear",
+    "roll": "Roll",
+    "modifier": "Modifier",
+    "close": "Close"
   }
 }

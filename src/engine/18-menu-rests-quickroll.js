@@ -431,7 +431,7 @@ function paintRollBox(){
   box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h3>{{menu.quickRoll.quickRoll}}</h3><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
     + '<input id="qrsearch" class="qrsearch" type="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
     + '</div>'
-    + '<div class="qrlist">'+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h4 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h4>'
+    + '<div class="qrlist">'+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h4 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h4>'
         + (kind === 'fav' && !rows.length ? '<p class="small muted qrhint">{{menu.quickRoll.tapNextToA}}</p>' : '')
         + rows.map(r => { const on = qrFavs().includes(r.label);
           return '<div class="qrrow" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
@@ -446,6 +446,48 @@ function paintRollBox(){
     box.querySelector('.qrnone').hidden = any;
     const h = box.querySelector('.qrhint'); if (h) { h.hidden = !!q; h.closest('.qrsec').hidden = !!q; }
   });
+}
+// ── Free roll ──────────────────────────────────────────────────────────────────────────────────────────────
+// Any roll the DM asks for that isn't on the sheet (falling damage, a random table, 3d6 for a homebrew thing): tap
+// dice to add them, set a modifier, roll. Same 3D dice and result card as every other roll. The last formula is
+// remembered on this device (ui.freeRoll: {d: {sides: count}, m: modifier}). At most 20 of a kind and 40 in all, and a
+// modifier within ±50: the same limits the shared table rolls use (server/pb_hooks/table_utils.js).
+const FREE_SIDES = [4, 6, 8, 10, 12, 20, 100];
+const freeState = () => { const f = ui.freeRoll && typeof ui.freeRoll === 'object' ? ui.freeRoll : {}; return { d: Object.assign({}, f.d || {}), m: +f.m || 0 }; };
+const freeCount = f => FREE_SIDES.reduce((t, s) => t + (+f.d[s] || 0), 0);
+// "2d6 + 1d8 + 3", or '' when no dice are picked
+const freeFormula = f => { const parts = FREE_SIDES.filter(s => f.d[s] > 0).map(s => f.d[s]+'d'+s); return parts.length ? parts.join(' + ') + (f.m ? ' '+(f.m < 0 ? '−' : '+')+' '+Math.abs(f.m) : '') : ''; };
+// the section at the top of Quick roll (#frbox): dice buttons with their counts, the formula with − / + for the
+// modifier, Clear and Roll (Roll on the right)
+function freeBox(){
+  const f = freeState(), formula = freeFormula(f);
+  return '<div class="qrsec qrfree" id="frbox"><h4 class="menuh">{{menu.free.title}}</h4>'
+    + '<div class="frdice">'+FREE_SIDES.map(s => '<button type="button" class="btn frdie'+(f.d[s] ? ' on' : '')+'" data-act="frdie" data-s="'+s+'" aria-label="{{attr:menu.free.addDie}} d'+s+'">d'+s+(f.d[s] ? '<span class="frn">×'+f.d[s]+'</span>' : '')+'</button>').join('')+'</div>'
+    + '<div class="frline"><span class="frformula'+(formula ? '' : ' muted')+'">'+(formula ? esc(formula) : '{{menu.free.pickDice}}')+'</span>'
+      + '<span class="frmod"><button type="button" class="btn small" data-act="frmod" data-d="-1" aria-label="{{attr:menu.free.modDown}}">−</button><b>'+sgn(f.m)+'</b><button type="button" class="btn small" data-act="frmod" data-d="1" aria-label="{{attr:menu.free.modUp}}">+</button></span></div>'
+    + '<div class="frrow"><button type="button" class="btn" data-act="frclear"'+(formula || f.m ? '' : ' disabled')+'>{{menu.free.clear}}</button><button type="button" class="btn primary rollbtn" data-act="frgo"'+(formula ? '' : ' disabled')+'>🎲 {{menu.free.roll}}</button></div></div>';
+}
+// a change to the formula: saved, and only #frbox redrawn (the list keeps its scroll and search)
+function freeSet(f){ ui.freeRoll = f; saveUi(); const b = $('#frbox'); if (b) b.outerHTML = freeBox(); }
+// one more die of s sides (up to the limits)
+function freeDie(s){ const f = freeState(); if ((+f.d[s] || 0) >= 20 || freeCount(f) >= 40) return; f.d[s] = (+f.d[s] || 0) + 1; freeSet(f); }
+function freeMod(d){ const f = freeState(); f.m = Math.max(-50, Math.min(50, f.m + d)); freeSet(f); }
+function freeClear(){ freeSet({ d: {}, m: 0 }); }
+// Rolls it: closes Quick roll, shows the card with "?" while the dice tumble, then the values and the total.
+function freeRoll(){
+  const f = freeState(), groups = FREE_SIDES.filter(s => f.d[s] > 0).map(s => ({ s, vals: rollDice(+f.d[s], s) }));
+  if (!groups.length) return;
+  closeRollBox(); closeTip(); cur = null; checkRoll = null;
+  const total = groups.reduce((t, g) => t + sum(g.vals), 0) + f.m, formula = freeFormula(f);
+  const card = veil => '<div class="head"><span class="title">'+esc(formula)+'</span><button class="x" data-act="close" aria-label="{{attr:menu.free.close}}">×</button></div>'
+    + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : total)+'<small>total</small></span></div>'
+    + '<div class="bd">'+groups.map(g => '<div class="ln"><span class="dc">'+g.vals.length+'d'+g.s+'</span> '+(veil ? g.vals.map(() => '<b class="die">?</b>').join(' + ') : g.vals.map(v => dieF(v, 'free')).join(' + '))+(g.vals.length > 1 && !veil ? ' = <b>'+sum(g.vals)+'</b>' : '')+'</div>').join('')
+      + (f.m ? '<div class="ln"><span class="lb">{{menu.free.modifier}}</span> <span class="mod">'+sgn(f.m)+'</span></div>' : '') + '</div>'
+    + '<div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
+  const me = {}; checkRoll = null; cur = null; freeRoll.me = me;
+  showRoll(card(true), false, 'next'); chkEmoji = '🎲';
+  afterSheet(() => fx('chk', () => { if (freeRoll.me !== me || $('#dock').hidden) return; flipKeys.add('free'); showRoll(card(false), true); flipKeys.clear(); },
+    groups.flatMap(g => asDice(g.vals, g.s))));
 }
 // rolls a check from Quick roll (closes the drawer first)
 function quickRoll(label, bonus){ closeRollBox(); closeTip(); rollCheck(label, bonus); }

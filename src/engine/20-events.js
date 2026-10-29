@@ -140,6 +140,10 @@ document.addEventListener('click', e => {
     case 'rollflow': return openRollBox();
     case 'rollboxclose': return closeRollBox();
     case 'qroll': return quickRoll(ds.l, +ds.b);
+    case 'frdie': return freeDie(+ds.s);
+    case 'frmod': return freeMod(+ds.d);
+    case 'frclear': return freeClear();
+    case 'frgo': return freeRoll();
     case 'qrfav': return toggleQrFav(ds.l);
     case 'maneuver': return useManeuver(ds.man);
     // HP drawer
