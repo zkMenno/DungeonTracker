@@ -70,7 +70,8 @@
     try {
       const r = await api('/api/dm/check', { campaign });
       if (r.dm) { st.claim = null; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; await loadTables(); }
-      else if (st.claim && st.claim.campaign === campaign) { st.msg = '{{plain:home.dm.notYet}}'; st.bad = true; }
+      else if (st.claim && st.claim.campaign === campaign && r.claim === 'yours') { st.msg = '{{plain:home.dm.notYet}}'; st.bad = true; }
+      // no code yet, or the one shown is gone (another account's replaced it after half an hour): a fresh one
       else { const c = await api('/api/dm/claim', { campaign }); st.claim = { campaign, code: c.code, name: c.name }; st.msg = ''; }
     } catch (e) { st.msg = errText(e) || '{{plain:home.dm.rollFailed}}'; st.bad = true; }
     st.busy = false; paintBecome();

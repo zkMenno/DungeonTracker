@@ -91,8 +91,7 @@ s,x = req('POST','/api/roll/'+rw['id']+'/withdraw',{'table':T['id'],'character':
 # ── To the DM only, and the Share switch ────────────────────────────────────────────────────────────────────
 s,r4 = roll(td, dict(body, mode='', to='dm', label='Insight on the duke', kind='skill'))
 s,f = feed(T['feed'], te); st = [x for x in f['rolls'] if x['id']==r4['id']]
-check('a roll to the DM: the table feed has a stub (who, kind), no label and no numbers', r4['shared'] and st and st[0].get('h') is True and st[0]['by']==pip['name']
-    and not any(k in st[0] for k in ('l','g','t','mod','d20')), st)
+check('a roll to the DM while the table has none: rolled, not shared, nothing in the table feed (stubs: the DM part below)', s==200 and r4['shared'] is False and not st, {'r': r4, 'st': st})
 s,t = tables(te, corwin['id']); check('players get no DM feed id', not t['tables'][0]['dm_feed'])
 s,dmf = req('GET','/api/collections/roll_feeds/records?filter='+urllib.parse.quote('audience="dm"'),tok=te); check('…and can\'t list the DM feed', s==200 and dmf['items']==[])
 s,x = req('PATCH','/api/collections/characters/records/'+pip['id'],{'hide_rolls':True},td); check('the owner can switch sharing off (hide_rolls)', s==200 and x['hide_rolls'] is True)
@@ -140,16 +139,22 @@ s2,f = feed(T['feed'], te); check('a DM roll to the table: everyone sees it, sig
 # a player's roll to the DM: in full in the DM feed
 s,r = roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':20}],'mod':3,'to':'dm','label':'Sleight of Hand','kind':'skill'})   # (dave's Pip lost its proof to gus above)
 s2,df = feed(D1[0]['dm_feed'], tw); check('a player\'s roll to the DM reaches the DM in full', any(x['id']==r['id'] and x['l']=='Sleight of Hand' for x in df['rolls']))
+s2,f = feed(T['feed'], te); st = [x for x in f['rolls'] if x['id']==r['id']]
+check('…and the table feed has only a stub (who, kind), no label and no numbers', st and st[0].get('h') is True and st[0]['by']==corwin['name'] and not any(k in st[0] for k in ('l','g','t','mod','d20')), st)
 s,_ = req('POST','/api/dm/leave',{'table':T['id']},tx); check('only the DM can step down', s==404)
 s,_ = req('POST','/api/dm/leave',{'table':T['id']},tw); s2,t = tables(tw); check('the DM steps down: no longer DM', s==200 and not any(x['id']==T['id'] and x['dm'] for x in t['tables']))
 s,_ = roll(tw, {'table':T['id'],'dice':[{'n':1,'s':20}],'to':'dm'}); check('…and can\'t roll there any more', s==404)
+s,df = feed(D1[0]['dm_feed'], SU); check('…and the DM feed is emptied (the next DM never sees rolls meant for this one)', s==200 and df['rolls']==[], df)
+s,r = roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':20}],'to':'dm','kind':'skill'})
+s2,df = feed(D1[0]['dm_feed'], SU); check('a roll "to the DM" at a table without one: rolled, not shared, nothing kept', s==200 and r['shared'] is False and df['rolls']==[], r)
 time.sleep(61)   # the DM routes allow 10 a minute per address (each check reads D&D Beyond): a fresh minute for the code steps
 # (b) by code: xan asks for a code; the code in the description (the superuser sets xan's to the fixture's DM-FIXT01)
 s,r = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('(b) a code to put in the campaign description', s==200 and r['code'].startswith('DM-'), r)
 s,r2 = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('…the same code when asked again', r2['code']==r['code'])
-s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…not the DM while the description doesn\'t hold it', r['dm'] is False)
+s,r3 = req('POST','/api/dm/claim',{'campaign':CAMP},te); check('…another account can\'t replace a code for half an hour (the real DM\'s can\'t be cancelled)', s==400 and 'half an hour' in r3.get('message',''), r3)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…not the DM while the description doesn\'t hold it (the code is still theirs)', r['dm'] is False and r['claim']=='yours', r)
 req('PATCH','/api/collections/tables/records/'+T['id'],{'dm_code':'DM-FIXT01'},SU)
-s,r = req('POST','/api/dm/check',{'campaign':CAMP},te); check('a player who reads the code in the description can\'t use it', r['dm'] is False)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},te); check('a player who reads the code in the description can\'t use it', r['dm'] is False and r['claim']=='gone', r)
 s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…the one who asked for it becomes the DM', r['dm'] is True and r['how']=='code', r)
 s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=tx); check('the code is never sent to anyone', s==200 and 'dm_code' not in x and 'dm_claim' not in x)
 s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=te); check('players can see the table, not its codes', s==200 and 'dm_code' not in x)

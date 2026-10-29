@@ -74,6 +74,7 @@
     "campaignLink": "DM screen: the campaign link isn't one",
     "noPlayersYet": "DM screen: no table for that campaign yet",
     "cantReadCampaign": "DM screen: D&D Beyond couldn't be read",
-    "dmName": "How the DM's rolls are signed in the feed"
+    "dmName": "How the DM's rolls are signed in the feed",
+    "claimBusy": "DM screen: another account asked for a code for this campaign less than 30 minutes ago"
   }
 }

@@ -49,6 +49,7 @@
     "campaignLink": "Paste the campaign’s link from D&D Beyond (it looks like dndbeyond.com/campaigns/1234567).",
     "noPlayersYet": "No verified player of that campaign uses Dungeon Tracker yet. Once one has verified their character, the table is there.",
     "cantReadCampaign": "Couldn’t read the campaign from D&D Beyond just now. Try again in a minute.",
-    "dmName": "DM"
+    "dmName": "DM",
+    "claimBusy": "Someone else asked for a code for this campaign less than half an hour ago. Try again later."
   }
 }
