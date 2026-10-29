@@ -33,17 +33,56 @@ function hpTile(){
   const c = hpColour();
   const low = S.hp < D.hpMax * 0.1;
   return '<button class="vt hptile'+(low?' low':'')+'" data-act="hpmenu" aria-expanded="'+(drawerKind==='hp')+'" aria-label="{{attr:sheet.header.hpLabel hp='+S.hp+' max='+D.hpMax+' temp='+(S.temp?'{{attr:sheet.header.hpTemp n='+S.temp+'}}':'')+'}}" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bg+'">'
-    + '<div class="k">'+(S.hp<=0?'{{sheet.header.down}}':'{{sheet.header.hitPoints}}')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
+    + '<div class="k">'+(S.hp<=0 ? (S.dsF>=3 ? '{{sheet.death.dead}}' : S.dsS>=3 ? '{{sheet.death.stable}}' : '{{sheet.header.down}}') : '{{sheet.header.hitPoints}}')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
 }
 // HP drawer: −5 / −1 / +1 / +5 / Full, and an amount box for Damage, Heal or Temp HP
 function hpMenu(){
   return '<div class="hpm">'+dhead('❤️','{{sheet.header.hitPoints}}', hpVal(), 'hpval')+'<div class="hpq">'
     + '<button class="btn" data-act="hpadj" data-n="-5">−5</button><button class="btn" data-act="hpadj" data-n="-1">−1</button>'
     + '<button class="btn" data-act="hpadj" data-n="1">+1</button><button class="btn" data-act="hpadj" data-n="5">+5</button>'
-    + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>'
+    + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>' + dsBox()
     + '<div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
     + '<button class="btn small" data-act="dmg">{{sheet.header.damage}}</button><button class="btn small" data-act="heal">{{sheet.header.heal}}</button><button class="btn small" data-act="temp">{{sheet.header.tempHp}}</button></div>'
     + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
+}
+
+// ── Death saves ────────────────────────────────────────────────────────────────────────────────────────────
+// At 0 HP the HP drawer shows three success and three failure pips (tap to set them by hand, e.g. after rolling real
+// dice) and a button that rolls a death save through the normal check card (§8: Bless, Halfling Luck and Heroic
+// Inspiration all apply; dsApply works out the result from the final total). 10 or more: a success; a natural 20:
+// back up with 1 HP; a natural 1: two failures. Three successes: stable; three failures: dead. Damage taken at 0 HP
+// counts as a failure (hurt). Healing above 0 clears them (save(), §3). The pips live in S.dsS / S.dsF.
+// The section for the HP drawer: '' above 0 HP (an empty placeholder keeps its place for paintVitals)
+function dsBox(){
+  if (S.hp > 0) return '<div id="dthbox" hidden></div>';
+  const pips = (k, n, sym, lbl) => '<div class="dthrow"><span class="dthlbl">'+lbl+'</span><span class="dthpips">'+[0,1,2].map(i => '<button class="dthpip '+k+(i < n ? ' on' : '')+'" data-act="dspip" data-k="'+k+'" data-i="'+i+'" aria-pressed="'+(i < n)+'" aria-label="'+lbl+' '+(i+1)+'">'+(i < n ? sym : '')+'</button>').join('')+'</span></div>';
+  const state = S.dsF >= 3 ? '{{sheet.death.deadNote}}' : S.dsS >= 3 ? '{{sheet.death.stableNote}}' : '{{sheet.death.howTo}}';
+  return '<div id="dthbox" class="dthbox"><div class="dthh"><b>{{sheet.death.title}}</b></div>'
+    + pips('s', S.dsS, '✓', '{{attr:sheet.death.successes}}') + pips('f', S.dsF, '✕', '{{attr:sheet.death.failures}}')
+    + '<p class="small muted dthnote">'+state+'</p>'
+    + (S.dsS < 3 && S.dsF < 3 ? '<button class="btn primary rollbtn" data-act="dsroll">🎲 {{sheet.death.roll}}</button>' : '') + '</div>';
+}
+// a pip tap: set the count to that pip (tapping the last one on takes it off again)
+function dsPip(k, i){ const key = k === 's' ? 'dsS' : 'dsF'; S[key] = S[key] === i + 1 ? i : i + 1; save(); paintVitals(); }
+// roll a death save on the check card (the drawer closes so the card has the screen)
+function dsRoll(){ closeDrawer(); rollCheckMode('{{plain:sheet.death.saveLabel}}', 0, 'norm', { ds: true }); }
+// The outcome of the check card k (k.ds): from the pips as they were before this roll (k.dsBefore), so a reroll
+// (Luck, Inspiration) or a boost (Bless) changes the result instead of counting twice. Returns 'nat20' | 'nat1' | 'ok' | 'fail'.
+function dsApply(k){
+  const b = k.dsBefore, total = k.t.pick + k.bonus + k.cmd + boostSum(k);
+  let s = b.s, f = b.f, hp = b.hp, o;
+  if (k.t.pick === 20) { o = 'nat20'; hp = Math.max(1, hp); s = 0; f = 0; }
+  else if (k.t.pick === 1) { o = 'nat1'; f = Math.min(3, f + 2); }
+  else if (total >= 10) { o = 'ok'; s = Math.min(3, s + 1); }
+  else { o = 'fail'; f = Math.min(3, f + 1); }
+  if (S.dsS !== s || S.dsF !== f || S.hp !== hp) { S.dsS = s; S.dsF = f; S.hp = hp; save(); paintVitals(); }
+  return o;
+}
+// the result line under the check card's total
+function dsResult(k){
+  const o = dsApply(k), end = S.dsF >= 3 ? ' {{sheet.death.threeFails}}' : S.dsS >= 3 ? ' {{sheet.death.threeOk}}' : '';
+  const t = { nat20: '{{sheet.death.nat20}}', nat1: '{{sheet.death.nat1}}', ok: '{{sheet.death.success}}', fail: '{{sheet.death.failure}}' }[o];
+  return '<div class="dthres '+o+'">'+t+(o === 'nat20' ? '' : end)+'<span class="dthtally">✓ '+S.dsS+' · ✕ '+S.dsF+'</span></div>';
 }
 
 // ── Header drawers ─────────────────────────────────────────────────────────────────────────────────────────
@@ -130,7 +169,8 @@ const closeHpMenu = closeDrawer;
 
 // ── Damage and the vitals row ──────────────────────────────────────────────────────────────────────────────
 // take n damage: temp HP first, then HP (never below 0). Changes S only; the caller saves and repaints.
-function hurt(n){ const t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0, S.hp - (n - t)); }
+// damage: temp HP first; damage taken while already at 0 HP is a failed death save (rules: any damage at 0 HP)
+function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0, S.hp - (n - t)); if (down && n - t > 0) S.dsF = Math.min(3, (S.dsF||0) + 1); }
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
 function vitalsHtml(){
   return hpTile()
@@ -140,4 +180,5 @@ function vitalsHtml(){
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
-function paintVitals(){ const v = $('#vitals'); if (v) v.innerHTML = vitalsHtml(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); }
+function paintVitals(){ const v = $('#vitals'); if (v) v.innerHTML = vitalsHtml(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal();
+  const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }

@@ -33,7 +33,8 @@ const healPotion = n => { const m = String(n).match(/^Potion of (?:(Greater|Supe
 const COINS = [['pp','Platinum',1000],['gp','Gold',100],['ep','Electrum',50],['sp','Silver',10],['cp','Copper',1]];
 // Play state as D&D Beyond has it right now (the reset point).
 function freshState(){
-  return { stamp: DATA.syncedAt, hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration,
+  // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
+  return { stamp: DATA.syncedAt, hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration, dsS: 0, dsF: 0,
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
@@ -146,6 +147,7 @@ function stampChanges(){
 // A shared sheet (VIEW) saves nothing.
 const save = () => {
   if (VIEW) { try { paintChanges(); } catch(_){} return; }
+  if (S.hp > 0 && (S.dsS || S.dsF)) { S.dsS = 0; S.dsF = 0; }   // back on your feet: the death saves start over
   stampChanges();
   keepLocal(); try { paintChanges(); } catch(_){}
   if (DB) { clearTimeout(remoteTimer); remoteTimer = setTimeout(pushPlay, 800); }

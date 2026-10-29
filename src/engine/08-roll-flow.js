@@ -379,9 +379,11 @@ function rollCheck(label, bonus){
     + '<div class="restpick atkpick">'+opt('adv','⬆️','{{rolls.check.advantage}}')+opt('norm','🎯','{{rolls.check.normal}}')+opt('dis','⬇️','{{rolls.check.disadvantage}}')+'</div>'+modeWhen(label, why[0], why[2]));
 }
 // roll the check with the picked mode: veiled sheet, then the check (or initiative) burst and dice, then the total
-function rollCheckMode(label, bonus, mode){
+// opts.ds: a death save (§12 dsRoll): the card also shows and applies the outcome (dsApply)
+function rollCheckMode(label, bonus, mode, opts){
   cur = null;
   const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true };
+  if (opts && opts.ds) { me.ds = true; me.dsBefore = { s: S.dsS, f: S.dsF, hp: S.hp }; }
   chkEmoji = checkEmoji(label);
   paintCheck(false, true, 'next');
   afterSheet(() => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
@@ -396,6 +398,7 @@ function paintCheck(animate, fresh, trans){
   showRoll('<div class="head"><span class="title">'+esc(k.label)+(k.mode==='adv'?' {{rolls.check.advantage2}}':k.mode==='dis'?' {{rolls.check.disadvantage2}}':'')+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.check.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(animate?'':' still')+'">'+(k.veil?'?':total)+'<small>total</small></span>'+(k.veil?'':k.t.pick===20?'<span class="flag">{{rolls.check.natural20}}</span>':k.t.pick===1?'<span class="flag">{{rolls.check.natural1}}</span>':'')+'</div>'
     + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, '{{plain:rolls.check.roll}}') : d20Line(k.t, k.bonus, k.mode, '{{plain:rolls.check.roll}}'))
+      + (k.ds && !k.veil ? dsResult(k) : '')
       + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
     + (k.veil ? '' : optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && [ob('luck','{{rolls.check.halflingLuck}}'), '{{rolls.check.rolledA1Reroll}}']])
     + MODS.flatMap(m => m.checkRows ? m.checkRows(k) : []).join('')

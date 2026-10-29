@@ -351,5 +351,23 @@
     "added": "Added.",
     "notesAreFullDelete": "Notes are full. Delete a few old ones first.",
     "couldnTSaveThat": "Couldn’t save that note, so it’s back in the box. Try again."
+  },
+  "death": {
+    "title": "Death saves",
+    "successes": "Successes",
+    "failures": "Failures",
+    "roll": "Roll a death save",
+    "saveLabel": "Death save",
+    "howTo": "Roll at the start of each of your turns: 10 or higher is a success. Taking damage counts as a failure.",
+    "stableNote": "<b>Stable.</b> No more rolls: you wake up with 1 HP after 1d4 hours, or sooner with healing.",
+    "deadNote": "<b>Three failures.</b> Your character has died, unless magic brings them back.",
+    "stable": "Stable",
+    "dead": "Dead",
+    "nat20": "🎉 <b>Natural 20!</b> You’re back up with 1 HP.",
+    "nat1": "💀 <b>Natural 1:</b> two failures.",
+    "success": "✔ <b>Success.</b>",
+    "failure": "✖ <b>Failure.</b>",
+    "threeOk": "That’s three: you’re stable.",
+    "threeFails": "That’s three: your character dies."
   }
 }

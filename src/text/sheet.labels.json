@@ -523,5 +523,27 @@
     "added": "Text: Added.",
     "notesAreFullDelete": "Text: Notes are full. Delete a few old ones first.",
     "couldnTSaveThat": "Text: Couldn’t save that note, so it’s back in the box. Try again."
+  },
+  "death": {
+    "_": [
+      "Death saves",
+      "The death save pips and roll in the HP drawer at 0 HP, and the result on the roll card."
+    ],
+    "title": "Heading in the HP drawer",
+    "successes": "Row label: successes",
+    "failures": "Row label: failures",
+    "roll": "Button: roll a death save",
+    "saveLabel": "Roll card title",
+    "howTo": "Hint while rolling",
+    "stableNote": "After three successes",
+    "deadNote": "After three failures",
+    "stable": "HP tile label when stable",
+    "dead": "HP tile label when dead",
+    "nat20": "Result: natural 20",
+    "nat1": "Result: natural 1",
+    "success": "Result: success",
+    "failure": "Result: failure",
+    "threeOk": "Added after the third success",
+    "threeFails": "Added after the third failure"
   }
 }
