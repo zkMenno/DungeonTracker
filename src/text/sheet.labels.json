@@ -571,5 +571,27 @@
     "shareMyRolls": "Menu row: the Share switch",
     "withNames": "Menu row: who's at the table",
     "aloneSoFar": "Menu row: nobody else at the table"
+  },
+  "cond": {
+    "_": [
+      "Conditions",
+      "The conditions row under the stat tiles, its drawer, and what conditions say on the roll steps."
+    ],
+    "add": "Row button when there are no conditions",
+    "edit": "Row: change button (screen readers)",
+    "title": "Drawer heading",
+    "none": "Drawer: count when there are none",
+    "rulesFor": "Drawer: ⓘ button (screen readers), before the name",
+    "exhDown": "Drawer: exhaustion − (screen readers)",
+    "exhUp": "Drawer: exhaustion + (screen readers)",
+    "fromDdb": "Drawer: where the conditions come from",
+    "exhaustionN": "Exhaustion with its level",
+    "dead": "After Exhaustion 6",
+    "frightenedSight": "Roll step: Frightened",
+    "autoFail": "Roll step: a condition that makes STR/DEX saves fail",
+    "advantage": "Roll step: after a condition that gives advantage",
+    "disadvantage": "Roll step: after a condition that gives disadvantage",
+    "cancel": "Roll step: both at once",
+    "onTheRoll": "Roll step: after the exhaustion penalty"
   }
 }

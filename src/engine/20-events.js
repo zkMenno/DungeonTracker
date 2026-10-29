@@ -155,6 +155,11 @@ document.addEventListener('click', e => {
     case 'hpadj': { const n = +ds.n; if (n < 0) hurt(-n); else S.hp = Math.min(D.hpMax, S.hp + n); save(); return paintVitals(); }
     case 'hpfull': S.hp = D.hpMax; save(); return paintVitals();
     case 'dspip': return dsPip(ds.k, +ds.i);
+    // conditions (§12b)
+    case 'condmenu': return openDrawer('cond');
+    case 'condtog': return condToggle(ds.c);
+    case 'condexh': return condExh(+ds.d);
+    case 'condclose': return closeDrawer();
     case 'dsroll': return dsRoll();
     case 'dmg': case 'heal': case 'temp': {
       const n = Math.max(0, parseInt($('#hpamt').value,10)||0); if (!n) { $('#hpamt').focus(); return; } blurField();

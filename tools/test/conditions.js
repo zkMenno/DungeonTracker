@@ -1,0 +1,71 @@
+// Conditions and exhaustion (src/engine/12b-conditions.js): the row under the tiles and its drawer, what they do to
+// rolls (2024: exhaustion −2 a level on checks, saves and attacks; Poisoned suggests disadvantage; Paralyzed fails
+// STR/DEX saves), speed (Grappled 0, 2024 exhaustion −1.5 m a level, 2014 half at level 2), a long rest takes a
+// level off, D&D Beyond's own conditions are the starting point. Run: node tools/test/conditions.js (after the
+// build), or via bash tools/test.sh sheets.
+const { check, withBrowser, openSheet, shot } = require('./lib');
+
+withBrowser(async browser => {
+  const p = await openSheet(browser, 'trial-brute');
+  const row = () => p.evaluate(() => [...document.querySelectorAll('#condrow .chip')].map(c => c.textContent.trim()));
+  check('2024 sheet, nothing on: the row is one "+ Conditions" chip', await p.evaluate(() => D.ed) !== 2014 && JSON.stringify(await row()) === JSON.stringify(['＋ Conditions']), await row());
+  await p.click('#condrow .condadd'); await p.waitForSelector('#hpedit .condm');
+  check('the drawer lists 14 conditions with their rules, and exhaustion', await p.evaluate(() => document.querySelectorAll('.condtog').length === 14 && document.querySelectorAll('.condinfo[data-term]').length === 14 && !!G.Poisoned && !!G.Exhaustion));
+  await p.click('.condtog[data-c="Poisoned"]'); await p.click('[data-act=condexh][data-d="1"]'); await p.click('[data-act=condexh][data-d="1"]');
+  let r = await row();
+  check('Poisoned and Exhaustion 2: two chips in the row, saved in the play state', r.some(x => /Poisoned/.test(x)) && r.some(x => /Exhaustion 2/.test(x)) && await p.evaluate(() => S.cond.Poisoned === true && S.exh === 2), r);
+  await shot(p, 'conditions-drawer-390-dark');
+  check('2024 exhaustion 2: speed 3 m less on the tile', await p.evaluate(() => effSpeed() === Math.round((D.speedM - 3) * 10) / 10 && document.querySelectorAll('#vitals .vt.tile.cut').length === 1));
+  await p.evaluate(() => closeDrawer()); await p.waitForTimeout(300);
+
+  // a check: the mode step says what the conditions do and suggests disadvantage; the total includes −4
+  await p.evaluate(() => rollCheck('Stealth', 2)); await p.waitForSelector('#dock .condnote');
+  const step = await p.evaluate(() => ({ note: document.querySelector('#dock .condnote').textContent, sug: (document.querySelector('#dock .restopt.suggest') || {}).dataset }));
+  check('check step: "Poisoned: disadvantage" and the −4, Disadvantage suggested', /Poisoned: disadvantage/.test(step.note) && /−4|-4/.test(step.note) && step.sug && step.sug.m === 'dis', step);
+  await shot(p, 'conditions-check-step-390-dark');
+  await p.evaluate(() => rollCheckMode('Stealth', 2, 'norm'));
+  await p.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
+  const c = await p.evaluate(() => ({ pick: checkRoll.t.pick, total: parseInt(document.querySelector('#dock .roll .nums .n').textContent, 10), line: !!document.querySelector('#dock .exhln') }));
+  check('check card: total = d20 + 2 − 4, with an exhaustion line', c.total === c.pick + 2 - 4 && c.line, c);
+  await p.evaluate(() => closeRoll());
+
+  // an attack: suggested disadvantage, −4 on the hit
+  const w = await p.evaluate(() => D.weapons[0].name);
+  await p.evaluate(n => attackSetup(n), w); await p.waitForSelector('#dock .restopt');
+  check('attack step: Disadvantage suggested', await p.evaluate(() => (document.querySelector('#dock .restopt.suggest') || {}).dataset && document.querySelector('#dock .restopt.suggest').dataset.m === 'dis'));
+  await p.evaluate(n => pickMode('norm', n), w);
+  await p.waitForFunction(() => cur && !cur.veil, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
+  const a = await p.evaluate(() => ({ hit: curHit(), pick: cur.t.pick, bonus: cur.w.hit + riderSum(cur.hrid) + boostSum(cur) }));
+  check('attack: the hit total includes −4', a.hit === a.pick + a.bonus - 4, a);
+  await p.evaluate(() => closeRoll());
+
+  // Paralyzed: STR/DEX saves fail; Grappled: speed 0; a long rest takes one exhaustion level off; clearing works
+  await p.evaluate(() => { condToggle('Paralyzed'); condToggle('Grappled'); });
+  const dex = await p.evaluate(() => D.saves.find(s => s.a === 'dex').name + ' save');
+  await p.evaluate(l => rollCheck(l, 1), dex); await p.waitForSelector('#dock .condnote');
+  check('Paralyzed: the Dexterity save step says it fails automatically', await p.evaluate(() => /fail automatically/.test(document.querySelector('#dock .condnote').textContent)));
+  await p.evaluate(() => closeRoll());
+  check('Grappled: speed 0', await p.evaluate(() => effSpeed() === 0));
+  await p.evaluate(() => { finishLongRest(); closeRoll(); }); await p.waitForTimeout(300);
+  check('a long rest: Exhaustion 2 → 1', await p.evaluate(() => S.exh === 1));
+  await p.evaluate(() => { ['Poisoned', 'Paralyzed', 'Grappled'].forEach(condToggle); condExh(-1); });
+  check('all off again: the row is back to "+ Conditions", speed back', JSON.stringify(await row()) === JSON.stringify(['＋ Conditions']) && await p.evaluate(() => effSpeed() === D.speedM), await row());
+  check('no page errors (2024 sheet)', !p.errs.length, p.errs);
+  await p.close2();
+
+  // 2014 rules: exhaustion is the old table (no −2; disadvantage on checks from level 1, half speed from level 2)
+  const q = await openSheet(browser, 'legacy-2014');
+  await q.evaluate(() => { condExh(1); condExh(1); });
+  const o = await q.evaluate(() => ({ ed: D.ed, pen: condPen('check'), hint: condHint('check').mode, speed: effSpeed(), base: D.speedM }));
+  check('2014 sheet, Exhaustion 2: no −2 penalty, disadvantage suggested on checks, half speed', o.ed === 2014 && o.pen === 0 && o.hint === 'dis' && o.speed === Math.floor(o.base / 2 * 10) / 10, o);
+  check('2014: the Exhaustion rule text is the 2014 table', await q.evaluate(() => /speed halved/.test(G.Exhaustion[1])));
+  check('no page errors (2014 sheet)', !q.errs.length, q.errs);
+  await q.close2();
+
+  // D&D Beyond's own conditions are the starting point: Poisoned (11) and exhaustion level 3 in the data
+  const z = await openSheet(browser, 'trial-mage');
+  const start = await z.evaluate(() => { DATA.conditions = [11]; DATA.exhaustion = 3; const f = freshState(); return { cond: f.cond, exh: f.exh }; });
+  check('fresh state from D&D Beyond: Poisoned on, Exhaustion 3', start.cond.Poisoned === true && start.exh === 3, start);
+  check('no page errors (start state)', !z.errs.length, z.errs);
+  await z.close2();
+});

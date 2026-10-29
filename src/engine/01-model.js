@@ -146,6 +146,7 @@ function compact(full){
     currency: d.currencies || {},
     campaign: d.campaign ? d.campaign.name : null,
     conditions: (d.conditions||[]).map(c=>c.id),
+    exhaustion: ((d.conditions||[]).find(c => c.id === 4) || {}).level || 0,   // D&D Beyond's exhaustion level (§12b)
     customTools: (d.characterValues||[]).filter(v=>v.typeId===34 && String(v.valueTypeId)==='2103445194').map(v=>({id:+v.valueId, level:v.value}))
   };
 }

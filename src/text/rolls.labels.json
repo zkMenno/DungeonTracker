@@ -154,7 +154,8 @@
     "rollTwoD20sKeep2": "Text: Roll two d20s, keep the lower one.",
     "bubbleTitle": "Text: When you have {what}",
     "bubbleBody": "Text: **When you might have {what} here:** {list}",
-    "whenMightYouHave": "Text: When might you have {terms}?"
+    "whenMightYouHave": "Text: When might you have {terms}?",
+    "suggested": "Mode step: the tag on the mode your conditions point to"
   },
   "setup": {
     "_": [
@@ -218,7 +219,8 @@
     "commandingAdded": "Text: {die} added →",
     "rerolls": "Text: Rerolls",
     "halflingLuck": "Text: 🍀 Halfling Luck",
-    "rolledA1Reroll": "Text: Rolled a 1? Reroll it once and take the new roll."
+    "rolledA1Reroll": "Text: Rolled a 1? Reroll it once and take the new roll.",
+    "exhaustion": "Roll card: the exhaustion line"
   },
   "combos": {
     "_": [

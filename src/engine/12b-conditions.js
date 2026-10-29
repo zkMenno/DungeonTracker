@@ -1,0 +1,100 @@
+// ── §12b Conditions and exhaustion ─────────────────────────────────────────────────────────────────────────
+// The conditions on the character (Poisoned, Prone…) and the exhaustion level: a row under the stat tiles
+// (#condrow), a drawer to switch them on and off with the rule text a tap away, and their effects on rolls.
+// They start as D&D Beyond had them at the last sync (DATA.conditions, DATA.exhaustion); changes at the table are
+// play state (S.cond: {name: true}, S.exh: 0–6), so they sync between devices and reset on the next sync like HP.
+// Effects follow the rules edition (D.ed): 2024 exhaustion is −2 per level on every d20 test and −1.5 m speed per
+// level; 2014 uses its table (1: disadvantage on checks, 2: half speed, 3: disadvantage on attacks and saves,
+// 4: half HP max, 5: speed 0, 6: death). A long rest takes one level off (§18).
+// Fixed effects apply by themselves (the exhaustion penalty, speed 0, saves that fail); the ones that depend on the
+// moment (Frightened only while the source is in sight, Prone only for melee and ranged differently, Invisible…)
+// only suggest advantage or disadvantage on the mode step (condHint): the player still picks.
+// Defines: condOn, condFx, condPen, condHint, effSpeed, condRow, condDrawer, condToggle, condExh.
+// Relies on: S, save (§3), D, DATA (§2), paintVitals, openDrawer, dhead, drawerKind (§12), esc (§2).
+
+// (CONDS, COND_EMO and condStart live in §3: the play state needs them before this section runs)
+const condOn = n => !!(S && S.cond && S.cond[n]);
+// The effect on a d20 roll of kind 'attack' | 'check' | 'save' (ab: the save's ability, e.g. 'dex'):
+// { pen: a number added to the roll, notes: [{who, mode: 'adv'|'dis'}], fail: the condition that makes it fail }
+function condFx(kind, ab){
+  const notes = [], add = (who, mode) => notes.push({ who, mode });
+  let pen = 0, fail = null;
+  const x = S.exh || 0;
+  if (x > 0) {
+    if (D.ed !== 2014) pen = -2 * x;
+    else if ((kind === 'check' && x >= 1) || ((kind === 'attack' || kind === 'save') && x >= 3)) add('😫 {{plain:sheet.cond.exhaustionN n='+x+'}}', 'dis');
+  }
+  if (condOn('Poisoned') && (kind === 'attack' || kind === 'check')) add(COND_EMO.Poisoned+' Poisoned', 'dis');
+  if (condOn('Frightened') && (kind === 'attack' || kind === 'check')) add(COND_EMO.Frightened+' {{plain:sheet.cond.frightenedSight}}', 'dis');
+  if (kind === 'attack') {
+    if (condOn('Blinded')) add(COND_EMO.Blinded+' Blinded', 'dis');
+    if (condOn('Prone')) add(COND_EMO.Prone+' Prone', 'dis');
+    if (condOn('Restrained')) add(COND_EMO.Restrained+' Restrained', 'dis');
+    if (condOn('Invisible')) add(COND_EMO.Invisible+' Invisible', 'adv');
+  }
+  if (kind === 'save' && ab === 'dex' && condOn('Restrained')) add(COND_EMO.Restrained+' Restrained', 'dis');
+  if (kind === 'save' && (ab === 'str' || ab === 'dex')) fail = ['Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].find(condOn) || null;
+  return { pen, notes, fail };
+}
+// the fixed penalty only (what's added to the roll)
+const condPen = (kind, ab) => condFx(kind, ab).pen;
+// what kind of d20 roll a check label is, and its ability (for saves): ['save', 'dex'] …
+function condKindOf(label){
+  if (/ save$/.test(label)) { const s = D.saves.find(x => x.name+' save' === label); return ['save', s ? s.a : '']; }
+  return ['check', ''];
+}
+// The line on a mode step (attack or check) about conditions: what they suggest and what's added. Returns
+// { html, mode }: mode is the pick it suggests ('adv' / 'dis' / 'norm' when both cancel out, null when nothing).
+function condHint(kind, ab){
+  const f = condFx(kind, ab), parts = [];
+  if (f.fail) parts.push(COND_EMO[f.fail]+' {{plain:sheet.cond.autoFail name='+f.fail+'}}');
+  const adv = f.notes.filter(n => n.mode === 'adv'), dis = f.notes.filter(n => n.mode === 'dis');
+  adv.forEach(n => parts.push(n.who+': {{plain:sheet.cond.advantage}}')); dis.forEach(n => parts.push(n.who+': {{plain:sheet.cond.disadvantage}}'));
+  if (adv.length && dis.length) parts.push('{{plain:sheet.cond.cancel}}');
+  if (f.pen) parts.push('😫 {{plain:sheet.cond.exhaustionN n='+S.exh+'}}: '+f.pen+' {{plain:sheet.cond.onTheRoll}}');
+  const mode = adv.length && dis.length ? 'norm' : adv.length ? 'adv' : dis.length ? 'dis' : null;
+  return { html: parts.length ? '<div class="condnote">'+parts.map(p => '<span>'+esc(p)+'</span>').join('')+'</div>' : '', mode };
+}
+// Speed after conditions and exhaustion, in metres (the Speed tile shows this one)
+function effSpeed(){
+  const base = D.speedM, x = S.exh || 0;
+  if (['Grappled', 'Restrained', 'Paralyzed', 'Petrified', 'Unconscious'].some(condOn)) return 0;
+  if (D.ed === 2014) return x >= 5 ? 0 : x >= 2 ? Math.floor(base / 2 * 10) / 10 : base;
+  return Math.max(0, Math.round((base - 1.5 * x) * 10) / 10);
+}
+// The row under the stat tiles: the active conditions as chips (exhaustion with its level), or one small
+// "+ Conditions" chip when there are none; any of them opens the drawer.
+function condRow(){
+  const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0;
+  if (!on.length && !x) return '<button type="button" class="chip condadd" data-act="condmenu" aria-expanded="'+(drawerKind==='cond')+'">{{sheet.cond.add}}</button>';
+  return on.map(c => '<button type="button" class="chip condchip" data-act="condmenu">'+c[2]+' '+esc(c[0])+'</button>').join('')
+    + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ' · {{sheet.cond.dead}}' : '')+'</button>' : '')
+    + '<button type="button" class="chip condedit" data-act="condmenu" aria-expanded="'+(drawerKind==='cond')+'" aria-label="{{attr:sheet.cond.edit}}">✎</button>';
+}
+// The drawer: every condition as an on/off button with its rules (ⓘ, the glossary bubble), the exhaustion level
+// with − / +, and where the starting state came from.
+function condDrawer(){
+  const x = S.exh || 0, n = CONDS.filter(c => condOn(c[0])).length + (x ? 1 : 0);
+  return '<div class="condm">'+dhead('⚠️', '{{plain:sheet.cond.title}}', n ? String(n) : '{{plain:sheet.cond.none}}', 'condval')
+    + '<div class="condgrid">'+CONDS.map(([name, , emo]) => { const on = condOn(name);
+        return '<div class="condopt"><button type="button" class="condtog'+(on ? ' on' : '')+'" data-act="condtog" data-c="'+esc(name)+'" aria-pressed="'+on+'">'+emo+' '+esc(name)+'</button>'
+          + '<button type="button" class="term condinfo" data-term="'+esc(name)+'" aria-label="{{attr:sheet.cond.rulesFor}} '+esc(name)+'">ⓘ</button></div>'; }).join('')+'</div>'
+    + '<div class="condexh"><span class="condexhl">😫 <button type="button" class="term" data-term="Exhaustion">Exhaustion</button></span>'
+      + '<span class="condstep"><button type="button" class="btn small" data-act="condexh" data-d="-1"'+(x ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhDown}}">−</button><b id="exhval">'+x+'</b>'
+      + '<button type="button" class="btn small" data-act="condexh" data-d="1"'+(x < 6 ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhUp}}">+</button></span></div>'
+    + '<p class="small muted condsrc">{{sheet.cond.fromDdb}}</p>'
+    + '<div class="hpfoot"><span></span><button class="btn done" data-act="condclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
+}
+// a condition on or off; the drawer and the row are redrawn in place
+function condToggle(name){
+  if (!COND_EMO[name]) return;
+  const c = Object.assign({}, S.cond); if (c[name]) delete c[name]; else c[name] = true; S.cond = c;
+  save(); condPaint();
+}
+// one exhaustion level more or less (0–6)
+function condExh(d){ S.exh = Math.max(0, Math.min(6, (S.exh || 0) + d)); save(); condPaint(); }
+// redraws the row, the speed tile (paintVitals) and an open conditions drawer
+function condPaint(){
+  paintVitals();
+  const box = $('#hpedit'); if (box && drawerKind === 'cond') { const b = box.querySelector('.condm'); if (b) b.outerHTML = condDrawer(); }
+}

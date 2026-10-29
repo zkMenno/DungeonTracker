@@ -285,5 +285,24 @@
   },
   "bubble": {
     "close": "Close"
+  },
+  "conditions": {
+    "label": "Condition",
+    "blinded": "**You can’t see.**\n• Any check that needs sight fails\n• Your attacks have disadvantage; attacks against you have advantage",
+    "charmed": "**You can’t attack the charmer** or target them with harmful abilities or magic.\n• The charmer has advantage on social checks with you",
+    "deafened": "**You can’t hear.**\n• Any check that needs hearing fails",
+    "frightened": "**While you can see the source of your fear:**\n• Disadvantage on ability checks and attack rolls\n• You can’t willingly move closer to it",
+    "grappled": "**Your speed is 0** and can’t go up.\n• Disadvantage on attacks against anyone but the grappler\n• The grappler can drag you along (it costs them extra movement)\n• Ends if the grappler is incapacitated or you’re pulled out of reach; escape with an Athletics or Acrobatics check against their DC",
+    "incapacitated": "**You can’t take actions, bonus actions or reactions.**\n• Concentration breaks\n• You can’t speak\n• If you’re incapacitated when initiative is rolled, you roll with disadvantage",
+    "invisible": "**Others can’t see you.**\n• Your attacks have advantage; attacks against you have disadvantage (unless they can see you some other way)\n• You’re hidden from effects that need sight\n• If you were invisible when initiative is rolled, you roll with advantage",
+    "paralyzed": "**Incapacitated, and your speed is 0.**\n• Strength and Dexterity saves fail automatically\n• Attacks against you have advantage\n• A hit from within 1.5 m is a critical hit",
+    "petrified": "**Turned to stone, with what you wear and carry.**\n• Incapacitated, speed 0, unaware of your surroundings\n• Strength and Dexterity saves fail automatically; attacks against you have advantage\n• Resistance to all damage; immune to poison (a poison already in you is suspended)",
+    "poisoned": "**Disadvantage on attack rolls and ability checks.**",
+    "prone": "**You’re lying down.**\n• You can only crawl, or spend half your speed to stand up\n• Your attacks have disadvantage\n• Attacks against you from within 1.5 m have advantage; from farther away, disadvantage",
+    "restrained": "**Your speed is 0** and can’t go up.\n• Your attacks have disadvantage; attacks against you have advantage\n• Disadvantage on Dexterity saves",
+    "stunned": "**Incapacitated.**\n• Strength and Dexterity saves fail automatically\n• Attacks against you have advantage",
+    "unconscious": "**Incapacitated, prone and unaware;** you drop what you’re holding.\n• Speed 0\n• Strength and Dexterity saves fail automatically\n• Attacks against you have advantage, and a hit from within 1.5 m is a critical hit",
+    "exhaustion2024": "**Levels 1 to 6; each one stacks.**\n• −2 per level on every d20 test (attacks, checks, saves)\n• −1.5 m speed per level\n• At level 6 you die\n• A long rest takes one level off",
+    "exhaustion2014": "**Levels 1 to 6; each adds to the ones before.**\n• 1: disadvantage on ability checks\n• 2: speed halved\n• 3: disadvantage on attacks and saves\n• 4: hit point maximum halved\n• 5: speed 0\n• 6: death\n• A long rest takes one level off (with food and drink)"
   }
 }

@@ -29,6 +29,8 @@ function d20Line(t, bonus, mode, label){
 function d20Veil(n, bonus, label){
   return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+Array(n).fill('<b class="die q">?</b>').join(' ')+' <span class="mod">'+sgn(bonus)+'</span> = <b>?</b></div>';
 }
+// the exhaustion line on a hit or check card: "😫 Exhaustion 2 −4" ('' without a penalty)
+const exhLine = pen => pen ? '<div class="ln exhln"><span class="lb">😫 {{rolls.check.exhaustion n='+S.exh+'}}</span><span class="mod">'+pen+'</span></div>' : '';
 // a shared roll's answer (§23) as a d20() result: its two dice for advantage / disadvantage, else the one
 const srvD20 = res => { const dice = res.d20 ? res.d20.dice.slice() : [res.vals[0][0]]; return { pick: res.d20 ? res.d20.pick : dice[0], dice, luck:[], lucked:[], insp:null }; };
 // the kind a shared check is filed under (the Rolls list shows it with the label)
@@ -128,17 +130,17 @@ function startAttack(w, o){
     const n = plainAmmo(w.ammoKind);
     if (n && itemLeft(n) > 0) { S.spent = Object.assign({}, S.spent, {[n]: ((S.spent||{})[n]||0) + 1}); if (n === ARROW_N) S.fired = (S.fired||0) + 1; save(); paintRes(); }
   }
-  const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit' }; checkRoll = null;
+  const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit', exh: condPen('attack') }; checkRoll = null;
   ridersFor(w, cur, 'hit').filter(x => x.auto).forEach(x => applyRider(x, true, 'hit'));   // Sacred Weapon and the like
   const k = w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash';
   paintCur([], true, 'next');   // 1. the empty sheet slides in from the right
   // 2. the server rolls (shared with the table, §23), 3. animations, 4. write the roll in
-  afterShared({ dice: [{n:1, s:20}], mode: o.mode === 'norm' ? '' : o.mode, mod: w.hit + riderSum(me.hrid), label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
+  afterShared({ dice: [{n:1, s:20}], mode: o.mode === 'norm' ? '' : o.mode, mod: w.hit + riderSum(me.hrid) + me.exh, label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
     (res, srv) => { if (cur !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
     () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
-const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur);
+const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
 // current attack is a natural 20
 const curCrit = () => !!cur.t && cur.t.pick===20;
 // current damage total (weapon dice + modifier + damage riders)
@@ -188,7 +190,7 @@ function curSheetHtml(anim){
       + (veil ? '' : curCrit() ? '<span class="flag">{{rolls.attack.natural20ACrit}}</span>' : c.t.pick===1 ? '<span class="flag">{{rolls.attack.natural1AMiss}}</span>' : '') + '</div>';
     let bd = veil ? d20Veil(c.t.dice.length, w.hit) : d20Line(c.t, w.hit, c.mode);
     bd += riderLines(c.hrid);
-    bd += boostLines(c);
+    bd += boostLines(c) + exhLine(c.exh);
     if (!veil) bd += srMark(c.srv);
     h += '<div class="bd hitl">'+bd+'</div>';
     if (veil) { /* options appear once the roll is in */ }
@@ -252,7 +254,8 @@ function rollNav(dir){ return dir==='right' ? rollView('hit') : rollView('dmg');
 // have advantage or disadvantage?"): glossary entries made for this roll, keyed "When: <mode> · <what>".
 const MODE_PLAIN = { adv: '{{rolls.mode.rollTwoD20sKeep}}', norm: '{{rolls.mode.rollOneD20}}', dis: '{{rolls.mode.rollTwoD20sKeep2}}' };
 // One option card. act + attrs: the card's data-act and data-* attributes (attacks and checks differ).
-const modeOpt = (m, icon, t, act, attrs) => '<button class="restopt atkopt '+m+(m==='norm'?' last':'')+'" data-act="'+act+'" data-m="'+m+'"'+attrs+'><b>'+icon+' '+t+'</b><span>'+MODE_PLAIN[m]+'</span></button>';
+// suggest: the mode the character's conditions point to (§12b condHint) gets a ring and a "suggested" tag
+const modeOpt = (m, icon, t, act, attrs, suggest) => '<button class="restopt atkopt '+m+(m==='norm'?' last':'')+(suggest===m?' suggest':'')+'" data-act="'+act+'" data-m="'+m+'"'+attrs+'><b>'+icon+' '+t+'</b><span>'+MODE_PLAIN[m]+'</span>'+(suggest===m?'<em class="sugtag">{{rolls.mode.suggested}}</em>':'')+'</button>';
 // The line under the cards: the reasons (". "-separated text per mode) as tooltips for this roll (what).
 function modeWhen(what, advWhy, disWhy){
   const term = (t, why) => { const r = String(why || '').split(/\.\s+|\.$/).map(x => x.trim()).filter(Boolean); if (!r.length) return '';
@@ -268,7 +271,8 @@ function attackSetup(name, again){
   cur = null; checkRoll = null;
   const am = ammoChoices(w), pick = ammoPick(w);
   // Normal is highlighted as the usual pick; Disadvantage gets its own warning colour
-  const opt = (m, icon, t) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"');
+  const ch = condHint('attack');   // conditions: Poisoned, Prone, Invisible… (§12b)
+  const opt = (m, icon, t) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"', ch.mode);
   const advWhy = w.spell ? '{{plain:rolls.setup.hiddenOrTheTarget}}' : [MODS.map(m => m.advNote ? m.advNote(w) : '').filter(Boolean).join('. '), '{{plain:rolls.setup.hiddenOrTheTarget}}', w.mastery === 'Vex' ? '{{plain:rolls.setup.vexFromYourLast}}' : ''].filter(Boolean).join('. ')+(saOK(w)?'. {{plain:rolls.setup.sneakOn}}':'');
   const disWhy = w.spell ? (w.ranged ? '{{plain:rolls.setup.anEnemyWithin1}}' : '{{plain:rolls.setup.youCanTSee}}') : '{{plain:rolls.setup.beyondNormalRangeOr}}'+(saOK(w)?'. No Sneak Attack.':'');
   showRoll('<div class="head"><span class="title">'+esc(w.name)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.setup.close}}">×</button></div>'
@@ -276,7 +280,7 @@ function attackSetup(name, again){
         + [{name:'', label:'{{rolls.setup.plainS ammo='+w.ammoKind.toLowerCase()+'}}', left: plainAmmo(w.ammoKind) ? itemLeft(plainAmmo(w.ammoKind)) : null}].concat(am.map(a => ({name:a.name, label:a.name, left:a.left})))
           .map(a => '<button class="chip toggle'+((pick ? pick.name : '') === a.name ? ' on' : '')+'" data-act="ammo" data-w="'+esc(w.name)+'" data-n="'+esc(a.name)+'" aria-pressed="'+((pick ? pick.name : '') === a.name)+'"'+(a.left === 0 ? ' disabled' : '')+'>'+esc(a.label)+(a.left != null ? ' <span class="cost">'+a.left+'</span>' : '')+'</button>').join('')
         + '</div>'+(pick ? '<p class="small" style="margin:6px 0 0">'+ammoNote(pick)+'</p>' : '')+'</div>' : '')
-    + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>'
+    + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>' + ch.html
     + '<div class="restpick atkpick">'
     + opt('adv','⬆️','{{rolls.setup.advantage}}') + opt('norm','🎯','{{rolls.setup.normal}}') + opt('dis','⬇️','{{rolls.setup.disadvantage}}')
     + '</div>' + modeWhen(w.name, advWhy, disWhy)
@@ -394,9 +398,10 @@ function rollCheck(label, bonus){
   const why = init ? ['{{plain:rolls.check.invisibleOrAFeature}}','{{plain:rolls.check.noEdgeEitherWay}}','{{plain:rolls.check.surprised}}']
     : save ? ['{{plain:rolls.check.braveVsFrightenedOr}}','{{plain:rolls.check.noEdgeEitherWay}}','{{plain:rolls.check.restrainedDexSavesOr}}']
     : ['{{plain:rolls.check.anAllyHelpsOr}}','{{plain:rolls.check.noEdgeEitherWay}}','{{plain:rolls.check.frightenedOrPoisoned}}'];
-  const opt = (m, icon, t) => modeOpt(m, icon, t, 'chkmode', ' data-l="'+esc(label)+'" data-b="'+bonus+'"');
+  const ch = condHint(...condKindOf(label));   // conditions (§12b)
+  const opt = (m, icon, t) => modeOpt(m, icon, t, 'chkmode', ' data-l="'+esc(label)+'" data-b="'+bonus+'"', ch.mode);
   showRoll('<div class="head"><span class="title">'+esc(label)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.check.close}}">×</button></div>'
-    + '<div class="stepnote">{{rolls.check.howAreYouRolling bonus='+sgn(bonus)+'}}</div>'
+    + '<div class="stepnote">{{rolls.check.howAreYouRolling bonus='+sgn(bonus)+'}}</div>' + ch.html
     + '<div class="restpick atkpick">'+opt('adv','⬆️','{{rolls.check.advantage}}')+opt('norm','🎯','{{rolls.check.normal}}')+opt('dis','⬇️','{{rolls.check.disadvantage}}')+'</div>'+modeWhen(label, why[0], why[2]));
 }
 // roll the check with the picked mode: veiled sheet, then the check (or initiative) burst and dice, then the total
@@ -405,9 +410,10 @@ function rollCheckMode(label, bonus, mode, opts){
   cur = null;
   const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true };
   if (opts && opts.ds) { me.ds = true; me.dsBefore = { s: S.dsS, f: S.dsF, hp: S.hp }; }
+  me.exh = me.ds ? condPen('save') : condPen(...condKindOf(label));   // 2024 exhaustion: −2 a level on every d20 test (§12b)
   chkEmoji = checkEmoji(label);
   paintCheck(false, true, 'next');
-  afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus, label, kind: me.ds ? 'save' : checkKind(label) },
+  afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus + me.exh, label, kind: me.ds ? 'save' : checkKind(label) },
     (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
     () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
@@ -417,11 +423,12 @@ const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : 340);
 // can add rows (checkRows, e.g. Commanding Presence); saves offer Bless, other checks Guidance.
 function paintCheck(animate, fresh, trans){
   const k = checkRoll;
-  const total = k.t.pick + k.bonus + k.cmd + boostSum(k), isSave = / save$/.test(k.label);
+  const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0), isSave = / save$/.test(k.label);
   showRoll('<div class="head"><span class="title">'+esc(k.label)+(k.mode==='adv'?' {{rolls.check.advantage2}}':k.mode==='dis'?' {{rolls.check.disadvantage2}}':'')+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.check.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(animate?'':' still')+'">'+(k.veil?'?':total)+'<small>total</small></span>'+(k.veil?'':k.t.pick===20?'<span class="flag">{{rolls.check.natural20}}</span>':k.t.pick===1?'<span class="flag">{{rolls.check.natural1}}</span>':'')+'</div>'
     + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, '{{plain:rolls.check.roll}}') : d20Line(k.t, k.bonus, k.mode, '{{plain:rolls.check.roll}}'))
       + (k.ds && !k.veil ? dsResult(k) : '') + (k.veil ? '' : srMark(k.srv))
+      + exhLine(k.exh)
       + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
     + (k.veil ? '' : optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && [ob('luck','{{rolls.check.halflingLuck}}'), '{{rolls.check.rolledA1Reroll}}']])
     + MODS.flatMap(m => m.checkRows ? m.checkRows(k) : []).join('')

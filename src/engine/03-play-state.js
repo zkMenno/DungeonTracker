@@ -31,10 +31,19 @@ const HEAL_POTION = { '':[2,4,2], greater:[4,4,4], superior:[8,4,8], supreme:[10
 const healPotion = n => { const m = String(n).match(/^Potion of (?:(Greater|Superior|Supreme) )?Healing(?: \((Greater|Superior|Supreme)\))?$/i); return m ? HEAL_POTION[(m[1]||m[2]||'').toLowerCase()] : null; };
 // [key, name, value in copper]
 const COINS = [['pp','Platinum',1000],['gp','Gold',100],['ep','Electrum',50],['sp','Silver',10],['cp','Copper',1]];
+// The conditions (§12b): [name, D&D Beyond condition id, emoji]. Exhaustion is D&D Beyond's id 4, with a level
+// (DATA.exhaustion). Here and not in §12b because freshState() needs them while this section loads.
+const CONDS = [['Blinded',1,'🙈'], ['Charmed',2,'💞'], ['Deafened',3,'🙉'], ['Frightened',5,'😱'], ['Grappled',6,'🤼'],
+  ['Incapacitated',7,'💫'], ['Invisible',8,'👻'], ['Paralyzed',9,'🧊'], ['Petrified',10,'🗿'], ['Poisoned',11,'🤢'],
+  ['Prone',12,'🛌'], ['Restrained',13,'⛓️'], ['Stunned',14,'😵'], ['Unconscious',15,'💤']];
+const COND_EMO = Object.fromEntries(CONDS.map(c => [c[0], c[2]]));
+// the conditions D&D Beyond had at the last sync (ids kept by compact(), §1) as {name: true}
+const condStart = () => Object.fromEntries(CONDS.filter(c => (DATA.conditions || []).includes(c[1])).map(c => [c[0], true]));
 // Play state as D&D Beyond has it right now (the reset point).
 function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
-  return { stamp: DATA.syncedAt, hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration, dsS: 0, dsF: 0,
+  // cond / exh: the conditions and exhaustion level (§12b), from D&D Beyond
+  return { stamp: DATA.syncedAt, hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration, dsS: 0, dsF: 0, cond: condStart(), exh: +DATA.exhaustion || 0,
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
@@ -66,6 +75,8 @@ function normalizeState(s){
   if (!Array.isArray(s.coinLog)) s.coinLog = [];
   if (typeof s.fired !== 'number') s.fired = 0;
   if (!s.active || typeof s.active !== 'object') s.active = {};   // on/off states: Rage…
+  // conditions: only the known names, only true (a shared tracker is shown to others)
+  s.cond = Object.fromEntries(Object.entries(s.cond && typeof s.cond === 'object' ? s.cond : {}).filter(([k, v]) => v === true && COND_EMO[k]));
   // counters are numbers, whatever came back from storage or the server (a shared tracker is shown to others)
   const num = v => (Number.isFinite(+v) ? +v : 0), nums = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, num(v)]));
   Object.keys(f).forEach(k => { if (typeof f[k] === 'number') s[k] = num(s[k]); });
@@ -97,7 +108,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'coins', 'active'];
+const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond'];
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);

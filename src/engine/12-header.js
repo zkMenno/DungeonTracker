@@ -69,7 +69,7 @@ function dsRoll(){ closeDrawer(); rollCheckMode('{{plain:sheet.death.saveLabel}}
 // The outcome of the check card k (k.ds): from the pips as they were before this roll (k.dsBefore), so a reroll
 // (Luck, Inspiration) or a boost (Bless) changes the result instead of counting twice. Returns 'nat20' | 'nat1' | 'ok' | 'fail'.
 function dsApply(k){
-  const b = k.dsBefore, total = k.t.pick + k.bonus + k.cmd + boostSum(k);
+  const b = k.dsBefore, total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0);
   let s = b.s, f = b.f, hp = b.hp, o;
   if (k.t.pick === 20) { o = 'nat20'; hp = Math.max(1, hp); s = 0; f = 0; }
   else if (k.t.pick === 1) { o = 'nat1'; f = Math.min(3, f + 2); }
@@ -134,7 +134,7 @@ const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:shee
 function openDrawer(kind){
   const box = $('#hpedit'); if (!box) return;
   if (drawerKind === kind && !box.hidden) return closeDrawer();
-  const html = kind === 'hp' ? hpMenu() : kind === 'insp' ? inspDrawer() : termDrawer(kind.slice(5));
+  const html = kind === 'hp' ? hpMenu() : kind === 'insp' ? inspDrawer() : kind === 'cond' ? condDrawer() : termDrawer(kind.slice(5));
   if (!html) return;
   closeTip();
   // one header panel at a time: stat drawers, Quick roll, Rest and the menu
@@ -175,10 +175,11 @@ function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; 
 function vitalsHtml(){
   return hpTile()
     + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k">{{sheet.header.armour}}</div><div class="v">'+ICON.ac+''+D.ac+'</div></button>'
-    + '<button type="button" class="vt tile" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+D.speedM+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+''+D.speedM+'<small>m</small></div></button>'
+    + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+''+effSpeed()+'<small>m</small></div></button>'
     + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k">{{sheet.header.initiative}}</div><div class="v">'+ICON.init+''+sgn(D.initiative)+'</div></button>'
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
 function paintVitals(){ const v = $('#vitals'); if (v) v.innerHTML = vitalsHtml(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal();
+  const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
   const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }
