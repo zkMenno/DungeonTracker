@@ -68,6 +68,8 @@
     "hosting": "Where your data lives: hosting",
     "emailBefore": "Where your data lives: email, before the provider’s name",
     "emailAfter": "Where your data lives: email, after the provider’s name",
+    "oauthTitle": "Where your data lives: sign-in with Google etc. (heading; only shown while one is switched on)",
+    "oauthText": "Where your data lives: sign-in with Google etc. (after the service names)",
     "mailbox": "Where your data lives: email sent to @dungeontracker.com addresses (Proton)",
     "ddb": "Where your data lives: D&D Beyond",
     "portraits": "Where your data lives: character portraits",

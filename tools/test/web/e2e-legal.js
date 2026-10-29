@@ -7,7 +7,7 @@ const { chromium } = require('playwright'), fs = require('fs'), watch = require(
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
-  const ok = (n, c) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n); };
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], outside = new Set();
   const ctx = await b.newContext({ viewport: { width: 390, height: 900 }, acceptDownloads: true });
   const p = await ctx.newPage(); watch(p, errs); p.setDefaultTimeout(30000);
@@ -21,6 +21,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the legal page has its sections, folding open', (await p.$$eval('.legal details', d => d.length)) >= 6 && /Hetzner/.test(await p.textContent('.legal')));
   ok('it names the EU hosting and the SRD 5.2 licence', /Falkenstein, Germany/.test(await p.textContent('.legal')) && /Creative\s+Commons Attribution 4\.0/.test(await p.textContent('.legal')));
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
+  // the sign-in-with-another-account line: hidden with no service on; with Google on (test keys, this local server
+  // only) it shows and names it; switched off again afterwards
+  ok('no sign-in service on: no "signing in with another account" line', await p.evaluate(() => document.querySelector('.oauthli').hidden));
+  const su0 = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
+  const setOauth = providers => fetch(B + '/api/collections/users', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su0 }, body: JSON.stringify({ oauth2: { enabled: true, providers } }) });
+  const on = await setOauth([{ name: 'google', clientId: 'test-client-id', clientSecret: 'test-client-secret' }]);
+  await p.goto(B + '/legal.html'); await p.waitForTimeout(500);
+  const oli = await p.evaluate(() => { const l = document.querySelector('.oauthli'); return { hidden: l.hidden, text: l.textContent }; });
+  ok('Google on: the line shows and names it', on.ok && !oli.hidden && /Google/.test(oli.text) && /email address/.test(oli.text), Object.assign({ status: on.status }, oli));
+  await setOauth([]);
 
   // Sign up, add Pip, write a note; the sheet menu links home, and nothing was loaded from another site.
   await p.goto(B + '/'); ok('the home page links to it', !!(await p.$('footer a[href="/legal.html"]')));

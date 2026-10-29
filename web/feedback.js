@@ -103,6 +103,17 @@
     requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => { const a = p.querySelector('.dnway'); if (a) a.focus(); }, 50);
   }
   window.openDonate = openDonate;
+
+  // ── Privacy & terms: the sign-in services that are switched on ─────────────────────────────────────────────
+  // The page's "Signing in with another account" line (src/legal.html .oauthli) only applies while a service like
+  // Google is on (PocketBase dashboard → users → OAuth2), so it asks the server which ones are, names them, and shows
+  // the line; with none on (or no answer) it stays hidden. The names are written as text, never as HTML.
+  const oli = document.querySelector('.oauthli');
+  if (oli) fetch('/api/collections/users/auth-methods').then(r => r.ok ? r.json() : null).then(m => {
+    const ps = m && m.oauth2 && m.oauth2.enabled && m.oauth2.providers || [];
+    if (!ps.length) return;
+    oli.querySelector('.oauthnames').textContent = ps.map(p => p.displayName || p.name).join(', '); oli.hidden = false;
+  }).catch(() => {});
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-donate]');
     if (t && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.button) { e.preventDefault(); openDonate(); } });
   // any [data-feedback] link or button opens it, with its value as the kind (footer, Account tab)

@@ -48,6 +48,8 @@
     "emailBefore": "<b>Email:</b> sign-in codes are sent through",
     "emailAfter": ", which only receives your email address and the message, to deliver it. Resend may handle it in the United States; it is certified under the EU-US Data Privacy Framework, which the EU recognises as protecting your data.",
     "mailbox": "<b>Email you send us:</b> mail to an address @dungeontracker.com (such as privacy@ or support@) is received and stored by Proton Mail (Proton AG, Geneva, Switzerland). Switzerland is a country the EU recognises as protecting your data.",
+    "oauthTitle": "Signing in with another account",
+    "oauthText": ": if you choose it, that service tells us your email address and confirms it’s yours. We keep only that address, plus which service you used and its account number for you, so you can sign in that way again. We never see your password there, and send them nothing else, but they do know you signed in to Dungeon Tracker.",
     "ddb": "<b>D&D Beyond:</b> the server reads <i>public</i> character sheets from D&D Beyond by their character number. Nothing about you is sent to D&D Beyond, and this app never changes anything there.",
     "portraits": "<b>Character portraits:</b> a character's portrait picture, when it has one on D&D Beyond, is loaded by your browser straight from D&D Beyond (www.dndbeyond.com), as on their own site. D&D Beyond then sees your IP address, as with any picture on the web; this app sends them nothing else (no link to the page you're on).",
     "nothingElse": "<b>Nothing else.</b> Fonts, scripts and all other images are served from this server itself, so your browser doesn't contact Google or any other third party while you use the app.",
