@@ -45,6 +45,10 @@
     "signIn": "Sign in to roll with your table.",
     "tooMany": "That’s a lot of rolls at once. Wait a few seconds and roll again.",
     "notThere": "That table isn’t there any more, or this character isn’t at it.",
-    "noCharacter": "That character isn’t in your list."
+    "noCharacter": "That character isn’t in your list.",
+    "campaignLink": "Paste the campaign’s link from D&D Beyond (it looks like dndbeyond.com/campaigns/1234567).",
+    "noPlayersYet": "No verified player of that campaign uses Dungeon Tracker yet. Once one has verified their character, the table is there.",
+    "cantReadCampaign": "Couldn’t read the campaign from D&D Beyond just now. Try again in a minute.",
+    "dmName": "DM"
   }
 }

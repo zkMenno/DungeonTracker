@@ -156,3 +156,27 @@ module.exports.allowShare = function allowShare(tableId, userId) {
   const now = Date.now();
   return recent("roll-tbl:" + tableId + ":" + userId, 15, now) && recent("roll-tbl:" + tableId, 60, now);
 };
+
+// ── The DM (phase 1c, table.pb.js /api/dm/*) ──────────────────────────────────────────────────────────────
+// The campaign as D&D Beyond has it right now, read fresh from one of the verified members' public sheets:
+// { id, name, description, publicNotes, dmUserId } (null if no member's sheet can be read).
+module.exports.dmCampaign = function dmCampaign(table){
+  const u = require(`${__hooks}/ddb_utils.js`);
+  const ms = $app.findRecordsByFilter("memberships", "table = {:t}", "-last", 5, 0, { t: table.id });
+  for (const m of ms) {
+    try {
+      const ch = $app.findRecordById("characters", m.getString("character"));
+      $app.store().remove("ddb:" + ch.getInt("ddb_id"));   // always fresh: the DM may just have edited the description
+      const c = ((u.ddbGet(ch.getInt("ddb_id")).json || {}).data || {}).campaign;
+      if (c && String(c.id) === table.getString("campaign")) return c;
+    } catch (_) {}
+  }
+  return null;
+};
+// the campaign table for a campaign id from the body ({campaign: "123" or a campaign link}); 404 if none
+module.exports.dmTable = function dmTable(b){
+  const m = String((b || {}).campaign || "").match(/(?:campaigns\/)?(\d{3,12})\b/);
+  if (!m) throw new BadRequestError("{{plain:server.table.campaignLink}}");
+  try { return $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: m[1] }); }
+  catch (_) { throw new NotFoundError("{{plain:server.table.noPlayersYet}}"); }
+};

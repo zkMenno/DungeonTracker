@@ -64,7 +64,7 @@ routerAdd("POST", "/api/roll", (e) => {
   const at = Date.now(), id = $security.randomStringWithAlphabet(12, "abcdefghijkmnopqrstuvwxyz23456789");
   const shared = !!table && r.to !== "self" && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id, e.auth.id);
   if (shared) {
-    const entry = { id, at, by: ch ? ch.getString("name") : "DM", c: ch ? ch.id : "", k: r.kind, l: r.label,
+    const entry = { id, at, by: ch ? ch.getString("name") : "{{plain:server.table.dmName}}", c: ch ? ch.id : "", k: r.kind, l: r.label,
       g: r.dice.map((g, i) => Object.assign({ n: g.n, s: g.s, v: res.vals[i] }, g.min ? { min: g.min } : {})),
       m: r.mode, mod: r.mod, t: res.total, to: r.to };
     if (res.d20) entry.d20 = res.d20;
@@ -106,6 +106,43 @@ routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
     }
   });
   return e.json(200, { removed });
+}, $apis.requireAuth("users"));
+
+// ── The DM (phase 1c; migration 1762200000_dm.js) ───────────────────────────────────────────────────────────
+// A campaign table's DM sees the DM feed (rolls sent "to the DM only" in full) and can roll without a character,
+// to the table or hidden (to the DM feed only: the table sees "the DM rolled"). The campaign is named by its D&D
+// Beyond id (the campaign link: dndbeyond.com/campaigns/<id>). A table only exists once a verified player is at it.
+// POST /api/dm/claim {campaign} → {code, name}: a code to put in the campaign's Description or Public Notes on D&D
+// Beyond. The same code again until a check succeeds (or someone else asks: then theirs replaces it).
+routerAdd("POST", "/api/dm/claim", (e) => {
+  const t = require(`${__hooks}/table_utils.js`).dmTable(e.requestInfo().body);
+  let code = t.getString("dm_claim") === e.auth.id ? t.getString("dm_code") : "";
+  if (!code) { code = "DM-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); t.set("dm_code", code); t.set("dm_claim", e.auth.id); $app.save(t); }
+  return e.json(200, { code, name: t.getString("name") });
+}, $apis.requireAuth("users"));
+// POST /api/dm/check {campaign} → {dm, how: 'account'|'code'|'', name}: makes the caller the table's DM when
+//   (a) they own a verified character on the D&D Beyond account that runs the campaign, or
+//   (b) they asked for the code and it's now in the campaign's Description or Public Notes.
+// The code is used up. Anyone else (a player who read the description) gets dm: false.
+routerAdd("POST", "/api/dm/check", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), t = u.dmTable(e.requestInfo().body), me = e.auth.id;
+  if (t.getString("dm") === me) return e.json(200, { dm: true, how: "", name: t.getString("name") });
+  const c = u.dmCampaign(t); if (!c) throw new BadRequestError("{{plain:server.table.cantReadCampaign}}");
+  let how = "";
+  const dmUser = Number(c.dmUserId) || 0;
+  if (dmUser && $app.findRecordsByFilter("characters", "owner = {:o} && verified = true && ddb_user = {:d}", "", 1, 0, { o: me, d: dmUser }).length) how = "account";
+  else if (t.getString("dm_claim") === me && t.getString("dm_code") && (String(c.description || "") + " " + String(c.publicNotes || "")).indexOf(t.getString("dm_code")) >= 0) how = "code";
+  if (!how) return e.json(200, { dm: false, how: "", name: t.getString("name") });
+  t.set("dm", me); t.set("dm_ddb_user", dmUser); t.set("dm_code", ""); t.set("dm_claim", ""); $app.save(t);
+  return e.json(200, { dm: true, how, name: t.getString("name") });
+}, $apis.requireAuth("users"));
+// POST /api/dm/leave {table} → {ok}: the DM steps down (the table stays, for its players)
+routerAdd("POST", "/api/dm/leave", (e) => {
+  const id = String((e.requestInfo().body || {}).table || "");
+  let t; try { t = $app.findRecordById("tables", id); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+  if (t.getString("dm") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
+  t.set("dm", ""); $app.save(t);
+  return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
