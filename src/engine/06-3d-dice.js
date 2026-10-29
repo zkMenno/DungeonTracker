@@ -569,7 +569,13 @@ function d3Die(d, SET){
 // ── The throw ──────────────────────────────────────────────────────────────────────────────────────────────
 // Throws 3D dice that land showing the given values, then calls done. dice: [{s, v, off?}] (off: dimmed, the dropped
 // die of advantage). Falls back to the flat dice without WebGL. A natural 1 on a d20 turns grey, a 20 lands bigger.
+// A throw that fails while it's being set up (a broken custom dice set, a lost WebGL context) falls back to the flat
+// dice, so the roll card never stays on "?" and busy flags (hit dice, heals) are always released by done().
 function dice3d(dice, done){
+  try { return dice3dRun(dice, done); }
+  catch (e) { console.warn('3D dice skipped', e); document.querySelectorAll('.fx.fxdice').forEach(w => w.remove()); return diceFx(dice, done); }
+}
+function dice3dRun(dice, done){
   if (!d3Ready()) return diceFx(dice, done);
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight;
   D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';

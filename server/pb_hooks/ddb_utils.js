@@ -129,6 +129,20 @@ module.exports.ddbGet = function ddbGet(id) {
   return { body, json };
 };
 
+// D&D Beyond reads asked for by one account: 40 in 10 minutes (syncs, the update check, verify checks). Plenty for a
+// player; it stops one account (and a stack of free ones per address, with the per-IP limits) from using our server
+// to hammer D&D Beyond, which would get us paused or blocked for everyone (security review, 29 Oct 2026).
+module.exports.allowFetch = function allowFetch(userId) {
+  const key = "ddb-rl:" + userId, now = Date.now();
+  let ok = true;
+  $app.store().setFunc(key, old => {
+    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 600000);
+    if (times.length >= 40) { ok = false; return times.join(","); }
+    times.push(now); return times.join(",");
+  });
+  if (!ok) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 60 s.");
+};
+
 // The character's name and campaign id. These decide who counts as party, so they always come from D&D Beyond:
 // from the facts remembered by a fetch in the last 5 minutes (the proxy call just before a save), or a fresh fetch.
 module.exports.ddbFacts = function ddbFacts(id) {

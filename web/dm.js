@@ -37,7 +37,9 @@
 
   async function loadTables(){
     let list = [];
-    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm); } catch (_) { list = []; }
+    // offline or the server unreachable: say so (with Try again) instead of showing "Become the DM"
+    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm); st.offline = false; }
+    catch (e) { if (!window.loginGone || !window.loginGone(e)) { st.offline = true; return paint(); } list = []; }
     st.tables = list;
     const want = store.get('dm-table');
     pick(list.find(t => t.id === want) || list[0] || null);
@@ -190,6 +192,7 @@
       + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>') + '</section>';
   }
   function paint(){
+    if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
     box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + trayCard() + feedCard() : '') + becomeCard() + makeCard();
   }
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
@@ -208,6 +211,7 @@
     if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }
     switch (b.id) {
       case 'dmcheck': return check();
+      case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
       case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); } catch (_) {} return loadTables(); }
       case 'dmnewcode': return tableDo('/api/tables/code', {}, '{{plain:home.dm.codeChanged}}');
@@ -229,7 +233,7 @@
   (async () => {
     if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm.html'); return; }
     try { await pb.collection('users').authRefresh({ requestKey: null }); }
-    catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) { pb.authStore.clear(); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
+    catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { pb.authStore.clear(); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
     await loadTables();
   })();
 })();

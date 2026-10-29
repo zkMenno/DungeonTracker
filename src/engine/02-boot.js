@@ -143,9 +143,10 @@ const CASTER = {Bard:1, Cleric:1, Druid:1, Sorcerer:1, Wizard:1, Paladin:2, Rang
 const SPELL = (() => {
   const cls = DATA.classes, third = k => /Eldritch Knight|Arcane Trickster/.test(k.sub||'');
   const multi = cls.filter(k => CASTER[k.name] || third(k)).length > 1;
-  // full casters count every level, half casters half (rounded up; rounded down when multiclassed on 2014 rules),
-  // third casters a third (rounded down when multiclassed)
-  const half = k => multi && k.ed === 2014 ? Math.floor(k.level/2) : Math.ceil(k.level/2);
+  // full casters count every level, half casters half (rounded up; on 2014 rules rounded down when multiclassed, and a
+  // level-1 Paladin or Ranger has no spells yet; the Artificer always rounds up), third casters a third (rounded down
+  // when multiclassed)
+  const half = k => k.name === 'Artificer' ? Math.ceil(k.level/2) : k.ed === 2014 ? (multi ? Math.floor(k.level/2) : k.level < 2 ? 0 : Math.ceil(k.level/2)) : Math.ceil(k.level/2);
   const lv = cls.reduce((t,k) => t + (CASTER[k.name]===1 ? k.level : CASTER[k.name]===2 ? half(k) : third(k) ? (multi ? Math.floor(k.level/3) : Math.ceil(k.level/3)) : 0), 0);
   const wl = (cls.find(k => k.name==='Warlock') || {level:0}).level;
   const casters = cls.filter(k => k.spellAbility).map(k => { const ab = ABIL[k.spellAbility-1], atk = D.pb + D.mod[ab]; return {cls:k.name, ab, atk, dc: 8 + atk}; });

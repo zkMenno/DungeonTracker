@@ -7,9 +7,8 @@
    syncTableHtml, syncFx, syncWindow, pull, pullHere, push, and the update nudge: syncSummary, syncDiff, syncRemember,
    syncChangedCard, syncCard, syncCheck. Uses changes/changesText (§10), compact (§01),
    confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
-   Order: this is the last section with code that runs at load. The end of this file wraps three paint functions,
-   calls render() and bootStore(), and starts the MutationObserver that decorates new nodes. §22 only defines
-   functions and constants that are used after a tap, so it can follow.
+   Order: the code that runs at load (wrapping three paint functions, render(), bootStore(), the MutationObserver and
+   the update nudge) is in §99, the last file, so every section has run before the sheet is drawn.
    ============================================================================ */
 
 // ── Reading D&D Beyond in the Claude app's browser ─────────────────────────────────────────────────────────
@@ -293,20 +292,3 @@ document.addEventListener('click', async e => {
   catch (err) { syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
     await confirmBox('{{menu.sync.couldnTSync}}', esc((err && err.message) || '{{plain:menu.sync.dndBeyondDidnT}}'), WORD.ok, false, null, '{{menu.sync.close}}'); }
 });
-
-// ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
-// Every drawer repaint re-checks whether it needs the "scroll for more" strip: the three paint functions are
-// replaced on window with wrappers that call markScroll (§18) after them; done before render() so the first paint
-// is wrapped too.
-[['paintMenu','#menubox'], ['paintRollBox','#rollbox'], ['paintRest','#restbox']].forEach(([fn, sel]) => {
-  const orig = window[fn]; window[fn] = function(){ const r = orig.apply(this, arguments); markScroll($(sel)); return r; };
-});
-// draw the sheet, then connect the tracker and notes store (§17)
-render();
-bootStore();
-// web app: what changed after a sync, else (at most hourly) whether D&D Beyond has a newer version
-if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout(syncCheck, 2500); }
-// Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…)
-new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => {
-  if (n.nodeType === 1) decorate(n); else if (n.nodeType === 3 && n.parentElement) decorate(n.parentElement);
-})); }).observe(document.body, {childList:true, subtree:true});

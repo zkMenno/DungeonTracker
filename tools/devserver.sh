@@ -39,7 +39,7 @@ rm -rf pb_migrations pb_hooks && cp -r "$APP_DIR/server/pb_migrations" "$APP_DIR
 "$PB_BIN" migrate up --dir=./pb_data --migrationsDir=./pb_migrations >/dev/null
 "$PB_BIN" superuser upsert admin@example.test 'TestPass-12345' --dir=./pb_data >/dev/null 2>&1
 [ -n "${DDB_FIXTURES:-}" ] && echo "D&D Beyond answers from $DDB_FIXTURES (no network)" >&2
-nohup "$PB_BIN" serve --http=127.0.0.1:"$PB_PORT" --dir=./pb_data --hooksDir=./pb_hooks --migrationsDir=./pb_migrations --publicDir="$APP_DIR/dist/web" > "$PB_LOG" 2>&1 &
+MAIL_DAY=${MAIL_DAY:-100000} MAIL_NEW=${MAIL_NEW:-100000} nohup "$PB_BIN" serve --http=127.0.0.1:"$PB_PORT" --dir=./pb_data --hooksDir=./pb_hooks --migrationsDir=./pb_migrations --publicDir="$APP_DIR/dist/web" > "$PB_LOG" 2>&1 &
 echo $! > "$PB_PID"
 for _ in $(seq 1 30); do curl -sf "127.0.0.1:$PB_PORT/api/health" && exit 0; sleep 0.5; done
 echo "PocketBase didn't start; log: $PB_LOG" >&2; tail -20 "$PB_LOG" >&2; exit 1

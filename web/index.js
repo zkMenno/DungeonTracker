@@ -49,7 +49,7 @@ const pwKnown = em => { try { return (JSON.parse(localStorage.getItem(PWK) || '[
 const pwRemember = em => { try { const l = JSON.parse(localStorage.getItem(PWK) || '[]'), e = String(em || '').trim().toLowerCase();
   if (e && !l.includes(e)) { l.push(e); localStorage.setItem(PWK, JSON.stringify(l.slice(-5))); } } catch (_) {} };
 // a D&D Beyond character id from a link (or a bare number), else null
-const ddbId = t => { const m = String(t || '').match(/characters\/(\d{4,12})/) || String(t || '').match(/^\s*(\d{4,12})\s*$/); return m ? +m[1] : null; };
+const ddbId = t => { const m = String(t || '').match(/characters\/(\d{4,12})(?!\d)/) || String(t || '').match(/^\s*(\d{4,12})\s*$/); return m ? +m[1] : null; };   // a longer number is refused, not cut
 // sessionStorage that never throws (this tab only): get → null on failure, set(k, null) removes
 const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (_) {} } };
 
@@ -105,7 +105,7 @@ async function renderLogin(mode) {
   // back once you're in (header() switches it)
   $('#landing').hidden = true; document.body.classList.remove('front'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
   window.pageTitle('{{plain:home.login.signIn}}');
-  if (location.hash !== '#signin') history.replaceState(null, '', '/#signin');
+  if (location.hash !== '#signin') history.replaceState(null, '', '/' + location.search + '#signin');   // keeps ?next= (a sheet link opened signed out)
   if (providers === null) { try { const m = await pb.collection('users').listAuthMethods(); providers = (m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []; } catch (_) { providers = []; } }
   const pend = ss.get(PENDING);
   // one card: sign-in providers on top when the server has any (Google, Apple, Microsoft, Proton… as they're switched on),
@@ -169,7 +169,8 @@ async function renderLogin(mode) {
   $('#tofront').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); msg(''); showLanding(); };
   // OAuth2: PocketBase opens the provider in a pop-up and resolves when it's done
   document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async () => {
-    msg('{{plain:home.login.opening name=' + b.textContent.replace('{{plain:home.login.continueWith name=' + '' + '}}', '') + '}}');
+    const prov = (providers || []).find(p => p.name === b.dataset.oauth);   // its display name, not the button's text (that has the icon)
+    msg('{{plain:home.login.opening name=' + ((prov && prov.displayName) || b.dataset.oauth) + '}}');
     try { await pb.collection('users').authWithOAuth2({ provider: b.dataset.oauth }); msg(''); signedIn(); }
     catch (err) { msg('{{plain:home.login.thatSignInDidn}}', true); }
   });
@@ -903,7 +904,7 @@ window.addEventListener('hashchange', () => {
   // signed in (offline too: keep the saved login; the list comes from this device's last copy)
   if (pb.authStore.isValid) {
     try { await pb.collection('users').authRefresh(); if (location.hash === '#front') return showLanding(); return signedIn(); }
-    catch (e) { if (!navigator.onLine || !e || !e.status) return renderHome(); pb.authStore.clear(); }
+    catch (e) { if (!window.loginGone(e)) return renderHome(); pb.authStore.clear(); }   // offline, busy or restarting: keep the login (sw-register.js)
   }
   if (location.hash === '#signin' || new URLSearchParams(location.search).get('next')) return renderLogin('signin');
   showLanding();

@@ -140,12 +140,13 @@ function startAttack(w, o){
   afterShared({ dice: [{n:1, s:20}].concat(hk.map(k => ({n: me.hrid[k].vals.length, s: me.hrid[k].die}))), mode: o.mode === 'norm' ? '' : o.mode,
       mod: w.hit + Object.values(me.hrid).reduce((t, x) => t + (x.flat || 0), 0) + me.exh, label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
     (res, srv) => { if (cur !== me) return; if (res) { me.t = srvD20(res); hk.forEach((k, i) => { me.hrid[k].vals = res.vals[i + 1]; }); } me.srv = res ? res.srv : srv; },
-    () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+    () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
 // current attack is a natural 20
-const curCrit = () => !!cur.t && cur.t.pick===20;
+// a critical hit: a natural 20, or 19 / 18 with Improved / Superior Critical (weapons and unarmed strikes, not spells)
+const curCrit = () => !!cur.t && cur.t.pick >= (cur.w && !cur.w.spell ? (D.critMin || 20) : 20);
 // current damage total (weapon dice + modifier + damage riders)
 const curDmg = () => { const d = cur.dmg; return sum(d.wd) + d.flat + riderSum(d.rid); };
 // Roll damage for the current attack: variant 'two' uses the versatile die. Dice double on a crit; Great Weapon
@@ -187,10 +188,10 @@ function curSheetHtml(anim){
   let h = '<span hidden data-flow></span><div class="head"><span class="title">'+esc((o.title||w.name)+modeTxt)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.attack.close}}">×</button></div>';
   const veil = c.veil === view;   // veil: the sheet is up, the dice aren't rolled yet
   if (view==='hit') {
-    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>{{rolls.attack.aNatural20Always}}':c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+'</div>';
+    h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?' · '+o.step:'')+'</div>';
     h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'
-      + (veil ? '' : curCrit() ? '<span class="flag">{{rolls.attack.natural20ACrit}}</span>' : c.t.pick===1 ? '<span class="flag">{{rolls.attack.natural1AMiss}}</span>' : '') + '</div>';
+      + (veil ? '' : curCrit() ? '<span class="flag">'+(c.t.pick===20 ? '{{rolls.attack.natural20ACrit}}' : '{{rolls.attack.critRange n='+c.t.pick+'}}')+'</span>' : c.t.pick===1 ? '<span class="flag">{{rolls.attack.natural1AMiss}}</span>' : '') + '</div>';
     let bd = veil ? d20Veil(c.t.dice.length, w.hit) : d20Line(c.t, w.hit, c.mode);
     bd += riderLines(c.hrid);
     bd += boostLines(c) + exhLine(c.exh);
@@ -418,7 +419,7 @@ function rollCheckMode(label, bonus, mode, opts){
   paintCheck(false, true, 'next');
   afterShared({ dice: [{n:1, s:20}], mode: mode === 'norm' ? '' : mode, mod: bonus + me.exh, label, kind: me.ds ? 'save' : checkKind(label) },
     (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
-    () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+    () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // let the incoming sheet settle (340 ms) before the action animation covers it
 const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : 340);

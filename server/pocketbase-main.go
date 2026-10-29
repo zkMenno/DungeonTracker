@@ -27,6 +27,7 @@ import (
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/plugins/jsvm"
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
+	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/router"
 )
 
@@ -92,6 +93,9 @@ func serveNotFound(e *core.RequestEvent, public fs.FS) error {
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
 // The catch-all GET route serves the public dir, except that sheet links get sheet.html, content-hashed files get
 // a year-long Cache-Control, and addresses that aren't there get 404.html with status 404 (all above). It is only added when no hook has claimed "/{path...}" already.
+// maxBody: the largest request body the API takes (see the body limit in main)
+const maxBody int64 = 2 << 20
+
 func main() {
 	app := pocketbase.NewWithConfig(pocketbase.Config{
 		// The data database's connection pool. PocketBase's default allows 120 open connections, each with its own
@@ -113,6 +117,26 @@ func main() {
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		// Request bodies: at most 2 MB (a sheet's data is a few hundred KB). PocketBase's own limit is 32 MB, and its
+		// record routes raise it per collection, so a few parallel 30 MB posts could run the 512 MB container out of
+		// memory (security review 29 Oct 2026). This runs before those route limits; the smaller one wins. Backup
+		// uploads (superusers, dashboard) keep PocketBase's own limit.
+		se.Router.Bind(&hook.Handler[*core.RequestEvent]{
+			Id:       "dtBodyLimit",
+			Priority: apis.DefaultBodyLimitMiddlewarePriority - 1,
+			Func: func(e *core.RequestEvent) error {
+				if strings.HasPrefix(e.Request.URL.Path, "/api/backups") {
+					return e.Next()
+				}
+				if e.Request.ContentLength > maxBody {
+					return apis.ErrRequestEntityTooLarge
+				}
+				if e.Request.Body != nil {
+					e.Request.Body = http.MaxBytesReader(e.Response, e.Request.Body, maxBody)
+				}
+				return e.Next()
+			},
+		})
 		if !se.Router.HasRoute("GET", "/{path...}") {
 			public := os.DirFS(publicDir)
 			static := apis.Static(public, false)

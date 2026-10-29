@@ -142,7 +142,9 @@
     "hitRoll": "Text: Hit roll",
     "stepFirst": "Text: 1 of {total}",
     "stepOf": "Text: {n} of {total}",
-    "savageRerolled": "Damage card: Savage Attacker result"
+    "savageRerolled": "Damage card: Savage Attacker result",
+    "critRangeHits": "Hit step: a 19 or 18 that crits (Champion)",
+    "critRange": "Hit card flag: a 19 or 18 that crits (Champion)"
   },
   "mode": {
     "_": [

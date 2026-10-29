@@ -6,7 +6,7 @@
    How a roll goes through the server (the call sites in §8, §8b, §7, §11, §18, §20):
      veiled cards (checks, attacks, damage, spell damage, free roll): afterShared(spec, apply, go) runs instead of
        afterSheet(go): it asks the server while the card shows "?", writes the server's values in (apply), then plays
-       the dice (go). Without an answer in 2.5 s, or offline, the device's own roll stands and the card says
+       the dice (go). Without an answer in 4 s, or offline, the device's own roll stands and the card says
        "📴 Rolled on this device · not shared".
      immediate rolls (rerolls, boosts, potions, hit dice, Second Wind): withRoll(spec, local, go) hands go() the
        server's numbers (or the local ones).

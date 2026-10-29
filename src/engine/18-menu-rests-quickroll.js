@@ -590,7 +590,7 @@ function hdLongBack(){
 // Long rest: full HP, hit dice (all, or half on 2014 rules) and uses back, temporary HP and concentration end; then the summary.
 function finishLongRest(){
   const hp = S.hp, back = hdLongBack(), half = D.ed === 2014, nBack = Object.values(back).reduce((a, n) => a + n, 0);
-  RES.forEach(r => { S[r.key] = 0; }); S.conc = null; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
+  RES.forEach(r => { S[r.key] = 0; }); S.conc = null; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
   Object.keys(S.hd).forEach(k => S.hd[k] = Math.max(0, (S.hd[k]||0) - (back[k]||0))); save(); paintRes();
   restLog = [half ? '{{plain:menu.rest.longRestDoneHalf}}' : '{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
   fx('longrest', () => restSummary('{{menu.rest.longRestDone}}', [

@@ -65,7 +65,8 @@ routerUse((e) => {
 // The answer goes out as the bytes D&D Beyond sent, never re-encoded from a parsed object: re-encoding a 1 MB sheet
 // took about half the time and a large share of the memory of a sync (measured 27 Oct 2026).
 routerAdd("GET", "/api/ddb/{id}", (e) => {
-  return e.blob(200, "application/json", require(`${__hooks}/ddb_utils.js`).ddbGet(e.request.pathValue("id")).body);
+  const u = require(`${__hooks}/ddb_utils.js`); u.allowFetch(e.auth.id);   // 40 reads in 10 minutes per account
+  return e.blob(200, "application/json", u.ddbGet(e.request.pathValue("id")).body);
 }, $apis.requireAuth());
 
 // ── Characters ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -137,6 +138,7 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   const u = require(`${__hooks}/ddb_utils.js`);
   const rec = $app.findRecordById("characters", e.request.pathValue("id"));
   if (rec.getString("owner") !== e.auth.id) throw new ForbiddenError("{{plain:server.ddb.notYourTracker}}");
+  u.allowFetch(e.auth.id);   // each check reads D&D Beyond
   const code = rec.getString("claim_code");
   if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
   $app.store().remove("ddb:" + rec.getInt("ddb_id"));   // always read the sheet fresh here
@@ -158,6 +160,15 @@ onRecordCreateRequest((e) => {
   // no HTML tags in notes (they're shown to the party): a whole tag like <b> or <img …> is refused, "a<b" or "<3" is fine
   if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
   const ch = $app.findRecordById("characters", e.record.getString("character")), party = e.record.getString("scope") === "party";
+  // Limits that a real table never meets: 30 new notes a minute per account, 2,000 notes per character (they stop
+  // free accounts from filling the disk; security review 29 Oct 2026). Superusers (imports) are exempt.
+  if (!e.hasSuperuserAuth()) {
+    const key = "note-rl:" + (e.auth ? e.auth.id : "-"), now = Date.now();
+    let ok = true;
+    $app.store().setFunc(key, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < 60000); if (t.length >= 30) { ok = false; return t.join(","); } t.push(now); return t.join(","); });
+    if (!ok) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotes}}");
+    if ($app.countRecords("notes", $dbx.hashExp({ character: ch.id })) >= 2000) throw new BadRequestError("{{plain:server.ddb.notesFull}}");
+  }
   e.record.set("by", party ? ch.getString("name") : "");
   e.record.set("campaign", party ? ch.getString("campaign") : "");
   e.next();
@@ -170,17 +181,17 @@ onRecordUpdateRequest((e) => {
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────
 // A code asked for an unknown email creates the account first (random password nobody knows; they can set one
 // later). Without the code nobody gets in, so this only adds an empty account. Rate limited per IP (settings).
-// Each address gets at most 5 codes an hour (on top of the per-IP limit): protects the daily email quota and the
-// inbox of whoever owns the address. Times kept in $app.store() as "otp-mail:<email>" → "t1,t2,…" (cleaned hourly).
+// The email budget (mail_utils.js allowMail, on top of the per-IP limit) protects the daily email quota and the
+// inbox of whoever owns the address.
 onRecordRequestOTPRequest((e) => {
   const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
   if (email) {
-    const key = "otp-mail:" + email, now = Date.now();
-    const times = String($app.store().get(key) || "").split(",").map(Number).filter(t => t && now - t < 3600000);
-    // anyone can ask codes for any address, so this can hold up a stranger's sign-in for an hour: the message only
-    // offers the password route to accounts that have one
-    if (times.length >= 5) throw new TooManyRequestsError((e.record && e.record.getBool("pw_set") ? "{{plain:server.ddb.tooManyCodesPw}}" : "{{plain:server.ddb.tooManyCodes}}"));
-    times.push(now); $app.store().set(key, times.join(","));
+    // the email budget (mail_utils.js allowMail): per address (normalised), per day for everyone, new addresses per
+    // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour: the
+    // message only offers the password route to accounts that have one.
+    const why = require(`${__hooks}/mail_utils.js`).allowMail(email, !!(e.record && e.record.verified()));
+    if (why === "address") throw new TooManyRequestsError((e.record && e.record.getBool("pw_set") ? "{{plain:server.ddb.tooManyCodesPw}}" : "{{plain:server.ddb.tooManyCodes}}"));
+    if (why) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");
   }
   if (!e.record) {
     if (email) {
@@ -196,7 +207,12 @@ onRecordRequestOTPRequest((e) => {
 onRecordAuthWithOTPRequest((e) => {
   // first proof of this address: anything set on the account before it (a password someone typed while signing up with
   // an email that wasn't theirs) is dropped, so only the person who reads the mail gets in from now on
-  if (e.record && !e.record.verified()) { e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record); }
+  // (and any Google/Microsoft sign-in linked to it before the proof goes too: someone who signed up with your
+  // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
+  if (e.record && !e.record.verified()) {
+    e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
+    try { for (const x of $app.findAllExternalAuthsByRecord(e.record)) $app.delete(x); } catch (err) { $app.logger().warn("oauth links not cleared", "error", String(err)); }
+  }
   e.next();
   // remember when: lets /api/account/first-password skip a second email (a database field, so a restart doesn't lose it)
   if (e.record) { const r = $app.findRecordById("users", e.record.id); r.set("otp_at", new DateTime()); $app.saveNoValidate(r); }
@@ -206,7 +222,12 @@ onRecordAuthWithOTPRequest((e) => {
 // proves the address, so a password set on an unverified account before that (by whoever typed this email) stops
 // working.
 onRecordAuthWithOAuth2Request((e) => {
-  if (e.record && !e.record.verified()) { e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record); }
+  // (and any Google/Microsoft sign-in linked to it before the proof goes too: someone who signed up with your
+  // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
+  if (e.record && !e.record.verified()) {
+    e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
+    try { for (const x of $app.findAllExternalAuthsByRecord(e.record)) $app.delete(x); } catch (err) { $app.logger().warn("oauth links not cleared", "error", String(err)); }
+  }
   e.next();
 }, "users");
 
@@ -269,7 +290,9 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
   for (const k of Object.keys(st.getAll() || {})) {
     const v = String(st.get(k) || "");
     if (k.indexOf("otp-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);          // a code lives 10 minutes
-    else if (k.indexOf("otp-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed
+    else if (k.indexOf("note-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 60000)) st.remove(k);
+    else if (k.indexOf("ddb-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);    // D&D Beyond reads per account
+    else if ((k.indexOf("mail-to:") === 0 || k === "mail-new") && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed (mail_utils.js allowMail)
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes
   }
