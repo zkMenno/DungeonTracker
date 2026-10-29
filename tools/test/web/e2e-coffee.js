@@ -1,6 +1,6 @@
 // The coffee card on the signed-in home page (web/index.js coffeeCard, counted in web/sheet-boot.js): opening a sheet
 // counts one play day per calendar day; the card shows from the 3rd play day, Not now puts it off for 10 play days,
-// "I already did" hides it for good; it never shows on the sheet itself, and the coffee button is on the right.
+// "I already did" puts it away for 3 months and 3 more play days, then it thanks them; it never shows on the sheet itself, and the coffee button is on the right.
 // Run: node tools/test/web/e2e-coffee.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -52,9 +52,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await setState(Object.assign(await state(), { days: 13 })); await home();
   ok('day 13: back again', !!(await p.$('#coffee')));
   await p.click('#coffee [data-coffee=done]');
-  ok('I already did: a thank-you, then gone for good', /Thank you/.test(await p.textContent('#coffee')) && (await state()).done === true);
+  const g = await state();
+  ok('I already did: a thank-you, then a quarter off', /Thank you/.test(await p.textContent('#coffee')) && g.gave === true && Math.round((g.backAt - Date.now()) / 864e5) === 90 && g.next === 16, g);
   await setState(Object.assign(await state(), { days: 99 })); await home();
-  ok('…even 86 play days later', !(await p.$('#coffee')));
+  ok('…not back after many play days within the 3 months', !(await p.$('#coffee')));
+  await setState(Object.assign(await state(), { days: 15, backAt: Date.now() - 1000 })); await home();
+  ok('…nor after 3 months without 3 more play days', !(await p.$('#coffee')));
+  await setState(Object.assign(await state(), { days: 16 })); await home();
+  ok('after 3 months and 3 more play days: back, with a thank-you for before', /Thanks again for your earlier support/.test(await p.textContent('#coffee')), await state());
+  // the first version's "done" (gone for good) turns into a quarter off from now
+  await setState({ days: 40, last: '2000-01-01', done: true }); await home();
+  const m = await state();
+  ok('an old "done" becomes a 3-month break', !(await p.$('#coffee')) && !m.done && m.gave && m.backAt > Date.now() + 89 * 864e5 && m.next === 43, m);
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

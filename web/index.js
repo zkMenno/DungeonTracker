@@ -362,26 +362,33 @@ const visCard = () => `<section class="card viscard">${secH('👁️', '{{home.l
     <p class="vishint"><span class="vtick" aria-hidden="true">✓</span><span>{{home.list.verifyACharacterFirst}}</span></p></section>`;
 // ── Coffee card: a now-and-then thank-you nudge ─────────────────────────────────────────────────────────────
 // Free app, a tip jar: like Sublime Text's occasional "please buy", but rarer and never mid-game. The sheet counts
-// play days on this device (dt-coffee: {days, last, next, done}, web/sheet-boot.js); the card shows on the home page
-// (never on the sheet) once days reaches next: the 3rd play day first, then 10 play days after each Not now or
-// coffee tap. "I already did" hides it for good on this device (honour system). Nothing leaves the device.
-const COFFEE_FIRST = 3, COFFEE_AGAIN = 10;
+// play days on this device (dt-coffee: {days, last, next, gave, backAt}, web/sheet-boot.js); the card shows on the
+// home page (never on the sheet) once days reaches next: the 3rd play day first, then 10 play days after each Not now
+// or coffee tap. "I already did" (honour system) puts it away for a quarter: it comes back once 90 calendar days have
+// passed AND they've played 3 more days (someone who stopped playing isn't asked), then thanks them for before.
+// Nothing leaves the device.
+const COFFEE_FIRST = 3, COFFEE_AGAIN = 10, COFFEE_GAVE_DAYS = 90, COFFEE_GAVE_PLAYS = 3, DAY_MS = 86400000;
 // reads or saves the counter (never throws: private windows and full storage just mean no card)
 const coffeeState = c => { try { if (c) localStorage.setItem('dt-coffee', JSON.stringify(c)); return JSON.parse(localStorage.getItem('dt-coffee') || '{}'); } catch (_) { return {}; } };
 // the card's HTML, or '' when it isn't time
 function coffeeCard() {
-  const c = coffeeState(); if (c.done || (c.days || 0) < (c.next || COFFEE_FIRST)) return '';
-  return `<section class="card coffeecard" id="coffee" aria-labelledby="coffee-h"><h2 id="coffee-h">{{home.coffee.title}}</h2><p>{{home.coffee.text}}</p>
+  let c = coffeeState();
+  // the first version's "done" (gone for good) becomes a quarter's break from now
+  if (c.done) { delete c.done; c = coffeeState(Object.assign(c, { gave: true, backAt: Date.now() + COFFEE_GAVE_DAYS * DAY_MS, next: Math.max(c.next || 0, (c.days || 0) + COFFEE_GAVE_PLAYS) })); }
+  if ((c.days || 0) < (c.next || COFFEE_FIRST) || (c.backAt && Date.now() < c.backAt)) return '';
+  const back = !!c.gave;   // gave before: thank them, not the first-time pitch
+  return `<section class="card coffeecard" id="coffee" aria-labelledby="coffee-h"><h2 id="coffee-h">${back ? '{{home.coffee.backTitle}}' : '{{home.coffee.title}}'}</h2><p>${back ? '{{home.coffee.backText}}' : '{{home.coffee.text}}'}</p>
     <div class="row btnrow"><button type="button" class="btn quiet" data-coffee="done">{{home.coffee.already}}</button><button type="button" class="btn" data-coffee="later">{{home.coffee.later}}</button>
     <a class="btn primary" data-coffee="go" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{home.coffee.go}}</a></div></section>`;
 }
-// its buttons: Not now and the coffee link push the next one 10 play days on; I already did stops it, with a thank-you
+// its buttons: Not now and the coffee link push the next one 10 play days on; I already did: a thank-you, then a quarter off
 function bindCoffee() {
   const card = $('#coffee'); if (!card) return;
   card.addEventListener('click', e => {
     const b = e.target.closest('[data-coffee]'); if (!b) return;
     const c = coffeeState(), k = b.dataset.coffee;
-    coffeeState(Object.assign(c, k === 'done' ? { done: true } : { next: (c.days || 0) + COFFEE_AGAIN }));
+    coffeeState(Object.assign(c, k === 'done' ? { gave: true, backAt: Date.now() + COFFEE_GAVE_DAYS * DAY_MS, next: (c.days || 0) + COFFEE_GAVE_PLAYS }
+      : { next: (c.days || 0) + COFFEE_AGAIN }));
     if (k === 'done') { card.innerHTML = '<p class="coffeethanks">{{home.coffee.thanks}}</p>'; setTimeout(() => card.remove(), 2500); }
     else card.remove();   // the link still opens (new tab): only the card goes
   });
