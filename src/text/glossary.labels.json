@@ -739,5 +739,28 @@
       "The bubble itself."
     ],
     "close": "Screen-reader label: Close"
+  },
+  "conditions": {
+    "_": [
+      "Conditions",
+      "The rule text behind each condition (tap it on the sheet). Plain words, after the 2024 rules; exhaustion has a 2014 version too."
+    ],
+    "label": "Bubble heading (above the rule)",
+    "blinded": "Rule: blinded",
+    "charmed": "Rule: charmed",
+    "deafened": "Rule: deafened",
+    "frightened": "Rule: frightened",
+    "grappled": "Rule: grappled",
+    "incapacitated": "Rule: incapacitated",
+    "invisible": "Rule: invisible",
+    "paralyzed": "Rule: paralyzed",
+    "petrified": "Rule: petrified",
+    "poisoned": "Rule: poisoned",
+    "prone": "Rule: prone",
+    "restrained": "Rule: restrained",
+    "stunned": "Rule: stunned",
+    "unconscious": "Rule: unconscious",
+    "exhaustion2024": "Rule: exhaustion (2024 rules)",
+    "exhaustion2014": "Rule: exhaustion (2014 rules)"
   }
 }

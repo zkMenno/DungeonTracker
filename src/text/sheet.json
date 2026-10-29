@@ -391,5 +391,23 @@
     "shareMyRolls": "Share my rolls",
     "withNames": "At {table} with {names}",
     "aloneSoFar": "At {table}: nobody else here yet"
+  },
+  "cond": {
+    "add": "＋ Conditions",
+    "edit": "Change conditions",
+    "title": "Conditions",
+    "none": "none",
+    "rulesFor": "Rules for",
+    "exhDown": "One exhaustion level less",
+    "exhUp": "One exhaustion level more",
+    "fromDdb": "These start as D&D Beyond had them at the last sync. What you change here stays in this app until the next sync (change them on D&D Beyond to keep them). A long rest takes one exhaustion level off.",
+    "exhaustionN": "Exhaustion {n}",
+    "dead": "dead",
+    "frightenedSight": "Frightened (while you can see the source)",
+    "autoFail": "{name}: Strength and Dexterity saves fail automatically",
+    "advantage": "advantage",
+    "disadvantage": "disadvantage",
+    "cancel": "Advantage and disadvantage cancel out: roll normally",
+    "onTheRoll": "on the roll (included)"
   }
 }

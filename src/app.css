@@ -1912,3 +1912,26 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 @media (prefers-reduced-motion:reduce){ .setsaved,.setcheck circle,.setcheck path{animation:none;stroke-dashoffset:0} }
 /* the ☰ menu's support row is a link (new tab), drawn like the button rows */
 a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
+/* conditions (§12b): a slim row of chips under the stat tiles, the drawer's grid of on/off buttons with ⓘ, the
+   exhaustion stepper, the note on roll steps and the suggested mode */
+.condrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
+.condrow .chip{min-height:32px;cursor:pointer}
+.condadd{opacity:.75;border-style:dashed}
+.condchip{border-color:color-mix(in srgb,var(--hp,#c0392b) 55%,var(--line));background:color-mix(in srgb,var(--hp,#c0392b) 12%,var(--raised))}
+.condchip.exh{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+.condm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.condgrid{display:flex;flex-wrap:wrap;gap:6px 4px}
+.condopt{display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.condtog{min-height:40px;padding:6px 10px;border-radius:999px;font-size:.92rem;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-size:.92rem;cursor:pointer;white-space:nowrap;
+  transition:background .15s,border-color .15s}
+.condtog.on{border-color:var(--hp,#c0392b);background:color-mix(in srgb,var(--hp,#c0392b) 18%,var(--raised));font-weight:700}
+.condtog:active{transform:translateY(1px)}
+.condinfo{flex:none;min-width:28px;min-height:36px;padding:0 2px}
+.condexh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.condstep{display:inline-flex;align-items:center;gap:8px} .condstep b{min-width:1.5em;text-align:center;font-family:var(--f-num);font-size:1.15rem}
+.condstep .btn{min-width:40px;min-height:40px}
+.condsrc{margin:0}
+.condnote{display:grid;gap:2px;margin:6px 0 8px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--hp,#c0392b) 10%,transparent);font-size:.9rem}
+.restopt.suggest{box-shadow:0 0 0 2px var(--brass)}
+.sugtag{display:block;margin-top:2px;font-style:normal;font-size:.75rem;font-weight:700;color:var(--brass);text-transform:uppercase;letter-spacing:.04em}
+.vt.tile.cut .v{color:var(--hp,#c0392b)}

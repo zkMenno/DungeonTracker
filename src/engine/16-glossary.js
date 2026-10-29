@@ -142,6 +142,14 @@ const CORE_PROF = new Set();   // proficiency terms added here: tappable in the 
     Psychic:'{{plain:glossary.damageTypes.psychic}}', Radiant:'{{plain:glossary.damageTypes.radiant}}', Slashing:'{{plain:glossary.damageTypes.slashing}}', Thunder:'{{plain:glossary.damageTypes.thunder}}'};
   Object.entries(DT).forEach(([k, t]) => put(k, ['{{plain:glossary.core.damageType}}', '{{plain:glossary.core.resistanceHalvesItVulnerabil text='+t+'}}']));
   put('Damage', ['{{plain:glossary.core.damage.label}}', '{{plain:glossary.core.damage.text}}']);
+  // conditions and exhaustion (§12b: the conditions drawer and the roll steps link here); exhaustion by rules edition
+  const CT = {Blinded:'{{plain:glossary.conditions.blinded}}', Charmed:'{{plain:glossary.conditions.charmed}}', Deafened:'{{plain:glossary.conditions.deafened}}',
+    Frightened:'{{plain:glossary.conditions.frightened}}', Grappled:'{{plain:glossary.conditions.grappled}}', Incapacitated:'{{plain:glossary.conditions.incapacitated}}',
+    Invisible:'{{plain:glossary.conditions.invisible}}', Paralyzed:'{{plain:glossary.conditions.paralyzed}}', Petrified:'{{plain:glossary.conditions.petrified}}',
+    Poisoned:'{{plain:glossary.conditions.poisoned}}', Prone:'{{plain:glossary.conditions.prone}}', Restrained:'{{plain:glossary.conditions.restrained}}',
+    Stunned:'{{plain:glossary.conditions.stunned}}', Unconscious:'{{plain:glossary.conditions.unconscious}}'};
+  Object.entries(CT).forEach(([k, t]) => put(k, ['{{plain:glossary.conditions.label}}', t]));
+  put('Exhaustion', ['{{plain:glossary.conditions.label}}', D.ed === 2014 ? '{{plain:glossary.conditions.exhaustion2014}}' : '{{plain:glossary.conditions.exhaustion2024}}']);
   put('Advantage', ['{{plain:glossary.core.advantage.label}}', '{{plain:glossary.core.advantage.text}}']);
   put('Disadvantage', ['{{plain:glossary.core.disadvantage.label}}', '{{plain:glossary.core.disadvantage.text}}']);
   put('Short rest', ['{{plain:glossary.core.shortRest.label}}', '{{plain:glossary.core.shortRest.text}}'+(shortBack ? '\n## 🔁 Comes back\n'+shortBack : '')]);

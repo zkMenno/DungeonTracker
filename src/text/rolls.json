@@ -101,7 +101,8 @@
     "rollTwoD20sKeep2": "Roll two d20s, keep the lower one.",
     "bubbleTitle": "When you have {what}",
     "bubbleBody": "**When you might have {what} here:**\n{list}",
-    "whenMightYouHave": "When might you have {terms}?"
+    "whenMightYouHave": "When might you have {terms}?",
+    "suggested": "suggested"
   },
   "setup": {
     "hiddenOrTheTarget": "Hidden, or the target can’t see you",
@@ -153,7 +154,8 @@
     "commandingAdded": "{die} added →",
     "rerolls": "Rerolls",
     "halflingLuck": "🍀 Halfling Luck",
-    "rolledA1Reroll": "Rolled a 1? Reroll it once and take the new roll."
+    "rolledA1Reroll": "Rolled a 1? Reroll it once and take the new roll.",
+    "exhaustion": "Exhaustion {n}"
   },
   "combos": {
     "cast": "🪄 Cast",
