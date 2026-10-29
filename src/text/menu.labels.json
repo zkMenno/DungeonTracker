@@ -469,5 +469,20 @@
     "broughtOne": "Message after bringing a tracker over, one note",
     "broughtMany": "Message after bringing a tracker over, several notes",
     "broughtNone": "Message after bringing a tracker over, no notes"
+  },
+  "free": {
+    "_": [
+      "Free roll",
+      "The free roll at the top of Quick roll: any dice and a modifier."
+    ],
+    "title": "Heading",
+    "addDie": "Die button (for screen readers): before d6 etc.",
+    "pickDice": "Before any die is picked",
+    "modDown": "Modifier − (screen readers)",
+    "modUp": "Modifier + (screen readers)",
+    "clear": "Button: clear",
+    "roll": "Button: roll",
+    "modifier": "Result card: the modifier line",
+    "close": "Result card: close (screen readers)"
   }
 }
