@@ -56,7 +56,7 @@ check('a damage roll: faces in range, total = counted faces − 1', s==200 and a
 s,r3 = roll(td, {'dice':[{'n':1,'s':20}],'kind':'check'}); check('a roll without a table: fair, for yourself, not shared', s==200 and r3['shared'] is False and 1<=r3['total']<=20, r3)
 s,f = feed(T['feed'], te); check('…and it stays out of the feed', s==200 and all(x['id']!=r3['id'] for x in f['rolls']))
 # bad input, refused with 400
-bad = [{'dice':[{'n':1,'s':7}]}, {'dice':[{'n':0,'s':6}]}, {'dice':[{'n':20,'s':6},{'n':20,'s':6},{'n':1,'s':6}]}, {'dice':[{'n':1,'s':20}],'mod':51},
+bad = [{'dice':[{'n':1,'s':6}],'label':'<img/src=x onerror=alert(1)>'}, {'dice':[{'n':1,'s':7}]}, {'dice':[{'n':0,'s':6}]}, {'dice':[{'n':20,'s':6},{'n':20,'s':6},{'n':1,'s':6}]}, {'dice':[{'n':1,'s':20}],'mod':51},
        {'dice':[{'n':2,'s':6}],'mode':'adv'}, {'dice':[{'n':1,'s':6}],'label':'<img src=x onerror=alert(1)>'}, {'dice':[{'n':1,'s':6}],'kind':'evil'}, {'dice':[{'n':1,'s':6}],'look':'NOT OK'}]
 check('bad rolls are refused (odd sides, 0 dice, 41 dice, mod 51, adv on 2d6, a tag in the label, an unknown kind, a bad key)', all(roll(td, dict(b, table=T['id'], character=pip['id']))[0]==400 for b in bad))
 
@@ -109,10 +109,14 @@ gpip = mk(tg,ig,900000002); verify(pip['id'], False); verify(gpip['id'])
 s,t = tables(tg, gpip['id']); s2,t2 = tables(td, pip['id']); check('when another account verifies the same character, the table follows the proof', t['tables'] and t['tables'][0]['id']==T['id'] and t2['tables']==[])
 
 # ── Limits and the clean-up ─────────────────────────────────────────────────────────────────────────────────
-codes = [roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':6}],'kind':'other'})[0] for _ in range(24)]
+time.sleep(10)   # a fresh 10 s for erin
+rs = [roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':6}],'kind':'other'}) for _ in range(24)]
+codes = [s for s,_ in rs]
 check('at most 20 rolls in 10 s per account (then 429)', codes.count(429) >= 3 and codes[:15].count(200) == 15, codes)
+sh = [r['shared'] for s,r in rs if s==200]
+check('one player shares at most 15 a minute at a table (the rest still roll, unshared)', sh[:15].count(True) <= 15 and False in sh, sh)
 s,f = feed(T['feed'], te); check('the feed keeps the last 30', s==200 and len(f['rolls'])<=30 and f['oldest']==f['rolls'][0]['at'])
-s,_ = req('POST','/api/crons/roll-cleanup',{},SU); check('the clean-up runs', s==204)
-s,f = feed(T['feed'], te); check('…and leaves today\'s rolls alone', s==200 and len(f['rolls'])>=20)
+s,_ = req('POST','/api/crons/roll-cleanup',{},SU); check('the clean-up runs', s==204); time.sleep(1.5)   # it runs in the background
+s,f = feed(T['feed'], te); check('…and leaves today\'s rolls alone', s==200 and len(f['rolls'])>=10)
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)

@@ -100,6 +100,9 @@ onRecordUpdateRequest((e) => {
     u.assertNoMarkup(e.record.getString("data"), "{{plain:server.ddb.whatCharacterData}}");
     const f = u.ddbFacts(id);
     e.record.set("name", f.name); e.record.set("campaign", f.campaign);
+    // the fetch can take a while: if another account's proof un-verified this copy meanwhile, keep it un-verified
+    // (the record was read before the fetch). The superuser's own edits are left as they are.
+    if (!e.hasSuperuserAuth()) e.record.set("verified", $app.findRecordById("characters", e.record.id).getBool("verified"));
   }
   e.next();
 }, "characters");

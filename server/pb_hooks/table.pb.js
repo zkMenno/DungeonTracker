@@ -12,6 +12,19 @@
 // a superuser edit): its campaign membership is made to match. Runs after the save, so a failure never undoes it.
 onRecordAfterCreateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
 onRecordAfterUpdateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
+// At start-up: verified characters with a campaign but no membership yet (characters verified before shared rolling
+// existed, or a sync that failed) get theirs. One query; usually it finds nothing.
+onBootstrap((e) => {
+  e.next();
+  try {
+    const rows = arrayOf(new DynamicModel({ id: "" }));
+    e.app.db().newQuery("SELECT c.id FROM characters c WHERE c.verified = true AND c.campaign != ''"
+      + " AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.character = c.id) LIMIT 2000").all(rows);
+    const u = require(`${__hooks}/table_utils.js`);
+    for (const r of rows) { try { u.syncMembership(e.app.findRecordById("characters", r.id)); } catch (_) {} }
+    if (rows.length) console.log("shared rolls: placed " + rows.length + " characters at their campaign tables");
+  } catch (err) { console.log("shared rolls backfill: " + err); }
+});
 // hide_rolls is the owner's switch; ddb_user the server's (the update rule refuses it from the browser). Nothing else
 // to do here: the characters update hook in ddb.pb.js already resets the other server-set fields.
 
@@ -49,7 +62,7 @@ routerAdd("POST", "/api/roll", (e) => {
 
   const res = u.rollGroups(r, k => $security.randomStringWithAlphabet(k, "0123456789"));
   const at = Date.now(), id = $security.randomStringWithAlphabet(12, "abcdefghijkmnopqrstuvwxyz23456789");
-  const shared = !!table && r.to !== "self" && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id);
+  const shared = !!table && r.to !== "self" && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id, e.auth.id);
   if (shared) {
     const entry = { id, at, by: ch ? ch.getString("name") : "DM", c: ch ? ch.id : "", k: r.kind, l: r.label,
       g: r.dice.map((g, i) => Object.assign({ n: g.n, s: g.s, v: res.vals[i] }, g.min ? { min: g.min } : {})),
@@ -65,8 +78,11 @@ routerAdd("POST", "/api/roll", (e) => {
         f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); tx.save(f);
       };
       if (r.to === "dm") { push("dm", entry); push("table", u.stub(entry)); } else push("table", entry);
-      const t = tx.findRecordById("tables", table.id); t.set("used", new DateTime()); tx.save(t);
-      if (member) { const m = tx.findRecordById("memberships", member.id); m.set("last", new DateTime()); tx.save(m); }
+      // "used" (the 30-day clean-up) and "last" (the default table) only need the hour: written at most hourly,
+      // so a roll is two feed writes, not four
+      const stale = (rec, f) => { const v = String(rec.get(f) || ""); return !v || Date.now() - new Date(v.replace(" ", "T")).getTime() > 3600000; };
+      if (stale(table, "used")) { const t = tx.findRecordById("tables", table.id); t.set("used", new DateTime()); tx.save(t); }
+      if (member && stale(member, "last")) { const m = tx.findRecordById("memberships", member.id); m.set("last", new DateTime()); tx.save(m); }
     });
   }
   return e.json(200, { id, vals: res.vals, d20: res.d20, total: res.total, at, shared, to: r.to });
@@ -102,8 +118,8 @@ routerAdd("GET", "/api/tables", (e) => {
 
 // ── Clean-up, every 15 minutes ─────────────────────────────────────────────────────────────────────────────
 // 1. Feeds: entries older than 24 h go (a quiet table's last rolls would otherwise stay until its next roll).
-// 2. Tables: code tables unused for 30 days; campaign tables with nobody at them and no DM, or unused for 30 days
-//    (a campaign table comes back by itself when a verified character in it rolls or opens its sheet).
+// 2. Tables: code tables unused for 30 days; campaign tables only once nobody is at them and they have no DM (one
+//    with players stays, however quiet: its feed ids are what the sheets are listening to).
 // 3. Rate-limit counters in memory older than an hour.
 cronAdd("roll-cleanup", "*/15 * * * *", () => {
   const u = require(`${__hooks}/table_utils.js`), now = Date.now();
@@ -115,10 +131,11 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   } catch (err) { console.log("roll cleanup feeds: " + err); }
   try {
     const month = new Date(now - 30 * u.DAY).toISOString().replace("T", " ");
-    for (const t of $app.findRecordsByFilter("tables", "used < {:m}", "", 200, 0, { m: month })) $app.delete(t);
-    for (const t of $app.findRecordsByFilter("tables", "kind = 'campaign' && dm = ''", "", 500, 0)) {
-      if (!$app.countRecords("memberships", $dbx.hashExp({ table: t.id }))) $app.delete(t);
-    }
+    for (const t of $app.findRecordsByFilter("tables", "kind = 'code' && used != '' && used < {:m}", "", 200, 0, { m: month })) $app.delete(t);
+    const rows = arrayOf(new DynamicModel({ id: "" }));
+    $app.db().newQuery("SELECT t.id FROM tables t WHERE t.kind = 'campaign' AND (t.dm = '' OR t.dm IS NULL)"
+      + " AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.`table` = t.id) LIMIT 500").all(rows);
+    for (const r of rows) { try { $app.delete($app.findRecordById("tables", r.id)); } catch (_) {} }
   } catch (err) { console.log("roll cleanup tables: " + err); }
   const st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) {
