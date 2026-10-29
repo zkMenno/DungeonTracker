@@ -156,7 +156,8 @@ withBrowser(async browser => {
   check('damage: the damage dice wait', await waitsForThrow(p));
   await flick(p, 120, -200);
   await wait(p);
-  const r3 = await p.evaluate(() => ({ faces: window.__faces.map(f => f.v), wd: cur.dmg.wd, tot: curDmg(), shown: document.querySelector('#dock .roll .dmgn').innerText }));
+  // with Great Weapon Fighting the dice show what they rolled (raw); 1s and 2s count as 3 in wd
+  const r3 = await p.evaluate(() => ({ faces: window.__faces.map(f => f.v), wd: cur.dmg.gwf && cur.dmg.raw ? cur.dmg.raw : cur.dmg.wd, tot: curDmg(), shown: document.querySelector('#dock .roll .dmgn').innerText }));
   check('damage: the dice landed on the values used and the total shows', JSON.stringify(r3.faces) === JSON.stringify(r3.wd) && parseInt(r3.shown, 10) === r3.tot, r3);
   await shot(p, 'throw-damage-390');
   await p.evaluate(() => { closeRoll(); cancelAnimationFrame(window.__rec); }); await p.waitForTimeout(500);
