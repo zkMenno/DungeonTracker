@@ -431,7 +431,7 @@ function paintRollBox(){
   box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h3>{{menu.quickRoll.quickRoll}}</h3><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
     + '<input id="qrsearch" class="qrsearch" type="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
     + '</div>'
-    + '<div class="qrlist">'+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h4 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h4>'
+    + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h4 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h4>'
         + (kind === 'fav' && !rows.length ? '<p class="small muted qrhint">{{menu.quickRoll.tapNextToA}}</p>' : '')
         + rows.map(r => { const on = qrFavs().includes(r.label);
           return '<div class="qrrow" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'

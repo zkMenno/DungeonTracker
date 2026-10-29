@@ -1039,3 +1039,67 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:fo
 .pwpanel .pwgorow #pwforgot{order:1}
 /* the top ☰ menu's support row is a link (new tab), drawn like the button rows */
 a.tmlink{text-decoration:none;color:var(--ink)}
+/* ── DM screen (/dm.html, web/dm.js) ──────────────────────────────────────────────────────────────────────────
+   The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
+.dmmain{display:grid;gap:14px}
+.dmintro{margin:0}
+.dmmain .card{display:grid;gap:10px}
+.dmmain .sech{margin:0}
+.dmmain p{margin:0}
+.dmfield{display:grid;gap:4px}
+.dmfield input,.dmfield select{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:100%}
+.dmcode{display:grid;gap:6px;padding:12px;border-radius:10px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 8%,transparent)}
+.dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dmcoderow code{font-family:var(--f-num,monospace);font-size:1.3rem;font-weight:700;letter-spacing:.06em;user-select:all}
+.dmmsg.bad{color:var(--hp,#c0392b)}
+details.dmbecome>summary{cursor:pointer;list-style:none;display:flex;align-items:center}
+details.dmbecome>summary::-webkit-details-marker{display:none}
+details.dmbecome>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform .15s}
+details.dmbecome[open]>summary::after{transform:rotate(45deg)}
+details.dmbecome>summary:hover{color:var(--brass)}
+details.dmbecome:not([open]){gap:0}
+.dmmain .saverow{display:flex;gap:8px;flex-wrap:wrap}
+.dmmain .btn.quiet{background:transparent;border-color:transparent;color:var(--muted)}
+.dmmain .btn.quiet:hover{color:var(--ink);text-decoration:underline}
+.dmmain .frdice{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dmmain .frdie{min-height:44px;padding:4px 0;font-weight:700;position:relative}
+.dmmain .frdie.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+.dmmain .frn{position:absolute;top:-7px;right:-4px;min-width:22px;padding:1px 5px;border-radius:999px;background:var(--brass);color:var(--bg);font-size:.75rem;line-height:1.3}
+.dmmain .frline{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.dmmain .frformula{font-weight:700}
+.dmmain .frmod{display:inline-flex;align-items:center;gap:8px}
+.dmmain .frmod b{min-width:2.5em;text-align:center}
+.dmmain .tochoice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.dmmain .tobtn{min-height:44px;padding:6px 4px;font-size:.9rem}
+.dmmain .tobtn.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+.dmhid{display:flex;align-items:center;gap:12px;text-align:left;font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background .15s}
+.dmhid:hover{border-color:var(--brass)}
+.dmhid:active{transform:scale(.99)}
+.dmhid>span:last-child{display:grid;gap:2px}
+.dmsw{flex:none;width:46px;height:28px;border-radius:999px;border:1px solid var(--line);background:var(--surface);position:relative;transition:background .15s}
+.dmsw span{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.dmhid[aria-checked="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))}
+.dmhid[aria-checked="true"] .dmsw{background:var(--brass)}
+.dmhid[aria-checked="true"] .dmsw span{transform:translateX(18px);background:var(--bg)}
+.dmres{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.dmres.hid{border-style:dashed;border-color:var(--brass)}
+.dmrl{font-weight:700}
+.dmrd{grid-column:1;color:var(--muted);font-size:.9rem}
+.dmrd s{opacity:.6}
+.dmrt{grid-column:2;grid-row:1/span 2;font-size:2rem;font-family:var(--f-num,inherit);display:grid;justify-items:center;line-height:1}
+.dmrt small{font-size:.7rem;font-weight:400;color:var(--muted)}
+.dmfeed .srlist{display:grid;gap:2px}
+.dmfeed .rlrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"t who tot" "t what tot";gap:0 10px;padding:8px 4px;border-top:1px solid var(--line);align-items:center}
+.dmfeed .rlrow:first-child{border-top:0}
+.dmfeed .srt{grid-area:t;color:var(--muted);font-size:.8rem}
+.dmfeed .srwho{grid-area:who;font-weight:700}
+.dmfeed .srwhat{grid-area:what;display:grid;font-size:.9rem}
+.dmfeed .srline{color:var(--muted);font-size:.85rem}
+.dmfeed .srline s{opacity:.6}
+.dmfeed .srtot{grid-area:tot;font-size:1.4rem;font-weight:700;font-family:var(--f-num,inherit)}
+.dmfeed .rlrow.hid .srwhat{color:var(--muted);font-style:italic}
+.dmfeed .rlrow.dmonly{background:color-mix(in srgb,var(--brass) 7%,transparent);border-radius:8px}
+.dmfeed .rlrow.nat20 .srtot{color:var(--brass)}
+.dmfeed .rlrow.nat1 .srtot{color:var(--hp,#c0392b)}
+.dmtag{font-size:.75rem;font-weight:600;color:var(--brass);white-space:nowrap}
+.onbdm{max-width:520px;margin:12px auto 0;text-align:center}

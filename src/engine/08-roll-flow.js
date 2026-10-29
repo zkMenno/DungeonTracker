@@ -135,8 +135,11 @@ function startAttack(w, o){
   const k = w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash';
   paintCur([], true, 'next');   // 1. the empty sheet slides in from the right
   // 2. the server rolls (shared with the table, §23), 3. animations, 4. write the roll in
-  afterShared({ dice: [{n:1, s:20}], mode: o.mode === 'norm' ? '' : o.mode, mod: w.hit + riderSum(me.hrid) + me.exh, label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
-    (res, srv) => { if (cur !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
+  // one shared roll: the d20 and the automatic hit riders' dice (a Bless-like d4), so the table's total is the server's
+  const hk = Object.keys(me.hrid).filter(k => me.hrid[k].vals.length);
+  afterShared({ dice: [{n:1, s:20}].concat(hk.map(k => ({n: me.hrid[k].vals.length, s: me.hrid[k].die}))), mode: o.mode === 'norm' ? '' : o.mode,
+      mod: w.hit + Object.values(me.hrid).reduce((t, x) => t + (x.flat || 0), 0) + me.exh, label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
+    (res, srv) => { if (cur !== me) return; if (res) { me.t = srvD20(res); hk.forEach((k, i) => { me.hrid[k].vals = res.vals[i + 1]; }); } me.srv = res ? res.srv : srv; },
     () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts

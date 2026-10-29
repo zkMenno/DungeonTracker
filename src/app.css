@@ -1935,3 +1935,9 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .restopt.suggest{box-shadow:0 0 0 2px var(--brass)}
 .sugtag{display:block;margin-top:2px;font-style:normal;font-size:.75rem;font-weight:700;color:var(--brass);text-transform:uppercase;letter-spacing:.04em}
 .vt.tile.cut .v{color:var(--hp,#c0392b)}
+/* "Roll to" at the top of Quick roll (§23 srToBox): Table / DM only / Just me, one roll card at a time */
+.tochoice{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.tobtn{min-height:44px;padding:6px 4px;font-weight:700;font-size:.9rem}
+.tobtn.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised));color:var(--ink)}
+.qrtonote{margin:6px 0 0}
+.srmark.dm{color:var(--brass)}

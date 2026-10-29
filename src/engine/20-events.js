@@ -148,6 +148,7 @@ document.addEventListener('click', e => {
     case 'frclear': return freeClear();
     case 'frgo': return freeRoll();
     case 'srshare': return srShare(!SR.share);
+    case 'srto': return srToSet(ds.to);
     case 'qrfav': return toggleQrFav(ds.l);
     case 'maneuver': return useManeuver(ds.man);
     // HP drawer

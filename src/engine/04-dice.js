@@ -109,6 +109,7 @@ let closeTimer = null;
 // throw asked to offer another dice set, that note appears once the sheet has gone.
 function closeRoll(dir){
   const dk = $('#dock'), roll = dk.querySelector('.roll');
+  if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }
   if (!roll || reduceMotion()) { dk.hidden = true; return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';

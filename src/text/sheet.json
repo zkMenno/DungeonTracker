@@ -390,7 +390,15 @@
     "verifyFirst": "Verify this character on your character list, and everyone in your D&D Beyond campaign sees each other’s rolls.",
     "shareMyRolls": "Share my rolls",
     "withNames": "At {table} with {names}",
-    "aloneSoFar": "At {table}: nobody else here yet"
+    "aloneSoFar": "At {table}: nobody else here yet",
+    "rollTo": "Roll to",
+    "toTable": "Table",
+    "toDm": "DM only",
+    "toSelf": "Just me",
+    "nextOnly": "For the next roll only. After that it’s back to Table.",
+    "toDmOnly": "🤫 To the DM only · the others see “rolled to the DM”",
+    "justYou": "🙈 Just for you · not shared",
+    "dmHidden": "rolled behind the screen"
   },
   "cond": {
     "add": "＋ Conditions",

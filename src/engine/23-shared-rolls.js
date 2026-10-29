@@ -19,7 +19,7 @@
    esc, $ (§2), noteScope (§17).
    ============================================================================ */
 // var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
-var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false };
+var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false };
 // rolls go to a table: the web app, your own sheet, a table to roll to
 const srActive = () => !!(SR.table && window.SHEET && window.SHEET.roll && !VIEW && !window.SHEET.copy && !window.SHEET.trial);
 // this sheet could sit at a table (shown in the menu even before the table answers)
@@ -42,7 +42,7 @@ function srBody(spec){
   if (spec.mode && !(parts[0].n === 1 && parts[0].s === 20)) return null;
   const mod = Math.round(spec.mod || 0); if (mod < -50 || mod > 50) return null;   // past the server's limit: the table would see another total
   return { body: { table: SR.table.id, character: window.SHEET.character.id, dice: parts, mode: spec.mode || '', mod,
-    label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: 'table', of: spec.of || undefined }, back };
+    label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: srTo(), of: spec.of || undefined }, back };
 }
 // Asks the server; resolves with a result, or with the device's own roll marked local (no answer in 4 s, offline,
 // an error, or a spec past the limits). An answer that comes after the device already used its own roll would show
@@ -55,7 +55,7 @@ function rollSrv(spec){
   const asked = window.SHEET.roll(b.body).then(res => {
     if (late) { if (res && res.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, res.id).catch(() => {}); return own(); }
     const vals = spec.dice.map(() => []); res.vals.forEach((v, j) => vals[b.back[j]].push(...v));
-    return { vals, d20: res.d20 || null, srv: { id: res.id, shared: !!res.shared, table: SR.table.name || '' } };
+    return { vals, d20: res.d20 || null, srv: { id: res.id, shared: !!res.shared, table: SR.table.name || '', to: res.to || 'table' } };
   }).catch(() => own());   // an error, or an answer that can't be read: the device rolls
   return Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(own()); }, SR_WAIT))]);
 }
@@ -73,7 +73,26 @@ function withRoll(spec, local, go){
 }
 // The card's line about where the roll went ('' without a table)
 const srMark = srv => !srv ? '' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
+  : srv.to === 'self' ? '<div class="srmark">{{sheet.shared.justYou}}</div>'
+  : srv.to === 'dm' && srv.shared ? '<div class="srmark dm">{{sheet.shared.toDmOnly}}</div>'
   : srv.shared ? '<div class="srmark">{{sheet.shared.sharedWith table='+esc(srv.table || '')+'}}</div>' : '<div class="srmark">{{sheet.shared.notSharedOff}}</div>';
+
+// ── Roll to: the table, the DM only, just you ───────────────────────────────────────────────────────────────
+// A choice at the top of Quick roll. It holds for the next roll card (its damage and rerolls too) and goes back to
+// "Table" when that card closes, so a hidden roll never turns into a habit by accident. "DM only" shows when the
+// table has a DM; the others then see "rolled to the DM". "Just me": the server still rolls, nothing is shared.
+function srTo(){ const t = SR.to === 'dm' && !(SR.table && SR.table.has_dm) ? 'table' : SR.to || 'table'; if (t !== 'table') SR.toUsed = true; return t; }
+// the roll card closed (§4 closeRoll): a choice that was used goes back to Table
+function srToDone(){ if (!SR.toUsed) return; SR.toUsed = false; SR.to = 'table'; const b = $('#srto'); if (b) b.outerHTML = srToBox(); }
+function srToSet(to){ SR.to = ['table', 'dm', 'self'].indexOf(to) >= 0 ? to : 'table'; SR.toUsed = false; const b = $('#srto'); if (b) b.outerHTML = srToBox(); }
+function srToBox(){
+  if (!srActive()) return '';
+  const opts = [['table', '🎲 {{plain:sheet.shared.toTable}}']].concat(SR.table.has_dm ? [['dm', '🤫 {{plain:sheet.shared.toDm}}']] : [], [['self', '🙈 {{plain:sheet.shared.toSelf}}']]);
+  const cur = opts.some(o => o[0] === SR.to) ? SR.to : 'table';
+  return '<div class="qrsec qrto" id="srto"><h4 class="menuh">{{sheet.shared.rollTo}}</h4><div class="tochoice" role="radiogroup" aria-label="{{attr:sheet.shared.rollTo}}">'
+    + opts.map(([k, l]) => '<button type="button" class="btn tobtn'+(k === cur ? ' on' : '')+'" role="radio" aria-checked="'+(k === cur)+'" data-act="srto" data-to="'+k+'">'+esc(l)+'</button>').join('')
+    + '</div>'+(cur !== 'table' ? '<p class="small muted qrtonote">{{sheet.shared.nextOnly}}</p>' : '')+'</div>';
+}
 
 // ── The table: which one, its feed ─────────────────────────────────────────────────────────────────────────
 // Asks the server which tables this character is at, picks the one to roll to (the last one picked on this device,
@@ -136,7 +155,7 @@ const srNat = e => { const p = e.d20 ? e.d20.pick : (e.g && e.g[0] && e.g[0].s =
 // one entry as a row of the Rolls list
 function srRow(e){
   const time = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), me = window.SHEET && e.c === window.SHEET.character.id;
-  if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">{{sheet.shared.rolledToDm}}</span></div>';
+  if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span></div>';
   const nat = srNat(e);
   return '<div class="rlrow'+(nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '')+(me ? ' me' : '')+'"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+(me ? ' <span class="small muted">{{sheet.shared.you}}</span>' : '')+'</span>'
     + '<span class="srwhat">'+(e.of ? '↻ ' : '')+esc(e.l || '')+'<span class="srline">'+srDice(e)+'</span></span><span class="srtot">'+(+e.t)+'</span></div>';
@@ -147,7 +166,7 @@ function srToast(e){
   if (document.hidden) return;
   const el = document.createElement('div'); el.className = 'srtoast'; el.setAttribute('role', 'status');
   const nat = srNat(e); if (nat === 20) el.classList.add('nat20'); if (nat === 1) el.classList.add('nat1');
-  el.innerHTML = e.h ? '<span class="srwho">🙈 '+esc(e.by)+'</span> <span class="srwhat">{{sheet.shared.rolledToDm}}</span>'
+  el.innerHTML = e.h ? '<span class="srwho">🙈 '+esc(e.by)+'</span> <span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span>'
     : '<span class="srwho">🎲 '+esc(e.by)+'</span> <span class="srwhat">'+esc(e.l || '')+'</span> <b class="srtot">'+(+e.t)+'</b>'+(nat ? '<span class="srflag">'+(nat === 20 ? '{{sheet.shared.nat20}}' : '{{sheet.shared.nat1}}')+'</span>' : '')+'<span class="srline">'+srDice(e)+'</span>';
   let stack = $('#srtoasts'); if (!stack) { stack = document.createElement('div'); stack.id = 'srtoasts'; stack.setAttribute('aria-live', 'polite'); document.body.appendChild(stack); }
   stack.appendChild(el); while (stack.children.length > 3) stack.firstElementChild.remove();
@@ -169,7 +188,7 @@ function srPanel(){
 function srMenuRow(){
   if (!srPossible()) return '';
   if (!SR.table) return window.SHEET.partyLog ? '' : '<div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.rollWithParty}}</b><span>{{sheet.shared.verifyFirst}}</span></span></div>';
-  const others = (SR.table.members || []).filter(m => m.character !== window.SHEET.character.id).map(m => m.name);
+  const others = [...new Set((SR.table.members || []).filter(m => m.character !== window.SHEET.character.id).map(m => m.name))];
   return '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.shareMyRolls}}</b><span>'
     + (others.length ? '{{sheet.shared.withNames table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+' names='+esc(others.join(', '))+'}}' : '{{sheet.shared.aloneSoFar table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}')+'</span></span>'
     + '<button class="sw" role="switch" data-act="srshare" aria-checked="'+SR.share+'" aria-label="{{attr:sheet.shared.shareMyRolls}}"><span></span></button></div>';

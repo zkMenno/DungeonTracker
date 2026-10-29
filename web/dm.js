@@ -1,0 +1,199 @@
+// ── DM screen (/dm.html; built by tools/build.js from src/dm.html, texts in src/text/home.json → dm.*) ─────────────
+// The page for a campaign's DM (shared rolling 1c, spec: claude/spec-shared-rolling.md; server: server/pb_hooks/table.pb.js).
+//   1. Become the DM: paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
+//      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
+//      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
+//   2. The table: who's at it, a picker when you run several, and "Stop being the DM".
+//   3. Your dice: d4–d100 with counts, a modifier, advantage / disadvantage on a single d20, a label and "Behind the
+//      screen" (to: 'dm': the players see "the DM rolled", only you see the dice). The server makes every roll.
+//   4. Rolls: the table feed and the DM feed together, newest first, live (PocketBase realtime; read again after a
+//      reconnect). A player's roll "to the DM only" shows in full here and as a stub to everyone else.
+// Everything is drawn from state with esc() on every value that came from the server or a player; the page loads no
+// other script but pocketbase.umd.js (the CSP allows scripts from this server only, no inline ones).
+(() => {
+  const pb = new PocketBase(location.origin);
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const SIDES = [4, 6, 8, 10, 12, 20, 100];
+  const box = $('#dm');
+  // remembered on this device (wrapped: storage can be off)
+  const store = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
+
+  const st = {
+    tables: [], cur: null,                 // the tables you're the DM of, and the one showing
+    feed: { table: [], dm: [] },           // the two feeds of the current table
+    unsub: [],                             // stops listening to them
+    claim: null,                           // {campaign, code, name} while a code is waiting in the description
+    msg: '', bad: false, busy: false,      // the Become card's message
+    tray: { d: {}, m: 0, mode: '', label: '', hid: false },
+    last: null, rolling: false, trayMsg: '',
+    leaving: false,
+  };
+
+  // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
+  const api = (path, body) => pb.send(path, body ? { method: 'POST', body, requestKey: null } : { requestKey: null });
+  const errText = e => (e && e.response && e.response.message) || (e && e.message) || '';
+
+  async function loadTables(){
+    let list = [];
+    try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm); } catch (_) { list = []; }
+    st.tables = list;
+    const want = store.get('dm-table');
+    pick(list.find(t => t.id === want) || list[0] || null);
+  }
+  // shows one table and listens to its two feeds
+  function pick(t){
+    st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
+    st.cur = t; st.feed = { table: [], dm: [] };
+    if (t) { store.set('dm-table', t.id); listen('table', t.feed); listen('dm', t.dm_feed); }
+    paint();
+  }
+  // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
+  // A first subscribe that fails (a flaky connection) is tried again with a growing pause, up to about a minute.
+  function listen(which, id){
+    if (!id) return;
+    let live = true, tries = 0, un = null;
+    const got = rolls => { if (!live) return; st.feed[which] = Array.isArray(rolls) ? rolls : []; paintFeed(); };
+    const read = () => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => got(r.rolls), () => {});
+    const sub = () => pb.collection('roll_feeds').subscribe(id, e => { if (e.record) got(e.record.rolls); })
+      .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+    read(); sub();
+    const conn = pb.realtime.subscribe('PB_CONNECT', () => read()).catch(() => null);
+    st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
+  }
+
+  // ── Become the DM ──────────────────────────────────────────────────────────────────────────────────────────
+  async function check(){
+    const inp = $('#dmlink'), campaign = (inp ? inp.value : (st.claim && st.claim.campaign) || '').trim();
+    if (!campaign || st.busy) return;
+    st.busy = true; st.msg = ''; paintBecome();
+    try {
+      const r = await api('/api/dm/check', { campaign });
+      if (r.dm) { st.claim = null; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; await loadTables(); }
+      else if (st.claim && st.claim.campaign === campaign) { st.msg = '{{plain:home.dm.notYet}}'; st.bad = true; }
+      else { const c = await api('/api/dm/claim', { campaign }); st.claim = { campaign, code: c.code, name: c.name }; st.msg = ''; }
+    } catch (e) { st.msg = errText(e) || '{{plain:home.dm.rollFailed}}'; st.bad = true; }
+    st.busy = false; paintBecome();
+  }
+
+  // ── Your dice ──────────────────────────────────────────────────────────────────────────────────────────────
+  const count = () => SIDES.reduce((t, s) => t + (+st.tray.d[s] || 0), 0);
+  const single20 = () => count() === 1 && st.tray.d[20] === 1;
+  const sgn = n => (n < 0 ? '−' : '+') + Math.abs(n);
+  const formula = () => { const t = st.tray, parts = SIDES.filter(s => t.d[s] > 0).map(s => t.d[s] + 'd' + s);
+    return parts.length ? parts.join(' + ') + (t.m ? ' ' + (t.m < 0 ? '−' : '+') + ' ' + Math.abs(t.m) : '') : ''; };
+  async function roll(){
+    const t = st.tray; if (!count() || st.rolling || !st.cur) return;
+    const dice = SIDES.filter(s => t.d[s] > 0).map(s => ({ n: +t.d[s], s }));
+    const mode = single20() ? t.mode : '';
+    st.rolling = true; st.trayMsg = ''; paintTray();
+    try {
+      const label = (t.label || '').replace(/</g, '‹').slice(0, 80) || formula();
+      const r = await api('/api/roll', { table: st.cur.id, dice, mode, mod: t.m, label, kind: 'other', to: t.hid ? 'dm' : 'table' });
+      st.last = { dice, vals: r.vals, d20: r.d20, total: r.total, mod: t.m, label, hid: t.hid };
+    } catch (e) { st.trayMsg = navigator.onLine ? (errText(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
+    st.rolling = false; paintTray();
+  }
+
+  // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
+  const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
+  function becomeCard(){
+    const c = st.claim;
+    // already the DM of a table: folded away under "Another campaign" (open while a code or a message is showing)
+    if (st.tables.length) return '<details class="card dmbecome" id="dmbecome"' + (c || st.msg || st.busy ? ' open' : '') + '><summary class="sech"><span class="emo" aria-hidden="true">🛡️</span>{{home.dm.another}}</summary>' + becomeBody(c) + '</details>';
+    return '<section class="card dmbecome" id="dmbecome">' + secH('🛡️', '{{home.dm.becomeTitle}}') + becomeBody(c) + '</section>';
+  }
+  function becomeBody(c){
+    return ''
+      + '<p class="small muted">{{home.dm.becomeText}}</p>'
+      + '<label class="dmfield"><span class="small muted">{{home.dm.campaignLink}}</span><input id="dmlink" type="url" inputmode="url" autocomplete="off" placeholder="{{attr:home.dm.campaignPh}}" value="' + esc(c ? c.campaign : '') + '"></label>'
+      + (c ? '<div class="dmcode"><b>{{home.dm.codeTitle}}' + (c.name ? ': ' + esc(c.name) : '') + '</b><p class="small">{{home.dm.codeSteps}}</p>'
+          + '<div class="dmcoderow"><code id="dmcodev">' + esc(c.code) + '</code><button type="button" class="btn small" id="dmcopy">{{home.dm.copy}}</button></div></div>' : '')
+      + (st.msg ? '<p class="small dmmsg' + (st.bad ? ' bad' : '') + '" role="status">' + esc(st.msg) + '</p>' : '')
+      + '<div class="row saverow"><button type="button" class="btn primary" id="dmcheck"' + (st.busy ? ' disabled' : '') + '>' + (st.busy ? '{{home.dm.checking}}' : '{{home.dm.check}}') + '</button></div>';
+  }
+  function tableCard(){
+    const t = st.cur, names = [...new Set((t.members || []).map(m => m.name).filter(Boolean))];   // one name once, even with two accounts on it
+    const picker = st.tables.length > 1 ? '<label class="dmfield"><span class="small muted">{{home.dm.pickTable}}</span><select id="dmpick">'
+      + st.tables.map(x => '<option value="' + esc(x.id) + '"' + (x === t ? ' selected' : '') + '>' + esc(x.name || x.id) + '</option>').join('') + '</select></label>' : '';
+    const leave = st.leaving
+      ? '<p class="small">' + esc('{{plain:home.dm.leaveSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmleaveyes">{{home.dm.leaveYes}}</button></div>'
+      : '<div class="row saverow"><button type="button" class="btn small quiet" id="dmleave">{{home.dm.leave}}</button></div>';
+    return '<section class="card dmtable">' + secH('🍻', esc(t.name || '{{plain:home.dm.tableTitle}}')) + picker
+      + '<p class="small muted">' + (names.length ? esc('{{plain:home.dm.atTable names=' + names.join(', ') + '}}') : '{{home.dm.nobody}}') + '</p>' + leave + '</section>';
+  }
+  function trayCard(){
+    const t = st.tray, f = formula(), one20 = single20(), L = st.last;
+    const modes = [['', '{{plain:home.dm.normal}}'], ['adv', '{{plain:home.dm.adv}}'], ['dis', '{{plain:home.dm.dis}}']];
+    const res = L ? '<div class="dmres' + (L.hid ? ' hid' : '') + '" role="status"><span class="dmrl">' + esc(L.label) + (L.hid ? ' · {{home.dm.yourHidden}}' : '') + '</span>'
+      + '<span class="dmrd">' + L.dice.map((g, i) => i === 0 && L.d20 ? L.d20.dice.map(v => v === L.d20.pick ? '<b>' + (+v) + '</b>' : '<s>' + (+v) + '</s>').join(' ') : (L.vals[i] || []).map(Number).join(' + ')).join(' · ')
+      + (L.mod ? ' ' + sgn(L.mod) : '') + '</span><b class="dmrt">' + (+L.total) + '<small>{{home.dm.total}}</small></b></div>' : '';
+    return '<section class="card dmtray" id="dmtray">' + secH('🎲', '{{home.dm.trayTitle}}')
+      + '<div class="frdice">' + SIDES.map(s => '<button type="button" class="btn frdie' + (t.d[s] ? ' on' : '') + '" data-die="' + s + '" aria-label="{{attr:home.dm.addDie}} d' + s + '">d' + s + (t.d[s] ? '<span class="frn">×' + t.d[s] + '</span>' : '') + '</button>').join('') + '</div>'
+      + '<div class="frline"><span class="frformula' + (f ? '' : ' muted') + '">' + (f ? esc(f) : '{{home.dm.pickDice}}') + '</span>'
+      + '<span class="frmod"><button type="button" class="btn small" data-mod="-1" aria-label="{{attr:home.dm.modDown}}">−</button><b>' + sgn(t.m) + '</b><button type="button" class="btn small" data-mod="1" aria-label="{{attr:home.dm.modUp}}">+</button></span></div>'
+      + (one20 ? '<div class="tochoice" role="radiogroup">' + modes.map(([k, l]) => '<button type="button" class="btn tobtn' + (t.mode === k ? ' on' : '') + '" role="radio" aria-checked="' + (t.mode === k) + '" data-mode="' + k + '">' + l + '</button>').join('') + '</div>' : '')
+      + '<label class="dmfield"><span class="small muted">{{home.dm.label}}</span><input id="dmlabel" maxlength="80" autocomplete="off" placeholder="{{attr:home.dm.labelPh}}" value="' + esc(t.label) + '"></label>'
+      + '<button type="button" class="dmhid" id="dmhid" role="switch" aria-checked="' + t.hid + '"><span class="dmsw" aria-hidden="true"><span></span></span><span><b>{{home.dm.hidden}}</b><span class="small muted">{{home.dm.hiddenHelp}}</span></span></button>'
+      + res + (st.trayMsg ? '<p class="small dmmsg bad" role="status">' + esc(st.trayMsg) + '</p>' : '')
+      + '<div class="row saverow"><button type="button" class="btn" id="dmclear"' + (f || t.m ? '' : ' disabled') + '>{{home.dm.clear}}</button><button type="button" class="btn primary" id="dmroll"' + (f && !st.rolling ? '' : ' disabled') + '>🎲 {{home.dm.roll}}</button></div></section>';
+  }
+  // both feeds as one list, newest first; a stub (h) is left out when the full roll is in the DM feed
+  function merged(){
+    const full = new Map(); st.feed.dm.forEach(e => e && e.id && full.set(e.id, Object.assign({ _dm: true }, e)));
+    const list = st.feed.table.filter(e => e && e.id && !full.has(e.id)).concat([...full.values()]);
+    return list.sort((a, b) => b.at - a.at);
+  }
+  function row(e){
+    const time = new Date(+e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), mine = !e.c;
+    if (e.h) return '<div class="rlrow hid"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + '</span><span class="srwhat">{{plain:sheet.shared.rolledToDm}}</span></div>';
+    const g0 = (e.g || [])[0], pickv = e.d20 ? +e.d20.pick : g0 && g0.n === 1 && g0.s === 20 ? +g0.v[0] : 0;
+    const dice = (e.g || []).map((g, i) => i === 0 && e.d20 ? e.d20.dice.map(Number).map(v => v === +e.d20.pick ? '<b>' + v + '</b>' : '<s>' + v + '</s>').join(' ') : (g.v || []).map(Number).join(' + ')).join(' · ');
+    const dn = (e.g || []).map(g => (+g.n) + 'd' + (+g.s)).join(' + ');
+    const tag = e._dm ? (mine ? ' <span class="dmtag">{{home.dm.yourHidden}}</span>' : ' <span class="dmtag">{{home.dm.toYou}}</span>') : '';
+    return '<div class="rlrow' + (pickv === 20 ? ' nat20' : pickv === 1 ? ' nat1' : '') + (e._dm ? ' dmonly' : '') + '"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + (mine ? ' <span class="small muted">{{home.dm.you}}</span>' : '') + tag + '</span>'
+      + '<span class="srwhat">' + (e.of ? '↻ ' : '') + esc(e.l || '') + '<span class="srline"><span class="srdn">' + esc(dn) + '</span> ' + dice + (e.mod ? ' <span class="srmod">' + sgn(+e.mod) + '</span>' : '') + '</span></span><span class="srtot">' + (+e.t) + '</span></div>';
+  }
+  function feedCard(){
+    const list = merged();
+    return '<section class="card dmfeed" id="dmfeed">' + secH('📜', '{{home.dm.feedTitle}}')
+      + (list.length ? '<div class="srlist">' + list.map(row).join('') + '</div>' : '<p class="muted">{{home.dm.empty}}</p>') + '</section>';
+  }
+  function paint(){
+    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + trayCard() + feedCard() : '') + becomeCard();
+  }
+  const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
+  const paintBecome = () => swap('dmbecome', becomeCard());
+  const paintTray = () => { const lbl = $('#dmlabel'), focus = document.activeElement === lbl; swap('dmtray', trayCard()); if (focus) { const n = $('#dmlabel'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
+  const paintFeed = () => swap('dmfeed', feedCard());
+
+  // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
+  box.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const t = st.tray;
+    if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
+    if (b.dataset.mod) { t.m = Math.max(-50, Math.min(50, t.m + +b.dataset.mod)); return paintTray(); }
+    if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }
+    switch (b.id) {
+      case 'dmcheck': return check();
+      case 'dmcopy': { const code = st.claim && st.claim.code; try { await navigator.clipboard.writeText(code); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) { const c = $('#dmcodev'); if (c) getSelection().selectAllChildren(c); } return; }
+      case 'dmhid': t.hid = !t.hid; return paintTray();
+      case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
+      case 'dmroll': return roll();
+      case 'dmleave': st.leaving = true; return paint();
+      case 'dmleaveno': st.leaving = false; return paint();
+      case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); } catch (_) {} return loadTables(); }
+    }
+  });
+  box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; });
+  box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) pick(t); } });
+  box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'dmlink') { e.preventDefault(); check(); } });
+
+  // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
+  (async () => {
+    if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm.html'); return; }
+    try { await pb.collection('users').authRefresh({ requestKey: null }); }
+    catch (e) { if (e && (e.status === 401 || e.status === 403 || e.status === 404)) { pb.authStore.clear(); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
+    await loadTables();
+  })();
+})();
