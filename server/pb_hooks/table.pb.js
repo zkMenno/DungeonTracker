@@ -62,7 +62,8 @@ routerAdd("POST", "/api/roll", (e) => {
 
   const res = u.rollGroups(r, k => $security.randomStringWithAlphabet(k, "0123456789"));
   const at = Date.now(), id = $security.randomStringWithAlphabet(12, "abcdefghijkmnopqrstuvwxyz23456789");
-  const shared = !!table && r.to !== "self" && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id, e.auth.id);
+  // "to the DM" at a table without one isn't shared (nobody could read it, and the next DM shouldn't)
+  const shared = !!table && r.to !== "self" && !(r.to === "dm" && !table.getString("dm")) && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id, e.auth.id);
   if (shared) {
     const entry = { id, at, by: ch ? ch.getString("name") : "{{plain:server.table.dmName}}", c: ch ? ch.id : "", k: r.kind, l: r.label,
       g: r.dice.map((g, i) => Object.assign({ n: g.n, s: g.s, v: res.vals[i] }, g.min ? { min: g.min } : {})),
@@ -112,36 +113,51 @@ routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
 // A campaign table's DM sees the DM feed (rolls sent "to the DM only" in full) and can roll without a character,
 // to the table or hidden (to the DM feed only: the table sees "the DM rolled"). The campaign is named by its D&D
 // Beyond id (the campaign link: dndbeyond.com/campaigns/<id>). A table only exists once a verified player is at it.
-// POST /api/dm/claim {campaign} → {code, name}: a code to put in the campaign's Description or Public Notes on D&D
+// POST /api/dm/claim {campaign} → {code, name}: a code to put in the campaign's Description on D&D
 // Beyond. The same code again until a check succeeds (or someone else asks: then theirs replaces it).
 routerAdd("POST", "/api/dm/claim", (e) => {
-  const t = require(`${__hooks}/table_utils.js`).dmTable(e.requestInfo().body);
-  let code = t.getString("dm_claim") === e.auth.id ? t.getString("dm_code") : "";
-  if (!code) { code = "DM-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); t.set("dm_code", code); t.set("dm_claim", e.auth.id); $app.save(t); }
+  const u = require(`${__hooks}/table_utils.js`);
+  if (!u.allowDm(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  const t = u.dmTable(e.requestInfo().body), me = e.auth.id, key = "dmclaim:" + t.id;
+  // someone else's code stays for 30 minutes (since it was handed out), so nobody can keep cancelling the real DM's
+  const held = Number($app.store().get(key) || 0);
+  if (t.getString("dm_claim") && t.getString("dm_claim") !== me && Date.now() - held < 1800000)
+    throw new BadRequestError("{{plain:server.table.claimBusy}}");
+  let code = t.getString("dm_claim") === me ? t.getString("dm_code") : "";
+  if (!code) { code = "DM-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); t.set("dm_code", code); t.set("dm_claim", me); $app.save(t); $app.store().set(key, Date.now()); }
   return e.json(200, { code, name: t.getString("name") });
 }, $apis.requireAuth("users"));
 // POST /api/dm/check {campaign} → {dm, how: 'account'|'code'|'', name}: makes the caller the table's DM when
 //   (a) they own a verified character on the D&D Beyond account that runs the campaign, or
-//   (b) they asked for the code and it's now in the campaign's Description or Public Notes.
+//   (b) they asked for the code and it's now in the campaign's Description.
 // The code is used up. Anyone else (a player who read the description) gets dm: false.
 routerAdd("POST", "/api/dm/check", (e) => {
   const u = require(`${__hooks}/table_utils.js`), t = u.dmTable(e.requestInfo().body), me = e.auth.id;
   if (t.getString("dm") === me) return e.json(200, { dm: true, how: "", name: t.getString("name") });
+  // claim: 'yours' (your code is waiting), 'gone' (none, or someone else's): the DM screen asks for a new code then
+  const mine = t.getString("dm_claim") === me && !!t.getString("dm_code"), claim = mine ? "yours" : "gone";
+  // nothing to check without a code or a verified character on a D&D Beyond account: no fetch from D&D Beyond
+  const accounts = $app.findRecordsByFilter("characters", "owner = {:o} && verified = true && ddb_user > 0", "", 20, 0, { o: me }).map(c => c.getInt("ddb_user"));
+  if (!mine && !accounts.length) return e.json(200, { dm: false, how: "", claim });
+  if (!u.allowDm(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
   const c = u.dmCampaign(t); if (!c) throw new BadRequestError("{{plain:server.table.cantReadCampaign}}");
   let how = "";
   const dmUser = Number(c.dmUserId) || 0;
-  if (dmUser && $app.findRecordsByFilter("characters", "owner = {:o} && verified = true && ddb_user = {:d}", "", 1, 0, { o: me, d: dmUser }).length) how = "account";
-  else if (t.getString("dm_claim") === me && t.getString("dm_code") && (String(c.description || "") + " " + String(c.publicNotes || "")).indexOf(t.getString("dm_code")) >= 0) how = "code";
-  if (!how) return e.json(200, { dm: false, how: "", name: t.getString("name") });
+  if (dmUser && accounts.indexOf(dmUser) >= 0) how = "account";
+  // the Description only: D&D Beyond lets only the DM edit it
+  else if (mine && String(c.description || "").indexOf(t.getString("dm_code")) >= 0) how = "code";
+  if (!how) return e.json(200, { dm: false, how: "", claim });
+  if (t.getString("dm") !== me) u.clearDmFeed(t.id);
   t.set("dm", me); t.set("dm_ddb_user", dmUser); t.set("dm_code", ""); t.set("dm_claim", ""); $app.save(t);
+  $app.store().remove("dmclaim:" + t.id);
   return e.json(200, { dm: true, how, name: t.getString("name") });
 }, $apis.requireAuth("users"));
 // POST /api/dm/leave {table} → {ok}: the DM steps down (the table stays, for its players)
 routerAdd("POST", "/api/dm/leave", (e) => {
-  const id = String((e.requestInfo().body || {}).table || "");
+  const u = require(`${__hooks}/table_utils.js`), id = String((e.requestInfo().body || {}).table || "");
   let t; try { t = $app.findRecordById("tables", id); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
   if (t.getString("dm") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
-  t.set("dm", ""); $app.save(t);
+  t.set("dm", ""); $app.save(t); u.clearDmFeed(t.id);
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 

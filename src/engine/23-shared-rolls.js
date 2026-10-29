@@ -81,7 +81,14 @@ const srMark = srv => !srv ? '' : srv.local ? '<div class="srmark local">{{sheet
 // A choice at the top of Quick roll. It holds for the next roll card (its damage and rerolls too) and goes back to
 // "Table" when that card closes, so a hidden roll never turns into a habit by accident. "DM only" shows when the
 // table has a DM; the others then see "rolled to the DM". "Just me": the server still rolls, nothing is shared.
-function srTo(){ const t = SR.to === 'dm' && !(SR.table && SR.table.has_dm) ? 'table' : SR.to || 'table'; if (t !== 'table') SR.toUsed = true; return t; }
+// "DM only" at a table without a DM (switched tables, the DM stepped down) stays private: just you, never the table.
+// A roll that never opens a card (a reroll from a closed card…) doesn't reach closeRoll: once the roll card is
+// gone, the choice goes back to Table anyway.
+function srTo(){
+  const t = SR.to === 'dm' && !(SR.table && SR.table.has_dm) ? 'self' : SR.to || 'table';
+  if (t !== 'table' && !SR.toUsed) { SR.toUsed = true; const chk = () => { const dk = $('#dock'); if (dk && !dk.hidden) return setTimeout(chk, 1000); srToDone(); }; setTimeout(chk, 1500); }
+  return t;
+}
 // the roll card closed (§4 closeRoll): a choice that was used goes back to Table
 function srToDone(){ if (!SR.toUsed) return; SR.toUsed = false; SR.to = 'table'; const b = $('#srto'); if (b) b.outerHTML = srToBox(); }
 function srToSet(to){ SR.to = ['table', 'dm', 'self'].indexOf(to) >= 0 ? to : 'table'; SR.toUsed = false; const b = $('#srto'); if (b) b.outerHTML = srToBox(); }
@@ -110,7 +117,7 @@ async function srBoot(){
 // Switches the table rolls go to (the "Rolling to" picker), remembered on this device
 function srSetTable(id){
   const t = SR.tables.find(x => x.id === id); if (!t || t === SR.table) return;
-  SR.table = t; ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: id }); saveUi(); SR.feed = []; srListen(); srRepaint();
+  SR.table = t; SR.to = 'table'; SR.toUsed = false; ui.rollTable = Object.assign({}, ui.rollTable, { [DATA.id]: id }); saveUi(); SR.feed = []; srListen(); srRepaint();
 }
 // Listens to the table's feed: the first answer only fills the list, later ones also show a live card for every roll
 // by someone else. window.SHEET.feed refetches after a reconnect; rolls already seen (by id) never show twice.

@@ -88,6 +88,8 @@ module.exports.KEEP = KEEP; module.exports.DAY = DAY;
 function campaignTable(campaign, name) {
   const find = () => { try { return $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: campaign }); } catch (_) { return null; } };
   let t = find();
+  // a table made from a sheet without the campaign's name gets it from the next sheet that has it
+  if (t && !t.getString("name") && name) { const n = String(name() || "").slice(0, 60); if (n) { try { t.set("name", n); $app.save(t); } catch (_) {} } }
   if (t) return t;
   try {
     $app.runInTransaction(tx => {
@@ -141,6 +143,22 @@ module.exports.allowRoll = function allowRoll(userId) {
   });
   return ok;
 };
+// /api/dm/claim and /api/dm/check per account: 6 in 10 minutes (a check reads D&D Beyond, through the limiter every
+// sync shares; the per-IP limit alone would let a few addresses use it up)
+module.exports.allowDm = function allowDm(userId) {
+  const key = "dm-rl:" + userId, now = Date.now();
+  let ok = true;
+  $app.store().setFunc(key, old => {
+    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 600000);
+    if (times.length >= 6) { ok = false; return times.join(","); }
+    times.push(now); return times.join(",");
+  });
+  return ok;
+};
+// Empties a table's DM feed (a new DM, or none, never sees rolls meant for the one before)
+module.exports.clearDmFeed = function clearDmFeed(tableId) {
+  try { const f = $app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = 'dm'", { t: tableId }); f.set("rolls", []); f.set("oldest", 0); $app.save(f); } catch (_) {}
+};
 // Limits on shared entries: 15 a minute per player at a table, 60 a minute for the whole table (above them a roll
 // still happens, it just isn't shared). The per-player one keeps one busy player from using up the table's minute.
 const recent = (key, max, now) => {
@@ -159,14 +177,14 @@ module.exports.allowShare = function allowShare(tableId, userId) {
 
 // ── The DM (phase 1c, table.pb.js /api/dm/*) ──────────────────────────────────────────────────────────────
 // The campaign as D&D Beyond has it right now, read fresh from one of the verified members' public sheets:
-// { id, name, description, publicNotes, dmUserId } (null if no member's sheet can be read).
+// { id, name, description, dmUserId, … } (null if no member's sheet can be read). ddbGet always fetches, so the DM's
+// latest edit to the description counts. At most two members are tried: each fetch can take up to 8 s.
 module.exports.dmCampaign = function dmCampaign(table){
   const u = require(`${__hooks}/ddb_utils.js`);
-  const ms = $app.findRecordsByFilter("memberships", "table = {:t}", "-last", 5, 0, { t: table.id });
+  const ms = $app.findRecordsByFilter("memberships", "table = {:t}", "-last", 2, 0, { t: table.id });
   for (const m of ms) {
     try {
       const ch = $app.findRecordById("characters", m.getString("character"));
-      $app.store().remove("ddb:" + ch.getInt("ddb_id"));   // always fresh: the DM may just have edited the description
       const c = ((u.ddbGet(ch.getInt("ddb_id")).json || {}).data || {}).campaign;
       if (c && String(c.id) === table.getString("campaign")) return c;
     } catch (_) {}

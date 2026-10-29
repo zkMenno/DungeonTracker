@@ -4,7 +4,7 @@
 //   (a) automatically: the caller owns a verified character whose D&D Beyond account (characters.ddb_user) is the
 //       campaign's DM on D&D Beyond (campaign.dmUserId in a member's sheet);
 //   (b) with a code: POST /api/dm/claim hands the caller a "DM-XXXXXX" code, kept on the table with who asked for it
-//       (dm_claim, new here); once the code shows in the campaign's Description or Public Notes on D&D Beyond, a check
+//       (dm_claim, new here); once the code shows in the campaign's Description on D&D Beyond, a check
 //       by that same account makes it the DM. Tied to the account that asked, so a player who reads the description
 //       can't use the code themselves.
 // Also a per-IP limit for /api/dm/ (10 a minute), above the catch-all. Down: removes both.
