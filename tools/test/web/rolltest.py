@@ -117,6 +117,43 @@ s,t = tables(td, pip['id']); check('verified again: back at the same table', s==
 gpip = mk(tg,ig,900000002); verify(pip['id'], False); verify(gpip['id'])
 s,t = tables(tg, gpip['id']); s2,t2 = tables(td, pip['id']); check('when another account verifies the same character, the table follows the proof', t['tables'] and t['tables'][0]['id']==T['id'] and t2['tables']==[])
 
+# ── The DM (phase 1c) ───────────────────────────────────────────────────────────────────────────────────────
+# The fixture campaign Saltreach Crossing (900200001): its DM on D&D Beyond is user 900100003, and its description
+# holds the code DM-FIXT01 (tools/test/fixtures/ddb). (tw,iw): the DM by account; (tx,ix): the DM by code.
+(tw,iw),(tx,ix) = user('wren'), user('xan')
+CAMP = 'https://www.dndbeyond.com/campaigns/900200001'
+s,_ = req('POST','/api/dm/check',{'campaign':'not a link'},tw); check('DM check: a link that isn\'t one is refused', s==400)
+s,_ = req('POST','/api/dm/check',{'campaign':'https://www.dndbeyond.com/campaigns/900209999'},tw); check('…a campaign nobody plays here yet: 404', s==404)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},tw); check('…without proof: not the DM', s==200 and r['dm'] is False, r)
+# (a) by account: wren's own verified character (Kestra, another campaign) is on the DM's D&D Beyond account
+wk = mk(tw,iw,900000003); verify(wk['id']); req('PATCH','/api/collections/characters/records/'+wk['id'],{'ddb_user':900100003},SU)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},tw); check('(a) a verified character on the campaign DM\'s D&D Beyond account: DM straight away', s==200 and r['dm'] is True and r['how']=='account', r)
+s,t = tables(tw); D1 = [x for x in t['tables'] if x['id']==T['id']]
+check('the DM gets the table, with its DM feed, without a character there', D1 and D1[0]['dm'] is True and D1[0]['dm_feed'] and D1[0]['feed'], t)
+s,r = roll(tw, {'table':T['id'],'dice':[{'n':1,'s':20}],'mod':2,'label':'Goblin stealth','kind':'check','to':'dm'})
+s2,f = feed(T['feed'], te); st = [x for x in f['rolls'] if x['id']==r['id']]
+s3,df = feed(D1[0]['dm_feed'], tw); full = [x for x in df['rolls'] if x['id']==r['id']]
+check('a hidden DM roll: the players see only "the DM rolled", the DM feed has it in full', s==200 and r['shared'] and st and st[0].get('h') is True and st[0]['by']=='DM' and 'l' not in st[0]
+    and full and full[0]['l']=='Goblin stealth' and full[0]['t']==r['total'], {'stub': st, 'full': full})
+s,r = roll(tw, {'table':T['id'],'dice':[{'n':2,'s':6}],'label':'Falling rocks','kind':'damage','to':'table'})
+s2,f = feed(T['feed'], te); check('a DM roll to the table: everyone sees it, signed DM', s==200 and any(x['id']==r['id'] and x['by']=='DM' and x['l']=='Falling rocks' for x in f['rolls']))
+# a player's roll to the DM: in full in the DM feed
+s,r = roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':20}],'mod':3,'to':'dm','label':'Sleight of Hand','kind':'skill'})   # (dave's Pip lost its proof to gus above)
+s2,df = feed(D1[0]['dm_feed'], tw); check('a player\'s roll to the DM reaches the DM in full', any(x['id']==r['id'] and x['l']=='Sleight of Hand' for x in df['rolls']))
+s,_ = req('POST','/api/dm/leave',{'table':T['id']},tx); check('only the DM can step down', s==404)
+s,_ = req('POST','/api/dm/leave',{'table':T['id']},tw); s2,t = tables(tw); check('the DM steps down: no longer DM', s==200 and not any(x['id']==T['id'] and x['dm'] for x in t['tables']))
+s,_ = roll(tw, {'table':T['id'],'dice':[{'n':1,'s':20}],'to':'dm'}); check('…and can\'t roll there any more', s==404)
+time.sleep(61)   # the DM routes allow 10 a minute per address (each check reads D&D Beyond): a fresh minute for the code steps
+# (b) by code: xan asks for a code; the code in the description (the superuser sets xan's to the fixture's DM-FIXT01)
+s,r = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('(b) a code to put in the campaign description', s==200 and r['code'].startswith('DM-'), r)
+s,r2 = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('…the same code when asked again', r2['code']==r['code'])
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…not the DM while the description doesn\'t hold it', r['dm'] is False)
+req('PATCH','/api/collections/tables/records/'+T['id'],{'dm_code':'DM-FIXT01'},SU)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},te); check('a player who reads the code in the description can\'t use it', r['dm'] is False)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…the one who asked for it becomes the DM', r['dm'] is True and r['how']=='code', r)
+s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=tx); check('the code is never sent to anyone', s==200 and 'dm_code' not in x and 'dm_claim' not in x)
+s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=te); check('players can see the table, not its codes', s==200 and 'dm_code' not in x)
+
 # ── Limits and the clean-up ─────────────────────────────────────────────────────────────────────────────────
 time.sleep(10)   # a fresh 10 s for erin
 rs = [roll(te, {'table':T['id'],'character':corwin['id'],'dice':[{'n':1,'s':6}],'kind':'other'}) for _ in range(24)]

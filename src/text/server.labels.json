@@ -70,6 +70,10 @@
     "signIn": "Rolling while signed out",
     "tooMany": "Too many rolls in a few seconds",
     "notThere": "Rolling to a table you're not at (or one that's gone)",
-    "noCharacter": "Asking for tables of a character that isn't yours"
+    "noCharacter": "Asking for tables of a character that isn't yours",
+    "campaignLink": "DM screen: the campaign link isn't one",
+    "noPlayersYet": "DM screen: no table for that campaign yet",
+    "cantReadCampaign": "DM screen: D&D Beyond couldn't be read",
+    "dmName": "How the DM's rolls are signed in the feed"
   }
 }
