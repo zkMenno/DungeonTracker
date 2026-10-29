@@ -296,7 +296,8 @@ function renderOnboarding() {
           <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
         <p class="promise">{{home.onboarding.readOnlyDungeonTracker}}</p>
       </div>
-    </form>`;
+    </form>
+    <p class="small muted onbdm">{{home.dm.onboard}} <a href="/dm.html">{{home.dm.open}}</a></p>`;
   $('#add').addEventListener('submit', addCharacter);
   const u = $('#add [name=url]'); if (u) u.focus();
 }
@@ -410,7 +411,7 @@ async function renderHome() {
     <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     ${coffeeCard()}${visCard()}
     </div>
-    <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + '</div>'
+    <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + dmCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; });
@@ -455,6 +456,10 @@ const INVITE = '{{plain:home.invite.heyIFoundAn}}';
 const inviteCard = () => `<section class="card invite">${secH('✉️', '{{home.invite.inviteYourParty}}')}
     <p class="small muted">{{home.invite.playingWithFriendsWho}}</p>
     <div class="row saverow"><button class="btn" id="invcopy">{{home.invite.copyLink}}</button><button class="btn primary" id="invshare">{{home.invite.shareInvite}}</button></div></section>`;
+// The DM screen (/dm.html, web/dm.js): a link for whoever runs the campaign
+const dmCard = () => `<section class="card dmlinkcard">${secH('🛡️', '{{home.dm.partyLink}}')}
+    <p class="small muted">{{home.dm.partyText}}</p>
+    <div class="row saverow"><a class="btn primary" href="/dm.html">{{home.dm.open}}</a></div></section>`;
 // Copy puts note + link on the clipboard; Share uses the share sheet where there is one, else copies.
 function bindInvite() {
   const url = location.origin + '/';

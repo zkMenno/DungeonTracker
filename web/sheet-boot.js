@@ -103,14 +103,17 @@ window.withV = withV;
     // the tables this character is at: {tables: [{id, name, feed, members, last, …}]}
     tables: () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }),
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (PocketBase resubscribes by
-    // itself but misses what happened meanwhile, so the feed is read again). Returns a function that stops it.
+    // itself but misses what happened meanwhile, so the feed is read again). A first subscribe that fails (a flaky
+    // connection while the sheet opens) is tried again after 1, 2, 4… s, six times (about a minute in all).
+    // Returns a function that stops it.
     feed(id, cb) {
-      let live = true;
+      let live = true, tries = 0, un = null;
       const read = () => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => { if (live) cb(r.rolls || []); }, () => {});
-      read();
-      const subs = [pb.collection('roll_feeds').subscribe(id, e => { if (live && e.record) cb(e.record.rolls || []); }).catch(() => null),
-        pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null)];
-      return () => { live = false; subs.forEach(p => p.then(un => un && un()).catch(() => {})); };
+      const sub = () => pb.collection('roll_feeds').subscribe(id, e => { if (live && e.record) cb(e.record.rolls || []); })
+        .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+      read(); sub();
+      const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
+      return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
     },
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),

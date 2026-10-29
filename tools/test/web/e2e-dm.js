@@ -1,0 +1,110 @@
+// The DM (shared rolling 1c): the DM screen (/dm.html, web/dm.js) and "Roll to" on the sheet (src/engine/23), with
+// three browsers: Pip's and Corwin's players (verified in the invented campaign Saltreach Crossing) and the DM. The DM
+// becomes the DM with the code in the campaign description (the fixtures' description holds DM-FIXT01; the test
+// gives the table that code, as if the DM had pasted theirs), sees a player's roll "to the DM only" in full while the
+// other player sees "rolled to the DM", rolls in the open and behind the screen, and steps down again.
+// Run: node tools/test/web/e2e-dm.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+const CAMP = 'https://www.dndbeyond.com/campaigns/900200001';
+const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const su = (await api('/api/collections/_superusers/auth-with-password', {method:'POST', body: JSON.stringify({identity:'admin@example.test', password:'TestPass-12345'})})).token;
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const t = Date.now();
+  const signUp = async (email, w = 390) => {
+    const ctx = await b.newContext({viewport:{width:w,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
+    p.errs = []; watch(p, p.errs);
+    await p.goto(B+'/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
+    await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+    return p;
+  };
+  const player = async (email, link) => {
+    const p = await signUp(email);
+    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+    p.cid = await p.evaluate(() => window.SHEET.character.id); return p;
+  };
+  const a = await player('dmp1'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000002');   // Pip
+  const h = await player('dmp2'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000001');  // Corwin
+  for (const p of [a, h]) await api('/api/collections/characters/records/'+p.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({verified:true})});
+
+  // the DM: the Party tab links to the DM screen
+  const d = await signUp('dm'+t+'@example.test', 1024);
+  ok('a new account without characters: the first step links to the DM screen', await d.evaluate(() => !!document.querySelector('.onbdm a[href="/dm.html"]')));
+  { const q = await a.ctx.newPage(); await q.goto(B+'/'); await q.waitForSelector('[data-hometab=party]'); await q.click('[data-hometab=party]');
+    ok('…and a player\'s Party tab has a card that opens it', await q.evaluate(() => { const l = document.querySelector('.dmlinkcard a[href="/dm.html"]'); return !!(l && l.offsetParent); })); await q.close(); }
+  await d.click('.onbdm a'); await d.waitForURL(/\/dm\.html$/); await d.waitForSelector('#dmbecome');
+  ok('not a DM yet: only the Become card', await d.evaluate(() => !document.querySelector('#dmtray') && !!document.querySelector('#dmlink')));
+  await d.fill('#dmlink', CAMP); await d.click('#dmcheck'); await d.waitForSelector('#dmcodev');
+  const code = await d.textContent('#dmcodev');
+  ok('Check without proof: a code to put in the campaign description, with the steps', /^DM-[A-Z0-9]{6}$/.test(code) && /description/.test(await d.textContent('.dmcode')), code);
+  await d.screenshot({ path: watch.shot('dm-code-1024.png') });
+  await d.click('#dmcheck'); await d.waitForSelector('.dmmsg.bad');
+  ok('Check before the code is in the description: "isn\'t in the campaign description yet"', /isn’t in the campaign description/.test(await d.textContent('.dmmsg')));
+  const T = (await api('/api/collections/tables/records?filter='+encodeURIComponent("campaign='900200001'"), { headers: { Authorization: su } })).items[0];
+  await api('/api/collections/tables/records/'+T.id, { method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({ dm_code: 'DM-FIXT01' }) });
+  await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000 });
+  const tbl = await d.evaluate(() => ({ name: document.querySelector('.dmtable .sech').textContent, at: document.querySelector('.dmtable p').textContent }));
+  ok('code found: the DM screen shows the table and who\'s at it', /Saltreach/.test(tbl.name) && /Pip/.test(tbl.at) && /Corwin/.test(tbl.at), tbl);
+  await d.waitForTimeout(800);   // the feeds are live
+
+  // the players reload: their table now has a DM, so "DM only" shows in Quick roll
+  for (const p of [a, h]) { await p.reload(); await p.waitForSelector('#vitals'); await p.waitForFunction(() => window.SR && SR.table && SR.unsub, null, { timeout: 15000 }).catch(() => {}); }
+  await h.waitForTimeout(800);
+  await a.evaluate(() => openRollBox()); await a.waitForSelector('#srto');
+  const opts = await a.evaluate(() => [...document.querySelectorAll('#srto .tobtn')].map(x => x.dataset.to));
+  ok('Quick roll on a sheet: Roll to Table / DM only / Just me', JSON.stringify(opts) === '["table","dm","self"]', opts);
+  await a.click('#srto [data-to=dm]');
+  ok('…DM only picked: "for the next roll only"', await a.evaluate(() => SR.to === 'dm' && !!document.querySelector('.qrtonote')));
+  await a.screenshot({ path: watch.shot('dm-rollto-390.png') });
+  await a.evaluate(() => { ui.freeRoll = { d: { 20: 1 }, m: 3 }; freeRoll(); });
+  await a.waitForFunction(() => { const n = document.querySelector('#dock .roll .nums .n'); return n && !/\?/.test(n.textContent); }, null, { timeout: 15000 }).catch(() => {});
+  const mark = await a.evaluate(() => (document.querySelector('#dock .srmark') || {}).textContent || '');
+  const tot = await a.evaluate(() => parseInt(document.querySelector('#dock .roll .nums .n').textContent, 10));
+  ok('the card says "To the DM only"', /To the DM only/.test(mark), mark);
+  await d.waitForFunction(() => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /Pip/.test(r.textContent)), null, { timeout: 6000 }).catch(() => {});
+  const dmRow = await d.evaluate(() => { const r = [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].find(x => /Pip/.test(x.textContent)); return r && { text: r.textContent, tot: +r.querySelector('.srtot').textContent }; });
+  ok('the DM sees Pip\'s roll in full, marked "to you only", same total', dmRow && /to you only/.test(dmRow.text) && dmRow.tot === tot, { dmRow, tot });
+  await h.waitForFunction(() => [...document.querySelectorAll('#srtoasts .srtoast')].some(e => /Pip/.test(e.textContent)), null, { timeout: 6000 }).catch(() => {});
+  const other = await h.evaluate(() => { const e = [...document.querySelectorAll('#srtoasts .srtoast')].pop(); return e ? e.textContent : ''; });
+  ok('the other player only sees "Pip rolled to the DM", no number', /Pip/.test(other) && /rolled to the DM/.test(other) && !new RegExp('\\b'+tot+'\\b').test(other), other);
+  await a.evaluate(() => closeRoll()); await a.waitForTimeout(300);
+  ok('the card closed: Roll to is back to Table', await a.evaluate(() => SR.to === 'table'));
+
+  // Just me: rolled by the server, nothing shared
+  await a.evaluate(() => { srToSet('self'); ui.freeRoll = { d: { 6: 1 }, m: 0 }; freeRoll(); });
+  await a.waitForFunction(() => { const n = document.querySelector('#dock .roll .nums .n'); return n && !/\?/.test(n.textContent); }, null, { timeout: 15000 }).catch(() => {});
+  const mark2 = await a.evaluate(() => (document.querySelector('#dock .srmark') || {}).textContent || ''), n0 = await h.evaluate(() => SR.feed.length);
+  await h.waitForTimeout(1500);
+  ok('Just me: "Just for you", nothing new at the table', /Just for you/.test(mark2) && await h.evaluate(n => SR.feed.length === n, n0), mark2);
+  await a.evaluate(() => closeRoll());
+
+  // the DM's dice: in the open (the players see it) and behind the screen (a stub)
+  const dmRoll = async (hid, label) => {
+    await d.click('#dmclear').catch(() => {}); await d.click('[data-die="20"]'); await d.click('[data-mod="1"]'); await d.fill('#dmlabel', label);
+    const on = await d.evaluate(() => document.querySelector('#dmhid').getAttribute('aria-checked') === 'true'); if (on !== hid) await d.click('#dmhid');
+    await d.click('#dmroll'); await d.waitForSelector('.dmres', { timeout: 15000 });
+    return d.evaluate(() => +document.querySelector('.dmrt').firstChild.textContent);
+  };
+  const open = await dmRoll(false, 'Goblin attack');
+  await h.waitForFunction(() => [...document.querySelectorAll('#srtoasts .srtoast')].some(e => /Goblin attack/.test(e.textContent)), null, { timeout: 6000 }).catch(() => {});
+  const seen = await h.evaluate(() => { const e = [...document.querySelectorAll('#srtoasts .srtoast')].find(x => /Goblin attack/.test(x.textContent)); return e && { text: e.textContent, tot: +(e.querySelector('.srtot') || {}).textContent }; });
+  ok('a DM roll in the open: the players see it, the same total', seen && /DM/.test(seen.text) && seen.tot === open, { seen, open });
+  const hidden = await dmRoll(true, 'Perception for the ogre');
+  await d.screenshot({ path: watch.shot('dm-screen-1024.png'), fullPage: true });
+  await h.waitForTimeout(2000);
+  const st = await h.evaluate(() => ({ feed: SR.feed.slice(-1)[0], toast: [...document.querySelectorAll('#srtoasts .srtoast')].map(e => e.textContent).join(' | ') }));
+  ok('a roll behind the screen: the players get "rolled behind the screen", no label, no dice', st.feed && st.feed.h === true && !st.feed.l && !st.feed.g && !/ogre/.test(st.toast) && /behind the screen/.test(st.toast), st);
+  ok('…and the DM\'s own list shows it in full, the same total', await d.evaluate(n => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /ogre/.test(r.textContent) && /behind the screen/.test(r.textContent) && +r.querySelector('.srtot').textContent === n), hidden));
+  ok('the DM screen fits a phone too (no sideways scroll at 390 px)', await (async () => { await d.setViewportSize({ width: 390, height: 844 }); await d.waitForTimeout(200); return d.evaluate(() => document.documentElement.scrollWidth <= 391); })());
+  await d.screenshot({ path: watch.shot('dm-screen-390.png'), fullPage: true });
+  ok('hidden is the DM\'s own: a player can\'t read the DM feed', (await api('/api/collections/roll_feeds/records?filter='+encodeURIComponent("audience='dm'"), { headers: { Authorization: await h.evaluate(() => window.SHEET.pb.authStore.token) } })).items.length === 0);
+
+  // stepping down
+  await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForFunction(() => !document.querySelector('#dmtray'), null, { timeout: 10000 }).catch(() => {});
+  ok('Stop being the DM: back to the Become card', await d.evaluate(() => !document.querySelector('#dmtray') && !!document.querySelector('#dmlink')));
+
+  for (const [n, p] of [['Pip', a], ['Corwin', h], ['DM', d]]) ok(n + ': no page errors or CSP blocks', !p.errs.length, p.errs);
+  await b.close();
+})().catch(e => { console.error('ERR', e.message); process.exit(1); });

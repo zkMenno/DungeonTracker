@@ -166,7 +166,7 @@ routerAdd("GET", "/api/tables", (e) => {
     let t; try { t = $app.findRecordById("tables", tid); } catch (_) { continue; }
     const isDm = t.getString("dm") === me, feed = (a) => { try { return $app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: tid, a }).id; } catch (_) { return ""; } };
     const my = mine.find(m => m.getString("table") === tid);
-    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "",
       members: $app.findRecordsByFilter("memberships", "table = {:t}", "name", 50, 0, { t: tid }).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
   }

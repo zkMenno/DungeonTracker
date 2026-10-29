@@ -198,6 +198,13 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
     + R('src/legal.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
     + DICE_DEFS   // the dice shapes (<symbol>s)
     + '<script src="/home-anim.js" defer></script>\n</body></html>', 'legal.html (src/legal.html, tools/build.js)')); }
+// ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
+// /dm.html (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
+// sends anyone else to sign in); not indexed.
+fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '/dm.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
+  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
+  + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
 // ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
 // 404.html (src/404.html): what server/pocketbase-main.go answers, with status 404, for an address that doesn't exist.
 // The same frame as Privacy & terms (top bar, dice behind, footer); not indexed.
@@ -292,7 +299,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'try.html', '404.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'try.html', '404.html', 'dm.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];
