@@ -65,6 +65,14 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('…and it\'s stored on the character (every device follows it)', hid === true);
   await a.evaluate(() => { closeRoll(); return srShare(true); }); await a.waitForTimeout(500);
 
+  // a slow answer (after the 4 s the sheet waits): the device's own roll stands, and the late shared one is withdrawn
+  const n0 = await h.evaluate(() => SR.feed.length);
+  await a.evaluate(() => { const orig = window.SHEET.roll; window.__orig = orig; window.SHEET.roll = body => new Promise(ok => setTimeout(ok, 4800)).then(() => orig(body)); });
+  const r4 = await check(a); await a.waitForTimeout(3500);
+  await a.evaluate(() => { window.SHEET.roll = window.__orig; closeRoll(); });
+  const n1 = await h.evaluate(() => SR.feed.length);
+  ok('a late answer: the card used the device\'s roll ("not shared"), and the table doesn\'t keep the late one', r4.srv && r4.srv.local === true && n1 === n0, { r4, n0, n1 });
+
   // offline: the device rolls, marked, nothing sent
   await a.ctx.setOffline(true); await a.waitForTimeout(300);
   const r3 = await check(a);

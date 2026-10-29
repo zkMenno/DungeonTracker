@@ -167,11 +167,11 @@ function rollDamage(variant){
 }
 // Savage Attacker: roll the weapon dice again and keep the better set (once per damage roll)
 function savageReroll(){
-  const d = cur && cur.dmg; if (!d || d.alt || d.savBusy) return; d.savBusy = true;   // a second tap while the server answers does nothing
+  const d = cur && cur.dmg, me = cur; if (!d || d.alt || d.savBusy) return; d.savBusy = true;   // a second tap while the server answers does nothing
   withRoll({ dice: [Object.assign({n: d.p.n*d.mult, s: d.p.d}, d.gwf && d.p.d > 3 ? {min: 3} : {})], label: 'Savage Attacker', kind: 'damage', of: cur.srv && cur.srv.id }, null, res => {
     d.savBusy = false; let alt = res.vals[0]; if (d.gwf) alt = alt.map(v => Math.max(3, v));
     if (sum(alt) > sum(d.wd)) { d.alt = d.wd; d.wd = alt; } else d.alt = alt;
-    flipKeys.add('wd'); fx('savage', () => paintCur(['dmg']), asDice(alt, d.p.d)); });
+    if (cur !== me) return; flipKeys.add('wd'); fx('savage', () => { if (cur === me) paintCur(['dmg']); }, asDice(alt, d.p.d)); });
 }
 // The attack sheet's HTML for its current step (cur.view: hit, or damage once rolled). anim lists the totals
 // ('hit', 'dmg') written in fresh this time. The hidden [data-flow] marker tells rollView that an attack card is up.
@@ -383,8 +383,8 @@ function nextAttack(){
 function useManeuver(kind){
   if (sdLeft()<=0) return;
   const s = +D.superiorityDice.die.slice(1), k = checkRoll;
-  if (kind==='commanding'){ if (!k || k.cmd) return; S.sd++; save(); paintRes(); k.cmd = -1;   // taken while the server answers
-    withRoll({ dice: [{n:1, s}], label: 'Commanding Presence', kind: checkKind(k.label), of: k.srv && k.srv.id }, null, res => { k.cmd = res.vals[0][0]; if (checkRoll !== k) return; fx('commanding', () => paintCheck(true), [{s, v:k.cmd}]); }); }
+  if (kind==='commanding'){ if (!k || k.cmd || k.cmdBusy) return; S.sd++; save(); paintRes(); k.cmdBusy = true;   // one die while the server answers
+    withRoll({ dice: [{n:1, s}], label: 'Commanding Presence', kind: checkKind(k.label), of: k.srv && k.srv.id }, null, res => { k.cmdBusy = false; k.cmd = res.vals[0][0]; if (checkRoll !== k) return; fx('commanding', () => paintCheck(true), [{s, v:k.cmd}]); }); }
 }
 // Step 0 for an ability check, save, skill or tool (label, bonus): pick how you roll, with reasons that fit a check,
 // a save or initiative. One tap picks the mode and rolls (rollCheckMode). Normal is highlighted.

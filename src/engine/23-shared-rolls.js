@@ -40,19 +40,24 @@ function srBody(spec){
   spec.dice.forEach((g, i) => { let n = g.n; while (n > 0) { const k = Math.min(20, n); parts.push(Object.assign({ n: k, s: g.s }, g.min ? { min: g.min } : {})); back.push(i); n -= k; } });
   if (!parts.length || parts.length > 6 || parts.reduce((t, g) => t + g.n, 0) > 40) return null;
   if (spec.mode && !(parts[0].n === 1 && parts[0].s === 20)) return null;
-  return { body: { table: SR.table.id, character: window.SHEET.character.id, dice: parts, mode: spec.mode || '', mod: Math.max(-50, Math.min(50, Math.round(spec.mod || 0))),
+  const mod = Math.round(spec.mod || 0); if (mod < -50 || mod > 50) return null;   // past the server's limit: the table would see another total
+  return { body: { table: SR.table.id, character: window.SHEET.character.id, dice: parts, mode: spec.mode || '', mod,
     label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: 'table', of: spec.of || undefined }, back };
 }
-// Asks the server; resolves with a result, or with the device's own roll marked local (no answer in 2.5 s, offline,
-// an error, or a spec past the limits).
+// Asks the server; resolves with a result, or with the device's own roll marked local (no answer in 4 s, offline,
+// an error, or a spec past the limits). An answer that comes after the device already used its own roll would show
+// the table a number the player never saw: that shared roll is withdrawn again (window.SHEET.unroll).
+const SR_WAIT = 4000;
 function rollSrv(spec){
   const own = () => Object.assign(localRoll(spec), { srv: { local: true } });
   const b = srBody(spec); if (!b || !navigator.onLine) return Promise.resolve(own());
+  let late = false;
   const asked = window.SHEET.roll(b.body).then(res => {
+    if (late) { if (res && res.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, res.id).catch(() => {}); return own(); }
     const vals = spec.dice.map(() => []); res.vals.forEach((v, j) => vals[b.back[j]].push(...v));
     return { vals, d20: res.d20 || null, srv: { id: res.id, shared: !!res.shared, table: SR.table.name || '' } };
-  }, () => own());
-  return Promise.race([asked, new Promise(ok => setTimeout(() => ok(own()), 2500))]);
+  }).catch(() => own());   // an error, or an answer that can't be read: the device rolls
+  return Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(own()); }, SR_WAIT))]);
 }
 // Veiled cards: instead of afterSheet(go). apply(res) writes the server's numbers into the open roll (only server
 // results; a local one keeps the device's own numbers) and gets res.srv for the card's mark.
@@ -98,8 +103,9 @@ function srListen(){
     const list = Array.isArray(rolls) ? rolls : [], fresh = list.filter(e => e && e.id && !SR.seen.has(e.id));
     fresh.forEach(e => SR.seen.add(e.id));
     SR.feed = list;
-    if (!first) fresh.filter(e => e.c !== window.SHEET.character.id).forEach(srToast);
-    first = false; srRepaint();
+    // live cards only for rolls of the last minute (after a reconnect, older ones just go in the list)
+    if (!first) fresh.filter(e => e.c !== window.SHEET.character.id && e.at > Date.now() - 60000).forEach(srToast);
+    first = false; srRepaint(true);
   });
 }
 // The Share switch (☰ menu): stored on the character (hide_rolls), so it holds on every device
@@ -107,17 +113,21 @@ async function srShare(on){
   SR.share = on; srRepaint();
   try { await window.SHEET.setShare(on); } catch (_) { SR.share = !on; srRepaint(); }
 }
-// redraws whatever shows shared-roll state: the Rolls tab and an open menu
-function srRepaint(){
-  const p = $('#srpanel'); if (p) p.outerHTML = srPanel();
+// Redraws what shows shared-roll state. feedOnly (a new roll): just the Rolls list, and not while its "Rolling to"
+// picker has the focus (redrawing would close it). Otherwise (table found, switch flipped) also an open menu, and the
+// Notes tab once, to add its 🎲 Rolls sub-tab, unless a note is being typed there.
+function srRepaint(feedOnly){
+  const p = $('#srpanel'); if (p && !(document.activeElement && p.contains(document.activeElement))) p.outerHTML = srPanel();
+  if (feedOnly) return;
   if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();
-  const seg = document.querySelector('.notescope'); if (seg && !seg.querySelector('[data-k="rolls"]') && SR.table) { const el = document.querySelector('[data-panel="notes"]'); if (el && noteScope !== 'rolls') { el.innerHTML = notesPanel(); linkify(el); decorate(el); paintNotes(); } }
+  const el = document.querySelector('[data-panel="notes"]'), draft = $('#note-text');
+  if (el && SR.table && noteScope !== 'rolls' && !el.querySelector('[data-k="rolls"]') && !(draft && draft.value)) { el.innerHTML = notesPanel(); linkify(el); decorate(el); paintNotes(); }
 }
 
 // ── How a roll reads ───────────────────────────────────────────────────────────────────────────────────────
 // "d20 14 · 9 + 3", the dice of an entry (the d20 that counts first, the other struck through)
 function srDice(e){
-  const parts = (e.g || []).map((g, i) => (i === 0 && e.d20 ? e.d20.dice.map(v => v === e.d20.pick ? '<b>'+v+'</b>' : '<s>'+v+'</s>').join(' ') : (g.v || []).join(' + ')));
+  const parts = (e.g || []).map((g, i) => (i === 0 && e.d20 ? e.d20.dice.map(Number).map(v => v === +e.d20.pick ? '<b>'+v+'</b>' : '<s>'+v+'</s>').join(' ') : (g.v || []).map(Number).join(' + ')));
   const dn = (e.g || []).map(g => g.n+'d'+g.s).join(' + ');
   return '<span class="srdn">'+esc(dn)+'</span> '+parts.join(' · ')+(e.mod ? ' <span class="srmod">'+(e.mod > 0 ? '+' : '−')+' '+Math.abs(e.mod)+'</span>' : '');
 }
@@ -129,7 +139,7 @@ function srRow(e){
   if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">{{sheet.shared.rolledToDm}}</span></div>';
   const nat = srNat(e);
   return '<div class="rlrow'+(nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '')+(me ? ' me' : '')+'"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+(me ? ' <span class="small muted">{{sheet.shared.you}}</span>' : '')+'</span>'
-    + '<span class="srwhat">'+(e.of ? '↻ ' : '')+esc(e.l || '')+'<span class="srline">'+srDice(e)+'</span></span><span class="srtot">'+e.t+'</span></div>';
+    + '<span class="srwhat">'+(e.of ? '↻ ' : '')+esc(e.l || '')+'<span class="srline">'+srDice(e)+'</span></span><span class="srtot">'+(+e.t)+'</span></div>';
 }
 // A live card at the top of the screen for someone else's roll: who, what, the total; gone after 6 s or a tap; at
 // most three at once (the oldest goes first). A roll to the DM only shows as "rolled to the DM".
@@ -138,7 +148,7 @@ function srToast(e){
   const el = document.createElement('div'); el.className = 'srtoast'; el.setAttribute('role', 'status');
   const nat = srNat(e); if (nat === 20) el.classList.add('nat20'); if (nat === 1) el.classList.add('nat1');
   el.innerHTML = e.h ? '<span class="srwho">🙈 '+esc(e.by)+'</span> <span class="srwhat">{{sheet.shared.rolledToDm}}</span>'
-    : '<span class="srwho">🎲 '+esc(e.by)+'</span> <span class="srwhat">'+esc(e.l || '')+'</span> <b class="srtot">'+e.t+'</b>'+(nat ? '<span class="srflag">'+(nat === 20 ? '{{sheet.shared.nat20}}' : '{{sheet.shared.nat1}}')+'</span>' : '')+'<span class="srline">'+srDice(e)+'</span>';
+    : '<span class="srwho">🎲 '+esc(e.by)+'</span> <span class="srwhat">'+esc(e.l || '')+'</span> <b class="srtot">'+(+e.t)+'</b>'+(nat ? '<span class="srflag">'+(nat === 20 ? '{{sheet.shared.nat20}}' : '{{sheet.shared.nat1}}')+'</span>' : '')+'<span class="srline">'+srDice(e)+'</span>';
   let stack = $('#srtoasts'); if (!stack) { stack = document.createElement('div'); stack.id = 'srtoasts'; stack.setAttribute('aria-live', 'polite'); document.body.appendChild(stack); }
   stack.appendChild(el); while (stack.children.length > 3) stack.firstElementChild.remove();
   const bye = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };

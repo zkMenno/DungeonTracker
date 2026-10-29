@@ -98,6 +98,8 @@ window.withV = withV;
     // ── Shared rolls (engine §23; server: server/pb_hooks/table.pb.js) ──
     // a roll made by the server: {id, vals, d20, total, at, shared, to}; one try, the engine falls back after 2.5 s
     roll: mine ? (body) => pb.send('/api/roll', { method: 'POST', body, requestKey: null }) : null,
+    // withdraws a shared roll whose answer came too late to be used (engine §23 rollSrv)
+    unroll: mine ? (table, id) => pb.send('/api/roll/' + encodeURIComponent(id) + '/withdraw', { method: 'POST', body: { table, character: ch.id }, requestKey: null }) : null,
     // the tables this character is at: {tables: [{id, name, feed, members, last, …}]}
     tables: () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }),
     // Listens to a feed: cb(rolls) now, on every new roll, and after every reconnect (PocketBase resubscribes by
