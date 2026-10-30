@@ -74,28 +74,45 @@
     }
 
     // ── Sign in: the second step ─────────────────────────────────────────────────────────────────────────────
+    let codeTick = null;   // the emailed code's countdown (paintStep2)
     // t: {ticket, app}. way: "app" (default when set up), "email" or "recovery".
-    function paintStep2(t, way, sent){
+    function paintStep2(t, way, sent, left){
       way = way || (t.app ? 'app' : 'email');
-      const LBL = { app: '{{admin.signin.codeFromApp}}', email: sent ? '{{admin.signin.codeSentTo email=' + esc(sent) + '}}' : '{{admin.signin.emailCodeFirst}}', recovery: '{{admin.signin.recoveryCode}}' };
-      const input = way === 'recovery' ? '<input name="code" maxlength="9" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-efgh" required>'
-        : '<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required>';
-      el.innerHTML = card('🔐', '{{admin.signin.secondStep}}',
-        (way === 'email' && !sent ? '<p>' + LBL.email + '</p><div class="row"><button class="btn primary" type="button" id="admsend">{{admin.signin.emailMeACode}}</button></div>'
-          : '<form class="admform admcode" id="admstep"><label>' + LBL[way] + ' ' + input + '</label><div class="row"><button class="btn primary">{{admin.signin.signIn}}</button></div></form>')
+      clearInterval(codeTick);
+      // the code box and Sign in on one row, like the players' sign-in (web/index.js); a recovery code is letters too
+      const input = way === 'recovery' ? '<input name="code" class="codein" maxlength="9" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-efgh" required aria-label="{{attr:admin.signin.recoveryCode}}">'
+        : '<input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required aria-label="{{attr:admin.signin.code}}">';
+      const row = '<div class="authrow">' + input + '<button class="btn primary">{{admin.signin.signIn}}</button></div>';
+      const body = way === 'email' && !sent
+        ? '<p>{{admin.signin.emailCodeFirst}}</p><div class="row"><button class="btn primary" type="button" id="admsend">{{admin.signin.emailMeACode}}</button></div>'
+        : way === 'email'
+          ? '<form class="admform admcode codebox" id="admstep"><p>{{admin.signin.codeSentTo email=' + esc(sent) + '}} <span id="admlife">{{admin.signin.itWorksFor}} <b class="num" id="admleft"></b>.</span></p>' + row
+            + '<div class="row authsub"><button class="btn" type="button" id="admresend" disabled>{{admin.signin.sendNew}}</button></div></form>'
+          : '<form class="admform admcode codebox" id="admstep"><label class="authlbl" for="admcodein">' + (way === 'app' ? '{{admin.signin.codeFromApp}}' : '{{admin.signin.recoveryCode}}') + '</label>' + row.replace('<input ', '<input id="admcodein" ') + '</form>';
+      el.innerHTML = card('🔐', '{{admin.signin.secondStep}}', body
         + errP + (t.app ? '<div class="row admalt">' + (way !== 'app' ? '<button class="btn small" type="button" data-way="app">{{admin.signin.useTheApp}}</button>' : '')
           + (way !== 'email' ? '<button class="btn small" type="button" data-way="email">{{admin.signin.emailInstead}}</button>' : '')
           + (way !== 'recovery' ? '<button class="btn small" type="button" data-way="recovery">{{admin.signin.useARecoveryCode}}</button>' : '') + '</div>'
           : '<p class="small muted">{{admin.signin.noAppYet}}</p>'));
       el.querySelectorAll('[data-way]').forEach(b => b.onclick = () => paintStep2(t, b.dataset.way));
-      const s = el.querySelector('#admsend');
-      if (s) s.onclick = async () => { s.disabled = true;
-        try { const r = await api('/api/admin/login/email', { method: 'POST', body: { ticket: t.ticket }, noAuth: true }); paintStep2(t, 'email', r.sent); }
-        catch (e) { s.disabled = false; fail(el, e); if (e.status === 400 && /again/i.test(e.message)) setTimeout(() => paintLogin(e.message), 1500); } };
+      const send = async b => { b.disabled = true;
+        try { const r = await api('/api/admin/login/email', { method: 'POST', body: { ticket: t.ticket }, noAuth: true }); paintStep2(t, 'email', r.sent, r.left); }
+        catch (e) { b.disabled = false; fail(el, e); if (e.status === 400 && /again/i.test(e.message)) setTimeout(() => paintLogin(e.message), 1500); } };
+      const s = el.querySelector('#admsend'); if (s) s.onclick = () => send(s);
+      // the countdowns, as on the players' sign-in: how long the code still works, and "Send a new code" held back
+      // for its first minute (the server allows one a minute)
+      const re = el.querySelector('#admresend');
+      if (re) { re.onclick = () => send(re);
+        const at = Date.now(), life = typeof left === 'number' ? left : 600, mmss = n => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+        const tick = () => { const lt = el.querySelector('#admleft'), lf = el.querySelector('#admlife'); if (!lt || !re.isConnected) return clearInterval(codeTick);
+          const gone = Math.floor((Date.now() - at) / 1000), l = Math.max(0, life - gone), w = Math.max(0, 60 - gone);
+          if (l > 0) lt.textContent = mmss(l); else lf.textContent = '{{plain:admin.signin.codeRanOut}}';
+          re.disabled = w > 0; re.textContent = w > 0 ? '{{plain:admin.signin.sendNewIn time=' + mmss(w) + '}}' : '{{plain:admin.signin.sendNew}}'; };
+        tick(); codeTick = setInterval(tick, 1000); }
       const f = el.querySelector('#admstep');
       if (f) { f.code.focus(); f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
         try { const r = await api('/api/admin/login/verify', { method: 'POST', body: { ticket: t.ticket, method: way, code: f.code.value }, noAuth: true });
-          keep({ token: r.token, record: r.record, until: Date.now() + 115 * 60000 }); paint(); }
+          clearInterval(codeTick); keep({ token: r.token, record: r.record, until: Date.now() + 115 * 60000 }); paint(); }
         catch (e) { busy(f, false); f.code.value = ''; fail(el, e); if (/sign in again/i.test(e.message)) setTimeout(() => paintLogin(e.message), 1500); } }; }
     }
 
@@ -106,7 +123,7 @@
       el.innerHTML = card('📱', '{{admin.signin.setUpTheApp}}', '<p>{{admin.signin.setUpWhy}}</p><ol class="admsteps"><li>{{admin.signin.setUp1}}</li><li>{{admin.signin.setUp2}}</li><li>{{admin.signin.setUp3}}</li></ol>'
         + '<div class="admqr">' + qr + '</div><p class="small">{{admin.signin.orTypeThisKey}} <code class="admkey">' + esc(n.secret.replace(/(.{4})/g, '$1 ').trim()) + '</code></p>'
         + '<p class="small"><a href="' + esc(n.uri) + '">{{admin.signin.openInTheApp}}</a></p>'
-        + '<form class="admform admcode" id="admtotp"><label>{{admin.signin.codeFromApp}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
+        + '<form class="admform admcode" id="admtotp"><label>{{admin.signin.codeFromApp}} <input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
         + '<div class="row"><button class="btn primary">{{admin.signin.turnOn}}</button></div></form>' + errP);
       const f = el.querySelector('#admtotp');
       f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
@@ -137,7 +154,7 @@
       // new recovery codes: needs a code from the app
       const nb = el.querySelector('#admnewrec'), rb = el.querySelector('#admrecbox');
       nb.onclick = () => { const open = rb.hidden; rb.hidden = !open; nb.setAttribute('aria-expanded', String(open)); if (!open) return;
-        rb.innerHTML = '<form class="admform admcode" id="admrecf"><label>{{admin.signin.newCodesWhy}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
+        rb.innerHTML = '<form class="admform admcode" id="admrecf"><label>{{admin.signin.newCodesWhy}} <input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
           + '<div class="row"><button class="btn primary">{{admin.signin.makeNewCodes}}</button></div></form>' + errP;
         const f = rb.querySelector('form'); f.code.focus();
         f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);

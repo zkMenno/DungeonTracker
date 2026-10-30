@@ -1,6 +1,10 @@
 /* Site admin page (/admin.html, web/admin.js), for staff. Uses the home page's cards, buttons and tokens
    (web/home.css, src/theme.css); this adds the sign-in forms, QR code, number tiles, inbox, players, staff and links. */
-.admcode input{width:12ch;font-size:1.3rem;letter-spacing:.3em;text-align:center}
+/* the second step's code box and Sign in on one row, the same size as on the players' sign-in (.authrow, .codein) */
+.admcode{margin-top:16px}
+.admcode p{margin:0 0 6px}
+.admcode .codein{flex:0 1 14rem;max-width:14rem;font-family:var(--f-num);font-size:1.5rem;letter-spacing:.3em;text-align:center}
+@media (max-width:520px){ .admcode .codein{max-width:none} }
 .admerr{color:var(--hp);min-height:1.2em;margin:8px 0 0}
 .admhead .cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 /* numbers: a grid of tiles */
