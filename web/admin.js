@@ -131,8 +131,8 @@
         + ' <button class="btn small" type="button" id="admnewrec" aria-expanded="false">{{admin.signin.newCodes}}</button></p><div id="admrecbox" hidden></div></section>'
         + playersCard() + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
         + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section>'
-        + (ADMIN ? eventCard() + staffCard() + logCard() + recordCard() + linksCard() : '');
-      bindPlayers(); if (ADMIN) { bindEvent(); bindStaff(); bindLog(); }
+        + (ADMIN ? staffCard() + logCard() + recordCard() + linksCard() : '');
+      bindPlayers(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
       // new recovery codes: needs a code from the app
       const nb = el.querySelector('#admnewrec'), rb = el.querySelector('#admrecbox');
@@ -257,8 +257,7 @@
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
     const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', feedback: '{{admin.log.feedback}}',
       signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
-      'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}',
-      'event-on': '{{admin.log.eventOn}}', 'event-off': '{{admin.log.eventOff}}' };
+      'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
       + '<div class="row"><button class="btn small" type="button" id="admlogbtn" aria-expanded="false">{{admin.log.show}}</button></div><div id="admlog" hidden></div></section>';
     function bindLog(){
@@ -272,22 +271,6 @@
           + (ACT[r.action] || esc(r.action)) + ' <b>' + esc(r.target) + '</b>' + (r.detail ? ' <span class="small muted">' + esc(r.detail) + '</span>' : '') + '</li>').join('') + '</ul>'
           : '<p class="muted">{{admin.log.nothingYet}}</p>';
       };
-    }
-
-    // ── Event mode (admins): higher per-IP limits for a club night or a convention ───────────────────────────
-    const eventCard = () => card('🎪', '{{admin.event.eventMode}}', '<p class="small muted">{{admin.event.whatItDoes}}</p><div id="admevent"><p class="muted">{{admin.panel.loading}}</p></div>' + errP);
-    async function bindEvent(){
-      const box = el.querySelector('#admevent'), sec = box.closest('.card');
-      const draw = until => {
-        box.innerHTML = (until ? '<p><b>{{admin.event.onUntil}} ' + esc(when(new Date(until).toISOString())) + '</b></p>' : '<p>{{admin.event.off}}</p>')
-          + '<div class="row admevrow">' + [3, 6, 12, 24].map(h => '<button class="btn small" type="button" data-h="' + h + '">{{admin.event.forHours}}'.replace('#', h) + '</button>').join('')
-          + (until ? '<button class="btn small" type="button" data-h="0">{{admin.event.endNow}}</button>' : '') + '</div>';
-        box.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => {
-          const h = +b.dataset.h; let code = '';
-          if (h) { code = await askYes('{{plain:admin.event.askOn}}', '{{plain:admin.event.askOnText}}'.replace('#', h), '{{plain:admin.event.turnOn}}', true); if (!code) return; }
-          try { const r = await api('/api/admin/event', { method: 'POST', body: { hours: h, code } }); draw(r.until); } catch (e) { fail(sec, e); } });
-      };
-      try { draw((await api('/api/admin/event')).until); } catch (e) { fail(sec, e); }
     }
 
     // ── Staff (admins) ───────────────────────────────────────────────────────────────────────────────────

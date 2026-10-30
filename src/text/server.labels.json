@@ -16,7 +16,8 @@
     "thatCodeIsnT": "Text: That code isn’t right.",
     "thatEmailCanT": "Text: That email can’t be used. Try another address.",
     "youDonTHave": "Text: You don’t have a password to remove.",
-    "codeGone": "Sign-in code: a code id that isn't one"
+    "codeGone": "Sign-in code: a code id that isn't one",
+    "tooManyPasswords": "Text: Too many wrong passwords for this account.…"
   },
   "admin": {
     "_": [
@@ -43,8 +44,7 @@
     "mailFailed": "Text: The invite email couldn’t be sent. Try again.",
     "lastAdmin": "Text: There must always be at least one admin.",
     "useEmailNow": "Text: Too many wrong codes. For the next hour, s…",
-    "needAppCode": "Text: Type a current code from your authenticato…",
-    "badHours": "Text: Pick 3, 6, 12 or 24 hours, or 0 to end it."
+    "needAppCode": "Text: Type a current code from your authenticato…"
   },
   "ddb": {
     "_": [

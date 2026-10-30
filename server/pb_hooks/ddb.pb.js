@@ -290,6 +290,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
   for (const k of Object.keys(st.getAll() || {})) {
     const v = String(st.get(k) || "");
     if (k.indexOf("otp-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);          // a code lives 10 minutes
+    else if (k.indexOf("pw-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);      // password tries: 15 minutes
     else if (k.indexOf("note-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 60000)) st.remove(k);
     else if (k.indexOf("ddb-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);    // D&D Beyond reads per account
     else if ((k.indexOf("mail-to:") === 0 || k === "mail-new") && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed (mail_utils.js allowMail)

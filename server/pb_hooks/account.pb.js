@@ -128,6 +128,23 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
   return e.json(200, { ok: true, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
 
+// ── Passwords: ten wrong tries per account ──────────────────────────────────────────────────────────────────
+// The per-IP limit on password sign-ins is generous (a whole convention shares one Wi-Fi, migration 1762800000), so
+// guessing is limited per account too: 10 wrong passwords for one email or username in 15 minutes, then every try
+// for it is refused until the 15 minutes are over, right password or not. Counted in memory ($app.store(), key
+// "pw-try:<name>", stored as "<tries>|<first try>"; the hourly clean-up in ddb.pb.js drops old ones). A restart
+// gives back a few tries, which the IP limit still slows down. The same path rule as the codes below.
+routerUse((e) => {
+  if (e.request.method !== "POST" || !/^\/api\/collections\/(users|_pb_users_auth_)\/auth-with-password$/i.test(e.request.url.path)) return e.next();
+  let id = ""; try { id = String((e.requestInfo().body || {}).identity || "").trim().toLowerCase().slice(0, 200); } catch (_) {}
+  if (!id) return e.next();
+  const key = "pw-try:" + id, now = Date.now(), [n0, at0] = String($app.store().get(key) || "0|0").split("|").map(Number);
+  const fresh = now - (at0 || 0) < 15 * 60000, n = fresh ? n0 || 0 : 0;
+  if (n >= 10) throw new TooManyRequestsError("{{plain:server.account.tooManyPasswords}}");
+  try { const out = e.next(); $app.store().remove(key); return out; }
+  catch (err) { $app.store().set(key, (n + 1) + "|" + (fresh ? at0 : now)); throw err; }
+});
+
 // ── Sign-in codes: three tries ─────────────────────────────────────────────────────────────────────────────
 // PocketBase's emailed sign-in code (users.otp: 10 minutes, one use — it's deleted once it works). On top of that,
 // three wrong tries end it: the code record is deleted and the player asks for a new one. Counted in memory
