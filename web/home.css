@@ -83,14 +83,20 @@ footer.foot a{white-space:nowrap}
 .chctl select{max-width:190px}
 @media (max-width:560px){ .chctl select{padding-left:12px;padding-right:32px;flex:1 1 auto;min-width:0;max-width:none} }
 /* sign in: the password option folded under the code button; open, it is one framed box with the summary on top */
-.pwbox{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+/* the divider above stays put whether the box is open or not (it's on the wrapper); opening only draws the frame
+   round the summary, so nothing jumps, and the fields fade in */
+.pwsect{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.pwbox{border:1px solid transparent;border-radius:16px;transition:border-color var(--t-move,.2s) ease,background-color var(--t-move,.2s) ease}
 .pwbox summary{cursor:pointer;color:var(--muted)}
 .pwbox[open] summary{margin-bottom:8px}
 .pwbox summary.btn{display:inline-flex;align-items:center;gap:8px;list-style:none;color:var(--ink);width:100%;box-sizing:border-box}
 .pwbox summary.btn::-webkit-details-marker{display:none}
 .pwbox[open] summary.btn{margin:0 -16px 12px;width:calc(100% + 32px);border:0;border-bottom:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:15px 15px 0 0;background:transparent;box-shadow:none}   /* the open box: the summary is its header, one frame (no second frame inside) */
 .pwbox input{width:100%;box-sizing:border-box;font-size:1rem;padding:12px 16px}
-.pwbox[open]{border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));border-radius:16px;padding:0 16px 16px;margin-top:16px;background:color-mix(in srgb,var(--raised) 50%,transparent)}
+.pwbox[open]{border-color:color-mix(in srgb,var(--brass) 55%,var(--line));padding:0 16px 16px;background:color-mix(in srgb,var(--raised) 50%,transparent)}
+.pwbox[open] > :not(summary){animation:pwin .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes pwin{from{opacity:0;transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){ .pwbox[open] > :not(summary){animation:none} }
 .pwbox summary .xchev{margin-left:auto}
 .pwbox[open] summary .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
 #codebox input[name=code]{font-family:var(--f-num);font-size:1.5rem;letter-spacing:.3em}
@@ -685,7 +691,15 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 /* In the display font, centred, as wide as the hero's headline. web/home-anim.js wraps each word in .tw and each letter
    in .tc and turns on html.typing: letters stay hidden (but keep their place) until typed (.on); a gold cursor blinks
    after the last typed one (.cur). */
-.tagline-text{font-family:var(--f-display);font-weight:700;font-size:3rem;line-height:1.1;letter-spacing:-.005em;max-width:680px;margin:0 auto;color:var(--ink)}
+.tagline{margin:16px auto 64px;padding:64px 16px;text-align:center;position:relative}
+/* a gold line above and below the band (the FAQ opens with the same line) */
+.tagline::before,.tagline::after,.faq::before{content:"";position:absolute;left:50%;width:min(520px,80%);height:1px;transform:translateX(-50%);
+  background:linear-gradient(90deg,transparent,var(--brass),transparent);opacity:.7}
+.tagline::before{top:0} .tagline::after{bottom:0}
+.tagline-text{font-family:var(--f-display);font-weight:700;font-size:3rem;line-height:1.1;letter-spacing:-.005em;max-width:920px;margin:0 auto;color:var(--ink)}
+/* one sentence per line (web/home-anim.js splits them into .tl), a little air between them */
+.tagline-text .tl{display:block}
+.tagline-text .tl + .tl{margin-top:.15em}
 .tagline-text .tw{white-space:nowrap}
 .typing .tagline-text .tc{opacity:0} .typing .tagline-text .tc.on{opacity:1}
 .typing .tagline-text .tc.cur{position:relative}

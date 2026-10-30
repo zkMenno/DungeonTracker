@@ -1,7 +1,8 @@
 // The look of every email Dungeon Tracker sends: sign-in codes (PocketBase's own OTP mail), account codes
 // (account.pb.js), the admin code (admin.pb.js) and notices. One layout in the front page's style: the dark
 // navy page, a card with a thin gold edge, the d20 logo and name in gold small capitals, the code in a gold-framed
-// box, and the small print at the bottom.
+// box, and the small print at the bottom. The logo is web/logo-mail.png: the gold d20 on a transparent background (a
+// PNG, since most mail apps don't show SVG), so it sits on the mail's own navy whatever shade the app draws.
 // Email clients ignore most CSS: the layout is tables with inline styles, system and Georgia fonts (no web fonts),
 // and the logo is the site's PNG icon. Not a hook file (no .pb.js); hooks require() it inside their handlers.
 // layout() also gives PocketBase's templates ({OTP}, {ACTION_URL}… placeholders pass through untouched);
@@ -24,7 +25,7 @@ module.exports.layout = function layout(o) {
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.page + ';padding:28px 12px"><tr><td align="center">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">'
     // the logo row
-    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + SITE + '/icon-192.png" width="32" height="32" alt="" style="vertical-align:middle;border:0;border-radius:8px">'
+    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + SITE + '/logo-mail.png" width="32" height="32" alt="" style="vertical-align:middle;border:0">'
     + '<span style="vertical-align:middle;margin-left:10px;font:700 18px/1 Georgia,\'Times New Roman\',serif;letter-spacing:.06em;font-variant:small-caps;color:' + C.gold + '">{{emails.layout.brand}}</span></a></td></tr>'
     // the card
     + '<tr><td style="background:' + C.card + ';border:1px solid ' + C.edge + ';border-radius:16px;padding:26px 24px">'

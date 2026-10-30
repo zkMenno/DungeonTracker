@@ -40,6 +40,12 @@
   // back up "deletes" again. One scroll listener, drawn once per frame. With reduce motion the sentence just shows.
   {
     const line = document.querySelector('.tagline-text');
+    // one sentence per line, each in a .tl block (also when the sentence just shows, with reduce motion): split after
+    // ". ", "! " or "? " in plain text (a sentence with <b> or <i> inside stays as written)
+    if (line && line.children.length === 0) {
+      const parts = line.textContent.trim().split(/(?<=[.!?])\s+/);
+      if (parts.length > 1) { line.textContent = ''; parts.forEach(t => { const s = document.createElement('span'); s.className = 'tl'; s.textContent = t; line.appendChild(s); }); }
+    }
     if (line && !still) {
       // wrap every word of every text node in .tw, each of its letters in .tc (a <b> or <i> in the text stays around them)
       const tw = document.createTreeWalker(line, NodeFilter.SHOW_TEXT), nodes = [];
@@ -184,7 +190,10 @@
     const dlg = $('#try');
     if (dlg && dlg.showModal) {
       // open the dialog unless it's already open
-      const open = () => { if (!dlg.open) dlg.showModal(); };
+      // (showModal moves focus into the dialog, and on this page that also jumped the page back to the top: the scroll
+      // position is put back straight away, and again when the dialog closes)
+      const open = () => { if (dlg.open) return; const y = scrollY; dlg.showModal(); if (scrollY !== y) scrollTo(0, y);
+        dlg.addEventListener('close', () => { if (scrollY !== y) scrollTo(0, y); }, { once: true }); };
       document.addEventListener('click', e => { if (e.target.closest('a[href="#try"]')) { e.preventDefault(); open(); } });
       // a tap on the backdrop closes it, and so does picking a character (its sheet opens in a new tab)
       dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); else if (e.target.closest('.trycard')) setTimeout(() => dlg.close(), 0); });

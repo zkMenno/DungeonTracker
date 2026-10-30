@@ -17,7 +17,7 @@
     "button": "Open my character"
   },
   "quick": {
-    "label": "Have your character link ready? Paste it here.",
+    "label": "Have your public character link ready? Paste it here.",
     "placeholder": "https://www.dndbeyond.com/characters/12345678",
     "start": "Start",
     "readOnly": "Dungeon Tracker only reads your sheet and can’t change anything on D&D Beyond.",
