@@ -450,7 +450,7 @@ const inviteCard = () => `<section class="card invite">${secH('✉️', '{{home.
 // The DM screen (/dm.html, web/dm.js): a link for whoever runs the campaign
 const dmCard = () => `<section class="card dmlinkcard">${secH('🛡️', '{{home.dm.partyLink}}')}
     <p class="small muted">{{home.dm.partyText}}</p>
-    <div class="row saverow"><a class="btn primary" href="/dm.html">{{home.dm.open}}</a></div></section>`;
+    <div class="row saverow"><a class="btn primary" href="/dm.html"><span aria-hidden="true">🛡️</span> {{home.dm.open}}</a></div></section>`;
 // Copy puts note + link on the clipboard; Share uses the share sheet where there is one, else copies.
 function bindInvite() {
   const url = location.origin + '/';
