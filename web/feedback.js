@@ -37,7 +37,7 @@
     </form>`;
     // closes with a fade, then removes the dialog and its Escape listener
     const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back on close
-    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); release(); };
+    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key, true); release(); };
     // Escape closes
     const key = e => { if (e.key === 'Escape') close(); };
     // shows an error line under the form (empty text hides it)
@@ -72,7 +72,7 @@
         err(x instanceof TypeError ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}') : x.message);
       }
     });
-    document.addEventListener('keydown', key); document.body.appendChild(p);
+    document.addEventListener('keydown', key, true); document.body.appendChild(p);   // (capture: a menu that opened it can't swallow Escape)
     requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => p.querySelector('#fbtext').focus(), 50);
   }
   window.openFeedback = openFeedback;
@@ -97,14 +97,43 @@
       <div class="dnlist">${WAYS.map(([href, e, t, sub]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span></span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
       <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
     const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back on close
-    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); release(); };
+    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key, true); release(); };
     const key = e => { if (e.key === 'Escape') close(); };
     // the backdrop and × close; choosing a way opens it in a new tab and closes the dialog
     p.addEventListener('click', e => { if (e.target === p || e.target.closest('.fbx')) return close(); if (e.target.closest('.dnway')) setTimeout(close, 150); });
-    document.addEventListener('keydown', key); document.body.appendChild(p);
+    document.addEventListener('keydown', key, true); document.body.appendChild(p);   // (capture: a menu that opened it can't swallow Escape)
     requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => { const a = p.querySelector('.dnway'); if (a) a.focus(); }, 50);
   }
   window.openDonate = openDonate;
+
+  // ── Add to home screen ──────────────────────────────────────────────────────────────────────────────────────
+  // Any [data-install] button (the home page's ☰ menu, the sheet's ☰ menu). Where the browser has its own install box
+  // (window.installEvt, web/sw-register.js) that box opens straight away; otherwise a small dialog shows the steps
+  // for this device: iPhone/iPad (Share → Add to Home Screen), Android in other browsers (⋮ → Add to Home screen),
+  // or a computer. The icon is the site's d20 (icon-192/512 in the manifest, apple-touch-icon for Apple).
+  async function openInstall() {
+    if (window.installEvt) { const ev = window.installEvt; window.installEvt = null; try { await ev.prompt(); } catch (_) {} return; }
+    css(); if (document.getElementById('inpop')) return;
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), android = /Android/.test(ua);
+    const steps = (ios ? ['{{common.install.ios1}}', '{{common.install.ios2}}'] : android ? ['{{common.install.android1}}', '{{common.install.android2}}']
+      : ['{{common.install.desktop1}}', '{{common.install.desktop2}}']).map(t => '<li>' + t + '</li>').join('');
+    const p = document.createElement('div');
+    p.id = 'inpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'intitle');
+    p.innerHTML = `<div class="fbcard incard">
+      <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">×</button>
+      <div class="inhead"><img src="/icon-192.png?v=4" alt="" width="56" height="56"><h2 id="intitle">{{common.install.title}}</h2></div>
+      <p class="fbsub">{{common.install.text}}</p>
+      <ol class="insteps">${steps}</ol>
+      <div class="fbrow"><button type="button" class="btn primary inok">{{common.install.ok}}</button></div></div>`;
+    const release = window.trapFocus ? window.trapFocus(p) : () => {};
+    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key, true); release(); };
+    const key = e => { if (e.key === 'Escape') close(); };
+    p.addEventListener('click', e => { if (e.target === p || e.target.closest('.fbx,.inok')) close(); });
+    document.addEventListener('keydown', key, true); document.body.appendChild(p);   // (capture: a menu that opened it can't swallow Escape)
+    requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => { const b = p.querySelector('.inok'); if (b) b.focus(); }, 50);
+  }
+  window.openInstall = openInstall;
+  document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('[data-install]'); if (t) { e.preventDefault(); openInstall(); } });
 
   // ── Privacy & terms: the sign-in services that are switched on ─────────────────────────────────────────────
   // The page's "Signing in with another account" line (src/legal.html .oauthli) only applies while a service like

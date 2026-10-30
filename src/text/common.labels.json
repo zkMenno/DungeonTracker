@@ -288,5 +288,23 @@
     "revolutSub": "Revolut: hint",
     "thanks": "Small line at the bottom",
     "close": "Close button (for screen readers)"
+  },
+  "install": {
+    "_": [
+      "Add to home screen",
+      "The ☰ menus' “Add to home screen” and its dialog with the steps per device."
+    ],
+    "menu": "Menu row (home ☰ and sheet ☰)",
+    "menuSub": "Menu row: under it",
+    "title": "Dialog heading",
+    "text": "Dialog: what it gives you",
+    "ios1": "Steps on iPhone/iPad: step 1",
+    "ios2": "Steps on iPhone/iPad: step 2",
+    "android1": "Steps on Android in browsers without an install box: step 1",
+    "android2": "Steps on Android in browsers without an install box: step 2",
+    "desktop1": "Steps on a computer: step 1",
+    "desktop2": "Steps on a computer: step 2",
+    "ok": "Dialog button",
+    "close": "× button (screen readers)"
   }
 }
