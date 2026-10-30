@@ -2039,4 +2039,4 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .condbtn{display:inline-flex;align-items:center;gap:6px}
 .condbtn .cbn{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--hp);color:#fff;font-size:.75rem;font-weight:800;display:inline-grid;place-items:center}
 .condrow:empty{display:none}
-@media (max-width:480px){ .condbtn .cblab{display:none} }
+@media (max-width:480px){ .condbtn .cblab{display:none} .hbtns .condbtn{padding-left:10px;padding-right:10px} }

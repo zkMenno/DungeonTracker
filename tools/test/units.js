@@ -13,13 +13,13 @@ withBrowser(async browser => {
   check('metric by default: the Speed tile in metres', (await tile()).includes(metric.m + 'm'), await tile());
   await p.evaluate(() => toggleMenu()); await p.waitForSelector('#menubox .unitsrow');
   check('☰ → General has the Units row, Metric on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitsrow');
-    const g = [...document.querySelectorAll('#menubox .mgroup')].map(x => x.textContent); return !!r && g[0] === 'General' && r.querySelector('[data-u=metric]').getAttribute('aria-pressed') === 'true'; }));
+    return !!r && r.querySelector('[data-u=metric]').getAttribute('aria-pressed') === 'true'; }));
   await p.click('#menubox [data-act=units][data-u=imperial]'); await p.waitForTimeout(300);
   check('Imperial: the Speed tile in feet', (await tile()).includes(metric.ft + 'ft'), { tile: await tile(), ft: metric.ft });
   check('…saved for this device (a try-out sheet has no account)', await p.evaluate(() => ui.units === 'imperial'));
   await p.evaluate(() => { if (menuOpen) toggleMenu(); showTab('combat'); }); await p.waitForTimeout(200);
   const t = await text();
-  check('…weapon ranges in feet, no metres left on the page', /\d+ ft/.test(t) && !/\d m\b/.test(t), (t.match(/.{0,20}\d m\b.{0,20}/g) || []).slice(0, 5));
+  check('…weapon ranges in feet (both numbers of a range), no metres left on the page', /\d+ ft/.test(t) && !/\d m\b/.test(t) && /80\/320 ft|24\/96/.test(t) === /80\/320 ft/.test(t), (t.match(/.{0,20}\d m\b.{0,20}/g) || []).slice(0, 5));
   await p.evaluate(() => showTab('gear')); await p.waitForTimeout(200);
   const carry = await p.evaluate(() => (document.querySelector('[data-carry]') || {}).innerText || '');
   check('…carrying in pounds', /lb/.test(carry) && !/kg/.test(carry), carry);

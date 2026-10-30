@@ -73,7 +73,7 @@ function unitWatch(){
 async function setUnits(u){
   if (VIEW) return;
   u = UNIT_OK(u) ? u : '';
-  if (window.SHEET && window.SHEET.setUnits) { try { await window.SHEET.setUnits(u); } catch (_) { toast && toast('{{plain:menu.units.couldNotSave}}'); return; } }
+  if (window.SHEET && window.SHEET.setUnits) { try { await window.SHEET.setUnits(u); } catch (_) { setMsg('{{menu.units.couldNotSave}}'); return; } }
   else { ui.units = u; saveUi(); }
   render(); unitWatch(); unitPass();
   if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
