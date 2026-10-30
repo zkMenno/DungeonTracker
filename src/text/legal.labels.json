@@ -60,7 +60,10 @@
     "basisTitle": "Legal basis: heading",
     "basisText": "Legal basis: text",
     "neverTitle": "What we never do: heading",
-    "neverText": "What we never do: text"
+    "neverText": "Text: No advertising, no tracking across sites,…",
+    "statsWhat": "Text: Anonymous visit counts: which kind of page…",
+    "statsWhy": "Text: To see how the app is used and where it ca…",
+    "statsHowLong": "Text: 13 months"
   },
   "where": {
     "_": [
@@ -76,7 +79,7 @@
     "mailbox": "Where your data lives: email sent to @dungeontracker.com addresses (Proton)",
     "ddb": "Where your data lives: D&D Beyond",
     "portraits": "Where your data lives: character portraits",
-    "nothingElse": "Where your data lives: nothing else",
+    "nothingElse": "Text: <b>Nothing else.</b> Fonts, scripts and al…",
     "outsideEu": [
       "Where your data lives: transfers outside the EU",
       "Keep it true: if a provider outside the EU (like the email service) gets data, say so here."
@@ -87,7 +90,11 @@
       "Cookies and storage"
     ],
     "title": "Cookies: fold-out title",
-    "text": "Cookies: text"
+    "text": "Text: The app uses no cookies and nothing that f…",
+    "stats": "Text: <b>Visit statistics.</b> We count visits a…",
+    "statsSwitch": "Text: Count my visits (anonymously)",
+    "statsOff": "Text: Off: this browser's visits aren't counted.",
+    "statsOn": "Text: On. Thank you!"
   },
   "rights": {
     "_": [

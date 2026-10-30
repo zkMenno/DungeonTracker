@@ -43,7 +43,10 @@
     "basisTitle": "Legal basis",
     "basisText": "Providing the app you signed up for (GDPR Art. 6(1)(b)), and a legitimate interest in keeping it secure for the request logs (Art. 6(1)(f)).",
     "neverTitle": "What we never do",
-    "neverText": "No advertising, no tracking or analytics tools, no profiling, no selling or sharing of data. Your trackers and notes are private unless <i>you</i> share a sheet with your party or with everyone signed in; shared sheets are read-only for others."
+    "neverText": "No advertising, no tracking across sites, no profiling, no selling or sharing of data. The only statistics are anonymous visit counts on our own server (see the table above and “Cookies and storage”). Your trackers and notes are private unless <i>you</i> share a sheet with your party or with everyone signed in; shared sheets are read-only for others.",
+    "statsWhat": "Anonymous visit counts: which kind of page (front page, a sheet, the DM screen…), the site you came from, browser, screen size and country. No IP address is kept, no cookie is set, and no character, name or link is sent.",
+    "statsWhy": "To see how the app is used and where it can do better (our legitimate interest)",
+    "statsHowLong": "13 months"
   },
   "where": {
     "title": "Where your data lives, and who else touches it",
@@ -55,12 +58,16 @@
     "oauthText": ": if you choose it, that service tells us your email address and confirms it’s yours. We keep only that address, plus which service you used and its account number for you, so you can sign in that way again. We never see your password there, and send them nothing else, but they do know you signed in to Dungeon Tracker.",
     "ddb": "<b>D&D Beyond:</b> the server reads <i>public</i> character sheets from D&D Beyond by their character number. Nothing about you is sent to D&D Beyond, and this app never changes anything there.",
     "portraits": "<b>Character portraits:</b> a character's portrait picture, when it has one on D&D Beyond, is loaded by your browser straight from D&D Beyond (www.dndbeyond.com), as on their own site. D&D Beyond then sees your IP address, as with any picture on the web; this app sends them nothing else (no link to the page you're on).",
-    "nothingElse": "<b>Nothing else.</b> Fonts, scripts and all other images are served from this server itself, so your browser doesn't contact Google or any other third party while you use the app.",
+    "nothingElse": "<b>Nothing else.</b> Fonts, scripts and all other images are served from our own servers (this one, and stats.dungeontracker.com for the visit counts, also in Germany), so your browser doesn't contact Google or any other third party while you use the app.",
     "outsideEu": "Your account, characters, trackers and notes stay in the EU. Three things can leave it: sign-in emails (Resend, United States), email you send us (Proton, Switzerland), and portrait pictures, which D&D Beyond may serve from outside the EU."
   },
   "cookies": {
     "title": "Cookies and storage on your device",
-    "text": "The app uses no cookies and nothing that tracks you, which is why you won't see a cookie banner. It keeps a few things in your browser's own storage so it works quickly and offline: your sign-in, your last-opened sheets and unsent notes, view settings like your dice set, and how many days you’ve played on this device (only for the occasional coffee reminder). None of it goes to anyone else. Under the EU's ePrivacy rules, as the French regulator CNIL explains them, storage like this needs no consent. Signing out clears your sheets and notes from that device."
+    "text": "The app uses no cookies and nothing that follows you around the web, which is why you won't see a cookie banner. It keeps a few things in your browser's own storage so it works quickly and offline: your sign-in, your last-opened sheets and unsent notes, view settings like your dice set, and how many days you’ve played on this device (only for the occasional coffee reminder). None of it goes to anyone else. Under the EU's ePrivacy rules, as the French regulator CNIL explains them, storage like this needs no consent. Signing out clears your sheets and notes from that device.",
+    "stats": "<b>Visit statistics.</b> We count visits anonymously with Umami, on our own server in Germany: which kind of page, the site you came from, browser, screen size and country. No cookies, no IP addresses kept, nothing about your characters, and the counts are kept 13 months. The CNIL allows this kind of counting without consent, as long as you can switch it off: the switch below does that for this browser.",
+    "statsSwitch": "Count my visits (anonymously)",
+    "statsOff": "Off: this browser's visits aren't counted.",
+    "statsOn": "On. Thank you!"
   },
   "rights": {
     "title": "Your rights",

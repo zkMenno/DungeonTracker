@@ -54,9 +54,11 @@ const packId = src => (src.match(/\bid:\s*["']([a-z0-9-]+)["'],\s*theme:/) || []
 // One claude.ai sheet as a single HTML file: head, CSS, the character's data, the item list, themes, class modules,
 // the pack and the engine, each in its own <script>/<style> with the id the engine looks for. items.json is
 // escaped ("<" → \u003c) so no item text can close the script tag.
+// the visit-statistics block of src/head.html (Umami + web/stats.js): only for the web app, never in a claude.ai sheet
+const STATS = /<!-- visit statistics[\s\S]*?<script defer src="\/stats\.js"><\/script>\n/;
 function claudeDoc(s){
   const pack = R('packs/'+s.pack+'.js'), id = packId(pack);
-  return R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+s.title+'</title>') + '\n'
+  return R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+s.title+'</title>').replace(STATS, '') + '\n'
     + '<style id="theme-css">'+R('src/theme.css')+'</style>\n<style id="css">'+R('src/app.css')+'</style>\n<div id="app"></div>\n'
     + '<script id="'+id+'-data" type="application/json">'+R('data/'+s.data+'.json')+'</script>\n'
     + '<script id="items-data" type="application/json">'+R('data/items.json').trim().replace(/</g,'\\u003c')+'</script>\n'
@@ -286,7 +288,7 @@ function stamp(W) {
   const ALL = 3, HOME = 1, SHEET = 2;
   const SHELL = [
     [ALL, /^sheet\.html$/],                                                // every sheet address
-    [ALL, /^(?:sw-register|feedback|home-anim|icons)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
+    [ALL, /^(?:sw-register|feedback|home-anim|icons|stats)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
     [ALL, /^pocketbase\.umd\.js$|^sheet-boot\.js$|^sheet\.css$/],          // sheet.html's own scripts (pocketbase: the home page's too)
     [HOME, /^index\.html$|^(?:index|home-dice)\.js$|^home\.css$/],          // the home page
     [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets

@@ -36,6 +36,7 @@ const COLOURS = ['white', 'red', 'orange', 'yellow', 'green', 'blue', 'purple', 
 // page.errs collects uncaught page errors; page.ctx is its browser context.
 async function openHome(browser, base, width, scheme, o = {}){
   const ctx = await browser.newContext({ viewport: { width, height: width < 600 ? 844 : 900 }, colorScheme: scheme, serviceWorkers: 'block', reducedMotion: o.reducedMotion || 'no-preference' });
+  await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());   // visit statistics: never in tests
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(10000);
   await p.addInitScript(noGL => {
     if (noGL) { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(t, a){ return /webgl/.test(t) ? null : get.call(this, t, a); }; }

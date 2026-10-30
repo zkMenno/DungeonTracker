@@ -4,6 +4,9 @@
 // (a blocked inline script or style shows up only as a console error, never as a page error). Returns errs.
 module.exports = (p, errs) => {
   p.on('pageerror', e => errs.push(e.message));
+  // the visit statistics (stats.dungeontracker.com, src/head.html) never load in tests: refused at once, so a
+  // missing network can't hold the page's deferred scripts up (Umami counts only on the live site anyway)
+  p.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort()).catch(() => {});
   p.on('console', m => { if (m.type() === 'error' && /Content Security Policy|Refused to (execute|load|apply|connect|frame)/i.test(m.text())) errs.push('CSP: ' + m.text()); });
   return errs;
 };

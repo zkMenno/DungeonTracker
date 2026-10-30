@@ -10,17 +10,30 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], outside = new Set();
   const ctx = await b.newContext({ viewport: { width: 390, height: 900 }, acceptDownloads: true });
+  // a stand-in for Umami (the real one never loads in tests): records what web/stats.js would send
+  await ctx.addInitScript(() => { window.umami = { track: f => { window.__sent = typeof f === 'function' ? f({ url: location.href, title: document.title, referrer: document.referrer }) : f; } }; });
   const p = await ctx.newPage(); watch(p, errs); p.setDefaultTimeout(30000);
   // every request to another site is noted (the page promises none, except the D&D Beyond portrait pictures:
   // images from www.dndbeyond.com/avatars/, named on the page)
   p.on('request', r => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && u.origin !== B
-    && !(r.resourceType() === 'image' && u.origin === 'https://www.dndbeyond.com' && u.pathname.startsWith('/avatars/'))) outside.add(u.host); });
+    && !(r.resourceType() === 'image' && u.origin === 'https://www.dndbeyond.com' && u.pathname.startsWith('/avatars/'))
+    && u.origin !== 'https://stats.dungeontracker.com') outside.add(u.host); });   // (the visit statistics: our own server, named on the page)
 
   // The legal page: sections, hosting and SRD licence named, no unfilled {{placeholders}}.
   await p.goto(B + '/legal.html');
   ok('the legal page has its sections, folding open', (await p.$$eval('.legal details', d => d.length)) >= 6 && /Hetzner/.test(await p.textContent('.legal')));
   ok('it names the EU hosting and the SRD 5.2 licence', /Falkenstein, Germany/.test(await p.textContent('.legal')) && /Creative\s+Commons Attribution 4\.0/.test(await p.textContent('.legal')));
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
+  // visit statistics: named on the page, with a switch (Umami's own localStorage "umami.disabled")
+  ok('the page names the visit statistics (Umami, own server, no cookies, 13 months)', /Umami/.test(await p.textContent('.legal')) && /13 months/.test(await p.textContent('.legal')));
+  await p.evaluate(() => { document.querySelectorAll('.legal details').forEach(d => { d.open = true; }); });
+  ok('…the switch starts on', await p.isChecked('#statson'));
+  await p.uncheck('#statson');
+  ok('…off sets umami.disabled for this browser', await p.evaluate(() => localStorage.getItem('umami.disabled') === '1' && /aren.t counted/.test(document.querySelector('#statsnote').textContent)));
+  await p.reload(); await p.evaluate(() => { document.querySelectorAll('.legal details').forEach(d => { d.open = true; }); });
+  ok('…stays off after a reload, and on again removes it', !(await p.isChecked('#statson')) && await (async () => { await p.check('#statson'); return p.evaluate(() => localStorage.getItem('umami.disabled') === null); })());
+  const head = await p.evaluate(() => { const s = document.querySelector('script[src*="stats.dungeontracker.com"]'); return s && { id: s.dataset.websiteId, auto: s.dataset.autoTrack, dom: s.dataset.domains }; });
+  ok('the stats script: our website id, no automatic tracking, the live domain only', head && head.id === 'e4087951-9d67-4241-8e9d-031e39b00362' && head.auto === 'false' && head.dom === 'dungeontracker.com', head);
   // the sign-in-with-another-account line: hidden with no service on; with Google on (test keys, this local server
   // only) it shows and names it; switched off again afterwards
   ok('no sign-in service on: no "signing in with another account" line', await p.evaluate(() => document.querySelector('.oauthli').hidden));
@@ -38,6 +51,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForSelector('#vitals'); await p.evaluate(() => window.SHEET.saved);
+  const sent = await p.evaluate(() => window.__sent);
+  ok('visit statistics on a sheet: only "/sheet", never its link or the character\'s name', sent && sent.url === '/sheet' && sent.title === '/sheet' && !/Pip|900000002/.test(JSON.stringify(sent)), sent);
   await p.evaluate(() => notesStore.add({ text: 'A note to take home', kind: 'story', done: false, at: Date.now(), session: 1 })); await p.waitForTimeout(1200);
   await p.evaluate(() => { menuOpen = true; paintMenu(); });
   ok('the sheet\'s ☰ menu has a Back to all characters row (Privacy & terms is only in the home footer)', !!(await p.$('#menubox a.homelink[href="/"]')) && !(await p.$('#menubox a[href="/legal.html"]')));

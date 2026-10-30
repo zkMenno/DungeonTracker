@@ -50,7 +50,8 @@ routerUse((e) => {
   h.set("Referrer-Policy", "strict-origin-when-cross-origin");
   if (!e.request.url.path.startsWith("/_/")) {
     h.set("Content-Security-Policy", [
-      "default-src 'self'", "script-src 'self'", "connect-src 'self'", "img-src 'self' data: https:",
+      // stats.dungeontracker.com: the visit statistics (Umami, our own server; web/stats.js)
+      "default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline'", "font-src 'self'",   // fonts are self-hosted (web/fonts): nothing loads from Google
       "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
     ].join("; "));
