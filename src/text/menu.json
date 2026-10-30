@@ -39,7 +39,9 @@
     "pushMany": "Push {n} changes",
     "differenceOne": "· 1 difference",
     "differenceMany": "· {n} differences",
-    "diceSettings": "Dice settings"
+    "groupGeneral": "General",
+    "groupCustomise": "Customise",
+    "groupHelp": "Help"
   },
   "theme": {
     "auto": "Auto",

@@ -46,7 +46,9 @@
     "pushMany": "Sync option: push, several changes",
     "differenceOne": "Sync row: one difference from D&D Beyond",
     "differenceMany": "Sync row: several differences from D&D Beyond",
-    "diceSettings": "Text: Dice settings"
+    "groupGeneral": "☰ menu heading: sync, support, add to home screen",
+    "groupCustomise": "☰ menu heading: theme, dice sets, dice rolling, roll with your party",
+    "groupHelp": "☰ menu heading: report a bug"
   },
   "theme": {
     "_": [
