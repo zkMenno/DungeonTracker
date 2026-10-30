@@ -1,17 +1,18 @@
-// Site admin page (/admin.html, built from src/admin.html), for admins and moderators: the home page's ☰ menu links
-// here when GET /api/admin/me says so. Signed out → sign in and come back; anyone else gets a short "not for you" card.
-// Locked until an emailed 6-digit code: /api/admin/code sends it, /api/admin/unlock swaps it for a 30-minute token
-// (server/pb_hooks/admin.pb.js). The token is kept in sessionStorage (this browser tab only) and sent as
-// X-Admin-Token. Unlocked, the tab shows: Players (find a player, help one who can't get in, hand out roles), site
-// numbers, the feedback inbox, and for admins also the admin log, recording links for the try-out characters and
-// links to the dashboard, staging and the deploys. Moderators see Players (without the admin-only actions), the
-// numbers and the inbox; the server checks every action again (server/pb_hooks/admin.pb.js).
-// No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css.
+// Site admin page (/admin.html, built from src/admin.html), for staff accounts only: admins and moderators, which are
+// their own accounts, separate from players (server/pb_hooks/admin.pb.js explains the two-step sign-in). This page
+// never uses the player's login: it talks to the server with fetch() and its own staff token, kept in sessionStorage
+// (this browser tab only, 2 hours at most).
+// Screens: set your password (from an invite link, #invite=…) → sign in (email + password) → second step (code from
+// the authenticator app, or an emailed code / recovery code) → set the app up (first time: QR code, then ten recovery
+// codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback inbox,
+// and for admins also Staff (add helpers, roles), the admin log, recording links and tool links. Moderators see
+// Players (without the admin-only actions), the numbers and the inbox; the server checks every action again.
+// No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css. QR codes: web/qrcode.js.
 (() => {
-  const KEY = 'dt-admin';
+  const KEY = 'dt-staff';
   // ── Small helpers ──────────────────────────────────────────────────────────────────────────────────────────
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  // the saved unlock {token, until}, or null when missing or past its time
+  // the staff session {token, record, until}, or null when missing or past its time (tokens last 2 hours)
   const saved = () => { try { const t = JSON.parse(sessionStorage.getItem(KEY)); return t && t.until > Date.now() ? t : null; } catch (_) { return null; } };
   const keep = t => { try { t ? sessionStorage.setItem(KEY, JSON.stringify(t)) : sessionStorage.removeItem(KEY); } catch (_) {} };
   // "23 Oct, 14:05"
@@ -22,46 +23,127 @@
     { c: 'brute', name: 'Torgan Ironvow', what: '{{admin.panel.goliathBarbarianPaladinRage}}' },
     { c: 'mage', name: 'Vexa Emberscale', what: '{{admin.panel.warlockSpellsSlotsEldritch}}' }];
 
-  // opt: { askYes(title, text, yes) → Promise<bool> (web/index.js), role: "admin" | "moderator" }
-  function mount(el, pb, opt){
-    opt = opt || {}; const ADMIN = opt.role !== 'moderator';
-    const ask = opt.askYes || (async () => true);
-    // a request to an admin route with the unlock token; a 403 locks the tab again
+  function mount(el){
+    let ADMIN = false;
+    // A request to the server with the staff token (never the player's login). Answers the parsed JSON; throws
+    // {status, message}. A 401 (session over) goes back to the sign-in screen.
     const api = async (path, opt) => {
-      const t = saved(); opt = Object.assign({ method: 'GET' }, opt || {});
-      opt.headers = Object.assign({}, opt.headers, t ? { 'X-Admin-Token': t.token } : {});
-      try { return await pb.send(path, opt); }
-      catch (e) { if (e && e.status === 403) { keep(null); paint(); } throw e; }
+      opt = opt || {}; const t = saved(), h = { 'content-type': 'application/json' };
+      if (t && !opt.noAuth) h.Authorization = t.token;
+      let r; try { r = await fetch(path, { method: opt.method || 'GET', headers: h, body: opt.body ? JSON.stringify(opt.body) : undefined, credentials: 'omit' }); }
+      catch (_) { throw { status: 0, message: '{{plain:admin.panel.couldnTReach}}' }; }
+      const d = await r.json().catch(() => null);
+      if (!r.ok) {
+        if (r.status === 401 && t && !opt.noAuth && path !== '/api/admin/logout') { keep(null); paintLogin('{{plain:admin.signin.signedOut}}'); }
+        throw { status: r.status, message: (d && d.message) || '{{plain:admin.players.thatDidnTWork}}' };
+      }
+      return d;
     };
+    const card = (emo, title, body, cls) => '<section class="card' + (cls ? ' ' + cls : '') + '"><h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>' + body + '</section>';
+    const errP = '<p class="small admerr" role="alert"></p>';
+    const fail = (box, e) => { const p = box.querySelector('.admerr'); if (p) p.textContent = (e && e.message) || '{{plain:admin.players.thatDidnTWork}}'; };
+    const busy = (f, on) => f.querySelectorAll('button').forEach(b => { b.disabled = on; });
 
-    // ── Locked: ask for a code, then unlock ─────────────────────────────────────────────────────────────────
-    function paintLocked(sent, err){
-      el.innerHTML = '<section class="card admlock"><h2 class="sech"><span class="emo" aria-hidden="true">🔒</span>{{admin.panel.locked}}</h2>'
-        + '<p>{{admin.panel.thisTabIsLocked}}</p>'
-        + (sent ? '<form class="admcode"><label class="eyebrow" for="admcode">{{admin.panel.codeSentTo email=' + esc(sent) + '}}</label><div class="row"><input id="admcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits" required><button class="btn primary">{{admin.panel.unlock}}</button></div></form>'
-          : '<div class="row"><button class="btn primary" id="admsend" type="button">{{admin.panel.emailMeACode}}</button></div>')
-        + '<p class="small admerr" role="alert">' + esc(err || '') + '</p></section>';
-      const s = el.querySelector('#admsend');
-      if (s) s.onclick = async () => { s.disabled = true;
-        try { const r = await pb.send('/api/admin/code', { method: 'POST' }); paintLocked(r.sent); el.querySelector('#admcode').focus(); }
-        catch (e) { paintLocked(null, (e && e.message) || '{{admin.panel.couldnTSendThe}}'); } };
-      const f = el.querySelector('.admcode');
-      if (f) f.onsubmit = async ev => { ev.preventDefault(); const b = f.querySelector('button'); b.disabled = true;
-        try { keep(await pb.send('/api/admin/unlock', { method: 'POST', body: { code: f.querySelector('input').value } })); paint(); }
-        catch (e) { paintLocked(sent, (e && e.message) || '{{admin.panel.thatDidnTWork}}'); } };
+    // ── Set your password (invite link) ──────────────────────────────────────────────────────────────────────
+    function paintInvite(id, token){
+      el.innerHTML = card('🗝️', '{{admin.signin.welcome}}', '<p>{{admin.signin.pickAPassword}}</p><form class="admform" id="adminv">'
+        + '<label>{{admin.signin.newPassword}} <input type="password" name="pw" minlength="12" maxlength="200" autocomplete="new-password" required></label>'
+        + '<label>{{admin.signin.repeatPassword}} <input type="password" name="pw2" minlength="12" maxlength="200" autocomplete="new-password" required></label>'
+        + '<div class="row"><button class="btn primary">{{admin.signin.savePassword}}</button></div></form>' + errP);
+      const f = el.querySelector('#adminv');
+      f.onsubmit = async ev => { ev.preventDefault();
+        if (f.pw.value !== f.pw2.value) return fail(el, { message: '{{plain:admin.signin.notTheSame}}' });
+        busy(f, true);
+        try { const r = await api('/api/admin/invite', { method: 'POST', body: { id, token, password: f.pw.value }, noAuth: true });
+          history.replaceState(null, '', location.pathname); paintLogin('', '{{plain:admin.signin.passwordSaved}}', r.email); }
+        catch (e) { busy(f, false); fail(el, e); } };
     }
 
-    // ── Unlocked: the admin cards ──────────────────────────────────────────────────────────────────────────
+    // ── Sign in: email and password ─────────────────────────────────────────────────────────────────────────
+    function paintLogin(err, note, email){
+      el.innerHTML = card('🛡️', '{{admin.signin.staffSignIn}}', '<p class="small muted">{{admin.signin.notYourPlayerLogin}}</p>'
+        + (note ? '<p class="admok" role="status">' + esc(note) + '</p>' : '')
+        + '<form class="admform" id="admlogin"><label>{{admin.signin.email}} <input type="email" name="email" maxlength="200" autocomplete="username" required value="' + esc(email || '') + '"></label>'
+        + '<label>{{admin.signin.password}} <input type="password" name="pw" maxlength="200" autocomplete="current-password" required></label>'
+        + '<div class="row"><button class="btn primary">{{admin.signin.next}}</button></div></form>' + errP);
+      if (err) fail(el, { message: err });
+      const f = el.querySelector('#admlogin'); (email ? f.pw : f.email).focus();
+      f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
+        try { const r = await api('/api/admin/login', { method: 'POST', body: { email: f.email.value, password: f.pw.value }, noAuth: true }); paintStep2(r); }
+        catch (e) { busy(f, false); fail(el, e); } };
+    }
+
+    // ── Sign in: the second step ─────────────────────────────────────────────────────────────────────────────
+    // t: {ticket, app}. way: "app" (default when set up), "email" or "recovery".
+    function paintStep2(t, way, sent){
+      way = way || (t.app ? 'app' : 'email');
+      const LBL = { app: '{{admin.signin.codeFromApp}}', email: sent ? '{{admin.signin.codeSentTo email=' + esc(sent) + '}}' : '{{admin.signin.emailCodeFirst}}', recovery: '{{admin.signin.recoveryCode}}' };
+      const input = way === 'recovery' ? '<input name="code" maxlength="9" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="abcd-efgh" required>'
+        : '<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required>';
+      el.innerHTML = card('🔐', '{{admin.signin.secondStep}}',
+        (way === 'email' && !sent ? '<p>' + LBL.email + '</p><div class="row"><button class="btn primary" type="button" id="admsend">{{admin.signin.emailMeACode}}</button></div>'
+          : '<form class="admform admcode" id="admstep"><label>' + LBL[way] + ' ' + input + '</label><div class="row"><button class="btn primary">{{admin.signin.signIn}}</button></div></form>')
+        + errP + (t.app ? '<div class="row admalt">' + (way !== 'app' ? '<button class="btn small" type="button" data-way="app">{{admin.signin.useTheApp}}</button>' : '')
+          + (way !== 'email' ? '<button class="btn small" type="button" data-way="email">{{admin.signin.emailInstead}}</button>' : '')
+          + (way !== 'recovery' ? '<button class="btn small" type="button" data-way="recovery">{{admin.signin.useARecoveryCode}}</button>' : '') + '</div>'
+          : '<p class="small muted">{{admin.signin.noAppYet}}</p>'));
+      el.querySelectorAll('[data-way]').forEach(b => b.onclick = () => paintStep2(t, b.dataset.way));
+      const s = el.querySelector('#admsend');
+      if (s) s.onclick = async () => { s.disabled = true;
+        try { const r = await api('/api/admin/login/email', { method: 'POST', body: { ticket: t.ticket }, noAuth: true }); paintStep2(t, 'email', r.sent); }
+        catch (e) { s.disabled = false; fail(el, e); if (e.status === 400 && /again/i.test(e.message)) setTimeout(() => paintLogin(e.message), 1500); } };
+      const f = el.querySelector('#admstep');
+      if (f) { f.code.focus(); f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
+        try { const r = await api('/api/admin/login/verify', { method: 'POST', body: { ticket: t.ticket, method: way, code: f.code.value }, noAuth: true });
+          keep({ token: r.token, record: r.record, until: Date.now() + 115 * 60000 }); paint(); }
+        catch (e) { busy(f, false); f.code.value = ''; fail(el, e); if (/sign in again/i.test(e.message)) setTimeout(() => paintLogin(e.message), 1500); } }; }
+    }
+
+    // ── First time: set up the authenticator app ─────────────────────────────────────────────────────────────
+    async function paintSetup(){
+      let n; try { n = await api('/api/admin/totp/new'); } catch (e) { el.innerHTML = card('📱', '{{admin.signin.setUpTheApp}}', errP); fail(el, e); return; }
+      let qr = ''; try { const q = window.qrcode(0, 'M'); q.addData(n.uri); q.make(); qr = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); } catch (_) {}
+      el.innerHTML = card('📱', '{{admin.signin.setUpTheApp}}', '<p>{{admin.signin.setUpWhy}}</p><ol class="admsteps"><li>{{admin.signin.setUp1}}</li><li>{{admin.signin.setUp2}}</li><li>{{admin.signin.setUp3}}</li></ol>'
+        + '<div class="admqr">' + qr + '</div><p class="small">{{admin.signin.orTypeThisKey}} <code class="admkey">' + esc(n.secret.replace(/(.{4})/g, '$1 ').trim()) + '</code></p>'
+        + '<p class="small"><a href="' + esc(n.uri) + '">{{admin.signin.openInTheApp}}</a></p>'
+        + '<form class="admform admcode" id="admtotp"><label>{{admin.signin.codeFromApp}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
+        + '<div class="row"><button class="btn primary">{{admin.signin.turnOn}}</button></div></form>' + errP);
+      const f = el.querySelector('#admtotp');
+      f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
+        try { const r = await api('/api/admin/totp/enable', { method: 'POST', body: { code: f.code.value } });
+          const t = saved(); if (t) { t.record.setup = false; t.record.recoveryLeft = r.codes.length; keep(t); } paintCodes(r.codes); }
+        catch (e) { busy(f, false); fail(el, e); } };
+    }
+    // the ten recovery codes, once
+    function paintCodes(codes){
+      el.innerHTML = card('🧾', '{{admin.signin.recoveryCodes}}', '<p>{{admin.signin.recoveryWhy}}</p><ul class="admcodes">' + codes.map(c => '<li><code>' + esc(c) + '</code></li>').join('') + '</ul>'
+        + '<div class="row"><button class="btn" type="button" id="admcopy">{{admin.signin.copyThem}}</button><button class="btn primary" type="button" id="admsaved">{{admin.signin.iSavedThem}}</button></div>');
+      el.querySelector('#admcopy').onclick = ev => { try { navigator.clipboard.writeText(codes.join('\n')); ev.target.textContent = '{{plain:admin.signin.copied}}'; } catch (_) {} };
+      el.querySelector('#admsaved').onclick = () => paint();
+    }
+
+    // ── Signed in: the cards ─────────────────────────────────────────────────────────────────────────────────
     async function paintOpen(){
-      const t = saved(), mins = Math.max(1, Math.round((t.until - Date.now()) / 60000));
-      el.innerHTML = '<section class="card admhead"><div class="cardhead"><h2 class="sech"><span class="emo" aria-hidden="true">🔓</span>{{admin.panel.unlocked}}</h2><button class="btn small" id="admlock" type="button">{{admin.panel.lockNow}}</button></div>'
-        + '<p class="small muted">' + (mins === 1 ? '{{admin.panel.unlockedOne n=' + mins + '}}' : '{{admin.panel.unlockedMany n=' + mins + '}}') + '</p></section>'
+      const t = saved(), me = t.record; ADMIN = me.role === 'admin';
+      el.innerHTML = '<section class="card admhead"><div class="cardhead"><h2 class="sech"><span class="emo" aria-hidden="true">🔓</span>' + esc(me.name || me.email) + ' <span class="chip">' + ROLE[me.role] + '</span></h2>'
+        + '<button class="btn small" id="admout" type="button">{{admin.signin.signOut}}</button></div>'
+        + '<p class="small muted">{{admin.signin.sessionNote}} ' + (me.recoveryLeft === 1 ? '{{admin.signin.oneCodeLeft}}' : '{{admin.signin.codesLeft n=' + (me.recoveryLeft || 0) + '}}')
+        + ' <button class="btn small" type="button" id="admnewrec" aria-expanded="false">{{admin.signin.newCodes}}</button></p><div id="admrecbox" hidden></div></section>'
         + playersCard() + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
         + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section>'
-        + (ADMIN ? logCard() + recordCard() + linksCard() : '');
-      bindPlayers(); if (ADMIN) bindLog();
-      el.querySelector('#admlock').onclick = async () => { try { await pb.send('/api/admin/lock', { method: 'POST' }); } catch (_) {} keep(null); paint(); };
-      let o; try { o = await api('/api/admin/overview'); } catch (e) { if (saved()) el.querySelector('#admnums').innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
+        + (ADMIN ? staffCard() + logCard() + recordCard() + linksCard() : '');
+      bindPlayers(); if (ADMIN) { bindStaff(); bindLog(); }
+      el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
+      // new recovery codes: needs a code from the app
+      const nb = el.querySelector('#admnewrec'), rb = el.querySelector('#admrecbox');
+      nb.onclick = () => { const open = rb.hidden; rb.hidden = !open; nb.setAttribute('aria-expanded', String(open)); if (!open) return;
+        rb.innerHTML = '<form class="admform admcode" id="admrecf"><label>{{admin.signin.newCodesWhy}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
+          + '<div class="row"><button class="btn primary">{{admin.signin.makeNewCodes}}</button></div></form>' + errP;
+        const f = rb.querySelector('form'); f.code.focus();
+        f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
+          try { const r = await api('/api/admin/recovery/new', { method: 'POST', body: { code: f.code.value } }); const s2 = saved(); if (s2) { s2.record.recoveryLeft = r.codes.length; keep(s2); } paintCodes(r.codes); }
+          catch (e) { busy(f, false); fail(rb, e); } }; };
+      let o; try { o = await api('/api/admin/overview'); } catch (e) { const b = el.querySelector('#admnums'); if (b) b.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
       const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.characters}}', c.characters],
         ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback]];
       el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : v) + '</b><span>' + k + '</span></div>').join('');
@@ -98,7 +180,7 @@
         .map(([h, t, d]) => '<a class="admlink" href="' + h + '" target="_blank" rel="noopener"><b>' + t + '</b><span class="small muted">' + d + '</span></a>').join('') + '</div></section>';
 
     // ── Players: find one, help one ─────────────────────────────────────────────────────────────────────────
-    const ROLE = { admin: '{{admin.players.roleAdmin}}', moderator: '{{admin.players.roleModerator}}', '': '{{admin.players.rolePlayer}}' };
+    const ROLE = { admin: '{{admin.players.roleAdmin}}', moderator: '{{admin.players.roleModerator}}' };
     const playersCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">👥</span>{{admin.players.players}}</h2>'
       + '<form class="admfind" role="search"><input type="search" name="q" maxlength="100" autocomplete="off" aria-label="{{attr:admin.players.nameOrEmail}}" placeholder="{{attr:admin.players.nameOrEmail}}">'
       + '<button class="btn primary" type="submit">{{admin.players.search}}</button></form>'
@@ -132,31 +214,27 @@
     async function detail(id){
       uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
       let u; try { u = await api('/api/admin/users/' + encodeURIComponent(id)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
-      const may = ADMIN || !u.role, ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');
+      const ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');
       const fact = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
       box.innerHTML = '<div class="admud"><div class="row admback"><button class="btn small" type="button" data-back>{{admin.players.backToTheList}}</button></div>'
-        + '<h3>' + esc(u.username || '–') + (u.role ? ' <span class="chip">' + ROLE[u.role] + '</span>' : '') + '</h3>'
+        + '<h3>' + esc(u.username || '–') + '</h3>'
         + '<dl class="admfacts">' + fact('{{admin.players.email}}', esc(u.email) + (u.verified ? '' : ' <span class="small muted">({{admin.players.unverified}})</span>'))
         + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + '</dl>'
         + '<h4>' + (u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}') + '</h4>'
         + (u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b> <span class="small muted">' + SHARE[c.visibility || 'private']
           + (c.verified ? ' · {{admin.players.verifiedOwner}}' : '') + ' · ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '')
-        + (u.self ? '<p class="small muted">{{admin.players.thisIsYou}}</p>' : !may ? '<p class="small muted">{{admin.players.onlyAnAdmin}}</p>'
-          : '<h4>{{admin.players.helpThemIn}}</h4><p class="small muted">{{admin.players.helpTip}}</p>'
+        + ('<h4>{{admin.players.helpThemIn}}</h4><p class="small muted">{{admin.players.helpTip}}</p>'
           + act('limits', '{{admin.players.letANewCode}}', '{{admin.players.letANewCodeWhy}}')
           + act('logout', '{{admin.players.signOutEverywhere}}', '{{admin.players.signOutEverywhereWhy}}')
           + (ADMIN && u.pw ? act('remove-password', '{{admin.players.removePassword}}', '{{admin.players.removePasswordWhy}}') : '')
           + (ADMIN ? '<form class="admact admemail"><div><b>{{admin.players.moveToNewEmail}}</b><span class="small muted">{{admin.players.moveToNewEmailWhy}}</span></div>'
-            + '<div class="row"><input type="email" name="email" maxlength="200" required autocomplete="off" aria-label="{{attr:admin.players.newEmail}}" placeholder="{{attr:admin.players.newEmail}}"><button class="btn" type="submit">{{admin.players.move}}</button></div></form>'
-            + '<form class="admact admrole"><div><b>{{admin.players.role}}</b><span class="small muted">{{admin.players.roleWhy}}</span></div>'
-            + '<div class="row"><select name="role" aria-label="{{attr:admin.players.role}}">' + ['', 'moderator', 'admin'].map(r => '<option value="' + r + '"' + (r === u.role ? ' selected' : '') + '>' + ROLE[r] + '</option>').join('') + '</select>'
-            + '<button class="btn" type="submit">{{admin.players.save}}</button></div></form>' : ''))
+            + '<div class="row"><input type="email" name="email" maxlength="200" required autocomplete="off" aria-label="{{attr:admin.players.newEmail}}" placeholder="{{attr:admin.players.newEmail}}"><button class="btn" type="submit">{{admin.players.move}}</button></div></form>' : ''))
         + '<p class="small admok" role="status"></p></div>';
       box.querySelector('[data-back]').onclick = () => list(last.q, last.page);
       const ok = m => { const p = box.querySelector('.admok'); if (p) p.textContent = m; };
       // runs one action after a yes, then shows the player again
       const run = async (action, body, title, text, yes, done) => {
-        if (!await ask(title, text, yes)) return;
+        if (!await askYes(title, text, yes)) return;
         uerr(''); try { await api('/api/admin/users/' + encodeURIComponent(u.id) + '/' + action, { method: 'POST', body: body || {} }); }
         catch (e) { uerr((e && e.message) || '{{admin.players.thatDidnTWork}}'); return; }
         await detail(u.id); ok(done);
@@ -171,16 +249,14 @@
       const fe = box.querySelector('.admemail');
       if (fe) fe.onsubmit = ev => { ev.preventDefault(); const to = fe.email.value.trim();
         run('email', { email: to }, '{{plain:admin.players.askEmail}}', '{{plain:admin.players.askEmailText email=' + to + '}}', '{{plain:admin.players.move}}', '{{plain:admin.players.doneEmail}}'); };
-      const fr = box.querySelector('.admrole');
-      if (fr) fr.onsubmit = ev => { ev.preventDefault(); const r = fr.role.value; if (r === u.role) return;
-        run('role', { role: r }, '{{plain:admin.players.askRole}}', (r === 'admin' ? '{{plain:admin.players.askRoleAdmin name=' + nm + '}}' : r === 'moderator' ? '{{plain:admin.players.askRoleMod name=' + nm + '}}' : '{{plain:admin.players.askRolePlayer name=' + nm + '}}'),
-          '{{plain:admin.players.save}}', '{{plain:admin.players.doneRole}}'); };
     }
     // one action row: what it is, why you'd use it, and its button (on the right)
     const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
 
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
-    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', role: '{{admin.log.role}}', feedback: '{{admin.log.feedback}}', unlock: '{{admin.log.unlock}}' };
+    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', feedback: '{{admin.log.feedback}}',
+      signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
+      'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
       + '<div class="row"><button class="btn small" type="button" id="admlogbtn" aria-expanded="false">{{admin.log.show}}</button></div><div id="admlog" hidden></div></section>';
     function bindLog(){
@@ -196,10 +272,50 @@
       };
     }
 
-    function paint(){ if (saved()) paintOpen(); else paintLocked(); }
+    // ── Staff (admins) ───────────────────────────────────────────────────────────────────────────────────
+    const staffCard = () => card('🧑‍🤝‍🧑', '{{admin.staff.staff}}', '<p class="small muted">{{admin.staff.whatItIs}}</p><div id="admstaff"><p class="muted">{{admin.panel.loading}}</p></div>'
+      + '<form class="admform admaddstaff" id="admadd"><h3>{{admin.staff.addAHelper}}</h3>'
+      + '<label>{{admin.staff.email}} <input type="email" name="email" maxlength="200" autocomplete="off" required></label>'
+      + '<label>{{admin.staff.name}} <input name="name" maxlength="40" autocomplete="off"></label>'
+      + '<label>{{admin.staff.role}} <select name="role"><option value="moderator">{{admin.players.roleModerator}}</option><option value="admin">{{admin.players.roleAdmin}}</option></select></label>'
+      + '<p class="small muted">{{admin.staff.roleWhy}}</p><div class="row"><button class="btn primary">{{admin.staff.sendInvite}}</button></div></form>' + errP + '<p class="small admok" role="status"></p>');
+    async function bindStaff(){
+      const box = el.querySelector('#admstaff'), f = el.querySelector('#admadd'), sec = box.closest('.card');
+      const ok = m => { const p = sec.querySelector('.admok'); if (p) p.textContent = m; };
+      const draw = async () => {
+        let d; try { d = await api('/api/admin/staff'); } catch (e) { fail(sec, e); return; }
+        box.innerHTML = '<ul class="admstaffl">' + d.items.map(s => '<li class="admst" data-id="' + esc(s.id) + '"><div class="admun"><b>' + esc(s.name || s.email) + '</b><span class="chip">' + ROLE[s.role] + '</span>'
+          + (s.self ? '<span class="small muted">{{admin.staff.you}}</span>' : '') + '</div><span class="small muted">' + esc(s.email) + ' · '
+          + (s.app ? '{{admin.staff.appOn}}' : s.invited ? '{{admin.staff.invited}}' : '{{admin.staff.noAppYet}}') + '</span>'
+          + (s.self ? '' : '<div class="row"><select aria-label="{{attr:admin.staff.role}}" data-role>' + ['moderator', 'admin'].map(r => '<option value="' + r + '"' + (r === s.role ? ' selected' : '') + '>' + ROLE[r] + '</option>').join('') + '</select>'
+            + '<button class="btn small" type="button" data-sa="reset-app">{{admin.staff.resetApp}}</button><button class="btn small" type="button" data-sa="reinvite">{{admin.staff.newInvite}}</button>'
+            + '<button class="btn small danger" type="button" data-sa="remove">{{admin.staff.remove}}</button></div>') + '</li>').join('') + '</ul>';
+        const ASK = { 'reset-app': ['{{plain:admin.staff.askResetApp}}', '{{plain:admin.staff.askResetAppText}}', '{{plain:admin.staff.resetApp}}', '{{plain:admin.staff.doneResetApp}}'],
+          reinvite: ['{{plain:admin.staff.askReinvite}}', '{{plain:admin.staff.askReinviteText}}', '{{plain:admin.staff.newInvite}}', '{{plain:admin.staff.doneReinvite}}'],
+          remove: ['{{plain:admin.staff.askRemove}}', '{{plain:admin.staff.askRemoveText}}', '{{plain:admin.staff.remove}}', '{{plain:admin.staff.doneRemove}}'],
+          role: ['{{plain:admin.staff.askRole}}', '{{plain:admin.staff.askRoleText}}', '{{plain:admin.staff.change}}', '{{plain:admin.staff.doneRole}}'] };
+        const run = async (id, action, body, back) => { const q = ASK[action];
+          if (!await askYes(q[0], q[1], q[2])) { if (back) back(); return; }
+          try { await api('/api/admin/staff/' + encodeURIComponent(id) + '/' + action, { method: 'POST', body: body || {} }); await draw(); ok(q[3]); } catch (e) { fail(sec, e); if (back) back(); } };
+        box.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => run(b.closest('[data-id]').dataset.id, b.dataset.sa));
+        box.querySelectorAll('[data-role]').forEach(sel => { const was = sel.value; sel.onchange = () => run(sel.closest('[data-id]').dataset.id, 'role', { role: sel.value }, () => { sel.value = was; }); });
+      };
+      f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
+        try { await api('/api/admin/staff', { method: 'POST', body: { email: f.email.value, name: f.name.value, role: f.role.value } }); f.reset(); await draw(); ok('{{plain:admin.staff.inviteSent}}'); }
+        catch (e) { fail(sec, e); } busy(f, false); };
+      draw();
+    }
+
+    // which screen: an invite link, signed out, the app still to set up, or the panel
+    function paint(){
+      const inv = /^#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})$/.exec(location.hash);
+      if (inv && !saved()) return paintInvite(inv[1], inv[2]);
+      const t = saved(); if (!t) return paintLogin();
+      if (t.record.setup) return paintSetup();
+      paintOpen();
+    }
     paint();
   }
-  window.SiteAdmin = { mount };
 
   // A small yes/no box in the page's style (no browser pop-ups), like the home page's: resolves true for yes;
   // Escape, Cancel or a tap outside is no. Focus starts on yes and goes back where it was.
@@ -218,13 +334,5 @@
 
   // ── Start (on /admin.html) ───────────────────────────────────────────────────────────────────────────────
   const el = document.getElementById('admin');
-  if (el && window.PocketBase) (async () => {
-    const pb = new PocketBase(location.origin), toSignIn = () => { location.href = '/?next=' + encodeURIComponent('/admin.html'); };
-    if (!pb.authStore.isValid) return toSignIn();
-    let me; try { me = await pb.send('/api/admin/me', {}); }
-    catch (e) { if (e && e.status === 401) { pb.authStore.clear(); return toSignIn(); }
-      el.innerHTML = '<section class="card"><p>{{admin.panel.couldnTReach}}</p></section>'; return; }
-    if (!me || me.admin !== true) { el.innerHTML = '<section class="card"><p>{{admin.panel.notForYou}}</p><div class="row"><a class="btn primary" href="/">{{admin.panel.toYourCharacters}}</a></div></section>'; return; }
-    mount(el, pb, { askYes, role: me.role || 'admin' });
-  })();
+  if (el) mount(el);
 })();

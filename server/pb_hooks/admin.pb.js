@@ -1,55 +1,197 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Site admin routes: the Site admin tab on the home page (web/admin.js). Every route needs a signed-in admin or
-// moderator (admin_utils.js has the two roles); everything but /me, /code and /unlock also needs the unlock token an emailed
-// code gives (admin_utils.js explains both locks). Non-admins get 404s, as if the routes weren't there.
-// Each handler runs in its own VM and require()s admin_utils.js itself.
+// Site admin routes: the /admin.html page (web/admin.js), for staff accounts only (collection "staff", separate from
+// players; admin_utils.js has the roles). Each handler runs in its own VM and require()s admin_utils.js itself.
+//
+// Signing in, two steps (PocketBase's own password/OTP routes are off for staff, so this is the only way in):
+//   1. POST /api/admin/login {email, password} → {ticket, app, setup}: a right password gives a 10-minute ticket.
+//      Ten wrong passwords for an address in 15 minutes lock it for 15 minutes. Wrong email or password: one answer.
+//   2. POST /api/admin/login/verify {ticket, method, code} → {token, record}: method "app" (the authenticator app's
+//      6-digit code; each code works once), "email" (a code from POST /api/admin/login/email {ticket}) or "recovery"
+//      (one of the ten one-use codes). Five wrong tries end the ticket. The token is a 2-hour staff session.
+//   Someone without the app set up yet (a new helper, or after a reset) signs in with an emailed code and must set
+//   the app up before anything else opens (GET /api/admin/totp/new, POST /api/admin/totp/enable).
+// New staff: an admin adds them (POST /api/admin/staff); they get an email with a link to set their own password
+// (POST /api/admin/invite), valid 3 days.
 
-// GET /api/admin/me → {admin, role} — whether to show the tab at all: admin is true for admins and moderators,
-// role says which ("" for players)
+// ── Signing in ────────────────────────────────────────────────────────────────────────────────────────────────
+
+// POST /api/admin/login {email, password} → {ticket, app, setup}
+routerAdd("POST", "/api/admin/login", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), b = e.requestInfo().body || {};
+  const email = String(b.email || "").trim().toLowerCase().slice(0, 200), pw = String(b.password || "").slice(0, 200);
+  const lk = "stafflock:" + email; let lock = null; try { lock = JSON.parse(String($app.store().get(lk) || "")); } catch (_) {}
+  if (lock && lock.n >= 10 && Date.now() - lock.at < 15 * 60000) throw new TooManyRequestsError("{{plain:server.admin.tooManyTries}}");
+  let s = null; try { s = $app.findAuthRecordByEmail("staff", email); } catch (_) {}
+  if (!s || !pw || !s.validatePassword(pw)) {
+    const n = lock && Date.now() - lock.at < 15 * 60000 ? lock.n + 1 : 1;
+    $app.store().set(lk, JSON.stringify({ n, at: lock && n > 1 ? lock.at : Date.now() }));
+    throw new BadRequestError("{{plain:server.admin.wrongLogin}}");
+  }
+  $app.store().remove(lk);
+  const id = $security.randomString(40);
+  u.ticketSet(id, { staff: s.id, exp: Date.now() + 10 * 60000, bad: 0, code: "", codeAt: 0 });
+  return e.json(200, { ticket: id, app: !!s.getString("totp_secret"), setup: !s.getString("totp_secret") });
+});
+
+// POST /api/admin/login/email {ticket} → {sent} — emails a 6-digit code for step 2 (one a minute)
+routerAdd("POST", "/api/admin/login/email", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""), t = u.ticketGet(id);
+  if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
+  if (Date.now() - t.codeAt < 60000) throw new BadRequestError("{{plain:server.admin.aCodeIsOn}}");
+  const s = $app.findRecordById("staff", t.staff), m = require(`${__hooks}/mail_utils.js`);
+  if (m.allowMail(s.email(), true)) throw new TooManyRequestsError("{{plain:server.admin.mailBusy}}");
+  t.code = $security.randomStringWithAlphabet(6, "0123456789"); t.codeAt = Date.now(); t.codeTries = 0; u.ticketSet(id, t);
+  const meta = $app.settings().meta, c = m.codeMail(t.code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
+  $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],
+    subject: "{{plain:emails.codes.adminSubject code=" + t.code + "}}", html: c.html }));
+  return e.json(200, { sent: s.email() });
+});
+
+// POST /api/admin/login/verify {ticket, method, code} → {token, record: {name, email, role, setup, recoveryLeft}}
+routerAdd("POST", "/api/admin/login/verify", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), b = e.requestInfo().body || {}, id = String(b.ticket || ""), t = u.ticketGet(id);
+  if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
+  const s = $app.findRecordById("staff", t.staff), secret = s.getString("totp_secret"), method = String(b.method || ""), code = String(b.code || "").slice(0, 40);
+  let ok = false;
+  if (method === "app" && secret) {
+    const step = u.totpStep(secret, code);
+    if (step >= 0 && step > s.getInt("totp_last")) { s.set("totp_last", step); $app.save(s); ok = true; }   // each code once
+  } else if (method === "email") {
+    ok = !!t.code && Date.now() - t.codeAt < 10 * 60000 && $security.equal(code.replace(/\D/g, ""), t.code);
+  } else if (method === "recovery" && secret) {
+    ok = u.useRecovery(s, code);
+  }
+  if (!ok) { t.bad++; u.ticketSet(id, t); throw new BadRequestError(t.bad >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
+  u.ticketDrop(id);
+  u.log(u.who(s), "signin", "", method === "recovery" ? "recovery code (" + u.recoveryLeft(s) + " left)" : method);
+  return e.json(200, { token: s.newAuthToken(), record: { name: s.getString("name"), email: s.email(), role: s.getString("role"),
+    setup: !secret, recoveryLeft: u.recoveryLeft(s) } });
+});
+
+// GET /api/admin/me → {name, email, role, setup, recoveryLeft} — who is signed in (staff tokens only)
 routerAdd("GET", "/api/admin/me", (e) => {
-  const r = require(`${__hooks}/admin_utils.js`).role(e.auth);
-  return e.json(200, { admin: r !== "", role: r });
-}, $apis.requireAuth("users"));
+  const u = require(`${__hooks}/admin_utils.js`), s = u.staffOf(e);
+  if (!s) throw new NotFoundError("Not found.");
+  return e.json(200, { name: s.getString("name"), email: s.email(), role: s.getString("role"), setup: !s.getString("totp_secret"), recoveryLeft: u.recoveryLeft(s) });
+}, $apis.requireAuth("staff"));
 
-// POST /api/admin/code → {sent} — emails a 6-digit code to the admin's own address. One a minute; the code lasts
-// 10 minutes, 3 tries and one use (stored under "adm:<user id>").
-routerAdd("POST", "/api/admin/code", (e) => {
-  const u = require(`${__hooks}/admin_utils.js`);
-  if (!u.isStaff(e.auth)) throw new NotFoundError("Not found.");
-  const key = "adm:" + e.auth.id, prev = (() => { try { return JSON.parse(String($app.store().get(key) || "")); } catch (_) { return null; } })();
-  if (prev && Date.now() - prev.at < 60000) throw new BadRequestError("{{plain:server.admin.aCodeIsOn}}");
-  const code = $security.randomStringWithAlphabet(6, "0123456789");
-  $app.store().set(key, JSON.stringify({ code, at: Date.now(), tries: 0 }));
-  const s = $app.settings().meta;
-  const m = require(`${__hooks}/mail_utils.js`).codeMail(code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
-  $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: e.auth.email() }],
-    subject: "{{plain:emails.codes.adminSubject code=" + code + "}}", html: m.html }));
-  return e.json(200, { sent: e.auth.email() });
-}, $apis.requireAuth("users"));
+// POST /api/admin/logout → {ok} — ends every session of this staff account (a new token key)
+routerAdd("POST", "/api/admin/logout", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), s = u.staffOf(e);
+  if (s) { s.refreshTokenKey(); $app.save(s); }
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("staff"));
 
-// POST /api/admin/unlock {code} → {token, until} — swaps a right code for a 30-minute unlock token
-routerAdd("POST", "/api/admin/unlock", (e) => {
-  const u = require(`${__hooks}/admin_utils.js`);
-  if (!u.isStaff(e.auth)) throw new NotFoundError("Not found.");
-  const key = "adm:" + e.auth.id; let p = null; try { p = JSON.parse(String($app.store().get(key) || "")); } catch (_) {}
-  if (!p || Date.now() - p.at > 600000 || p.tries >= 3) { $app.store().remove(key); throw new BadRequestError("{{plain:server.admin.thatCodeHasRun}}"); }
-  const code = String((e.requestInfo().body || {}).code || "").replace(/\D/g, "");
-  if (!$security.equal(code, p.code)) { p.tries++; $app.store().set(key, JSON.stringify(p)); throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}"); }
-  $app.store().remove(key);
-  const token = $security.randomString(40), until = Date.now() + u.UNLOCK_MS;
-  $app.store().set("admtok:" + e.auth.id, JSON.stringify({ token, exp: until }));
-  u.log(e, "unlock", "", "");
-  return e.json(200, { token, until });
-}, $apis.requireAuth("users"));
+// ── The authenticator app ────────────────────────────────────────────────────────────────────────────────────
+// GET /api/admin/totp/new → {secret, uri} — a new secret to scan (kept 10 minutes until enable confirms it).
+// Only while the app isn't set up: a stolen session can't swap someone's app.
+routerAdd("GET", "/api/admin/totp/new", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), s = u.staffOf(e);
+  if (!s) throw new NotFoundError("Not found.");
+  if (s.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.appAlreadySet}}");
+  const secret = u.newSecret();
+  $app.store().set("totpnew:" + s.id, JSON.stringify({ secret, exp: Date.now() + 10 * 60000 }));
+  const label = encodeURIComponent("Dungeon Tracker:" + s.email());
+  return e.json(200, { secret, uri: "otpauth://totp/" + label + "?secret=" + secret + "&issuer=Dungeon%20Tracker&algorithm=SHA1&digits=6&period=30" });
+}, $apis.requireAuth("staff"));
 
-// POST /api/admin/lock → {ok} — ends the unlock now
-routerAdd("POST", "/api/admin/lock", (e) => {
-  $app.store().remove("admtok:" + e.auth.id); return e.json(200, { ok: true });
-}, $apis.requireAuth("users"));
+// POST /api/admin/totp/enable {code} → {codes} — a right code from the app saves it and gives ten recovery codes
+// (shown this once). Ends every other session of this account.
+routerAdd("POST", "/api/admin/totp/enable", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), s = u.staffOf(e);
+  if (!s) throw new NotFoundError("Not found.");
+  if (s.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.appAlreadySet}}");
+  let p = null; try { p = JSON.parse(String($app.store().get("totpnew:" + s.id) || "")); } catch (_) {}
+  if (!p || p.exp < Date.now()) throw new BadRequestError("{{plain:server.admin.scanAgain}}");
+  const step = u.totpStep(p.secret, (e.requestInfo().body || {}).code);
+  if (step < 0) throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}");
+  const r = u.newRecovery();
+  s.set("totp_secret", p.secret); s.set("totp_last", step); s.set("recovery", r.hashes); $app.save(s);
+  $app.store().remove("totpnew:" + s.id);
+  u.log(u.who(s), "app-on", "", "");
+  return e.json(200, { codes: r.codes });
+}, $apis.requireAuth("staff"));
+
+// POST /api/admin/recovery/new {code} → {codes} — ten fresh recovery codes (the old ones stop working); needs a
+// code from the app, so a stolen session alone can't do it
+routerAdd("POST", "/api/admin/recovery/new", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), s = u.requireStaff(e);
+  const step = u.totpStep(s.getString("totp_secret"), (e.requestInfo().body || {}).code);
+  if (step < 0 || step <= s.getInt("totp_last")) throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}");
+  const r = u.newRecovery(); s.set("totp_last", step); s.set("recovery", r.hashes); $app.save(s);
+  u.log(u.who(s), "recovery-new", "", "");
+  return e.json(200, { codes: r.codes });
+}, $apis.requireAuth("staff"));
+
+// ── Invites (new staff set their own password) ──────────────────────────────────────────────────────────────
+// POST /api/admin/invite {id, token, password} → {email} — from the emailed link; the password: at least 12
+// characters. The invite works once.
+routerAdd("POST", "/api/admin/invite", (e) => {
+  const b = e.requestInfo().body || {}, pw = String(b.password || "");
+  let s = null; try { s = $app.findRecordById("staff", String(b.id || "")); } catch (_) {}
+  const h = s && s.getString("invite_hash");
+  if (!s || !h || s.getInt("invite_until") < Date.now() || !$security.equal($security.sha256(String(b.token || "")), h)) throw new BadRequestError("{{plain:server.admin.inviteGone}}");
+  if (pw.length < 12 || pw.length > 200) throw new BadRequestError("{{plain:server.admin.passwordShort}}");
+  s.setPassword(pw); s.set("invite_hash", ""); s.set("invite_until", 0); s.refreshTokenKey(); $app.save(s);
+  require(`${__hooks}/admin_utils.js`).log(s.getString("name") || s.email(), "invite-used", "", "");
+  return e.json(200, { email: s.email() });
+});
+
+// ── Staff (admins only) ──────────────────────────────────────────────────────────────────────────────────────
+// GET /api/admin/staff → {items} — every staff account
+routerAdd("GET", "/api/admin/staff", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin");
+  const items = $app.findRecordsByFilter("staff", "id != ''", "created", 200, 0).map(s => ({ id: s.id, name: s.getString("name"), email: s.email(),
+    role: s.getString("role"), app: !!s.getString("totp_secret"), invited: s.getInt("invite_until") > Date.now(), self: s.id === me.id, created: s.getString("created") }));
+  return e.json(200, { items });
+}, $apis.requireAuth("staff"));
+
+// POST /api/admin/staff {email, name, role} → {ok} — adds a helper and emails them the invite
+routerAdd("POST", "/api/admin/staff", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), b = e.requestInfo().body || {};
+  const email = String(b.email || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 40), role = String(b.role || "");
+  if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) throw new BadRequestError("{{plain:server.admin.badEmail}}");
+  if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
+  try { $app.findAuthRecordByEmail("staff", email); throw new BadRequestError("{{plain:server.admin.alreadyStaff}}"); } catch (err) { if (err instanceof BadRequestError) throw err; }
+  const s = new Record($app.findCollectionByNameOrId("staff"));
+  s.setEmail(email); s.set("name", name); s.set("role", role); s.setRandomPassword(); s.setVerified(true); $app.save(s);
+  try { u.sendInvite(s, u.who(me)); } catch (err) { $app.logger().warn("staff invite failed", "error", String(err)); $app.delete(s); throw new BadRequestError("{{plain:server.admin.mailFailed}}"); }
+  u.log(u.who(me), "staff-add", email, role);
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("staff"));
+
+// POST /api/admin/staff/{id}/{action} → {ok} — one change to one staff account (never your own):
+//   role {role}  "admin" or "moderator" (there is always at least one admin)
+//   reset-app    the authenticator app and recovery codes go (a lost phone): they sign in with an emailed code and
+//                set the app up again
+//   reinvite     a new invite email (a forgotten password): the old password stops working
+//   remove       the staff account goes (their player account, if any, stays)
+routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), action = e.request.pathValue("action");
+  const s = $app.findRecordById("staff", e.request.pathValue("id")), who = s.email();
+  if (s.id === me.id) throw new BadRequestError("{{plain:server.admin.notYourOwn}}");
+  if (action === "role") {
+    const role = String((e.requestInfo().body || {}).role || "");
+    if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
+    const was = s.getString("role"); s.set("role", role); $app.save(s);
+    u.log(u.who(me), "staff-role", who, was + " → " + role);
+  } else if (action === "reset-app") {
+    s.set("totp_secret", ""); s.set("totp_last", 0); s.set("recovery", []); s.refreshTokenKey(); $app.save(s);
+    u.log(u.who(me), "staff-reset-app", who, "");
+  } else if (action === "reinvite") {
+    u.sendInvite(s, u.who(me)); u.log(u.who(me), "staff-reinvite", who, "");
+  } else if (action === "remove") {
+    if (s.getString("role") === "admin" && u.adminCount() <= 1) throw new BadRequestError("{{plain:server.admin.lastAdmin}}");
+    $app.delete(s); u.log(u.who(me), "staff-remove", who, "");
+  } else throw new NotFoundError("Not found.");
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("staff"));
+
+// ── Numbers and feedback ─────────────────────────────────────────────────────────────────────────────────────
 
 // GET /api/admin/overview → {counts, feedback} — site numbers and the newest 100 feedback notes
 routerAdd("GET", "/api/admin/overview", (e) => {
-  require(`${__hooks}/admin_utils.js`).requireUnlocked(e);
+  require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const n = (col, filter, params) => { try { return filter ? $app.countRecords(col, $dbx.exp(filter, params || {})) : $app.countRecords(col); } catch (_) { return null; } };
   const week = new Date(Date.now() - 7 * 864e5).toISOString().replace("T", " ");
   const counts = {
@@ -63,45 +205,42 @@ routerAdd("GET", "/api/admin/overview", (e) => {
       device: r.getString("device"), by, created: r.getString("created") };
   });
   return e.json(200, { counts, feedback: fb });
-}, $apis.requireAuth("users"));
+}, $apis.requireAuth("staff"));
 
 // DELETE /api/admin/feedback/{id} → {ok} — removes one feedback note (dealt with)
 routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
-  require(`${__hooks}/admin_utils.js`).requireUnlocked(e);
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
   const r = $app.findRecordById("feedback", e.request.pathValue("id")); $app.delete(r);
-  require(`${__hooks}/admin_utils.js`).log(e, "feedback", "", r.getString("text").slice(0, 80));
+  u.log(u.who(me), "feedback", "", r.getString("text").slice(0, 80));
   return e.json(200, { ok: true });
-}, $apis.requireAuth("users"));
+}, $apis.requireAuth("staff"));
 
 // ── Players ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Finding a player and helping one who can't get in. Sign-in here is by emailed code (or a password, or a social
 // login), so "reset a password" means: clear the code limits so a new code can go out, sign them out everywhere, or
 // (admins) remove the password or move the account to a new email address. Every action is written to admin_log.
-// Moderators can't act on admin or moderator accounts; nobody changes their own role here.
 
 // GET /api/admin/users?q=&page= → {items, page, more} — 25 a page, newest first; q matches username or email
 routerAdd("GET", "/api/admin/users", (e) => {
-  require(`${__hooks}/admin_utils.js`).requireUnlocked(e);
-  const u = require(`${__hooks}/admin_utils.js`);
+  require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const q = String(e.request.url.query().get("q") || "").trim().slice(0, 100), page = Math.max(0, Math.min(400, parseInt(e.request.url.query().get("page"), 10) || 0));
   const filter = q ? "username ~ {:q} || email ~ {:q}" : "id != ''";
   const rows = $app.findRecordsByFilter("users", filter, "-created", 26, page * 25, { q });
   const items = rows.slice(0, 25).map(r => ({ id: r.id, username: r.getString("username"), email: r.email(), created: r.getString("created"),
-    verified: r.verified(), role: u.roleOf(r), characters: $app.countRecords("characters", $dbx.hashExp({ owner: r.id })) }));
+    verified: r.verified(), characters: $app.countRecords("characters", $dbx.hashExp({ owner: r.id })) }));
   return e.json(200, { items, page, more: rows.length > 25 });
-}, $apis.requireAuth("users"));
+}, $apis.requireAuth("staff"));
 
-// GET /api/admin/users/{id} → one player: account facts, sign-in ways and characters (names, links, sharing)
+// GET /api/admin/users/{id} → one player: account facts, sign-in ways and characters (names, sharing)
 routerAdd("GET", "/api/admin/users/{id}", (e) => {
-  const u = require(`${__hooks}/admin_utils.js`); u.requireUnlocked(e);
+  require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const r = $app.findRecordById("users", e.request.pathValue("id"));
   let social = []; try { social = $app.findAllExternalAuthsByRecord(r).map(a => a.getString("provider")); } catch (_) {}
   const chars = $app.findRecordsByFilter("characters", "owner = {:o}", "-updated", 100, 0, { o: r.id }).map(c => ({
-    name: c.getString("name"), ddb: c.getInt("ddb_id"), handle: c.getString("handle"), visibility: c.getString("visibility"),
-    verified: c.getBool("verified"), updated: c.getString("updated") }));
+    name: c.getString("name"), visibility: c.getString("visibility"), verified: c.getBool("verified"), updated: c.getString("updated") }));
   return e.json(200, { id: r.id, username: r.getString("username"), email: r.email(), created: r.getString("created"), verified: r.verified(),
-    pw: r.getBool("pw_set"), social, role: u.roleOf(r), self: r.id === e.auth.id, characters: chars });
-}, $apis.requireAuth("users"));
+    pw: r.getBool("pw_set"), social, characters: chars });
+}, $apis.requireAuth("staff"));
 
 // POST /api/admin/users/{id}/{action} → {ok} — one action on one player:
 //   logout           (moderator+) a new token key: every device is signed out
@@ -110,66 +249,73 @@ routerAdd("GET", "/api/admin/users/{id}", (e) => {
 //   email {email}    (admin) moves the account to a new address (when they lost the old one): unverified until they
 //                    sign in with a code there; social logins, the password and pending codes go and every device is
 //                    signed out, so only the new address gets in; the old address gets a notice
-//   (remove-password and email refuse admin and moderator accounts: take the role away first)
-//   role {role}      (admin) "", "moderator" or "admin"; not on your own account; needs a verified email
 routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
-  const u = require(`${__hooks}/admin_utils.js`), mine = u.requireUnlocked(e), action = e.request.pathValue("action");
-  const ADMIN_ONLY = { "remove-password": 1, email: 1, role: 1 }, ALL = { logout: 1, limits: 1, "remove-password": 1, email: 1, role: 1 };
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e), mine = me.getString("role"), action = e.request.pathValue("action");
+  const ADMIN_ONLY = { "remove-password": 1, email: 1 }, ALL = { logout: 1, limits: 1, "remove-password": 1, email: 1 };
   if (!ALL[action]) throw new NotFoundError("Not found.");
   if (ADMIN_ONLY[action] && mine !== "admin") throw new NotFoundError("Not found.");
-  const r = $app.findRecordById("users", e.request.pathValue("id")), name = r.getString("username"), theirs = u.roleOf(r);
-  if (theirs && mine !== "admin") throw new BadRequestError("{{plain:server.admin.staffOnlyByAdmin}}");
+  const r = $app.findRecordById("users", e.request.pathValue("id")), name = r.getString("username") || r.email(), by = u.who(me);
   const body = e.requestInfo().body || {};
-  if (action === "logout") { r.refreshTokenKey(); $app.save(r); u.log(e, action, name, ""); }
+  if (action === "logout") { r.refreshTokenKey(); $app.save(r); u.log(by, action, name, ""); }
   else if (action === "limits") {
-    const m = require(`${__hooks}/mail_utils.js`); $app.store().remove("mail-to:" + m.normAddr(r.email())); u.log(e, action, name, "");
+    const m = require(`${__hooks}/mail_utils.js`); $app.store().remove("mail-to:" + m.normAddr(r.email())); u.log(by, action, name, "");
   }
   else if (action === "remove-password") {
-    if (theirs) throw new BadRequestError("{{plain:server.admin.demoteFirst}}");
     if (!r.getBool("pw_set")) throw new BadRequestError("{{plain:server.admin.noPassword}}");
-    r.setRandomPassword(); r.set("pw_set", false); r.refreshTokenKey(); $app.save(r); u.log(e, action, name, "");
+    r.setRandomPassword(); r.set("pw_set", false); r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "");
   }
   else if (action === "email") {
-    if (r.id === e.auth.id) throw new BadRequestError("{{plain:server.admin.notYourOwn}}");
     const to = String(body.email || "").trim().toLowerCase();
     if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.admin.badEmail}}");
     try { $app.findAuthRecordByEmail("users", to); throw new BadRequestError("{{plain:server.admin.emailTaken}}"); } catch (err) { if (err instanceof BadRequestError) throw err; }
-    if (theirs) throw new BadRequestError("{{plain:server.admin.demoteFirst}}");   // a staff account: take the role away first
     const old = r.email();
     // only the new address gets in: social logins unlinked, the password and any code sent to the old address dropped,
     // every device signed out (security review 30 Oct)
     try { $app.findAllExternalAuthsByRecord(r).forEach(a => $app.delete(a)); } catch (_) {}
     try { $app.deleteAllOTPsByRecord(r); } catch (_) {}
     r.setEmail(to); r.setVerified(false); r.setRandomPassword(); r.set("pw_set", false); r.set("otp_at", ""); r.refreshTokenKey(); $app.save(r);
-    u.log(e, action, name, old + " → " + to);
+    u.log(by, action, name, old + " → " + to);
     // a heads-up to the old address, so a real owner who didn't ask for this finds out (best effort)
     const s = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
     try { $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: old }],
       subject: "{{plain:emails.moved.subject}}", html: m.layout({ title: "{{plain:emails.moved.title}}", lead: "{{emails.moved.lead email=" + m.esc(to) + "}}",
         note: "{{emails.moved.noteSupport}}" }) })); } catch (_) {}
   }
-  else if (action === "role") {
-    if (r.id === e.auth.id) throw new BadRequestError("{{plain:server.admin.notYourOwn}}");
-    const want = String(body.role || "");
-    if (want !== "" && want !== "moderator" && want !== "admin") throw new BadRequestError("{{plain:server.admin.badRole}}");
-    if (want && !r.verified()) throw new BadRequestError("{{plain:server.admin.verifyFirst}}");
-    r.set("admin", want === "admin"); r.set("moderator", want === "moderator"); $app.save(r);
-    if (!want) { $app.store().remove("admtok:" + r.id); $app.store().remove("adm:" + r.id); }   // their open unlock ends now
-    u.log(e, action, name, (theirs || "player") + " → " + (want || "player"));
-  }
   return e.json(200, { ok: true });
-}, $apis.requireAuth("users"));
+}, $apis.requireAuth("staff"));
 
-// GET /api/admin/log → {items} — the newest 200 admin actions (admins only)
+// GET /api/admin/log → {items} — the newest 200 staff actions (admins only)
 routerAdd("GET", "/api/admin/log", (e) => {
-  require(`${__hooks}/admin_utils.js`).requireUnlocked(e, "admin");
+  require(`${__hooks}/admin_utils.js`).requireStaff(e, "admin");
   const items = $app.findRecordsByFilter("admin_log", "id != ''", "-created", 200, 0).map(r => ({ actor: r.getString("actor"), action: r.getString("action"),
     target: r.getString("target"), detail: r.getString("detail"), created: r.getString("created") }));
   return e.json(200, { items });
-}, $apis.requireAuth("users"));
+}, $apis.requireAuth("staff"));
 
 // The admin log keeps a year: older rows go once a day.
 cronAdd("admin-log-cleanup", "41 3 * * *", () => {
   const cut = new Date(Date.now() - 365 * 864e5).toISOString().replace("T", " ");
   try { $app.db().newQuery("DELETE FROM admin_log WHERE created < {:c}").bind({ c: cut }).execute(); } catch (_) {}
 });
+// Old sign-in lockouts, tickets and pending app secrets in server memory: dropped once an hour.
+cronAdd("staff-store-cleanup", "17 * * * *", () => {
+  const st = $app.store(), now = Date.now();
+  for (const k of Object.keys(st.getAll() || {})) {
+    if (!/^(stafflock|stafft|totpnew):/.test(k)) continue;
+    let v = null; try { v = JSON.parse(String(st.get(k) || "")); } catch (_) {}
+    if (!v || (v.exp && v.exp < now) || (v.at && now - v.at > 15 * 60000)) st.remove(k);
+  }
+});
+
+// ── PocketBase's own routes for staff: off ───────────────────────────────────────────────────────────────────
+// The only way into a staff session is the two-step sign-in above. PocketBase's built-in auth routes for the staff
+// collection are switched off in the collection (password, OTP, OAuth2); these close the rest: refreshing a token
+// (which would let a session outlive its 2 hours) and every built-in account mail (reset, verification, email change).
+onRecordAuthRefreshRequest(() => { throw new NotFoundError(); }, "staff");
+onRecordRequestPasswordResetRequest((e) => e.noContent(204), "staff");
+onRecordConfirmPasswordResetRequest(() => { throw new NotFoundError(); }, "staff");
+onRecordRequestVerificationRequest((e) => e.noContent(204), "staff");
+onRecordConfirmVerificationRequest(() => { throw new NotFoundError(); }, "staff");
+onRecordRequestEmailChangeRequest(() => { throw new NotFoundError(); }, "staff");
+onRecordConfirmEmailChangeRequest(() => { throw new NotFoundError(); }, "staff");
+onRecordRequestOTPRequest((e) => e.json(200, { otpId: $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789") }), "staff");

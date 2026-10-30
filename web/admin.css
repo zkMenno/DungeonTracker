@@ -1,7 +1,6 @@
-/* Site admin tab (web/admin.js), loaded only for the site owner. Uses the home page's cards, buttons and tokens
-   (web/home.css, src/theme.css); this adds the code box, number tiles, feedback inbox and link tiles. */
-.admlock .row,.admcode .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
-.admcode input{width:10ch;font-size:1.3rem;letter-spacing:.3em;text-align:center}
+/* Site admin page (/admin.html, web/admin.js), for staff. Uses the home page's cards, buttons and tokens
+   (web/home.css, src/theme.css); this adds the sign-in forms, QR code, number tiles, inbox, players, staff and links. */
+.admcode input{width:12ch;font-size:1.3rem;letter-spacing:.3em;text-align:center}
 .admerr{color:var(--hp);min-height:1.2em;margin:8px 0 0}
 .admhead .cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px}
 /* numbers: a grid of tiles */
@@ -50,3 +49,22 @@
 /* admin log */
 .admlogl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;overflow-wrap:anywhere}
 .admmain{max-width:960px}
+/* sign-in forms, the QR code and recovery codes */
+.admform{display:grid;gap:10px;margin-top:8px}
+.admform label{display:grid;gap:4px;font-weight:600}
+.admform input,.admform select{font:inherit;font-weight:400;min-width:0}
+.admform .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.admform h3{margin:12px 0 0}
+.admaddstaff{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.admalt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.admsteps{margin:8px 0;padding-left:20px;display:grid;gap:4px}
+.admqr{width:220px;max-width:100%;margin:10px auto;padding:8px;background:#fff;border-radius:12px}
+.admqr svg{display:block;width:100%;height:auto}
+.admkey{font-size:1rem;letter-spacing:.05em;overflow-wrap:anywhere;user-select:all}
+.admcodes{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.admcodes code{display:block;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);font-size:1rem;text-align:center}
+/* staff list */
+.admstaffl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.admst{display:grid;gap:6px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow-wrap:anywhere}
+.admst .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
+.admst select{font:inherit;min-width:0}

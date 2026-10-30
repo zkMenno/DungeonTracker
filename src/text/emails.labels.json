@@ -161,5 +161,17 @@
       "Sign-in code email: subject",
       "{OTP} is the code; PocketBase fills it in."
     ]
+  },
+  "staff": {
+    "_": [
+      "Staff invite",
+      "The email a new helper gets."
+    ],
+    "subject": "Text: You’re invited to help run Dungeon Tracker",
+    "title": "Text: You’re on the team",
+    "lead": "Text: {name} added you as staff on Dungeon Tracker.",
+    "button": "Text: Set your password",
+    "after": "Text: The link works for 3 days. Then you set up…",
+    "note": "Text: Didn’t expect this? Ignore this email, or…"
   }
 }

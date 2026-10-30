@@ -19,6 +19,14 @@ const RESERVED = ["api", "admin", "sheet", "sheets", "engine", "packs", "index",
   "dungeontracker", "dungeon-tracker", "tracker", "dnd", "dnd-beyond", "beyond", "wizards", "wotc", "hasbro", "dungeonsanddragons",
   "status", "privacy", "legal", "terms", "tos", "blog", "news", "docs", "dev", "staging", "test", "demo", "media", "img", "fonts",
   "profile", "profiles", "campaign", "campaigns", "invite", "invites", "home", "dashboard", "null", "undefined", "anonymous", "guest"];
+// Names that merely contain a staff or official word are refused too (webadmin, sysadmin, admin42, team_support,
+// dungeontracker-help…), also when spelled with look-alike digits (adm1n, m0d3rator) or split by - and _ (Menno,
+// 30 Oct 2026). The price: a rare innocent name like "badminton" is refused; the player picks another.
+const RESERVED_PARTS = ["admin", "moderat", "staff", "support", "official", "helpdesk", "webmaster", "sysop", "superuser", "noreply",
+  "security", "dungeontracker", "dndbeyond", "wizardsofthecoast", "verify", "verified"];
+// the name as it reads: look-alike digits as letters, without - and _
+const looksLike = n => n.replace(/[-_]/g, "").replace(/0/g, "o").replace(/1/g, "i").replace(/3/g, "e").replace(/4/g, "a").replace(/5/g, "s").replace(/7/g, "t");
+module.exports.reservedName = n => RESERVED.indexOf(n) >= 0 || RESERVED.indexOf(looksLike(n)) >= 0 || RESERVED_PARTS.some(w => looksLike(n).indexOf(w) >= 0 || n.replace(/[-_]/g, "").indexOf(w) >= 0);
 // 3–20 characters, letters/digits at both ends. Same rule as the users.username pattern (migration 1761300000)
 // and the sheet-link route in pocketbase-main.go.
 const NAME = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
@@ -27,7 +35,7 @@ const NAME = /^[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]$/;
 module.exports.checkUsername = function checkUsername(name, selfId) {
   const n = String(name || "").trim().toLowerCase();
   if (!NAME.test(n) || /[-_]{2}/.test(n)) throw new BadRequestError("{{plain:server.ddb.usernamesAre320}}");
-  if (RESERVED.indexOf(n) >= 0) throw new BadRequestError("{{plain:server.ddb.thatUsernameIsTaken}}");
+  if (module.exports.reservedName(n)) throw new BadRequestError("{{plain:server.ddb.thatUsernameIsTaken}}");
   try { const u = $app.findFirstRecordByFilter("users", "username = {:n}", { n }); if (u && u.id !== selfId) throw new BadRequestError("{{plain:server.ddb.thatUsernameIsTaken}}"); }
   catch (e) { if (e instanceof BadRequestError) throw e; }   // not found: free
   return n;

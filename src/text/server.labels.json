@@ -24,17 +24,24 @@
       "Answers the server gives on the Site admin tab."
     ],
     "aCodeIsOn": "Text: A code is on its way. Wait a minute before asking for…",
-    "thatCodeHasRun": "Text: That code has run out. Ask for a new one.",
     "thatCodeIsnT": "Text: That code isn’t right.",
-    "lockedAskForA": "Text: Locked. Ask for a new code.",
-    "staffOnlyByAdmin": "Text: Only an admin can change an admin or moder…",
     "noPassword": "Text: This account has no password.",
     "notYourOwn": "Text: Not on your own account.",
     "badEmail": "Text: That doesn’t look like an email address.",
     "emailTaken": "Text: Another account already uses that address.",
-    "badRole": "Text: Pick player, moderator or admin.",
-    "verifyFirst": "Text: They need a confirmed email first: ask the…",
-    "demoteFirst": "Text: This is an admin or moderator account: mak…"
+    "badRole": "Text: Pick moderator or admin.",
+    "setUpTheApp": "Text: Set up your authenticator app first.",
+    "tooManyTries": "Text: Too many tries. Wait 15 minutes.",
+    "wrongLogin": "Text: That email and password don’t match a staf…",
+    "signInAgain": "Text: That sign-in has run out. Sign in again.",
+    "mailBusy": "Text: Too many emails just now. Wait a little an…",
+    "appAlreadySet": "Text: The authenticator app is already set up.",
+    "scanAgain": "Text: That took too long. Reload the page and sc…",
+    "inviteGone": "Text: This invite link has run out or was alread…",
+    "passwordShort": "Text: Use at least 12 characters.",
+    "alreadyStaff": "Text: That email already has a staff account.",
+    "mailFailed": "Text: The invite email couldn’t be sent. Try again.",
+    "lastAdmin": "Text: There must always be at least one admin."
   },
   "ddb": {
     "_": [

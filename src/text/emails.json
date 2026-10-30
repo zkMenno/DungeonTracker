@@ -63,5 +63,13 @@
     "changeButton": "Confirm the new email",
     "changeNote": "Didn’t ask for this? You can ignore this email: nothing changes.",
     "otpSubject": "{OTP} is your Dungeon Tracker code"
+  },
+  "staff": {
+    "subject": "You’re invited to help run Dungeon Tracker",
+    "title": "You’re on the team",
+    "lead": "{name} added you as staff on Dungeon Tracker.",
+    "button": "Set your password",
+    "after": "The link works for 3 days. Then you set up an authenticator app on your phone.",
+    "note": "Didn’t expect this? Ignore this email, or write to support@dungeontracker.com."
   }
 }
