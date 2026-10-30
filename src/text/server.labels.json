@@ -26,7 +26,15 @@
     "aCodeIsOn": "Text: A code is on its way. Wait a minute before asking for…",
     "thatCodeHasRun": "Text: That code has run out. Ask for a new one.",
     "thatCodeIsnT": "Text: That code isn’t right.",
-    "lockedAskForA": "Text: Locked. Ask for a new code."
+    "lockedAskForA": "Text: Locked. Ask for a new code.",
+    "staffOnlyByAdmin": "Text: Only an admin can change an admin or moder…",
+    "noPassword": "Text: This account has no password.",
+    "notYourOwn": "Text: Not on your own account.",
+    "badEmail": "Text: That doesn’t look like an email address.",
+    "emailTaken": "Text: Another account already uses that address.",
+    "badRole": "Text: Pick player, moderator or admin.",
+    "verifyFirst": "Text: They need a confirmed email first: ask the…",
+    "demoteFirst": "Text: This is an admin or moderator account: mak…"
   },
   "ddb": {
     "_": [

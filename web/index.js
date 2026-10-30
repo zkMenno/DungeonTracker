@@ -440,15 +440,15 @@ async function renderHome() {
   await loadLists();
 }
 
-// ── Site admin tab (the owner only) ────────────────────────────────────────────────────────────────────────
-// Asks the server whether this account is an admin (users.admin, ticked in the PocketBase dashboard); if so, adds a
+// ── Site admin tab (admins and moderators) ────────────────────────────────────────────────────────────────────────
+// Asks the server whether this account is an admin or moderator (users.admin / users.moderator); if so, adds a
 // 🛡️ Site admin tab and loads web/admin.js into it. Everything in that tab stays locked until an emailed code
 // (server/pb_hooks/admin.pb.js). For everyone else this is one quiet request and nothing shows.
 const ASSET_V = /*__ASSET_V__*/{};
 const withV = p => ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p;
 async function adminTab(showTab, last){
-  let ok = false; try { ok = (await pb.send('/api/admin/me', {})).admin === true; } catch (_) {}
-  if (!ok || document.querySelector('[data-hometab=admin]')) return;
+  let me = null; try { me = await pb.send('/api/admin/me', {}); } catch (_) {}
+  if (!me || me.admin !== true || document.querySelector('[data-hometab=admin]')) return;
   const nav = document.querySelector('.hometabs'), main = $('#main'); if (!nav || !main) return;
   const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.hometab = 'admin';
   b.innerHTML = '<span aria-hidden="true">🛡️</span> {{home.list.siteAdmin}}'; b.onclick = () => showTab('admin'); nav.appendChild(b);
@@ -457,7 +457,7 @@ async function adminTab(showTab, last){
   try {
     if (!document.querySelector('link[data-admin-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/admin.css'); l.dataset.adminCss = ''; document.head.appendChild(l); }
     await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = withV('/admin.js'); sc.onload = res; sc.onerror = rej; document.body.appendChild(sc); });
-    window.SiteAdmin.mount(t, pb);
+    window.SiteAdmin.mount(t, pb, { askYes, role: me.role || 'admin' });
   } catch (_) { t.innerHTML = '<section class="card"><p>{{home.list.couldnTLoadSite}}</p></section>'; }
 }
 

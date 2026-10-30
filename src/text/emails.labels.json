@@ -30,7 +30,8 @@
     "subject": "Email to the old address after an email change: subject",
     "title": "Email to the old address: heading",
     "lead": "Email to the old address: text",
-    "note": "Email to the old address: small print"
+    "note": "Email to the old address: small print",
+    "noteSupport": "Text: Our support team made this change after a…"
   },
   "codes": {
     "_": [
@@ -72,8 +73,14 @@
     ]
   },
   "feedback": {
-    "_": ["Email: new feedback (to the support address)", "Sent to the support address in Privacy & terms page details each time someone uses the 🐞 Feedback box. Only you see it."],
-    "subject": ["Subject start", "Followed by the kind and the first words, e.g. “Feedback (bug): The dice…”."],
+    "_": [
+      "Email: new feedback (to the support address)",
+      "Sent to the support address in Privacy & terms page details each time someone uses the 🐞 Feedback box. Only you see it."
+    ],
+    "subject": [
+      "Subject start",
+      "Followed by the kind and the first words, e.g. “Feedback (bug): The dice…”."
+    ],
     "title": "Heading",
     "kindBug": "Kind: bug",
     "kindIdea": "Kind: idea",
