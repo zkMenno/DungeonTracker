@@ -84,3 +84,7 @@ print('  not synced:', dict(collections.Counter((r[0], r[1], r[3]) for r in res 
 # Live runs dnd at 2 CPUs / 1 GB, GOMEMLIMIT 768 MiB (AppInfra PR #22), so the limits were raised:
 #   48 slots, 50/s (chosen), 1 CPU with GOMEMLIMIT 768 MiB: 1,000 → 51 s, peak 418 MB. At 2 CPUs: not measured yet
 #   (this machine had 2 cores, one needed by the load generator); expect clearly faster.
+# 30 Oct 2026 (after the pre-launch fixes: 2 MB body limit, per-account D&D Beyond limit): 1 CPU, GOMEMLIMIT 768 MiB,
+#   48 slots, 50/s: 1,000 → 65 s, peak 488 MB, all synced; the 28 Oct binary on the same machine that day: 1,000 → 67 s,
+#   peak 555 MB (so the fixes cost nothing; the machine was slower than on the 28th). 2 CPUs: still not measured (this
+#   machine has 2 cores and the generator needs one).
