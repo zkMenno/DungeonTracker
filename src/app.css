@@ -254,7 +254,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* gear rows */
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink)}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
-.note{border-left:3px solid var(--brass);padding:8px 12px;background:var(--brass-soft);border-radius:0 8px 8px 0;font-size:.92rem;border-left-color:var(--hp)}
+.note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:.92rem}
 .feat{padding:8px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
 /* traits: one line each, tap to unfold */
 .trlist{display:grid}
@@ -284,7 +284,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .feat b{display:block}
 .feat p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
 /* the "no tracking yet" note on the Traits tab */
-.supnote{border-left:4px solid var(--brass);padding-top:10px;padding-bottom:10px}
+.supnote{border-color:color-mix(in srgb,var(--brass) 60%,var(--line));padding-top:10px;padding-bottom:10px}
 /* level roadmap; two columns on wider screens */
 .road{display:grid;gap:0;margin:0;padding:0;list-style:none}
 .road li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -412,14 +412,14 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .roll .opt .btn{flex:none}
 .roll .nextrow{align-items:center;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .roll .nextrow .od{margin-right:auto;font-weight:700}
-.roll .stepnote{font-size:.88rem;line-height:1.35;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.06);border-left:3px solid var(--brass);
+.roll .stepnote{font-size:.88rem;line-height:1.35;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.06);border:1px solid color-mix(in srgb,var(--brass) 55%,transparent);
   margin:2px 0 4px}
 .roll .optlb{font-weight:700;font-size:.86rem}
 .roll .optlb:empty{display:none}
 .roll .bd.optrow,.roll .nextrow{border-top:1px solid rgba(0,0,0,.18);padding-top:10px;margin-top:8px}
-.roll .stepnote.hitc{border-left-color:var(--roll-hit)}
+.roll .stepnote.hitc{border-color:color-mix(in srgb,var(--roll-hit) 55%,transparent)}
 .roll .stepnote.dmgc b{color:var(--roll-accent)}
-.roll .stepnote.dmgc{border-left-color:var(--roll-accent)}
+.roll .stepnote.dmgc{border-color:color-mix(in srgb,var(--roll-accent) 55%,transparent)}
 /* Done button, the pulsing ✓, the ➜ on Roll damage, damage buttons */
 .roll .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1rem;min-height:44px;padding:8px 20px}
 .roll .nextrow [data-act="rolldmg"]::after{content:"➜";display:inline-block;margin-left:7px;font-size:.9em;opacity:.85;animation:nudge 1.6s ease-in-out infinite}
@@ -470,7 +470,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   @keyframes pop{from{transform:translateY(8px);opacity:.4}to{transform:none;opacity:1}}
 }
 /* tip lines under cards */
-.tip{margin:8px 0 0;font-size:.86rem;color:var(--muted);border-left:3px solid var(--brass);padding:2px 0 2px 10px}
+.tip{margin:8px 0 0;font-size:.86rem;color:var(--muted);border:1px solid color-mix(in srgb,var(--brass) 45%,transparent);border-radius:8px;padding:6px 10px}
 
 /* ── Change list: differences from D&D Beyond ──────────────────────────────────────────────────────────── */
 .changes{border:1px solid var(--brass);background:var(--brass-soft);border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
@@ -479,7 +479,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* change list rows */
 .chbtns{display:flex;gap:6px;flex-shrink:0}
 .changes ul.chlist{list-style:none;padding:0;display:grid;gap:8px}
-.chlist li{display:grid;gap:2px;padding-left:12px;border-left:2px solid var(--brass)}
+.chlist li{display:grid;gap:2px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--brass) 40%,var(--line));border-radius:8px}
 .chlist .chw{font-size:.86rem;color:var(--muted)}
 
 /* ── Notes tab ─────────────────────────────────────────────────────────────────────────────────────────── */
@@ -1541,7 +1541,7 @@ button.chip.ic.term{text-decoration:none}
 .menulink .mchev{margin-left:auto;display:inline-grid;place-items:center;transition:transform .22s cubic-bezier(.2,.8,.2,1);color:var(--muted)}
 .menulink .mchev.open{transform:rotate(180deg);color:var(--brass)}
 .menulink.open{border-color:var(--brass);border-bottom-left-radius:4px;border-bottom-right-radius:4px}
-.msub{margin:6px 0 0;padding:10px 0 2px 10px;border-left:2px solid color-mix(in srgb,var(--brass) 55%,transparent);animation:msubin .2s ease-out}
+.msub{margin:6px 0 0;padding:10px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:12px;animation:msubin .2s ease-out}
 @keyframes msubin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 /* every close ✕ turns a quarter on hover (mouse) or press (touch) */
 .x,.x2,.bclose{transition:background-color .15s,transform .25s cubic-bezier(.2,.8,.2,1),opacity .15s,color .15s}
@@ -1698,7 +1698,7 @@ button.chip.ic.term{text-decoration:none}
 .concopts{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .concopt{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid color-mix(in srgb,var(--rope) 70%,var(--line));background:var(--surface);border-radius:var(--r);padding:9px 12px;cursor:pointer;font:inherit;color:inherit;min-height:52px}
 .concopt:hover{border-color:var(--sea)}
-.concopt.on{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 14%,var(--surface));box-shadow:inset 3px 0 0 var(--sea)}
+.concopt.on{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 14%,var(--surface));}
 .concopt[disabled]{opacity:.5;cursor:default}
 .concopt .cic{flex:none;font-size:1.25rem}
 .concopt .ctx{display:grid;gap:1px;min-width:0;flex:1}
@@ -1776,7 +1776,7 @@ button.chip.ic.term{text-decoration:none}
    their own hover. */
 .roll .atkopt{text-align:left;display:grid;gap:2px;padding:10px 14px;border-radius:12px;cursor:pointer;font:inherit;
   background:color-mix(in srgb,var(--bg) 90%,var(--ink));color:var(--ink);border:1.5px solid color-mix(in srgb,var(--ink) 22%,transparent);
-  border-left-width:5px;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+  box-shadow:0 2px 0 rgba(0,0,0,.18)}
 @media (min-width:700px){ .atkpick .atkopt{padding:12px 14px} }
 .roll .atkopt b{color:inherit;font-size:1.05rem}
 .roll .atkopt span{font-size:.84rem;color:inherit!important;opacity:.85}
@@ -1786,7 +1786,7 @@ button.chip.ic.term{text-decoration:none}
 .roll .atkopt.dis{border-color:color-mix(in srgb,var(--roll-accent) 70%,var(--ink));background:color-mix(in srgb,var(--bg) 88%,var(--roll-accent))}
 .roll .atkopt.norm,.roll .atkopt.slotopt{border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .roll .atkopt.last{border:2px solid var(--brass)}
-.roll .atkopt.last,.roll .atkopt.norm.last{background:color-mix(in srgb,var(--bg) 92%,var(--ink));border-color:var(--brass);border-width:2.5px;border-left-width:5px;box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
+.roll .atkopt.last,.roll .atkopt.norm.last{background:color-mix(in srgb,var(--bg) 92%,var(--ink));border-color:var(--brass);border-width:2.5px;box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
 @media (hover:hover) and (pointer:fine){ .roll .atkopt:hover{filter:brightness(1.06)} }
 /* magic ammunition picker on the attack setup */
 .roll .ammopick{display:grid;gap:6px;margin:4px 0 2px}
