@@ -81,6 +81,8 @@ document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('sub
 
 // ── Sign in ────────────────────────────────────────────────────────────────────────────────────────────────
 // otpId: the pending email-code request (set once a code is sent); providers: OAuth2 providers, fetched once
+// social sign-in buttons in this order (Menno: Google, Apple, Discord); any other provider after them
+const OAUTH_ORDER = ['google', 'apple', 'discord'], oauthRank = n => { const i = OAUTH_ORDER.indexOf(n); return i < 0 ? 99 : i; };
 let otpId = null, otpEmail = '', providers = null, otpAt = 0;   // otpAt: when the last code was sent (for the countdowns)
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
 // Draws the sign-in card. mode: 'signin', 'signup' (the password box offers "new account") or 'signup-pw' (opens
@@ -106,7 +108,7 @@ async function renderLogin(mode) {
   $('#landing').hidden = true; document.body.classList.remove('front', 'signedin'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
   window.pageTitle('{{plain:home.login.signIn}}');
   if (location.hash !== '#signin') history.replaceState(null, '', '/' + location.search + '#signin');   // keeps ?next= (a sheet link opened signed out)
-  if (providers === null) { try { const m = await pb.collection('users').listAuthMethods(); providers = (m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []; } catch (_) { providers = []; } }
+  if (providers === null) { try { const m = await pb.collection('users').listAuthMethods(); providers = ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); } catch (_) { providers = []; } }
   const pend = ss.get(PENDING);
   // one card: sign-in providers on top when the server has any (Google, Apple, Microsoft, Proton… as they're switched on),
   // then email with a one-time code, then an optional password; every choice is a real button
