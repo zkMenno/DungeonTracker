@@ -90,7 +90,7 @@ footer.foot a{white-space:nowrap}
 /* sign in: the password option folded under the code button; open, it is one framed box with the summary on top */
 /* the divider above stays put whether the box is open or not (it's on the wrapper); opening only draws the frame
    round the summary, so nothing jumps, and the fields fade in */
-.pwsect{margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
+.pwsect{margin-top:24px;border-top:1px solid var(--line);padding-top:24px}
 .pwbox{border:1px solid transparent;border-radius:16px;transition:border-color var(--t-move,.2s) ease,background-color var(--t-move,.2s) ease}
 .pwbox summary{cursor:pointer;color:var(--muted)}
 .pwbox[open] summary{margin-bottom:8px}
@@ -266,8 +266,8 @@ body.front{background:
    blue), and the "add a character" box */
 .auth,.onb{max-width:520px;margin:8px auto 0;width:100%;box-sizing:border-box}
 .auth h2,.onb h2{font-family:var(--f-display);font-size:1.5rem}
-.oauth{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin:0 0 4px}
-.or{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.875rem;margin:12px 0}
+.oauth{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0 8px}   /* room above and below the social buttons */
+.or{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.875rem;margin:20px 0}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .stepno{font-family:var(--f-num);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0 0 4px}
 .onb label input{width:100%;box-sizing:border-box}
@@ -792,7 +792,7 @@ body > #msg.bad::before{top:9px}
 .authsub{margin-top:12px;flex-wrap:wrap}
 .oauthbtn{display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px}
 .oico{width:22px;text-align:center;font-weight:800}
-.authfoot{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.authfoot{margin-top:24px;padding-top:24px;border-top:1px solid var(--line)}
 .authfoot .btn{text-decoration:none;display:inline-flex}
 /* even buttons */
 .auth .btn{font-size:1rem}
