@@ -43,7 +43,8 @@
     "healthCheck": "Text: 💓 Health check",
     "answersOkWhenThe": "Text: Answers “ok” when the server is up",
     "cancel": "Text: Cancel",
-    "couldnTReach": "Text: Couldn’t reach the server. Reload to try a…"
+    "couldnTReach": "Text: Couldn’t reach the server. Reload to try a…",
+    "emailsToday": "Text: Code emails today"
   },
   "players": {
     "_": [

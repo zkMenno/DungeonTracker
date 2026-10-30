@@ -53,7 +53,9 @@
     "thatSMoreThan": "That’s more than you can carry. Past {cap} kg you can only push or drag it (up to {max} kg), at 1.5 m a turn.",
     "addedOne": "{n} item added here, marked",
     "addedMany": "{n} items added here, marked",
-    "addedThen": ". They go once D&D Beyond has them and you sync."
+    "addedThen": ". They go once D&D Beyond has them and you sync.",
+    "attuned": "Attuned to {n} of 3 magic items.",
+    "attunedOver": "Attuned to {n} magic items: the rules allow 3 at most."
   },
   "add": {
     "weapons": "⚔️ Weapons",

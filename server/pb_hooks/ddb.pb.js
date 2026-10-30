@@ -79,7 +79,12 @@ onRecordCreateRequest((e) => {
   // (each copy is up to 300 KB). Checked before the D&D Beyond fetch, so a full account costs nothing.
   if (e.auth && $app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id })) >= 50)
     throw new BadRequestError("{{plain:server.ddb.youHave50Characters}}");
-  const f = u.ddbFacts(id);
+  // and at most 10 new ones in 10 minutes per account (the per-IP limit is set for a whole convention on one Wi-Fi)
+  if (e.auth) { let ok = true; const now = Date.now();
+    $app.store().setFunc("char-new:" + e.auth.id, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < 600000);
+      if (t.length >= 10) { ok = false; return t.join(","); } t.push(now); return t.join(","); });
+    if (!ok) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 10 minutes."); }
+  const f = u.ddbFacts(id, e.auth && e.auth.id);
   e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("pack", u.packFor(id));
   e.record.set("handle", u.ownerHandle(e.record));
   if (!e.record.getString("visibility")) e.record.set("visibility", "private");
@@ -99,7 +104,7 @@ onRecordUpdateRequest((e) => {
   // a new copy of the sheet (☰ Pull): check it, and refresh name + campaign. A sharing change alone costs no fetch.
   if (e.record.getString("data") !== o.getString("data")) {
     u.assertNoMarkup(e.record.getString("data"), "{{plain:server.ddb.whatCharacterData}}");
-    const f = u.ddbFacts(id);
+    const f = u.ddbFacts(id, e.auth && e.auth.collection().name === "users" ? e.auth.id : "");
     e.record.set("name", f.name); e.record.set("campaign", f.campaign);
     // the fetch can take a while: if another account's proof un-verified this copy meanwhile, keep it un-verified
     // (the record was read before the fetch). The superuser's own edits are left as they are.
@@ -290,6 +295,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
   for (const k of Object.keys(st.getAll() || {})) {
     const v = String(st.get(k) || "");
     if (k.indexOf("otp-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);          // a code lives 10 minutes
+    else if (k.indexOf("char-new:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);
     else if (k.indexOf("pw-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);      // password tries: 15 minutes
     else if (k.indexOf("note-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 60000)) st.remove(k);
     else if (k.indexOf("ddb-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);    // D&D Beyond reads per account

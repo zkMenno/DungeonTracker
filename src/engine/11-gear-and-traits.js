@@ -110,6 +110,10 @@ function useItem(n){
 // ── Gear tab ───────────────────────────────────────────────────────────────────────────────────────────────
 // Gear tab: coins (#coinbox, filled by §19), ➕ New gear, weapons and armour, ammo (#ammobox, §19), backpack, kits;
 // pack extras at the end. An item's "what it does" text shows on its first row only.
+// an item's charges left: its counter on the sheet (i_<slug>, §2) when it has one, else D&D Beyond's numbers
+const itemUsesLeft = i => { const r = RES.find(x => x.key === 'i_' + slug(i.name)); return r ? Math.max(0, r.max - (S[r.key] || 0)) : i.uses.max - i.uses.used; };
+// magic items attuned right now (a character can be attuned to at most 3)
+const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).length;
 function gearPanel(){
   const inv = DATA.inventory;
   const weaponsArmor = inv.filter(i => !i.inPack && (i.filter==='Weapon' || i.filter==='Armor'));
@@ -120,7 +124,7 @@ function gearPanel(){
   const row = i => {
     const u = USES[i.name] && !shown.has(i.name) ? USES[i.name]() : null; if (u) shown.add(i.name);
     const live = u && (i.name in CONSUMABLE);
-    return '<div class="item'+(i.added?' added':'')+'"><span class="n"><b class="iname">'+esc(i.name)+'</b>'+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+(i.uses.max-i.uses.used)+' max='+i.uses.max+'}}</span>':'')
+    return '<div class="item'+(i.added?' added':'')+'"><span class="n"><b class="iname">'+esc(i.name)+'</b>'+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
     + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
@@ -137,6 +141,7 @@ function gearPanel(){
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.panel.backpack}}</h2><div class="items">'+pack.map(row).join('')+'</div></section>'
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
+    + (attuneCount() ? '<p class="small muted" style="margin:4px 0 0">'+(attuneCount() > 3 ? '{{gear.panel.attunedOver n='+attuneCount()+'}}' : '{{gear.panel.attuned n='+attuneCount()+'}}')+'</p>' : '')
     + '</section>'
     + (PACK.gearExtras ? PACK.gearExtras(inv) : '');
 }

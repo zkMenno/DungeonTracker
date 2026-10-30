@@ -214,6 +214,7 @@ routerAdd("GET", "/api/admin/overview", (e) => {
     characters: n("characters"), sharedParty: n("characters", "visibility = 'party'"), sharedAll: n("characters", "visibility = 'public'"),
     notes: n("notes"), feedback: n("feedback"),
   };
+  try { const m = require(`${__hooks}/mail_utils.js`).mailToday(); counts.mailToday = m.sent + " / " + m.budget; } catch (_) {}
   const fb = $app.findRecordsByFilter("feedback", "id != ''", "-created", 100, 0).map(r => {
     let by = ""; const a = r.getString("author"); if (a) { try { by = $app.findRecordById("users", a).getString("username"); } catch (_) {} }
     return { id: r.id, kind: r.getString("kind"), text: r.getString("text"), contact: r.getString("contact"), page: r.getString("page"),

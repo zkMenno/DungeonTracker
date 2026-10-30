@@ -131,6 +131,23 @@ const AUTOS = MODS.flatMap(m => Object.entries(m.autos || {}).map(([k, fn]) => {
     RES.push(res);
   });
 })();
+// Item charges (D&D Beyond parity, 30 Oct): a magic item with charges or uses in D&D Beyond (a wand, a staff, boots
+// with a daily use) gets a counter like the automatic ones above, key i_<slug>, while it's in use: carried, and attuned
+// when it needs it. D&D Beyond's maximum and used count are the start; most come back at dawn, here on a long rest.
+// itemCharges(inventory, taken keys) → the counters (a function, so the tests can call it)
+function itemCharges(inv, taken){
+  const used = new Set(taken), out = [], htmlEsc = t => String(t || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  (inv || []).forEach(i => {
+    const u = i && i.uses, max = u && +u.max; if (!max || max < 1 || max > 50 || (i.attune && !i.attuned)) return;
+    const key = 'i_' + slug(i.name); if (used.has(key)) return; used.add(key);
+    const text = String(i.text || '').replace(/\s+/g, ' ').trim();
+    out.push({ key, name: i.name, emoji: '🪄', max, used: Math.min(max, +u.used || 0), auto: true, short: 0, pool: max > 10 || undefined,
+      unit: [i.name, '{{sheet.trackers.chargesUnit name='+i.name+'}}'], terms: [i.name], ddb: '{{sheet.trackers.ddbItems name='+i.name+'}}',
+      desc: htmlEsc(text.length > 160 ? text.slice(0, 157).replace(/\s\S*$/, '') + '…' : text) + (text ? ' ' : '') + '{{sheet.trackers.backDawn}}' });
+  });
+  return out;
+}
+RES.push(...itemCharges(DATA.inventory, RES.map(r => r.key)));
 // ── Spellcasting ───────────────────────────────────────────────────────────────────────────────────────────
 // Slot totals come from the rules tables (D&D Beyond only stores what is used).
 // 1 → "1st", 2 → "2nd", 11 → "11th"

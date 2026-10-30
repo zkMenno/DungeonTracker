@@ -83,5 +83,11 @@
     "title": "New staff account",
     "lead": "{by} added {email} as {role}.",
     "note": "Didn’t expect this? Remove the account on the Site admin page and write to support@dungeontracker.com."
+  },
+  "budget": {
+    "subject": "Dungeon Tracker is close to its daily email limit",
+    "title": "Emails: 80 % used today",
+    "lead": "{n} of today’s {max} sign-in code emails have gone out. When they run out, players can’t get a code until tomorrow (password sign-ins still work).",
+    "note": "To send more: a paid Resend plan, then a higher MAIL_DAY on the server (ask Claude). The Site admin page shows today’s count."
   }
 }

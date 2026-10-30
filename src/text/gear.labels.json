@@ -67,7 +67,9 @@
       "New gear: several items added in the app",
       "Followed by the \"not in D&D Beyond yet\" chip."
     ],
-    "addedThen": "New gear: after the chip"
+    "addedThen": "New gear: after the chip",
+    "attuned": "Text: Attuned to {n} of 3 magic items.",
+    "attunedOver": "Text: Attuned to {n} magic items: the rules allow 3 at most."
   },
   "add": {
     "_": [
