@@ -231,14 +231,20 @@ function itemExplain(it, base){
 
 // ── Carrying capacity ──────────────────────────────────────────────────────────────────────────────────────
 // What you can carry: STR × 15 lb, twice that with Powerful Build (or a Large species). Weight counts what the
-// inventory lists minus what was used at the table; coins don't count. Returns pounds.
+// inventory lists minus what was used at the table, plus coins (50 to the pound, as the rules say), and nothing for
+// what's inside a Bag of Holding, Handy Haversack or Portable Hole (the bag itself still weighs its own). Returns pounds.
 const carryCap = () => (D.score.str||10) * 15 * ((DATA.race && (DATA.race.traits||[]).some(t => /^Powerful Build$/i.test(t.name))) || /large/i.test(String(DATA.race && DATA.race.size || '')) ? 2 : 1);
 function carriedLb(){
   // D&D Beyond weighs ammunition and the like per bundle (Arrows: 1 lb for 20); older saved sheets lack .bundle
   const BUNDLE = {'Arrows':20, 'Bolts':20, 'Needles':50, 'Bullets, Sling':20, 'Bullets, Firearm':10, 'Ball Bearings':1000, 'Caltrops':20};
   const unit = i => (i.weight||0) / (i.bundle || BUNDLE[i.name] || 1);
-  let lb = DATA.inventory.reduce((a, i) => a + unit(i) * (i.qty||0), 0);
-  Object.entries(S.spent||{}).forEach(([n, k]) => { const i = DATA.inventory.find(x => x.name === n); if (i && k > 0) lb -= unit(i) * Math.min(k, invQty(n)); });
+  // the containers that hold their contents weightless (by D&D Beyond's item id; older saved sheets don't know which
+  // container an item is in, so for them nothing changes)
+  const weightless = new Set(DATA.inventory.filter(i => i.isContainer && /^(Bag of Holding|Handy Haversack|Heward's Handy Haversack|Portable Hole)$/i.test(i.name)).map(i => i.id));
+  const counts = i => !(i.cont && weightless.has(i.cont));
+  let lb = DATA.inventory.reduce((a, i) => a + (counts(i) ? unit(i) * (i.qty||0) : 0), 0);
+  lb += Object.values(S.coins || {}).reduce((a, n) => a + Math.max(0, +n || 0), 0) / 50;
+  Object.entries(S.spent||{}).forEach(([n, k]) => { const i = DATA.inventory.find(x => x.name === n); if (i && counts(i) && k > 0) lb -= unit(i) * Math.min(k, invQty(n)); });
   return Math.max(0, lb);
 }
 // The carrying line: "Carrying 34 kg of 116 kg" with a bar; addLb shows what it becomes with an item added.

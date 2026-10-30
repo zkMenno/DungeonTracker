@@ -51,6 +51,7 @@ function coinSvg(k, size){
 // −1 +1 −5 +5 buttons, the amount box with Spend / Gain, the "pay using change" offer, a message line and the last
 // five coin moves. msg is plain text (escaped here).
 function paintCoins(msg){
+  if (typeof paintCarry === 'function') paintCarry();   // coins weigh something too (§11)
   const box = $('#coinbox'); if (!box) return;
   const shown = COINS.filter(([k]) => ['gp','sp','cp'].includes(k) || S.coins[k]);
   if (!shown.some(([k]) => k === coinKind)) coinKind = 'gp';

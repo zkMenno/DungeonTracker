@@ -98,7 +98,7 @@ function compact(full){
     return {
       id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,   // defId: what its modifiers name (derive skips those of items not in use)
       name:x.name, type:x.type, filter:x.filterType, sub:x.subType, qty:i.quantity, equipped:!!i.equipped,
-      inPack: i.containerEntityId !== d.id, isContainer: !!x.isContainer, magic: !!x.magic, rarity:x.rarity,
+      inPack: i.containerEntityId !== d.id, cont: i.containerEntityId !== d.id ? i.containerEntityId : undefined, isContainer: !!x.isContainer, magic: !!x.magic, rarity:x.rarity,
       weight: x.weight, bundle: x.bundleSize > 1 ? x.bundleSize : 1, damage: x.damage ? x.damage.diceString : null, dmgType: x.damageType,
       props: (x.properties||[]).map(p => p.name + (p.notes ? ' ('+p.notes+')' : '')),
       range: x.range, longRange: x.longRange, attackType: x.attackType, category: x.categoryId,
