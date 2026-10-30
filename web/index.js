@@ -62,7 +62,7 @@ function showLanding() {
   $('#who').innerHTML = pb.authStore.isValid ? '<a class="btn login toplogin" href="/" id="tohome">{{home.top.yourCharacters}} <span aria-hidden="true">→</span></a>'
     : '<a class="btn login toplogin" href="#signin" data-go="signin">{{home.top.logIn}} <span aria-hidden="true">→</span></a>';
   if (pb.authStore.isValid) $('#tohome').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); renderHome(); window.scrollTo(0, 0); };
-  document.body.classList.add('front'); window.Skin && window.Skin.front(true);
+  document.body.classList.add('front'); document.body.classList.remove('signedin'); window.Skin && window.Skin.front(true);
 }
 // tap the message pop-up to dismiss it
 $('#msg').addEventListener('click', () => msg(''));
@@ -103,7 +103,7 @@ function otpTimers(){
 async function renderLogin(mode) {
   // signed out, the sign-in card wears the front page's (pirate) look like the landing page; your own look comes
   // back once you're in (header() switches it)
-  $('#landing').hidden = true; document.body.classList.remove('front'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
+  $('#landing').hidden = true; document.body.classList.remove('front', 'signedin'); window.Skin && window.Skin.front(true); $('#who').innerHTML = '';
   window.pageTitle('{{plain:home.login.signIn}}');
   if (location.hash !== '#signin') history.replaceState(null, '', '/' + location.search + '#signin');   // keeps ?next= (a sheet link opened signed out)
   if (providers === null) { try { const m = await pb.collection('users').listAuthMethods(); providers = (m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []; } catch (_) { providers = []; } }
@@ -246,7 +246,7 @@ async function signedIn() {
 function header() {
   const me = pb.authStore.record;
   window.pageTitle(me.username ? '{{plain:home.top.accountPage name='+window.possessive(me.username) + '}}' : '{{plain:home.top.yourAccountPage}}');
-  $('#landing').hidden = true; document.body.classList.remove('front'); window.Skin && window.Skin.front(true);
+  $('#landing').hidden = true; document.body.classList.remove('front'); document.body.classList.add('signedin'); window.Skin && window.Skin.front(true);   // .signedin: sheet-wide (home.css)
   const brand = document.querySelector('.top .brand'); if (brand) brand.setAttribute('href', '/#front');   // the logo shows the front page
   topMenu(me);
 }
