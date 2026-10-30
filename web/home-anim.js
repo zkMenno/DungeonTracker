@@ -283,9 +283,9 @@
   // from: where these dice already lie on screen (the waiting dice, see matFrom), so the throw picks them up there.
   async function roll(dice, auto, from){
     if (rolling) return; closeCard(true); away(true);
-    rolling = true;
+    rolling = true; if (mat) mat.dataset.rolling = '1';   // (data-rolling: the tests wait for it to go)
     // when the dice have landed (or straight away): ready for the next throw, and the numbers
-    const landed = () => { rolling = false; openCard(dice); };
+    const landed = () => { rolling = false; if (mat) delete mat.dataset.rolling; openCard(dice); };
     if (still || !(await loadThree())) return landed();
     await D.fonts();   // the numerals' fonts, so no face is drawn (and cached) in a fallback font
     D.use(cur); if (auto) D.roll(dice, landed); else D.throw(dice, landed, from || undefined);
