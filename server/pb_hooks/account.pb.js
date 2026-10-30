@@ -64,9 +64,14 @@ routerAdd("POST", "/api/account/confirm", (e) => {
   if (Date.now() - st.at > 10 * 60 * 1000) { $app.store().remove(key); throw new BadRequestError("{{plain:server.account.thatCodeHasExpired}}"); }
   const pw = String(body.password || "");
   if (st.purpose === "password" && (pw.length < 8 || pw.length > 72)) throw new BadRequestError("{{plain:server.account.passwordsAre8To}}");
+  // each try is counted before the code is compared, in one atomic step (setFunc), so tries sent all at once can't
+  // slip past the three (security review 30 Oct, as for the sign-in codes)
+  let n = 0;
+  $app.store().setFunc(key, old => { if (!old) return old; const x = JSON.parse(String(old)); x.tries = (x.tries || 0) + 1; n = x.tries; return JSON.stringify(x); });
+  if (!n || n > 3) { $app.store().remove(key); throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
   if (String(body.code || "").trim() !== st.code || (st.code2 && String(body.code2 || "").trim() !== st.code2)) {
-    st.tries++; if (st.tries >= 3) $app.store().remove(key); else $app.store().set(key, JSON.stringify(st));
-    throw new BadRequestError(st.tries >= 3 ? "{{plain:server.account.tooManyWrongCodes}}" : (st.code2 ? "{{plain:server.account.oneOfTheCodes}}" : "{{plain:server.account.thatCodeIsnT}}"));
+    if (n >= 3) $app.store().remove(key);
+    throw new BadRequestError(n >= 3 ? "{{plain:server.account.tooManyWrongCodes}}" : (st.code2 ? "{{plain:server.account.oneOfTheCodes}}" : "{{plain:server.account.thatCodeIsnT}}"));
   }
   const rec = $app.findRecordById("users", e.auth.id);
   if (st.purpose === "password") { rec.setPassword(pw); rec.set("pw_set", true); }

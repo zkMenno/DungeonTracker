@@ -143,8 +143,22 @@ module.exports.sendInvite = function sendInvite(s, by) {
 // ── Extra safety (security review 30 Oct) ─────────────────────────────────────────────────────────────────────
 // A fresh code from the app for the actions a stolen session could turn into lasting access (adding or changing
 // staff, moving a player to a new email). Any code valid right now works, including the one just used to sign in.
+// Every app code typed while signed in (step-up) counts as a try on its own counter ("stepfail:<id>", apart from the
+// sign-in one, so someone failing at the sign-in can't block a real admin's session), before it's checked: after 10 wrong ones in an hour the session ends (the token key changes, so every session of this account
+// signs out) and step-up stays shut for the hour. Without this a stolen 2-hour session could keep guessing codes at
+// the IP limit's pace (security review 30 Oct).
+module.exports.codeGate = function codeGate(s) {
+  const n = module.exports.tryCode(s, "stepfail:");
+  if (n > 10) {
+    if (n === 11) { try { s.refreshTokenKey(); $app.save(s); module.exports.log(module.exports.who(s), "locked", "", "10 wrong app codes"); } catch (_) {} }
+    throw new TooManyRequestsError("{{plain:server.admin.tooManyAppCodes}}");
+  }
+  return n;
+};
 module.exports.stepUp = function stepUp(s, code) {
+  const n = module.exports.codeGate(s);
   if (module.exports.totpStep(s.getString("totp_secret"), code) < 0) throw new BadRequestError("{{plain:server.admin.needAppCode}}");
+  $app.store().remove("stepfail:" + s.id);
 };
 
 // Wrong app or recovery codes for one staff account in the last hour (kept in server memory as "stafffail:<id>").
@@ -153,11 +167,17 @@ module.exports.fails = function fails(id) {
   return f && Date.now() - f.at < 3600000 ? f.n : 0;
 };
 module.exports.failsClear = id => $app.store().remove("stafffail:" + id);
-// Counts one wrong code; the first one in an hour emails the staff member (someone has their password).
-module.exports.failed = function failed(s) {
-  const n = module.exports.fails(s.id) + 1;
-  let at = Date.now(); try { const f = JSON.parse(String($app.store().get("stafffail:" + s.id) || "")); if (n > 1 && f) at = f.at; } catch (_) {}
-  $app.store().set("stafffail:" + s.id, JSON.stringify({ n, at }));
+// Counts one try of an app or recovery code BEFORE it's checked, in one atomic step (setFunc), so tries sent all at
+// once can't slip past the limit (security review 30 Oct); a right code clears the count (failsClear). Returns the
+// count including this try.
+module.exports.tryCode = function tryCode(s, kind) {
+  const now = Date.now(); let n = 0;
+  $app.store().setFunc((kind || "stafffail:") + s.id, old => { let f = null; try { f = JSON.parse(String(old || "")); } catch (_) {}
+    const fresh = f && now - f.at < 3600000; n = (fresh ? f.n : 0) + 1; return JSON.stringify({ n, at: fresh ? f.at : now }); });
+  return n;
+};
+// After a wrong code (n from tryCode): the first wrong one in an hour emails the staff member (someone has their password).
+module.exports.failed = function failed(s, n) {
   if (n !== 1) return;
   try { const meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
     $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],

@@ -137,6 +137,13 @@ s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator','code':totp
 s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin'},TO); check('changing staff needs a fresh app code', s==400)
 s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin','code':totp(SEC)},TO); check('an admin promotes the moderator', s==200)
 s,d = req('GET','/api/admin/me',tok=TM); check('…which works straight away', d['role']=='admin')
+# step-up codes can't be guessed with a stolen session: wrong ones count (also sent all at once), the 11th signs the account out
+from concurrent.futures import ThreadPoolExecutor
+with ThreadPoolExecutor(15) as ex: r15 = list(ex.map(lambda _i: req('POST','/api/admin/recovery/new',{'code':'000000'},TM), range(15)))
+locked = [x for x in r15 if x[0]==429 and 'wrong app codes' in str(x[1])]
+print('  step-up statuses:', [x[0] for x in r15])
+check('15 wrong step-up codes at once: at most 10 are even checked, the rest refused', len([x for x in r15 if x[0]==400]) <= 10 and len(locked) >= 5)
+s,_ = req('GET','/api/admin/me',tok=TM); check('…and that session is signed out', s==401)
 req('POST','/api/admin/staff/'+mid+'/role',{'role':'moderator','code':totp(SEC)},TO)
 s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',{'code':totp(SEC)},TO); check('an admin resets the app of a helper who lost their phone', s==200)
 s,_ = req('GET','/api/admin/me',tok=TM); check('…which signs them out', s==401)
@@ -195,7 +202,14 @@ check('three wrong tries are refused', all(x==400 for x in codes))
 s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o['otpId'],'password':c}); check('after three wrong tries even the right code stops working', s==400)
 time.sleep(1.1)
 s,o = req('POST','/api/collections/users/request-otp',{'email':'owner@example.test'}); c2 = otpcode('owner@example.test', c)
-s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o['otpId'],'password':bad}); s2,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o['otpId'],'password':c2})
+s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o['otpId'],'password':bad}); s2,ua = req('POST','/api/collections/users/auth-with-otp',{'otpId':o['otpId'],'password':c2})
 check('a new code works after one wrong try', s==400 and s2==200)
+# the account-change code (new password): three tries, counted before the check, also when sent all at once (account.pb.js)
+UT = (ua or {}).get('token')
+s,_ = req('POST','/api/account/code',{'purpose':'password'},UT); check('a signed-in player asks for a password code', s==200)
+from concurrent.futures import ThreadPoolExecutor as _TP
+with _TP(10) as ex: r10 = list(ex.map(lambda _i: req('POST','/api/account/confirm',{'code':'000000','password':'New-Pass-12345'},UT), range(10)))
+wrong = [x for x in r10 if 'isn’t right' in str(x[1])]
+check('10 wrong account codes at once: at most 2 get “isn’t right”, the rest end the code', len(wrong) <= 2 and all(x[0]==400 for x in r10))
 s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o['otpId'],'password':c2}); check('a code works only once', s in (400,404))
 sys.exit(0 if ok else 1)
