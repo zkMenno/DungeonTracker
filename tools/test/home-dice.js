@@ -249,6 +249,8 @@ withBrowser(async browser => {
     // focus first: focusing scrolls the tray into view if it isn't, so the spots are read after that (as a keyboard
     // player sees them), not before
     // and only once the tray has settled (after Escape new dice can still be rolling in): two reads 300 ms apart agree
+    // no throw still under way (the toss above): Enter is ignored while one is (#mat[data-rolling], web/home-anim.js)
+    await t.waitForFunction(() => !document.querySelector('[data-rolling]') && !document.querySelector('.throwfx'), null, { timeout: 8000 }).catch(() => {});
     await t.focus('.matdice'); await t.waitForTimeout(600);
     let spots = await matSpots(t);
     await t.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.matdice')), null, { timeout: 4000 }).catch(() => {});
