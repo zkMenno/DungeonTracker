@@ -43,6 +43,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.evaluate(() => { menuOpen = true; paintMenu(); });
   await p.click('#menubox [data-donate]'); await p.waitForSelector('#dnpop.show');
   ok('the sheet menu’s Support row opens it too', ((await dlg()) || {}).ways.length === 3);
+  // on a computer the menu is a window that closes on a click outside it: a click on a way to pay must still open
+  // that page straight away (it used to only close the menu, so it took two clicks)
+  await p.setViewportSize({ width: 1280, height: 860 }); await p.goto(sheetUrl); await p.waitForSelector('#vitals');
+  await p.context().route(/buymeacoffee|paypal|revolut/, r => r.fulfill({ body: 'ok' }));
+  await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-donate]'); await p.waitForSelector('#dnpop.show');
+  const [tab] = await Promise.all([p.context().waitForEvent('page', { timeout: 5000 }).catch(() => null), p.click('#dnpop .dnway')]);
+  ok('desktop: one click on a way to pay opens it', !!tab); if (tab) await tab.close();
+  await p.setViewportSize({ width: 390, height: 900 });
   await p.goto(B + '/legal.html'); await p.click('footer [data-donate]'); await p.waitForSelector('#dnpop.show');
   ok('…and the footer’s coffee button', ((await dlg()) || {}).ways.length === 3);
   await setState(Object.assign(await state(), { days: 3, next: 3 })); await home();

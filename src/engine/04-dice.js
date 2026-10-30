@@ -44,11 +44,11 @@ const navArrow = dir => deskFine() ? (dir==='back' ? '↓' : '↑') : (dir==='ba
 const modalBox = () => deskFine() ? ['#restbox','#menubox','#rollbox','#hpedit'].map(q => $(q)).find(b => b && !b.hidden) : null;
 // close a desktop window by pressing its own close button (the header drawer has closeDrawer())
 function closeModal(b){ if (b.id === 'hpedit') return closeDrawer(); const x = b.querySelector('[data-act="restclose"],[data-act="menu"],.x2'); if (x) x.click(); }
-// a click outside the open window (but not on the dock, a bubble, a confirm dialog, dice waiting to be thrown, §6b, or
-// the dice maker opened from the menu, §18b) closes it and does nothing else; Esc closes it too unless a glossary
+// a click outside the open window (but not on the dock, a bubble, a confirm dialog, dice waiting to be thrown, §6b,
+// the dice maker opened from the menu, §18b, or the support and bug-report windows opened from it, .fbpop) closes it and does nothing else; Esc closes it too unless a glossary
 // bubble is open
 document.addEventListener('click', e => {
-  const b = modalBox(); if (!b || b.contains(e.target) || e.target.closest('#dock,#bubble,.cfm,.confirm,.throwfx,.dmaker')) return;
+  const b = modalBox(); if (!b || b.contains(e.target) || e.target.closest('#dock,#bubble,.cfm,.confirm,.throwfx,.dmaker,.fbpop')) return;
   e.stopPropagation(); e.preventDefault(); closeModal(b);
 }, true);
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = modalBox(); if (b && !$('#bubble')) { e.preventDefault(); closeModal(b); } });
