@@ -37,7 +37,7 @@
     "lastAdmin": "There must always be at least one admin.",
     "useEmailNow": "Too many wrong codes. For the next hour, sign in with an emailed code.",
     "needAppCode": "Type a current code from your authenticator app to confirm.",
-    "tooManyAppCodes": "Too many wrong app codes, so you’ve been signed out. Sign in again with an emailed code."
+    "tooManyAppCodes": "Too many wrong app codes, so you’ve been signed out. Sign in again to go on."
   },
   "ddb": {
     "youHave50Characters": "You have 50 characters already. Remove one on the home page to add another.",
