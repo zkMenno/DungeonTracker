@@ -232,8 +232,10 @@ async function signedIn() {
     if (u.origin === location.origin) { location.href = u.pathname + u.search + u.hash; return; } } catch (_) {} }
   const pend = ss.get(PENDING); ss.set(PENDING, null);
   if (pend) return addById(+pend, true);
-  let count = 1;
-  try { count = (await pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' })).totalItems; } catch (_) {}
+  // has characters? This device's saved list says so at once; only without one the server is asked
+  let count = 0;
+  try { const me = pb.authStore.record.id; count = (JSON.parse(localStorage.getItem('sheet-list')) || []).filter(c => c.owner === me).length; } catch (_) {}
+  if (!count) { count = 1; try { count = (await pb.collection('characters').getList(1, 1, { filter: pb.filter('owner = {:m}', { m: pb.authStore.record.id }), fields: 'id' })).totalItems; } catch (_) {} }
   return count ? renderHome() : renderOnboarding();
 }
 
@@ -734,6 +736,8 @@ function avatarSrc(u) {
 async function loadLists() {
   const me = pb.authStore.record.id;
   let list = [];
+  // first the list this device saw last (instantly, also on a weak signal), then the server's, drawn again
+  if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
   // (party-visible, or open to anyone signed in, in one of your campaigns). Other public sheets are link-only.
   const F = 'id,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,data.race.name,data.classes,data.campaign,data.avatar';
@@ -748,6 +752,11 @@ async function loadLists() {
   catch (e) {   // offline: the last list this device saw (sheets opened before open offline too)
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
     msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
+  loadLists.drawn = true;
+  drawLists(list, me);
+}
+// Draws both character lists (Characters: yours; Party: shared with you) from list, with their controls
+function drawLists(list, me) {
   const lastId = lastSheetId();
   // one character row: ⭐, the link (portrait or initials, name, race · classes · campaign), Verify, visibility, the ⋯ menu, Continue
   const card = c => {
@@ -913,7 +922,16 @@ window.addEventListener('hashchange', () => {
 (async () => {
   // signed in (offline too: keep the saved login; the list comes from this device's last copy)
   if (pb.authStore.isValid) {
-    try { await pb.collection('users').authRefresh(); if (location.hash === '#front') return showLanding(); return signedIn(); }
+    // Going somewhere (?next=) or to the front page: wait for the login check first. Otherwise draw the home page
+    // straight away from the saved login and list, and check the login in the background: on a weak signal the page
+    // used to wait for each request in turn (half a minute on one bar). A login the server refuses then signs out.
+    const goes = location.hash === '#front' || new URLSearchParams(location.search).get('next');
+    const check = pb.collection('users').authRefresh();
+    if (!goes) {
+      check.catch(e => { if (window.loginGone(e)) { pb.authStore.clear(); renderLogin('signin'); } });   // offline, busy or restarting: keep it
+      return signedIn();
+    }
+    try { await check; if (location.hash === '#front') return showLanding(); return signedIn(); }
     catch (e) { if (!window.loginGone(e)) return renderHome(); pb.authStore.clear(); }   // offline, busy or restarting: keep the login (sw-register.js)
   }
   if (location.hash === '#signin' || new URLSearchParams(location.search).get('next')) return renderLogin('signin');
