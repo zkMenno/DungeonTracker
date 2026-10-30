@@ -62,8 +62,12 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
   // wrong app/recovery codes count per account, not per ticket (someone with the password could otherwise keep
   // minting tickets and guessing): after 10 in an hour only an emailed code works, for an hour (review 30 Oct)
-  const fails = u.fails(s.id);
-  if (method !== "email" && fails >= 10) throw new BadRequestError("{{plain:server.admin.useEmailNow}}");
+  // each try is counted before it's checked (tryCode, atomic), also against this ticket's 5 (below)
+  const fails = method !== "email" ? u.tryCode(s) : 0;
+  if (fails > 10) throw new BadRequestError("{{plain:server.admin.useEmailNow}}");
+  let tries = 0;
+  $app.store().setFunc("stafft:" + id, old => { if (!old) return old; const x = JSON.parse(String(old)); x.bad = (x.bad || 0) + 1; tries = x.bad; return JSON.stringify(x); });
+  if (!tries || tries > 5) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
   let ok = false;
   if (method === "app" && secret) {
     const step = u.totpStep(secret, code);
@@ -73,8 +77,9 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   } else if (method === "recovery" && secret) {
     ok = u.useRecovery(s, code);
   }
-  if (!ok) { t.bad++; u.ticketSet(id, t); if (method !== "email") u.failed(s);
-    throw new BadRequestError(t.bad >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
+  if (!ok) { if (method !== "email") u.failed(s, fails);
+    if (tries >= 5) u.ticketDrop(id);
+    throw new BadRequestError(tries >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
   u.ticketDrop(id); u.failsClear(s.id);
   u.log(u.who(s), "signin", "", method === "recovery" ? "recovery code (" + u.recoveryLeft(s) + " left)" : method);
   return e.json(200, { token: s.newAuthToken(), record: { name: s.getString("name"), email: s.email(), role: s.getString("role"),
@@ -128,9 +133,10 @@ routerAdd("POST", "/api/admin/totp/enable", (e) => {
 // POST /api/admin/recovery/new {code} → {codes} — ten fresh recovery codes (the old ones stop working); needs a
 // code from the app, so a stolen session alone can't do it
 routerAdd("POST", "/api/admin/recovery/new", (e) => {
-  const u = require(`${__hooks}/admin_utils.js`), s = u.requireStaff(e);
+  const u = require(`${__hooks}/admin_utils.js`), s = u.requireStaff(e); u.codeGate(s);   // counted like step-up
   const step = u.totpStep(s.getString("totp_secret"), (e.requestInfo().body || {}).code);
   if (step < 0 || step <= s.getInt("totp_last")) throw new BadRequestError("{{plain:server.admin.thatCodeIsnT}}");
+  $app.store().remove("stepfail:" + s.id);
   const r = u.newRecovery(); s.set("totp_last", step); s.set("recovery", r.hashes); $app.save(s);
   u.log(u.who(s), "recovery-new", "", "");
   return e.json(200, { codes: r.codes });
@@ -191,6 +197,7 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
     if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
     const was = s.getString("role"); s.set("role", role); $app.save(s);
     u.log(u.who(me), "staff-role", who, was + " → " + role);
+    if (role === "admin" && was !== "admin") try { u.tellAdmins(me, s.email(), role); } catch (_) {}   // a new admin: the other admins hear of it, as when one is added (review 30 Oct)
   } else if (action === "reset-app") {
     s.set("totp_secret", ""); s.set("totp_last", 0); s.set("recovery", []); s.refreshTokenKey(); $app.save(s);
     u.log(u.who(me), "staff-reset-app", who, "");
@@ -319,9 +326,9 @@ cronAdd("admin-log-cleanup", "41 3 * * *", () => {
 cronAdd("staff-store-cleanup", "17 * * * *", () => {
   const st = $app.store(), now = Date.now();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(stafflock|stafft|totpnew|stafffail):/.test(k)) continue;
+    if (!/^(stafflock|stafft|totpnew|stafffail|stepfail):/.test(k)) continue;
     let v = null; try { v = JSON.parse(String(st.get(k) || "")); } catch (_) {}
-    if (!v || (v.exp && v.exp < now) || (v.at && now - v.at > (k.indexOf("stafffail:") === 0 ? 3600000 : 15 * 60000))) st.remove(k);
+    if (!v || (v.exp && v.exp < now) || (v.at && now - v.at > (/^st(aff|ep)fail:/.test(k) ? 3600000 : 15 * 60000))) st.remove(k);
   }
 });
 

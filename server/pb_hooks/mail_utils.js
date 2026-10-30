@@ -96,7 +96,8 @@ module.exports.feedbackMail = function feedbackMail(f) {
 //     and vic@gmail.com are one inbox);
 //   • for everyone together: MAIL_DAY in 24 hours, so a flood stops there rather than at Resend's own limit;
 //   • addresses without a verified account (new sign-ups, typos, strangers): at most MAIL_NEW an hour in total, so the
-//     day's budget stays for players who already have an account.
+//     day's budget stays for players who already have an account; and together at most 60 % of MAIL_DAY in 24 hours,
+//     so someone asking codes for made-up addresses all day can't use up the rest (security review 30 Oct).
 // Returns "" when the mail may go, else the reason ("address" | "day" | "new"). Counts live in $app.store()
 // ("mail-to:<address>", "mail-day", "mail-new"), cleaned by the hourly job in ddb.pb.js. Raise MAIL_DAY with a paid plan.
 // (tests: the dev server passes MAIL_DAY / MAIL_NEW much higher, so a full suite of sign-ins doesn't run out)
@@ -112,12 +113,12 @@ module.exports.allowMail = function allowMail(email, known) {
   const st = $app.store(), now = Date.now();
   const recent = (k, ms) => String(st.get(k) || "").split(",").map(Number).filter(t => t && now - t < ms);
   const addrKey = "mail-to:" + module.exports.normAddr(email);
-  const addr = recent(addrKey, 3600000), day = recent("mail-day", 86400000), fresh = recent("mail-new", 3600000);
+  const addr = recent(addrKey, 3600000), day = recent("mail-day", 86400000), fresh = recent("mail-new", 3600000), freshDay = recent("mail-newday", 86400000);
   if (addr.length >= 5) return "address";
   if (day.length >= MAIL_DAY) return "day";
-  if (!known && fresh.length >= MAIL_NEW) return "new";
+  if (!known && (fresh.length >= MAIL_NEW || freshDay.length >= Math.floor(MAIL_DAY * .6))) return "new";
   addr.push(now); day.push(now); st.set(addrKey, addr.join(",")); st.set("mail-day", day.join(","));
-  if (!known) { fresh.push(now); st.set("mail-new", fresh.join(",")); }
+  if (!known) { fresh.push(now); st.set("mail-new", fresh.join(",")); freshDay.push(now); st.set("mail-newday", freshDay.join(",")); }
   if (day.length === Math.ceil(MAIL_DAY * .8)) module.exports.budgetAlert(day.length);
   return "";
 };
