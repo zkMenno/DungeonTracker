@@ -160,7 +160,8 @@
     "codesLeft": "{n} recovery codes left.",
     "newCodes": "New recovery codes",
     "newCodesWhy": "Code from your authenticator app (your old recovery codes stop working)",
-    "makeNewCodes": "Make new codes"
+    "makeNewCodes": "Make new codes",
+    "confirmWithApp": "Code from your authenticator app"
   },
   "staff": {
     "staff": "Staff",

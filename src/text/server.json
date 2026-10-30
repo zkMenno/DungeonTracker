@@ -33,7 +33,9 @@
     "passwordShort": "Use at least 12 characters.",
     "alreadyStaff": "That email already has a staff account.",
     "mailFailed": "The invite email couldn’t be sent. Try again.",
-    "lastAdmin": "There must always be at least one admin."
+    "lastAdmin": "There must always be at least one admin.",
+    "useEmailNow": "Too many wrong codes. For the next hour, sign in with an emailed code.",
+    "needAppCode": "Type a current code from your authenticator app to confirm."
   },
   "ddb": {
     "youHave50Characters": "You have 50 characters already. Remove one on the home page to add another.",

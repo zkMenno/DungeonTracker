@@ -233,8 +233,9 @@
       box.querySelector('[data-back]').onclick = () => list(last.q, last.page);
       const ok = m => { const p = box.querySelector('.admok'); if (p) p.textContent = m; };
       // runs one action after a yes, then shows the player again
-      const run = async (action, body, title, text, yes, done) => {
-        if (!await askYes(title, text, yes)) return;
+      const run = async (action, body, title, text, yes, done, withCode) => {
+        const a = await askYes(title, text, yes, withCode); if (!a) return;
+        if (withCode) body = Object.assign({}, body, { code: a });
         uerr(''); try { await api('/api/admin/users/' + encodeURIComponent(u.id) + '/' + action, { method: 'POST', body: body || {} }); }
         catch (e) { uerr((e && e.message) || '{{admin.players.thatDidnTWork}}'); return; }
         await detail(u.id); ok(done);
@@ -248,7 +249,7 @@
       });
       const fe = box.querySelector('.admemail');
       if (fe) fe.onsubmit = ev => { ev.preventDefault(); const to = fe.email.value.trim();
-        run('email', { email: to }, '{{plain:admin.players.askEmail}}', '{{plain:admin.players.askEmailText email=' + to + '}}', '{{plain:admin.players.move}}', '{{plain:admin.players.doneEmail}}'); };
+        run('email', { email: to }, '{{plain:admin.players.askEmail}}', '{{plain:admin.players.askEmailText email=' + to + '}}', '{{plain:admin.players.move}}', '{{plain:admin.players.doneEmail}}', true); };
     }
     // one action row: what it is, why you'd use it, and its button (on the right)
     const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
@@ -278,7 +279,9 @@
       + '<label>{{admin.staff.email}} <input type="email" name="email" maxlength="200" autocomplete="off" required></label>'
       + '<label>{{admin.staff.name}} <input name="name" maxlength="40" autocomplete="off"></label>'
       + '<label>{{admin.staff.role}} <select name="role"><option value="moderator">{{admin.players.roleModerator}}</option><option value="admin">{{admin.players.roleAdmin}}</option></select></label>'
-      + '<p class="small muted">{{admin.staff.roleWhy}}</p><div class="row"><button class="btn primary">{{admin.staff.sendInvite}}</button></div></form>' + errP + '<p class="small admok" role="status"></p>');
+      + '<p class="small muted">{{admin.staff.roleWhy}}</p>'
+      + '<label>{{admin.signin.confirmWithApp}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
+      + '<div class="row"><button class="btn primary">{{admin.staff.sendInvite}}</button></div></form>' + errP + '<p class="small admok" role="status"></p>');
     async function bindStaff(){
       const box = el.querySelector('#admstaff'), f = el.querySelector('#admadd'), sec = box.closest('.card');
       const ok = m => { const p = sec.querySelector('.admok'); if (p) p.textContent = m; };
@@ -294,14 +297,15 @@
           reinvite: ['{{plain:admin.staff.askReinvite}}', '{{plain:admin.staff.askReinviteText}}', '{{plain:admin.staff.newInvite}}', '{{plain:admin.staff.doneReinvite}}'],
           remove: ['{{plain:admin.staff.askRemove}}', '{{plain:admin.staff.askRemoveText}}', '{{plain:admin.staff.remove}}', '{{plain:admin.staff.doneRemove}}'],
           role: ['{{plain:admin.staff.askRole}}', '{{plain:admin.staff.askRoleText}}', '{{plain:admin.staff.change}}', '{{plain:admin.staff.doneRole}}'] };
+        // every staff change asks for a fresh app code (the server checks it): a stolen session alone can't change staff
         const run = async (id, action, body, back) => { const q = ASK[action];
-          if (!await askYes(q[0], q[1], q[2])) { if (back) back(); return; }
-          try { await api('/api/admin/staff/' + encodeURIComponent(id) + '/' + action, { method: 'POST', body: body || {} }); await draw(); ok(q[3]); } catch (e) { fail(sec, e); if (back) back(); } };
+          const code = await askYes(q[0], q[1], q[2], true); if (!code) { if (back) back(); return; }
+          try { await api('/api/admin/staff/' + encodeURIComponent(id) + '/' + action, { method: 'POST', body: Object.assign({}, body, { code }) }); await draw(); ok(q[3]); } catch (e) { fail(sec, e); if (back) back(); } };
         box.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => run(b.closest('[data-id]').dataset.id, b.dataset.sa));
         box.querySelectorAll('[data-role]').forEach(sel => { const was = sel.value; sel.onchange = () => run(sel.closest('[data-id]').dataset.id, 'role', { role: sel.value }, () => { sel.value = was; }); });
       };
       f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
-        try { await api('/api/admin/staff', { method: 'POST', body: { email: f.email.value, name: f.name.value, role: f.role.value } }); f.reset(); await draw(); ok('{{plain:admin.staff.inviteSent}}'); }
+        try { await api('/api/admin/staff', { method: 'POST', body: { email: f.email.value, name: f.name.value, role: f.role.value, code: f.code.value } }); f.reset(); await draw(); ok('{{plain:admin.staff.inviteSent}}'); }
         catch (e) { fail(sec, e); } busy(f, false); };
       draw();
     }
@@ -318,17 +322,23 @@
   }
 
   // A small yes/no box in the page's style (no browser pop-ups), like the home page's: resolves true for yes;
-  // Escape, Cancel or a tap outside is no. Focus starts on yes and goes back where it was.
-  function askYes(title, text, yes) {
+  // Escape, Cancel or a tap outside is no. Focus starts on yes (or the code box) and goes back where it was.
+  // withCode: the box also asks for a code from the authenticator app and resolves with it (false for no).
+  function askYes(title, text, yes, withCode) {
     return new Promise(res => {
       const back = document.activeElement, p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
-      p.innerHTML = '<div class="donecard askcard"><b>' + esc(title) + '</b><span>' + esc(text) + '</span><div class="row"><button class="btn" type="button" data-a="0">{{admin.panel.cancel}}</button>'
-        + '<button class="btn primary" type="button" data-a="1">' + esc(yes) + '</button></div></div>';
+      p.innerHTML = '<form class="donecard askcard"><b>' + esc(title) + '</b><span>' + esc(text) + '</span>'
+        + (withCode ? '<label class="askcode">{{admin.signin.confirmWithApp}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>' : '')
+        + '<div class="row"><button class="btn" type="button" data-a="0">{{admin.panel.cancel}}</button>'
+        + '<button class="btn primary" type="submit" data-a="1">' + esc(yes) + '</button></div></form>';
+      const f = p.querySelector('form');
       const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); if (back && back.focus) back.focus(); res(v); };
       const key = e => { if (e.key === 'Escape') end(false);
-        if (e.key === 'Tab') { const b = [...p.querySelectorAll('button')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); } };
-      p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
-      document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show')); p.querySelector('[data-a="1"]').focus();
+        if (e.key === 'Tab') { const b = [...p.querySelectorAll('button,input')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); } };
+      f.onsubmit = e => { e.preventDefault(); end(withCode ? f.code.value.replace(/\D/g, '') || false : true); };
+      p.onclick = e => { if (e.target.closest('[data-a="0"]') || e.target === p) end(false); };
+      document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show'));
+      (withCode ? f.code : p.querySelector('[data-a="1"]')).focus();
     });
   }
 

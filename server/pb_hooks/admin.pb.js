@@ -8,8 +8,12 @@
 //   2. POST /api/admin/login/verify {ticket, method, code} → {token, record}: method "app" (the authenticator app's
 //      6-digit code; each code works once), "email" (a code from POST /api/admin/login/email {ticket}) or "recovery"
 //      (one of the ten one-use codes). Five wrong tries end the ticket. The token is a 2-hour staff session.
+//   Wrong app or recovery codes also count per account: after 10 in an hour only an emailed code works, and the first
+//   one emails the staff member (someone has their password). A ticket ends when the account's token key changes.
 //   Someone without the app set up yet (a new helper, or after a reset) signs in with an emailed code and must set
 //   the app up before anything else opens (GET /api/admin/totp/new, POST /api/admin/totp/enable).
+// Changing staff and moving a player to a new email also need a fresh app code (a stolen session alone can't make
+// lasting changes), and every other admin gets an email when staff are added (security review 30 Oct).
 // New staff: an admin adds them (POST /api/admin/staff); they get an email with a link to set their own password
 // (POST /api/admin/invite), valid 3 days.
 
@@ -29,7 +33,8 @@ routerAdd("POST", "/api/admin/login", (e) => {
   }
   $app.store().remove(lk);
   const id = $security.randomString(40);
-  u.ticketSet(id, { staff: s.id, exp: Date.now() + 10 * 60000, bad: 0, code: "", codeAt: 0 });
+  // key: the account's token key now; a reinvite, app reset or sign-out changes it and so ends this ticket too
+  u.ticketSet(id, { staff: s.id, key: s.tokenKey(), exp: Date.now() + 10 * 60000, bad: 0, code: "", codeAt: 0 });
   return e.json(200, { ticket: id, app: !!s.getString("totp_secret"), setup: !s.getString("totp_secret") });
 });
 
@@ -52,6 +57,11 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), b = e.requestInfo().body || {}, id = String(b.ticket || ""), t = u.ticketGet(id);
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
   const s = $app.findRecordById("staff", t.staff), secret = s.getString("totp_secret"), method = String(b.method || ""), code = String(b.code || "").slice(0, 40);
+  if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
+  // wrong app/recovery codes count per account, not per ticket (someone with the password could otherwise keep
+  // minting tickets and guessing): after 10 in an hour only an emailed code works, for an hour (review 30 Oct)
+  const fails = u.fails(s.id);
+  if (method !== "email" && fails >= 10) throw new BadRequestError("{{plain:server.admin.useEmailNow}}");
   let ok = false;
   if (method === "app" && secret) {
     const step = u.totpStep(secret, code);
@@ -61,8 +71,9 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   } else if (method === "recovery" && secret) {
     ok = u.useRecovery(s, code);
   }
-  if (!ok) { t.bad++; u.ticketSet(id, t); throw new BadRequestError(t.bad >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
-  u.ticketDrop(id);
+  if (!ok) { t.bad++; u.ticketSet(id, t); if (method !== "email") u.failed(s);
+    throw new BadRequestError(t.bad >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
+  u.ticketDrop(id); u.failsClear(s.id);
   u.log(u.who(s), "signin", "", method === "recovery" ? "recovery code (" + u.recoveryLeft(s) + " left)" : method);
   return e.json(200, { token: s.newAuthToken(), record: { name: s.getString("name"), email: s.email(), role: s.getString("role"),
     setup: !secret, recoveryLeft: u.recoveryLeft(s) } });
@@ -149,6 +160,7 @@ routerAdd("GET", "/api/admin/staff", (e) => {
 // POST /api/admin/staff {email, name, role} → {ok} — adds a helper and emails them the invite
 routerAdd("POST", "/api/admin/staff", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), b = e.requestInfo().body || {};
+  u.stepUp(me, b.code);
   const email = String(b.email || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 40), role = String(b.role || "");
   if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) throw new BadRequestError("{{plain:server.admin.badEmail}}");
   if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
@@ -157,6 +169,7 @@ routerAdd("POST", "/api/admin/staff", (e) => {
   s.setEmail(email); s.set("name", name); s.set("role", role); s.setRandomPassword(); s.setVerified(true); $app.save(s);
   try { u.sendInvite(s, u.who(me)); } catch (err) { $app.logger().warn("staff invite failed", "error", String(err)); $app.delete(s); throw new BadRequestError("{{plain:server.admin.mailFailed}}"); }
   u.log(u.who(me), "staff-add", email, role);
+  u.tellAdmins(me, email, role);
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
@@ -170,6 +183,7 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), action = e.request.pathValue("action");
   const s = $app.findRecordById("staff", e.request.pathValue("id")), who = s.email();
   if (s.id === me.id) throw new BadRequestError("{{plain:server.admin.notYourOwn}}");
+  u.stepUp(me, (e.requestInfo().body || {}).code);   // a fresh app code: a stolen session alone can't change staff
   if (action === "role") {
     const role = String((e.requestInfo().body || {}).role || "");
     if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
@@ -265,6 +279,7 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
     r.setRandomPassword(); r.set("pw_set", false); r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "");
   }
   else if (action === "email") {
+    u.stepUp(me, body.code);   // a fresh app code: moving an account is a takeover if the session was stolen
     const to = String(body.email || "").trim().toLowerCase();
     if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.admin.badEmail}}");
     try { $app.findAuthRecordByEmail("users", to); throw new BadRequestError("{{plain:server.admin.emailTaken}}"); } catch (err) { if (err instanceof BadRequestError) throw err; }
@@ -301,9 +316,9 @@ cronAdd("admin-log-cleanup", "41 3 * * *", () => {
 cronAdd("staff-store-cleanup", "17 * * * *", () => {
   const st = $app.store(), now = Date.now();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(stafflock|stafft|totpnew):/.test(k)) continue;
+    if (!/^(stafflock|stafft|totpnew|stafffail):/.test(k)) continue;
     let v = null; try { v = JSON.parse(String(st.get(k) || "")); } catch (_) {}
-    if (!v || (v.exp && v.exp < now) || (v.at && now - v.at > 15 * 60000)) st.remove(k);
+    if (!v || (v.exp && v.exp < now) || (v.at && now - v.at > (k.indexOf("stafffail:") === 0 ? 3600000 : 15 * 60000))) st.remove(k);
   }
 });
 

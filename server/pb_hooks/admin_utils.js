@@ -139,3 +139,38 @@ module.exports.sendInvite = function sendInvite(s, by) {
     html: m.layout({ title: "{{plain:emails.staff.title}}", lead: "{{emails.staff.lead name=" + m.esc(by) + "}}",
       button: { href: url, text: "{{plain:emails.staff.button}}" }, after: "{{emails.staff.after}}", note: "{{emails.staff.note}}" }) }));
 };
+
+// ── Extra safety (security review 30 Oct) ─────────────────────────────────────────────────────────────────────
+// A fresh code from the app for the actions a stolen session could turn into lasting access (adding or changing
+// staff, moving a player to a new email). Any code valid right now works, including the one just used to sign in.
+module.exports.stepUp = function stepUp(s, code) {
+  if (module.exports.totpStep(s.getString("totp_secret"), code) < 0) throw new BadRequestError("{{plain:server.admin.needAppCode}}");
+};
+
+// Wrong app or recovery codes for one staff account in the last hour (kept in server memory as "stafffail:<id>").
+module.exports.fails = function fails(id) {
+  let f = null; try { f = JSON.parse(String($app.store().get("stafffail:" + id) || "")); } catch (_) {}
+  return f && Date.now() - f.at < 3600000 ? f.n : 0;
+};
+module.exports.failsClear = id => $app.store().remove("stafffail:" + id);
+// Counts one wrong code; the first one in an hour emails the staff member (someone has their password).
+module.exports.failed = function failed(s) {
+  const n = module.exports.fails(s.id) + 1;
+  let at = Date.now(); try { const f = JSON.parse(String($app.store().get("stafffail:" + s.id) || "")); if (n > 1 && f) at = f.at; } catch (_) {}
+  $app.store().set("stafffail:" + s.id, JSON.stringify({ n, at }));
+  if (n !== 1) return;
+  try { const meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
+    $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],
+      subject: "{{plain:emails.staffWarn.subject}}", html: m.layout({ title: "{{plain:emails.staffWarn.title}}", lead: "{{emails.staffWarn.lead}}", note: "{{emails.staffWarn.note}}" }) }));
+  } catch (_) {}
+};
+
+// Emails every admin (except the one who did it) that a staff account was added. Best effort.
+module.exports.tellAdmins = function tellAdmins(me, email, role) {
+  const meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
+  for (const a of $app.findRecordsByFilter("staff", "role = 'admin' && id != {:me}", "", 50, 0, { me: me.id })) {
+    try { $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: a.email() }],
+      subject: "{{plain:emails.staffAdded.subject}}", html: m.layout({ title: "{{plain:emails.staffAdded.title}}",
+        lead: "{{emails.staffAdded.lead by=" + m.esc(module.exports.who(me)) + " email=" + m.esc(email) + " role=" + m.esc(role) + "}}", note: "{{emails.staffAdded.note}}" }) })); } catch (_) {}
+  }
+};

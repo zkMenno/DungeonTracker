@@ -71,5 +71,17 @@
     "button": "Set your password",
     "after": "The link works for 3 days. Then you set up an authenticator app on your phone.",
     "note": "Didn’t expect this? Ignore this email, or write to support@dungeontracker.com."
+  },
+  "staffWarn": {
+    "subject": "Someone used your Dungeon Tracker staff password",
+    "title": "A wrong code after your password",
+    "lead": "Someone just typed your staff password on Dungeon Tracker, followed by a wrong code. If that was you, all is well.",
+    "note": "Wasn’t you? Your password is known to someone else: change it now (ask an admin for a new invite) and write to support@dungeontracker.com."
+  },
+  "staffAdded": {
+    "subject": "A new staff account on Dungeon Tracker",
+    "title": "New staff account",
+    "lead": "{by} added {email} as {role}.",
+    "note": "Didn’t expect this? Remove the account on the Site admin page and write to support@dungeontracker.com."
   }
 }

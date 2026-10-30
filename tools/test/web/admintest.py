@@ -97,13 +97,24 @@ s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'St
 s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recovery','code':RC[0]}); check('…once', s==400)
 for _i in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
 s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'recovery','code':RC[1]}); check('five wrong second steps end the ticket', s==400)
+warns = lambda: len([p for p in open(SINK, encoding='utf8', errors='replace').read().split('=== TO ') if p.startswith('owner@example.test') and 'staff password' in p])
+w0 = warns()
+for _i in range(2):
+    s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
+    for _j in range(4): req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'000000'})
+time.sleep(0.5)
+check('a wrong code after a right password emails the staff member (the first one in an hour only)', w0 >= 1 and warns() == w0)
+s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
+s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, int(time.time()//30)+1)})
+check('after 10 wrong codes (over several tickets) even the right app code is refused for an hour', s==400 and 'emailed code' in e['message'])
 for _i in range(10): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'})
 s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'}); check('ten wrong passwords lock the address for 15 minutes', s==429)
 
 # ── Staff management (admins) ──
-s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'boss'},TO); check('an unknown role is refused', s==400)
-s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'moderator'},TO); check('an admin invites a moderator', s==200)
-s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','role':'moderator'},TO); check('…once per email', s==400)
+s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'boss','code':totp(SEC)},TO); check('an unknown role is refused', s==400)
+s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'moderator'},TO); check('adding staff needs a fresh app code', s==400)
+s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'moderator','code':totp(SEC)},TO); check('an admin invites a moderator', s==200)
+s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','role':'moderator','code':totp(SEC)},TO); check('…once per email', s==400)
 iid, itok = invite('mod@example.test'); check('the invite email has a link', iid and itok)
 s,_ = req('POST','/api/admin/invite',{'id':iid,'token':itok,'password':'short'}); check('the new password needs 12+ characters', s==400)
 s,_ = req('POST','/api/admin/invite',{'id':iid,'token':'x'*40,'password':'Mod-Pass-123456'}); check('a made-up invite token fails', s==400)
@@ -122,13 +133,17 @@ for path in ['/api/admin/log','/api/admin/staff']:
 s,_ = req('POST','/api/admin/staff',{'email':'x@example.test','role':'admin'},TM); check('a moderator can’t add staff', s==404)
 s,ls = req('GET','/api/admin/staff',tok=TO); mid = next(x['id'] for x in ls['items'] if x['email']=='mod@example.test'); oid = next(x['id'] for x in ls['items'] if x['self'])
 check('the staff list: both, with app state', s==200 and len(ls['items'])==2 and all(x['app'] for x in ls['items']))
-s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator'},TO); check('nobody changes their own role', s==400)
-s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin'},TO); check('an admin promotes the moderator', s==200)
+s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator','code':totp(SEC)},TO); check('nobody changes their own role', s==400)
+s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin'},TO); check('changing staff needs a fresh app code', s==400)
+s,_ = req('POST','/api/admin/staff/'+mid+'/role',{'role':'admin','code':totp(SEC)},TO); check('an admin promotes the moderator', s==200)
 s,d = req('GET','/api/admin/me',tok=TM); check('…which works straight away', d['role']=='admin')
-req('POST','/api/admin/staff/'+mid+'/role',{'role':'moderator'},TO)
-s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',tok=TO); check('an admin resets the app of a helper who lost their phone', s==200)
+req('POST','/api/admin/staff/'+mid+'/role',{'role':'moderator','code':totp(SEC)},TO)
+s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',{'code':totp(SEC)},TO); check('an admin resets the app of a helper who lost their phone', s==200)
 s,_ = req('GET','/api/admin/me',tok=TM); check('…which signs them out', s==401)
 s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'}); check('…and their next sign-in sets the app up again', t.get('setup') is True)
+s,_ = req('POST','/api/admin/staff/'+mid+'/reinvite',{'code':totp(SEC)},TO); s,_ = req('POST','/api/admin/login/email',{'ticket':t['ticket']})
+check('a sign-in started before a reinvite is ended by it', s==400)
+iid, itok = invite('mod@example.test'); req('POST','/api/admin/invite',{'id':iid,'token':itok,'password':'Mod-Pass-123456'})
 
 # ── Players (admin) ──
 s,d = req('GET','/api/admin/users?q=example.test',tok=TO); check('search by email', s==200 and len(d['items'])>=3)
@@ -137,15 +152,16 @@ s,_ = req('POST','/api/admin/users/'+ib+'/nuke',tok=TO); check('an unknown actio
 s,_ = req('POST','/api/admin/users/'+ib+'/remove-password',tok=TO); check('an admin removes a password', s==200)
 s,_ = req('POST','/api/collections/users/auth-with-password',{'identity':'bobby@example.test','password':'Passw0rd-bobby'}); check('…the old password no longer works', s==400)
 s,_ = req('POST','/api/admin/users/'+ib+'/remove-password',tok=TO); check('…and there’s none left to remove', s==400)
-s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'not an email'},TO); check('moving to a bad address is refused', s==400)
-s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'Owner@example.test'},TO); check('moving to an address in use is refused', s==400)
+s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'not an email','code':totp(SEC)},TO); check('moving to a bad address is refused', s==400)
+s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'bobby2@example.test'},TO); check('moving a player needs a fresh app code', s==400)
+s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'Owner@example.test','code':totp(SEC)},TO); check('moving to an address in use is refused', s==400)
 s,o = req('POST','/api/collections/users/request-otp',{'email':'bobby@example.test'}); oldc = None
 for _ in range(25):
     t = open(SINK, encoding='utf8', errors='replace').read(); parts = [p for p in t.split('=== TO ') if p.startswith('bobby@example.test')]
     m = parts and re.search(r'Subject: (\d{6}) is your', parts[-1])
     if m: oldc = m.group(1); break
     time.sleep(0.2)
-s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'bobby2@example.test'},TO); check('an admin moves an account to a new email', s==200)
+s,_ = req('POST','/api/admin/users/'+ib+'/email',{'email':'bobby2@example.test','code':totp(SEC)},TO); check('an admin moves an account to a new email', s==200)
 s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o.get('otpId',''),'password':oldc or '000000'}); check('…a code sent to the old address before the move no longer works', oldc and s in (400,404))
 time.sleep(0.5); t = open(SINK, encoding='utf8', errors='replace').read()
 check('…and the old address gets a notice', any(p.startswith('bobby@example.test') and 'moved to a new email' in p for p in t.split('=== TO ')))
@@ -157,7 +173,7 @@ s,_ = req('DELETE','/api/admin/feedback/'+fid,tok=TO); check('Done removes a fee
 s,d = req('GET','/api/admin/log',tok=TO); acts = [x['action'] for x in d['items']]
 check('the admin log has the actions, newest first', s==200 and acts[:3]==['feedback','email','remove-password'] and d['items'][1]['detail']=='bobby@example.test → bobby2@example.test' and d['items'][1]['actor']=='Owner')
 check('…and sign-ins, staff changes and moderator actions', all(a in acts for a in ['signin','app-on','staff-add','invite-used','staff-role','staff-reset-app','limits','logout']))
-s,_ = req('POST','/api/admin/staff/'+mid+'/remove',tok=TO); check('an admin removes a staff account', s==200)
+s,_ = req('POST','/api/admin/staff/'+mid+'/remove',{'code':totp(SEC)},TO); check('an admin removes a staff account', s==200)
 s,_ = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'}); check('…who can’t sign in any more', s==400)
 s,_ = req('POST','/api/admin/logout',tok=TO); s,_ = req('GET','/api/admin/me',tok=TO); check('Sign out ends the session', s==401)
 

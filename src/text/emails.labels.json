@@ -173,5 +173,25 @@
     "button": "Text: Set your password",
     "after": "Text: The link works for 3 days. Then you set up…",
     "note": "Text: Didn’t expect this? Ignore this email, or…"
+  },
+  "staffWarn": {
+    "_": [
+      "Staff warning",
+      "Sent to a staff member when their password was right but the second step was wrong."
+    ],
+    "subject": "Text: Someone used your Dungeon Tracker staff pa…",
+    "title": "Text: A wrong code after your password",
+    "lead": "Text: Someone just typed your staff password on…",
+    "note": "Text: Wasn’t you? Your password is known to some…"
+  },
+  "staffAdded": {
+    "_": [
+      "New staff notice",
+      "Sent to every other admin when someone is added as staff. Words in {curly brackets} are filled in by the app."
+    ],
+    "subject": "Text: A new staff account on Dungeon Tracker",
+    "title": "Text: New staff account",
+    "lead": "Text: {by} added {email} as {role}.",
+    "note": "Text: Didn’t expect this? Remove the account on…"
   }
 }
