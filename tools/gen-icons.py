@@ -156,6 +156,8 @@ I['card'] = a('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.
 # "Add to home screen" (📲): a phone with an arrow coming in from the left onto its screen
 I['phoneadd'] = a('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5z')+s('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5zM13 18.5h2M2.5 11h9M8.5 8l3 3-3 3')
 I['flick'] = a(HANDF) + s(HANDF)
+# Units (📏, Account tab and ☰ → General): a straight ruler with long and short marks
+I['ruler'] = a('M3 8h18v8H3z') + s('M3 8h18v8H3zM6.5 8v3.5M10 8v2.2M13.5 8v3.5M17 8v2.2')
 # the emoji each icon replaces (several emoji can share one)
 MAP = {
  'dice':'🎲','sparkles':'✨','flame':'🔥','star':'⭐','swords':'⚔️','target':'🎯','wand':'🪄','heart':'❤️','heal':'💚','bolt':'⚡',
@@ -170,7 +172,7 @@ MAP = {
  'wizardhat':'🧙','gradcap':'🎓','memo':'📝','hourglass':'⏳','storm':'🌩️','speaker':'🔊','poison':'☣️','skull':'💀','dizzy':'💫','hammer':'🔨',
  'pouch':'👝','zzz':'💤','quill':'✍️','palette':'🎨','cloud':'☁️','boot':'👢','note':'🎵','dove':'🕊️','footprints':'👣','monocle':'🧐',
  'angry':'😠','paw':'🐾','feather':'🪶','moneybag':'💰','moneywings':'💸','cart':'🛒','castle':'🏰','rocket':'🚀','dot':'🟣','envelope':'📧 ✉️',
- 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕','card':'💳','phoneadd':'📲',
+ 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕','card':'💳','phoneadd':'📲','ruler':'📏',
 }
 import json, sys, os
 R=sys.argv[1] if len(sys.argv)>1 else '.'
