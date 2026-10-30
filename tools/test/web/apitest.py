@@ -5,7 +5,7 @@
 # Run: python3 tools/test/web/apitest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
 # Talks to the API directly (no browser). Needs a fresh database (fixed accounts alice, bob, carol) and the test
 # superuser from tools/devserver.sh. Prints PASS/FAIL per check, exits 1 if any failed.
-import json, urllib.request, urllib.error, urllib.parse, sys
+import json, urllib.request, urllib.error, urllib.parse, sys, time, base64 as _b64
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 # One JSON request: (status, parsed answer). HTTP errors are returned, not raised.
 def req(method, path, body=None, tok=None):
@@ -111,6 +111,8 @@ if roster:
 # ── Usernames and links ─────────────────────────────────────────────────────────────────────────────────────
 # Usernames and sheet links (/<username>/<D&D Beyond id>): defaults, lowercasing, uniqueness, reserved and bad names,
 # handles that follow a rename, and links that find only sheets you may see.
+_exp = json.loads(_b64.urlsafe_b64decode(ta.split('.')[1] + '==')).get('exp', 0)
+check('a player stays signed in for 30 days (renewed on every visit)', 29*86400 < _exp - time.time() <= 30*86400 + 60)
 s,me = req('GET','/api/collections/users/records/'+ia,tok=ta); check('every new account gets a player-xxxxx username', me['username'].startswith('player-'))
 s,_ = req('PATCH','/api/collections/users/records/'+ia,{'username':'Alice-Plays'},ta); check('usernames are lowercased', s==200 and _['username']=='alice-plays')
 s,_ = req('PATCH','/api/collections/users/records/'+ib,{'username':'alice-plays'},tb); check('a username can\'t be taken twice', s==400)

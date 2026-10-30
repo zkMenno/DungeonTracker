@@ -67,7 +67,11 @@ function profsHtml(){
   return '<dl class="kv"><dt>{{sheet.stats.armour}}</dt><dd>'+list(p.armor.map(x => t(x, x==='Shields' ? 'Shields' : x+' armour')))+'</dd>'
     + '<dt>{{sheet.stats.weapons}}</dt><dd>'+list(p.weapons.map(x => t(x, x+' weapons')))+'</dd>'
     + '<dt>{{sheet.stats.tools}}</dt><dd>'+list(p.tools.map(x => t(x, profKey(x))))+'</dd>'
-    + '<dt>{{sheet.stats.languages}}</dt><dd>'+list(p.langs.map(x => t(x, profKey(x))))+'</dd></dl>'
+    + '<dt>{{sheet.stats.languages}}</dt><dd>'+list(p.langs.map(x => t(x, profKey(x))))+'</dd>'
+    // defences: only the rows a character has (most have none)
+    + [['resist', '{{sheet.stats.resistances}}'], ['immune', '{{sheet.stats.immunities}}'], ['vuln', '{{sheet.stats.vulnerabilities}}']]
+      .filter(([k]) => (p[k] || []).length).map(([k, label]) => '<dt>'+label+'</dt><dd>'+p[k].map(x => t(x)).join(', ')+'</dd>').join('')
+    + '</dl>'
     + '<p class="small muted" style="margin:8px 0 0">{{sheet.stats.tapAnyProficiencyFor}}</p>';
 }
 // Stats tab left column (also the desktop sidebar)

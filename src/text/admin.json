@@ -39,7 +39,8 @@
     "healthCheck": "💓 Health check",
     "answersOkWhenThe": "Answers “ok” when the server is up",
     "cancel": "Cancel",
-    "couldnTReach": "Couldn’t reach the server. Reload to try again."
+    "couldnTReach": "Couldn’t reach the server. Reload to try again.",
+    "emailsToday": "Code emails today"
   },
   "players": {
     "players": "Players",

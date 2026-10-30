@@ -153,9 +153,12 @@ module.exports.allowFetch = function allowFetch(userId) {
 
 // The character's name and campaign id. These decide who counts as party, so they always come from D&D Beyond:
 // from the facts remembered by a fetch in the last 5 minutes (the proxy call just before a save), or a fresh fetch.
-module.exports.ddbFacts = function ddbFacts(id) {
+// userId: whose request it is; a real fetch (not cached) counts against that account's allowance (allowFetch), so
+// adding or pulling characters can't be used to make the server hammer D&D Beyond (review 30 Oct)
+module.exports.ddbFacts = function ddbFacts(id, userId) {
   const hit = String($app.store().get("ddbf:" + id) || ""), cut = hit.indexOf("|");
   if (cut > 0 && Date.now() - Number(hit.slice(0, cut)) < FACTS_MS) { try { return JSON.parse(hit.slice(cut + 1)); } catch (_) {} }
+  if (userId) module.exports.allowFetch(userId);
   return factsOf(module.exports.ddbGet(id).json);
 };
 

@@ -317,7 +317,12 @@ function derive(c){
     weapons: (has('proficiency','simple-weapons')?['Simple']:[]).concat(has('proficiency','martial-weapons')?['Martial']:[]),
     tools: [...new Set(mods.filter(m=>m.type==='proficiency' && !/^choose-/.test(m.sub) && /tools|set|kit|supplies/.test(m.sub)).map(m=>m.label)
       .concat((c.customTools||[]).filter(t=>t.level>=3).map(t=>TOOL_IDS[t.id]||('Tool #'+t.id))))],
-    langs: [...new Set(mods.filter(m=>m.type==='language').map(m=>m.label))]
+    langs: [...new Set(mods.filter(m=>m.type==='language').map(m=>m.label))],
+    // defences (D&D Beyond parity, 30 Oct): damage types and conditions from race, class, feats and the magic items
+    // in use (resistance: half damage; immunity: none, or the condition can't take hold; vulnerability: double)
+    resist: [...new Set(mods.filter(m=>m.type==='resistance' && m.label).map(m=>m.label))],
+    immune: [...new Set(mods.filter(m=>m.type==='immunity' && m.label).map(m=>m.label))],
+    vuln: [...new Set(mods.filter(m=>m.type==='vulnerability' && m.label).map(m=>m.label))]
   };
 
   // the lowest d20 that crits on a weapon or unarmed attack: Champion's Improved Critical (19) / Superior Critical (18)

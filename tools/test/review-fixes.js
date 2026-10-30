@@ -41,6 +41,25 @@ withBrowser(async browser => {
   check('a long rest ends Rage and the like', rest && !Object.keys(rest.active).length, rest);
   const down = await p.evaluate(() => { S.conc = 'Bless'; S.temp = 0; hurt(S.hp + 5); return { hp: S.hp, conc: S.conc }; });
   check('dropping to 0 HP ends concentration', down.hp === 0 && !down.conc, down);
+  // defences (D&D Beyond parity): resistances, immunities and vulnerabilities on the Stats tab; a magic item's only
+  // while it's in use
+  const def = await p.evaluate(() => {
+    const keep = DATA.mods.slice(), it = DATA.inventory[0];
+    DATA.mods.push({ src: 'race', type: 'resistance', sub: 'fire', label: 'Fire' }, { src: 'class', type: 'immunity', sub: 'poisoned', label: 'Poisoned' },
+      { src: 'item', type: 'resistance', sub: 'cold', label: 'Cold', comp: 'ring-x' });
+    const was = it && { defId: it.defId, equipped: it.equipped, attune: it.attune };
+    if (it) { it.defId = 'ring-x'; it.equipped = false; it.attune = false; }
+    const off = derive(DATA).profs; if (it) it.equipped = true; const on = derive(DATA).profs;
+    const saved = D.profs; D.profs = on; const html = profsHtml(); D.profs = saved;
+    DATA.mods = keep; if (it) Object.assign(it, was);
+    return { off: off.resist, on: on.resist, immune: on.immune, vuln: on.vuln, html: /Resistances/.test(html) && /Immunities/.test(html) && !/Vulnerabilities/.test(html) };
+  });
+  check('defences: resistances and immunities listed; a magic item\'s only while worn; no empty rows', def.off.join() === 'Fire' && def.on.join() === 'Fire,Cold' && def.immune.join() === 'Poisoned' && !def.vuln.length && def.html, def);
+  // item charges (D&D Beyond parity): a wand with 7 charges (2 used) gets a counter; one that needs attuning only once
+  // attuned; an item without charges, none
+  const ch = await p.evaluate(() => itemCharges([{ name: 'Wand of Magic Missiles', uses: { max: 7, used: 2 }, text: 'Seven charges.' },
+    { name: 'Staff of Fire', uses: { max: 10, used: 0 }, attune: true, attuned: false }, { name: 'Rope', uses: null }], []));
+  check('item charges: a counter per charged item in use (7, 2 used), not for an unattuned staff', ch.length === 1 && ch[0].key === 'i_wand-of-magic-missiles' && ch[0].max === 7 && ch[0].used === 2 && /dawn/.test(ch[0].desc), ch);
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
 });

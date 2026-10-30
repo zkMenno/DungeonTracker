@@ -193,5 +193,15 @@
     "title": "Text: New staff account",
     "lead": "Text: {by} added {email} as {role}.",
     "note": "Text: Didn’t expect this? Remove the account on…"
+  },
+  "budget": {
+    "_": [
+      "Email budget alert",
+      "Sent to every admin once a day at most, when 80% of the day's code emails are used. Words in {curly brackets} are filled in by the app."
+    ],
+    "subject": "Text: Dungeon Tracker is close to its daily emai…",
+    "title": "Text: Emails: 80 % used today",
+    "lead": "Text: {n} of today’s {max} sign-in code emails h…",
+    "note": "Text: To send more: a paid Resend plan, then a h…"
   }
 }

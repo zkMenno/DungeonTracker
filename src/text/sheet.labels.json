@@ -50,7 +50,10 @@
     ],
     "fromFeat": [
       "Bubble header: a feature from a feat"
-    ]
+    ],
+    "chargesUnit": "Text: {name} charges",
+    "ddbItems": "Text: Inventory → {name}",
+    "backDawn": "Text: Back at dawn (on a long rest here)."
   },
   "words": {
     "_": [
@@ -126,7 +129,10 @@
     "savingThrows": "Text: Saving throws",
     "senses": "Text: Senses",
     "proficiencies": "Text: Proficiencies",
-    "skills": "Text: Skills"
+    "skills": "Text: Skills",
+    "resistances": "Text: Resistances",
+    "immunities": "Text: Immunities",
+    "vulnerabilities": "Text: Vulnerabilities"
   },
   "combat": {
     "_": [

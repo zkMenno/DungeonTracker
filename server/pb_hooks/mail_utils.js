@@ -114,5 +114,22 @@ module.exports.allowMail = function allowMail(email, known) {
   if (!known && fresh.length >= MAIL_NEW) return "new";
   addr.push(now); day.push(now); st.set(addrKey, addr.join(",")); st.set("mail-day", day.join(","));
   if (!known) { fresh.push(now); st.set("mail-new", fresh.join(",")); }
+  if (day.length === Math.ceil(MAIL_DAY * .8)) module.exports.budgetAlert(day.length);
   return "";
+};
+// How many code emails went out in the last 24 hours, and the budget (for the Site admin numbers)
+module.exports.mailToday = () => ({ sent: String($app.store().get("mail-day") || "").split(",").map(Number).filter(t => t && Date.now() - t < 86400000).length, budget: MAIL_DAY });
+
+// Once the day's code emails reach 80 % of the budget: one email to every admin (staff), at most once in 24 hours,
+// so there's time to act (a paid Resend plan and a higher MAIL_DAY) before players stop getting codes. Best effort.
+module.exports.budgetAlert = function budgetAlert(n) {
+  const st = $app.store(), last = Number(st.get("mail-alert") || 0);
+  if (Date.now() - last < 86400000) return;
+  st.set("mail-alert", String(Date.now()));
+  try {
+    const meta = $app.settings().meta, admins = $app.findRecordsByFilter("staff", "role = 'admin'", "", 20, 0);
+    for (const a of admins) $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: a.email() }],
+      subject: "{{plain:emails.budget.subject}}", html: module.exports.layout({ title: "{{plain:emails.budget.title}}",
+        lead: "{{emails.budget.lead n=" + n + " max=" + MAIL_DAY + "}}", note: "{{emails.budget.note}}" }) }));
+  } catch (err) { $app.logger().warn("mail budget alert failed", "error", String(err)); }
 };

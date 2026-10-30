@@ -13,7 +13,10 @@
     "freeCastMany": "{name} free casts",
     "ddbFreeCast": "Spells → {name}: limited use",
     "fromBackground": "{name} background",
-    "fromFeat": "Feat"
+    "fromFeat": "Feat",
+    "chargesUnit": "{name} charges",
+    "ddbItems": "Inventory → {name}",
+    "backDawn": "Back at dawn (on a long rest here)."
   },
   "words": {
     "ok": "Done ✓",
@@ -49,7 +52,10 @@
     "savingThrows": "Saving throws",
     "senses": "Senses",
     "proficiencies": "Proficiencies",
-    "skills": "Skills"
+    "skills": "Skills",
+    "resistances": "Resistances",
+    "immunities": "Immunities",
+    "vulnerabilities": "Vulnerabilities"
   },
   "combat": {
     "pickThisWeaponAs": "Pick this weapon as a mastery to use it",

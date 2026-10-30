@@ -128,29 +128,38 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
   return e.json(200, { ok: true, email: rec.email(), token: rec.newAuthToken(), record: rec });
 }, $apis.requireAuth("users"));
 
-// ── Passwords: ten wrong tries per account ──────────────────────────────────────────────────────────────────
+// ── Passwords: ten tries per account ────────────────────────────────────────────────────────────────────────
 // The per-IP limit on password sign-ins is generous (a whole convention shares one Wi-Fi, migration 1762800000), so
-// guessing is limited per account too: 10 wrong passwords for one email or username in 15 minutes, then every try
-// for it is refused until the 15 minutes are over, right password or not. Counted in memory ($app.store(), key
-// "pw-try:<name>", stored as "<tries>|<first try>"; the hourly clean-up in ddb.pb.js drops old ones). A restart
-// gives back a few tries, which the IP limit still slows down. The same path rule as the codes below.
+// guessing is limited per account too: at most 10 tries for one account in 15 minutes that don't end in a sign-in;
+// after that every try is refused until the 15 minutes from the first are over, right password or not. Keyed by the
+// account (so its email and its username share one count; names nobody has aren't stored) in server memory
+// ($app.store(), "pw-try:<account id>" = "<tries>|<first try>"; the hourly clean-up in ddb.pb.js drops old ones).
+// Each try is counted BEFORE the password is checked, in one atomic step (setFunc), so tries sent all at once can't
+// slip past (review 30 Oct); a sign-in that works clears the count. A restart gives back a few tries, which the IP
+// limit still slows down. Someone who knows a username can lock its owner out for 15 minutes at a time: they still
+// get in with an emailed code. The path is matched by pattern, like the codes below.
 routerUse((e) => {
   if (e.request.method !== "POST" || !/^\/api\/collections\/(users|_pb_users_auth_)\/auth-with-password$/i.test(e.request.url.path)) return e.next();
-  let id = ""; try { id = String((e.requestInfo().body || {}).identity || "").trim().toLowerCase().slice(0, 200); } catch (_) {}
-  if (!id) return e.next();
-  const key = "pw-try:" + id, now = Date.now(), [n0, at0] = String($app.store().get(key) || "0|0").split("|").map(Number);
-  const fresh = now - (at0 || 0) < 15 * 60000, n = fresh ? n0 || 0 : 0;
-  if (n >= 10) throw new TooManyRequestsError("{{plain:server.account.tooManyPasswords}}");
-  try { const out = e.next(); $app.store().remove(key); return out; }
-  catch (err) { $app.store().set(key, (n + 1) + "|" + (fresh ? at0 : now)); throw err; }
+  let b = {}; try { b = e.requestInfo().body || {}; } catch (_) {}
+  const ident = String(b.identity || "").trim().slice(0, 200);
+  if (!ident || !b.password) return e.next();   // a missing field: PocketBase's own 400, not a try
+  let acct = null;
+  try { acct = ident.indexOf("@") > 0 ? $app.findAuthRecordByEmail("users", ident) : $app.findFirstRecordByFilter("users", "username = {:u}", { u: ident.toLowerCase() }); } catch (_) {}
+  if (!acct) return e.next();   // no such account: PocketBase answers as for a wrong password
+  const key = "pw-try:" + acct.id, now = Date.now(); let n = 0;
+  $app.store().setFunc(key, old => { const p = String(old || "0|0").split("|").map(Number), fresh = now - (p[1] || 0) < 15 * 60000;
+    n = (fresh ? p[0] || 0 : 0) + 1; return n + "|" + (fresh ? p[1] : now); });
+  if (n > 10) throw new TooManyRequestsError("{{plain:server.account.tooManyPasswords}}");
+  const out = e.next(); $app.store().remove(key); return out;
 });
 
-// ── Sign-in codes: three tries ─────────────────────────────────────────────────────────────────────────────
+// ── Sign-in codes: three tries ──────────────────────────────────────────────────────────────────────────────
 // PocketBase's emailed sign-in code (users.otp: 10 minutes, one use — it's deleted once it works). On top of that,
 // three wrong tries end it: the code record is deleted and the player asks for a new one. Counted in memory
-// ($app.store(), key "otp-try:<otp id>"), which is fine because a restart only gives back a few tries on a
-// 10-minute code that the IP rate limit already slows down. Stored as "<tries>|<time>" so the hourly clean-up in
-// ddb.pb.js can drop old entries.
+// ($app.store(), key "otp-try:<otp id>", "<tries>|<time>" so the hourly clean-up in ddb.pb.js can drop old entries),
+// which is fine because a restart only gives back a few tries on a 10-minute code. Each try is counted before the
+// code is checked, in one atomic step (setFunc), so tries sent all at once can't slip past (review 30 Oct): the 4th
+// try is refused even with the right code.
 // The path is matched by pattern, not exact text: PocketBase also answers the same route under the collection's id
 // ("_pb_users_auth_") or another letter case, and those must not skip the count (security review, 27 Oct 2026).
 routerUse((e) => {
@@ -161,14 +170,12 @@ routerUse((e) => {
   // 29 Oct). Not looked up: PocketBase makes the code a moment after it answers (so timing can't tell who has an
   // account), so a quick wrong try could find nothing yet; a 15-character key costs next to nothing anyway.
   if (!/^[a-z0-9]{15}$/.test(id)) throw new BadRequestError("{{plain:server.account.codeGone}}");
-  const key = "otp-try:" + id, tries = Number(String($app.store().get(key) || "0").split("|")[0]) || 0;
-  if (tries >= 3) throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}");
+  const key = "otp-try:" + id; let n = 0;
+  $app.store().setFunc(key, old => { n = (Number(String(old || "0").split("|")[0]) || 0) + 1; return n + "|" + Date.now(); });
+  if (n > 3) throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}");
   try { return e.next(); }
   catch (err) {
-    const n = tries + 1;
-    if (n >= 3) { try { $app.delete($app.findOTPById(id)); } catch (_) {} $app.store().set(key, "3|" + Date.now());
-      throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
-    $app.store().set(key, n + "|" + Date.now());
+    if (n >= 3) { try { $app.delete($app.findOTPById(id)); } catch (_) {} throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
     throw err;
   }
 });

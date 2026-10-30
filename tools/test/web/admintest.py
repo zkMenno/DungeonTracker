@@ -167,7 +167,7 @@ time.sleep(0.5); t = open(SINK, encoding='utf8', errors='replace').read()
 check('…and the old address gets a notice', any(p.startswith('bobby@example.test') and 'moved to a new email' in p for p in t.split('=== TO ')))
 s,d = req('GET','/api/admin/users/'+ib,tok=TO); check('…unconfirmed until they sign in there', d['email']=='bobby2@example.test' and d['verified'] is False)
 req('POST','/api/collections/feedback/records',{'kind':'idea','text':'A test idea for the inbox','page':'/'})
-s,o = req('GET','/api/admin/overview',tok=TO); check('numbers and feedback', s==200 and o['counts']['users']>=3 and any(f['text']=='A test idea for the inbox' for f in o['feedback']))
+s,o = req('GET','/api/admin/overview',tok=TO); check('numbers and feedback, with today’s code emails against the budget', s==200 and re.match(r'^\d+ / \d+$', o['counts'].get('mailToday','')) and o['counts']['users']>=3 and any(f['text']=='A test idea for the inbox' for f in o['feedback']))
 fid = next(f['id'] for f in o['feedback'] if f['text']=='A test idea for the inbox')
 s,_ = req('DELETE','/api/admin/feedback/'+fid,tok=TO); check('Done removes a feedback note', s==200)
 s,d = req('GET','/api/admin/log',tok=TO); acts = [x['action'] for x in d['items']]
