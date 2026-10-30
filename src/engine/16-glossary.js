@@ -224,8 +224,9 @@ function linkify(root){
   });
 }
 // ── Type cues ──────────────────────────────────────────────────────────────────────────────────────────────
-// Matches, as groups: dice ("2d6", "d20s", "1d8 + 3"), DCs ("DC 15"), metric distances ("9 m", "1.5 km").
-const DEC_RE = /(\b\d*d(?:4|6|8|10|12|20|100)s?(?:\s?[+−-]\s?\d+)?\b)|(\bDC\s?\d+\b)|(\b\d+(?:[.,]\d+)?\s?(?:km|m)\b)/g;
+// Matches, as groups: dice ("2d6", "d20s", "1d8 + 3"), DCs ("DC 15"), distances ("9 m", "1.5 km", and in feet when
+// chosen, §3b: "30 ft"). A range ("24/96 m") is one distance, so the units pass sees it whole.
+const DEC_RE = /(\b\d*d(?:4|6|8|10|12|20|100)s?(?:\s?[+−-]\s?\d+)?\b)|(\bDC\s?\d+\b)|(\b(?:\d+(?:[.,]\d+)?\/)?\d+(?:[.,]\d+)?\s?(?:km|m|ft|miles?)\b)/g;
 // Wrap dice, DCs and distances in the text under root in .dice / .dc / .dist spans (the styles add the die icon,
 // badge and mono). Roll cards only get the dice cue: their DCs and numbers have their own layout.
 // Called on every new node by the MutationObserver at the end of §21, so it must skip what it already wrapped.

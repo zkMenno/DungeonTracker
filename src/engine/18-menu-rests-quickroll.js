@@ -90,7 +90,7 @@ function paintMenu(){
     + (syncOpen ? syncBody : ''))
     + (window.SHEET && !diceEdit ? '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
-    + (window.SHEET && !diceEdit ? unitsRow() : '')   // metres or feet (§3b)
+    + (!diceEdit ? unitsRow() : '')   // metres or feet (§3b); also on the claude.ai sheet (this device's choice)
     + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupCustomise}}</p>' : '')
     + skinRow(skinOpen, chev)
     + '<div style="height:8px"></div>'
