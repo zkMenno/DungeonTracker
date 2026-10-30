@@ -902,7 +902,7 @@ body > header.top{z-index:3}   /* the open menu lies over the page (main is z-in
 .tmhead{display:flex;align-items:center;gap:12px;padding:2px 2px 12px;border-bottom:1px solid var(--line)}
 .tmbox .mico{flex:none;width:34px;text-align:center;font-size:1.25rem;line-height:1;color:var(--brass)}
 .tmbox .dst{display:grid;gap:0;min-width:0;flex:1}
-.tmbox .dst span{font-size:.875rem;color:var(--muted);overflow-wrap:anywhere}
+.tmbox .dst span{font-size:.875rem;font-weight:400;color:var(--muted);overflow-wrap:anywhere}
 .tmlbl{margin:2px 2px 0;font-size:.875rem;font-weight:700;color:var(--muted)}
 .tmmode{display:flex;gap:4px}
 .tmmode button{flex:1;padding:8px 8px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.875rem;cursor:pointer;white-space:nowrap}

@@ -155,6 +155,8 @@ I['coffee'] = a('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5z')+s('M5 9.5h11v5a5 5 
 # a bank card (the PayPal row of the support dialog: 💳): rounded card, the magnetic stripe, a chip and a short line
 # for the number; the app's own drawing, not anyone's logo
 I['card'] = a('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z')+s('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5zM3 9.5h18M6.5 13h3v2.5h-3zM12.5 15.5h4.5')
+# "Add to home screen" (📲): a phone with an arrow coming in from the left onto its screen
+I['phoneadd'] = a('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5z')+s('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5zM13 18.5h2M2.5 11h9M8.5 8l3 3-3 3')
 I['flick'] = (a(HANDF) + s(HANDF + 'M7 15.6h4.4M7 18.3h3.4') + a('M5.3 11.6L3.9 8.7a1.35 1.35 0 012.4-1.2l1.9 3.9z') + s('M5.3 11.5L3.9 8.7a1.35 1.35 0 012.4-1.2l1.9 3.9')
   + a('M16.2 4.4l3-1.6 3 1.6-3 1.6z') + s('M16.2 4.4l3-1.6 3 1.6v3.6l-3 1.6-3-1.6zM16.2 4.4l3 1.6 3-1.6M19.2 6v3.6')
   + s('M11.4 2.6l1 1.4M14.4 1.6v1.6'))
@@ -172,7 +174,7 @@ MAP = {
  'wizardhat':'🧙','gradcap':'🎓','memo':'📝','hourglass':'⏳','storm':'🌩️','speaker':'🔊','poison':'☣️','skull':'💀','dizzy':'💫','hammer':'🔨',
  'pouch':'👝','zzz':'💤','quill':'✍️','palette':'🎨','cloud':'☁️','boot':'👢','note':'🎵','dove':'🕊️','footprints':'👣','monocle':'🧐',
  'angry':'😠','paw':'🐾','feather':'🪶','moneybag':'💰','moneywings':'💸','cart':'🛒','castle':'🏰','rocket':'🚀','dot':'🟣','envelope':'📧 ✉️',
- 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕','card':'💳',
+ 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕','card':'💳','phoneadd':'📲',
 }
 import json, sys, os
 R=sys.argv[1] if len(sys.argv)>1 else '.'
