@@ -60,12 +60,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.screenshot({ path: watch.shot('admin-setup-390.png'), fullPage: true });
   await p.fill('#admtotp [name=code]', totp(key)); await p.click('#admtotp button'); await p.waitForSelector('.admcodes');
   ok('the right app code turns it on and shows 10 recovery codes once', (await p.$$('.admcodes li')).length === 10);
-  await p.click('#admsaved'); await p.waitForSelector('#admusers .admu');
+  await p.click('#admsaved'); await p.waitForSelector('#admnums .admnum');
   ok('…then the panel, with Staff and the admin log', await p.evaluate(() => !!document.querySelector('#admstaff') && !!document.querySelector('#admlogbtn')));
   ok('the player login in this browser is untouched', await p.evaluate(() => localStorage.getItem('pocketbase_auth')) === playerAuth);
 
   // help a player
-  await p.fill('.admfind input', pname); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
+  ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
+  ok('the tabs: Overview, Players, Staff, Tools', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,staff,tools');
+  await p.click('[data-admtab=players]'); await p.fill('.admfind input', pname); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await p.click('#admusers .admu'); await p.waitForSelector('.admud');
   ok('a player’s page: sign-in ways, help steps and the admin actions', await p.evaluate(() => { const x = document.querySelector('.admud').textContent;
     return /a password, emailed codes/.test(x) && /Let a new code through/.test(x) && /Remove the password/.test(x) && !!document.querySelector('.admemail'); }));
@@ -77,7 +79,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // invite a moderator
   const mod = 'mo'+t+'@example.test';
-  await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.selectOption('#admadd [name=role]', 'moderator'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button');
+  await p.click('[data-admtab=staff]'); await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.selectOption('#admadd [name=role]', 'moderator'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button');
   await p.waitForFunction(x => (document.querySelector('#admstaff') || {}).textContent.includes(x), mod);
   ok('Staff: inviting a moderator lists them as invited', /invite sent/.test(await p.textContent('#admstaff')));
   await p.click('#admlogbtn'); await p.waitForSelector('.admlogl li');
@@ -92,9 +94,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await m.fill('#adminv [name=pw]', 'Mod-Pass-123456'); await m.fill('#adminv [name=pw2]', 'Mod-Pass-123456'); await m.click('#adminv button'); await m.waitForSelector('#admlogin');
   ok('the invite link sets a password, then the sign-in has their email filled in', await m.inputValue('#admlogin [name=email]') === mod);
   const mkey = await firstSignIn(m, mod, 'Mod-Pass-123456');
-  await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admusers .admu');
+  await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admnums .admnum');
   ok('the moderator’s page: players, numbers and feedback; no Staff, log, recording or tools', await m.evaluate(() => !document.querySelector('#admstaff') && !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
-  await m.fill('.admfind input', pname); await m.click('.admfind button'); await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
+  ok('the moderator’s tabs: Overview and Players only', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players');
+  await m.click('[data-admtab=players]'); await m.fill('.admfind input', pname); await m.click('.admfind button'); await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await m.click('#admusers .admu'); await m.waitForSelector('.admud');
   ok('…a player’s page has only the moderator’s actions', await m.evaluate(() => !!document.querySelector('[data-do=limits]') && !document.querySelector('[data-do=remove-password]') && !document.querySelector('.admemail')));
   await m.click('#admout'); await m.waitForSelector('#admlogin');

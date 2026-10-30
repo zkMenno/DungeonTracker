@@ -146,10 +146,13 @@
         + '<button class="btn small" id="admout" type="button">{{admin.signin.signOut}}</button></div>'
         + '<p class="small muted">{{admin.signin.sessionNote}} ' + (me.recoveryLeft === 1 ? '{{admin.signin.oneCodeLeft}}' : '{{admin.signin.codesLeft n=' + (me.recoveryLeft || 0) + '}}')
         + ' <button class="btn small" type="button" id="admnewrec" aria-expanded="false">{{admin.signin.newCodes}}</button></p><div id="admrecbox" hidden></div></section>'
-        + playersCard() + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
-        + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section>'
-        + (ADMIN ? staffCard() + logCard() + recordCard() + linksCard() : '');
-      bindPlayers(); if (ADMIN) { bindStaff(); bindLog(); }
+        // the rest in tabs, like the players' home page (.hometabs / .htab in web/home.css): Overview first
+        + '<nav class="hometabs admtabs" role="tablist" aria-label="{{attr:admin.panel.sections}}">' + TABS().map(([k, e, t]) => '<button type="button" role="tab" data-admtab="' + k + '"><span aria-hidden="true">' + e + '</span> ' + t + '</button>').join('') + '</nav>'
+        + '<div class="htab" data-tab="overview"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
+        + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
+        + '<div class="htab" data-tab="players">' + playersCard() + '</div>'
+        + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + recordCard() + linksCard() + '</div>' : '');
+      bindTabs(); bindPlayers(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
       // new recovery codes: needs a code from the app
       const nb = el.querySelector('#admnewrec'), rb = el.querySelector('#admrecbox');
@@ -165,6 +168,24 @@
         ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback], ['{{admin.panel.emailsToday}}', c.mailToday]];
       el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : v) + '</b><span>' + k + '</span></div>').join('');
       paintFeedback(o.feedback || []);
+    }
+    // ── Tabs ──────────────────────────────────────────────────────────────────────────────────────────────────
+    // Overview (numbers, feedback) · Players · and for admins Staff (staff, log) · Tools (recording, links). The chosen
+    // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
+    // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
+    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}']]
+      .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}']] : []);
+    function bindTabs(){
+      const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
+        el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+        try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {} };
+      el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
+      el.querySelector('.admtabs').addEventListener('keydown', e => {
+        const l = [...el.querySelectorAll('[data-admtab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
+        const j = e.key === 'ArrowRight' ? (i + 1) % l.length : e.key === 'ArrowLeft' ? (i - 1 + l.length) % l.length : e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : -1;
+        if (j < 0) return; e.preventDefault(); show(l[j].dataset.admtab); l[j].focus(); });
+      let last = 'overview'; try { last = sessionStorage.getItem('dt-admin-tab') || 'overview'; } catch (_) {}
+      show(TABS().some(t => t[0] === last) ? last : 'overview');
     }
     // the feedback inbox: newest first, each with a Done button that deletes it
     function paintFeedback(list){
@@ -291,7 +312,7 @@
     }
 
     // ── Staff (admins) ───────────────────────────────────────────────────────────────────────────────────
-    const staffCard = () => card('🧑‍🤝‍🧑', '{{admin.staff.staff}}', '<p class="small muted">{{admin.staff.whatItIs}}</p><div id="admstaff"><p class="muted">{{admin.panel.loading}}</p></div>'
+    const staffCard = () => card('🛡️', '{{admin.staff.staff}}', '<p class="small muted">{{admin.staff.whatItIs}}</p><div id="admstaff"><p class="muted">{{admin.panel.loading}}</p></div>'
       + '<form class="admform admaddstaff" id="admadd"><h3>{{admin.staff.addAHelper}}</h3>'
       + '<label>{{admin.staff.email}} <input type="email" name="email" maxlength="200" autocomplete="off" required></label>'
       + '<label>{{admin.staff.name}} <input name="name" maxlength="40" autocomplete="off"></label>'
