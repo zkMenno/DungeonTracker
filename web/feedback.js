@@ -94,6 +94,7 @@
       <button type="button" class="fbx" aria-label="{{attr:common.donate.close}}">×</button>
       <h2 id="dntitle">{{common.donate.title}}</h2>
       <p class="fbsub">{{common.donate.text}}</p>
+      <p class="fbsub">{{common.donate.pick}}</p>
       <div class="dnlist">${WAYS.map(([href, e, t, sub]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span></span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
       <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
     const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back on close

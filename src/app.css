@@ -972,6 +972,17 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* ── ☰ menu and Quick roll drawers (§18) ───────────────────────────────────────────────────────────────── */
 .menubtn{display:inline-grid;place-items:center;padding:6px 12px}
 #menubox{margin-top:8px}
+/* a group heading in the ☰ menu (Dice settings) */
+#menubox .mgroup{margin:16px 4px 0;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+/* more above / below: a small round arrow under the sticky header and over the sticky footer, while there is more to
+   scroll that way (.moreup / .more from markScroll, §18). Zero-height sticky rows, so they take no room. */
+#menubox .mscroll{position:sticky;height:0;z-index:4;pointer-events:none}
+#menubox .mup{top:var(--mhead,48px)} #menubox .mdown{bottom:var(--mfoot,64px)}
+#menubox .mscroll span{position:absolute;left:50%;width:30px;height:30px;margin-left:-15px;border-radius:50%;display:grid;place-items:center;font-size:1rem;line-height:1;
+  color:var(--brass);background:var(--surface);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));box-shadow:var(--shadow);opacity:0;transition:opacity .2s ease}
+#menubox .mup span{top:6px} #menubox .mdown span{bottom:6px}
+#menubox.more .mdown span,#menubox.moreup .mup span{opacity:1}
+#menubox.more::after,#menubox.moreup > .cardhead:first-child::after{display:none}   /* the ▲▼ arrows replace the strips here */
 .qrtop{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px;padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 /* scrolled down: a matching "more above" strip hangs under the pinned top */
 .restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'▴ scroll for more';position:absolute;left:0;right:0;top:100%;padding:6px 0 18px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
@@ -1020,7 +1031,6 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
     box-shadow:0 -6px 18px -10px rgba(0,0,0,.45)}
 }
 @media (min-width:1040px) and (pointer:fine){
-  #menubox.more::after{display:none}
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
   #hpedit:not([hidden]){overflow-y:auto;padding:22px 26px 20px;background:var(--surface)}
   #hpedit .winx{display:inline-grid;position:absolute;top:14px;right:14px;z-index:2}
@@ -1996,3 +2006,5 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .petsense{margin:0}
 .petfold summary{cursor:pointer;font-weight:700;padding:2px 0} .petfold summary:hover{color:var(--brass)}
 .pettext{white-space:pre-line;font-size:.9rem;margin-top:4px}
+/* A hint that must stay on one line (the bug-report row): shrinks a little on narrow phones instead of wrapping. */
+.dst span.fit1{white-space:nowrap;font-size:min(.84rem,3.4vw)}

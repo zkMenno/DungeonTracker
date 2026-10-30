@@ -120,7 +120,8 @@
   },
   "donate": {
     "title": "Support Dungeon Tracker",
-    "text": "It’s free, with no ads. Any amount helps keep the server running. Pick whatever’s easiest:",
+    "text": "This app is free, with no ads. Any amount helps keep the server running.",
+    "pick": "Pick whatever’s easiest:",
     "coffee": "Buy Me a Coffee",
     "coffeeSub": "Card, Apple Pay or Google Pay, no account needed",
     "paypal": "PayPal",

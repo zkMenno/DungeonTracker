@@ -280,6 +280,7 @@
     ],
     "title": "Heading",
     "text": "Text under the heading",
+    "pick": "Line just above the ways to pay",
     "coffee": "Buy Me a Coffee: name",
     "coffeeSub": "Buy Me a Coffee: hint",
     "paypal": "PayPal: name",
