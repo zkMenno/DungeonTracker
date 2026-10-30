@@ -393,7 +393,7 @@
     "empty": "No rolls at this table in the last 24 hours. Roll something!",
     "kept": "Rolls stay here for 24 hours. A roll to the DM shows only as “rolled to the DM”.",
     "rollWithParty": "Roll with your party",
-    "verifyFirst": "Verify this character on your character list to roll with your D&D Beyond campaign, or join a table with a code under Notes → 🎲 Rolls.",
+    "verifyFirst": "Verify this character on your list, or join a table with a code (Notes → 🎲 Rolls).",
     "shareMyRolls": "Share my rolls",
     "withNames": "At {table} with {names}",
     "aloneSoFar": "At {table}: nobody else here yet",

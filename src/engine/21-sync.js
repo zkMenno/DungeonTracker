@@ -114,7 +114,7 @@ async function syncWindow(){
     + '<section class="syncpart"><h4 class="synch"><span class="syncno">2</span>{{menu.sync.syncTheValuesOf}}</h4>'
     + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+'</p></section>';
   if (!await confirmBox('{{menu.sync.syncWithDndBeyond}}', '<div class="syncwin">'+body+'</div>', '{{menu.sync.getDndBeyondS}}', false, null, '{{menu.sync.back}}')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
-  if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '{{menu.sync.pressReplaceToUse values='+vals+'}}', '{{menu.sync.replace}}', false, null, '{{menu.sync.goBack}}')) return syncWindow();
+  if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '{{menu.sync.goBack}}')) return syncWindow();
   syncing = true; let fx = syncFx('busy'); syncRemember();   // the "what changed" card after the reload
   try {
     await window.SHEET.pull(compact);

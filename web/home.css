@@ -1128,3 +1128,4 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass)}
 .dmtn{min-width:0;overflow-wrap:anywhere}
 .dmtt{font-family:var(--f-num);font-size:1.2rem}
+.tmbox .dst span.fit1{white-space:nowrap;overflow-wrap:normal;font-size:min(.875rem,3.4vw)}

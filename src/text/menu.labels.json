@@ -45,7 +45,8 @@
     ],
     "pushMany": "Sync option: push, several changes",
     "differenceOne": "Sync row: one difference from D&D Beyond",
-    "differenceMany": "Sync row: several differences from D&D Beyond"
+    "differenceMany": "Sync row: several differences from D&D Beyond",
+    "diceSettings": "Text: Dice settings"
   },
   "theme": {
     "_": [
@@ -390,7 +391,9 @@
     "getDndBeyondS": "Text: ⬇️ Get D&D Beyond’s version",
     "back": "Text: ← Back",
     "replaceInThisSheet": "Text: Replace {values} in this sheet?",
-    "pressReplaceToUse": "Text: Press Replace to use D&D Beyond’s values. The {values}…",
+    "pressReplaceToUse": "Replace check, line 1: what Replace does",
+    "lostHere": "Replace check, line 2: what gets lost ({values} = how many)",
+    "keepThem": "Replace check, line 3: how to keep them",
     "replace": "Text: Replace",
     "goBack": "Text: Go back",
     "couldnTSync": "Text: Couldn’t sync",

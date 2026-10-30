@@ -32,13 +32,14 @@
     "toPush": "· {n} to push",
     "diceSets": "Dice Sets",
     "reportABugOr": "Report a bug or share an idea",
-    "goesStraightToThe": "Public beta: tell the builder what broke or what you'd like",
+    "goesStraightToThe": "Public beta: tell us what broke or what you'd like",
     "supportDungeonTracker": "Support Dungeon Tracker",
     "buyACoffeeOn": "Buy me a coffee: it keeps the server running",
     "pushOne": "Push 1 change",
     "pushMany": "Push {n} changes",
     "differenceOne": "· 1 difference",
-    "differenceMany": "· {n} differences"
+    "differenceMany": "· {n} differences",
+    "diceSettings": "Dice settings"
   },
   "theme": {
     "auto": "Auto",
@@ -303,7 +304,9 @@
     "getDndBeyondS": "⬇️ Get D&D Beyond’s version",
     "back": "← Back",
     "replaceInThisSheet": "Replace {values} in this sheet?",
-    "pressReplaceToUse": "Press Replace to use D&D Beyond’s values. The {values} that only this sheet has will be gone. To keep them, change them on D&D Beyond first (part 1).",
+    "pressReplaceToUse": "Replace takes D&D Beyond’s values.",
+    "lostHere": "The {values} you only changed here will be lost.",
+    "keepThem": "Want to keep them? Change them on D&D Beyond first, then sync again.",
     "replace": "Replace",
     "goBack": "Go back",
     "couldnTSync": "Couldn’t sync",
