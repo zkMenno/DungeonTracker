@@ -54,7 +54,6 @@
     "noPlayersYet": "No verified player of that campaign uses Dungeon Tracker yet. Once one has verified their character, the table is there.",
     "cantReadCampaign": "Couldn’t read the campaign from D&D Beyond just now. Try again in a minute.",
     "dmName": "DM",
-    "claimBusy": "Someone else asked for a code for this campaign less than half an hour ago. Try again later.",
     "tableName": "Give the table a name, at most 60 characters.",
     "pickCharacter": "Pick one of your characters to sit at the table, or tick that you’re running it.",
     "tooManyTables": "You’ve made 20 tables already. Delete one you don’t use first.",
