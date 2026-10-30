@@ -58,8 +58,8 @@ withBrowser(async browser => {
   // item charges (D&D Beyond parity): a wand with 7 charges (2 used) gets a counter; one that needs attuning only once
   // attuned; an item without charges, none
   const ch = await p.evaluate(() => itemCharges([{ name: 'Wand of Magic Missiles', uses: { max: 7, used: 2 }, text: 'Seven charges.' },
-    { name: 'Staff of Fire', uses: { max: 10, used: 0 }, attune: true, attuned: false }, { name: 'Rope', uses: null }], []));
-  check('item charges: a counter per charged item in use (7, 2 used), not for an unattuned staff', ch.length === 1 && ch[0].key === 'i_wand-of-magic-missiles' && ch[0].max === 7 && ch[0].used === 2 && /dawn/.test(ch[0].desc), ch);
+    { name: 'Staff of Fire', uses: { max: 10, used: 0 }, attune: true, attuned: false }, { name: 'Rope', uses: null }, { name: 'Potion of Healing', filter: 'Potion', uses: { max: 1, used: 0 } }], []));
+  check('item charges: a counter per charged item in use (7, 2 used), not for an unattuned staff or a potion', ch.length === 1 && ch[0].key === 'i_wand-of-magic-missiles' && ch[0].max === 7 && ch[0].used === 2 && /dawn/.test(ch[0].desc), ch);
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
 });
