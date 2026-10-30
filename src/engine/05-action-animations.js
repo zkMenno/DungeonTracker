@@ -117,7 +117,8 @@ function diceFx(dice, done){
     ], {duration:ROLL, delay:i*STAG, easing:'cubic-bezier(.2,.7,.3,1)', fill:'both'});
     const face = e.querySelector('i'), d = dice[i];
     const flick = setInterval(() => { face.textContent = 1 + Math.floor(Math.random()*d.s); }, 55);
-    setTimeout(() => { clearInterval(flick); face.textContent = d.pct === 't' ? String(d.v % 10 * 10).padStart(2, '0') : d.pct === 'u' ? d.v % 10 : d.v;   // a d100's two d10s (asDice, §6) e.classList.add('land'); if (d.off) e.classList.add('off'); if (d.s===20 && d.v===20) e.classList.add('nat20'); if (d.s===20 && d.v===1) e.classList.add('nat1'); }, ROLL*.8 + i*STAG);
+    // a d100 lands as two d10s (asDice, §6): the tens die reads 00–90, the ones die 0–9
+    setTimeout(() => { clearInterval(flick); face.textContent = d.pct === 't' ? String(d.v % 10 * 10).padStart(2, '0') : d.pct === 'u' ? d.v % 10 : d.v; e.classList.add('land'); if (d.off) e.classList.add('off'); if (d.s===20 && d.v===20) e.classList.add('nat20'); if (d.s===20 && d.v===1) e.classList.add('nat1'); }, ROLL*.8 + i*STAG);
   });
   const total = ROLL + (n-1)*STAG + 700;
   setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 160); done(); }, total);

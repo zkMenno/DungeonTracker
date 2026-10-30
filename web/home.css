@@ -28,8 +28,8 @@ main{max-width:760px;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
 /* the signed-in home page and the site admin page are as wide as the character sheet (.wrap in src/app.css: 1320 px
    with 16 px sides), top bar included, so moving between them nothing jumps. The front page, sign-in card and the
    reading pages (privacy, DM screen) keep their own widths. */
-body:not(.front) #main:has(.hometabs),main.admmain{max-width:1320px;box-sizing:border-box}
-body:not(.front):has(#main .hometabs) .top,body:has(main.admmain) .top{max-width:1320px;box-sizing:border-box}
+body.signedin #main,main.admmain{max-width:1320px;box-sizing:border-box}
+body.signedin .top,body:has(main.admmain) .top{max-width:1320px;box-sizing:border-box}
 main > *,#main > *,.htab > *{min-width:0}   /* grid items may shrink: nothing pushes a 320 px screen sideways */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);padding:16px}
 .card h2{margin:0 0 12px;font-size:1.25rem}
