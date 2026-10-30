@@ -173,17 +173,6 @@ s,_ = req('DELETE','/api/admin/feedback/'+fid,tok=TO); check('Done removes a fee
 s,d = req('GET','/api/admin/log',tok=TO); acts = [x['action'] for x in d['items']]
 check('the admin log has the actions, newest first', s==200 and acts[:3]==['feedback','email','remove-password'] and d['items'][1]['detail']=='bobby@example.test → bobby2@example.test' and d['items'][1]['actor']=='Owner')
 check('…and sign-ins, staff changes and moderator actions', all(a in acts for a in ['signin','app-on','staff-add','invite-used','staff-role','staff-reset-app','limits','logout']))
-# ── Event mode (clubs and conventions) ──
-lim = lambda: {r['label']: r['maxRequests'] for r in req('GET','/api/settings',tok=SU)[1]['rateLimits']['rules']}
-before = lim()
-s,_ = req('POST','/api/admin/event',{'hours':3},TO); check('event mode needs a fresh app code', s==400)
-s,_ = req('POST','/api/admin/event',{'hours':5,'code':totp(SEC)},TO); check('…and 3, 6, 12 or 24 hours', s==400)
-s,ev = req('POST','/api/admin/event',{'hours':3,'code':totp(SEC)},TO); during = lim()
-check('event mode on for 3 hours raises the per-IP limits', s==200 and ev['until'] > time.time()*1000 + 2.9*3600000 and during['*:requestOTP']==60 and during['users:create']==100 and during['/api/']>=3000)
-s,_ = req('POST','/api/admin/event',{'hours':6,'code':totp(SEC)},TO); check('…turning it on again keeps the saved normal limits', lim()['*:requestOTP']==60)
-s,d = req('GET','/api/admin/event',tok=TO); check('…and says until when', d['until'] > time.time()*1000 + 5.9*3600000)
-s,_ = req('GET','/api/admin/event',tok=TM); check('a moderator can’t use event mode', s in (401,404))
-s,ev = req('POST','/api/admin/event',{'hours':0},TO); check('End now puts the normal limits back', s==200 and ev['until']==0 and lim()==before)
 s,_ = req('POST','/api/admin/staff/'+mid+'/remove',{'code':totp(SEC)},TO); check('an admin removes a staff account', s==200)
 s,_ = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'}); check('…who can’t sign in any more', s==400)
 s,_ = req('POST','/api/admin/logout',tok=TO); s,_ = req('GET','/api/admin/me',tok=TO); check('Sign out ends the session', s==401)

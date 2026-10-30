@@ -12,7 +12,8 @@
     "thatCodeIsnT": "That code isn’t right.",
     "thatEmailCanT": "That email can’t be used. Try another address.",
     "youDonTHave": "You don’t have a password to remove.",
-    "codeGone": "That code has run out. Ask for a new one."
+    "codeGone": "That code has run out. Ask for a new one.",
+    "tooManyPasswords": "Too many wrong passwords for this account. Wait 15 minutes, or sign in with an emailed code."
   },
   "admin": {
     "aCodeIsOn": "A code is on its way. Wait a minute before asking for another.",
@@ -35,8 +36,7 @@
     "mailFailed": "The invite email couldn’t be sent. Try again.",
     "lastAdmin": "There must always be at least one admin.",
     "useEmailNow": "Too many wrong codes. For the next hour, sign in with an emailed code.",
-    "needAppCode": "Type a current code from your authenticator app to confirm.",
-    "badHours": "Pick 3, 6, 12 or 24 hours, or 0 to end it."
+    "needAppCode": "Type a current code from your authenticator app to confirm."
   },
   "ddb": {
     "youHave50Characters": "You have 50 characters already. Remove one on the home page to add another.",

@@ -60,10 +60,18 @@ except urllib.error.HTTPError as e: s = e.code
 except Exception as e: s = 'reset' if 'reset' in str(e).lower() or 'broken pipe' in str(e).lower() else -1   # refused before it was read: the server hangs up mid-upload
 check('a 3 MB request body is refused (413, or cut off while sending): got %s' % s, s in (413, 'reset'))
 # ── Rate limits ─────────────────────────────────────────────────────────────────────────────────────────────
-# Over the limit, the server answers 429: 30 wrong passwords in a row, then 26 code requests.
-codes = [post('/api/collections/users/auth-with-password', {'identity':'nobody@example.test','password':'wrong-%d' % i}) for i in range(30)]
-check('password guessing is rate limited (20 a minute per IP)', 429 in codes)
-codes = [post('/api/collections/users/request-otp', {'email':'flood@example.test'}) for i in range(26)]
-check('code emails are rate limited (20 per 10 minutes per IP)', 429 in codes)
+# Over the limit, the server answers 429. Per account first: 10 wrong passwords for one address lock it for 15 minutes,
+# whatever the IP. Then per IP, set for a whole convention on one Wi-Fi (migration 1762800000): 100 password tries a
+# minute across addresses, 100 code requests in 10 minutes.
+codes = [post('/api/collections/users/auth-with-password', {'identity':'nobody@example.test','password':'wrong-%d' % i}) for i in range(11)]
+check('ten wrong passwords for one account lock it (429 on the 11th)', codes[:10].count(429) == 0 and codes[10] == 429)
+# (the per-IP numbers are read from the settings: earlier tests in the run share this IP and its counts)
+su = json.loads(urllib.request.urlopen(urllib.request.Request(B+'/api/collections/_superusers/auth-with-password', data=json.dumps({'identity':'admin@example.test','password':'TestPass-12345'}).encode(), headers={'content-type':'application/json'})).read())['token']
+rules = {r['label']: r['maxRequests'] for r in json.loads(urllib.request.urlopen(urllib.request.Request(B+'/api/settings', headers={'Authorization': su})).read())['rateLimits']['rules']}
+check('per-IP limits fit a room full of players on one Wi-Fi (100 sign-ups, codes and password tries)', rules.get('*:requestOTP') == 100 and rules.get('users:create') == 100 and rules.get('*:authWithPassword') == 100 and rules.get('/api/') == 3000)
+codes = [post('/api/collections/users/auth-with-password', {'identity':'more%d@example.test' % i,'password':'wrong'}) for i in range(110)]
+check('…but password guessing across accounts is still limited per IP', 429 in codes)
+codes = [post('/api/collections/users/request-otp', {'email':'hall%d@example.test' % i}) for i in range(105)]
+check('…and so are code requests', 429 in codes)
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)
