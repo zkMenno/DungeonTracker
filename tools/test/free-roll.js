@@ -10,6 +10,8 @@ withBrowser(async browser => {
     clear: !document.querySelector('[data-act=frclear]').disabled, onTop: document.querySelector('.qrlist').firstElementChild.id === 'frbox' }));
   let b = await box();
   check('Quick roll starts with the free roll, Roll off until dice are picked', b.onTop && !b.go && /Tap dice/.test(b.formula), b);
+  check('Free roll starts folded away; its heading opens it', await p.evaluate(() => !document.querySelector('#frbox').open));
+  await p.click('#frbox > summary'); check('…and open, the dice show', await p.evaluate(() => document.querySelector('#frbox').open && document.querySelector('.frdice').offsetHeight > 0));
   for (const s of ['6', '6', '8']) await p.click('#frbox [data-act=frdie][data-s="'+s+'"]');
   for (let i = 0; i < 3; i++) await p.click('#frbox [data-act=frmod][data-d="1"]');
   b = await box();
@@ -31,6 +33,10 @@ withBrowser(async browser => {
   check('limits: at most 20 of a kind, 40 in all, a modifier up to +50', lim.d20 === 20 && lim.all <= 40 && lim.m === 50, lim);
   await p.click('#frbox [data-act=frclear]'); b = await box();
   check('Clear empties it', !b.go && !b.clear && /Tap dice/.test(b.formula), b);
+  // a d100 is thrown as two d10s: the tens die (face 10 reads 00) and the ones die (face 10 reads 0)
+  const pct = await p.evaluate(() => [47, 100, 5, 90].map(v => asDice([v], 100).map(d => d.s + ':' + d.v + d.pct).join(' ')));
+  check('a d100 is two d10s, tens and ones: 47 → 4 and 7, 100 → 00 and 0, 5 → 00 and 5, 90 → 90 and 0',
+    pct.join('|') === '10:4t 10:7u|10:10t 10:10u|10:10t 10:5u|10:9t 10:10u', pct);
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
 });
