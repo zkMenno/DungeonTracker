@@ -2,7 +2,7 @@
   "_about": "The Privacy & terms page (/legal.html). This is a legal text: change what it says only when the app really works differently. The operator, contact, email provider and date are under “Privacy & terms page details”. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "title": "Privacy & terms",
   "short": {
-    "text": "<b>In short.</b> This is a free, unofficial hobby app for tracking D&D characters at the table. It stores only what it needs to work: your email, a username, your trackers and your notes. Everything is kept on a server in Germany (Hetzner), inside the EU, under European data protection law (GDPR). No ads, no tracking, no analytics, nothing sold or shared. You can download or delete your data yourself at any time on the <a href=\"/\">home page</a>.",
+    "text": "<b>In short.</b> This is a free, unofficial hobby app for tracking D&D characters at the table. It stores only what it needs to work: your email, a username, your trackers and your notes. Everything is kept on a server in Germany (Hetzner), inside the EU, under European data protection law (GDPR). No ads, no trackers, nothing sold or shared. We only count visits, anonymously, on our own server. You can download or delete your data yourself at any time on the <a href=\"/\">home page</a>.",
     "updated": "Last updated"
   },
   "who": {
