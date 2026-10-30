@@ -602,7 +602,9 @@
     "kicked": "After removing a character",
     "codeChanged": "After a new code",
     "deleteSure": "Asking before deleting a table",
-    "tableFailed": "A table action failed without a message"
+    "tableFailed": "A table action failed without a message",
+    "othersDice": "Text: Show the others’ dice",
+    "othersDiceSub": "Text: Their 3D dice roll across your screen, in…"
   },
   "cond": {
     "_": [

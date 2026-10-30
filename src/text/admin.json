@@ -113,7 +113,9 @@
     "staffRole": "changed the role of",
     "staffResetApp": "reset the app of",
     "staffReinvite": "sent a new invite to",
-    "staffRemove": "removed"
+    "staffRemove": "removed",
+    "eventOn": "turned on event mode",
+    "eventOff": "turned off event mode"
   },
   "signin": {
     "staffSignIn": "Staff sign-in",
@@ -193,5 +195,16 @@
     "askRole": "Change their role?",
     "askRoleText": "It works straight away.",
     "doneRole": "Role changed."
+  },
+  "event": {
+    "eventMode": "Event mode",
+    "whatItDoes": "For a club night or a convention: many players on one Wi-Fi look like one visitor, and the usual limits on sign-ups, sign-in codes and adding characters would stop them. Event mode raises those limits for a few hours, then puts them back by itself. The daily email budget stays.",
+    "off": "Off.",
+    "onUntil": "On until",
+    "forHours": "On for # hours",
+    "endNow": "End now",
+    "askOn": "Turn on event mode?",
+    "askOnText": "Higher limits for # hours. They go back to normal by themselves.",
+    "turnOn": "Turn on"
   }
 }

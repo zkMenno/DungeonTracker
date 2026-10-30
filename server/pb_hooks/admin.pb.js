@@ -202,6 +202,24 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
+// ── Event mode (admins) ──────────────────────────────────────────────────────────────────────────────────
+// GET /api/admin/event → {until} — when event mode ends (ms), 0 when off
+routerAdd("GET", "/api/admin/event", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`); u.requireStaff(e, "admin");
+  return e.json(200, { until: u.eventUntil() });
+}, $apis.requireAuth("staff"));
+// POST /api/admin/event {hours, code} → {until} — on for 3, 6, 12 or 24 hours, or off (0); on needs a fresh app code
+routerAdd("POST", "/api/admin/event", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), b = e.requestInfo().body || {}, h = +b.hours || 0;
+  if ([0, 3, 6, 12, 24].indexOf(h) < 0) throw new BadRequestError("{{plain:server.admin.badHours}}");
+  if (h) u.stepUp(me, b.code);
+  const until = u.setEvent(h);
+  u.log(u.who(me), h ? "event-on" : "event-off", "", h ? h + " h" : "");
+  return e.json(200, { until });
+}, $apis.requireAuth("staff"));
+// event mode ends on its own: the normal limits go back within 10 minutes of the end time
+cronAdd("event-mode-end", "*/10 * * * *", () => { try { require(`${__hooks}/admin_utils.js`).eventCheck(); } catch (_) {} });
+
 // ── Numbers and feedback ─────────────────────────────────────────────────────────────────────────────────────
 
 // GET /api/admin/overview → {counts, feedback} — site numbers and the newest 100 feedback notes

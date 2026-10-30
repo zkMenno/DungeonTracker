@@ -43,7 +43,8 @@
     "mailFailed": "Text: The invite email couldn’t be sent. Try again.",
     "lastAdmin": "Text: There must always be at least one admin.",
     "useEmailNow": "Text: Too many wrong codes. For the next hour, s…",
-    "needAppCode": "Text: Type a current code from your authenticato…"
+    "needAppCode": "Text: Type a current code from your authenticato…",
+    "badHours": "Text: Pick 3, 6, 12 or 24 hours, or 0 to end it."
   },
   "ddb": {
     "_": [

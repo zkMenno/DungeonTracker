@@ -255,6 +255,10 @@ withBrowser(async browser => {
     let spots = await matSpots(t);
     await t.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.matdice')), null, { timeout: 4000 }).catch(() => {});
     for (let i = 0; i < 10; i++) { await t.waitForTimeout(300); const again = await matSpots(t); if (sameSpots(spots, again)) break; spots = again; }
+    // focus the dice again right before Enter: closing the card hands focus back to the set's swatch, and on a slow
+    // run that can land after the first focus above, so Enter would press the swatch (a new throw of other dice)
+    await t.focus('.matdice'); await t.waitForFunction(() => document.activeElement && document.activeElement.classList.contains('matdice'), null, { timeout: 2000 }).catch(() => {});
+    { const again = await matSpots(t); if (!sameSpots(spots, again)) spots = again; }
     await t.keyboard.press('Enter');
     check('waiting dice: Enter picks them up, waiting to be thrown', await waitsForThrow(t, 3000));
     // the scene can still hold the last toss's dice for a moment: wait (up to 3 s) until it holds these dice
