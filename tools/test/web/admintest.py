@@ -140,9 +140,9 @@ s,d = req('GET','/api/admin/me',tok=TM); check('…which works straight away', d
 # step-up codes can't be guessed with a stolen session: wrong ones count (also sent all at once), the 11th signs the account out
 from concurrent.futures import ThreadPoolExecutor
 with ThreadPoolExecutor(15) as ex: r15 = list(ex.map(lambda _i: req('POST','/api/admin/recovery/new',{'code':'000000'},TM), range(15)))
-locked = [x for x in r15 if x[0]==429 and 'wrong app codes' in str(x[1])]
-print('  step-up statuses:', [x[0] for x in r15])
-check('15 wrong step-up codes at once: at most 10 are even checked, the rest refused', len([x for x in r15 if x[0]==400]) <= 10 and len(locked) >= 5)
+# refused: the lock's own answer, or 401 once the lock has ended the session (tries still in flight)
+refused = [x for x in r15 if (x[0]==429 and 'wrong app codes' in str(x[1])) or x[0]==401]
+check('15 wrong step-up codes at once: at most 10 are even checked, the rest refused', len([x for x in r15 if x[0]==400]) <= 10 and len(refused) >= 5 and any(x[0]==429 for x in r15))
 s,_ = req('GET','/api/admin/me',tok=TM); check('…and that session is signed out', s==401)
 s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'})
 s,v = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(n2['secret'], int(time.time()//30)+1)}); TM = v.get('token')
