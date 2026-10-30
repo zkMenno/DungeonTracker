@@ -132,7 +132,7 @@ async function renderLogin(mode) {
         <p class="small muted">{{home.login.notThereCheckYour}}</p>
       </div>` : '<p class="small muted authhint">{{home.login.weEmailYouA}}</p>'}
       ${/^staging\./.test(location.hostname) ? '<p class="small authhint">{{home.login.stagingCopyItSends}}</p>' : ''}
-      <details class="pwbox"${pwKnown(otpEmail) || mode === 'signup-pw' ? ' open' : ''}><summary class="btn">{{home.login.useAPasswordInstead}} <span class="xchev" aria-hidden="true"></span></summary>
+      <div class="pwsect"><details class="pwbox"${pwKnown(otpEmail) || mode === 'signup-pw' ? ' open' : ''}><summary class="btn">{{home.login.useAPasswordInstead}} <span class="xchev" aria-hidden="true"></span></summary>
         <div class="pwpanel">
           <div class="pwseg" role="group" aria-label="{{attr:home.login.signInOrMake}}">
             <button type="button" data-pwmode="in" aria-pressed="true">{{home.login.iHaveAPassword}}</button><button type="button" data-pwmode="up" aria-pressed="false">{{home.login.newAccount}}</button></div>
@@ -144,7 +144,7 @@ async function renderLogin(mode) {
             <button class="linkbtn" type="button" id="pwforgot">{{home.login.forgotYourPassword}}</button></div>
           <p class="pwerr" id="pwerr" role="alert" hidden></p>
         </div>
-      </details>
+      </details></div>
       <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
     </form>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
