@@ -44,6 +44,7 @@ routerAdd("POST", "/api/admin/login/email", (e) => {
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
   if (Date.now() - t.codeAt < 60000) throw new BadRequestError("{{plain:server.admin.aCodeIsOn}}");
   const s = $app.findRecordById("staff", t.staff), m = require(`${__hooks}/mail_utils.js`);
+  if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
   if (m.allowMail(s.email(), true)) throw new TooManyRequestsError("{{plain:server.admin.mailBusy}}");
   t.code = $security.randomStringWithAlphabet(6, "0123456789"); t.codeAt = Date.now(); t.codeTries = 0; u.ticketSet(id, t);
   const meta = $app.settings().meta, c = m.codeMail(t.code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
