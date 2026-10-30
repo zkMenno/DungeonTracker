@@ -75,9 +75,12 @@
 /* the yes/no box's app-code field (askYes with a code) */
 .askcode{display:grid;gap:4px;font-weight:600;text-align:left}
 .askcode input{font:inherit;font-size:1.2rem;letter-spacing:.3em;text-align:center}
-/* body text: a size up from the browser default, as on the home page's cards (Menno: it read too small) */
-.admmain .card p,.admmain .card li,.admmain .card label{font-size:1.0625rem;line-height:1.55}
-.admmain .card p.small{font-size:1rem}
+/* body text: 18 px (this site's rem is about 15 px; it read too small at the default) */
+.admmain .card p,.admmain .card li,.admmain .card label{font-size:1.2rem;line-height:1.55}
+.admmain .card p.small{font-size:1.07rem}
 /* setting up the app: the code part under its own line, with the same big code box as the sign-in */
 #admtotp{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
 #admtotp .codein,#admrecf .codein{width:100%;max-width:14rem;padding:12px 16px}
+/* signed in: the header card, the tab row and the chosen tab's cards, with room between them */
+#admin{display:grid;gap:12px}
+.admtabs{margin-top:4px}

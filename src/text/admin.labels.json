@@ -3,11 +3,13 @@
   "panel": {
     "_": [
       "Site admin tab",
-      "Only accounts with the admin tick see this tab on the home page."
+      "The page for staff (/admin.html), in tabs: Overview, Players, and for admins Staff and Tools."
     ],
     "goliathBarbarianPaladinRage": "Text: Goliath Barbarian / Paladin: Rage, attacks, crits,…",
     "warlockSpellsSlotsEldritch": "Text: Warlock: spells, slots, Eldritch Blast, concentration,…",
     "siteAdmin": "Text: Site admin",
+    "overview": "Tab: numbers and the feedback inbox",
+    "sections": "The row of tabs (for screen readers)",
     "numbers": "Text: Numbers",
     "loading": "Text: Loading…",
     "feedback": "Text: Feedback",
