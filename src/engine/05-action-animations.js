@@ -71,6 +71,7 @@ function emojiFx(kind, short, cb){
 // playing, then() runs straight away.
 function fx(kind, then, dice, after){
   const hasDice = dice && dice.length, spec = kind && FX[kind], aft = after && FX[after];
+  if (typeof D3 !== 'undefined' && D3.stopRemote) D3.stopRemote();   // someone else's dice make way for your own roll (§23)
   if (reduceMotion() || fxBusy || (!spec && !hasDice && !aft)) { then && then(); return; }
   fxBusy = true;
   const done = () => { try { then && then(); } finally { fxBusy = false; } };

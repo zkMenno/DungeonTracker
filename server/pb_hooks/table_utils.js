@@ -17,7 +17,7 @@ const KEY = /^[a-z0-9_]{1,24}$/, ID = /^[a-z0-9]{10,15}$/;
 const TAG = /<\s*[a-zA-Z!/?]/;
 
 // Throws a readable error (the route turns it into a 400) unless the request body is a valid roll. Returns it cleaned:
-// { table, character, dice:[{n,s,min?}], mode, mod, label, kind, to, of, look, set }.
+// { table, character, dice:[{n,s,min?}], mode, mod, label, kind, to, of, look, set, cd? }.
 module.exports.checkRoll = function checkRoll(b) {
   const bad = m => { throw new Error(m); };
   b = b || {};
@@ -52,7 +52,23 @@ module.exports.checkRoll = function checkRoll(b) {
   if (TO.indexOf(to) < 0) bad("to: table, dm or self");
   const opt = (v, re, what) => { if (v === undefined || v === null || v === "") return ""; v = String(v); if (!re.test(v)) bad(what); return v; };
   return { table: opt(b.table, ID, "table: a record id"), character: opt(b.character, ID, "character: a record id"),
-    dice: groups, mode, mod, label, kind, to, of: opt(b.of, ID, "of: a roll id"), look: opt(b.look, KEY, "look: a short key"), set: opt(b.set, KEY, "set: a short key") };
+    dice: groups, mode, mod, label, kind, to, of: opt(b.of, ID, "of: a roll id"), look: opt(b.look, KEY, "look: a short key"), set: opt(b.set, KEY, "set: a short key"),
+    cd: module.exports.cleanCd(b.cd) };
+};
+
+// A player's own dice set as it travels with a roll (shared rolling 2a), so the others see the roller's dice: the
+// colours ('#rrggbb', 3 or 4), the finish, the numeral font and size, and the set it started from. Cleaned to plain
+// values (unknown finish → "glossy", unknown font → "pirate", size clamped), at most 200 bytes; anything else, or
+// colours that aren't hex, → undefined (the roll just goes without it). The sheet checks it again (cdClean, §6).
+const CD_FINISHES = ["matte", "glossy", "metal", "pearl", "glass", "wood", "stone"];
+module.exports.cleanCd = function cleanCd(cd) {
+  if (!cd || typeof cd !== "object" || !Array.isArray(cd.col) || cd.col.length < 3 || cd.col.length > 4) return undefined;
+  const col = cd.col.map(c => String(c || "").toLowerCase());
+  if (!col.every(c => /^#[0-9a-f]{6}$/.test(c))) return undefined;
+  const n = Number(cd.size), out = { col, finish: CD_FINISHES.indexOf(cd.finish) >= 0 ? cd.finish : "glossy",
+    font: /^[a-z][a-z0-9]{0,23}$/.test(String(cd.font || "")) ? String(cd.font) : "pirate", size: isFinite(n) ? Math.round(Math.max(.8, Math.min(1.3, n)) * 20) / 20 : 1 };
+  if (typeof cd.base === "string" && /^[a-z][a-z0-9]{0,31}$/.test(cd.base)) out.base = cd.base;
+  return JSON.stringify(out).length <= 200 ? out : undefined;
 };
 
 // One fair die from 1 to s. rnd(k) gives k random decimal digits (the server passes PocketBase's crypto random);

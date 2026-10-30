@@ -78,9 +78,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.selectOption('#admadd [name=role]', 'moderator'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button');
   await p.waitForFunction(x => (document.querySelector('#admstaff') || {}).textContent.includes(x), mod);
   ok('Staff: inviting a moderator lists them as invited', /invite sent/.test(await p.textContent('#admstaff')));
+  // event mode: on for 3 hours (with an app code), then off
+  await p.click('#admevent [data-h="3"]'); await p.waitForSelector('.askpop.show [name=code]'); await p.fill('.askpop [name=code]', totp(key)); await p.click('.askpop [data-a="1"]');
+  await p.waitForFunction(() => /On until/.test(document.querySelector('#admevent').textContent));
+  ok('🎪 Event mode: on for 3 hours after an app code, with an End now button', !!(await p.$('#admevent [data-h="0"]')));
+  await p.click('#admevent [data-h="0"]'); await p.waitForFunction(() => /Off\./.test(document.querySelector('#admevent').textContent));
+  ok('…End now turns it off', true);
   await p.click('#admlogbtn'); await p.waitForSelector('.admlogl li');
   const log = await p.$$eval('.admlogl li', l => l.map(x => x.textContent));
-  ok('📜 Admin log: the invite, the sign-out, the app and the sign-in, newest first', /invited/.test(log[0]) && /signed out/.test(log[1]) && log.some(x => /set up the authenticator app/.test(x)) && log.some(x => /signed in/.test(x)), log);
+  ok('📜 Admin log: event mode, the invite, the sign-out, the app and the sign-in, newest first', /turned off event mode/.test(log[0]) && /turned on event mode/.test(log[1]) && /invited/.test(log[2]) && /signed out/.test(log[3]) && log.some(x => /set up the authenticator app/.test(x)) && log.some(x => /signed in/.test(x)), log);
   ok('no page errors (admin)', !p.errs.length, p.errs);
 
   // the moderator: from the invite link to the panel

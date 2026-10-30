@@ -111,7 +111,8 @@ module.exports.allowMail = function allowMail(email, known) {
   const addr = recent(addrKey, 3600000), day = recent("mail-day", 86400000), fresh = recent("mail-new", 3600000);
   if (addr.length >= 5) return "address";
   if (day.length >= MAIL_DAY) return "day";
-  if (!known && fresh.length >= MAIL_NEW) return "new";
+  // (event mode, for clubs and conventions: no hourly cap on new addresses, only the day's budget; admin_utils.js)
+  if (!known && fresh.length >= MAIL_NEW && !require(`${__hooks}/admin_utils.js`).eventUntil()) return "new";
   addr.push(now); day.push(now); st.set(addrKey, addr.join(",")); st.set("mail-day", day.join(","));
   if (!known) { fresh.push(now); st.set("mail-new", fresh.join(",")); }
   return "";

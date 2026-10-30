@@ -422,7 +422,9 @@
     "kicked": "Done. The table has a new code: share it with whoever stays.",
     "codeChanged": "New code made. The old one doesn’t work any more.",
     "deleteSure": "Delete this table for everyone? Tap Delete table again to be sure.",
-    "tableFailed": "That didn’t work. Check your connection and try again."
+    "tableFailed": "That didn’t work. Check your connection and try again.",
+    "othersDice": "Show the others’ dice",
+    "othersDiceSub": "Their 3D dice roll across your screen, in their own set. Just this device."
   },
   "cond": {
     "add": "＋ Conditions",

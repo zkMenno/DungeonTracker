@@ -125,7 +125,9 @@
     "staffRole": "Text: changed the role of",
     "staffResetApp": "Text: reset the app of",
     "staffReinvite": "Text: sent a new invite to",
-    "staffRemove": "Text: removed"
+    "staffRemove": "Text: removed",
+    "eventOn": "Text: turned on event mode",
+    "eventOff": "Text: turned off event mode"
   },
   "signin": {
     "_": [
@@ -213,5 +215,20 @@
     "askRole": "Text: Change their role?",
     "askRoleText": "Text: It works straight away.",
     "doneRole": "Text: Role changed."
+  },
+  "event": {
+    "_": [
+      "Event mode card",
+      "Admins only: higher limits for clubs and conventions. The `#` is replaced by the number of hours."
+    ],
+    "eventMode": "Text: Event mode",
+    "whatItDoes": "Text: For a club night or a convention: many pla…",
+    "off": "Text: Off.",
+    "onUntil": "Text: On until",
+    "forHours": "Text: On for # hours",
+    "endNow": "Text: End now",
+    "askOn": "Text: Turn on event mode?",
+    "askOnText": "Text: Higher limits for # hours. They go back to…",
+    "turnOn": "Text: Turn on"
   }
 }

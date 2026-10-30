@@ -71,3 +71,4 @@
 /* the yes/no box's app-code field (askYes with a code) */
 .askcode{display:grid;gap:4px;font-weight:600;text-align:left}
 .askcode input{font:inherit;font-size:1.2rem;letter-spacing:.3em;text-align:center}
+.admevrow{justify-content:flex-start;display:flex;gap:8px;flex-wrap:wrap}

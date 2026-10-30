@@ -42,7 +42,14 @@ function srBody(spec){
   if (spec.mode && !(parts[0].n === 1 && parts[0].s === 20)) return null;
   const mod = Math.round(spec.mod || 0); if (mod < -50 || mod > 50) return null;   // past the server's limit: the table would see another total
   return { body: { table: SR.table.id, character: window.SHEET.character.id, dice: parts, mode: spec.mode || '', mod,
-    label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: srTo(), of: spec.of || undefined }, back };
+    label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: srTo(), of: spec.of || undefined, ...srLookOf() }, back };
+}
+// The roller's dice, so the others see them (shared rolling 2a): the look and the set's key, or for a set of the
+// player's own ('my-…') its colours, finish and font (cd: §6 THE SET FORMAT; the server cleans it again)
+function srLookOf(){
+  const k = DICE_SETS[ui.dice] ? ui.dice : DEFAULT_DICE, S = DICE_SETS[k] || {};
+  if (S.custom && S.cd) return { look: DICE_LOOK, cd: S.cd };
+  return /^[a-z0-9_]{1,24}$/.test(k) ? { look: DICE_LOOK, set: k } : { look: DICE_LOOK };
 }
 // Asks the server; resolves with a result, or with the device's own roll marked local (no answer in 4 s, offline,
 // an error, or a spec past the limits). An answer that comes after the device already used its own roll would show
@@ -135,9 +142,36 @@ function srListen(){
     fresh.forEach(e => SR.seen.add(e.id));
     SR.feed = list;
     // live cards only for rolls of the last minute (after a reconnect, older ones just go in the list)
-    if (!first) fresh.filter(e => e.c !== window.SHEET.character.id && e.at > Date.now() - 60000).forEach(srToast);
+    if (!first) { const theirs = fresh.filter(e => e.c !== window.SHEET.character.id && e.at > Date.now() - 60000);
+      theirs.forEach(srToast); const last = theirs.filter(e => e.at > Date.now() - 10000).pop(); if (last) srTheirDice(last); }
     first = false; srRepaint(true);
   });
+}
+// ── The others' dice on your screen (shared rolling 2a) ─────────────────────────────────────────────────────────
+// Someone else's roll at your table plays as their 3D dice, in their set, over your screen: lighter than your own
+// throw (no dimming, it never takes a tap) and with their name. Only when this device shows others' dice (☰ → Shared
+// rolls, on by default), motion is allowed, the page is in view, and nothing else is playing or open (your own roll,
+// a dialog); a newer one waiting replaces an older (at most one queued). Your own roll stops it straight away (fx, §5).
+// Hidden rolls and rolls to the DM carry no numbers, so they never play.
+var srQueued = null;
+function srTheirDice(e){
+  if (ui.othersDice === false || e.h || !e.g || reduceMotion() || document.hidden || typeof dice3d !== 'function' || !d3Ready()) return;
+  if (fxBusy || document.querySelector('.throwfx, .askpop, .dmaker, .diceask, dialog[open], .modal.open')) { srQueued = e; return; }
+  // the dice as drawn: d4–d20 (a d100 is left out), the d20 that didn't count dimmed, at most 12
+  const dice = [];
+  e.g.forEach((g, i) => { if (![4, 6, 8, 10, 12, 20].includes(+g.s)) return;
+    if (i === 0 && e.d20 && Array.isArray(e.d20.dice)) dice.push(...d20Dice({ dice: e.d20.dice.map(Number), pick: +e.d20.pick }));
+    else (g.v || []).forEach(v => dice.push({ s: +g.s, v: +v })); });
+  if (!dice.length) return;
+  dice3d(dice.slice(0, 12), () => { if (srQueued) { const q = srQueued; srQueued = null; if (Date.now() - q.at < 10000) setTimeout(() => srTheirDice(q), 300); } },
+    { set: srTheirSet(e), who: e.by, remote: true });
+}
+// Their set, drawn on this device: a set of their own from its cd (checked again), else the same key if this device
+// has it, else this look's default set
+function srTheirSet(e){
+  const cd = e.cd && cdClean(e.cd);
+  if (cd) { cdFont(cd.font); return cdSet({ id: 'remote', name: '', cd }); }
+  return (e.set && DICE_SETS[e.set] && !DICE_SETS[e.set].custom) ? DICE_SETS[e.set] : DICE_SETS[DEFAULT_DICE];
 }
 // The Share switch (☰ menu): stored on the character (hide_rolls), so it holds on every device
 async function srShare(on){
@@ -260,7 +294,10 @@ function srMenuRow(){
   const others = [...new Set((SR.table.members || []).filter(m => m.character !== window.SHEET.character.id).map(m => m.name))];
   return '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.shareMyRolls}}</b><span>'
     + (others.length ? '{{sheet.shared.withNames table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+' names='+esc(others.join(', '))+'}}' : '{{sheet.shared.aloneSoFar table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}')+'</span></span>'
-    + '<button class="sw" role="switch" data-act="srshare" aria-checked="'+SR.share+'" aria-label="{{attr:sheet.shared.shareMyRolls}}"><span></span></button></div>';
+    + '<button class="sw" role="switch" data-act="srshare" aria-checked="'+SR.share+'" aria-label="{{attr:sheet.shared.shareMyRolls}}"><span></span></button></div>'
+    // this device: play the others' dice over the screen (2a), on unless switched off
+    + '<div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.othersDice}}</b><span>{{sheet.shared.othersDiceSub}}</span></span>'
+    + '<button class="sw" role="switch" data-act="srothers" aria-checked="'+(ui.othersDice !== false)+'" aria-label="{{attr:sheet.shared.othersDice}}"><span></span></button></div>';
 }
 // the "Rolling to" picker is a <select>: a change, not a click
 document.addEventListener('change', e => { const s = e.target.closest && e.target.closest('select[data-act="srtable"]'); if (s) srSetTable(s.value); });

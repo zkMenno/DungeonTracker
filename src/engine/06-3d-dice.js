@@ -571,21 +571,28 @@ function d3Die(d, SET){
 // die of advantage). Falls back to the flat dice without WebGL. A natural 1 on a d20 turns grey, a 20 lands bigger.
 // A throw that fails while it's being set up (a broken custom dice set, a lost WebGL context) falls back to the flat
 // dice, so the roll card never stays on "?" and busy flags (hit dice, heals) are always released by done().
-function dice3d(dice, done){
-  try { return dice3dRun(dice, done); }
-  catch (e) { console.warn('3D dice skipped', e); document.querySelectorAll('.fx.fxdice').forEach(w => w.remove()); return diceFx(dice, done); }
+// opt (shared rolling 2a, §23): { set: the engine set to draw them in (else this device's), who: a name shown with
+// them, remote: someone else's roll — a lighter overlay (no dimming) that stops at once when your own roll starts
+// (D3.stopRemote, called by fx §5) }
+function dice3d(dice, done, opt){
+  try { return dice3dRun(dice, done, opt); }
+  catch (e) { console.warn('3D dice skipped', e); document.querySelectorAll('.fx.fxdice').forEach(w => w.remove());
+    if (opt && opt.remote) { fxBusy = false; D3.stopRemote = null; return done(); } return diceFx(dice, done); }
 }
-function dice3dRun(dice, done){
-  if (!d3Ready()) return diceFx(dice, done);
+function dice3dRun(dice, done, opt){
+  if (!d3Ready()) return opt && opt.remote ? done() : diceFx(dice, done);
+  const SET = (opt && opt.set) || diceSet(), remote = !!(opt && opt.remote);
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight;
   D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
-  const wrap = document.createElement('div'); wrap.className = 'fx fxdice'; wrap.setAttribute('aria-hidden','true'); wrap.appendChild(D3.canvas); document.body.appendChild(wrap);
+  const wrap = document.createElement('div'); wrap.className = 'fx fxdice' + (remote ? ' fxremote' : ''); wrap.setAttribute('aria-hidden','true'); wrap.appendChild(D3.canvas);
+  if (opt && opt.who) { const w = document.createElement('div'); w.className = 'fxwho'; w.textContent = '🎲 ' + String(opt.who).slice(0, 40); wrap.appendChild(w); }
+  document.body.appendChild(wrap);
   const visH = 2 * Math.tan(T.MathUtils.degToRad(17.5)) * 12, px = visH / Hh;   // world units per pixel
   // Every device gets the rolling throw: dice come up from the bottom edge and roll and bounce across the table.
   const n = dice.length, perRow = Math.min(n, 4), gapPx = n > 2 ? 92 : 130, size = (n > 2 ? 46 : 58) * px;
   const objs = dice.map((d, i) => {
-    const { die, mat, fin } = d3Die(d, diceSet());
+    const { die, mat, fin } = d3Die(d, SET);
     const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row*perRow), col = i % perRow;
     // each die stops somewhere in a wide patch around its grid spot (shorter or longer, left or right) and comes in
     // from its own angle; dice that end up touching knock each other aside (see the collision pass in frame())
@@ -608,6 +615,12 @@ function dice3dRun(dice, done){
   // roll finishes (done: the card shows and fxBusy clears), so a broken frame never leaves dice stuck over the sheet
   // and every later animation skipped. over: the throw has ended (cleaned up, done called).
   let over = false;
+  // someone else's dice: busy like your own (so nothing else uses the canvas), and stoppable when you roll
+  const clean = () => { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); };
+  if (remote) { fxBusy = true;
+    const fin = done; done = () => { fxBusy = false; if (D3.stopRemote === stop) D3.stopRemote = null; fin(); };
+    const stop = () => { if (over) return; over = true; try { clean(); } catch (_) {} wrap.remove(); done(); };
+    D3.stopRemote = stop; }
   const frame = now => {
     if (over) return;
     try { step(now); } catch (e) {
@@ -663,7 +676,7 @@ function dice3dRun(dice, done){
     done();
     // first throw with a random set: offer another set, but not mid-roll — once the roll sheet has closed (§04
     // closeRoll); a throw without an open roll sheet asks straight away
-    if (typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
+    if (!remote && typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
       if (dk && !dk.hidden && dk.querySelector('.roll')) dicePromptAfterRoll = true; else dicePromptMaybe(); }
   };
   frame(t0);

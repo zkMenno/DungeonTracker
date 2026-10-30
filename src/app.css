@@ -890,6 +890,9 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* ── Action animations (§05) ───────────────────────────────────────────────────────────────────────────── */
 .fx{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;animation:fxin .12s ease-out;background:radial-gradient(circle at 50% 50%,rgba(8,12,18,.6) 0,rgba(8,12,18,.35) 32%,rgba(8,12,18,0) 62%)}
 .fx.out{animation:fxout .16s ease-in forwards}
+/* someone else's dice at your table (§23): no dimming, their name near the bottom (the live card is at the top) */
+.fx.fxremote{background:none}
+.fxwho{position:absolute;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-weight:700;box-shadow:var(--shadow);max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @keyframes fxin{from{opacity:0}} @keyframes fxout{to{opacity:0;transform:scale(1.08)}}
 .fx .stage{position:relative;width:min(74vw,300px);height:min(74vw,300px)}
 .fx .glow{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(226,176,74,.5) 0%,rgba(226,176,74,.18) 45%,rgba(226,176,74,0) 70%);animation:fxglow var(--d) ease-out both}

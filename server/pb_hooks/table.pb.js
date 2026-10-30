@@ -29,7 +29,7 @@ onBootstrap((e) => {
 // to do here: the characters update hook in ddb.pb.js already resets the other server-set fields.
 
 // ── POST /api/roll ─────────────────────────────────────────────────────────────────────────────────────────
-// Body {table?, character?, dice:[{n,s,min?}], mode?, mod?, label?, kind?, to?, of?, look?, set?} (table_utils
+// Body {table?, character?, dice:[{n,s,min?}], mode?, mod?, label?, kind?, to?, of?, look?, set?, cd?} (table_utils
 // checkRoll has the limits) → {id, vals, d20, total, at, shared, to}.
 // Who may roll to a table: with a character, its owner, and only while that character is a member there (for a
 // campaign table: still verified and still in that campaign, checked again here). Without a character: the table's
@@ -69,7 +69,7 @@ routerAdd("POST", "/api/roll", (e) => {
       g: r.dice.map((g, i) => Object.assign({ n: g.n, s: g.s, v: res.vals[i] }, g.min ? { min: g.min } : {})),
       m: r.mode, mod: r.mod, t: res.total, to: r.to };
     if (res.d20) entry.d20 = res.d20;
-    if (r.of) entry.of = r.of; if (r.look) entry.look = r.look; if (r.set) entry.set = r.set;
+    if (r.of) entry.of = r.of; if (r.look) entry.look = r.look; if (r.set) entry.set = r.set; if (r.cd) entry.cd = r.cd;
     // both feeds in one transaction: a roll is never half-shared
     $app.runInTransaction(tx => {
       const push = (audience, item) => {

@@ -148,6 +148,7 @@ document.addEventListener('click', e => {
     case 'frclear': return freeClear();
     case 'frgo': return freeRoll();
     case 'srshare': return srShare(!SR.share);
+    case 'srothers': ui.othersDice = ui.othersDice === false; saveUi(); return paintMenu();
     case 'srto': return srToSet(ds.to);
     case 'pethp': return petHp(ds.id, +ds.d);
     case 'pettemp': return petTemp(ds.id, +ds.d);
