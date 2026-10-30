@@ -60,7 +60,7 @@
   },
   "cookies": {
     "title": "Cookies and storage on your device",
-    "text": "The app uses no cookies. It keeps a few things in your browser's own storage so it works quickly and offline: your sign-in, your last-opened sheets and unsent notes, view settings like your dice set, and how many days you’ve played on this device (only for the occasional coffee reminder). These are strictly necessary for the app to work, so no consent banner is needed; nothing is used for tracking. Signing out clears your sheets and notes from that device."
+    "text": "The app uses no cookies and nothing that tracks you, which is why you won't see a cookie banner. It keeps a few things in your browser's own storage so it works quickly and offline: your sign-in, your last-opened sheets and unsent notes, view settings like your dice set, and how many days you’ve played on this device (only for the occasional coffee reminder). None of it goes to anyone else. Under the EU's ePrivacy rules, as the French regulator CNIL explains them, storage like this needs no consent. Signing out clears your sheets and notes from that device."
   },
   "rights": {
     "title": "Your rights",
