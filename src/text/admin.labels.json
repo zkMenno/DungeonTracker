@@ -176,7 +176,8 @@
     "codesLeft": "Text: {n} recovery codes left.",
     "newCodes": "Text: New recovery codes",
     "newCodesWhy": "Text: Code from your authenticator app (your old…",
-    "makeNewCodes": "Text: Make new codes"
+    "makeNewCodes": "Text: Make new codes",
+    "confirmWithApp": "Text: Code from your authenticator app"
   },
   "staff": {
     "_": [

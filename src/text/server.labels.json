@@ -41,7 +41,9 @@
     "passwordShort": "Text: Use at least 12 characters.",
     "alreadyStaff": "Text: That email already has a staff account.",
     "mailFailed": "Text: The invite email couldn’t be sent. Try again.",
-    "lastAdmin": "Text: There must always be at least one admin."
+    "lastAdmin": "Text: There must always be at least one admin.",
+    "useEmailNow": "Text: Too many wrong codes. For the next hour, s…",
+    "needAppCode": "Text: Type a current code from your authenticato…"
   },
   "ddb": {
     "_": [

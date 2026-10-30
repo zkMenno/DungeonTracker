@@ -75,7 +75,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // invite a moderator
   const mod = 'mo'+t+'@example.test';
-  await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.selectOption('#admadd [name=role]', 'moderator'); await p.click('#admadd button');
+  await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.selectOption('#admadd [name=role]', 'moderator'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button');
   await p.waitForFunction(x => (document.querySelector('#admstaff') || {}).textContent.includes(x), mod);
   ok('Staff: inviting a moderator lists them as invited', /invite sent/.test(await p.textContent('#admstaff')));
   await p.click('#admlogbtn'); await p.waitForSelector('.admlogl li');
