@@ -60,6 +60,19 @@ withBrowser(async browser => {
   const ch = await p.evaluate(() => itemCharges([{ name: 'Wand of Magic Missiles', uses: { max: 7, used: 2 }, text: 'Seven charges.' },
     { name: 'Staff of Fire', uses: { max: 10, used: 0 }, attune: true, attuned: false }, { name: 'Rope', uses: null }, { name: 'Potion of Healing', filter: 'Potion', uses: { max: 1, used: 0 } }], []));
   check('item charges: a counter per charged item in use (7, 2 used), not for an unattuned staff or a potion', ch.length === 1 && ch[0].key === 'i_wand-of-magic-missiles' && ch[0].max === 7 && ch[0].used === 2 && /dawn/.test(ch[0].desc), ch);
+  // carrying: coins weigh 1 lb per 50; what's inside a Bag of Holding weighs nothing (the bag itself still counts)
+  const carry = await p.evaluate(() => {
+    const inv = DATA.inventory, keepCoins = Object.assign({}, S.coins), n0 = inv.length;
+    S.coins = {}; const base = carriedLb();
+    S.coins = { gp: 500 }; const coins = carriedLb() - base;
+    S.coins = {};
+    inv.push({ id: 991, name: 'Bag of Holding', isContainer: true, weight: 15, qty: 1 }, { id: 992, name: 'Anvil', weight: 100, qty: 1, cont: 991, inPack: true });
+    const inBag = carriedLb() - base;
+    inv[inv.length - 1].cont = undefined; const outside = carriedLb() - base;
+    inv.length = n0; S.coins = keepCoins;
+    return { coins, inBag, outside };
+  });
+  check('carrying: 500 coins weigh 10 lb; an anvil in a Bag of Holding weighs nothing (the bag 15 lb), outside 100 lb', Math.abs(carry.coins - 10) < .01 && Math.abs(carry.inBag - 15) < .01 && Math.abs(carry.outside - 115) < .01, carry);
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
 });
