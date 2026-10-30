@@ -1,6 +1,6 @@
-// Site admin tab, Players card (web/admin.js, server/pb_hooks/admin.pb.js): an admin unlocks the tab with an emailed
+// Site admin page (/admin.html), Players card (web/admin.js, server/pb_hooks/admin.pb.js): an admin opens it from the ☰ menu, unlocks it with an emailed
 // code, finds a player by name, opens them, signs them out everywhere (after a yes in the page's own box), makes them
-// a moderator, and sees both actions in the admin log. The moderator then gets the tab without the admin-only parts.
+// a moderator, and sees both actions in the admin log. The moderator then gets the page without the admin-only parts; a player gets a "not for you" card.
 // Run: node tools/test/web/e2e-admin.js [server URL], or as part of bash tools/test.sh web (needs the mail sink).
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
@@ -27,10 +27,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
     const errs = []; watch(p, errs); p.errs = errs;
     await p.goto(B+'/#signin'); await p.fill('input[name=email]', who.email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
     await p.fill('input[name=password]', 'Passw0rd-x1'); await p.click('#pwgo'); await p.waitForSelector('#add');
-    // (the home tabs, and so the admin tab, show once the account has a character)
-    await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/);
-    await p.goto(B+'/'); await p.waitForSelector('[data-hometab=admin]');
-    await p.click('[data-hometab=admin]'); await p.click('#admsend'); await p.waitForSelector('#admcode');
+    // the ☰ menu's 🛡️ Site admin row opens /admin.html (shown before the account has any character)
+    await p.click('#tmbtn'); await p.waitForSelector('#tmbox [data-admin]'); await p.click('#tmbox [data-admin]'); await p.waitForURL(/\/admin\.html$/);
+    await p.click('#admsend'); await p.waitForSelector('#admcode');
     await p.fill('#admcode', await codeFor(who.email)); await p.click('.admcode button'); await p.waitForSelector('#admusers .admu');
     return p;
   };
@@ -56,10 +55,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // the moderator: Players without the admin-only parts, no log or tools
   const m = await open(kim);
-  ok('the moderator gets the tab, without the admin log, recording or tools', await m.evaluate(() => !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
+  ok('the moderator gets the page, without the admin log, recording or tools', await m.evaluate(() => !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
   await m.fill('.admfind input', boss.name); await m.click('.admfind button'); await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await m.click('#admusers .admu'); await m.waitForSelector('.admud');
   ok('…an admin’s page has no actions for a moderator', await m.evaluate(() => !document.querySelector('[data-do]') && /only an admin/.test(document.querySelector('.admud').textContent)));
   ok('no page errors (moderator)', !m.errs.length, m.errs);
+
+  // a player: no menu row; /admin.html signed out → sign in → back on it, with a short "not for you" card
+  const pat = await mk('pat'), q = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); q.setDefaultTimeout(15000); const qe = []; watch(q, qe);
+  await q.goto(B+'/admin.html'); await q.waitForURL(/next=/);
+  await q.fill('input[name=email]', pat.email); await q.evaluate(() => { document.querySelector('.pwbox').open = true; }); await q.fill('input[name=password]', 'Passw0rd-x1'); await q.click('#pwgo');
+  await q.waitForURL(/\/admin\.html$/); await q.waitForFunction(() => /people who look after/.test(document.querySelector('#admin').textContent));
+  ok('a player opening /admin.html: sign in first, then only a "not for you" card', !(await q.$('#admsend')));
+  await q.goto(B+'/'); await q.waitForSelector('#tmbtn'); await q.click('#tmbtn'); await q.waitForTimeout(800);
+  ok('…and no Site admin row in their ☰ menu', !(await q.$('#tmbox [data-admin]')));
+  ok('no page errors (player)', !qe.length, qe);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

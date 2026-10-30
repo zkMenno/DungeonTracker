@@ -279,6 +279,7 @@ function topMenu(me) {
     box.querySelectorAll('[data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
+  adminLink();
 }
 // a tap anywhere outside the open ☰ menu closes it
 document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who');
@@ -420,7 +421,7 @@ async function renderHome() {
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
-  // ← / → / Home / End move between tabs; the admin tab, added later, joins in)
+  // ← / → / Home / End move between tabs)
   const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'htab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'hbtn-' + t.dataset.tab); });
     document.querySelectorAll('[data-hometab]').forEach(b => { const on = b.dataset.hometab === k; b.id = 'hbtn-' + b.dataset.hometab; b.setAttribute('aria-controls', 'htab-' + b.dataset.hometab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
     try { localStorage.setItem('home-tab', k); } catch (_) {} };
@@ -432,7 +433,6 @@ async function renderHome() {
   });
   let last = 'chars'; try { last = localStorage.getItem('home-tab') || 'chars'; } catch (_) {}
   showTab(TABS.some(t => t[0] === last) ? last : 'chars');
-  adminTab(showTab, last);
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
@@ -440,25 +440,16 @@ async function renderHome() {
   await loadLists();
 }
 
-// ── Site admin tab (admins and moderators) ────────────────────────────────────────────────────────────────────────
+// ── Site admin link (admins and moderators) ───────────────────────────────────────────────────────────────
 // Asks the server whether this account is an admin or moderator (users.admin / users.moderator); if so, adds a
-// 🛡️ Site admin tab and loads web/admin.js into it. Everything in that tab stays locked until an emailed code
-// (server/pb_hooks/admin.pb.js). For everyone else this is one quiet request and nothing shows.
-const ASSET_V = /*__ASSET_V__*/{};
-const withV = p => ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p;
-async function adminTab(showTab, last){
+// 🛡️ Site admin row to the ☰ menu that opens /admin.html (web/admin.js). Everything there stays locked until an
+// emailed code (server/pb_hooks/admin.pb.js). For everyone else this is one quiet request and nothing shows.
+async function adminLink(){
   let me = null; try { me = await pb.send('/api/admin/me', {}); } catch (_) {}
-  if (!me || me.admin !== true || document.querySelector('[data-hometab=admin]')) return;
-  const nav = document.querySelector('.hometabs'), main = $('#main'); if (!nav || !main) return;
-  const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'tab'); b.dataset.hometab = 'admin';
-  b.innerHTML = '<span aria-hidden="true">🛡️</span> {{home.list.siteAdmin}}'; b.onclick = () => showTab('admin'); nav.appendChild(b);
-  const t = document.createElement('div'); t.className = 'htab'; t.dataset.tab = 'admin'; t.hidden = true; t.innerHTML = '<section class="card"><p class="muted">{{home.list.loading}}</p></section>'; main.appendChild(t);
-  if (last === 'admin') showTab('admin');
-  try {
-    if (!document.querySelector('link[data-admin-css]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/admin.css'); l.dataset.adminCss = ''; document.head.appendChild(l); }
-    await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = withV('/admin.js'); sc.onload = res; sc.onerror = rej; document.body.appendChild(sc); });
-    window.SiteAdmin.mount(t, pb, { askYes, role: me.role || 'admin' });
-  } catch (_) { t.innerHTML = '<section class="card"><p>{{home.list.couldnTLoadSite}}</p></section>'; }
+  const box = $('#tmbox'); if (!me || me.admin !== true || !box || box.querySelector('[data-admin]')) return;
+  const a = document.createElement('a'); a.className = 'tmlink'; a.href = '/admin.html'; a.dataset.admin = '';
+  a.innerHTML = '<span class="mico" aria-hidden="true">🛡️</span><span class="dst"><b>{{home.list.siteAdmin}}</b><span>{{home.list.siteAdminSub}}</span></span>';
+  box.insertBefore(a, box.querySelector('[data-feedback]'));
 }
 
 // ── Characters tab: invite, last sheet, username ───────────────────────────────────────────────────────────

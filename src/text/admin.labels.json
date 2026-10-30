@@ -8,7 +8,7 @@
     "goliathBarbarianPaladinRage": "Text: Goliath Barbarian / Paladin: Rage, attacks, crits,…",
     "warlockSpellsSlotsEldritch": "Text: Warlock: spells, slots, Eldritch Blast, concentration,…",
     "siteAdmin": "Text: Site admin",
-    "thisTabIsLocked": "Text: This tab is locked. A code goes to your account’s email;…",
+    "thisTabIsLocked": "Text: This page is locked. A code goes to your a…",
     "codeSentTo": "Field label: Code sent to {email}",
     "unlock": "Button: Unlock",
     "emailMeACode": "Button: ✉️ Email me a code",
@@ -49,8 +49,14 @@
     "testAndDeployRuns": "Text: Test and deploy runs on GitHub",
     "healthCheck": "Text: 💓 Health check",
     "answersOkWhenThe": "Text: Answers “ok” when the server is up",
-    "unlockedOne": "Unlocked: one minute left",
-    "unlockedMany": "Unlocked: minutes left"
+    "unlockedOne": "Text: Unlocked for about {n} more minute in this…",
+    "unlockedMany": "Text: Unlocked for about {n} more minutes in thi…",
+    "locked": "Text: Locked",
+    "unlocked": "Text: Unlocked",
+    "cancel": "Text: Cancel",
+    "couldnTReach": "Text: Couldn’t reach the server. Reload to try a…",
+    "notForYou": "Text: This page is for the people who look after…",
+    "toYourCharacters": "Text: To your characters"
   },
   "players": {
     "_": [

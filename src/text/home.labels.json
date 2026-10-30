@@ -28,7 +28,6 @@
     "loading": "Text: Loading…",
     "sharedWithYou": "Text: Shared with you",
     "siteAdmin": "Text: Site admin",
-    "couldnTLoadSite": "Text: Couldn’t load Site admin. Reload to try again.",
     "couldnTLoadYour": "Text: Couldn’t load your characters.",
     "offlineShowingTheSheets": "Text: 📴 Offline: showing the sheets saved on this device.",
     "openAgain": "Hover text: Open {name} again",
@@ -77,7 +76,8 @@
     "couldnTCheckDnd": "Text: Couldn’t check D&D Beyond. Try again in a moment.",
     "couldnTGetA": "Text: Couldn’t get a code. Try again.",
     "removeAsk": "Remove a character: the question",
-    "anywhereSave": "Verify step: after the code to paste into D&D Beyond"
+    "anywhereSave": "Verify step: after the code to paste into D&D Beyond",
+    "siteAdminSub": "Text: Players, feedback and site numbers"
   },
   "top": {
     "_": [

@@ -49,3 +49,4 @@
 .admok{color:var(--good,var(--brass));min-height:1.2em;margin:8px 0 0}
 /* admin log */
 .admlogl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;overflow-wrap:anywhere}
+.admmain{max-width:960px}

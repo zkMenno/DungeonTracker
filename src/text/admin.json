@@ -4,7 +4,7 @@
     "goliathBarbarianPaladinRage": "Goliath Barbarian / Paladin: Rage, attacks, crits, Divine Smite, HP and rests",
     "warlockSpellsSlotsEldritch": "Warlock: spells, slots, Eldritch Blast, concentration, initiative",
     "siteAdmin": "Site admin",
-    "thisTabIsLocked": "This tab is locked. A code goes to your account’s email; it opens the tab for 30 minutes on this browser tab.",
+    "thisTabIsLocked": "This page is locked. A code goes to your account’s email; it opens the page for 30 minutes in this browser tab.",
     "codeSentTo": "Code sent to {email}",
     "unlock": "Unlock",
     "emailMeACode": "✉️ Email me a code",
@@ -45,8 +45,14 @@
     "testAndDeployRuns": "Test and deploy runs on GitHub",
     "healthCheck": "💓 Health check",
     "answersOkWhenThe": "Answers “ok” when the server is up",
-    "unlockedOne": "Unlocked for about {n} more minute on this browser tab.",
-    "unlockedMany": "Unlocked for about {n} more minutes on this browser tab."
+    "unlockedOne": "Unlocked for about {n} more minute in this browser tab.",
+    "unlockedMany": "Unlocked for about {n} more minutes in this browser tab.",
+    "locked": "Locked",
+    "unlocked": "Unlocked",
+    "cancel": "Cancel",
+    "couldnTReach": "Couldn’t reach the server. Reload to try again.",
+    "notForYou": "This page is for the people who look after Dungeon Tracker.",
+    "toYourCharacters": "To your characters"
   },
   "players": {
     "players": "Players",
