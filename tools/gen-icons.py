@@ -147,19 +147,15 @@ I['gift'] = a('M4 10h16v10.5H4z')+s('M4 10h16v10.5H4zM3 7h18v3H3zM12 7v13.5M12 7
 I['lantern'] = a('M7 7.5h10l-1 10H8z')+s('M7 7.5h10l-1 10H8zM6 7.5h12M6.5 17.5h11M10 4.5h4v3h-4zM12 2v2.5M12 17.5V21M10 21h4')+s('M12 10.5c-1 1-1 2.2 0 3.5 1-1.3 1-2.5 0-3.5z')
 I['runner'] = cs(15,4.5,1.8)+s('M13.5 7L9 9.5 7 13M13.5 7l1.5 5 4 1.5M15 12l-3 4 2 5M12 16l-4.5 1.5-2.5 3')
 I['puzzle'] = a('M4 8h4a2 2 0 114 0h4v4a2 2 0 110 4v4H4v-4a2 2 0 100-4z')+s('M4 8h4a2 2 0 114 0h4v4a2 2 0 110 4v4H4v-4a2 2 0 100-4z')
-# Dice rolling (☰ menu, "Throw it yourself"): a hand, fingers curled and the index finger flicked out up and to the
-# right (the thumb up, so it reads as a hand), and the die it just sent flying (a small cube like 'dice', top right)
-# with two short flick marks over the fingertip
-HANDF = 'M3.5 14a2.5 2.5 0 012.5-2.5h.1L12.05 5.55A1.8 1.8 0 0114.6 8.1L11.2 11.5h.3a2.5 2.5 0 012.5 2.5v3a4.5 4.5 0 01-4.5 4.5H8A4.5 4.5 0 013.5 17z'
+# Dice rolling (☰ menu, "Throw it yourself"): a plain hand, palm down, fingers hanging (like 🫳: ready to drop the dice)
+HANDF = 'M8 4.5h9.5a3 3 0 013 3v10a2 2 0 01-4 0V13v5.5a2 2 0 01-4 0V13v6.5a2 2 0 01-4 0v-6.8L6.6 15.6a1.7 1.7 0 01-2.9-1.7L5 11V7.5a3 3 0 013-3z'
 I['coffee'] = a('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5z')+s('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 11h1.5a2.6 2.6 0 010 5.2H16M8.5 3.2c-1.1 1.1 1.1 2.1 0 3.6M12.5 3.2c-1.1 1.1 1.1 2.1 0 3.6')   # a cup with steam (Buy me a coffee)
 # a bank card (the PayPal row of the support dialog: 💳): rounded card, the magnetic stripe, a chip and a short line
 # for the number; the app's own drawing, not anyone's logo
 I['card'] = a('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z')+s('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5zM3 9.5h18M6.5 13h3v2.5h-3zM12.5 15.5h4.5')
 # "Add to home screen" (📲): a phone with an arrow coming in from the left onto its screen
 I['phoneadd'] = a('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5z')+s('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5zM13 18.5h2M2.5 11h9M8.5 8l3 3-3 3')
-I['flick'] = (a(HANDF) + s(HANDF + 'M7 15.6h4.4M7 18.3h3.4') + a('M5.3 11.6L3.9 8.7a1.35 1.35 0 012.4-1.2l1.9 3.9z') + s('M5.3 11.5L3.9 8.7a1.35 1.35 0 012.4-1.2l1.9 3.9')
-  + a('M16.2 4.4l3-1.6 3 1.6-3 1.6z') + s('M16.2 4.4l3-1.6 3 1.6v3.6l-3 1.6-3-1.6zM16.2 4.4l3 1.6 3-1.6M19.2 6v3.6')
-  + s('M11.4 2.6l1 1.4M14.4 1.6v1.6'))
+I['flick'] = a(HANDF) + s(HANDF)
 # the emoji each icon replaces (several emoji can share one)
 MAP = {
  'dice':'🎲','sparkles':'✨','flame':'🔥','star':'⭐','swords':'⚔️','target':'🎯','wand':'🪄','heart':'❤️','heal':'💚','bolt':'⚡',
