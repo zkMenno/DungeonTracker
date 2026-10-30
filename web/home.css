@@ -20,6 +20,7 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);margin:0;po
 /* line breaks: headings share their words out evenly over the lines, body text never ends on one lonely word */
 h1,h2,h3,.pagetitle,.tagline-text{text-wrap:balance}
 p,li,dd,summary{text-wrap:pretty}
+.bubble,[role=tooltip],.small,.muted{text-wrap:balance}   /* no lonely last words (Menno's rule): short notes balanced */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;max-width:760px;margin:0 auto;position:relative;z-index:2}
 .top h1{font-family:var(--f-display,var(--f-body));font-size:1.875rem;margin:0}
 #who{font-size:.875rem;color:var(--muted);text-align:right;position:relative}

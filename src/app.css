@@ -30,6 +30,10 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 .num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
 .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:1320px;margin:0 auto}
 h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0;letter-spacing:.01em}
+/* Never a lonely word or two on a last line (Menno's rule): tooltips and short notes are balanced (every line about
+   as long), running text avoids a short last line. Both are only hints to the browser, so long texts still wrap. */
+.bubble,[role=tooltip],.toast,.dst > span,.mgroup,.unote,label{text-wrap:balance}
+p,li,dd,summary,.small,.muted,.bd .ln{text-wrap:pretty}
 h1,h2{font-family:var(--f-pirate);font-weight:400;letter-spacing:.02em}
 h2{font-size:1.45rem}
 h3{font-size:1.05rem}
