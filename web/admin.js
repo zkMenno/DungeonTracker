@@ -1,7 +1,7 @@
-// Site admin tab (home page → 🛡️ Site admin), for the site owner only. web/index.js adds the tab when
-// GET /api/admin/me says this account is an admin, then loads this file and calls SiteAdmin.mount(el, pb).
+// Site admin page (/admin.html, built from src/admin.html), for admins and moderators: the home page's ☰ menu links
+// here when GET /api/admin/me says so. Signed out → sign in and come back; anyone else gets a short "not for you" card.
 // Locked until an emailed 6-digit code: /api/admin/code sends it, /api/admin/unlock swaps it for a 30-minute token
-// (server/pb_hooks/admin.pb.js). The token is kept in sessionStorage (this tab of the browser only) and sent as
+// (server/pb_hooks/admin.pb.js). The token is kept in sessionStorage (this browser tab only) and sent as
 // X-Admin-Token. Unlocked, the tab shows: Players (find a player, help one who can't get in, hand out roles), site
 // numbers, the feedback inbox, and for admins also the admin log, recording links for the try-out characters and
 // links to the dashboard, staging and the deploys. Moderators see Players (without the admin-only actions), the
@@ -36,7 +36,7 @@
 
     // ── Locked: ask for a code, then unlock ─────────────────────────────────────────────────────────────────
     function paintLocked(sent, err){
-      el.innerHTML = '<section class="card admlock"><h2><span class="emo" aria-hidden="true">🛡️</span>{{admin.panel.siteAdmin}}</h2>'
+      el.innerHTML = '<section class="card admlock"><h2 class="sech"><span class="emo" aria-hidden="true">🔒</span>{{admin.panel.locked}}</h2>'
         + '<p>{{admin.panel.thisTabIsLocked}}</p>'
         + (sent ? '<form class="admcode"><label class="eyebrow" for="admcode">{{admin.panel.codeSentTo email=' + esc(sent) + '}}</label><div class="row"><input id="admcode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digits" required><button class="btn primary">{{admin.panel.unlock}}</button></div></form>'
           : '<div class="row"><button class="btn primary" id="admsend" type="button">{{admin.panel.emailMeACode}}</button></div>')
@@ -54,10 +54,10 @@
     // ── Unlocked: the admin cards ──────────────────────────────────────────────────────────────────────────
     async function paintOpen(){
       const t = saved(), mins = Math.max(1, Math.round((t.until - Date.now()) / 60000));
-      el.innerHTML = '<section class="card admhead"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛡️</span>{{admin.panel.siteAdmin}}</h2><button class="btn small" id="admlock" type="button">{{admin.panel.lockNow}}</button></div>'
+      el.innerHTML = '<section class="card admhead"><div class="cardhead"><h2 class="sech"><span class="emo" aria-hidden="true">🔓</span>{{admin.panel.unlocked}}</h2><button class="btn small" id="admlock" type="button">{{admin.panel.lockNow}}</button></div>'
         + '<p class="small muted">' + (mins === 1 ? '{{admin.panel.unlockedOne n=' + mins + '}}' : '{{admin.panel.unlockedMany n=' + mins + '}}') + '</p></section>'
-        + playersCard() + '<section class="card"><h2><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
-        + '<section class="card"><h2><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section>'
+        + playersCard() + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
+        + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section>'
         + (ADMIN ? logCard() + recordCard() + linksCard() : '');
       bindPlayers(); if (ADMIN) bindLog();
       el.querySelector('#admlock').onclick = async () => { try { await pb.send('/api/admin/lock', { method: 'POST' }); } catch (_) {} keep(null); paint(); };
@@ -83,7 +83,7 @@
         catch (_) { b.disabled = false; } });
     }
     // Recording the try-out characters for the front-page videos
-    const recordCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🎬</span>{{admin.panel.recordTheTryOut}}</h2>'
+    const recordCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🎬</span>{{admin.panel.recordTheTryOut}}</h2>'
       + '<p>{{admin.panel.recordingModeOpensA}}</p>'
       + '<div class="admrec">' + TRIALS.map(t => '<div class="admrecr"><div><b>' + esc(t.name) + '</b><span class="small muted">' + esc(t.what) + '</span></div>'
         + '<div class="row"><a class="btn primary" href="/try.html?c=' + t.c + '&amp;rec=1&amp;fresh=1" target="_blank" rel="noopener">{{admin.panel.record}}</a><a class="btn" href="/try.html?c=' + t.c + '" target="_blank" rel="noopener">{{admin.panel.asVisitorsSeeIt}}</a></div></div>').join('') + '</div>'
@@ -92,14 +92,14 @@
       + '<li>{{admin.panel.pickTheLookFirst}}</li>'
       + '<li>{{admin.panel.sendTheClipsTo}}</li></ul></section>';
     // Links to the tools around the site
-    const linksCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{admin.panel.tools}}</h2><div class="admlinks">'
+    const linksCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🧰</span>{{admin.panel.tools}}</h2><div class="admlinks">'
       + [['/_/', '{{admin.panel.pocketbaseDashboard}}', '{{admin.panel.accountsCharactersTheAdmin}}'], ['https://staging.dungeontracker.com', '{{admin.panel.stagingSite}}', '{{admin.panel.theTestCopyDeployed}}'],
          ['https://github.com/zkMenno/DungeonTracker/actions', '{{admin.panel.deploys}}', '{{admin.panel.testAndDeployRuns}}'], ['/health', '{{admin.panel.healthCheck}}', '{{admin.panel.answersOkWhenThe}}']]
         .map(([h, t, d]) => '<a class="admlink" href="' + h + '" target="_blank" rel="noopener"><b>' + t + '</b><span class="small muted">' + d + '</span></a>').join('') + '</div></section>';
 
     // ── Players: find one, help one ─────────────────────────────────────────────────────────────────────────
     const ROLE = { admin: '{{admin.players.roleAdmin}}', moderator: '{{admin.players.roleModerator}}', '': '{{admin.players.rolePlayer}}' };
-    const playersCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">👥</span>{{admin.players.players}}</h2>'
+    const playersCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">👥</span>{{admin.players.players}}</h2>'
       + '<form class="admfind" role="search"><input type="search" name="q" maxlength="100" autocomplete="off" aria-label="{{attr:admin.players.nameOrEmail}}" placeholder="{{attr:admin.players.nameOrEmail}}">'
       + '<button class="btn primary" type="submit">{{admin.players.search}}</button></form>'
       + '<div id="admusers" aria-live="polite"></div><p class="small admerr" id="admuerr" role="alert"></p></section>';
@@ -181,7 +181,7 @@
 
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
     const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', role: '{{admin.log.role}}', feedback: '{{admin.log.feedback}}', unlock: '{{admin.log.unlock}}' };
-    const logCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
+    const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
       + '<div class="row"><button class="btn small" type="button" id="admlogbtn" aria-expanded="false">{{admin.log.show}}</button></div><div id="admlog" hidden></div></section>';
     function bindLog(){
       const b = el.querySelector('#admlogbtn'), box = el.querySelector('#admlog');
@@ -200,4 +200,31 @@
     paint();
   }
   window.SiteAdmin = { mount };
+
+  // A small yes/no box in the page's style (no browser pop-ups), like the home page's: resolves true for yes;
+  // Escape, Cancel or a tap outside is no. Focus starts on yes and goes back where it was.
+  function askYes(title, text, yes) {
+    return new Promise(res => {
+      const back = document.activeElement, p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
+      p.innerHTML = '<div class="donecard askcard"><b>' + esc(title) + '</b><span>' + esc(text) + '</span><div class="row"><button class="btn" type="button" data-a="0">{{admin.panel.cancel}}</button>'
+        + '<button class="btn primary" type="button" data-a="1">' + esc(yes) + '</button></div></div>';
+      const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); if (back && back.focus) back.focus(); res(v); };
+      const key = e => { if (e.key === 'Escape') end(false);
+        if (e.key === 'Tab') { const b = [...p.querySelectorAll('button')], i = b.indexOf(document.activeElement); e.preventDefault(); b[(i + (e.shiftKey ? b.length - 1 : 1)) % b.length].focus(); } };
+      p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
+      document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show')); p.querySelector('[data-a="1"]').focus();
+    });
+  }
+
+  // ── Start (on /admin.html) ───────────────────────────────────────────────────────────────────────────────
+  const el = document.getElementById('admin');
+  if (el && window.PocketBase) (async () => {
+    const pb = new PocketBase(location.origin), toSignIn = () => { location.href = '/?next=' + encodeURIComponent('/admin.html'); };
+    if (!pb.authStore.isValid) return toSignIn();
+    let me; try { me = await pb.send('/api/admin/me', {}); }
+    catch (e) { if (e && e.status === 401) { pb.authStore.clear(); return toSignIn(); }
+      el.innerHTML = '<section class="card"><p>{{admin.panel.couldnTReach}}</p></section>'; return; }
+    if (!me || me.admin !== true) { el.innerHTML = '<section class="card"><p>{{admin.panel.notForYou}}</p><div class="row"><a class="btn primary" href="/">{{admin.panel.toYourCharacters}}</a></div></section>'; return; }
+    mount(el, pb, { askYes, role: me.role || 'admin' });
+  })();
 })();
