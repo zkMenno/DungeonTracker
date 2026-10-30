@@ -88,6 +88,13 @@ func serveNotFound(e *core.RequestEvent, public fs.FS) error {
 	return e.HTML(http.StatusNotFound, string(b))
 }
 
+// ── Short addresses ───────────────────────────────────────────────────────────────────────────────────────
+
+// Short addresses for pages that are files: /admin opens the staff page (admin.html). A redirect rather than serving
+// the file here, so the page's own address stays admin.html (its relative links, the service worker's cache key).
+// 302, not permanent: browsers don't remember it, so the short address can change later without stale redirects.
+var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.html"}
+
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
@@ -142,6 +149,12 @@ func main() {
 			public := os.DirFS(publicDir)
 			static := apis.Static(public, false)
 			se.Router.GET("/{path...}", func(e *core.RequestEvent) error {
+				if to, ok := shortPaths[e.Request.URL.Path]; ok {
+					if q := e.Request.URL.RawQuery; q != "" {
+						to += "?" + q // keep ?… (the fragment, #…, the browser keeps by itself)
+					}
+					return e.Redirect(http.StatusFound, to)
+				}
 				if sheetPath.MatchString(e.Request.URL.Path) {
 					return e.FileFS(public, "sheet.html")
 				}
