@@ -90,6 +90,8 @@ function paintMenu(){
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'">'+sw(DICE_SETS[cur]).replace('class="dsw"','class="dsw one"')+'<span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     // web app: report a bug or share an idea (web/feedback.js opens the box)
+    // web app, not opened from the home screen yet: add it there (web/feedback.js openInstall)
+    + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span>{{menu.menu.goesStraightToThe}}</span></span></button>'
       // web app: support the project (opens the support dialog, web/feedback.js openDonate; without it, Buy Me a Coffee)
       + '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')

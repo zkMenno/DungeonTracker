@@ -129,5 +129,19 @@
     "revolutSub": "Instant if you have Revolut",
     "thanks": "Thank you, it really helps! 🎲",
     "close": "Close"
+  },
+  "install": {
+    "menu": "Add to home screen",
+    "menuSub": "Quick access to your characters. No app to install.",
+    "title": "On your home screen",
+    "text": "One tap from your home screen to your characters, like an app, without installing one. It opens full screen and works offline too.",
+    "ios1": "Tap <b>Share</b> (the square with an arrow, at the bottom or top of Safari).",
+    "ios2": "Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.",
+    "android1": "Tap the browser’s menu <b>⋮</b> (top right).",
+    "android2": "Tap <b>Add to Home screen</b> (or <b>Install app</b>), then <b>Add</b>.",
+    "desktop1": "In Chrome or Edge: the install icon at the right end of the address bar, or the menu <b>⋮</b> → <b>Install Dungeon Tracker</b>.",
+    "desktop2": "On a phone it’s the browser’s Share or ⋮ menu → <b>Add to Home Screen</b>.",
+    "ok": "Got it",
+    "close": "Close"
   }
 }

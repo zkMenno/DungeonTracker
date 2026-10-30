@@ -179,3 +179,13 @@ window.trapFocus = dialog => {
   document.addEventListener('keydown', key, true);
   return () => { document.removeEventListener('keydown', key, true); if (before && before.focus && document.contains(before)) try { before.focus({ preventScroll: true }); } catch (_) {} };
 };
+
+// ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────
+// Chrome, Edge and Samsung Internet offer their own install box once the site qualifies (web/manifest.webmanifest,
+// the d20 icons, the service worker): beforeinstallprompt is kept here so the menus' "Add to home screen" can open it.
+// Safari (iPhone/iPad) and Firefox have no such box: the dialog then shows the two taps (web/feedback.js openInstall).
+// Already opened from the home screen (standalone): the menu row isn't shown at all.
+window.installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.installEvt = e; });
+addEventListener('appinstalled', () => { window.installEvt = null; });
+window.isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
