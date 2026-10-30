@@ -251,7 +251,7 @@ function carriedLb(){
 // Lives in the Gear tab and the item picker (data-carry), and paintCarry() refreshes it in place.
 function carryHTML(addLb){
   const cap = carryCap(), now = carriedLb(), after = now + (addLb||0), pct = Math.min(100, after / cap * 100), over = after > cap;
-  return '<div class="carry'+(over?' over':'')+'" data-carry'+(addLb ? ' data-add="'+addLb+'"' : '')+'><div class="carryt"><span class="eyebrow">{{gear.panel.carrying}}</span><span><b class="num">'+lbToKg(now)+'</b>'+(addLb ? ' → <b class="num">'+lbToKg(after)+'</b>' : '')+' {{gear.panel.ofKg cap='+lbToKg(cap)+'}}</span></div>'
+  return '<div class="carry'+(over?' over':'')+'" data-carry'+(addLb ? ' data-add="'+addLb+'"' : '')+'><div class="carryt"><span class="eyebrow">{{gear.panel.carrying}}</span><span><b class="num" data-u="kg">'+lbToKg(now)+'</b>'+(addLb ? ' → <b class="num" data-u="kg">'+lbToKg(after)+'</b>' : '')+' {{gear.panel.ofKg cap='+lbToKg(cap)+'}}</span></div>'
     + '<div class="carrybar" role="meter" aria-label="{{attr:gear.panel.carrying2}}" aria-valuemin="0" aria-valuemax="'+lbToKg(cap)+'" aria-valuenow="'+lbToKg(after)+'"><i style="width:'+pct.toFixed(1)+'%"></i></div>'
     + (over ? '<p class="small">{{gear.panel.thatSMoreThan cap='+lbToKg(cap)+' max='+lbToKg(cap*2)+'}}</p>' : '')+'</div>';
 }

@@ -43,6 +43,14 @@ s,_  = mk(tb,ia,900000001,'private'); check('bob can\'t create a tracker for ali
 s,_  = mk(ta,ia,900000001,'party',{'verified':True}); check('nobody can mark themselves verified', s>=400)
 s,hb = mk(tb,ib,900000001,'party'); check('bob adds Corwin, shared with the party', s==200 and hb.get('campaign')==C1)
 s,tc_ = mk(tc,ic,900000003,'party'); check('carol adds Kestra (not in Saltreach Crossing)', s==200 and tc_.get('campaign')!=C1)
+# units (metric / imperial, pb_migrations/1763100000_units.js): the account's default and one character's own choice,
+# each set by its owner only, and only to the two known values
+s,d = req('PATCH','/api/collections/users/records/'+ia,{'units':'imperial'},ta); check('a player sets imperial for their account', s==200 and d.get('units')=='imperial')
+s,_ = req('PATCH','/api/collections/users/records/'+ia,{'units':'furlongs'},ta); check('…only metric or imperial', s==400)
+s,_ = req('PATCH','/api/collections/users/records/'+ia,{'units':'metric'},tb); check('…and only on their own account', s>=400)
+s,d = req('PATCH','/api/collections/characters/records/'+wa['id'],{'units':'imperial'},ta); check('the owner sets units for one character', s==200 and d.get('units')=='imperial')
+s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'units':'metric'},tb); check('…nobody else can', s>=400)
+req('PATCH','/api/collections/characters/records/'+wa['id'],{'units':''},ta); req('PATCH','/api/collections/users/records/'+ia,{'units':''},ta)
 s,ch = mk(tc,ic,900000002,'private'); check('carol adds Pip too (unverified)', s==200)
 
 # ── Trackers ────────────────────────────────────────────────────────────────────────────────────────────────

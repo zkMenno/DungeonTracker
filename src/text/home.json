@@ -368,5 +368,13 @@
     "newFight": "New fight",
     "nextTurn": "Next turn",
     "monsters": "Monsters"
+  },
+  "units": {
+    "title": "Units",
+    "what": "How your sheets show distances and weights: speed, ranges, carrying and the rules texts. You can still pick other units for one character on its sheet (☰ → General).",
+    "metric": "Metric (m, kg)",
+    "imperial": "Imperial (ft, lb)",
+    "saved": "Saved. Your sheets use this from now on.",
+    "failed": "Couldn’t save that. Check your connection and try again."
   }
 }

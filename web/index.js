@@ -421,7 +421,7 @@ async function renderHome() {
     ${coffeeCard()}${visCard()}
     </div>
     <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + dmCard() + '</div>'
-    + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
+    + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
   // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
   // ← / → / Home / End move between tabs)
@@ -439,7 +439,7 @@ async function renderHome() {
   pwPrompt(me);
   $('#add').addEventListener('submit', addCharacter); $('#uname').addEventListener('submit', saveName);
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
-  bindSec(); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite(); bindCoffee();
+  bindSec(); bindUnits(me); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite(); bindCoffee();
   await loadLists();
 }
 
@@ -652,6 +652,26 @@ function askYes(title, text, yes) {
   });
 }
 // Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])
+// Units (Account tab): metres and kilograms, or feet and pounds, as the default on every sheet you open (users.units,
+// pb_migrations/1763100000_units.js). A character can override it on its own sheet (☰ → General → Units, engine §3b).
+const unitsCard = me => {
+  const cur = me.units === 'imperial' ? 'imperial' : 'metric', b = (u, t) => `<button type="button" data-units="${u}" aria-pressed="${cur === u}">${t}</button>`;
+  return `<section class="card" id="unitscard">${secH('📏', '{{home.units.title}}')}
+    <p class="small muted">{{home.units.what}}</p>
+    <div class="pwseg unitseg" role="group" aria-label="{{attr:home.units.title}}">${b('metric', '{{home.units.metric}}')}${b('imperial', '{{home.units.imperial}}')}</div>
+    <p class="small muted" id="unitsmsg" aria-live="polite"></p></section>`;
+};
+// saves the choice on the account at once; the buttons show what's saved
+function bindUnits(me){
+  const box = $('#unitscard'); if (!box) return;
+  box.querySelectorAll('[data-units]').forEach(btn => btn.onclick = async () => {
+    const u = btn.dataset.units, msg = $('#unitsmsg'); box.querySelectorAll('[data-units]').forEach(x => { x.disabled = true; });
+    try { await pb.collection('users').update(me.id, { units: u }); me.units = u;
+      box.querySelectorAll('[data-units]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.units === u))); msg.textContent = '{{plain:home.units.saved}}'; }
+    catch (_) { msg.textContent = '{{plain:home.units.failed}}'; }
+    box.querySelectorAll('[data-units]').forEach(x => { x.disabled = false; });
+  });
+}
 const helpCard = () => `<section class="card">${secH('💬', '{{home.help.helpFeedback}}')}
     <p class="muted">{{home.help.somethingBrokenConfusingOr}}</p>
     <div class="row"><button class="btn" type="button" data-feedback="bug">{{home.help.reportABug}}</button><button class="btn" type="button" data-feedback="idea">{{home.help.shareAnIdea}}</button></div></section>`;

@@ -11,6 +11,7 @@
 });
 // draw the sheet, then connect the tracker and notes store (§17)
 render();
+unitWatch(); unitPass();   // feet and pounds, when chosen (§3b)
 bootStore();
 // web app: what changed after a sync, else (at most hourly) whether D&D Beyond has a newer version
 if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout(syncCheck, 2500); }

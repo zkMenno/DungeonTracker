@@ -433,8 +433,6 @@
     "othersDiceSub": "Their 3D dice roll across your screen, in their own set. Just this device."
   },
   "cond": {
-    "add": "＋ Conditions",
-    "edit": "Change conditions",
     "title": "Conditions",
     "none": "none",
     "rulesFor": "Rules for",

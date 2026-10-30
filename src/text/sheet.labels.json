@@ -617,8 +617,6 @@
       "Conditions",
       "The conditions row under the stat tiles, its drawer, and what conditions say on the roll steps."
     ],
-    "add": "Row button when there are no conditions",
-    "edit": "Row: change button (screen readers)",
     "title": "Drawer heading",
     "none": "Drawer: count when there are none",
     "rulesFor": "Drawer: ⓘ button (screen readers), before the name",
