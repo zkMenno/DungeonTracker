@@ -91,7 +91,11 @@ module.exports.rollGroups = function rollGroups(r, rnd) {
 module.exports.trimFeed = function trimFeed(rolls, entry, now) {
   const list = (Array.isArray(rolls) ? rolls : []).filter(x => x && Number(x.at) > now - DAY);
   if (entry) list.push(entry);
-  return list.slice(-KEEP);
+  const out = list.slice(-KEEP);
+  // and small enough for the feed's field (roll_feeds.rolls, 30 000 bytes): the oldest go first (review 30 Oct: 30
+  // worst-case entries, long names and labels, 40 dice and a dice set each, could pass it and stop the table's sharing)
+  while (out.length > 1 && JSON.stringify(out).length > 25000) out.shift();
+  return out;
 };
 // What the table feed shows of a roll sent to the DM only: who and what kind, no label, no numbers.
 module.exports.stub = e => ({ id: e.id, at: e.at, by: e.by, c: e.c, k: e.k, h: true });

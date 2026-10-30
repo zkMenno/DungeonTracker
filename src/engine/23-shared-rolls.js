@@ -171,7 +171,8 @@ function srTheirDice(e){
 function srTheirSet(e){
   const cd = e.cd && cdClean(e.cd);
   if (cd) { cdFont(cd.font); return cdSet({ id: 'remote', name: '', cd }); }
-  return (e.set && DICE_SETS[e.set] && !DICE_SETS[e.set].custom) ? DICE_SETS[e.set] : DICE_SETS[DEFAULT_DICE];
+  const own = e.set && Object.prototype.hasOwnProperty.call(DICE_SETS, e.set) ? DICE_SETS[e.set] : null;   // (not __proto__ & co.)
+  return own && !own.custom ? own : DICE_SETS[DEFAULT_DICE];
 }
 // The Share switch (☰ menu): stored on the character (hide_rolls), so it holds on every device
 async function srShare(on){

@@ -228,6 +228,7 @@ function previewDiceSet(k){
   if (card) { card.classList.add('tapped'); setTimeout(() => card.classList.remove('tapped'), 180); }
   if (!DICE_SETS[k]) return;
   // a preview still rolling: this one goes next (tapping through sets felt dead while a throw played)
+  if (typeof D3 !== 'undefined' && D3.stopRemote) D3.stopRemote();   // someone else's dice make way (§23)
   if (fxBusy) { if (DICE_PREVIEW) previewNext = k; return; }
   const others = [4,6,8,10,12].sort(() => Math.random() - .5).slice(0, 2).sort((x,y) => y - x);
   DICE_PREVIEW = k;

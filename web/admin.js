@@ -280,7 +280,7 @@
       const box = el.querySelector('#admevent'), sec = box.closest('.card');
       const draw = until => {
         box.innerHTML = (until ? '<p><b>{{admin.event.onUntil}} ' + esc(when(new Date(until).toISOString())) + '</b></p>' : '<p>{{admin.event.off}}</p>')
-          + '<div class="row admevrow">' + [3, 6, 12].map(h => '<button class="btn small" type="button" data-h="' + h + '">{{admin.event.forHours}}'.replace('#', h) + '</button>').join('')
+          + '<div class="row admevrow">' + [3, 6, 12, 24].map(h => '<button class="btn small" type="button" data-h="' + h + '">{{admin.event.forHours}}'.replace('#', h) + '</button>').join('')
           + (until ? '<button class="btn small" type="button" data-h="0">{{admin.event.endNow}}</button>' : '') + '</div>';
         box.querySelectorAll('[data-h]').forEach(b => b.onclick = async () => {
           const h = +b.dataset.h; let code = '';

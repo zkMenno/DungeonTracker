@@ -177,13 +177,18 @@ module.exports.tellAdmins = function tellAdmins(me, email, role) {
 
 // ── Event mode (clubs and conventions) ──────────────────────────────────────────────────────────────────────
 // Many players behind one Wi-Fi share one IP address. Event mode raises the per-IP limits below for a few hours
-// (to at least these numbers) and lifts the hourly cap on codes to new addresses (mail_utils.allowMail); the day's
-// email budget stays. The limits from before are saved in site_flags and put back when it ends (by hand, or the
+// (to at least these numbers) and doubles the hourly cap on codes to new addresses (mail_utils.allowMail); the day's
+// email budget stays (it is Resend's limit). Players who sign up with a password need no email at all. The limits from before are saved in site_flags and put back when it ends (by hand, or the
 // clean-up job in admin.pb.js), so it survives a restart.
-const EVENT_LIMITS = { "*:requestOTP": 100, "*:authWithOTP": 100, "*:authWithPassword": 60, "users:create": 100, "characters:create": 100,
+const EVENT_LIMITS = { "*:requestOTP": 60, "*:authWithOTP": 60, "*:authWithPassword": 60, "users:create": 100, "characters:create": 100,
   "/api/ddb/": 100, "/api/claim/": 60, "/api/tables/join": 60, "/api/tables/": 120, "/api/roll": 600, "/api/": 3000 };
 // a site flag's value ("" if none)
-const flagGet = name => { try { return $app.findFirstRecordByFilter("site_flags", "name = {:n}", { n: name }).getString("value"); } catch (_) { return ""; } };
+// (only "not there" counts as empty: any other error is thrown, so a busy database can't make event mode save the
+// raised limits as the normal ones; review 30 Oct)
+const flagGet = name => {
+  const rows = $app.findRecordsByFilter("site_flags", "name = {:n}", "", 1, 0, { n: name });
+  return rows.length ? rows[0].getString("value") : "";
+};
 const flagSet = (name, value) => {
   let r; try { r = $app.findFirstRecordByFilter("site_flags", "name = {:n}", { n: name }); } catch (_) { r = new Record($app.findCollectionByNameOrId("site_flags")); r.set("name", name); }
   r.set("value", String(value)); $app.save(r);
@@ -203,7 +208,9 @@ module.exports.setEvent = function setEvent(hours) {
     $app.save(s);
     const until = Date.now() + hours * 3600000; flagSet("event_until", until); return until;
   }
-  if (saved) { rules.forEach(r => { if (saved[r.label]) r.maxRequests = saved[r.label]; }); $app.save(s); }
+  // back to normal, but only where the limit is still what event mode set (one changed meanwhile, by hand in the
+  // dashboard or by a migration, is left as it is)
+  if (saved) { rules.forEach(r => { const was = saved[r.label]; if (was && r.maxRequests === Math.max(was, EVENT_LIMITS[r.label] || 0)) r.maxRequests = was; }); $app.save(s); }
   flagSet("event_saved", ""); flagSet("event_until", 0); return 0;
 };
 // puts the normal limits back once event mode's time is up (the clean-up job)
