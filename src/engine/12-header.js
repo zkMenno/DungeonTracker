@@ -176,11 +176,12 @@ function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; 
 function vitalsHtml(){
   return hpTile()
     + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k">{{sheet.header.armour}}</div><div class="v">'+ICON.ac+''+D.ac+'</div></button>'
-    + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+''+effSpeed()+'<small>m</small></div></button>'
+    + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+''+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div></button>'
     + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k">{{sheet.header.initiative}}</div><div class="v">'+ICON.init+''+sgn(D.initiative)+'</div></button>'
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
 function paintVitals(){ const v = $('#vitals'); if (v) v.innerHTML = vitalsHtml(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal();
   const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
+  const cb = $('#condbtn'); if (cb) cb.outerHTML = condBtn();   // and the header button's count
   const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }

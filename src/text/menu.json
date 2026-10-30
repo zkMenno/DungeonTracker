@@ -413,5 +413,16 @@
     "roll": "Roll",
     "modifier": "Modifier",
     "close": "Close"
+  },
+  "units": {
+    "title": "Units",
+    "metric": "Metric",
+    "imperial": "Imperial",
+    "fromAccountMetric": "Metres and kilograms, from your account (change it under Account).",
+    "fromAccountImperial": "Feet and pounds, from your account (change it under Account).",
+    "ownChoice": "Just for this character.",
+    "useAccount": "Use my account’s choice",
+    "thisDevice": "On this device.",
+    "couldNotSave": "Couldn’t save that. Check your connection and try again."
   }
 }

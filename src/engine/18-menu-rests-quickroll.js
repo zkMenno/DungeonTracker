@@ -82,7 +82,7 @@ function paintMenu(){
     // more above / more below: "scroll for more" strips under the header and over the footer (markScroll; app.css)
     + '<div class="mscroll mup" aria-hidden="true"><span></span></div>'
     // web app, in groups (Menno, 30 Oct): back to your characters on top (claude.ai sheets have none); General: sync,
-    // support, add to home screen; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23);
+    // support, add to home screen, units; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23);
     // Help: report a bug. While dice sets are being reordered (diceEdit) only the sets show.
     + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
     + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupGeneral}}</p>' : '')
@@ -90,6 +90,7 @@ function paintMenu(){
     + (syncOpen ? syncBody : ''))
     + (window.SHEET && !diceEdit ? '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
+    + (window.SHEET && !diceEdit ? unitsRow() : '')   // metres or feet (§3b)
     + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupCustomise}}</p>' : '')
     + skinRow(skinOpen, chev)
     + '<div style="height:8px"></div>'

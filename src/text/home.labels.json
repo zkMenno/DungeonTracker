@@ -417,5 +417,17 @@
     "newFight": "Text: New fight",
     "nextTurn": "Text: Next turn",
     "monsters": "Text: Monsters"
+  },
+  "units": {
+    "_": [
+      "Account tab: Units",
+      "The account's default units for every sheet (users.units)."
+    ],
+    "title": "Card title",
+    "what": "What the setting does",
+    "metric": "Button: metric",
+    "imperial": "Button: imperial",
+    "saved": "After saving",
+    "failed": "When saving fails"
   }
 }

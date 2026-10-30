@@ -96,6 +96,8 @@ window.withV = withV;
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
     pb, character: ch, mine,
+    // this character's own units ('metric', 'imperial', '' = the account's), saved on its record (engine §3b)
+    setUnits: mine ? async u => { await pb.collection('characters').update(ch.id, { units: u }, { requestKey: null }); ch.units = u; } : null,
     hasCopy: !mine && !!readCopy(copyKey(ch.handle, ch.ddb_id)),   // "Play my copy" instead of "Play a copy" (§13)
     partyLog: !!(mine && ch.verified && ch.campaign),          // Notes → Party log sub-tab
     // ── Shared rolls (engine §23; server: server/pb_hooks/table.pb.js) ──

@@ -64,12 +64,19 @@ function effSpeed(){
 }
 // The row under the stat tiles: the active conditions as chips (exhaustion with its level), or one small
 // "+ Conditions" chip when there are none; any of them opens the drawer.
+// The Conditions button sits next to Rest in the header (Menno, 30 Oct): one tap at the table, with a count when
+// some are on. The row under the tiles only shows the ones that are on (empty otherwise).
+function condBtn(){
+  const n = CONDS.filter(c => condOn(c[0])).length + ((S.exh || 0) ? 1 : 0);
+  return '<button type="button" class="btn condbtn" id="condbtn" data-act="condmenu" aria-expanded="'+(drawerKind==='cond')+'" aria-label="{{attr:sheet.cond.title}}'+(n ? ' ('+n+')' : '')+'">'
+    + '<span aria-hidden="true">⚠️</span><span class="cblab">{{sheet.cond.title}}</span>'+(n ? '<span class="cbn">'+n+'</span>' : '')+'</button>';
+}
 function condRow(){
   const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0;
-  if (!on.length && !x) return '<button type="button" class="chip condadd" data-act="condmenu" aria-expanded="'+(drawerKind==='cond')+'">{{sheet.cond.add}}</button>';
+  if (!on.length && !x) return '';
   return on.map(c => '<button type="button" class="chip condchip" data-act="condmenu">'+c[2]+' '+esc(c[0])+'</button>').join('')
     + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ' · {{sheet.cond.dead}}' : '')+'</button>' : '')
-    + '<button type="button" class="chip condedit" data-act="condmenu" aria-expanded="'+(drawerKind==='cond')+'" aria-label="{{attr:sheet.cond.edit}}">✎</button>';
+    ;
 }
 // The drawer: every condition as an on/off button with its rules (ⓘ, the glossary bubble), the exhaustion level
 // with − / +, and where the starting state came from.

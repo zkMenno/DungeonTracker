@@ -508,5 +508,20 @@
     "roll": "Button: roll",
     "modifier": "Result card: the modifier line",
     "close": "Result card: close (screen readers)"
+  },
+  "units": {
+    "_": [
+      "☰ menu: Units",
+      "Metric or imperial for this character (§3b)."
+    ],
+    "title": "Row title (and the switch's name for screen readers)",
+    "metric": "Button: metres and kilograms",
+    "imperial": "Button: feet and pounds",
+    "fromAccountMetric": "Under the switch when the account's default (metric) applies",
+    "fromAccountImperial": "Under the switch when the account's default (imperial) applies",
+    "ownChoice": "Under the switch when this character has its own choice",
+    "useAccount": "Link: drop this character's own choice",
+    "thisDevice": "Under the switch on copies and try-out sheets (no account)",
+    "couldNotSave": "Message when saving the choice fails"
   }
 }

@@ -144,6 +144,7 @@ document.addEventListener('click', e => {
     case 'rollboxclose': return closeRollBox();
     case 'qroll': return quickRoll(ds.l, +ds.b);
     case 'frdie': return freeDie(+ds.s);
+    case 'units': return setUnits(ds.u);   // ☰ → General → Units (§3b)
     case 'frmod': return freeMod(+ds.d);
     case 'frclear': return freeClear();
     case 'frgo': return freeRoll();

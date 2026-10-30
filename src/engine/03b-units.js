@@ -1,0 +1,92 @@
+// ── §3b Units: metric (the default) or imperial ─────────────────────────────────────────────────────────────
+// The sheet is written in metres and kilograms (D&D Beyond's feet become metres at 1.5 m per 5 ft, §1; pounds become
+// kilograms at 0.45, §11; the hand-written gear, rules and glossary texts are metric too). A player can choose feet
+// and pounds instead (Menno, 31 Oct):
+//   • for their account: users.units (home page → Account), the default on every sheet they open;
+//   • for one character: characters.units (☰ → General → Units, the owner only), which wins over the account's.
+//     Copies, try-out sheets and the claude.ai sheet have no record: there it's this device's choice (ui.units).
+// A shared sheet you open (VIEW) uses your own account's choice, not the owner's.
+// How: the page keeps building metric HTML, and unitPass() turns every metric amount it finds in the page's text
+// (and aria-labels) into feet, pounds or miles before it's seen: a MutationObserver runs it on everything drawn
+// later (drawers, the dock, tooltips). Text that already says ft/lb is left alone, so a second pass changes
+// nothing. Bare numbers whose unit sits in another element (the Speed tile's "9" + "m", the carrying "34") carry
+// data-u="m" / data-u="kg" on the number and data-uu on the unit, so they turn too. Switching back to metric
+// redraws the page (render()), since the metric text is what the page is built from.
+// Typed-in places (inputs, textareas, the notes editor) are never touched.
+// Conversions, as the rules books do it: 1.5 m = 5 ft, 0.45 kg = 1 lb, 1.5 km = 1 mile.
+// Defines: unitsOf, IMP, unitText, unitPass, setUnits, unitsRow (the ☰ menu row, §18).
+const UNIT_OK = u => u === 'metric' || u === 'imperial';
+// the account's choice (the signed-in player's own record), else metric
+const unitsAccount = () => { try { const r = window.SHEET && window.SHEET.pb && window.SHEET.pb.authStore.record; return r && r.units === 'imperial' ? 'imperial' : 'metric'; } catch (_) { return 'metric'; } };
+// this character's own choice ('' = none, the account's applies)
+const unitsOwn = () => { if (VIEW) return ''; const c = window.SHEET && window.SHEET.character;
+  if (window.SHEET && window.SHEET.setUnits) return c && UNIT_OK(c.units) ? c.units : '';
+  return UNIT_OK(ui.units) ? ui.units : ''; };
+const unitsOf = () => unitsOwn() || unitsAccount();
+const IMP = () => unitsOf() === 'imperial';
+// a number, without ".0" and with at most one decimal
+const unum = n => String(Math.round(n * 10) / 10);
+const mToFt = m => Math.round(m / 1.5 * 5);                       // 1.5 m → 5 ft, 9 m → 30 ft
+const kgToLb = kg => kg < 10 ? Math.round(kg / .45 * 2) / 2 : Math.round(kg / .45);   // 0.2 kg → 0.5 lb, 103.5 kg → 230 lb
+const kmToMi = km => Math.round(km / 1.5 * 2) / 2;                // 1.5 km → 1 mile
+const NUM = '(\\d+(?:[.,]\\d+)?)';
+const UNIT_RX = [
+  // ranges: "6/18 m" → "20/60 ft"
+  [new RegExp(NUM + '\\/' + NUM + '\\s?m\\b(?![²³])', 'g'), (_, a, b) => mToFt(+a.replace(',', '.')) + '/' + mToFt(+b.replace(',', '.')) + ' ft'],
+  [new RegExp(NUM + '(\\s|-)?(?:metres?|meters?)\\b', 'g'), (_, a, sp) => mToFt(+a.replace(',', '.')) + (sp === '-' ? '-foot' : ' feet')],
+  [new RegExp(NUM + '(\\s|-)?(?:kilometres?|km)\\b', 'g'), (_, a) => { const n = kmToMi(+a.replace(',', '.')); return unum(n) + (n === 1 ? ' mile' : ' miles'); }],
+  [new RegExp(NUM + '(\\s|-)?(?:kilograms?|kg)\\b', 'g'), (_, a) => unum(kgToLb(+a.replace(',', '.'))) + ' lb'],
+  [new RegExp(NUM + '(\\s|-)?m\\b(?![²³\'’])', 'g'), (_, a, sp) => mToFt(+a.replace(',', '.')) + (sp === '-' ? '-ft' : ' ft')],
+  [/\bevery metre\b/g, () => 'every foot'], [/\bper metre\b/g, () => 'per foot'],
+];
+// one piece of text, metric → imperial (unchanged when there's nothing metric in it)
+function unitText(s){ let t = String(s); for (const [rx, f] of UNIT_RX) t = t.replace(rx, f); return t; }
+// tags whose text is typed by the player or isn't shown
+const UNIT_SKIP = 'script,style,textarea,input,select,option,[contenteditable],[contenteditable] *,.nounits,.nounits *,code';
+// Converts everything metric under root (default: the whole page). Only in imperial; no-op in metric.
+function unitPass(root){
+  if (!IMP()) return;
+  root = root || document.body; if (!root) return;
+  const els = root.nodeType === 1 ? [root, ...root.querySelectorAll('[data-u],[data-uu],[aria-label],[title],[aria-valuetext]')] : [];
+  for (const el of els) {
+    if (el.matches && el.matches(UNIT_SKIP)) continue;
+    const u = el.getAttribute('data-u');
+    if (u && !el.hasAttribute('data-u-done')) { const v = parseFloat(String(el.textContent).replace(',', '.'));
+      if (!isNaN(v)) { el.textContent = unum(u === 'kg' ? kgToLb(v) : mToFt(v)); el.setAttribute('data-u-done', ''); } }
+    const uu = el.getAttribute('data-uu'); if (uu && el.textContent !== (uu === 'kg' ? 'lb' : 'ft')) el.textContent = uu === 'kg' ? 'lb' : 'ft';
+    for (const a of ['aria-label', 'title', 'aria-valuetext']) { const v = el.getAttribute(a); if (v) { const t = unitText(v); if (t !== v) el.setAttribute(a, t); } }
+  }
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest(UNIT_SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const todo = []; for (let n = root.nodeType === 3 ? root : walk.nextNode(); n; n = walk.nextNode()) if (/\d|metre/.test(n.data)) todo.push(n);
+  for (const n of todo) { const t = unitText(n.data); if (t !== n.data) n.data = t; }
+}
+// everything drawn later (repaints, drawers, the dock, tooltips) gets the same pass; changing a text node fires the
+// observer again, but the converted text has nothing metric left, so it stops there
+let unitObs = null;
+function unitWatch(){
+  if (unitObs || typeof MutationObserver === 'undefined') return;
+  unitObs = new MutationObserver(list => { if (!IMP()) return;
+    for (const m of list) { if (m.type === 'characterData') unitPass(m.target.parentElement || m.target); else m.addedNodes.forEach(n => unitPass(n.nodeType === 3 ? n.parentElement || n : n)); } });
+  unitObs.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+// Sets this character's units ('metric', 'imperial', or '' for the account's default) and redraws the page.
+async function setUnits(u){
+  if (VIEW) return;
+  u = UNIT_OK(u) ? u : '';
+  if (window.SHEET && window.SHEET.setUnits) { try { await window.SHEET.setUnits(u); } catch (_) { toast && toast('{{plain:menu.units.couldNotSave}}'); return; } }
+  else { ui.units = u; saveUi(); }
+  render(); unitWatch(); unitPass();
+  if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
+}
+// The ☰ menu row (§18, General): Metric · Imperial for this character, and what the account's default is. Read-only
+// sheets have no row (they follow your account).
+function unitsRow(){
+  if (VIEW) return '';
+  const own = unitsOwn(), cur = unitsOf(), acct = unitsAccount(), hasAcct = !!(window.SHEET && window.SHEET.pb && window.SHEET.setUnits);
+  const b = (u, t) => '<button type="button" data-act="units" data-u="'+u+'" aria-pressed="'+(cur === u)+'">'+t+'</button>';
+  const note = !hasAcct ? '{{menu.units.thisDevice}}' : own ? '{{menu.units.ownChoice}} <button type="button" class="linkbtn" data-act="units" data-u="">{{menu.units.useAccount}}</button>'
+    : (acct === 'imperial' ? '{{menu.units.fromAccountImperial}}' : '{{menu.units.fromAccountMetric}}');
+  return '<div style="height:8px"></div><div class="menulink unitsrow nounits"><span class="mico" aria-hidden="true">📏</span><span class="dst"><b>{{menu.units.title}}</b>'
+    + '<span class="skinmode" role="group" aria-label="{{attr:menu.units.title}}">'+b('metric', '{{menu.units.metric}}')+b('imperial', '{{menu.units.imperial}}')+'</span>'
+    + '<span class="small muted unote">'+note+'</span></span></div>';
+}

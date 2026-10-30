@@ -1,0 +1,41 @@
+// Metric or imperial (src/engine/03b-units.js): ☰ → General → Units turns the whole sheet into feet and pounds: the
+// Speed tile, weapon ranges, the carrying line, drawers drawn later (the Speed rules bubble), aria-labels; typed
+// notes are left alone; Metric draws it all back in metres. A try-out sheet has no account, so the choice is this
+// device's (ui.units). The account default and the per-character record are covered by apitest.py and e2e-account.
+// Run: node tools/test/units.js (after the build), or via bash tools/test.sh sheets.
+const { check, withBrowser, openSheet, shot } = require('./lib');
+
+withBrowser(async browser => {
+  const p = await openSheet(browser, 'trial-brute');
+  const text = () => p.evaluate(() => document.querySelector('#app').innerText);
+  const tile = () => p.evaluate(() => document.querySelector('[data-term="Speed"] .num, [data-term="Speed"]').innerText.replace(/\s+/g, ''));
+  const metric = await p.evaluate(() => ({ m: D.speedM, ft: D.speedFt }));
+  check('metric by default: the Speed tile in metres', (await tile()).includes(metric.m + 'm'), await tile());
+  await p.evaluate(() => toggleMenu()); await p.waitForSelector('#menubox .unitsrow');
+  check('☰ → General has the Units row, Metric on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitsrow');
+    const g = [...document.querySelectorAll('#menubox .mgroup')].map(x => x.textContent); return !!r && g[0] === 'General' && r.querySelector('[data-u=metric]').getAttribute('aria-pressed') === 'true'; }));
+  await p.click('#menubox [data-act=units][data-u=imperial]'); await p.waitForTimeout(300);
+  check('Imperial: the Speed tile in feet', (await tile()).includes(metric.ft + 'ft'), { tile: await tile(), ft: metric.ft });
+  check('…saved for this device (a try-out sheet has no account)', await p.evaluate(() => ui.units === 'imperial'));
+  await p.evaluate(() => { if (menuOpen) toggleMenu(); showTab('combat'); }); await p.waitForTimeout(200);
+  const t = await text();
+  check('…weapon ranges in feet, no metres left on the page', /\d+ ft/.test(t) && !/\d m\b/.test(t), (t.match(/.{0,20}\d m\b.{0,20}/g) || []).slice(0, 5));
+  await p.evaluate(() => showTab('gear')); await p.waitForTimeout(200);
+  const carry = await p.evaluate(() => (document.querySelector('[data-carry]') || {}).innerText || '');
+  check('…carrying in pounds', /lb/.test(carry) && !/kg/.test(carry), carry);
+  check('…aria-labels too (the Speed tile reads feet)', await p.evaluate(() => /ft|feet/.test(document.querySelector('[data-term="Speed"]').getAttribute('aria-label') || '')),
+    await p.evaluate(() => document.querySelector('[data-term="Speed"]').getAttribute('aria-label')));
+  await p.click('[data-term="Speed"]'); await p.waitForTimeout(400);
+  check('…and things drawn later (the Speed drawer)', await p.evaluate(() => { const t = document.body.innerText; return /\d+ (ft|feet)/.test(t) && !/\d m\b/.test(t); }));
+  await shot(p, 'units-imperial-390-dark');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => toggleMenu()); await p.waitForSelector('#menubox .unitsrow');
+  await p.click('#menubox [data-act=units][data-u=metric]'); await p.waitForTimeout(300);
+  check('Metric again: the page is back in metres', (await tile()).includes(metric.m + 'm') && await p.evaluate(() => ui.units === 'metric'), await tile());
+  // the text conversion itself
+  const cv = await p.evaluate(() => [unitText('Range 6/18 m'), unitText('9 m'), unitText('a 1.5-m reach'), unitText('20 metres'), unitText('103.5 kg'), unitText('0.2 kg'), unitText('1.5 km'), unitText('2 m² and 5 mm')]);
+  check('conversions: 6/18 m → 20/60 ft, 9 m → 30 ft, 20 metres → 67 feet, 103.5 kg → 230 lb, 0.2 kg → 0.5 lb, 1.5 km → 1 mile; m² and mm untouched',
+    cv[0] === 'Range 20/60 ft' && cv[1] === '30 ft' && cv[2] === 'a 5-ft reach' && cv[3] === '67 feet' && cv[4] === '230 lb' && cv[5] === '0.5 lb' && cv[6] === '1 mile' && cv[7] === '2 m² and 5 mm', cv);
+  check('no page errors', !p.errs.length, p.errs);
+  await p.close2();
+});

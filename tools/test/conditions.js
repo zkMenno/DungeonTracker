@@ -8,8 +8,9 @@ const { check, withBrowser, openSheet, shot } = require('./lib');
 withBrowser(async browser => {
   const p = await openSheet(browser, 'trial-brute');
   const row = () => p.evaluate(() => [...document.querySelectorAll('#condrow .chip')].map(c => c.textContent.trim()));
-  check('2024 sheet, nothing on: the row is one "+ Conditions" chip', await p.evaluate(() => D.ed) !== 2014 && JSON.stringify(await row()) === JSON.stringify(['＋ Conditions']), await row());
-  await p.click('#condrow .condadd'); await p.waitForSelector('#hpedit .condm');
+  check('2024 sheet, nothing on: no row, and a Conditions button next to Rest', await p.evaluate(() => D.ed) !== 2014 && (await row()).length === 0
+    && await p.evaluate(() => { const b = document.querySelector('#condbtn'); return !!b && b.nextElementSibling.id === 'restbtn' && !b.querySelector('.cbn'); }), await row());
+  await p.click('#condbtn'); await p.waitForSelector('#hpedit .condm');
   check('the drawer lists 14 conditions with their rules, and exhaustion', await p.evaluate(() => document.querySelectorAll('.condtog').length === 14 && document.querySelectorAll('.condinfo[data-term]').length === 14 && !!G.Poisoned && !!G.Exhaustion));
   await p.click('.condtog[data-c="Poisoned"]'); await p.click('[data-act=condexh][data-d="1"]'); await p.click('[data-act=condexh][data-d="1"]');
   let r = await row();
@@ -49,7 +50,7 @@ withBrowser(async browser => {
   await p.evaluate(() => { finishLongRest(); closeRoll(); }); await p.waitForTimeout(300);
   check('a long rest: Exhaustion 2 → 1', await p.evaluate(() => S.exh === 1));
   await p.evaluate(() => { ['Poisoned', 'Paralyzed', 'Grappled'].forEach(condToggle); condExh(-1); });
-  check('all off again: the row is back to "+ Conditions", speed back', JSON.stringify(await row()) === JSON.stringify(['＋ Conditions']) && await p.evaluate(() => effSpeed() === D.speedM), await row());
+  check('all off again: the row is gone, no count on the button, speed back', (await row()).length === 0 && await p.evaluate(() => !document.querySelector('#condbtn .cbn') && effSpeed() === D.speedM), await row());
   check('no page errors (2024 sheet)', !p.errs.length, p.errs);
   await p.close2();
 
