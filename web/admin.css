@@ -26,3 +26,26 @@
 .admlink{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid color-mix(in srgb,var(--brass) 40%,var(--line));color:var(--ink);text-decoration:none}
 .admlink:hover{border-color:var(--brass)}
 .admrec a.btn,.admlinks a{text-decoration:none}
+/* Players: search, the list, one player */
+.admfind{display:flex;gap:8px;margin:8px 0 12px}
+.admfind input{flex:1;min-width:0}
+.admusers{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.admu{display:grid;gap:2px;width:100%;text-align:left;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);font:inherit;cursor:pointer;min-height:44px;overflow-wrap:anywhere}
+.admu:hover{border-color:var(--brass)}
+.admu:active{transform:translateY(1px);background:color-mix(in srgb,var(--brass) 10%,var(--raised))}
+.admun{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admpage{justify-content:flex-end;margin-top:10px}
+.admud h3{margin:10px 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
+.admud h4{margin:16px 0 6px}
+.admfacts{display:grid;gap:4px;margin:0}
+.admfacts > div{display:grid;grid-template-columns:8.5em 1fr;gap:8px}
+.admfacts dt{color:var(--muted)}
+.admfacts dd{margin:0;overflow-wrap:anywhere}
+.admchars{margin:0;padding-left:18px;display:grid;gap:4px}
+.admact{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.admact > div:first-child{display:grid;gap:2px}
+.admact .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.admact input,.admact select{flex:1;min-width:0}
+.admok{color:var(--good,var(--brass));min-height:1.2em;margin:8px 0 0}
+/* admin log */
+.admlogl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;overflow-wrap:anywhere}

@@ -2,8 +2,10 @@
 // GET /api/admin/me says this account is an admin, then loads this file and calls SiteAdmin.mount(el, pb).
 // Locked until an emailed 6-digit code: /api/admin/code sends it, /api/admin/unlock swaps it for a 30-minute token
 // (server/pb_hooks/admin.pb.js). The token is kept in sessionStorage (this tab of the browser only) and sent as
-// X-Admin-Token. Unlocked, the tab shows: recording links for the try-out characters, site numbers, the feedback
-// inbox, and links to the dashboard, staging and the deploys.
+// X-Admin-Token. Unlocked, the tab shows: Players (find a player, help one who can't get in, hand out roles), site
+// numbers, the feedback inbox, and for admins also the admin log, recording links for the try-out characters and
+// links to the dashboard, staging and the deploys. Moderators see Players (without the admin-only actions), the
+// numbers and the inbox; the server checks every action again (server/pb_hooks/admin.pb.js).
 // No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css.
 (() => {
   const KEY = 'dt-admin';
@@ -20,7 +22,10 @@
     { c: 'brute', name: 'Torgan Ironvow', what: '{{admin.panel.goliathBarbarianPaladinRage}}' },
     { c: 'mage', name: 'Vexa Emberscale', what: '{{admin.panel.warlockSpellsSlotsEldritch}}' }];
 
-  function mount(el, pb){
+  // opt: { askYes(title, text, yes) → Promise<bool> (web/index.js), role: "admin" | "moderator" }
+  function mount(el, pb, opt){
+    opt = opt || {}; const ADMIN = opt.role !== 'moderator';
+    const ask = opt.askYes || (async () => true);
     // a request to an admin route with the unlock token; a 403 locks the tab again
     const api = async (path, opt) => {
       const t = saved(); opt = Object.assign({ method: 'GET' }, opt || {});
@@ -51,9 +56,10 @@
       const t = saved(), mins = Math.max(1, Math.round((t.until - Date.now()) / 60000));
       el.innerHTML = '<section class="card admhead"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛡️</span>{{admin.panel.siteAdmin}}</h2><button class="btn small" id="admlock" type="button">{{admin.panel.lockNow}}</button></div>'
         + '<p class="small muted">' + (mins === 1 ? '{{admin.panel.unlockedOne n=' + mins + '}}' : '{{admin.panel.unlockedMany n=' + mins + '}}') + '</p></section>'
-        + recordCard() + '<section class="card"><h2><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
+        + playersCard() + '<section class="card"><h2><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
         + '<section class="card"><h2><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section>'
-        + linksCard();
+        + (ADMIN ? logCard() + recordCard() + linksCard() : '');
+      bindPlayers(); if (ADMIN) bindLog();
       el.querySelector('#admlock').onclick = async () => { try { await pb.send('/api/admin/lock', { method: 'POST' }); } catch (_) {} keep(null); paint(); };
       let o; try { o = await api('/api/admin/overview'); } catch (e) { if (saved()) el.querySelector('#admnums').innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
       const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.characters}}', c.characters],
@@ -90,6 +96,105 @@
       + [['/_/', '{{admin.panel.pocketbaseDashboard}}', '{{admin.panel.accountsCharactersTheAdmin}}'], ['https://staging.dungeontracker.com', '{{admin.panel.stagingSite}}', '{{admin.panel.theTestCopyDeployed}}'],
          ['https://github.com/zkMenno/DungeonTracker/actions', '{{admin.panel.deploys}}', '{{admin.panel.testAndDeployRuns}}'], ['/health', '{{admin.panel.healthCheck}}', '{{admin.panel.answersOkWhenThe}}']]
         .map(([h, t, d]) => '<a class="admlink" href="' + h + '" target="_blank" rel="noopener"><b>' + t + '</b><span class="small muted">' + d + '</span></a>').join('') + '</div></section>';
+
+    // ── Players: find one, help one ─────────────────────────────────────────────────────────────────────────
+    const ROLE = { admin: '{{admin.players.roleAdmin}}', moderator: '{{admin.players.roleModerator}}', '': '{{admin.players.rolePlayer}}' };
+    const playersCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">👥</span>{{admin.players.players}}</h2>'
+      + '<form class="admfind" role="search"><input type="search" name="q" maxlength="100" autocomplete="off" aria-label="{{attr:admin.players.nameOrEmail}}" placeholder="{{attr:admin.players.nameOrEmail}}">'
+      + '<button class="btn primary" type="submit">{{admin.players.search}}</button></form>'
+      + '<div id="admusers" aria-live="polite"></div><p class="small admerr" id="admuerr" role="alert"></p></section>';
+    let last = { q: '', page: 0 };
+    function bindPlayers(){
+      const f = el.querySelector('.admfind');
+      f.onsubmit = ev => { ev.preventDefault(); list(f.q.value.trim(), 0); };
+      list('', 0);
+    }
+    const uerr = m => { const p = el.querySelector('#admuerr'); if (p) p.textContent = m || ''; };
+    // one page of players (25), newest first
+    async function list(q, page){
+      last = { q, page }; uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
+      let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      box.innerHTML = (d.items.length ? '<ul class="admusers">' + d.items.map(u => '<li><button class="admu" type="button" data-u="' + esc(u.id) + '">'
+          + '<span class="admun"><b>' + esc(u.username || '–') + '</b>' + (u.role ? '<span class="chip">' + ROLE[u.role] + '</span>' : '') + '</span>'
+          + '<span class="small muted">' + esc(u.email) + '</span>'
+          + '<span class="small muted">' + (u.characters === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters + '}}') + ' · ' + esc(day(u.created))
+          + (u.verified ? '' : ' · {{admin.players.unverified}}') + '</span></button></li>').join('') + '</ul>'
+        : '<p class="muted">' + (q ? '{{admin.players.noMatch}}' : '{{admin.players.noPlayersYet}}') + '</p>')
+        + (page || d.more ? '<div class="row admpage">' + (page ? '<button class="btn small" type="button" data-pg="-1">{{admin.players.newer}}</button>' : '')
+          + (d.more ? '<button class="btn small" type="button" data-pg="1">{{admin.players.older}}</button>' : '') + '</div>' : '');
+      box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => detail(b.dataset.u));
+      box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => list(q, page + Number(b.dataset.pg)));
+    }
+    // "23 Oct 2026"
+    const day = iso => { const d = new Date(String(iso).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    const SHARE = { private: '{{admin.players.private}}', party: '{{admin.players.party}}', public: '{{admin.players.everyone}}' };
+    // one player: facts, characters and what can be done for them
+    async function detail(id){
+      uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
+      let u; try { u = await api('/api/admin/users/' + encodeURIComponent(id)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      const may = ADMIN || !u.role, ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');
+      const fact = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+      box.innerHTML = '<div class="admud"><div class="row admback"><button class="btn small" type="button" data-back>{{admin.players.backToTheList}}</button></div>'
+        + '<h3>' + esc(u.username || '–') + (u.role ? ' <span class="chip">' + ROLE[u.role] + '</span>' : '') + '</h3>'
+        + '<dl class="admfacts">' + fact('{{admin.players.email}}', esc(u.email) + (u.verified ? '' : ' <span class="small muted">({{admin.players.unverified}})</span>'))
+        + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + '</dl>'
+        + '<h4>' + (u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}') + '</h4>'
+        + (u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b> <span class="small muted">' + SHARE[c.visibility || 'private']
+          + (c.verified ? ' · {{admin.players.verifiedOwner}}' : '') + ' · ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '')
+        + (u.self ? '<p class="small muted">{{admin.players.thisIsYou}}</p>' : !may ? '<p class="small muted">{{admin.players.onlyAnAdmin}}</p>'
+          : '<h4>{{admin.players.helpThemIn}}</h4><p class="small muted">{{admin.players.helpTip}}</p>'
+          + act('limits', '{{admin.players.letANewCode}}', '{{admin.players.letANewCodeWhy}}')
+          + act('logout', '{{admin.players.signOutEverywhere}}', '{{admin.players.signOutEverywhereWhy}}')
+          + (ADMIN && u.pw ? act('remove-password', '{{admin.players.removePassword}}', '{{admin.players.removePasswordWhy}}') : '')
+          + (ADMIN ? '<form class="admact admemail"><div><b>{{admin.players.moveToNewEmail}}</b><span class="small muted">{{admin.players.moveToNewEmailWhy}}</span></div>'
+            + '<div class="row"><input type="email" name="email" maxlength="200" required autocomplete="off" aria-label="{{attr:admin.players.newEmail}}" placeholder="{{attr:admin.players.newEmail}}"><button class="btn" type="submit">{{admin.players.move}}</button></div></form>'
+            + '<form class="admact admrole"><div><b>{{admin.players.role}}</b><span class="small muted">{{admin.players.roleWhy}}</span></div>'
+            + '<div class="row"><select name="role" aria-label="{{attr:admin.players.role}}">' + ['', 'moderator', 'admin'].map(r => '<option value="' + r + '"' + (r === u.role ? ' selected' : '') + '>' + ROLE[r] + '</option>').join('') + '</select>'
+            + '<button class="btn" type="submit">{{admin.players.save}}</button></div></form>' : ''))
+        + '<p class="small admok" role="status"></p></div>';
+      box.querySelector('[data-back]').onclick = () => list(last.q, last.page);
+      const ok = m => { const p = box.querySelector('.admok'); if (p) p.textContent = m; };
+      // runs one action after a yes, then shows the player again
+      const run = async (action, body, title, text, yes, done) => {
+        if (!await ask(title, text, yes)) return;
+        uerr(''); try { await api('/api/admin/users/' + encodeURIComponent(u.id) + '/' + action, { method: 'POST', body: body || {} }); }
+        catch (e) { uerr((e && e.message) || '{{admin.players.thatDidnTWork}}'); return; }
+        await detail(u.id); ok(done);
+      };
+      const nm = u.username || u.email;
+      box.querySelectorAll('[data-do]').forEach(b => b.onclick = () => {
+        const a = b.dataset.do;
+        if (a === 'limits') run(a, null, '{{plain:admin.players.askLimits}}', '{{plain:admin.players.askLimitsText}}', '{{plain:admin.players.letItThrough}}', '{{plain:admin.players.doneLimits}}');
+        if (a === 'logout') run(a, null, '{{plain:admin.players.askLogout}}', '{{plain:admin.players.askLogoutText name=' + nm + '}}', '{{plain:admin.players.signThemOut}}', '{{plain:admin.players.doneLogout}}');
+        if (a === 'remove-password') run(a, null, '{{plain:admin.players.askRemovePw}}', '{{plain:admin.players.askRemovePwText}}', '{{plain:admin.players.remove}}', '{{plain:admin.players.doneRemovePw}}');
+      });
+      const fe = box.querySelector('.admemail');
+      if (fe) fe.onsubmit = ev => { ev.preventDefault(); const to = fe.email.value.trim();
+        run('email', { email: to }, '{{plain:admin.players.askEmail}}', '{{plain:admin.players.askEmailText email=' + to + '}}', '{{plain:admin.players.move}}', '{{plain:admin.players.doneEmail}}'); };
+      const fr = box.querySelector('.admrole');
+      if (fr) fr.onsubmit = ev => { ev.preventDefault(); const r = fr.role.value; if (r === u.role) return;
+        run('role', { role: r }, '{{plain:admin.players.askRole}}', (r === 'admin' ? '{{plain:admin.players.askRoleAdmin name=' + nm + '}}' : r === 'moderator' ? '{{plain:admin.players.askRoleMod name=' + nm + '}}' : '{{plain:admin.players.askRolePlayer name=' + nm + '}}'),
+          '{{plain:admin.players.save}}', '{{plain:admin.players.doneRole}}'); };
+    }
+    // one action row: what it is, why you'd use it, and its button (on the right)
+    const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
+
+    // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
+    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', role: '{{admin.log.role}}', feedback: '{{admin.log.feedback}}', unlock: '{{admin.log.unlock}}' };
+    const logCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
+      + '<div class="row"><button class="btn small" type="button" id="admlogbtn" aria-expanded="false">{{admin.log.show}}</button></div><div id="admlog" hidden></div></section>';
+    function bindLog(){
+      const b = el.querySelector('#admlogbtn'), box = el.querySelector('#admlog');
+      b.onclick = async () => {
+        const open = b.getAttribute('aria-expanded') !== 'true'; b.setAttribute('aria-expanded', String(open)); box.hidden = !open;
+        b.textContent = open ? '{{plain:admin.log.hide}}' : '{{plain:admin.log.show}}'; if (!open) return;
+        box.innerHTML = '<p class="muted">{{admin.panel.loading}}</p>';
+        let d; try { d = await api('/api/admin/log'); } catch (e) { box.innerHTML = '<p>' + esc((e && e.message) || '') + '</p>'; return; }
+        box.innerHTML = d.items.length ? '<ul class="admlogl">' + d.items.map(r => '<li><span class="small muted">' + esc(when(r.created)) + '</span> <b>' + esc(r.actor) + '</b> '
+          + (ACT[r.action] || esc(r.action)) + ' <b>' + esc(r.target) + '</b>' + (r.detail ? ' <span class="small muted">' + esc(r.detail) + '</span>' : '') + '</li>').join('') + '</ul>'
+          : '<p class="muted">{{admin.log.nothingYet}}</p>';
+      };
+    }
 
     function paint(){ if (saved()) paintOpen(); else paintLocked(); }
     paint();

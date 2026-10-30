@@ -18,7 +18,15 @@
     "aCodeIsOn": "A code is on its way. Wait a minute before asking for another.",
     "thatCodeHasRun": "That code has run out. Ask for a new one.",
     "thatCodeIsnT": "That code isn’t right.",
-    "lockedAskForA": "Locked. Ask for a new code."
+    "lockedAskForA": "Locked. Ask for a new code.",
+    "staffOnlyByAdmin": "Only an admin can change an admin or moderator account.",
+    "noPassword": "This account has no password.",
+    "notYourOwn": "Not on your own account.",
+    "badEmail": "That doesn’t look like an email address.",
+    "emailTaken": "Another account already uses that address.",
+    "badRole": "Pick player, moderator or admin.",
+    "verifyFirst": "They need a confirmed email first: ask them to sign in once with an emailed code.",
+    "demoteFirst": "This is an admin or moderator account: make them a player first."
   },
   "ddb": {
     "youHave50Characters": "You have 50 characters already. Remove one on the home page to add another.",
