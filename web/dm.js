@@ -186,6 +186,32 @@
     return '<div class="rlrow' + (pickv === 20 ? ' nat20' : pickv === 1 ? ' nat1' : '') + (e._dm ? ' dmonly' : '') + '"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + (mine ? ' <span class="small muted">{{home.dm.you}}</span>' : '') + tag + '</span>'
       + '<span class="srwhat">' + (e.of ? '↻ ' : '') + esc(e.l || '') + '<span class="srline"><span class="srdn">' + esc(dn) + '</span> ' + dice + (e.mod ? ' <span class="srmod">' + sgn(+e.mod) + '</span>' : '') + '</span></span><span class="srtot">' + (+e.t) + '</span></div>';
   }
+  // ── Turn order (D&D Beyond parity, 30 Oct) ──────────────────────────────────────────────────────────────────
+  // Built from the initiative rolls at this table since the DM pressed "New fight": each player's latest Initiative
+  // (from their sheet, also "to the DM only"), and the DM's own rolls labelled "Initiative …" (one per label, so
+  // "Initiative goblins" and "Initiative boss" each get a row). Highest first. Whose turn it is and the round live on
+  // this device only (dm-turns-<table> in localStorage), so the DM can move on even when offline.
+  const turnsKey = () => 'dm-turns-' + (st.cur && st.cur.id);
+  const turnsGet = () => { try { const o = JSON.parse(store.get(turnsKey()) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1) }; } catch (_) {} return { since: 0, cur: 0, round: 1 }; };
+  const turnsSet = o => store.set(turnsKey(), JSON.stringify(o));
+  function turnOrder(){
+    const T = turnsGet(), best = new Map();
+    merged().filter(e => !e.h && e.at > T.since && (e.k === 'init' || (!e.c && /^initiative\b/i.test(e.l || '')))).forEach(e => {
+      const name = e.c ? e.by : ((e.l || '').replace(/^initiative\b[\s:·-]*/i, '').trim() || '{{plain:home.dm.monsters}}');
+      const key = e.c ? 'c:' + e.c : 'm:' + name.toLowerCase();
+      if (!best.has(key)) best.set(key, { name, t: +e.t, pc: !!e.c, at: e.at });   // merged() is newest first: the latest roll counts
+    });
+    return [...best.values()].sort((a, b) => b.t - a.t || (b.pc - a.pc) || a.name.localeCompare(b.name));
+  }
+  function turnsCard(){
+    const list = turnOrder(), T = turnsGet(), cur = list.length ? T.cur % list.length : 0;
+    return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
+      + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + '"'
+          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + x.t + '</b></li>').join('') + '</ol>'
+        : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
+      + '<div class="row saverow"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>'
+      + (list.length ? '<button type="button" class="btn primary" id="dmnext">{{home.dm.nextTurn}}</button>' : '') + '</div></section>';
+  }
   function feedCard(){
     const list = merged();
     return '<section class="card dmfeed" id="dmfeed">' + secH('📜', '{{home.dm.feedTitle}}')
@@ -193,12 +219,12 @@
   }
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
-    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + trayCard() + feedCard() : '') + becomeCard() + makeCard();
+    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + trayCard() + feedCard() : '') + becomeCard() + makeCard();
   }
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
   const paintTray = () => { const lbl = $('#dmlabel'), focus = document.activeElement === lbl; swap('dmtray', trayCard()); if (focus) { const n = $('#dmlabel'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
-  const paintFeed = () => swap('dmfeed', feedCard());
+  const paintFeed = () => { swap('dmfeed', feedCard()); swap('dmturns', turnsCard()); };
 
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
   box.addEventListener('click', async e => {
@@ -219,6 +245,8 @@
       case 'dmhid': t.hid = !t.hid; return paintTray();
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
       case 'dmroll': return roll();
+      case 'dmnext': { const T = turnsGet(), n = turnOrder().length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); return swap('dmturns', turnsCard()); }
+      case 'dmfight': turnsSet({ since: Date.now(), cur: 0, round: 1 }); return swap('dmturns', turnsCard());
       case 'dmleave': st.leaving = true; return paint();
       case 'dmleaveno': st.leaving = false; return paint();
       case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); } catch (_) {} return loadTables(); }

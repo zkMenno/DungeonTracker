@@ -410,6 +410,12 @@
     "deleteTable": "Code table you made: button",
     "deleteSure": "Asking before deleting ({name})",
     "deleteYes": "Button: yes, delete",
-    "retry": "Offline card: button"
+    "retry": "Offline card: button",
+    "turnOrder": "Text: Turn order",
+    "round": "Text: Round {n}",
+    "turnsEmpty": "Text: When the players roll Initiative on their…",
+    "newFight": "Text: New fight",
+    "nextTurn": "Text: Next turn",
+    "monsters": "Text: Monsters"
   }
 }

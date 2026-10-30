@@ -361,6 +361,12 @@
     "deleteTable": "Delete this table",
     "deleteSure": "Delete {name} for everyone at it? Its rolls go too.",
     "deleteYes": "Yes, delete",
-    "retry": "Try again"
+    "retry": "Try again",
+    "turnOrder": "Turn order",
+    "round": "Round {n}",
+    "turnsEmpty": "When the players roll Initiative on their sheets, they line up here, highest first. Roll for monsters with the dice below and a label that starts with “Initiative”, like “Initiative goblins”.",
+    "newFight": "New fight",
+    "nextTurn": "Next turn",
+    "monsters": "Monsters"
   }
 }

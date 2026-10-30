@@ -102,6 +102,22 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.screenshot({ path: watch.shot('dm-screen-390.png'), fullPage: true });
   ok('hidden is the DM\'s own: a player can\'t read the DM feed', (await api('/api/collections/roll_feeds/records?filter='+encodeURIComponent("audience='dm'"), { headers: { Authorization: await h.evaluate(() => window.SHEET.pb.authStore.token) } })).items.length === 0);
 
+  // ⚔️ Turn order: a new fight, Pip rolls Initiative on the sheet, the DM rolls "Initiative goblins"; highest first,
+  // Next turn moves on and starts round 2 after the last
+  await d.setViewportSize({ width: 1024, height: 900 });
+  await d.click('#dmfight'); await d.waitForFunction(() => /line up here/.test(document.querySelector('#dmturns').textContent));
+  ok('⚔️ Turn order: a new fight starts empty', true);
+  await a.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await a.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
+  const pipInit = await a.evaluate(() => checkRoll.t.pick + D.initiative); await a.evaluate(() => closeRoll());
+  const gob = await dmRoll(false, 'Initiative goblins');
+  await d.waitForFunction(() => document.querySelectorAll('#dmturns li').length === 2, null, { timeout: 8000 }).catch(() => {});
+  const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns li')].map(li => ({ n: li.querySelector('.dmtn').textContent, t: +li.querySelector('.dmtt').textContent, on: li.classList.contains('on') })));
+  const want = [{ n: 'Pip', t: pipInit }, { n: 'goblins', t: gob }].sort((x, y) => y.t - x.t || (x.n === 'Pip' ? -1 : 1));
+  ok('…Pip\'s Initiative and the goblins\', highest first, the first one\'s turn', order.length === 2 && /Pip/.test(order[0].n) === /Pip/.test(want[0].n) && order[0].t === want[0].t && order[0].on, { order, want });
+  await d.click('#dmnext'); await d.click('#dmnext');
+  ok('…Next turn twice: back to the top, round 2', await d.evaluate(() => document.querySelector('#dmturns li').classList.contains('on') && /Round 2/.test(document.querySelector('#dmturns').textContent)));
+  await d.screenshot({ path: watch.shot('dm-turns-1024.png') });
+
   // stepping down
   await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForFunction(() => !document.querySelector('#dmtray'), null, { timeout: 10000 }).catch(() => {});
   ok('Stop being the DM: back to the Become card', await d.evaluate(() => !document.querySelector('#dmtray') && !!document.querySelector('#dmlink')));
