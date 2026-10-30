@@ -72,7 +72,8 @@
     "theCodeIsnT": "The code isn’t on the sheet yet. Saved it on D&D Beyond? It can take a minute to show.",
     "couldnTCheckDnd": "Couldn’t check D&D Beyond. Try again in a moment.",
     "couldnTGetA": "Couldn’t get a code. Try again.",
-    "removeAsk": "<b>Remove {name} from Dungeon Tracker?</b> Its tracker here (HP, slots, uses) and your notes for it are deleted, party log posts too. Don’t worry: {name} is still on D&D Beyond, and you can import it again any time."
+    "removeAsk": "<b>Remove {name} from Dungeon Tracker?</b> Its tracker here (HP, slots, uses) and your notes for it are deleted, party log posts too. Don’t worry: {name} is still on D&D Beyond, and you can import it again any time.",
+    "anywhereSave": "anywhere. Save."
   },
   "top": {
     "yourCharacters": "Your characters",
@@ -255,7 +256,8 @@
     "signThemOut": "Sign them out",
     "signedOutElsewhere": "Signed out elsewhere",
     "onlyThisDeviceIs": "Only this device is still signed in.",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "changingChangesLinks": ". Changing it changes those links."
   },
   "help": {
     "helpFeedback": "Help & feedback",

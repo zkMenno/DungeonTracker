@@ -76,7 +76,8 @@
     "theCodeIsnT": "Text: The code isn’t on the sheet yet. Saved it on D&D Beyond?…",
     "couldnTCheckDnd": "Text: Couldn’t check D&D Beyond. Try again in a moment.",
     "couldnTGetA": "Text: Couldn’t get a code. Try again.",
-    "removeAsk": "Remove a character: the question"
+    "removeAsk": "Remove a character: the question",
+    "anywhereSave": "Verify step: after the code to paste into D&D Beyond"
   },
   "top": {
     "_": [
@@ -285,7 +286,8 @@
     "signThemOut": "Text: Sign them out",
     "signedOutElsewhere": "Text: Signed out elsewhere",
     "onlyThisDeviceIs": "Text: Only this device is still signed in.",
-    "cancel": "Button: Cancel"
+    "cancel": "Button: Cancel",
+    "changingChangesLinks": "After the sheet-link example, for an account with its own username"
   },
   "help": {
     "_": [

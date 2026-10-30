@@ -25,6 +25,7 @@ p,li,dd,summary{text-wrap:pretty}
 #who{font-size:.875rem;color:var(--muted);text-align:right;position:relative}
 #who a{color:var(--ink);font-weight:700}
 main{max-width:760px;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
+main > *,#main > *,.htab > *{min-width:0}   /* grid items may shrink: nothing pushes a 320 px screen sideways */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);padding:16px}
 .card h2{margin:0 0 12px;font-size:1.25rem}
 #main .card h2{font-size:1.5rem}
@@ -342,7 +343,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
 .srow{display:grid;grid-template-columns:repeat(4,84px);gap:12px 16px}
 @media (max-width:520px){ .srow{grid-template-columns:repeat(4,minmax(0,72px));gap:12px 8px;justify-content:center} }
 /* the narrowest phones: four 56 px swatches don't fit in a row any more, so four rows of two */
-@media (max-width:340px){ .srow{grid-template-columns:repeat(2,72px)} }
+@media (max-width:340px){ .srow{grid-template-columns:repeat(2,72px)} .top,.topnav{gap:6px} .top{padding:16px 10px} }   /* the top bar fits a 320 px screen */
 .dice-text p{margin:0 0 4px}
 .dice-text p b{color:var(--brass)}
 
@@ -385,9 +386,9 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .invite .row{flex-wrap:wrap}
 
 /* ── Character rows: ⭐ playing now, ⋯ menu (order, archive, remove), archived list ─────────────────────── */
-.chstar{appearance:none;background:none;border:0;padding:4px 8px;margin-right:4px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center}
+.chstar{appearance:none;background:none;border:0;padding:4px 8px;margin-right:4px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center}   /* 44 px to tap */
 .chstar.on{color:var(--brass)} .chstar:hover{color:var(--brass)}
-.chmore{position:relative} .chmore summary{list-style:none;cursor:pointer;padding:4px 12px;border-radius:8px;border:1px solid var(--line);font-weight:700;line-height:1.2}
+.chmore{position:relative} .chmore summary{list-style:none;cursor:pointer;padding:4px 12px;border-radius:8px;border:1px solid var(--line);font-weight:700;line-height:1.2;min-height:44px;min-width:44px;display:grid;place-items:center;box-sizing:border-box}
 .chmore summary::-webkit-details-marker{display:none}
 .chmore summary:hover,.chmore[open] summary{border-color:var(--brass)}
 .chmenu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;gap:4px;min-width:170px;padding:12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow)}
@@ -420,6 +421,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .foot .btn.coffee:hover{background:color-mix(in srgb,var(--brass) 88%,#fff);color:var(--sea-ink,#0c141c)}
 .foot .btn.coffee:active{transform:translateY(1px)}
 .foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px}
+.foot-links a{display:inline-block;padding:12px 4px;margin:-12px -4px}   /* a 44 px tap target without moving the text */
 .foot-fine{max-width:560px;line-height:1.5}
 
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
@@ -840,7 +842,7 @@ body:not(.front) main{font-size:1rem}
 body:not(.front) main .small{font-size:1rem}
 body:not(.front) main h2{font-size:1.25rem}
 .hometabs{display:flex;gap:4px;flex-wrap:wrap;padding:8px;border-radius:999px;border:1px solid var(--line);background:var(--surface);position:sticky;top:8px;z-index:20;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.hometabs button{flex:1 1 auto;appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:1rem;padding:8px 16px;border-radius:999px;cursor:pointer;transition:background var(--t-fade) var(--ease),color var(--t-fade) var(--ease);white-space:nowrap}
+.hometabs button{flex:1 1 auto;appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:1rem;padding:8px 16px;border-radius:999px;cursor:pointer;transition:background var(--t-fade) var(--ease),color var(--t-fade) var(--ease);white-space:nowrap;min-height:44px}
 .hometabs button:hover{color:var(--ink);background:color-mix(in srgb,var(--brass) 10%,transparent)}
 .hometabs button[aria-selected="true"]{background:var(--brass);color:var(--bg)}
 .htab{display:grid;gap:12px} .htab[hidden]{display:none}
