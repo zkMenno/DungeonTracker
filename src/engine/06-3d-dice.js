@@ -532,7 +532,8 @@ const diceSet = () => DICE_SETS[DICE_PREVIEW || ui.dice] || DICE_SETS[DEFAULT_DI
 const D3_LBL = {20:.6, 12:.58, 10:.5, 8:.58, 6:.82, 4:.52};
 // One die of a set as a mesh, oriented so face d.v faces the camera (number upright, tipped back a little):
 // used by the throw below, and by the front page's dice swatches (tools/build.js → home-dice.js).
-// d: {s: sides, v: value}. Returns {die, mat, fin}: fin is the resting rotation. Unknown sizes become a d6.
+// d: {s: sides, v: value, pct?}. Returns {die, mat, fin}: fin is the resting rotation. Unknown sizes become a d6.
+// pct: one of the two d10s of a percentile roll (asDice): 't' the tens die, faces 00–90; 'u' the ones die, faces 0–9.
 function d3Die(d, SET){
   const T = THREE, sides = [4,6,8,10,12,20].includes(d.s) ? d.s : 6, shp = d3Shape(sides), pips = !!SET.pips && sides===6, ls = pips ? .95 : D3_LBL[sides];
   if (SET.grad) {   // sea-depth gradient: light at the top-left of the die, deep at the bottom-right, each facet a touch different
@@ -550,7 +551,7 @@ function d3Die(d, SET){
                         : new T.MeshStandardMaterial({color: SET.grad ? 0xffffff : SET.body, vertexColors: !!SET.grad, roughness: SET.rough, metalness: SET.metal, flatShading: true, transparent: true, opacity: SET.alpha || 1, map: SET.tex ? d3Surface(SET.tex) : null, envMap: SET.shine ? d3Studio(SET.studio) : null, emissive: SET.tex === 'char' ? 0xff6a1a : SET.glow != null ? SET.glow : 0x000000, emissiveMap: SET.tex === 'char' || SET.glow != null ? d3Glow(SET.tex) : null, emissiveIntensity: SET.tex === 'char' ? 1.2 : SET.glow != null ? 1.3 : 1, envMapIntensity: SET.shine ? 1.15 : 1});
   const die = new T.Mesh(shp.g, mat);
   shp.faces.forEach((f, k) => {
-    const lbl = new T.Mesh(new T.PlaneGeometry(ls, ls), new T.MeshBasicMaterial({map: d3Label(String(k+1), SET.ink, SET.rim, pips, SET.bold, SET.font, SET.fscale, SET.fit), transparent: true, depthWrite: false}));
+    const lbl = new T.Mesh(new T.PlaneGeometry(ls, ls), new T.MeshBasicMaterial({map: d3Label(d.pct === 't' ? String((k+1) % 10 * 10).padStart(2, '0') : d.pct === 'u' ? String((k+1) % 10) : String(k+1), SET.ink, SET.rim, pips, SET.bold, SET.font, SET.fscale, SET.fit), transparent: true, depthWrite: false}));
     lbl.position.copy(f.c).addScaledVector(f.n, .004); lbl.lookAt(new T.Vector3().copy(f.c).add(f.n)); die.add(lbl); f.lbl = lbl;
   });
   // an edge colour (players' own sets): a thin line along the die's edges (EdgesGeometry skips the seams inside a
@@ -685,7 +686,11 @@ function dice3dRun(dice, done, opt){
 // a d20 roll as 3D dice (the dropped die of advantage/disadvantage shown dimmed)
 const d20Dice = t => { const k = t.dice.length>1 && t.dice[0]===t.dice[1] ? 0 : t.dice.indexOf(t.pick); return t.dice.map((v,i)=>({s:20, v, off: t.dice.length>1 && i!==k})); };
 // [values] + die size → [{s, v}] for the dice animations
-const asDice = (arr, s) => arr.map(v => ({s, v}));
+// A d100 is thrown as at the table: two d10s, a tens die (00–90) and a ones die (0–9), read together (40 + 7 = 47;
+// 00 + 0 = 100). Their face 10 is the one labelled 00 or 0.
+const asDice = (arr, s) => s === 100
+  ? arr.flatMap(v => { const t = Math.floor(v % 100 / 10), u = v % 10; return [{s: 10, v: t || 10, pct: 't'}, {s: 10, v: u || 10, pct: 'u'}]; })
+  : arr.map(v => ({s, v}));
 // dice that were just rolled get a flip-in on the card, so the "?" turns into the value
 let flipKeys = new Set();
 // a die value in a result card; flips in when its key was just rolled

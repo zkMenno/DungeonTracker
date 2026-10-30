@@ -800,6 +800,15 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .srmenu .sw:active span{width:26px}
 /* free roll at the top of Quick roll (§18 freeBox): a row of die buttons with counts, the formula with − / + for the
    modifier, Clear and Roll (Roll on the right) */
+/* Free roll folds (a <details>, closed when Quick roll opens): the heading is the button, with the picked formula
+   peeking next to it and a chevron on the right */
+.qrfree > summary.frsum{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;padding:8px 10px;margin:4px -10px;border-radius:10px;transition:background-color .15s,color .15s}
+.qrfree > summary.frsum::-webkit-details-marker{display:none}
+.qrfree > summary.frsum:hover{background:color-mix(in srgb,var(--ink) 6%,transparent);color:var(--ink)}
+.qrfree > summary.frsum:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.frpeek{font-family:var(--f-num);text-transform:none;letter-spacing:0;color:var(--brass);font-size:.85rem}
+.frsum .xchev{margin-left:auto;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}
+.qrfree[open] > .frsum .xchev{transform:rotate(-135deg) translate(-2px,-2px)}
 .frdice{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .frdie{min-height:44px;padding:4px 0;font-family:var(--f-num);font-weight:700;position:relative}
 .frdie.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
