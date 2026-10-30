@@ -1803,7 +1803,11 @@ body:has(#menubox:not([hidden])) #dock,body:has(#restbox:not([hidden])) #dock{vi
 .skinn{font-size:.92rem}
 .skinmode{display:flex;gap:6px;margin-top:10px}
 .skinmode button{flex:1;padding:8px 10px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
+.skinmode button{transition:background .15s,border-color .15s,transform .1s}
 .skinmode button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
+.skinmode button:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))}
+.skinmode button[aria-pressed="true"]:hover{background:color-mix(in srgb,var(--brass) 88%,#fff)}
+.skinmode button:active{transform:scale(.97)}
 .skinsw .skini{position:absolute;left:5px;top:5px;right:auto;bottom:auto;width:auto;height:auto;border-radius:0;box-shadow:none;background:none!important;color:var(--sa);font-size:17px;line-height:1;--ia:var(--sa);--iao:.28}
 .skinsw > i{position:absolute;width:7px;height:7px;border-radius:50%;right:4px;bottom:11px;background:var(--ss);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 .skinsw > i + i{right:12px;bottom:4px;background:var(--sh)}
