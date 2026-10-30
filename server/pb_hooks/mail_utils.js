@@ -111,8 +111,9 @@ module.exports.allowMail = function allowMail(email, known) {
   const addr = recent(addrKey, 3600000), day = recent("mail-day", 86400000), fresh = recent("mail-new", 3600000);
   if (addr.length >= 5) return "address";
   if (day.length >= MAIL_DAY) return "day";
-  // (event mode, for clubs and conventions: no hourly cap on new addresses, only the day's budget; admin_utils.js)
-  if (!known && fresh.length >= MAIL_NEW && !require(`${__hooks}/admin_utils.js`).eventUntil()) return "new";
+  // (event mode, for clubs and conventions: twice the hourly cap on new addresses, admin_utils.js; the day's budget
+  // stays, because it is Resend's own limit: a big event needs a paid plan and a higher MAIL_DAY first)
+  if (!known && fresh.length >= (require(`${__hooks}/admin_utils.js`).eventUntil() ? MAIL_NEW * 2 : MAIL_NEW)) return "new";
   addr.push(now); day.push(now); st.set(addrKey, addr.join(",")); st.set("mail-day", day.join(","));
   if (!known) { fresh.push(now); st.set("mail-new", fresh.join(",")); }
   return "";

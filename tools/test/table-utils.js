@@ -42,6 +42,11 @@ const old = [{ id: 'x', at: now - u.DAY - 1 }, ...Array.from({ length: 35 }, (_,
 const t = u.trimFeed(old, { id: 'new', at: now }, now);
 check('trim: older than 24 h gone, the newest 30 kept, the new one last', t.length === u.KEEP && t[t.length - 1].id === 'new' && !t.some(x => x.id === 'x'));
 check('trim without a new entry only drops old ones', u.trimFeed([{ at: now - u.DAY - 5 }, { at: now - 5 }], null, now).length === 1);
+{ const big = Array.from({ length: 30 }, (_, k) => ({ id: 'b' + k, at: now - k, l: 'x'.repeat(1500) })), tb = u.trimFeed(big, { id: 'nb', at: now, l: 'y' }, now);
+  check('trim keeps the feed under 25 000 bytes, dropping the oldest first', JSON.stringify(tb).length <= 25000 && tb[tb.length - 1].id === 'nb' && tb.length < 30); }
+{ const c = u.cleanCd({ col: ['#AABBCC', '#112233', '#ffffff'], finish: 'nope', font: 'mono', size: 9, base: 'bone', extra: '<x>' });
+  check('a dice set travelling with a roll is cleaned (lower-case hex, known finish, size clamped, nothing extra)', c && c.col[0] === '#aabbcc' && c.finish === 'glossy' && c.size === 1.3 && c.base === 'bone' && !('extra' in c));
+  check('…and dropped when its colours aren\'t hex', u.cleanCd({ col: ['red', '#000000', '#ffffff'] }) === undefined && u.cleanCd({ col: ['#000000'] }) === undefined); }
 const s = u.stub({ id: 'a', at: 1, by: 'Pip', c: 'c1', k: 'check', l: 'Stealth', g: [{ n: 1, s: 20, v: [17] }], t: 21, mod: 4 });
 check('the DM-only stub has who and kind, no label, no numbers', s.h === true && s.by === 'Pip' && !('l' in s) && !('g' in s) && !('t' in s) && !('mod' in s));
 
