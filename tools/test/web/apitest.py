@@ -115,6 +115,11 @@ s,me = req('GET','/api/collections/users/records/'+ia,tok=ta); check('every new 
 s,_ = req('PATCH','/api/collections/users/records/'+ia,{'username':'Alice-Plays'},ta); check('usernames are lowercased', s==200 and _['username']=='alice-plays')
 s,_ = req('PATCH','/api/collections/users/records/'+ib,{'username':'alice-plays'},tb); check('a username can\'t be taken twice', s==400)
 s,_ = req('PATCH','/api/collections/users/records/'+ib,{'username':'admin'},tb); check('reserved names are refused', s==400)
+bad = [req('PATCH','/api/collections/users/records/'+ib,{'username':n},tb)[0] for n in ['webadmin','administrator','sysadmin','adm1n','team_support','staff-bob','m0derator','dungeontracker-help','official_dm']]
+check('names that contain a staff or official word are refused too (webadmin, adm1n, team_support…)', all(x==400 for x in bad))
+was = req('GET','/api/collections/users/records/'+ib,tok=tb)[1]['username']
+s,_ = req('PATCH','/api/collections/users/records/'+ib,{'username':'adamant-mind'},tb); check('…while an ordinary name still works', s==200)
+req('PATCH','/api/collections/users/records/'+ib,{'username':was},tb)
 s,_ = req('PATCH','/api/collections/users/records/'+ib,{'username':'-x'},tb); check('bad usernames are refused', s==400)
 s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta); check('characters follow their owner\'s new username', x['handle']=='alice-plays')
 s,x = req('PATCH','/api/collections/characters/records/'+wa['id'],{'handle':'bob'},ta); check('the handle is the server\'s, not the browser\'s', s==200 and x['handle']=='alice-plays')

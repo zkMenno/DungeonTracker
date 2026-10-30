@@ -211,7 +211,7 @@ fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '
 fs.writeFileSync(out+'/web/admin.html', H(head(TITLE(TX('admin.panel.siteAdmin')), { url: '/admin.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/admin.css">\n'
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/admin.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/admin.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'admin.html (src/admin.html, tools/build.js)'));
+  + '<script src="/qrcode.js"></script>\n<script src="/admin.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'admin.html (src/admin.html, tools/build.js)'));
 // ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
 // 404.html (src/404.html): what server/pocketbase-main.go answers, with status 404, for an address that doesn't exist.
 // The same frame as Privacy & terms (top bar, dice behind, footer); not indexed.

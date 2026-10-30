@@ -3,7 +3,7 @@
 import globals from 'globals';
 export default [{
   files: ['dist/lint/*.js', 'web/*.js', 'tools/**/*.js', 'src/looks/*.js'],
-  ignores: ['web/pocketbase.umd.js', 'web/three.min.js'],   // vendored libraries
+  ignores: ['web/pocketbase.umd.js', 'web/three.min.js', 'web/qrcode.js'],   // vendored libraries (qrcode.js: qrcode-generator 1.4.4, MIT, Kazuhiko Arase)
   languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...globals.browser, ...globals.node, PocketBase: 'readonly', THREE: 'readonly' } },
   rules: {
     'no-undef': 'error', 'no-redeclare': 'error', 'no-dupe-keys': 'error', 'no-unreachable': 'error', 'no-duplicate-case': 'error',

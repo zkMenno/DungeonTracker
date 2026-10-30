@@ -23,7 +23,6 @@
     "myCharacters": "My characters",
     "loading": "Loading…",
     "sharedWithYou": "Shared with you",
-    "siteAdmin": "Site admin",
     "couldnTLoadYour": "Couldn’t load your characters.",
     "offlineShowingTheSheets": "📴 Offline: showing the sheets saved on this device.",
     "openAgain": "Open {name} again",
@@ -72,8 +71,7 @@
     "couldnTCheckDnd": "Couldn’t check D&D Beyond. Try again in a moment.",
     "couldnTGetA": "Couldn’t get a code. Try again.",
     "removeAsk": "<b>Remove {name} from Dungeon Tracker?</b> Its tracker here (HP, slots, uses) and your notes for it are deleted, party log posts too. Don’t worry: {name} is still on D&D Beyond, and you can import it again any time.",
-    "anywhereSave": "anywhere. Save.",
-    "siteAdminSub": "Players, feedback and site numbers"
+    "anywhereSave": "anywhere. Save."
   },
   "top": {
     "yourCharacters": "Your characters",

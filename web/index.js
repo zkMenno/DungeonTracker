@@ -279,7 +279,6 @@ function topMenu(me) {
     box.querySelectorAll('[data-tmode]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   box.querySelector('[data-feedback]').addEventListener('click', () => show(false));   // the feedback box takes over
   $('#out').onclick = e => { e.preventDefault(); show(false); signOut(); };
-  adminLink();
 }
 // a tap anywhere outside the open ☰ menu closes it
 document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who');
@@ -438,18 +437,6 @@ async function renderHome() {
   { const u = $('#uname [name=u]'); u.addEventListener('input', () => { $('#unpv').textContent = u.value.trim().toLowerCase() || 'name'; }); }   // the example link follows what you type
   bindSec(); $('#export').onclick = exportData; $('#delacct').onclick = askDelete; bindInvite(); bindCoffee();
   await loadLists();
-}
-
-// ── Site admin link (admins and moderators) ───────────────────────────────────────────────────────────────
-// Asks the server whether this account is an admin or moderator (users.admin / users.moderator); if so, adds a
-// 🛡️ Site admin row to the ☰ menu that opens /admin.html (web/admin.js). Everything there stays locked until an
-// emailed code (server/pb_hooks/admin.pb.js). For everyone else this is one quiet request and nothing shows.
-async function adminLink(){
-  let me = null; try { me = await pb.send('/api/admin/me', {}); } catch (_) {}
-  const box = $('#tmbox'); if (!me || me.admin !== true || !box || box.querySelector('[data-admin]')) return;
-  const a = document.createElement('a'); a.className = 'tmlink'; a.href = '/admin.html'; a.dataset.admin = '';
-  a.innerHTML = '<span class="mico" aria-hidden="true">🛡️</span><span class="dst"><b>{{home.list.siteAdmin}}</b><span>{{home.list.siteAdminSub}}</span></span>';
-  box.insertBefore(a, box.querySelector('[data-feedback]'));
 }
 
 // ── Characters tab: invite, last sheet, username ───────────────────────────────────────────────────────────
