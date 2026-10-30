@@ -1137,3 +1137,6 @@ details.dmbecome:not([open]){gap:0}
 .dmtt{font-family:var(--f-num);font-size:1.2rem}
 .tmbox .dst span.fit1{white-space:nowrap;overflow-wrap:normal;font-size:min(.875rem,3.4vw)}
 .unitseg{max-width:360px;margin:4px 0 8px}
+
+/* text for screen readers only (the page's h1 where the design has no visible one) */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}

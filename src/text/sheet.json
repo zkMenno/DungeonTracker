@@ -244,7 +244,9 @@
     "recopyOk": "Recopy",
     "recopyFailed": "Couldn’t recopy: {error}",
     "deleteTitle": "Delete your copy of {name}?",
-    "deleteBody": "Its tracker and notes on this device go too. The original sheet stays as it is."
+    "deleteBody": "Its tracker and notes on this device go too. The original sheet stays as it is.",
+    "statsAside": "Abilities and saving throws",
+    "skillsAside": "Skills"
   },
   "jump": {
     "reorderSections": "Reorder sections",

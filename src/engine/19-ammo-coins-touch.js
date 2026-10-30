@@ -58,8 +58,11 @@ function paintCoins(msg){
   const kname = COINS.find(c=>c[0]===coinKind)[1];
   const step = (k, n, d) => '<button class="iconbtn" data-act="coinstep" data-c="'+k+'" data-d="'+d+'" aria-label="'+(d<0?'{{attr:sheet.coins.spend}} ':'{{attr:sheet.coins.gain}} ')+Math.abs(d)+' '+n.toLowerCase()+'">'+(d<0?'−':'+')+Math.abs(d)+'</button>';
   box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">💰</span>{{sheet.coins.pursePlunder}}</h2><span class="small muted">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins))+'}}</span></div>'
-    + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'" role="radio" aria-checked="'+(coinKind===k)+'" tabindex="0" aria-label="{{attr:sheet.coins.tapToPickFor n='+n+' coin='+(S.coins[k]||0)+'}}">'
-      + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div><span class="cv num">'+(S.coins[k]||0)+'</span>'
+    + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'">'
+      + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div>'
+      // the amount is the coin's own pick button (a tap anywhere on the card picks it too); not the card itself, which
+      // holds buttons of its own (a control inside a control: accessibility audit 31 Oct)
+      + '<button type="button" class="cv num cpick" data-act="coinpick" data-c="'+k+'" aria-pressed="'+(coinKind===k)+'" aria-label="{{attr:sheet.coins.tapToPickFor n='+n+' coin='+(S.coins[k]||0)+'}}">'+(S.coins[k]||0)+'</button>'
       + '<div class="cstep">'+step(k,n,-1)+step(k,n,1)+step(k,n,-5)+step(k,n,5)+'</div></div>').join('')+'</div>'
     + '<div class="coinform"><label for="coin-amt" class="amtlabel">'+coinSvg(coinKind, 18)+'<span>{{sheet.coins.amountOf}} <b>'+esc(kname)+'</b></span></label>'
     + '<div class="amtrow"><input id="coin-amt" type="number" inputmode="numeric" enterkeyhint="done" min="1" placeholder="0">'
