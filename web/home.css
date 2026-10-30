@@ -845,7 +845,8 @@ body > #msg.bad::before{top:9px}
   background:radial-gradient(ellipse 60% 80% at 50% 0%,color-mix(in srgb,var(--brass) 14%,transparent),transparent 70%),var(--surface);box-shadow:var(--shadow)}
 .lostdie{position:relative;width:120px;height:120px;display:grid;place-items:center;margin:0 0 8px;color:var(--brass)}
 .lostdie svg{position:absolute;inset:0;width:100%;height:100%}
-.lostdie span{position:relative;font-family:var(--f-num);font-weight:700;font-size:2.25rem;line-height:1;color:var(--hp);transform:translateY(4px)}
+/* the 1 sits in the middle of the die face (the inner triangle): its ink centred at ~47 % of the die, measured 31 Oct */
+.lostdie span{position:relative;font-family:var(--f-num);font-weight:700;font-size:2rem;line-height:1;color:var(--hp);transform:translateY(-4px)}
 .lost-title{font-family:var(--f-display);font-size:3rem;line-height:1.1;margin:0;max-width:680px}
 .lostcard .lede{margin:0 0 16px}
 .lostbtns{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px}

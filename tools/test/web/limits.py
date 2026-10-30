@@ -2,7 +2,7 @@
 # it uses up this IP's sign-in allowance, so later tests on the same server would be refused.
 # Run: python3 tools/test/web/limits.py [server URL] (default http://127.0.0.1:8090); tools/test.sh web runs it last.
 # Prints PASS/FAIL per check, exits 1 if any failed.
-import urllib.request, urllib.error, json, sys
+import urllib.request, urllib.parse, urllib.error, json, sys
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 ok = True
 # Prints PASS/FAIL for one check and remembers a failure.
@@ -52,6 +52,14 @@ s,t,body = page_of('/api/nope'); check('an unknown API address keeps the JSON 40
 s,t,body = page_of('/someone-else/12345678'); check('a sheet link still opens the sheet page', s == 200 and 'sheet-boot.js' in body)
 s,t,body = page_of('/sw.js'); check('the service worker is still served', s == 200 and 'javascript' in t)
 s,t,body = page_of('/404.html'); check('/404.html itself is a plain page (200)', s == 200 and 'class="lost"' in body)
+# Short addresses: /admin is the staff page (a 302 to admin.html, query kept), and nothing else changes
+import http.client
+def head_of(path):
+    u = urllib.parse.urlsplit(B); c = http.client.HTTPConnection(u.hostname, u.port); c.request('GET', path); r = c.getresponse(); r.read(); c.close()
+    return r.status, r.getheader('Location')
+check('/admin goes to the staff page', head_of('/admin') == (302, '/admin.html'))
+check('…also /admin/ and with ?…', head_of('/admin/') == (302, '/admin.html') and head_of('/admin?x=1') == (302, '/admin.html?x=1'))
+check('…but /Admin and /admin/x are still not found', page_of('/Admin')[0] == 404 and page_of('/admin/x')[0] == 404)
 # A request body over 2 MB is refused before it's read (a few 30 MB posts could fill the server's memory)
 try:
     r = urllib.request.Request(B+'/api/collections/notes/records', data=b'{"text":"' + b'x'*(3<<20) + b'"}', headers={'content-type':'application/json'}, method='POST')
