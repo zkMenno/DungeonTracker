@@ -80,7 +80,8 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   if (!ok) { if (method !== "email") u.failed(s, fails);
     if (tries >= 5) u.ticketDrop(id);
     throw new BadRequestError(tries >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
-  u.ticketDrop(id); u.failsClear(s.id);
+  // a fresh sign-in (password + second step) proves it's the owner: their step-up lock (codeGate) ends too
+  u.ticketDrop(id); u.failsClear(s.id); $app.store().remove("stepfail:" + s.id);
   u.log(u.who(s), "signin", "", method === "recovery" ? "recovery code (" + u.recoveryLeft(s) + " left)" : method);
   return e.json(200, { token: s.newAuthToken(), record: { name: s.getString("name"), email: s.email(), role: s.getString("role"),
     setup: !secret, recoveryLeft: u.recoveryLeft(s) } });
@@ -197,7 +198,7 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
     if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
     const was = s.getString("role"); s.set("role", role); $app.save(s);
     u.log(u.who(me), "staff-role", who, was + " → " + role);
-    if (role === "admin" && was !== "admin") try { u.tellAdmins(me, s.email(), role); } catch (_) {}   // a new admin: the other admins hear of it, as when one is added (review 30 Oct)
+    if (role === "admin" && was !== "admin") try { u.tellAdmins(me, s.email(), role, s.id); } catch (_) {}   // a new admin: the other admins hear of it, as when one is added (review 30 Oct)
   } else if (action === "reset-app") {
     s.set("totp_secret", ""); s.set("totp_last", 0); s.set("recovery", []); s.refreshTokenKey(); $app.save(s);
     u.log(u.who(me), "staff-reset-app", who, "");

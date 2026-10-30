@@ -150,7 +150,8 @@ module.exports.sendInvite = function sendInvite(s, by) {
 module.exports.codeGate = function codeGate(s) {
   const n = module.exports.tryCode(s, "stepfail:");
   if (n > 10) {
-    if (n === 11) { try { s.refreshTokenKey(); $app.save(s); module.exports.log(module.exports.who(s), "locked", "", "10 wrong app codes"); } catch (_) {} }
+    // a fresh copy of the record: saving the one loaded at the start could undo a sign-in's totp_last in between
+    if (n === 11) { try { const f = $app.findRecordById("staff", s.id); f.refreshTokenKey(); $app.save(f); module.exports.log(module.exports.who(s), "locked", "", "10 wrong app codes"); } catch (_) {} }
     throw new TooManyRequestsError("{{plain:server.admin.tooManyAppCodes}}");
   }
   return n;
@@ -186,9 +187,9 @@ module.exports.failed = function failed(s, n) {
 };
 
 // Emails every admin (except the one who did it) that a staff account was added. Best effort.
-module.exports.tellAdmins = function tellAdmins(me, email, role) {
+module.exports.tellAdmins = function tellAdmins(me, email, role, skip) {   // skip: a promoted admin isn't told about themselves
   const meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
-  for (const a of $app.findRecordsByFilter("staff", "role = 'admin' && id != {:me}", "", 50, 0, { me: me.id })) {
+  for (const a of $app.findRecordsByFilter("staff", "role = 'admin' && id != {:me} && id != {:skip}", "", 50, 0, { me: me.id, skip: skip || "" })) {
     try { $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: a.email() }],
       subject: "{{plain:emails.staffAdded.subject}}", html: m.layout({ title: "{{plain:emails.staffAdded.title}}",
         lead: "{{emails.staffAdded.lead by=" + m.esc(module.exports.who(me)) + " email=" + m.esc(email) + " role=" + m.esc(role) + "}}", note: "{{emails.staffAdded.note}}" }) })); } catch (_) {}
