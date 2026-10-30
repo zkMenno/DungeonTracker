@@ -142,7 +142,8 @@ function spellsPanel(){
 // tap anywhere, and a long spell list is the slowest thing to redraw. showTab / a swipe's peek (§14/§15) catch up.
 var spellsDirty = false;
 function paintSpells(force){ const el = document.querySelector('.panel[data-panel="spells"]'); if (!el) return;
-  if (!force && el.offsetParent === null && el.innerHTML) { spellsDirty = true; return; }
+  // (a class check, not offsetParent: that would force the browser to lay out the page on every tap)
+  if (!force && !el.classList.contains('on') && !el.classList.contains('peek') && el.innerHTML) { spellsDirty = true; return; }
   spellsDirty = false;
   const q = document.activeElement && document.activeElement.id === 'spq';
   el.innerHTML = spellsPanel(); linkify(el); decorate(el); filterSpells();
