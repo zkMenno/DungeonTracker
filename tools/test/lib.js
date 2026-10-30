@@ -65,6 +65,7 @@ async function offlineExternal(ctx) {
 async function openSheet(browser, sheet, width = 390, scheme = 'dark') {
   const ctx = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: scheme });
   await offlineExternal(ctx);
+  await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());   // visit statistics: never in tests
   const page = await ctx.newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(e.message)); page.setDefaultTimeout(8000);
   const f = SHEETS[sheet] || sheet;
