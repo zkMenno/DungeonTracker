@@ -38,6 +38,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const firstSignIn = async (p, email, pw) => {
     await p.fill('#admlogin [name=email]', email); await p.fill('#admlogin [name=pw]', pw); await p.click('#admlogin button');
     await p.waitForSelector('#admsend'); await p.click('#admsend'); await p.waitForSelector('#admstep');
+    p.codeUi = await p.evaluate(() => ({ left: (document.querySelector('#admleft') || {}).textContent, held: (document.querySelector('#admresend') || {}).disabled, size: parseFloat(getComputedStyle(document.querySelector('#admstep .codein')).fontSize) }));
     await p.fill('#admstep [name=code]', await codeFor(email)); await p.click('#admstep button');
     await p.waitForSelector('#admtotp'); return (await p.textContent('.admkey')).replace(/\s/g, '');
   };
@@ -54,6 +55,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.fill('#admlogin [name=email]', pemail); await p.fill('#admlogin [name=pw]', 'Passw0rd-x1'); await p.click('#admlogin button'); await p.waitForSelector('.admerr:not(:empty)');
   ok('…and the player password doesn’t work there', /don’t match a staff account/.test(await p.textContent('.admerr')));
   const key = await firstSignIn(p, boss, 'Staff-Pass-1234');
+  ok('the emailed code shows how long it works and holds “Send a new code” back for a minute, in a big code box like the players’ sign-in', /^(10:00|9:5\d)$/.test(p.codeUi.left) && p.codeUi.held === true && p.codeUi.size >= 22, p.codeUi);
   ok('first sign-in: password + emailed code, then the app setup page with a QR code', await p.evaluate(() => !!document.querySelector('.admqr svg') && !!document.querySelector('#admin a[href^="otpauth:"]')));
   await p.screenshot({ path: watch.shot('admin-setup-390.png'), fullPage: true });
   await p.fill('#admtotp [name=code]', totp(key)); await p.click('#admtotp button'); await p.waitForSelector('.admcodes');

@@ -38,7 +38,8 @@ routerAdd("POST", "/api/admin/login", (e) => {
   return e.json(200, { ticket: id, app: !!s.getString("totp_secret"), setup: !s.getString("totp_secret") });
 });
 
-// POST /api/admin/login/email {ticket} → {sent} — emails a 6-digit code for step 2 (one a minute)
+// POST /api/admin/login/email {ticket} → {sent, left} — emails a 6-digit code for step 2 (one a minute). left: seconds the
+// code still works (its own 10 minutes, or less when the ticket from the password step runs out first), for the countdown
 routerAdd("POST", "/api/admin/login/email", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""), t = u.ticketGet(id);
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
@@ -50,7 +51,7 @@ routerAdd("POST", "/api/admin/login/email", (e) => {
   const meta = $app.settings().meta, c = m.codeMail(t.code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
   $app.newMailClient().send(new MailerMessage({ from: { address: meta.senderAddress, name: meta.senderName }, to: [{ address: s.email() }],
     subject: "{{plain:emails.codes.adminSubject code=" + t.code + "}}", html: c.html }));
-  return e.json(200, { sent: s.email() });
+  return e.json(200, { sent: s.email(), left: Math.max(0, Math.floor((Math.min(t.exp, t.codeAt + 10 * 60000) - Date.now()) / 1000)) });
 });
 
 // POST /api/admin/login/verify {ticket, method, code} → {token, record: {name, email, role, setup, recoveryLeft}}
