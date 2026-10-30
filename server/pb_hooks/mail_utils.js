@@ -20,7 +20,7 @@ module.exports.esc = esc;
 // title is optional.
 module.exports.layout = function layout(o) {
   const p = (html, extra) => '<p style="margin:0 0 14px;font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.ink + ';' + (extra || "") + '">' + html + "</p>";
-  return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>' + esc(o.title) + "</title></head>"
+  return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>' + esc(o.title) + "</title></head>"
     + '<body style="margin:0;padding:0;background:' + C.page + '">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.page + ';padding:28px 12px"><tr><td align="center">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">'
@@ -40,8 +40,11 @@ module.exports.layout = function layout(o) {
     + "</td></tr>"
     // the footer
     + '<tr><td style="padding:16px 4px 0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.muted + '">'
-    + '<a href="' + SITE + '" style="color:' + C.muted + '">dungeontracker.com</a> · ' + (o.foot || "{{emails.layout.footer}}") + '</td></tr>'
-    + "</table></td></tr></table></body></html>";
+    + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a> · ' + (o.foot || "{{emails.layout.footer}}") + '</td></tr>'
+    + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy)@dungeontracker\.com/g,
+      // a plain support@ or privacy@ address in the text becomes a link in the mail's own colours (mail apps otherwise
+      // turn it into a bright blue link of their own)
+      (m, pre, box) => pre + '<a href="mailto:' + box + '@dungeontracker.com" style="color:' + C.muted + '">' + box + '@dungeontracker.com</a>');
 };
 
 // A ready-to-send code mail for the account and admin routes: { subject, html }. what completes "Your code to …".
