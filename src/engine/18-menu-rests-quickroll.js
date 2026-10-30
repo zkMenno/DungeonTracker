@@ -465,18 +465,21 @@ const freeState = () => { const f = ui.freeRoll && typeof ui.freeRoll === 'objec
 const freeCount = f => FREE_SIDES.reduce((t, s) => t + (+f.d[s] || 0), 0);
 // "2d6 + 1d8 + 3", or '' when no dice are picked
 const freeFormula = f => { const parts = FREE_SIDES.filter(s => f.d[s] > 0).map(s => f.d[s]+'d'+s); return parts.length ? parts.join(' + ') + (f.m ? ' '+(f.m < 0 ? '−' : '+')+' '+Math.abs(f.m) : '') : ''; };
+// Folded away when Quick roll opens (most rolls are on the sheet); it stays open while you build a roll, since a tap
+// redraws #frbox and keeps the fold's state (freeOpen), and folds again on the next page load.
+let freeOpen = false;
 // the section at the top of Quick roll (#frbox): dice buttons with their counts, the formula with − / + for the
 // modifier, Clear and Roll (Roll on the right)
 function freeBox(){
   const f = freeState(), formula = freeFormula(f);
-  return '<div class="qrsec qrfree" id="frbox"><h4 class="menuh">{{menu.free.title}}</h4>'
+  return '<details class="qrsec qrfree" id="frbox"'+(freeOpen ? ' open' : '')+'><summary class="menuh frsum">{{menu.free.title}}'+(formula ? ' <span class="frpeek">'+esc(formula)+'</span>' : '')+'<span class="xchev" aria-hidden="true"></span></summary>'
     + '<div class="frdice">'+FREE_SIDES.map(s => '<button type="button" class="btn frdie'+(f.d[s] ? ' on' : '')+'" data-act="frdie" data-s="'+s+'" aria-label="{{attr:menu.free.addDie}} d'+s+'">d'+s+(f.d[s] ? '<span class="frn">×'+f.d[s]+'</span>' : '')+'</button>').join('')+'</div>'
     + '<div class="frline"><span class="frformula'+(formula ? '' : ' muted')+'">'+(formula ? esc(formula) : '{{menu.free.pickDice}}')+'</span>'
       + '<span class="frmod"><button type="button" class="btn small" data-act="frmod" data-d="-1" aria-label="{{attr:menu.free.modDown}}">−</button><b>'+sgn(f.m)+'</b><button type="button" class="btn small" data-act="frmod" data-d="1" aria-label="{{attr:menu.free.modUp}}">+</button></span></div>'
-    + '<div class="frrow"><button type="button" class="btn" data-act="frclear"'+(formula || f.m ? '' : ' disabled')+'>{{menu.free.clear}}</button><button type="button" class="btn primary rollbtn" data-act="frgo"'+(formula ? '' : ' disabled')+'>🎲 {{menu.free.roll}}</button></div></div>';
+    + '<div class="frrow"><button type="button" class="btn" data-act="frclear"'+(formula || f.m ? '' : ' disabled')+'>{{menu.free.clear}}</button><button type="button" class="btn primary rollbtn" data-act="frgo"'+(formula ? '' : ' disabled')+'>🎲 {{menu.free.roll}}</button></div></details>';
 }
 // a change to the formula: saved, and only #frbox redrawn (the list keeps its scroll and search)
-function freeSet(f){ ui.freeRoll = f; saveUi(); const b = $('#frbox'); if (b) b.outerHTML = freeBox(); }
+function freeSet(f){ ui.freeRoll = f; saveUi(); const b = $('#frbox'); if (b) { freeOpen = b.open; b.outerHTML = freeBox(); } }
 // one more die of s sides (up to the limits)
 function freeDie(s){ const f = freeState(); if ((+f.d[s] || 0) >= 20 || freeCount(f) >= 40) return; f.d[s] = (+f.d[s] || 0) + 1; freeSet(f); }
 function freeMod(d){ const f = freeState(); f.m = Math.max(-50, Math.min(50, f.m + d)); freeSet(f); }
