@@ -36,7 +36,8 @@
       <p class="fbmailto">{{common.feedback.orEmail}}</p>
     </form>`;
     // closes with a fade, then removes the dialog and its Escape listener
-    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); };
+    const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back on close
+    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); release(); };
     // Escape closes
     const key = e => { if (e.key === 'Escape') close(); };
     // shows an error line under the form (empty text hides it)
@@ -95,7 +96,8 @@
       <p class="fbsub">{{common.donate.text}}</p>
       <div class="dnlist">${WAYS.map(([href, e, t, sub]) => `<a class="dnway" href="${href}" target="_blank" rel="noopener"><span class="dnico" aria-hidden="true">${e}</span><span class="dntxt"><b>${t}</b><span>${sub}</span></span><span class="dngo" aria-hidden="true">→</span></a>`).join('')}</div>
       <p class="dnthanks">{{common.donate.thanks}}</p></div>`;
-    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); };
+    const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back on close
+    const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); release(); };
     const key = e => { if (e.key === 'Escape') close(); };
     // the backdrop and × close; choosing a way opens it in a new tab and closes the dialog
     p.addEventListener('click', e => { if (e.target === p || e.target.closest('.fbx')) return close(); if (e.target.closest('.dnway')) setTimeout(close, 150); });

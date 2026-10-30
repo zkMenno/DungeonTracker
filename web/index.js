@@ -415,9 +415,17 @@ async function renderHome() {
     <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + dmCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
   // shows one tab and remembers it on this device
-  const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; });
-    document.querySelectorAll('[data-hometab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.hometab === k))); try { localStorage.setItem('home-tab', k); } catch (_) {} };
+  // (a proper tab widget for screen readers: each tab names its panel, only the chosen tab is in the Tab order, and
+  // ← / → / Home / End move between tabs; the admin tab, added later, joins in)
+  const showTab = k => { document.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'htab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'hbtn-' + t.dataset.tab); });
+    document.querySelectorAll('[data-hometab]').forEach(b => { const on = b.dataset.hometab === k; b.id = 'hbtn-' + b.dataset.hometab; b.setAttribute('aria-controls', 'htab-' + b.dataset.hometab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
+    try { localStorage.setItem('home-tab', k); } catch (_) {} };
   document.querySelectorAll('[data-hometab]').forEach(b => b.onclick = () => showTab(b.dataset.hometab));
+  document.querySelector('.hometabs').addEventListener('keydown', e => {
+    const l = [...document.querySelectorAll('[data-hometab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
+    const j = e.key === 'ArrowRight' ? (i + 1) % l.length : e.key === 'ArrowLeft' ? (i - 1 + l.length) % l.length : e.key === 'Home' ? 0 : e.key === 'End' ? l.length - 1 : -1;
+    if (j < 0) return; e.preventDefault(); showTab(l[j].dataset.hometab); l[j].focus();
+  });
   let last = 'chars'; try { last = localStorage.getItem('home-tab') || 'chars'; } catch (_) {}
   showTab(TABS.some(t => t[0] === last) ? last : 'chars');
   adminTab(showTab, last);
@@ -482,7 +490,7 @@ const sheetLink = c => '/' + c.handle + '/' + c.ddb_id;
 function nameCard(me) {
   const auto = isAuto(me.username);
   return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
-      <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '. Changing it changes those links.'}</p>
+      <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
       <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
       <button class="btn${auto ? ' primary' : ''}">{{home.account.save}}</button></div></form>`;
 }
@@ -650,7 +658,8 @@ function askYes(title, text, yes) {
   return new Promise(res => {
     const p = document.createElement('div'); p.className = 'donepop askpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true');
     p.innerHTML = `<div class="donecard askcard"><b>${esc(title)}</b><span>${esc(text)}</span><div class="row"><button class="btn" type="button" data-a="0">{{home.account.cancel}}</button><button class="btn primary" type="button" data-a="1">${esc(yes)}</button></div></div>`;
-    const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); res(v); };
+    const release = window.trapFocus ? window.trapFocus(p) : () => {};   // Tab stays inside; focus goes back after
+    const end = v => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key); release(); res(v); };
     const key = e => { if (e.key === 'Escape') end(false); };
     p.onclick = e => { const b = e.target.closest('[data-a]'); if (b) end(b.dataset.a === '1'); else if (e.target === p) end(false); };
     document.addEventListener('keydown', key); document.body.appendChild(p); requestAnimationFrame(() => p.classList.add('show')); p.querySelector('[data-a="1"]').focus();
@@ -819,7 +828,7 @@ async function startClaim(id) {
   try {
     const { code } = await pb.send('/api/claim/' + id, { method: 'POST' });
     box.innerHTML = `<p>{{home.list.verifyItSYour}}</p>
-      <ol class="small"><li>{{home.list.onDndBeyondOpen}} <code class="code">${esc(code)}</code> anywhere. Save.</li>
+      <ol class="small"><li>{{home.list.onDndBeyondOpen}} <code class="code">${esc(code)}</code> {{home.list.anywhereSave}}</li>
       <li>{{home.list.comeBackAndTap}}</li></ol>
       <p class="small muted">{{home.list.thisOnlyProvesYou}}</p>
       <div class="row btnrow"><button class="btn" data-cancel>{{home.list.notNow}}</button><button class="btn primary" data-check>{{home.list.check}}</button></div>`;

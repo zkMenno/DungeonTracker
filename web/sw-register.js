@@ -161,3 +161,21 @@ if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', (
 // or the account is gone: 404). Anything else (offline, a timeout, 429 too many requests, 5xx while a deploy restarts
 // the server) keeps it: the page goes on with what it has and tries again later.
 window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.status === 404));
+
+// ── Dialogs keep the keyboard inside (accessibility, pre-launch review) ─────────────────────────────────────────
+// trapFocus(dialog) → release(): remembers what had the focus, keeps Tab and Shift+Tab inside the dialog while it's
+// open, and release() puts the focus back where it was (the button that opened it), so a keyboard or screen-reader
+// player never lands at the top of the page. Used by the feedback and support pop-ups (feedback.js) and askYes
+// (index.js).
+window.trapFocus = dialog => {
+  const before = document.activeElement;
+  const items = () => [...dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(x => x.offsetParent !== null);
+  const key = e => {
+    if (e.key !== 'Tab') return; const l = items(); if (!l.length) return;
+    const first = l[0], last = l[l.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener('keydown', key, true);
+  return () => { document.removeEventListener('keydown', key, true); if (before && before.focus && document.contains(before)) try { before.focus({ preventScroll: true }); } catch (_) {} };
+};
