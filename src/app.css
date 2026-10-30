@@ -576,6 +576,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coin{display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:var(--r);border:1px solid var(--line);background:var(--raised);
   cursor:pointer;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .coin .cv{font-size:1.35rem;line-height:1.1}
+.coin .cpick{appearance:none;background:none;border:0;padding:0;margin:0;font-family:inherit;color:inherit;cursor:pointer;text-align:inherit}
 .coin .cn{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
 .coin.c-gp{border-color:color-mix(in srgb,var(--rope) 70%,var(--line));background:var(--raised)}
 .coinform{flex-wrap:wrap;align-items:center;display:grid;gap:6px}

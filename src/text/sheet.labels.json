@@ -393,7 +393,9 @@
     "recopyOk": "Button: Recopy",
     "recopyFailed": "Text: Couldn’t recopy: {error}",
     "deleteTitle": "Title: Delete your copy of {name}?",
-    "deleteBody": "Text: Its tracker and notes on this device go too…"
+    "deleteBody": "Text: Its tracker and notes on this device go too…",
+    "statsAside": "Desktop: name of the left column (for screen readers)",
+    "skillsAside": "Desktop: name of the skills column (for screen readers)"
   },
   "jump": {
     "_": [

@@ -78,7 +78,7 @@ function render(msg){
     + '<button class="tabarrow r" data-act="tabr" aria-label="{{attr:sheet.page.showMoreTabs}}" tabindex="-1">›</button>'
     + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div></div></header>'
     + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div class="grid">'
-    + '<aside class="col-stats">'+statsCards()+'</aside><aside class="col-skills">'+skillsCard()+'</aside>'
+    + '<aside class="col-stats" aria-label="{{attr:sheet.page.statsAside}}">'+statsCards()+'</aside><aside class="col-skills" aria-label="{{attr:sheet.page.skillsAside}}">'+skillsCard()+'</aside>'
     + '<div id="panes" class="panes">'
     + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelFn(k)() : '')+'</div>').join('')
     + '<nav class="pager" id="pager" aria-label="{{attr:sheet.page.previousAndNextSection}}"></nav>'
