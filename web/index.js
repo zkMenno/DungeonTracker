@@ -110,7 +110,8 @@ async function renderLogin(mode) {
   const pend = ss.get(PENDING);
   // one card: sign-in providers on top when the server has any (Google, Apple, Microsoft, Proton… as they're switched on),
   // then email with a one-time code, then an optional password; every choice is a real button
-  const ICON = { google: 'G', apple: '', microsoft: '⊞', proton: '🟣' };
+  // a small mark per provider (plain letters and emoji, not the companies' logos); anything else gets 🔑
+  const ICON = { google: 'G', discord: '🎮', microsoft: '⊞' };
   $('#main').innerHTML = `
     <form id="login" class="card auth">
       <p class="eyebrow">${mode === 'signin' ? '{{home.login.signIn2}}' : '{{home.login.createYourAccount}}'}</p>
