@@ -113,29 +113,29 @@ routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
 // A campaign table's DM sees the DM feed (rolls sent "to the DM only" in full) and can roll without a character,
 // to the table or hidden (to the DM feed only: the table sees "the DM rolled"). The campaign is named by its D&D
 // Beyond id (the campaign link: dndbeyond.com/campaigns/<id>). A table only exists once a verified player is at it.
-// POST /api/dm/claim {campaign} → {code, name}: a code to put in the campaign's Description on D&D
-// Beyond. The same code again until a check succeeds (or someone else asks: then theirs replaces it).
+// POST /api/dm/claim {campaign} → {code, name}: a code to put in the campaign's Description on D&D Beyond. Each
+// account gets its own (dm_claims, migration 1762400000), the same one again for a day, so nobody can cancel or
+// block someone else's: whoever's code shows up in the Description is the DM. At most 20 pending codes per table.
 routerAdd("POST", "/api/dm/claim", (e) => {
   const u = require(`${__hooks}/table_utils.js`);
   if (!u.allowDm(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
-  const t = u.dmTable(e.requestInfo().body), me = e.auth.id, key = "dmclaim:" + t.id;
-  // someone else's code stays for 30 minutes (since it was handed out), so nobody can keep cancelling the real DM's
-  const held = Number($app.store().get(key) || 0);
-  if (t.getString("dm_claim") && t.getString("dm_claim") !== me && Date.now() - held < 1800000)
-    throw new BadRequestError("{{plain:server.table.claimBusy}}");
-  let code = t.getString("dm_claim") === me ? t.getString("dm_code") : "";
-  if (!code) { code = "DM-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); t.set("dm_code", code); t.set("dm_claim", me); $app.save(t); $app.store().set(key, Date.now()); }
-  return e.json(200, { code, name: t.getString("name") });
+  const t = u.dmTable(e.requestInfo().body), me = e.auth.id;
+  const c = u.dmClaim(t.id, me); if (c) return e.json(200, { code: c.getString("code"), name: t.getString("name") });
+  if ($app.countRecords("dm_claims", $dbx.hashExp({ table: t.id })) >= 20) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  const r = new Record($app.findCollectionByNameOrId("dm_claims"));
+  r.set("table", t.id); r.set("user", me); r.set("code", "DM-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"));
+  $app.save(r);
+  return e.json(200, { code: r.getString("code"), name: t.getString("name") });
 }, $apis.requireAuth("users"));
-// POST /api/dm/check {campaign} → {dm, how: 'account'|'code'|'', name}: makes the caller the table's DM when
+// POST /api/dm/check {campaign} → {dm, how: 'account'|'code'|'', name, claim}: makes the caller the table's DM when
 //   (a) they own a verified character on the D&D Beyond account that runs the campaign, or
-//   (b) they asked for the code and it's now in the campaign's Description.
-// The code is used up. Anyone else (a player who read the description) gets dm: false.
+//   (b) their own code (from claim) is in the campaign's Description (only the DM can edit that on D&D Beyond).
+// Every code for that table is used up then. Anyone else (a player who read the description) gets dm: false.
 routerAdd("POST", "/api/dm/check", (e) => {
   const u = require(`${__hooks}/table_utils.js`), t = u.dmTable(e.requestInfo().body), me = e.auth.id;
   if (t.getString("dm") === me) return e.json(200, { dm: true, how: "", name: t.getString("name") });
-  // claim: 'yours' (your code is waiting), 'gone' (none, or someone else's): the DM screen asks for a new code then
-  const mine = t.getString("dm_claim") === me && !!t.getString("dm_code"), claim = mine ? "yours" : "gone";
+  // claim: 'yours' (your code is waiting) or 'gone' (none, or more than a day old): the DM screen asks for a new one
+  const mine = u.dmClaim(t.id, me), claim = mine ? "yours" : "gone";
   // nothing to check without a code or a verified character on a D&D Beyond account: no fetch from D&D Beyond
   const accounts = $app.findRecordsByFilter("characters", "owner = {:o} && verified = true && ddb_user > 0", "", 20, 0, { o: me }).map(c => c.getInt("ddb_user"));
   if (!mine && !accounts.length) return e.json(200, { dm: false, how: "", claim });
@@ -144,12 +144,11 @@ routerAdd("POST", "/api/dm/check", (e) => {
   let how = "";
   const dmUser = Number(c.dmUserId) || 0;
   if (dmUser && accounts.indexOf(dmUser) >= 0) how = "account";
-  // the Description only: D&D Beyond lets only the DM edit it
-  else if (mine && String(c.description || "").indexOf(t.getString("dm_code")) >= 0) how = "code";
+  else if (mine && String(c.description || "").indexOf(mine.getString("code")) >= 0) how = "code";
   if (!how) return e.json(200, { dm: false, how: "", claim });
   if (t.getString("dm") !== me) u.clearDmFeed(t.id);
-  t.set("dm", me); t.set("dm_ddb_user", dmUser); t.set("dm_code", ""); t.set("dm_claim", ""); $app.save(t);
-  $app.store().remove("dmclaim:" + t.id);
+  t.set("dm", me); t.set("dm_ddb_user", dmUser); $app.save(t);
+  for (const r of $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 100, 0, { t: t.id })) $app.delete(r);   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
 }, $apis.requireAuth("users"));
 // POST /api/dm/leave {table} → {ok}: the DM steps down (the table stays, for its players)
@@ -281,9 +280,12 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
       + " AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.`table` = t.id) LIMIT 500").all(rows);
     for (const r of rows) { try { $app.delete($app.findRecordById("tables", r.id)); } catch (_) {} }
   } catch (err) { console.log("roll cleanup tables: " + err); }
+  // DM codes older than a day (dm_claims)
+  try { for (const r of $app.findRecordsByFilter("dm_claims", "created < {:d}", "", 500, 0, { d: new Date(now - u.DAY).toISOString().replace("T", " ") })) $app.delete(r); }
+  catch (err) { console.log("roll cleanup dm codes: " + err); }
   const st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|dmclaim):/.test(k)) continue;
+    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl):/.test(k)) continue;
     const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
     if (now - last > (k.indexOf("make-rl:") === 0 ? 86400000 : 3600000)) st.remove(k);   // the make limit counts a day
   }

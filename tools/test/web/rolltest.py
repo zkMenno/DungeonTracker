@@ -151,12 +151,13 @@ time.sleep(61)   # the DM routes allow 10 a minute per address (each check reads
 # (b) by code: xan asks for a code; the code in the description (the superuser sets xan's to the fixture's DM-FIXT01)
 s,r = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('(b) a code to put in the campaign description', s==200 and r['code'].startswith('DM-'), r)
 s,r2 = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('…the same code when asked again', r2['code']==r['code'])
-s,r3 = req('POST','/api/dm/claim',{'campaign':CAMP},te); check('…another account can\'t replace a code for half an hour (the real DM\'s can\'t be cancelled)', s==400 and 'half an hour' in r3.get('message',''), r3)
+s,r3 = req('POST','/api/dm/claim',{'campaign':CAMP},te); check('…another account gets its own code, and xan\'s stays (nobody can block the real DM)', s==200 and r3['code']!=r['code'] and req('POST','/api/dm/claim',{'campaign':CAMP},tx)[1]['code']==r['code'], r3)
 s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…not the DM while the description doesn\'t hold it (the code is still theirs)', r['dm'] is False and r['claim']=='yours', r)
-req('PATCH','/api/collections/tables/records/'+T['id'],{'dm_code':'DM-FIXT01'},SU)
-s,r = req('POST','/api/dm/check',{'campaign':CAMP},te); check('a player who reads the code in the description can\'t use it', r['dm'] is False and r['claim']=='gone', r)
-s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…the one who asked for it becomes the DM', r['dm'] is True and r['how']=='code', r)
-s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=tx); check('the code is never sent to anyone', s==200 and 'dm_code' not in x and 'dm_claim' not in x)
+xc = req('GET','/api/collections/dm_claims/records?filter='+urllib.parse.quote("table='%s' && user='%s'" % (T['id'], ix)),tok=SU)[1]['items'][0]
+req('PATCH','/api/collections/dm_claims/records/'+xc['id'],{'code':'DM-FIXT01'},SU)   # as if xan pasted their code into the description
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},te); check('a player who reads the code in the description can\'t use it (their own code is another one)', r['dm'] is False, r)
+s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…the one who asked for it becomes the DM, and every code for the table is used up', r['dm'] is True and r['how']=='code' and req('GET','/api/collections/dm_claims/records?filter='+urllib.parse.quote("table='%s'" % T['id']),tok=SU)[1]['totalItems']==0, r)
+s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=tx); check('the code is never sent to anyone', s==200 and 'dm_code' not in x and 'dm_claim' not in x and req('GET','/api/collections/dm_claims/records',tok=tx)[0]==403)
 s,x = req('GET','/api/collections/tables/records/'+T['id'],tok=te); check('players can see the table, not its codes', s==200 and 'dm_code' not in x)
 
 # ── Code tables (phase 2b) ──────────────────────────────────────────────────────────────────────────────────

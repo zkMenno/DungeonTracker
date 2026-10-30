@@ -43,7 +43,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.click('#dmcheck'); await d.waitForSelector('.dmmsg.bad');
   ok('Check before the code is in the description: "isn\'t in the campaign description yet"', /isn’t in the campaign description/.test(await d.textContent('.dmmsg')));
   const T = (await api('/api/collections/tables/records?filter='+encodeURIComponent("campaign='900200001'"), { headers: { Authorization: su } })).items[0];
-  await api('/api/collections/tables/records/'+T.id, { method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({ dm_code: 'DM-FIXT01' }) });
+  const claim = (await api('/api/collections/dm_claims/records?sort=-created&filter='+encodeURIComponent("table='"+T.id+"'"), { headers: { Authorization: su } })).items[0];   // the DM's code, as if pasted in
+  await api('/api/collections/dm_claims/records/'+claim.id, { method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({ code: 'DM-FIXT01' }) });
   await d.click('#dmcheck'); await d.waitForSelector('#dmtray', { timeout: 15000 });
   const tbl = await d.evaluate(() => ({ name: document.querySelector('.dmtable .sech').textContent, at: document.querySelector('.dmtable p').textContent }));
   ok('code found: the DM screen shows the table and who\'s at it', /Saltreach/.test(tbl.name) && /Pip/.test(tbl.at) && /Corwin/.test(tbl.at), tbl);

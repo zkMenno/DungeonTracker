@@ -260,6 +260,12 @@ module.exports.dmCampaign = function dmCampaign(table){
   }
   return null;
 };
+// this account's pending DM code for a table (a dm_claims record less than a day old), or null
+module.exports.dmClaim = function dmClaim(tableId, userId) {
+  try { const r = $app.findFirstRecordByFilter("dm_claims", "table = {:t} && user = {:u}", { t: tableId, u: userId });
+    if (Date.now() - new Date(String(r.get("created")).replace(" ", "T")).getTime() < 86400000) return r; $app.delete(r); } catch (_) {}
+  return null;
+};
 // the campaign table for a campaign id from the body ({campaign: "123" or a campaign link}); 404 if none
 module.exports.dmTable = function dmTable(b){
   const m = String((b || {}).campaign || "").match(/(?:campaigns\/)?(\d{3,12})\b/);
