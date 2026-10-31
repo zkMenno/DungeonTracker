@@ -103,7 +103,7 @@ function srToBox(){
   if (!srActive()) return '';
   const opts = [['table', '🎲 {{plain:sheet.shared.toTable}}']].concat(SR.table.has_dm ? [['dm', '🤫 {{plain:sheet.shared.toDm}}']] : [], [['self', '🙈 {{plain:sheet.shared.toSelf}}']]);
   const cur = opts.some(o => o[0] === SR.to) ? SR.to : 'table';
-  return '<div class="qrsec qrto" id="srto"><h4 class="menuh">{{sheet.shared.rollTo}}</h4><div class="tochoice" role="radiogroup" aria-label="{{attr:sheet.shared.rollTo}}">'
+  return '<div class="qrsec qrto" id="srto"><h3 class="menuh">{{sheet.shared.rollTo}}</h3><div class="tochoice" role="radiogroup" aria-label="{{attr:sheet.shared.rollTo}}">'
     + opts.map(([k, l]) => '<button type="button" class="btn tobtn'+(k === cur ? ' on' : '')+'" role="radio" aria-checked="'+(k === cur)+'" data-act="srto" data-to="'+k+'">'+esc(l)+'</button>').join('')
     + '</div>'+(cur !== 'table' ? '<p class="small muted qrtonote">{{sheet.shared.nextOnly}}</p>' : '')+'</div>';
 }

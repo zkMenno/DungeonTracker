@@ -56,7 +56,7 @@ function petCard(c){
   const saves = (c.saves || []).map(s => chk(ABIL_NAME[PET_ABIL[s.a]] + ' save', s.v));
   const skills = (c.skills || []).map(s => chk(s.name, s.v));
   const fold = (title, text) => text ? '<details class="petfold"><summary>'+title+'</summary><div class="pettext">'+esc(text)+'</div></details>' : '';   // plain text, lines kept by CSS
-  return '<div class="pet'+(dn ? ' down' : '')+'" id="pet-'+esc(c.id)+'"><div class="pethead">'+(/^https:\/\//.test(c.avatar || '') ? '<img class="petimg" src="'+esc(c.avatar)+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="petimg petemo" aria-hidden="true">🐾</span>')
+  return '<div class="pet'+(dn ? ' down' : '')+'" id="pet-'+esc(c.id)+'"><div class="pethead">'+(ddbImg(c.avatar) ? '<img class="petimg" src="'+esc(ddbImg(c.avatar))+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="petimg petemo" aria-hidden="true">🐾</span>')
       + '<div class="petname"><b>'+esc(c.name)+'</b><span class="small muted">'+esc(c.kind || '')+'</span></div>'
       + '<div class="petstats"><span class="petst"><small>AC</small><b>'+(+c.ac)+'</b></span><span class="petst"><small>{{sheet.pets.speed}}</small><b>'+esc(c.speed || '')+'</b></span></div></div>'
     + '<div class="pethp"><span class="pethpl">{{sheet.pets.hp}}</span><button type="button" class="btn small" data-act="pethp" data-id="'+esc(c.id)+'" data-d="-1" aria-label="{{attr:sheet.pets.hpDown}}">−</button>'
