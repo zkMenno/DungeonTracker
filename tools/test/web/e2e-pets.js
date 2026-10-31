@@ -10,6 +10,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   const errs = []; watch(p, errs);
+  // D&D Beyond's pictures never load here (the companion falls back to 🐾, checked below), also on a machine with internet
+  await ctx.route(/dndbeyond\.com\/avatars\//, r => r.abort());
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', 'pets'+Date.now()+'@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
   await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
@@ -17,6 +19,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const card = await p.evaluate(() => { const e = document.querySelector('#pets .pet'); return e && { name: e.querySelector('.petname b').textContent, ac: e.querySelector('.petst b').textContent, speed: e.querySelectorAll('.petst b')[1].textContent, hp: e.querySelector('.pethpv').textContent, atk: [...e.querySelectorAll('.petatkb')].map(x => x.textContent) }; });
   ok('the 🐾 card: Sphinx of Wonder, AC 13, speed in metres, HP 24/24', card && card.name === 'Sphinx of Wonder' && card.ac === '13' && /^6 m, fly 12 m$/.test(card.speed) && card.hp === '24/24', card);
   ok('…its Rend attack read from the stat block: +5 · 1d4+3 slashing + 2d6 radiant', card && card.atk.some(a => /Rend/.test(a) && /\+5/.test(a) && /1d4\+3 slashing/.test(a) && /2d6 radiant/.test(a)), card && card.atk);
+  // (the 🐾 itself becomes the app's paw icon, so the span's class is what's checked)
+  ok('…a picture that can\'t load shows the 🐾 placeholder, not an empty box', await p.waitForFunction(() => { const e = document.querySelector('#pets .pet .petimg');
+    return e && e.tagName === 'SPAN' && e.classList.contains('petemo'); }, null, { timeout: 5000 }).then(() => true, () => false), await p.evaluate(() => { const e = document.querySelector('#pets .pet .petimg'); return e && [e.tagName, e.outerHTML.slice(0, 160), e.complete, e.naturalWidth]; }));
   await p.screenshot({ path: watch.shot('pets-card-390.png'), fullPage: true });
 
   // HP: −3 takes temp HP first; it's in the play state
