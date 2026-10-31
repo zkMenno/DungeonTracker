@@ -146,9 +146,10 @@ fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.tryShe
 // The site's footer, shared by the home page and Privacy & terms.
 // Four blocks, spaced apart: the coffee (a gold button with why), the links, the beta line, then the small print.
 const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p>'
-  + '<p class="foot-links"><a href="#" data-feedback="bug">{{common.footer.report}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p>'
+  // order (Menno, 31 Oct): support, made with, the beta line, then the links (report a bug, privacy)
+  + '<p class="small foot-fine">{{common.footer.madeBy}} · {{common.footer.fan}}</p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
-  + '<p class="small foot-fine">{{common.footer.madeBy}} · {{common.footer.fan}}</p></footer>\n';
+  + '<p class="foot-links"><a href="#" data-feedback="bug">{{common.footer.report}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
@@ -215,10 +216,14 @@ fs.writeFileSync(out+'/web/admin.html', H(head(TITLE(TX('admin.panel.siteAdmin')
   + R('src/admin.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
   + '<script src="/qrcode.js"></script>\n<script src="/admin.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'admin.html (src/admin.html, tools/build.js)'));
 // ── Web app: page not found ────────────────────────────────────────────────────────────────────────────────
+// The front page's "Try a sample character" picker (<dialog id="try"> in src/landing.html), reused on the 404 page so
+// its button opens the picker right there (web/home-anim.js opens it for any link to #try) instead of going to the
+// front page first. Taken from landing.html, so the two never drift apart.
+const TRY_DIALOG = (R('src/landing.html').match(/<dialog id="try"[\s\S]*?<\/dialog>/) || [''])[0] + '\n';
 // 404.html (src/404.html): what server/pocketbase-main.go answers, with status 404, for an address that doesn't exist.
 // The same frame as Privacy & terms (top bar, dice behind, footer); not indexed.
 fs.writeFileSync(out+'/web/404.html', H(head(TITLE(TX('common.pages.notFound'))) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
-  + TOPBAR('') + R('src/404.html').replace(/<!--[\s\S]*?-->\n?/, '') + SITE_FOOT + DICE_DEFS
+  + TOPBAR('') + R('src/404.html').replace(/<!--[\s\S]*?-->\n?/, '') + TRY_DIALOG + SITE_FOOT + DICE_DEFS
   + '<script src="/home-anim.js" defer></script>\n</body></html>', '404.html (src/404.html, tools/build.js)'));
 // ── Server hooks ───────────────────────────────────────────────────────────────────────────────────────────
 // server/pb_hooks with their texts (emails, messages players see) filled in → dist/pb_hooks, which the Dockerfile and
