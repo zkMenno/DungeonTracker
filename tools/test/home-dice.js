@@ -255,6 +255,10 @@ withBrowser(async browser => {
     // no throw still under way (the toss above): Enter is ignored while one is (#mat[data-rolling], web/home-anim.js)
     await t.waitForFunction(() => !document.querySelector('[data-rolling]') && !document.querySelector('.throwfx'), null, { timeout: 8000 }).catch(() => {});
     await t.focus('.matdice'); await t.waitForTimeout(600);
+    // then centre the tray: focusing can leave it at the very bottom of the window, and dice lifted from there are kept
+    // clear of the throw's hint bar (box.minY in engine §6b), so they'd rightly sit ~100 px higher than the pictures
+    // (the flaky failure of 31 Oct). The phone checks below centre it the same way.
+    await t.evaluate(() => document.querySelector('#mat').scrollIntoView({ block: 'center' })); await t.waitForTimeout(400);
     let spots = await matSpots(t);
     await t.waitForFunction(() => !document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target && a.effect.target.closest && a.effect.target.closest('.matdice')), null, { timeout: 4000 }).catch(() => {});
     for (let i = 0; i < 10; i++) { await t.waitForTimeout(300); const again = await matSpots(t); if (sameSpots(spots, again)) break; spots = again; }
