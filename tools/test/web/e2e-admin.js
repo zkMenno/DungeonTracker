@@ -71,7 +71,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('Overview: four charts (new players and characters per day, sign-in ways, sharing), each day of the 30 a column', await p.evaluate(() =>
     document.querySelectorAll('#admcharts .admchart').length === 4 && document.querySelectorAll('[data-chart=signups] .admhit').length === 30 && !!document.querySelector('[data-chart=signups] table')));
   await p.locator('[data-chart=signups] svg').scrollIntoViewIfNeeded(); await p.hover('[data-chart=signups] .admhit:last-of-type');
-  ok('…hovering a day shows its count', await p.evaluate(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return !t.hidden && /: 1 new/.test(t.textContent); }));
+  // today's count depends on what ran before (the full suite signs up more players), so any number
+  ok('…hovering a day shows its count', await p.waitForFunction(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return !t.hidden && /: \d+ new/.test(t.textContent); }, null, { timeout: 3000 }).then(() => true, () => false),
+    await p.evaluate(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return t && [t.hidden, t.textContent]; }));
   await p.click('[data-admtab=players]'); await p.fill('.admfind input', pname); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await p.selectOption('.admfind select', 'nochars'); await p.waitForTimeout(400);
   ok('Players: the filter narrows the list (No characters yet: the new player is there)', await p.evaluate(x => [...document.querySelectorAll('#admusers .admu')].some(b => b.textContent.includes(x)), pname));
