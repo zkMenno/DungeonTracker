@@ -82,7 +82,7 @@ function paintMenu(){
     // more above / more below: "scroll for more" strips under the header and over the footer (markScroll; app.css)
     + '<div class="mscroll mup" aria-hidden="true"><span></span></div>'
     // web app, in groups (Menno, 30 Oct): back to your characters on top (claude.ai sheets have none); General: sync,
-    // support, add to home screen, units; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23);
+    // support, add to home screen; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23), units;
     // Help: report a bug. While dice sets are being reordered (diceEdit) only the sets show.
     + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
     + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupGeneral}}</p>' : '')
@@ -90,15 +90,15 @@ function paintMenu(){
     + (syncOpen ? syncBody : ''))
     + (window.SHEET && !diceEdit ? '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
-    + (!diceEdit ? unitsRow() : '')   // metres or feet (§3b); also on the claude.ai sheet (this device's choice)
     + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupCustomise}}</p>' : '')
     + skinRow(skinOpen, chev)
     + '<div style="height:8px"></div>'
-    + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'">'+sw(DICE_SETS[cur]).replace('class="dsw"','class="dsw one"')+'<span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
+    + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     + '<div style="height:8px"></div>'
     + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
+    + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupHelp}}</p>' : '')
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     + (diceEdit ? '' : '<div class="mscroll mdown" aria-hidden="true"><span></span></div>' + done);

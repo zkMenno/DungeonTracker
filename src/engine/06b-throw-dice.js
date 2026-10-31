@@ -52,7 +52,7 @@ const throwWanted = () => throwOn() && !DICE_PREVIEW && !reduceMotion() && d3Rea
 function rollStyleRow(open, chev){
   if (!FEATURES.throwDice) return '';
   const on = throwOn(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
-  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="rolling" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">'+(on ? '🤚' : '🎲')+'</span>'
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="rolling" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">🎲</span>'
     + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
     + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on)+'</div>'
       + '<p class="small muted" style="margin:6px 2px 0">'+(on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');

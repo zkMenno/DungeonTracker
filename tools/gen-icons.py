@@ -147,17 +147,22 @@ I['gift'] = a('M4 10h16v10.5H4z')+s('M4 10h16v10.5H4zM3 7h18v3H3zM12 7v13.5M12 7
 I['lantern'] = a('M7 7.5h10l-1 10H8z')+s('M7 7.5h10l-1 10H8zM6 7.5h12M6.5 17.5h11M10 4.5h4v3h-4zM12 2v2.5M12 17.5V21M10 21h4')+s('M12 10.5c-1 1-1 2.2 0 3.5 1-1.3 1-2.5 0-3.5z')
 I['runner'] = cs(15,4.5,1.8)+s('M13.5 7L9 9.5 7 13M13.5 7l1.5 5 4 1.5M15 12l-3 4 2 5M12 16l-4.5 1.5-2.5 3')
 I['puzzle'] = a('M4 8h4a2 2 0 114 0h4v4a2 2 0 110 4v4H4v-4a2 2 0 100-4z')+s('M4 8h4a2 2 0 114 0h4v4a2 2 0 110 4v4H4v-4a2 2 0 100-4z')
-# Dice rolling (☰ menu, "Throw it yourself"): a plain hand, palm down, fingers hanging (like 🫳: ready to drop the dice)
-HANDF = 'M8 4.5h9.5a3 3 0 013 3v10a2 2 0 01-4 0V13v5.5a2 2 0 01-4 0V13v6.5a2 2 0 01-4 0v-6.8L6.6 15.6a1.7 1.7 0 01-2.9-1.7L5 11V7.5a3 3 0 013-3z'
 I['coffee'] = a('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5z')+s('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 11h1.5a2.6 2.6 0 010 5.2H16M8.5 3.2c-1.1 1.1 1.1 2.1 0 3.6M12.5 3.2c-1.1 1.1 1.1 2.1 0 3.6')   # a cup with steam (Buy me a coffee)
 # a bank card (the PayPal row of the support dialog: 💳): rounded card, the magnetic stripe, a chip and a short line
 # for the number; the app's own drawing, not anyone's logo
 I['card'] = a('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z')+s('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5zM3 9.5h18M6.5 13h3v2.5h-3zM12.5 15.5h4.5')
 # "Add to home screen" (📲): a phone with an arrow coming in from the left onto its screen
 I['phoneadd'] = a('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5z')+s('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5zM13 18.5h2M2.5 11h9M8.5 8l3 3-3 3')
-I['flick'] = a(HANDF) + s(HANDF)
 # Units (📏, Account tab and ☰ → General): a straight ruler with long and short marks
 I['ruler'] = a('M3 8h18v8H3z') + s('M3 8h18v8H3zM6.5 8v3.5M10 8v2.2M13.5 8v3.5M17 8v2.2')
+# The dice of the ☰ menu (Menno, 31 Oct): a d20 for Dice sets (🔷 in the texts), a d10 for Roll with your party (🔶),
+# the d6 ('dice', 🎲) for Dice rolling. Hexagon with the centre triangle and its six spokes; a kite with its inner face.
+I['d20'] = (a('M12 7.5l4.8 8H7.2z') + s('M12 2.5l8.5 4.75v9.5L12 21.5l-8.5-4.75v-9.5zM12 7.5l4.8 8H7.2zM12 2.5v5M3.5 7.25L12 7.5l8.5-.25M3.5 7.25l3.7 8.25M20.5 7.25l-3.7 8.25'
+  + 'M3.5 16.75l3.7-1.25M20.5 16.75l-3.7-1.25M12 21.5l-4.8-6M12 21.5l4.8-6'))
+I['d10'] = (a('M12 2.5L8 12.5l4 2.5 4-2.5z') + s('M12 2.5l8.5 8L12 21.5l-8.5-11zM12 2.5L8 12.5l4 2.5 4-2.5zM3.5 10.5L8 12.5M20.5 10.5L16 12.5M12 15v6.5'))
+# "Throw it yourself" (🤚 in the texts): the d6 tumbling, tilted, with three motion lines behind it (instead of a hand)
+I['flick'] = ('<g transform="rotate(-18 14 12)">' + a('M6.5 8l7.5-3.75L21.5 8 14 11.75z') + s('M6.5 8l7.5-3.75L21.5 8v7.5l-7.5 3.75-7.5-3.75zM6.5 8l7.5 3.75L21.5 8M14 11.75v7.5') + cf(14, 8, 1) + cf(9.5, 12.3, .9) + cf(18.5, 12.3, .9) + '</g>'
+  + s('M1.5 9.5h3M1 13h3.5M1.5 16.5h3'))
 # the emoji each icon replaces (several emoji can share one)
 MAP = {
  'dice':'🎲','sparkles':'✨','flame':'🔥','star':'⭐','swords':'⚔️','target':'🎯','wand':'🪄','heart':'❤️','heal':'💚','bolt':'⚡',
@@ -172,7 +177,7 @@ MAP = {
  'wizardhat':'🧙','gradcap':'🎓','memo':'📝','hourglass':'⏳','storm':'🌩️','speaker':'🔊','poison':'☣️','skull':'💀','dizzy':'💫','hammer':'🔨',
  'pouch':'👝','zzz':'💤','quill':'✍️','palette':'🎨','cloud':'☁️','boot':'👢','note':'🎵','dove':'🕊️','footprints':'👣','monocle':'🧐',
  'angry':'😠','paw':'🐾','feather':'🪶','moneybag':'💰','moneywings':'💸','cart':'🛒','castle':'🏰','rocket':'🚀','dot':'🟣','envelope':'📧 ✉️',
- 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕','card':'💳','phoneadd':'📲','ruler':'📏',
+ 'link':'🔗','alembic':'⚗️','tools':'🛠️','stopwatch':'⏱️','gift':'🎁','lantern':'🏮','runner':'🏃','eu':'🇪🇺','flick':'🤚','coffee':'☕','card':'💳','phoneadd':'📲','ruler':'📏','d20':'🔷','d10':'🔶',
 }
 import json, sys, os
 R=sys.argv[1] if len(sys.argv)>1 else '.'
