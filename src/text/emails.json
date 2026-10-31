@@ -89,6 +89,6 @@
     "subject": "Dungeon Tracker is close to its daily email limit",
     "title": "Emails: 80 % used today",
     "lead": "{n} of today’s {max} sign-in code emails have gone out. When they run out, players can’t get a code until tomorrow (password sign-ins still work).",
-    "note": "To send more: a paid Resend plan, then a higher MAIL_DAY on the server (ask Claude). The Site admin page shows today’s count."
+    "note": "The budget is a guard against floods: Scaleway itself sends up to 10,000 emails a month. If these are real players, raise MAIL_DAY on the server (ask Claude). The Site admin page shows today’s count."
   }
 }
