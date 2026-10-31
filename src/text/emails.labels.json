@@ -70,6 +70,10 @@
     "footer": [
       "Every email: the line at the bottom",
       "After the link “dungeontracker.com · ”."
+    ],
+    "help": [
+      "Every email: the help line at the very bottom, on its own line under the footer",
+      "The support address becomes a link by itself."
     ]
   },
   "feedback": {
