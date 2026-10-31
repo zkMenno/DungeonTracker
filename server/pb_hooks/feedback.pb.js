@@ -1,9 +1,9 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Feedback by email: every note sent from the 🐞 Feedback box (web/feedback.js) is saved as before (Site admin lists
-// it) and also emailed to the support address (src/site.json "support"), through the app's own mail settings (Resend).
+// it) and also emailed to the support address (src/site.json "support"), through the app's own mail settings (Scaleway).
 // Replying to that email answers the sender: their address goes in Reply-To (the address they typed, or their account's).
 //
-// Why a daily cap: Resend's free plan allows 100 mails a day for the whole account, and sign-in codes need them. The
+// Why a daily cap: the site's mail allowance (Scaleway: 10,000 a month) is shared with the sign-in codes. The
 // box is limited per IP (5 per 10 minutes), but many IPs could still flood it. So at most MAX_A_DAY feedback mails go
 // out per day (UTC); after that, notes are only saved (Site admin still shows them). The count lives in the server's
 // memory, so a restart resets it: fine, since a restart is rare and the IP limit still holds.

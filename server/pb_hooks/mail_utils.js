@@ -91,19 +91,21 @@ module.exports.feedbackMail = function feedbackMail(f) {
 };
 
 // ── The email budget (security review, 29 Oct 2026) ─────────────────────────────────────────────────────────────
-// Resend's free plan sends 100 mails a day. Codes can be asked for any address, so without a budget a few scripts
-// could use the day up (nobody else gets a code) or flood a stranger's inbox. Every code mail (sign-in codes and
+// Mail goes through Scaleway Transactional Email (Paris; since 31 Oct 2026, before that Resend's free plan of 100 a
+// day). Scaleway has no daily cap, only 10,000 a month (about 330 a day), so this budget is a flood guard now: codes can
+// be asked for any address, and without one a few scripts could use the month up or flood a stranger's inbox. Every code mail (sign-in codes and
 // account codes) goes through allowMail(email):
 //   • per address: 5 an hour, the address normalised first (Gmail ignores dots and "+anything", so v.i.c+1@gmail.com
 //     and vic@gmail.com are one inbox);
-//   • for everyone together: MAIL_DAY in 24 hours, so a flood stops there rather than at Resend's own limit;
+//   • for everyone together: MAIL_DAY in 24 hours, so a flood stops there rather than eating the month's allowance;
 //   • addresses without a verified account (new sign-ups, typos, strangers): at most MAIL_NEW an hour in total, so the
 //     day's budget stays for players who already have an account; and together at most 60 % of MAIL_DAY in 24 hours,
 //     so someone asking codes for made-up addresses all day can't use up the rest (security review 30 Oct).
 // Returns "" when the mail may go, else the reason ("address" | "day" | "new"). Counts live in $app.store()
-// ("mail-to:<address>", "mail-day", "mail-new"), cleaned by the hourly job in ddb.pb.js. Raise MAIL_DAY with a paid plan.
+// ("mail-to:<address>", "mail-day", "mail-new"), cleaned by the hourly job in ddb.pb.js.
+// Defaults 300 and 100 (31 Oct, were 90 and 30 under Resend); the server can override them with the env variables.
 // (tests: the dev server passes MAIL_DAY / MAIL_NEW much higher, so a full suite of sign-ins doesn't run out)
-const MAIL_DAY = +$os.getenv("MAIL_DAY") || 90, MAIL_NEW = +$os.getenv("MAIL_NEW") || 30;
+const MAIL_DAY = +$os.getenv("MAIL_DAY") || 300, MAIL_NEW = +$os.getenv("MAIL_NEW") || 100;
 module.exports.normAddr = function normAddr(email) {
   const e = String(email || "").trim().toLowerCase(), at = e.lastIndexOf("@");
   if (at < 1) return e;
@@ -128,7 +130,8 @@ module.exports.allowMail = function allowMail(email, known) {
 module.exports.mailToday = () => ({ sent: String($app.store().get("mail-day") || "").split(",").map(Number).filter(t => t && Date.now() - t < 86400000).length, budget: MAIL_DAY });
 
 // Once the day's code emails reach 80 % of the budget: one email to every admin (staff), at most once in 24 hours,
-// so there's time to act (a paid Resend plan and a higher MAIL_DAY) before players stop getting codes. Best effort.
+// so there's time to act (a higher MAIL_DAY if the players are real, and more from Scaleway past 10,000 a month)
+// before players stop getting codes. Best effort.
 module.exports.budgetAlert = function budgetAlert(n) {
   const st = $app.store(), last = Number(st.get("mail-alert") || 0);
   if (Date.now() - last < 86400000) return;
