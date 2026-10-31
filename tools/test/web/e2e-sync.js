@@ -28,7 +28,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await fresh(); await p.reload(); await p.waitForSelector('#vitals');
   await p.waitForSelector('#syncnudge', { timeout: 10000 }).catch(() => {});
   const card = await p.evaluate(() => (document.querySelector('#syncnudge') || {}).textContent || '');
-  ok('D&D Beyond is newer: "Pip changed on D&D Beyond… Update this sheet?"', /changed on D&D Beyond/.test(card) && /Update this sheet/.test(card), card);
+  ok('D&D Beyond is newer: "Pip changed on D&D Beyond… Sync this sheet?"', /changed on D&D Beyond/.test(card) && /Sync this sheet/.test(card), card);
   await p.screenshot({ path: watch.shot('sync-nudge-390.png') });
 
   // Not now: hidden until D&D Beyond changes again (even after the hourly check comes round)
