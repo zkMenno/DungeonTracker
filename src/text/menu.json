@@ -418,11 +418,14 @@
     "title": "Units",
     "metric": "Metric",
     "imperial": "Imperial",
-    "fromAccountMetric": "Metres and kilograms, from your account (change it under Account).",
-    "fromAccountImperial": "Feet and pounds, from your account (change it under Account).",
-    "ownChoice": "Just for this character.",
     "useAccount": "Use my account’s choice",
     "thisDevice": "On this device.",
-    "couldNotSave": "Couldn’t save that. Check your connection and try again."
+    "couldNotSave": "Couldn’t save that. Check your connection and try again.",
+    "fromAccount": "from your account",
+    "thisCharacter": "just this character",
+    "onThisDevice": "on this device",
+    "overrides": "For this character only: it overrides your account’s default (Account → Units).",
+    "accountIsMetric": "Your account uses metric.",
+    "accountIsImperial": "Your account uses imperial."
   }
 }

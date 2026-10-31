@@ -291,13 +291,13 @@ function srTableCopy(code, btn){
 // The ☰ menu's Shared rolls row: the Share switch and who's at the table; before verifying, how to join one
 function srMenuRow(){
   if (!srPossible()) return '';
-  if (!SR.table) return window.SHEET.partyLog ? '' : '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.rollWithParty}}</b><span>{{sheet.shared.verifyFirst}}</span></span></div>';
+  if (!SR.table) return window.SHEET.partyLog ? '' : '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🔶</span><span class="dst"><b>{{sheet.shared.rollWithParty}}</b><span>{{sheet.shared.verifyFirst}}</span></span></div>';
   const others = [...new Set((SR.table.members || []).filter(m => m.character !== window.SHEET.character.id).map(m => m.name))];
-  return '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.shareMyRolls}}</b><span>'
+  return '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🔶</span><span class="dst"><b>{{sheet.shared.shareMyRolls}}</b><span>'
     + (others.length ? '{{sheet.shared.withNames table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+' names='+esc(others.join(', '))+'}}' : '{{sheet.shared.aloneSoFar table='+esc(SR.table.name || '{{plain:sheet.shared.yourTable}}')+'}}')+'</span></span>'
     + '<button class="sw" role="switch" data-act="srshare" aria-checked="'+SR.share+'" aria-label="{{attr:sheet.shared.shareMyRolls}}"><span></span></button></div>'
     // this device: play the others' dice over the screen (2a), on unless switched off
-    + '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🎲</span><span class="dst"><b>{{sheet.shared.othersDice}}</b><span>{{sheet.shared.othersDiceSub}}</span></span>'
+    + '<div style="height:8px"></div><div class="menulink srmenu static"><span class="mico" aria-hidden="true">🔶</span><span class="dst"><b>{{sheet.shared.othersDice}}</b><span>{{sheet.shared.othersDiceSub}}</span></span>'
     + '<button class="sw" role="switch" data-act="srothers" aria-checked="'+(ui.othersDice !== false)+'" aria-label="{{attr:sheet.shared.othersDice}}"><span></span></button></div>';
 }
 // the "Rolling to" picker is a <select>: a change, not a click

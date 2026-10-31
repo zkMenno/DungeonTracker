@@ -105,11 +105,6 @@
 .admhtrack{height:12px;border-radius:6px;background:color-mix(in srgb,var(--line) 45%,transparent);overflow:hidden}
 .admhbar{display:block;height:100%;border-radius:0 6px 6px 0;background:var(--admchart)}
 .admhrow b{text-align:right}
-/* tabs: each one a bordered pill, so they read as tabs at a glance (Menno, 31 Oct) */
-.admtabs{gap:8px;padding:8px}
-.admtabs button{border:1px solid var(--line)}
-.admtabs button:hover{border-color:var(--brass)}
-.admtabs button[aria-selected="true"]{border-color:var(--brass)}
 /* the player page in sections */
 .admuname{font-size:1.4rem}
 .admsec{margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--raised)}

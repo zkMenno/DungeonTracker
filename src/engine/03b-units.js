@@ -78,15 +78,18 @@ async function setUnits(u){
   render(); unitWatch(); unitPass();
   if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
 }
-// The ☰ menu row (§18, General): Metric · Imperial for this character, and what the account's default is. Read-only
+// The ☰ menu row (§18, last under Customise): folds open like Theme and Dice rolling; closed it says what's in use and
+// where it comes from, open it has Metric · Imperial for this character, overriding the account's default. Read-only
 // sheets have no row (they follow your account).
-function unitsRow(){
+function unitsRow(open, chev){
   if (VIEW) return '';
   const own = unitsOwn(), cur = unitsOf(), acct = unitsAccount(), hasAcct = !!(window.SHEET && window.SHEET.pb && window.SHEET.setUnits);
   const b = (u, t) => '<button type="button" data-act="units" data-u="'+u+'" aria-pressed="'+(cur === u)+'">'+t+'</button>';
-  const note = !hasAcct ? '{{menu.units.thisDevice}}' : own ? '{{menu.units.ownChoice}} <button type="button" class="linkbtn" data-act="units" data-u="">{{menu.units.useAccount}}</button>'
-    : (acct === 'imperial' ? '{{menu.units.fromAccountImperial}}' : '{{menu.units.fromAccountMetric}}');
-  return '<div style="height:8px"></div><div class="menulink unitsrow nounits"><span class="mico" aria-hidden="true">📏</span><span class="dst"><b>{{menu.units.title}}</b>'
-    + '<span class="skinmode" role="group" aria-label="{{attr:menu.units.title}}">'+b('metric', '{{menu.units.metric}}')+b('imperial', '{{menu.units.imperial}}')+'</span>'
-    + '<span class="small muted unote">'+note+'</span></span></div>';
+  const sub = (cur === 'imperial' ? '{{menu.units.imperial}}' : '{{menu.units.metric}}') + ' · ' + (!hasAcct ? '{{menu.units.onThisDevice}}' : own ? '{{menu.units.thisCharacter}}' : '{{menu.units.fromAccount}}');
+  const note = !hasAcct ? '{{menu.units.thisDevice}}' : '{{menu.units.overrides}}' + (own ? ' <button type="button" class="linkbtn" data-act="units" data-u="">{{menu.units.useAccount}}</button>'
+    : ' ' + (acct === 'imperial' ? '{{menu.units.accountIsImperial}}' : '{{menu.units.accountIsMetric}}'));
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="units" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">📏</span>'
+    + '<span class="dst"><b>{{menu.units.title}}</b><span>'+sub+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub unitspick"><div class="skinmode" role="group" aria-label="{{attr:menu.units.title}}">'+b('metric', '{{menu.units.metric}}')+b('imperial', '{{menu.units.imperial}}')+'</div>'
+      + '<p class="small muted" style="margin:6px 2px 0">'+note+'</p></div>' : '');
 }

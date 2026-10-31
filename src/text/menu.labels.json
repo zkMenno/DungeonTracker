@@ -517,11 +517,14 @@
     "title": "Row title (and the switch's name for screen readers)",
     "metric": "Button: metres and kilograms",
     "imperial": "Button: feet and pounds",
-    "fromAccountMetric": "Under the switch when the account's default (metric) applies",
-    "fromAccountImperial": "Under the switch when the account's default (imperial) applies",
-    "ownChoice": "Under the switch when this character has its own choice",
     "useAccount": "Link: drop this character's own choice",
     "thisDevice": "Under the switch on copies and try-out sheets (no account)",
-    "couldNotSave": "Message when saving the choice fails"
+    "couldNotSave": "Message when saving the choice fails",
+    "fromAccount": "Units row (closed): the account default applies",
+    "thisCharacter": "Units row (closed): this character has its own choice",
+    "onThisDevice": "Units row (closed): copies and sample sheets",
+    "overrides": "Units row (open): what the switch does",
+    "accountIsMetric": "Units row (open): the account default",
+    "accountIsImperial": "Units row (open): the account default"
   }
 }

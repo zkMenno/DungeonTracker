@@ -1,4 +1,4 @@
-// Metric or imperial (src/engine/03b-units.js): ☰ → General → Units turns the whole sheet into feet and pounds: the
+// Metric or imperial (src/engine/03b-units.js): ☰ → Customise → Units (folds open) turns the whole sheet into feet and pounds: the
 // Speed tile, weapon ranges, the carrying line, drawers drawn later (the Speed rules bubble), aria-labels; typed
 // notes are left alone; Metric draws it all back in metres. A try-out sheet has no account, so the choice is this
 // device's (ui.units). The account default and the per-character record are covered by apitest.py and e2e-account.
@@ -11,8 +11,9 @@ withBrowser(async browser => {
   const tile = () => p.evaluate(() => document.querySelector('[data-term="Speed"] .num, [data-term="Speed"]').innerText.replace(/\s+/g, ''));
   const metric = await p.evaluate(() => ({ m: D.speedM, ft: D.speedFt }));
   check('metric by default: the Speed tile in metres', (await tile()).includes(metric.m + 'm'), await tile());
-  await p.evaluate(() => toggleMenu()); await p.waitForSelector('#menubox .unitsrow');
-  check('☰ → General has the Units row, Metric on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitsrow');
+  await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick');
+  check('☰ → Customise: Units is the last row and folds open, Metric on', await p.evaluate(() => { const r = document.querySelector('#menubox .unitspick');
+    const rows = [...document.querySelectorAll('#menubox .menulink')]; if (rows[rows.length - 2] && rows[rows.length - 2].dataset.v !== 'units' && rows[rows.length - 1].dataset.v !== 'units') return false;
     return !!r && r.querySelector('[data-u=metric]').getAttribute('aria-pressed') === 'true'; }));
   await p.click('#menubox [data-act=units][data-u=imperial]'); await p.waitForTimeout(300);
   check('Imperial: the Speed tile in feet', (await tile()).includes(metric.ft + 'ft'), { tile: await tile(), ft: metric.ft });
@@ -29,7 +30,7 @@ withBrowser(async browser => {
   check('…and things drawn later (the Speed drawer)', await p.evaluate(() => { const t = document.body.innerText; return /\d+ (ft|feet)/.test(t) && !/\d m\b/.test(t); }));
   await shot(p, 'units-imperial-390-dark');
   await p.keyboard.press('Escape');
-  await p.evaluate(() => toggleMenu()); await p.waitForSelector('#menubox .unitsrow');
+  await p.evaluate(() => toggleMenu()); await p.click('#menubox [data-act=menuview][data-v=units]'); await p.waitForSelector('#menubox .unitspick');
   await p.click('#menubox [data-act=units][data-u=metric]'); await p.waitForTimeout(300);
   check('Metric again: the page is back in metres', (await tile()).includes(metric.m + 'm') && await p.evaluate(() => ui.units === 'metric'), await tile());
   // the text conversion itself

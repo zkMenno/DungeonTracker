@@ -99,10 +99,13 @@ body.typing .top{position:relative;top:auto}
 .tabarrow.r{right:0}
 .tabwrap.can-l .tabarrow.l,.tabwrap.can-r .tabarrow.r{display:flex}
 .tabs::-webkit-scrollbar{display:none}
-.tab{flex:none;border:0;background:transparent;padding:8px 12px;border-radius:999px;font-weight:700;color:var(--muted);cursor:pointer;font-size:.95rem}
+.unitspick .skinmode{max-width:320px}
+/* tabs: a light tint at rest so they read as tabs, a border on hover, filled when selected */
+.tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:var(--muted);cursor:pointer;font-size:.95rem}
 /* the selected tab: its text is the page colour, so it stays dark on the light pink tabs of the dark looks and light
    on the dark red of the light ones */
-.tab[aria-selected="true"]{background:var(--hp);color:var(--bg)}
+.tab:hover{border-color:var(--hp);color:var(--ink)}
+.tab[aria-selected="true"]{background:var(--hp);color:var(--bg);border-color:var(--hp)}
 /* the character's name is a reload button too (with the crest, see "Crest" below) */
 .namebtn{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;letter-spacing:inherit}
 .namebtn:active,.namebtn.pressing{transform:none;box-shadow:none;opacity:.7}
@@ -2030,11 +2033,6 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 /* A hint that must stay on one line (the bug-report row): shrinks a little on narrow phones instead of wrapping. */
 .dst span.fit1{white-space:nowrap;font-size:min(.84rem,3.4vw)}
 /* ☰ → General → Units (§3b): the row holds its own Metric · Imperial switch, so it isn't a button itself */
-.menulink.unitsrow{cursor:default}
-.menulink.unitsrow:hover{background:var(--raised)}
-.unitsrow .dst{flex:1;min-width:0}
-.unitsrow .skinmode{margin-top:8px;max-width:320px}
-.unitsrow .unote{display:block;margin-top:6px}
 /* Conditions next to Rest in the header (§12b): ⚠️ + "Conditions" (the word goes on narrow phones), a count when
    some are on; the row under the tiles then only lists the ones that are on */
 .condbtn{display:inline-flex;align-items:center;gap:6px}
