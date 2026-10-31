@@ -101,8 +101,8 @@
     "description": "Your D&D Beyond character at the table"
   },
   "notFound": {
-    "eyebrow": "Natural 1",
-    "title": "This path leads nowhere, adventurer.",
+    "eyebrow": "Page not found",
+    "title": "You rolled a 1. This page doesn’t exist.",
     "text": "There’s no page at this address. Maybe the map was wrong, or a mimic ate it.",
     "home": "Back to the front page",
     "try": "🎲 Try a sample character"

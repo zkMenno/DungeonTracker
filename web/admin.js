@@ -65,7 +65,7 @@
         + (note ? '<p class="admok" role="status">' + esc(note) + '</p>' : '')
         + '<form class="admform" id="admlogin"><label>{{admin.signin.email}} <input type="email" name="email" maxlength="200" autocomplete="username" required value="' + esc(email || '') + '"></label>'
         + '<label>{{admin.signin.password}} <input type="password" name="pw" maxlength="200" autocomplete="current-password" required></label>'
-        + '<div class="row"><button class="btn primary">{{admin.signin.next}}</button></div></form>' + errP);
+        + '<div class="row"><button class="btn primary">{{admin.signin.next}} <span aria-hidden="true">→</span></button></div></form>' + errP);
       if (err) fail(el, { message: err });
       const f = el.querySelector('#admlogin'); (email ? f.pw : f.email).focus();
       f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);

@@ -298,7 +298,7 @@ function renderOnboarding() {
       <p class="stepno">{{home.onboarding.step1Of2}}</p>
       <h2>{{home.onboarding.addYourCharacter}}</h2>
       <label>{{home.onboarding.yourDndBeyondCharacter}} <input name="url" placeholder="https://www.dndbeyond.com/characters/12345678" required autocomplete="off" inputmode="url"></label>
-      <button class="btn primary">{{home.onboarding.addMyCharacter}}</button>
+      <button class="btn primary">{{home.onboarding.addMyCharacter}} <span aria-hidden="true">→</span></button>
       <div class="howto">
         <h3>{{home.onboarding.firstMakeItPublic}}</h3>
         <ol><li>{{home.onboarding.openYourCharacterOn}}</li>
@@ -326,7 +326,7 @@ function renderUsernameStep(c) {
       <p class="linkpreview"><code>${esc(location.host)}/<b id="upv">${esc(me.username)}</b>/${esc(c.ddb_id)}</code></p>
       <label>{{home.onboarding.username}} <input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" required></label>
       <p class="small muted">{{home.onboarding.ettersDigits}}</p>
-      <div class="row"><button class="btn primary" value="go">{{home.onboarding.openMySheet}}</button></div>
+      <div class="row"><button class="btn primary" value="go">{{home.onboarding.openMySheet}} <span aria-hidden="true">→</span></button></div>
     </form>`;
   const inp = $('#ustep [name=u]');
   inp.oninput = () => { $('#upv').textContent = inp.value.trim().toLowerCase() || '…'; };
