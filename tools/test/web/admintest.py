@@ -111,6 +111,14 @@ s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app',
 check('after 10 wrong codes (over several tickets) even the right app code is refused for an hour', s==400 and 'Wait an hour' in e['message'])
 for _i in range(10): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'})
 s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'}); check('ten wrong passwords lock the address for 15 minutes', s==429)
+# …only from that network: another one still gets in, and a right password clears that network's count
+X2 = {'X-Forwarded-For': '203.0.113.9'}
+s,t2 = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2); check('…but from another network the right password still works', s==200 and t2.get('ticket'))
+for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},hdr=X2)
+s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2)
+for _i in range(9): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'},hdr=X2)
+s2,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'},hdr=X2)
+check('…and a right password there starts that network\'s count over (9 wrong, right, 9 wrong, right: both work)', s==200 and s2==200)
 
 # ── Staff management (admins) ──
 s,_ = req('POST','/api/admin/staff',{'email':'mod@example.test','name':'Mo','role':'boss','code':totp(SEC)},TO); check('an unknown role is refused', s==400)

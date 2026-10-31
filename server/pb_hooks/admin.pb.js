@@ -4,14 +4,19 @@
 //
 // Signing in, two steps (PocketBase's own password/OTP routes are off for staff, so this is the only way in):
 //   1. POST /api/admin/login {email, password} → {ticket, app, setup}: a right password gives a 10-minute ticket.
-//      Ten wrong passwords for an address in 15 minutes lock it for 15 minutes. Wrong email or password: one answer.
+//      Wrong passwords lock the address for 15 minutes: 10 from one network, or 100 from everywhere together.
+//      Wrong email or password: one answer.
 //   2. POST /api/admin/login/verify {ticket, method, code} → {token, record}: method "app" (the authenticator app's
-//      6-digit code; each code works once), "email" (a code from POST /api/admin/login/email {ticket}) or "recovery"
-//      (one of the ten one-use codes). Five wrong tries end the ticket. The token is a 2-hour staff session.
-//   Wrong app or recovery codes also count per account: after 10 in an hour only an emailed code works, and the first
-//   one emails the staff member (someone has their password). A ticket ends when the account's token key changes.
-//   Someone without the app set up yet (a new helper, or after a reset) signs in with an emailed code and must set
-//   the app up before anything else opens (GET /api/admin/totp/new, POST /api/admin/totp/enable).
+//      6-digit code; each code works once) or "recovery" (one of the ten one-use codes). Five wrong tries end the
+//      ticket. The token is a 2-hour staff session.
+//   Wrong app or recovery codes also count per account: after 10 in an hour the account waits an hour (or another
+//   admin resets its app), and the first one emails the staff member (someone has their password). A ticket ends
+//   when the account's token key changes.
+//   Someone without the app set up yet (a new helper, or after a reset) signs in with an emailed code (method "email",
+//   from POST /api/admin/login/email {ticket}) and must set the app up before anything else opens (GET
+//   /api/admin/totp/new, POST /api/admin/totp/enable). Once the app is set up, emailed codes are neither sent nor
+//   accepted (Menno, 31 Oct). A sole admin who loses both phone and recovery codes: the superuser clears totp_secret
+//   and recovery on the staff record in the dashboard (/_/), then email works again.
 // Changing staff and moving a player to a new email also need a fresh app code (a stolen session alone can't make
 // lasting changes), and every other admin gets an email when staff are added (security review 30 Oct).
 // New staff: an admin adds them (POST /api/admin/staff); they get an email with a link to set their own password
