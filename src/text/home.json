@@ -16,7 +16,6 @@
     "yourData": "Your data",
     "sections": "Sections",
     "addACharacter": "Add a character",
-    "pasteItsDndBeyond": "Paste its D&D Beyond link",
     "dndBeyondCharacterLink": "D&D Beyond character link",
     "add": "Add",
     "theCharacterMustBe": "The character must be public on D&D Beyond (<b>Manage → Character Settings → Character Privacy → Public</b>). Dungeon Tracker only reads it.",

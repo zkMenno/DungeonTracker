@@ -20,7 +20,6 @@
     "yourData": "Text: Your data",
     "sections": "Screen-reader label: Sections",
     "addACharacter": "Text: Add a character",
-    "pasteItsDndBeyond": "Empty-box hint: Paste its D&D Beyond link",
     "dndBeyondCharacterLink": "Screen-reader label: D&D Beyond character link",
     "add": "Button: Add",
     "theCharacterMustBe": "Text: The character must be public on D&D Beyond (Character…",
