@@ -228,8 +228,10 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<
 // The D&D Beyond portrait for the crest (§13): DATA.avatar when it is an https link on dndbeyond.com or one of its
 // subdomains, else ''. Web app only (window.SHEET): a claude.ai artifact's CSP may not allow images from other
 // sites, so those sheets keep the initials. A portrait that fails to load shows the initials too (bindCrest, §13).
-const AVATAR = (() => { if (!window.SHEET || !DATA.avatar) return '';
-  try { const u = new URL(String(DATA.avatar)); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch(_) { return ''; } })();
+// ddbImg: the same check for any picture from the data (companions, §12c), so the privacy page's promise holds: the
+// only outside site a browser fetches pictures from is D&D Beyond.
+const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch(_) { return ''; } };
+const AVATAR = window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
 // the theme's confirm tick gets a gentle pulse (same rhythm as the next-step arrows); WORD.ok is HTML from here on
 WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, ' <span class="okmk">$1</span>');
 // +n / −n

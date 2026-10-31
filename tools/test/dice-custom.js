@@ -277,7 +277,7 @@ withBrowser(async browser => {
     // the gap between two boxes (0 when they touch or overlap)
     const gap = (a, b) => Math.hypot(Math.max(0, b.x - (a.x + a.w), a.x - (b.x + b.w)), Math.max(0, b.y - (a.y + a.h), a.y - (b.y + b.h)));
     // lets go of a press on the menu's title instead (no click on what was pressed, and none outside the window)
-    const letGo = async t => { const r = await box(t, '#menubox .cardhead h3'); await t.mouse.move(r.x + 4, r.cy); await t.mouse.up(); };
+    const letGo = async t => { const r = await box(t, '#menubox .cardhead h2'); await t.mouse.move(r.x + 4, r.cy); await t.mouse.up(); };
     const over = (a, b) => a.x < b.x + b.w - .5 && b.x < a.x + a.w - .5 && a.y < b.y + b.h - .5 && b.y < a.y + a.h - .5;
     const MOON = JSON.stringify({ v: 1, sets: [{ id: 'moon01', name: 'Moon glass', cd: { col: ['#4a6ab0', '#0e1a3a', '#ffe08a'], finish: 'glass', font: 'royal', size: 1 } }] });
     for (const [w, h, scheme] of [[390, 700, 'dark'], [390, 700, 'light'], [1280, 800, 'dark'], [1280, 800, 'light']]) {

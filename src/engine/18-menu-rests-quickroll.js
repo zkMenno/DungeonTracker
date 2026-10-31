@@ -78,19 +78,19 @@ function paintMenu(){
   const webSync = window.SHEET && !VIEW && !window.SHEET.copy
     ? '<button class="menulink" data-act="syncwin"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncWithDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' '+(pend===1 ? '{{menu.menu.differenceOne}}' : '{{menu.menu.differenceMany n='+pend+'}}') : '')+(DATA_OLD && !window.SHEET.trial ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span><span class="mchev" aria-hidden="true">›</span></button>'
     : null;
-  box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h3>{{menu.menu.menu}}</h3><button class="x2" data-act="menu" aria-label="{{attr:menu.menu.close}}">×</button></div>'
+  box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h2 class="boxh">{{menu.menu.menu}}</h2><button class="x2" data-act="menu" aria-label="{{attr:menu.menu.close}}">×</button></div>'
     // more above / more below: "scroll for more" strips under the header and over the footer (markScroll; app.css)
     + '<div class="mscroll mup" aria-hidden="true"><span></span></div>'
     // web app, in groups (Menno, 30 Oct): back to your characters on top (claude.ai sheets have none); General: sync,
     // support, add to home screen; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23), units;
     // Help: report a bug. While dice sets are being reordered (diceEdit) only the sets show.
     + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
-    + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupGeneral}}</p>' : '')
+    + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupGeneral}}</h3>' : '')
     + (window.SHEET ? (webSync || '') : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' {{menu.menu.toPush n='+pend+'}}' : '')+(DATA_OLD ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span>'+chev(syncOpen)+'</button>'
     + (syncOpen ? syncBody : ''))
     + (window.SHEET && !diceEdit ? '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
-    + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupCustomise}}</p>' : '')
+    + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupCustomise}}</h3>' : '')
     + skinRow(skinOpen, chev)
     + '<div style="height:8px"></div>'
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
@@ -99,7 +99,7 @@ function paintMenu(){
     + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
-    + (window.SHEET && !diceEdit ? '<p class="mgroup">{{menu.menu.groupHelp}}</p>' : '')
+    + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     + (diceEdit ? '' : '<div class="mscroll mdown" aria-hidden="true"><span></span></div>' + done);
   // where the arrows sit: just under the sticky header and just over the sticky footer
@@ -440,10 +440,10 @@ function paintRollBox(){
   box.hidden = !rollBoxOpen; if (btn) btn.setAttribute('aria-expanded', String(rollBoxOpen));
   if (!rollBoxOpen) { box.innerHTML = ''; return; }
   // title and search stay pinned at the top while the list scrolls
-  box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h3>{{menu.quickRoll.quickRoll}}</h3><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
+  box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h2 class="boxh">{{menu.quickRoll.quickRoll}}</h2><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
     + '<input id="qrsearch" class="qrsearch" type="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
     + '</div>'
-    + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h4 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h4>'
+    + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h3 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h3>'
         + (kind === 'fav' && !rows.length ? '<p class="small muted qrhint">{{menu.quickRoll.tapNextToA}}</p>' : '')
         + rows.map(r => { const on = qrFavs().includes(r.label);
           return '<div class="qrrow" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
@@ -673,7 +673,7 @@ function paintRest(){
   fitDock();
   box.hidden = !restMode; if (btn) btn.setAttribute('aria-expanded', String(!!restMode));
   if (!restMode) { box.innerHTML = ''; return; }
-  const head = (t) => '<div class="cardhead" style="margin-bottom:6px"><h3>'+t+'</h3><button class="x2" data-act="restclose" aria-label="{{attr:menu.rest.close}}">×</button></div>';
+  const head = (t) => '<div class="cardhead" style="margin-bottom:6px"><h2 class="boxh">'+t+'</h2><button class="x2" data-act="restclose" aria-label="{{attr:menu.rest.close}}">×</button></div>';
   const log = restLog.length ? '<ul class="restlog">'+restLog.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '';
   if (restMode === 'choose') {
     box.innerHTML = head('{{menu.rest.takeARest}}') + '<div class="restpick">'

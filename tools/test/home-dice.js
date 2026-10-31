@@ -77,14 +77,16 @@ const diePos = p => p.evaluate(() => {
 });
 // The waiting dice's pictures in the tray: each one's centre on screen (CSS px), its die and the face it shows
 const matSpots = p => p.evaluate(() => [...document.querySelectorAll('#mat .matdice img')].map(im => { const r = im.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: +im.dataset.s, face: +im.dataset.face }; }));
+  return { x: r.left + r.width / 2 + scrollX, y: r.top + r.height / 2 + scrollY, s: +im.dataset.s, face: +im.dataset.face }; }));
+// Both spot readers give page positions (screen + scroll), not screen ones: a page that scrolls a little between
+// reading the tray and lifting the dice (a late layout shift) no longer looks like the dice jumping 100 px (31 Oct).
 // The 3D dice waiting in the throw overlay: each one's centre on screen and the face it shows (the resting tilt taken
 // off, as in recordFaces), in the order they were added
 const overlaySpots = p => p.evaluate(() => {
   const D3 = window.HomeDice.d3, untilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.32, .18, 0)).invert();
   return D3.scene.children.filter(c => c.isMesh).map(m => { const v = m.position.clone().project(D3.cam), s = +Object.keys(D3.geo).find(k => D3.geo[k].g === m.geometry);
     let best = -2, face = 0; D3.geo[s].faces.forEach((f, k) => { const z = f.n.clone().applyQuaternion(untilt.clone().multiply(m.quaternion)).z; if (z > best) { best = z; face = k + 1; } });
-    return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, s, face }; });
+    return { x: (v.x + 1) / 2 * innerWidth + scrollX, y: (1 - v.y) / 2 * innerHeight + scrollY, s, face }; });
 });
 // True when the overlay's dice lie where the tray's pictures were (within tol px), the same dice showing the same faces
 const sameSpots = (a, b, tol = 16) => a.length === 3 && b.length === 3 && a.every((m, i) => m.s === b[i].s && m.face === b[i].face && Math.hypot(m.x - b[i].x, m.y - b[i].y) <= tol);
