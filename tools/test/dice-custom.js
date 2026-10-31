@@ -290,8 +290,8 @@ withBrowser(async browser => {
 
       // ☰: the rows, Dice rolling with the app's own icon, "Back to …" readable
       await t.click('#menubtn'); await t.waitForTimeout(400);
-      check(tag + ': ☰ Dice rolling has the app\'s own icon (a hand flicking a die), not the 🤚 emoji', await t.evaluate(() => { const m = document.querySelector('#menubox [data-v="rolling"] .mico'), u = m && m.querySelector('svg use');
-        return !!u && /#i-flick$/.test(u.getAttribute('href')) && !m.textContent.trim(); }));
+      check(tag + ': ☰ Dice rolling has the app\'s own d6 icon, not the 🎲 emoji', await t.evaluate(() => { const m = document.querySelector('#menubox [data-v="rolling"] .mico'), u = m && m.querySelector('svg use');
+        return !!u && /#i-dice$/.test(u.getAttribute('href')) && !m.textContent.trim(); }));
       const hl = await t.evaluate(() => { const a = document.querySelector('#menubox a.homelink'), s = getComputedStyle(a); return { fg: getComputedStyle(a.querySelector('b')).color, bg: s.backgroundColor }; });
       check(tag + ': "Back to …" reads clearly (≥ 4.5:1)', ratio(hl.fg, hl.bg) >= 4.5, Object.assign(hl, { ratio: ratio(hl.fg, hl.bg) }));
       await shot(t, 'dice-ui-menu-rows-' + tag);
