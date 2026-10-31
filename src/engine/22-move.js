@@ -62,7 +62,7 @@ async function moveIn(){
   const go = await confirmBox('{{menu.move.bringOverFromClaude}}',
     '<p>{{menu.move.onTheClaudeAi}}</p>'
       + '<textarea class="movecode" id="movepaste" rows="4" placeholder="SHEETMOVE1 {…}" aria-label="{{attr:menu.move.pasteTheMovingCode}}"></textarea>',
-    '{{menu.move.next}}', false, w => { pasted = w.querySelector('#movepaste').value; });
+    '{{menu.move.next}} <span aria-hidden="true">→</span>', false, w => { pasted = w.querySelector('#movepaste').value; });
   if (!go) return;
   const r = readMoveCode(pasted);
   if (!r.ok) return setMsg(r.why);

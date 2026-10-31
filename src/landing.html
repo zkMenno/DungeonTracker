@@ -28,7 +28,7 @@
       <form id="quicklink" class="quicklink">
         <label for="ql-url">{{landing.quick.label}}</label>
         <div class="ql-row"><input id="ql-url" name="url" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
-          <button class="btn">{{landing.quick.start}}</button></div>
+          <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div>
         <p class="ql-msg small" aria-live="polite"></p>
         <p class="ql-note"><span class="qlico" aria-hidden="true">📖</span><span class="qltxt"><span>{{landing.quick.readOnly}}</span><span>{{landing.quick.sync}}</span></span></p>
       </form>
@@ -98,7 +98,7 @@
         <p>{{landing.how.step1Text}}</p></div></li>
       <li class="reveal"><span class="num">II</span><div><h3>{{landing.how.step2Title}}</h3>
         <form class="quicklink ql-step"><div class="ql-row"><input name="url" aria-label="{{attr:landing.how.linkLabel}}" placeholder="{{attr:landing.quick.placeholder}}" autocomplete="off" inputmode="url">
-          <button class="btn">{{landing.quick.start}}</button></div><p class="ql-msg small" aria-live="polite"></p></form>
+          <button class="btn">{{landing.quick.start}} <span aria-hidden="true">→</span></button></div><p class="ql-msg small" aria-live="polite"></p></form>
         <p>{{landing.how.step2Text}}</p></div></li>
       <li class="reveal"><span class="num">III</span><div><h3>{{landing.how.step3Title}}</h3>
         <ul class="substeps"><li>{{landing.how.step3a}}</li>

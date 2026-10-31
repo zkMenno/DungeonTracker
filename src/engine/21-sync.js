@@ -114,7 +114,7 @@ async function syncWindow(){
     + '<section class="syncpart"><h4 class="synch"><span class="syncno">2</span>{{menu.sync.syncTheValuesOf}}</h4>'
     + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+'</p></section>';
   if (!await confirmBox('{{menu.sync.syncWithDndBeyond}}', '<div class="syncwin">'+body+'</div>', '{{menu.sync.getDndBeyondS}}', false, null, '{{menu.sync.back}}')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
-  if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '{{menu.sync.goBack}}')) return syncWindow();
+  if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return syncWindow();
   syncing = true; let fx = syncFx('busy'); syncRemember();   // the "what changed" card after the reload
   try {
     await window.SHEET.pull(compact);
@@ -134,7 +134,7 @@ async function pull(){
   if (syncing) return;
   const c = changes();
   if (c.length) {
-    if (!await confirmBox('{{menu.sync.pullFromDndBeyond}}', changeListHtml(c, (c.length===1 ? '{{menu.sync.pullLoseOne}}' : '{{menu.sync.pullLoseMany n='+c.length+'}}')), '{{menu.sync.continue}}', false)) return;
+    if (!await confirmBox('{{menu.sync.pullFromDndBeyond}}', changeListHtml(c, (c.length===1 ? '{{menu.sync.pullLoseOne}}' : '{{menu.sync.pullLoseMany n='+c.length+'}}')), '{{menu.sync.continue}} <span aria-hidden="true">→</span>', false)) return;
     if (!await confirmBox((c.length===1 ? '{{menu.sync.overwriteOne n='+c.length+'}}' : '{{menu.sync.overwriteMany n='+c.length+'}}'), '{{menu.sync.theyLlBeGone}}', '{{menu.sync.pullAnyway}}', true)) return;
   }
   syncing = true; syncBusy(true, 'pull');
@@ -200,7 +200,7 @@ async function push(){
   if (syncing) return;
   const c = changes();
   if (!c.length) return setMsg('{{menu.sync.nothingToPushThe}}');
-  if (!await confirmBox((c.length===1 ? '{{menu.sync.pushAskOne n='+c.length+'}}' : '{{menu.sync.pushAskMany n='+c.length+'}}'), changeListHtml(c, '{{menu.sync.claudeWillOpenYour}}'), '{{menu.sync.next}}', false)) return;
+  if (!await confirmBox((c.length===1 ? '{{menu.sync.pushAskOne n='+c.length+'}}' : '{{menu.sync.pushAskMany n='+c.length+'}}'), changeListHtml(c, '{{menu.sync.claudeWillOpenYour}}'), '{{menu.sync.next}} <span aria-hidden="true">→</span>', false)) return;
   if (!await confirmBox('{{menu.sync.editYourDndBeyond}}', '{{menu.sync.keepYourComputerOn}}', '{{menu.sync.pushNow}}', false)) return;
   syncing = true; syncBusy(true, 'push');
   const done = html => { syncing = false; syncBusy(false, 'push'); setMsg(html); };
