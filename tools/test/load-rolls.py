@@ -80,4 +80,9 @@ print('  errors:', dict(errs) or 'none')
 # No errors anywhere. A convention room (~100) is easy. At ~100+ rolls a second on one CPU the requests queue and
 # each waiting request holds its own script engine, so memory climbs past the live container's 1 GB: the fix, when
 # it's needed, is a cap on rolls in flight that answers "busy" quickly (the sheet already rolls locally when the
-# server doesn't answer within 4 s, SR_WAIT in engine §23). Not done yet (Menno's call; far beyond launch numbers).
+# server doesn't answer within 4 s, SR_WAIT in engine §23).
+# 31 Oct 2026, 10:00, with that cap (ROLL_AT_ONCE 24, table_utils.js rollGate), same machine:
+#   1,000 players, all at once:   1,605 shared, 1,395 answered "busy" (the sheet rolls those on the device); 95 % of the
+#                                 shared within 5.7 s; peak 170 MB (was 1,023 MB)
+#   1,000 players over 10 s:      2,672 shared (89 %), 328 busy; 95 % within 2.3 s; peak 164 MB (was 1,080 MB)
+#   Memory now stays far under the container's 1 GB. Live has 2 CPUs, so it shares more of them.
