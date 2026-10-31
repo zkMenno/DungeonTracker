@@ -222,6 +222,17 @@ module.exports.allowJoin = function allowJoin(userId) {
 
 // Per-account limits on rolls, in the server's memory: 20 in 10 s and 600 an hour. Returns false over a limit.
 // Keys "roll-rl:<user id>" hold the times of the last hour; the clean-up cron drops stale ones.
+// How many rolls the server works on at once, at most (POST /api/roll, table.pb.js; ROLL_AT_ONCE, default 24). One CPU answers a roll in
+// ~10–30 ms, so 24 at once is ~1,000 a second of headroom; past it a roll gets 503 at once and the sheet rolls on
+// the device. rollGate() counts this request in (atomically) and returns the function that counts it out again,
+// which the route calls in finally; a refused request is counted out before the 503.
+module.exports.rollGate = function rollGate() {
+  const max = +$os.getenv("ROLL_AT_ONCE") || 24, st = $app.store(); let n = 0;
+  st.setFunc("roll-busy", old => (n = (Number(old) || 0) + 1));
+  const out = () => st.setFunc("roll-busy", old => Math.max(0, (Number(old) || 0) - 1));
+  if (n > max) { out(); throw new ApiError(503, "{{plain:server.table.busy}}"); }
+  return out;
+};
 module.exports.allowRoll = function allowRoll(userId) {
   const key = "roll-rl:" + userId, now = Date.now();
   let ok = true;

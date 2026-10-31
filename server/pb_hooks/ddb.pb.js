@@ -196,7 +196,8 @@ onRecordRequestOTPRequest((e) => {
     // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour: the
     // message only offers the password route to accounts that have one.
     const why = require(`${__hooks}/mail_utils.js`).allowMail(email, !!(e.record && e.record.verified()));
-    if (why === "address") throw new TooManyRequestsError((e.record && e.record.getBool("pw_set") ? "{{plain:server.ddb.tooManyCodesPw}}" : "{{plain:server.ddb.tooManyCodes}}"));
+    // one answer whether or not the account has a password, so it doesn't show which accounts exist (Menno, 31 Oct)
+    if (why === "address") throw new TooManyRequestsError("{{plain:server.ddb.tooManyCodes}}");
     if (why) throw new TooManyRequestsError("{{plain:server.ddb.mailBusy}}");
   }
   if (!e.record) {

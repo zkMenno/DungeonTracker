@@ -37,7 +37,13 @@ onBootstrap((e) => {
 // it's simply a fair roll for yourself, never shared. "by" is the character's name from the server, never the body's.
 // Shared when: a table, to is not "self", the character's Share switch is on, and the table is under 60 a minute.
 // A roll "to the DM" goes in full to the DM feed; the table feed gets a stub (who, what kind: no label, no numbers).
+// At most ROLL_AT_ONCE rolls are worked on at once (table_utils rollGate): more answer 503 "busy" straight away,
+// and the sheet then rolls on the device (engine §23 rollSrv), so the player still gets a roll, unshared. Without
+// it, ~1,000 players rolling in the same moment queue up and each waiting request holds its own script engine,
+// which took memory past the live container's 1 GB in the 31 Oct load test (tools/test/load-rolls.py).
 routerAdd("POST", "/api/roll", (e) => {
+  const gate = require(`${__hooks}/table_utils.js`).rollGate();
+  try {
   const u = require(`${__hooks}/table_utils.js`);
   if (!e.auth || e.auth.collection().name !== "users") throw new UnauthorizedError("{{plain:server.table.signIn}}");
   let r;
@@ -87,6 +93,7 @@ routerAdd("POST", "/api/roll", (e) => {
     });
   }
   return e.json(200, { id, vals: res.vals, d20: res.d20, total: res.total, at, shared, to: r.to });
+  } finally { gate(); }
 }, $apis.requireAuth("users"));
 
 // ── POST /api/roll/{id}/withdraw ───────────────────────────────────────────────────────────────────────────

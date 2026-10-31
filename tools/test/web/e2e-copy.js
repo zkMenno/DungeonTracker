@@ -139,7 +139,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('9. (a played copy with a tracker on the device again)', (await copyKeys(a)).length >= 2, await copyKeys(a));
   await a.goto(B+'/'); await a.waitForSelector('#tmbtn'); await a.click('#tmbtn'); await a.waitForSelector('#tmbox:not([hidden])');
   { const line = await a.textContent('#out .dst span');
-    ok('9. Sign out: "Your characters stay in your account. Offline copies and played copies on this device are cleared."', line === 'Your characters stay in your account. Offline copies and played copies on this device are cleared.', line); }
+    ok('9. Sign out: "Your characters stay in your account. Offline copies and copies you played on this device are cleared."', line === 'Your characters stay in your account. Offline copies and copies you played on this device are cleared.', line); }
   for (const [w, hh, scheme] of [[390, 844, 'dark'], [390, 844, 'light'], [1280, 800, 'dark'], [1280, 800, 'light']]) {
     await a.setViewportSize({ width: w, height: hh }); await a.emulateMedia({ colorScheme: scheme }); await a.waitForTimeout(250);
     if (await a.$('#tmbox[hidden]')) await a.click('#tmbtn');

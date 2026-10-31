@@ -23,22 +23,25 @@
 routerAdd("POST", "/api/admin/login", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), b = e.requestInfo().body || {};
   const email = String(b.email || "").trim().toLowerCase().slice(0, 200), pw = String(b.password || "").slice(0, 200);
-  const lk = "stafflock:" + email; let lock = null; try { lock = JSON.parse(String($app.store().get(lk) || "")); } catch (_) {}
-  if (lock && lock.n >= 10 && Date.now() - lock.at < 15 * 60000) throw new TooManyRequestsError("{{plain:server.admin.tooManyTries}}");
+  // Wrong passwords lock the address for 15 minutes: 10 from one network (email + IP), or 100 in all (email alone,
+  // against guessing spread over many networks). Keyed per network so a stranger who knows a staff address can't keep
+  // its owner locked out from everywhere (Menno, 31 Oct). Each try is counted before the password is checked, in one
+  // atomic step (setFunc), so tries sent all at once can't slip past; a right password clears this network's count.
+  const now = Date.now(), lkIp = "stafflock:" + email + "|" + e.realIP(), lkAll = "stafflock:" + email;
+  const bump = (k, max) => { let n = 0; $app.store().setFunc(k, old => { let f = null; try { f = JSON.parse(String(old || "")); } catch (_) {}
+    const fresh = f && now - f.at < 15 * 60000; n = (fresh ? f.n : 0) + 1; return JSON.stringify({ n, at: fresh ? f.at : now }); }); return n > max; };
+  if (bump(lkIp, 10) | bump(lkAll, 100)) throw new TooManyRequestsError("{{plain:server.admin.tooManyTries}}");
   let s = null; try { s = $app.findAuthRecordByEmail("staff", email); } catch (_) {}
-  if (!s || !pw || !s.validatePassword(pw)) {
-    const n = lock && Date.now() - lock.at < 15 * 60000 ? lock.n + 1 : 1;
-    $app.store().set(lk, JSON.stringify({ n, at: lock && n > 1 ? lock.at : Date.now() }));
-    throw new BadRequestError("{{plain:server.admin.wrongLogin}}");
-  }
-  $app.store().remove(lk);
+  if (!s || !pw || !s.validatePassword(pw)) throw new BadRequestError("{{plain:server.admin.wrongLogin}}");
+  $app.store().remove(lkIp);
   const id = $security.randomString(40);
   // key: the account's token key now; a reinvite, app reset or sign-out changes it and so ends this ticket too
   u.ticketSet(id, { staff: s.id, key: s.tokenKey(), exp: Date.now() + 10 * 60000, bad: 0, code: "", codeAt: 0 });
   return e.json(200, { ticket: id, app: !!s.getString("totp_secret"), setup: !s.getString("totp_secret") });
 });
 
-// POST /api/admin/login/email {ticket} → {sent, left} — emails a 6-digit code for step 2 (one a minute). left: seconds the
+// POST /api/admin/login/email {ticket} → {sent, left} — emails a 6-digit code for step 2 (one a minute), only while the
+// account has no authenticator app yet. left: seconds the
 // code still works (its own 10 minutes, or less when the ticket from the password step runs out first), for the countdown
 routerAdd("POST", "/api/admin/login/email", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""), t = u.ticketGet(id);
@@ -46,6 +49,7 @@ routerAdd("POST", "/api/admin/login/email", (e) => {
   if (Date.now() - t.codeAt < 60000) throw new BadRequestError("{{plain:server.admin.aCodeIsOn}}");
   const s = $app.findRecordById("staff", t.staff), m = require(`${__hooks}/mail_utils.js`);
   if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
+  if (s.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.useTheApp}}");   // app set up: no emailed codes (verify)
   if (m.allowMail(s.email(), true)) throw new TooManyRequestsError("{{plain:server.admin.mailBusy}}");
   t.code = $security.randomStringWithAlphabet(6, "0123456789"); t.codeAt = Date.now(); t.codeTries = 0; u.ticketSet(id, t);
   const meta = $app.settings().meta, c = m.codeMail(t.code, "{{plain:emails.codeFor.openAdmin}}", "{{emails.codes.adminNote}}");
@@ -60,8 +64,12 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
   const s = $app.findRecordById("staff", t.staff), secret = s.getString("totp_secret"), method = String(b.method || ""), code = String(b.code || "").slice(0, 40);
   if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
+  // Once the app is set up, only the app or a recovery code works: an emailed code would let anyone with the staff
+  // password and the mailbox skip the app (Menno, 31 Oct). Email is the second step only before the app is set up
+  // (a new account, or after an admin's "reset app").
+  if (method === "email" && secret) throw new BadRequestError("{{plain:server.admin.useTheApp}}");
   // wrong app/recovery codes count per account, not per ticket (someone with the password could otherwise keep
-  // minting tickets and guessing): after 10 in an hour only an emailed code works, for an hour (review 30 Oct)
+  // minting tickets and guessing): after 10 in an hour the account waits an hour (review 30 Oct)
   // each try is counted before it's checked (tryCode, atomic), also against this ticket's 5 (below)
   const fails = method !== "email" ? u.tryCode(s) : 0;
   if (fails > 10) throw new BadRequestError("{{plain:server.admin.useEmailNow}}");
