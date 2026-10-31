@@ -242,7 +242,22 @@ routerAdd("GET", "/api/admin/overview", (e) => {
     return { id: r.id, kind: r.getString("kind"), text: r.getString("text"), contact: r.getString("contact"), page: r.getString("page"),
       device: r.getString("device"), by, created: r.getString("created") };
   });
-  return e.json(200, { counts, feedback: fb });
+  // charts on the Overview tab (web/admin.js): new players and new characters per day for the last 30 days (oldest
+  // first, today last), how players sign in, and how characters are shared. Counted here from the records' dates;
+  // fine at this size (at most 5,000 records a chart are read).
+  const days = 30, start = new Date(Date.now() - (days - 1) * 864e5); start.setUTCHours(0, 0, 0, 0);
+  const since = start.toISOString().replace("T", " ");
+  const perDay = col => { const out = new Array(days).fill(0);
+    try { for (const r of $app.findRecordsByFilter(col, "created >= {:s}", "", 5000, 0, { s: since })) {
+      const i = Math.floor((new Date(r.getString("created").replace(" ", "T")).getTime() - start.getTime()) / 864e5); if (i >= 0 && i < days) out[i]++; } } catch (_) {}
+    return out; };
+  const social = p => n("_externalAuths", "collectionRef = {:c} AND provider = {:p}", { c: $app.findCollectionByNameOrId("users").id, p });   // n() takes SQL: AND/OR, not && / ||
+  const charts = {
+    from: since.slice(0, 10), signups: perDay("users"), characters: perDay("characters"),
+    ways: { password: n("users", "pw_set = 1"), google: social("google"), apple: social("apple"), discord: social("discord") },
+    sharing: { private: n("characters", "visibility = 'private' OR visibility = ''"), party: counts.sharedParty, public: counts.sharedAll },
+  };
+  return e.json(200, { counts, charts, feedback: fb });
 }, $apis.requireAuth("staff"));
 
 // DELETE /api/admin/feedback/{id} → {ok} — removes one feedback note (dealt with)
@@ -262,13 +277,21 @@ routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
 routerAdd("GET", "/api/admin/users", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const q = String(e.request.url.query().get("q") || "").trim().slice(0, 100), page = Math.max(0, Math.min(400, parseInt(e.request.url.query().get("page"), 10) || 0));
-  const filter = q ? "username ~ {:q} || email ~ {:q}" : "id != ''";
-  const rows = $app.findRecordsByFilter("users", filter, "-created", 26, page * 25, { q });
+  // show (the filter next to the search): only one of these fixed choices, never a filter string from the browser
+  const SHOW = { all: "", week: "created >= {:week}", unverified: "verified = false", password: "pw_set = true",
+    social: "@collection._externalAuths.recordRef ?= id", chars: "@collection.characters.owner ?= id", nochars: "@collection.characters.owner ?!= id" };
+  const show = Object.prototype.hasOwnProperty.call(SHOW, e.request.url.query().get("show")) ? e.request.url.query().get("show") : "all";
+  const week = new Date(Date.now() - 7 * 864e5).toISOString().replace("T", " ");   // as in /overview
+  const parts = [q ? "(username ~ {:q} || email ~ {:q})" : "", SHOW[show] ? "(" + SHOW[show] + ")" : ""].filter(Boolean);
+  const filter = parts.length ? parts.join(" && ") : "id != ''";
+  const rows = $app.findRecordsByFilter("users", filter, "-created", 26, page * 25, { q, week });
   const items = rows.slice(0, 25).map(r => ({ id: r.id, username: r.getString("username"), email: r.email(), created: r.getString("created"),
     verified: r.verified(), characters: $app.countRecords("characters", $dbx.hashExp({ owner: r.id })) }));
-  return e.json(200, { items, page, more: rows.length > 25 });
+  return e.json(200, { items, page, more: rows.length > 25, show });
 }, $apis.requireAuth("staff"));
 
+// (show=all|week|unverified|password|social|chars|nochars narrows the list: new this week, email not yet confirmed,
+// has a password, signs in with Google/Apple/Discord, has characters, has none)
 // GET /api/admin/users/{id} → one player: account facts, sign-in ways and characters (names, sharing)
 routerAdd("GET", "/api/admin/users/{id}", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);

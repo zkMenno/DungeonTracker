@@ -148,9 +148,10 @@
         // the rest in tabs, like the players' home page (.hometabs / .htab in web/home.css): Overview first
         + '<nav class="hometabs admtabs" role="tablist" aria-label="{{attr:admin.panel.sections}}">' + TABS().map(([k, e, t]) => '<button type="button" role="tab" data-admtab="' + k + '"><span aria-hidden="true">' + e + '</span> ' + t + '</button>').join('') + '</nav>'
         + '<div class="htab" data-tab="overview"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
-        + '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
+        + '<div class="admcharts" id="admcharts"></div></div>'
+        + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + '</div>'
-        + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + recordCard() + linksCard() + '</div>' : '');
+        + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div>' : '');
       bindTabs(); bindPlayers(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
       // new recovery codes: needs a code from the app
@@ -166,13 +167,13 @@
       const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.characters}}', c.characters],
         ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback], ['{{admin.panel.emailsToday}}', c.mailToday]];
       el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : v) + '</b><span>' + k + '</span></div>').join('');
-      paintFeedback(o.feedback || []);
+      paintFeedback(o.feedback || []); paintCharts(o.charts);
     }
     // ── Tabs ──────────────────────────────────────────────────────────────────────────────────────────────────
     // Overview (numbers, feedback) · Players · and for admins Staff (staff, log) · Tools (recording, links). The chosen
     // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
     // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
-    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}']]
+    const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}']]
       .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}']] : []);
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
@@ -185,6 +186,48 @@
         if (j < 0) return; e.preventDefault(); show(l[j].dataset.admtab); l[j].focus(); });
       let last = 'overview'; try { last = sessionStorage.getItem('dt-admin-tab') || 'overview'; } catch (_) {}
       show(TABS().some(t => t[0] === last) ? last : 'overview');
+    }
+    // ── Overview charts ───────────────────────────────────────────────────────────────────────────────────────
+    // From GET /api/admin/overview charts: new players and new characters per day (30 days, a column each, one hue:
+    // the theme's chart brass, --admchart), and how players sign in / how characters are shared (horizontal bars with
+    // their numbers written at the end). Each chart has a table for screen readers; columns show their day and count
+    // on hover or tap. Drawn as plain SVG/HTML: no chart library (the page's CSP loads scripts from this site only).
+    function paintCharts(c){
+      const box = el.querySelector('#admcharts'); if (!box || !c) return;
+      const d0 = new Date(c.from + 'T00:00:00Z'), dayAt = i => new Date(d0.getTime() + i * 864e5);
+      const short = d => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+      const sum = a => a.reduce((t, n) => t + n, 0);
+      // a 30-day column chart: 4 px rounded tops on a zero baseline, 2 px gaps, a recessive grid at 0 and the top
+      const columns = (key, title, tip, vals) => {
+        const W = 600, H = 170, L = 26, B = 22, T = 8, max = Math.max(1, ...vals), top = Math.max(2, Math.ceil(max / 2) * 2), step = (W - L) / vals.length, bw = Math.max(2, step - 2);
+        const y = v => T + (H - T - B) * (1 - v / top), base = y(0);
+        const bars = vals.map((v, i) => { const x = L + i * step + 1, h = base - y(v), r = Math.min(4, h, bw / 2);
+          return (v ? '<path class="admbar" d="M' + x + ' ' + base + 'V' + (base - h + r) + 'q0 -' + r + ' ' + r + ' -' + r + 'H' + (x + bw - r) + 'q' + r + ' 0 ' + r + ' ' + r + 'V' + base + 'Z"/>' : '')
+            + '<rect class="admhit" x="' + (L + i * step) + '" y="' + T + '" width="' + step + '" height="' + (H - T - B) + '" data-tip="' + esc(tip(short(dayAt(i)), v)) + '"/>'; }).join('');
+        const grid = [0, top / 2, top].map(v => '<line class="admgrid" x1="' + L + '" x2="' + W + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="admax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>').join('');
+        const ticks = [0, 14, vals.length - 1].map(i => '<text class="admax" x="' + (L + i * step + step / 2) + '" y="' + (H - 6) + '" text-anchor="' + (i ? i === vals.length - 1 ? 'end' : 'middle' : 'start') + '">' + short(dayAt(i)) + '</text>').join('');
+        return '<section class="card admchart" data-chart="' + key + '"><h2 class="sech">' + title + '</h2>'
+          + '<p class="small muted admtotal">{{plain:admin.panel.chartTotal n=' + sum(vals) + '}}</p>'
+          + '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(title) + '">' + grid + bars + ticks + '</svg><div class="admtip" hidden></div>'
+          + '<table class="sr-only"><caption>' + title + '</caption><tbody>' + vals.map((v, i) => '<tr><th scope="row">' + short(dayAt(i)) + '</th><td>' + v + '</td></tr>').join('') + '</tbody></table></section>';
+      };
+      // horizontal bars, each with its label on the left and its number at the end
+      const hbars = (key, title, rows) => { const max = Math.max(1, ...rows.map(r => r[1]));
+        return '<section class="card admchart" data-chart="' + key + '"><h2 class="sech">' + title + '</h2><div class="admhbars">' + rows.map(([t, v]) =>
+          '<div class="admhrow"><span class="admhl">' + t + '</span><span class="admhtrack"><span class="admhbar" style="width:' + (v ? Math.max(1.5, v / max * 100) : 0) + '%"></span></span><b class="num">' + v + '</b></div>').join('')
+          + '</div></section>'; };
+      box.innerHTML = columns('signups', '{{admin.panel.chartSignups}}', (d, v) => '{{plain:admin.panel.tipSignups day=' + d + ' n=' + v + '}}', c.signups)
+        + columns('characters', '{{admin.panel.chartCharacters}}', (d, v) => '{{plain:admin.panel.tipCharacters day=' + d + ' n=' + v + '}}', c.characters)
+        + hbars('ways', '{{admin.panel.chartWays}}', [['{{admin.panel.waysPassword}}', c.ways.password], ['Google', c.ways.google], ['Apple', c.ways.apple], ['Discord', c.ways.discord]])
+        + hbars('sharing', '{{admin.panel.chartSharing}}', [['{{admin.panel.sharePrivate}}', c.sharing.private], ['{{admin.panel.shareParty}}', c.sharing.party], ['{{admin.panel.sharePublic}}', c.sharing.public]]);
+      // hover or tap a day: its count, above the column
+      box.querySelectorAll('.admchart svg').forEach(svg => { const tipEl = svg.parentElement.querySelector('.admtip');
+        const show = ev => { const r = ev.target.closest && ev.target.closest('.admhit'); if (!r) { tipEl.hidden = true; return; }
+          const b = r.getBoundingClientRect(), host = svg.parentElement.getBoundingClientRect(); tipEl.textContent = r.dataset.tip; tipEl.hidden = false;
+          tipEl.style.left = Math.max(0, Math.min(host.width - tipEl.offsetWidth, b.left - host.left + b.width / 2 - tipEl.offsetWidth / 2)) + 'px'; tipEl.style.top = (b.top - host.top + 4) + 'px';
+          svg.querySelectorAll('.admhit.on').forEach(x => x.classList.remove('on')); r.classList.add('on'); };
+        svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show);
+        svg.addEventListener('pointerleave', () => { tipEl.hidden = true; svg.querySelectorAll('.admhit.on').forEach(x => x.classList.remove('on')); }); });
     }
     // the feedback inbox: newest first, each with a Done button that deletes it
     function paintFeedback(list){
@@ -218,31 +261,36 @@
 
     // ── Players: find one, help one ─────────────────────────────────────────────────────────────────────────
     const ROLE = { admin: '{{admin.players.roleAdmin}}', moderator: '{{admin.players.roleModerator}}' };
+    // the filter next to the search (the server only knows these names: admin.pb.js GET /api/admin/users)
+    const SHOWS = [['all', '{{admin.players.showAll}}'], ['week', '{{admin.players.showWeek}}'], ['unverified', '{{admin.players.showUnverified}}'],
+      ['password', '{{admin.players.showPassword}}'], ['social', '{{admin.players.showSocial}}'], ['chars', '{{admin.players.showChars}}'], ['nochars', '{{admin.players.showNoChars}}']];
     const playersCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">👥</span>{{admin.players.players}}</h2>'
       + '<form class="admfind" role="search"><input type="search" name="q" maxlength="100" autocomplete="off" aria-label="{{attr:admin.players.nameOrEmail}}" placeholder="{{attr:admin.players.nameOrEmail}}">'
+      + '<select name="show" aria-label="{{attr:admin.players.show}}">' + SHOWS.map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join('') + '</select>'
       + '<button class="btn primary" type="submit">{{admin.players.search}}</button></form>'
       + '<div id="admusers" aria-live="polite"></div><p class="small admerr" id="admuerr" role="alert"></p></section>';
     let last = { q: '', page: 0 };
     function bindPlayers(){
       const f = el.querySelector('.admfind');
-      f.onsubmit = ev => { ev.preventDefault(); list(f.q.value.trim(), 0); };
-      list('', 0);
+      f.onsubmit = ev => { ev.preventDefault(); list(f.q.value.trim(), 0, f.show.value); };
+      f.show.onchange = () => list(f.q.value.trim(), 0, f.show.value);   // a new filter shows at once
+      list('', 0, 'all');
     }
     const uerr = m => { const p = el.querySelector('#admuerr'); if (p) p.textContent = m || ''; };
     // one page of players (25), newest first
-    async function list(q, page){
-      last = { q, page }; uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
-      let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+    async function list(q, page, show){
+      show = show || last.show || 'all'; last = { q, page, show }; uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
+      let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page + '&show=' + encodeURIComponent(show)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
       box.innerHTML = (d.items.length ? '<ul class="admusers">' + d.items.map(u => '<li><button class="admu" type="button" data-u="' + esc(u.id) + '">'
           + '<span class="admun"><b>' + esc(u.username || '–') + '</b>' + (u.role ? '<span class="chip">' + ROLE[u.role] + '</span>' : '') + '</span>'
           + '<span class="small muted">' + esc(u.email) + '</span>'
           + '<span class="small muted">' + (u.characters === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters + '}}') + ' · ' + esc(day(u.created))
           + (u.verified ? '' : ' · {{admin.players.unverified}}') + '</span></button></li>').join('') + '</ul>'
-        : '<p class="muted">' + (q ? '{{admin.players.noMatch}}' : '{{admin.players.noPlayersYet}}') + '</p>')
+        : '<p class="muted">' + (q || show !== 'all' ? '{{admin.players.noMatch}}' : '{{admin.players.noPlayersYet}}') + '</p>')
         + (page || d.more ? '<div class="row admpage">' + (page ? '<button class="btn small" type="button" data-pg="-1">{{admin.players.newer}}</button>' : '')
           + (d.more ? '<button class="btn small" type="button" data-pg="1">{{admin.players.older}}</button>' : '') + '</div>' : '');
       box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => detail(b.dataset.u));
-      box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => list(q, page + Number(b.dataset.pg)));
+      box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => list(q, page + Number(b.dataset.pg), show));
     }
     // "23 Oct 2026"
     const day = iso => { const d = new Date(String(iso).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
@@ -253,21 +301,24 @@
       let u; try { u = await api('/api/admin/users/' + encodeURIComponent(id)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
       const ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');
       const fact = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
+      // in sections (Menno, 31 Oct): who they are, their characters, helping them in, and (admins) account changes
+      const sec = (emo, title, body, cls) => '<section class="admsec' + (cls ? ' ' + cls : '') + '"><h3><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h3>' + body + '</section>';
       box.innerHTML = '<div class="admud"><div class="row admback"><button class="btn small" type="button" data-back>{{admin.players.backToTheList}}</button></div>'
-        + '<h3>' + esc(u.username || '–') + '</h3>'
-        + '<dl class="admfacts">' + fact('{{admin.players.email}}', esc(u.email) + (u.verified ? '' : ' <span class="small muted">({{admin.players.unverified}})</span>'))
-        + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + '</dl>'
-        + '<h4>' + (u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}') + '</h4>'
-        + (u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b> <span class="small muted">' + SHARE[c.visibility || 'private']
-          + (c.verified ? ' · {{admin.players.verifiedOwner}}' : '') + ' · ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '')
-        + ('<h4>{{admin.players.helpThemIn}}</h4><p class="small muted">{{admin.players.helpTip}}</p>'
+        + '<h3 class="admuname">' + esc(u.username || '–') + (u.verified ? '' : ' <span class="chip">{{admin.players.unverified}}</span>') + '</h3>'
+        + sec('🪪', '{{admin.players.secInfo}}', '<dl class="admfacts">' + fact('{{admin.players.email}}', esc(u.email))
+          + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + '</dl>')
+        + sec('🎲', u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}',
+          u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + SHARE[c.visibility || 'private']
+            + (c.verified ? ' · {{admin.players.verifiedOwner}}' : '') + ' · ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '<p class="small muted">{{admin.players.noCharacters}}</p>')
+        + sec('🛟', '{{admin.players.secAssist}}', '<p class="small muted">{{admin.players.helpTip}}</p>'
           + act('limits', '{{admin.players.letANewCode}}', '{{admin.players.letANewCodeWhy}}')
-          + act('logout', '{{admin.players.signOutEverywhere}}', '{{admin.players.signOutEverywhereWhy}}')
-          + (ADMIN && u.pw ? act('remove-password', '{{admin.players.removePassword}}', '{{admin.players.removePasswordWhy}}') : '')
-          + (ADMIN ? '<form class="admact admemail"><div><b>{{admin.players.moveToNewEmail}}</b><span class="small muted">{{admin.players.moveToNewEmailWhy}}</span></div>'
-            + '<div class="row"><input type="email" name="email" maxlength="200" required autocomplete="off" aria-label="{{attr:admin.players.newEmail}}" placeholder="{{attr:admin.players.newEmail}}"><button class="btn" type="submit">{{admin.players.move}}</button></div></form>' : ''))
+          + act('logout', '{{admin.players.signOutEverywhere}}', '{{admin.players.signOutEverywhereWhy}}'))
+        + (ADMIN ? sec('⚠️', '{{admin.players.secAccount}}', '<p class="small muted">{{admin.players.secAccountWhy}}</p>'
+          + (u.pw ? act('remove-password', '{{admin.players.removePassword}}', '{{admin.players.removePasswordWhy}}') : '')
+          + '<form class="admact admemail"><div><b>{{admin.players.moveToNewEmail}}</b><span class="small muted">{{admin.players.moveToNewEmailWhy}}</span></div>'
+          + '<div class="row"><input type="email" name="email" maxlength="200" required autocomplete="off" aria-label="{{attr:admin.players.newEmail}}" placeholder="{{attr:admin.players.newEmail}}"><button class="btn" type="submit">{{admin.players.move}}</button></div></form>', 'admsec-warn') : '')
         + '<p class="small admok" role="status"></p></div>';
-      box.querySelector('[data-back]').onclick = () => list(last.q, last.page);
+      box.querySelector('[data-back]').onclick = () => list(last.q, last.page, last.show);
       const ok = m => { const p = box.querySelector('.admok'); if (p) p.textContent = m; };
       // runs one action after a yes, then shows the player again
       const run = async (action, body, title, text, yes, done, withCode) => {
@@ -311,22 +362,24 @@
     }
 
     // ── Staff (admins) ───────────────────────────────────────────────────────────────────────────────────
-    const staffCard = () => card('🛡️', '{{admin.staff.staff}}', '<p class="small muted">{{admin.staff.whatItIs}}</p><div id="admstaff"><p class="muted">{{admin.panel.loading}}</p></div>'
-      + '<form class="admform admaddstaff" id="admadd"><h3>{{admin.staff.addAHelper}}</h3>'
+    // Staff tab: the team (each member a card: name, role, email, app status, and what an admin can do), then adding a
+    // helper as its own card, two fields to a row on wide screens (Menno, 31 Oct)
+    const staffCard = () => card('🛡️', '{{admin.staff.staff}}', '<p class="small muted">{{admin.staff.whatItIs}}</p><div id="admstaff"><p class="muted">{{admin.panel.loading}}</p></div>' + errP + '<p class="small admok" role="status"></p>', 'admstaffcard')
+      + card('➕', '{{admin.staff.addAHelper}}', '<p class="small muted">{{admin.staff.roleWhy}}</p><form class="admform admaddstaff" id="admadd"><div class="admgrid2">'
       + '<label>{{admin.staff.email}} <input type="email" name="email" maxlength="200" autocomplete="off" required></label>'
       + '<label>{{admin.staff.name}} <input name="name" maxlength="40" autocomplete="off"></label>'
       + '<label>{{admin.staff.role}} <select name="role"><option value="moderator">{{admin.players.roleModerator}}</option><option value="admin">{{admin.players.roleAdmin}}</option></select></label>'
-      + '<p class="small muted">{{admin.staff.roleWhy}}</p>'
-      + '<label>{{admin.signin.confirmWithApp}} <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label>'
-      + '<div class="row"><button class="btn primary">{{admin.staff.sendInvite}}</button></div></form>' + errP + '<p class="small admok" role="status"></p>');
+      + '<label>{{admin.signin.confirmWithApp}} <input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label></div>'
+      + '<div class="row"><button class="btn primary">{{admin.staff.sendInvite}} <span aria-hidden="true">→</span></button></div></form>');
     async function bindStaff(){
-      const box = el.querySelector('#admstaff'), f = el.querySelector('#admadd'), sec = box.closest('.card');
+      const box = el.querySelector('#admstaff'), f = el.querySelector('#admadd'), sec = el.querySelector('.admstaffcard');
       const ok = m => { const p = sec.querySelector('.admok'); if (p) p.textContent = m; };
       const draw = async () => {
         let d; try { d = await api('/api/admin/staff'); } catch (e) { fail(sec, e); return; }
-        box.innerHTML = '<ul class="admstaffl">' + d.items.map(s => '<li class="admst" data-id="' + esc(s.id) + '"><div class="admun"><b>' + esc(s.name || s.email) + '</b><span class="chip">' + ROLE[s.role] + '</span>'
-          + (s.self ? '<span class="small muted">{{admin.staff.you}}</span>' : '') + '</div><span class="small muted">' + esc(s.email) + ' · '
-          + (s.app ? '{{admin.staff.appOn}}' : s.invited ? '{{admin.staff.invited}}' : '{{admin.staff.noAppYet}}') + '</span>'
+        box.innerHTML = '<ul class="admstaffl">' + d.items.map(s => '<li class="admst" data-id="' + esc(s.id) + '"><div class="admsthead"><span class="admstav" aria-hidden="true">' + esc((s.name || s.email).slice(0, 1).toUpperCase()) + '</span>'
+          + '<div class="admstwho"><div class="admun"><b>' + esc(s.name || s.email) + '</b><span class="chip">' + ROLE[s.role] + '</span>' + (s.self ? '<span class="small muted">{{admin.staff.you}}</span>' : '') + '</div>'
+          + '<span class="small muted">' + esc(s.email) + '</span></div>'
+          + '<span class="chip admstate' + (s.app ? ' ok' : '') + '">' + (s.app ? '🔐 {{admin.staff.appOn}}' : s.invited ? '✉️ {{admin.staff.invited}}' : '{{admin.staff.noAppYet}}') + '</span></div>'
           + (s.self ? '' : '<div class="row"><select aria-label="{{attr:admin.staff.role}}" data-role>' + ['moderator', 'admin'].map(r => '<option value="' + r + '"' + (r === s.role ? ' selected' : '') + '>' + ROLE[r] + '</option>').join('') + '</select>'
             + '<button class="btn small" type="button" data-sa="reset-app">{{admin.staff.resetApp}}</button><button class="btn small" type="button" data-sa="reinvite">{{admin.staff.newInvite}}</button>'
             + '<button class="btn small danger" type="button" data-sa="remove">{{admin.staff.remove}}</button></div>') + '</li>').join('') + '</ul>';
