@@ -66,9 +66,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // help a player
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
-  ok('the tabs: Overview, Players, Staff, Tools', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,staff,tools');
+  ok('the tabs: Overview, Players, Feedback, Staff, Tools', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,staff,tools');
+  await p.waitForSelector('#admcharts .admchart');
+  ok('Overview: four charts (new players and characters per day, sign-in ways, sharing), each day of the 30 a column', await p.evaluate(() =>
+    document.querySelectorAll('#admcharts .admchart').length === 4 && document.querySelectorAll('[data-chart=signups] .admhit').length === 30 && !!document.querySelector('[data-chart=signups] table')));
+  await p.locator('[data-chart=signups] svg').scrollIntoViewIfNeeded(); await p.hover('[data-chart=signups] .admhit:last-of-type');
+  ok('…hovering a day shows its count', await p.evaluate(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return !t.hidden && /: 1 new/.test(t.textContent); }));
   await p.click('[data-admtab=players]'); await p.fill('.admfind input', pname); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
+  await p.selectOption('.admfind select', 'nochars'); await p.waitForTimeout(400);
+  ok('Players: the filter narrows the list (No characters yet: the new player is there)', await p.evaluate(x => [...document.querySelectorAll('#admusers .admu')].some(b => b.textContent.includes(x)), pname));
+  await p.selectOption('.admfind select', 'chars'); await p.waitForTimeout(400);
+  ok('…and Has characters leaves them out', await p.evaluate(x => ![...document.querySelectorAll('#admusers .admu')].some(b => b.textContent.includes(x)), pname));
+  await p.selectOption('.admfind select', 'all'); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await p.click('#admusers .admu'); await p.waitForSelector('.admud');
+  ok('the player page is in sections: info, characters, assist, account changes (admin)', await p.evaluate(() => document.querySelectorAll('.admud .admsec').length === 4));
   ok('a player’s page: sign-in ways, help steps and the admin actions', await p.evaluate(() => { const x = document.querySelector('.admud').textContent;
     return /a password, emailed codes/.test(x) && /Let a new code through/.test(x) && /Remove the password/.test(x) && !!document.querySelector('.admemail'); }));
   await p.click('[data-do=logout]'); await p.waitForSelector('.askpop.show');
@@ -96,7 +107,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const mkey = await firstSignIn(m, mod, 'Mod-Pass-123456');
   await m.fill('#admtotp [name=code]', totp(mkey)); await m.click('#admtotp button'); await m.waitForSelector('#admsaved'); await m.click('#admsaved'); await m.waitForSelector('#admnums .admnum');
   ok('the moderator’s page: players, numbers and feedback; no Staff, log, recording or tools', await m.evaluate(() => !document.querySelector('#admstaff') && !document.querySelector('#admlogbtn') && !document.querySelector('.admlinks') && !document.querySelector('.admrec')));
-  ok('the moderator’s tabs: Overview and Players only', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players');
+  ok('the moderator’s tabs: Overview, Players and Feedback', (await m.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback');
   await m.click('[data-admtab=players]'); await m.fill('.admfind input', pname); await m.click('.admfind button'); await m.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await m.click('#admusers .admu'); await m.waitForSelector('.admud');
   ok('…a player’s page has only the moderator’s actions', await m.evaluate(() => !!document.querySelector('[data-do=limits]') && !document.querySelector('[data-do=remove-password]') && !document.querySelector('.admemail')));

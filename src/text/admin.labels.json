@@ -46,7 +46,18 @@
     "answersOkWhenThe": "Text: Answers “ok” when the server is up",
     "cancel": "Text: Cancel",
     "couldnTReach": "Text: Couldn’t reach the server. Reload to try a…",
-    "emailsToday": "Text: Code emails today"
+    "emailsToday": "Text: Code emails today",
+    "chartSignups": "Overview chart title",
+    "chartCharacters": "Overview chart title",
+    "chartWays": "Overview chart title (counts per sign-in way; a player can have several)",
+    "chartSharing": "Overview chart title",
+    "chartTotal": "Under a 30-day chart: its total",
+    "tipSignups": "Chart tooltip for one day of new players",
+    "tipCharacters": "Chart tooltip for one day of new characters",
+    "waysPassword": "Sign-in chart: players with a password",
+    "sharePrivate": "Sharing chart",
+    "shareParty": "Sharing chart",
+    "sharePublic": "Sharing chart: shared with everyone signed in"
   },
   "players": {
     "_": [
@@ -76,7 +87,6 @@
     "joined": "Text: Joined",
     "signsInWith": "Text: Signs in with",
     "verifiedOwner": "Text: proven owner",
-    "helpThemIn": "Text: Help them get in",
     "helpTip": "Text: Locked out? First ask them to tap “Email m…",
     "letANewCode": "Text: Let a new code through",
     "letANewCodeWhy": "Text: They asked for too many codes and now have…",
@@ -103,7 +113,20 @@
     "doneRemovePw": "Text: Done. The password is gone.",
     "askEmail": "Text: Move this account?",
     "askEmailText": "Text: From now on only {email} can sign in to it…",
-    "doneEmail": "Text: Done. They can sign in with a code at the…"
+    "doneEmail": "Text: Done. They can sign in with a code at the…",
+    "show": "Players: the filter next to the search (for screen readers)",
+    "showAll": "Filter: all players",
+    "showWeek": "Filter: joined in the last 7 days",
+    "showUnverified": "Filter: never confirmed their email",
+    "showPassword": "Filter: set a password",
+    "showSocial": "Filter: signs in with a social login",
+    "showChars": "Filter: at least one character",
+    "showNoChars": "Filter: no characters",
+    "secInfo": "Player page: section title (email, joined, sign-in ways)",
+    "secAssist": "Player page: section title (help them get in)",
+    "secAccount": "Player page: section title, admins only (password, email)",
+    "secAccountWhy": "Player page: under the Account changes title",
+    "noCharacters": "Player page: when they have no characters"
   },
   "log": {
     "_": [

@@ -58,7 +58,7 @@
 .admform input,.admform select{font:inherit;font-weight:400;min-width:0}
 .admform .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .admform h3{margin:12px 0 0}
-.admaddstaff{border-top:1px solid var(--line);padding-top:10px;margin-top:12px}
+.admaddstaff{margin-top:4px}
 .admalt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .admsteps{margin:10px 0;padding-left:22px;display:grid;gap:6px}
 .admqr{width:220px;max-width:100%;margin:10px auto;padding:8px;background:#fff;border-radius:12px}
@@ -83,3 +83,50 @@
 /* signed in: the header card, the tab row and the chosen tab's cards, with room between them */
 #admin{display:grid;gap:12px}
 .admtabs{margin-top:4px}
+/* Overview charts (web/admin.js paintCharts): one hue, the chart brass, checked with the dataviz validator against
+   each theme's card colour (light #875B0D on #F6EFDD; dark #BD8A2C on #122030: the dark theme's own brass is too light
+   for a mark). Grid and axis text stay recessive; numbers wear text colours. */
+:root{--admchart:#875B0D}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--admchart:#BD8A2C}}
+:root[data-theme="dark"]{--admchart:#BD8A2C}
+.admcharts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+.admchart{position:relative}
+.admchart .admtotal{margin:2px 0 8px}
+.admchart svg{display:block;width:100%;height:auto;overflow:visible}
+.admbar{fill:var(--admchart)}
+.admhit{fill:transparent;cursor:crosshair}
+.admhit.on{fill:color-mix(in srgb,var(--ink) 6%,transparent)}
+.admgrid{stroke:var(--line);stroke-width:1}
+.admax{fill:var(--muted);font-size:11px}
+.admtip{position:absolute;transform:translateY(-100%);padding:4px 8px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:.85rem;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow)}
+.admhbars{display:grid;gap:10px;margin-top:6px}
+.admhrow{display:grid;grid-template-columns:minmax(6em,auto) 1fr 3ch;gap:10px;align-items:center}
+.admhl{color:var(--muted)}
+.admhtrack{height:12px;border-radius:6px;background:color-mix(in srgb,var(--line) 45%,transparent);overflow:hidden}
+.admhbar{display:block;height:100%;border-radius:0 6px 6px 0;background:var(--admchart)}
+.admhrow b{text-align:right}
+/* tabs: each one a bordered pill, so they read as tabs at a glance (Menno, 31 Oct) */
+.admtabs{gap:8px;padding:8px}
+.admtabs button{border:1px solid var(--line)}
+.admtabs button:hover{border-color:var(--brass)}
+.admtabs button[aria-selected="true"]{border-color:var(--brass)}
+/* the player page in sections */
+.admuname{font-size:1.4rem}
+.admsec{margin-top:12px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--raised)}
+.admsec > h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:1.1rem}
+.admsec .admact:first-of-type{border-top:0}
+.admsec-warn{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
+.admchars li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.admfind select{font:inherit;min-width:0;max-width:16rem}
+@media (max-width:520px){ .admfind{flex-wrap:wrap} .admfind select{flex:1 1 100%;max-width:none;order:3} }
+/* Staff tab: member cards (an initial, name + role, email, app status, then the actions) and the add-a-helper form,
+   two fields to a row on wide screens */
+.admsthead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.admstav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:800;background:var(--brass-soft);color:var(--ink);border:1px solid var(--line)}
+.admstwho{display:grid;gap:2px;flex:1;min-width:12rem}
+.admstate{margin-left:auto}
+.admstate.ok{border-color:color-mix(in srgb,var(--brass) 60%,var(--line))}
+.admst > .row{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.admgrid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:12px}
+.admaddstaff .codein{max-width:none}
+.admuname .chip{font-size:.8rem;font-weight:700;padding:2px 10px}
