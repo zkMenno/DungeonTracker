@@ -59,7 +59,7 @@
     "yourCharacter": "your character",
     "onlyTheOwnerCan": "Only the owner can sync this sheet.",
     "couldnTOpenThe": "Couldn’t open the sheet. <a href=\"\">Try again</a>",
-    "offlineChangesAreKept": "📴 Offline: changes are kept on this device and saved when you’re back",
+    "offlineChangesAreKept": "📴 You’ve wandered off the map. Changes stay on this device until you’re back.",
     "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device"
   },
   "copy": {
@@ -79,7 +79,7 @@
     "sheet": "Character Sheet",
     "trySheet": "Try a sample character",
     "legal": "Privacy & Terms",
-    "opening": "Opening your sheet…",
+    "opening": "Unfolding your character scroll…",
     "back": "‹ Back",
     "shareTitle": "Dungeon Tracker: your D&D Beyond character, ready at the table",
     "shareImageAlt": "Dungeon Tracker: five fantasy adventurers under the words “Your character, ready at the table.”",
