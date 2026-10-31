@@ -40,7 +40,9 @@ module.exports.layout = function layout(o) {
     + "</td></tr>"
     // the footer
     + '<tr><td style="padding:16px 4px 0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.muted + '">'
-    + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a> · ' + (o.foot || "{{emails.layout.footer}}") + '</td></tr>'
+    + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a> · ' + (o.foot || "{{emails.layout.footer}}")
+    // the help line on its own, with some room above it (Menno, 31 Oct)
+    + '<p style="margin:12px 0 0">{{emails.layout.help}}</p></td></tr>'
     + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy)@dungeontracker\.com/g,
       // a plain support@ or privacy@ address in the text becomes a link in the mail's own colours (mail apps otherwise
       // turn it into a bright blue link of their own)

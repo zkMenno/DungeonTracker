@@ -24,7 +24,8 @@
   },
   "layout": {
     "brand": "Dungeon Tracker",
-    "footer": "an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond. This is an automatic email; replies aren’t read. Need help? Write to support@dungeontracker.com."
+    "footer": "an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond. This is an automatic email; replies aren’t read.",
+    "help": "Need help? Write to support@dungeontracker.com."
   },
   "feedback": {
     "subject": "Feedback",
