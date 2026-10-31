@@ -91,7 +91,6 @@
           : '<form class="admform admcode codebox" id="admstep"><label class="authlbl" for="admcodein">' + (way === 'app' ? '{{admin.signin.codeFromApp}}' : '{{admin.signin.recoveryCode}}') + '</label>' + row.replace('<input ', '<input id="admcodein" ') + '</form>';
       el.innerHTML = card('🔐', '{{admin.signin.secondStep}}', body
         + errP + (t.app ? '<div class="row admalt">' + (way !== 'app' ? '<button class="btn small" type="button" data-way="app">{{admin.signin.useTheApp}}</button>' : '')
-          + (way !== 'email' ? '<button class="btn small" type="button" data-way="email">{{admin.signin.emailInstead}}</button>' : '')
           + (way !== 'recovery' ? '<button class="btn small" type="button" data-way="recovery">{{admin.signin.useARecoveryCode}}</button>' : '') + '</div>'
           : '<p class="small muted">{{admin.signin.noAppYet}}</p>'));
       el.querySelectorAll('[data-way]').forEach(b => b.onclick = () => paintStep2(t, b.dataset.way));

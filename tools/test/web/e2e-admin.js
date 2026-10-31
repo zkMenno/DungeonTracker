@@ -104,7 +104,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('Sign out goes back to the sign-in', /Signed out/.test(await m.textContent('#admin')));
   // signing in again: the app comes first (a code from the next 30 seconds: the one that turned it on can't be reused)
   await m.fill('#admlogin [name=email]', mod); await m.fill('#admlogin [name=pw]', 'Mod-Pass-123456'); await m.click('#admlogin button'); await m.waitForSelector('#admstep');
-  ok('signing in again asks for the app code, with an emailed or recovery code as other ways', await m.evaluate(() => /authenticator app/.test(document.querySelector('#admstep').textContent) && !!document.querySelector('[data-way=email]') && !!document.querySelector('[data-way=recovery]')));
+  ok('signing in again asks for the app code, with a recovery code as the other way (no emailed code once the app is set up)', await m.evaluate(() => /authenticator app/.test(document.querySelector('#admstep').textContent) && !document.querySelector('[data-way=email]') && !!document.querySelector('[data-way=recovery]')));
   await m.fill('#admstep [name=code]', totp(mkey, 1)); await m.click('#admstep button'); await m.waitForSelector('#admusers');
   ok('…and the app code signs in', true);
   ok('no page errors (moderator)', !m.errs.length, m.errs);

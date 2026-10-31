@@ -134,7 +134,7 @@ async function pull(){
   if (syncing) return;
   const c = changes();
   if (c.length) {
-    if (!await confirmBox('{{menu.sync.pullFromDndBeyond}}', changeListHtml(c, (c.length===1 ? '{{menu.sync.pullLoseOne n='+c.length+'}}' : '{{menu.sync.pullLoseMany n='+c.length+'}}')), '{{menu.sync.continue}}', false)) return;
+    if (!await confirmBox('{{menu.sync.pullFromDndBeyond}}', changeListHtml(c, (c.length===1 ? '{{menu.sync.pullLoseOne}}' : '{{menu.sync.pullLoseMany n='+c.length+'}}')), '{{menu.sync.continue}}', false)) return;
     if (!await confirmBox((c.length===1 ? '{{menu.sync.overwriteOne n='+c.length+'}}' : '{{menu.sync.overwriteMany n='+c.length+'}}'), '{{menu.sync.theyLlBeGone}}', '{{menu.sync.pullAnyway}}', true)) return;
   }
   syncing = true; syncBusy(true, 'pull');

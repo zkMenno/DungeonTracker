@@ -87,6 +87,8 @@ s,_ = req('GET','/api/admin/totp/new',tok=TO); check('a session can’t swap the
 s,_ = req('GET','/api/admin/overview',tok=TO); check('now the admin routes open', s==200)
 SEC = n['secret']; now = int(time.time()//30)
 s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'}); check('signing in again: the app is the second step', t['app'] is True and t['setup'] is False)
+s,_ = req('POST','/api/admin/login/email',{'ticket':t['ticket']}); check('once the app is set up, no emailed code is sent', s==400)
+s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'email','code':'123456'}); check('…nor accepted', s==400 and 'authenticator app' in e['message'])
 s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, now)}); check('the code just used to turn the app on doesn’t work twice', s==400)
 s,v = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, now+1)}); check('the next app code signs in', s==200 and v.get('token'))
 TO = v['token']
@@ -106,7 +108,7 @@ time.sleep(0.5)
 check('a wrong code after a right password emails the staff member (the first one in an hour only)', w0 >= 1 and warns() == w0)
 s,t = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'})
 s,e = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':totp(SEC, int(time.time()//30)+1)})
-check('after 10 wrong codes (over several tickets) even the right app code is refused for an hour', s==400 and 'emailed code' in e['message'])
+check('after 10 wrong codes (over several tickets) even the right app code is refused for an hour', s==400 and 'Wait an hour' in e['message'])
 for _i in range(10): req('POST','/api/admin/login',{'email':'owner@example.test','password':'wrong-guess'})
 s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Staff-Pass-1234'}); check('ten wrong passwords lock the address for 15 minutes', s==429)
 
