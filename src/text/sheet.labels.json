@@ -624,7 +624,6 @@
     ],
     "title": "Drawer heading",
     "none": "Drawer: count when there are none",
-    "rulesFor": "Drawer: ⓘ button (screen readers), before the name",
     "exhDown": "Drawer: exhaustion − (screen readers)",
     "exhUp": "Drawer: exhaustion + (screen readers)",
     "fromDdb": "Drawer: where the conditions come from",
