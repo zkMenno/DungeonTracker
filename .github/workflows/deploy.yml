@@ -11,7 +11,7 @@
 # Fewer minutes, part 2 (1 Nov 2026; the account's 2,000 a month are shared with GardenLayer): a push runs only the
 # fast tests (`tools/test.sh server`: build, lint, server rules, shared rolls, site admin, limits, ~2 min). The browser
 # tests (`tools/test.sh web`, ~8 min) run on a schedule, Wednesday and Sunday, and by hand (Run workflow → browser),
-# testing only: a scheduled run never builds or deploys. Claude runs the full suite locally before every push anyway.
+# testing only: a browser run never builds or deploys (a hand run without the box still deploys, as before). Claude runs the full suite locally before every push anyway.
 # The garden/PostGIS/worker parts come from the shared template and are switched off for dnd (see env).
 # Repository secrets needed: SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS (same values as the infra repo).
 #
@@ -179,8 +179,8 @@ jobs:
           python -m pytest -q
   build:
     needs: [prebuilt, test]
-    # other branches and the scheduled browser runs: tests only
-    if: github.event_name != 'schedule' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && needs.prebuilt.outputs.exists != 'true'
+    # other branches and browser runs (scheduled, or by hand with "browser" ticked): tests only
+    if: github.event_name != 'schedule' && !inputs.browser && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && needs.prebuilt.outputs.exists != 'true'
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
     # A cold garden worker build compiles WhiteboxTools with LTO and one codegen unit (~15 min on the
     # runner); the GHA layer cache skips it while its build script is unchanged.
@@ -229,7 +229,7 @@ jobs:
     needs: [prebuilt, build]
     # never live from another branch; after a fresh build, or straight away when the image was already built
     if: >-
-      always() && github.event_name != 'schedule' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
+      always() && github.event_name != 'schedule' && !inputs.browser && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
       (needs.build.result == 'success' || (needs.prebuilt.result == 'success' && needs.prebuilt.outputs.exists == 'true' && needs.build.result == 'skipped'))
     runs-on: ubuntu-24.04
     environment: production
