@@ -95,8 +95,7 @@ function paintMenu(){
     + '<div style="height:8px"></div>'
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
-    + '<div style="height:8px"></div>'
-    + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))
+    + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))   // (each row below brings its own 8px gap above it)
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
