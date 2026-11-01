@@ -453,7 +453,6 @@
     "dNewItems": "What changed: items added",
     "dGoneItems": "What changed: items removed",
     "updatedTitle": "Card after a sync: heading",
-    "updatedNothing": "Card after a sync when nothing visible changed",
     "nudgeTitle": "Update card: heading ({name} = first name)",
     "nudgeWhen": "Update card: when D&D Beyond last changed ({when})",
     "nudgeLoseOne": "Update card: warning, 1 change here",

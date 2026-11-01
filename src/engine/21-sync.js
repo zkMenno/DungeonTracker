@@ -253,7 +253,10 @@ function syncChangedCard(){
   if (!a || a.at === DATA.syncedAt) return;   // nothing remembered, or this is still the same sync
   ss2.set(syncKey('before'), null);
   const lines = syncDiff(a, syncSummary());
-  syncCard('<b>{{menu.sync.updatedTitle}}</b>' + (lines.length ? '<ul class="snlist">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' : '<p class="small muted">{{menu.sync.updatedNothing}}</p>'),
+  // only when something changed: "nothing looks different" told nothing (the sync shows its own "done"), and it could
+  // turn up out of context, e.g. on an offline reload after a sync started as the connection dropped (Menno, 1 Nov)
+  if (!lines.length) return;
+  syncCard('<b>{{menu.sync.updatedTitle}}</b>' + '<ul class="snlist">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>',
     '<button type="button" class="btn primary" data-sn="ok">' + WORD.ok + '</button>');
 }
 // a card at the bottom of the screen (one at a time); buttons carry data-sn
