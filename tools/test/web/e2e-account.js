@@ -73,6 +73,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('the password box opens for an email with a password', await q.evaluate(() => document.querySelector('.pwbox').open));
   await q.fill('input[name=password]', 'Wrong-pass-000'); await q.click('#pwgo'); await q.waitForSelector('#pwerr:not([hidden])');
   ok('a wrong password shows under the password box', /not right/.test(await q.textContent('#pwerr')));
+  // the server unreachable (the request never arrives): it says so, never "wrong password" (27 Oct review)
+  await q.route('**/auth-with-password*', r => r.abort('internetdisconnected'));
+  await q.fill('input[name=password]', 'Third-pass-789'); await q.click('#pwgo');
+  await q.waitForFunction(() => /reach|offline/i.test((document.querySelector('#pwerr') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  const unreach = await q.textContent('#pwerr');
+  ok('…and with the server unreachable it says it couldn\'t reach it, not "not right"', /reach|offline/i.test(unreach) && !/not right/.test(unreach), unreach);
+  await q.unroute('**/auth-with-password*');
   await q.fill('input[name=password]', 'Third-pass-789'); await q.click('#pwgo'); await q.waitForSelector('#mine, #add');
   ok('the right one signs in', await q.evaluate(() => pb.authStore.isValid));
   // someone signs up with a password for an email that isn't theirs; the real owner then signs in with a code:

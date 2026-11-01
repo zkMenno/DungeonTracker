@@ -84,6 +84,9 @@ document.querySelectorAll('form.quicklink').forEach(f => f.addEventListener('sub
 // social sign-in buttons in this order (Menno: Google, Apple, Discord); any other provider after them
 const OAUTH_ORDER = ['google', 'apple', 'discord'], oauthRank = n => { const i = OAUTH_ORDER.indexOf(n); return i < 0 ? 99 : i; };
 let otpId = null, otpEmail = '', providers = null, otpAt = 0;   // otpAt: when the last code was sent (for the countdowns)
+// A request that never reached the server (offline, or the network dropped) comes back from the PocketBase SDK as
+// status 0 with "Something went wrong."; say what happened instead (27 Oct review: no raw network errors on screen).
+const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}') : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
 // Draws the sign-in card. mode: 'signin', 'signup' (the password box offers "new account") or 'signup-pw' (opens
 // the password box). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
@@ -193,8 +196,8 @@ async function renderLogin(mode) {
       // (it differs for accounts with and without a password), so it is shown as it is; the fixed text is the fallback.
       // Anything else: the mail didn't go out.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
-          : '{{plain:home.login.couldnTSendThe}}', true); }
+        msg(netErr(err) || (err && err.status === 429 ? (m && !/^Too many requests\.?$/i.test(m) ? m : '{{plain:home.login.tooManyCodesAsked}}')
+          : '{{plain:home.login.couldnTSendThe}}'), true); }
       return;
     }
     if (go === 'otp') {
@@ -204,8 +207,8 @@ async function renderLogin(mode) {
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
-          : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}', true); }
+        msg(netErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
+          : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}'), true); }
       return;
     }
     const perr = (t, bad) => { const p = $('#pwerr'); if (!p) return msg(t, bad); msg(''); p.textContent = t || ''; p.hidden = !t; };
@@ -222,8 +225,9 @@ async function renderLogin(mode) {
       msg('');
       const taken = up && err && err.response && err.response.data && err.response.data.email;
       if (taken) return perr('{{plain:home.login.thatEmailAlreadyHas}}', true);
-      perr(up ? '{{plain:home.login.couldnTCreateThat}}'
-        : '{{plain:home.login.emailOrPasswordNot}}', true);
+      // offline or unreachable: say so, never "wrong password" (27 Oct review)
+      perr(netErr(err) || (up ? '{{plain:home.login.couldnTCreateThat}}'
+        : '{{plain:home.login.emailOrPasswordNot}}'), true);
     }
   });
 }
@@ -335,7 +339,7 @@ function renderUsernameStep(c) {
     const u = inp.value.trim().toLowerCase();
     if (u !== me.username) {
       try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); }
-      catch (err) { return msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}', true); }
+      catch (err) { return msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.onboarding.couldnTSaveThat}}', true); }
     }
     location.href = '/' + (pb.authStore.record.username) + '/' + c.ddb_id;
   });
@@ -487,7 +491,7 @@ async function saveName(e) {
   const me = pb.authStore.record, u = e.target.u.value.trim().toLowerCase();
   if (u === me.username) return msg('{{plain:home.account.thatSAlreadyYour}}');
   try { const r = await pb.collection('users').update(me.id, { username: u }); pb.authStore.save(pb.authStore.token, r); msg('{{plain:home.account.savedYourLinksNow name=' + r.username + '}}'); renderHome(); }
-  catch (err) { msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}', true); }
+  catch (err) { msg((err && err.response && err.response.data && err.response.data.username && err.response.data.username.message) || netErr(err) || (err && err.message) || '{{plain:home.account.couldnTSaveThat}}', true); }
 }
 
 // ── Passwords ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -512,7 +516,7 @@ function fieldErr(box, text) {
   if (text) msg('');
 }
 // the server's message for a failed request, or a general one
-const apiErr = e => (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';
+const apiErr = e => netErr(e) || (e && e.response && e.response.message) || (e && e.message) || '{{home.account.thatDidnTWork}}';
 // POST to an account route (server/pb_hooks/account.pb.js) as the signed-in user
 const account = (path, body) => pb.send('/api/account/' + path, { method: 'POST', body: body || {} });
 // The two password boxes of a pair: {pw} (8–72 characters, both the same), or {err} for under the boxes.
@@ -852,7 +856,7 @@ async function startClaim(id) {
       try { const r = await pb.send('/api/claim/' + id + '/check', { method: 'POST' });
         if (r.verified) { msg('{{plain:home.list.verifiedYouCanNow}}'); loadLists(); }
         else msg('{{plain:home.list.theCodeIsnT}}', true); }
-      catch (e) { msg((e && e.message) || '{{plain:home.list.couldnTCheckDnd}}', true); }
+      catch (e) { msg(netErr(e) || (e && e.message) || '{{plain:home.list.couldnTCheckDnd}}', true); }
     };
   } catch (e) { box.innerHTML = '<p class="small muted">{{home.list.couldnTGetA}}</p>'; }
 }

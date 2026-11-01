@@ -73,11 +73,13 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   // password and the mailbox skip the app (Menno, 31 Oct). Email is the second step only before the app is set up
   // (a new account, or after an admin's "reset app").
   if (method === "email" && secret) throw new BadRequestError("{{plain:server.admin.useTheApp}}");
-  // wrong app/recovery codes count per account, not per ticket (someone with the password could otherwise keep
+  // wrong codes count per account, not per ticket (someone with the password could otherwise keep
   // minting tickets and guessing): after 10 in an hour the account waits an hour (review 30 Oct)
   // each try is counted before it's checked (tryCode, atomic), also against this ticket's 5 (below)
-  const fails = method !== "email" ? u.tryCode(s) : 0;
-  if (fails > 10) throw new BadRequestError("{{plain:server.admin.useEmailNow}}");
+  // emailed codes count too (security review 1 Nov): before the app is set up, someone with the password could
+  // otherwise keep starting sign-ins and guessing 5 codes each, limited only by the network-wide lock
+  const fails = u.tryCode(s);
+  if (fails > 10) throw new BadRequestError(method === "email" ? "{{plain:server.admin.tooManyEmailCodes}}" : "{{plain:server.admin.useEmailNow}}");
   let tries = 0;
   $app.store().setFunc("stafft:" + id, old => { if (!old) return old; const x = JSON.parse(String(old)); x.bad = (x.bad || 0) + 1; tries = x.bad; return JSON.stringify(x); });
   if (!tries || tries > 5) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
@@ -90,7 +92,7 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   } else if (method === "recovery" && secret) {
     ok = u.useRecovery(s, code);
   }
-  if (!ok) { if (method !== "email") u.failed(s, fails);
+  if (!ok) { u.failed(s, fails);
     if (tries >= 5) u.ticketDrop(id);
     throw new BadRequestError(tries >= 5 ? "{{plain:server.admin.signInAgain}}" : "{{plain:server.admin.thatCodeIsnT}}"); }
   // a fresh sign-in (password + second step) proves it's the owner: their step-up lock (codeGate) ends too
@@ -279,7 +281,7 @@ routerAdd("GET", "/api/admin/users", (e) => {
   const q = String(e.request.url.query().get("q") || "").trim().slice(0, 100), page = Math.max(0, Math.min(400, parseInt(e.request.url.query().get("page"), 10) || 0));
   // show (the filter next to the search): only one of these fixed choices, never a filter string from the browser
   const SHOW = { all: "", week: "created >= {:week}", unverified: "verified = false", password: "pw_set = true",
-    social: "@collection._externalAuths.recordRef ?= id", chars: "@collection.characters.owner ?= id", nochars: "@collection.characters.owner ?!= id" };
+    social: "@collection._externalAuths.recordRef ?= id", chars: "@collection.characters.owner ?= id", nochars: "@collection.characters.owner != id" };   // every character is someone else's ("?!=" would mean "some character isn't theirs": almost everyone)
   const show = Object.prototype.hasOwnProperty.call(SHOW, e.request.url.query().get("show")) ? e.request.url.query().get("show") : "all";
   const week = new Date(Date.now() - 7 * 864e5).toISOString().replace("T", " ");   // as in /overview
   const parts = [q ? "(username ~ {:q} || email ~ {:q})" : "", SHOW[show] ? "(" + SHOW[show] + ")" : ""].filter(Boolean);

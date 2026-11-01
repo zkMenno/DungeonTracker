@@ -44,6 +44,7 @@
     "mailFailed": "Text: The invite email couldn’t be sent. Try again.",
     "lastAdmin": "Text: There must always be at least one admin.",
     "useEmailNow": "Staff sign-in: after 10 wrong app or recovery codes in an hour",
+    "tooManyEmailCodes": "Staff sign-in, second step by email: after 10 wrong codes in an hour",
     "useTheApp": "Staff sign-in: an emailed code was asked for, but the app is set up",
     "needAppCode": "Text: Type a current code from your authenticato…",
     "tooManyAppCodes": "Staff: after 10 wrong app codes while signed in (they are signed out)"
