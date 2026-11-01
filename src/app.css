@@ -930,6 +930,14 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @keyframes fxbeat{0%{transform:scale(.2);opacity:0}18%{transform:scale(1.25);opacity:1}30%{transform:scale(.95)}42%{transform:scale(1.18)}56%,100%{transform:scale(1)}}
 .fx .word.heal{color:#5FD18A;font-family:var(--f-num);font-weight:700;font-size:40px;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){ .fx .e.beat{animation:none} }
+/* conditions (§12b): getting one, the icon fades in with a shudder; recovering, it fades out upward as sparkles fly */
+.fx .e.condin{animation:fxcondin var(--d) cubic-bezier(.2,.8,.2,1) both}
+.fx .e.condout{animation:fxcondout var(--d) ease-in both}
+@keyframes fxcondin{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
+  45%{transform:translate(calc(-50% - 5px),-50%) scale(1)}55%{transform:translate(calc(-50% + 5px),-50%)}65%,100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes fxcondout{0%,25%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:none}100%{opacity:0;transform:translate(-50%,-80%) scale(.8);filter:blur(3px)}}
+.fx .word.cond{font-size:30px;line-height:1.15;width:min(88vw,520px);text-align:center;white-space:normal;bottom:2%}
+@media (prefers-reduced-motion:reduce){ .fx .e.condin,.fx .e.condout{animation:none} }
 @keyframes fxword{0%{transform:translateX(-50%) scale(0)}30%{transform:translateX(-50%) scale(1.15)}45%,100%{transform:translateX(-50%) scale(1)}}
 /* arrow */
 .fx .bow{left:22%;font-size:80px;animation:fxbow var(--d) ease-out both}
@@ -1961,20 +1969,19 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .condchip.exh{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 .condm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .condgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-/* one condition = one bordered row: the toggle (icon + name) fills it, the rules button sits inside on the right
-   (Menno, 1 Nov: the loose pills with separate ⓘ looked messy) */
-.condopt{display:flex;align-items:stretch;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--raised);transition:border-color var(--t-fade) var(--ease),background var(--t-fade) var(--ease)}
-.condopt:hover{border-color:var(--brass)}
-.condopt.on{border-color:var(--hp,#c0392b);background:color-mix(in srgb,var(--hp,#c0392b) 18%,var(--raised))}
-.condtog{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;gap:8px;padding:6px 4px 6px 10px;border:0;background:none;color:var(--ink);font:inherit;font-size:.92rem;text-align:left;cursor:pointer}
-.condtog .condn{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.condtog.on{color:var(--ink)}   /* "on" shows in the row's border and tint; no bold (it cut long names off) */
-.condtog:active{transform:translateY(1px)}
-.condopt .condinfo{flex:none;width:36px;min-height:44px;padding:0;border:0;border-left:1px solid var(--line);border-radius:0 12px 12px 0;background:none;color:var(--muted);text-decoration:none;cursor:pointer}
-.condopt .condinfo:hover{color:var(--ink);background:color-mix(in srgb,var(--brass) 12%,transparent)}
-.condopt .condinfo:active{transform:translateY(1px)}
-@media (max-width:420px){ .condtog{gap:6px;padding-left:8px;font-size:.88rem} .condopt .condinfo{width:30px} }
-@media (max-width:360px){ .condgrid{grid-template-columns:1fr} .condtog{font-size:.92rem} }   /* the smallest phones: one column, every name whole */
+/* one condition = one row button: a tap opens its rules bubble, where Activate / Recover sits (§12b condBlock; Menno,
+   1 Nov: like skills); "on" shows as the red tint, the border and a dot */
+.condgrid .condopt{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;
+  background:var(--raised);color:var(--ink);font:inherit;font-size:.92rem;text-align:left;text-decoration:none;cursor:pointer;
+  transition:border-color var(--t-fade) var(--ease),background var(--t-fade) var(--ease)}
+.condgrid .condopt:hover{border-color:var(--brass)}
+.condgrid .condopt:active{transform:translateY(1px)}
+.condgrid .condopt.on{border-color:var(--hp,#c0392b);background:color-mix(in srgb,var(--hp,#c0392b) 18%,var(--raised))}
+.condopt .condi{flex:none}
+.condopt .condn{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.condopt .condon{flex:none;color:var(--hp,#c0392b);font-size:.7rem}
+@media (max-width:420px){ .condgrid .condopt{gap:6px;padding-inline:8px;font-size:.88rem} }
+@media (max-width:360px){ .condgrid{grid-template-columns:1fr} .condgrid .condopt{font-size:.92rem} }
 .condexh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
 .condstep{display:inline-flex;align-items:center;gap:8px} .condstep b{min-width:1.5em;text-align:center;font-family:var(--f-num);font-size:1.15rem}
 .condstep .btn{min-width:40px;min-height:40px}

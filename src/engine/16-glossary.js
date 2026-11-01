@@ -291,7 +291,7 @@ function toggleTip(el){
   const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','tooltip');
   b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc(srcTag(el.dataset.term) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
-    + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
+    + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);
   document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside
   // long tooltips: shrink the scrolling part so the whole bubble fits in the bigger gap above or below its word

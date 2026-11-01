@@ -11,8 +11,20 @@ withBrowser(async browser => {
   check('2024 sheet, nothing on: no row, and a Conditions button next to Rest', await p.evaluate(() => D.ed) !== 2014 && (await row()).length === 0
     && await p.evaluate(() => { const b = document.querySelector('#condbtn'); return !!b && b.nextElementSibling.id === 'restbtn' && !b.querySelector('.cbn'); }), await row());
   await p.click('#condbtn'); await p.waitForSelector('#hpedit .condm');
-  check('the drawer lists 14 conditions with their rules, and exhaustion', await p.evaluate(() => document.querySelectorAll('.condtog').length === 14 && document.querySelectorAll('.condinfo[data-term]').length === 14 && !!G.Poisoned && !!G.Exhaustion));
-  await p.click('.condtog[data-c="Poisoned"]'); await p.click('[data-act=condexh][data-d="1"]'); await p.click('[data-act=condexh][data-d="1"]');
+  check('the drawer lists 14 conditions, each opening its rules, and exhaustion', await p.evaluate(() => document.querySelectorAll('.condgrid .condopt[data-term]').length === 14 && !!G.Poisoned && !!G.Exhaustion));
+  // like a skill (Menno, 1 Nov): tap → the rules bubble → Activate; the icon fades in with what happened
+  await p.click('.condgrid .condopt[data-term="Poisoned"]'); await p.waitForSelector('#bubble [data-act=condtog]');
+  check('a condition opens its rules bubble with an Activate button', await p.evaluate(() => /Disadvantage/i.test(document.querySelector('#bubble').innerText) && document.querySelector('#bubble [data-act=condtog]').textContent === 'Activate'));
+  await p.click('#bubble [data-act=condtog]'); await p.waitForTimeout(250);
+  check('…Activate turns it on, closes the bubble and plays "Poison courses through you!"', await p.evaluate(() => S.cond.Poisoned === true && !document.querySelector('#bubble')
+    && /Poison courses through you/.test((document.querySelector('.fx') || {}).innerText || '') && document.querySelector('.condopt[data-term="Poisoned"]').classList.contains('on')));
+  await p.waitForFunction(() => !document.querySelector('.fx'), null, { timeout: 4000 }).catch(() => {});
+  await p.click('.condgrid .condopt[data-term="Poisoned"]'); await p.waitForSelector('#bubble [data-act=condtog]');
+  check('…once on, its bubble says Recover', await p.evaluate(() => document.querySelector('#bubble [data-act=condtog]').textContent === 'Recover'));
+  await p.evaluate(() => closeTip('now'));
+  await p.click('[data-act=condexh][data-d="1"]'); await p.waitForTimeout(250);
+  check('exhaustion up plays its own words', /Exhaustion weighs on you: level 1/.test(await p.evaluate(() => (document.querySelector('.fx') || {}).innerText || '')));
+  await p.click('[data-act=condexh][data-d="1"]');
   let r = await row();
   check('Poisoned and Exhaustion 2: two chips in the row, saved in the play state', r.some(x => /Poisoned/.test(x)) && r.some(x => /Exhaustion 2/.test(x)) && await p.evaluate(() => S.cond.Poisoned === true && S.exh === 2), r);
   await shot(p, 'conditions-drawer-390-dark');

@@ -451,7 +451,10 @@
     "advantage": "advantage",
     "disadvantage": "disadvantage",
     "cancel": "Advantage and disadvantage cancel out: roll normally",
-    "onTheRoll": "on the roll (included)"
+    "onTheRoll": "on the roll (included)",
+    "activate": "Activate",
+    "recover": "Recover",
+    "isOn": "(on)"
   },
   "pets": {
     "title": "Companions",
@@ -476,5 +479,35 @@
     "crit": "critical hit",
     "damage": "damage",
     "fromDdb": "From your character’s Extras on D&D Beyond. HP here is tracked on this sheet; a sync starts it over."
+  },
+  "condFx": {
+    "blindedOn": "You can't see a thing!",
+    "blindedOff": "You can see again!",
+    "charmedOn": "You've been charmed…",
+    "deafenedOn": "You can't hear a thing!",
+    "deafenedOff": "You can hear again!",
+    "frightenedOn": "Fear grips you!",
+    "frightenedOff": "You steel your nerves.",
+    "grappledOn": "Something has you in its grip!",
+    "brokeFree": "You broke free!",
+    "incapacitatedOn": "You can't act!",
+    "invisibleOn": "You vanish from sight!",
+    "invisibleOff": "You're visible again.",
+    "paralyzedOn": "You're frozen stiff!",
+    "paralyzedOff": "You can move again!",
+    "petrifiedOn": "You turn to stone!",
+    "petrifiedOff": "The stone crumbles away!",
+    "poisonedOn": "Poison courses through you!",
+    "proneOn": "You're knocked down!",
+    "proneOff": "You're back on your feet!",
+    "restrainedOn": "You're bound tight!",
+    "stunnedOn": "You're stunned!",
+    "unconsciousOn": "You drop unconscious!",
+    "unconsciousOff": "You come to!",
+    "gotIt": "You're {name}!",
+    "recovered": "You recovered from {name}.",
+    "exhUp": "Exhaustion weighs on you: level {n}",
+    "exhDown": "A little less weary: level {n}",
+    "exhGone": "You feel rested again!"
   }
 }

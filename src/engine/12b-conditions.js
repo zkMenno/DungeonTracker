@@ -78,28 +78,57 @@ function condRow(){
     + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ' · {{sheet.cond.dead}}' : '')+'</button>' : '')
     ;
 }
-// The drawer: every condition as an on/off button with its rules (ⓘ, the glossary bubble), the exhaustion level
-// with − / +, and where the starting state came from.
+// The drawer: every condition as a row that opens its rules bubble (with Activate / Recover in it, condBlock), the
+// exhaustion level with − / +, and where the starting state came from. (Menno, 1 Nov: like skills, tap → bubble →
+// act, with an animation for getting a condition and for recovering from it.)
 function condDrawer(){
   const x = S.exh || 0, n = CONDS.filter(c => condOn(c[0])).length + (x ? 1 : 0);
   return '<div class="condm">'+dhead('⚠️', '{{plain:sheet.cond.title}}', n ? String(n) : '{{plain:sheet.cond.none}}', 'condval')
     + '<div class="condgrid">'+CONDS.map(([name, , emo]) => { const on = condOn(name);
-        return '<div class="condopt'+(on ? ' on' : '')+'"><button type="button" class="condtog'+(on ? ' on' : '')+'" data-act="condtog" data-c="'+esc(name)+'" aria-pressed="'+on+'"><span aria-hidden="true">'+emo+'</span><span class="condn">'+esc(name)+'</span></button>'
-          + '<button type="button" class="term condinfo" data-term="'+esc(name)+'" aria-label="{{attr:sheet.cond.rulesFor}} '+esc(name)+'">ⓘ</button></div>'; }).join('')+'</div>'
+        // a tap opens the condition's rules bubble, like a skill; its button there turns it on or off (condBlock)
+        return '<button type="button" class="condopt term'+(on ? ' on' : '')+'" data-term="'+esc(name)+'" aria-label="'+esc(name)+(on ? ' {{attr:sheet.cond.isOn}}' : '')+'">'
+          + '<span class="condi" aria-hidden="true">'+emo+'</span><span class="condn">'+esc(name)+'</span>'+(on ? '<span class="condon" aria-hidden="true">●</span>' : '')+'</button>'; }).join('')+'</div>'
     + '<div class="condexh"><span class="condexhl">😫 <button type="button" class="term" data-term="Exhaustion">Exhaustion</button></span>'
       + '<span class="condstep"><button type="button" class="btn small" data-act="condexh" data-d="-1"'+(x ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhDown}}">−</button><b id="exhval">'+x+'</b>'
       + '<button type="button" class="btn small" data-act="condexh" data-d="1"'+(x < 6 ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhUp}}">+</button></span></div>'
     + '<p class="small muted condsrc">{{sheet.cond.fromDdb}}</p>'
     + '<div class="hpfoot"><span></span><button class="btn done" data-act="condclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
 }
-// a condition on or off; the drawer and the row are redrawn in place
+// The rules bubble's button for a condition (§16 puts it in the bubble's footer): Activate, or Recover when it's on.
+// '' for any other term.
+function condBlock(term){
+  if (!COND_EMO[term] || VIEW) return '';
+  const on = condOn(term);
+  return '<div class="ba"><button type="button" class="btn primary" data-act="condtog" data-c="'+esc(term)+'">'+(on ? '{{sheet.cond.recover}}' : '{{sheet.cond.activate}}')+'</button></div>';
+}
+// what the animation says: per condition when you get it, and when you shake it off (a few have their own words)
+const COND_SAY = {
+  Blinded: ['{{plain:sheet.condFx.blindedOn}}', '{{plain:sheet.condFx.blindedOff}}'], Charmed: ['{{plain:sheet.condFx.charmedOn}}', ''],
+  Deafened: ['{{plain:sheet.condFx.deafenedOn}}', '{{plain:sheet.condFx.deafenedOff}}'], Frightened: ['{{plain:sheet.condFx.frightenedOn}}', '{{plain:sheet.condFx.frightenedOff}}'],
+  Grappled: ['{{plain:sheet.condFx.grappledOn}}', '{{plain:sheet.condFx.brokeFree}}'], Incapacitated: ['{{plain:sheet.condFx.incapacitatedOn}}', ''],
+  Invisible: ['{{plain:sheet.condFx.invisibleOn}}', '{{plain:sheet.condFx.invisibleOff}}'], Paralyzed: ['{{plain:sheet.condFx.paralyzedOn}}', '{{plain:sheet.condFx.paralyzedOff}}'],
+  Petrified: ['{{plain:sheet.condFx.petrifiedOn}}', '{{plain:sheet.condFx.petrifiedOff}}'], Poisoned: ['{{plain:sheet.condFx.poisonedOn}}', ''],
+  Prone: ['{{plain:sheet.condFx.proneOn}}', '{{plain:sheet.condFx.proneOff}}'], Restrained: ['{{plain:sheet.condFx.restrainedOn}}', '{{plain:sheet.condFx.brokeFree}}'],
+  Stunned: ['{{plain:sheet.condFx.stunnedOn}}', ''], Unconscious: ['{{plain:sheet.condFx.unconsciousOn}}', '{{plain:sheet.condFx.unconsciousOff}}'] };
+// the condition burst (§5 FX condon / condoff) reads this: [icon, words]
+let COND_FX = ['', ''];
+// a condition on or off: saved and redrawn first (the drawer, the chips, an open bubble closes), then the animation:
+// the icon fades in with what happened, or fades out with "You recovered from …"
 function condToggle(name){
   if (!COND_EMO[name]) return;
-  const c = Object.assign({}, S.cond); if (c[name]) delete c[name]; else c[name] = true; S.cond = c;
-  save(); condPaint();
+  const c = Object.assign({}, S.cond), on = !c[name]; if (on) c[name] = true; else delete c[name]; S.cond = c;
+  save(); if (typeof closeTip === 'function') closeTip('now'); condPaint();
+  const say = COND_SAY[name] || ['', ''];
+  COND_FX = [COND_EMO[name], on ? (say[0] || '{{plain:sheet.condFx.gotIt name='+name+'}}') : (say[1] || '{{plain:sheet.condFx.recovered name='+name+'}}')];
+  fx(on ? 'condon' : 'condoff');
 }
-// one exhaustion level more or less (0–6)
-function condExh(d){ S.exh = Math.max(0, Math.min(6, (S.exh || 0) + d)); save(); condPaint(); }
+// one exhaustion level more or less (0–6), with the same kind of animation (heavier, or lighter)
+function condExh(d){
+  const was = S.exh || 0; S.exh = Math.max(0, Math.min(6, was + d)); if (S.exh === was) return;
+  save(); condPaint();
+  COND_FX = ['😫', S.exh > was ? '{{plain:sheet.condFx.exhUp n='+S.exh+'}}' : S.exh ? '{{plain:sheet.condFx.exhDown n='+S.exh+'}}' : '{{plain:sheet.condFx.exhGone}}'];
+  fx(S.exh > was ? 'condon' : 'condoff');
+}
 // redraws the row, the speed tile (paintVitals) and an open conditions drawer
 function condPaint(){
   paintVitals();
