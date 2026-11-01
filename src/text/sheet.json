@@ -246,7 +246,8 @@
     "deleteTitle": "Delete your copy of {name}?",
     "deleteBody": "Its tracker and notes on this device go too. The original sheet stays as it is.",
     "statsAside": "Abilities and saving throws",
-    "skillsAside": "Skills"
+    "skillsAside": "Skills",
+    "panelFailed": "This part of the sheet couldn’t be drawn. Try syncing it again; if it stays, please report it."
   },
   "jump": {
     "reorderSections": "Reorder sections",
@@ -294,7 +295,9 @@
     "noElectrumLeft": "No electrum left.",
     "noCoinsLeftTo": "No coins left to pay with.",
     "broke1IntoChange": "(broke 1 {coin} into change)",
-    "spent1": "Spent 1"
+    "spent1": "Spent 1",
+    "wholeCoins": "Coins come whole: for 2½ gp, spend 2 gp and 5 sp.",
+    "paidFromPurse": "Spent 1 {coin}, paid from the rest of your purse; the change is counted out."
   },
   "messages": {
     "readOnlyThisTracker": "👀 Read-only: this tracker belongs to {name}’s player.",

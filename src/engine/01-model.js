@@ -111,7 +111,13 @@ function compact(full){
     };
   });
   const masteryOpts = ((d.options||{}).feat||[]).filter(o => o && o.definition).map(o => o.definition.name);
-  const maneuvers = ((d.options||{}).class||[]).filter(o => o && o.definition).map(o => ({name:o.definition.name, text: clean(o.definition.description).slice(0,300)}));
+  // Battle Master maneuvers: the class options that belong to a "Maneuver…" class feature (componentId = the feature's
+  // id). Other class options (Warlock invocations, Metamagic, Elemental Affinity) aren't maneuvers: listing them as
+  // such once blanked a Fighter/Warlock's sheet (edge-case hunt, 1 Nov 2026).
+  const featName = {}; (d.classes||[]).forEach(c => c && (c.classFeatures||[]).forEach(f => { if (f && f.definition) featName[f.definition.id] = f.definition.name || ''; }));
+  const maneuvers = ((d.options||{}).class||[]).filter(o => o && o.definition && /maneuver/i.test(featName[o.componentId] || '')).map(o => ({name:o.definition.name, text: clean(o.definition.description).slice(0,300)}));
+  // every class option by name (invocations, Metamagic…), for code that asks "has this character got X" (Agonizing Blast, §8b)
+  const classOpts = ((d.options||{}).class||[]).filter(o => o && o.definition).map(o => o.definition.name);
   const race = d.race || {};
   // spells, kept compact for the Spells tab. D&D Beyond stores slots *used* only; the app works out the totals.
   const featCls = {};   // class-feature id → class name, to tell which class a feature-granted spell belongs to
@@ -162,7 +168,7 @@ function compact(full){
       traits:(race.racialTraits||[]).map(t=>t && t.definition).filter(t=>t && !t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
         .map(t=>({name:t.name, text:richText(t.description, 1000)}))},
     background: d.background && d.background.definition ? {name:d.background.definition.name, feat:d.background.definition.featureName} : null,
-    classes, mods, actions, inventory, masteryOpts, maneuvers, spells, slotsUsed, pactUsed,
+    classes, mods, actions, inventory, masteryOpts, maneuvers, classOpts, spells, slotsUsed, pactUsed,
     feats:(d.feats||[]).filter(f=>f && f.definition).map(f=>({name:f.definition.name, text:richText(f.definition.description || f.definition.snippet, 1000)})),
     currency: d.currencies || {},
     campaign: d.campaign ? d.campaign.name : null,
@@ -245,6 +251,9 @@ function derive(c){
   // walking speed in feet; Unarmored Movement only counts with no armour and no shield
   const speedFt = (c.race.walk||30) + bonusSum('speed') + (!armor && !shield ? bonusSum('unarmored-movement') : 0);
   const ftToM = ft => Math.round(ft/5*1.5*10)/10;   // feet → metres, 1.5 m per 5 ft, one decimal
+  // a weapon's range "24/96 m", "24 m" without a long range, "–" for a homebrew weapon with none ("NaN/NaN m" before)
+  const rangeM = w => { const a = +w.range > 0 ? ftToM(+w.range) : 0, b = +w.longRange > 0 ? ftToM(+w.longRange) : 0;
+    return a ? a + (b && b !== a ? '/' + b : '') + ' m' : '–'; };
 
   // weapons
   // weapon masteries picked on D&D Beyond come as "Longsword (Sap)": base weapon → mastery
@@ -272,7 +281,7 @@ function derive(c){
     weapons.push({
       name:w.name, ranged, finesse, light: w.props.some(p=>p==='Light'), a, hit, dice, monkWeapon: mw, dmgMod: mod[a] + mb, dmgType:w.dmgType, added: !!w.added,
       versatile: vers ? vers[1] : null, equipped: w.equipped,
-      range: ranged ? ftToM(w.range)+'/'+ftToM(w.longRange)+' m' : (thrown ? '1.5 m · throw '+ftToM(w.range)+'/'+ftToM(w.longRange)+' m' : w.props.includes('Reach') ? '3 m (reach)' : '1.5 m'),
+      range: ranged ? rangeM(w) : (thrown ? '1.5 m · throw '+rangeM(w) : w.props.includes('Reach') ? '3 m (reach)' : '1.5 m'),
       thrownHit: thrown ? mod[a] + (profWith(w)?pb:0) + mb : null,
       mastery: masteries[w.base || w.name] || masteries[w.name] || null, base: w.base || w.name, xdmg: w.xdmg || [], twoHanded: w.props.some(p => /^Two-Handed/.test(p)),
       ammoKind: ranged && w.props.some(p => /^Ammunition/.test(p)) ? (/crossbow/i.test(w.base||w.name) ? 'Bolt' : /sling/i.test(w.base||w.name) ? 'Bullet' : /blowgun/i.test(w.base||w.name) ? 'Needle' : 'Arrow') : null,

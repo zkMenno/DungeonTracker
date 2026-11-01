@@ -180,7 +180,8 @@ document.addEventListener('click', e => {
     case 'condclose': return closeDrawer();
     case 'dsroll': return dsRoll();
     case 'dmg': case 'heal': case 'temp': {
-      const n = Math.max(0, parseInt($('#hpamt').value,10)||0); if (!n) { $('#hpamt').focus(); return; } blurField();
+      // whole hit points (2.7 → 2, rounding down like the rules); "1e3" is 1,000, not 1 (parseInt read it as 1)
+      const n = Math.max(0, Math.floor(Number($('#hpamt').value)) || 0); if (!n) { $('#hpamt').focus(); return; } blurField();
       if (ds.act==='dmg') hurt(n);
       if (ds.act==='heal') S.hp = Math.min(D.hpMax, S.hp + n);
       if (ds.act==='temp') S.temp = Math.max(S.temp, n);

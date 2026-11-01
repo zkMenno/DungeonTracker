@@ -465,7 +465,7 @@ function traitsPanel(){
   const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, k.name])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
   const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' · '+esc(k.sub.replace(/\s*\(.*\)/,'')):''), k.name,
       k.features.map(f => traitRow(f.name, fillTpl(f.text, k.level), k.name, '{{gear.traits.level level='+f.level+'}}'))
-      .concat(k.name==='Fighter' && D.maneuvers.length ? [traitRow('Maneuvers', '{{gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
+      .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
   const f = ui.trF || [], so = ui.trS || [];
   const chips = (act, list, sel) => '<div class="spfilters">'+[['all','{{gear.traits.all2}}']].concat(list).map(([k,t]) => { const on = k==='all' ? !sel.length : sel.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="'+act+'" data-f="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>';

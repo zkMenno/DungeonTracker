@@ -110,7 +110,7 @@ function petDamage(id, i, crit){
   const c = petBy(id), a = c && petAttacks(c.actions)[i]; if (!a) return;
   const mult = crit ? 2 : 1, groups = a.dmg.map(d => ({ s: d.s, flat: d.flat, type: d.type, vals: rollDice(d.n * mult, d.s) }));
   const flat = groups.reduce((t, g) => t + g.flat, 0), me = {}; petRoll.me = me;
-  const total = () => groups.reduce((t, g) => t + sum(g.vals), 0) + flat, title = c.name+' · '+a.name;
+  const total = () => Math.max(0, groups.reduce((t, g) => t + sum(g.vals), 0) + flat), title = c.name+' · '+a.name;   // never below 0
   const card = veil => '<div class="head"><span class="title">'+esc(title)+(crit ? ' · {{sheet.pets.crit}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:menu.free.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : total())+'<small>{{sheet.pets.damage}}</small></span></div>'
     + '<div class="bd">'+groups.map(g => '<div class="ln"><span class="dc">'+g.vals.length+'d'+g.s+'</span> '+(veil ? g.vals.map(() => '<b class="die">?</b>').join(' + ') : g.vals.map(v => dieF(v, 'petd')).join(' + '))

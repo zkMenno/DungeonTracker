@@ -91,7 +91,7 @@ function dsResult(k){
 let drawerKind = null;
 // the stat tiles whose drawers show a header with the current value: term → [emoji, value()]
 const DRAWER_HEAD = {
-  'Armour Class': ['🛡️', () => D.ac], 'Initiative': ['⚡', () => sgn(D.initiative)], 'Speed': ['👢', () => D.speedM+' m']
+  'Armour Class': ['🛡️', () => D.ac], 'Initiative': ['⚡', () => sgn(D.initiative)], 'Speed': ['👢', () => effSpeed()+' m']   // after conditions and exhaustion, like the tile (§12b)
 };
 // "23/36" (+ temp HP) for the HP drawer's header
 const hpVal = () => S.hp+'/'+D.hpMax+(S.temp?' +'+S.temp:'');
