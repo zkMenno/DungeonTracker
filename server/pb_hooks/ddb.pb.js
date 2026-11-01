@@ -178,19 +178,23 @@ onRecordCreateRequest((e) => {
   const ch = $app.findRecordById("characters", e.record.getString("character")), party = e.record.getString("scope") === "party";
   // Limits that a real table never meets, so free accounts can't fill the disk (security reviews 29 Oct and 1 Nov
   // 2026): per account 30 new notes a minute, 300 a day and 3,000 in all; 2,000 per character; 10,000 characters a
-  // note (about 1,500 words; older, longer notes stay); and for the whole site 3,000 new notes an hour, a ceiling a
-  // flood of throwaway accounts hits long before the disk. Superusers (imports) are exempt.
+  // note (about 1,500 words; older, longer notes stay); and 3,000 new notes an hour from accounts younger than a week,
+  // site-wide: a ceiling a flood of throwaway accounts hits long before the disk. Superusers (imports) are exempt.
   if (!e.hasSuperuserAuth()) {
     const me = e.auth ? e.auth.id : "-", now = Date.now(), st = $app.store();
     if (e.record.getString("text").length > 10000) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
     // counts the times within ms under key; false (and nothing counted) once max are there
     const room = (key, ms, max) => { let ok = true; st.setFunc(key, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < ms);
       if (t.length >= max) { ok = false; return t.join(","); } t.push(now); return t.join(","); }); return ok; };
-    if (!room("note-rl:" + me, 60000, 30)) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotes}}");
-    if (!room("note-day:" + me, 86400000, 300)) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotesToday}}");
-    if (!room("note-site", 3600000, 3000)) throw new TooManyRequestsError("{{plain:server.ddb.notesBusy}}");
+    // the "full" checks first, so a refused note uses up none of the counters below (review 1 Nov)
     if ($app.countRecords("notes", $dbx.hashExp({ character: ch.id })) >= 2000 || $app.countRecords("notes", $dbx.hashExp({ author: me })) >= 3000)
       throw new BadRequestError("{{plain:server.ddb.notesFull}}");
+    if (!room("note-rl:" + me, 60000, 30)) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotes}}");
+    if (!room("note-day:" + me, 86400000, 300)) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotesToday}}");
+    // the site-wide ceiling counts only accounts younger than a week: a flood comes from fresh throwaway accounts, and
+    // counting everyone would let ten of them block every established player's notes for an hour (review 1 Nov)
+    const young = !e.auth || Date.now() - new Date(String(e.auth.get("created")).replace(" ", "T")).getTime() < 7 * 86400000;
+    if (young && !room("note-site", 3600000, 3000)) throw new TooManyRequestsError("{{plain:server.ddb.notesBusy}}");
   }
   e.record.set("by", party ? ch.getString("name") : "");
   e.record.set("campaign", party ? ch.getString("campaign") : "");
