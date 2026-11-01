@@ -18,7 +18,7 @@
 // comes first. At 600 KB (150 KB zipped) it is the biggest file, and on a phone's first open it would compete with the
 // character and the engine; a roll always follows a tap, so the download has started by then, and a roll before it
 // arrives plays the flat dice (diceFx, §5) as it always has.
-(function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? '/three.min.js' : 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); ['pointerdown', 'keydown'].forEach(t => addEventListener(t, go, { once: true, capture: true, passive: true })); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 2500); } catch(_){} })();
+(function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? (window.withV ? window.withV('/three.min.js') : '/three.min.js') : 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); ['pointerdown', 'keydown'].forEach(t => addEventListener(t, go, { once: true, capture: true, passive: true })); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 2500); } catch(_){} })();
 // the shared renderer, scene, camera and canvas, plus caches; failed: WebGL didn't start (don't try again)
 const D3 = { r:null, scene:null, cam:null, canvas:null, geo:{}, tex:{}, failed:false };
 // True once three.js and the WebGL renderer are up; sets them up on the first call after three.js has loaded.

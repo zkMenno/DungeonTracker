@@ -244,7 +244,7 @@ stamp(out + '/web');
 console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
 
 // ── Minifying ──────────────────────────────────────────────────────────────────────────────────────────────
-// minifyWeb(W): every JavaScript file of the built web app, minified in place with esbuild (whitespace, comments,
+// minifyWeb(W): every JavaScript and CSS file of the built web app, minified in place with esbuild (whitespace, comments,
 // local names), so a phone downloads about a third of it. The sources stay as they are (readable, commented); the
 // claude.ai sheets aren't minified (each keeps its engine as written, see buildDoc). Left alone: the two vendored
 // libraries (already minified) and sw.js (written later by stamp). No source maps: the code is in the repository.
@@ -263,6 +263,10 @@ function minifyWeb(W) {
     if (i !== marks.length) { console.error('❌ minify: ' + path.relative(W, f) + ' lost an ASSET_V marker'); process.exit(1); }
     fs.writeFileSync(f, code);
   }
+  // the style sheets too (1 Nov 2026: a third less to download after compression, ~25 KB on a first visit); the
+  // hand-written sources stay readable in src/ and web/, and tools/css-check.js lints those, not these
+  for (const f of walk(W).filter(f => f.endsWith('.css')))
+    fs.writeFileSync(f, textErr(() => esbuild.transformSync(fs.readFileSync(f, 'utf8'), { loader: 'css', minify: true, legalComments: 'none', charset: 'utf8' })).code);
 }
 
 // ── Content hashes and the service worker ──────────────────────────────────────────────────────────────────
@@ -306,7 +310,7 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|feedback\.css|icons\.svg)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|feedback\.css|icons\.svg|three\.min\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
