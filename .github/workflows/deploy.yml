@@ -8,6 +8,10 @@
 # image on GHCR; a build only ever exists after its tests passed, so when it's there a push skips test and build and
 # just deploys the same image to live (about 2 billed minutes instead of 9). Pushes that only touch docs (*.md,
 # docs/) don't run at all. This part differs from AppInfra's templates/app-deploy.yml.
+# Fewer minutes, part 2 (1 Nov 2026; the account's 2,000 a month are shared with GardenLayer): a push runs only the
+# fast tests (`tools/test.sh server`: build, lint, server rules, shared rolls, site admin, limits, ~2 min). The browser
+# tests (`tools/test.sh web`, ~8 min) run on a schedule, Wednesday and Sunday, and by hand (Run workflow → browser),
+# testing only: a scheduled run never builds or deploys. Claude runs the full suite locally before every push anyway.
 # The garden/PostGIS/worker parts come from the shared template and are switched off for dnd (see env).
 # Repository secrets needed: SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS (same values as the infra repo).
 #
@@ -21,6 +25,10 @@ on:
     branches: [main, staging]               # main → live (dnd), staging → staging.dungeontracker.com (dnd-staging)
     paths-ignore: ['**.md', 'docs/**']      # notes and docs: nothing to test or deploy
   workflow_dispatch:
+    inputs:
+      browser: { description: "Also run the browser tests", type: boolean, default: false }
+  schedule:
+    - cron: "17 3 * * 0,3"                 # Sunday and Wednesday 03:17 UTC: the browser tests on main (test only)
 env:
   APP: dnd                                 # service name in infra/compose.yml
   # Where this push goes: `main` deploys the live service, the `staging` branch its staging copy (AppInfra PR #11).
@@ -39,11 +47,14 @@ env:
   # The claude.ai sheet tests (tools/test.sh sheets) still run before each push, not here.
   TEST_CMD: "npm run check"
   WEB_TESTS: "true"
+  # which part of tools/test.sh: the browser tests ("web") on the schedule or when asked, else the fast "server" part
+  WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'web' || 'server' }}
   # The app's public address for the health check after deploying. Empty: https://<APP>.<DOMAIN variable>.
   # dnd: "https://dungeontracker.com".
   PUBLIC_URL: ${{ github.ref_name == 'staging' && 'https://staging.dungeontracker.com' || 'https://dungeontracker.com' }}
   TEST_POSTGIS: "false"                    # start a throwaway PostGIS for the tests
-concurrency: { group: deploy, cancel-in-progress: false }
+# the scheduled browser runs get their own group, so a deploy never waits behind one
+concurrency: { group: "${{ github.event_name == 'schedule' && 'browser' || 'deploy' }}", cancel-in-progress: false }
 permissions: {}                            # per job below
 jobs:
   # Was this exact commit already tested and built (on staging)? Only for pushes: a run by hand always tests.
@@ -122,7 +133,7 @@ jobs:
         run: GOTOOLCHAIN=auto CGO_ENABLED=0 GOFLAGS=-mod=mod go build -trimpath -o "$RUNNER_TEMP/pocketbase" . && "$RUNNER_TEMP/pocketbase" --version
       # Playwright's Chromium; --with-deps adds its system libraries.
       - name: Chromium for Playwright
-        if: env.WEB_TESTS == 'true'
+        if: env.WEB_TESTS == 'true' && env.WEB_PART == 'web'
         run: |
           npx playwright install --with-deps chromium
           echo "CHROMIUM=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
@@ -134,7 +145,7 @@ jobs:
         run: pip install aiosmtpd
       # HTTPS_PROXY points nowhere, so a fetch from the server that skipped the fixtures fails the tests instead of
       # calling dndbeyond.com (the tests themselves only talk plain http to 127.0.0.1).
-      - name: Web tests (server rules, web e2e, headers + limits)
+      - name: Web tests (server rules, headers + limits; browser e2e when WEB_PART is web)
         if: env.WEB_TESTS == 'true'
         env:
           PB_BIN: ${{ runner.temp }}/pocketbase
@@ -146,7 +157,7 @@ jobs:
           MAILSINK: ${{ runner.temp }}/mailsink.txt
           HTTPS_PROXY: http://127.0.0.1:9
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
-        run: https_proxy=http://127.0.0.1:9 bash tools/test.sh web
+        run: https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
       - name: Server log (on failure)
         if: failure() && env.WEB_TESTS == 'true'
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true
@@ -168,7 +179,8 @@ jobs:
           python -m pytest -q
   build:
     needs: [prebuilt, test]
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && needs.prebuilt.outputs.exists != 'true'   # other branches: tests only
+    # other branches and the scheduled browser runs: tests only
+    if: github.event_name != 'schedule' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && needs.prebuilt.outputs.exists != 'true'
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
     # A cold garden worker build compiles WhiteboxTools with LTO and one codegen unit (~15 min on the
     # runner); the GHA layer cache skips it while its build script is unchanged.
@@ -217,7 +229,7 @@ jobs:
     needs: [prebuilt, build]
     # never live from another branch; after a fresh build, or straight away when the image was already built
     if: >-
-      always() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
+      always() && github.event_name != 'schedule' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
       (needs.build.result == 'success' || (needs.prebuilt.result == 'success' && needs.prebuilt.outputs.exists == 'true' && needs.build.result == 'skipped'))
     runs-on: ubuntu-24.04
     environment: production
