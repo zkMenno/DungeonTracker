@@ -56,6 +56,16 @@ routerUse((e) => {
       "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
     ].join("; "));
     h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    // Browser caching (1 Nov 2026; before, no header, so browsers guessed). Files whose address carries a content hash
+    // (?v=<10 hex>, stamped by tools/build.js) never change under that address: kept a year without asking again.
+    // Pages, the service worker and the manifest are always checked (a new deploy shows at once); other files (the
+    // front page's media, icons with a hand-set ?v=4) for a day. The API sets its own (none: not cached).
+    const path = e.request.url.path, q = e.request.url.rawQuery || "";
+    if (!path.startsWith("/api/")) {
+      if (/(^|&)v=[0-9a-f]{10}(&|$)/.test(q)) h.set("Cache-Control", "public, max-age=31536000, immutable");
+      else if (path === "/" || /\.html$|^\/sw\.js$|\.webmanifest$/.test(path) || !/\.[a-z0-9]+$/i.test(path)) h.set("Cache-Control", "no-cache");
+      else h.set("Cache-Control", "public, max-age=86400");
+    }
   }
   return e.next();
 });
