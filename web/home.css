@@ -257,10 +257,8 @@ body.front{background:
 .perks li{position:relative;padding-left:32px}
 .perks li::before{content:"";position:absolute;left:0;top:.2em;width:18px;height:18px;background:var(--brass);opacity:.9;
   clip-path:polygon(50% 3%,93% 27%,93% 73%,50% 97%,7% 73%,7% 27%)}
-.or-word{color:var(--muted);font-size:1rem}
 .tryrow-usp{justify-content:center;margin:4px auto 32px}
 .btn.login{display:inline-flex;align-items:center;gap:8px;font-size:1.125rem;padding:12px 24px;background:transparent;border:1.5px solid var(--line);color:var(--ink);text-decoration:none}
-@media (max-width:520px){ .or-word{text-align:center} }
 
 /* ── Sign-in and onboarding cards ──────────────────────────────────────────────────────────────────────── */
 /* the sign-in card's layout is in "Sign in" further down; here .btn.primary turns gold for these cards (base:

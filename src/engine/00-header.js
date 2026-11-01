@@ -52,6 +52,7 @@
       01-model              compact() and derive()           12-header             vitals tiles and their drawers
       02-boot               DATA, D, modules, resources      13-render             the page, built once
       03-play-state         S, ui, save                      14-jump-and-order     ↕ Sections and card order
+      03b-units             metric or imperial (unitPass)
       04-dice               rolls, the roll dock             15-tabs               tabs, arrows, keys, swipes
       05-action-animations  bursts before a roll lands       16-glossary           terms and their bubbles
       06-3d-dice            three.js dice and dice sets      17-dialog-and-notes   confirm dialog, notes, party log
@@ -62,6 +63,8 @@
       08b-spells            Spells tab and casting           20-events             one delegated click handler
       09-combos             combo recipes (pack or auto)     21-sync               D&D Beyond → republish
       10-panels             stats, combat, resources, change list   22-move   📦/📥 claude.ai → web app
+      12b-conditions        conditions and their roll effects 23-shared-rolls    rolling with the table (web app)
+      12c-companions        🐾 companion cards               99-start              start-up: runs last, starts the page
      Order matters: top-level code runs as each file loads, and constants are used by later files, so new code
      goes in the section it belongs to. Functions can call ones defined in later files (they run after load).
    ============================================================================ */

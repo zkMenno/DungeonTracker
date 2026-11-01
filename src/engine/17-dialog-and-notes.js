@@ -1,7 +1,7 @@
 // ── §17 Confirm dialog and notes: every delete or wipe asks first; story log, to-dos, party log ────────────
 // confirmBox() is the one confirm dialog. The Notes tab keeps a log per character in the page db (claude.ai) or
 // PocketBase (web app, via the db stand-in in web/sheet-boot.js: collections "notes" and "partynotes").
-// bootStore() connects that db at startup (called from §21): notes, plus the shared play state S (§3).
+// bootStore() connects that db at startup (called from §99): notes, plus the shared play state S (§3).
 // Defines: confirmBox, NOTES and the notes UI state, notesPanel, paintNotes, notesStore, addNote, setNoteScope,
 //   subscribeNotes, bootStore, takeRemote, paintRemote, PARTY_LOG, pendingIds.
 // Uses: STORE_SFX (§2); S, PREV, save, DB, PLAY_DOC, normalizeState, mergeState, sameState, seeTimes, stampChanges (§3); changesHtml,

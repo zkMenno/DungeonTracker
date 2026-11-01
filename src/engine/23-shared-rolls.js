@@ -1,5 +1,5 @@
 /* ============================================================================
-   §23  SHARED ROLLS — rolling with your table (web app; spec: claude/spec-shared-rolling.md, server: table.pb.js)
+   §23  SHARED ROLLS — rolling with your table (web app; spec: _archive/spec-shared-rolling.md, server: table.pb.js)
    A verified character in a D&D Beyond campaign sits at that campaign's table. Its rolls are made by the server (fair
    dice nobody can fake) and the others at the table see them: a small live card for each roll, and the 🎲 Rolls list
    next to the Party log. The 3D dice still play on your own screen: they land on the numbers the server chose.

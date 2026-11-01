@@ -4,7 +4,7 @@
    viewBar(), copyBar(), copyAgain(), copyDelete(), render().
    Relies on: PACK, DATA, D, VIEW, INITIALS, AVATAR, esc, $ (§2–§3), ui (§3), autoCombos (§9), every panel builder (§8b–§11,
    §17), confirmBox (§17) and setMsg (§15) for the copy banner, and, inside render(), the binders and painters of §4 and §10–§19. The tab list is fixed as this file loads,
-   so autoCombos() runs here once. render() runs at start-up (end of §21) and again whenever the whole page changes.
+   so autoCombos() runs here once. render() runs at start-up (§99) and again whenever the whole page changes.
    ============================================================================ */
 // ── Tabs ───────────────────────────────────────────────────────────────────────────────────────────────────
 // Tabs come from the pack: [key, label, emoji]. Core panels below; the pack can add its own (PACK.panels) or override one.

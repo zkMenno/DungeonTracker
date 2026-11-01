@@ -10,7 +10,7 @@
 // ?copy=1 on someone's sheet: your private copy of it, kept on this device only and never synced (playCopy below).
 // Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, timeout, loadScript, sheetDb,
 //   loadPack, putData, startEngine, playCopy and the copy helpers (COPY_MAX, copyKey, readCopy, copies, saveCopy,
-//   dropCopy, askDropOldest, escHtml).
+//   dropCopy, askDropOldest, escHtml), busyToast, COPY_RE, SHEET_DB.
 
 // ── Build tags ─────────────────────────────────────────────────────────────────────────────────────────────
 // ASSET_V: path → content hash (first 10 hex of its sha1) of each file loaded by script (engine, packs, item list),

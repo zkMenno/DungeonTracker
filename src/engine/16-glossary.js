@@ -229,7 +229,7 @@ function linkify(root){
 const DEC_RE = /(\b\d*d(?:4|6|8|10|12|20|100)s?(?:\s?[+−-]\s?\d+)?\b)|(\bDC\s?\d+\b)|(\b(?:\d+(?:[.,]\d+)?\/)?\d+(?:[.,]\d+)?\s?(?:km|m|ft|miles?)\b)/g;
 // Wrap dice, DCs and distances in the text under root in .dice / .dc / .dist spans (the styles add the die icon,
 // badge and mono). Roll cards only get the dice cue: their DCs and numbers have their own layout.
-// Called on every new node by the MutationObserver at the end of §21, so it must skip what it already wrapped.
+// Called on every new node by the MutationObserver set up at start-up (§99), so it must skip what it already wrapped.
 function decorate(root){
   if (!root) return;
   const skip = 'button,a,input,textarea,label,select,script,style,h1,h2,h3,.num,.dice,.dc,.dist,.qty,.k,.v,.eyebrow,.die,.mod,.roll .n,.fx,.dsw';

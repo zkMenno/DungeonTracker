@@ -1,9 +1,13 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Shared rolling, phase 1a: the server side (spec: claude/spec-shared-rolling.md in the project; data model:
+// Shared rolling: the server side (spec: _archive/spec-shared-rolling.md in the project; data model:
 // pb_migrations/1762100000_shared_rolls.js; helpers: table_utils.js).
 //   • every character save keeps its campaign-table membership right (verified + campaign = member)
 //   • POST /api/roll: the server rolls fair dice, and shares the result with the table (or only the DM)
 //   • GET /api/tables: the tables a character (or the signed-in player) is at, with their feeds
+//   • POST /api/roll/{id}/withdraw: take back a roll you just made (a mis-tap)
+//   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
+//   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
+//     /code (a new join code), /delete
 //   • a clean-up every 15 minutes: old rolls, unused tables, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
 

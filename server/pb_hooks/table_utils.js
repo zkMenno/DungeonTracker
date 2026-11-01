@@ -1,4 +1,4 @@
-// Helpers for shared rolling (table.pb.js; spec: claude/spec-shared-rolling.md in the project). Not a hook file (no
+// Helpers for shared rolling (table.pb.js; spec: _archive/spec-shared-rolling.md in the project). Not a hook file (no
 // .pb.js): handlers require() it inside themselves. The pure parts (checkRoll, rollGroups, trimFeed, stub) use no
 // PocketBase globals, so tools/test/table-utils.js can test them with plain node.
 //
@@ -220,8 +220,6 @@ module.exports.allowJoin = function allowJoin(userId) {
   return ok;
 };
 
-// Per-account limits on rolls, in the server's memory: 20 in 10 s and 600 an hour. Returns false over a limit.
-// Keys "roll-rl:<user id>" hold the times of the last hour; the clean-up cron drops stale ones.
 // How many rolls the server works on at once, at most (POST /api/roll, table.pb.js; ROLL_AT_ONCE, default 24). One CPU answers a roll in
 // ~10–30 ms, so 24 at once is ~1,000 a second of headroom; past it a roll gets 503 at once and the sheet rolls on
 // the device. rollGate() counts this request in (atomically) and returns the function that counts it out again,
@@ -233,6 +231,8 @@ module.exports.rollGate = function rollGate() {
   if (n > max) { out(); throw new ApiError(503, "{{plain:server.table.busy}}"); }
   return out;
 };
+// Per-account limits on rolls, in the server's memory: 20 in 10 s and 600 an hour. Returns false over a limit.
+// Keys "roll-rl:<user id>" hold the times of the last hour; the clean-up cron drops stale ones.
 module.exports.allowRoll = function allowRoll(userId) {
   const key = "roll-rl:" + userId, now = Date.now();
   let ok = true;
