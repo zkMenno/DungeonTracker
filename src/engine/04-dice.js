@@ -52,7 +52,11 @@ document.addEventListener('click', e => {
   e.stopPropagation(); e.preventDefault(); closeModal(b);
 }, true);
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = modalBox(); if (b && !$('#bubble')) { e.preventDefault(); closeModal(b); } });
-setInterval(() => document.body.classList.toggle('winopen', !!modalBox()), 300);
+// winopen: a desktop window is open; paneopen: any drawer or panel is open at any width (the menu, rest, Quick roll,
+// the HP/conditions drawers), so the floating Sections button steps aside and never covers their Aye button
+// (Menno, 1 Nov: it sat on the conditions' Aye on a phone)
+setInterval(() => { document.body.classList.toggle('winopen', !!modalBox());
+  document.body.classList.toggle('paneopen', ['#restbox','#menubox','#rollbox','#hpedit'].some(q => { const b = $(q); return b && !b.hidden; })); }, 300);
 // a step button label: arrow after the text, except the ← back arrow on phones, which goes before it
 const navLabel = (dir, t) => deskFine() || dir!=='back' ? t+' '+navArrow(dir) : navArrow(dir)+' '+t;
 

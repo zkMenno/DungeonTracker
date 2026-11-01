@@ -163,6 +163,29 @@ I['d10'] = (a('M12 2.5L8 12.5l4 2.5 4-2.5z') + s('M12 2.5l8.5 8L12 21.5l-8.5-11z
 # "Throw it yourself" (🤚 in the texts): the d6 tumbling, tilted, with three motion lines behind it (instead of a hand)
 I['flick'] = ('<g transform="rotate(-18 14 12)">' + a('M6.5 8l7.5-3.75L21.5 8 14 11.75z') + s('M6.5 8l7.5-3.75L21.5 8v7.5l-7.5 3.75-7.5-3.75zM6.5 8l7.5 3.75L21.5 8M14 11.75v7.5') + cf(14, 8, 1) + cf(9.5, 12.3, .9) + cf(18.5, 12.3, .9) + '</g>'
   + s('M1.5 9.5h3M1 13h3.5M1.5 16.5h3'))
+# ── Conditions (§12b; Menno, 1 Nov: "the conditions menu doesn't have custom icons yet") ──
+EYE = 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z'
+I['c-blinded'] = a(EYE)+s(EYE)+cs(12,12,3.2)+s('M4 3.5l16 17')                       # an eye, struck through
+I['c-charmed'] = (a('M9 19.5S2.5 15.6 2.5 10.6A3.6 3.6 0 019 8.4a3.6 3.6 0 016.5 2.2c0 5-6.5 8.9-6.5 8.9z')
+  + s('M9 19.5S2.5 15.6 2.5 10.6A3.6 3.6 0 019 8.4a3.6 3.6 0 016.5 2.2c0 5-6.5 8.9-6.5 8.9z')
+  + a('M17.5 9.2s-4-2.4-4-5a2 2 0 014-.8 2 2 0 014 .8c0 2.6-4 5-4 5z')+s('M17.5 9.2s-4-2.4-4-5a2 2 0 014-.8 2 2 0 014 .8c0 2.6-4 5-4 5z'))   # two hearts
+EAR = 'M7 9a5 5 0 0110 0c0 3-3 3.5-3 6.5a2.5 2.5 0 01-5 0'
+I['c-deafened'] = a('M7 9a5 5 0 0110 0c0 3-3 3.5-3 6.5a2.5 2.5 0 01-5 0z')+s(EAR+'M10 9.5a2 2 0 014 0')+s('M4 3.5l16 17')   # an ear, struck through
+I['c-frightened'] = ca(12,12,9)+cs(12,12,9)+cf(8.6,10,1.4)+cf(15.4,10,1.4)+s('M6.8 7.6l2.6-1.3M17.2 7.6l-2.6-1.3')+cs(12,16,2.2)   # wide eyes, an O mouth
+I['c-grappled'] = (a('M5 13.5l4.5-4.5 3.5 1 2-2 4 4-5.5 5.5H9z')
+  + s('M2.5 10.5l3-3 3.5 1.5M21.5 10.5l-3-3-4 1M5 13.5l4.5-4.5 3.5 1 2-2 4 4-5.5 5.5H9zM9 13l2 2M11.5 11.5l2 2'))           # two hands locked
+PERSON = 'M12 4.2a3.3 3.3 0 110 6.6 3.3 3.3 0 010-6.6zM5 20.5a7 7 0 0114 0'
+I['c-invisible'] = '<g stroke-dasharray="2.2 2.4">' + s(PERSON) + '</g>'               # a dashed outline of a person
+I['c-paralyzed'] = (a('M4.5 8L12 4l7.5 4v8L12 20l-7.5-4z')+s('M4.5 8L12 4l7.5 4v8L12 20l-7.5-4zM4.5 8L12 12l7.5-4M12 12v8')
+  + s('M8 5.2l-1.2-2M16 5.2l1.2-2'))                                                   # a block of ice
+I['c-poisoned'] = (a('M9 3.5h6M10 3.5v4.2L5.5 16a3.2 3.2 0 002.8 4.5h7.4a3.2 3.2 0 002.8-4.5L14 7.7V3.5z')
+  + s('M9 3.5h6M10 3.5v4.2L5.5 16a3.2 3.2 0 002.8 4.5h7.4a3.2 3.2 0 002.8-4.5L14 7.7V3.5')+cs(10,15,1.1)+cs(13.8,16.6,.9)+cs(12.6,12.6,.7))   # a bubbling flask
+I['c-prone'] = ca(5,13.5,2.6)+cs(5,13.5,2.6)+a('M8.5 12h12v4.5h-12z')+s('M8.5 12h12v4.5h-12zM2.5 19.5h19')   # a person lying down
+I['c-restrained'] = s('M8.5 6.5h4a3.5 3.5 0 010 7h-4a3.5 3.5 0 010-7zM11.5 10.5h4a3.5 3.5 0 010 7h-4a3.5 3.5 0 010-7z')+a('M11.5 10.5h1a3.5 3.5 0 010 3h-1z')   # two chain links
+I['c-stunned'] = (ca(12,14,6.5)+cs(12,14,6.5)+s('M9 12.5l2 2M11 12.5l-2 2M13 12.5l2 2M15 12.5l-2 2')
+  + a('M6 3.5l.6 1.3 1.3.6-1.3.6L6 7.3l-.6-1.3-1.3-.6 1.3-.6zM18 3.5l.6 1.3 1.3.6-1.3.6-.6 1.3-.6-1.3-1.3-.6 1.3-.6z')
+  + s('M6 3.5l.6 1.3 1.3.6-1.3.6L6 7.3l-.6-1.3-1.3-.6 1.3-.6zM18 3.5l.6 1.3 1.3.6-1.3.6-.6 1.3-.6-1.3-1.3-.6 1.3-.6z'))   # crossed eyes, stars
+I['c-exhaustion'] = a('M3 8h3v8H3z')+s('M3 8h14.5v8H3zM17.5 10.5H20v3h-2.5')         # a battery with one bar left
 # the emoji each icon replaces (several emoji can share one)
 MAP = {
  'dice':'🎲','sparkles':'✨','flame':'🔥','star':'⭐','swords':'⚔️','target':'🎯','wand':'🪄','heart':'❤️','heal':'💚','bolt':'⚡',
@@ -172,6 +195,7 @@ MAP = {
  'snowflake':'❄️','crystalball':'🔮','abacus':'🧮','warning':'⚠️','person':'👤','bandage':'🩹','hands':'🙌','eyes':'👀','bow':'🏹','candle':'🕯️',
  'clipboard':'📋','speak':'🗣️','demon':'👹','yinyang':'☯️','fist':'👊','herb':'🌿','medal':'🎖️ 🏅','acrobat':'🤸','masks':'🎭','compass':'🧭',
  'battery':'🔋','sun':'☀️','mugs':'🍻','mushroom':'🍄','key':'🔑','oldkey':'🗝️','cabinet':'🗄️','huff':'😤','hand':'🖐️ ✋','standingstone':'🗿',
+ 'c-blinded':'🙈','c-charmed':'💞','c-deafened':'🙉','c-frightened':'😱','c-grappled':'🤼','c-invisible':'👻','c-paralyzed':'🧊','c-poisoned':'🤢','c-prone':'🛌','c-restrained':'⛓️','c-stunned':'😵','c-exhaustion':'😫',
  'lute':'🎻','gear':'⚙️','owl':'🦉','spiral':'🌀','pour':'🫗','bread':'🍞','circle':'⚪','undo':'↩️','search':'🔎 🔍','sync':'🔄',
  'monitor':'🖥️','fleur':'⚜','bat':'🦇','handshake':'🤝','toolbox':'🧰','flag':'🏴','phoneoff':'📴','bubble':'💬','scales':'⚖️','holy':'✝️',
  'wizardhat':'🧙','gradcap':'🎓','memo':'📝','hourglass':'⏳','storm':'🌩️','speaker':'🔊','poison':'☣️','skull':'💀','dizzy':'💫','hammer':'🔨',

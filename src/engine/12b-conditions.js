@@ -84,7 +84,7 @@ function condDrawer(){
   const x = S.exh || 0, n = CONDS.filter(c => condOn(c[0])).length + (x ? 1 : 0);
   return '<div class="condm">'+dhead('⚠️', '{{plain:sheet.cond.title}}', n ? String(n) : '{{plain:sheet.cond.none}}', 'condval')
     + '<div class="condgrid">'+CONDS.map(([name, , emo]) => { const on = condOn(name);
-        return '<div class="condopt"><button type="button" class="condtog'+(on ? ' on' : '')+'" data-act="condtog" data-c="'+esc(name)+'" aria-pressed="'+on+'">'+emo+' '+esc(name)+'</button>'
+        return '<div class="condopt'+(on ? ' on' : '')+'"><button type="button" class="condtog'+(on ? ' on' : '')+'" data-act="condtog" data-c="'+esc(name)+'" aria-pressed="'+on+'"><span aria-hidden="true">'+emo+'</span><span class="condn">'+esc(name)+'</span></button>'
           + '<button type="button" class="term condinfo" data-term="'+esc(name)+'" aria-label="{{attr:sheet.cond.rulesFor}} '+esc(name)+'">ⓘ</button></div>'; }).join('')+'</div>'
     + '<div class="condexh"><span class="condexhl">😫 <button type="button" class="term" data-term="Exhaustion">Exhaustion</button></span>'
       + '<span class="condstep"><button type="button" class="btn small" data-act="condexh" data-d="-1"'+(x ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhDown}}">−</button><b id="exhval">'+x+'</b>'
