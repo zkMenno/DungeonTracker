@@ -152,6 +152,10 @@ s,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote
 check('no filtering characters by their owner\'s account fields', s>=400 or all(i['owner']==ic for i in l.get('items',[])))
 s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'<img src=x onerror=alert(1)>','at':3},ta); check('notes with HTML tags are refused', s==400)
 s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'goblins<orcs, and <3','at':4},ta); check('…but a < in normal text is fine', s==200)
+# note length (security audit 1 Nov: a note can't be a 20 KB disk filler): 10,000 characters is the most
+s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'x'*10001,'at':5},ta); check('a note over 10,000 characters is refused', s==400 and '10,000' in _.get('message',''))
+s,nl = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'y'*10000,'at':6},ta); check('…10,000 is fine', s==200)
+s,_ = req('PATCH','/api/collections/notes/records/'+nl['id'],{'text':'y'*10001},ta); check('…and an edit can\'t make it longer', s==400)
 # ── Review, 27 Oct 2026 ─────────────────────────────────────────────────────────────────────────────────────
 # PocketBase's own account mails are off (they could drain the email quota and skip the two-code email change).
 # The two "request" routes answer 204 for every address (known or not), so they can't reveal who has an account.

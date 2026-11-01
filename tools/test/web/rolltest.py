@@ -152,6 +152,12 @@ time.sleep(61)   # the DM routes allow 10 a minute per address (each check reads
 s,r = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('(b) a code to put in the campaign description', s==200 and r['code'].startswith('DM-'), r)
 s,r2 = req('POST','/api/dm/claim',{'campaign':CAMP},tx); check('…the same code when asked again', r2['code']==r['code'])
 s,r3 = req('POST','/api/dm/claim',{'campaign':CAMP},te); check('…another account gets its own code, and xan\'s stays (nobody can block the real DM)', s==200 and r3['code']!=r['code'] and req('POST','/api/dm/claim',{'campaign':CAMP},tx)[1]['code']==r['code'], r3)
+# at most 5 waiting codes per account, across campaigns, not per table (security audit 1 Nov: 20 throwaway accounts
+# could fill a table's slots and keep the real DM from getting a code). gus gets 5 codes on other tables first.
+for k in range(5):
+    s,ot = req('POST','/api/collections/tables/records',{'kind':'code','name':'Other %d' % k,'code':'OTHR%d%d' % (k, int(time.time()) % 1000)},SU)
+    req('POST','/api/collections/dm_claims/records',{'table':ot['id'],'user':ig,'code':'DM-OTH%02d' % k},SU)
+s,r = req('POST','/api/dm/claim',{'campaign':CAMP},tg); check('a 6th waiting DM code for one account is refused, saying why', s==429 and '5 campaigns' in r.get('message',''), [s, r])
 s,r = req('POST','/api/dm/check',{'campaign':CAMP},tx); check('…not the DM while the description doesn\'t hold it (the code is still theirs)', r['dm'] is False and r['claim']=='yours', r)
 xc = req('GET','/api/collections/dm_claims/records?filter='+urllib.parse.quote("table='%s' && user='%s'" % (T['id'], ix)),tok=SU)[1]['items'][0]
 req('PATCH','/api/collections/dm_claims/records/'+xc['id'],{'code':'DM-FIXT01'},SU)   # as if xan pasted their code into the description
