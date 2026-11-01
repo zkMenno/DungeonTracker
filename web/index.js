@@ -654,7 +654,9 @@ function bindSec() {
     txt.textContent = list.length ? '{{plain:home.account.linkedSome}}' : '{{plain:home.account.linkedNone}}';
     box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.remove}}</button></div>`).join('');
     box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => {
-      if (!await askYes('{{plain:home.account.unlinkTitle name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkText name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkYes}}')) return;
+      // an account on Apple's hidden address (Hide my email) gets its codes only through Apple's relay: say so (review 1 Nov)
+      const relay = /@privaterelay\.appleid\.com$/i.test((pb.authStore.record && pb.authStore.record.email) || '') && b.dataset.name === 'Apple';
+      if (!await askYes('{{plain:home.account.unlinkTitle name=' + b.dataset.name + '}}', relay ? '{{plain:home.account.unlinkRelay}}' : '{{plain:home.account.unlinkText name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkYes}}')) return;
       try { await pb.collection('_externalAuths').delete(b.dataset.unlink); paintLinks(); done('{{plain:home.account.unlinked name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkedText}}'); }
       catch (e) { msg(apiErr(e), true); }
     });

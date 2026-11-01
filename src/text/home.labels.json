@@ -294,7 +294,8 @@
     "unlinkText": "Confirm box text",
     "unlinkYes": "Confirm box button",
     "unlinked": "After removing a linked login: title",
-    "unlinkedText": "After removing a linked login: text"
+    "unlinkedText": "After removing a linked login: text",
+    "unlinkRelay": "Confirm text when removing Apple from an account whose email is Apple's hidden relay address"
   },
   "help": {
     "_": [
