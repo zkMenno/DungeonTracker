@@ -51,7 +51,10 @@ const FX = {
   restore: { d:900, html:() => '<span class="e flash">⚡</span>'+fxParts('✨',10,'spark') },
   shortrest:{ d:1000, html:() => '<span class="e tilt">⛺</span>'+fxParts('🔥',5,'rise late')+fxParts('✨',6,'spark') },
   longrest: { d:1200, html:() => '<span class="e twirl">🌙</span>'+fxParts('⭐',10,'spark')+fxParts('💤',4,'rise late') },
-  surge:   { d:850, html:() => '<span class="e flash">⚡</span><span class="word">{{rolls.burst.surge}}</span>' }
+  surge:   { d:850, html:() => '<span class="e flash">⚡</span><span class="word">{{rolls.burst.surge}}</span>' },
+  // a condition (§12b): its icon fades in with what happened, or fades out (sparkles: shaken off) with the recovery
+  condon:  { d:1500, html:() => '<span class="e condin">'+COND_FX[0]+'</span><span class="word cond">'+esc(COND_FX[1])+'</span>' },
+  condoff: { d:1500, html:() => '<span class="e condout">'+COND_FX[0]+'</span>'+fxParts('✨',8,'late')+'<span class="word cond">'+esc(COND_FX[1])+'</span>' }
 };
 // one burst per damage type (el_fire 🔥, el_cold ❄️…), for spells and spell attacks
 Object.entries(DMG_ICON).forEach(([k, e]) => { FX['el_'+k] = { d:800, html:() => '<span class="e twirl">'+e+'</span>'+fxParts('✦',8,'spark') }; });

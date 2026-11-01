@@ -635,7 +635,10 @@
     "advantage": "Roll step: after a condition that gives advantage",
     "disadvantage": "Roll step: after a condition that gives disadvantage",
     "cancel": "Roll step: both at once",
-    "onTheRoll": "Roll step: after the exhaustion penalty"
+    "onTheRoll": "Roll step: after the exhaustion penalty",
+    "activate": "Condition bubble: turn the condition on",
+    "recover": "Condition bubble: turn the condition off",
+    "isOn": "Screen readers: after a condition's name when it's on"
   },
   "pets": {
     "_": [
@@ -664,5 +667,39 @@
     "crit": "Companions card: crit",
     "damage": "Companions card: damage",
     "fromDdb": "Companions card: fromDdb"
+  },
+  "condFx": {
+    "_": [
+      "Condition animations",
+      "The animation when a condition is turned on or off (Conditions drawer → a condition → Activate / Recover)"
+    ],
+    "blindedOn": "Animation, getting Blinded",
+    "blindedOff": "Animation, losing Blinded",
+    "charmedOn": "Animation, getting Charmed",
+    "deafenedOn": "Animation, getting Deafened",
+    "deafenedOff": "Animation, losing Deafened",
+    "frightenedOn": "Animation, getting Frightened",
+    "frightenedOff": "Animation, losing Frightened",
+    "grappledOn": "Animation, getting Grappled",
+    "brokeFree": "Animation, losing Grappled or Restrained",
+    "incapacitatedOn": "Animation, getting Incapacitated",
+    "invisibleOn": "Animation, getting Invisible",
+    "invisibleOff": "Animation, losing Invisible",
+    "paralyzedOn": "Animation, getting Paralyzed",
+    "paralyzedOff": "Animation, losing Paralyzed",
+    "petrifiedOn": "Animation, getting Petrified",
+    "petrifiedOff": "Animation, losing Petrified",
+    "poisonedOn": "Animation, getting Poisoned",
+    "proneOn": "Animation, getting Prone",
+    "proneOff": "Animation, losing Prone",
+    "restrainedOn": "Animation, getting Restrained",
+    "stunnedOn": "Animation, getting Stunned",
+    "unconsciousOn": "Animation, getting Unconscious",
+    "unconsciousOff": "Animation, losing Unconscious",
+    "gotIt": "Animation, getting a condition without its own words",
+    "recovered": "Animation, losing a condition without its own words",
+    "exhUp": "Animation, exhaustion one level up",
+    "exhDown": "Animation, exhaustion one level down",
+    "exhGone": "Animation, exhaustion back to 0"
   }
 }
