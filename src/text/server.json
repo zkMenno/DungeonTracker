@@ -13,7 +13,8 @@
     "thatEmailCanT": "That email can’t be used. Try another address.",
     "youDonTHave": "You don’t have a password to remove.",
     "codeGone": "That code has run out. Ask for a new one.",
-    "tooManyPasswords": "Too many wrong passwords for this account. Wait 15 minutes, or sign in with an emailed code."
+    "tooManyPasswords": "Too many wrong passwords for this account. Wait 15 minutes, or sign in with an emailed code.",
+    "signOutFirst": "Sign out first, then sign in with that account."
   },
   "admin": {
     "aCodeIsOn": "A code is on its way. Wait a minute before asking for another.",
@@ -63,7 +64,10 @@
     "slowDown": "D&D Beyond asked us to slow down. Try again in a minute.",
     "mailBusy": "Lots of sign-in codes are going out right now. Try again in a while, or sign in with your password if you set one.",
     "tooManyNotes": "That’s a lot of notes at once. Wait a minute and try again.",
-    "notesFull": "This character has 2,000 notes. Delete some old ones to write new ones."
+    "notesFull": "This character has 2,000 notes. Delete some old ones to write new ones.",
+    "noteTooLong": "That note is too long: keep it under 10,000 characters (split it in two).",
+    "tooManyNotesToday": "That's a lot of notes for one day: try again tomorrow.",
+    "notesBusy": "Notes are busy right now: try again in a few minutes."
   },
   "table": {
     "signIn": "Sign in to roll with your table.",
@@ -81,6 +85,7 @@
     "tooManyToday": "That’s 10 new tables today. Try again tomorrow.",
     "codeWrong": "That table code doesn’t work. Check it, or ask for the new one.",
     "tableFull": "That table is full: 12 characters at most.",
-    "deleteInstead": "You made this table: delete it instead (on the DM screen or under Notes → 🎲 Rolls → Manage)."
+    "deleteInstead": "You made this table: delete it instead (on the DM screen or under Notes → 🎲 Rolls → Manage).",
+    "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day."
   }
 }

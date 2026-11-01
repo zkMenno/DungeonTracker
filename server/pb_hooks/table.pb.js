@@ -126,13 +126,16 @@ routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
 // Beyond id (the campaign link: dndbeyond.com/campaigns/<id>). A table only exists once a verified player is at it.
 // POST /api/dm/claim {campaign} → {code, name}: a code to put in the campaign's Description on D&D Beyond. Each
 // account gets its own (dm_claims, migration 1762400000), the same one again for a day, so nobody can cancel or
-// block someone else's: whoever's code shows up in the Description is the DM. At most 20 pending codes per table.
+// block someone else's: whoever's code shows up in the Description is the DM. At most 5 pending codes per account
+// (across campaigns), not per table: a per-table cap let 20 throwaway accounts fill a campaign's slots and keep its
+// real DM from getting a code (security audit 1 Nov 2026).
 routerAdd("POST", "/api/dm/claim", (e) => {
   const u = require(`${__hooks}/table_utils.js`);
   if (!u.allowDm(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
   const t = u.dmTable(e.requestInfo().body), me = e.auth.id;
   const c = u.dmClaim(t.id, me); if (c) return e.json(200, { code: c.getString("code"), name: t.getString("name") });
-  if ($app.countRecords("dm_claims", $dbx.hashExp({ table: t.id })) >= 20) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  const since = new Date(Date.now() - u.DAY).toISOString().replace("T", " ");
+  if ($app.findRecordsByFilter("dm_claims", "user = {:u} && created >= {:d}", "", 5, 0, { u: me, d: since }).length >= 5) throw new TooManyRequestsError("{{plain:server.table.tooManyClaims}}");
   const r = new Record($app.findCollectionByNameOrId("dm_claims"));
   r.set("table", t.id); r.set("user", me); r.set("code", "DM-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"));
   $app.save(r);
@@ -159,7 +162,7 @@ routerAdd("POST", "/api/dm/check", (e) => {
   if (!how) return e.json(200, { dm: false, how: "", claim });
   if (t.getString("dm") !== me) u.clearDmFeed(t.id);
   t.set("dm", me); t.set("dm_ddb_user", dmUser); $app.save(t);
-  for (const r of $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 100, 0, { t: t.id })) $app.delete(r);   // all used up
+  for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
 }, $apis.requireAuth("users"));
 // POST /api/dm/leave {table} → {ok}: the DM steps down (the table stays, for its players)

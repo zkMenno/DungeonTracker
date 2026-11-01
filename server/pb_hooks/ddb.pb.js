@@ -176,14 +176,21 @@ onRecordCreateRequest((e) => {
   // no HTML tags in notes (they're shown to the party): a whole tag like <b> or <img …> is refused, "a<b" or "<3" is fine
   if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
   const ch = $app.findRecordById("characters", e.record.getString("character")), party = e.record.getString("scope") === "party";
-  // Limits that a real table never meets: 30 new notes a minute per account, 2,000 notes per character (they stop
-  // free accounts from filling the disk; security review 29 Oct 2026). Superusers (imports) are exempt.
+  // Limits that a real table never meets, so free accounts can't fill the disk (security reviews 29 Oct and 1 Nov
+  // 2026): per account 30 new notes a minute, 300 a day and 3,000 in all; 2,000 per character; 10,000 characters a
+  // note (about 1,500 words; older, longer notes stay); and for the whole site 3,000 new notes an hour, a ceiling a
+  // flood of throwaway accounts hits long before the disk. Superusers (imports) are exempt.
   if (!e.hasSuperuserAuth()) {
-    const key = "note-rl:" + (e.auth ? e.auth.id : "-"), now = Date.now();
-    let ok = true;
-    $app.store().setFunc(key, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < 60000); if (t.length >= 30) { ok = false; return t.join(","); } t.push(now); return t.join(","); });
-    if (!ok) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotes}}");
-    if ($app.countRecords("notes", $dbx.hashExp({ character: ch.id })) >= 2000) throw new BadRequestError("{{plain:server.ddb.notesFull}}");
+    const me = e.auth ? e.auth.id : "-", now = Date.now(), st = $app.store();
+    if (e.record.getString("text").length > 10000) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
+    // counts the times within ms under key; false (and nothing counted) once max are there
+    const room = (key, ms, max) => { let ok = true; st.setFunc(key, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < ms);
+      if (t.length >= max) { ok = false; return t.join(","); } t.push(now); return t.join(","); }); return ok; };
+    if (!room("note-rl:" + me, 60000, 30)) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotes}}");
+    if (!room("note-day:" + me, 86400000, 300)) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNotesToday}}");
+    if (!room("note-site", 3600000, 3000)) throw new TooManyRequestsError("{{plain:server.ddb.notesBusy}}");
+    if ($app.countRecords("notes", $dbx.hashExp({ character: ch.id })) >= 2000 || $app.countRecords("notes", $dbx.hashExp({ author: me })) >= 3000)
+      throw new BadRequestError("{{plain:server.ddb.notesFull}}");
   }
   e.record.set("by", party ? ch.getString("name") : "");
   e.record.set("campaign", party ? ch.getString("campaign") : "");
@@ -192,6 +199,8 @@ onRecordCreateRequest((e) => {
 // Edited note: the same tag check; the author name stays as it was.
 onRecordUpdateRequest((e) => {
   if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
+  // the same length cap as a new note, unless the text didn't change (ticking an old long to-do stays possible)
+  if (!e.hasSuperuserAuth() && e.record.getString("text").length > 10000 && e.record.getString("text") !== e.record.original().getString("text")) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
   e.record.set("by", e.record.original().getString("by")); e.next(); }, "notes");
 
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────
@@ -310,6 +319,8 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k.indexOf("char-new:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);
     else if (k.indexOf("pw-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);      // password tries: 15 minutes
     else if (k.indexOf("note-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 60000)) st.remove(k);
+    else if (k.indexOf("note-day:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);   // notes a day per account
+    else if (k === "note-site" && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);            // the site's notes an hour
     else if (k.indexOf("ddb-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);    // D&D Beyond reads per account
     else if ((k.indexOf("mail-to:") === 0 || k === "mail-new") && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed (mail_utils.js allowMail)
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed

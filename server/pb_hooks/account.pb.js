@@ -9,6 +9,17 @@
 // Each handler runs in its own VM, so every constant and helper is defined inside the handler that uses it.
 // Every route that changes the password or email answers with a fresh token: PocketBase ends the old sessions.
 
+// ── Signing in with Google, Apple or Discord never links to a signed-in account ──────────────────────────────
+// PocketBase attaches a provider login to whoever is signed in when the OAuth2 call arrives (its "fallback" record).
+// Someone holding a player's signed-in phone or token could so add their own Google login to that account: a way back
+// in that "sign out everywhere", a password change or removal don't end (security audit 1 Nov 2026). The app's
+// buttons only show to signed-out visitors (web/index.js clears any stale session first), so a signed-in OAuth2
+// request is always refused. Linking by email (an existing account with the provider's confirmed address) still works.
+onRecordAuthWithOAuth2Request((e) => {
+  if (e.auth) throw new BadRequestError("{{plain:server.account.signOutFirst}}");
+  return e.next();
+}, "users");
+
 // ── Codes for a password or email change ───────────────────────────────────────────────────────────────────
 // POST /api/account/code {purpose: "password"} | {purpose: "email", email} → {sent, current}
 // Sends the code(s) and stores {purpose, to, code, code2, at, tries} under "acct:<user id>".

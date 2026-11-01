@@ -180,7 +180,8 @@ async function renderLogin(mode) {
   document.querySelectorAll('[data-oauth]').forEach(b => b.onclick = async () => {
     const prov = (providers || []).find(p => p.name === b.dataset.oauth);   // its display name, not the button's text (that has the icon)
     msg('{{plain:home.login.opening name=' + ((prov && prov.displayName) || b.dataset.oauth) + '}}');
-    try { await pb.collection('users').authWithOAuth2({ provider: b.dataset.oauth }); msg(''); signedIn(); }
+    // a stale session would make the server refuse (account.pb.js: no linking to a signed-in account)
+    try { pb.authStore.clear(); await pb.collection('users').authWithOAuth2({ provider: b.dataset.oauth }); msg(''); signedIn(); }
     catch (err) { msg('{{plain:home.login.thatSignInDidn}}', true); }
   });
   // One submit handler for every button (e.submitter.value): code / resend → email a code; otp → sign in with it;
