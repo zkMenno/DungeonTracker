@@ -285,13 +285,23 @@ async function findSheet(pb, me, route, opts) {
   catch (e) { if (e && e.status === 404) return window.busyRetry(() => col.create({ ddb_id: +ddb, owner: me, visibility: 'private', data: {} })); throw e; }
 }
 
-// A small "offline" pill while there's no connection. Back online, the tracker is saved to the server again
+// An "offline" bar while there's no connection. Back online, the tracker is saved to the server again
 // (the engine's save(), if it has loaded). weak(on): the "weak connection" wording, shown even though the device
 // says it's online (the sheet came from this device's copy because the server didn't answer in time).
 function offlineBadge() {
-  const b = document.createElement('div'); b.className = 'offline'; let weak = false;
+  const b = document.createElement('div'); b.className = 'offline'; b.setAttribute('role', 'status'); let weak = false;
+  // the bar lines up with the header's content (like the staging bar), and while it shows, --offbar (its height and a
+  // gap) is room at the top of the sticky header, under the bar (Menno, 1 Nov: the floating pill covered the name)
+  const fit = () => {
+    const h = document.querySelector('.top .wrap'), root = document.documentElement.style;
+    if (h) { const r = h.getBoundingClientRect(), cs = getComputedStyle(h), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0;
+      b.style.left = (r.left + pl) + 'px'; b.style.right = Math.max(0, innerWidth - r.right + pr) + 'px'; }
+    root.setProperty('--offbar', b.hidden ? '0px' : (b.offsetHeight + 12) + 'px');
+  };
   const set = () => { b.textContent = navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
-    b.hidden = navigator.onLine && !weak; };
+    b.hidden = navigator.onLine && !weak; requestAnimationFrame(fit); };
+  addEventListener('resize', () => requestAnimationFrame(fit));
+  setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);

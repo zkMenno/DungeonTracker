@@ -25,6 +25,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.reload(); await p.waitForSelector('#vitals', { timeout: 15000 }).catch(() => {});
   ok('the sheet opens with no connection', await p.evaluate(() => typeof D === 'object' && !!document.querySelector('#vitals')));
   ok('…and says it is offline', await p.evaluate(() => { const o = document.querySelector('.offline'); return !!o && !o.hidden; }));
+  // the offline bar (1 Nov): the header's width, fixed at the top, and the sticky header sits below it (nothing hidden under it)
+  await p.waitForTimeout(800);
+  const bar = await p.evaluate(() => { const o = document.querySelector('.offline').getBoundingClientRect(), t = document.querySelector('.top .wrap').getBoundingClientRect(),
+    n = document.querySelector('.top h1, .top .name, .idrow').getBoundingClientRect(); return { below: n.top >= o.bottom - 1, left: Math.abs(o.left - t.left) < 24, right: Math.abs(o.right - t.right) < 24, o: [o.left, o.top, o.right, o.bottom], t: [t.left, t.right], n: n.top }; });
+  ok('…as a bar the header\'s width, with the name and buttons below it, not under it', bar.below && bar.left && bar.right, bar);
+  await p.screenshot({ path: watch.shot('offline-bar-390.png') });
+  await p.evaluate(() => scrollTo(0, 800)); await p.waitForTimeout(300);
+  ok('…and it stays at the top while scrolling, on the sticky header\'s background (nothing shows through), the name below it', await p.evaluate(() => {
+    const o = document.querySelector('.offline').getBoundingClientRect(), h = document.querySelector('.top').getBoundingClientRect(), n = document.querySelector('.idrow').getBoundingClientRect();
+    return o.top >= 0 && o.top < 30 && h.top <= 1 && n.top >= o.bottom - 1; }));
+  await p.screenshot({ path: watch.shot('offline-bar-scrolled-390.png') }); await p.evaluate(() => scrollTo(0, 0));
   await p.goto(B+'/'); await p.waitForSelector('#mine .ch a.open', { timeout: 10000 }).catch(() => {});
   ok('the home page still lists the sheet offline (and keeps you signed in)', await p.evaluate(c => !!document.querySelector('#mine a.open[href="'+c+'"]'), path));
   await p.goto(url); await p.waitForSelector('#vitals', { timeout: 15000 }).catch(() => {});

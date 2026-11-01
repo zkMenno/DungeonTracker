@@ -11,7 +11,12 @@
 /* the loading card (also the "not here" message): a spinning d20 and a quick gold bar */
 .boot{max-width:340px;margin:18vh auto 0;padding:26px 28px;text-align:center;color:var(--muted);display:grid;justify-items:center;gap:12px;
   border-radius:18px;background:var(--surface,#131f2b);border:1px solid var(--line,rgba(255,255,255,.1));box-shadow:0 20px 60px rgba(0,0,0,.4)}
-.offline{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);z-index:300;background:#7a4b12;color:#fff;padding:6px 14px;border-radius:999px;font-size:.82rem;box-shadow:0 4px 14px rgba(0,0,0,.35);max-width:calc(100vw - 24px);text-align:center}
+/* Offline (or slow) bar: like the staging bar, the header's width, fixed at the top; while it shows, --offbar gives the
+   sticky header that much room on top, so the bar sits on the header's own background and nothing hides under it or
+   shows through around it (web/sheet-boot.js offlineBadge) */
+.offline{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:300;box-sizing:border-box;padding:8px 14px;border-radius:12px;
+  background:#14536b;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 14px/1.4 system-ui,sans-serif;text-align:left}
+.offline[hidden]{display:none}
 /* ── Try-out bar ───────────────────────────────────────────────────────────────────────────────────────── */
 /* try-out sheets (web/try-boot.js): the bar on top, as wide as the sheet below it. It follows the theme: text
    and button in the page's own colours on the accent; the gold leans towards the text's opposite (darker in
