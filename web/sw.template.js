@@ -7,7 +7,7 @@
 //   install:  saves the groups this device uses: 3 always, 1 / 2 when a page of that kind is open (the visit that
 //             installs) or the previous build's cache holds that kind's page ("/" or the engine), so a phone that
 //             only ever opens shared sheet links never downloads the front page's dice, and a front-page visitor
-//             not the 550 KB engine. Each must be saved, or the install fails and the previous version stays.
+//             not the ~670 KB engine (main.js, app.css, classes, themes, skins). Each must be saved, or the install fails and the previous version stays.
 //             Anything an older cache already holds with the same hash is copied over (shell or not); only what
 //             changed or is new comes from the network. Nothing optional is fetched, so a missing optional file
 //             can't break it.

@@ -32,7 +32,7 @@ button{font:inherit;color:inherit;touch-action:manipulation}
 h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0;letter-spacing:.01em}
 /* Never a lonely word or two on a last line (Menno's rule): tooltips and short notes are balanced (every line about
    as long), running text avoids a short last line. Both are only hints to the browser, so long texts still wrap. */
-.bubble,[role=tooltip],.toast,.dst > span,.mgroup,.unote,label{text-wrap:balance}
+.bubble,[role=tooltip],.toast,.dst > span,.mgroup,label{text-wrap:balance}
 p,li,dd,summary,.small,.muted,.bd .ln{text-wrap:pretty}
 h1,h2{font-family:var(--f-pirate);font-weight:400;letter-spacing:.02em}
 h2{font-size:1.45rem}
@@ -1887,7 +1887,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
 @media (hover:hover) and (pointer:fine){ .qrsearch:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 
-/* ── Throw it yourself (src/engine/06b-throw-dice.js; staging only for now, FEATURES.throwDice) ──────────────
+/* ── Throw it yourself (src/engine/06b-throw-dice.js, FEATURES.throwDice; everywhere since 23 Oct) ──────────────
    The dice overlay takes touches while the dice wait to be thrown; the hint sits at the bottom (what to do and the dice being rolled, the quick way below) with
    "Roll for me", and slides away once the dice are thrown. */
 .throwfx{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:none}
@@ -1954,7 +1954,6 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
    exhaustion stepper, the note on roll steps and the suggested mode */
 .condrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
 .condrow .chip{min-height:32px;cursor:pointer}
-.condadd{opacity:.75;border-style:dashed}
 .condchip{border-color:color-mix(in srgb,var(--hp,#c0392b) 55%,var(--line));background:color-mix(in srgb,var(--hp,#c0392b) 12%,var(--raised))}
 .condchip.exh{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 .condm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}

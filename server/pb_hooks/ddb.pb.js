@@ -1,6 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Server hooks for the character sheets (PocketBase JS hooks):
-//   • the site's address (APP_URL / ORIGIN) in the settings; GET /health; security headers on every app page
+//   • the site's address (APP_URL / ORIGIN) and the email templates in the settings; GET /health; security and
+//     caching headers on every app page; an hourly clean-up of stale rate-limit counters
 //   • GET /api/ddb/{id}: D&D Beyond proxy (browsers can't fetch it: CORS)
 //   • characters: name, campaign, pack and handle come from the server; stored data and trackers may not hold markup
 //   • verify-by-code (optional, unlocks party features)
@@ -56,14 +57,13 @@ routerUse((e) => {
       "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
     ].join("; "));
     h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    // Browser caching (1 Nov 2026; before, no header, so browsers guessed). Files whose address carries a content hash
-    // (?v=<10 hex>, stamped by tools/build.js) never change under that address: kept a year without asking again.
-    // Pages, the service worker and the manifest are always checked (a new deploy shows at once); other files (the
-    // front page's media, icons with a hand-set ?v=4) for a day. The API sets its own (none: not cached).
+    // Browser caching (1 Nov 2026). A file at its content-hash address (?v=<10 hex>) is left to server/pocketbase-main.go,
+    // which sends "a year, immutable" only when the file really has that hash. Here: pages, the service worker and the
+    // manifest are always checked (without a header browsers may guess and keep a page for a while after a deploy);
+    // other untagged files (the front page's media, icons with a hand-set ?v=4) for a day. The API: nothing (not cached).
     const path = e.request.url.path, q = e.request.url.rawQuery || "";
-    if (!path.startsWith("/api/")) {
-      if (/(^|&)v=[0-9a-f]{10}(&|$)/.test(q)) h.set("Cache-Control", "public, max-age=31536000, immutable");
-      else if (path === "/" || /\.html$|^\/sw\.js$|\.webmanifest$/.test(path) || !/\.[a-z0-9]+$/i.test(path)) h.set("Cache-Control", "no-cache");
+    if (!path.startsWith("/api/") && !/(^|&)v=[0-9a-f]{10}(&|$)/.test(q)) {
+      if (path === "/" || /\.html$|^\/sw\.js$|\.webmanifest$/.test(path) || !/\.[a-z0-9]+$/i.test(path)) h.set("Cache-Control", "no-cache");
       else h.set("Cache-Control", "public, max-age=86400");
     }
   }

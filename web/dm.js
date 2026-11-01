@@ -1,5 +1,5 @@
 // ── DM screen (/dm.html; built by tools/build.js from src/dm.html, texts in src/text/home.json → dm.*) ─────────────
-// The page for a campaign's DM (shared rolling 1c, spec: claude/spec-shared-rolling.md; server: server/pb_hooks/table.pb.js).
+// The page for a campaign's DM (shared rolling 1c, spec: _archive/spec-shared-rolling.md; server: server/pb_hooks/table.pb.js).
 //   1. Become the DM: paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
 //      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
