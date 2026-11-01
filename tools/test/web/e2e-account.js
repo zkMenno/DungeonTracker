@@ -35,6 +35,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await p.click('#add button'); await watch.onboard(p);
   ok('…and gone once a character is added', !(await p.$('#adderr')));
   await p.waitForSelector('#vitals'); await p.goto(B + '/'); await p.click('[data-hometab=account]'); await p.waitForSelector('#secem');
+  // linked outside logins (security audit 1 Nov): none at first; one attached (here by the superuser, as if from a
+  // Google sign-in) shows with Remove, and Remove takes it off for good
+  await p.waitForFunction(() => /None linked/.test((document.querySelector('#seclinktxt') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  ok('Account: no Google/Apple/Discord login linked yet, and it says so', /None linked/.test(await p.textContent('#seclinktxt')));
+  { const su = await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json();
+    const uid = await p.evaluate(() => pb.authStore.record.id), users = await (await fetch(B + '/api/collections/users', { headers: { Authorization: su.token } })).json();
+    await fetch(B + '/api/collections/_externalAuths/records', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: su.token },
+      body: JSON.stringify({ collectionRef: users.id, recordRef: uid, provider: 'google', providerId: 'g-' + Date.now() }) }); }
+  await p.reload(); await p.click('[data-hometab=account]'); await p.waitForSelector('#seclinks [data-unlink]');
+  ok('…a linked Google login shows, with Remove', /Google/.test(await p.textContent('#seclinks')));
+  await p.click('#seclinks [data-unlink]'); await p.click('.askpop [data-a="1"]');
+  await p.waitForFunction(() => !document.querySelector('#seclinks [data-unlink]'), null, { timeout: 5000 }).catch(() => {});
+  ok('…and Remove (after a yes) takes it off', !(await p.$('#seclinks [data-unlink]')) && await p.evaluate(async () => (await pb.collection('_externalAuths').getFullList()).length === 0));
+  await p.evaluate(() => { const d = document.querySelector('#donepop'); if (d) d.remove(); });
   // change email: wrong code refused, right code changes it
   await p.click('#secem'); await p.fill('#newemail', email2); await p.click('#emsend'); await p.waitForSelector('#emcode');
   const c1 = await codeFor(email2); ok('the email-change code goes to the new address', !!c1);

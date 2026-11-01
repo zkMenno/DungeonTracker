@@ -197,28 +197,23 @@ module.exports.manageTable = function manageTable(id, me) {
   if (t.getString("kind") !== "code" || (t.getString("creator") !== me && t.getString("dm") !== me)) throw new NotFoundError("{{plain:server.table.notThere}}");
   return t;
 };
+// The one rate limiter here (code review 1 Nov 2026: the same loop was written five times): the times of the
+// requests in the last `windowMs` under `key` in the server's memory ($app.store(), atomically with setFunc). True,
+// and this request counted, while fewer than `max` are there; false, nothing counted, once `max` are. `alsoOk(times)`
+// can add a second condition on the same list (allowRoll's 20 in 10 seconds). The clean-up cron drops stale keys.
+const recent = (key, max, windowMs, alsoOk) => {
+  const now = Date.now(); let ok = true;
+  $app.store().setFunc(key, old => {
+    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < windowMs);
+    if (times.length >= max || (alsoOk && !alsoOk(times, now))) { ok = false; return times.join(","); }
+    times.push(now); return times.join(",");
+  });
+  return ok;
+};
 // new code tables per account: 10 in 24 hours, counted as they're made (deleting one doesn't give a try back)
-module.exports.allowMake = function allowMake(userId) {
-  const key = "make-rl:" + userId, now = Date.now();
-  let ok = true;
-  $app.store().setFunc(key, old => {
-    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 86400000);
-    if (times.length >= 10) { ok = false; return times.join(","); }
-    times.push(now); return times.join(",");
-  });
-  return ok;
-};
+module.exports.allowMake = userId => recent("make-rl:" + userId, 10, 86400000);
 // tries at a code per account: 10 in 10 minutes (right ones count too)
-module.exports.allowJoin = function allowJoin(userId) {
-  const key = "join-rl:" + userId, now = Date.now();
-  let ok = true;
-  $app.store().setFunc(key, old => {
-    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 600000);
-    if (times.length >= 10) { ok = false; return times.join(","); }
-    times.push(now); return times.join(",");
-  });
-  return ok;
-};
+module.exports.allowJoin = userId => recent("join-rl:" + userId, 10, 600000);
 
 // How many rolls the server works on at once, at most (POST /api/roll, table.pb.js; ROLL_AT_ONCE, default 24). One CPU answers a roll in
 // ~10–30 ms, so 24 at once is ~1,000 a second of headroom; past it a roll gets 503 at once and the sheet rolls on
@@ -233,46 +228,18 @@ module.exports.rollGate = function rollGate() {
 };
 // Per-account limits on rolls, in the server's memory: 20 in 10 s and 600 an hour. Returns false over a limit.
 // Keys "roll-rl:<user id>" hold the times of the last hour; the clean-up cron drops stale ones.
-module.exports.allowRoll = function allowRoll(userId) {
-  const key = "roll-rl:" + userId, now = Date.now();
-  let ok = true;
-  $app.store().setFunc(key, old => {
-    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 3600000);
-    if (times.length >= 600 || times.filter(t => now - t < 10000).length >= 20) { ok = false; return times.join(","); }
-    times.push(now); return times.join(",");
-  });
-  return ok;
-};
+module.exports.allowRoll = userId => recent("roll-rl:" + userId, 600, 3600000, (times, now) => times.filter(t => now - t < 10000).length < 20);
 // /api/dm/claim and /api/dm/check per account: 6 in 10 minutes (a check reads D&D Beyond, through the limiter every
 // sync shares; the per-IP limit alone would let a few addresses use it up)
-module.exports.allowDm = function allowDm(userId) {
-  const key = "dm-rl:" + userId, now = Date.now();
-  let ok = true;
-  $app.store().setFunc(key, old => {
-    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 600000);
-    if (times.length >= 6) { ok = false; return times.join(","); }
-    times.push(now); return times.join(",");
-  });
-  return ok;
-};
+module.exports.allowDm = userId => recent("dm-rl:" + userId, 6, 600000);
 // Empties a table's DM feed (a new DM, or none, never sees rolls meant for the one before)
 module.exports.clearDmFeed = function clearDmFeed(tableId) {
   try { const f = $app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = 'dm'", { t: tableId }); f.set("rolls", []); f.set("oldest", 0); $app.save(f); } catch (_) {}
 };
 // Limits on shared entries: 15 a minute per player at a table, 60 a minute for the whole table (above them a roll
 // still happens, it just isn't shared). The per-player one keeps one busy player from using up the table's minute.
-const recent = (key, max, now) => {
-  let ok = true;
-  $app.store().setFunc(key, old => {
-    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 60000);
-    if (times.length >= max) { ok = false; return times.join(","); }
-    times.push(now); return times.join(",");
-  });
-  return ok;
-};
 module.exports.allowShare = function allowShare(tableId, userId) {
-  const now = Date.now();
-  return recent("roll-tbl:" + tableId + ":" + userId, 15, now) && recent("roll-tbl:" + tableId, 60, now);
+  return recent("roll-tbl:" + tableId + ":" + userId, 15, 60000) && recent("roll-tbl:" + tableId, 60, 60000);
 };
 
 // ── The DM (phase 1c, table.pb.js /api/dm/*) ──────────────────────────────────────────────────────────────

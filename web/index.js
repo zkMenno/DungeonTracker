@@ -569,12 +569,16 @@ function pwPrompt(me) {
   };
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
-// Account tab → Sign-in & security: change email · set, change or remove the password · sign out on other devices
+// Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord
+// logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
+// borrowed phone could not be seen or removed before) · sign out on other devices
 const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.account.signInSecurity}}')}
     <div class="secrow"><div><b>{{home.account.email}}</b><span class="muted" id="secemail">${esc(me.email || '')}</span></div><button class="btn xbtn" type="button" id="secem" aria-expanded="false">{{home.account.changeEmail}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div class="secbox" id="secembox" hidden></div>
     <div class="secrow"><div><b>{{home.account.password2}}</b><span class="muted" id="secpwtxt"></span></div><div class="row secbtns"><button class="btn danger small" type="button" id="secpwrm" hidden>{{home.account.remove}}</button><button class="btn xbtn" type="button" id="secpw" aria-expanded="false"><span id="secpwlbl"></span> <span class="xchev" aria-hidden="true"></span></button></div></div>
     <div class="secbox" id="secpwbox" hidden></div>
+    <div class="secrow"><div><b>{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
+    <div id="seclinks"></div>
     <div class="secrow"><div><b>{{home.account.otherDevices}}</b><span class="muted">{{home.account.lostAPhoneOr}}</span></div><button class="btn" type="button" id="secout">{{home.account.signOutEverywhereElse}}</button></div></section>`;
 // Binds the security card. Email and password each fold open a box (one at a time): ask for code(s) first, then
 // confirm. Remove password and Sign out elsewhere ask yes/no first. Every change keeps this device signed in.
@@ -638,6 +642,24 @@ function bindSec() {
       close('#secpwbox', '#secpw'); paintPw(); done('{{plain:home.account.passwordRemoved}}', '{{plain:home.account.signInWithAn}}'); }
     catch (e) { msg(apiErr(e), true); }
   };
+  // the outside logins linked to this account (Google, Apple, Discord), each with Remove. PocketBase's own
+  // _externalAuths rules let a player list and delete only their own. Emailed codes always still work, so removing
+  // the last one never locks anyone out.
+  const NAMES = { google: 'Google', apple: 'Apple', discord: 'Discord' };
+  const paintLinks = async () => {
+    const box = $('#seclinks'), txt = $('#seclinktxt'); if (!box || !txt) return;
+    let list = [];
+    try { list = await pb.collection('_externalAuths').getFullList({ filter: pb.filter('recordRef = {:id}', { id: pb.authStore.record.id }), requestKey: null }); }
+    catch (_) { txt.textContent = '{{plain:home.account.linkedCouldnt}}'; box.innerHTML = ''; return; }
+    txt.textContent = list.length ? '{{plain:home.account.linkedSome}}' : '{{plain:home.account.linkedNone}}';
+    box.innerHTML = list.map(l => `<div class="secrow seclink"><div><b>${esc(NAMES[l.provider] || l.provider)}</b></div><button class="btn danger small" type="button" data-unlink="${esc(l.id)}" data-name="${esc(NAMES[l.provider] || l.provider)}">{{home.account.remove}}</button></div>`).join('');
+    box.querySelectorAll('[data-unlink]').forEach(b => b.onclick = async () => {
+      if (!await askYes('{{plain:home.account.unlinkTitle name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkText name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkYes}}')) return;
+      try { await pb.collection('_externalAuths').delete(b.dataset.unlink); paintLinks(); done('{{plain:home.account.unlinked name=' + b.dataset.name + '}}', '{{plain:home.account.unlinkedText}}'); }
+      catch (e) { msg(apiErr(e), true); }
+    });
+  };
+  paintLinks();
   // sign out everywhere else
   $('#secout').onclick = async () => {
     if (!await askYes('{{plain:home.account.signOutEverywhereElse2}}', '{{plain:home.account.everyOtherPhoneTablet}}', '{{plain:home.account.signThemOut}}')) return;
