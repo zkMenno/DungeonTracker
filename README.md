@@ -24,10 +24,11 @@ One engine, two ways to run it:
     bash tools/test.sh                   # everything, ~10 min (or: sheets ~5 min · web ~2 min)
     bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
+    bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
     node tools/refresh.js tester2 apptester2.html <ddb id>   # pull fresh D&D Beyond data into data/tester2.json
     bash tools/devserver.sh reset        # needs the pocketbase binary at /home/claude/pbbin/pocketbase
     bash tools/devserver.sh reset fixtures   # same, but D&D Beyond answers come from tools/test/fixtures/ddb (no network)
-    DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI runs
+    DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI's Wed/Sun browser run does
 On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
 and take three.js from `web/three.min.js` instead of cdnjs (see `tools/test/lib.js`), so page loads don't hang.
 Paths and ports are environment variables with this machine's values as defaults (PB_BIN, APP_DIR, PB_WORK, PB_PORT,
@@ -80,7 +81,8 @@ staging app gets the new wording. `tools/text.js` explains it all at the top; in
 The live app runs at **dungeontracker.com** (www.dungeontracker.com and dnd.menno.vg redirect there) on the shared Hetzner server, managed by **github.com/zkMenno/AppInfra** (one Docker
 Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dnd`). This repo only builds the image.
 - A push to `main` runs `.github/workflows/deploy.yml` (from AppInfra's `templates/app-deploy.yml`): tests (build + lint, then
-  `tools/test.sh web` on a PocketBase built from `server/`, with the saved D&D Beyond answers), builds the arm64
+  `tools/test.sh server` on a PocketBase built from `server/`, with the saved D&D Beyond answers; the browser tests,
+  `tools/test.sh web`, run on Wednesday and Sunday and by hand, test only, to save Actions minutes), builds the arm64
   image `ghcr.io/zkmenno/dnd-tracker:<sha>` from `Dockerfile`, pushes it to GHCR, and runs `deploy dnd <sha>` on the server.
 - The image: PocketBase + hooks + migrations + the built web app. Port 3000, `GET /health` → 200, data in the volume at
   `/pb/pb_data` (also PocketBase's nightly backups, 03:15, 7 kept), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.

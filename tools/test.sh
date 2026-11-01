@@ -14,6 +14,8 @@
 #   bash tools/test.sh sheets   build, lint, the claude.ai sheet tests, "Make your own" dice and the front page's dice tray
 #                               (about 5 minutes)
 #   bash tools/test.sh web      build, lint, server rules, web e2e, limits (about 2 minutes)
+#   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, limits: no browser (what CI runs on
+#                               every staging push since 1 Nov; the browser tests run there on Wed and Sun)
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
 set -u
@@ -48,11 +50,11 @@ else echo "(text checks skipped: run npm install once)"; fail=1; fi
 # (rests: what short and long rests give back on every sheet, by class and rules edition, pinned in expect.json)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || for t in smoke rests combat items spells death-saves free-roll conditions units review-fixes throw dice-custom home-dice; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat items spells death-saves free-roll conditions units review-fixes throw dice-custom home-dice; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
-[ "$part" = sheets ] || { step "web e2e-sw (offline copy across deploys)"; node tools/test/web/e2e-sw.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; }
+[ "$part" = sheets ] || [ "$part" = server ] || { step "web e2e-sw (offline copy across deploys)"; node tools/test/web/e2e-sw.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; }
 # A fresh local PocketBase (tools/devserver.sh, binary $PB_BIN) serving this checkout. Several web tests use fixed
 # accounts, so they need this fresh database; e2e runs before e2e-items, which uses its account.
 PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}; export PB_BIN APP_DIR=${APP_DIR:-$PWD}
@@ -71,7 +73,7 @@ elif [ -x "$PB_BIN" ]; then
   for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-tables e2e-sync e2e-pets e2e-install e2e-admin e2e-theirdice e2e-legal; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-tables e2e-sync e2e-pets e2e-install e2e-admin e2e-theirdice e2e-legal; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 
