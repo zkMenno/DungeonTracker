@@ -10,7 +10,7 @@
 //   • HP: "1e3" damage is 1,000 (not 1); damage totals never go below 0
 //   • temp HP on a 3-digit HP tile is visible on a phone (a badge on the tile's corner)
 // Run: node tools/test/edge-cases.js (after the build), or via bash tools/test.sh sheets.
-const { check, withBrowser, openSheet, fixtureSheet, wait, shot } = require('./lib');
+const { check, withBrowser, openSheet, fixtureSheet, shot } = require('./lib');
 
 withBrowser(async browser => {
   // ── 1. Fighter/Warlock: class options (invocations) but no Superiority Dice ──
@@ -58,7 +58,7 @@ withBrowser(async browser => {
     await p.keyboard.press('Escape'); await p.evaluate(() => { S.exh = 0; save(); paintVitals(); });
     // coins
     await p.evaluate(() => showTab('gear')); await p.waitForTimeout(200);
-    const coins = await p.evaluate(() => { S.coins = { pp: 0, gp: 5, ep: 3, sp: 0, cp: 0 }; save(); paintCoins(); return true; });
+    await p.evaluate(() => { S.coins = { pp: 0, gp: 5, ep: 3, sp: 0, cp: 0 }; save(); paintCoins(); });
     await p.fill('#coin-amt', '2.5'); await p.evaluate(() => { const b = [...document.querySelectorAll('#coinbox button, [data-act]')].find(x => /spend/i.test(x.dataset.act || '') ); if (b) b.click(); });
     await p.waitForTimeout(200);
     const c1 = await p.evaluate(() => ({ gp: S.coins.gp, msg: document.body.innerText.includes('Coins come whole') }));
@@ -66,7 +66,7 @@ withBrowser(async browser => {
     const c2 = await p.evaluate(() => { S.coins = { pp: 0, gp: 0, ep: 3, sp: 0, cp: 0 }; save(); quickCoin('gp', -1); return { coins: S.coins, value: coinValue(S.coins) }; });
     check('coins: −1 gp with only 3 electrum pays from the purse (5 sp change), not "no coins left"', c2.value === 50 && c2.coins.ep === 0, c2);
     // HP amount "1e3" and a damage total that would be negative
-    const hp = await p.evaluate(() => { S.hp = D.hpMax; S.temp = 0; save(); paintVitals(); return D.hpMax; });
+    await p.evaluate(() => { S.hp = D.hpMax; S.temp = 0; save(); paintVitals(); });
     await p.click('.hptile'); await p.waitForTimeout(250); await p.fill('#hpamt', '1e3'); await p.click('[data-act="dmg"]'); await p.waitForTimeout(300);
     check('HP: damage "1e3" is 1,000 (not 1)', await p.evaluate(() => S.hp <= 0), await p.evaluate(() => S.hp));
     await p.evaluate(() => { S.hp = D.hpMax; S.dsF = 0; S.dsS = 0; save(); paintVitals(); });
