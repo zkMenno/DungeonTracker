@@ -165,9 +165,22 @@ s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-
 s,_ = req('POST','/api/admin/staff/'+mid+'/reinvite',{'code':totp(SEC)},TO); s,_ = req('POST','/api/admin/login/email',{'ticket':t['ticket']})
 check('a sign-in started before a reinvite is ended by it', s==400)
 iid, itok = invite('mod@example.test'); req('POST','/api/admin/invite',{'id':iid,'token':itok,'password':'Mod-Pass-123456'})
+# emailed codes count per account too (security review 1 Nov): before the app is set up, new tickets don't reset the count
+bad = []
+for _ in range(3):
+    s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'})
+    for _ in range(4): s,e = req('POST','/api/admin/login/verify',{'ticket':t.get('ticket'),'method':'email','code':'000000'}); bad.append(e.get('message',''))
+check('emailed codes: after 10 wrong ones (over several sign-ins) the account waits an hour', 'Wait an hour, then sign in again' in bad[10] and not any('Wait an hour' in m for m in bad[:10]))
 
 # ── Players (admin) ──
 s,d = req('GET','/api/admin/users?q=example.test',tok=TO); check('search by email', s==200 and len(d['items'])>=3)
+# the filters: "No characters yet" must leave out a player who has one (security review 1 Nov: the first version,
+# `?!=`, listed almost everyone), and "Has characters" must include them
+req('POST','/api/collections/characters/records',{'ddb_id':900000002,'owner':io,'data':{'id':900000002},'visibility':'private'},to)
+s,d = req('GET','/api/admin/users?q=example.test&show=nochars',tok=TO); em = [x['email'] for x in d.get('items',[])]
+check('filter "No characters yet": a player with a character is left out, one without is in', s==200 and 'owner@example.test' not in em and 'bobby@example.test' in em)
+s,d = req('GET','/api/admin/users?q=example.test&show=chars',tok=TO); em = [x['email'] for x in d.get('items',[])]
+check('filter "Has characters": the player with a character is in, one without is not', s==200 and 'owner@example.test' in em and 'bobby@example.test' not in em)
 s,d = req('GET','/api/admin/users/'+ib,tok=TO); check('one player: facts and sign-in ways', s==200 and d['pw'] is True and d['characters']==[])
 s,_ = req('POST','/api/admin/users/'+ib+'/nuke',tok=TO); check('an unknown action is refused', s==404)
 s,_ = req('POST','/api/admin/users/'+ib+'/remove-password',tok=TO); check('an admin removes a password', s==200)
