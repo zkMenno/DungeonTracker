@@ -21,7 +21,7 @@ One engine, two ways to run it:
 ## Build and test
     npm ci                               # once: esbuild (the build minifies the web app's JavaScript), eslint, playwright
     node tools/build.js
-    bash tools/test.sh                   # everything, ~10 min (or: sheets ~5 min · web ~2 min)
+    bash tools/test.sh                   # everything, ~10 min (or: sheets ~5 min · web ~8 min · server ~2 min)
     bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
