@@ -604,6 +604,7 @@ function hdLongBack(){
 }
 // Long rest: full HP, hit dice (all, or half on 2014 rules) and uses back, temporary HP and concentration end; then the summary.
 function finishLongRest(){
+  restGen++;
   const hp = S.hp, back = hdLongBack(), half = D.ed === 2014, nBack = Object.values(back).reduce((a, n) => a + n, 0);
   RES.forEach(r => { S[r.key] = 0; }); S.conc = null; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
   Object.keys(S.hd).forEach(k => S.hd[k] = Math.max(0, (S.hd[k]||0) - (back[k]||0))); save(); paintRes();
@@ -618,11 +619,14 @@ function finishLongRest(){
 // the die is ticked off and the healing added to HP at that moment (so the HP tile changes with the reveal).
 // hdBusy: a hit-die roll is under way (ignore taps until it lands)
 let hdBusy = false;
+// restGen: bumped by every long rest; a hit-die roll still landing from before it doesn't spend a die or heal after the
+// rest restored them (edge-case hunt, 1 Nov 2026: a long rest during the animation lost a die)
+let restGen = 0;
 // Spends and rolls one hit die of a class during a short rest (heals d + CON, at least 0).
 function rollHitDie(cls){
   const h = D.hitDice.find(x=>x.cls===cls); if (!h || hdLeft(h) <= 0 || hdBusy) return;
   hdBusy = true; cur = null; checkRoll = null;
-  const sides = +h.die.slice(1), con = D.mod.con, from = S.hp;
+  const sides = +h.die.slice(1), con = D.mod.con, from = S.hp, gen = restGen;
   let v = r(sides), heal = Math.max(0, v + con), srv = null;   // the server's die once it answers (§23)
   const card = veil => '<span hidden data-heal></span><div class="head"><span class="title">{{menu.rest.hitDie cls='+esc(cls)+'}}</span><button class="x" data-act="close" aria-label="{{attr:menu.rest.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':'+'+heal)+'<small>{{menu.rest.hpHealed}}</small></span></div>'
@@ -635,6 +639,7 @@ function rollHitDie(cls){
     (res, s2) => { srv = res ? res.srv : s2; if (res) { v = res.vals[0][0]; heal = Math.max(0, v + con); } },
     () => fx(heal > 0 ? 'heal' : 'rest', () => {
     hdBusy = false;
+    if (gen !== restGen) return;   // a long rest came in between: it already restored everything
     S.hd[cls] = (S.hd[cls]||0) + 1; restSpent[cls] = (restSpent[cls]||0) + 1; S.hp = Math.min(D.hpMax, S.hp + heal);
     restLog.push(cls+' {{plain:menu.rest.rolledHp die='+h.die+' roll='+v+' con='+sgn(con)+' heal='+heal+'}}');
     save(); paintRes(); paintRest();

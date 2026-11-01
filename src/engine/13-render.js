@@ -64,6 +64,13 @@ async function copyDelete(){
 // Build the whole page into #app: header (name, Rest, ☰, vitals, drawers, tabs), the desktop sidebars, every panel,
 // the ↕ Sections button and the roll dock; then bind and paint the live parts. msg = an optional line under the
 // header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
+// One panel's HTML; if drawing it throws (odd data from D&D Beyond or an old saved tracker), that panel shows a short
+// note and the rest of the sheet still works. Before (edge-case hunt, 1 Nov 2026) one bad panel blanked the whole page.
+function panelSafe(k){
+  try { return panelFn(k)(); }
+  catch (err) { try { console.error('panel ' + k, err); } catch (_) {}
+    return '<section class="card"><p class="small muted" style="margin:0">{{sheet.page.panelFailed}}</p></section>'; }
+}
 function render(msg){
   document.body.classList.toggle('viewonly', VIEW);
   // a saved tab this sheet doesn't have (another character's, an older version's) would leave every panel hidden
@@ -80,7 +87,7 @@ function render(msg){
     + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div class="grid">'
     + '<aside class="col-stats" aria-label="{{attr:sheet.page.statsAside}}">'+statsCards()+'</aside><aside class="col-skills" aria-label="{{attr:sheet.page.skillsAside}}">'+skillsCard()+'</aside>'
     + '<div id="panes" class="panes">'
-    + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelFn(k)() : '')+'</div>').join('')
+    + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelSafe(k) : '')+'</div>').join('')
     + '<nav class="pager" id="pager" aria-label="{{attr:sheet.page.previousAndNextSection}}"></nav>'
     + '</div></div></div></main><button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" aria-label="{{attr:sheet.page.jumpToASection}}" hidden>{{sheet.page.sections}}</button><div id="jumpmenu" class="jumpmenu" hidden></div><div id="dock" class="dock" hidden></div>';
   bindCrest(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();

@@ -148,7 +148,8 @@ const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur)
 // a critical hit: a natural 20, or 19 / 18 with Improved / Superior Critical (weapons and unarmed strikes, not spells)
 const curCrit = () => !!cur.t && cur.t.pick >= (cur.w && !cur.w.spell ? (D.critMin || 20) : 20);
 // current damage total (weapon dice + modifier + damage riders)
-const curDmg = () => { const d = cur.dmg; return sum(d.wd) + d.flat + riderSum(d.rid); };
+// damage never goes below 0 (a −3 bow rolling a 2 did "−1 damage"; edge-case hunt, 1 Nov 2026)
+const curDmg = () => { const d = cur.dmg; return Math.max(0, sum(d.wd) + d.flat + riderSum(d.rid)); };
 // Roll damage for the current attack: variant 'two' uses the versatile die. Dice double on a crit; Great Weapon
 // Fighting and automatic damage riders (Rage…) apply. Same veil → burst → numbers sequence as the hit.
 function rollDamage(variant){

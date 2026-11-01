@@ -395,7 +395,8 @@
     "deleteTitle": "Title: Delete your copy of {name}?",
     "deleteBody": "Text: Its tracker and notes on this device go too…",
     "statsAside": "Desktop: name of the left column (for screen readers)",
-    "skillsAside": "Desktop: name of the skills column (for screen readers)"
+    "skillsAside": "Desktop: name of the skills column (for screen readers)",
+    "panelFailed": "Shown in place of one panel when drawing it failed (odd character data); the rest of the sheet still works"
   },
   "jump": {
     "_": [
@@ -458,7 +459,9 @@
     "noElectrumLeft": "Text: No electrum left.",
     "noCoinsLeftTo": "Text: No coins left to pay with.",
     "broke1IntoChange": "Text: (broke 1 {coin} into change)",
-    "spent1": "Text: Spent 1"
+    "spent1": "Text: Spent 1",
+    "wholeCoins": "Coins: a fraction typed in the amount box (e.g. 2.5)",
+    "paidFromPurse": "Coins: −1 on a coin you don't have, paid by recounting the whole purse (e.g. electrum for gold)"
   },
   "messages": {
     "_": [

@@ -58,7 +58,7 @@ function spellGroups(sp, lvl){
   const ds = sp.dmg || [];
   if (!ds.length) return [];
   const same = ds.every(g => g.dice === ds[0].dice);
-  const agon = sp.name === 'Eldritch Blast' && (DATA.maneuvers||[]).some(m => /^Agonizing Blast/.test(m.name)) ? st.mod : 0;
+  const agon = sp.name === 'Eldritch Blast' && (DATA.classOpts || (DATA.maneuvers||[]).map(m => m.name)).some(n => /^Agonizing Blast/.test(n)) ? st.mod : 0;
   return (same ? [ds[0]] : ds).map((g, i) => { const x = spellDice(g, sp, lvl); if (x && times > 1) { x.n *= times; x.flat *= times; }
     return {x, mod: i === 0 ? agon : 0, type: same ? ds.map(z => z.type).join(' / ') : g.type}; }).filter(g => g.x);
 }

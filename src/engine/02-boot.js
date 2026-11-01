@@ -35,7 +35,9 @@ const itemKey = n => String(n||'').toLowerCase().replace(/[’']/g,'').replace(/
 // How many of an item D&D Beyond itself lists (ignores items added in the app).
 const ddbQty = n => { const k = itemKey(n); return DDB_INV.filter(i => itemKey(i.name) === k).reduce((a,i) => a+(i.qty||1), 0); };
 // Added items that D&D Beyond doesn't have yet (the rest were entered there and synced in): those are dropped.
-const keepAdded = list => (Array.isArray(list) ? list : []).filter(a => a && a.inv && ddbQty(a.inv.name) < (a.had||0) + (a.inv.qty||1));
+// (an item missing its props list, from an old or hand-edited tracker, gets an empty one: it blanked the sheet before)
+const keepAdded = list => (Array.isArray(list) ? list : []).filter(a => a && a.inv && typeof a.inv.name === 'string' && ddbQty(a.inv.name) < (a.had||0) + (a.inv.qty||1))
+  .map(a => Array.isArray(a.inv.props) ? a : Object.assign({}, a, { inv: Object.assign({}, a.inv, { props: [] }) }));
 // What this page adds to its localStorage keys (tracker §3, notes §17), so three sheets of the same character on one
 // device never share a key: your own sheet (''), someone's sheet shared with you ('-view-<record id>') and your
 // private copy of one (web/sheet-boot.js, ?copy=1: '-copy-<original's record id>'). All three have the same PACK.id
@@ -221,6 +223,7 @@ const SKIN_WORDS = /*__SKIN_WORDS__*/{};
 const WORD = Object.assign({ ok:'{{sheet.words.ok}}', cancel:'{{sheet.words.cancel}}', log:'{{sheet.words.log}}', turn:'{{sheet.words.turn}}', clean:'{{sheet.words.clean}}',
   notesHint: n => '{{sheet.words.notesHint name='+n+'}}', critIcon:'✦' }, SKIN && SKIN_WORDS[SKIN] ? SKIN_WORDS[SKIN] : THEME.words);
 // the character's first name and initials (for hints and the avatar)
+if (typeof DATA.name !== 'string' || !DATA.name.trim()) DATA.name = '?';   // a D&D Beyond sheet with no name
 const FIRST_NAME = DATA.name.split(/\s+/)[0];
 const INITIALS = DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
 // HTML-escape anything that came from data

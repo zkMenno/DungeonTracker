@@ -1,0 +1,84 @@
+// Edge cases from the break-it hunt of 1 Nov 2026 (odd D&D Beyond data, odd saved trackers, odd typing), so they stay
+// fixed: each was a blank sheet, a wrong number or a hidden value before.
+//   • a Fighter with class options but no Superiority Dice (a Fighter/Warlock): the sheet draws, no "Maneuvers"
+//   • one panel that can't be drawn shows a note; the rest of the sheet still works (§13 panelSafe)
+//   • a saved tracker with impossible values (−50 HP, 9 failed death saves, exhaustion 99, hp "abc") is put back
+//     within the rules; an added item without its props list doesn't blank the page
+//   • a character without a name; a homebrew ranged weapon without a range ("–", not "NaN/NaN m")
+//   • the Speed drawer shows the speed after exhaustion, like the tile
+//   • coins: 2.5 gp is refused with a message (not "spent 2 gp"); 1 gp can be paid with 3 electrum
+//   • HP: "1e3" damage is 1,000 (not 1); damage totals never go below 0
+//   • temp HP on a 3-digit HP tile is visible on a phone (a badge on the tile's corner)
+// Run: node tools/test/edge-cases.js (after the build), or via bash tools/test.sh sheets.
+const { check, withBrowser, openSheet, fixtureSheet, wait, shot } = require('./lib');
+
+withBrowser(async browser => {
+  // ── 1. Fighter/Warlock: class options (invocations) but no Superiority Dice ──
+  { const f = fixtureSheet('sorc-warlock-bard', d => {
+      d.classes.push({ name: 'Fighter', level: 1, starting: false, cid: 990077, spellAbility: null, hitDie: 10, used: 0, sub: null, coreId: null, ed: 2024, features: [] }); }, 'edge-fighter-warlock');
+    const p = await openSheet(browser, f, 390);
+    check('a Fighter/Warlock with invocations but no Superiority Dice: the sheet draws, no page errors', !p.errs.length && await p.evaluate(() => !!document.querySelector('#vitals')), p.errs);
+    await p.evaluate(() => showTab('traits')); await p.waitForTimeout(200);
+    check('…and its traits list no "Maneuvers" (invocations aren\'t maneuvers)', await p.evaluate(() => !/Maneuvers/.test((document.querySelector('[data-panel="traits"]') || {}).innerText || '')));
+    await p.close2(); }
+
+  // ── 2. a panel that throws: a note in its place, the rest of the page works ──
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    const r = await p.evaluate(() => { const was = CORE_PANELS.gear; CORE_PANELS.gear = () => { throw new Error('test'); };
+      try { render(); } finally { CORE_PANELS.gear = was; }
+      return { note: /couldn’t be drawn/.test((document.querySelector('[data-panel="gear"]') || {}).innerText || ''), vitals: !!document.querySelector('#vitals .hptile') }; });
+    check('a panel that fails to draw shows a short note, and the rest of the sheet is there', r.note && r.vitals, r);
+    await p.evaluate(() => render()); await p.close2(); }
+
+  // ── 3. impossible saved values, and an added item without props ──
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    const r = await p.evaluate(() => { const a = normalizeState(Object.assign({}, S, { hp: -50, dsF: 9, dsS: -2, exh: 99, temp: -4 })), b = normalizeState(Object.assign({}, S, { hp: 'abc' }));
+      return { hp: a.hp, dsF: a.dsF, dsS: a.dsS, exh: a.exh, temp: a.temp, hpBad: b.hp, max: D.hpMax,
+        added: keepAdded([{ inv: { name: 'Odd Thing', qty: 1 }, had: 0 }]).map(x => Array.isArray(x.inv.props)) }; });
+    check('a saved tracker is put back within the rules: HP 0 (not −50), death saves 0–3, exhaustion ≤ 6, temp ≥ 0', r.hp === 0 && r.dsF === 3 && r.dsS === 0 && r.exh === 6 && r.temp === 0, r);
+    check('…an unreadable HP means full health (not 0, which is death saves)', r.hpBad === r.max, r);
+    check('…and an added item without its props list gets an empty one (it blanked the sheet)', r.added.length === 1 && r.added[0] === true, r);
+    await p.close2(); }
+
+  // ── 4. no name; a ranged weapon without a range ──
+  { const f = fixtureSheet('rogue-fighter', d => { d.name = null;
+      d.inventory.push({ name: 'Odd Sling', qty: 1, equipped: true, weight: 0, type: 'Weapon', range: null, longRange: null, attackType: 2, category: 1, props: ['Ammunition'], damage: { diceString: '1d4' }, dmgType: 'Bludgeoning', bonus: 0, xdmg: [], uses: null, text: '' }); }, 'edge-noname');
+    const p = await openSheet(browser, f, 390);
+    check('a character without a name opens (no page errors)', !p.errs.length && await p.evaluate(() => !!document.querySelector('#vitals')), p.errs);
+    const t = await p.evaluate(() => document.body.innerText);
+    check('…and nothing on the page says NaN', !/NaN/.test(t), (t.match(/.{0,30}NaN.{0,30}/g) || []).slice(0, 3));
+    await p.close2(); }
+
+  // ── 5. Speed drawer after exhaustion; coins; HP amount; damage never below 0; temp HP badge ──
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    await p.evaluate(() => { S.exh = 3; save(); paintVitals(); });
+    await p.click('[data-term="Speed"]'); await p.waitForTimeout(300);
+    const sp = await p.evaluate(() => ({ drawer: (document.querySelector('.dhead .dval') || {}).textContent, eff: effSpeed() + ' m', base: D.speedM + ' m' }));
+    check('the Speed drawer shows the speed after exhaustion, like the tile', sp.drawer === sp.eff && sp.eff !== sp.base, sp);
+    await p.keyboard.press('Escape'); await p.evaluate(() => { S.exh = 0; save(); paintVitals(); });
+    // coins
+    await p.evaluate(() => showTab('gear')); await p.waitForTimeout(200);
+    const coins = await p.evaluate(() => { S.coins = { pp: 0, gp: 5, ep: 3, sp: 0, cp: 0 }; save(); paintCoins(); return true; });
+    await p.fill('#coin-amt', '2.5'); await p.evaluate(() => { const b = [...document.querySelectorAll('#coinbox button, [data-act]')].find(x => /spend/i.test(x.dataset.act || '') ); if (b) b.click(); });
+    await p.waitForTimeout(200);
+    const c1 = await p.evaluate(() => ({ gp: S.coins.gp, msg: document.body.innerText.includes('Coins come whole') }));
+    check('coins: 2.5 gp isn\'t quietly paid as 2: it says coins come whole, and nothing is spent', c1.gp === 5 && c1.msg, c1);
+    const c2 = await p.evaluate(() => { S.coins = { pp: 0, gp: 0, ep: 3, sp: 0, cp: 0 }; save(); quickCoin('gp', -1); return { coins: S.coins, value: coinValue(S.coins) }; });
+    check('coins: −1 gp with only 3 electrum pays from the purse (5 sp change), not "no coins left"', c2.value === 50 && c2.coins.ep === 0, c2);
+    // HP amount "1e3" and a damage total that would be negative
+    const hp = await p.evaluate(() => { S.hp = D.hpMax; S.temp = 0; save(); paintVitals(); return D.hpMax; });
+    await p.click('.hptile'); await p.waitForTimeout(250); await p.fill('#hpamt', '1e3'); await p.click('[data-act="dmg"]'); await p.waitForTimeout(300);
+    check('HP: damage "1e3" is 1,000 (not 1)', await p.evaluate(() => S.hp <= 0), await p.evaluate(() => S.hp));
+    await p.evaluate(() => { S.hp = D.hpMax; S.dsF = 0; S.dsS = 0; save(); paintVitals(); });
+    const dmg = await p.evaluate(() => { const was = cur; cur = { dmg: { wd: [1], flat: -5, rid: {} } }; const v = curDmg(); cur = was; return v; });
+    check('damage totals never go below 0 (1 − 5 → 0)', dmg === 0, dmg);
+    // temp HP badge on a 3-digit HP tile
+    await p.evaluate(() => { D.hpMax = 154; S.hp = 154; S.temp = 12; save(); paintVitals(); });
+    const b = await p.evaluate(() => { const t = document.querySelector('.hptile'), m = document.querySelector('.hptile .tmp'); if (!t || !m) return null;
+      const r = t.getBoundingClientRect(), q = m.getBoundingClientRect(), hit = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2);
+      return { inX: q.left >= r.left - 8 && q.right <= r.right + 8, seen: !!hit && (hit === m || m.contains(hit)), text: m.textContent }; });
+    check('temp HP on a 3-digit HP tile is visible on a phone (390 px)', b && b.inX && b.seen && b.text === '+12', b);
+    await shot(p, 'edge-hp-temp-390');
+    check('no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+});

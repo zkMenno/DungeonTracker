@@ -98,7 +98,10 @@ function quickCoin(k, d){
     // break the smallest bigger coin step by step: pp→10 gp, gp→10 sp, ep→5 sp, sp→10 cp
     const v = COINS.find(c=>c[0]===k)[2], down = {pp:['gp',10], gp:['sp',10], ep:['sp',5], sp:['cp',10]};
     const bigger = COINS.filter(c => c[2] > v && S.coins[c[0]] > 0).sort((x,y)=>x[2]-y[2])[0];
-    if (!bigger) return paintCoins('{{plain:sheet.coins.noCoinsLeftTo}}');
+    // no single bigger coin, but enough together (3 electrum for 1 gold): pay from the whole purse and count out the
+    // change, as the amount box does (edge-case hunt, 1 Nov 2026: it said "no coins left")
+    if (!bigger) { if (!makeChange(k, 1)) return paintCoins('{{plain:sheet.coins.noCoinsLeftTo}}');
+      coinLog('−1 '+k); coinNeed = null; save(); paintRes(); return paintCoins('{{plain:sheet.coins.paidFromPurse coin='+name+'}}'); }
     let cur = bigger[0];
     while (cur !== k) { const [to, n] = down[cur]; S.coins[cur] -= 1; S.coins[to] = (S.coins[to]||0) + n; cur = to; if (COINS.find(c=>c[0]===cur)[2] < v) break; }
     note = ' {{plain:sheet.coins.broke1IntoChange coin='+bigger[0]+'}}';
@@ -106,7 +109,10 @@ function quickCoin(k, d){
   S.coins[k] -= 1; coinLog('−1 '+k+note); coinNeed = null; save(); paintRes(); paintCoins('{{plain:sheet.coins.spent1}} '+name+note+'.');
 }
 // Read the amount box: a whole number ≥ 1 (and the keyboard closes), or 0 with the box focused so you can type one.
-function coinAmt(){ const i = $('#coin-amt'); const n = parseInt(i && i.value, 10); if (!n || n < 1) { if (i) i.focus(); return 0; } blurField(); return n; }
+// A fraction (2.5 gp) says coins come whole instead of quietly paying 2 (edge-case hunt, 1 Nov 2026).
+function coinAmt(){ const i = $('#coin-amt'), v = String((i && i.value) || '').trim(), n = Number(v);
+  if (v && Number.isFinite(n) && n > 0 && !Number.isInteger(n)) { paintCoins('{{plain:sheet.coins.wholeCoins}}'); return 0; }
+  if (!Number.isInteger(n) || n < 1) { if (i) i.focus(); return 0; } blurField(); return n; }
 // Add a line to the coin log in S (keeps the last 20; the card shows five). The caller saves.
 function coinLog(t){ S.coinLog = (S.coinLog || []).concat(t).slice(-20); }
 // Pay n coins of kind k from the whole purse and recount what's left: platinum is kept where possible, the rest is

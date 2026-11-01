@@ -79,7 +79,11 @@ function normalizeState(s){
   s.cond = Object.fromEntries(Object.entries(s.cond && typeof s.cond === 'object' ? s.cond : {}).filter(([k, v]) => v === true && COND_EMO[k]));
   // counters are numbers, whatever came back from storage or the server (a shared tracker is shown to others)
   const num = v => (Number.isFinite(+v) ? +v : 0), nums = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, num(v)]));
+  const hpOk = Number.isFinite(+s.hp);   // a broken hp ("abc") means full health, not 0 (which is death saves)
   Object.keys(f).forEach(k => { if (typeof f[k] === 'number') s[k] = num(s[k]); });
+  // and within the rules (edge-case hunt, 1 Nov 2026: −50 HP, 9 failed death saves and exhaustion 99 were shown)
+  s.hp = hpOk ? Math.min(Math.max(0, s.hp), D.hpMax) : D.hpMax; s.temp = Math.max(0, s.temp);
+  s.dsS = Math.min(3, Math.max(0, s.dsS)); s.dsF = Math.min(3, Math.max(0, s.dsF)); s.exh = Math.min(6, Math.max(0, Math.round(s.exh)));
   s.hd = nums(s.hd); s.coins = nums(s.coins); s.spent = nums(s.spent);
   s.at = s.at && typeof s.at === 'object' ? nums(s.at) : {};   // change times per field (merging, below)
   s.added = keepAdded(s.added);
@@ -231,6 +235,8 @@ let ui = ls.get(UI_KEY) || (() => {
   if (old && typeof old === 'object') Object.keys(old).forEach(k => { if (!window.SHEET || UI_DEVICE.includes(k)) o[k] = old[k]; });
   return o;
 })();
+if (!ui || typeof ui !== 'object') ui = { tab: PACK.tabs[0][0], mode: 'adv' };
+['trF', 'trS'].forEach(k => { if (k in ui && !Array.isArray(ui[k])) delete ui[k]; });   // filter lists from an odd saved copy
 // persist UI prefs on this device
 const saveUi = () => ls.set(UI_KEY, ui);
 
