@@ -50,5 +50,18 @@ check('trim without a new entry only drops old ones', u.trimFeed([{ at: now - u.
 const s = u.stub({ id: 'a', at: 1, by: 'Pip', c: 'c1', k: 'check', l: 'Stealth', g: [{ n: 1, s: 20, v: [17] }], t: 21, mod: 4 });
 check('the DM-only stub has who and kind, no label, no numbers', s.h === true && s.by === 'Pip' && !('l' in s) && !('g' in s) && !('t' in s) && !('mod' in s));
 
+// ── the rate limits (one shared limiter since 1 Nov 2026): the same numbers as before ──
+// a stand-in for PocketBase's $app.store() (get / set / setFunc), so the limiter runs in plain node
+{ const mem = new Map(); global.$app = { store: () => ({ get: k => mem.get(k), set: (k, v) => mem.set(k, v), setFunc: (k, f) => { const v = f(mem.get(k)); mem.set(k, v); return v; } }) };
+  const runs = (f, n) => Array.from({ length: n }, () => f()).filter(Boolean).length;
+  check('codes: 10 tries in 10 minutes per account, the 11th refused', runs(() => u.allowJoin('j1'), 11) === 10);
+  check('code tables: 10 a day per account', runs(() => u.allowMake('m1'), 12) === 10);
+  check('DM routes: 6 in 10 minutes per account', runs(() => u.allowDm('d1'), 8) === 6);
+  check('rolls: 20 in 10 seconds per account (the hour\'s 600 not reached)', runs(() => u.allowRoll('r1'), 25) === 20);
+  check('sharing: 15 a minute per player at a table', runs(() => u.allowShare('t1', 'p1'), 20) === 15);
+  check('…and 60 a minute for the whole table, over all its players', runs(() => u.allowShare('t2', 'p' + Math.floor(Math.random() * 1e9)), 70) === 60);
+  check('…a refused try isn\'t counted (the per-player list stays at 15)', String(mem.get('roll-tbl:t1:p1')).split(',').length === 15);
+  delete global.$app; }
+
 console.log(failed ? failed + ' failed' : 'all table-utils checks passed');
 process.exit(failed ? 1 : 0);

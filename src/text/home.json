@@ -254,7 +254,17 @@
     "signedOutElsewhere": "Signed out elsewhere",
     "onlyThisDeviceIs": "Only this device is still signed in.",
     "cancel": "Cancel",
-    "changingChangesLinks": ". Changing it changes those links."
+    "changingChangesLinks": ". Changing it changes those links.",
+    "linkedTitle": "Google, Apple or Discord",
+    "linkedLoading": "Checking…",
+    "linkedNone": "None linked. Signing in with one of them links it.",
+    "linkedSome": "You can roll in with these. Don’t recognise one? Remove it.",
+    "linkedCouldnt": "Couldn’t load them right now.",
+    "unlinkTitle": "Remove {name}?",
+    "unlinkText": "You won’t be able to roll in with {name} any more. Emailed codes and your password still work.",
+    "unlinkYes": "Remove",
+    "unlinked": "{name} removed",
+    "unlinkedText": "That login can’t be used for this account any more."
   },
   "help": {
     "helpFeedback": "Help & feedback",
