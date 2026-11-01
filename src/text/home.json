@@ -264,7 +264,8 @@
     "unlinkText": "You won’t be able to roll in with {name} any more. Emailed codes and your password still work.",
     "unlinkYes": "Remove",
     "unlinked": "{name} removed",
-    "unlinkedText": "That login can’t be used for this account any more."
+    "unlinkedText": "That login can’t be used for this account any more.",
+    "unlinkRelay": "Your account’s email is Apple’s hidden address, so sign-in codes reach you only through Apple. Set a password first, or keep Apple."
   },
   "help": {
     "helpFeedback": "Help & feedback",
