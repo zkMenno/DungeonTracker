@@ -855,7 +855,7 @@ body > #msg.bad::before{top:9px}
 .helpsec li{margin:4px 0}
 .helpsec a{color:var(--brass)}
 .helpsum{color:var(--muted);margin:0 0 8px}
-.helpshot{float:right;width:min(280px,42%);margin:6px 0 16px 20px;clear:right}
+.helpshot{float:right;width:min(250px,38%);margin:6px 0 16px 24px;clear:right}
 .helpshot img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .helpshot figcaption{font-size:.8125rem;color:var(--muted);margin-top:6px;line-height:1.4;text-align:center}
 @media (max-width:620px){ .helpshot{float:none;width:min(300px,86%);margin:12px auto 16px} .helpsec{padding:18px 16px} .helpsec h2{font-size:1.5rem} }

@@ -15,10 +15,11 @@ if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(B)) { console.error('help
 const OUT = path.join(__dirname, '..', 'web', 'media', 'help'), TMP = fs.mkdtempSync(path.join(require('os').tmpdir(), 'helpshots-'));
 fs.mkdirSync(OUT, { recursive: true });
 
-// Saves the visible screen (or the top `h` pixels of it) as <name>.webp: a PNG first, then Pillow makes the WebP.
-async function shot(p, name, h) {
+// Saves 760 px of the page as <name>.webp, from the top of the screen or from page position `y` (then the page may
+// be longer than the screen): a PNG first, then Pillow makes the WebP.
+async function shot(p, name, y) {
   const png = path.join(TMP, name + '.png');
-  await p.screenshot({ path: png, clip: { x: 0, y: 0, width: 390, height: h || 760 } });
+  await p.screenshot(y == null ? { path: png, clip: { x: 0, y: 0, width: 390, height: 760 } } : { path: png, fullPage: true, clip: { x: 0, y, width: 390, height: 760 } });
   execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert("RGB")\nw=720\nim=im.resize((w,round(im.height*w/im.width)),Image.LANCZOS)\nim.save(sys.argv[2],"WEBP",quality=78,method=6)',
     png, path.join(OUT, name + '.webp')]);
   console.log('saved ' + name + '.webp');
@@ -73,9 +74,10 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
   // the sheet links show this machine's address; on the site they say dungeontracker.com, so the pictures do too
   const site = () => p.evaluate(() => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) if (n.nodeValue.includes(location.host)) n.nodeValue = n.nodeValue.split(location.host).join('dungeontracker.com'); });
-  // the characters list: scrolled so "Add a character" and both rows (with who can see them) are in view
-  await p.evaluate(() => { const h = document.querySelector('#add'); window.scrollTo(0, h.getBoundingClientRect().top + scrollY - 70); }); await settle(p, 500);
-  await shot(p, 'home');
+  // the characters list: from "Add a character" down, so both rows (with who can see them) are in the picture
+  await site();
+  const y = await p.evaluate(() => { const c = document.querySelector('#add').closest('section, .card') || document.querySelector('#add'); return Math.max(0, Math.round(c.getBoundingClientRect().top + scrollY - 12)); });
+  await shot(p, 'home', y);
   const tab = async name => { await p.evaluate(n => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().startsWith(n)); if (t) t.click(); }, name); await settle(p, 700); };
   await tab('Account'); await site(); await p.evaluate(() => window.scrollTo(0, 0)); await settle(p, 300); await shot(p, 'account');
 
