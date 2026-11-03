@@ -12,7 +12,7 @@ execSync('node '+__dirname+'/build.js');
 // Items added in the app (added: true) are left out: they live in the tracker, not in D&D Beyond's data.
 (async()=>{const b=await chromium.launch({executablePath:process.env.CHROMIUM||'/opt/pw-browsers/chromium'});const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('file://'+__dirname+'/../dist/claude/'+html);await p.waitForTimeout(1200);
-const d=await p.evaluate(()=>Object.assign({},DATA,{inventory:DATA.inventory.filter(i=>!i.added)}));
+const d=await p.evaluate(()=>Object.assign({},DATA,{inventory:DDB_INV.filter(i=>!i.added)}));
 if (errs.length || !d || !d.id) { fs.writeFileSync(file, JSON.stringify(old)); console.log('FAILED, kept old', errs); }
 else { d.syncedAt = old.syncedAt; delete d.vFrom; fs.writeFileSync(file, JSON.stringify(d)); console.log(dataName, 'v'+d.v, 'kept syncedAt', d.syncedAt); }
 await b.close(); execSync('node '+__dirname+'/build.js');})();

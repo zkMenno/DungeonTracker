@@ -368,6 +368,7 @@
     "dGoneFeats": "Features gone",
     "dNewItems": "New items",
     "dGoneItems": "Items gone",
+    "dGearReset": "Dropped or unequipped here, now as D&D Beyond has it",
     "updatedTitle": "✨ Updated from D&D Beyond",
     "nudgeTitle": "📜 {name} changed on D&D Beyond",
     "nudgeWhen": "Last change there: {when}. Sync this sheet?",

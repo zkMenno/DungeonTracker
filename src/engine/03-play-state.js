@@ -6,7 +6,7 @@
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
-// Uses: DATA, D, RES, ADDED, STORE_SFX, keepAdded, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
+// Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
@@ -47,7 +47,7 @@ function freshState(){
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, active: {}, pet: {}, at: {} };
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: GEAR, active: {}, pet: {}, at: {} };
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -89,6 +89,7 @@ function normalizeState(s){
   // which device made each field's last change (short random ids, merging below)
   s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
   s.added = keepAdded(s.added);
+  s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
   // companions' HP (§12c): only {hp, temp} numbers per creature id (a shared tracker is shown to others)
   s.pet = Object.fromEntries(Object.entries(s.pet && typeof s.pet === 'object' ? s.pet : {})
     .filter(([k, v]) => /^\d{1,15}$/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, { hp: Math.max(0, num(v.hp)), temp: Math.max(0, num(v.temp)) }]));
@@ -96,7 +97,8 @@ function normalizeState(s){
 }
 S = normalizeState(S);
 // the saved state's added items differ from §2's list: use these and derive again
-if (JSON.stringify(S.added) !== JSON.stringify(ADDED)) { ADDED = S.added; mergeAdded(); Object.assign(D, derive(DATA)); }
+// (and the same for the dropped / unequipped gear)
+if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || JSON.stringify(S.gear) !== JSON.stringify(GEAR)) { ADDED = S.added; GEAR = S.gear; mergeAdded(); Object.assign(D, derive(DATA)); }
 // DB: the page db (claude.ai) or its PocketBase stand-in (web/sheet-boot.js); null until bootStore() connects
 let remoteTimer = null, DB = null;
 const PLAY_DOC = 'play/' + PACK.id;   // shared play state in the page's db (collection 'play' is in the db access rules)
@@ -117,7 +119,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet'];   // pet: companions' HP by creature id (§12c)
+const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet', 'gear'];   // pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);

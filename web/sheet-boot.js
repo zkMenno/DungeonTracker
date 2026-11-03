@@ -155,9 +155,9 @@ window.withV = withV;
 
   if (!await startEngine(app, fail, packName)) return;
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it)
-  /* global DATA */   // the engine's compact character, defined by engine/main.js
+  /* global DATA, DDB_INV */   // the engine's compact character and D&D Beyond's own items (without drops made here), defined by engine/main.js
   window.SHEET.saved = firstSync && typeof DATA === 'object'
-    ? pb.collection('characters').update(ch.id, { data: Object.assign({}, DATA, { inventory: DATA.inventory.filter(i => !i.added) }) }).catch(() => {})
+    ? pb.collection('characters').update(ch.id, { data: Object.assign({}, DATA, { inventory: (typeof DDB_INV !== 'undefined' ? DDB_INV : DATA.inventory).filter(i => !i.added) }) }).catch(() => {})
     : Promise.resolve();
 })();
 

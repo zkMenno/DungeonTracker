@@ -71,6 +71,40 @@
     "attuned": "Text: Attuned to {n} of 3 magic items.",
     "attunedOver": "Text: Attuned to {n} magic items: the rules allow 3 at most."
   },
+  "drop": {
+    "_": [
+      "Dropping and unequipping gear",
+      "Gear tab: drop or unequip D&D Beyond's items here (this sheet only), and the folded Lost or left behind card with Get it back."
+    ],
+    "equip": "Button on a gear row: equip it",
+    "unequip": "Button on a gear row: unequip it",
+    "equipName": "Screen-reader label: Equip {name}",
+    "unequipName": "Screen-reader label: Unequip {name}",
+    "dropOne": [
+      "Button on a gear row: drop one of a stack",
+      "Shown when there are several."
+    ],
+    "dropIt": [
+      "Button on a gear row: drop the item",
+      "Shown when there is one."
+    ],
+    "dropOneName": "Screen-reader label: Drop one {name}",
+    "dropItName": "Screen-reader label: Drop {name}",
+    "droppedOne": "Short note after dropping one of a stack",
+    "droppedIt": "Short note after dropping the last one",
+    "lostTitle": "Title of the folded card with dropped gear",
+    "trackerOnly": [
+      "Note: dropping and unequipping change this sheet only",
+      "Shown in the Lost or left behind card, and under Weapons and armour when something is (un)equipped here."
+    ],
+    "getItBack": "Button: get a dropped item back",
+    "getOneBack": [
+      "Button: get one of several dropped back",
+      "Shown when more than one of the item was dropped."
+    ],
+    "getBackName": "Screen-reader label: Get {name} back",
+    "gotBack": "Short note after getting an item back"
+  },
   "add": {
     "_": [
       "➕ Add item",
