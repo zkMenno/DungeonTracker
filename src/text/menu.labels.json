@@ -48,7 +48,9 @@
     "differenceMany": "Sync row: several differences from D&D Beyond",
     "groupGeneral": "☰ menu heading: sync, support, add to home screen",
     "groupCustomise": "☰ menu heading: theme, dice sets, dice rolling, roll with your party",
-    "groupHelp": "☰ menu heading: report a bug"
+    "groupHelp": "☰ menu heading: report a bug",
+    "help": "Sheet ☰ menu → Help: the link to the Help page (title)",
+    "helpSub": "Sheet ☰ menu → Help: the link to the Help page (line under it)"
   },
   "theme": {
     "_": [

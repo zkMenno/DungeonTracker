@@ -179,7 +179,8 @@
     "partyQ": "Question 6",
     "partyA": "Answer 6",
     "dataQ": "Question 7",
-    "dataA": "Answer 7"
+    "dataA": "Answer 7",
+    "more": "Questions: the line under the last question, linking to the Help page"
   },
   "final": {
     "_": [

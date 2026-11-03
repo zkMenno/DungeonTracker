@@ -41,7 +41,9 @@
     "differenceMany": "· {n} differences",
     "groupGeneral": "General",
     "groupCustomise": "Customise",
-    "groupHelp": "Help"
+    "groupHelp": "Help",
+    "help": "Help and how-to",
+    "helpSub": "Every part of the app explained"
   },
   "theme": {
     "auto": "Auto",

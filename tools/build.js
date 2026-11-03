@@ -2,7 +2,7 @@
 // the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, dm.html, admin.html, 404.html, home-dice.js, sw.js and cms-config.yml (the rest is copied
+//                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, home-dice.js, sw.js and cms-config.yml (the rest is copied
 //                 from web/)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in)
 //   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
@@ -149,7 +149,7 @@ const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.f
   // order (Menno, 31 Oct): support, made with, the beta line, then the links (report a bug, privacy)
   + '<p class="small foot-fine">{{common.footer.madeBy}} · {{common.footer.fan}}</p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
-  + '<p class="foot-links"><a href="#" data-feedback="bug">{{common.footer.report}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
+  + '<p class="foot-links"><a href="#" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
@@ -201,6 +201,15 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
     + R('src/legal.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
     + DICE_DEFS   // the dice shapes (<symbol>s)
     + '<script src="/home-anim.js" defer></script>\n</body></html>', 'legal.html (src/legal.html, tools/build.js)')); }
+// ── Web app: Help ──────────────────────────────────────────────────────────────────────────────────────────
+// /help.html: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
+// text editor can change them). The same frame as Privacy & terms; no script of its own. The pictures are phone
+// screenshots in web/media/help/, taken from the invented test characters by tools/help-shots.js.
+fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { url: '/help.html' }) + '<link rel="stylesheet" href="/home.css">\n'
+  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
+  + R('src/help.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
+  + DICE_DEFS
+  + '<script src="/home-anim.js" defer></script>\n</body></html>', 'help.html (src/help.html, tools/build.js)'));
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
 // /dm.html (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.
@@ -318,7 +327,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'try.html', '404.html', 'dm.html', 'admin.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'dm.html', 'admin.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];

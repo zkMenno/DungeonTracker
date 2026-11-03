@@ -79,6 +79,7 @@
     "sheet": "Character Sheet",
     "trySheet": "Try a sample character",
     "legal": "Privacy & Terms",
+    "help": "Help",
     "opening": "Unfolding your character scroll…",
     "back": "‹ Back",
     "shareTitle": "Dungeon Tracker: your D&D Beyond character, ready at the table",
@@ -93,6 +94,7 @@
     "coffee": "☕ Buy me a coffee",
     "fan": "This is an unofficial fan project. Dungeon Tracker is not affiliated with Wizards of the Coast or D&D Beyond.",
     "report": "🐞 Report a bug or share an idea",
+    "help": "Help",
     "legal": "Privacy & Terms"
   },
   "app": {

@@ -14,7 +14,7 @@
 //     `{{menu.push n=${pend}}}`               the same in a template literal
 //   A placeholder's value is one JavaScript expression, written exactly as it would stand in the string; wrap anything
 //   with its own string concatenation in parentheses ('+(a ? b : c)+'). Markers may sit inside a placeholder's value.
-//   In HTML templates (src/landing.html, src/legal.html, the page parts in tools/build.js): {{landing.hero.title}},
+//   In HTML templates (src/landing.html, src/help.html, src/legal.html, the page parts in tools/build.js): {{landing.hero.title}},
 //   {{attr:…}} in attribute values. src/site.json is the text file "site": {{site.operator}}.
 // The first part of a key names the file (src/text/<name>.json), the rest is the path inside it. Plural and other
 // choices stay in code, with one text per case ("1 change" / "{n} changes").
@@ -40,13 +40,14 @@ const ROOT = path.join(__dirname, '..');
 // Every text file, in the editor's order: collection (a group in the editor's sidebar), name (first part of the
 // keys), path, and the label it gets. A new file needs a row here (the tests fail on an unlisted src/text/*.json).
 const COLLECTIONS = [
-  { name: 'pages', label: 'Front page and legal', hint: 'The public pages: the front page and Privacy & terms.' },
+  { name: 'pages', label: 'Front page, help and legal', hint: 'The public pages: the front page, Help and Privacy & terms.' },
   { name: 'app', label: 'Home and account', hint: 'The signed-in home page, signing in, your characters, account, and bits every page shares.' },
   { name: 'sheet', label: 'Character sheet', hint: 'Everything on a character sheet: tabs, menus, rolls, spells, gear and the glossary bubbles.' },
   { name: 'server', label: 'Emails and server messages', hint: 'The emails the app sends, and messages the server answers with.' },
 ];
 const FILES = [
   { collection: 'pages', name: 'landing', path: 'src/text/landing.json', label: 'Front page' },
+  { collection: 'pages', name: 'help', path: 'src/text/help.json', label: 'Help page' },
   { collection: 'pages', name: 'legal', path: 'src/text/legal.json', label: 'Privacy & terms page' },
   { collection: 'pages', name: 'site', path: 'src/site.json', label: 'Privacy & terms page details' },
   { collection: 'app', name: 'home', path: 'src/text/home.json', label: 'Home page (signed in) and account' },
