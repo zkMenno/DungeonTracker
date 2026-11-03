@@ -1,6 +1,6 @@
 // The Help page (/help.html): its sections and contents links, the pictures, the links to it (front page questions,
 // footer, the home ☰ and the sheet's ☰), no unfilled {{placeholders}}, nothing loaded from other sites, and that it
-// fits a phone (no sideways scroll at 390 px) and reads on a computer.
+// fits a phone (no sideways scroll at 390 px), reads on a computer, and works offline once opened.
 // Run: node tools/test/web/e2e-help.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
 // Needs no account: the page is public (the ☰ checks open the try-out sheet).
@@ -32,6 +32,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     return imgs.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
   ok('…and every picture loads', !loaded.length, loaded);
   ok('no sideways scroll on a phone (390 px)', info.wide <= 390, info.wide);
+  // offline: a page you've opened once comes from the service worker's saved copy (the text; pictures you scrolled past too)
+  await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready); await p.reload(); await p.waitForTimeout(800);
+  await ctx.setOffline(true); await p.reload(); await p.waitForTimeout(800);
+  ok('opened once, the Help page works offline', await p.evaluate(() => document.querySelectorAll('.helpsec').length >= 10));
+  await ctx.setOffline(false);
   // a section link from somewhere else lands on that section
   await p.goto(B + '/help.html#sharing'); await p.waitForTimeout(400);
   ok('/help.html#sharing lands on the sharing section', await p.evaluate(() => { const r = document.getElementById('sharing').getBoundingClientRect(); return r.top >= 0 && r.top < 200; }));

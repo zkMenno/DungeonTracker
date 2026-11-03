@@ -226,6 +226,22 @@ const WORD = Object.assign({ ok:'{{sheet.words.ok}}', cancel:'{{sheet.words.canc
 if (typeof DATA.name !== 'string' || !DATA.name.trim()) DATA.name = '?';   // a D&D Beyond sheet with no name
 const FIRST_NAME = DATA.name.split(/\s+/)[0];
 const INITIALS = DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+// ── Keyboard and screen-reader helpers (accessibility check, 3 Nov 2026) ─────────────────────────────────────
+// A redraw replaces the control that had focus, and focus falls back to the page itself: a keyboard or screen-reader
+// player loses their place. ctlKey() names a control by what it is (id, or its data-act / data-term / data-d …), not
+// by the node; refocus() puts focus on the control with that name after the redraw, unless something else has focus.
+const ctlKey = el => { if (!el || el === document.body || !el.tagName) return '';
+  if (el.id) return '#' + CSS.escape(el.id);
+  const a = ['act', 'term', 'd', 'c', 'k'].filter(k => el.dataset && el.dataset[k] != null).map(k => '[data-' + k + '="' + CSS.escape(el.dataset[k]) + '"]').join('');
+  return a ? el.tagName.toLowerCase() + a : ''; };
+const refocus = (key, scope) => { const a = document.activeElement; if (!key || (a && a !== document.body && a.isConnected)) return;
+  const n = [...(scope || document).querySelectorAll(key)].find(x => !x.disabled && x.offsetParent !== null); if (n) n.focus({ preventScroll: true }); };
+// One polite live region for the whole sheet: what an animation shows (a condition on or off) is also said to screen
+// readers, and still said when the OS asks for reduced motion (the animation then doesn't play).
+const say = t => { let r = document.getElementById('srsay');
+  if (!r) { r = document.createElement('div'); r.id = 'srsay'; r.setAttribute('role', 'status'); r.setAttribute('aria-live', 'polite');
+    r.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap'; document.body.appendChild(r); }
+  r.textContent = ''; setTimeout(() => { r.textContent = String(t || ''); }, 60); };   // cleared first, so the same words twice are said twice
 // HTML-escape anything that came from data
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));   // safe in text and in quoted attributes
 // ddbImg: a picture link from the data (the portrait, companions §12c) when it is https on dndbeyond.com or one of its
@@ -237,7 +253,7 @@ const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protoco
 // the initials too (bindCrest, §13).
 const AVATAR = window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
 // the theme's confirm tick gets a gentle pulse (same rhythm as the next-step arrows); WORD.ok is HTML from here on
-WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, ' <span class="okmk">$1</span>');
+WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, ' <span class="okmk" aria-hidden="true">$1</span>');
 // +n / −n
 const sgn = D.sgn;
 // first element matching a selector

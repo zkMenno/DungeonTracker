@@ -11,6 +11,7 @@
 // Fixed effects apply by themselves (the exhaustion penalty, speed 0, saves that fail); the ones that depend on the
 // moment (Frightened only while the source is in sight, Prone only for melee and ranged differently, Invisible…)
 // only suggest advantage or disadvantage on the mode step (condHint): the player still picks.
+// Uses ctlKey, refocus and say (§2) for keyboard focus and screen readers.
 // Defines: condOn, condFx, condPen, condHint, effSpeed, condBtn, condRow, condDrawer, condBlock, COND_SAY, COND_FX,
 //   condToggle, condExh.
 // Relies on: S, save (§3), D, DATA (§2), paintVitals, openDrawer, dhead, drawerKind (§12), esc (§2), fx (§5),
@@ -96,7 +97,7 @@ function condDrawer(){
       + '<span class="condstep"><button type="button" class="btn small" data-act="condexh" data-d="-1"'+(x ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhDown}}">−</button><b id="exhval">'+x+'</b>'
       + '<button type="button" class="btn small" data-act="condexh" data-d="1"'+(x < 6 ? '' : ' disabled')+' aria-label="{{attr:sheet.cond.exhUp}}">+</button></span></div>'
     + '<p class="small muted condsrc">{{sheet.cond.fromDdb}}</p>'
-    + '<div class="hpfoot"><span></span><button class="btn done" data-act="condclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
+    + '<div class="hpfoot"><span></span><button class="btn done" data-act="condclose">'+WORD.ok+'</button></div></div>';
 }
 // The rules bubble's button for a condition (§16 puts it in the bubble's footer): Activate, or Recover when it's on.
 // '' for any other term.
@@ -122,16 +123,19 @@ function condToggle(name){
   if (!COND_EMO[name]) return;
   const c = Object.assign({}, S.cond), on = !c[name]; if (on) c[name] = true; else delete c[name]; S.cond = c;
   save(); if (typeof closeTip === 'function') closeTip('now'); condPaint();
-  const say = COND_SAY[name] || ['', ''];
-  COND_FX = [COND_EMO[name], on ? (say[0] || '{{plain:sheet.condFx.gotIt name='+name+'}}') : (say[1] || '{{plain:sheet.condFx.recovered name='+name+'}}')];
+  const w = COND_SAY[name] || ['', ''];
+  COND_FX = [COND_EMO[name], on ? (w[0] || '{{plain:sheet.condFx.gotIt name='+name+'}}') : (w[1] || '{{plain:sheet.condFx.recovered name='+name+'}}')];
+  // keyboard and screen readers: back on this condition in the drawer, and the words said aloud
+  refocus('button.condopt[data-term="'+CSS.escape(name)+'"]', $('#hpedit')); say(COND_FX[1]);
   fx(on ? 'condon' : 'condoff');
 }
 // one exhaustion level more or less (0–6), with the same kind of animation (heavier, or lighter)
 function condExh(d){
   const was = S.exh || 0; S.exh = Math.max(0, Math.min(6, was + d)); if (S.exh === was) return;
-  save(); condPaint();
+  const k = ctlKey(document.activeElement);
+  save(); condPaint(); refocus(k ? k + ', [data-act="condexh"]' : '', $('#hpedit'));
   COND_FX = ['😫', S.exh > was ? '{{plain:sheet.condFx.exhUp n='+S.exh+'}}' : S.exh ? '{{plain:sheet.condFx.exhDown n='+S.exh+'}}' : '{{plain:sheet.condFx.exhGone}}'];
-  fx(S.exh > was ? 'condon' : 'condoff');
+  say(COND_FX[1]); fx(S.exh > was ? 'condon' : 'condoff');
 }
 // redraws the row, the speed tile (paintVitals) and an open conditions drawer
 function condPaint(){

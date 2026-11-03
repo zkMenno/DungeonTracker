@@ -149,7 +149,7 @@ const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.f
   // order (Menno, 31 Oct): support, made with, the beta line, then the links (report a bug, privacy)
   + '<p class="small foot-fine">{{common.footer.madeBy}} · {{common.footer.fan}}</p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
-  + '<p class="foot-links"><a href="#" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
+  + '<p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the

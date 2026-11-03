@@ -171,6 +171,11 @@ for _ in range(3):
     s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'})
     for _ in range(4): s,e = req('POST','/api/admin/login/verify',{'ticket':t.get('ticket'),'method':'email','code':'000000'}); bad.append(e.get('message',''))
 check('emailed codes: after 10 wrong ones (over several sign-ins) the account waits an hour', 'Wait an hour, then sign in again' in bad[10] and not any('Wait an hour' in m for m in bad[:10]))
+# an admin's "reset app" lifts that wait (the helper asked for help; the admin vouched with their own app code)
+s,_ = req('POST','/api/admin/staff/'+mid+'/reset-app',{'code':totp(SEC)},TO)
+s,t = req('POST','/api/admin/login',{'email':'mod@example.test','password':'Mod-Pass-123456'})
+s,e = req('POST','/api/admin/login/verify',{'ticket':t.get('ticket'),'method':'email','code':'000000'})
+check('…until an admin resets their app: then a wrong code is just wrong again, not "wait an hour"', s==400 and 'Wait an hour' not in e.get('message',''))
 
 # ── Players (admin) ──
 s,d = req('GET','/api/admin/users?q=example.test',tok=TO); check('search by email', s==200 and len(d['items'])>=3)

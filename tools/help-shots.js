@@ -1,6 +1,6 @@
 // Takes the screenshots for the Help page (/help.html) from a local server with the invented test characters, so no
 // real player's data is ever in them. Each picture is a phone screen (390 px wide, dark, the default pirate look),
-// saved as web/media/help/<name>.webp (about 720 px wide; the page shows them at most 320 px).
+// saved as web/media/help/<name>.webp (600 px wide: sharp at the page's 300 px on a phone's double-density screen).
 // Run (after the build, on a fresh local server with the saved D&D Beyond answers, never the real site):
 //   bash tools/devserver.sh reset fixtures
 //   node tools/help-shots.js http://127.0.0.1:8090
@@ -20,7 +20,7 @@ fs.mkdirSync(OUT, { recursive: true });
 async function shot(p, name, y) {
   const png = path.join(TMP, name + '.png');
   await p.screenshot(y == null ? { path: png, clip: { x: 0, y: 0, width: 390, height: 760 } } : { path: png, fullPage: true, clip: { x: 0, y, width: 390, height: 760 } });
-  execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert("RGB")\nw=720\nim=im.resize((w,round(im.height*w/im.width)),Image.LANCZOS)\nim.save(sys.argv[2],"WEBP",quality=78,method=6)',
+  execFileSync('python3', ['-c', 'import sys\nfrom PIL import Image\nim=Image.open(sys.argv[1]).convert("RGB")\nw=600\nim=im.resize((w,round(im.height*w/im.width)),Image.LANCZOS)\nim.save(sys.argv[2],"WEBP",quality=72,method=6)',
     png, path.join(OUT, name + '.webp')]);
   console.log('saved ' + name + '.webp');
 }

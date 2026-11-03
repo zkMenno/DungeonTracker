@@ -52,7 +52,9 @@ document.addEventListener('click', e => {
   const b = modalBox(); if (!b || b.contains(e.target) || e.target.closest('#dock,#bubble,.cfm,.confirm,.throwfx,.dmaker,.fbpop')) return;
   e.stopPropagation(); e.preventDefault(); closeModal(b);
 }, true);
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = modalBox(); if (b && !$('#bubble')) { e.preventDefault(); closeModal(b); } });
+// (on a phone the header drawers aren't windows: Escape closes an open one too, when no bubble is open)
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = modalBox(); if (b && !$('#bubble')) { e.preventDefault(); closeModal(b); }
+  else if (!b && !$('#bubble') && typeof drawerKind !== 'undefined' && drawerKind && $('#hpedit') && !$('#hpedit').hidden) { e.preventDefault(); closeDrawer(); } });
 // winopen: a desktop window is open; paneopen: any drawer or panel is open at any width (the menu, rest, Quick roll,
 // the HP/conditions drawers), so the floating Sections button steps aside and never covers their Aye button
 // (Menno, 1 Nov: it sat on the conditions' Aye on a phone)
