@@ -80,15 +80,21 @@ routerAdd("POST", "/api/roll", (e) => {
       m: r.mode, mod: r.mod, t: res.total, to: r.to };
     if (res.d20) entry.d20 = res.d20;
     if (r.of) entry.of = r.of; if (r.look) entry.look = r.look; if (r.set) entry.set = r.set; if (r.cd) entry.cd = r.cd;
-    // both feeds in one transaction: a roll is never half-shared
+    // both feeds in one transaction: a roll is never half-shared. The table is read again in it: if the DM changed
+    // since the checks above (a handover, which clears the DM feed in its own transaction), a roll "to the DM" goes to
+    // the table as a stub only, and the old DM's own roll isn't shared: the next DM never sees what was meant for the
+    // last one (race test, 3 Nov 2026)
+    let lost = false;
     $app.runInTransaction(tx => {
+      const dmNow = tx.findRecordById("tables", table.id).getString("dm"), dmMoved = dmNow !== table.getString("dm");
+      if (dmMoved && !ch) { lost = true; return; }
       const push = (audience, item) => {
         const f = tx.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: table.id, a: audience });
         let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
         list = u.trimFeed(list, item, at);
         f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); tx.save(f);
       };
-      if (r.to === "dm") { push("dm", entry); push("table", u.stub(entry)); } else push("table", entry);
+      if (r.to === "dm") { if (!dmMoved) push("dm", entry); push("table", u.stub(entry)); } else push("table", entry);
       // "used" (the 30-day clean-up) and "last" (the default table) only need the hour: written at most hourly,
       // so a roll is two feed writes, not four
       const stale = (rec, f) => { const v = String(rec.get(f) || ""); return !v || Date.now() - new Date(v.replace(" ", "T")).getTime() > 3600000; };
@@ -96,7 +102,7 @@ routerAdd("POST", "/api/roll", (e) => {
       if (member && stale(member, "last")) { const m = tx.findRecordById("memberships", member.id); m.set("last", new DateTime()); tx.save(m); }
     });
   }
-  return e.json(200, { id, vals: res.vals, d20: res.d20, total: res.total, at, shared, to: r.to });
+  return e.json(200, { id, vals: res.vals, d20: res.d20, total: res.total, at, shared: shared && !lost, to: r.to });
   } finally { gate(); }
 }, $apis.requireAuth("users"));
 
@@ -135,10 +141,22 @@ routerAdd("POST", "/api/dm/claim", (e) => {
   const t = u.dmTable(e.requestInfo().body), me = e.auth.id;
   const c = u.dmClaim(t.id, me); if (c) return e.json(200, { code: c.getString("code"), name: t.getString("name") });
   const since = new Date(Date.now() - u.DAY).toISOString().replace("T", " ");
-  if ($app.findRecordsByFilter("dm_claims", "user = {:u} && created >= {:d}", "", 5, 0, { u: me, d: since }).length >= 5) throw new TooManyRequestsError("{{plain:server.table.tooManyClaims}}");
+  // count and save as one step, so six requests at once can't make a sixth code
   const r = new Record($app.findCollectionByNameOrId("dm_claims"));
   r.set("table", t.id); r.set("user", me); r.set("code", "DM-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"));
-  $app.save(r);
+  let full = false;
+  try {
+    $app.runInTransaction(tx => {
+      if (tx.findRecordsByFilter("dm_claims", "user = {:u} && created >= {:d}", "", 5, 0, { u: me, d: since }).length >= 5) { full = true; return; }
+      tx.save(r);
+    });
+  } catch (err) {
+    // the same campaign asked twice at once: the other request saved its code first (one per account and table, a
+    // unique index); that one is the answer
+    const c2 = u.dmClaim(t.id, me); if (c2) return e.json(200, { code: c2.getString("code"), name: t.getString("name") });
+    throw err;
+  }
+  if (full) throw new TooManyRequestsError("{{plain:server.table.tooManyClaims}}");
   return e.json(200, { code: r.getString("code"), name: t.getString("name") });
 }, $apis.requireAuth("users"));
 // POST /api/dm/check {campaign} → {dm, how: 'account'|'code'|'', name, claim}: makes the caller the table's DM when
@@ -160,8 +178,11 @@ routerAdd("POST", "/api/dm/check", (e) => {
   if (dmUser && accounts.indexOf(dmUser) >= 0) how = "account";
   else if (mine && String(c.description || "").indexOf(mine.getString("code")) >= 0) how = "code";
   if (!how) return e.json(200, { dm: false, how: "", claim });
-  if (t.getString("dm") !== me) u.clearDmFeed(t.id);
-  t.set("dm", me); t.set("dm_ddb_user", dmUser); $app.save(t);
+  // the handover in one step: the DM feed is cleared and the new DM set together, so a roll "to the DM" lands either
+  // before (and is cleared) or after (and sees the new DM; see /api/roll)
+  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
+    if (T.getString("dm") !== me) u.clearDmFeed(t.id, tx);
+    T.set("dm", me); T.set("dm_ddb_user", dmUser); tx.save(T); });
   for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
 }, $apis.requireAuth("users"));
@@ -172,7 +193,7 @@ routerAdd("POST", "/api/dm/leave", (e) => {
   if (t.getString("dm") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
   // a code table you made: delete it instead (stepping down would leave it with nobody to run it)
   if (t.getString("kind") === "code" && t.getString("creator") === e.auth.id) throw new BadRequestError("{{plain:server.table.deleteInstead}}");
-  t.set("dm", ""); $app.save(t); u.clearDmFeed(t.id); u.dropIfEmpty(t);
+  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); T.set("dm", ""); tx.save(T); u.clearDmFeed(t.id, tx); u.dropIfEmpty(T, tx); });
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
@@ -206,9 +227,14 @@ routerAdd("POST", "/api/tables/join", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
   if (!u.allowJoin(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
   const ch = u.ownCharacter(b.character, me), code = u.cleanCode(b.code);
-  let t = null; if (code) { try { t = $app.findFirstRecordByFilter("tables", "kind = 'code' && code = {:c}", { c: code }); } catch (_) {} }
+  // the code is looked up and the seat taken in one transaction: a kick (which changes the code), a delete or the
+  // twelfth seat at the same moment either comes first, and this join sees it, or after
+  let t = null, full = false;
+  if (code) $app.runInTransaction(tx => {
+    try { t = tx.findFirstRecordByFilter("tables", "kind = 'code' && code = {:c}", { c: code }); } catch (_) { return; }
+    full = !u.seat(t, ch, tx); });
   if (!t) throw new BadRequestError("{{plain:server.table.codeWrong}}");
-  if (!u.seat(t, ch)) throw new BadRequestError("{{plain:server.table.tableFull}}");
+  if (full) throw new BadRequestError("{{plain:server.table.tableFull}}");
   return e.json(200, { table: { id: t.id, name: t.getString("name") } });
 }, $apis.requireAuth("users"));
 // POST /api/tables/leave {table, character} → {ok}: your character gets up from a code table
@@ -216,8 +242,8 @@ routerAdd("POST", "/api/tables/leave", (e) => {
   const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, ch = u.ownCharacter(b.character, e.auth.id);
   let m; try { m = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c} && table.kind = 'code'", { t: String(b.table || ""), c: ch.id }); }
   catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
-  $app.delete(m);
-  try { u.dropIfEmpty($app.findRecordById("tables", String(b.table))); } catch (_) {}   // the last one out: nobody could reach it
+  $app.runInTransaction(tx => { tx.delete(tx.findRecordById("memberships", m.id));
+    try { u.dropIfEmpty(tx.findRecordById("tables", String(b.table)), tx); } catch (_) {} });   // the last one out: nobody could reach it
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 // POST /api/tables/kick {table, character} → {code}: the maker or DM removes a character; the table gets a new code
@@ -225,8 +251,10 @@ routerAdd("POST", "/api/tables/kick", (e) => {
   const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, t = u.manageTable(b.table, e.auth.id);
   let m; try { m = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: String(b.character || "") }); }
   catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
-  $app.delete(m); t.set("code", u.newTableCode()); $app.save(t);
-  return e.json(200, { code: t.getString("code") });
+  // seat gone and code changed together: a join with the old code at the same moment can't slip back in
+  let code = "";
+  $app.runInTransaction(tx => { tx.delete(tx.findRecordById("memberships", m.id)); const T = tx.findRecordById("tables", t.id); T.set("code", u.newTableCode()); tx.save(T); code = T.getString("code"); });
+  return e.json(200, { code });
 }, $apis.requireAuth("users"));
 // POST /api/tables/code {table} → {code}: a new code (the old one stops working)
 routerAdd("POST", "/api/tables/code", (e) => {
@@ -282,8 +310,10 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   const u = require(`${__hooks}/table_utils.js`), now = Date.now();
   try {
     for (const f of $app.findRecordsByFilter("roll_feeds", "oldest > 0 && oldest < {:cut}", "", 500, 0, { cut: now - u.DAY })) {
-      let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
-      list = u.trimFeed(list, null, now); f.set("rolls", list); f.set("oldest", list.length ? list[0].at : 0); $app.save(f);
+      // trimmed in a transaction that reads the feed again: a roll that came in since the query above is kept
+      // (before, this save could overwrite it; race test, 3 Nov 2026)
+      $app.runInTransaction(tx => { const F = tx.findRecordById("roll_feeds", f.id); let l = []; try { l = JSON.parse(F.getString("rolls") || "[]"); } catch (_) {}
+        l = u.trimFeed(l, null, now); F.set("rolls", l); F.set("oldest", l.length ? l[0].at : 0); tx.save(F); });
     }
   } catch (err) { console.log("roll cleanup feeds: " + err); }
   try {

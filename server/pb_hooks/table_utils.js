@@ -178,18 +178,23 @@ module.exports.ownCharacter = function ownCharacter(id, me) {
   if (ch.getString("owner") !== me) throw new NotFoundError("{{plain:server.table.noCharacter}}");
   return ch;
 };
-// puts a character at a table (nothing if it's there already); false when the table is full
-module.exports.seat = function seat(t, ch) {
-  try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) {}
-  if ($app.countRecords("memberships", $dbx.hashExp({ table: t.id })) >= module.exports.TABLE_MAX) return false;
-  const m = new Record($app.findCollectionByNameOrId("memberships"));
+// puts a character at a table (nothing if it's there already); false when the table is full. app: pass the
+// transaction (tx) when the table was just looked up in it: count and seat then happen as one step, so twenty joins at
+// once can't seat a 13th, and a table deleted meanwhile can't get a seat (race test, 3 Nov 2026).
+module.exports.seat = function seat(t, ch, app) {
+  app = app || $app;
+  try { app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) {}
+  if (app.countRecords("memberships", $dbx.hashExp({ table: t.id })) >= module.exports.TABLE_MAX) return false;
+  const m = new Record(app.findCollectionByNameOrId("memberships"));
   m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
-  try { $app.save(m); return true; }
-  catch (_) { try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) { return false; } }   // seated by a save at the same moment, or not at all
+  try { app.save(m); return true; }
+  catch (_) { try { app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: ch.id }); return true; } catch (_) { return false; } }   // seated by a save at the same moment, or not at all
 };
 // A code table nobody can reach any more (no character at it, no DM) is deleted with its feeds
-module.exports.dropIfEmpty = function dropIfEmpty(t) {
-  try { if (t.getString("kind") === "code" && !t.getString("dm") && !$app.countRecords("memberships", $dbx.hashExp({ table: t.id }))) $app.delete(t); } catch (_) {}
+// (app: the transaction, so a join at the same moment either comes first and keeps it, or finds it gone)
+module.exports.dropIfEmpty = function dropIfEmpty(t, app) {
+  app = app || $app;
+  try { if (t.getString("kind") === "code" && !t.getString("dm") && !app.countRecords("memberships", $dbx.hashExp({ table: t.id }))) app.delete(t); } catch (_) {}
 };
 // a code table you may manage (its maker or its DM), else 404
 module.exports.manageTable = function manageTable(id, me) {
@@ -233,8 +238,9 @@ module.exports.allowRoll = userId => recent("roll-rl:" + userId, 600, 3600000, (
 // sync shares; the per-IP limit alone would let a few addresses use it up)
 module.exports.allowDm = userId => recent("dm-rl:" + userId, 6, 600000);
 // Empties a table's DM feed (a new DM, or none, never sees rolls meant for the one before)
-module.exports.clearDmFeed = function clearDmFeed(tableId) {
-  try { const f = $app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = 'dm'", { t: tableId }); f.set("rolls", []); f.set("oldest", 0); $app.save(f); } catch (_) {}
+module.exports.clearDmFeed = function clearDmFeed(tableId, app) {
+  app = app || $app;
+  try { const f = app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = 'dm'", { t: tableId }); f.set("rolls", []); f.set("oldest", 0); app.save(f); } catch (_) {}
 };
 // Limits on shared entries: 15 a minute per player at a table, 60 a minute for the whole table (above them a roll
 // still happens, it just isn't shared). The per-player one keeps one busy player from using up the table's minute.

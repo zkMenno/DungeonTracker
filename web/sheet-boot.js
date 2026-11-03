@@ -418,8 +418,24 @@ function sheetDb(pb, ch, me, mine) {
   // vanishing.
   // Runs at start and on every 'online' event. The queue is read again after each write, so a write queued while a
   // flush runs (tryOrQueue) is sent by that same flush, after the older ones, and never overwritten.
+  // Two cases aren't failures (two-device test, 3 Nov 2026): a create the server already has (it arrived, but the answer
+  // was lost on the way back: sent again, the id is taken) is done; an edit to a note another device deleted meanwhile
+  // (404) brings the note back with its own id and the edited text, so text typed offline is never thrown away (and a
+  // retry or a later edit of it just works). Not when this device deletes that note later in the queue anyway. A party
+  // note comes back as one of your own (its campaign isn't in the edit). Returns 'done', 'retry' (network) or ''.
+  const settled = async (op, e, rest) => {
+    const taken = e && e.status === 400 && e.response && e.response.data && e.response.data.id && e.response.data.id.code === 'validation_not_unique';
+    if (op.op === 'create' && taken) return 'done';
+    if (op.op === 'delete' && e && e.status === 404) return 'done';   // already gone: what the delete wanted
+    if (op.op === 'update' && e && e.status === 404 && op.data && typeof op.data.text === 'string' && op.data.text.trim()) {
+      if (rest.some(x => x.op === 'delete' && x.id === op.id)) return 'done';
+      try { await pb.collection('notes').create(Object.assign({ id: op.id, character: ch.id, author: me, scope: 'own', kind: 'story', at: Date.now() }, op.data), { requestKey: null }); return 'done'; }
+      catch (e2) { return net(e2) ? 'retry' : ''; } }
+    return ''; };
   const flush = async () => { if (flushing || !navigator.onLine) return; flushing = true;
     try { for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
+        const how = await settled(q[0], e, q.slice(1)); if (how === 'retry') break;
+        if (!how)
         try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, q[0])); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
       try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { break; } } }
     finally { flushing = false; } };

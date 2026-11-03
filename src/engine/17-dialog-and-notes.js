@@ -207,7 +207,8 @@ function takeRemote(r){
   if (VIEW) { if (!sameState(r, S)) { S = r; paintRemote(); } return false; }   // shown, never kept on this device (§3)
   stampChanges();   // anything changed here but not saved yet gets its time first
   seeTimes(r);
-  const next = mergeState(S, r), changed = !sameState(next, S);
+  const next = mergeState(S, r, BASE), changed = !sameState(next, S);
+  setBase(r);   // the db holds r: the next merge counts from it
   if (changed) { S = next; PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S); paintRemote(); }
   return !sameState(next, r);
 }
