@@ -1674,7 +1674,8 @@ button.chip.ic.term{text-decoration:none}
 /* the folded Lost or left behind card: the heading is the button */
 .lostcard > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -8px;padding:6px 8px;border-radius:10px;cursor:pointer;transition:background-color .15s}
 .lostcard > summary::-webkit-details-marker{display:none}
-.lostcard > summary h2{margin:0;flex:1;min-width:0}
+.lostcard .lostt{font-family:var(--f-pirate);font-weight:400;letter-spacing:.02em;font-size:1.45rem;color:var(--ink);flex:1;min-width:0}
+.lostt .emo{font-size:.82em;transform:translateY(-.06em)}
 .lostcard > summary:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .lostcard .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s;flex:none;margin:0 6px 0 4px}
 .lostcard[open] .chev{transform:rotate(225deg) translate(-2px,0)}

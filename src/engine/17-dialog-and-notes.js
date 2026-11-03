@@ -214,7 +214,7 @@ function takeRemote(r){
 }
 // repaint after the tracker came in from another device
 function paintRemote(){
-  if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || JSON.stringify(S.gear) !== JSON.stringify(GEAR)) return addedChanged();   // items added, dropped or (un)equipped on another device
+  if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
 }
 // Ctrl/⌘ + Enter in the composer adds the note
