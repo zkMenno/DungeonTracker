@@ -103,10 +103,10 @@ function paintMenu(){
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
-    + (diceEdit ? '' : '<div class="mscroll mdown" aria-hidden="true"><span></span></div>' + done);
-  // where the arrows sit: just under the sticky header and just over the sticky footer
-  const hd = box.querySelector('.cardhead'), ft = box.querySelector('.menufoot');
-  if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px'); if (ft) box.style.setProperty('--mfoot', ft.offsetHeight + 'px');
+    + (diceEdit ? '' : done);
+  // where the "more above" strip sits: just under the sticky header (the "more below" one hangs on the Aye footer, app.css)
+  const hd = box.querySelector('.cardhead');
+  if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px');
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,
 // saved for this character on this device (Skin.set). Empty on claude.ai sheets.
