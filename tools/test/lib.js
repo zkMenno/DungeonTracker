@@ -21,7 +21,8 @@ fs.mkdirSync(OUT, { recursive: true });
 // Nissa Thornwhisper, a 2024 Soulknife Rogue 9 (Psychic Blades, Psionic Energy, Psi-Bolstered Knack, Homing Strikes);
 // bard-lore, Wren Larkspur, a 2024 Lore Bard 10 with no D&D Beyond counter for Bardic Inspiration (giving one);
 // paladin-barb, Orla Brightmantle, a 2024 Devotion Paladin 5 / Berserker Barbarian 3 (Sacred Weapon, Reckless
-// Attack). Each is written to $OUT/fixture-<name>.html: a copy of the built trial-brute.html with that
+// Attack); and wild-barb, Hollin Brackwater, a 2014 Path of Wild Magic Barbarian 6 (Wild Surge, Magic Awareness, Bolstering
+// Magic; its surge-table rows, when a test needs them, are invented placeholders, never the book's). Each is written to $OUT/fixture-<name>.html: a copy of the built trial-brute.html with that
 // data in its #trial-brute-data script and the character's name as the title (same pack, so same storage prefix).
 const FIXTURES = path.join(__dirname, 'fixtures', 'sheets');
 // edit(data), optional: changes the character first (a test's own variant: then pass as: a name for the file).
@@ -39,7 +40,7 @@ function fixtureSheet(name, edit, as) {
 const SHEETS = { tester2: 'apptester2.html', 'trial-brute': 'trial-brute.html', 'trial-mage': 'trial-mage.html',
   'rogue-fighter': fixtureSheet('rogue-fighter'), 'sorc-warlock-bard': fixtureSheet('sorc-warlock-bard'),
   'cleric-wizard': fixtureSheet('cleric-wizard'), 'druid-sorc': fixtureSheet('druid-sorc'), 'warlock-high': fixtureSheet('warlock-high'), 'legacy-2014': fixtureSheet('legacy-2014'),
-  'wild-sorc': fixtureSheet('wild-sorc'), 'soulknife': fixtureSheet('soulknife'), 'bard-lore': fixtureSheet('bard-lore'), 'paladin-barb': fixtureSheet('paladin-barb') };
+  'wild-sorc': fixtureSheet('wild-sorc'), 'soulknife': fixtureSheet('soulknife'), 'bard-lore': fixtureSheet('bard-lore'), 'paladin-barb': fixtureSheet('paladin-barb'), 'wild-barb': fixtureSheet('wild-barb') };
 const ROLL_MS = 4500;   // a roll's burst + 3D dice before the numbers are written in
 
 let failed = 0;

@@ -21,7 +21,11 @@
     "everyRollThrowsIts": "Every roll throws its own dice.",
     "savedOnThisDevice": "Saved on this device.",
     "diceRollingThrowIt": "Dice rolling: throw it yourself",
-    "diceRollingAutomatic": "Dice rolling: automatic"
+    "diceRollingAutomatic": "Dice rolling: automatic",
+    "ownDice": "✍️ My own dice",
+    "ownDiceType": "My own dice: roll real dice and type in what they show",
+    "ownDiceNote": "Every roll asks for the numbers on your real dice, and the app adds them up. At a table, typed rolls stay on your sheet.",
+    "diceRollingOwn": "Dice rolling: my own dice"
   },
   "throw": {
     "dialogLabel": "Throw the dice ({dice}): drag and let go, tap, or press Enter",
@@ -249,6 +253,39 @@
     "biRollShared": "When they use it, roll it here: everyone at your table sees the roll.",
     "biRollHere": "When they use it, roll it here for them.",
     "sayBiGiven": "Bardic Inspiration given: a {die}.",
-    "sayBiRolled": "Bardic Inspiration {die}: rolled {v}."
+    "sayBiRolled": "Bardic Inspiration {die}: rolled {v}.",
+    "ownRoll": "I rolled it myself",
+    "ownRollNote": "Rolled a real die at the table? Type in what it shows.",
+    "cancel": "Cancel",
+    "rollD20": "Roll d20",
+    "rollD100Twice": "Roll 2 × d100",
+    "pickOne": "<b>Controlled Chaos</b>: pick one of the two numbers.",
+    "lookPage": "(D&D Beyond lists this feature on page {n}.)",
+    "fromYourSheet": "From the table on your own D&D Beyond sheet.",
+    "sayRow": "{v}: {text}",
+    "wildTitle": "Wild Surge",
+    "backlashTitle": "Unstable Backlash",
+    "wildRule": "When you enter your rage, roll a d8 on the Wild Magic table to see what magic bursts out of you.",
+    "backlashRule": "Right after you take damage or fail a saving throw while raging, you can use your reaction to surge again. The new effect replaces the one you have.",
+    "rollD8": "Roll d8",
+    "rollD8Twice": "Roll 2 × d8",
+    "wildTable": "Wild Magic table",
+    "wildLookItUp": "Look up <b>{v}</b> on the Wild Magic table (Path of Wild Magic) in your book or on D&D Beyond, and tell the DM what happens.",
+    "wildPickOne": "<b>Controlled Surge</b>: pick one of the two effects.",
+    "wildDoubles": "Doubles ({v} twice): with <b>Controlled Surge</b> you pick any effect on the table.",
+    "wildDc": "An effect that calls for a saving throw uses <b>DC {dc}</b> (8 + your proficiency bonus + Constitution).",
+    "sayWild": "Wild Surge: {v} on the d8. Look it up on the Wild Magic table."
+  },
+  "own": {
+    "title": "Your own dice",
+    "hint": "Roll these at the table and type what each die shows.",
+    "adv": "Advantage: roll two d20s, the higher one counts.",
+    "dis": "Disadvantage: roll two d20s, the lower one counts.",
+    "d100": "On a d100, 00 counts as 100.",
+    "boxLabel": "d{s}, die {n}",
+    "bad": "That doesn’t fit: a d{s} shows a number from 1 to {s}.",
+    "tableNote": "At a table: numbers you type stay on your sheet. The table doesn’t get them as its own rolls.",
+    "rollForMe": "Roll for me",
+    "use": "Use these"
   }
 }

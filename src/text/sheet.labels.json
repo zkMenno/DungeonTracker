@@ -607,7 +607,9 @@
     "deleteSure": "Asking before deleting a table",
     "tableFailed": "A table action failed without a message",
     "othersDice": "Text: Show the others’ dice",
-    "othersDiceSub": "Text: Their 3D dice roll across your screen, in…"
+    "othersDiceSub": "Text: Their 3D dice roll across your screen, in…",
+    "ownDice": "On a roll card: the numbers were typed in from real dice",
+    "ownNotShared": "On a roll card at a table: typed in from real dice, so the table didn’t roll it"
   },
   "turns": {
     "_": [

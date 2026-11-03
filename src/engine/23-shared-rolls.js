@@ -13,7 +13,9 @@
    Without a table (claude.ai sheets, try-out sheets, shared or copied sheets, not verified yet) both run exactly as
    before, synchronously, so nothing about those sheets changes.
    A spec: { dice: [{n, s, min?}], mode: ''|'adv'|'dis', mod, label, kind, of? }. A result: { vals: [[faces per group]],
-   d20: {dice, pick} | null, srv: {id, shared, local, table} | null }.
+   d20: {dice, pick} | null, srv: {id, shared, local, table} | {own, table} | null }.
+   My own dice (§6c): both calls ask the player for the numbers first when that's on; typed numbers never go to the
+   server (srv.own), with or without a table.
    Defines: SR, srActive, localRoll, afterShared, withRoll, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table).
@@ -68,18 +70,25 @@ function rollSrv(spec){
 }
 // Veiled cards: instead of afterSheet(go). apply(res) writes the server's numbers into the open roll (only server
 // results; a local one keeps the device's own numbers) and gets res.srv for the card's mark.
-function afterShared(spec, apply, go){
+// My own dice (§6c, ☰ → Dice rolling): the player's typed numbers go in through the same apply(), never to the server;
+// "Roll for me" goes on as below (app: true skips the question).
+function afterShared(spec, apply, go, app){
+  if (!app && ownOn()) return ownAsk(spec, res => { try { apply(res); } finally { go(); } }, () => afterShared(spec, apply, go, true));
   if (!srActive()) return afterSheet(go);
   const wait = new Promise(ok => setTimeout(ok, reduceMotion() ? 0 : 340));
   Promise.all([rollSrv(spec), wait]).then(([res]) => { try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
 }
 // Immediate rolls: go(res) with the server's numbers, or at once with local (a localRoll(spec) made by the caller).
-function withRoll(spec, local, go){
+// opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled it myself", §8c); with My
+// own dice on (§6c) every roll asks; opt.app: the player chose "Roll for me", so the app rolls as below.
+function withRoll(spec, local, go, opt){
+  if (!(opt && opt.app) && (ownOn() || (opt && opt.own))) return ownAsk(spec, go, () => withRoll(spec, local, go, { app: true }));
   if (!srActive()) return go(local || localRoll(spec));
   rollSrv(spec).then(go);
 }
-// The card's line about where the roll went ('' without a table)
-const srMark = srv => !srv ? '' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
+// The card's line about where the roll went ('' without a table). Typed numbers (§6c, srv.own) say so: at a table,
+// that the table didn't roll them.
+const srMark = srv => !srv ? '' : srv.own ? '<div class="srmark own">'+(srv.table ? '{{sheet.shared.ownNotShared}}' : '{{sheet.shared.ownDice}}')+'</div>' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
   : srv.to === 'self' ? '<div class="srmark">{{sheet.shared.justYou}}</div>'
   : srv.to === 'dm' && srv.shared ? '<div class="srmark dm">{{sheet.shared.toDmOnly}}</div>'
   : srv.shared ? '<div class="srmark">{{sheet.shared.sharedWith table='+esc(srv.table || '')+'}}</div>' : '<div class="srmark">{{sheet.shared.notSharedOff}}</div>';

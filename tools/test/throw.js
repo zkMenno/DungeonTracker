@@ -79,8 +79,8 @@ withBrowser(async browser => {
   // ── The setting ────────────────────────────────────────────────────────────────────────────────────────
   await p.evaluate(() => { FEATURES.throwDice = true; });
   await p.click('#menubtn'); await p.waitForTimeout(300); await p.click('[data-act="menuview"][data-v="rolling"]'); await p.waitForTimeout(200);
-  check('menu: Rolling shows Throw it yourself first, then Automatic (pressed: chosen above)', await p.evaluate(() => {
-    const b = [...document.querySelectorAll('[data-act="rollstyle"]')]; return b.length === 2 && b[0].dataset.m === 'throw' && b[1].getAttribute('aria-pressed') === 'true'; }));
+  check('menu: Rolling shows Throw it yourself first, then Automatic (pressed: chosen above), then My own dice', await p.evaluate(() => {
+    const b = [...document.querySelectorAll('[data-act="rollstyle"]')]; return b.length === 3 && b[0].dataset.m === 'throw' && b[2].dataset.m === 'own' && b[1].getAttribute('aria-pressed') === 'true'; }));
   check('default: with no choice saved, the dice wait to be thrown', await p.evaluate(() => { const was = ui.rolling; delete ui.rolling; const on = throwOn(); ui.rolling = was; return on; }));
   await p.click('[data-act="rollstyle"][data-m="throw"]'); await p.waitForTimeout(200);
   check('menu: picking Throw it yourself is saved on this device', await p.evaluate(() => ui.rolling === 'throw' && JSON.parse(localStorage.getItem(UI_KEY)).rolling === 'throw'

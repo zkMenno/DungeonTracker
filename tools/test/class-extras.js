@@ -3,7 +3,13 @@
 //     melee only), Reckless Attack (advantage on Strength melee only, the price shown, ends on End and a short rest);
 //   • Wild Magic Surge: the check after a Sorcerer spell with a slot (not a cantrip), 2024 (a 20) and 2014 (a 1),
 //     the d100 shown with "look it up" (never the table), Tides of Chaos back on a surge, a 2024 cast surging by itself
-//     while Tides is spent, the 2014 DM's call;
+//     while Tides is spent, the 2014 DM's call; a surge check any time from the Tides of Chaos tracker; the player's own
+//     table rows (read from their D&D Beyond feature text by compact(): invented placeholder rows here, never the
+//     book's) and Controlled Chaos; "I rolled it myself" (typed-in dice, valid and invalid); none of it for a plain
+//     Sorcerer;
+//   • Path of Wild Magic Barbarian (2014): Wild Surge offered on the rage card and from the Rage tracker, the d8 with
+//     "look it up" or the player's own row, the save DC, Unstable Backlash (10), Controlled Surge (14, doubles),
+//     Magic Awareness and Bolstering Magic from D&D Beyond's counters; none of it for a plain Barbarian;
 //   • Soulknife: Psychic Blades (1d6 / 1d4 psychic, Finesse and Thrown, metric ranges by edition), Psionic Energy die
 //     size and count by Rogue level and edition, Psi-Bolstered Knack (spent, ↩ given back; proficient skill and tool
 //     checks only), Homing Strikes on the hit step (spent, removed = given back);
@@ -21,6 +27,8 @@ const dock = p => p.evaluate(() => (document.querySelector('#dock .roll') || {})
 const click = (p, sel) => p.evaluate(s => { const b = document.querySelector(s); if (!b) throw new Error('no ' + s); b.click(); }, sel);
 // the rider keys offered on the open hit step
 const hitRiders = p => p.evaluate(() => [...document.querySelectorAll('#dock [data-act="rider"][data-kind="hit"]')].map(b => b.dataset.k));
+// types numbers into the open "My own dice" entry (§6c) and presses Enter
+async function typeOwn(p, vals) { const ins = await p.$$('.ownask input'); for (let i = 0; i < vals.length; i++) await ins[i].fill(String(vals[i])); await ins[0].press('Enter'); await p.waitForTimeout(250); }
 // attack setup → a mode → the hit step, written in
 async function hit(p, weapon, mode = 'norm') { await p.evaluate(() => { if (cur || checkRoll) closeRoll(); }); await p.evaluate(w => attackSetup(w), weapon); await p.waitForTimeout(150); await click(p, '#dock .atkopt.'+mode); await wait(p, 1200); }
 
@@ -184,6 +192,125 @@ withBrowser(async browser => {
   check('Inspire: greyed out with no uses left', await p.evaluate(() => document.querySelector('[data-act="resbtn"][data-k="bi"][data-i="0"]').disabled));
   check('Bard: no page errors', !p.errs.length, p.errs); await p.close2();
 
+  // ── Wild Magic: only for characters that have it ───────────────────────────────────────────────────────────
+  // a plain Barbarian (Berserker) and a plain Sorcerer (Draconic) see none of it: no Wild Surge, no surge check, no
+  // Tides of Chaos, no Wild Magic texts on the rage card or the Raging strip
+  p = await openCalm(browser, 'paladin-barb');
+  await click(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(200);
+  check('Plain Barbarian: no Wild Surge on the rage card, the Rage tracker or the Raging strip', await p.evaluate(() => !D.wildBarb && !document.querySelector('[data-act="wildsurge"], [data-act="wildready"]')
+    && !/Wild Surge|Wild Magic/.test(document.body.innerText) && !RES.find(r => r.key === 'rage').buttons));
+  check('Plain Barbarian: no page errors', !p.errs.length, p.errs); await p.close2();
+  p = await openCalm(browser, 'sorc-warlock-bard');
+  check('Plain Sorcerer: no Tides of Chaos, no surge check anywhere', await p.evaluate(() => !D.wildMagic && !D.surge && !resBy('tides') && !/Surge check|Tides of Chaos/.test(document.querySelector('#res').innerText)));
+  check('Plain Sorcerer: no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── Surge table rows from the player's own D&D Beyond sheet (compact(), surgeRows: invented placeholder rows) ──
+  p = await openCalm(browser, 'wild-sorc');
+  const pad = n => String(n).padStart(2, '0');
+  const parsed = await p.evaluate(html => {
+    const raw = { data: { id: 1, name: 'Test', classes: [{ id: 1, level: 5, isStartingClass: true, definition: { name: 'Sorcerer', hitDice: 6, sources: [] },
+      subclassDefinition: { name: 'Wild Magic' }, classFeatures: [{ definition: { id: 7, name: 'Wild Magic Surge', requiredLevel: 1, description: html, sourcePageNumber: 321 } }] }] } };
+    const f = compact(raw).classes[0].features.find(x => x.name === 'Wild Magic Surge');
+    return { n: f.table && f.table.length, first: f.table && f.table[0], last: f.table && f.table[f.table.length - 1], page: f.page, cut: f.text.length < 1500,
+      plain: surgeRows('Intro line.\n1-2 Test effect plain one\n03–04 Test effect plain two\n05-06 Test effect plain three'), none: surgeRows('No table here. Roll 1 die.'),
+      d8: surgeRows('d8 ¦ Effect\n1 ¦ Test effect one\n2 ¦ Test effect two\n8 ¦ Test effect eight'),
+      // the table as a feature of its own, beside the feature without one
+      own: surgeTable([{ name: 'Wild Magic Surge', text: 'Wild Magic Surge.' }, { name: 'Wild Magic Surge Table', text: '', table: [{ lo: 1, hi: 50, t: 'Test effect A' }, { lo: 51, hi: 100, t: 'Test effect B' }], page: 12 }], 'sorc') };
+  }, '<p>Invented intro text.</p><table><thead><tr><th>d100</th><th>Effect</th></tr></thead><tbody>'
+    + Array.from({ length: 50 }, (_, i) => '<tr><td>' + pad(2 * i + 1) + '&ndash;' + (i === 49 ? '00' : pad(2 * i + 2)) + '</td><td>Test effect ' + pad(2 * i + 1) + '–' + pad(2 * i + 2) + ', a longer invented placeholder sentence so the table runs past the cut.</td></tr>').join('') + '</tbody></table>');
+  check('Surge table: all 50 rows kept from a long description (the feature text itself is still cut), 00 = 100, the page kept',
+    parsed.n === 50 && parsed.first.lo === 1 && parsed.first.hi === 2 && /^Test effect 01–02/.test(parsed.first.t) && parsed.last.lo === 99 && parsed.last.hi === 100 && parsed.page === 321 && parsed.cut, parsed);
+  check('Surge table: plain lines with a two-digit range are read, one-digit ones only from table cells; no table → null',
+    JSON.stringify(parsed.plain) === JSON.stringify([{ lo: 3, hi: 4, t: 'Test effect plain two' }, { lo: 5, hi: 6, t: 'Test effect plain three' }]) && parsed.none === null && parsed.d8.length === 3 && parsed.d8[2].lo === 8
+    && parsed.own.rows.length === 2 && parsed.own.page === 12, parsed);
+  await p.close2();
+  // the d100 card shows the player's own row when their sheet has the table, else "look it up" (above)
+  const sorcRows = Array.from({ length: 50 }, (_, i) => ({ lo: 2 * i + 1, hi: 2 * i + 2, t: 'Test effect ' + pad(2 * i + 1) + '–' + pad(2 * i + 2) }));
+  p = await openCalm(browser, fixtureSheet('wild-sorc', d => { d.classes[0].features.find(f => f.name === 'Wild Magic Surge').table = sorcRows; }, 'wild-sorc-table'));
+  await p.evaluate(() => castAt('Magic Missile', 1, 'sl1')); await p.waitForTimeout(150);
+  await pin(p, 0.999); await click(p, '#dock [data-act="surge"]'); await p.waitForTimeout(300);
+  await pin(p, 0.46); await click(p, '#dock [data-act="surged100"]'); await p.waitForTimeout(300); await pin(p, null);
+  const rowCard = await dock(p);
+  check('Surge table: a 47 shows the player’s own row 47–48, marked as from their sheet, no “look it up”', /Test effect 47–48/.test(rowCard) && /your own D&D Beyond sheet/.test(rowCard) && !/Look up/.test(rowCard), rowCard);
+  check('Surge table: no page errors', !p.errs.length, p.errs); await p.close2();
+  // Controlled Chaos (Sorcerer 14): two d100s, both rows, pick one
+  p = await openCalm(browser, fixtureSheet('wild-sorc', d => { d.classes[0].level = 14; d.classes[0].features.find(f => f.name === 'Wild Magic Surge').table = sorcRows; }, 'wild-sorc-14'));
+  await p.evaluate(() => castAt('Magic Missile', 1, 'sl1')); await p.waitForTimeout(150);
+  await pin(p, 0.999); await click(p, '#dock [data-act="surge"]'); await p.waitForTimeout(300); await pin(p, null);
+  check('Controlled Chaos: the button rolls two d100s', /2 × d100/.test(await dock(p)));
+  await p.evaluate(() => { ui.rolling = 'own'; }); await click(p, '#dock [data-act="surged100"]'); await p.waitForTimeout(250);
+  check('Controlled Chaos with own dice: two d100 boxes', await p.evaluate(() => [...document.querySelectorAll('.ownask .ownbox .dc')].map(x => x.textContent).join() === 'd100,d100'));
+  await typeOwn(p, [5, 88]);
+  const cc = await dock(p);
+  check('Controlled Chaos: both rows (05–06 and 87–88), pick one', /Test effect 05–06/.test(cc) && /Test effect 87–88/.test(cc) && /pick one of the two/.test(cc) && /Your own dice/.test(cc), cc);
+  check('Controlled Chaos: no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── Surge check any time, and typed-in dice (sorcerer) ─────────────────────────────────────────────────────
+  p = await openCalm(browser, 'wild-sorc');
+  check('Tides of Chaos tracker: 🌀 Surge check button, no use spent', await p.evaluate(() => { const r = resBy('tides'), b = r.buttons.find(x => x.flow === 'surge'); return !!b && !b.n; }));
+  const sbi = await p.evaluate(() => resBy('tides').buttons.findIndex(x => x.flow === 'surge'));
+  await click(p, '[data-act="resbtn"][data-k="tides"][data-i="'+sbi+'"]'); await p.waitForTimeout(200);
+  check('Surge check from the tracker: a card with Roll d20 and “I rolled it myself”, Tides of Chaos not spent', await p.evaluate(() => S.tides === 0 && !!document.querySelector('#dock [data-act="surge"][data-manual="1"].primary') && !!document.querySelector('#dock [data-act="ownroll"][data-step="surge"]')));
+  await click(p, '#dock [data-act="ownroll"][data-step="surge"]'); await p.waitForTimeout(250);
+  check('I rolled it myself: one d20 box', await p.evaluate(() => [...document.querySelectorAll('.ownask .ownbox .dc')].map(x => x.textContent).join() === 'd20'));
+  await typeOwn(p, [25]);
+  check('I rolled it myself: a 25 is refused, the card still waits', await p.evaluate(() => !!document.querySelector('.ownask') && surgeRoll.d20 == null));
+  await typeOwn(p, [20]);
+  check('Typed 20 (2024): the magic surges, from the tracker, marked as your own dice', await p.evaluate(() => surgeRoll.manual && surgeRoll.d20 === 20 && surgeRoll.surged && surgeRoll.srv.own) && /Your own dice/.test(await dock(p)));
+  await click(p, '#dock [data-act="ownroll"][data-step="surged100"]'); await p.waitForTimeout(250);
+  await typeOwn(p, [73]);
+  check('Typed d100 73 without a table on the sheet: “look it up”', await p.evaluate(() => surgeRoll.d100 === 73) && /Look up 73 on the Wild Magic Surge table/.test(await dock(p)));
+  // the one-off button is there on a cast card too, and the app's own dice still work right after
+  await p.evaluate(() => { closeRoll(); castAt('Shield', 1, 'sl1'); }); await p.waitForTimeout(200);
+  check('Cast card: “I rolled it myself” beside the surge check', await p.evaluate(() => !!document.querySelector('#dock [data-act="ownroll"][data-step="surge"]')));
+  await pin(p, 0.5); await click(p, '#dock [data-act="surge"]'); await p.waitForTimeout(300); await pin(p, null);
+  check('The app’s own d20 as before (11, no entry box)', await p.evaluate(() => surgeRoll.d20 === 11 && !document.querySelector('.ownask') && !(surgeRoll.srv && surgeRoll.srv.own)));
+  check('Surge (manual, typed): no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── Path of Wild Magic Barbarian (2014, Barbarian 6) ────────────────────────────────────────────────────────
+  p = await openCalm(browser, 'wild-barb');
+  const wb = await p.evaluate(() => ({ w: D.wildBarb, ma: (RES.find(r => r.name === 'Magic Awareness') || {}), bm: (RES.find(r => r.name === 'Bolstering Magic') || {}), rb: RES.find(r => r.key === 'rage').buttons }));
+  check('Wild Magic Barbarian: found (subclass), save DC 14 (8 + 3 + CON 3), no Backlash or Controlled Surge before 10 / 14', !!wb.w && wb.w.dc === 14 && !wb.w.backlash && !wb.w.twice && wb.w.rows === null, wb.w);
+  check('Magic Awareness (proficiency bonus, 3) and Bolstering Magic (3) tracked with D&D Beyond’s numbers, in metres, long rest',
+    wb.ma.max === 3 && wb.ma.emoji === '🔍' && /18 m/.test(wb.ma.desc) && wb.ma.short === 0 && wb.bm.max === 3 && wb.bm.emoji === '✨' && /d3/.test(wb.bm.desc), { ma: wb.ma, bm: wb.bm });
+  check('Rage tracker: 🌀 Wild Surge (no use spent)', wb.rb && wb.rb.length === 1 && wb.rb[0].flow === 'wildSurge' && !wb.rb[0].n);
+  await click(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(200);
+  check('Rage card: offers 🌀 Wild Surge and “I rolled it myself” (not forced: nothing rolled yet)', await p.evaluate(() => S.rage === 1 && !!document.querySelector('#dock [data-act="wildsurge"]') && !!document.querySelector('#dock [data-act="ownroll"][data-step="wildsurge"]') && !wildRoll));
+  await pin(p, 0.5); await click(p, '#dock [data-act="wildsurge"]'); await p.waitForTimeout(300); await pin(p, null);
+  const w1 = await dock(p);
+  check('Wild Surge: a d8 (5), “look it up” on the Wild Magic table, the DC, no table text', await p.evaluate(() => JSON.stringify(wildRoll.vals) === '[5]') && /Look up 5 on the Wild Magic table/.test(w1) && /DC 14/.test(w1) && w1.length < 700, w1);
+  // typed in: a d8 box, 9 refused, 3 used
+  await p.evaluate(() => closeRoll()); await click(p, '[data-act="resbtn"][data-k="rage"][data-i="0"]'); await p.waitForTimeout(200);
+  check('Rage tracker’s Wild Surge: a card with Roll d8 and “I rolled it myself”', await p.evaluate(() => !!document.querySelector('#dock [data-act="wildsurge"].primary') && !!document.querySelector('#dock [data-act="ownroll"][data-step="wildsurge"]')));
+  await click(p, '#dock [data-act="ownroll"][data-step="wildsurge"]'); await p.waitForTimeout(250);
+  await typeOwn(p, [9]);
+  check('Wild Surge typed: a 9 on a d8 is refused', await p.evaluate(() => !!document.querySelector('.ownask') && /d8 shows a number from 1 to 8/.test(document.querySelector('.ownerr').textContent)));
+  await typeOwn(p, [3]);
+  check('Wild Surge typed: 3, marked as your own dice', await p.evaluate(() => JSON.stringify(wildRoll.vals) === '[3]' && wildRoll.srv.own) && /Look up 3/.test(await dock(p)));
+  check('Raging strip: no Unstable Backlash before Barbarian 10', await p.evaluate(() => !document.querySelector('.activebar [data-act="wildready"]')));
+  check('Wild Magic Barbarian: no page errors', !p.errs.length, p.errs); await p.close2();
+  // Barbarian 10 with the player's own table (invented placeholder rows): Unstable Backlash on the Raging strip
+  const barbRows = Array.from({ length: 8 }, (_, i) => ({ lo: i + 1, hi: i + 1, t: 'Test effect ' + (i + 1) }));
+  p = await openCalm(browser, fixtureSheet('wild-barb', d => { d.classes[0].level = 10; d.classes[0].features.find(f => f.name === 'Wild Surge').table = barbRows; }, 'wild-barb-10'));
+  await click(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(150); await p.evaluate(() => closeRoll()); await p.waitForTimeout(250);
+  check('Barbarian 10: Unstable Backlash on the Raging strip', await p.evaluate(() => !!document.querySelector('.activebar [data-act="wildready"][data-why="backlash"]')));
+  await click(p, '.activebar [data-act="wildready"]'); await p.waitForTimeout(200);
+  await pin(p, 0.999); await click(p, '#dock [data-act="wildsurge"]'); await p.waitForTimeout(300); await pin(p, null);
+  const ub = await dock(p);
+  check('Unstable Backlash: its own title and rule, the player’s row 8 from their sheet', /Unstable Backlash/.test(ub) && /fail a saving throw while raging/.test(ub) && /Test effect 8/.test(ub) && /your own D&D Beyond sheet/.test(ub) && !/Look up/.test(ub), ub);
+  check('Barbarian 10: no page errors', !p.errs.length, p.errs); await p.close2();
+  // Barbarian 14: Controlled Surge, two d8s; doubles: any effect (the whole table from the sheet)
+  p = await openCalm(browser, fixtureSheet('wild-barb', d => { d.classes[0].level = 14; d.classes[0].features.find(f => f.name === 'Wild Surge').table = barbRows; }, 'wild-barb-14'));
+  await click(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(150);
+  await pin(p, 0.3); await click(p, '#dock [data-act="wildsurge"]'); await p.waitForTimeout(300); await pin(p, null);
+  const dbl = await dock(p);
+  check('Controlled Surge: two d8s, doubles (3 and 3) → pick any effect, the whole table listed', await p.evaluate(() => JSON.stringify(wildRoll.vals) === '[3,3]') && /Doubles/.test(dbl) && /Test effect 1/.test(dbl) && /Test effect 8/.test(dbl), dbl);
+  await p.evaluate(() => { closeRoll(); ui.rolling = 'own'; wildSurgeFlow(false, ''); }); await p.waitForTimeout(250);
+  await typeOwn(p, [2, 7]);
+  const two = await dock(p);
+  check('Controlled Surge typed: 2 and 7 → both rows, pick one', /Test effect 2/.test(two) && /Test effect 7/.test(two) && /pick one of the two effects/.test(two), two);
+  check('Barbarian 14: no page errors', !p.errs.length, p.errs); await p.close2();
+
   // ── Screenshots: every new card at phone width, light and dark ──────────────────────────────────────────────
   for (const scheme of ['light', 'dark']) {
     const s = '-'+scheme;
@@ -208,5 +335,23 @@ withBrowser(async browser => {
     await click(p, '[data-act="resbtn"][data-k="bi"][data-i="0"]'); await p.waitForTimeout(300); await shot(p, 'xtra-bi-given'+s);
     await click(p, '#dock [data-act="biroll"]'); await p.waitForTimeout(300); await shot(p, 'xtra-bi-rolled'+s);
     check('screenshots ('+scheme+'): no page errors', !p.errs.length, p.errs); await p.close2();
+    // Wild Magic (3 Nov): the rage card's offer, the Wild Surge card (no table: look it up), a typed-in d20, the d100
+    // with the player's own row (invented placeholder rows), the Wild Surge with a row, Unstable Backlash's strip
+    p = await openCalm(browser, 'wild-barb', 390, scheme);
+    await click(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(300); await shot(p, 'wm-rage-offer'+s);
+    await pin(p, 0.5); await click(p, '#dock [data-act="wildsurge"]'); await p.waitForTimeout(300); await pin(p, null); await shot(p, 'wm-wild-surge'+s);
+    await p.evaluate(() => { closeRoll(); [...document.querySelectorAll('#res .resrow')].find(x => /Rage/.test(x.innerText)).scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(400); await shot(p, 'wm-rage-tracker'+s); await p.close2();
+    p = await openCalm(browser, fixtureSheet('wild-barb', d => { d.classes[0].level = 10; d.classes[0].features.find(f => f.name === 'Wild Surge').table = barbRows; }, 'wild-barb-10'), 390, scheme);
+    await click(p, '[data-act="reson"][data-k="rage"]'); await p.waitForTimeout(150);
+    await pin(p, 0.3); await click(p, '#dock [data-act="wildsurge"]'); await p.waitForTimeout(300); await pin(p, null); await shot(p, 'wm-wild-surge-row'+s);
+    await p.evaluate(() => { closeRoll(); document.querySelector('.activebar').scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(400); await shot(p, 'wm-backlash-strip'+s); await p.close2();
+    p = await openCalm(browser, fixtureSheet('wild-sorc', d => { d.classes[0].features.find(f => f.name === 'Wild Magic Surge').table = sorcRows; }, 'wild-sorc-table'), 390, scheme);
+    await p.evaluate(() => castAt('Magic Missile', 1, 'sl1')); await p.waitForTimeout(300); await shot(p, 'wm-cast-offer'+s);
+    await click(p, '#dock [data-act="ownroll"][data-step="surge"]'); await p.waitForTimeout(300);
+    const ins = await p.$$('.ownask input'); await ins[0].fill('20'); await p.waitForTimeout(100); await shot(p, 'wm-typed-d20'+s);
+    await ins[0].press('Enter'); await p.waitForTimeout(300); await shot(p, 'wm-surge-typed'+s);
+    await pin(p, 0.46); await click(p, '#dock [data-act="surged100"]'); await p.waitForTimeout(300); await pin(p, null); await shot(p, 'wm-d100-row'+s);
+    await p.evaluate(() => { closeRoll(); [...document.querySelectorAll('#res .resrow')].find(x => /Tides of Chaos/.test(x.innerText)).scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(400); await shot(p, 'wm-tides-tracker'+s);
+    check('Wild Magic screenshots ('+scheme+'): no page errors', !p.errs.length, p.errs); await p.close2();
   }
 });

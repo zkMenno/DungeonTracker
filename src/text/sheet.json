@@ -427,7 +427,9 @@
     "deleteSure": "Delete this table for everyone? Tap Delete table again to be sure.",
     "tableFailed": "That didn’t work. Check your connection and try again.",
     "othersDice": "Show the others’ dice",
-    "othersDiceSub": "Their 3D dice roll across your screen, in their own set. Just this device."
+    "othersDiceSub": "Their 3D dice roll across your screen, in their own set. Just this device.",
+    "ownDice": "✍️ Your own dice",
+    "ownNotShared": "✍️ Your own dice · not rolled by the table"
   },
   "turns": {
     "title": "Turn order",

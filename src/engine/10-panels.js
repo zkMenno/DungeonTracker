@@ -280,10 +280,11 @@ function resHtml(){
 // On/off states that are on right now (Rage, or states a module's actives() lists, like Sacred Weapon), as cards on
 // top of the Combat tab, each with its off button
 function activeBar(){
-  const on = RES.filter(r => r.toggle && S.active[r.key]).map(r => ({key:r.key, chip:r.toggle.onChip, off:r.toggle.off, desc:r.toggle.onDesc}))
+  const on = RES.filter(r => r.toggle && S.active[r.key]).map(r => ({key:r.key, chip:r.toggle.onChip, off:r.toggle.off, desc:r.toggle.onDesc, extra:r.toggle.extra}))
     .concat(MODS.flatMap(m => m.actives ? m.actives(D) : []).filter(a => a && S.active[a.key]));   // states a resource button switched on (Sacred Weapon)
   if (!on.length) return '';
-  return on.map(a => '<section class="card activebar"><div class="cardhead"><h2>'+a.chip+'</h2><button class="btn small" data-act="resoff" data-k="'+a.key+'">'+a.off+'</button></div><p class="small" style="margin:0">'+a.desc+'</p></section>').join('');
+  // a toggle's extra buttons (toggle.extra: Unstable Backlash on the Raging strip) sit before its off button
+  return on.map(a => '<section class="card activebar"><div class="cardhead"><h2>'+a.chip+'</h2><span class="actbtns">'+(a.extra || []).map(x => '<button class="btn small" data-act="'+x.act+'"'+(x.why ? ' data-why="'+esc(x.why)+'"' : '')+'>'+esc(x.label)+'</button>').join('')+'<button class="btn small" data-act="resoff" data-k="'+a.key+'">'+a.off+'</button></span></div><p class="small" style="margin:0">'+a.desc+'</p></section>').join('');
 }
 // A resource's quick buttons: an on/off switch (Rage), a row of spend buttons (Focus: Flurry…) with their cost, both
 // (Wild Shape: the beast-form switch and Wild Companion), or a single module button. Disabled when there's not enough

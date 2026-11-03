@@ -51,7 +51,7 @@ else echo "(text checks skipped: run npm install once)"; fail=1; fi
 # (rests: what short and long rests give back on every sheet, by class and rules edition, pinned in expect.json)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat class-extras items spells death-saves free-roll conditions units review-fixes edge-cases throw dice-custom home-dice; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat class-extras own-dice items spells death-saves free-roll conditions units review-fixes edge-cases throw dice-custom home-dice; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).

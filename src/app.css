@@ -2086,3 +2086,33 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .tiptarget{outline:2px solid var(--brass);outline-offset:3px;border-radius:12px}
 @media (prefers-reduced-motion:no-preference){ .tipcard{animation:tipin .25s ease-out} @keyframes tipin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}} }
+
+/* ── My own dice (§6c): the box where the player types what real dice show ── */
+/* over everything (the roll card stays visible behind it), at the bottom on a phone like the roll dock */
+.ownask{position:fixed;inset:0;z-index:95;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,12,18,.45);padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+.owncard{width:min(440px,100%);box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.ownhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:1.1rem}
+.ownwhat{color:var(--muted);font-size:1rem}
+.ownhint{margin:8px 0 10px;font-size:1.125rem;line-height:1.45}
+.owngrid{display:flex;flex-wrap:wrap;gap:10px}
+.ownbox{display:flex;flex-direction:column;align-items:center;gap:4px}
+.ownbox .dc{font-weight:700;color:var(--brass);font-size:.95rem}
+.ownbox input{width:64px;height:52px;box-sizing:border-box;text-align:center;font:inherit;font-family:var(--f-num,inherit);font-size:1.4rem;font-weight:700;border-radius:10px;border:2px solid var(--line);background:var(--raised);color:var(--ink);transition:border-color .15s}
+.ownbox input:hover{border-color:color-mix(in srgb,var(--brass) 60%,var(--line))}
+.ownbox input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
+.ownbox input[aria-invalid="true"]{border-color:var(--hp,#c0392b)}
+.ownerr{margin:8px 0 0;min-height:1.2em;color:var(--hp,#c0392b);font-weight:700;font-size:1rem}
+.ownerr:empty{min-height:0;margin:0}
+.ownnote{margin:8px 0 0;color:var(--muted);font-size:1rem}
+.owncard .nextrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.owncard .nextrow .btn:active{transform:scale(.97)}
+.srmark.own{color:var(--brass)}
+@media (prefers-reduced-motion:no-preference){ .owncard{animation:ownin .2s ease-out} @keyframes ownin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}} }
+/* ── Wild Magic (§8c): the player's own surge-table rows, from their D&D Beyond sheet ── */
+.surgerows{display:grid;gap:6px;margin:8px 0 4px}
+.surgerow{display:flex;gap:10px;align-items:baseline;font-size:1.125rem;line-height:1.45}
+.surgerow .die{flex:none;min-width:2.2em;text-align:center}
+/* a toggle's extra buttons on its strip (Unstable Backlash on Raging) beside its off button */
+.actbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+/* ☰ → Dice rolling: three choices since My own dice; on a phone they stack, so none breaks over three lines */
+@media (max-width:479px){ .rollstyle .skinmode{flex-direction:column} }
