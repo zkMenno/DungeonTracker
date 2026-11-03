@@ -317,20 +317,26 @@ function itemExplain(it, base){
 
 // ── Carrying capacity ──────────────────────────────────────────────────────────────────────────────────────
 // What you can carry: STR × 15 lb, twice that with Powerful Build (or a Large species). Weight counts what the
-// inventory lists minus what was used at the table, plus coins (50 to the pound, as the rules say), and nothing for
-// what's inside a Bag of Holding, Handy Haversack or Portable Hole (the bag itself still weighs its own). Returns pounds.
+// inventory lists minus what was used at the table, plus coins (50 to the pound, as the rules say). What's inside a
+// container counts times that container's weight multiplier from D&D Beyond (wm: 0 for a Bag of Holding, so nothing;
+// homebrew containers set up that way too, e.g. Henry's Infernal Puzzle Box, Menno 4 Nov). Older saved sheets have no
+// multiplier, so for them a Bag of Holding, Handy Haversack or Portable Hole still counts as 0 by name. The container
+// itself always weighs its own weight. Returns pounds.
 const carryCap = () => (D.score.str||10) * 15 * ((DATA.race && (DATA.race.traits||[]).some(t => /^Powerful Build$/i.test(t.name))) || /large/i.test(String(DATA.race && DATA.race.size || '')) ? 2 : 1);
 function carriedLb(){
   // D&D Beyond weighs ammunition and the like per bundle (Arrows: 1 lb for 20); older saved sheets lack .bundle
   const BUNDLE = {'Arrows':20, 'Bolts':20, 'Needles':50, 'Bullets, Sling':20, 'Bullets, Firearm':10, 'Ball Bearings':1000, 'Caltrops':20};
   const unit = i => (i.weight||0) / (i.bundle || BUNDLE[i.name] || 1);
-  // the containers that hold their contents weightless (by D&D Beyond's item id; older saved sheets don't know which
-  // container an item is in, so for them nothing changes)
-  const weightless = new Set(DATA.inventory.filter(i => i.isContainer && /^(Bag of Holding|Handy Haversack|Heward's Handy Haversack|Portable Hole)$/i.test(i.name)).map(i => i.id));
-  const counts = i => !(i.cont && weightless.has(i.cont));
-  let lb = DATA.inventory.reduce((a, i) => a + (counts(i) ? unit(i) * (i.qty||0) : 0), 0);
+  // each container's multiplier, by D&D Beyond's item id (older saved sheets don't know which container an item is
+  // in, so for them nothing changes): D&D Beyond's own number (0..1), else 0 for the named weightless bags, else 1
+  const NAMED = /^(Bag of Holding|Handy Haversack|Heward's Handy Haversack|Portable Hole)$/i, mult = new Map();
+  DATA.inventory.forEach(i => { if (i.isContainer) mult.set(i.id, typeof i.wm === 'number' && isFinite(i.wm) ? Math.min(1, Math.max(0, i.wm)) : NAMED.test(i.name) ? 0 : 1); });
+  // the share of an item's weight that counts: the multipliers of the containers it sits in, outwards (at most 5 deep)
+  const share = i => { let f = 1, c = i.cont; for (let n = 0; c != null && n < 5; n++) { if (!mult.has(c)) break; f *= mult.get(c); const box = DATA.inventory.find(x => x.id === c); c = box ? box.cont : null; } return f; };
+  const counts = i => share(i) > 0;
+  let lb = DATA.inventory.reduce((a, i) => a + unit(i) * (i.qty||0) * share(i), 0);
   lb += Object.values(S.coins || {}).reduce((a, n) => a + Math.max(0, +n || 0), 0) / 50;
-  Object.entries(S.spent||{}).forEach(([n, k]) => { const i = DATA.inventory.find(x => x.name === n); if (i && counts(i) && k > 0) lb -= unit(i) * Math.min(k, invQty(n)); });
+  Object.entries(S.spent||{}).forEach(([n, k]) => { const i = DATA.inventory.find(x => x.name === n); if (i && counts(i) && k > 0) lb -= unit(i) * Math.min(k, invQty(n)) * share(i); });
   return Math.max(0, lb);
 }
 // The carrying line: "Carrying 34 kg of 116 kg" with a bar; addLb shows what it becomes with an item added.

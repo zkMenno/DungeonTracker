@@ -73,6 +73,24 @@ withBrowser(async browser => {
     return { coins, inBag, outside };
   });
   check('carrying: 500 coins weigh 10 lb; an anvil in a Bag of Holding weighs nothing (the bag 15 lb), outside 100 lb', Math.abs(carry.coins - 10) < .01 && Math.abs(carry.inBag - 15) < .01 && Math.abs(carry.outside - 115) < .01, carry);
+  // D&D Beyond's weight multiplier (compact → wm; Menno, 4 Nov): a homebrew box set up as weightless, a half-weight
+  // pouch, a plain backpack (no wm: counts in full), and a box inside the backpack (multipliers multiply)
+  const wm = await p.evaluate(() => {
+    const inv = DATA.inventory, n0 = inv.length, keepCoins = Object.assign({}, S.coins); S.coins = {}; const base = carriedLb(), add = xs => { inv.push(...xs); const d = carriedLb() - base; inv.length = n0; return Math.round(d * 100) / 100; };
+    const r = {
+      box: add([{ id: 981, name: 'Infernal Puzzle Box of Testing', isContainer: true, wm: 0, weight: 0, qty: 1 }, { id: 982, name: 'Anvil', weight: 100, qty: 1, cont: 981, inPack: true }]),
+      half: add([{ id: 983, name: 'Odd Pouch', isContainer: true, wm: .5, weight: 1, qty: 1 }, { id: 984, name: 'Anvil', weight: 100, qty: 1, cont: 983, inPack: true }]),
+      pack: add([{ id: 985, name: 'Backpack', isContainer: true, weight: 5, qty: 1 }, { id: 986, name: 'Anvil', weight: 100, qty: 1, cont: 985, inPack: true }]),
+      nested: add([{ id: 987, name: 'Backpack', isContainer: true, weight: 5, qty: 1 }, { id: 988, name: 'Puzzle Box', isContainer: true, wm: 0, weight: 2, qty: 1, cont: 987, inPack: true }, { id: 989, name: 'Anvil', weight: 100, qty: 1, cont: 988, inPack: true }]),
+      junk: add([{ id: 990, name: 'Weird Box', isContainer: true, wm: 'x', weight: 1, qty: 1 }, { id: 993, name: 'Anvil', weight: 100, qty: 1, cont: 990, inPack: true }]) };
+    S.coins = keepCoins; return r;
+  });
+  check('weight multiplier from D&D Beyond: a weightless homebrew box 0 + contents 0; ×0.5 pouch 1 + 50; plain backpack 5 + 100; box in a backpack 5 + 2 + 0; a junk multiplier counts in full', wm.box === 0 && wm.half === 51 && wm.pack === 105 && wm.nested === 7 && wm.junk === 101, wm);
+  check('the import keeps a container\'s multiplier only when it isn\'t 1', await p.evaluate(() => {
+    const raw = { id: 1, inventory: [{ id: 5, quantity: 1, equipped: false, containerEntityId: 1, definition: { id: 7, name: 'Bag of Holding', isContainer: true, weightMultiplier: 0, weight: 15 } },
+      { id: 6, quantity: 1, equipped: false, containerEntityId: 1, definition: { id: 8, name: 'Backpack', isContainer: true, weightMultiplier: 1, weight: 5 } }] };
+    try { const inv = compact(raw).inventory || []; const b = inv.find(i => i.id === 5), k = inv.find(i => i.id === 6); return b && b.wm === 0 && k && k.wm === undefined; } catch (e) { return 'compact needs more of the raw shape: ' + e.message; }
+  }));
   check('no page errors', !p.errs.length, p.errs);
   await p.close2();
 });

@@ -178,6 +178,9 @@ function compact(full){
       id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,   // defId: what its modifiers name (derive skips those of items not in use)
       name:x.name, type:x.type, filter:x.filterType, sub:x.subType, qty:i.quantity, equipped:!!i.equipped,
       inPack: i.containerEntityId !== d.id, cont: i.containerEntityId !== d.id ? i.containerEntityId : undefined, isContainer: !!x.isContainer, magic: !!x.magic, rarity:x.rarity,
+      // a container's weight multiplier when it isn't 1 (Bag of Holding: 0, its contents weigh nothing; also homebrew
+      // containers set up that way on D&D Beyond; Menno, 4 Nov): carriedLb (§11)
+      wm: x.isContainer && typeof x.weightMultiplier === 'number' && x.weightMultiplier !== 1 ? x.weightMultiplier : undefined,
       weight: x.weight, bundle: x.bundleSize > 1 ? x.bundleSize : 1, damage: x.damage ? x.damage.diceString : null, dmgType: x.damageType,
       props: (x.properties||[]).map(p => p.name + (p.notes ? ' ('+p.notes+')' : '')),
       range: x.range, longRange: x.longRange, attackType: x.attackType, category: x.categoryId,
