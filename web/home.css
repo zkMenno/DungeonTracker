@@ -1174,3 +1174,9 @@ details.dmbecome:not([open]){gap:0}
 
 /* text for screen readers only (the page's h1 where the design has no visible one) */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+/* The pulsing ✓ on buttons that save something (Inscribe, Save password; Menno, 3 Nov), the same as the sheet's
+   "Done ✓" (src/app.css .okmk). Still under reduced motion. */
+.okmk{display:inline-block;margin-left:2px;animation:okpulse 1.6s ease-in-out infinite}
+@keyframes okpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+@media (prefers-reduced-motion:reduce){ .okmk{animation:none} }

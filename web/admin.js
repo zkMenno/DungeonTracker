@@ -49,7 +49,7 @@
       el.innerHTML = card('🗝️', '{{admin.signin.welcome}}', '<p>{{admin.signin.pickAPassword}}</p><form class="admform" id="adminv">'
         + '<label>{{admin.signin.newPassword}} <input type="password" name="pw" minlength="12" maxlength="200" autocomplete="new-password" required></label>'
         + '<label>{{admin.signin.repeatPassword}} <input type="password" name="pw2" minlength="12" maxlength="200" autocomplete="new-password" required></label>'
-        + '<div class="row"><button class="btn primary">{{admin.signin.savePassword}}</button></div></form>' + errP);
+        + '<div class="row"><button class="btn primary">{{admin.signin.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>' + errP);
       const f = el.querySelector('#adminv');
       f.onsubmit = async ev => { ev.preventDefault();
         if (f.pw.value !== f.pw2.value) return fail(el, { message: '{{plain:admin.signin.notTheSame}}' });
