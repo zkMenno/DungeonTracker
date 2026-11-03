@@ -62,7 +62,7 @@ body.typing .top{position:relative;top:auto}
 .btn.primary{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
 .btn.small{padding:4px 10px;min-height:30px;font-size:.82rem}
 .btn[disabled]{opacity:.55;cursor:default}
-/* vitals tiles (HP, AC, speed, initiative, inspiration) and the HP editor */
+/* vitals tiles (HP, AC, speed, initiative, roll) and the HP editor */
 .vitals{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));gap:6px}
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
@@ -1385,7 +1385,7 @@ h3 .emo{font-size:.9em}
 .iconbtn[data-d],.btn[data-act="hpadj"]{font-weight:700;box-shadow:inset 0 1px 0 rgba(255,246,216,.08)}
 
 /* ── Rest drawer: short and long rest screens ──────────────────────────────────────────────────────────────
-   Also here (they must come after the rest-screen button sizes): the inspiration drawer's buttons, the dice-to-throw
+   Also here (they must come after the rest-screen button sizes): the dice-to-throw
    line on attack cards and the weapon stat grid. */
 /* short rest: HP line, hit dice rows, free features, what comes back */
 .srhp{display:flex;gap:12px;align-items:baseline;margin:0 0 8px;font-size:1.05rem}
@@ -1418,11 +1418,6 @@ h3 .emo{font-size:.9em}
 .srend .btn{min-height:42px}
 .srend .srdone{color:var(--good);border-color:var(--good);opacity:.8}
 .srrow + .srrow{border-top:1px dashed color-mix(in srgb,var(--brass) 30%,transparent);padding-top:8px}
-/* inspiration panel */
-#inspval{display:inline-block;color:var(--brass)}
-.btn.insptog{min-height:46px;padding:8px 18px;font-size:1rem}
-.btn.insptog.gain{background:color-mix(in srgb,var(--brass) 22%,var(--raised));border-color:var(--brass);color:var(--ink)}
-.btn.insptog.spend{background:color-mix(in srgb,var(--hp) 18%,var(--raised));border-color:color-mix(in srgb,var(--hp) 60%,var(--rope));color:var(--ink)}
 /* dice to throw at the table: big; flat bonus a step smaller; averages small */
 .throw{display:inline-flex;align-items:baseline;gap:.12em;font-family:var(--f-num);font-weight:700;font-size:1.4rem;line-height:1.1;white-space:nowrap}
 .throw .tdie{color:var(--brass);font-size:1em}

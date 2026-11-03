@@ -57,8 +57,8 @@ document.addEventListener('click', e => {
   if (diceDel && ds.act !== 'dsdel') { diceDel = null; if (!['diceset', 'menu', 'menuview', 'diceedit'].includes(ds.act) && menuOpen) paintMenu(); }
   switch (ds.act){
     case 'close': return closeRoll();
-    case 'inspmenu': return openDrawer('insp');
-    case 'insptoggle': { S.insp = !S.insp; save(); paintVitals(); const box = $('#hpedit'); if (box && drawerKind === 'insp') { box.innerHTML = WINX + inspDrawer(); const v = $('#inspval'); if (v && v.animate && !reduceMotion()) v.animate([{transform:'scale(1.35)'},{transform:'scale(1)'}], {duration:260, easing:'cubic-bezier(.2,.8,.2,1)'}); }
+    // Heroic Inspiration on or off: from a rules bubble (useBlock, §10); the roll card's chip follows (§7)
+    case 'insptoggle': { S.insp = !S.insp; save(); paintVitals();
       const chip = $('#inspchip'); if (chip) { chip.className = 'chip '+(S.insp?'brass':'ghost'); chip.textContent = S.insp?'{{plain:sheet.messages.haveIt}}':'{{plain:sheet.messages.noneYet}}'; }
       return paintUse(); }
     // Second Wind: heal 1d10 + fighter level, one use
