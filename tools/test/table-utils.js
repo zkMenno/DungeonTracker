@@ -50,6 +50,22 @@ check('trim without a new entry only drops old ones', u.trimFeed([{ at: now - u.
 const s = u.stub({ id: 'a', at: 1, by: 'Pip', c: 'c1', k: 'check', l: 'Stealth', g: [{ n: 1, s: 20, v: [17] }], t: 21, mod: 4 });
 check('the DM-only stub has who and kind, no label, no numbers', s.h === true && s.by === 'Pip' && !('l' in s) && !('g' in s) && !('t' in s) && !('mod' in s));
 
+// ── turn order (POST /api/tables/turns): checkTurns ──
+{ const NOW = Date.UTC(2026, 10, 3), T = b => { try { return u.checkTurns(b, NOW); } catch (_) { return 'refused'; } };
+  const good = T({ since: NOW - 60000, round: 2, cur: 1, extra: 'x', list: [{ n: ' Pip\nMossbottom ', t: 17, c: 'abcdefghij12345', z: 1 }, { n: 'Ogre', t: null }] });
+  check('turns: a good order passes, cleaned (one-line name, only known keys, at = the server\'s time)', good !== 'refused' && good.list[0].n === 'Pip Mossbottom' && !('z' in good.list[0]) && !('extra' in good) && good.at === NOW && good.list[1].t === null && !('c' in good.list[1]), good);
+  check('turns: null, {} or since 0 mean "no fight"', T(null) === null && T({}) === null && T({ since: 0 }) === null);
+  check('turns: an empty list is fine (a fight before anyone rolled)', T({ since: NOW, round: 1, cur: 0, list: [] }) !== 'refused');
+  const row = { n: 'A', t: 10 }, base = { since: NOW, round: 1, cur: 0, list: [row] };
+  const refused = [ 'x', [], { since: 'soon', round: 1, cur: 0, list: [] }, { since: NOW + 2 * u.DAY, round: 1, cur: 0, list: [] }, Object.assign({}, base, { round: 0 }), Object.assign({}, base, { round: 1000 }),
+    Object.assign({}, base, { cur: 1 }), Object.assign({}, base, { cur: -1 }), Object.assign({}, base, { list: 'x' }), Object.assign({}, base, { list: Array(31).fill(row) }),
+    Object.assign({}, base, { list: [{ n: '', t: 1 }] }), Object.assign({}, base, { list: [{ n: 'x'.repeat(61), t: 1 }] }), Object.assign({}, base, { list: [{ n: '<img src=x onerror=alert(1)>', t: 1 }] }),
+    Object.assign({}, base, { list: [{ n: 'A', t: 100 }] }), Object.assign({}, base, { list: [{ n: 'A', t: 1.5 }] }), Object.assign({}, base, { list: [{ n: 'A', t: 1, c: '../x' }] }), Object.assign({}, base, { list: [null] }) ];
+  const which = refused.map(T).map((r, i) => r === 'refused' ? -1 : i).filter(i => i >= 0);
+  check('turns: refused: not an object, a bad since, round 0 or 1000, cur off the list, 31 rows, an empty / long / tagged name, a bad total or id', !which.length, which);
+  check('turns: 30 rows of the longest names still fit the field', T(Object.assign({}, base, { list: Array(30).fill({ n: 'x'.repeat(60), t: -50, c: 'abcdefghij12345' }) })) !== 'refused');
+  check('…but not 30 rows of 60 emoji (past the field\'s 4,000 bytes): refused, not cut', T(Object.assign({}, base, { list: Array(30).fill({ n: '🐉'.repeat(30), t: 1 }) })) === 'refused'); }
+
 // ── the rate limits (one shared limiter since 1 Nov 2026): the same numbers as before ──
 // a stand-in for PocketBase's $app.store() (get / set / setFunc), so the limiter runs in plain node
 { const mem = new Map(); global.$app = { store: () => ({ get: k => mem.get(k), set: (k, v) => mem.set(k, v), setFunc: (k, f) => { const v = f(mem.get(k)); mem.set(k, v); return v; } }) };
@@ -57,6 +73,7 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('codes: 10 tries in 10 minutes per account, the 11th refused', runs(() => u.allowJoin('j1'), 11) === 10);
   check('code tables: 10 a day per account', runs(() => u.allowMake('m1'), 12) === 10);
   check('DM routes: 6 in 10 minutes per account', runs(() => u.allowDm('d1'), 8) === 6);
+  check('turn order: 60 updates a minute per account', runs(() => u.allowTurns('tu1'), 65) === 60);
   check('rolls: 20 in 10 seconds per account (the hour\'s 600 not reached)', runs(() => u.allowRoll('r1'), 25) === 20);
   check('sharing: 15 a minute per player at a table', runs(() => u.allowShare('t1', 'p1'), 20) === 15);
   check('…and 60 a minute for the whole table, over all its players', runs(() => u.allowShare('t2', 'p' + Math.floor(Math.random() * 1e9)), 70) === 60);

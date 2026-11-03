@@ -1,5 +1,5 @@
 // Helpers for shared rolling (table.pb.js; spec: _archive/spec-shared-rolling.md in the project). Not a hook file (no
-// .pb.js): handlers require() it inside themselves. The pure parts (checkRoll, rollGroups, trimFeed, stub) use no
+// .pb.js): handlers require() it inside themselves. The pure parts (checkRoll, rollGroups, trimFeed, stub, checkTurns) use no
 // PocketBase globals, so tools/test/table-utils.js can test them with plain node.
 //
 // Why the server rolls: once rolls are shared, a number from the browser could be anything. The server decides every
@@ -100,6 +100,44 @@ module.exports.trimFeed = function trimFeed(rolls, entry, now) {
 // What the table feed shows of a roll sent to the DM only: who and what kind, no label, no numbers.
 module.exports.stub = e => ({ id: e.id, at: e.at, by: e.by, c: e.c, k: e.k, h: true });
 module.exports.KEEP = KEEP; module.exports.TAG = TAG; module.exports.DAY = DAY;
+
+// ── Turn order (POST /api/tables/turns; migration 1763200000_turn_order.js) ──────────────────────────────────
+// The DM's turn order as the players see it. Throws a readable error (a 400) unless b is a valid one; returns it
+// cleaned, with only the known keys, or null for "no fight" (null, or {} / no since). `now` is passed in (pure).
+// Why so strict: everyone at the table reads this record, so nothing may go in that a sheet could choke on or that
+// looks like markup (the sheet escapes it anyway), and it has to fit the field (4,000 bytes).
+const TURNS_MAX = 30, TURNS_BYTES = 3800;
+module.exports.TURNS_MAX = TURNS_MAX;
+module.exports.checkTurns = function checkTurns(b, now) {
+  const bad = m => { throw new Error(m); };
+  if (b === null || b === undefined) return null;
+  if (typeof b !== "object" || Array.isArray(b)) bad("turns: an object or null");
+  if (b.since === undefined || b.since === null || b.since === 0) return null;   // the fight ended
+  const since = Number(b.since);
+  // a time in ms: after 2020, and not more than a day ahead of the server's clock (a device's clock can be off a bit)
+  if (!Number.isInteger(since) || since < 1577836800000 || since > now + DAY) bad("turns: since is a time in ms");
+  const round = Number(b.round);
+  if (!Number.isInteger(round) || round < 1 || round > 999) bad("turns: round is 1 to 999");
+  if (!Array.isArray(b.list) || b.list.length > TURNS_MAX) bad("turns: list has at most " + TURNS_MAX + " rows");
+  const list = b.list.map(x => {
+    if (!x || typeof x !== "object" || Array.isArray(x)) bad("turns: each row is {n, t, c?}");
+    const n = String(x.n == null ? "" : x.n).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
+    if (!n || n.length > 60) bad("turns: a name of 1 to 60 characters");
+    if (TAG.test(n)) bad("turns: no HTML tags");
+    // the total, or null: a roll behind the screen, whose number the players don't get
+    let t = null;
+    if (x.t !== null && x.t !== undefined) { t = Number(x.t); if (!Number.isInteger(t) || t < -50 || t > 99) bad("turns: t is a whole number from −50 to 99, or null"); }
+    const out = { n, t };
+    if (x.c !== undefined && x.c !== null && x.c !== "") { if (!ID.test(String(x.c))) bad("turns: c is a record id"); out.c = String(x.c); }
+    return out;
+  });
+  const cur = Number(b.cur);
+  if (!Number.isInteger(cur) || cur < 0 || cur > Math.max(0, list.length - 1)) bad("turns: cur is a row of the list");
+  const out = { since, round, cur, at: now, list };
+  // counted in UTF-8 bytes, as the field counts them (a name of accented letters or emoji takes 2–4 bytes a letter)
+  if (encodeURIComponent(JSON.stringify(out)).replace(/%[0-9A-F]{2}/g, "x").length > TURNS_BYTES) bad("turns: too long");
+  return out;
+};
 
 // ── Server-side parts (PocketBase globals) ─────────────────────────────────────────────────────────────────
 // The campaign table for a D&D Beyond campaign id, made (with its two feeds) if it doesn't exist yet. Two characters
@@ -237,6 +275,10 @@ module.exports.allowRoll = userId => recent("roll-rl:" + userId, 600, 3600000, (
 // /api/dm/claim and /api/dm/check per account: 6 in 10 minutes (a check reads D&D Beyond, through the limiter every
 // sync shares; the per-IP limit alone would let a few addresses use it up)
 module.exports.allowDm = userId => recent("dm-rl:" + userId, 6, 600000);
+// turn order updates per account (POST /api/tables/turns): 60 a minute. The DM screen sends only when the order
+// changes (Next turn, a new Initiative roll), so a fight stays far below; the cap keeps a script from making every
+// player's sheet redraw many times a second (each save goes to everyone at the table, live).
+module.exports.allowTurns = userId => recent("turns-rl:" + userId, 60, 60000);
 // Empties a table's DM feed (a new DM, or none, never sees rolls meant for the one before)
 module.exports.clearDmFeed = function clearDmFeed(tableId, app) {
   app = app || $app;
@@ -246,6 +288,11 @@ module.exports.clearDmFeed = function clearDmFeed(tableId, app) {
 // still happens, it just isn't shared). The per-player one keeps one busy player from using up the table's minute.
 module.exports.allowShare = function allowShare(tableId, userId) {
   return recent("roll-tbl:" + tableId + ":" + userId, 15, 60000) && recent("roll-tbl:" + tableId, 60, 60000);
+};
+
+// a table record's turn order (tables.turns) as a plain object, or null when there's no fight (or it can't be read)
+module.exports.turnsOf = function turnsOf(t) {
+  try { const v = JSON.parse(t.getString("turns") || "null"); return v && typeof v === "object" && v.since ? v : null; } catch (_) { return null; }
 };
 
 // ── The DM (phase 1c, table.pb.js /api/dm/*) ──────────────────────────────────────────────────────────────

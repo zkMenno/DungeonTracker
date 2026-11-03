@@ -379,6 +379,10 @@
     "turnsEmpty": "When the players roll Initiative on their sheets, they line up here, highest first. Roll for monsters with the dice below and a label that starts with “Initiative”, like “Initiative goblins”.",
     "newFight": "New fight",
     "nextTurn": "Next turn",
+    "endFight": "End fight",
+    "turnsShared": "⚔️ Your players see this order on their sheets, live.",
+    "turnsNotSent": "📴 Not sent yet: your players see it once you’re back online.",
+    "hiddenNum": "Rolled behind the screen: the players see the name, not the number",
     "monsters": "Monsters"
   },
   "units": {

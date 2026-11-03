@@ -795,6 +795,31 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .srflag{font-size:.8rem;font-weight:700;color:var(--brass)}
 .srpick{display:flex;align-items:center;gap:8px;margin:0 0 10px} .srpick select{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:4px 8px}
 .srwarn{margin:0 0 10px;color:var(--hp,#c0392b)}
+/* ⚔️ Turn order strip (§23b): the DM's fight on a player's sheet, under the tiles. A button that opens the whole order;
+   gold edge when it's this character's turn, a short pulse when it just became so (not with reduced motion). */
+.turnwrap{margin:8px 0 0} .turnwrap:empty{display:none}
+.turnstrip{border:1px solid var(--line);border-radius:14px;background:var(--raised);overflow:hidden}
+.turnstrip.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 40%,transparent)}
+.turnstrip.pulse{animation:turnpulse 1.6s ease-out}
+@keyframes turnpulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 75%,transparent)}to{box-shadow:0 0 0 14px transparent}}
+@media (prefers-reduced-motion:reduce){ .turnstrip.pulse{animation:none} }
+.turnbar{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0;background:none;border:0;border-radius:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
+.turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.turnbar:active{background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.turnbar:focus-visible{outline:2px solid var(--sea);outline-offset:-3px}
+/* two fixed lines instead of wrapped text, so no word is ever left alone on a line: a small "Round 2" label over
+   whose turn it is (one line, cut with … for a very long name), and "You're next" as a pill on the right */
+.turntxt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}
+.turnround{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.turnwho{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.turnnext{flex:none;white-space:nowrap;font-size:.78rem;font-weight:700;padding:3px 10px;border-radius:999px;background:var(--sea-soft);color:var(--ink)}
+.turnchev{color:var(--muted)}
+.turnlist{list-style:none;margin:0;padding:0 8px 4px;display:grid;gap:3px}
+.turnlist li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:6px 10px;border-radius:10px}
+.turnlist li.on{background:color-mix(in srgb,var(--brass) 16%,transparent);font-weight:700}
+.turnlist li.on .turnn::before{content:"▶ ";color:var(--brass)}
+.turnt{font-family:var(--f-num);font-size:1.1rem} .turnt.hid{color:var(--muted)}
+.turnnote{margin:4px 12px 10px}
 .srlist{display:grid;gap:2px}
 .rlrow{display:grid;grid-template-columns:3.2em minmax(4em,7em) 1fr auto;gap:4px 10px;align-items:baseline;padding:8px 4px;border-bottom:1px solid var(--line)}
 .rlrow:last-child{border-bottom:0} .rlrow.me{opacity:.85}
