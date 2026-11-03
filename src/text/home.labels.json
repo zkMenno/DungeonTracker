@@ -93,6 +93,8 @@
     "lightOrDark": "Text: Light or dark",
     "reportABugOr": "Title: Report a bug or share an idea",
     "goesStraightToThe": "Text: Goes straight to the person who builds Dungeon Tracker",
+    "help": "Home ☰ menu: the link to the Help page (title)",
+    "helpSub": "Home ☰ menu: the link to the Help page (line under it)",
     "supportDungeonTracker": "Title: Support Dungeon Tracker",
     "buyACoffeeOn": "Text: Buy me a coffee: it keeps the server running",
     "signOut": "Title: Sign out",

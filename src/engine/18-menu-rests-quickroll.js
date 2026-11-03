@@ -85,7 +85,7 @@ function paintMenu(){
     + '<div class="mscroll mup" aria-hidden="true"><span></span></div>'
     // web app, in groups (Menno, 30 Oct): back to your characters on top (claude.ai sheets have none); General: sync,
     // support, add to home screen; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23), units;
-    // Help: report a bug. While dice sets are being reordered (diceEdit) only the sets show.
+    // Help: the Help page, report a bug. While dice sets are being reordered (diceEdit) only the sets show.
     + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupGeneral}}</h3>' : '')
     + (window.SHEET ? (webSync || '') : '<button class="menulink'+(syncOpen?' open':'')+'" data-act="menuview" data-v="sync" aria-expanded="'+syncOpen+'"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' {{menu.menu.toPush n='+pend+'}}' : '')+(DATA_OLD ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span>'+chev(syncOpen)+'</button>'
@@ -101,6 +101,7 @@ function paintMenu(){
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
+    + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     + (diceEdit ? '' : '<div class="mscroll mdown" aria-hidden="true"><span></span></div>' + done);
   // where the arrows sit: just under the sticky header and just over the sticky footer

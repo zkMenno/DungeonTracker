@@ -126,7 +126,8 @@
     "partyQ": "Can my party see my sheet?",
     "partyA": "Only if you want them to. Every character starts as <b>Only me</b>. Pick <b>My party can see</b> to share it with verified players in the same D&D Beyond campaign, or <b>Anyone signed in</b> for everyone with the link. Others can look, but never change anything.",
     "dataQ": "What happens to my data?",
-    "dataA": "Only what the app needs is stored: your email, a username, your characters, trackers and notes, on a server in Germany, plus anonymous visit counts (no cookies). Nothing is sold or shared, and you can download or delete it all yourself. The details are in <a href=\"/legal.html\">Privacy & terms</a>."
+    "dataA": "Only what the app needs is stored: your email, a username, your characters, trackers and notes, on a server in Germany, plus anonymous visit counts (no cookies). Nothing is sold or shared, and you can download or delete it all yourself. The details are in <a href=\"/legal.html\">Privacy & terms</a>.",
+    "more": "More questions? The <a href=\"/help.html\">Help page</a> explains every part of the app."
   },
   "final": {
     "title": "Bring your character to the table",

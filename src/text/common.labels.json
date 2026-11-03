@@ -156,6 +156,7 @@
     "legal": [
       "Browser tab title of Privacy & terms"
     ],
+    "help": "Page title of the Help page (/help.html)",
     "opening": [
       "Loading card on a sheet"
     ],
@@ -203,6 +204,7 @@
     "report": [
       "Footer: bug report link"
     ],
+    "help": "Footer: link to the Help page",
     "legal": [
       "Footer: Privacy & terms link"
     ]

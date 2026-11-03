@@ -1,0 +1,51 @@
+// The Help page (/help.html): its sections and contents links, the pictures, the links to it (front page questions,
+// footer, the home ☰ and the sheet's ☰), no unfilled {{placeholders}}, nothing loaded from other sites, and that it
+// fits a phone (no sideways scroll at 390 px) and reads on a computer.
+// Run: node tools/test/web/e2e-help.js [server URL], or as part of bash tools/test.sh web. Default server:
+// http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
+// Needs no account: the page is public (the ☰ checks open the try-out sheet).
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  // Prints PASS/FAIL for one check and marks the run failed if it didn't pass.
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], outside = new Set();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
+  await ctx.route('https://stats.dungeontracker.com/**', r => r.abort());
+  const p = await ctx.newPage(); watch(p, errs); p.setDefaultTimeout(20000);
+  p.on('request', r => { const u = new URL(r.url()); if (/^https?:$/.test(u.protocol) && u.origin !== B && u.origin !== 'https://stats.dungeontracker.com') outside.add(u.host); });
+
+  await p.goto(B + '/help.html');
+  const info = await p.evaluate(() => ({
+    secs: [...document.querySelectorAll('.helpsec')].map(s => s.id),
+    toc: [...document.querySelectorAll('.helptoc a')].map(a => a.getAttribute('href').slice(1)),
+    imgs: [...document.querySelectorAll('.helpshot img')].map(i => ({ src: i.getAttribute('src'), alt: i.alt, w: i.width, h: i.height })),
+    title: document.title, wide: document.documentElement.scrollWidth }));
+  ok('the page has its sections (at least 10), each with its own address', info.secs.length >= 10 && info.secs.every(Boolean), info.secs);
+  ok('…and the contents list links to every section, in order', JSON.stringify(info.toc) === JSON.stringify(info.secs), info.toc);
+  ok('the title says Help', /^Help/.test(info.title), info.title);
+  ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
+  ok('every picture has a description, a size and a file in /media/help/', info.imgs.length >= 6 && info.imgs.every(i => i.alt.length > 10 && i.w > 0 && i.h > 0 && /^\/media\/help\/[a-z-]+\.webp$/.test(i.src)), info.imgs);
+  const loaded = await p.evaluate(async () => { const imgs = [...document.querySelectorAll('.helpshot img')];
+    imgs.forEach(i => { i.loading = 'eager'; });
+    await Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    return imgs.filter(i => !i.naturalWidth).map(i => i.getAttribute('src')); });
+  ok('…and every picture loads', !loaded.length, loaded);
+  ok('no sideways scroll on a phone (390 px)', info.wide <= 390, info.wide);
+  // a section link from somewhere else lands on that section
+  await p.goto(B + '/help.html#sharing'); await p.waitForTimeout(400);
+  ok('/help.html#sharing lands on the sharing section', await p.evaluate(() => { const r = document.getElementById('sharing').getBoundingClientRect(); return r.top >= 0 && r.top < 200; }));
+  // the links to the page
+  await p.goto(B + '/');
+  ok('the front page questions end with a link to Help', await p.evaluate(() => !!document.querySelector('.faqmore a[href="/help.html"]')));
+  ok('the footer links to Help', await p.evaluate(() => !!document.querySelector('.foot-links a[href="/help.html"]')));
+  await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
+  await p.click('[data-act="menu"]'); await p.waitForTimeout(300);
+  ok('the sheet\'s ☰ → Help links to the page', await p.evaluate(() => !!document.querySelector('#menubox a[href="/help.html"]')));
+  // a computer: pictures beside the text
+  await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(B + '/help.html#sheet'); await p.waitForTimeout(300);
+  ok('on a computer the pictures sit beside the text', await p.evaluate(() => { const f = document.querySelector('.helpshot'); return !!f && getComputedStyle(f).float === 'right'; }));
+  ok('nothing loaded from other sites', !outside.size, [...outside]);
+  ok('no page errors', !errs.length, errs);
+  await b.close();
+})();

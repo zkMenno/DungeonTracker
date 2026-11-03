@@ -85,6 +85,8 @@
     "lightOrDark": "Light or dark",
     "reportABugOr": "Report a bug or share an idea",
     "goesStraightToThe": "Public beta: tell us what broke or what you’d like",
+    "help": "Help and how-to",
+    "helpSub": "Every part of the app explained",
     "supportDungeonTracker": "Support Dungeon Tracker",
     "buyACoffeeOn": "Buy me a coffee: it keeps the server running",
     "signOut": "Leave the table",
@@ -381,7 +383,7 @@
   },
   "units": {
     "title": "Units",
-    "what": "How your sheets show distances and weights: speed, ranges, carrying and the rules texts. You can still pick other units for one character on its sheet (☰ → General).",
+    "what": "How your sheets show distances and weights: speed, ranges, carrying and the rules texts. You can still pick other units for one character on its sheet (☰ → Customise → Units).",
     "metric": "Metric (m, kg)",
     "imperial": "Imperial (ft, lb)",
     "saved": "Inscribed. Your sheets use this from now on.",
