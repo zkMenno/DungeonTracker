@@ -8,7 +8,7 @@
 //   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete
-//   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763200000_turn_order.js)
+//   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js)
 //   • a clean-up every 15 minutes: old rolls, unused tables, DM codes older than a day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
 
@@ -271,7 +271,7 @@ routerAdd("POST", "/api/tables/delete", (e) => {
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
-// ── Turn order (migration 1763200000_turn_order.js) ─────────────────────────────────────────────────────────
+// ── Turn order (migration 1763300000_turn_order.js) ─────────────────────────────────────────────────────────
 // POST /api/tables/turns {table, turns} → {ok, turns}: the table's DM puts the turn order where the players at the
 // table can read it (tables.turns; their sheets listen to the table record and show "Round 2 · Your turn!").
 // turns: {since, round, cur, list: [{n, t, c?}]} (table_utils checkTurns), or null to end the fight. Only the

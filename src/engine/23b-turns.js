@@ -1,6 +1,6 @@
 /* ============================================================================
    §23b TURN ORDER — the DM's fight on the players' sheets (web app; server: POST /api/tables/turns in
-   server/pb_hooks/table.pb.js, field tables.turns from migration 1763200000_turn_order.js; DM side: web/dm.js)
+   server/pb_hooks/table.pb.js, field tables.turns from migration 1763300000_turn_order.js; DM side: web/dm.js)
    Why: the DM keeps the turn order on the DM screen. Players used to have to ask "whose turn is it?". Now, while the DM
    runs a fight, the sheet of every player at that table shows a compact strip under the tiles:
      "⚔️ ROUND 2 / Your turn!"   "⚔️ ROUND 2 / Gorrak's turn  [You're next]"   "⚔️ ROUND 1 / Roll Initiative!"

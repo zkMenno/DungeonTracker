@@ -1,5 +1,5 @@
 # Server test of the turn order on the players' sheets (POST /api/tables/turns in server/pb_hooks/table.pb.js, the
-# shape check table_utils.js checkTurns, field tables.turns from pb_migrations/1763200000_turn_order.js).
+# shape check table_utils.js checkTurns, field tables.turns from pb_migrations/1763300000_turn_order.js).
 # Why: the turn order sits on the table record, which everyone at the table reads, so this pins who may write it
 # (only the table's DM), who may read it (its DM and the players seated there, nobody else), and that a bad shape
 # never gets stored. Uses a code table (no D&D Beyond campaign needed) and its own accounts (turnd, turna, turnb,
