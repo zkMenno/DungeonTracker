@@ -5,7 +5,7 @@
    invQty / paintInv / useItem (counters), gearPanel, dropping and unequipping gear (gearCtl, lostCard, gearDrop,
    gearBack, gearEq, refreshCharges), the ➕ Add item picker (CAN_ADD, ITEMS, openItemPicker, addedChanged),
    traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
-   Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearFlat, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
+   Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
    (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13).
    oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
@@ -200,12 +200,15 @@ function lostCard(){
 // Returns true when something changed.
 function setGear(id, fn){
   const i = ddbItem(id); if (!i || VIEW) return false;
-  const key = String(i.id), r = Object.assign({}, GEAR[key] || {}, { q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped });
+  // (facts are set, never deleted, so another device's change to the same item still merges in: §2)
+  const key = String(i.id), raw = keepGear(S.gear), r = Object.assign({}, gearView(raw)[key] || {}, { q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped });
   fn(r, i);
-  const next = gearFlat(Object.assign({}, GEAR, { [key]: r }));
-  if (JSON.stringify(gearView(next)) === JSON.stringify(GEAR)) return false;
+  const next = {}; Object.keys(raw).forEach(k => { if (!k.startsWith(key + ':')) next[k] = raw[k]; });
+  ['q', 'e', 'lost', 'eq'].forEach(f => { if (f in r) next[key + ':' + f] = r[f]; });
+  const clean = keepGear(next);
+  if (JSON.stringify(gearEff(clean)) === JSON.stringify(GEAR)) return false;
   const k = ctlKey(document.activeElement);
-  S.gear = next; save(); addedChanged();
+  S.gear = clean; save(); addedChanged();
   refocus(k); refocus('details.lostcard > summary');
   return true;
 }
@@ -381,7 +384,7 @@ function addedCtl(i){
 // the added list or the dropped / unequipped gear changed (here or on another device): rebuild the inventory, D and
 // the item charge counters, then render the whole page again at the same scroll position
 function addedChanged(){
-  ADDED = S.added || []; GEAR = gearView(keepGear(S.gear)); mergeAdded(); Object.assign(D, derive(DATA));
+  ADDED = S.added || []; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA));
   addPotionUses(); refreshCharges();
   HAS_ARROWS = HAS_ARROWS || DATA.inventory.some(i => /Arrow/.test(i.name)) || D.weapons.some(w => /bow\b/i.test(w.name) && !/crossbow/i.test(w.name));
   const y = window.scrollY; render(); window.scrollTo(0, y);
