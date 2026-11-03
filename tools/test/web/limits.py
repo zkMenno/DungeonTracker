@@ -70,7 +70,7 @@ check('a 3 MB request body is refused (413, or cut off while sending): got %s' %
 # ── Rate limits ─────────────────────────────────────────────────────────────────────────────────────────────
 # Over the limit, the server answers 429. Per account first: 10 wrong passwords for one address lock it for 15 minutes,
 # whatever the IP. Then per IP, set for a whole convention on one Wi-Fi (migration 1762800000): 100 password tries a
-# minute across addresses, 100 code requests in 10 minutes.
+# minute across addresses, 150 code requests in 10 minutes.
 for n in ('lockme', 'rushme'): post('/api/collections/users/records', {'email': n+'@example.test', 'password': 'Right-pass-123', 'passwordConfirm': 'Right-pass-123'})
 codes = [post('/api/collections/users/auth-with-password', {'identity':'lockme@example.test','password':'wrong-%d' % i}) for i in range(11)]
 check('ten wrong passwords for one account lock it (429 on the 11th)', codes[:10].count(429) == 0 and codes[10] == 429)

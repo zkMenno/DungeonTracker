@@ -1,5 +1,5 @@
 /* ============================================================================
-   §21 SYNC — D&D Beyond → this sheet, and this sheet's changes → D&D Beyond; then the engine starts
+   §21 SYNC — D&D Beyond → this sheet, and this sheet's changes → D&D Beyond (start-up is in §99)
    Web app (window.SHEET set): ☰ → Sync opens one window (syncWindow); the server fetches D&D Beyond.
    claude.ai: ⬇️ Pull reads D&D Beyond in the Claude app's browser and republishes this page (buildDoc), or fires a
    cloud scheduled task when there's no app browser; ⬆️ Push fires a scheduled task that types the changes in.

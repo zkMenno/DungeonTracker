@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 // 31 Oct 2026: metric or imperial (Menno). The sheet shows distances and weights in metres and kilograms by default;
 // a player can pick feet and pounds for their account (the default on every sheet they open) and override it per
-// character (on that character's sheet: ☰ → General → Units).
+// character (on that character's sheet: ☰ → Customise → Units).
 //   • users.units: the account's default, "metric" or "imperial" (empty = metric). The player sets it themselves
 //     (the users update rule already lets only the owner change their own record; the select allows nothing else).
 //   • characters.units: this character's own choice, "metric" or "imperial" (empty = the account's default). Set by the

@@ -1,6 +1,8 @@
 // ── §12b Conditions and exhaustion ─────────────────────────────────────────────────────────────────────────
-// The conditions on the character (Poisoned, Prone…) and the exhaustion level: a row under the stat tiles
-// (#condrow), a drawer to switch them on and off with the rule text a tap away, and their effects on rolls.
+// The conditions on the character (Poisoned, Prone…) and the exhaustion level: a Conditions button next to Rest (with
+// a count), chips under the stat tiles for the ones that are on (#condrow), and a drawer where each condition opens its
+// rules bubble with Activate / Recover (condBlock); getting or losing one plays a short animation (§5 condon / condoff).
+// Also their effects on rolls.
 // They start as D&D Beyond had them at the last sync (DATA.conditions, DATA.exhaustion); changes at the table are
 // play state (S.cond: {name: true}, S.exh: 0–6), so they sync between devices and reset on the next sync like HP.
 // Effects follow the rules edition (D.ed): 2024 exhaustion is −2 per level on every d20 test and −1.5 m speed per
@@ -9,8 +11,10 @@
 // Fixed effects apply by themselves (the exhaustion penalty, speed 0, saves that fail); the ones that depend on the
 // moment (Frightened only while the source is in sight, Prone only for melee and ranged differently, Invisible…)
 // only suggest advantage or disadvantage on the mode step (condHint): the player still picks.
-// Defines: condOn, condFx, condPen, condHint, effSpeed, condRow, condDrawer, condToggle, condExh.
-// Relies on: S, save (§3), D, DATA (§2), paintVitals, openDrawer, dhead, drawerKind (§12), esc (§2).
+// Defines: condOn, condFx, condPen, condHint, effSpeed, condBtn, condRow, condDrawer, condBlock, COND_SAY, COND_FX,
+//   condToggle, condExh.
+// Relies on: S, save (§3), D, DATA (§2), paintVitals, openDrawer, dhead, drawerKind (§12), esc (§2), fx (§5),
+//   closeTip (§16, at run time).
 
 // (CONDS, COND_EMO and condStart live in §3: the play state needs them before this section runs)
 const condOn = n => !!(S && S.cond && S.cond[n]);
@@ -62,8 +66,6 @@ function effSpeed(){
   if (D.ed === 2014) return x >= 5 ? 0 : x >= 2 ? Math.floor(base / 2 * 10) / 10 : base;
   return Math.max(0, Math.round((base - 1.5 * x) * 10) / 10);
 }
-// The row under the stat tiles: the active conditions as chips (exhaustion with its level), or one small
-// "+ Conditions" chip when there are none; any of them opens the drawer.
 // The Conditions button sits next to Rest in the header (Menno, 30 Oct): one tap at the table, with a count when
 // some are on. The row under the tiles only shows the ones that are on (empty otherwise).
 function condBtn(){
@@ -71,6 +73,8 @@ function condBtn(){
   return '<button type="button" class="btn condbtn" id="condbtn" data-act="condmenu" aria-expanded="'+(drawerKind==='cond')+'" aria-label="{{attr:sheet.cond.title}}'+(n ? ' ('+n+')' : '')+'">'
     + '<span aria-hidden="true">⚠️</span><span class="cblab">{{sheet.cond.title}}</span>'+(n ? '<span class="cbn">'+n+'</span>' : '')+'</button>';
 }
+// The row under the stat tiles: the conditions that are on, as chips (exhaustion with its level); empty when none
+// (the header's Conditions button opens the drawer then). Any chip opens the drawer.
 function condRow(){
   const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0;
   if (!on.length && !x) return '';
@@ -101,7 +105,7 @@ function condBlock(term){
   const on = condOn(term);
   return '<div class="ba"><button type="button" class="btn primary" data-act="condtog" data-c="'+esc(term)+'">'+(on ? '{{sheet.cond.recover}}' : '{{sheet.cond.activate}}')+'</button></div>';
 }
-// what the animation says: per condition when you get it, and when you shake it off (a few have their own words)
+// what the animation says, [getting it, shaking it off]; '' falls back to the generic "You're X!" / "You recovered from X."
 const COND_SAY = {
   Blinded: ['{{plain:sheet.condFx.blindedOn}}', '{{plain:sheet.condFx.blindedOff}}'], Charmed: ['{{plain:sheet.condFx.charmedOn}}', ''],
   Deafened: ['{{plain:sheet.condFx.deafenedOn}}', '{{plain:sheet.condFx.deafenedOff}}'], Frightened: ['{{plain:sheet.condFx.frightenedOn}}', '{{plain:sheet.condFx.frightenedOff}}'],

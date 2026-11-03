@@ -1,5 +1,5 @@
 // Shared helpers for the Site admin routes (admin.pb.js): staff roles, the authenticator app (TOTP), recovery codes,
-// the sign-in ticket and the admin log. Not a hook file (no .pb.js); each handler require()s it, because handlers
+// the sign-in ticket, invites, step-up codes, the wrong-code counters and the admin log. Not a hook file (no .pb.js); each handler require()s it, because handlers
 // run in their own JS VMs.
 //
 // Staff are their own accounts (collection "staff", see pb_migrations/1762600000_staff.js), apart from players:
@@ -186,7 +186,7 @@ module.exports.failed = function failed(s, n) {
   } catch (_) {}
 };
 
-// Emails every admin (except the one who did it) that a staff account was added. Best effort.
+// Emails every admin (except the one who did it) that a staff account was added or made admin. Best effort.
 module.exports.tellAdmins = function tellAdmins(me, email, role, skip) {   // skip: a promoted admin isn't told about themselves
   const meta = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
   for (const a of $app.findRecordsByFilter("staff", "role = 'admin' && id != {:me} && id != {:skip}", "", 50, 0, { me: me.id, skip: skip || "" })) {

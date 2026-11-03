@@ -1,4 +1,5 @@
-// The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus one extra route for sheet links,
+// The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus routes for sheet links and short
+// addresses (/admin),
 // and database and JS-engine pool settings sized for a small container (see main).
 // Built by the Dockerfile (go build, CGO off), run as `pocketbase serve --hooksDir … --migrationsDir … --publicDir …`;
 // tools/devserver.sh runs the same flags locally. Relies on server/pb_hooks (routes, checks, email codes),
@@ -43,8 +44,8 @@ var sheetPath = regexp.MustCompile(`^/(?:[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]/)?\d{4
 // The build (tools/build.js, stamp) gives every script and stylesheet a ?v=<first 10 hex of its sha1> address, so a
 // file at such an address never changes: browsers may keep it a year without asking again ("immutable"), which saves
 // a round trip per file on every page load. The header is only sent when the file on disk really has that hash, so a
-// wrong or old ?v= (a stale page, someone typing one) never gets pinned in a browser for a year. Pages (.html) and
-// untagged files keep the default (the browser asks each time; the service worker has its own copies anyway).
+// wrong or old ?v= (a stale page, someone typing one) never gets pinned in a browser for a year. Pages and untagged
+// files get their Cache-Control from pb_hooks/ddb.pb.js (pages no-cache, other files a day).
 var taggedV = regexp.MustCompile(`^[0-9a-f]{10}$`)
 
 // contentHashes: public-dir path → content hash, worked out on first request. The public dir is fixed for the life
@@ -98,7 +99,7 @@ var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.h
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
-// The catch-all GET route serves the public dir, except that sheet links get sheet.html, content-hashed files get
+// The catch-all GET route serves the public dir, except that sheet links get sheet.html, /admin and /admin/ redirect (302) to admin.html, content-hashed files get
 // a year-long Cache-Control, and addresses that aren't there get 404.html with status 404 (all above). It is only added when no hook has claimed "/{path...}" already.
 // maxBody: the largest request body the API takes (see the body limit in main)
 const maxBody int64 = 2 << 20

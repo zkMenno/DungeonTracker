@@ -3,7 +3,7 @@
    Defines: FX (burst kinds, extended by §7), fx() (the one entry point), fxParts(), DMG_ICON, dmgIcon(), dmgTag(),
    spellEl(), spellIcon(), healMe(), healNote(), DIE_SHAPE, diceFx() (flat dice when 3D can't run).
    Relies on: reduceMotion, DIE_SVG (§4), esc, WORD, D (§2), S, save (§3). At run time: dice3d (§6), throwWanted and
-   throwDice (§6b), paintRes (§10), paintVitals (§12). Everything is skipped (the callback runs at once) when the OS asks for reduced motion.
+   throwDice (§6b), paintRes (§10), paintVitals (§12), COND_FX (§12b), D3.stopRemote (§6). Everything is skipped (the callback runs at once) when the OS asks for reduced motion.
    ============================================================================ */
 // ── Burst animations ───────────────────────────────────────────────────────────────────────────────────────
 let fxBusy = false;   // a burst or dice tumble is playing: fx() calls made meanwhile skip straight to their callback

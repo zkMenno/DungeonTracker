@@ -3,7 +3,7 @@
 // compacts it into DATA, merges items added in the app, and derives D (read-only sheet numbers).
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
-//   itemKey, ddbQty, keepAdded, mergeAdded, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
+//   itemKey, ddbQty, itemCharges, keepAdded, mergeAdded, ddbImg, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
 // Order-sensitive: RES is filled here before §3 builds the play state from it; esc is defined near the end, so code
@@ -228,12 +228,13 @@ const FIRST_NAME = DATA.name.split(/\s+/)[0];
 const INITIALS = DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
 // HTML-escape anything that came from data
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));   // safe in text and in quoted attributes
-// The D&D Beyond portrait for the crest (§13): DATA.avatar when it is an https link on dndbeyond.com or one of its
-// subdomains, else ''. Web app only (window.SHEET): a claude.ai artifact's CSP may not allow images from other
-// sites, so those sheets keep the initials. A portrait that fails to load shows the initials too (bindCrest, §13).
-// ddbImg: the same check for any picture from the data (companions, §12c), so the privacy page's promise holds: the
-// only outside site a browser fetches pictures from is D&D Beyond.
+// ddbImg: a picture link from the data (the portrait, companions §12c) when it is https on dndbeyond.com or one of its
+// subdomains, else ''. So the privacy page's promise holds: the only outside site a browser fetches pictures from is
+// D&D Beyond.
 const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch(_) { return ''; } };
+// The D&D Beyond portrait for the crest (§13), checked by ddbImg. Web app only (window.SHEET): a claude.ai artifact's
+// CSP may not allow images from other sites, so those sheets keep the initials. A portrait that fails to load shows
+// the initials too (bindCrest, §13).
 const AVATAR = window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
 // the theme's confirm tick gets a gentle pulse (same rhythm as the next-step arrows); WORD.ok is HTML from here on
 WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, ' <span class="okmk">$1</span>');

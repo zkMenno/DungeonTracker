@@ -3,7 +3,7 @@
 // a small dialog (🐞 Bug · 💡 Idea · 💬 Other, a text box, an optional reply email when signed out, and a tick box for
 // page + device details). It posts straight to the PocketBase "feedback" collection
 // (server/pb_migrations/1761800000_feedback.js): anyone may create, only the superuser can read.
-// Defines window.openFeedback(kind); the engine's ☰ menu (src/engine/18 + 20) calls it too. Reads the PocketBase
+// Defines window.openFeedback(kind), openDonate() and openInstall() (any [data-install] button); the engine's ☰ menu (src/engine/18 + 20) calls it too. Reads the PocketBase
 // sign-in from localStorage, so it needs no PocketBase SDK and works on the sheet pages as well.
 // No inline scripts or handlers (CSP); styles live in /feedback.css, added the first time the dialog opens.
 (function () {

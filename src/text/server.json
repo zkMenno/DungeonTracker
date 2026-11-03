@@ -36,7 +36,7 @@
     "alreadyStaff": "That email already has a staff account.",
     "mailFailed": "The invite email couldn’t be sent. Try again.",
     "lastAdmin": "There must always be at least one admin.",
-    "useEmailNow": "Too many wrong codes. Wait an hour, or ask another admin to reset your app.",
+    "useEmailNow": "Too many wrong codes. Wait an hour, then try again.",
     "tooManyEmailCodes": "Too many wrong codes. Wait an hour, then sign in again.",
     "useTheApp": "Use your authenticator app, or one of your recovery codes.",
     "needAppCode": "Type a current code from your authenticator app to confirm.",

@@ -1,6 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Account settings routes: set, change or remove a password, change the email, sign out everywhere else.
 // Called from the Account tab on the home page (web/index.js). All routes need a signed-in user.
+// Also: a Google/Apple/Discord sign-in is refused while signed in; ten password tries per account per 15 minutes;
+// three tries per sign-in code.
 // Most players sign in with emailed codes and never had a password, so no change asks for the old one. Proof comes
 // from 6-digit codes instead: a password change sends one to the current email; an email change sends one to the new
 // address (proving you can read it) AND one to the current address (proving it's you, not someone holding your

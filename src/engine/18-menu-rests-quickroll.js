@@ -1,13 +1,15 @@
 // ── §18 Menu, rests and Quick roll ─────────────────────────────────────────────────────────────────────────
-// The three drawers on the top bar: ☰ menu (sync, theme, dice sets, feedback), 🎲 Quick roll (any check, save, skill
+// The three drawers on the top bar: ☰ menu (General: sync, support, add to home screen; Customise: theme, dice sets,
+// dice rolling, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
 // or tool, with favourites) and the rest window (short rest with hit dice, long rest). Also bindDragList(), the
 // drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
 // Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows.
 // Uses: S, save, ui, saveUi (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
-//   rollStyleRow (§6b); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
+//   rollStyleRow (§6b); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling'), diceEdit, diceDel, restMode, rollBoxOpen, restLog, restSpent.
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
+//   restSpent, freeOpen, restGen.
 
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
 let menuOpen = false;
@@ -468,8 +470,8 @@ const freeState = () => { const f = ui.freeRoll && typeof ui.freeRoll === 'objec
 const freeCount = f => FREE_SIDES.reduce((t, s) => t + (+f.d[s] || 0), 0);
 // "2d6 + 1d8 + 3", or '' when no dice are picked
 const freeFormula = f => { const parts = FREE_SIDES.filter(s => f.d[s] > 0).map(s => f.d[s]+'d'+s); return parts.length ? parts.join(' + ') + (f.m ? ' '+(f.m < 0 ? '−' : '+')+' '+Math.abs(f.m) : '') : ''; };
-// Folded away when Quick roll opens (most rolls are on the sheet); it stays open while you build a roll, since a tap
-// redraws #frbox and keeps the fold's state (freeOpen), and folds again on the next page load.
+// Free roll starts folded (most rolls are on the sheet). freeOpen keeps the fold's state from the last tap inside it,
+// so redrawing #frbox doesn't fold it while you build a roll; a page load folds it again.
 let freeOpen = false;
 // the section at the top of Quick roll (#frbox): dice buttons with their counts, the formula with − / + for the
 // modifier, Clear and Roll (Roll on the right)

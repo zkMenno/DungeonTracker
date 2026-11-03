@@ -1,16 +1,17 @@
 // ── DM screen (/dm.html; built by tools/build.js from src/dm.html, texts in src/text/home.json → dm.*) ─────────────
-// The page for a campaign's DM (shared rolling 1c, spec: _archive/spec-shared-rolling.md; server: server/pb_hooks/table.pb.js).
+// The page for a campaign's DM (shared rolling 1c, spec: the D&D project doc _archive/spec-shared-rolling.md; server: server/pb_hooks/table.pb.js).
 //   1. Become the DM: paste the D&D Beyond campaign link → POST /api/dm/check. The server says yes straight away when
 //      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
 //   2. The table: who's at it, a picker when you run several, and "Stop being the DM". A code table (phase 2b) also
 //      shows its code, a new code and ✕ to take a character off; "Run a table without a campaign" makes one.
+//   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn and the round are kept on this device.
 //   3. Your dice: d4–d100 with counts, a modifier, advantage / disadvantage on a single d20, a label and "Behind the
 //      screen" (to: 'dm': the players see "the DM rolled", only you see the dice). The server makes every roll.
 //   4. Rolls: the table feed and the DM feed together, newest first, live (PocketBase realtime; read again after a
 //      reconnect). A player's roll "to the DM only" shows in full here and as a stub to everyone else.
-// Everything is drawn from state with esc() on every value that came from the server or a player; the page loads no
-// other script but pocketbase.umd.js (the CSP allows scripts from this server only, no inline ones).
+// Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
+// besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
 (() => {
   const pb = new PocketBase(location.origin);
   const $ = s => document.querySelector(s);

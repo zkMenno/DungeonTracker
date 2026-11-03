@@ -209,8 +209,8 @@ fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '
   + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
-// /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For admins and moderators; web/admin.js
-// sends anyone signed out to sign in and shows everyone else a short "not for you" card. Not indexed.
+// /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
+// shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
 fs.writeFileSync(out+'/web/admin.html', H(head(TITLE(TX('admin.panel.siteAdmin')), { url: '/admin.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/admin.css">\n'
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/admin.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
@@ -247,7 +247,8 @@ console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
 // minifyWeb(W): every JavaScript and CSS file of the built web app, minified in place with esbuild (whitespace, comments,
 // local names), so a phone downloads about a third of it. The sources stay as they are (readable, commented); the
 // claude.ai sheets aren't minified (each keeps its engine as written, see buildDoc). Left alone: the two vendored
-// libraries (already minified) and sw.js (written later by stamp). No source maps: the code is in the repository.
+// libraries that come minified (pocketbase.umd, three.min) and sw.js (written later by stamp). qrcode.js is minified
+// here; legalComments 'inline' keeps its /*! MIT notice (its licence asks for it), and nothing else of ours has one. No source maps: the code is in the repository.
 // Top-level names are kept (esbuild doesn't rename them in a plain script): the engine's files share one global scope
 // (themes → classes → pack → main), and the tests read globals such as S and DATA by name.
 // The ASSET_V markers (/*__ASSET_V__*/{…}, filled in by stamp, also on an already built copy: --stamp) are comments,
@@ -258,7 +259,7 @@ function minifyWeb(W) {
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
   for (const f of walk(W).filter(f => f.endsWith('.js') && !/(?:^|\/)(?:pocketbase\.umd|three\.min|sw)\.js$/.test(f))) {
     const src = fs.readFileSync(f, 'utf8'), marks = src.match(MARK) || [];
-    const res = textErr(() => esbuild.transformSync(src.replace(MARK, HOLD), { loader: 'js', minify: true, legalComments: 'none', charset: 'utf8' }));
+    const res = textErr(() => esbuild.transformSync(src.replace(MARK, HOLD), { loader: 'js', minify: true, legalComments: 'inline', charset: 'utf8' }));
     let i = 0; const code = res.code.replace(new RegExp(HOLD, 'g'), () => marks[i++]);
     if (i !== marks.length) { console.error('❌ minify: ' + path.relative(W, f) + ' lost an ASSET_V marker'); process.exit(1); }
     fs.writeFileSync(f, code);

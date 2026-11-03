@@ -3,7 +3,7 @@
 // Everyone on one Wi-Fi shares one IP address, and the per-IP limits were set for one household (20 sign-ups or code
 // requests in 10 minutes). They go up to fit about 100 players arriving at once, with room for retries. That's safe because each of these
 // already has its own, stricter limit per account or per email address, which no Wi-Fi changes:
-//   • code emails: 5 an hour per address, 30 an hour to new addresses, the day's budget (mail_utils.allowMail);
+//   • code emails: 5 an hour per address, MAIL_NEW (100 since 31 Oct) an hour to new addresses, the day's budget (mail_utils.allowMail);
 //   • code guesses: 3 tries per code; passwords: 10 tries per account in 15 minutes (both account.pb.js);
 //   • D&D Beyond reads: 40 per account in 10 minutes (ddb_utils.allowFetch, also when adding or pulling a sheet);
 //     new characters: 10 per account in 10 minutes, 50 in all (ddb.pb.js); rolls: per account (table_utils);

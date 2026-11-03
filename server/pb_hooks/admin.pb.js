@@ -9,8 +9,8 @@
 //   2. POST /api/admin/login/verify {ticket, method, code} → {token, record}: method "app" (the authenticator app's
 //      6-digit code; each code works once) or "recovery" (one of the ten one-use codes). Five wrong tries end the
 //      ticket. The token is a 2-hour staff session.
-//   Wrong app or recovery codes also count per account: after 10 in an hour the account waits an hour (or another
-//   admin resets its app), and the first one emails the staff member (someone has their password). A ticket ends
+//   Wrong app or recovery codes also count per account: after 10 in an hour the account waits an hour (an admin's
+//   "reset app" doesn't clear that count; only a right code does), and the first one emails the staff member (someone has their password). A ticket ends
 //   when the account's token key changes.
 //   Someone without the app set up yet (a new helper, or after a reset) signs in with an emailed code (method "email",
 //   from POST /api/admin/login/email {ticket}) and must set the app up before anything else opens (GET
@@ -46,8 +46,8 @@ routerAdd("POST", "/api/admin/login", (e) => {
 });
 
 // POST /api/admin/login/email {ticket} → {sent, left} — emails a 6-digit code for step 2 (one a minute), only while the
-// account has no authenticator app yet. left: seconds the
-// code still works (its own 10 minutes, or less when the ticket from the password step runs out first), for the countdown
+// account has no authenticator app yet. left: the seconds the code still works (its own 10 minutes, or less when the
+// password step's ticket runs out first), for the countdown
 routerAdd("POST", "/api/admin/login/email", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""), t = u.ticketGet(id);
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
@@ -73,11 +73,9 @@ routerAdd("POST", "/api/admin/login/verify", (e) => {
   // password and the mailbox skip the app (Menno, 31 Oct). Email is the second step only before the app is set up
   // (a new account, or after an admin's "reset app").
   if (method === "email" && secret) throw new BadRequestError("{{plain:server.admin.useTheApp}}");
-  // wrong codes count per account, not per ticket (someone with the password could otherwise keep
-  // minting tickets and guessing): after 10 in an hour the account waits an hour (review 30 Oct)
-  // each try is counted before it's checked (tryCode, atomic), also against this ticket's 5 (below)
-  // emailed codes count too (security review 1 Nov): before the app is set up, someone with the password could
-  // otherwise keep starting sign-ins and guessing 5 codes each, limited only by the network-wide lock
+  // Wrong codes (app, recovery or emailed) count per account, not per ticket, so someone with the password can't keep
+  // starting sign-ins and guessing: after 10 in an hour the account waits an hour (reviews 30 Oct, 1 Nov). Each try
+  // is counted before it's checked (tryCode, atomic), and also against this ticket's 5 below.
   const fails = u.tryCode(s);
   if (fails > 10) throw new BadRequestError(method === "email" ? "{{plain:server.admin.tooManyEmailCodes}}" : "{{plain:server.admin.useEmailNow}}");
   let tries = 0;
@@ -275,7 +273,9 @@ routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
 // login), so "reset a password" means: clear the code limits so a new code can go out, sign them out everywhere, or
 // (admins) remove the password or move the account to a new email address. Every action is written to admin_log.
 
-// GET /api/admin/users?q=&page= → {items, page, more} — 25 a page, newest first; q matches username or email
+// GET /api/admin/users?q=&page=&show= → {items, page, more, show} — 25 a page, newest first; q matches username or email.
+// show=all|week|unverified|password|social|chars|nochars narrows the list: new this week, email not yet confirmed,
+// has a password, signs in with Google/Apple/Discord, has characters, has none.
 routerAdd("GET", "/api/admin/users", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const q = String(e.request.url.query().get("q") || "").trim().slice(0, 100), page = Math.max(0, Math.min(400, parseInt(e.request.url.query().get("page"), 10) || 0));
@@ -292,8 +292,6 @@ routerAdd("GET", "/api/admin/users", (e) => {
   return e.json(200, { items, page, more: rows.length > 25, show });
 }, $apis.requireAuth("staff"));
 
-// (show=all|week|unverified|password|social|chars|nochars narrows the list: new this week, email not yet confirmed,
-// has a password, signs in with Google/Apple/Discord, has characters, has none)
 // GET /api/admin/users/{id} → one player: account facts, sign-in ways and characters (names, sharing)
 routerAdd("GET", "/api/admin/users/{id}", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
@@ -375,6 +373,8 @@ cronAdd("staff-store-cleanup", "17 * * * *", () => {
 // The only way into a staff session is the two-step sign-in above. PocketBase's built-in auth routes for the staff
 // collection are switched off in the collection (password, OTP, OAuth2); these close the rest: refreshing a token
 // (which would let a session outlive its 2 hours) and every built-in account mail (reset, verification, email change).
+// Asking for a sign-in code answers with a made-up otpId and sends nothing (no mail, nothing to try), so the answer
+// looks the same as for players and doesn't tell anyone which addresses are staff.
 onRecordAuthRefreshRequest(() => { throw new NotFoundError(); }, "staff");
 onRecordRequestPasswordResetRequest((e) => e.noContent(204), "staff");
 onRecordConfirmPasswordResetRequest(() => { throw new NotFoundError(); }, "staff");

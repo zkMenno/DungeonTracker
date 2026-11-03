@@ -42,7 +42,7 @@
      campaign belongs in its pack.
 
    CONVENTIONS
-     Metric distances (1.5 m per 5 ft). sgn(n) formats +n/−n. esc() everything that came from data.
+     Built in metric (1.5 m per 5 ft, 0.45 kg per lb); feet and pounds are a display pass on request (§3b). sgn(n) formats +n/−n. esc() everything that came from data.
      Action buttons sit on the right. Hit rolls are blue (--sea), damage red (--hp). Motion is skipped when
      the OS asks for reduced motion.
 
@@ -61,9 +61,9 @@
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys
       08b-spells            Spells tab and casting           20-events             one delegated click handler
-      09-combos             combo recipes (pack or auto)     21-sync               D&D Beyond → republish
-      10-panels             stats, combat, resources, change list   22-move   📦/📥 claude.ai → web app
-      12b-conditions        conditions and their roll effects 23-shared-rolls    rolling with the table (web app)
+      09-combos             combo recipes (pack or auto)     21-sync               D&D Beyond sync
+      10-panels             stats, combat, resources        22-move               📦/📥 claude.ai → web app
+      12b-conditions        conditions, roll effects         23-shared-rolls       rolling with the table (web app)
       12c-companions        🐾 companion cards               99-start              start-up: runs last, starts the page
      Order matters: top-level code runs as each file loads, and constants are used by later files, so new code
      goes in the section it belongs to. Functions can call ones defined in later files (they run after load).

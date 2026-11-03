@@ -3,18 +3,18 @@
 // kilograms at 0.45, §11; the hand-written gear, rules and glossary texts are metric too). A player can choose feet
 // and pounds instead (Menno, 31 Oct):
 //   • for their account: users.units (home page → Account), the default on every sheet they open;
-//   • for one character: characters.units (☰ → General → Units, the owner only), which wins over the account's.
+//   • for one character: characters.units (☰ → Customise → Units, the owner only), which wins over the account's.
 //     Copies, try-out sheets and the claude.ai sheet have no record: there it's this device's choice (ui.units).
 // A shared sheet you open (VIEW) uses your own account's choice, not the owner's.
 // How: the page keeps building metric HTML, and unitPass() turns every metric amount it finds in the page's text
-// (and aria-labels) into feet, pounds or miles before it's seen: a MutationObserver runs it on everything drawn
+// (and aria-label, title, aria-valuetext) into feet, pounds or miles before it's seen: a MutationObserver runs it on everything drawn
 // later (drawers, the dock, tooltips). Text that already says ft/lb is left alone, so a second pass changes
 // nothing. Bare numbers whose unit sits in another element (the Speed tile's "9" + "m", the carrying "34") carry
 // data-u="m" / data-u="kg" on the number and data-uu on the unit, so they turn too. Switching back to metric
 // redraws the page (render()), since the metric text is what the page is built from.
 // Typed-in places (inputs, textareas, the notes editor) are never touched.
 // Conversions, as the rules books do it: 1.5 m = 5 ft, 0.45 kg = 1 lb, 1.5 km = 1 mile.
-// Defines: unitsOf, IMP, unitText, unitPass, setUnits, unitsRow (the ☰ menu row, §18).
+// Defines: unitsAccount, unitsOwn, unitsOf, IMP, unitText, unitPass, unitWatch (started by §99), setUnits, unitsRow (the ☰ menu row, §18).
 const UNIT_OK = u => u === 'metric' || u === 'imperial';
 // the account's choice (the signed-in player's own record), else metric
 const unitsAccount = () => { try { const r = window.SHEET && window.SHEET.pb && window.SHEET.pb.authStore.record; return r && r.units === 'imperial' ? 'imperial' : 'metric'; } catch (_) { return 'metric'; } };

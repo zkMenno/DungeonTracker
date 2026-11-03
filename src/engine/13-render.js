@@ -1,7 +1,7 @@
 /* ============================================================================
    §13 RENDER — the whole page, built once; panels repaint themselves after that
    Defines: TABS ([key, label]) and TAB_EMO, CORE_PANELS, panelFn(), PANEL_ORDER, crestHtml(), bindCrest(), COPY_OF,
-   viewBar(), copyBar(), copyAgain(), copyDelete(), render().
+   viewBar(), copyBar(), copyAgain(), copyDelete(), panelSafe(), render().
    Relies on: PACK, DATA, D, VIEW, INITIALS, AVATAR, esc, $ (§2–§3), ui (§3), autoCombos (§9), every panel builder (§8b–§11,
    §17), confirmBox (§17) and setMsg (§15) for the copy banner, and, inside render(), the binders and painters of §4 and §10–§19. The tab list is fixed as this file loads,
    so autoCombos() runs here once. render() runs at start-up (§99) and again whenever the whole page changes.
@@ -61,9 +61,6 @@ async function copyDelete(){
   if (!await confirmBox('{{sheet.page.deleteTitle name='+esc(DATA.name)+'}}', '{{sheet.page.deleteBody}}', '{{sheet.page.deleteCopy}}')) return;
   window.SHEET.drop();
 }
-// Build the whole page into #app: header (name, Rest, ☰, vitals, drawers, tabs), the desktop sidebars, every panel,
-// the ↕ Sections button and the roll dock; then bind and paint the live parts. msg = an optional line under the
-// header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
 // One panel's HTML; if drawing it throws (odd data from D&D Beyond or an old saved tracker), that panel shows a short
 // note and the rest of the sheet still works. Before (edge-case hunt, 1 Nov 2026) one bad panel blanked the whole page.
 function panelSafe(k){
@@ -71,6 +68,9 @@ function panelSafe(k){
   catch (err) { try { console.error('panel ' + k, err); } catch (_) {}
     return '<section class="card"><p class="small muted" style="margin:0">{{sheet.page.panelFailed}}</p></section>'; }
 }
+// Build the whole page into #app: header (name, Conditions, Rest, ☰, vitals, drawers, tabs), the desktop sidebars, every panel,
+// the ↕ Sections button and the roll dock; then bind and paint the live parts. msg = an optional line under the
+// header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
 function render(msg){
   document.body.classList.toggle('viewonly', VIEW);
   // a saved tab this sheet doesn't have (another character's, an older version's) would leave every panel hidden

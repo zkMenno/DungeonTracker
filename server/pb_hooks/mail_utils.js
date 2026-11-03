@@ -4,7 +4,7 @@
 // box, and the small print at the bottom. The logo is web/logo-mail.png: the gold d20 on a transparent background (a
 // PNG, since most mail apps don't show SVG), so it sits on the mail's own navy whatever shade the app draws.
 // Email clients ignore most CSS: the layout is tables with inline styles, system and Georgia fonts (no web fonts),
-// and the logo is the site's PNG icon. Not a hook file (no .pb.js); hooks require() it inside their handlers.
+// and the logo is a PNG (above). Not a hook file (no .pb.js); hooks require() it inside their handlers.
 // layout() also gives PocketBase's templates ({OTP}, {ACTION_URL}… placeholders pass through untouched);
 // ddb.pb.js sets those at start-up, so this file is the only place the emails are designed.
 
@@ -102,7 +102,8 @@ module.exports.feedbackMail = function feedbackMail(f) {
 //     day's budget stays for players who already have an account; and together at most 60 % of MAIL_DAY in 24 hours,
 //     so someone asking codes for made-up addresses all day can't use up the rest (security review 30 Oct).
 // Returns "" when the mail may go, else the reason ("address" | "day" | "new"). Counts live in $app.store()
-// ("mail-to:<address>", "mail-day", "mail-new"), cleaned by the hourly job in ddb.pb.js.
+// ("mail-to:<address>", "mail-day", "mail-new", "mail-newday"; "mail-alert" for budgetAlert). The hourly job in
+// ddb.pb.js drops the per-address and new-address ones; mail-day trims itself on every mail.
 // Defaults 300 and 100 (31 Oct, were 90 and 30 under Resend); the server can override them with the env variables.
 // (tests: the dev server passes MAIL_DAY / MAIL_NEW much higher, so a full suite of sign-ins doesn't run out)
 const MAIL_DAY = +$os.getenv("MAIL_DAY") || 300, MAIL_NEW = +$os.getenv("MAIL_NEW") || 100;
