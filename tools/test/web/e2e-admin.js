@@ -92,9 +92,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // invite a moderator
   const mod = 'mo'+t+'@example.test';
-  await p.click('[data-admtab=staff]'); await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.selectOption('#admadd [name=role]', 'moderator'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button');
+  await p.click('[data-admtab=staff]');
+  // what each role can do: folded away until opened; admins-only rows have a dash for moderators
+  const rt = await p.evaluate(() => { const d = document.querySelector('.admroles'); const shut = d && !d.open; if (d) d.open = true;
+    const rows = d ? [...d.querySelectorAll('tbody tr')].map(r => [r.querySelector('th').textContent, r.querySelectorAll('.admyes').length]) : [];
+    return { shut, rows, wide: document.documentElement.scrollWidth }; });
+  ok('Staff: "What each role can do" is folded, and lists both-roles rows (2 ticks) and admins-only rows (1 tick)', rt.shut && rt.rows.length >= 8
+    && rt.rows.some(r => /feedback/i.test(r[0]) && r[1] === 2) && rt.rows.some(r => /email address/i.test(r[0]) && r[1] === 1) && rt.wide <= 390, rt);
+  // the role is a two-way switch (no <select>): Admin, then back to Moderator, sets the form's role
+  await p.click('#admadd [data-rolev=admin]'); const r1 = await p.inputValue('#admadd [name=role]');
+  await p.click('#admadd [data-rolev=moderator]'); const r2 = await p.inputValue('#admadd [name=role]');
+  ok('Staff: the role switch sets the role (Admin, Moderator) and shows which is on', r1 === 'admin' && r2 === 'moderator' && !(await p.$('#admadd select'))
+    && await p.getAttribute('#admadd [data-rolev=moderator]', 'aria-pressed') === 'true', [r1, r2]);
+  await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button.primary');
   await p.waitForFunction(x => (document.querySelector('#admstaff') || {}).textContent.includes(x), mod);
   ok('Staff: inviting a moderator lists them as invited', /invite sent/.test(await p.textContent('#admstaff')));
+  ok('…with the same Moderator | Admin switch on their card, Moderator on', await p.evaluate(() => { const g = document.querySelector('#admstaff .admroleseg'); return !!g && g.querySelector('[aria-pressed="true"]').dataset.rolev === 'moderator' && !document.querySelector('#admstaff select'); }));
+  await p.screenshot({ path: watch.shot('admin-staff-390.png'), fullPage: true });
   await p.click('#admlogbtn'); await p.waitForSelector('.admlogl li');
   const log = await p.$$eval('.admlogl li', l => l.map(x => x.textContent));
   ok('📜 Admin log: the invite, the sign-out, the app and the sign-in, newest first', /invited/.test(log[0]) && /signed out/.test(log[1]) && log.some(x => /set up the authenticator app/.test(x)) && log.some(x => /signed in/.test(x)), log);
