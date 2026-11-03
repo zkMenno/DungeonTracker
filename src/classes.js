@@ -41,9 +41,20 @@
                      buttons, toggle, terms (added). Its maximum and used count stay D&D Beyond's. key = its tracker key.
                      Runs while the trackers are built: engine helpers defined later in 02-boot (esc, ORD…) aren't there yet.
      riders(w, c)    → extra damage on a hit (see §8 Riders in 08-roll-flow): Sneak Attack, Rage, Divine Smite…
-     hitRiders(w, c) → the same for the attack roll: Precision Attack, Sacred Weapon
-     actives(D)      → [{ key, chip, desc, off }] on/off states switched on by a resource button (activate: key)
+     hitRiders(w, c) → the same for the attack roll, listed on the hit step: Precision Attack, Sacred Weapon, Reckless
+                       Attack (a note only: its advantage is picked on the mode step), Homing Strikes
+     actives(D)      → [{ key, chip, desc, off }] on/off states switched on by a resource button (activate: key) or a
+                       setup row (Reckless Attack); shown as a strip on the Combat tab while on
      advNote(w)      → a reason this weapon attack can have advantage, shown on the attack setup (Reckless Attack)
+     advNow(w)       → a reason this attack HAS advantage right now (Reckless Attack switched on): the mode step
+                       suggests Advantage and says why (combined with the conditions' own suggestion)
+     setupRows(w)    → [[button html, text]] option rows on the attack setup (the button to go reckless)
+     weapons(x)      → extra attacks for the Combat tab, in derive()'s weapon shape (Soulknife's Psychic Blades);
+                       x is derive's x plus ftToM (feet → metres). Run inside derive, so no engine globals.
+     afterCast(sp, r)→ an offer shown on the card of a spell just cast (r = the slot resource spent, or null):
+                       { act, label, note } (Wild Magic Surge). act is a data-act the engine handles (§8c).
+     buttons[].flow  → (on a resource button) the name of a short roll flow in CLASS_FLOWS (§8c) to open after the
+                       use is spent (Bardic Inspiration: give one)
      longRestNote  → string, a reminder on the long-rest drawer
      subs          → the subclass names (or parts of them) this module tracks; any other subclass gets a note
 
@@ -56,6 +67,14 @@
    ============================================================================ */
 // HTML-escapes D&D Beyond text for a module's notes (the engine's esc() isn't defined yet when resources() run)
 const plainEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+// Reckless Attack counts for melee weapon attacks that use Strength (not spells, not ranged or thrown-as-ranged)
+const recklessOK = w => !!w && !w.spell && !w.ranged && w.a === 'str';
+// a spell that belongs to the Sorcerer (its list, or also on it): Wild Magic Surge only follows those
+const sorcSpell = sp => !!sp && (sp.from === 'Sorcerer' || (sp.alsoFrom || []).includes('Sorcerer'));
+// The Bard's tracker buttons (D&D Beyond's counter or the module's own): 🎵 Inspire spends a use and opens the give
+// flow (§8c giveBI: shows the die, can roll it for the ally at the table); Cutting Words for College of Lore.
+const bardButtons = D => [{ label:'🎵 Inspire', n:1, title:'Bardic Inspiration', flow:'giveBI', die:D.biDie },
+  D.lore && { label:'✂️ Cutting Words', n:1, title:'Cutting Words', note:'Reaction: when a creature within 18 m makes a damage roll or succeeds on an ability check or attack roll, roll a <b>'+D.biDie+'</b> and subtract it from that roll.' }].filter(Boolean);
 const CLASS_MODULES = {
   // ---- Fighter (Battle Master tracked) ----
   Fighter: {
@@ -108,13 +127,58 @@ const CLASS_MODULES = {
     },
     longRestNote: 'you can swap one Fighter weapon mastery'
   },
-  // ---- Rogue ----
+  // ---- Rogue (Soulknife tracked) ----
   Rogue: {
-    subs: [],   // subclasses with their own tracking (subclassNote, §11); others show as text
-    // Sneak Attack dice: 1d6 per two Rogue levels, rounded up
-    derive: x => { const r = x.lvl('Rogue'); return { rogue: r, sneakDice: Math.ceil(r/2) }; },
+    subs: ['Soulknife'],   // subclasses with their own tracking (subclassNote, §11); others show as text
+    // Sneak Attack dice: 1d6 per two Rogue levels, rounded up. Soulknife (Rogue 3): Psionic Energy dice.
+    // Die size by Rogue level, both editions: d6, d8 at 5, d10 at 11, d12 at 17. How many: 2014 (Tasha's) twice the
+    // proficiency bonus; 2024 by level, 4 / 6 at 5 / 8 at 9 / 10 at 13 / 12 at 17. D&D Beyond's own count wins when it
+    // lists the dice as a limited use (an action named "Psionic Power…" or "Psionic Energy…" with uses).
+    derive: x => { const r = x.lvl('Rogue'), ed = x.ed('Rogue'), k = x.c.classes.find(c => c.name === 'Rogue');
+      const soul = r >= 3 && (/Soulknife/i.test(k && k.sub || '') || ((k && k.features) || []).some(f => /^Psychic Blades$/i.test(f.name)));
+      const pa = x.c.actions.find(a => /^Psionic (Power|Energy)/i.test(a.name) && a.max);
+      return { rogue: r, rogueEd: ed, sneakDice: Math.ceil(r/2), soulknife: soul,
+        psi: soul ? { max: (pa && pa.max) || (ed === 2014 ? 2*x.pb : r >= 17 ? 12 : r >= 13 ? 10 : r >= 9 ? 8 : r >= 5 ? 6 : 4), used: pa ? Math.min(pa.used, pa.max) : 0,
+          die: 'd'+(r >= 17 ? 12 : r >= 11 ? 10 : r >= 5 ? 8 : 6), name: pa ? pa.name : 'Psionic Energy' } : null }; },
+    // Psionic Energy dice. 2024: one back on a short rest. 2014 (Tasha's): none on a short rest, but once per short
+    // rest a bonus action gives one back (its own one-use tracker, so the button can't be used twice).
+    resources: D => !D.psi ? [] : [{ key:'psi', name:'Psionic Energy', label:'Psionic dice', emoji:'🔮', max:D.psi.max, used:D.psi.used, die:D.psi.die,
+        short: D.rogueEd === 2014 ? 0 : 1, unit:['Psionic Energy die','Psionic Energy dice'], ddb:'Actions → '+D.psi.name,
+        terms:['Psionic Energy','Psionic Power','Psionic Energy Dice','Psi-Bolstered Knack','Psychic Whispers','Homing Strikes', D.psi.name],
+        desc:'Fuel for Psi-Bolstered Knack (on a failed check), Psychic Whispers'+(D.rogue >= 9 ? ' and Homing Strikes' : '')+'. '+(D.rogueEd === 2014 ? 'All back on a long rest.' : 'One back on a short rest, all on a long rest.'),
+        buttons:[{ label:'💭 Whispers', n:1, title:'Psychic Whispers', note:'Action: pick creatures you can see, up to your proficiency bonus. Roll a <b>'+D.psi.die+'</b>: for that many hours you and they can speak mind to mind (within 1.5 km). The first use after a long rest is free: give the die back with the pips if so.' }] },
+      D.rogueEd === 2014 && { key:'psiback', name:'Psionic Power: regain', label:'Regain a die', emoji:'♻️', max:1, used:0, short:'all', unit:['use','uses'], terms:[],
+        desc:'Bonus action: one Psionic Energy die back. Once per short rest.',
+        buttons:[{ label:'♻️ Regain one', n:1, title:'Psionic Power', note:'Bonus action.', gain:{ key:'psi', n:1 } }] }],
+    // Psychic Blades (Soulknife 3): two attacks on the Combat tab. Simple melee, Finesse, Thrown (2014: 18 m, no long
+    // range; 2024: 18/36 m and the Vex mastery), psychic damage: 1d6 on the Attack action, 1d4 for the bonus-action
+    // blade right after. The ability modifier is added to both (the bonus blade isn't two-weapon fighting).
+    weapons: x => { const r = x.lvl('Rogue'), ed = x.ed('Rogue'), k = x.c.classes.find(c => c.name === 'Rogue');
+      if (r < 3 || !(/Soulknife/i.test(k && k.sub || '') || ((k && k.features) || []).some(f => /^Psychic Blades$/i.test(f.name)))) return [];
+      const a = x.mod.dex >= x.mod.str ? 'dex' : 'str', hit = x.mod[a] + x.pb, range = '1.5 m · throw '+x.ftToM(60)+(ed === 2014 ? '' : '/'+x.ftToM(120))+' m';
+      const blade = (name, dice) => ({ name, ranged:false, finesse:true, light:false, a, hit, dice, dmgMod: x.mod[a], dmgType:'Psychic', equipped:true, added:false,
+        versatile:null, range, thrownHit: hit, mastery: ed === 2014 ? null : 'Vex', base:'Psychic Blade', xdmg:[], twoHanded:false, ammoKind:null, masteryOnItem:null,
+        props:['Finesse','Thrown'], psiBlade:true });
+      return [blade('Psychic Blade', '1d6'), blade('Psychic Blade (bonus action)', '1d4')]; },
     // Steady Aim (Rogue 3): bonus action, advantage on your next attack if you haven't moved this turn
     advNote: w => !w.spell && D.rogue >= 3 ? 'Steady Aim (bonus action, don’t move this turn)' : '',
+    // Homing Strikes (Soulknife 9, Soul Blades): a missed Psychic Blade attack gets a Psionic Energy die added; the
+    // die is only spent if the attack then hits, so removing the rider gives it back
+    hitRiders: (w, c) => !D.psi || D.rogue < 9 || !w.psiBlade ? [] : [{ key:'homing', label:'Homing Strikes', short:'Homing', emoji:'🔮', dice:'1'+D.psi.die, cost:{ key:'psi', n:1 }, fx:'precision',
+      note:'Missed? Add a Psionic Energy die. Still a miss? Remove it and the die comes back.' }],
+    // Psi-Bolstered Knack (Soulknife 3): a failed ability check with a skill or tool you're proficient in gets a
+    // Psionic Energy die added; the die is only spent if the check then succeeds (↩ gives it back). Not on saves,
+    // initiative or plain ability checks.
+    checkRows: k => {
+      if (!D.psi || / save$| check$|^Initiative$/.test(k.label)) return [];
+      const sk = D.skills.find(s => s.name === k.label), prof = sk ? sk.prof : D.profs.tools.includes(k.label);
+      if (!prof) return [];
+      const left = D.psi.max - S.psi, on = (k.boosts || []).find(b => b.k === 'knack'), die = +D.psi.die.slice(1);
+      return [optRow('🔮 Soulknife', [
+        !on && left > 0 && [ob('boost','🔮 Knack +'+D.psi.die,' data-k="knack" data-s="'+die+'"'), 'Failed? <b>Psi-Bolstered Knack</b>: add a Psionic Energy die ('+left+' left). It’s only spent if you now succeed.'],
+        on && !on.back && [ob('knackback','↩ Still failed'), 'Still a fail? The Psionic Energy die comes back.'],
+        on && on.back && ['', '↩ The die came back: the check still failed.']])];
+    },
     // Sneak Attack: finesse or ranged, never with disadvantage, once per turn (combos turn it off on later shots)
     riders: (w, c) => {
       if (!saOK(w) || c.o.sneak === false || (c.t && c.mode === 'dis')) return [];
@@ -127,7 +191,7 @@ const CLASS_MODULES = {
     subs: ['Berserker'],   // subclasses with their own tracking (subclassNote, §11); others show as text
     // Rage uses (from D&D Beyond, or by level), rage damage +2/+3/+4, Berserker subclass, Extra Attack at 5
     derive: x => { const b = x.lvl('Barbarian'), r = x.act('Rage (Enter)') || x.act('Rage') || x.actRe(/^Rage\b(?!.*Damage)/i), k = x.c.classes.find(c => c.name === 'Barbarian');
-      return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''),
+      return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''), reckless: b >= 2,
         rage: { max: (r && r.max) || (b >= 17 ? 6 : b >= 12 ? 5 : b >= 6 ? 4 : b >= 3 ? 3 : 2), used: r ? r.used : 0 } }; },
     // 2024: one Rage back on a short rest; 2014: back on a long rest only
     resources: D => [{ key:'rage', name:'Rage', emoji:'🔥', max:D.rage.max, used:D.rage.used, short: D.barbEd === 2014 ? 0 : 1, unit:['Rage','Rages'], terms:['Rage','Rage (Enter)'], ddb:'Actions → Rage (Enter)',
@@ -144,8 +208,19 @@ const CLASS_MODULES = {
     },
     // a reminder on Strength checks while raging
     checkRows: k => S.active.rage && /^(Strength|Athletics)/.test(k.label) ? [optRow('🔥 Raging', [['', 'Advantage on Strength checks and saves: roll with advantage.']])] : [],
-    // Reckless Attack: the attack setup's Advantage choice says so for Strength attacks
-    advNote: w => !w.spell && w.a === 'str' ? 'Reckless Attack (enemies get advantage on you until your next turn)' : '',
+    // Reckless Attack (Barbarian 2): on your first attack of a turn you can go reckless: advantage on attack rolls that
+    // use Strength with melee weapons this turn, and attacks against you have advantage until your next turn. Same in
+    // both editions. An on/off state (S.active.reckless, no uses): switched on from the attack setup, shown as a strip
+    // on the Combat tab with its End button, and cleared by a rest. Applies to Strength melee attacks only.
+    advNote: w => D.reckless && !S.active.reckless && recklessOK(w) ? 'Reckless Attack (enemies get advantage on you until your next turn)' : '',
+    advNow: w => S.active.reckless && recklessOK(w) ? '😤 Reckless Attack' : '',
+    setupRows: w => D.reckless && !S.active.reckless && recklessOK(w) ? [[ob('activeon','😤 Go reckless',' data-k="reckless" data-w="'+esc(w.name)+'"'),
+      '<b>Reckless Attack</b>: advantage on your Strength melee attacks this turn, but attacks against you have advantage until your next turn.']] : [],
+    actives: D => [D.reckless && { key:'reckless', chip:'😤 Reckless', off:'End',
+      desc:'<b>Advantage</b> on your Strength melee attacks this turn. <b>Attacks against you have advantage</b> until the start of your next turn: end it then.' }],
+    // on the hit step: a reminder that the price is paid (no number: the advantage was the roll's mode)
+    hitRiders: (w, c) => S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'😤', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
+      note:'You went reckless: this attack is rolled with advantage.' }] : [],
     longRestNote: 'all Rages come back'
   },
   Monk: {
@@ -292,9 +367,26 @@ const CLASS_MODULES = {
     longRestNote: 'all Wild Shape uses come back'
   },
   Sorcerer: {
-    subs: [],
-    // Sorcerer level and the Pact Magic slot level (a Sorcerer / Warlock can turn pact slots into points)
-    derive: x => { const w = x.lvl('Warlock'); return { sorcerer: x.lvl('Sorcerer'), pactLvl: w ? Math.min(5, Math.ceil(w/2)) : 0 }; },
+    subs: ['Wild Magic'],   // Wild Magic: the surge check after a spell and Tides of Chaos
+    // Sorcerer level and the Pact Magic slot level (a Sorcerer / Warlock can turn pact slots into points).
+    // Wild Magic (subclass name, or its Wild Magic Surge feature): Tides of Chaos, one use, D&D Beyond's if it lists it.
+    derive: x => { const w = x.lvl('Warlock'), k = x.c.classes.find(c => c.name === 'Sorcerer');
+      const wild = /Wild Magic/i.test(k && k.sub || '') || ((k && k.features) || []).some(f => /^Wild Magic Surge$/i.test(f.name));
+      const t = x.actRe(/^Tides of Chaos/i);
+      return { sorcerer: x.lvl('Sorcerer'), sorcEd: x.ed('Sorcerer'), pactLvl: w ? Math.min(5, Math.ceil(w/2)) : 0, wildMagic: wild,
+        tides: wild ? { max: (t && t.max) || 1, used: t ? Math.min(t.used, t.max || 1) : 0, name: t ? t.name : 'Tides of Chaos' } : null }; },
+    // Tides of Chaos: advantage on one d20 roll, picked before rolling. Back on a long rest, or when a Wild Magic Surge
+    // happens (the surge flow, §8c, gives it back). 2024: while it's spent, your next Sorcerer spell cast with a slot
+    // surges by itself; 2014: the DM may have you surge then.
+    resources: D => [D.tides && { key:'tides', name:'Tides of Chaos', emoji:'🌊', max:D.tides.max, used:D.tides.used, short:0, unit:['use','uses'],
+      terms:['Tides of Chaos', D.tides.name, 'Wild Magic Surge'], ddb:'Actions → '+D.tides.name,
+      desc: D.sorcEd === 2014 ? 'Advantage on one attack roll, ability check or saving throw. Back on a long rest, or when you surge.'
+        : 'Advantage on one D20 Test. Back on a long rest, or when you surge. While it’s spent, your next Sorcerer spell with a slot surges by itself.',
+      buttons:[{ label:'🌊 Use', n:1, title:'Tides of Chaos', note: D.sorcEd === 2014
+        ? 'Roll your next attack roll, ability check or saving throw with <b>Advantage</b>. Until you get it back, the DM can have you surge right after you cast a Sorcerer spell with a slot (that gives it back).'
+        : 'Roll your next D20 Test with <b>Advantage</b>. The next Sorcerer spell you cast with a slot before a long rest surges by itself, and that gives Tides of Chaos back.' }] }],
+    // Wild Magic Surge: after a Sorcerer spell cast with a spell slot, the card offers the surge check (§8c surgeFlow)
+    afterCast: (sp, r) => D.wildMagic && r && r.spell && !r.freeOf && sorcSpell(sp) ? { act:'surge', label:'🌀 Surge check', note:'<b>Wild Magic Surge</b>: roll to see if your magic runs wild.' } : null,
     // D&D Beyond tracks these itself (maximum and uses); the module adds the pool, buttons and toggle
     autos: {
       // Sorcery Points as a pool, with Flexible Casting both ways: points → a slot (levels 1–5) and a slot → points
@@ -351,14 +443,18 @@ const CLASS_MODULES = {
   },
   Bard: {
     subs: ['Lore'],   // College of Lore: Cutting Words
-    // Bardic Inspiration die (d6 → d12, the same in both editions) and College of Lore
-    derive: x => { const b = x.lvl('Bard'), k = x.c.classes.find(c => c.name === 'Bard');
-      return { bard: b, biDie: 'd'+(b >= 15 ? 12 : b >= 10 ? 10 : b >= 5 ? 8 : 6), lore: /Lore/.test(k && k.sub || '') }; },
+    // Bardic Inspiration die (d6 → d12, the same in both editions) and College of Lore. Uses: D&D Beyond counts them
+    // (the automatic counter below); a sheet without that action gets its own tracker: Charisma modifier (at least 1),
+    // all back on a short rest from Bard 5 (Font of Inspiration), else on a long rest.
+    derive: x => { const b = x.lvl('Bard'), k = x.c.classes.find(c => c.name === 'Bard'), bi = x.c.actions.find(a => a.name === 'Bardic Inspiration' && (a.max || a.statUses || a.pbUses));
+      return { bard: b, bardEd: x.ed('Bard'), biDie: 'd'+(b >= 15 ? 12 : b >= 10 ? 10 : b >= 5 ? 8 : 6), lore: /Lore/.test(k && k.sub || ''),
+        biOwn: bi ? null : { max: Math.max(1, x.mod.cha), used: 0 } }; },
+    resources: D => [D.biOwn && { key:'bi', name:'Bardic Inspiration', emoji:'🎵', max:D.biOwn.max, used:D.biOwn.used, short: D.bard >= 5 ? 'all' : 0, die:D.biDie,
+      unit:['Bardic Inspiration','Bardic Inspiration uses'], terms:['Bardic Inspiration','Cutting Words'], ddb:'Actions → Bardic Inspiration',
+      desc:'Give an ally a '+D.biDie+' to add to a roll. '+(D.bard >= 5 ? 'All back on a short or long rest (Font of Inspiration).' : 'All back on a long rest.'), buttons: bardButtons(D) }],
     autos: {
       // Bardic Inspiration (counted by D&D Beyond): give a die, and Cutting Words for College of Lore
-      'Bardic Inspiration': D => ({ emoji:'🎵', terms:['Bardic Inspiration','Cutting Words'], buttons:[
-        { label:'🎵 Inspire', n:1, title:'Bardic Inspiration', note:'Bonus action: a creature within 18 m that can see or hear you gains a <b>'+D.biDie+'</b>. Once within the next hour it can roll it and add it to a D20 Test.' },
-        D.lore && { label:'✂️ Cutting Words', n:1, title:'Cutting Words', note:'Reaction: when a creature within 18 m makes a damage roll or succeeds on an ability check or attack roll, roll a <b>'+D.biDie+'</b> and subtract it from that roll.' }].filter(Boolean) })
+      'Bardic Inspiration': D => ({ emoji:'🎵', die:D.biDie, terms:['Bardic Inspiration','Cutting Words'], buttons: bardButtons(D) })
     }
   },
   // ---- Species ----

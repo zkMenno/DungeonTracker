@@ -573,6 +573,104 @@
         "Bubble text",
         "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
       ]
+    },
+    "recklessAttack": {
+      "_": [
+        "Reckless Attack",
+        "The bubble for “Reckless Attack”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Reckless Attack” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "wildMagicSurge": {
+      "_": [
+        "Wild Magic Surge",
+        "The bubble for “Wild Magic Surge”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Wild Magic Surge” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "tidesOfChaos": {
+      "_": [
+        "Tides of Chaos",
+        "The bubble for “Tides of Chaos”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Tides of Chaos” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "psionicEnergy": {
+      "_": [
+        "Psionic Energy",
+        "The bubble for “Psionic Energy”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Psionic Energy” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "psiBolsteredKnack": {
+      "_": [
+        "Psi-Bolstered Knack",
+        "The bubble for “Psi-Bolstered Knack”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Psi-Bolstered Knack” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "psychicBlades": {
+      "_": [
+        "Psychic Blades",
+        "The bubble for “Psychic Blades”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Psychic Blades” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
+    },
+    "homingStrikes": {
+      "_": [
+        "Homing Strikes",
+        "The bubble for “Homing Strikes”."
+      ],
+      "label": [
+        "Grey label at the top",
+        "One or two words: what kind of thing “Homing Strikes” is."
+      ],
+      "text": [
+        "Bubble text",
+        "`**bold**`; a line starting with `##` is a heading, `•` a bullet point."
+      ]
     }
   },
   "proficiencies": {

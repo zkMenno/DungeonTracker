@@ -299,7 +299,7 @@ function derive(c){
   }
 
   // class / species modules (#classes) add their own numbers on top of these defaults; each derive(x) gets
-  // x = { c, lvl, act, mod, pb, sgn }. attacksPerAction keeps the highest, so Extra Attack never stacks.
+  // x = { c, lvl, act, actRe, ed, mod, pb, sgn, ftToM }. attacksPerAction keeps the highest, so Extra Attack never stacks.
   const act = n => c.actions.find(a=>a.name===n);
   // the first action whose name matches a RegExp: for features whose exact D&D Beyond name we haven't seen yet
   // (Cleric, Druid, Wizard, the 2014 classes), so the modules match loosely
@@ -310,9 +310,12 @@ function derive(c){
   const edAll = ed((c.classes.find(k => k.starting) || c.classes[0] || {}).name);
   const modular = { rogue:0, fighter:0, sneakDice:0, attacksPerAction:1, secondWind:null, actionSurge:null, superiorityDice:null,
     maneuvers:[], maneuverDC:0, luck:false };
-  const x = { c, lvl, act, actRe, ed, mod, pb, sgn };
+  const x = { c, lvl, act, actRe, ed, mod, pb, sgn, ftToM };
   activeModules(c).forEach(m => { if (!m.derive) return; const o = m.derive(x) || {};
     Object.entries(o).forEach(([k,v]) => { modular[k] = k==='attacksPerAction' ? Math.max(modular[k]||1, v||1) : v; }); });
+  // attacks a class feature makes (Soulknife's Psychic Blades): added after the inventory's weapons, never replacing
+  // one of the same name (an item called the same keeps its place)
+  activeModules(c).forEach(m => { if (!m.weapons) return; (m.weapons(x) || []).forEach(w => { if (w && !weapons.some(y => y.name === w.name)) weapons.push(w); }); });
   const feats = c.feats.map(f=>f.name);
   const savage = feats.includes('Savage Attacker');
   const ammo = c.inventory.filter(i=>/^Arrows?$/.test(i.name)).reduce((a,i)=>a+i.qty,0);

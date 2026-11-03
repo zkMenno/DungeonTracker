@@ -169,6 +169,14 @@ const CORE_PROF = new Set();   // proficiency terms added here: tappable in the 
   if (has('Sorcerer')) put('Flexible Casting', ['{{plain:glossary.core.flexibleCasting.label}}', '{{plain:glossary.core.flexibleCasting.text}}']);
   if (has('Wizard')) put('Arcane Recovery', ['{{plain:glossary.core.arcaneRecovery.label}}', '{{plain:glossary.core.arcaneRecovery.text}}']);
   if (has('Warlock')) put('Magical Cunning', ['{{plain:glossary.core.magicalCunning.label}}', '{{plain:glossary.core.magicalCunning.text}}']);
+  // the class extras of 3 Nov (src/classes.js, §8c), only where the sheet has them: written in our own words
+  if (D.reckless) put('Reckless Attack', ['{{plain:glossary.core.recklessAttack.label}}', '{{plain:glossary.core.recklessAttack.text}}']);
+  if (D.wildMagic) { put('Wild Magic Surge', ['{{plain:glossary.core.wildMagicSurge.label}}', '{{plain:glossary.core.wildMagicSurge.text}}']);
+    put('Tides of Chaos', ['{{plain:glossary.core.tidesOfChaos.label}}', '{{plain:glossary.core.tidesOfChaos.text}}']); }
+  if (D.soulknife) { put('Psionic Energy', ['{{plain:glossary.core.psionicEnergy.label}}', '{{plain:glossary.core.psionicEnergy.text}}']);
+    put('Psi-Bolstered Knack', ['{{plain:glossary.core.psiBolsteredKnack.label}}', '{{plain:glossary.core.psiBolsteredKnack.text}}']);
+    put('Psychic Blades', ['{{plain:glossary.core.psychicBlades.label}}', '{{plain:glossary.core.psychicBlades.text}}']);
+    if (D.rogue >= 9) put('Homing Strikes', ['{{plain:glossary.core.homingStrikes.label}}', '{{plain:glossary.core.homingStrikes.text}}']); }
   // coins (the purse's coin names open these); n, the abbreviation, isn't used in the entry
   const coin = (n, v) => ['{{plain:glossary.coins.coin}}', '**'+v+'**'];
   put('Platinum', coin('pp', '1 pp = 10 gp.')); put('Gold', coin('gp', '{{plain:glossary.core.gold.label}}'));

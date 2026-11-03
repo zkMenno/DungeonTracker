@@ -61,6 +61,7 @@
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys
       08b-spells            Spells tab and casting           20-events             one delegated click handler
+      08c-class-flows       surge check, give Bardic Insp.
       09-combos             combo recipes (pack or auto)     21-sync               D&D Beyond sync
       10-panels             stats, combat, resources        22-move               📦/📥 claude.ai → web app
       12b-conditions        conditions, roll effects         23-shared-rolls       rolling with the table (web app)
