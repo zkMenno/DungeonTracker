@@ -12,7 +12,7 @@
 // not handled here: they replace the character's own stats.
 // Defines: PET_ABIL, petAttacks, petMod, petState, petCard, companionsCard, petHp, petTemp, petMode, petRoll, petDamage.
 // Relies on: DATA, S, save (§3), afterShared, srMark (§23), showRoll, fx, asDice, dieF, flipKeys, rollDice, r (§4/§6),
-// closeRollBox, closeTip (§18), esc, sgn, sum, WORD, $ (§2).
+// closeRollBox (§18), closeTip (§16), ddbImg, esc, sgn, sum, WORD, $ (§2).
 
 const PET_ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const petMod = v => Math.floor(((+v || 10) - 10) / 2);

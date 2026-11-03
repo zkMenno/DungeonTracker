@@ -568,8 +568,8 @@ function d3Die(d, SET){
   return { die, mat, fin };
 }
 // ── The throw ──────────────────────────────────────────────────────────────────────────────────────────────
-// Throws 3D dice that land showing the given values, then calls done. dice: [{s, v, off?}] (off: dimmed, the dropped
-// die of advantage). Falls back to the flat dice without WebGL. A natural 1 on a d20 turns grey, a 20 lands bigger.
+// Throws 3D dice that land showing the given values, then calls done. dice: [{s, v, off?, pct?}] (off: dimmed, the dropped
+// die of advantage; pct: a d100's tens or ones die, see d3Die). Falls back to the flat dice without WebGL. A natural 1 on a d20 turns grey, a 20 lands bigger.
 // A throw that fails while it's being set up (a broken custom dice set, a lost WebGL context) falls back to the flat
 // dice, so the roll card never stays on "?" and busy flags (hit dice, heals) are always released by done().
 // opt (shared rolling 2a, §23): { set: the engine set to draw them in (else this device's), who: a name shown with

@@ -8,7 +8,7 @@
 //   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete
-//   • a clean-up every 15 minutes: old rolls, unused tables, rate-limit counters
+//   • a clean-up every 15 minutes: old rolls, unused tables, DM codes older than a day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
 
 // ── Memberships follow the character ───────────────────────────────────────────────────────────────────────

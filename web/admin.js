@@ -2,8 +2,8 @@
 // their own accounts, separate from players (server/pb_hooks/admin.pb.js explains the two-step sign-in). This page
 // never uses the player's login: it talks to the server with fetch() and its own staff token, kept in sessionStorage
 // (this browser tab only, 2 hours at most).
-// Screens: set your password (from an invite link, #invite=…) → sign in (email + password) → second step (code from
-// the authenticator app, or an emailed code / recovery code) → set the app up (first time: QR code, then ten recovery
+// Screens: set your password (from an invite link, #invite=…) → sign in (email + password) → second step (the
+// authenticator app's code or a recovery code; an emailed code only before the app is set up) → set the app up (first time: QR code, then ten recovery
 // codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback inbox,
 // and for admins also Staff (add helpers, roles), the admin log, recording links and tool links. Moderators see
 // Players (without the admin-only actions), the numbers and the inbox; the server checks every action again.
@@ -170,7 +170,7 @@
       paintFeedback(o.feedback || []); paintCharts(o.charts);
     }
     // ── Tabs ──────────────────────────────────────────────────────────────────────────────────────────────────
-    // Overview (numbers, feedback) · Players · and for admins Staff (staff, log) · Tools (recording, links). The chosen
+    // Overview (numbers, charts) · Players · Feedback · and for admins Staff (staff, log) · Tools (links, recording). The chosen
     // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
     // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
     const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}']]
@@ -191,7 +191,7 @@
     // From GET /api/admin/overview charts: new players and new characters per day (30 days, a column each, one hue:
     // the theme's chart brass, --admchart), and how players sign in / how characters are shared (horizontal bars with
     // their numbers written at the end). Each chart has a table for screen readers; columns show their day and count
-    // on hover or tap. Drawn as plain SVG/HTML: no chart library (the page's CSP loads scripts from this site only).
+    // on hover or tap. Drawn as plain SVG/HTML: no chart library (the CSP allows no outside script libraries).
     function paintCharts(c){
       const box = el.querySelector('#admcharts'); if (!box || !c) return;
       const d0 = new Date(c.from + 'T00:00:00Z'), dayAt = i => new Date(d0.getTime() + i * 864e5);

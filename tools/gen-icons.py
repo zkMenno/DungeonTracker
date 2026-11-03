@@ -153,7 +153,7 @@ I['coffee'] = a('M5 9.5h11v5a5 5 0 01-5 5h-1a5 5 0 01-5-5z')+s('M5 9.5h11v5a5 5 
 I['card'] = a('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z')+s('M3 6.5A1.5 1.5 0 014.5 5h15A1.5 1.5 0 0121 6.5v11a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5zM3 9.5h18M6.5 13h3v2.5h-3zM12.5 15.5h4.5')
 # "Add to home screen" (📲): a phone with an arrow coming in from the left onto its screen
 I['phoneadd'] = a('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5z')+s('M9 3.5A1.5 1.5 0 0110.5 2h7A1.5 1.5 0 0119 3.5v17a1.5 1.5 0 01-1.5 1.5h-7A1.5 1.5 0 019 20.5zM13 18.5h2M2.5 11h9M8.5 8l3 3-3 3')
-# Units (📏, Account tab and ☰ → General): a straight ruler with long and short marks
+# Units (📏, Account tab and ☰ → Customise): a straight ruler with long and short marks
 I['ruler'] = a('M3 8h18v8H3z') + s('M3 8h18v8H3zM6.5 8v3.5M10 8v2.2M13.5 8v3.5M17 8v2.2')
 # The dice of the ☰ menu (Menno, 31 Oct): a d20 for Dice sets (🔷 in the texts), a d10 for Roll with your party (🔶),
 # the d6 ('dice', 🎲) for Dice rolling. Hexagon with the centre triangle and its six spokes; a kite with its inner face.

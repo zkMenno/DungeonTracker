@@ -6,7 +6,7 @@
 //                 Account (username, sign-in & security, help) · Your data (download, delete the account), under a
 //                 top bar with a ☰ menu (@username, light/dark, feedback, sign out). Signed-in pages wear the front
 //                 page's look; each character's own look is picked on its sheet (☰ → Theme).
-// Sign-in: an emailed code (new emails get an account on the way), Google / Microsoft / Apple when set up in the
+// Sign-in: an emailed code (new emails get an account on the way), Google / Apple / Discord when set up in the
 // dashboard (OAuth2; only providers that are filled in show), or email + password, folded away.
 // Uses: PocketBase (web/pocketbase.umd.js, loaded first), window.Skin (web/sw-register.js), the account routes in
 // server/pb_hooks/account.pb.js, the verify routes in ddb.pb.js. The 🐞 buttons are opened by web/feedback.js.
@@ -113,9 +113,8 @@ async function renderLogin(mode) {
   if (location.hash !== '#signin') history.replaceState(null, '', '/' + location.search + '#signin');   // keeps ?next= (a sheet link opened signed out)
   if (providers === null) { try { const m = await pb.collection('users').listAuthMethods(); providers = ((m.oauth2 && m.oauth2.enabled && m.oauth2.providers) || []).slice().sort((a, b) => oauthRank(a.name) - oauthRank(b.name)); } catch (_) { providers = []; } }
   const pend = ss.get(PENDING);
-  // one card: sign-in providers on top when the server has any (Google, Apple, Microsoft, Proton… as they're switched on),
+  // one card: sign-in providers on top when the server has any (Google, Apple, Discord, in OAUTH_ORDER),
   // then email with a one-time code, then an optional password; every choice is a real button
-  // a small mark per provider (plain letters and emoji, not the companies' logos); anything else gets 🔑
   // The services' own marks, only on these buttons (Menno chose this over the app's no-logos rule: Google's and Apple's
   // sign-in guidelines ask for them). Inline SVG, nothing loaded from them; Apple's follows the text colour.
   const ICON = { google: '<svg viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>', apple: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>', discord: '<svg viewBox="0 0 24 24"><path fill="#5865F2" d="M20.317 4.37a19.79 19.79 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.865-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.618-1.25.077.077 0 00-.079-.037A19.74 19.74 0 003.677 4.37a.07.07 0 00-.032.028C.533 9.046-.319 13.58.099 18.058a.082.082 0 00.031.056 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.042-.106 13.1 13.1 0 01-1.872-.892.077.077 0 01-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 01.078-.01c3.928 1.793 8.18 1.793 12.061 0a.074.074 0 01.079.009c.12.099.246.198.373.292a.077.077 0 01-.007.128 12.3 12.3 0 01-1.873.891.077.077 0 00-.041.107c.36.698.772 1.363 1.225 1.993a.076.076 0 00.084.029 19.84 19.84 0 006.002-3.03.077.077 0 00.032-.055c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.029zM8.02 15.331c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.086-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.095 2.157 2.42 0 1.332-.946 2.418-2.157 2.418z"/></svg>' };
@@ -683,7 +682,7 @@ function askYes(title, text, yes) {
 }
 // Account tab → Help & feedback: the 🐞 box (web/feedback.js opens it for any [data-feedback])
 // Units (Account tab): metres and kilograms, or feet and pounds, as the default on every sheet you open (users.units,
-// pb_migrations/1763100000_units.js). A character can override it on its own sheet (☰ → General → Units, engine §3b).
+// pb_migrations/1763100000_units.js). A character can override it on its own sheet (☰ → Customise → Units, engine §3b).
 const unitsCard = me => {
   const cur = me.units === 'imperial' ? 'imperial' : 'metric', b = (u, t) => `<button type="button" data-units="${u}" aria-pressed="${cur === u}">${t}</button>`;
   return `<section class="card" id="unitscard">${secH('📏', '{{home.units.title}}')}

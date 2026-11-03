@@ -6,7 +6,7 @@
    Defines: MOVE_TAG, MOVE_MAX, NOTE_FIELDS, noteOnly, moveCode, readMoveCode, moveOut, copyText, moveIn.
    Uses: S, save, normalizeState, VIEW, DB (§03), NOTES, noteScope, pendingIds, NCACHE, confirmBox (§17),
    setMsg (§15), addedChanged (§11), render (§13), ADDED, DATA, ls, esc (§02).
-   Only called from taps (§20), so it can come after §21 has started the sheet.
+   Only called from taps (§20), after start-up (§99).
    ============================================================================ */
 const MOVE_TAG = 'SHEETMOVE1 ', MOVE_MAX = 2000000;   // marker + version; the biggest code accepted (characters)
 const NOTE_FIELDS = ['text', 'kind', 'done', 'at', 'session'];   // the note fields that travel

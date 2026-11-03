@@ -4,8 +4,9 @@
 //            (engine) and the account pages' light/dark (web/index.js)
 //   offline: registers the service worker (/sw.js, built from web/sw.template.js)
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
-//   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour) and sheetCache
-//   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them)
+//   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour), sheetCache
+//   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them), trapFocus() (dialogs
+//   keep Tab inside) and installEvt / isInstalled() (Add to home screen)
 // A file of its own because the Content-Security-Policy allows no inline scripts.
 
 // ── Theme ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -165,7 +166,7 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
 // ── Dialogs keep the keyboard inside (accessibility, pre-launch review) ─────────────────────────────────────────
 // trapFocus(dialog) → release(): remembers what had the focus, keeps Tab and Shift+Tab inside the dialog while it's
 // open, and release() puts the focus back where it was (the button that opened it), so a keyboard or screen-reader
-// player never lands at the top of the page. Used by the feedback and support pop-ups (feedback.js) and askYes
+// player never lands at the top of the page. Used by the feedback, support and install pop-ups (feedback.js) and askYes
 // (index.js).
 window.trapFocus = dialog => {
   const before = document.activeElement;

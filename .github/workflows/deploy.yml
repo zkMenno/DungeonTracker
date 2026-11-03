@@ -1,6 +1,7 @@
 # From AppInfra's templates/app-deploy.yml, set up for the D&D app (service dnd, image dnd-tracker).
 # On every push to main (live) or staging (staging copy), or when run by hand (other branches: tests only): test natively on GitHub's Arm runner
-# (dnd: build + lint, then the server rules and web browser tests against a fresh PocketBase built from server/),
+# (dnd: build + lint, then the fast server tests on a push, or the browser tests too on the Wed/Sun schedule or by
+# hand, against a fresh PocketBase built from server/; see "Fewer minutes, part 2"),
 # build an Arm image there too, push it to GHCR, then tell the server to pull and restart just this app, and wait
 # for its /health to answer. Jobs run in order: test → build → deploy; one deploy at a time (concurrency group).
 # Shipping without paying twice (29 Oct 2026, ahead of the repo going private, where Actions minutes count): "ship
@@ -9,7 +10,7 @@
 # just deploys the same image to live (about 2 billed minutes instead of 9). Pushes that only touch docs (*.md,
 # docs/) don't run at all. This part differs from AppInfra's templates/app-deploy.yml.
 # Fewer minutes, part 2 (1 Nov 2026; the account's 2,000 a month are shared with GardenLayer): a push runs only the
-# fast tests (`tools/test.sh server`: build, lint, server rules, shared rolls, site admin, limits, ~2 min). The browser
+# fast tests (`tools/test.sh server`: build, lint, server rules, shared rolls, site admin, outside logins, limits, ~2 min). The browser
 # tests (`tools/test.sh web`, ~8 min) run on a schedule, Wednesday and Sunday, and by hand (Run workflow → browser),
 # testing only: a browser run never builds or deploys (a hand run without the box still deploys, as before). Claude runs the full suite locally before every push anyway.
 # The garden/PostGIS/worker parts come from the shared template and are switched off for dnd (see env).
@@ -42,7 +43,8 @@ env:
   WORKER_CONTEXT: ""
   # Tests. Empty TEST_CMD runs `npm run check` and `npm test` if the package has them (garden).
   # dnd: TEST_CMD "npm run check" (build + lint) and TEST_POSTGIS "false" (it's PocketBase, no Postgres). WEB_TESTS
-  # "true" then runs `bash tools/test.sh web` (server rules, web e2e, headers + limits) on a PocketBase built from
+  # "true" then runs `bash tools/test.sh "$WEB_PART"` ("server" on a push; "web", with the browser e2e, on the schedule
+  # or when ticked) on a PocketBase built from
   # server/ and Playwright's Chromium, with saved D&D Beyond answers (tools/test/fixtures/ddb): never dndbeyond.com.
   # The claude.ai sheet tests (tools/test.sh sheets) still run before each push, not here.
   TEST_CMD: "npm run check"
@@ -57,7 +59,7 @@ env:
 concurrency: { group: "${{ github.event_name == 'schedule' && 'browser' || 'deploy' }}", cancel-in-progress: false }
 permissions: {}                            # per job below
 jobs:
-  # Was this exact commit already tested and built (on staging)? Only for pushes: a run by hand always tests.
+  # Was this exact commit already tested and built (on staging)? Only for pushes: a run by hand or on the schedule always tests.
   prebuilt:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -123,7 +125,7 @@ jobs:
             npm run check --if-present
             npm test --if-present
           fi
-      # ── dnd web tests (WEB_TESTS): PocketBase from source, Chromium, the fake mail server, then tools/test.sh web ──
+      # ── dnd web tests (WEB_TESTS): PocketBase from source, Chromium (browser runs only), the fake mail server, then tools/test.sh $WEB_PART ──
       # Go version from server/go.mod (as the Dockerfile's golang image); module + build cache keyed on go.sum.
       - name: PocketBase (from server/, like the Dockerfile)
         if: env.WEB_TESTS == 'true'

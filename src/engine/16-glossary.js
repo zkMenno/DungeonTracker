@@ -5,7 +5,7 @@
    proficiency notes (each overriding the one before), then spells and engine fallbacks that only fill gaps
    (header tiles, proficiencies, senses, actions, damage types, coins, tracked features).
    Defines: SKILL_INFO, G, GA (aliases), GKEYS/GRE (what linkify matches), CORE_PROF, linkify, decorate, fmtB, fmtTip,
-   closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock (§11).
+   closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock (§11), condBlock (§12b).
    Order: G is built at load, so it calls lrTerms/resTerm from §18. They are function declarations (hoisted) and only
    touch G, D and RES, which already exist; anything they use must stay that way.
    ============================================================================ */

@@ -9,7 +9,8 @@
 //   • email codes double as sign-up, and prove the address
 //   • usernames (sheet links /<username>/<D&D Beyond id>); characters carry their owner's as `handle`
 // Helpers live in ddb_utils.js. Each handler runs in its own VM (top-level constants aren't visible inside it), so
-// every handler require()s ddb_utils.js itself. Rate limits and access rules are in pb_migrations/.
+// every handler require()s ddb_utils.js itself. Per-IP rate limits and access rules are in pb_migrations/; per-account
+// limits are in the hooks.
 
 // ── The site's own address ─────────────────────────────────────────────────────────────────────────────────
 // Writes APP_URL (or ORIGIN, which AppInfra passes) into settings.meta.appURL at boot. Emails and the dashboard use
@@ -42,8 +43,8 @@ onBootstrap((e) => {
 routerAdd("GET", "/health", (e) => { $app.db().newQuery("SELECT 1").execute(); return e.string(200, "ok"); });
 
 // ── Security headers ───────────────────────────────────────────────────────────────────────────────────────
-// Adds headers to every response. A strict Content-Security-Policy: scripts only from this server (no inline
-// scripts, no inline event handlers), so even a string that slipped past every other check can't run as code.
+// Adds headers to every response. A strict Content-Security-Policy: scripts only from this server and our own
+// statistics server (stats.dungeontracker.com), no inline scripts, no inline event handlers, so even a string that slipped past every other check can't run as code.
 // The dashboard (/_/) has its own needs, so it gets only the two harmless headers.
 routerUse((e) => {
   const h = e.response.header();
@@ -210,14 +211,13 @@ onRecordUpdateRequest((e) => {
 // ── Email codes double as sign-up ──────────────────────────────────────────────────────────────────────────
 // A code asked for an unknown email creates the account first (random password nobody knows; they can set one
 // later). Without the code nobody gets in, so this only adds an empty account. Rate limited per IP (settings).
-// The email budget (mail_utils.js allowMail, on top of the per-IP limit) protects the daily email quota and the
-// inbox of whoever owns the address.
+// The email budget (mail_utils.js allowMail, on top of the per-IP limit) protects the month's email allowance (Scaleway)
+// and the inbox of whoever owns the address.
 onRecordRequestOTPRequest((e) => {
   const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
   if (email) {
     // the email budget (mail_utils.js allowMail): per address (normalised), per day for everyone, new addresses per
-    // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour: the
-    // message only offers the password route to accounts that have one.
+    // hour. Anyone can ask codes for any address, so a full address can hold up a stranger's sign-in for an hour.
     const why = require(`${__hooks}/mail_utils.js`).allowMail(email, !!(e.record && e.record.verified()));
     // one answer whether or not the account has a password, so it doesn't show which accounts exist (Menno, 31 Oct)
     if (why === "address") throw new TooManyRequestsError("{{plain:server.ddb.tooManyCodes}}");
@@ -237,7 +237,7 @@ onRecordRequestOTPRequest((e) => {
 onRecordAuthWithOTPRequest((e) => {
   // first proof of this address: anything set on the account before it (a password someone typed while signing up with
   // an email that wasn't theirs) is dropped, so only the person who reads the mail gets in from now on
-  // (and any Google/Microsoft sign-in linked to it before the proof goes too: someone who signed up with your
+  // (and any Google/Apple/Discord sign-in linked to it before the proof goes too: someone who signed up with your
   // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
   if (e.record && !e.record.verified()) {
     e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
@@ -248,11 +248,11 @@ onRecordAuthWithOTPRequest((e) => {
   if (e.record) { const r = $app.findRecordById("users", e.record.id); r.set("otp_at", new DateTime()); $app.saveNoValidate(r); }
 }, "users");
 
-// The same for sign-in with Google, Apple, Microsoft or Proton (OAuth2), once those are switched on: the provider
+// The same for sign-in with Google, Apple or Discord (OAuth2): the provider
 // proves the address, so a password set on an unverified account before that (by whoever typed this email) stops
 // working.
 onRecordAuthWithOAuth2Request((e) => {
-  // (and any Google/Microsoft sign-in linked to it before the proof goes too: someone who signed up with your
+  // (and any Google/Apple/Discord sign-in linked to it before the proof goes too: someone who signed up with your
   // address could otherwise keep a way in through their own linked account; security review 29 Oct 2026)
   if (e.record && !e.record.verified()) {
     e.record.setRandomPassword(); e.record.set("pw_set", false); e.record.setVerified(true); $app.save(e.record);
@@ -299,8 +299,9 @@ onRecordUpdate((e) => {
 //    never verified (the code was never used), no password chosen, never signed in with a code, older than a day,
 //    no code asked in the last hour, and nothing attached (characters, notes, feedback). Password sign-ups are never
 //    verified (PocketBase's verification mail is off), so pw_set is what keeps them. Nothing of value is lost.
-// 2. Short-lived counters in $app.store() (memory) that would otherwise only grow: code tries, per-email code
-//    times, the one-a-minute account code limit, remembered D&D Beyond facts. Each is dropped once it's older than
+// 2. Short-lived counters in $app.store() (memory) that would otherwise only grow: code and password tries, per-email
+//    code times, new characters, notes (minute, day, site), the email budget's new-address counts, the one-a-minute
+//    account code limit, D&D Beyond reads and remembered facts. Each is dropped once it's older than
 //    what it guards.
 cronAdd("hourly-cleanup", "23 * * * *", () => {
   const iso = ms => new Date(ms).toISOString().replace("T", " ");   // PocketBase's stored date format

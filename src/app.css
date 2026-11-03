@@ -99,7 +99,6 @@ body.typing .top{position:relative;top:auto}
 .tabarrow.r{right:0}
 .tabwrap.can-l .tabarrow.l,.tabwrap.can-r .tabarrow.r{display:flex}
 .tabs::-webkit-scrollbar{display:none}
-.unitspick .skinmode{max-width:320px}
 /* tabs: a light tint at rest so they read as tabs, a border on hover, filled when selected */
 .tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:var(--muted);cursor:pointer;font-size:.95rem}
 /* the selected tab: its text is the page colour, so it stays dark on the light pink tabs of the dark looks and light
@@ -811,7 +810,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .srmenu .sw:active span{width:26px}
 /* free roll at the top of Quick roll (§18 freeBox): a row of die buttons with counts, the formula with − / + for the
    modifier, Clear and Roll (Roll on the right) */
-/* Free roll folds (a <details>, closed when Quick roll opens): the heading is the button, with the picked formula
+/* Free roll folds (a <details>, folded at first; see freeOpen, §18): the heading is the button, with the picked formula
    peeking next to it and a chevron on the right */
 .qrfree > summary.frsum{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;padding:8px 10px;margin:4px -10px;border-radius:10px;transition:background-color .15s,color .15s}
 .qrfree > summary.frsum::-webkit-details-marker{display:none}
@@ -1898,7 +1897,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
 @media (hover:hover) and (pointer:fine){ .qrsearch:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 
-/* ── Throw it yourself (src/engine/06b-throw-dice.js, FEATURES.throwDice; everywhere since 23 Oct) ──────────────
+/* ── Throw it yourself (src/engine/06b-throw-dice.js, FEATURES.throwDice; the whole web app since 23 Oct) ──────────────
    The dice overlay takes touches while the dice wait to be thrown; the hint sits at the bottom (what to do and the dice being rolled, the quick way below) with
    "Roll for me", and slides away once the dice are thrown. */
 .throwfx{pointer-events:auto;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline:none}
@@ -1961,8 +1960,8 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 @media (prefers-reduced-motion:reduce){ .setsaved,.setcheck circle,.setcheck path{animation:none;stroke-dashoffset:0} }
 /* the ☰ menu's support row is a link (new tab), drawn like the button rows */
 a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
-/* conditions (§12b): a slim row of chips under the stat tiles, the drawer's grid of on/off buttons with ⓘ, the
-   exhaustion stepper, the note on roll steps and the suggested mode */
+/* conditions (§12b): the chips under the stat tiles (only the ones that are on), the drawer's grid of rows that open
+   each rule bubble, the exhaustion stepper, the note on roll steps and the suggested mode */
 .condrow{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}
 .condrow .chip{min-height:32px;cursor:pointer}
 .condchip{border-color:color-mix(in srgb,var(--hp,#c0392b) 55%,var(--line));background:color-mix(in srgb,var(--hp,#c0392b) 12%,var(--raised))}
@@ -2049,7 +2048,8 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .pettext{white-space:pre-line;font-size:.9rem;margin-top:4px}
 /* A hint that must stay on one line (the bug-report row): shrinks a little on narrow phones instead of wrapping. */
 .dst span.fit1{white-space:nowrap;font-size:min(.84rem,3.4vw)}
-/* ☰ → General → Units (§3b): the row holds its own Metric · Imperial switch, so it isn't a button itself */
+/* ☰ → Customise → Units (§3b): the Metric · Imperial switch in the open fold, no wider than the Theme one */
+.unitspick .skinmode{max-width:320px}
 /* Conditions next to Rest in the header (§12b): ⚠️ + "Conditions" (the word goes on narrow phones), a count when
    some are on; the row under the tiles then only lists the ones that are on */
 .condbtn{display:inline-flex;align-items:center;gap:6px}

@@ -4,7 +4,8 @@
    navLabel(), modalBox(), closeModal(), showRoll(), closeRoll(), bindRollSwipe(), bindSwipeAway().
    Relies on: $ (§2). Calls functions from later files at run time: closeDrawer (§12), rollNav / rollPeek (§8).
    Registers document-level listeners as it loads: window resize (fitDock), a capturing click and Escape that close
-   the open desktop window, and a 300 ms timer that keeps body.winopen in step with it.
+   the open desktop window, and a 300 ms timer that keeps body.winopen (a desktop window is open) and body.paneopen (any
+   drawer is open, any width) in step.
    ============================================================================ */
 // ── Random rolls ───────────────────────────────────────────────────────────────────────────────────────────
 // one die with n sides: 1…n
@@ -45,8 +46,8 @@ const modalBox = () => deskFine() ? ['#restbox','#menubox','#rollbox','#hpedit']
 // close a desktop window by pressing its own close button (the header drawer has closeDrawer())
 function closeModal(b){ if (b.id === 'hpedit') return closeDrawer(); const x = b.querySelector('[data-act="restclose"],[data-act="menu"],.x2'); if (x) x.click(); }
 // a click outside the open window (but not on the dock, a bubble, a confirm dialog, dice waiting to be thrown, §6b,
-// the dice maker opened from the menu, §18b, or the support and bug-report windows opened from it, .fbpop) closes it and does nothing else; Esc closes it too unless a glossary
-// bubble is open
+// the dice maker opened from the menu, §18b, or the support, bug-report and add-to-home-screen windows, .fbpop)
+// closes it and does nothing else; Esc closes it too unless a glossary bubble is open
 document.addEventListener('click', e => {
   const b = modalBox(); if (!b || b.contains(e.target) || e.target.closest('#dock,#bubble,.cfm,.confirm,.throwfx,.dmaker,.fbpop')) return;
   e.stopPropagation(); e.preventDefault(); closeModal(b);

@@ -1,5 +1,5 @@
 // ── §6b Throw it yourself: the player flicks the 3D dice ───────────────────────────────────────────────────────
-// A second way to roll, next to the automatic throw (dice3d, §6). With ☰ → Rolling → "Throw it yourself", the dice
+// A second way to roll, next to the automatic throw (dice3d, §6). With ☰ → Customise → Dice rolling → "Throw it yourself", the dice
 // a roll needs appear resting near the bottom of the screen and wait. The player grabs them (touch or mouse), drags
 // and lets go: the release speed and direction set the throw. A tap without a drag gives a gentle toss, and Enter or
 // Space throws from the keyboard. "Roll for me" (or Escape) throws them for the player: the same throw from where
@@ -46,7 +46,7 @@ const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'auto';
 // True when the next dice animation should wait for the player: the setting is on, it isn't a dice-set preview from
 // the menu (those always roll by themselves), motion is allowed and the 3D dice can run. Otherwise fx() uses dice3d().
 const throwWanted = () => throwOn() && !DICE_PREVIEW && !reduceMotion() && d3Ready();
-// The ☰ menu row "Dice rolling" (above Dice Sets), styled like Theme and Dice Sets: the current choice and a line on
+// The ☰ menu row "Dice rolling" (under Customise, after Dice sets), styled like Theme and Dice sets: the current choice and a line on
 // what it means; open, the two choices. Empty where the feature is off. open: this row is the open one (menuView
 // 'rolling'); chev: the menu's open/closed chevron.
 function rollStyleRow(open, chev){

@@ -1,5 +1,5 @@
 /* ============================================================================
-   §23  SHARED ROLLS — rolling with your table (web app; spec: _archive/spec-shared-rolling.md, server: table.pb.js)
+   §23  SHARED ROLLS — rolling with your table (web app; spec: the D&D project doc _archive/spec-shared-rolling.md, not in this repo; server: server/pb_hooks/table.pb.js)
    A verified character in a D&D Beyond campaign sits at that campaign's table. Its rolls are made by the server (fair
    dice nobody can fake) and the others at the table see them: a small live card for each roll, and the 🎲 Rolls list
    next to the Party log. The 3D dice still play on your own screen: they land on the numbers the server chose.
@@ -149,8 +149,8 @@ function srListen(){
 }
 // ── The others' dice on your screen (shared rolling 2a) ─────────────────────────────────────────────────────────
 // Someone else's roll at your table plays as their 3D dice, in their set, over your screen: lighter than your own
-// throw (no dimming, it never takes a tap) and with their name. Only when this device shows others' dice (☰ → Shared
-// rolls, on by default), motion is allowed, the page is in view, and nothing else is playing or open (your own roll,
+// throw (no dimming, it never takes a tap) and with their name. Only when this device shows others' dice (☰ → Customise →
+// "Show the others' dice", on by default), motion is allowed, the page is in view, and nothing else is playing or open (your own roll,
 // a dialog); a newer one waiting replaces an older (at most one queued). Your own roll stops it straight away (fx, §5).
 // Hidden rolls and rolls to the DM carry no numbers, so they never play.
 var srQueued = null;

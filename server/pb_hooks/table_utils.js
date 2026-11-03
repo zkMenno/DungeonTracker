@@ -155,9 +155,9 @@ module.exports.syncMembership = function syncMembership(ch) {
 };
 
 // ── Code tables (phase 2b, table.pb.js /api/tables/*) ──────────────────────────────────────────────────────
-// For groups outside a D&D Beyond campaign: someone makes a table, shares its code ("TBL-7KQ3MX"), and each player
+// For groups outside a D&D Beyond campaign: someone makes a table, shares its code ("TBL-7KQ3MX2A"), and each player
 // joins with a character. 31^8 (about 850 billion) codes; joining is limited per account (10 in 10 minutes) and per
-// address (10 a minute, migration 1762300000), so guessing one is hopeless.
+// address (60 a minute, migration 1762800000), so guessing one is hopeless.
 const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 module.exports.TABLE_MAX = 12;          // characters at one table
 module.exports.newTableCode = function newTableCode() {
@@ -199,7 +199,7 @@ module.exports.manageTable = function manageTable(id, me) {
 };
 // The one rate limiter here (code review 1 Nov 2026: the same loop was written five times): the times of the
 // requests in the last `windowMs` under `key` in the server's memory ($app.store(), atomically with setFunc). True,
-// and this request counted, while fewer than `max` are there; false, nothing counted, once `max` are. `alsoOk(times)`
+// and this request counted, while fewer than `max` are there; false, nothing counted, once `max` are. `alsoOk(times, now)`
 // can add a second condition on the same list (allowRoll's 20 in 10 seconds). The clean-up cron drops stale keys.
 const recent = (key, max, windowMs, alsoOk) => {
   const now = Date.now(); let ok = true;

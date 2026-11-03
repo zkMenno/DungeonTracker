@@ -144,8 +144,8 @@ document.addEventListener('click', e => {
     case 'rollboxclose': return closeRollBox();
     case 'qroll': return quickRoll(ds.l, +ds.b);
     case 'frdie': return freeDie(+ds.s);
-    case 'units': return setUnits(ds.u);
-    case 'coinpick': return pickCoin(ds.c);   // ☰ → General → Units (§3b)
+    case 'units': return setUnits(ds.u);       // ☰ → Customise → Units (§3b)
+    case 'coinpick': return pickCoin(ds.c);   // the coin amount's own pick button (§19)
     case 'frmod': return freeMod(+ds.d);
     case 'frclear': return freeClear();
     case 'frgo': return freeRoll();
@@ -188,7 +188,7 @@ document.addEventListener('click', e => {
       $('#hpamt').value = ''; save(); return paintVitals();
     }
     case 'hpclose': return closeHpMenu();
-    // ☰ menu: sync, feedback, move, ordering, dice sets, theme
+    // ☰ menu: sync, feedback, add to home screen, move, ordering, dice sets, theme
     case 'sync': case 'pull': return window.SHEET ? syncWindow() : pull();
     case 'syncwin': return syncWindow();
     case 'feedback': if (menuOpen) { menuOpen = false; paintMenu(); } return window.openFeedback && window.openFeedback('bug');

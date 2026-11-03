@@ -13,8 +13,9 @@
 #   bash tools/test.sh          everything (about 10 minutes)
 #   bash tools/test.sh sheets   build, lint, the claude.ai sheet tests, "Make your own" dice and the front page's dice tray
 #                               (about 5 minutes)
-#   bash tools/test.sh web      build, lint, server rules, web e2e, limits (about 8 minutes)
-#   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, limits: no browser (what CI runs on
+#   bash tools/test.sh web      build, lint, server rules, shared rolls, site admin, outside logins, web e2e, limits
+#                               (about 8 minutes)
+#   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Wed and Sun)
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
