@@ -73,6 +73,7 @@ routerAdd("POST", "/api/roll", (e) => {
   const res = u.rollGroups(r, k => $security.randomStringWithAlphabet(k, "0123456789"));
   const at = Date.now(), id = $security.randomStringWithAlphabet(12, "abcdefghijkmnopqrstuvwxyz23456789");
   // "to the DM" at a table without one isn't shared (nobody could read it, and the next DM shouldn't)
+  let lost = false;   // set below when the DM changed under this roll (then it isn't shared)
   const shared = !!table && r.to !== "self" && !(r.to === "dm" && !table.getString("dm")) && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id, e.auth.id);
   if (shared) {
     const entry = { id, at, by: ch ? ch.getString("name") : "{{plain:server.table.dmName}}", c: ch ? ch.id : "", k: r.kind, l: r.label,
@@ -84,7 +85,6 @@ routerAdd("POST", "/api/roll", (e) => {
     // since the checks above (a handover, which clears the DM feed in its own transaction), a roll "to the DM" goes to
     // the table as a stub only, and the old DM's own roll isn't shared: the next DM never sees what was meant for the
     // last one (race test, 3 Nov 2026)
-    let lost = false;
     $app.runInTransaction(tx => {
       const dmNow = tx.findRecordById("tables", table.id).getString("dm"), dmMoved = dmNow !== table.getString("dm");
       if (dmMoved && !ch) { lost = true; return; }

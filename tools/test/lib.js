@@ -57,7 +57,9 @@ async function withBrowser(fn) {
 // (Also: the web app's first-time tips, src/engine/99-start.js, count as seen, so their card never covers what a
 // test taps on a try-out sheet.)
 async function offlineExternal(ctx) {
-  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+  // (only on http pages: a claude.ai sheet opened from a file never shows tips, and writing to a file page's storage
+  // as it opens made Chromium drop that page's newest saves on a quick reload now and then)
+  await ctx.addInitScript(() => { try { if (location.protocol !== 'file:') localStorage.setItem('dt-tips', '1'); } catch (_) {} });
   if (!process.env.TEST_OFFLINE_EXTERNAL) return;
   const three = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js'));
   await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r =>
