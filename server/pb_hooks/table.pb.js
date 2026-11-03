@@ -9,7 +9,8 @@
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete
 //   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js)
-//   • a clean-up every 15 minutes: old rolls, unused tables, DM codes older than a day, rate-limit counters
+//   • a clean-up every 15 minutes: old rolls, unused tables, turn orders untouched for 6 hours, DM codes older than a
+//     day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
 
 // ── Memberships follow the character ───────────────────────────────────────────────────────────────────────
@@ -343,6 +344,7 @@ routerAdd("GET", "/api/tables", (e) => {
 // 2. Tables: code tables unused for 30 days; campaign tables only once nobody is at them and they have no DM (one
 //    with players stays, however quiet: its feed ids are what the sheets are listening to).
 // 3. Rate-limit counters in memory older than an hour (the new-tables one: a day).
+// 4. Turn orders untouched for 6 hours (table_utils clearStaleTurns).
 cronAdd("roll-cleanup", "*/15 * * * *", () => {
   const u = require(`${__hooks}/table_utils.js`), now = Date.now();
   try {
@@ -361,6 +363,9 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
       + " AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.`table` = t.id) LIMIT 500").all(rows);
     for (const r of rows) { try { $app.delete($app.findRecordById("tables", r.id)); } catch (_) {} }
   } catch (err) { console.log("roll cleanup tables: " + err); }
+  // Turn orders untouched for 6 hours (a DM who never pressed End fight): cleared, so the table record stops carrying
+  // them (the sheets already hide them, §23b). Read again in a transaction, so a Next turn at that moment is kept.
+  try { u.clearStaleTurns(now); } catch (err) { console.log("roll cleanup turns: " + err); }
   // DM codes older than a day (dm_claims)
   try { for (const r of $app.findRecordsByFilter("dm_claims", "created < {:d}", "", 500, 0, { d: new Date(now - u.DAY).toISOString().replace("T", " ") })) $app.delete(r); }
   catch (err) { console.log("roll cleanup dm codes: " + err); }

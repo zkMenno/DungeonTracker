@@ -69,11 +69,24 @@ s,v = view(ta, T); check('…the order is still the DM\'s', v.get('turns',{}).ge
 base = {'since': now, 'round': 1, 'cur': 0, 'list': [{'n':'A','t':10}]}
 bad = ['a string', [1,2], {'since':'soon','round':1,'cur':0,'list':[]}, dict(base, since=now+3*86400000), dict(base, round=0), dict(base, round=1000),
        dict(base, cur=1), dict(base, cur=-1), dict(base, list='x'), dict(base, list=[{'n':'A','t':1}]*31), dict(base, list=[{'n':'','t':1}]),
-       dict(base, list=[{'n':'x'*61,'t':1}]), dict(base, list=[{'n':'<img src=x onerror=alert(1)>','t':1}]), dict(base, list=[{'n':'A','t':100}]),
+       dict(base, list=[{'n':'x'*401,'t':1}]), dict(base, list=[{'n':'<img src=x onerror=alert(1)>','t':1}]), dict(base, list=[{'n':'A','t':100}]),
        dict(base, list=[{'n':'A','t':'ten'}]), dict(base, list=[{'n':'A','t':1,'c':'../../x'}]), dict(base, list=[None]), dict(base, list=[{'n':'🐉'*30,'t':1}]*30)]
 codes = [turns(td, T, b)[0] for b in bad]
-check('bad shapes are refused with 400 (not an object, bad time, round 0/1000, cur off the list, 31 rows, empty/long/tagged name, bad total or id, past 4,000 bytes)', all(c==400 for c in codes), codes)
+check('bad shapes are refused with 400 (not an object, bad time, round 0/1000, cur off the list, 31 rows, empty/401-character/tagged name, bad total or id, past 4,000 bytes)', all(c==400 for c in codes), codes)
 s,v = view(ta, T); check('…and none of them changed what the players see', v.get('turns',{}).get('round')==2, v)
+
+# ── Names (review 3 Nov 2026): half an emoji, zero-width characters, too long ───────────────────────────────
+name = lambda n: (lambda r: r[1]['turns']['list'][0]['n'] if r[0]==200 else r)(turns(td, T, dict(fight, cur=0, list=[{'n':n,'t':5}])))
+# half an emoji (a lone surrogate): PocketBase refuses the whole request body before the route runs (so the DM screen
+# cuts names by code points and drops broken halves before sending, web/dm.js cut60); what's stored stays as it was
+half = 'Ogre \U0001F409'.encode('utf-16-le', 'surrogatepass')[:-2].decode('utf-16-le', 'surrogatepass')
+s,_ = turns(td, T, dict(fight, list=[{'n':half,'t':5}])); s2,v = view(ta, T)
+check('a name cut in the middle of an emoji: refused (400), and the stored order is untouched', s==400 and v.get('turns',{}).get('list',[{}])[0].get('n')=='Pip Mossbottom', (s, v))
+check('a name of only zero-width characters is stored as "?" (the order still goes through)', name('\u200b\u200d\u2060')=='?')
+check('zero-width and right-to-left characters are taken out of a name', name('Gob\u200blin\u202e')=='Goblin')
+check('a name of 61 characters is cut to 60', name('x'*61)=='x'*60)
+check('70 emoji: cut to 60 whole ones', name('\U0001F409'*70)=='\U0001F409'*60)
+turns(td, T, fight)
 
 # ── Next turn, the end of the fight, a player who's removed ─────────────────────────────────────────────────
 s,_ = turns(td, T, dict(fight, cur=2)); s2,v = view(tb, T); check('Next turn: the players read the new turn', s==200 and v['turns']['cur']==2, v)

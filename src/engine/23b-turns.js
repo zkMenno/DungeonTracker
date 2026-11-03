@@ -4,8 +4,8 @@
    Why: the DM keeps the turn order on the DM screen. Players used to have to ask "whose turn is it?". Now, while the DM
    runs a fight, the sheet of every player at that table shows a compact strip under the tiles:
      "⚔️ ROUND 2 / Your turn!"   "⚔️ ROUND 2 / Gorrak's turn  [You're next]"   "⚔️ ROUND 1 / Roll Initiative!"
-   Tapping it opens the whole order (names and Initiative totals; a roll the DM made behind the screen shows its name
-   with "?" for the number: the DM's device never sends that number). No fight → no strip.
+   Tapping it opens the whole order (names and Initiative totals; a roll made behind the screen shows "?" for the
+   number, and the DM's own as "A hidden figure": the DM's device never sends either). No fight → no strip.
    Live: the sheet listens to its table's record (window.SHEET.watchTable), so New fight, Next turn and End fight on
    the DM screen show here within a second or two. When it becomes this character's turn, screen readers hear
    "Your turn!" once (say(), §2), and the strip pulses (not with reduced motion).
@@ -39,7 +39,7 @@ function trWatch(){
   const t = trOn() ? SR.table : null;
   TR.table = t ? t.id : ''; TR.open = false;
   trSet(t ? t.turns : null, true);
-  if (t) TR.unsub = window.SHEET.watchTable(t.id, v => { if (TR.table === t.id) trSet(v); });
+  if (t) TR.unsub = window.SHEET.watchTable(t.id, v => { if (TR.table === t.id) trSet(v); }, t.turns !== undefined);
 }
 // A new order: kept, drawn, and said when it just became this character's turn (quiet: the first one, on opening the
 // sheet, isn't said: the strip shows it). key = fight + round + whose turn, so Next turn round the table to you

@@ -59,10 +59,20 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   const row = { n: 'A', t: 10 }, base = { since: NOW, round: 1, cur: 0, list: [row] };
   const refused = [ 'x', [], { since: 'soon', round: 1, cur: 0, list: [] }, { since: NOW + 2 * u.DAY, round: 1, cur: 0, list: [] }, Object.assign({}, base, { round: 0 }), Object.assign({}, base, { round: 1000 }),
     Object.assign({}, base, { cur: 1 }), Object.assign({}, base, { cur: -1 }), Object.assign({}, base, { list: 'x' }), Object.assign({}, base, { list: Array(31).fill(row) }),
-    Object.assign({}, base, { list: [{ n: '', t: 1 }] }), Object.assign({}, base, { list: [{ n: 'x'.repeat(61), t: 1 }] }), Object.assign({}, base, { list: [{ n: '<img src=x onerror=alert(1)>', t: 1 }] }),
+    Object.assign({}, base, { list: [{ n: '', t: 1 }] }), Object.assign({}, base, { list: [{ n: 'x'.repeat(401), t: 1 }] }), Object.assign({}, base, { list: [{ n: '<img src=x onerror=alert(1)>', t: 1 }] }),
     Object.assign({}, base, { list: [{ n: 'A', t: 100 }] }), Object.assign({}, base, { list: [{ n: 'A', t: 1.5 }] }), Object.assign({}, base, { list: [{ n: 'A', t: 1, c: '../x' }] }), Object.assign({}, base, { list: [null] }) ];
   const which = refused.map(T).map((r, i) => r === 'refused' ? -1 : i).filter(i => i >= 0);
-  check('turns: refused: not an object, a bad since, round 0 or 1000, cur off the list, 31 rows, an empty / long / tagged name, a bad total or id', !which.length, which);
+  check('turns: refused: not an object, a bad since, round 0 or 1000, cur off the list, 31 rows, an empty / 401-character / tagged name, a bad total or id', !which.length, which);
+  // names (review 3 Nov 2026): cut by code points, half an emoji and format characters dropped, '?' if nothing's left
+  const N = n => (T(Object.assign({}, base, { list: [{ n, t: 1 }] })) || { list: [{}] }).list[0].n;
+  check('turns: a long name is cut to 60 characters, not refused', N('x'.repeat(61)) === 'x'.repeat(60));
+  check('turns: 60 emoji stay 60 whole emoji (cut by code points, never in half)', N('🐉'.repeat(70)) === '🐉'.repeat(60));
+  check('turns: half an emoji (a lone surrogate) and the broken-character sign are dropped', N('Ogre 🐉'.slice(0, -1)) === 'Ogre' && N('Ogre\ufffd') === 'Ogre' && N('\udc09Imp') === 'Imp');
+  check('turns: zero-width and right-to-left characters are taken out', N('Gob\u200blin\u202e') === 'Goblin' && N('\ufeffBoss') === 'Boss');
+  check('turns: a name of only zero-width characters becomes "?"', N('\u200b\u200c\u200d') === '?');
+  // the clean-up's test (table_utils turnsStale, used by clearStaleTurns in the 15-minute cron)
+  check('turns: the clean-up clears a fight untouched for 6 hours, or one without a time, and keeps a recent one',
+    u.turnsStale({ since: 1, at: NOW - 6 * 3600000 - 1 }, NOW) && u.turnsStale({ since: 1 }, NOW) && u.turnsStale(null, NOW) && !u.turnsStale({ since: 1, at: NOW - 3600000 }, NOW));
   check('turns: 30 rows of the longest names still fit the field', T(Object.assign({}, base, { list: Array(30).fill({ n: 'x'.repeat(60), t: -50, c: 'abcdefghij12345' }) })) !== 'refused');
   check('…but not 30 rows of 60 emoji (past the field\'s 4,000 bytes): refused, not cut', T(Object.assign({}, base, { list: Array(30).fill({ n: '🐉'.repeat(30), t: 1 }) })) === 'refused'); }
 

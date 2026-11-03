@@ -71,12 +71,21 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await waitStrip(a, new RegExp(order[0].n === a.name ? 'Your turn' : '’s turn'));
   await a.click('#turnstrip .turnbar'); await a.waitForSelector('#turnlist');
   const rows = await a.evaluate(() => [...document.querySelectorAll('#turnlist li')].map(li => ({ n: li.querySelector('.turnn').textContent, t: li.querySelector('.turnt').textContent })));
-  const want = order.map(x => x.n);
-  ok('tap the strip: the whole order, as the DM has it', JSON.stringify(rows.map(r => r.n.replace(' (you)', ''))) === JSON.stringify(want), { rows, want });
+  // the players' names: the DM's own roll behind the screen goes out as "A hidden figure", never its
+  // label ("boss"); the players' own rows keep their names
+  const LURK = 'A hidden figure', want = order.map(x => x.n), seen = order.map(x => x.hid && x.n === 'boss' ? LURK : x.n);
+  ok('tap the strip: the whole order, as the DM has it, the DM\'s hidden row as "' + LURK + '"', JSON.stringify(rows.map(r => r.n.replace(' (you)', ''))) === JSON.stringify(seen), { rows, seen });
+  ok('…the DM\'s screen still shows the real label ("boss") with its number', await d.evaluate(n => [...document.querySelectorAll('#dmturns li')].some(li => li.querySelector('.dmtn').textContent === 'boss' && li.querySelector('.dmtt').textContent.includes(String(n))), bossInit));
   ok('…Pip\'s number shows, the hidden ones are "?" (not Corwin\'s ' + corInit + ', not the boss\'s ' + bossInit + ')',
     rows.every(r => /Pip/.test(r.n) ? r.t === String(pipInit) : r.t === '?'), rows);
   const tableRec = await a.evaluate(async () => (await window.SHEET.pb.collection('tables').getOne(SR.table.id, { requestKey: null })).turns);
-  ok('…and the table record a player can read holds no hidden number either', tableRec.list.filter(x => x.n !== a.name).every(x => x.t === null) && !JSON.stringify(tableRec).includes('"boss","t":' + bossInit), tableRec);
+  ok('…and the table record a player can read holds no hidden number, and not the label "boss"', tableRec.list.filter(x => x.n !== a.name).every(x => x.t === null) && !/boss/.test(JSON.stringify(tableRec)) && tableRec.list.some(x => x.n === LURK), tableRec);
+  // a 60-character name in the strip (drawn on this sheet only, then the real order back): cut with …, the header stays put
+  ok('…the strip is no wider than the phone, even with a 60-character name in it', await a.evaluate(rec => {
+    trSet(Object.assign({}, rec, { cur: 0, list: [{ n: 'Bartholomew Quillfeather the Unreasonably Long-Named Wanderer', t: 9 }].concat(rec.list) }), true);
+    const r = document.querySelector('#turnstrip .turnstrip').getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), w = document.querySelector('.turnwho');
+    const fits = r.right <= innerWidth && m.right <= innerWidth && w.scrollWidth > w.clientWidth;   // cut, not pushed out
+    trSet(rec, true); return fits; }, tableRec));
   ok('the open order says whose turn it is (aria-current) and the strip says it\'s open', await a.evaluate(() => !!document.querySelector('#turnlist li.on[aria-current="true"]') && document.querySelector('.turnbar').getAttribute('aria-expanded') === 'true'));
   await shot(a, 'turns-strip-open-390-dark.png');
   await a.emulateMedia({ colorScheme: 'light' }); await a.waitForTimeout(200);
@@ -118,7 +127,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // Next turn until the turn just before Corwin's: his strip says someone else's turn with a "You're next" tag
   const ci = want.indexOf(h.name), before = (ci + want.length - 1) % want.length;
   for (let cur = (pipAt + 1) % want.length, i = 0; cur !== before && i < 3; cur = (cur + 1) % want.length, i++) { await d.click('#dmnext'); await d.waitForTimeout(150); }
-  ok('the turn before Corwin\'s: his strip says "' + want[before] + '’s turn" with a "You’re next" tag', await waitStrip(h, new RegExp('’s turn.*You’re next')), await strip(h));
+  ok('the turn before Corwin\'s: his strip says "' + seen[before] + '’s turn" with a "You’re next" tag', await waitStrip(h, new RegExp('’s turn.*You’re next')), await strip(h));
   for (const [scheme, name] of [['dark', 'turns-strip-next-390-dark.png'], ['light', 'turns-strip-next-390-light.png']]) { await h.emulateMedia({ colorScheme: scheme }); await h.waitForTimeout(200); await shot(h, name); }
 
   // a sheet opened mid-fight shows the strip straight away (from the table list)
