@@ -10,7 +10,7 @@
   },
   "tryout": {
     "dungeonTracker": "← Dungeon Tracker",
-    "couldnTLoadThe": "Couldn’t load the sample character.",
+    "couldnTLoadThe": "Couldn’t load the sample character. Check your connection and try again.",
     "pageTitle": "{name} Character Sheet (sample)",
     "thisIsATry": "This is a sample character. Add your own from D&D Beyond to sync it.",
     "tryOutCharacterSheet": "🎲 <b>Try-out character sheet.</b> Tap around: your changes stay on this device.",

@@ -29,7 +29,7 @@
   "sync": {
     "reloading": "Synced on another device. Reloading…",
     "reloadingLost": "Synced with D&D Beyond on another device, so this sheet starts over from the new version. Changes made here that hadn’t been saved yet weren’t kept. Reloading…",
-    "deviceFull": "This device is full: changes can’t be saved on it. While you’re online they still reach the server. Free up some space on this device to keep working offline."
+    "deviceFull": "This device is full, so changes can’t be kept on it. They still reach the server whenever you’re online. Free up some space on this device to keep working offline."
   },
   "combos": {
     "favourites": "Favourites",
@@ -303,12 +303,12 @@
     "notEnoughMoney": "Not enough money.",
     "paidWithChange": "−{n} {coin} (paid with change)",
     "paidAndCountedOut": "Paid {n} {coin} and counted out the change.",
-    "couldnTUpdateThat": "Couldn’t update that note.",
-    "couldnTSaveThat": "Couldn’t save that edit.",
+    "couldnTUpdateThat": "Couldn’t update that note. Check your connection and try again.",
+    "couldnTSaveThat": "Couldn’t save that edit. Check your connection and try again.",
     "deleteThisNote": "Delete this note?",
     "thisCanTBe": "This can’t be undone.",
     "delete": "Delete",
-    "couldnTDeleteThat": "Couldn’t delete that note.",
+    "couldnTDeleteThat": "Couldn’t delete that note. Check your connection and try again.",
     "remove": "Remove {name}?",
     "itComesOffThis": "It comes off this sheet and the change list. Nothing changes in D&D Beyond.",
     "remove2": "Remove",
@@ -500,5 +500,18 @@
     "exhUp": "Exhaustion weighs on you: level {n}",
     "exhDown": "A little less weary: level {n}",
     "exhGone": "You feel rested again!"
+  },
+  "tips": {
+    "label": "A few pointers",
+    "t1title": "Tap to learn",
+    "t1": "Tap any tile, rule word or feature for a short explanation. Words with a dotted underline are tappable.",
+    "t2title": "Roll with one tap",
+    "t2": "Tap <b>Attack</b>, pick how you roll, then roll damage. <b>Roll</b> in the header does checks, saves and any dice.",
+    "t3title": "Keep it in step",
+    "t3": "Changed your character on D&D Beyond? Open <b>☰ → Sync</b>. Everything else is in <a href=\"/help.html\">Help</a>.",
+    "next": "Next",
+    "done": "Got it",
+    "skip": "Skip tips",
+    "of": "of"
   }
 }

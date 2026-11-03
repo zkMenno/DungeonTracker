@@ -54,7 +54,10 @@ async function withBrowser(fn) {
 // load Google Fonts and three.js from cdnjs; with this set, font requests are refused at once (the system fonts
 // stand in) and three.js comes from the app's own copy (web/three.min.js, the same r128), so page loads don't wait
 // for a connection that never comes. Off by default: normally the tests load what a real claude.ai sheet loads.
+// (Also: the web app's first-time tips, src/engine/99-start.js, count as seen, so their card never covers what a
+// test taps on a try-out sheet.)
 async function offlineExternal(ctx) {
+  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
   if (!process.env.TEST_OFFLINE_EXTERNAL) return;
   const three = fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js'));
   await ctx.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdnjs\.cloudflare\.com)\//, r =>

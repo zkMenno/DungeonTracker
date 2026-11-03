@@ -33,6 +33,7 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
   // portraits don't load here (no network), so the crest shows the initials, as for any character without one
   await ctx.route('https://www.dndbeyond.com/**', r => r.abort());
   await ctx.route('https://stats.dungeontracker.com/**', r => r.abort());
+  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });   // no first-time tips in the pictures
   const p = await ctx.newPage(); p.setDefaultTimeout(30000);
 
   // ── An account with two characters ──
