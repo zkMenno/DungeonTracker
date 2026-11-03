@@ -13,7 +13,11 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
 ## How changes ship
 - Work on `staging`; full suite (`bash tools/test.sh all`) green locally before every push; push in batches (GitHub
   minutes are shared with GardenLayer); fetch and merge first, never force (the text editor commits to `staging` too).
-- Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit).
+- Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit), except low-risk batches
+  Claude may ship itself (Menno, 3 Nov): full suite green locally, GitHub run on staging green, `tools/check-pages.js`
+  on staging clean and looked at, and the batch touches no accounts, sign-in, permissions, data-writing hooks,
+  migrations, email, privacy text or anything a reviewer flagged. Never 22:00–08:00 Paris time. Log each one in
+  `claude/todo.md` ("Shipped by Claude: what, commit" + rollback). Stops when Menno says "stop self-shipping".
 - An independent reviewer checks every security or data change.
 
 ## Standing rules (Menno, 3 Nov 2026)
