@@ -73,10 +73,25 @@ document.addEventListener('click', e => {
       const msg = rr.toggle.start ? rr.toggle.start() : ''; save(); paintRes(); paintUse(); paintCombat(); paintSpells();
       return showRoll('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
     case 'resoff': { const a = Object.assign({}, S.active); delete a[ds.k]; S.active = a; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); return paintSpells(); }
+    // an on/off state with no uses, switched on from the attack setup (😤 Go reckless): the setup redraws with
+    // Advantage suggested, focus on it, and screen readers hear the price
+    case 'activeon': { if (!MODS.some(m => m.actives && (m.actives(D) || []).some(x => x && x.key === ds.k))) return;
+      S.active = Object.assign({}, S.active, {[ds.k]: true}); save(); paintCombat();
+      if (ds.w) { attackSetup(ds.w, true); const b = document.querySelector('#dock .atkopt.adv'); if (b) b.focus({ preventScroll: true }); }
+      const a = MODS.flatMap(m => m.actives ? m.actives(D) || [] : []).find(x => x && x.key === ds.k);
+      return say(a ? a.chip+'. '+a.desc.replace(/<[^>]+>/g, '') : ''); }
+    // class flows (§8c): Wild Magic Surge check and its d100, Bardic Inspiration rolled for an ally
+    case 'surge': return surgeFlow();
+    case 'surged100': return surgeD100();
+    case 'biroll': return biRollFor();
+    // Psi-Bolstered Knack still failed: the Psionic Energy die comes back (§7)
+    case 'knackback': return knackBack();
     // a resource's quick button (Focus…): spend n uses, then heal, switch something on, restore, roll a heal or attack
     case 'resbtn': { const rr = resBy(ds.k), b = rr && rr.buttons && rr.buttons[+ds.i]; if (!b) return;
       if ((b.n||0) > rr.max - S[rr.key] || !effectReady(b) || (b.healRoll && healBusy)) return;
       if (b.choices || b.recover) return openEffect(rr, +ds.i);   // a sheet to pick from first: nothing is spent yet (§10)
+      // a class flow of its own (Bardic Inspiration: give one, §8c): spend the use, then open it
+      if (b.flow && CLASS_FLOWS[b.flow]) { S[rr.key] += (b.n||0); save(); paintRes(); paintUse(); return CLASS_FLOWS[b.flow](b, rr); }
       S[rr.key] += (b.n||0); let healed = null; if (b.heal) healed = healMe(b.heal);
       const moved = b.gain || b.make ? applyEffect(b) : '';   // Sorcerous Restoration, Magical Cunning… (§10)
       if (b.activate) { S.active = Object.assign({}, S.active, {[b.activate]: true}); paintCombat(); }   // switch on a state (Sacred Weapon)

@@ -47,7 +47,8 @@
     "haveIt": "⭐ have it",
     "bless": "{term}: add a d4.",
     "blessSave": "{term}: add a d4 to this save.",
-    "bardPick": "{term}: pick the bard’s die, then roll."
+    "bardPick": "{term}: pick the bard’s die, then roll.",
+    "knackBack": "The Psionic Energy die comes back: the check still failed."
   },
   "d20": {
     "advantageKeptTheHigher": "Advantage: kept the higher die",
@@ -122,7 +123,8 @@
     "toHitAndDamage": "+{bonus} to hit and damage.",
     "extraToAddOn": "Extra {dice} to add on the damage step (see the item for when it counts).",
     "oneIsUsedUp": "One is used up per shot.",
-    "sneakOn": "Sneak Attack is on."
+    "sneakOn": "Sneak Attack is on.",
+    "featureAdvantage": "{what}: advantage"
   },
   "riders": {
     "remove": "✕ Remove",
@@ -213,5 +215,40 @@
     "markEach": "Each hit adds 1d6 force{colossus}.",
     "colossus": "Colossus Slayer adds 1d8 once a turn if it’s hurt",
     "quickTitle": "Quickened {spell} + {other}"
+  },
+  "flows": {
+    "close": "Close",
+    "surgeTitle": "Wild Magic Surge",
+    "surgeRule2024": "Once per turn, right after you cast a Sorcerer spell with a spell slot: roll a d20. A <b>20</b> means your magic surges.",
+    "surgeRule2014": "When the DM asks, right after you cast a Sorcerer spell of level 1 or higher: roll a d20. A <b>1</b> means your magic surges.",
+    "surgeFlag": "🌀 Surge!",
+    "surgeCheck": "Surge check",
+    "surgeYes": "<b>Your magic runs wild.</b> Roll a d100 and look the number up.",
+    "surgeNo": "The magic holds. No surge this time.",
+    "tidesBack": "🌊 Tides of Chaos is back.",
+    "dmSaysSurge": "DM calls a surge",
+    "dmSaysSurgeNote": "Tides of Chaos is spent, so the DM may have you surge anyway. That gives it back.",
+    "later": "Not now",
+    "rollD100": "Roll d100",
+    "saySurge": "Surge check {v}: your magic surges. Roll a d100.",
+    "sayNoSurge": "Surge check {v}: no surge.",
+    "surgeAuto": "Tides of Chaos was spent, so this spell surges by itself.",
+    "surgeDm": "The DM called for a surge.",
+    "surgeTable": "Surge table",
+    "lookItUp": "Look up <b>{v}</b> on the Wild Magic Surge table in your Player’s Handbook or on D&D Beyond, and tell the DM what happens.",
+    "sayD100": "Wild Magic Surge: {v} on the d100. Look it up on the surge table.",
+    "biGiven": "given",
+    "biRolled": "rolled on the {die}",
+    "biRule2024": "An ally who can see or hear you gains a <b>{die}</b>. Within the next hour, when they fail a D20 Test, they can roll it once and add it to the total.",
+    "biRule2014": "An ally who can hear you gains a <b>{die}</b>. Once within the next 10 minutes they can roll it and add it to one ability check, attack roll or saving throw, after seeing the d20 but before the DM says how it went.",
+    "biLeftLabel": "Uses left",
+    "biLeftOne": "{n} more to give",
+    "biLeftMany": "{n} more to give",
+    "biRollLabel": "For your ally",
+    "biRollFor": "Roll it for them",
+    "biRollShared": "When they use it, roll it here: everyone at your table sees the roll.",
+    "biRollHere": "When they use it, roll it here for them.",
+    "sayBiGiven": "Bardic Inspiration given: a {die}.",
+    "sayBiRolled": "Bardic Inspiration {die}: rolled {v}."
   }
 }

@@ -202,6 +202,7 @@ function curSheetHtml(anim){
     else if (!d) {
       h += optRow('{{rolls.attack.rerolls}}', [canLuck(c.t) && [ob('luck','{{rolls.attack.halflingLuck}}'), '{{rolls.attack.rolledA1Reroll}}']]);
       h += riderRows(w, c, 'hit');
+      h += castOfferRow(w);   // a spell attack just cast: its class's after-cast offer (Wild Magic Surge, §8c)
       h += boostBox([inspItem('inspre','d20'), !hasBoost(c,'bless') && blessItem(), !hasBoost(c,'bardic') && bardItem()]);
       const more = o.queue && o.queue.length;
       h += '<div class="nextrow navrow"><button class="btn" data-act="'+(more?'nextatk':'close')+'">'+(more?'{{rolls.attack.missedNext}}':'{{rolls.attack.missed}}')+'</button><span class="dmgbtns">'+(w.versatile ? nb('rolldmg','{{rolls.attack.oneHanded}}',' data-v="main"')+nb('rolldmg','{{rolls.attack.twoHanded}}',' data-v="two"') : nb('rolldmg','{{rolls.attack.rollDamage}}',' data-v="main"'))+'</span></div>';
@@ -224,6 +225,7 @@ function curSheetHtml(anim){
     if (d.insp) bd += '<div class="ln"><span class="lb">{{rolls.attack.inspiration}}</span><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.rerolledADie roll='+esc(d.insp)+'}}</span></div>';
     h += '<div class="bd dmgl">'+bd+'</div>';
     h += riderRows(w, c, 'dmg');
+    h += castOfferRow(w);
     h += optRow('{{rolls.attack.rerolls}}', [D.savage && o.savage!==false && !d.alt && [ob('savage','{{rolls.attack.savageAttacker}}'), '{{rolls.attack.rerollTheWeaponDice}}']]);
     h += boostBox([inspItem('inspdmg','{{rolls.attack.damageDie}}', d.insp)]);
     const next = o.queue && o.queue.length ? nb('nextatk','{{rolls.attack.next label='+esc(o.queue[0].label)+'}}') : '<button class="btn done" data-act="close">'+WORD.ok+'</button>';
@@ -277,7 +279,14 @@ function attackSetup(name, again){
   const am = ammoChoices(w), pick = ammoPick(w);
   // Normal is highlighted as the usual pick; Disadvantage gets its own warning colour
   const ch = condHint('attack');   // conditions: Poisoned, Prone, Invisible… (§12b)
-  const opt = (m, icon, t) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"', ch.mode);
+  // advantage a class feature gives right now (Reckless Attack switched on): suggested like a condition's, and any
+  // disadvantage still cancels it out (one of each = a normal roll)
+  const now = MODS.map(m => m.advNow ? m.advNow(w) : '').filter(Boolean);
+  const sug = now.length ? (ch.mode === 'dis' || ch.mode === 'norm' ? 'norm' : 'adv') : ch.mode;
+  const nowHtml = now.length ? '<div class="condnote">'+now.map(t => '<span>{{rolls.setup.featureAdvantage what='+esc(t)+'}}</span>').join('')+'</div>' : '';
+  // a class feature's own choices before the roll (😤 Go reckless)
+  const setup = optRow('', MODS.flatMap(m => m.setupRows ? m.setupRows(w) : []));
+  const opt = (m, icon, t) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"', sug);
   const advWhy = w.spell ? '{{plain:rolls.setup.hiddenOrTheTarget}}' : [MODS.map(m => m.advNote ? m.advNote(w) : '').filter(Boolean).join('. '), '{{plain:rolls.setup.hiddenOrTheTarget}}', w.mastery === 'Vex' ? '{{plain:rolls.setup.vexFromYourLast}}' : ''].filter(Boolean).join('. ')+(saOK(w)?'. {{plain:rolls.setup.sneakOn}}':'');
   const disWhy = w.spell ? (w.ranged ? '{{plain:rolls.setup.anEnemyWithin1}}' : '{{plain:rolls.setup.youCanTSee}}') : '{{plain:rolls.setup.beyondNormalRangeOr}}'+(saOK(w)?'. No Sneak Attack.':'');
   showRoll('<div class="head"><span class="title">'+esc(w.name)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.setup.close}}">×</button></div>'
@@ -285,7 +294,7 @@ function attackSetup(name, again){
         + [{name:'', label:'{{rolls.setup.plainS ammo='+w.ammoKind.toLowerCase()+'}}', left: plainAmmo(w.ammoKind) ? itemLeft(plainAmmo(w.ammoKind)) : null}].concat(am.map(a => ({name:a.name, label:a.name, left:a.left})))
           .map(a => '<button class="chip toggle'+((pick ? pick.name : '') === a.name ? ' on' : '')+'" data-act="ammo" data-w="'+esc(w.name)+'" data-n="'+esc(a.name)+'" aria-pressed="'+((pick ? pick.name : '') === a.name)+'"'+(a.left === 0 ? ' disabled' : '')+'>'+esc(a.label)+(a.left != null ? ' <span class="cost">'+a.left+'</span>' : '')+'</button>').join('')
         + '</div>'+(pick ? '<p class="small" style="margin:6px 0 0">'+ammoNote(pick)+'</p>' : '')+'</div>' : '')
-    + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>' + ch.html
+    + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>' + ch.html + nowHtml + setup
     + '<div class="restpick atkpick">'
     + opt('adv','⬆️','{{rolls.setup.advantage}}') + opt('norm','🎯','{{rolls.setup.normal}}') + opt('dis','⬇️','{{rolls.setup.disadvantage}}')
     + '</div>' + modeWhen(w.name, advWhy, disWhy)
@@ -320,7 +329,8 @@ const findW = name => D.weapons.find(x=>x.name===name) || SPELL_W[name];
    Two kinds, same shape and the same buttons:
      'hit'  hitRiders(w, c) → added to the attack roll (Precision Attack, Sacred Weapon); shown on the hit step
      'dmg'  riders(w, c)    → extra damage on a hit (Sneak Attack, Rage, Divine Smite…); shown on the damage step
-   A rider: { key, label, short, emoji, dice:'1d8', flat, type, note, after, once:'turn', cost:{key, n}, group, auto, pri, fx }
+   A rider: { key, label, short, emoji, dice:'1d8', flat, type, note, after, once:'turn', cost:{key, n}, group, auto, info, pri, fx }
+   info (with auto): a line on the roll with no number and no button (Reckless Attack's reminder of its price);
    auto: added by itself as the roll is made (Rage, Sacred Weapon); cost: spent from a resource when added, given back
    when removed; group: only one of the group at a time (Divine Smite at different slot levels). Damage dice double on a crit. */
 // every rider of one kind this attack could take, by pri; damage riders also get the weapon's own extra dice (xdmg)
@@ -365,11 +375,15 @@ function toggleRider(k, kind){
 const riderSum = box => Object.values(box||{}).reduce((t,x) => t + sum(x.vals) + (x.flat||0), 0);
 // one breakdown line per rider on the roll (label on the left; dice, total and type on the right: when they wrap,
 // the next line stays indented under the dice)
-const riderLines = box => Object.values(box||{}).map(x => '<div class="ln rid hang"><b class="lb">'+x.emoji+' '+esc(x.label)+'</b><span class="lnv">'+(x.vals.length ? '<span class="dc">'+x.vals.length+'d'+x.die+'</span> '+x.vals.map(v=>dieF(v,'rid')).join(' + ')+(x.flat ? ' <span class="mod">'+sgn(x.flat)+'</span>' : '') : '<span class="mod">'+(x.flat ? sgn(x.flat) : '')+'</span>')+(x.vals.length || x.flat ? ' = <b>'+(sum(x.vals)+(x.flat||0))+'</b>' : '')+(x.type ? ' <span class="dtype">'+esc(x.type.toLowerCase())+'</span>' : '')+'</span>'+(x.after ? '<span class="rn lnote">'+x.after+'</span>' : '')+'</div>').join('');
+const riderLines = box => Object.values(box||{}).map(x => !x.vals.length && !x.flat
+  // a rider with no number (Reckless Attack: a reminder of its price) says its note where the dice would be
+  ? '<div class="ln rid hang"><b class="lb">'+x.emoji+' '+esc(x.label)+'</b><span class="lnv"><span class="rn lnote" style="padding-left:0;flex-basis:auto">'+x.after+'</span></span></div>'
+  : '<div class="ln rid hang"><b class="lb">'+x.emoji+' '+esc(x.label)+'</b><span class="lnv">'+(x.vals.length ? '<span class="dc">'+x.vals.length+'d'+x.die+'</span> '+x.vals.map(v=>dieF(v,'rid')).join(' + ')+(x.flat ? ' <span class="mod">'+sgn(x.flat)+'</span>' : '') : '<span class="mod">'+(x.flat ? sgn(x.flat) : '')+'</span>')+(x.vals.length || x.flat ? ' = <b>'+(sum(x.vals)+(x.flat||0))+'</b>' : '')+(x.type ? ' <span class="dtype">'+esc(x.type.toLowerCase())+'</span>' : '')+'</span>'+(x.after ? '<span class="rn lnote">'+x.after+'</span>' : '')+'</div>').join('');
 // The option rows for one kind of rider ("Add to the roll" / "Extra damage"): add or ✕ Remove, with what's left of
 // its resource. A rider you can't afford is hidden unless it's already on.
 function riderRows(w, c, kind){
-  const box = riderBox(kind) || {}, list = ridersFor(w, c, kind); if (!list.length) return '';
+  // (info riders, like Reckless Attack's reminder, are only a line on the roll: nothing to add or remove)
+  const box = riderBox(kind) || {}, list = ridersFor(w, c, kind).filter(x => !x.info); if (!list.length) return '';
   const mult = kind === 'hit' ? 1 : c.dmg.mult;
   const rows = list.map(x => { const on = !!box[x.key], rr = x.cost && resBy(x.cost.key), left = rr ? rr.max - S[rr.key] : null;
     if (!on && rr && left < x.cost.n) return null;

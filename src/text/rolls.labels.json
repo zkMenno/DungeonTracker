@@ -85,6 +85,10 @@
     "bardPick": [
       "Boosts box: Bardic Inspiration",
       "{term} is the tappable words \"Bardic Inspiration\"."
+    ],
+    "knackBack": [
+      "Screen reader: Psi-Bolstered Knack die given back",
+      "Said aloud after ↩ Still failed on a check."
     ]
   },
   "d20": {
@@ -179,7 +183,11 @@
     "toHitAndDamage": "Text: +{bonus} to hit and damage.",
     "extraToAddOn": "Text: Extra {dice} to add on the damage step (see the item for…",
     "oneIsUsedUp": "Text: One is used up per shot.",
-    "sneakOn": "Advantage bubble on an attack: Sneak Attack applies"
+    "sneakOn": "Advantage bubble on an attack: Sneak Attack applies",
+    "featureAdvantage": [
+      "Text: a class feature gives advantage now",
+      "Under the conditions line on the attack setup, e.g. “😤 Reckless Attack: advantage”. {what} is the feature."
+    ]
   },
   "riders": {
     "_": [
@@ -297,5 +305,53 @@
     ],
     "colossus": "Hunter’s Mark combo: Colossus Slayer note",
     "quickTitle": "Combo title: Quickened Spell"
+  },
+  "flows": {
+    "_": [
+      "Class flows",
+      "Short cards a class feature opens: the Wild Magic Surge check and its d100, and giving Bardic Inspiration."
+    ],
+    "close": "Screen-reader label: Close",
+    "surgeTitle": "Title of the surge card",
+    "surgeRule2024": "Surge card: the rule in short (2024 rules)",
+    "surgeRule2014": "Surge card: the rule in short (2014 rules)",
+    "surgeFlag": "Surge card: the flag beside the number when it surges",
+    "surgeCheck": "Surge card: label of the d20 line",
+    "surgeYes": "Surge card: it surged",
+    "surgeNo": "Surge card: no surge",
+    "tidesBack": "Surge card: Tides of Chaos was given back by the surge",
+    "dmSaysSurge": [
+      "Surge card button (2014 rules, Tides of Chaos spent)",
+      "Keep it short: it sits on a button."
+    ],
+    "dmSaysSurgeNote": "Surge card: the note beside that button",
+    "later": "Surge card: button to close without rolling the d100",
+    "rollD100": "Surge card: the main button after a surge",
+    "saySurge": "Screen reader: the d20 surged",
+    "sayNoSurge": "Screen reader: no surge",
+    "surgeAuto": "d100 card: a 2024 surge without the d20",
+    "surgeDm": "d100 card: a 2014 surge the DM asked for",
+    "surgeTable": "d100 card: label of the d100 line",
+    "lookItUp": [
+      "d100 card: where to find the result",
+      "The app never shows the table itself (it is book text)."
+    ],
+    "sayD100": "Screen reader: the d100 result",
+    "biGiven": "Bardic Inspiration card: under the die size",
+    "biRolled": "Bardic Inspiration card: under the number once rolled for the ally",
+    "biRule2024": "Bardic Inspiration card: the rule in short (2024 rules)",
+    "biRule2014": "Bardic Inspiration card: the rule in short (2014 rules)",
+    "biLeftLabel": "Bardic Inspiration card: label",
+    "biLeftOne": "Bardic Inspiration card: one use left",
+    "biLeftMany": "Bardic Inspiration card: several (or no) uses left",
+    "biRollLabel": "Bardic Inspiration card: label of the rolled die",
+    "biRollFor": [
+      "Bardic Inspiration card: button to roll the die for the ally",
+      "Keep it short: it sits on a button."
+    ],
+    "biRollShared": "Bardic Inspiration card: note beside the button, at a table",
+    "biRollHere": "Bardic Inspiration card: note beside the button, not at a table",
+    "sayBiGiven": "Screen reader: a die was given",
+    "sayBiRolled": "Screen reader: the die rolled for the ally"
   }
 }
