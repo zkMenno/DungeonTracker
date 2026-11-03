@@ -6,7 +6,7 @@
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
-// Uses: DATA, D, RES, ADDED, STORE_SFX, keepAdded, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
+// Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, gearView, gearFlat, gearMoved, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
@@ -47,7 +47,7 @@ function freshState(){
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, active: {}, pet: {}, at: {} };
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: gearFlat(GEAR), active: {}, pet: {}, at: {} };
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -89,6 +89,12 @@ function normalizeState(s){
   // which device made each field's last change (short random ids, merging below)
   s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
   s.added = keepAdded(s.added);
+  s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
+  // the change list's snapshot from the last Clear (§10 baseline): a plain object with clean maps, or none (independent
+  // review, 3 Nov 2026: junk there broke the change list, and with it every repaint, until the next sync)
+  if (s.base != null) { if (typeof s.base !== 'object' || Array.isArray(s.base)) delete s.base;
+    else { const b = s.base = Object.assign({}, s.base); b.gear = keepGear(b.gear);
+      ['spent', 'hd', 'coins'].forEach(k => { b[k] = nums(b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? b[k] : {}); }); } }
   // companions' HP (§12c): only {hp, temp} numbers per creature id (a shared tracker is shown to others)
   s.pet = Object.fromEntries(Object.entries(s.pet && typeof s.pet === 'object' ? s.pet : {})
     .filter(([k, v]) => /^\d{1,15}$/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, { hp: Math.max(0, num(v.hp)), temp: Math.max(0, num(v.temp)) }]));
@@ -96,7 +102,8 @@ function normalizeState(s){
 }
 S = normalizeState(S);
 // the saved state's added items differ from §2's list: use these and derive again
-if (JSON.stringify(S.added) !== JSON.stringify(ADDED)) { ADDED = S.added; mergeAdded(); Object.assign(D, derive(DATA)); }
+// (and the same for the dropped / unequipped gear)
+if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) { ADDED = S.added; GEAR = gearView(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
 // DB: the page db (claude.ai) or its PocketBase stand-in (web/sheet-boot.js); null until bootStore() connects
 let remoteTimer = null, DB = null;
 const PLAY_DOC = 'play/' + PACK.id;   // shared play state in the page's db (collection 'play' is in the db access rules)
@@ -117,7 +124,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet'];   // pet: companions' HP by creature id (§12c)
+const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet', 'gear'];   // pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);
@@ -141,8 +148,13 @@ seeTimes(S);
 // count (RES, §2). (A companion's HP is a {hp, temp} pair: the later change wins.) Temp HP, exhaustion, death saves, on/off states and conditions are states, not
 // counts, so for those the later change still wins. The coin log keeps both devices' new lines.
 const ADDS = new Set(['hp', 'arrows', 'potions', 'fired']);
+// (gear: only the drops, "gear.<id>:lost"; equipped and D&D Beyond's numbers are states)
 const addsUp = f => { const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
-  return dot > 0 ? ['spent', 'hd', 'coins'].includes(k) : ADDS.has(f) || RES.some(r => r.key === f); };
+  return dot > 0 ? ['spent', 'hd', 'coins'].includes(k) || (k === 'gear' && /:lost$/.test(f)) : ADDS.has(f) || RES.some(r => r.key === f); };
+// Drops are counts the player makes one tap at a time: two devices that each dropped one dagger of a stack offline
+// have the same number, and still dropped two. So for them the same value on both sides adds up too, as long as each
+// side's change was made by a different device (S.by) since base (independent review, 3 Nov 2026).
+const sameAddsUp = (f, bm, bt) => /^gear\..*:lost$/.test(f) && !!bm && !!bt && bm !== bt;
 // This device's id (random, kept on the device): S.by says which device made each field's last change, so a copy in
 // the db whose change is this device's own earlier one (a save that arrived but whose answer was lost, or one sent
 // before an offline reload) is never added on top of itself (independent review, 3 Nov 2026).
@@ -172,7 +184,7 @@ function mergeState(mine, theirs, base){
     // both changed it since base: counts add up, the coin log keeps both sides' new lines
     // ("changed" by time, not just value: a copy older than base that differs from it is stale, not a change)
     // (and never this device's own earlier change coming back from the db: bt[f] says who made theirs)
-    if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && canon(fm[f]) !== canon(ft[f]) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && canon(fm[f]) !== canon(fb[f]) && canon(ft[f]) !== canon(fb[f])) {
+    if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && (canon(fm[f]) !== canon(ft[f]) || sameAddsUp(f, bm[f], bt[f])) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && canon(fm[f]) !== canon(fb[f]) && canon(ft[f]) !== canon(fb[f])) {
       if (addsUp(f) && isNum(fm[f]) && isNum(ft[f]) && isNum(fb[f] || 0)) { v = fm[f] + ft[f] - (fb[f] || 0); joined = true; }
       else if (f === 'coinLog' && Array.isArray(fm[f]) && Array.isArray(ft[f])) { const left = (fb[f] || []).slice();
         v = fm[f].concat(ft[f].filter(x => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; })); joined = true; }

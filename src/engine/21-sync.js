@@ -5,7 +5,7 @@
    cloud scheduled task when there's no app browser; ⬆️ Push fires a scheduled task that types the changes in.
    Defines: textOf, extractJson, prefixHtml, buildDoc, REMOTE, changeListHtml, syncBusy, remoteMsg, syncWhen,
    syncTableHtml, syncFx, syncWindow, syncCompact, pull, pullHere, push, and the update nudge: syncSummary, syncDiff, syncRemember,
-   syncChangedCard, syncCard, syncCheck. Uses changes/changesText (§10), compact (§01),
+   syncChangedCard, syncCard, syncCheck. Uses changes/changesText (§10), compact (§01), GEAR / DDB_INV (§02),
    confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
    Order: the code that runs at load (wrapping three paint functions, render(), bootStore(), the MutationObserver and
    the update nudge) is in §99, the last file, so every section has run before the sheet is drawn.
@@ -233,7 +233,9 @@ function syncSummary(){
   const names = l => (l || []).map(x => x && x.name).filter(Boolean);
   return { at: DATA.syncedAt, level: D.totalLevel, classes: (DATA.classes || []).map(k => k.name + (k.sub ? ' (' + k.sub + ')' : '') + ' ' + k.level),
     hp: D.hpMax, ac: D.ac, speed: D.speedM, pb: D.pb, scores: ABIL.map(a => D.score[a]),
-    spells: names(DATA.spells), feats: names(DATA.feats), actions: names(DATA.actions), items: [...new Set(names(DATA.inventory))] };
+    spells: names(DATA.spells), feats: names(DATA.feats), actions: names(DATA.actions), items: [...new Set(names(DATA.inventory))],
+    // items dropped or (un)equipped here (S.gear, §2): [id, name], to tell which of them D&D Beyond took over
+    gear: Object.keys(GEAR).map(id => [id, (DDB_INV.find(i => String(i.id) === id) || {}).name]).filter(x => x[1]) };
 }
 // the lines of the card: "Level 6 → 7: Wizard 7", "New spells: Fireball, Counterspell" …
 function syncDiff(a, b){
@@ -247,6 +249,9 @@ function syncDiff(a, b){
   list('{{plain:menu.sync.dNewSpells}}', '{{plain:menu.sync.dGoneSpells}}', a.spells, b.spells);
   list('{{plain:menu.sync.dNewFeats}}', '{{plain:menu.sync.dGoneFeats}}', a.feats.concat(a.actions), b.feats.concat(b.actions));
   list('{{plain:menu.sync.dNewItems}}', '{{plain:menu.sync.dGoneItems}}', a.items, b.items);
+  // gear dropped or (un)equipped here whose change D&D Beyond took over (it changed there too, or the item is gone)
+  const back = [...new Set((a.gear || []).filter(([id]) => !(b.gear || []).some(x => x[0] === id)).map(x => x[1]))];
+  if (back.length) out.push('{{plain:menu.sync.dGearReset}}: ' + back.join(', '));
   return out;
 }
 // called before a sync: remember the sheet as it is

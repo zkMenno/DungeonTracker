@@ -57,6 +57,24 @@
     "attuned": "Attuned to {n} of 3 magic items.",
     "attunedOver": "Attuned to {n} magic items: the rules allow 3 at most."
   },
+  "drop": {
+    "equip": "Equip",
+    "unequip": "Unequip",
+    "equipName": "Equip {name}",
+    "unequipName": "Unequip {name}",
+    "dropOne": "Drop one",
+    "dropIt": "Drop it",
+    "dropOneName": "Drop one {name}",
+    "dropItName": "Drop {name}",
+    "droppedOne": "One {name} dropped. Get it back under Lost or left behind.",
+    "droppedIt": "{name} dropped. Get it back under Lost or left behind.",
+    "lostTitle": "Lost or left behind",
+    "trackerOnly": "This changes Dungeon Tracker only. To make it stick, remove or unequip it on D&D Beyond too.",
+    "getItBack": "Get it back",
+    "getOneBack": "Get one back",
+    "getBackName": "Get {name} back",
+    "gotBack": "{name} is back in your gear."
+  },
   "add": {
     "weapons": "⚔️ Weapons",
     "armour": "🛡️ Armour",

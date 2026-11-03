@@ -21,5 +21,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const q = await dev();
   ok('another device shows the Crowbar', await q.evaluate(() => ADDED.some(a => a.inv.name === 'Crowbar') && DATA.inventory.some(i => i.name === 'Crowbar')));
   ok('the server copy of the character data stays as D&D Beyond has it', await q.evaluate(async () => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id); return !c.data.inventory.some(i => i.added); }));
+  // The first open saves D&D Beyond's own items to the server (web/sheet-boot.js, DDB_INV), never this device's drops
+  // (S.gear, engine §2): a device that dropped all of an item opens the character while the server has no data for it.
+  {
+    const r = await q.evaluate(() => { const i = DDB_INV.find(x => (x.qty || 0) > 0), s = JSON.parse(localStorage.getItem(SKEY)), n = Math.floor(i.qty);
+      s.gear = { [i.id+':q']: n, [i.id+':e']: !!i.equipped, [i.id+':lost']: n }; localStorage.setItem(SKEY, JSON.stringify(s));
+      return { id: i.id, qty: i.qty, cid: window.SHEET.character.id }; });
+    await q.evaluate(c => window.SHEET.pb.collection('characters').update(c, { data: {} }), r.cid);
+    await q.reload(); await q.waitForSelector('#vitals'); await q.evaluate(() => window.SHEET.saved);
+    const t = await q.evaluate(async x => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id); const it = (c.data.inventory || []).find(i => i.id === x.id);
+      return { here: DATA.inventory.some(i => i.id === x.id), stored: it ? it.qty : null }; }, r);
+    ok('first open with a drop on this device: the sheet leaves the item out, the server keeps D&D Beyond\'s count', !t.here && t.stored === r.qty);
+    await q.evaluate(() => { S.gear = {}; save(); addedChanged(); return pushPlay(); });   // back as D&D Beyond has it
+  }
   { const bad = [p.errs, q.errs].flat(); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); } await b.close();
 })();
