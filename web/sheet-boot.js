@@ -127,12 +127,14 @@ window.withV = withV;
     // now, on every change to the table, and after a reconnect, like feed() above. The server's read rule lets only
     // the table's DM and the players seated at it read the record, so the subscription only works for them.
     // A table that's deleted (or that this player was removed from) gives null: no fight to show.
-    watchTable(id, cb) {
+    // have: the order came with the table list (GET /api/tables) a moment ago, so it isn't read again on open (one
+    // request less per sheet); a reconnect still reads it.
+    watchTable(id, cb, have) {
       let live = true, tries = 0, un = null;
       const read = () => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (live) cb(r.turns || null); }, e => { if (live && e && e.status === 404) cb(null); });
       const sub = () => pb.collection('tables').subscribe(id, e => { if (live) cb(e.action === 'delete' || !e.record ? null : e.record.turns || null); })
         .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
-      read(); sub();
+      if (!have) read(); sub();
       const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
       return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
     },

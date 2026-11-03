@@ -432,6 +432,8 @@
     "turnsShared": "Under the turn order during a fight",
     "turnsNotSent": "Under the turn order when it couldn’t be sent (offline)",
     "hiddenNum": "On the 🙈 next to a number rolled behind the screen (read out, and on hover)",
+    "hiddenRow": "The name the players see for an Initiative the DM rolled behind the screen (the DM still sees the real label)",
+    "turnsFailed": "Under the turn order when the server refused it (not just offline)",
     "monsters": "Text: Monsters"
   },
   "units": {

@@ -797,13 +797,14 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .srwarn{margin:0 0 10px;color:var(--hp,#c0392b)}
 /* ⚔️ Turn order strip (§23b): the DM's fight on a player's sheet, under the tiles. A button that opens the whole order;
    gold edge when it's this character's turn, a short pulse when it just became so (not with reduced motion). */
-.turnwrap{margin:8px 0 0} .turnwrap:empty{display:none}
+/* contain: the strip's width comes from the page, never from a long name in it (that would widen the header) */
+.turnwrap{margin:8px 0 0;min-width:0;contain:inline-size} .turnwrap:empty{display:none}
 .turnstrip{border:1px solid var(--line);border-radius:14px;background:var(--raised);overflow:hidden}
 .turnstrip.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 40%,transparent)}
 .turnstrip.pulse{animation:turnpulse 1.6s ease-out}
 @keyframes turnpulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 75%,transparent)}to{box-shadow:0 0 0 14px transparent}}
 @media (prefers-reduced-motion:reduce){ .turnstrip.pulse{animation:none} }
-.turnbar{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0;background:none;border:0;border-radius:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
+.turnbar{min-width:0;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0;background:none;border:0;border-radius:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
 .turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
 .turnbar:active{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .turnbar:focus-visible{outline:2px solid var(--sea);outline-offset:-3px}
