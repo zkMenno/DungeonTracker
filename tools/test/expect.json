@@ -555,5 +555,37 @@
    "Paladin": 0,
    "Barbarian": 0
   }
+ },
+ "wild-barb": {
+  "ac": 15,
+  "hp": [
+   82,
+   82
+  ],
+  "speedM": 9,
+  "init": 2,
+  "pb": 3,
+  "attacks": 2,
+  "saves": "str+6* dex+2 con+6* int-1 wis+1 cha+0",
+  "weapons": [
+   "Longsword +6 1d8+3"
+  ],
+  "res": [
+   "rage 0/4 toggle",
+   "x_magic-awareness 0/3",
+   "x_bolstering-magic 0/3"
+  ],
+  "spells": 0,
+  "combos": [
+   "auto-rage"
+  ],
+  "afterShort": {
+   "rage": 4,
+   "x_magic-awareness": 3,
+   "x_bolstering-magic": 3
+  },
+  "hdAfterLong": {
+   "Barbarian": 3
+  }
  }
 }

@@ -52,7 +52,11 @@
      weapons(x)      → extra attacks for the Combat tab, in derive()'s weapon shape (Soulknife's Psychic Blades);
                        x is derive's x plus ftToM (feet → metres). Run inside derive, so no engine globals.
      afterCast(sp, r)→ an offer shown on the card of a spell just cast (r = the slot resource spent, or null):
-                       { act, label, note } (Wild Magic Surge). act is a data-act the engine handles (§8c).
+                       { act, label, note, own? } (Wild Magic Surge; own: also "✍️ I rolled it myself", §8c ownOpt). act is a data-act the engine handles (§8c).
+     toggle.offer    → (on a toggle) { act, label, note }: an offer on the card that opens when the state is switched on
+                       (Rage → 🌀 Wild Surge, §8c); not forced, the player taps it or not
+     toggle.extra    → (on a toggle) [{ act, label, why? }]: more buttons on the state's strip on the Combat tab while
+                       it's on (Unstable Backlash); act is a data-act the engine handles, why goes along as data-why
      buttons[].flow  → (on a resource button) the name of a short roll flow in CLASS_FLOWS (§8c) to open after the
                        use is spent (Bardic Inspiration: give one)
      longRestNote  → string, a reminder on the long-rest drawer
@@ -188,15 +192,30 @@ const CLASS_MODULES = {
   },
   // ---- Martial classes (built around AppTester-02: Barbarian / Paladin / Monk / Ranger) ----
   Barbarian: {
-    subs: ['Berserker'],   // subclasses with their own tracking (subclassNote, §11); others show as text
-    // Rage uses (from D&D Beyond, or by level), rage damage +2/+3/+4, Berserker subclass, Extra Attack at 5
+    subs: ['Berserker', 'Wild Magic'],   // subclasses with their own tracking (subclassNote, §11); others show as text
+    // Rage uses (from D&D Beyond, or by level), rage damage +2/+3/+4, Berserker subclass, Extra Attack at 5.
+    // Path of Wild Magic (Tasha's, 2014 rules; not in the 2024 Player's Handbook), from Barbarian 3: found like the Wild
+    // Magic Sorcerer, by the subclass name or its "Wild Surge" feature. wildBarb: the Wild Surge d8 when a rage starts
+    // (§8c wildSurgeFlow), Unstable Backlash at 10 (surge again while raging), Controlled Surge at 14 (roll twice, pick;
+    // doubles: pick any), the save DC its effects use (8 + proficiency bonus + Constitution), and the player's own
+    // table rows if their D&D Beyond sheet has them (surgeTable, §1). Magic Awareness and Bolstering Magic are D&D
+    // Beyond's own counters (autos below), so their uses are D&D Beyond's.
     derive: x => { const b = x.lvl('Barbarian'), r = x.act('Rage (Enter)') || x.act('Rage') || x.actRe(/^Rage\b(?!.*Damage)/i), k = x.c.classes.find(c => c.name === 'Barbarian');
+      const feats = (k && k.features) || [], has = n => feats.some(f => f.name === n), ws = feats.find(f => /^Wild Surge$/i.test(f.name));
+      const wild = b >= 3 && (/Wild Magic/i.test(k && k.sub || '') || !!ws);
       return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''), reckless: b >= 2,
-        rage: { max: (r && r.max) || (b >= 17 ? 6 : b >= 12 ? 5 : b >= 6 ? 4 : b >= 3 ? 3 : 2), used: r ? r.used : 0 } }; },
+        rage: { max: (r && r.max) || (b >= 17 ? 6 : b >= 12 ? 5 : b >= 6 ? 4 : b >= 3 ? 3 : 2), used: r ? r.used : 0 },
+        wildBarb: wild ? { dc: 8 + x.pb + x.mod.con, backlash: b >= 10 || has('Unstable Backlash'), twice: b >= 14 || has('Controlled Surge'),
+          ...surgeTable(feats, 'barb') } : null }; },
     // 2024: one Rage back on a short rest; 2014: back on a long rest only
-    resources: D => [{ key:'rage', name:'Rage', emoji:'🔥', max:D.rage.max, used:D.rage.used, short: D.barbEd === 2014 ? 0 : 1, unit:['Rage','Rages'], terms:['Rage','Rage (Enter)'], ddb:'Actions → Rage (Enter)',
+    resources: D => [{ key:'rage', name:'Rage', emoji:'🔥', max:D.rage.max, used:D.rage.used, short: D.barbEd === 2014 ? 0 : 1, unit:['Rage','Rages'], terms:['Rage','Rage (Enter)'].concat(D.wildBarb ? ['Wild Surge','Unstable Backlash','Controlled Surge'] : []), ddb:'Actions → Rage (Enter)',
       desc:'Bonus action, lasts 10 minutes. +'+D.rageDmg+' damage on Strength attacks, advantage on Strength checks and saves, resistance to bludgeoning, piercing and slashing. '+(D.barbEd === 2014 ? 'All back on a long rest.' : 'One use back on a short rest.'),
+      // Path of Wild Magic: 🌀 Wild Surge any time (the DM may call for one, or the player forgot to tap it), no use spent
+      buttons: D.wildBarb ? [{ label:'🌀 Wild Surge', n:0, title:'Wild Surge', flow:'wildSurge' }] : undefined,
       toggle:{ on:'🔥 Rage', off:'End rage', onChip:'🔥 Raging',
+        // Path of Wild Magic: the rage card offers the Wild Surge d8 (§8c), and the Raging strip Unstable Backlash
+        offer: D.wildBarb ? { act:'wildsurge', label:'🌀 Wild Surge', note:'<b>Wild Surge</b>: you entered your rage, so roll a d8 on the Wild Magic table.' } : undefined,
+        extra: D.wildBarb && D.wildBarb.backlash ? [{ act:'wildready', label:'🌀 Unstable Backlash', why:'backlash' }] : undefined,
         onDesc:'<b>+'+D.rageDmg+' damage</b> on Strength attacks (added for you). <b>Advantage</b> on Strength checks and saves. <b>Resistance</b> to bludgeoning, piercing and slashing. <b>No spells, no concentration.</b> Ends early if you don’t attack, take damage or keep it going with a bonus action each turn.'+(D.berserker ? ' <b>Frenzy:</b> attack recklessly and your first hit each turn adds '+D.rageDmg+'d6.' : ''),
         noSpells:'You can’t cast spells while raging.',
         start: () => { if (!S.conc) return ''; const c = S.conc; S.conc = null; return 'Your concentration on '+esc(c)+' ends.'; } } }],
@@ -221,6 +240,14 @@ const CLASS_MODULES = {
     // on the hit step: a reminder that the price is paid (no number: the advantage was the roll's mode)
     hitRiders: (w, c) => S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'😤', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
       note:'You went reckless: this attack is rolled with advantage.' }] : [],
+    // Path of Wild Magic's own uses, counted by D&D Beyond (their maximum and uses stay D&D Beyond's): the module only
+    // adds the icon and a short note in its own words. Names matched loosely (not yet seen in real data).
+    autos: {
+      'Magic Awareness': () => ({ emoji:'🔍', terms:['Magic Awareness'],
+        desc:'Action: until the end of your next turn you know where any spell or magic item within 18 m is (not behind total cover), and a spell’s school. Back on a long rest.' }),
+      'Bolstering Magic(:.*)?': () => ({ emoji:'✨', terms:['Bolstering Magic'],
+        desc:'Action: touch a creature (you too) and pick one: for 10 minutes it adds a d3 to its attack rolls and ability checks, or it rolls a d3 and gets back one spell slot of that level or lower. Back on a long rest.' })
+    },
     longRestNote: 'all Rages come back'
   },
   Monk: {
@@ -371,9 +398,13 @@ const CLASS_MODULES = {
     // Sorcerer level and the Pact Magic slot level (a Sorcerer / Warlock can turn pact slots into points).
     // Wild Magic (subclass name, or its Wild Magic Surge feature): Tides of Chaos, one use, D&D Beyond's if it lists it.
     derive: x => { const w = x.lvl('Warlock'), k = x.c.classes.find(c => c.name === 'Sorcerer');
-      const wild = /Wild Magic/i.test(k && k.sub || '') || ((k && k.features) || []).some(f => /^Wild Magic Surge$/i.test(f.name));
-      const t = x.actRe(/^Tides of Chaos/i);
-      return { sorcerer: x.lvl('Sorcerer'), sorcEd: x.ed('Sorcerer'), pactLvl: w ? Math.min(5, Math.ceil(w/2)) : 0, wildMagic: wild,
+      const feats = (k && k.features) || [], wf = feats.find(f => /^Wild Magic Surge$/i.test(f.name));
+      const wild = /Wild Magic/i.test(k && k.sub || '') || !!wf;
+      const t = x.actRe(/^Tides of Chaos/i), s = x.lvl('Sorcerer');
+      // surge: the player's own table rows from D&D Beyond (surgeRows, §1; null: "look it up"), the feature's page if
+      // D&D Beyond gives one, and Controlled Chaos (Sorcerer 14, both editions): roll the d100 twice and pick
+      return { sorcerer: s, sorcEd: x.ed('Sorcerer'), pactLvl: w ? Math.min(5, Math.ceil(w/2)) : 0, wildMagic: wild,
+        surge: wild ? Object.assign({ twice: s >= 14 || feats.some(f => f.name === 'Controlled Chaos') }, surgeTable(feats, 'sorc')) : null,
         tides: wild ? { max: (t && t.max) || 1, used: t ? Math.min(t.used, t.max || 1) : 0, name: t ? t.name : 'Tides of Chaos' } : null }; },
     // Tides of Chaos: advantage on one d20 roll, picked before rolling. Back on a long rest, or when a Wild Magic Surge
     // happens (the surge flow, §8c, gives it back). 2024: while it's spent, your next Sorcerer spell cast with a slot
@@ -384,9 +415,11 @@ const CLASS_MODULES = {
         : 'Advantage on one D20 Test. Back on a long rest, or when you surge. While it’s spent, your next Sorcerer spell with a slot surges by itself.',
       buttons:[{ label:'🌊 Use', n:1, title:'Tides of Chaos', note: D.sorcEd === 2014
         ? 'Roll your next attack roll, ability check or saving throw with <b>Advantage</b>. Until you get it back, the DM can have you surge right after you cast a Sorcerer spell with a slot (that gives it back).'
-        : 'Roll your next D20 Test with <b>Advantage</b>. The next Sorcerer spell you cast with a slot before a long rest surges by itself, and that gives Tides of Chaos back.' }] }],
+        : 'Roll your next D20 Test with <b>Advantage</b>. The next Sorcerer spell you cast with a slot before a long rest surges by itself, and that gives Tides of Chaos back.' },
+        // a surge check any time (§8c), not only from a spell card: the DM may call for one, or the player forgot to tap
+        { label:'🌀 Surge check', n:0, title:'Wild Magic Surge', flow:'surge' }] }],
     // Wild Magic Surge: after a Sorcerer spell cast with a spell slot, the card offers the surge check (§8c surgeFlow)
-    afterCast: (sp, r) => D.wildMagic && r && r.spell && !r.freeOf && sorcSpell(sp) ? { act:'surge', label:'🌀 Surge check', note:'<b>Wild Magic Surge</b>: roll to see if your magic runs wild.' } : null,
+    afterCast: (sp, r) => D.wildMagic && r && r.spell && !r.freeOf && sorcSpell(sp) ? { act:'surge', label:'🌀 Surge check', note:'<b>Wild Magic Surge</b>: roll to see if your magic runs wild.', own:true } : null,
     // D&D Beyond tracks these itself (maximum and uses); the module adds the pool, buttons and toggle
     autos: {
       // Sorcery Points as a pool, with Flexible Casting both ways: points → a slot (levels 1–5) and a slot → points

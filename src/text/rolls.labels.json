@@ -30,7 +30,7 @@
   "rolling": {
     "_": [
       "Dice rolling (☰ → Dice rolling)",
-      "Choosing between throwing the dice yourself and automatic rolls."
+      "Choosing how dice are rolled: thrown yourself, automatic, or your own real dice typed in."
     ],
     "diceRolling": "Title: Dice rolling",
     "throwItYourselfFlick": "Text: Throw it yourself: flick the dice, or let them roll for you",
@@ -42,7 +42,14 @@
     "everyRollThrowsIts": "Text: Every roll throws its own dice.",
     "savedOnThisDevice": "Text: Saved on this device.",
     "diceRollingThrowIt": "Text: Dice rolling: throw it yourself",
-    "diceRollingAutomatic": "Text: Dice rolling: automatic"
+    "diceRollingAutomatic": "Text: Dice rolling: automatic",
+    "ownDice": [
+      "Text: ✍️ My own dice",
+      "Keep it short: it sits on a button."
+    ],
+    "ownDiceType": "Text: the menu row’s line when My own dice is on",
+    "ownDiceNote": "Text: what My own dice means",
+    "diceRollingOwn": "Text: the “saved” message after picking My own dice"
   },
   "throw": {
     "_": [
@@ -352,6 +359,52 @@
     "biRollShared": "Bardic Inspiration card: note beside the button, at a table",
     "biRollHere": "Bardic Inspiration card: note beside the button, not at a table",
     "sayBiGiven": "Screen reader: a die was given",
-    "sayBiRolled": "Screen reader: the die rolled for the ally"
+    "sayBiRolled": "Screen reader: the die rolled for the ally",
+    "ownRoll": [
+      "Surge steps: button to type in a real die",
+      "Keep it short: it sits on a button."
+    ],
+    "ownRollNote": "Surge steps: the note beside that button",
+    "cancel": "Surge start card: button to close it without rolling",
+    "rollD20": "Surge start card (from the Tides of Chaos tracker): button to roll the check",
+    "rollD100Twice": "Surge card button with Controlled Chaos (Sorcerer 14: two d100s)",
+    "pickOne": "Surge card with Controlled Chaos: two numbers, the player picks",
+    "lookPage": "Surge card: after “look it up”, the page D&D Beyond gives for the feature",
+    "fromYourSheet": "Surge card: under the effect, where its text came from",
+    "sayRow": "Screen readers: a surge number and the effect from the player’s sheet",
+    "wildTitle": "Title of the Wild Surge card (Path of Wild Magic Barbarian)",
+    "backlashTitle": "Title of the Wild Surge card when Unstable Backlash starts it",
+    "wildRule": "Wild Surge card: the rule in short",
+    "backlashRule": "Unstable Backlash card: the rule in short",
+    "rollD8": "Wild Surge start card: button to roll",
+    "rollD8Twice": "Wild Surge start card with Controlled Surge (Barbarian 14: two d8s)",
+    "wildTable": "Wild Surge card: label of the d8 line",
+    "wildLookItUp": "Wild Surge card: where to look the number up (the app never shows the table itself)",
+    "wildPickOne": "Wild Surge card with Controlled Surge: two numbers, the player picks",
+    "wildDoubles": "Wild Surge card with Controlled Surge: both d8s showed the same number",
+    "wildDc": "Wild Surge card: the save DC of its effects",
+    "sayWild": "Screen readers: the Wild Surge number, no table on the sheet"
+  },
+  "own": {
+    "_": [
+      "My own dice",
+      "The box where a player types what their real dice show (☰ → Dice rolling → My own dice, or “I rolled it myself” on a surge)."
+    ],
+    "title": "Title of the box",
+    "hint": "The line under the title",
+    "adv": "Added to that line for a roll with advantage",
+    "dis": "Added to that line for a roll with disadvantage",
+    "d100": "Added to that line when a d100 is rolled",
+    "boxLabel": "Screen-reader label of one box ({s} = the die’s sides, {n} = which box)",
+    "bad": "Message when a box is empty or holds a number the die can’t show",
+    "tableNote": "Note when the sheet sits at a table (shared rolls)",
+    "rollForMe": [
+      "Button: let the app roll this one instead",
+      "Keep it short: it sits on a button."
+    ],
+    "use": [
+      "Button: use the typed numbers",
+      "Keep it short: it sits on a button."
+    ]
   }
 }

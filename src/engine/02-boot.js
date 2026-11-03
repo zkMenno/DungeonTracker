@@ -13,6 +13,9 @@
 //   v1  first format            v2  actions keep their activation type (act); traits/feats keep paragraphs, lists and tables
 //   v3  items keep their base weapon, magic +N bonus and extra damage (Flame Tongue…)
 //   v4  classes keep their rules edition (ed: 2014 or 2024)
+//   (no new version for the Wild Magic features' own table rows and page, table / page on a class feature, 3 Nov 2026:
+//   both are optional, only a handful of characters have them, and a missing one just means "look it up" on the
+//   surge card; a new version would have asked every sheet to sync for nothing.)
 const DATA_V = 4;
 // Brings stored DATA from an older format up to DATA_V with safe defaults. Mutates d; d.vFrom keeps the old version.
 function upgradeData(d){

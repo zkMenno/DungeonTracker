@@ -73,7 +73,8 @@ function emojiFx(kind, short, cb){
 // burst (crit / fumble reveal) → then(). Any part can be missing. With reduced motion, or while another fx is
 // playing, then() runs straight away.
 function fx(kind, then, dice, after){
-  const hasDice = dice && dice.length, spec = kind && FX[kind], aft = after && FX[after];
+  // numbers typed in from real dice (My own dice, §6c): the burst still plays, the app's dice don't
+  const hasDice = dice && dice.length && !ownFx, spec = kind && FX[kind], aft = after && FX[after];
   if (typeof D3 !== 'undefined' && D3.stopRemote) D3.stopRemote();   // someone else's dice make way for your own roll (§23)
   if (reduceMotion() || fxBusy || (!spec && !hasDice && !aft)) { then && then(); return; }
   fxBusy = true;

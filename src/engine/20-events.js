@@ -71,7 +71,9 @@ document.addEventListener('click', e => {
     // on/off resources (Rage…): switching on spends a use and shows its note; switching off just ends it
     case 'reson': { const rr = resBy(ds.k); if (!rr || S[rr.key] >= rr.max) return; S[rr.key]++; S.active = Object.assign({}, S.active, {[rr.key]: true});
       const msg = rr.toggle.start ? rr.toggle.start() : ''; save(); paintRes(); paintUse(); paintCombat(); paintSpells();
-      return showRoll('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+      // a module's offer on this card (Rage → 🌀 Wild Surge, §8c): a button, never forced
+      const of = rr.toggle.offer, offer = of ? optRow('', [[ob(of.act, esc(of.label)), of.note], ownOpt(of.act)]) : '';
+      return flowShow('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div>'+offer+'<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
     case 'resoff': { const a = Object.assign({}, S.active); delete a[ds.k]; S.active = a; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); return paintSpells(); }
     // an on/off state with no uses, switched on from the attack setup (😤 Go reckless): the setup redraws with
     // Advantage suggested, focus on it, and screen readers hear the price
@@ -81,8 +83,14 @@ document.addEventListener('click', e => {
       const a = MODS.flatMap(m => m.actives ? m.actives(D) || [] : []).find(x => x && x.key === ds.k);
       return say(a ? a.chip+'. '+a.desc.replace(/<[^>]+>/g, '') : ''); }
     // class flows (§8c): Wild Magic Surge check and its d100, Bardic Inspiration rolled for an ally
-    case 'surge': return surgeFlow();
+    // (data-manual: from the Tides of Chaos tracker's card)
+    case 'surge': return surgeFlow(false, ds.manual === '1');
     case 'surged100': return surgeD100();
+    // Path of Wild Magic: the Wild Surge d8 (the rage card, the tracker's card) and Unstable Backlash's card (the strip)
+    case 'wildsurge': return wildSurgeFlow(false, ds.why);
+    case 'wildready': return wildReady(ds.why);
+    // "✍️ I rolled it myself" on a surge step: the same step with the die's number typed in (§8c, §6c)
+    case 'ownroll': return ownStep(ds);
     case 'biroll': return biRollFor();
     // Psi-Bolstered Knack still failed: the Psionic Energy die comes back (§7)
     case 'knackback': return knackBack();

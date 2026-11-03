@@ -1,0 +1,144 @@
+// "My own dice" (src/engine/06c-own-dice.js, 3 Nov): the player rolls real dice and types what they show, for every
+// roll in the app. Checked on invented fixture sheets, with animations off (reduced motion):
+//   • an attack with advantage (two d20 boxes, the higher counts), its damage with several dice (Greatsword 2d6+3 on
+//     a 2014 Wild Magic Barbarian), a normal check, a d100 (Quick roll), a rider added on the damage step, a heal;
+//   • wrong entries (empty, 0, too high, letters) are refused with a message and nothing is rolled;
+//   • "Roll for me" and Escape let the app roll that one; Enter uses the numbers; the first box has the focus;
+//   • typed rolls say so on the card, and play no dice;
+//   • Automatic and Throw it yourself never show the box (their own tests, throw.js and the rest, stay as they were);
+//   • the ☰ → Dice rolling choice (web app only: FEATURES.throwDice) saves 'own' and the Surge's one-off "I rolled it
+//     myself" works whatever the setting.
+// Then screenshots at 390 px, light and dark, as own-*.png in $OUT.
+// Run: node tools/test/own-dice.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
+const { check, withBrowser, openSheet, wait, shot, fixtureSheet } = require('./lib');
+async function openCalm(browser, sheet, width = 390, scheme = 'dark') { const p = await openSheet(browser, sheet, width, scheme); await p.emulateMedia({ reducedMotion: 'reduce' }); return p; }
+const click = (p, sel) => p.evaluate(s => { const b = document.querySelector(s); if (!b) throw new Error('no ' + s); b.click(); }, sel);
+const dock = p => p.evaluate(() => (document.querySelector('#dock .roll') || {}).innerText || '');
+// the open entry: its boxes' die labels, or null
+const boxes = p => p.evaluate(() => { const el = document.querySelector('.ownask'); return el ? [...el.querySelectorAll('.ownbox .dc')].map(x => x.textContent) : null; });
+// types values into the open entry's boxes, then presses Enter (or clicks Use these)
+async function type(p, vals, how = 'enter') {
+  const ins = await p.$$('.ownask input');
+  for (let i = 0; i < vals.length; i++) await ins[i].fill(String(vals[i]));
+  if (how === 'enter') await ins[0].press('Enter'); else await click(p, '.ownask [data-own="ok"]');
+  await p.waitForTimeout(250);
+}
+// the Barbarian with a Greatsword (2d6, Heavy, Two-Handed) for a damage roll with several dice: STR 16 → 2d6+3
+const greatsword = fixtureSheet('wild-barb', d => { const s = d.inventory[0]; d.inventory.push(Object.assign({}, s, { id: 900910002, name: 'Greatsword', type: 'Greatsword', damage: '2d6', props: ['Heavy', 'Two-Handed', 'Graze'], weight: 6, equipped: true })); }, 'wild-barb-greatsword');
+
+withBrowser(async browser => {
+  let p = await openCalm(browser, greatsword);
+  // ── Automatic: no box, as before ──
+  await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); attackSetup('Greatsword'); }); await p.waitForTimeout(150);
+  await click(p, '#dock .atkopt.norm'); await wait(p, 1200);
+  check('Automatic: an attack rolls by itself, no entry box', !(await boxes(p)) && await p.evaluate(() => !cur.veil && cur.t.dice.length === 1));
+  await p.evaluate(() => { closeRoll(); ui.rolling = 'own'; saveUi(); });
+  // ── an attack with advantage: two d20 boxes ──
+  await p.evaluate(() => attackSetup('Greatsword')); await p.waitForTimeout(150);
+  await click(p, '#dock .atkopt.adv'); await p.waitForTimeout(300);
+  check('Own dice: advantage asks for two d20s, the card waits veiled', JSON.stringify(await boxes(p)) === '["d20","d20"]' && await p.evaluate(() => cur.veil === 'hit'));
+  check('Own dice: the first box has the focus and takes numbers only', await p.evaluate(() => document.activeElement === document.querySelector('.ownask input') && document.activeElement.getAttribute('inputmode') === 'numeric'));
+  check('Own dice: says advantage counts the higher one', /higher one counts/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
+  // wrong entries: refused, nothing rolled
+  for (const [vals, why] of [[['', '7'], 'an empty box'], [['0', '7'], 'a 0'], [['21', '7'], 'a 21 on a d20'], [['x', '7'], 'letters']]) {
+    await type(p, vals);
+    check('Own dice: '+why+' is refused with a message, the roll still waits', !!(await boxes(p)) && await p.evaluate(() => cur.veil === 'hit' && /d20 shows a number from 1 to 20/.test(document.querySelector('.ownerr').textContent)
+      && document.querySelector('.ownask input[aria-invalid="true"]') === document.activeElement));
+  }
+  await type(p, [7, 15]);
+  const a1 = await p.evaluate(() => ({ dice: cur.t.dice, pick: cur.t.pick, hit: curHit(), w: cur.w.hit, own: !!(cur.srv && cur.srv.own) }));
+  check('Own dice: 7 and 15 with advantage → the 15 counts, total = 15 + to-hit', !(await boxes(p)) && JSON.stringify(a1.dice) === '[7,15]' && a1.pick === 15 && a1.hit === 15 + a1.w && a1.own, a1);
+  check('Own dice: the card says the dice were your own', /Your own dice/.test(await dock(p)));
+  // ── its damage: 2d6 + 3, two d6 boxes ──
+  await click(p, '#dock [data-act="rolldmg"]'); await p.waitForTimeout(300);
+  check('Own dice: Greatsword damage asks for two d6s', JSON.stringify(await boxes(p)) === '["d6","d6"]');
+  await type(p, [7, 2]);
+  check('Own dice: a 7 on a d6 is refused', !!(await boxes(p)) && /d6 shows a number from 1 to 6/.test(await p.evaluate(() => document.querySelector('.ownerr').textContent)));
+  await type(p, [6, 2], 'button');
+  const dm = await p.evaluate(() => ({ wd: cur.dmg.wd, total: curDmg(), flat: cur.dmg.flat }));
+  check('Own dice: 6 + 2 + 3 = 11 damage', JSON.stringify(dm.wd) === '[6,2]' && dm.flat === 3 && dm.total === 11, dm);
+  // ── Roll for me / Escape: the app rolls that one ──
+  await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
+  check('Own dice: a check asks for one d20', JSON.stringify(await boxes(p)) === '["d20"]');
+  await click(p, '.ownask [data-own="app"]'); await p.waitForTimeout(500);
+  check('Own dice: Roll for me rolls it in the app (no own mark)', !(await boxes(p)) && await p.evaluate(() => !checkRoll.veil && checkRoll.t.pick >= 1 && !(checkRoll.srv && checkRoll.srv.own)));
+  await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'dis'); }); await p.waitForTimeout(250);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  check('Own dice: Escape does the same', !(await boxes(p)) && await p.evaluate(() => !checkRoll.veil && checkRoll.t.dice.length === 2));
+  await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'dis'); }); await p.waitForTimeout(250);
+  await type(p, [18, 4]);
+  check('Own dice: disadvantage 18 and 4 → the 4 counts, total 10', await p.evaluate(() => checkRoll.t.pick === 4 && JSON.stringify(checkRoll.t.dice) === '[18,4]') && /\b10\b/.test(await dock(p)));
+  // ── a d100 (Quick roll's free roll) ──
+  await p.evaluate(() => closeRoll());
+  await p.evaluate(() => { ui.freeRoll = { d: { 100: 1 }, m: 0 }; saveUi(); freeRoll(); }); await p.waitForTimeout(300);
+  check('Own dice: a d100 asks for one box from 1 to 100, and says 00 is 100', JSON.stringify(await boxes(p)) === '["d100"]' && /00 counts as 100/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
+  await type(p, [101]);
+  check('Own dice: 101 on a d100 is refused', !!(await boxes(p)));
+  await type(p, ['00']);
+  check('Own dice: 00 on a d100 is 100', /\b100\b/.test(await dock(p)) && !(await boxes(p)));
+  // ── a normal attack, then a rider with dice added on its damage step (its own roll: its own box) ──
+  await p.evaluate(() => { closeRoll(); attackSetup('Longsword'); }); await p.waitForTimeout(150);
+  await click(p, '#dock .atkopt.norm'); await p.waitForTimeout(250);
+  check('Own dice: a normal attack asks for one d20', JSON.stringify(await boxes(p)) === '["d20"]');
+  await type(p, [20]);
+  check('Own dice: a typed 20 is a critical hit', await p.evaluate(() => cur.t.pick === 20 && curCrit()));
+  await click(p, '#dock [data-act="rolldmg"]'); await p.waitForTimeout(250);
+  check('Own dice: a critical hit asks for the doubled dice (2 × d8)', JSON.stringify(await boxes(p)) === '["d8","d8"]');
+  await type(p, [8, 1]);
+  check('Own dice: crit damage 8 + 1 + 3 = 12', await p.evaluate(() => curDmg() === 12));
+  // ── an immediate roll through withRoll: a hit die on a short rest heals what was typed ──
+  await p.evaluate(() => { closeRoll(); S.hp = 20; save(); paintVitals(); openRest('short'); }); await p.waitForTimeout(300);
+  await click(p, '[data-act="hdroll"]'); await p.waitForTimeout(300);
+  check('Own dice: a hit die asks for one d12', JSON.stringify(await boxes(p)) === '["d12"]');
+  await type(p, [9]); await p.waitForTimeout(300);
+  check('Own dice: the hit die heals 9 + CON 3', await p.evaluate(() => S.hp === 32), await p.evaluate(() => S.hp));
+  await p.evaluate(() => { closeRoll(); closeRest(); });
+  check('no page errors (own dice rolls)', !p.errs.length, p.errs); await p.close2();
+
+  // ── no 3D dice for typed numbers (motion allowed), the burst still plays ──
+  p = await openSheet(browser, greatsword);
+  await p.evaluate(() => { ui.rolling = 'own'; saveUi(); window.__dice = 0; const d = dice3d; dice3d = (a, b) => { window.__dice++; return d(a, b); }; rollCheckMode('Athletics', 6, 'norm'); });
+  await p.waitForTimeout(500); await type(p, [12]); await p.waitForTimeout(2500);
+  check('Own dice: typed numbers play no dice on screen, and the card shows them', await p.evaluate(() => window.__dice === 0 && !checkRoll.veil && checkRoll.t.pick === 12));
+  await p.evaluate(() => { closeRoll(); ui.rolling = 'auto'; rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(4000);
+  check('Automatic: the app’s dice still play', await p.evaluate(() => window.__dice === 1));
+  check('no page errors (motion)', !p.errs.length, p.errs); await p.close2();
+
+  // ── at a table: typed numbers never go to the server, the card and the entry say so ──
+  p = await openCalm(browser, greatsword);
+  await p.evaluate(() => { window.__srv = 0; window.SHEET = { roll: () => { window.__srv++; return new Promise(() => {}); }, character: { id: 'c1' } }; SR.table = { id: 't1', name: 'Test table', members: [] }; ui.rolling = 'own'; });
+  check('(stub) the sheet counts as at a table', await p.evaluate(() => srActive()));
+  await p.evaluate(() => rollCheckMode('Athletics', 6, 'norm')); await p.waitForTimeout(250);
+  check('At a table: the entry says typed numbers stay on your sheet', /doesn’t get them as its own rolls/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
+  await type(p, [14]); await p.waitForTimeout(400);
+  check('At a table: nothing sent to the server, the card says “not rolled by the table”', await p.evaluate(() => window.__srv === 0 && checkRoll.t.pick === 14) && /not rolled by the table/.test(await dock(p)));
+  await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
+  await click(p, '.ownask [data-own="app"]'); await p.waitForTimeout(300);
+  check('At a table: Roll for me goes to the table’s server as before', await p.evaluate(() => window.__srv === 1));
+  await p.evaluate(() => { SR.table = null; delete window.SHEET; });
+  await p.close2();
+
+  // ── the ☰ → Dice rolling choice (web app: FEATURES.throwDice) ──
+  p = await openCalm(browser, greatsword);
+  await p.evaluate(() => { FEATURES.throwDice = true; });
+  await p.click('#menubtn'); await p.waitForTimeout(300); await p.click('[data-act="menuview"][data-v="rolling"]'); await p.waitForTimeout(200);
+  await p.click('[data-act="rollstyle"][data-m="own"]'); await p.waitForTimeout(200);
+  check('Menu: My own dice is saved on this device and pressed', await p.evaluate(() => ui.rolling === 'own' && JSON.parse(localStorage.getItem(UI_KEY)).rolling === 'own' && !throwOn()
+    && document.querySelector('[data-act="rollstyle"][data-m="own"]').getAttribute('aria-pressed') === 'true'
+    && /type in what they show/.test(document.querySelector('[data-act="menuview"][data-v="rolling"]').innerText)));
+  await shot(p, 'own-menu');
+  check('no page errors (menu)', !p.errs.length, p.errs); await p.close2();
+
+  // ── Screenshots: the entry for an attack with advantage and a 2d6+3 damage roll, at 390 px, light and dark ──
+  for (const scheme of ['light', 'dark']) {
+    p = await openCalm(browser, greatsword, 390, scheme);
+    await p.evaluate(() => { ui.rolling = 'own'; attackSetup('Greatsword'); }); await p.waitForTimeout(150);
+    await click(p, '#dock .atkopt.adv'); await p.waitForTimeout(300);
+    const ins = await p.$$('.ownask input'); await ins[0].fill('7'); await p.waitForTimeout(100); await shot(p, 'own-attack-adv-'+scheme);
+    await ins[1].fill('15'); await ins[0].press('Enter'); await p.waitForTimeout(300); await shot(p, 'own-attack-result-'+scheme);
+    await click(p, '#dock [data-act="rolldmg"]'); await p.waitForTimeout(300); await shot(p, 'own-damage-2d6-'+scheme);
+    const i2 = await p.$$('.ownask input'); await i2[0].fill('9'); await i2[1].fill('2'); await i2[0].press('Enter'); await p.waitForTimeout(300); await shot(p, 'own-damage-invalid-'+scheme);
+    await i2[0].fill('6'); await i2[0].press('Enter'); await p.waitForTimeout(300); await shot(p, 'own-damage-result-'+scheme);
+    check('screenshots ('+scheme+'): no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+});

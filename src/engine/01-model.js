@@ -1,6 +1,7 @@
 /* ============================================================================
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
-   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), clean(),
+   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), SURGE_FEATURE,
+   surgeRows(), surgeRowFor(), surgeTable(), clean(),
    compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
    Both transforms are pure: no DOM, no S. This file runs before DATA and D exist (§2 builds them).
@@ -33,6 +34,40 @@ const richText = (s, max) => { let t = String(s||'').replace(/<\/t[dh]>\s*<t[dh]
     .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&mdash;/g,'—').replace(/&ndash;/g,'–').replace(/&rsquo;/g,'’').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n').trim();
   if (max && t.length > max) { const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n')); t = (end > max * .5 ? cut.slice(0, end + 1) : cut) + ' …'; }
   return t; };
+// ── Wild Magic tables from the player's own sheet ──────────────────────────────────────────────────────────
+// The Wild Magic Surge (Sorcerer, d100) and Wild Surge (Path of Wild Magic Barbarian, d8) tables are the publisher's
+// text: not in the SRD, so the app never ships them (no table text in the repo, fixtures included). A player's own
+// D&D Beyond sheet may carry the table inside that feature's description, though; then the sheet shows that player's
+// own row after a surge (§8c). The feature names whose description may hold such a table (the feature itself, or a
+// table listed as a feature of its own: not seen in real data yet, so both are read):
+const SURGE_FEATURE = /^(Wild Magic Surge|Wild Surge|Wild Magic)( Table)?$/i;
+// a class's own surge table: the rows of the first such feature that has them (kind: 'sorc' Wild Magic Surge, 'barb'
+// Wild Surge / Wild Magic Table), else rows read from the cut feature text (older saved data), else null. Also the
+// page D&D Beyond gives for it. features: one class's DATA features.
+function surgeTable(features, kind){
+  const re = kind === 'barb' ? /^(Wild Surge|Wild Magic Table)$/i : /^Wild Magic Surge( Table)?$/i, list = (features || []).filter(f => re.test(f.name || ''));
+  const f = list.find(x => x.table && x.table.length) || list.find(x => surgeRows(x.text)) || list[0];
+  return { rows: f ? (f.table && f.table.length ? f.table : surgeRows(f.text)) : null, page: (f && f.page) || null };
+}
+// richText() of a feature description → its table rows [{lo, hi, t}] (lo…hi the numbers on the die, t the effect as
+// plain text, at most 500 characters), sorted; null when fewer than two rows are found. Rows are read from table
+// cells ("01–02 ¦ effect", "1 ¦ effect": a number or a range, then the effect cell) or, without a table, from lines
+// that start with a two-digit range ("01–02 effect"). On a d100 table "00" means 100.
+function surgeRows(text){
+  const rows = [], num = (s, wide) => { const v = +s; return v === 0 && wide ? 100 : v; };
+  String(text || '').split('\n').forEach(line => {
+    const m = line.match(/^\s*(\d{1,3})(?:\s*[–—-]\s*(\d{1,3}))?\s*¦\s*(.+?)\s*$/) || line.match(/^\s*(\d{2})\s*[–—-]\s*(\d{2})\s+(.{3,}?)\s*$/);
+    if (!m) return;
+    const wide = m[1].length > 1 || (m[2] || '').length > 1, lo = num(m[1], wide), hi = m[2] != null ? num(m[2], wide) : lo;
+    const t = m[3].replace(/\s*¦\s*/g, ' · ').trim();
+    if (!(lo >= 1 && hi >= lo && hi <= 100) || !t) return;
+    rows.push({ lo, hi, t: t.length > 500 ? t.slice(0, 497).replace(/\s\S*$/, '') + '…' : t });
+  });
+  rows.sort((a, b) => a.lo - b.lo);
+  return rows.length >= 2 ? rows : null;
+}
+// the row for a number on the die (n), or null
+const surgeRowFor = (rows, n) => (rows || []).find(x => n >= x.lo && n <= x.hi) || null;
 // D&D Beyond HTML → one line of plain text (all whitespace collapsed)
 const clean = s => String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&mdash;/g,'—').replace(/&ndash;/g,'–').replace(/\s+/g,' ').trim();
 
@@ -76,7 +111,11 @@ function compact(full){
       ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f && f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
       features: (c.classFeatures||[]).map(f => f && f.definition).filter(Boolean)
         .filter(f => f.requiredLevel <= c.level && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
-        .map(f => ({name:f.name, level:f.requiredLevel, text: richText(f.description || f.snippet, 1400)}))
+        .map(f => Object.assign({name:f.name, level:f.requiredLevel, text: richText(f.description || f.snippet, 1400)},
+          // Wild Magic Surge / Wild Surge: the player's own table rows, read from the whole description (the text above
+          // is cut at 1,400 characters, a d100 table is longer), and the page D&D Beyond gives for the feature, if any.
+          // Optional fields: older saved data simply has neither, and the surge card says "look it up" (§8c).
+          SURGE_FEATURE.test(f.name || '') ? { table: surgeRows(richText(f.description || f.snippet)) || undefined, page: +f.sourcePageNumber > 0 ? +f.sourcePageNumber : undefined } : {}))
     };
   });
   const mods = [];

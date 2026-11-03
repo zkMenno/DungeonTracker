@@ -35,33 +35,34 @@ const FEATURES = {
 };
 
 // ── The setting ────────────────────────────────────────────────────────────────────────────────────────────
-// ui.rolling (this device): 'throw' (the default since 23 Oct 2026, also when unset) or 'auto'.
+// ui.rolling (this device): 'throw' (the default since 23 Oct 2026, also when unset), 'auto', or 'own' (My own dice,
+// §6c: the player types what real dice show; nothing is thrown on screen for those rolls).
 // ARCHIVED, KEPT UNTIL ABOUT 22 DEC 2026 (see CLEANUP.md): the 'auto' choice ("🎲 Automatic" in the menu), the old
 // way where every roll throws itself. The automatic throw itself (dice3d, §6) is NOT dead code and stays: reduced
 // motion, devices without 3D and the dice-set previews all use it ("Roll for me" no longer does since 27 Oct 2026:
 // it throws the waiting dice from where they rest). What may go after that date is only
 // the menu choice and the ui.rolling === 'auto' branch, if nobody missed it. Ask Menno before deleting.
 // True when this device throws its own dice: the feature is on here and the setting isn't 'auto'.
-const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'auto';
+const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'auto' && ui.rolling !== 'own';
 // True when the next dice animation should wait for the player: the setting is on, it isn't a dice-set preview from
 // the menu (those always roll by themselves), motion is allowed and the 3D dice can run. Otherwise fx() uses dice3d().
 const throwWanted = () => throwOn() && !DICE_PREVIEW && !reduceMotion() && d3Ready();
 // The ☰ menu row "Dice rolling" (under Customise, after Dice sets), styled like Theme and Dice sets: the current choice and a line on
-// what it means; open, the two choices. Empty where the feature is off. open: this row is the open one (menuView
-// 'rolling'); chev: the menu's open/closed chevron.
+// what it means; open, the three choices (Throw it yourself, Automatic, My own dice §6c). Empty where the feature is
+// off. open: this row is the open one (menuView 'rolling'); chev: the menu's open/closed chevron.
 function rollStyleRow(open, chev){
   if (!FEATURES.throwDice) return '';
-  const on = throwOn(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
+  const own = ownOn(), on = throwOn(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="rolling" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">🎲</span>'
-    + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
-    + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on)+'</div>'
-      + '<p class="small muted" style="margin:6px 2px 0">'+(on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
+    + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(own ? '{{rolls.rolling.ownDiceType}}' : on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on && !own)+b('own', '{{rolls.rolling.ownDice}}', own)+'</div>'
+      + '<p class="small muted" style="margin:6px 2px 0">'+(own ? '{{rolls.rolling.ownDiceNote}}' : on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
 }
-// Picks the rolling style ('auto' or 'throw') for this device and redraws the menu.
+// Picks the rolling style ('auto', 'throw' or 'own') for this device and redraws the menu.
 function setRollStyle(m){
   if (!FEATURES.throwDice) return;
-  ui.rolling = m === 'throw' ? 'throw' : 'auto'; saveUi(); paintMenu();
-  if (typeof settingSaved === 'function') settingSaved(ui.rolling === 'throw' ? '{{plain:rolls.rolling.diceRollingThrowIt}}' : '{{plain:rolls.rolling.diceRollingAutomatic}}');
+  ui.rolling = m === 'throw' || m === 'own' ? m : 'auto'; saveUi(); paintMenu();
+  if (typeof settingSaved === 'function') settingSaved(ui.rolling === 'throw' ? '{{plain:rolls.rolling.diceRollingThrowIt}}' : ui.rolling === 'own' ? '{{plain:rolls.rolling.diceRollingOwn}}' : '{{plain:rolls.rolling.diceRollingAutomatic}}');
 }
 
 // ── Throw tuning ───────────────────────────────────────────────────────────────────────────────────────────

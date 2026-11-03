@@ -57,11 +57,12 @@
       05-action-animations  bursts before a roll lands       16-glossary           terms and their bubbles
       06-3d-dice            three.js dice and dice sets      17-dialog-and-notes   confirm dialog, notes, party log
       06b-throw-dice        Throw it yourself (FEATURES)
+      06c-own-dice          My own dice: typed-in real dice
       07-boosts             inspiration and blessings        18-menu-rests-quickroll ☰ menu, rests, Quick roll
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys
       08b-spells            Spells tab and casting           20-events             one delegated click handler
-      08c-class-flows       surge check, give Bardic Insp.
+      08c-class-flows       surges, Wild Surge, give Bardic Insp.
       09-combos             combo recipes (pack or auto)     21-sync               D&D Beyond sync
       10-panels             stats, combat, resources        22-move               📦/📥 claude.ai → web app
       12b-conditions        conditions, roll effects         23-shared-rolls       rolling with the table (web app)
