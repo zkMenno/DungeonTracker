@@ -185,11 +185,14 @@ func main() {
 		})
 		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to signed-in.html (above).
 		// GET for most providers, POST for Apple (it answers with a form post).
-		se.Router.BindFunc(func(e *core.RequestEvent) error {
-			if e.Request.URL.Path == "/api/oauth2-redirect" {
-				e.Response = &oauthRedirectWriter{e.Response}
-			}
-			return e.Next()
+		se.Router.Bind(&hook.Handler[*core.RequestEvent]{
+			Id: "dtOAuth2Landing",
+			Func: func(e *core.RequestEvent) error {
+				if e.Request.URL.Path == "/api/oauth2-redirect" {
+					e.Response = &oauthRedirectWriter{e.Response}
+				}
+				return e.Next()
+			},
 		})
 		if !se.Router.HasRoute("GET", "/{path...}") {
 			public := os.DirFS(publicDir)
