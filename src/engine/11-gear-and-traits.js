@@ -2,9 +2,11 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, the ➕ Add item picker (CAN_ADD, ITEMS, openItemPicker,
-   addedChanged), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
-   Relies on: DATA, D, RES, ADDED, mergeAdded, ddbQty, fillTpl, esc, $ (§2), S, ui, save, saveUi, ARROW_N, healPotion
+   invQty / paintInv / useItem (counters), gearPanel, dropping and unequipping gear (gearCtl, lostCard, gearDrop,
+   gearBack, gearEq, refreshCharges), the ➕ Add item picker (CAN_ADD, ITEMS, openItemPicker, addedChanged),
+   traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
+   Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
+   fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
    (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13).
    oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
    ============================================================================ */
@@ -129,21 +131,96 @@ function gearPanel(){
     + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
     + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
     + (live ? useBtn(i.name) : '')
-    + (i.added ? addedCtl(i) : i.equipped && (i.filter==='Weapon'||i.filter==='Armor')?'<span class="chip">equipped</span>':i.filter==='Weapon'||i.filter==='Armor'?'<span class="chip ghost">spare</span>':'')+'</div>';
+    + (i.added ? addedCtl(i) : (i.equipped && (i.filter==='Weapon'||i.filter==='Armor')?'<span class="chip">equipped</span>':i.filter==='Weapon'||i.filter==='Armor'?'<span class="chip ghost">spare</span>':'') + gearCtl(i, !!(live || (u && u.roll))))+'</div>';
   };
+  // a local equip change on show: the one short note that this is the tracker only (the drops have theirs in the fold)
+  const eqNote = Object.values(GEAR).some(r => 'eq' in r) ? '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p>' : '';
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div></section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.panel.backpack}}</h2><div class="items">'+pack.map(row).join('')+'</div></section>'
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
     + (attuneCount() ? '<p class="small muted" style="margin:4px 0 0">'+(attuneCount() > 3 ? '{{gear.panel.attunedOver n='+attuneCount()+'}}' : '{{gear.panel.attuned n='+attuneCount()+'}}')+'</p>' : '')
     + '</section>'
+    + lostCard()
     + (PACK.gearExtras ? PACK.gearExtras(inv) : '');
+}
+
+// ── Dropped and unequipped gear (S.gear, the layer over D&D Beyond's items, §2) ─────────────────────────────
+// Each D&D Beyond item on the Gear tab gets Equip / Unequip (when equipping it does something here) and Drop one /
+// Drop it. What's gone waits in a folded "Lost or left behind" card with Get it back, so a mistap is never final.
+// Everything follows from DATA.inventory (mergeAdded, §2) and derive(): attacks, AC, magic item bonuses, carried
+// weight, attunement, item charges. Items added in this app keep their own equip toggle and × (addedCtl, below).
+// Equipping matters here for weapons (the Combat tab's attacks), armour and shields (AC, worked out from the items in
+// derive()) and magic items (their bonuses count only while equipped). Not for potions, scrolls or ammunition.
+const canEquip = i => i.type !== 'Ammunition' && !/Arrow|Bolt|Bullet|Needle/.test(i.name) && (i.filter === 'Weapon' || i.filter === 'Armor' || (!!(i.magic || i.attune) && !/^(Potion|Scroll)$/.test(i.filter || '') && !healPotion(i.name)));
+// D&D Beyond's own entry for an id (a string from a data-k attribute), or undefined
+const ddbItem = id => DDB_INV.find(x => String(x.id) === String(id));
+// can one more of this entry go? Not when a consumable's count is already used up at the table (S.spent)
+const canDrop = i => (i.qty||0) > 0 && (!(i.name in CONSUMABLE || healPotion(i.name)) || itemLeft(i.name) > 0);
+// Equip / Unequip and Drop for one gear row ('' on a shared sheet, and for items added here). busy: the row already
+// has a button of its own (🍞 Eat one, 🎲 Roll), so on a phone these go on a line of their own too
+function gearCtl(i, busy){
+  if (VIEW || i.added || !ddbItem(i.id)) return '';
+  const id = esc(String(i.id)), nm = esc(i.name);
+  return '<span class="gearctl'+(canEquip(i) || busy ? ' two' : '')+'">'
+    + (canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '')
+    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button></span>';
+}
+// is the Lost or left behind card open (this visit only; a repaint keeps it as it was)
+let lostOpen = false;
+document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('lostcard')) lostOpen = e.target.open; }, true);
+// The folded "Lost or left behind" card: every D&D Beyond entry with some dropped, how many, and Get it back (one at a
+// time). '' when nothing is gone. A shared sheet shows the list without buttons.
+function lostCard(){
+  const gone = DDB_INV.filter(i => (GEAR[String(i.id)] || {}).lost);
+  if (!gone.length) return '';
+  const n = gone.reduce((a, i) => a + GEAR[String(i.id)].lost, 0);
+  return '<details class="card lostcard"'+(lostOpen ? ' open' : '')+'><summary><h2><span class="emo" aria-hidden="true">🕳️</span>{{gear.drop.lostTitle}}</h2><span class="chip brass">'+n+'</span><span class="chev" aria-hidden="true"></span></summary>'
+    + '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p><div class="items">'
+    + gone.map(i => { const k = GEAR[String(i.id)].lost, nm = esc(i.name);
+      return '<div class="item"><span class="n"><b class="iname">'+nm+'</b> <span class="qty">×'+k+'</span></span>'
+        + (VIEW ? '' : '<button type="button" class="btn primary gback" data-act="gearback" data-k="'+esc(String(i.id))+'" aria-label="{{attr:gear.drop.getBackName name='+nm+'}}">'+(k > 1 ? '{{gear.drop.getOneBack}}' : '{{gear.drop.getItBack}}')+'</button>')+'</div>'; }).join('')
+    + '</div></details>';
+}
+// Change one entry's record (fn(record, D&D Beyond's item)), save, and rebuild the sheet. The record keeps D&D
+// Beyond's quantity and equipped flag as they are now, so a later sync can tell whether D&D Beyond changed it.
+// Focus goes back to the same button (or the card) after the repaint, for keyboard and screen-reader players.
+function setGear(id, fn){
+  const i = ddbItem(id); if (!i || VIEW) return;
+  const key = String(i.id), r = Object.assign({}, GEAR[key] || {}, { q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped });
+  fn(r, i);
+  const k = ctlKey(document.activeElement);
+  S.gear = keepGear(Object.assign({}, GEAR, { [key]: r })); save(); addedChanged();
+  refocus(k); refocus('details.lostcard > summary');
+}
+// Drop one of an entry (the last one moves it to Lost or left behind)
+function gearDrop(id){
+  const cur = DATA.inventory.find(x => !x.added && String(x.id) === String(id)); if (!cur || !canDrop(cur)) return;
+  setGear(id, r => { r.lost = (r.lost || 0) + 1; });
+  gearToast(cur.qty > 1 ? '{{plain:gear.drop.droppedOne name='+cur.name+'}}' : '{{plain:gear.drop.droppedIt name='+cur.name+'}}');
+}
+// Get one back from Lost or left behind
+function gearBack(id){ const i = ddbItem(id); if (!i) return; setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); }); gearToast('{{plain:gear.drop.gotBack name='+i.name+'}}'); }
+// Equip or unequip an entry (as D&D Beyond has it, unless changed here)
+function gearEq(id){ setGear(id, (r, i) => { r.eq = !('eq' in r ? r.eq : !!i.equipped); }); }
+// a short note at the bottom of the screen (and said to screen readers): where a dropped item went
+function gearToast(text){
+  document.querySelectorAll('.toast.geartoast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast geartoast'; t.setAttribute('role', 'status'); t.textContent = text;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3500);
+}
+// Item charges follow the inventory: a dropped wand loses its counter, getting it back brings it (and its count) back.
+// RES is built once at load (§2); this swaps its i_ counters for what itemCharges() makes of the inventory now.
+function refreshCharges(){
+  const now = itemCharges(DATA.inventory, RES.filter(r => !/^i_/.test(r.key)).map(r => r.key));
+  for (let k = RES.length - 1; k >= 0; k--) if (/^i_/.test(RES[k].key) && !now.some(r => r.key === RES[k].key)) RES.splice(k, 1);
+  now.forEach(r => { if (RES.some(x => x.key === r.key)) return; RES.push(r); if (typeof S[r.key] !== 'number') S[r.key] = r.used; (r.terms || []).forEach(t => { USE_RES[t] = r.key; }); });
 }
 
 // ── ➕ Add item ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -286,11 +363,11 @@ function addedCtl(i){
     + (wa ? '<button class="chip eqbtn'+(i.equipped?'':' ghost')+'" data-act="itemeq" data-id="'+esc(i.id)+'" aria-pressed="'+i.equipped+'" title="{{attr:gear.add.tapToSwitch}}">'+(i.equipped?'equipped':'spare')+'</button>' : '')
     + '<button class="x2 small itemdel" data-act="itemdel" data-id="'+esc(i.id)+'" aria-label="{{attr:gear.add.remove name='+esc(i.name)+'}}">×</button></span>';
 }
-// the added list changed (here or on another device): rebuild the inventory and D, then render the whole page again
-// at the same scroll position
+// the added list or the dropped / unequipped gear changed (here or on another device): rebuild the inventory, D and
+// the item charge counters, then render the whole page again at the same scroll position
 function addedChanged(){
-  ADDED = S.added || []; mergeAdded(); Object.assign(D, derive(DATA));
-  addPotionUses();
+  ADDED = S.added || []; GEAR = S.gear || {}; mergeAdded(); Object.assign(D, derive(DATA));
+  addPotionUses(); refreshCharges();
   HAS_ARROWS = HAS_ARROWS || DATA.inventory.some(i => /Arrow/.test(i.name)) || D.weapons.some(w => /bow\b/i.test(w.name) && !/crossbow/i.test(w.name));
   const y = window.scrollY; render(); window.scrollTo(0, y);
 }

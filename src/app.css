@@ -1663,6 +1663,24 @@ button.chip.ic.term{text-decoration:none}
 .chip.eqbtn{cursor:pointer;font:inherit;font-size:.8rem}
 .chip.eqbtn:hover{border-color:var(--brass)}
 .item .addctl{align-self:center;flex-wrap:nowrap}
+/* D&D Beyond's items: Equip / Unequip and Drop (§11 gearCtl), on the right of the row; 44 px to tap */
+.gearctl{display:inline-flex;align-items:center;gap:8px;margin-left:auto;align-self:center;flex-wrap:nowrap}
+.gearctl .btn,.lostcard .gback{min-height:44px;padding:6px 14px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.gearctl .gdrop{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
+.gearctl .btn:not(:disabled):active,.lostcard .gback:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
+.gearnote{margin:8px 0 0}
+/* phones: two buttons get a line of their own under the name, so the name and its text keep the width */
+@media (max-width:600px){ .gearctl.two{flex:1 0 100%;justify-content:flex-end;margin-top:-2px} }
+/* the folded Lost or left behind card: the heading is the button */
+.lostcard > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -8px;padding:6px 8px;border-radius:10px;cursor:pointer;transition:background-color .15s}
+.lostcard > summary::-webkit-details-marker{display:none}
+.lostcard > summary h2{margin:0;flex:1;min-width:0}
+.lostcard > summary:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.lostcard .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s;flex:none;margin:0 6px 0 4px}
+.lostcard[open] .chev{transform:rotate(225deg) translate(-2px,0)}
+.lostcard[open] > summary{margin-bottom:4px}
+.lostcard .item{align-items:center}
+@media (hover:hover) and (pointer:fine){ .lostcard > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} .gearctl .gdrop:not(:disabled):hover{border-color:var(--hp);background:color-mix(in srgb,var(--hp) 10%,var(--raised))} }
 .iexp{margin:10px 0 0;display:grid;gap:10px}
 .iexp > div{display:block}
 .iexp dt{font-weight:700}
