@@ -692,5 +692,22 @@
     "exhUp": "Animation, exhaustion one level up",
     "exhDown": "Animation, exhaustion one level down",
     "exhGone": "Animation, exhaustion back to 0"
+  },
+  "tips": {
+    "_": [
+      "First-time tips",
+      "Three short pointers on a player’s first sheet (web app), shown once on each device."
+    ],
+    "label": "The tips card: name for screen readers",
+    "t1title": "Tip 1: title",
+    "t1": "Tip 1: text (tiles and rule words)",
+    "t2title": "Tip 2: title",
+    "t2": "Tip 2: text (rolling)",
+    "t3title": "Tip 3: title",
+    "t3": "Tip 3: text (Sync and Help)",
+    "next": "Button: next tip",
+    "done": "Button on the last tip: close",
+    "skip": "Link: close the tips for good",
+    "of": "Between the tip number and the count (“1 of 3”)"
   }
 }

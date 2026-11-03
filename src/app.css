@@ -2051,3 +2051,12 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .condbtn .cbn{min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--hp);color:#fff;font-size:.75rem;font-weight:800;display:inline-grid;place-items:center}
 .condrow:empty{display:none}
 @media (max-width:480px){ .condbtn .cblab{display:none} .hbtns .condbtn{padding-left:10px;padding-right:10px} }
+
+/* first-time tips (§99): a card at the bottom over the sheet, and an outline on what the tip talks about */
+.tipcard{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;width:min(420px,calc(100vw - 32px));box-sizing:border-box;
+  background:var(--surface);border:1px solid var(--brass);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.tipcard p{margin:6px 0 10px;line-height:1.5} .tipcard a{color:var(--brass)}
+.tiphead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tiptarget{outline:2px solid var(--brass);outline-offset:3px;border-radius:12px}
+@media (prefers-reduced-motion:no-preference){ .tipcard{animation:tipin .25s ease-out} @keyframes tipin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}} }

@@ -55,6 +55,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.click('[data-act="menu"]'); await p.waitForTimeout(300);
   ok('the sheet\'s ☰ → Help links to the page', await p.evaluate(() => !!document.querySelector('#menubox a[href="/help.html"]')));
+  // first-time tips on a sheet (§99): shown once on a fresh device, three steps, each outlining its subject; Got it ends them
+  { const q = await ctx.newPage(); watch(q, errs);
+    await q.addInitScript(() => { try { sessionStorage.setItem('tips-test', '1'); if (!sessionStorage.getItem('tips-cleared')) { localStorage.removeItem('dt-tips'); sessionStorage.setItem('tips-cleared', '1'); } } catch (_) {} });
+    await q.goto(B + '/try.html?c=brute'); await q.waitForSelector('#tips', { timeout: 8000 }).catch(() => {});
+    const t1 = await q.evaluate(() => ({ card: !!document.getElementById('tips'), outlined: !!document.querySelector('#vitals.tiptarget') }));
+    ok('first visit: the tips card shows, and the tiles are outlined', t1.card && t1.outlined, t1);
+    await q.click('#tips [data-tip="1"]'); await q.click('#tips [data-tip="2"]');
+    ok('…three steps, the last one says Got it', /Got it/.test(await q.textContent('#tips .btn.primary')));
+    await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(200);
+    ok('…which closes them for good on this device', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '1' && !document.querySelector('.tiptarget')));
+    await q.reload(); await q.waitForTimeout(2200);
+    ok('…and they don\'t come back', await q.evaluate(() => !document.getElementById('tips')));
+    await q.close(); }
   // a computer: pictures beside the text
   await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(B + '/help.html#sheet'); await p.waitForTimeout(300);
   ok('on a computer the pictures sit beside the text', await p.evaluate(() => { const f = document.querySelector('.helpshot'); return !!f && getComputedStyle(f).float === 'right'; }));
