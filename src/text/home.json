@@ -383,6 +383,8 @@
     "turnsShared": "⚔️ Your players see this order on their sheets, live.",
     "turnsNotSent": "📴 Not sent yet: your players see it once you’re back online.",
     "hiddenNum": "Rolled behind the screen: the players see the name, not the number",
+    "hiddenRow": "A hidden figure",
+    "turnsFailed": "The players can’t get this turn order. Reload the page to try again.",
     "monsters": "Monsters"
   },
   "units": {

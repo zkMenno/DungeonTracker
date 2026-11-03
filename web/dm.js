@@ -34,6 +34,7 @@
     leaving: false, tableMsg: '', makeMsg: '', working: false,
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
+    wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -52,7 +53,7 @@
   // shows one table and listens to its two feeds
   function pick(t){
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
-    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false;
+    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
     paint();
   }
@@ -212,30 +213,45 @@
     });
     return [...best.values()].sort((a, b) => b.t - a.t || (b.pc - a.pc) || a.name.localeCompare(b.name));
   }
-  // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight
+  // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight.
+  // A row rolled behind the screen goes without its number; the DM's own such row also without its label ("Initiative
+  // hidden assassin" would give the game away): "A hidden figure". A player's row keeps the
+  // character's name (their sheet needs it for "Your turn!", and the table already sees "Corwin rolled to the DM").
+  // Names are cut at 60 characters counted as code points, so a cut never splits an emoji in half, and any half emoji
+  // already in a label (a lone surrogate) is dropped: PocketBase refuses a request body holding one (400 before the
+  // route even runs), which would stop every send for this table.
+  const cut60 = s => Array.from(String(s).replace(/</g, '‹').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')).slice(0, 60).join('');
   function turnsPublic(){
     const T = turnsGet(); if (!T.on || !T.since) return null;
     const list = turnOrder().slice(0, 30);
     return { since: T.since, round: Math.min(999, T.round), cur: list.length ? T.cur % list.length : 0,
-      list: list.map(x => Object.assign({ n: String(x.name).replace(/</g, '‹').slice(0, 60), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {})) };
+      list: list.map(x => Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {})) };
   }
   // Sends the order when it changed since the last send (both feeds read first, so a fresh page never sends an empty
-  // list over a full one). One at a time; a failure (offline, the server busy) tries again in 5 s and when the
-  // connection comes back. Nothing is sent for a table where no fight was ever started on this device (at: 0).
+  // list over a full one). One at a time. A failure that may pass (offline, too many requests, the server busy: no
+  // status, 429, 5xx) tries again after 5, 10, 20… s, at most a minute apart, and as soon as the connection is back.
+  // A refusal (400, 403, 404: the table's gone, you're not its DM any more) isn't tried again: a short message says so,
+  // until the next change. Nothing is sent for a table where no fight was ever started on this device (at: 0).
   async function turnsSend(){
     if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending) return;
     const T = turnsGet(), body = turnsPublic(), was = st.unsent;
     if (!T.on && !T.at) return;
     const sig = st.cur.id + JSON.stringify(body);
     if (sig === st.sent) { st.unsent = false; if (was) paintTurns(); return; }
-    st.sending = true; const tid = st.cur.id;
-    try { await api('/api/tables/turns', { table: tid, turns: body }); if (st.cur && st.cur.id === tid) { st.sent = sig; st.unsent = false; } }
-    catch (e) { st.unsent = true; clearTimeout(st.retry); st.retry = setTimeout(turnsSend, 5000); }
+    if (st.refused === sig) return;   // the server said no to exactly this; a change tries again
+    st.sending = true; const tid = st.cur.id, wasRefused = st.refused;
+    clearTimeout(st.retry);
+    try { await api('/api/tables/turns', { table: tid, turns: body }); if (st.cur && st.cur.id === tid) { st.sent = sig; st.unsent = false; st.refused = ''; st.wait = 0; } }
+    catch (e) {
+      const s = e && e.status;
+      if (!s || s === 429 || s >= 500) { st.unsent = true; st.wait = Math.min(60000, st.wait ? st.wait * 2 : 5000); st.retry = setTimeout(turnsSend, st.wait); }
+      else { st.unsent = false; st.refused = sig; }
+    }
     st.sending = false;
-    if (st.unsent !== was) paintTurns();
+    if (st.unsent !== was || st.refused !== wasRefused) paintTurns();
     if (!st.unsent && st.cur && st.cur.id + JSON.stringify(turnsPublic()) !== st.sent) turnsSend();   // changed while sending
   }
-  addEventListener('online', () => turnsSend());
+  addEventListener('online', () => { st.wait = 0; turnsSend(); });
   // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
   function turnsAdopt(v){
     if (!v || typeof v !== 'object' || !+v.since) return;
@@ -248,7 +264,7 @@
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + '"'
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
         : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
-      + (T.on ? '<p class="small muted dmturnsays" role="status">' + (st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
+      + (T.on || st.refused ? '<p class="small muted dmturnsays" role="status">' + (st.refused ? '{{home.dm.turnsFailed}}' : st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>'
       + (T.on ? '<button type="button" class="btn" id="dmend">{{home.dm.endFight}}</button>' : '')
       + (list.length ? '<button type="button" class="btn primary" id="dmnext">{{home.dm.nextTurn}}</button>' : '') + '</div></section>';
