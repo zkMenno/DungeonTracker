@@ -14,7 +14,7 @@ One engine, two ways to run it:
 - `data/` synced D&D Beyond data for the claude.ai sheets, and `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`)
 - `web/` web app pages: `index.html` (built), `index.js` (sign in, characters, add by link, verify, sharing), `sheet-boot.js` (loads a sheet; db on PocketBase), `home.css`,
   `sw.template.js` + `sw-register.js` (offline: the app shell of the pages this device uses, home page and/or sheet, is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
-- `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (security headers, D&D Beyond proxy with a 60 s cache, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks, and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; any other address that isn't a file gets `404.html` (from `src/404.html`) with status 404, except under `/api/` and `/_/`; build with `go build`)
+- `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (security headers, D&D Beyond proxy with a 60 s cache, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks, and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; any other address that isn't a file gets `404.html` (from `src/404.html`) with status 404, except under `/api/` and `/_/`; after a Google/Apple/Discord sign-in the provider's tab lands on `signed-in.html` (from `src/signed-in.html` + `web/signed-in.js`: closes itself or goes home) instead of PocketBase's dashboard page behind the password prompt; build with `go build`)
 - `Dockerfile`: the app image (see Deploy)
 - `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `share-image.js` (the link-preview picture `web/media/share.png`, from the headline and the party art), `devserver.sh`, and the tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app)
 
@@ -124,7 +124,8 @@ character: ☰ → Sync → 📥 Bring over from claude.ai → paste. The tracke
 - Content-Security-Policy from PocketBase (scripts from the app only), rate limits per IP behind the proxy, dashboard behind
   a password prompt in Caddy. `tools/test/web/limits.py` checks headers and limits.
 - Accounts: email and password changes are proven by codes (`account.pb.js`); a Google/Apple/Discord login sent
-  while signed in is refused, so it can't be linked to someone else's account (`tools/test/web/oauthtest.py`).
+  while signed in is refused, so it can't be linked to someone else's account (`tools/test/web/oauthtest.py`, which also checks that the sign-in tab
+  lands on `/signed-in.html`, never the dashboard).
 - Staff (`/admin`): separate accounts, password plus an authenticator app or recovery code, locks after wrong tries
   (`admin.pb.js`, `tools/test/web/admintest.py`).
 - Floods: per-account caps on notes, rolls, tables and DM codes, and a site-wide note cap that only counts accounts

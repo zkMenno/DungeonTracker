@@ -86,7 +86,8 @@
     "shareImageAlt": "Dungeon Tracker: five fantasy adventurers under the words “Your character, ready at the table.”",
     "skip": "Skip to content",
     "navLabel": "Site",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "signedIn": "Signed in"
   },
   "footer": {
     "madeBy": "Made with 🎲 by <a href=\"https://github.com/zkMenno\" target=\"_blank\" rel=\"noopener\">Menno</a>",
@@ -108,6 +109,16 @@
     "text": "There’s no page at this address. Maybe the map was wrong, or a mimic ate it.",
     "home": "Back to the front page",
     "try": "🎲 Try a sample character"
+  },
+  "signedIn": {
+    "eyebrow": "Signed in",
+    "title": "You’re in. Natural 20!",
+    "text": "Your sign-in worked. You can close this tab, or carry on below.",
+    "home": "Back to Dungeon Tracker",
+    "failedEyebrow": "Sign-in",
+    "failedTitle": "That sign-in didn’t work",
+    "failedText": "The sign-in was cancelled or didn’t go through. Nothing was changed. Go back and try again.",
+    "retry": "Back to sign in"
   },
   "beta": {
     "tag": "Beta",

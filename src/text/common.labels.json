@@ -182,6 +182,10 @@
     "notFound": [
       "Browser tab title of the “page not found” page",
       "Followed by the page title pattern above."
+    ],
+    "signedIn": [
+      "Browser tab title of the page after a Google, Apple or Discord sign-in",
+      "Followed by the page title pattern above."
     ]
   },
   "footer": {
@@ -235,6 +239,20 @@
     "text": "Page not found: the text",
     "home": "Page not found: the button home",
     "try": "Page not found: the try-out link"
+  },
+  "signedIn": {
+    "_": [
+      "After a Google, Apple or Discord sign-in",
+      "The page the sign-in tab lands on (on phones: a new tab). It closes itself or goes home when it can; the second set is for a sign-in that didn’t work."
+    ],
+    "eyebrow": "Signed in: small line above the heading",
+    "title": "Signed in: heading",
+    "text": "Signed in: the text",
+    "home": "Signed in: the button home",
+    "failedEyebrow": "Sign-in didn’t work: small line above the heading",
+    "failedTitle": "Sign-in didn’t work: heading",
+    "failedText": "Sign-in didn’t work: the text",
+    "retry": "Sign-in didn’t work: the button back to the sign-in"
   },
   "beta": {
     "_": [

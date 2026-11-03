@@ -2,11 +2,12 @@
 # whole PocketBase path runs: the code exchange, the user info, then our hook (server/pb_hooks/account.pb.js).
 # Checks: a signed-out visitor gets an account; the same login again signs into that account; a login sent from a
 # signed-in session is refused and links nothing (security audit 1 Nov 2026: someone holding a player's phone could
-# otherwise attach their own Google login, a way back in that "sign out everywhere" doesn't end).
+# otherwise attach their own Google login, a way back in that "sign out everywhere" doesn't end). And where the
+# sign-in tab lands afterwards: our /signed-in.html, never PocketBase's dashboard page behind the password prompt.
 # The fake provider is a generic OpenID Connect one ("oidc") pointed at a tiny HTTP server below. It's removed again at
 # the end, so the sign-in page of later tests shows no extra button.
 # Run: python3 tools/test/web/oauthtest.py [server URL] (a fresh server: tools/devserver.sh reset), or via tools/test.sh.
-import json, sys, threading, time, urllib.request, urllib.error
+import http.client, json, sys, threading, time, urllib.parse, urllib.request, urllib.error
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
@@ -73,6 +74,53 @@ try:
     s, links = req('GET', '/api/collections/_externalAuths/records?filter=' + urllib.request.quote("recordRef='%s'" % v['record']['id']), tok=SU)
     check('…and the player has no outside login linked', s == 200 and links.get('totalItems') == 0, links)
     s, d = oauth(); check('…while the same outside login, signed out, just gets its own account', s == 200 and d.get('record', {}).get('email') == WHO['email'] and d['record']['id'] != v['record']['id'], d)
+
+    # 3. Where the sign-in tab lands (3 Nov 2026). The provider sends the pop-up (a new tab on phones) back to
+    # /api/oauth2-redirect; PocketBase passes the code to the waiting app tab over realtime and redirects the pop-up to
+    # its dashboard (/_/), which on the live site is behind a password prompt. server/pocketbase-main.go points that
+    # redirect at our own /signed-in.html instead. Done the way the app does it: a realtime connection (its client id
+    # is the state), subscribed to @oauth2, then the provider's redirect.
+    def realtime():
+        """Opens /api/realtime (server-sent events) and subscribes to @oauth2. Returns (client id, connection, next event)."""
+        c = http.client.HTTPConnection(urllib.parse.urlsplit(B).netloc, timeout=10)
+        c.request('GET', '/api/realtime', headers={'Accept': 'text/event-stream'}); r = c.getresponse()
+        def event():
+            ev = {}
+            while True:
+                line = r.fp.readline().decode().rstrip('\r\n')
+                if not line:
+                    if ev: return ev
+                    continue
+                k, _, val = line.partition(':'); ev[k] = val.strip()
+        cid = json.loads(event()['data'])['clientId']
+        s, _ = req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': ['@oauth2']})
+        return cid, c, event, s
+    def landing(method, query, form=None):
+        """The provider's redirect to /api/oauth2-redirect, not followed: (status, Location)."""
+        c = http.client.HTTPConnection(urllib.parse.urlsplit(B).netloc, timeout=10)
+        if form is None: c.request(method, '/api/oauth2-redirect?' + urllib.parse.urlencode(query))
+        else: c.request(method, '/api/oauth2-redirect', body=urllib.parse.urlencode(form), headers={'Content-Type': 'application/x-www-form-urlencoded'})
+        r = c.getresponse(); r.read(); c.close(); return r.status, r.getheader('Location')
+    cid, conn, event, s0 = realtime()
+    st, loc = landing('GET', {'state': cid, 'code': 'abc'})
+    msg = event()
+    check('sign-in done: the tab goes to /signed-in.html (status kept, 307), never the dashboard /_/',
+          s0 == 204 and st == 307 and loc == '/signed-in.html', [s0, st, loc])
+    check('…and the waiting app tab still got the code over realtime', msg.get('event') == '@oauth2'
+          and json.loads(msg.get('data') or '{}').get('code') == 'abc' and json.loads(msg['data']).get('state') == cid, msg)
+    conn.close()
+    cid, conn, event, _ = realtime()
+    st, loc = landing('GET', {'state': cid, 'error': 'access_denied'})
+    check('cancelled at the provider (error=access_denied): /signed-in.html?failed=1, not /_/', st == 307 and loc == '/signed-in.html?failed=1', [st, loc])
+    conn.close()
+    cid, conn, event, _ = realtime()
+    st, loc = landing('POST', None, {'state': cid, 'code': 'abc'})
+    check('Apple\'s way (a form post): /signed-in.html with 303', st == 303 and loc == '/signed-in.html', [st, loc])
+    conn.close()
+    st, loc = landing('GET', {'state': 'no-such-client', 'code': 'abc'})
+    check('an unknown or old state: /signed-in.html?failed=1', st == 307 and loc == '/signed-in.html?failed=1', [st, loc])
+    with urllib.request.urlopen(B + '/signed-in.html') as f: page = f.read().decode()
+    check('/signed-in.html is there without signing in, and not indexed', f.status == 200 and 'noindex' in page and 'signed-in.js' in page)
 finally:
     s, users = req('GET', '/api/collections/users', tok=SU); o2 = users['oauth2']
     o2['providers'] = [p for p in (o2.get('providers') or []) if p.get('name') != 'oidc']

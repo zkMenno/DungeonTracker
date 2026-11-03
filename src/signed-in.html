@@ -1,0 +1,25 @@
+<!-- The page after a Google / Apple / Discord sign-in: tools/build.js wraps it in the site's head, top bar and footer as
+     web/signed-in.html. The provider's pop-up (a new tab on phones) lands here instead of PocketBase's dashboard page,
+     which sits behind the dashboard's password prompt (server/pocketbase-main.go, "After a Google / Apple / Discord
+     sign-in"). web/signed-in.js closes the tab, or goes home once the sign-in reaches this browser; ?failed=1 shows
+     the second card instead. Needs no sign-in and shows nothing about the account. The d20 showing a 20 is the
+     natural 20, the twin of the 404 page's natural 1. Texts: common.signedIn in src/text/common.json. -->
+<main class="lost signedin">
+  <div class="lostcard" id="signedok">
+    <div class="lostdie" aria-hidden="true"><svg viewBox="0 0 100 100"><use href="#d20"/></svg><span>20</span></div>
+    <p class="eyebrow">{{common.signedIn.eyebrow}}</p>
+    <h1 class="lost-title">{{common.signedIn.title}}</h1>
+    <p class="signedtext">{{common.signedIn.text}}</p>
+    <div class="lostbtns">
+      <a class="btn cta" href="/"><svg class="d20i" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg> {{common.signedIn.home}}</a>
+    </div>
+  </div>
+  <div class="lostcard" id="signedfail" hidden>
+    <p class="eyebrow">{{common.signedIn.failedEyebrow}}</p>
+    <h1 class="lost-title">{{common.signedIn.failedTitle}}</h1>
+    <p class="signedtext">{{common.signedIn.failedText}}</p>
+    <div class="lostbtns">
+      <a class="btn cta" href="/#signin">{{common.signedIn.retry}}</a>
+    </div>
+  </div>
+</main>

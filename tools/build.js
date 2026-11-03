@@ -2,7 +2,7 @@
 // the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, home-dice.js, sw.js and cms-config.yml (the rest is copied
+//                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, sw.js and cms-config.yml (the rest is copied
 //                 from web/)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in)
 //   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
@@ -234,6 +234,12 @@ const TRY_DIALOG = (R('src/landing.html').match(/<dialog id="try"[\s\S]*?<\/dial
 fs.writeFileSync(out+'/web/404.html', H(head(TITLE(TX('common.pages.notFound'))) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
   + TOPBAR('') + R('src/404.html').replace(/<!--[\s\S]*?-->\n?/, '') + TRY_DIALOG + SITE_FOOT + DICE_DEFS
   + '<script src="/home-anim.js" defer></script>\n</body></html>', '404.html (src/404.html, tools/build.js)'));
+// ── Web app: after a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────
+// signed-in.html (src/signed-in.html + web/signed-in.js): where the sign-in pop-up (a new tab on phones) lands, instead of
+// PocketBase's dashboard page behind the password prompt (server/pocketbase-main.go). The 404 page's frame; not indexed.
+fs.writeFileSync(out+'/web/signed-in.html', H(head(TITLE(TX('common.pages.signedIn'))) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
+  + TOPBAR('') + R('src/signed-in.html').replace(/<!--[\s\S]*?-->\n?/, '') + SITE_FOOT + DICE_DEFS
+  + '<script src="/signed-in.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'signed-in.html (src/signed-in.html, tools/build.js)'));
 // ── Server hooks ───────────────────────────────────────────────────────────────────────────────────────────
 // server/pb_hooks with their texts (emails, messages players see) filled in → dist/pb_hooks, which the Dockerfile and
 // tools/devserver.sh give PocketBase. Only .js files have markers; anything else is copied as it is.
@@ -327,7 +333,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'dm.html', 'admin.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];
