@@ -103,10 +103,10 @@ function paintMenu(){
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
-    + (diceEdit ? '' : '<div class="mscroll mdown" aria-hidden="true"><span></span></div>' + done);
-  // where the arrows sit: just under the sticky header and just over the sticky footer
-  const hd = box.querySelector('.cardhead'), ft = box.querySelector('.menufoot');
-  if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px'); if (ft) box.style.setProperty('--mfoot', ft.offsetHeight + 'px');
+    + (diceEdit ? '' : done);
+  // where the "more above" strip sits: just under the sticky header (the "more below" one hangs on the Aye footer, app.css)
+  const hd = box.querySelector('.cardhead');
+  if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px');
 }
 // Web app: ☰ → Theme. The looks (src/looks/, listed by web/sw-register.js: window.Skin) and light / dark / follow the device,
 // saved for this character on this device (Skin.set). Empty on claude.ai sheets.
@@ -356,13 +356,22 @@ function qrRows(){
     return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolProf(base)?' · proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
   // ⭐ Favourites: starred rolls, in the order they were starred
   const all = [].concat(skills, saves, checks, tools), fav = qrFavs().map(l => all.find(r => r.label === l)).filter(Boolean);
-  return [['{{menu.quickRoll.favourites}}', fav, 'fav'], ['{{menu.quickRoll.skills}}', skills], ['{{menu.quickRoll.savingThrows}}', saves], ['{{menu.quickRoll.abilityChecks}}', checks], ['{{menu.quickRoll.tools}}', tools]];
+  // the sort next to the search (Menno, 3 Nov): sheet order (favourites in the order the player dragged them), or by
+  // bonus within each section, favourites included (dragging pauses meanwhile: paintRollBox, bindQrDrag)
+  const by = qrSort(), sorted = rows => by === 'sheet' ? rows : rows.slice().sort((x, y) => (by === 'high' ? y.bonus - x.bonus : x.bonus - y.bonus) || x.label.localeCompare(y.label));
+  return [['{{menu.quickRoll.favourites}}', sorted(fav), 'fav'], ['{{menu.quickRoll.skills}}', sorted(skills)], ['{{menu.quickRoll.savingThrows}}', sorted(saves)], ['{{menu.quickRoll.abilityChecks}}', sorted(checks)], ['{{menu.quickRoll.tools}}', sorted(tools)]];
 }
+// Quick roll's sort, remembered on this device: 'sheet' (default), 'high' or 'low'
+const qrSort = () => ['high', 'low'].includes(ui.qrSort) ? ui.qrSort : 'sheet';
 // Quick roll favourites (labels). Starts with the old "most used" set until the player changes it.
 const qrFavs = () => Array.isArray(ui.qrFav) ? ui.qrFav : ['Initiative','Perception','Stealth','Insight','Investigation','Athletics','Acrobatics'];
 // Stars or unstars a Quick roll row and repaints the list in place (search text and scroll positions kept).
 function toggleQrFav(l){
   const f = qrFavs().slice(), i = f.indexOf(l); if (i < 0) f.push(l); else f.splice(i, 1); ui.qrFav = f; saveUi();
+  qrRepaint();
+}
+// Redraws Quick roll in place, keeping the search text and both scroll positions
+function qrRepaint(){
   const box = $('#rollbox'), q = ($('#qrsearch')||{}).value || '', top = box ? box.scrollTop : 0, lt = box && box.querySelector('.qrlist') ? box.querySelector('.qrlist').scrollTop : 0;
   paintRollBox(); const inp = $('#qrsearch'); if (inp && q) { inp.value = q; inp.dispatchEvent(new Event('input')); }
   if (box) { box.scrollTop = top; const ql = box.querySelector('.qrlist'); if (ql) ql.scrollTop = lt; }
@@ -425,9 +434,9 @@ function bindDragList(root, name, rowSel, keyOf, done){
   root.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest(rowSel) || (e.target.parentElement && e.target.parentElement.closest(rowSel))) e.preventDefault(); });
   ['pointerup','pointercancel'].forEach(t => root.addEventListener(t, e => { if (d && e.pointerId === d.pid) finish(); }));
 }
-// Makes Quick roll's favourites draggable (paused while searching); repaints with scroll positions kept.
+// Makes Quick roll's favourites draggable (not while a sort by bonus is on: .qrsorted); repaints with scroll positions kept.
 function bindQrDrag(box){
-  bindDragList(box, 'qr', '.qrfav .qrrow', r => r.querySelector('.qrgo').dataset.l, order => {
+  bindDragList(box, 'qr', '.qrfav:not(.qrsorted) .qrrow', r => r.querySelector('.qrgo').dataset.l, order => {
     ui.qrFav = order.concat(qrFavs().filter(l => !order.includes(l))); saveUi();
     const top = box.scrollTop, ql = box.querySelector('.qrlist'), lt = ql ? ql.scrollTop : 0;
     paintRollBox(); box.scrollTop = top; const q2 = box.querySelector('.qrlist'); if (q2) q2.scrollTop = lt;
@@ -443,14 +452,17 @@ function paintRollBox(){
   if (!rollBoxOpen) { box.innerHTML = ''; return; }
   // title and search stay pinned at the top while the list scrolls
   box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h2 class="boxh">{{menu.quickRoll.quickRoll}}</h2><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
-    + '<input id="qrsearch" class="qrsearch" type="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
-    + '</div>'
-    + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+'"><h3 class="menuh">'+title+(kind === 'fav' && rows.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h3>'
+    + '<div class="qrfind"><input id="qrsearch" class="qrsearch" type="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
+    + '<select id="qrsort" class="qrsort" aria-label="{{attr:menu.quickRoll.sortBy}}">'
+    + [['sheet', '{{menu.quickRoll.sortSheet}}'], ['high', '{{menu.quickRoll.sortHigh}}'], ['low', '{{menu.quickRoll.sortLow}}']].map(([v, t]) => '<option value="'+v+'"'+(qrSort() === v ? ' selected' : '')+'>'+t+'</option>').join('')
+    + '</select></div></div>'
+    + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+(kind === 'fav' && qrSort() !== 'sheet' ? ' qrsorted' : '')+'"><h3 class="menuh">'+title+(kind === 'fav' && rows.length > 1 && qrSort() === 'sheet' ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h3>'
         + (kind === 'fav' && !rows.length ? '<p class="small muted qrhint">{{menu.quickRoll.tapNextToA}}</p>' : '')
         + rows.map(r => { const on = qrFavs().includes(r.label);
           return '<div class="qrrow" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
           + '<button class="btn rollbtn qrgo '+(/ save$/.test(r.label)?'savebtn':'primary')+'" data-act="qroll" data-l="'+esc(r.label)+'" data-b="'+r.bonus+'">'+(/ save$/.test(r.label)?'🛡️ ':'🎲 ')+sgn(r.bonus)+'</button></div>'; }).join('') + '</div>').join('')
     + '<p class="small muted qrnone" hidden>{{menu.quickRoll.nothingMatchesTryA}}</p></div>';
+  $('#qrsort').addEventListener('change', e => { ui.qrSort = e.target.value; saveUi(); qrRepaint(); const s = $('#qrsort'); if (s) s.focus(); });
   const inp = $('#qrsearch');
   inp.addEventListener('input', () => {
     const q = inp.value.trim().toLowerCase(); let any = false;
