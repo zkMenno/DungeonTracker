@@ -75,6 +75,22 @@ withBrowser(async browser => {
   check('no page errors (2014 sheet)', !q.errs.length, q.errs);
   await q.close2();
 
+  // Keyboard and screen reader (accessibility check, 3 Nov 2026): focus moves into the drawer and the bubble, comes back
+  // to the same condition after Activate, the change is said in the live region, and Escape closes the drawer on a phone
+  const k = await openSheet(browser, 'trial-mage', 390);
+  await k.evaluate(() => { S.cond = {}; save(); paintVitals(); });
+  await k.focus('#condbtn'); await k.keyboard.press('Enter'); await k.waitForTimeout(400);
+  check('keyboard: Enter on Conditions opens the drawer with focus inside it', await k.evaluate(() => !!document.activeElement.closest('#hpedit')));
+  await k.evaluate(() => document.querySelector('#hpedit button.condopt[data-term="Prone"]').focus()); await k.keyboard.press('Enter'); await k.waitForTimeout(300);
+  check('…Enter on a condition opens its bubble, a dialog, with focus on Activate', await k.evaluate(() => { const b = document.getElementById('bubble'); return !!b && b.getAttribute('role') === 'dialog' && document.activeElement.dataset.act === 'condtog'; }));
+  await k.keyboard.press('Enter'); await k.waitForTimeout(400);
+  const after = await k.evaluate(() => ({ on: !!S.cond.Prone, focus: document.activeElement.dataset.term, said: (document.getElementById('srsay') || {}).textContent }));
+  check('…Activate turns it on, focus is back on the same condition, and the words are said to screen readers', after.on && after.focus === 'Prone' && !!after.said, after);
+  await k.keyboard.press('Escape'); await k.waitForTimeout(400);
+  check('…Escape closes the drawer on a phone, focus back on the Conditions button', await k.evaluate(() => document.querySelector('#hpedit').hidden && document.activeElement.id === 'condbtn'));
+  check('no page errors (keyboard)', !k.errs.length, k.errs);
+  await k.close2();
+
   // D&D Beyond's own conditions are the starting point: Poisoned (11) and exhaustion level 3 in the data
   const z = await openSheet(browser, 'trial-mage');
   const start = await z.evaluate(() => { DATA.conditions = [11]; DATA.exhaustion = 3; const f = freshState(); return { cond: f.cond, exh: f.exh }; });

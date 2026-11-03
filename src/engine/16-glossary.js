@@ -268,6 +268,8 @@ let tipFor = null;   // the .term element whose bubble is open
 // (slide out that way). The old bubble loses its id at once, so a new one can open while it leaves.
 function closeTip(dir){
   const b = document.getElementById('bubble');
+  // focus inside the bubble (a keyboard player pressed its button or ✕, or Escape): back to the word that opened it
+  if (b && tipFor && tipFor.isConnected && b.contains(document.activeElement)) tipFor.focus({ preventScroll: true });
   if (tipFor) tipFor.setAttribute('aria-expanded','false'); tipFor = null; document.body.classList.remove('tipopen');
   if (!b) return;
   b.id = ''; // a new bubble can open while this one leaves
@@ -288,7 +290,9 @@ function toggleTip(el){
   if (tipFor === el) return closeTip();
   closeTip();
   const g = G[el.dataset.term]; if (!g) return;
-  const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','tooltip');
+  // a dialog (not a tooltip: it holds buttons), named by its term
+  const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','dialog'); b.setAttribute('aria-label', el.dataset.term);
+  const kb = !!(el.matches && el.matches(':focus-visible'));
   b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc(srcTag(el.dataset.term) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
     + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
@@ -317,7 +321,10 @@ function toggleTip(el){
   b._anchorTop = rc.top; b._top0 = parseFloat(b.style.top);   // lets a tip inside a scrolling panel follow its word
   b.classList.add(below ? 'down' : 'up');
   b.style.setProperty('--tx', Math.min(Math.max(14, rc.left + rc.width/2 - left), w - 14) + 'px');
-  el.setAttribute('aria-expanded','true'); tipFor = el; document.body.classList.add('tipopen');
+  el.setAttribute('aria-expanded','true'); el.setAttribute('aria-controls','bubble'); tipFor = el; document.body.classList.add('tipopen');
+  // opened from the keyboard: focus moves into the bubble (its first button: Activate, Use…, else ✕), so its buttons
+  // aren't a hundred Tabs away at the end of the page (accessibility check, 3 Nov 2026)
+  if (kb) { const f = b.querySelector('.bfoot button:not([disabled])') || b.querySelector('.bclose'); if (f) f.focus({ preventScroll: true }); }
   // if the bottom of the tooltip (where its buttons are) is off-screen, scroll down just enough to show it,
   // without pushing the word it belongs to up under the sticky header
   if (!inTop) {

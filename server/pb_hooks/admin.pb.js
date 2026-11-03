@@ -9,8 +9,8 @@
 //   2. POST /api/admin/login/verify {ticket, method, code} → {token, record}: method "app" (the authenticator app's
 //      6-digit code; each code works once) or "recovery" (one of the ten one-use codes). Five wrong tries end the
 //      ticket. The token is a 2-hour staff session.
-//   Wrong app or recovery codes also count per account: after 10 in an hour the account waits an hour (an admin's
-//   "reset app" doesn't clear that count; only a right code does), and the first one emails the staff member (someone has their password). A ticket ends
+//   Wrong app or recovery codes also count per account: after 10 in an hour the account waits an hour (or another
+//   admin resets its app, which clears the count), and the first one emails the staff member (someone has their password). A ticket ends
 //   when the account's token key changes.
 //   Someone without the app set up yet (a new helper, or after a reset) signs in with an emailed code (method "email",
 //   from POST /api/admin/login/email {ticket}) and must set the app up before anything else opens (GET
@@ -214,6 +214,9 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
     if (role === "admin" && was !== "admin") try { u.tellAdmins(me, s.email(), role, s.id); } catch (_) {}   // a new admin: the other admins hear of it, as when one is added (review 30 Oct)
   } else if (action === "reset-app") {
     s.set("totp_secret", ""); s.set("totp_last", 0); s.set("recovery", []); s.refreshTokenKey(); $app.save(s);
+    // a helper locked out by wrong codes (lost phone, then guessing) can sign in again at once: the admin vouched for
+    // them with a fresh app code of their own (stepUp above), and the reset ends every session and ticket anyway
+    u.failsClear(s.id); $app.store().remove("stepfail:" + s.id);
     u.log(u.who(me), "staff-reset-app", who, "");
   } else if (action === "reinvite") {
     u.sendInvite(s, u.who(me)); u.log(u.who(me), "staff-reinvite", who, "");

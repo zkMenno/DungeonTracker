@@ -92,6 +92,18 @@ function concBox(sp){
     + (concOpen && !lock ? picker : '')+'</div>';
 }
 // ── Spells tab ─────────────────────────────────────────────────────────────────────────────────────────────
+// The Spell slots card (one row per slot level and Pact Magic, as pips). Its own function so a cast can repaint just
+// this card (paintSpells), not the whole tab.
+// a spell's free casts (from a feat or species): the label and its pips
+const freePips = free => '<span class="small">{{spells.tab.freeCast}}</span>'+pipsHtml(free.max, S[free.key], free.key);
+function slotCardHtml(){
+  const slots = RES.filter(r => r.spell && !r.freeOf);
+  // two columns: 1st–4th level on the left, 5th–9th and Pact Magic on the right (each fills in as you level)
+  const slotRow = r => '<div class="resrow"><div><b>'+(r.key==='pact' ? '{{spells.tab.pactMagic}}' : ORD(r.slotLevel)+'<span class="lvw"> level</span>')+'</b>'+(r.chip ? ' <span class="chip brass">'+esc(r.chip)+'</span>' : '')+(r.key==='pact' ? '<div class="small muted">{{spells.tab.backOnAShort}}</div>' : '')+'</div><div class="rctl">'+pipsHtml(r.max, S[r.key], r.key)+'</div></div>';
+  const lo = slots.filter(r => r.key!=='pact' && r.slotLevel <= 4), hi = slots.filter(r => r.key==='pact' || r.slotLevel > 4);
+  return slots.length ? '<section class="card" id="spslots"><h2><span class="emo" aria-hidden="true">🔮</span>{{spells.tab.spellSlots}}</h2><div class="res slotcols'+(lo.length && hi.length ? ' two' : '')+'">'
+    + (lo.length ? '<div class="slotcol">'+lo.map(slotRow).join('')+'</div>' : '') + (hi.length ? '<div class="slotcol">'+hi.map(slotRow).join('')+'</div>' : '') + '</div></section>' : '';
+}
 // Spells tab: casting numbers (one box per ability and bonus, shared by classes), concentration, slots, ⭐ favourites,
 // the filter card, then the prepared spells by level. Clears saved filter picks that no longer match any spell.
 function spellsPanel(){
@@ -99,12 +111,7 @@ function spellsPanel(){
   if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spells}}</h2><p class="small muted">{{spells.tab.noSpellsOnThe}}</p></section>';
   const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2><button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button></div>' + concBox(sp)
     + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(' · ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
-  const slots = RES.filter(r => r.spell && !r.freeOf);
-  // two columns: 1st–4th level on the left, 5th–9th and Pact Magic on the right (each fills in as you level)
-  const slotRow = r => '<div class="resrow"><div><b>'+(r.key==='pact' ? '{{spells.tab.pactMagic}}' : ORD(r.slotLevel)+'<span class="lvw"> level</span>')+'</b>'+(r.chip ? ' <span class="chip brass">'+esc(r.chip)+'</span>' : '')+(r.key==='pact' ? '<div class="small muted">{{spells.tab.backOnAShort}}</div>' : '')+'</div><div class="rctl">'+pipsHtml(r.max, S[r.key], r.key)+'</div></div>';
-  const lo = slots.filter(r => r.key!=='pact' && r.slotLevel <= 4), hi = slots.filter(r => r.key==='pact' || r.slotLevel > 4);
-  const slotCard = slots.length ? '<section class="card"><h2><span class="emo" aria-hidden="true">🔮</span>{{spells.tab.spellSlots}}</h2><div class="res slotcols'+(lo.length && hi.length ? ' two' : '')+'">'
-    + (lo.length ? '<div class="slotcol">'+lo.map(slotRow).join('')+'</div>' : '') + (hi.length ? '<div class="slotcol">'+hi.map(slotRow).join('')+'</div>' : '') + '</div></section>' : '';
+  const slotCard = slotCardHtml();
   const levels = [...new Set(sp.map(x => x.level))].sort((a,b) => a-b);
   // one spell: star, name (a glossary term), tags, meta line, roll line, free-cast pips and 🪄 Cast
   const row = x => { const free = RES.find(r => r.freeOf === x.name);
@@ -116,7 +123,7 @@ function spellsPanel(){
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
       + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ' · '+esc([x.from].concat(x.alsoFrom||[]).join(' / ')) : '')+'</div>'
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
-      + (free ? '<div class="spfree"><span class="small">{{spells.tab.freeCast}}</span>'+pipsHtml(free.max, S[free.key], free.key)+'</div>' : '')
+      + (free ? '<div class="spfree" data-free="'+esc(free.key)+'">'+freePips(free)+'</div>' : '')
       + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' {{spells.tab.cast}}</button></div>'; };
   // only the filters this sheet's spells can match (no 🎯 Attack chip without attack spells); a saved pick that no longer
   // matches anything (after a sync or a respec) is dropped so it can't hide the whole list
@@ -141,10 +148,21 @@ function spellsPanel(){
 // Redraws the Spells tab. Hidden (another tab is showing), it's only marked dirty: paintRes() calls this after every
 // tap anywhere, and a long spell list is the slowest thing to redraw. showTab / a swipe's peek (§14/§15) catch up.
 var spellsDirty = false;
+// What decides the tab's layout besides the data (a sync redraws the whole page anyway): concentration (and its open
+// picker), on/off features like Rage (no concentrating while raging), favourites, filters. When only counts changed (a slot or a free cast spent or back, which is every cast), just the slot card and
+// the free-cast pips are redrawn: rebuilding a long spell list on every tap was the slowest repaint on old phones.
+let spellsShape = '';
+const spellsShapeNow = () => JSON.stringify([S.conc || '', concOpen, S.active || null, ui.spFav || null, ui.spF || null, ui.spE || null, (DATA.spells || []).length]);
 function paintSpells(force){ const el = document.querySelector('.panel[data-panel="spells"]'); if (!el) return;
   // (a class check, not offsetParent: that would force the browser to lay out the page on every tap)
   if (!force && !el.classList.contains('on') && !el.classList.contains('peek') && el.innerHTML) { spellsDirty = true; return; }
   spellsDirty = false;
+  const shape = spellsShapeNow(), card = el.querySelector('#spslots');
+  if (!force && shape === spellsShape && el.innerHTML && (card || !RES.some(r => r.spell && !r.freeOf))) {
+    if (card) { const t = document.createElement('div'); t.innerHTML = slotCardHtml(); const n = t.firstElementChild; card.replaceWith(n); linkify(n); decorate(n); }
+    el.querySelectorAll('.spfree[data-free]').forEach(b => { const fr = RES.find(r => r.key === b.dataset.free); if (fr) b.innerHTML = freePips(fr); });
+    return; }
+  spellsShape = shape;
   const q = document.activeElement && document.activeElement.id === 'spq';
   el.innerHTML = spellsPanel(); linkify(el); decorate(el); filterSpells();
   if (q) { const i = $('#spq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }

@@ -320,7 +320,6 @@
     "heal": "Button: Heal",
     "tempHp": "Button: Temp HP",
     "damageComesOffTemporary": "Text: Damage comes off temporary HP first.",
-    "done": "Screen-reader label: Done",
     "close": "Screen-reader label: Close",
     "armourClassExplain": "Screen-reader label: Armour Class {ac}, explain",
     "armour": "Text: Armour",

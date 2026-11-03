@@ -43,7 +43,7 @@ function hpMenu(){
     + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>' + dsBox()
     + '<div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
     + '<button class="btn small" data-act="dmg">{{sheet.header.damage}}</button><button class="btn small" data-act="heal">{{sheet.header.heal}}</button><button class="btn small" data-act="temp">{{sheet.header.tempHp}}</button></div>'
-    + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
+    + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
 
 // ── Death saves ────────────────────────────────────────────────────────────────────────────────────────────
@@ -89,6 +89,7 @@ function dsResult(k){
 // One drawer under the tiles: the HP menu, Heroic Inspiration or a stat explainer, sliding open and shut.
 // drawerKind = 'hp', 'cond' or 'term:<glossary term>' while one is open, else null.
 let drawerKind = null;
+let drawerFrom = '';   // the control that opened the drawer (ctlKey, §2): focus goes back to it when the drawer closes
 // the stat tiles whose drawers show a header with the current value: term → [emoji, value()]
 const DRAWER_HEAD = {
   'Armour Class': ['🛡️', () => D.ac], 'Initiative': ['⚡', () => sgn(D.initiative)], 'Speed': ['👢', () => effSpeed()+' m']   // after conditions and exhaustion, like the tile (§12b)
@@ -108,11 +109,11 @@ function termDrawer(term){
     if (g[3]) body = body.replace(/(Yours<\/div>)(<ul class="tl">[\s\S]*?<\/ul>)/, (m, a, ul) => { side = true; return a+'<div class="tlrow">'+ul+'<div class="ba">'+g[3]+'</div></div>'; });
     return '<div class="tdr"><div class="bk">'+bk+'</div>'+dhead(h[0], term, String(h[1]()))+'<div class="bx">'+body+'</div>'
     + useBlock(term) + invBlock(term)
-    + '<div class="hpfoot tdfoot"><div class="ba">'+(side ? '' : (g[3]||''))+'</div><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>'; }
+    + '<div class="hpfoot tdfoot"><div class="ba">'+(side ? '' : (g[3]||''))+'</div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>'; }
   return '<div class="tdr"><div class="bk">'+bk+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div>'
     + ''
     + useBlock(term) + invBlock(term)
-    + '<div class="hpfoot"><div class="ba">'+(g[3]||'')+'</div><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
+    + '<div class="hpfoot"><div class="ba">'+(g[3]||'')+'</div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
 // desktop window close ✕ (hidden in the phone drawer)
 const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:sheet.header.close}}">×</button>';
@@ -128,8 +129,13 @@ function openDrawer(kind){
   // one header panel at a time: stat drawers, Quick roll, Rest and the menu
   if (rollBoxOpen) closeRollBox(); if (restMode) closeRest(); if (menuOpen) { menuOpen = false; paintMenu(); }
   const wasOpen = !box.hidden, from = wasOpen ? box.offsetHeight : 0;
+  // keyboard: remember the opener (focus goes back to it on close) and move focus into the drawer (accessibility check)
+  const a = document.activeElement, kb = !!(a && a.matches && a.matches(':focus-visible'));
+  if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
   drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
+  box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind.slice(5));
+  if (kb) { const f = [...box.querySelectorAll('button, input')].find(x => !x.disabled && !x.classList.contains('winx') && x.offsetParent !== null); if (f) f.focus({ preventScroll: true }); }
   if (reduceMotion() || !box.animate) return;
   if (deskFine()) { if (wasOpen) box.lastElementChild.animate([{opacity:0},{opacity:1}], {duration:160, easing:'ease-out'}); return; }   // desktop window: its CSS animation brings it in
   const h = box.offsetHeight;
@@ -144,7 +150,7 @@ function openDrawer(kind){
 // close the open header drawer (animated shut on phones, winOut on desktop), then repaint the tiles
 function closeDrawer(){
   const box = $('#hpedit'); if (!box || box.hidden) return;
-  const done = () => { box.hidden = true; box.innerHTML = ''; drawerKind = null; paintVitals(); };
+  const done = () => { box.hidden = true; box.innerHTML = ''; drawerKind = null; paintVitals(); refocus(drawerFrom); drawerFrom = ''; };
   if (reduceMotion() || !box.animate) return done();
   if (deskFine()) return winOut(box, done);
   const h = box.offsetHeight;
