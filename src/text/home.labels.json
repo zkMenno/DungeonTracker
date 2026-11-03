@@ -241,7 +241,7 @@
     "theSamePasswordAgain": "Empty-box hint: The same password again",
     "repeatThePassword": "Screen-reader label: Repeat the password",
     "notNow": "Button: Not now",
-    "savePassword": "Button: Save password ✓",
+    "savePassword": "Button: Save password (the pulsing ✓ is added by the code)",
     "passwordSaved": "Text: Password saved",
     "nextTimeSignIn": "Text: Next time, sign in with your email and this password.",
     "forSafetyWeJust": "Text: For safety, we just emailed a 6-digit code to",

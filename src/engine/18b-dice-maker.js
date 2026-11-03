@@ -128,7 +128,7 @@ function openDiceMaker(id){
     + '<p class="small muted dmwhere">{{menu.maker.savedOnDevice}}</p></div>'
     // the footer stays in view (the body above scrolls)
     + '<div class="mbtns dmfoot">'+(own ? '<button type="button" class="btn dmdel" data-m="delete">{{menu.maker.delete}}</button>' : '')
-      + '<button type="button" class="btn" data-m="close">{{menu.maker.cancel}}</button><button type="button" class="btn primary" data-m="save">{{menu.maker.save}}</button></div></div>'
+      + '<button type="button" class="btn" data-m="close">{{menu.maker.cancel}}</button><button type="button" class="btn primary" data-m="save">{{menu.maker.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></div>'
     + '<div class="bubble dmtip" id="dmtip" role="tooltip" hidden></div>';
   // clicks stay in the window: the sheet's own click handler (§20) never sees them, so a shared sheet's read-only
   // note doesn't pop up and the desktop menu behind doesn't close (§4 also lets clicks on .dmaker through)

@@ -484,7 +484,7 @@ function nameCard(me) {
   return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
       <p class="small muted">{{home.account.yourSheetLinksLook}} <code>${esc(location.host)}/<b id="unpv">${esc(me.username || 'name')}</b>/123456789</code>${auto ? ' {{home.account.pickYourOwnBefore}}' : '{{home.account.changingChangesLinks}}'}</p>
       <div class="row"><input name="u" value="${esc(me.username || '')}" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" pattern="[a-zA-Z0-9][a-zA-Z0-9_\-]{1,18}[a-zA-Z0-9]" aria-label="{{attr:home.account.username}}" required>
-      <button class="btn${auto ? ' primary' : ''}">{{home.account.save}}</button></div></form>`;
+      <button class="btn${auto ? ' primary' : ''}">{{home.account.save}} <span class="okmk" aria-hidden="true">✓</span></button></div></form>`;
 }
 // Saves a new username (the server checks it); the session record is updated so the page shows it at once.
 async function saveName(e) {
@@ -547,7 +547,7 @@ function pwPrompt(me) {
       <input id="firstpw2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.theSamePasswordAgain}}" aria-label="{{attr:home.account.repeatThePassword}}"></div>
     <div id="firstcode"></div>
     <div class="row authsub saverow"><button class="btn" type="button" id="firstpwno">{{home.account.notNow}}</button>
-      <button class="btn primary" type="button" id="firstpwok">{{home.account.savePassword}}</button></div>`;
+      <button class="btn primary" type="button" id="firstpwok">{{home.account.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div>`;
   const tab = document.querySelector('.htab[data-tab=chars]'); (tab ? tab.prepend(card) : $('#main').prepend(card));   // on top of the Characters tab
   const saved = r => { keepSignedIn(r); pwRemember(r.email); card.remove(); done('{{plain:home.account.passwordSaved}}', '{{plain:home.account.nextTimeSignIn}}'); };
   $('#firstpwno').onclick = () => { if (!reset) try { localStorage.setItem('pw-later-' + me.id, '1'); } catch (_) {} card.remove(); };
@@ -624,7 +624,7 @@ function bindSec() {
         $('#pwstep2').innerHTML = `<p class="pwnote">{{home.account.codeSentTo3}} <b>${esc(r.sent)}</b>.</p><label class="authlbl" for="pwcode">{{home.account.code2}}</label><input id="pwcode" class="codein" inputmode="numeric" maxlength="6" placeholder="123456">
           <label class="authlbl" for="pwnew">{{home.account.newPassword2}}</label><input id="pwnew" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.atLeast8Characters}}">
           <label class="authlbl" for="pwnew2">{{home.account.repeatIt}}</label><input id="pwnew2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.account.theSamePasswordAgain}}">
-          <div class="row authsub saverow"><button class="btn primary" type="button" id="pwok">{{home.account.savePassword}}</button></div>`;
+          <div class="row authsub saverow"><button class="btn primary" type="button" id="pwok">{{home.account.savePassword}} <span class="okmk" aria-hidden="true">✓</span></button></div>`;
         $('#pwcode').focus();
         $('#pwok').onclick = async () => {
           const { pw, err } = readPair($('#pwnew'), $('#pwnew2')); if (err) return fieldErr(box, err);

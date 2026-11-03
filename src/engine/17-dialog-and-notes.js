@@ -72,7 +72,7 @@ function paintNotes(){
   list.innerHTML = shown.map(n => {
     const date = (n.session ? '{{sheet.notes.sessionDate n='+n.session+'}} ' : '') + noteDate(n.at);
     const body = editing === n.id
-      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}}</button></span></div>'
+      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
     return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'">'
       + (n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
