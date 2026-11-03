@@ -5,7 +5,7 @@
    invQty / paintInv / useItem (counters), gearPanel, dropping and unequipping gear (gearCtl, lostCard, gearDrop,
    gearBack, gearEq, refreshCharges), the ➕ Add item picker (CAN_ADD, ITEMS, openItemPicker, addedChanged),
    traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
-   Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
+   Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearFlat, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
    (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13).
    oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
@@ -86,6 +86,7 @@ function paintInv(n){
   document.querySelectorAll('[data-invq]').forEach(e => { if (e.dataset.invq===n) e.textContent = itemCountTxt(n); });
   document.querySelectorAll('[data-invn]').forEach(e => { if (e.dataset.invn===n) e.textContent = left; });   // plain numbers (− / + steppers)
   document.querySelectorAll('[data-invbtn]').forEach(b => { if (b.dataset.invbtn===n) b.disabled = !left; });
+  document.querySelectorAll('[data-invdrop]').forEach(b => { if (b.dataset.invdrop===n) b.disabled = !left; });   // Gear → Drop on a used-up consumable
   paintCarry();
 }
 // a healing roll (potion, Second Wind, a healing button) is waiting for its dice: further taps wait too
@@ -133,17 +134,19 @@ function gearPanel(){
     + (live ? useBtn(i.name) : '')
     + (i.added ? addedCtl(i) : (i.equipped && (i.filter==='Weapon'||i.filter==='Armor')?'<span class="chip">equipped</span>':i.filter==='Weapon'||i.filter==='Armor'?'<span class="chip ghost">spare</span>':'') + gearCtl(i, !!(live || (u && u.roll))))+'</div>';
   };
-  // a local equip change on show: the one short note that this is the tracker only (the drops have theirs in the fold)
-  const eqNote = Object.values(GEAR).some(r => 'eq' in r) ? '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p>' : '';
+  // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
+  // theirs in the fold)
+  const eqNote = list => list.some(i => !i.added && 'eq' in (GEAR[String(i.id)] || {})) ? '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p>' : '';
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote+'</section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.panel.backpack}}</h2><div class="items">'+pack.map(row).join('')+'</div></section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.panel.backpack}}</h2><div class="items">'+pack.map(row).join('')+'</div>'+eqNote(pack)+'</section>'
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
+    + eqNote(other)
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
     + (attuneCount() ? '<p class="small muted" style="margin:4px 0 0">'+(attuneCount() > 3 ? '{{gear.panel.attunedOver n='+attuneCount()+'}}' : '{{gear.panel.attuned n='+attuneCount()+'}}')+'</p>' : '')
     + '</section>'
@@ -163,14 +166,16 @@ const canEquip = i => i.type !== 'Ammunition' && !/Arrow|Bolt|Bullet|Needle/.tes
 const ddbItem = id => DDB_INV.find(x => String(x.id) === String(id));
 // can one more of this entry go? Not when a consumable's count is already used up at the table (S.spent)
 const canDrop = i => (i.qty||0) > 0 && (!(i.name in CONSUMABLE || healPotion(i.name)) || itemLeft(i.name) > 0);
-// Equip / Unequip and Drop for one gear row ('' on a shared sheet, and for items added here). busy: the row already
-// has a button of its own (🍞 Eat one, 🎲 Roll), so on a phone these go on a line of their own too
+// Equip / Unequip and Drop for one gear row ('' on a shared sheet, for items added here, and for an entry D&D Beyond
+// lists with none). busy: the row already has a button of its own (🍞 Eat one, 🎲 Roll), so on a phone these go on a
+// line of their own too. A consumable's Drop carries data-invdrop, so paintInv() disables it once all are used up.
 function gearCtl(i, busy){
-  if (VIEW || i.added || !ddbItem(i.id)) return '';
+  if (VIEW || i.added || !ddbItem(i.id) || !((i.qty || 0) > 0)) return '';
+  const cons = i.name in CONSUMABLE || !!healPotion(i.name);
   const id = esc(String(i.id)), nm = esc(i.name);
   return '<span class="gearctl'+(canEquip(i) || busy ? ' two' : '')+'">'
     + (canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '')
-    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button></span>';
+    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+nm+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button></span>';
 }
 // is the Lost or left behind card open (this visit only; a repaint keeps it as it was)
 let lostOpen = false;
@@ -181,7 +186,8 @@ function lostCard(){
   const gone = DDB_INV.filter(i => (GEAR[String(i.id)] || {}).lost);
   if (!gone.length) return '';
   const n = gone.reduce((a, i) => a + GEAR[String(i.id)].lost, 0);
-  return '<details class="card lostcard"'+(lostOpen ? ' open' : '')+'><summary><h2><span class="emo" aria-hidden="true">🕳️</span>{{gear.drop.lostTitle}}</h2><span class="chip brass">'+n+'</span><span class="chev" aria-hidden="true"></span></summary>'
+  // (the title is a span styled like the cards' headings: a heading inside the summary button isn't announced as one)
+  return '<details class="card lostcard"'+(lostOpen ? ' open' : '')+'><summary><span class="lostt"><span class="emo" aria-hidden="true">🕳️</span>{{gear.drop.lostTitle}}</span><span class="chip brass">'+n+'</span><span class="chev" aria-hidden="true"></span></summary>'
     + '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p><div class="items">'
     + gone.map(i => { const k = GEAR[String(i.id)].lost, nm = esc(i.name);
       return '<div class="item"><span class="n"><b class="iname">'+nm+'</b> <span class="qty">×'+k+'</span></span>'
@@ -191,22 +197,25 @@ function lostCard(){
 // Change one entry's record (fn(record, D&D Beyond's item)), save, and rebuild the sheet. The record keeps D&D
 // Beyond's quantity and equipped flag as they are now, so a later sync can tell whether D&D Beyond changed it.
 // Focus goes back to the same button (or the card) after the repaint, for keyboard and screen-reader players.
+// Returns true when something changed.
 function setGear(id, fn){
-  const i = ddbItem(id); if (!i || VIEW) return;
+  const i = ddbItem(id); if (!i || VIEW) return false;
   const key = String(i.id), r = Object.assign({}, GEAR[key] || {}, { q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped });
   fn(r, i);
+  const next = gearFlat(Object.assign({}, GEAR, { [key]: r }));
+  if (JSON.stringify(gearView(next)) === JSON.stringify(GEAR)) return false;
   const k = ctlKey(document.activeElement);
-  S.gear = keepGear(Object.assign({}, GEAR, { [key]: r })); save(); addedChanged();
+  S.gear = next; save(); addedChanged();
   refocus(k); refocus('details.lostcard > summary');
+  return true;
 }
 // Drop one of an entry (the last one moves it to Lost or left behind)
 function gearDrop(id){
   const cur = DATA.inventory.find(x => !x.added && String(x.id) === String(id)); if (!cur || !canDrop(cur)) return;
-  setGear(id, r => { r.lost = (r.lost || 0) + 1; });
-  gearToast(cur.qty > 1 ? '{{plain:gear.drop.droppedOne name='+cur.name+'}}' : '{{plain:gear.drop.droppedIt name='+cur.name+'}}');
+  if (setGear(id, r => { r.lost = (r.lost || 0) + 1; })) gearToast(cur.qty > 1 ? '{{plain:gear.drop.droppedOne name='+cur.name+'}}' : '{{plain:gear.drop.droppedIt name='+cur.name+'}}');
 }
 // Get one back from Lost or left behind
-function gearBack(id){ const i = ddbItem(id); if (!i) return; setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); }); gearToast('{{plain:gear.drop.gotBack name='+i.name+'}}'); }
+function gearBack(id){ const i = ddbItem(id); if (!i) return; if (setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); })) gearToast('{{plain:gear.drop.gotBack name='+i.name+'}}'); }
 // Equip or unequip an entry (as D&D Beyond has it, unless changed here)
 function gearEq(id){ setGear(id, (r, i) => { r.eq = !('eq' in r ? r.eq : !!i.equipped); }); }
 // a short note at the bottom of the screen (and said to screen readers): where a dropped item went
@@ -366,7 +375,7 @@ function addedCtl(i){
 // the added list or the dropped / unequipped gear changed (here or on another device): rebuild the inventory, D and
 // the item charge counters, then render the whole page again at the same scroll position
 function addedChanged(){
-  ADDED = S.added || []; GEAR = S.gear || {}; mergeAdded(); Object.assign(D, derive(DATA));
+  ADDED = S.added || []; GEAR = gearView(keepGear(S.gear)); mergeAdded(); Object.assign(D, derive(DATA));
   addPotionUses(); refreshCharges();
   HAS_ARROWS = HAS_ARROWS || DATA.inventory.some(i => /Arrow/.test(i.name)) || D.weapons.some(w => /bow\b/i.test(w.name) && !/crossbow/i.test(w.name));
   const y = window.scrollY; render(); window.scrollTo(0, y);

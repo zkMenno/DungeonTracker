@@ -114,6 +114,7 @@
     "gearUntick": "Inventory → {name}: untick Equipped",
     "equippedV": "equipped",
     "notEquippedV": "not equipped",
+    "entryHint": "{name} ({what}, ×{n})",
     "matchesDndBeyondNothing": "Matches D&D Beyond, nothing to enter.",
     "toEnterInDnd": "To enter in D&D Beyond",
     "copy": "Copy",

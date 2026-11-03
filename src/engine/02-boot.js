@@ -3,7 +3,7 @@
 // compacts it into DATA, merges items added in the app, and derives D (read-only sheet numbers).
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
-//   itemKey, ddbQty, itemCharges, keepAdded, keepGear, GEAR, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
+//   itemKey, ddbQty, itemCharges, keepAdded, keepGear, gearView, gearFlat, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
 // Order-sensitive: RES is filled here before §3 builds the play state from it; esc is defined near the end, so code
@@ -48,32 +48,43 @@ const STORE_SFX = window.SHEET && window.SHEET.mine === false ? '-view-'+window.
 let ADDED = keepAdded((() => { if (window.SHEET && window.SHEET.mine === false) return null;   // a shared sheet: its owner's list arrives with their tracker
   try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.added; } catch(_) { return null; } })());
 // Dropped and unequipped gear (Gear tab, Menno 3 Nov: "my spare dagger got thrown in a lava river"). Dungeon Tracker
-// never writes to D&D Beyond, so these are play state laid over D&D Beyond's items, never an edit of them: S.gear =
-// { <D&D Beyond inventory id>: { lost: how many of that entry are gone, eq: equipped here (only when it differs from
-// D&D Beyond), q / e: D&D Beyond's quantity and equipped flag when the change was made } }. Not S.spent: spent means
-// "used up" for consumables (eaten, drunk, fired), and lost things can come back (Gear → Lost or left behind → Get it
-// back), so the two counts stay apart. Like the added items, the layer outlives a sync, but only while D&D Beyond still
-// has that entry with the same quantity and equipped flag: once the player changes it there too (or it's gone), D&D
-// Beyond wins and the local change is dropped, so nothing is counted twice.
-// keepGear(map) → a clean copy: known D&D Beyond entries only, counts whole and within 0..quantity, no empty records.
+// never writes to D&D Beyond, so these are play state laid over D&D Beyond's items, never an edit of them. Not S.spent:
+// spent means "used up" for consumables (eaten, drunk, fired), and lost things can come back (Gear → Lost or left
+// behind → Get it back), so the two counts stay apart. Like the added items, the layer outlives a sync, but only while
+// D&D Beyond still has that entry with the same quantity and equipped flag: once the player changes it there too (or
+// it's gone), D&D Beyond wins and the local change is dropped, so nothing is counted twice.
+// S.gear is flat, one entry per fact, keyed "<D&D Beyond inventory id>:<fact>": lost (how many of that entry are gone),
+// eq (equipped here, only when it differs from D&D Beyond), q / e (D&D Beyond's quantity and equipped flag when the
+// change was made). Flat so two devices merge fact by fact (§3 mergeState): drops on both add up like S.spent, while
+// equipped is the later change (independent review, 3 Nov 2026). GEAR is the same as records, { id: {q, e, lost?, eq?} }.
+// keepGear(map) → a clean flat copy, ids sorted: known D&D Beyond entries only, counts whole and within 0..quantity,
+// nothing for an entry without a drop or an equip change. Anything else (a tracker from the db, a Move code) is dropped.
 const keepGear = g => { const out = {};
   if (!g || typeof g !== 'object' || Array.isArray(g)) return out;
-  Object.entries(g).forEach(([id, r]) => {
-    const i = DDB_INV.find(x => String(x.id) === id); if (!i || !r || typeof r !== 'object') return;
+  const items = new Map(DDB_INV.map(i => [String(i.id), i])), recs = new Map();
+  Object.keys(g).forEach(k => { const m = /^(.{1,40}):(q|e|lost|eq)$/.exec(k); if (!m || !items.has(m[1])) return;
+    if (!recs.has(m[1])) recs.set(m[1], {}); recs.get(m[1])[m[2]] = g[k]; });
+  [...recs.keys()].sort().forEach(id => { const i = items.get(id), r = recs.get(id);
     const q = Math.max(0, Math.floor(+i.qty || 0)), e = !!i.equipped;
     if (+r.q !== q || r.e !== e) return;   // D&D Beyond changed this item since: its numbers win
-    const lost = Math.min(q, Math.max(0, Math.floor(Number.isFinite(+r.lost) ? +r.lost : 0)));
-    const rec = { q, e }; if (lost) rec.lost = lost; if (typeof r.eq === 'boolean' && r.eq !== e) rec.eq = r.eq;
-    if (rec.lost || 'eq' in rec) out[id] = rec; });
+    const lost = Math.min(q, Math.max(0, Math.floor(Number.isFinite(+r.lost) ? +r.lost : 0))), eq = typeof r.eq === 'boolean' && r.eq !== e;
+    if (!lost && !eq) return;
+    out[id+':q'] = q; out[id+':e'] = e; if (lost) out[id+':lost'] = lost; if (eq) out[id+':eq'] = r.eq; });
   return out; };
+// a clean flat map (keepGear's) → records { id: {q, e, lost?, eq?} }, and records → a clean flat map
+const gearView = g => { const out = {}; Object.keys(g || {}).forEach(k => { const c = k.lastIndexOf(':'), id = k.slice(0, c); (out[id] = out[id] || {})[k.slice(c + 1)] = g[k]; }); return out; };
+const gearFlat = recs => { const out = {}; Object.entries(recs || {}).forEach(([id, r]) => Object.entries(r).forEach(([f, v]) => { out[id+':'+f] = v; })); return keepGear(out); };
 // This device's saved layer, read before the play state (like ADDED) so a sync keeps it; a shared sheet gets its
 // owner's with their tracker.
-let GEAR = keepGear((() => { if (window.SHEET && window.SHEET.mine === false) return null;
-  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.gear; } catch(_) { return null; } })());
-// D&D Beyond's items with the layer applied: fewer of a stack, equipped or not; an entry with none left is out (it
-// shows under Lost or left behind). Copies, so DDB_INV stays as D&D Beyond has it.
+let GEAR = gearView(keepGear((() => { if (window.SHEET && window.SHEET.mine === false) return null;
+  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.gear; } catch(_) { return null; } })()));
+// does the play state's gear (S.gear, flat) differ from GEAR, the layer the inventory was built with?
+const gearMoved = () => JSON.stringify(gearView(keepGear(S.gear))) !== JSON.stringify(GEAR);
+// D&D Beyond's items with the layer applied: fewer of a stack, equipped or not; an entry with all of it dropped is out
+// (it shows under Lost or left behind). Copies, so DDB_INV stays as D&D Beyond has it. (An entry D&D Beyond itself
+// lists with none, only unequipped here, stays.)
 const applyGear = () => DDB_INV.map(i => { const r = GEAR[String(i.id)]; if (!r) return i;
-  return Object.assign({}, i, { qty: (i.qty||0) - (r.lost||0), equipped: 'eq' in r ? r.eq : i.equipped }); }).filter(i => !(GEAR[String(i.id)] && i.qty <= 0));
+  return Object.assign({}, i, { qty: (i.qty||0) - (r.lost||0), equipped: 'eq' in r ? r.eq : i.equipped }); }).filter(i => !((GEAR[String(i.id)] || {}).lost && i.qty <= 0));
 // Rebuilds DATA.inventory = D&D Beyond's items (with the gear layer) + the ones added in the app (copies, so edits
 // don't leak back). DATA.goneDefs (not saved: non-enumerable) lists the item definitions now fully gone, so derive()
 // drops their modifiers too (a lost Cloak of Protection stops protecting).

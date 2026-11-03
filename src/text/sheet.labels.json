@@ -190,7 +190,10 @@
     "addIt": "Text: , add it",
     "addedHere": "Text: {n} (added here)",
     "notThereYet": "Text: not there yet",
-    "gearGone": "Text: {name}: dropped (all of it)",
+    "gearGone": [
+      "Text: {name}: dropped",
+      "When none of the item is left on this sheet."
+    ],
     "gearRemove": "Text: Inventory → {name}: remove it",
     "goneHere": "Sync table: an item dropped here",
     "gearEquip": "Text: Equip {name}",
@@ -199,6 +202,10 @@
     "gearUntick": "Text: Inventory → {name}: untick Equipped",
     "equippedV": "Sync table: equipped",
     "notEquippedV": "Sync table: not equipped",
+    "entryHint": [
+      "Change list: an item D&D Beyond lists twice",
+      "When D&D Beyond has two entries with the same name (a spare dagger and an equipped one): which one, as D&D Beyond has it."
+    ],
     "matchesDndBeyondNothing": "Text: Matches D&D Beyond, nothing to enter.",
     "toEnterInDnd": "Text: To enter in D&D Beyond",
     "copy": "Button: Copy",

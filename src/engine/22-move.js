@@ -5,7 +5,7 @@
    anywhere in between: the player copies and pastes. The server checks what's saved like any other save.
    Defines: MOVE_TAG, MOVE_MAX, NOTE_FIELDS, noteOnly, moveCode, readMoveCode, moveOut, copyText, moveIn.
    Uses: S, save, normalizeState, VIEW, DB (§03), NOTES, noteScope, pendingIds, NCACHE, confirmBox (§17),
-   setMsg (§15), addedChanged (§11), render (§13), ADDED, GEAR, DATA, ls, esc (§02).
+   setMsg (§15), addedChanged (§11), render (§13), ADDED, gearMoved, DATA, ls, esc (§02).
    Only called from taps (§20), after start-up (§99).
    ============================================================================ */
 const MOVE_TAG = 'SHEETMOVE1 ', MOVE_MAX = 2000000;   // marker + version; the biggest code accepted (characters)
@@ -73,6 +73,6 @@ async function moveIn(){
   const st = JSON.parse(JSON.stringify(d.state)); st.stamp = DATA.syncedAt;   // this copy's sync is the reset point now
   S = normalizeState(st); save();
   for (const n of add) { try { await DB.collection('notes').doc().set(n); } catch (_) {} }
-  if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || JSON.stringify(S.gear) !== JSON.stringify(GEAR)) addedChanged(); else render();
+  if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) addedChanged(); else render();
   setMsg((add.length === 1 ? '{{menu.move.broughtOne n=' + add.length + '}}' : add.length ? '{{menu.move.broughtMany n=' + add.length + '}}' : '{{menu.move.broughtNone}}'));
 }

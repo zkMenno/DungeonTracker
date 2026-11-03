@@ -32,7 +32,7 @@ withBrowser(async browser => {
     attacks: [...document.querySelectorAll('[data-panel="combat"] .atk .t')].map(x => x.textContent.trim()),
     ac: D.ac, dexSave: D.saves.find(s => s.a === 'dex').bonus, lb: Math.round(carriedLb() * 100) / 100, attuned: attuneCount(),
     wand: RES.some(r => r.key === 'i_wand-of-magic-missiles'), lost: [...document.querySelectorAll('.lostcard .item .iname')].map(x => x.textContent),
-    ch: changes().map(c => c.t), gear: JSON.parse(JSON.stringify(S.gear)) }));
+    ch: changes().map(c => c.t), gear: JSON.parse(JSON.stringify(GEAR)) }));   // GEAR: S.gear as records { id: {q, e, lost?, eq?} }
   const gearTab = p => p.evaluate(() => document.querySelector('[data-tab="gear"]').click()).then(() => p.waitForTimeout(250));
   const tap = async (p, act, k) => { await p.click('[data-act="'+act+'"][data-k="'+k+'"]'); await p.waitForTimeout(250); };
 
@@ -142,14 +142,69 @@ withBrowser(async browser => {
   check('sync: the "what changed" card names the gear D&D Beyond took over', await p.evaluate(b => syncDiff(b, syncSummary()).some(l => /^Dropped or unequipped here, now as D&D Beyond has it: .*Dagger/.test(l) && /Rope/.test(l)), before));
 
   // ── junk in a saved or incoming tracker ──
+  // (S.gear is flat, "<id>:<fact>"; parsed from text so "__proto__" is a plain key, as it would be from storage)
   const n = await p.evaluate(() => ({
-    junk: normalizeState({ gear: { '900100004': { lost: 99, q: 1, e: true }, nope: { lost: 1, q: 1, e: false }, '900100003': { lost: -5, eq: 'yes', q: 1, e: true },
-      '900100013': 'junk', '900100011': { lost: 'abc', q: 4, e: false }, '900100009': { lost: 1.7, q: 1, e: false, extra: '<b>' } } }).gear,
-    notMap: normalizeState({ gear: ['x'] }).gear, str: normalizeState({ gear: 'x' }).gear }));
-  check('normalizeState: unknown ids and junk dropped, counts clamped to 0..quantity, no stray fields', JSON.stringify(n.junk) === JSON.stringify({ '900100004': { q: 1, e: true, lost: 1 }, '900100009': { q: 1, e: false, lost: 1 } }), n.junk);
+    junk: normalizeState({ gear: JSON.parse('{"900100004:lost":99,"900100004:q":1,"900100004:e":true,"nope:lost":1,"nope:q":1,"nope:e":false,"900100003:lost":-5,"900100003:eq":"yes","900100003:q":1,"900100003:e":true,'
+      + '"900100013":"junk","900100011:lost":"abc","900100011:q":4,"900100011:e":false,"900100009:lost":1.7,"900100009:q":1,"900100009:e":false,"900100009:extra":"<b>","__proto__:lost":1,"__proto__":{"polluted":1},"constructor:q":1}') }).gear,
+    notMap: normalizeState({ gear: ['x'] }).gear, str: normalizeState({ gear: 'x' }).gear, clean: ({}).polluted === undefined && ({}).lost === undefined }));
+  check('normalizeState: unknown ids and junk dropped, counts clamped to 0..quantity, no stray fields, nothing polluted', n.clean && JSON.stringify(n.junk) === JSON.stringify({ '900100004:q': 1, '900100004:e': true, '900100004:lost': 1, '900100009:q': 1, '900100009:e': false, '900100009:lost': 1 }), n);
   check('normalizeState: a non-map gear becomes empty', JSON.stringify(n.notMap) === '{}' && JSON.stringify(n.str) === '{}', n);
   check('normalizeState: an old tracker without gear still loads', await p.evaluate(() => { const s = normalizeState({ hp: 5 }); return s.hp === 5 && s.gear && typeof s.gear === 'object'; }));
   check('no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── after the independent review (3 Nov): odd trackers, two devices, edge entries ──
+  // A second variant: a spare dagger as its own D&D Beyond entry, and a javelin D&D Beyond lists with none.
+  const F2 = fixtureSheet('rogue-fighter', d2 => { variant(d2); const dg = d2.inventory.find(i => String(i.id) === DAGGER);
+    d2.inventory.push(Object.assign({}, dg, { id: 900100030, qty: 1, equipped: false }), Object.assign({}, dg, { id: 900100031, name: 'Javelin', type: 'Javelin', base: 'Javelin', qty: 0, equipped: true, damage: '1d6' })); }, 'gear-drop-2');
+  {
+    const q = await openSheet(browser, F2, 390, 'dark'); await gearTab(q);
+    // M1: junk in the change list's snapshot (S.base) from the db or a Move code: cleaned, and the list still works
+    const m1 = await q.evaluate(() => { const r = JSON.parse(JSON.stringify(S)); r.base = { gear: { 'x': 1, '900100004:lost': 'z', '900100004:q': [1] }, spent: 5, hd: 'no' };
+      const n2 = normalizeState(r); let ok1 = true; S.base = { hp: S.hp };   // and a raw base without coins or hit dice (an older Clear)
+      try { changes(); paintRes(); } catch (e) { ok1 = String(e); }
+      S.base = n2.base; let ok2 = true; try { changes(); paintRes(); } catch (e) { ok2 = String(e); }
+      delete S.base; return { base: n2.base, ok1, ok2 }; });
+    check('odd base: normalizeState cleans its gear and maps', JSON.stringify(m1.base.gear) === '{}' && JSON.stringify(m1.base.spent) === '{}' && JSON.stringify(m1.base.hd) === '{}', m1);
+    check('odd base: the change list and repaint don\'t throw (with junk, and with no coins or hit dice)', m1.ok1 === true && m1.ok2 === true, m1);
+    // M2: two devices, both offline, merge field by field: drops add up, an unequip on the other survives a drop here
+    const m2 = await q.evaluate(() => {
+      const base = JSON.parse(JSON.stringify(S)), T = Date.now() + 5000, side = (by, t, gear) => { const x = JSON.parse(JSON.stringify(base)); x.gear = gear; x.at = Object.assign({}, base.at); x.by = Object.assign({}, base.by);
+        Object.keys(gear).forEach(k => { x.at['gear.'+k] = t; x.by['gear.'+k] = by; }); return x; };
+      const one = { '900100004:q': 2, '900100004:e': true, '900100004:lost': 1 };
+      const both = mergeState(side(DEVICE, T, one), side('otherdevice1', T + 1, one), base).gear['900100004:lost'];
+      const echo = mergeState(side(DEVICE, T, one), side(DEVICE, T, one), base).gear['900100004:lost'];
+      const mixed = mergeState(side(DEVICE, T, one), side('otherdevice1', T + 1, { '900100003:q': 1, '900100003:e': true, '900100003:eq': false }), base).gear;
+      return { both, echo, mixed }; });
+    check('two devices each drop one dagger offline: two gone after the merge', m2.both === 2, m2);
+    check('…but this device\'s own drop coming back from the db counts once', m2.echo === 1, m2);
+    check('a drop here and an unequip on the other device: both kept', m2.mixed['900100004:lost'] === 1 && m2.mixed['900100003:eq'] === false, m2);
+    // L1: an entry D&D Beyond lists with none: no buttons; unequipping it (from code) doesn't make it vanish
+    check('an entry with none (Javelin ×0): no gear buttons', !(await q.$('[data-k="900100031"]')));
+    await q.evaluate(() => gearEq('900100031')); await q.waitForTimeout(200);
+    check('…and unequipped here it stays in the inventory', await q.evaluate(() => DATA.inventory.some(i => i.id === 900100031) && !D.weapons.find(w => w.name === 'Javelin').equipped));
+    await q.evaluate(() => gearEq('900100031'));
+    // L3: two D&D Beyond entries called Dagger: the change list says which
+    await tap(q, 'geardrop', DAGGER);
+    check('two Dagger entries: the change line says which ("Dagger (equipped, ×2) 2 → 1")', (await look(q)).ch.includes('Dagger (equipped, ×2) 2 → 1'), (await look(q)).ch);
+    await q.evaluate(() => gearBack('900100004')); await q.waitForTimeout(250);
+    // L2: eating the last ration disables its Drop at once (no repaint)
+    await q.evaluate(() => { for (let k = 0; k < 4; k++) useItem('Rations'); });
+    check('rations all eaten: their Drop is disabled straight away', await q.evaluate(() => document.querySelector('[data-act="geardrop"][data-k="900100011"]').disabled));
+    await q.evaluate(() => { S.spent = {}; save(); render(); });
+    // L5: a wand dropped when the page loads, got back, then Clear: its charges are in the snapshot and on the list after
+    await tap(q, 'geardrop', WAND); await q.reload(); await q.waitForTimeout(900); await gearTab(q);
+    await q.evaluate(() => gearBack('900100022')); await q.waitForTimeout(250);
+    const l5 = await q.evaluate(() => { S.base = snapshotBase(); S.baseAt = Date.now(); save(); const had = 'i_wand-of-magic-missiles' in S.base;
+      S['i_wand-of-magic-missiles'] += 1; save(); return { had, line: changes().some(c => /Wand of Magic Missiles/.test(c.t)) }; });
+    check('wand dropped at load, got back, Clear: its counter is in the snapshot, and a charge used shows on the list', l5.had && l5.line, l5);
+    // nits: no "dropped" note when nothing was dropped; the fold's title isn't a heading inside the button
+    await q.evaluate(() => { document.querySelectorAll('.toast.geartoast').forEach(t => t.remove()); gearBack('900100004'); });
+    check('Get it back with nothing to get back: no note', await q.evaluate(() => !document.querySelector('.toast.geartoast')));
+    await tap(q, 'geardrop', ROPE);
+    check('the Lost or left behind summary holds no heading element', await q.evaluate(() => !document.querySelector('.lostcard summary h1,.lostcard summary h2,.lostcard summary h3') && !!document.querySelector('.lostcard summary .lostt')));
+    check('the tracker-only note shows only under the card whose item changed', await q.evaluate(() => { gearEq('900100021'); const notes = [...document.querySelectorAll('[data-panel="gear"] section.card .gearnote')].map(n => n.closest('section').querySelector('h2').textContent); gearEq('900100021'); return notes.length === 1 && /Kits/.test(notes[0]); }));
+    check('review fixes: no page errors', !q.errs.length, q.errs); await q.close2();
+  }
 
   // ── a shared, read-only sheet (VIEW): shows the owner's drops, offers no buttons ──
   {
@@ -157,7 +212,7 @@ withBrowser(async browser => {
     await ctx.addInitScript(() => { window.SHEET = { mine: false, character: { id: 'viewtest' } }; });
     const v = await ctx.newPage(); v.errs = []; v.on('pageerror', e2 => v.errs.push(e2.message));
     await v.goto('file://' + F); await v.waitForTimeout(900);
-    await v.evaluate(() => { document.querySelector('[data-tab="gear"]').click(); const r = JSON.parse(JSON.stringify(S)); r.gear = { '900100001': { q: 1, e: true, lost: 1 }, '900100003': { q: 1, e: true, eq: false } }; takeRemote(r); });
+    await v.evaluate(() => { document.querySelector('[data-tab="gear"]').click(); const r = JSON.parse(JSON.stringify(S)); r.gear = { '900100001:q': 1, '900100001:e': true, '900100001:lost': 1, '900100003:q': 1, '900100003:e': true, '900100003:eq': false }; takeRemote(r); });
     await v.waitForTimeout(300);
     const r = await v.evaluate(() => ({ view: VIEW, lost: [...document.querySelectorAll('.lostcard .iname')].map(x => x.textContent), buttons: document.querySelectorAll('[data-act="geardrop"],[data-act="geareq"],[data-act="gearback"]').length,
       sword: D.weapons.find(w => w.name === 'Shortsword').equipped }));

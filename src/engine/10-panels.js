@@ -1,13 +1,13 @@
 /* ============================================================================
    §10 PANELS — the Combos, Stats and Combat tabs, the Notes tab's change list, and Action Resources (pips, pools)
    Defines: classEmo(), combosPanel / paintCombos, statsCards / skillsCard (also the desktop sidebars), throwHtml(),
-   weaponCard / combatPanel / paintCombat, favourite attacks, autoEconomy(), TRACKED / baseline / changes() (the
+   weaponCard / combatPanel / paintCombat, favourite attacks, autoEconomy(), tracked / baseline / changes() (the
    change list), pipsHtml(), useBlock / paintUse (trackers in bubbles), HAS_ARROWS, resHtml / paintRes, comboCard().
    Relies on: DATA, D, RES, resBy, MODS, USE_RES, WORD, ADDED, DDB_INV, ddbQty, FIRST_NAME, esc, $ (§2), S, ui, saveUi, VIEW,
    DB, COINS, ARROW_N, freshState (§3), §4 deskFine / reduceMotion, §5 dmgTag, §8b spell helpers, §9 combos / SIG_W.
    At run time: linkify / decorate / G (§16), applySecOrder (§14), bindDragList (§18), syncTableHtml (§21) and the
    item helpers in §11. paintRes() is the usual "something changed" repaint: it also repaints the change list, vitals,
-   ammo and the Spells tab. TRACKED and HAS_ARROWS are worked out from RES / DATA as this file loads.
+   ammo and the Spells tab. HAS_ARROWS is worked out from DATA as this file loads.
    ============================================================================ */
 // ability key → "STR"
 const abbr = a => a.toUpperCase();
@@ -180,11 +180,12 @@ function combatPanel(){
 }
 // ── Change list ────────────────────────────────────────────────────────────────────────────────────────────
 // the parts of S the change list compares (every resource key included)
-const TRACKED = ['hp','temp','insp',...RES.map(r => r.key),'spent','hd','coins','gear'];
+// (worked out when asked: RES changes when gear with charges is dropped or got back, §11 refreshCharges)
+const tracked = () => ['hp','temp','insp',...RES.map(r => r.key),'spent','hd','coins','gear'];
 // the reference state that changes are measured against: the snapshot from the last Clear, else D&D Beyond's numbers
 function baseline(){ return S.base || freshState(); }
 // deep copy of the tracked parts of S, taken when you clear the change list (the caller stores it as S.base)
-function snapshotBase(){ const b = {}; TRACKED.forEach(k => b[k] = JSON.parse(JSON.stringify(S[k]))); return b; }
+function snapshotBase(){ const b = {}; tracked().forEach(k => b[k] = JSON.parse(JSON.stringify(S[k]))); return b; }
 // Every difference between S and the baseline, as a list of changes to make in D&D Beyond: HP, temp HP,
 // inspiration, resources, items used, dropped or (un)equipped, coins, hit dice, and items added here that D&D Beyond
 // doesn't have yet.
@@ -203,10 +204,13 @@ function changes(){
   const spentMoved = new Set([...Object.keys(sp0), ...Object.keys(sp1)].filter(n => (sp0[n]||0) !== (sp1[n]||0) && !newOnly(n)));
   // Dropped and unequipped gear (S.gear, §2), measured from the last Clear (else from none). An item whose count also
   // changed through use (S.spent) gets one quantity line below, with both counted in.
-  const g0 = S.base ? (S.base.gear || {}) : {}, g1 = S.gear || {}, lostIn = (g, n) => DDB_INV.filter(i => i.name === n).reduce((a, i) => a + ((g[String(i.id)] || {}).lost || 0), 0);
-  DDB_INV.forEach(i => { const a = g0[String(i.id)] || {}, b = g1[String(i.id)] || {}, n = i.name, q = i.qty || 0;
+  // (both as records, §2; keepGear also makes junk from an odd tracker harmless). Two D&D Beyond entries of the same
+  // name (a spare dagger and an equipped one) are told apart: "Dagger (equipped, ×1)".
+  const g0 = gearView(keepGear(S.base ? S.base.gear : null)), g1 = gearView(keepGear(S.gear)), lostIn = (g, n) => DDB_INV.filter(i => i.name === n).reduce((a, i) => a + ((g[String(i.id)] || {}).lost || 0), 0);
+  DDB_INV.forEach(i => { const a = g0[String(i.id)] || {}, b = g1[String(i.id)] || {}, q = i.qty || 0;
+    const n = DDB_INV.filter(x => x.name === i.name).length > 1 ? '{{plain:sheet.changes.entryHint name='+i.name+' what='+(i.equipped ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}')+' n='+q+'}}' : i.name;
     const la = a.lost || 0, lb = b.lost || 0, ea = 'eq' in a ? a.eq : !!i.equipped, eb = 'eq' in b ? b.eq : !!i.equipped;
-    if (la !== lb && !spentMoved.has(n)) {
+    if (la !== lb && !spentMoved.has(i.name)) {
       if (q - lb <= 0) add('{{plain:sheet.changes.gearGone name='+n+'}}', '{{plain:sheet.changes.gearRemove name='+n+'}}', n, '{{plain:sheet.changes.goneHere}}', q - la);
       else add(n+' '+(q-la)+' → '+(q-lb), '{{plain:sheet.changes.inventoryQuantity name='+n+' n='+(q-lb)+'}}', n, q-lb, q-la); }
     if (ea !== eb && q - lb > 0) add(eb ? '{{plain:sheet.changes.gearEquip name='+n+'}}' : '{{plain:sheet.changes.gearUnequip name='+n+'}}', eb ? '{{plain:sheet.changes.gearTick name='+n+'}}' : '{{plain:sheet.changes.gearUntick name='+n+'}}', n,
@@ -215,8 +219,8 @@ function changes(){
     if (n==='Ball Bearings') add(b ? '{{plain:sheet.changes.bbSpilled}}' : '{{plain:sheet.changes.bbBack}}', b ? '{{plain:sheet.changes.bbRemove}}' : '{{plain:sheet.changes.bbKeep}}', 'Ball Bearings', b?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}', a?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}');
     // (q0: the count before, with what was dropped since the last Clear put back; q: what the sheet has now)
     else { const q = invQty(n), q0 = q + lostIn(g1, n) - lostIn(g0, n), to = Math.max(0, q-b); add(n+' '+(q0-a)+' → '+to, '{{plain:sheet.changes.inventoryQuantity name='+n+' n='+to+'}}', n, to, q0-a); } });
-  COINS.forEach(([k,n]) => { const a = f.coins[k]||0, b = S.coins[k]||0; if (a !== b) add(n+' '+a+' → '+b+' ('+sgn(b-a)+' '+k+')', '{{plain:sheet.changes.inventoryCurrencySetTo coin='+n+' n='+b+'}}', n, b+' '+k, a+' '+k); });
-  D.hitDice.forEach(h => { const a = f.hd[h.cls]||0, b = S.hd[h.cls]||0; if (a !== b) add('{{plain:sheet.changes.hitDiceSpentOf cls='+h.cls+' from='+a+' to='+b+' total='+h.total+' die='+h.die+'}}', '{{plain:sheet.changes.shortRestUsed cls='+h.cls+' die='+h.die+' n='+b+'}}', '{{plain:sheet.changes.hitDice cls='+h.cls+' die='+h.die+'}}', '{{plain:sheet.changes.ofUsed n='+b+' total='+h.total+'}}', '{{plain:sheet.changes.ofUsed n='+a+' total='+h.total+'}}'); });
+  COINS.forEach(([k,n]) => { const a = (f.coins||{})[k]||0, b = S.coins[k]||0; if (a !== b) add(n+' '+a+' → '+b+' ('+sgn(b-a)+' '+k+')', '{{plain:sheet.changes.inventoryCurrencySetTo coin='+n+' n='+b+'}}', n, b+' '+k, a+' '+k); });
+  D.hitDice.forEach(h => { const a = (f.hd||{})[h.cls]||0, b = S.hd[h.cls]||0; if (a !== b) add('{{plain:sheet.changes.hitDiceSpentOf cls='+h.cls+' from='+a+' to='+b+' total='+h.total+' die='+h.die+'}}', '{{plain:sheet.changes.shortRestUsed cls='+h.cls+' die='+h.die+' n='+b+'}}', '{{plain:sheet.changes.hitDice cls='+h.cls+' die='+h.die+'}}', '{{plain:sheet.changes.ofUsed n='+b+' total='+h.total+'}}', '{{plain:sheet.changes.ofUsed n='+a+' total='+h.total+'}}'); });
   ADDED.filter(x => !x.entered).forEach(x => { let i = x.inv;
     const q = !ddbQty(i.name) && (S.spent||{})[i.name] ? itemLeft(i.name) : i.qty;   // used or topped up at the table before it's in D&D Beyond
     if (q < 1) return;
