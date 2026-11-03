@@ -1,6 +1,6 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
-   Defines: hpColour(), ICON, hpTile(), hpMenu(), drawerKind, termDrawer(), inspDrawer(), openDrawer() / closeDrawer()
+   Defines: hpColour(), ICON, hpTile(), hpMenu(), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop), hurt(), vitalsHtml() / paintVitals().
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
@@ -87,7 +87,7 @@ function dsResult(k){
 
 // ── Header drawers ─────────────────────────────────────────────────────────────────────────────────────────
 // One drawer under the tiles: the HP menu, Heroic Inspiration or a stat explainer, sliding open and shut.
-// drawerKind = 'hp', 'insp' or 'term:<glossary term>' while one is open, else null.
+// drawerKind = 'hp', 'cond' or 'term:<glossary term>' while one is open, else null.
 let drawerKind = null;
 // the stat tiles whose drawers show a header with the current value: term → [emoji, value()]
 const DRAWER_HEAD = {
@@ -114,27 +114,15 @@ function termDrawer(term){
     + useBlock(term) + invBlock(term)
     + '<div class="hpfoot"><div class="ba">'+(g[3]||'')+'</div><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
 }
-// Heroic Inspiration drawer: what it does, where it comes from, and a Used it / ➕ Add toggle
-function inspDrawer(){
-  return '<div class="tdr"><div class="bk">{{sheet.header.reroll}}</div>'+dhead('⭐','Heroic Inspiration', S.insp ? '{{sheet.header.yes}}' : '{{sheet.header.no}}', 'inspval')
-    + '<div class="bx">{{sheet.header.spendItRightAfter}}</div>'
-    + ''
-    + '<p class="small muted" style="margin:8px 0 0">{{sheet.header.youGetItFrom}}</p>'
-    + '<p class="small muted" style="margin:6px 0 0">{{sheet.header.ifTheBardGives}}</p>'
-    + '<div class="hpfoot"><div class="ba">'+(S.insp
-        ? '<button class="btn insptog spend" data-act="insptoggle">{{sheet.header.usedIt}}</button>'
-        : '<button class="btn insptog gain" data-act="insptoggle">{{sheet.header.addHeroicInspiration}}</button>')
-    + '</div><button class="btn done" data-act="hpclose" aria-label="{{attr:sheet.header.done}}">'+WORD.ok+'</button></div></div>';
-}
 // desktop window close ✕ (hidden in the phone drawer)
 const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:sheet.header.close}}">×</button>';
-// Open one header drawer (kind = 'hp', 'insp' or 'term:<term>'); the same kind again closes it. Closes any bubble,
+// Open one header drawer (kind = 'hp', 'cond' or 'term:<term>'); the same kind again closes it. Closes any bubble,
 // Quick roll, Rest or menu first. Phones: the drawer grows open (or changes height if one was open); desktop: a
 // window that CSS animates in.
 function openDrawer(kind){
   const box = $('#hpedit'); if (!box) return;
   if (drawerKind === kind && !box.hidden) return closeDrawer();
-  const html = kind === 'hp' ? hpMenu() : kind === 'insp' ? inspDrawer() : kind === 'cond' ? condDrawer() : termDrawer(kind.slice(5));
+  const html = kind === 'hp' ? hpMenu() : kind === 'cond' ? condDrawer() : termDrawer(kind.slice(5));
   if (!html) return;
   closeTip();
   // one header panel at a time: stat drawers, Quick roll, Rest and the menu
