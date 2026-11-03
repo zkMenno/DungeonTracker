@@ -8,6 +8,7 @@
 //   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete
+//   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763200000_turn_order.js)
 //   • a clean-up every 15 minutes: old rolls, unused tables, DM codes older than a day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
 
@@ -181,7 +182,7 @@ routerAdd("POST", "/api/dm/check", (e) => {
   // the handover in one step: the DM feed is cleared and the new DM set together, so a roll "to the DM" lands either
   // before (and is cleared) or after (and sees the new DM; see /api/roll)
   $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
-    if (T.getString("dm") !== me) u.clearDmFeed(t.id, tx);
+    if (T.getString("dm") !== me) { u.clearDmFeed(t.id, tx); T.set("turns", null); }   // the last DM's fight isn't the new one's
     T.set("dm", me); T.set("dm_ddb_user", dmUser); tx.save(T); });
   for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
@@ -193,7 +194,7 @@ routerAdd("POST", "/api/dm/leave", (e) => {
   if (t.getString("dm") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
   // a code table you made: delete it instead (stepping down would leave it with nobody to run it)
   if (t.getString("kind") === "code" && t.getString("creator") === e.auth.id) throw new BadRequestError("{{plain:server.table.deleteInstead}}");
-  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); T.set("dm", ""); tx.save(T); u.clearDmFeed(t.id, tx); u.dropIfEmpty(T, tx); });
+  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); T.set("dm", ""); T.set("turns", null); tx.save(T); u.clearDmFeed(t.id, tx); u.dropIfEmpty(T, tx); });
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
@@ -270,10 +271,46 @@ routerAdd("POST", "/api/tables/delete", (e) => {
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
+// ── Turn order (migration 1763200000_turn_order.js) ─────────────────────────────────────────────────────────
+// POST /api/tables/turns {table, turns} → {ok, turns}: the table's DM puts the turn order where the players at the
+// table can read it (tables.turns; their sheets listen to the table record and show "Round 2 · Your turn!").
+// turns: {since, round, cur, list: [{n, t, c?}]} (table_utils checkTurns), or null to end the fight. Only the
+// table's DM: anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM's
+// device sends the whole order each time (local first, then sent; the last one to arrive wins). Its rate: 60 a
+// minute per account (allowTurns), and the per-IP "/api/tables/" limit.
+// The DM is checked again inside the transaction: a handover at the same moment (POST /api/dm/check, which clears
+// turns) either comes first, and this one is refused, or after, and clears it.
+// Why the DM's device leaves out numbers: a roll "behind the screen" (to the DM only) must not reach the players
+// through this list, so its row goes with the name and t: null. The server can't tell those rows apart, so it's the
+// DM screen's job (web/dm.js turnsPublic); the server only checks shape and size.
+routerAdd("POST", "/api/tables/turns", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
+  const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+  let t; try { t = $app.findRecordById("tables", String(b.table || "")); } catch (_) { throw nope(); }
+  if (t.getString("dm") !== me) throw nope();
+  let turns; try { turns = u.checkTurns(b.turns, Date.now()); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  if (!u.allowTurns(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  if (turns) {
+    // a character id that isn't seated here (someone who left since the roll) keeps its name, loses the id: the
+    // list never points at a character outside the table
+    const seated = new Set($app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: t.id }).map(m => m.getString("character")));
+    turns.list.forEach(x => { if (x.c && !seated.has(x.c)) delete x.c; });
+  }
+  let gone = false;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", t.id);
+    if (T.getString("dm") !== me) { gone = true; return; }
+    T.set("turns", turns); tx.save(T);
+  });
+  if (gone) throw nope();
+  return e.json(200, { ok: true, turns });
+}, $apis.requireAuth("users"));
+
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
-// for its DM), last (your last roll there), members: [{character, name}], character (yours, at that table)}.
+// for its DM), last (your last roll there), members: [{character, name}], character (yours, at that table),
+// turns (the DM's turn order as the players see it, or null: everyone at the table reads it anyway, see /turns)}.
 routerAdd("GET", "/api/tables", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
   let chars;
@@ -295,7 +332,7 @@ routerAdd("GET", "/api/tables", (e) => {
     const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
     out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
-      last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "",
+      last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
       members: $app.findRecordsByFilter("memberships", "table = {:t}", "name", 50, 0, { t: tid }).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
   }
   return e.json(200, { tables: out });
@@ -329,7 +366,7 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   catch (err) { console.log("roll cleanup dm codes: " + err); }
   const st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl):/.test(k)) continue;
+    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl):/.test(k)) continue;
     const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
     if (now - last > (k.indexOf("make-rl:") === 0 ? 86400000 : 3600000)) st.remove(k);   // the make limit counts a day
   }
