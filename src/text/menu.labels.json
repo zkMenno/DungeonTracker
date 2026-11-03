@@ -459,6 +459,10 @@
     "dGoneFeats": "What changed: features and actions removed",
     "dNewItems": "What changed: items added",
     "dGoneItems": "What changed: items removed",
+    "dGearReset": [
+      "What changed: gear changed here that D&D Beyond took over",
+      "A sync brought a new quantity or equipped state for these, or they're gone there, so the change made here is replaced."
+    ],
     "updatedTitle": "Card after a sync: heading",
     "nudgeTitle": "Update card: heading ({name} = first name)",
     "nudgeWhen": "Update card: when D&D Beyond last changed ({when})",

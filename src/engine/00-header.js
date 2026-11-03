@@ -22,6 +22,9 @@
           play/<PACK.id> (the artifact's db, or PocketBase in the web app), so phone and laptop stay in step.
           Resets to D&D Beyond's numbers after each sync.
           S.added = items added in the app; they join DATA.inventory until D&D Beyond has them.
+          S.gear = D&D Beyond's items dropped or (un)equipped here, by inventory id (Gear tab, §2 / §11): laid over
+          its items in DATA.inventory (DDB_INV keeps them as D&D Beyond has them); kept through a sync until D&D
+          Beyond changes that item too.
      ui = this device's view prefs (tab, roll mode, dice set, card and section order).
      The Notes tab lists every difference between S and the synced numbers, to type into D&D Beyond.
      Wild Magic surge-table rows from the owner's own D&D Beyond sheet: this device only, key <PACK.id>-surge-<id>

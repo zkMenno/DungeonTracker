@@ -278,7 +278,8 @@ function derive(c){
   // Magic items count only while in use: equipped, and attuned when they need it (D&D Beyond sends the modifiers of
   // every item it holds, a Cloak of Protection in the pack included). Modifiers of items not in the list are kept.
   const inv = c.inventory || [], inUse = i => i.equipped && (!i.attune || i.attuned);
-  const itemsHeld = new Set(inv.map(i => i.defId)), itemsOn = new Set(inv.filter(inUse).map(i => i.defId));
+  // (c.goneDefs: items D&D Beyond holds but the player dropped here, §2: held, so their modifiers go too)
+  const itemsHeld = new Set(inv.map(i => i.defId).concat(c.goneDefs || [])), itemsOn = new Set(inv.filter(inUse).map(i => i.defId));
   const mods = c.mods.filter(m => !(nonStartCore.has(m.comp) && m.type==='proficiency' && /saving-throws$|^choose-|heavy-armor/.test(m.sub)))
     .filter(m => !(m.src === 'item' && m.comp != null && itemsHeld.has(m.comp) && !itemsOn.has(m.comp)));
   // is there a modifier of this type and subtype (e.g. 'proficiency', 'stealth')?
