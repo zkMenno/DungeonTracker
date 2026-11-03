@@ -101,7 +101,7 @@ module.exports.trimFeed = function trimFeed(rolls, entry, now) {
 module.exports.stub = e => ({ id: e.id, at: e.at, by: e.by, c: e.c, k: e.k, h: true });
 module.exports.KEEP = KEEP; module.exports.TAG = TAG; module.exports.DAY = DAY;
 
-// ── Turn order (POST /api/tables/turns; migration 1763200000_turn_order.js) ──────────────────────────────────
+// ── Turn order (POST /api/tables/turns; migration 1763300000_turn_order.js) ──────────────────────────────────
 // The DM's turn order as the players see it. Throws a readable error (a 400) unless b is a valid one; returns it
 // cleaned, with only the known keys, or null for "no fight" (null, or {} / no since). `now` is passed in (pure).
 // Why so strict: everyone at the table reads this record, so nothing may go in that a sheet could choke on or that
