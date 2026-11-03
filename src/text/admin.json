@@ -223,5 +223,21 @@
     "askRole": "Change their role?",
     "askRoleText": "It works straight away.",
     "doneRole": "Role changed."
+  },
+  "roles": {
+    "title": "What each role can do",
+    "can": "Can…",
+    "yes": "yes",
+    "no": "no",
+    "overview": "See the overview numbers and charts",
+    "findPlayers": "Find players and see their account",
+    "signOut": "Sign a player out everywhere",
+    "newCode": "Let a new sign-in code through",
+    "feedback": "Read and delete feedback",
+    "email": "Change a player’s email address",
+    "password": "Remove a player’s password",
+    "staff": "Add, remove and change staff",
+    "log": "Read the admin log",
+    "tools": "Use the Tools tab"
   }
 }

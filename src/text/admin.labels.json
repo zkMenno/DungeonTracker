@@ -243,5 +243,25 @@
     "askRole": "Text: Change their role?",
     "askRoleText": "Text: It works straight away.",
     "doneRole": "Text: Role changed."
+  },
+  "roles": {
+    "_": [
+      "What each role can do",
+      "Staff tab → Add a helper: the fold-out table of what moderators and admins can do. Keep the rows in step with the server's checks (ask Claude before changing what a row claims)."
+    ],
+    "title": "Text: the fold-out's title",
+    "can": "Text: first column heading",
+    "yes": "Screen readers: a tick in the table",
+    "no": "Screen readers: a dash in the table",
+    "overview": "Table row: both roles can",
+    "findPlayers": "Table row: both roles can",
+    "signOut": "Table row: both roles can",
+    "newCode": "Table row: both roles can",
+    "feedback": "Table row: both roles can",
+    "email": "Table row: admins only",
+    "password": "Table row: admins only",
+    "staff": "Table row: admins only",
+    "log": "Table row: admins only",
+    "tools": "Table row: admins only"
   }
 }

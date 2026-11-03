@@ -364,11 +364,24 @@
     // ── Staff (admins) ───────────────────────────────────────────────────────────────────────────────────
     // Staff tab: the team (each member a card: name, role, email, app status, and what an admin can do), then adding a
     // helper as its own card, two fields to a row on wide screens (Menno, 31 Oct)
+    // The role as a two-way switch (Moderator | Admin) in the style of Account → Units (.pwseg in web/home.css), not a
+    // <select>: its open list is drawn by the browser and can't follow the theme (Menno, 3 Nov). Buttons with
+    // aria-pressed in a labelled group; the add form keeps the value in a hidden input.
+    const roleSwitch = (cur, labelId, small) => '<div class="pwseg admroleseg' + (small ? ' small' : '') + '" role="group" aria-labelledby="' + labelId + '">'
+      + ['moderator', 'admin'].map(r => '<button type="button" data-rolev="' + r + '" aria-pressed="' + (r === cur) + '">' + ROLE[r] + '</button>').join('') + '</div>';
+    // What each role may do, folded away under the explanation (Menno, 3 Nov). Keep it in step with the server's checks
+    // in server/pb_hooks/admin.pb.js: requireStaff(e) = both roles; requireStaff(e, "admin") and ADMIN_ONLY = admins only.
+    const ROLE_ROWS = [['{{admin.roles.overview}}', 1], ['{{admin.roles.findPlayers}}', 1], ['{{admin.roles.signOut}}', 1], ['{{admin.roles.newCode}}', 1],
+      ['{{admin.roles.feedback}}', 1], ['{{admin.roles.email}}', 0], ['{{admin.roles.password}}', 0], ['{{admin.roles.staff}}', 0], ['{{admin.roles.log}}', 0], ['{{admin.roles.tools}}', 0]];
+    const YES = '<span class="admyes" role="img" aria-label="{{attr:admin.roles.yes}}">✓</span>', NO = '<span class="admno" role="img" aria-label="{{attr:admin.roles.no}}">–</span>';
+    const rolesTable = () => '<details class="admroles"><summary>{{admin.roles.title}}</summary><table><thead><tr><th scope="col">{{admin.roles.can}}</th>'
+      + '<th scope="col">{{admin.players.roleModerator}}</th><th scope="col">{{admin.players.roleAdmin}}</th></tr></thead><tbody>'
+      + ROLE_ROWS.map(([t, mod]) => '<tr><th scope="row">' + t + '</th><td>' + (mod ? YES : NO) + '</td><td>' + YES + '</td></tr>').join('') + '</tbody></table></details>';
     const staffCard = () => card('🛡️', '{{admin.staff.staff}}', '<p class="small muted">{{admin.staff.whatItIs}}</p><div id="admstaff"><p class="muted">{{admin.panel.loading}}</p></div>' + errP + '<p class="small admok" role="status"></p>', 'admstaffcard')
-      + card('➕', '{{admin.staff.addAHelper}}', '<p class="small muted">{{admin.staff.roleWhy}}</p><form class="admform admaddstaff" id="admadd"><div class="admgrid2">'
+      + card('➕', '{{admin.staff.addAHelper}}', '<p class="small muted">{{admin.staff.roleWhy}}</p>' + rolesTable() + '<form class="admform admaddstaff" id="admadd"><div class="admgrid2">'
       + '<label>{{admin.staff.email}} <input type="email" name="email" maxlength="200" autocomplete="off" required></label>'
       + '<label>{{admin.staff.name}} <input name="name" maxlength="40" autocomplete="off"></label>'
-      + '<label>{{admin.staff.role}} <select name="role"><option value="moderator">{{admin.players.roleModerator}}</option><option value="admin">{{admin.players.roleAdmin}}</option></select></label>'
+      + '<div class="admrolef"><span class="admlbl" id="admrolel">{{admin.staff.role}}</span>' + roleSwitch('moderator', 'admrolel') + '<input type="hidden" name="role" value="moderator"></div>'
       + '<label>{{admin.signin.confirmWithApp}} <input name="code" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></label></div>'
       + '<div class="row"><button class="btn primary">{{admin.staff.sendInvite}} <span aria-hidden="true">→</span></button></div></form>');
     async function bindStaff(){
@@ -380,7 +393,7 @@
           + '<div class="admstwho"><div class="admun"><b>' + esc(s.name || s.email) + '</b><span class="chip">' + ROLE[s.role] + '</span>' + (s.self ? '<span class="small muted">{{admin.staff.you}}</span>' : '') + '</div>'
           + '<span class="small muted">' + esc(s.email) + '</span></div>'
           + '<span class="chip admstate' + (s.app ? ' ok' : '') + '">' + (s.app ? '🔐 {{admin.staff.appOn}}' : s.invited ? '✉️ {{admin.staff.invited}}' : '{{admin.staff.noAppYet}}') + '</span></div>'
-          + (s.self ? '' : '<div class="row"><select aria-label="{{attr:admin.staff.role}}" data-role>' + ['moderator', 'admin'].map(r => '<option value="' + r + '"' + (r === s.role ? ' selected' : '') + '>' + ROLE[r] + '</option>').join('') + '</select>'
+          + (s.self ? '' : '<div class="row"><span class="sr-only" id="admrl-' + esc(s.id) + '">{{admin.staff.role}}</span>' + roleSwitch(s.role, 'admrl-' + esc(s.id), true)
             + '<button class="btn small" type="button" data-sa="reset-app">{{admin.staff.resetApp}}</button><button class="btn small" type="button" data-sa="reinvite">{{admin.staff.newInvite}}</button>'
             + '<button class="btn small danger" type="button" data-sa="remove">{{admin.staff.remove}}</button></div>') + '</li>').join('') + '</ul>';
         const ASK = { 'reset-app': ['{{plain:admin.staff.askResetApp}}', '{{plain:admin.staff.askResetAppText}}', '{{plain:admin.staff.resetApp}}', '{{plain:admin.staff.doneResetApp}}'],
@@ -392,10 +405,16 @@
           const code = await askYes(q[0], q[1], q[2], true); if (!code) { if (back) back(); return; }
           try { await api('/api/admin/staff/' + encodeURIComponent(id) + '/' + action, { method: 'POST', body: Object.assign({}, body, { code }) }); await draw(); ok(q[3]); } catch (e) { fail(sec, e); if (back) back(); } };
         box.querySelectorAll('[data-sa]').forEach(b => b.onclick = () => run(b.closest('[data-id]').dataset.id, b.dataset.sa));
-        box.querySelectorAll('[data-role]').forEach(sel => { const was = sel.value; sel.onchange = () => run(sel.closest('[data-id]').dataset.id, 'role', { role: sel.value }, () => { sel.value = was; }); });
+        // a tap on the other role asks (with an app code) and changes it; Cancel puts the switch back
+        box.querySelectorAll('.admroleseg').forEach(g => g.querySelectorAll('[data-rolev]').forEach(b => b.onclick = () => {
+          if (b.getAttribute('aria-pressed') === 'true') return;
+          const was = g.querySelector('[aria-pressed="true"]'), pick = on => g.querySelectorAll('[data-rolev]').forEach(x => x.setAttribute('aria-pressed', String(x === on)));
+          pick(b); run(g.closest('[data-id]').dataset.id, 'role', { role: b.dataset.rolev }, () => pick(was)); }));
       };
+      const fseg = f.querySelector('.admroleseg'), setRole = v => { f.role.value = v; fseg.querySelectorAll('[data-rolev]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.rolev === v))); };
+      fseg.querySelectorAll('[data-rolev]').forEach(b => b.onclick = () => setRole(b.dataset.rolev));
       f.onsubmit = async ev => { ev.preventDefault(); busy(f, true);
-        try { await api('/api/admin/staff', { method: 'POST', body: { email: f.email.value, name: f.name.value, role: f.role.value, code: f.code.value } }); f.reset(); await draw(); ok('{{plain:admin.staff.inviteSent}}'); }
+        try { await api('/api/admin/staff', { method: 'POST', body: { email: f.email.value, name: f.name.value, role: f.role.value, code: f.code.value } }); f.reset(); setRole('moderator'); await draw(); ok('{{plain:admin.staff.inviteSent}}'); }
         catch (e) { fail(sec, e); } busy(f, false); };
       draw();
     }
