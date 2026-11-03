@@ -204,9 +204,9 @@ function changes(){
   const spentMoved = new Set([...Object.keys(sp0), ...Object.keys(sp1)].filter(n => (sp0[n]||0) !== (sp1[n]||0) && !newOnly(n)));
   // Dropped and unequipped gear (S.gear, §2), measured from the last Clear (else from none). An item whose count also
   // changed through use (S.spent) gets one quantity line below, with both counted in.
-  // (both as records, §2; keepGear also makes junk from an odd tracker harmless). Two D&D Beyond entries of the same
+  // (both as the layer that counts, gearEff §2: no-op facts left out, junk from an odd tracker harmless). Two D&D Beyond entries of the same
   // name (a spare dagger and an equipped one) are told apart: "Dagger (equipped, ×1)".
-  const g0 = gearView(keepGear(S.base ? S.base.gear : null)), g1 = gearView(keepGear(S.gear)), lostIn = (g, n) => DDB_INV.filter(i => i.name === n).reduce((a, i) => a + ((g[String(i.id)] || {}).lost || 0), 0);
+  const g0 = gearEff(S.base ? S.base.gear : null), g1 = gearEff(S.gear), lostIn = (g, n) => DDB_INV.filter(i => i.name === n).reduce((a, i) => a + ((g[String(i.id)] || {}).lost || 0), 0);
   DDB_INV.forEach(i => { const a = g0[String(i.id)] || {}, b = g1[String(i.id)] || {}, q = i.qty || 0;
     const n = DDB_INV.filter(x => x.name === i.name).length > 1 ? '{{plain:sheet.changes.entryHint name='+i.name+' what='+(i.equipped ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}')+' n='+q+'}}' : i.name;
     const la = a.lost || 0, lb = b.lost || 0, ea = 'eq' in a ? a.eq : !!i.equipped, eb = 'eq' in b ? b.eq : !!i.equipped;

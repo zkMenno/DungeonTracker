@@ -6,7 +6,7 @@
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
-// Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, gearView, gearFlat, gearMoved, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
+// Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
@@ -103,7 +103,7 @@ function normalizeState(s){
 S = normalizeState(S);
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
-if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) { ADDED = S.added; GEAR = gearView(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
+if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) { ADDED = S.added; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
 // DB: the page db (claude.ai) or its PocketBase stand-in (web/sheet-boot.js); null until bootStore() connects
 let remoteTimer = null, DB = null;
 const PLAY_DOC = 'play/' + PACK.id;   // shared play state in the page's db (collection 'play' is in the db access rules)
@@ -152,9 +152,12 @@ const ADDS = new Set(['hp', 'arrows', 'potions', 'fired']);
 const addsUp = f => { const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
   return dot > 0 ? ['spent', 'hd', 'coins'].includes(k) || (k === 'gear' && /:lost$/.test(f)) : ADDS.has(f) || RES.some(r => r.key === f); };
 // Drops are counts the player makes one tap at a time: two devices that each dropped one dagger of a stack offline
-// have the same number, and still dropped two. So for them the same value on both sides adds up too, as long as each
-// side's change was made by a different device (S.by) since base (independent review, 3 Nov 2026).
-const sameAddsUp = (f, bm, bt) => /^gear\..*:lost$/.test(f) && !!bm && !!bt && bm !== bt;
+// have the same number, and still dropped two. So for them the same value on both sides adds up too, when each side's
+// change was made by a different device (S.by) since base, and base itself is this device's own stored write (bb: who
+// wrote base's value). Without that last part, a write of ours that landed while we missed its echo (base still the
+// older value) looks the same as the other device's equal change, and 1 + 1 would make 2 (independent reviews, 3 and
+// 4 Nov 2026). So the very first drop on two devices from an untouched item counts once: the safe side.
+const sameAddsUp = (f, bm, bt, bb) => /^gear\..*:lost$/.test(f) && !!bm && !!bt && bm !== bt && bb === DEVICE;
 // This device's id (random, kept on the device): S.by says which device made each field's last change, so a copy in
 // the db whose change is this device's own earlier one (a save that arrived but whose answer was lost, or one sent
 // before an offline reload) is never added on top of itself (independent review, 3 Nov 2026).
@@ -174,7 +177,7 @@ const setBase = s => { s = JSON.parse(JSON.stringify(s)); BASE = BASE && BASE.st
 function mergeState(mine, theirs, base){
   const fm = fieldsOf(mine), ft = fieldsOf(theirs), am = mine.at || {}, at = theirs.at || {};
   const fb = base && base.stamp === mine.stamp ? fieldsOf(base) : null, ab = (base && base.at) || {};
-  const bm = mine.by || {}, bt = theirs.by || {};
+  const bm = mine.by || {}, bt = theirs.by || {}, bb = (base && base.by) || {};
   const out = { stamp: mine.stamp, at: {}, by: {} };
   MAP_KEYS.forEach(k => { out[k] = {}; });
   new Set([...Object.keys(fm), ...Object.keys(ft)]).forEach(f => {
@@ -184,7 +187,7 @@ function mergeState(mine, theirs, base){
     // both changed it since base: counts add up, the coin log keeps both sides' new lines
     // ("changed" by time, not just value: a copy older than base that differs from it is stale, not a change)
     // (and never this device's own earlier change coming back from the db: bt[f] says who made theirs)
-    if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && (canon(fm[f]) !== canon(ft[f]) || sameAddsUp(f, bm[f], bt[f])) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && canon(fm[f]) !== canon(fb[f]) && canon(ft[f]) !== canon(fb[f])) {
+    if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && (canon(fm[f]) !== canon(ft[f]) || sameAddsUp(f, bm[f], bt[f], bb[f])) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && canon(fm[f]) !== canon(fb[f]) && canon(ft[f]) !== canon(fb[f])) {
       if (addsUp(f) && isNum(fm[f]) && isNum(ft[f]) && isNum(fb[f] || 0)) { v = fm[f] + ft[f] - (fb[f] || 0); joined = true; }
       else if (f === 'coinLog' && Array.isArray(fm[f]) && Array.isArray(ft[f])) { const left = (fb[f] || []).slice();
         v = fm[f].concat(ft[f].filter(x => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; })); joined = true; }
