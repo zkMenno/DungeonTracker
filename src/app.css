@@ -1917,6 +1917,19 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .qrsearch::placeholder{color:var(--muted);opacity:1}
 .qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
 @media (hover:hover) and (pointer:fine){ .qrsearch:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
+/* Quick roll: the search and its sort (Sheet order / Highest first / Lowest first) side by side, the sort styled like
+   the search box with a brass chevron (Menno, 3 Nov) */
+.qrfind{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
+.qrfind .qrsearch{flex:1;min-width:0;margin-bottom:0}
+.qrsort{flex:none;max-width:46%;box-sizing:border-box;border-radius:12px;font:inherit;font-size:1rem;font-weight:600;color:var(--ink);cursor:pointer;
+  -webkit-appearance:none;appearance:none;padding:0 34px 0 12px;min-height:44px;background-color:var(--raised);
+  border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));
+  background-image:linear-gradient(45deg,transparent 50%,var(--brass) 50%),linear-gradient(135deg,var(--brass) 50%,transparent 50%);
+  background-position:right 17px center,right 11px center;background-size:6px 6px,6px 6px;background-repeat:no-repeat;transition:border-color .15s,box-shadow .15s}
+.qrsort:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
+.qrsort:active{border-color:var(--brass)}
+.qrsort option{background:var(--surface);color:var(--ink)}
+@media (hover:hover) and (pointer:fine){ .qrsort:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 
 /* ── Throw it yourself (src/engine/06b-throw-dice.js, FEATURES.throwDice; the whole web app since 23 Oct) ──────────────
    The dice overlay takes touches while the dice wait to be thrown; the hint sits at the bottom (what to do and the dice being rolled, the quick way below) with
