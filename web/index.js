@@ -815,7 +815,8 @@ function drawLists(list, me) {
   const order = (a, b) => (b.pinned - a.pinned) || ((a.sort || 1e6) - (b.sort || 1e6)) || String(a.name).localeCompare(String(b.name));
   const mine = list.filter(c => c.owner === me).sort(order), shared = list.filter(c => c.owner !== me);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
-  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>')
+  // (.noch marks "no character here yet": the import box above then pulses, home.css)
+  $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>')
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
   $('#shared').innerHTML = shared.length ? shared.map(card).join('') : '<p class="muted">{{home.list.nobodyHasSharedA}}</p>';

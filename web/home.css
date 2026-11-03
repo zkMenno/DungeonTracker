@@ -1188,3 +1188,10 @@ details.dmbecome:not([open]){gap:0}
 .okmk{display:inline-block;margin-left:2px;animation:okpulse 1.6s ease-in-out infinite}
 @keyframes okpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
 @media (prefers-reduced-motion:reduce){ .okmk{animation:none} }
+
+/* No character yet (a first sign-in, or an empty list): the import box breathes a brass glow so the next step is
+   obvious (Menno, 3 Nov). It stops as soon as something is typed (:placeholder-shown); under reduced motion the
+   brass border stays, without the pulse. .noch is set by drawLists in index.js. */
+.onb label input:placeholder-shown,.htab:has(#mine .noch) .addrow input:placeholder-shown{border-color:var(--brass);animation:addpulse 1.8s ease-in-out infinite}
+@keyframes addpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 60%,transparent)}60%{box-shadow:0 0 0 7px color-mix(in srgb,var(--brass) 0%,transparent)}}
+@media (prefers-reduced-motion:reduce){ .onb label input:placeholder-shown,.htab:has(#mine .noch) .addrow input:placeholder-shown{animation:none} }
