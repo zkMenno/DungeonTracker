@@ -1,5 +1,6 @@
 // A look at the site without touching it: screenshots of the public pages and the try-out sheets (front page, the
-// sign-in card, Help and its search, Privacy & terms, the 404 page, the first-time tips, a sample sheet with its HP
+// sign-in card, Help and its search, Privacy & terms, the 404 page, the page after a social sign-in and
+// its "didn't work" twin, the first-time tips, a sample sheet with its HP
 // drawer, conditions, menu and Quick roll) at phone and computer size, in light and dark, put together on contact
 // sheets. For Menno's batch checks (his standing rule, 3 Nov 2026): he looks at pictures instead of tapping through
 // every screen; the taste calls stay his. Read-only on staging and live: no account, no sign-in, no form sent,
@@ -26,6 +27,8 @@ const SHOTS = [
   ['helpsearch', '/help.html', p => p.fill('#helpq', 'verify')],
   ['legal', '/legal.html'],
   ['404', '/no-such-page'],
+  ['signedin', '/signed-in.html'],              // after a Google / Apple / Discord sign-in (a tab that stays open)
+  ['signinfailed', '/signed-in.html?failed=1'],
   ['sheet', '/try.html?c=brute'],
   ['hp', '/try.html?c=brute', p => p.click('.hptile')],
   ['conditions', '/try.html?c=mage', p => p.click('#condbtn')],

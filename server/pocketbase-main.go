@@ -1,5 +1,5 @@
 // The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus routes for sheet links and short
-// addresses (/admin),
+// addresses (/admin), our own page after a Google/Apple/Discord sign-in (instead of PocketBase's dashboard page),
 // and database and JS-engine pool settings sized for a small container (see main).
 // Built by the Dockerfile (go build, CGO off), run as `pocketbase serve --hooksDir … --migrationsDir … --publicDir …`;
 // tools/devserver.sh runs the same flags locally. Relies on server/pb_hooks (routes, checks, email codes),
@@ -96,6 +96,43 @@ func serveNotFound(e *core.RequestEvent, public fs.FS) error {
 // 302, not permanent: browsers don't remember it, so the short address can change later without stale redirects.
 var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.html"}
 
+// ── After a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────────────
+
+// Social sign-in opens the provider in a pop-up (on phones: a new tab). The provider sends that tab back to
+// /api/oauth2-redirect, which hands the result to the waiting app tab and then redirects the pop-up to PocketBase's own
+// "done" page in the admin dashboard (../_/#/auth/oauth2-redirect-success, or …-failure). On the live site the
+// dashboard (/_/) sits behind Caddy's password prompt, so a player saw a browser "Sign in: username and password" box
+// right after signing in (Brave on Android, 3 Nov 2026). The sign-in itself had worked. So that redirect is pointed at
+// our own page instead: signed-in.html (src/signed-in.html + web/signed-in.js) closes the tab or goes home.
+// Only the Location of that one redirect changes: the status code, the realtime message and everything else stay
+// PocketBase's. Checked by tools/test/web/oauthtest.py; check again when upgrading PocketBase (the paths are constants
+// in apis/record_auth_with_oauth2_redirect.go, v0.40.5).
+const (
+	signedInPage = "/signed-in.html"
+	signInFailed = "/signed-in.html?failed=1"
+)
+
+// oauthRedirectWriter passes everything through to the real response writer, except that a redirect to PocketBase's
+// dashboard "done" pages gets our page's address instead. Nothing is buffered.
+type oauthRedirectWriter struct{ http.ResponseWriter }
+
+// WriteHeader swaps the Location of a 3xx to the dashboard's oauth2-redirect pages, then writes the status as it was.
+func (w *oauthRedirectWriter) WriteHeader(code int) {
+	if code >= 300 && code < 400 {
+		h := w.Header()
+		switch loc := h.Get("Location"); {
+		case strings.Contains(loc, "oauth2-redirect-success"):
+			h.Set("Location", signedInPage)
+		case strings.Contains(loc, "oauth2-redirect-failure"):
+			h.Set("Location", signInFailed)
+		}
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+// Unwrap gives PocketBase (its Written/Status checks) and http.ResponseController the writer underneath.
+func (w *oauthRedirectWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
@@ -145,6 +182,14 @@ func main() {
 				}
 				return e.Next()
 			},
+		})
+		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to signed-in.html (above).
+		// GET for most providers, POST for Apple (it answers with a form post).
+		se.Router.BindFunc(func(e *core.RequestEvent) error {
+			if e.Request.URL.Path == "/api/oauth2-redirect" {
+				e.Response = &oauthRedirectWriter{e.Response}
+			}
+			return e.Next()
 		})
 		if !se.Router.HasRoute("GET", "/{path...}") {
 			public := os.DirFS(publicDir)
