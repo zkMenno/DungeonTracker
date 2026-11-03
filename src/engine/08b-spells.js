@@ -290,6 +290,7 @@ function castAt(name, lvl, key){
   const sp = spellBy(name); if (!sp) return;
   const r = key && key !== 'ritual' ? (key === 'free' ? RES.find(x => x.freeOf === sp.name) : resBy(key)) : null;
   if (r) { if (S[r.key] >= r.max) return; S[r.key]++; }
+  castOffer(sp, r);   // what the class offers right after this cast (Wild Magic Surge), shown on its card (§8c)
   const ended = sp.conc && S.conc && S.conc !== sp.name ? S.conc : null;
   if (sp.conc) S.conc = sp.name;
   save(); paintRes();
@@ -309,8 +310,9 @@ function castAt(name, lvl, key){
     + (sp.save ? '<div class="ln"><span class="lb">{{spells.cast.save}}</span>{{spells.cast.dc dc='+st.dc+'}} '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
     + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+g.type).join(' + ')+'</div>' : '')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'
+    + castOfferRow(sp)
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next');
-  autoCloseRoll();
+  if (!castOfferRow(sp)) autoCloseRoll();   // a card with an offer on it (the surge check) stays until it's used or closed
 }
 // Damage or healing from a save spell / auto-hit spell / healing spell: sheet first, then the dice, then the numbers.
 // ended = the concentration spell this cast replaced (shown on the card). Healing offers ❤️ Heal myself.
@@ -325,6 +327,7 @@ function spellEffect(sp, lvl, ended){
     + '<div class="bd">'+groups.map((g,i) => '<div class="ln"><span class="lb">'+(groups.length > 1 ? esc(g.type) : esc(sp.name))+'</span><span class="dc">'+g.x.n+'d'+g.x.d+'</span> '
         + (veil ? g.v.map(() => '<b class="die q">?</b>').join(' + ') : g.v.map(v => dieF(v, 'sp'+i)).join(' + '))+((g.x.flat + g.mod) ? ' <span class="mod">'+sgn(g.x.flat + g.mod)+'</span>' : '')+' = <b>'+(veil?'?':sum(g.v)+g.x.flat+g.mod)+'</b></div>').join('')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + (veil ? '' : srMark(srv)) + '</div>'
+    + (veil ? '' : castOfferRow(sp))
     + (veil ? '' : '<div class="nextrow">'+(heal ? '<button class="btn" data-act="healself" data-v="'+total+'">{{spells.cast.healMyself}}</button>' : '<span></span>')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
   showRoll(card(true), false, 'next');
   const fk = heal ? 'heal' : FX['el_'+String(spellEl(sp)).toLowerCase()] ? 'el_'+String(spellEl(sp)).toLowerCase() : 'spell';

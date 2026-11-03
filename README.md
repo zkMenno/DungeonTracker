@@ -40,7 +40,10 @@ made up: edit them, don't refresh them, and never save a real character's answer
 Beyond username and user id). The claude.ai sheet tests use the built sheets plus the fixture sheets in
 `tools/test/fixtures/sheets` (Pip Marrowby, and Kestra again, compacted by the engine from 900000003; and four invented
 class sheets for the class modules: cleric-wizard, druid-sorc, warlock-high and legacy-2014, a 2014-rules character;
-their D&D Beyond action names are guesses in D&D Beyond's style, see the note at the top of `src/classes.js`).
+and four for the class extras, tested by `tools/test/class-extras.js`: wild-sorc (Wild Magic Surge, Tides of Chaos),
+soulknife (Psychic Blades, Psionic Energy), bard-lore (giving Bardic Inspiration) and paladin-barb (Sacred Weapon,
+Reckless Attack); their D&D Beyond action names are guesses in D&D Beyond's style, see the note at the top of
+`src/classes.js`).
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
 `expect.json`; `UPDATE=1` rewrites them, like smoke.js).
 

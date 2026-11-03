@@ -299,10 +299,10 @@
   "res": [
    "wild 1/3 toggle",
    "natrec 0/1",
+   "tides 0/1",
    "x_innate-sorcery 0/2 toggle",
    "x_font-of-magic-sorcery-points 2/6 pool",
    "x_sorcerous-restoration 0/1",
-   "x_tides-of-chaos 0/1",
    "sl1 3/4",
    "sl2 2/3",
    "sl3 2/3",
@@ -317,10 +317,10 @@
   "afterShort": {
    "wild": 2,
    "natrec": 1,
+   "tides": 1,
    "x_innate-sorcery": 2,
    "x_font-of-magic-sorcery-points": 6,
    "x_sorcerous-restoration": 1,
-   "x_tides-of-chaos": 1,
    "sl1": 4,
    "sl2": 3,
    "sl3": 3,
@@ -411,6 +411,149 @@
    "Barbarian": 0,
    "Paladin": 2,
    "Monk": 4
+  }
+ },
+ "wild-sorc": {
+  "ac": 12,
+  "hp": [
+   42,
+   42
+  ],
+  "speedM": 9,
+  "init": 2,
+  "pb": 3,
+  "attacks": 1,
+  "saves": "str-1 dex+2 con+5* int+0 wis+1 cha+7*",
+  "weapons": [
+   "Quarterstaff +2 1d6-1",
+   "Dagger +5 1d4+2"
+  ],
+  "res": [
+   "tides 0/1",
+   "x_innate-sorcery 0/2 toggle",
+   "x_font-of-magic-sorcery-points 0/5 pool",
+   "x_sorcerous-restoration 0/1",
+   "sl1 0/4",
+   "sl2 0/3",
+   "sl3 0/2"
+  ],
+  "spells": 6,
+  "combos": [],
+  "afterShort": {
+   "tides": 1,
+   "x_innate-sorcery": 2,
+   "x_font-of-magic-sorcery-points": 5,
+   "x_sorcerous-restoration": 1,
+   "sl1": 4,
+   "sl2": 3,
+   "sl3": 2
+  },
+  "hdAfterLong": {
+   "Sorcerer": 0
+  }
+ },
+ "soulknife": {
+  "ac": 15,
+  "hp": [
+   84,
+   84
+  ],
+  "speedM": 9,
+  "init": 4,
+  "pb": 4,
+  "attacks": 1,
+  "saves": "str+0 dex+8* con+2 int+5* wis+1 cha+0",
+  "weapons": [
+   "Dagger +8 1d4+4",
+   "Psychic Blade +8 1d6+4 Vex",
+   "Psychic Blade (bonus action) +8 1d4+4 Vex"
+  ],
+  "res": [
+   "psi 0/8"
+  ],
+  "spells": 0,
+  "combos": [],
+  "afterShort": {
+   "psi": 7
+  },
+  "hdAfterLong": {
+   "Rogue": 0
+  }
+ },
+ "bard-lore": {
+  "ac": 13,
+  "hp": [
+   83,
+   83
+  ],
+  "speedM": 9,
+  "init": 2,
+  "pb": 4,
+  "attacks": 1,
+  "saves": "str-1 dex+6* con+2 int+1 wis+0 cha+8*",
+  "weapons": [
+   "Rapier +2 1d8+2"
+  ],
+  "res": [
+   "bi 0/4",
+   "sl1 0/4",
+   "sl2 0/3",
+   "sl3 0/3",
+   "sl4 0/3",
+   "sl5 0/2"
+  ],
+  "spells": 2,
+  "combos": [
+   "auto-b-heal"
+  ],
+  "afterShort": {
+   "bi": 0,
+   "sl1": 4,
+   "sl2": 3,
+   "sl3": 3,
+   "sl4": 3,
+   "sl5": 2
+  },
+  "hdAfterLong": {
+   "Bard": 0
+  }
+ },
+ "paladin-barb": {
+  "ac": 16,
+  "hp": [
+   86,
+   86
+  ],
+  "speedM": 9,
+  "init": 1,
+  "pb": 3,
+  "attacks": 2,
+  "saves": "str+3 dex+1 con+2 int-1 wis+3* cha+5*",
+  "weapons": [
+   "Longbow +4 1d8+1",
+   "Longsword +6 1d8+3"
+  ],
+  "res": [
+   "rage 0/3 toggle",
+   "loh 0/25 pool",
+   "cd 0/2",
+   "sl1 0/4",
+   "sl2 0/2"
+  ],
+  "spells": 1,
+  "combos": [
+   "auto-rage"
+  ],
+  "afterShort": {
+   "rage": 2,
+   "loh": 25,
+   "cd": 1,
+   "sl1": 4,
+   "sl2": 2
+  },
+  "hdAfterLong": {
+   "Paladin": 0,
+   "Barbarian": 0
   }
  }
 }
