@@ -243,12 +243,12 @@
   "signedIn": {
     "_": [
       "After a Google, Apple or Discord sign-in",
-      "The page the sign-in tab lands on (on phones: a new tab). It closes itself or goes home when it can; the second set is for a sign-in that didn’t work."
+      "The page the sign-in tab lands on (on phones: a new tab), once Google, Apple or Discord has answered. The sign-in itself finishes in the app’s own tab, so these words promise no more than that. The tab closes itself or goes home when it can; the second set is for a sign-in that didn’t work."
     ],
-    "eyebrow": "Signed in: small line above the heading",
-    "title": "Signed in: heading",
-    "text": "Signed in: the text",
-    "home": "Signed in: the button home",
+    "eyebrow": "Back from sign-in: small line above the heading",
+    "title": "Back from sign-in: heading",
+    "text": "Back from sign-in: the text",
+    "home": "Back from sign-in: the button home",
     "failedEyebrow": "Sign-in didn’t work: small line above the heading",
     "failedTitle": "Sign-in didn’t work: heading",
     "failedText": "Sign-in didn’t work: the text",

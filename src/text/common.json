@@ -87,7 +87,7 @@
     "skip": "Skip to content",
     "navLabel": "Site",
     "notFound": "Page not found",
-    "signedIn": "Signed in"
+    "signedIn": "Back from sign-in"
   },
   "footer": {
     "madeBy": "Made with 🎲 by <a href=\"https://github.com/zkMenno\" target=\"_blank\" rel=\"noopener\">Menno</a>",
@@ -111,9 +111,9 @@
     "try": "🎲 Try a sample character"
   },
   "signedIn": {
-    "eyebrow": "Signed in",
-    "title": "You’re in. Natural 20!",
-    "text": "Your sign-in worked. You can close this tab, or carry on below.",
+    "eyebrow": "Back from sign-in",
+    "title": "Almost there",
+    "text": "Head back to Dungeon Tracker to finish rolling in. You can close this tab.",
     "home": "Back to Dungeon Tracker",
     "failedEyebrow": "Sign-in",
     "failedTitle": "That sign-in didn’t work",

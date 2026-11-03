@@ -1,8 +1,10 @@
 // The page after a Google / Apple / Discord sign-in (/signed-in.html: src/signed-in.html + web/signed-in.js), where
 // server/pocketbase-main.go sends the sign-in tab instead of PocketBase's dashboard page (oauthtest.py checks that
-// redirect). Checks: the "you're in" card with its button home and the "didn't work" card with its button back to
+// redirect). Checks: the "almost there" card with its button home and the "didn't work" card with its button back to
 // the sign-in, at phone width, no lone word on a line, no page errors or CSP blocks; a tab that stays open goes home
-// once the sign-in reaches this browser (a token in localStorage, as the PocketBase SDK saves it in the other tab).
+// once the sign-in reaches this browser (a token in localStorage, as the PocketBase SDK saves it in the other tab:
+// by the poll, and by the storage event from another tab); a pop-up that went through another site (the provider)
+// closes itself, whether the sign-in worked or not.
 // Screenshots at 390 px, light and dark: signedin-<light|dark>.png and signin-failed-<light|dark>.png in $OUT.
 // Run: node tools/test/web/e2e-signedin.js [server URL], or as part of bash tools/test.sh web. Needs no account.
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -34,7 +36,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     // 1. signed in, tab still open (a page opened by the address bar can't close itself, like a phone's new tab)
     await p.goto(B + '/signed-in.html'); await p.waitForTimeout(800);
     const a = await look(p);
-    ok(scheme + ': the "you\'re in" card, one button home', a.id === 'signedok' && /You.re in/.test(a.title) && a.buttons.length === 1
+    ok(scheme + ': the "almost there" card, one button home', a.id === 'signedok' && /Almost there/.test(a.title) && a.buttons.length === 1
       && a.buttons[0].href === '/' && /Back to Dungeon Tracker/.test(a.buttons[0].text), a);
     ok(scheme + ': …18 px text, no lone word on a line, no sideways scroll, not indexed', a.textSize === '18px' && !a.lone.length && !a.sideways && /noindex/.test(a.robots), a);
     ok(scheme + ': …and it stays put while this browser isn\'t signed in', new URL(p.url()).pathname === '/signed-in.html');
@@ -60,13 +62,35 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await p.evaluate(() => localStorage.removeItem('pocketbase_auth'));
     await ctx.close();
   }
-  // 5. a real pop-up (opened by a script, as the PocketBase SDK does on a computer) closes itself
+  // 5. the sign-in finishes in ANOTHER tab while this one waits (the real case): the storage event, not the poll.
+  // The poll gives up after 15 s, so waiting past that leaves only the storage event to bring this tab home.
+  { const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(), q = await ctx.newPage(); watch(p, errs); watch(q, errs);
+    await p.goto(B + '/signed-in.html'); await p.waitForTimeout(16000);
+    await q.goto(B + '/legal.html'); await q.evaluate(() => localStorage.setItem('pocketbase_auth', JSON.stringify({ token: 'x.y.z', record: null })));
+    await p.waitForURL(u => new URL(u).pathname === '/', { timeout: 5000 }).catch(() => {});
+    ok('the sign-in saved by another tab (storage event, after the poll stopped): this tab goes home', new URL(p.url()).pathname === '/', p.url());
+    await ctx.close(); }
+  // 6. a real pop-up, opened the way the PocketBase SDK does on a computer, that goes through another site (the
+  // provider: here http://localhost, another origin than 127.0.0.1) and back through /api/oauth2-redirect. PocketBase
+  // sends Cross-Origin-Opener-Policy: same-origin, so after that hop the app tab has lost its handle on the pop-up and
+  // can't close it (review, 3 Nov): our page must close itself, for a sign-in that worked and for one that didn't.
   { const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(); watch(p, errs);
+    const OTHER = B.replace('127.0.0.1', 'localhost');
     await p.goto(B + '/legal.html');
-    const [pop] = await Promise.all([p.waitForEvent('popup'), p.evaluate(() => { window.open('/signed-in.html', 'popup_window', 'width=500,height=600'); })]);
-    watch(pop, errs);
-    await pop.waitForEvent('close', { timeout: 5000 }).catch(() => {});
-    ok('a pop-up opened by the app closes itself', pop.isClosed());
+    // the app tab's realtime connection; its client id is the state the provider hands back
+    const state = await p.evaluate(() => new Promise((res, rej) => { const es = new EventSource('/api/realtime'); window.__es = es;
+      es.addEventListener('PB_CONNECT', ev => { window.__cid = JSON.parse(ev.data).clientId; res(window.__cid); }); setTimeout(() => rej(new Error('no realtime')), 5000); }));
+    for (const [name, q] of [['worked', 'code=abc'], ['was cancelled', 'error=access_denied']]) {
+      // subscribed to @oauth2 (again: PocketBase ends the subscription after each redirect)
+      const sub = await p.evaluate(() => fetch('/api/realtime', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ clientId: window.__cid, subscriptions: ['@oauth2'] }) }).then(r => r.status));
+      const [pop] = await Promise.all([p.waitForEvent('popup'), p.evaluate(u => { window.__w = window.open(u, 'popup_window', 'width=500,height=600'); }, OTHER + '/legal.html')]);
+      await pop.waitForLoadState();
+      await pop.evaluate(u => { location.href = u; }, B + '/api/oauth2-redirect?state=' + encodeURIComponent(state) + '&' + q).catch(() => {});
+      await pop.waitForEvent('close', { timeout: 5000 }).catch(() => {});
+      ok('a pop-up that went through another site closes itself when the sign-in ' + name, sub === 204 && pop.isClosed(), pop.isClosed() ? sub : pop.url());
+    }
+    await p.evaluate(() => window.__es.close());
     await ctx.close(); }
   ok('no page errors or CSP blocks' + (errs.length ? ': ' + JSON.stringify(errs) : ''), !errs.length);
   await b.close();

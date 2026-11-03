@@ -3,12 +3,15 @@
 // "done" redirect to this page instead of the dashboard, which asks for the dashboard password). The sign-in itself
 // happens in the tab that opened this one (web/index.js, authWithOAuth2), which saves it in localStorage
 // ("pocketbase_auth", the PocketBase SDK's key) a moment later. So this page:
-//   ?failed=1  shows the "didn't work" card (button back to the sign-in), and does nothing else;
-//   otherwise  tries to close itself at once (works for a pop-up or a tab a script opened); if the tab stays open,
-//              it watches for the sign-in to land in this browser (storage event, plus a poll for 15 s) and then
-//              goes home, signed in. The button home is always there.
+//   both       try to close the tab at once (works for a pop-up or a tab a script opened). The page has to do it
+//              itself: PocketBase sends Cross-Origin-Opener-Policy: same-origin, so after the hop through the
+//              provider's site the app tab loses its handle on the pop-up and the SDK can't close it (review, 3 Nov);
+//   ?failed=1  if the tab stays open: the "didn't work" card (button back to the sign-in), nothing else;
+//   otherwise  if the tab stays open: watches for the sign-in to land in this browser (storage event, plus a poll
+//              for 15 s) and then goes home, signed in. The button home is always there.
 // Reads only whether a token is there, never the account; changes nothing. No inline script on the page (CSP).
 (function () {
+  try { window.close(); } catch (_) {}
   if (new URLSearchParams(location.search).has('failed')) {
     document.getElementById('signedok').hidden = true;
     document.getElementById('signedfail').hidden = false;
@@ -19,7 +22,6 @@
   let done = false, poll = 0;
   // home, signed in; replace(), so Back doesn't come back to this page
   const home = () => { if (done) return; done = true; clearInterval(poll); location.replace('/'); };
-  try { window.close(); } catch (_) {}
   // still here (a tab the browser won't let a script close): go home once the sign-in is in
   window.addEventListener('storage', e => { if ((e.key === 'pocketbase_auth' || e.key === null) && signedIn()) home(); });
   const start = Date.now();
