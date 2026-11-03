@@ -16,7 +16,7 @@ One engine, two ways to run it:
   `sw.template.js` + `sw-register.js` (offline: the app shell of the pages this device uses, home page and/or sheet, is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
 - `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (security headers, D&D Beyond proxy with a 60 s cache, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks, and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; any other address that isn't a file gets `404.html` (from `src/404.html`) with status 404, except under `/api/` and `/_/`; build with `go build`)
 - `Dockerfile`: the app image (see Deploy)
-- `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `share-image.js` (the link-preview picture `web/media/share.png`, from the headline and the party art), `devserver.sh`, `apitest.py`, browser tests (`*.js`)
+- `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `share-image.js` (the link-preview picture `web/media/share.png`, from the headline and the party art), `devserver.sh`, and the tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app)
 
 ## Build and test
     npm ci                               # once: esbuild (the build minifies the web app's JavaScript), eslint, playwright
@@ -42,8 +42,7 @@ Beyond username and user id). The claude.ai sheet tests use the built sheets plu
 class sheets for the class modules: cleric-wizard, druid-sorc, warlock-high and legacy-2014, a 2014-rules character;
 their D&D Beyond action names are guesses in D&D Beyond's style, see the note at the top of `src/classes.js`).
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
-`expect.json`; `UPDATE=1` rewrites them, like smoke.js). In a sandbox without outside internet, set
-`TEST_OFFLINE_EXTERNAL=1`: the sheet tests then refuse Google Fonts and cdnjs at once (three.js comes from `web/`).
+`expect.json`; `UPDATE=1` rewrites them, like smoke.js).
 
 ## Texts (and the text editor)
 Every sentence, button, message and email the app shows lives in `src/text/*.json` (grouped by screen) and
@@ -85,7 +84,7 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
   `tools/test.sh web`, run on Wednesday and Sunday and by hand, test only, to save Actions minutes), builds the arm64
   image `ghcr.io/zkmenno/dnd-tracker:<sha>` from `Dockerfile`, pushes it to GHCR, and runs `deploy dnd <sha>` on the server.
 - The image: PocketBase + hooks + migrations + the built web app. Port 3000, `GET /health` → 200, data in the volume at
-  `/pb/pb_data` (also PocketBase's nightly backups, 03:15, 7 kept), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.
+  `/pb/pb_data` (also PocketBase's daily backups: 10:00 UTC, 3 kept; the server copies the newest at 10:30 and keeps 14 days), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.
 - Settings that need the dashboard (SMTP for login codes, etc.): `https://dungeontracker.com/_/`, behind the Caddy password prompt.
 - Arm: the server binary targets Armv8.2 (`GOARM64` in the Dockerfile; `--build-arg GOARM64=v8.0` for older Arm boards).
   Local build: `docker build -t dnd-tracker .` (registry mirror if rate-limited: `--build-arg REG=mirror.gcr.io/library/`).
@@ -117,6 +116,12 @@ character: ☰ → Sync → 📥 Bring over from claude.ai → paste. The tracke
 - Server-set fields: name, campaign, pack, verified, party-log author. Stored data and trackers may not contain HTML.
 - Content-Security-Policy from PocketBase (scripts from the app only), rate limits per IP behind the proxy, dashboard behind
   a password prompt in Caddy. `tools/test/web/limits.py` checks headers and limits.
+- Accounts: email and password changes are proven by codes (`account.pb.js`); a Google/Apple/Discord login sent
+  while signed in is refused, so it can't be linked to someone else's account (`tools/test/web/oauthtest.py`).
+- Staff (`/admin`): separate accounts, password plus an authenticator app or recovery code, locks after wrong tries
+  (`admin.pb.js`, `tools/test/web/admintest.py`).
+- Floods: per-account caps on notes, rolls, tables and DM codes, and a site-wide note cap that only counts accounts
+  younger than a week (`ddb.pb.js`, `table_utils.js`); a daily mail budget (`MAIL_DAY`, `MAIL_NEW` in `mail_utils.js`).
 
 ## Licence
 The code is © Menno (github.com/zkMenno), **all rights reserved** (see `LICENSE`): private, not to be used, copied or
