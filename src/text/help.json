@@ -3,6 +3,11 @@
   "page": {
     "title": "Help",
     "lede": "How Dungeon Tracker works, from adding your character to rolling with your table. Pick a section below.",
+    "searchLabel": "Search the help",
+    "searchPh": "Sync, verify, d100, offline…",
+    "foundOne": "section matches",
+    "foundMany": "sections match",
+    "noMatch": "Nothing matches. Try another word, or <a href=\"mailto:support@dungeontracker.com\">ask us</a>.",
     "contents": "Contents",
     "backToTop": "↑ Back to contents"
   },
