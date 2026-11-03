@@ -210,7 +210,7 @@
     },
     "wildMagicSurge": {
       "label": "Sorcerer",
-      "text": "**Your magic can slip its leash.** Right after a Sorcerer spell cast with a spell slot, roll a d20.\n• 2024 rules: a 20 surges; you can do this once per turn\n• 2014 rules: only when the DM asks; a 1 surges\n• A surge means a d100 roll on the Wild Magic Surge table in your book or on D&D Beyond (the sheet shows the number, not the table)"
+      "text": "**Your magic can slip its leash.** Right after a Sorcerer spell cast with a spell slot, roll a d20.\n• 2024 rules: a 20 surges; you can do this once per turn\n• 2014 rules: only when the DM asks; a 1 surges\n• A surge means a d100 roll on the Wild Magic Surge table in your book or on D&D Beyond (the sheet shows the number; on your own device, after a sync, also your own sheet’s row if your D&D Beyond sheet has the table)"
     },
     "tidesOfChaos": {
       "label": "Sorcerer",

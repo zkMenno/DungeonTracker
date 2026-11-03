@@ -4,8 +4,9 @@
        spell just cast (CAST_OFFER, castOfferRow); the Wild Magic Sorcerer's is the surge check;
      • Wild Magic Surge: d20 (2024: a 20 surges, once per turn, after a Sorcerer spell cast with a slot; 2014: the DM
        may ask for it after a Sorcerer spell of level 1+, a 1 surges), then d100 (two with Controlled Chaos, Sorcerer
-       14). The surge table is book text and is never copied here: when the player's own D&D Beyond sheet holds it
-       (surgeRows, §1), the card shows that player's row; otherwise it says to look the number up. A surge gives
+       14). The surge table is book text and is never copied here: when the owner's own D&D Beyond sheet holds it
+       (read on their sync and kept on their device only, surgeKeep §2), the card shows their row; otherwise (other
+       viewers, copies, no table) it says to look the number up. A surge gives
        Tides of Chaos back; with Tides spent, a 2024 cast surges by itself, and in 2014 the DM may call for a surge
        (a button skips the d20). Also any time from the Tides of Chaos tracker (🌀 Surge check);
      • Wild Surge (Path of Wild Magic Barbarian): a d8 when a rage starts (offered on the rage card), again with
@@ -22,7 +23,7 @@
    Defines: CAST_OFFER, castOffer, castOfferRow, flowShow, flowBack, ownOpt, ownStep, surgeLookHtml, surgeFlow, surgeD100, wildReady,
    wildSurgeFlow, CLASS_FLOWS, biRollFor.
    Relies on: MODS, D, RES, resBy, esc, ctlKey, say, $ (§2), S, save (§3), showRoll (§4), fx, FX (§5), flipKeys, dieF,
-   asDice (§6), ownOn (§6c), surgeRowFor (§1), optRow, ob, nb, cur / checkRoll (§8), withRoll, srMark, srActive (§23, at run time), paintRes /
+   asDice (§6), ownOn (§6c), surgeRowFor (§1), surgeStored / surgeMine (§2), optRow, ob, nb, cur / checkRoll (§8), withRoll, srMark, srActive (§23, at run time), paintRes /
    paintUse (§10).
    ============================================================================ */
 // bursts for these flows (§5 plays them before the dice)
@@ -87,24 +88,30 @@ function ownStep(ds){
   if (ds.step === 'surged100') return surgeD100(true);
   if (ds.step === 'wildsurge') return wildSurgeFlow(true, ds.why);
 }
-// What the number(s) on the surge die mean. When the player's own D&D Beyond sheet holds the table (info.rows, read by
-// surgeRows §1 from their feature description), the matching row is shown, marked as coming from their sheet; else
-// "look it up" (plus the feature's page, when D&D Beyond gives one). The app never ships the table itself.
-// nums: one number, or two (Controlled Chaos / Controlled Surge: the player picks); kind: 'sorc' (d100) or 'barb' (d8).
-function surgeLookHtml(nums, info, kind){
-  const rows = info && info.rows, two = nums.length > 1, same = two && nums[0] === nums[1];
-  const look = v => (kind === 'barb' ? '{{rolls.flows.wildLookItUp v='+v+'}}' : '{{rolls.flows.lookItUp v='+v+'}}')+(info && info.page ? ' {{rolls.flows.lookPage n='+info.page+'}}' : '');
-  const row = (n, x) => '<div class="surgerow"><b class="die">'+n+'</b><span>'+esc(x.t)+'</span></div>';
+// The player's own table for a kind ('sorc' d100, 'barb' d8): {rows, page} from this device's storage (the owner's
+// own sheet only, surgeStored §2), or null
+const surgeInfo = kind => { const s = surgeStored(); return s ? s[kind] : null; };
+// What the number(s) on the surge die mean. When the owner's own D&D Beyond sheet holds the table (read on their sync,
+// kept on their device), the matching row is shown, marked as coming from their sheet; else "look it up" (plus the
+// feature's page, when D&D Beyond gives one), and on the owner's sheet before any sync here, how to get the rows. The
+// app never ships the table itself. nums: one number, or two (Controlled Chaos / Controlled Surge: the player
+// picks); kind: 'sorc' (d100) or 'barb' (d8).
+function surgeLookHtml(nums, kind){
+  const info = surgeInfo(kind), rows = info && info.rows, two = nums.length > 1, same = two && nums[0] === nums[1];
+  const tip = surgeMine() && !surgeStored() ? '<p class="small">{{rolls.flows.syncForRows}}</p>' : '';
+  const look = v => '<p>'+(kind === 'barb' ? '{{rolls.flows.wildLookItUp v='+esc(v)+'}}' : '{{rolls.flows.lookItUp v='+esc(v)+'}}')+(info && info.page ? ' {{rolls.flows.lookPage n='+esc(info.page)+'}}' : '')+'</p>'+tip;
+  const row = (n, x) => '<div class="surgerow"><b class="die">'+esc(n)+'</b><span>'+esc(x.t)+'</span></div>';
   // Controlled Surge (Barbarian 14): doubles mean any effect on the table may be picked
   if (same && kind === 'barb') return '<p><b>{{rolls.flows.wildDoubles v='+nums[0]+'}}</b></p>'
-    + (rows ? '<div class="surgerows">'+rows.map(x => row(x.lo === x.hi ? x.lo : x.lo+'–'+x.hi, x)).join('')+'</div><p class="small">{{rolls.flows.fromYourSheet}}</p>' : '<p>'+look('1–8')+'</p>');
+    + (rows ? '<div class="surgerows">'+rows.map(x => row(x.lo === x.hi ? x.lo : x.lo+'–'+x.hi, x)).join('')+'</div><p class="small">{{rolls.flows.fromYourSheet}}</p>' : look('1–8'));
   const list = same ? [nums[0]] : nums, found = list.map(n => surgeRowFor(rows, n));
   return (two && !same ? '<p>'+(kind === 'barb' ? '{{rolls.flows.wildPickOne}}' : '{{rolls.flows.pickOne}}')+'</p>' : '')
     + (found.every(Boolean) ? '<div class="surgerows">'+list.map((n, i) => row(n, found[i])).join('')+'</div><p class="small">{{rolls.flows.fromYourSheet}}</p>'
-      : '<p>'+look(list.join(' / '))+'</p>');
+      : look(list.join(' / ')));
 }
-// The same for screen readers, in one plain line
-const surgeSay = (nums, info, kind) => { const rows = info && info.rows, f = nums.map(n => surgeRowFor(rows, n));
+// The same for screen readers, in one plain line (doubles read once; Controlled Surge doubles: pick any)
+const surgeSay = (all, kind) => { const info = surgeInfo(kind), rows = info && info.rows, nums = all.length > 1 && all[0] === all[1] ? [all[0]] : all, f = nums.map(n => surgeRowFor(rows, n));
+  if (all.length > 1 && all[0] === all[1] && kind === 'barb') return '{{plain:rolls.flows.sayDoubles v='+all[0]+'}}';
   return f.every(Boolean) ? nums.map((n, i) => '{{plain:rolls.flows.sayRow v='+n+' text='+f[i].t+'}}').join(' ')
     : kind === 'barb' ? '{{plain:rolls.flows.sayWild v='+nums.join(' / ')+'}}' : '{{plain:rolls.flows.sayD100 v='+nums.join(' / ')+'}}'; };
 // The surge card: the d20 (veiled until it lands), what it means, then either Roll d100 or OK.
@@ -134,14 +141,15 @@ CLASS_FLOWS.surge = () => {
     + optRow('', [ownOpt('surge', ' data-manual="1"')])
     + '<div class="nextrow"><button class="btn" data-act="close">{{rolls.flows.cancel}}</button>'+nb('surge', '🎲 {{rolls.flows.rollD20}}', ' data-manual="1"')+'</div>', false, 'next');
 };
-// 🌀 Surge check (a cast card, or the tracker's card): one check per cast. 2024 with Tides of Chaos spent: no d20, it
-// surges by itself. own: the player types the d20 they rolled (§6c); manual: started from the tracker.
+// 🌀 Surge check (a cast card, or the tracker's card): one check per cast. 2024 with Tides of Chaos spent: no d20, the
+// spell just cast surges by itself. own: the player types the d20 they rolled (§6c); manual: started from the tracker,
+// with no spell cast, so it always rolls the d20 (no surge by itself; Tides comes back only if the d20 surges).
 function surgeFlow(own, manual){
   if (!D.wildMagic) return;
   CAST_OFFER = null; cur = null; checkRoll = null;
   const ed = D.sorcEd === 2014 ? 2014 : 2024, tr = resBy('tides');
   const g = surgeRoll = { ed, spent: !!(tr && S[tr.key] > 0), d20: null, surged: false, d100: null, d100s: null, back: false, auto: false, dm: false, manual: !!manual, srv: null };
-  if (ed !== 2014 && g.spent) { g.auto = true; g.surged = true; return surgeD100(own); }
+  if (ed !== 2014 && g.spent && !manual) { g.auto = true; g.surged = true; return surgeD100(own); }
   flowShow(surgeHtml(true), false, 'next');
   withRoll({ dice: [{n:1, s:20}], label: 'Wild Magic Surge', kind: 'other' }, null, res => {
     if (surgeRoll !== g) return;
@@ -159,7 +167,7 @@ function surgeD100Html(veil){
     + (g.auto ? '<div class="stepnote">{{rolls.flows.surgeAuto}}</div>' : g.dm ? '<div class="stepnote">{{rolls.flows.surgeDm}}</div>' : '')
     + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : nums.join(' · '))+'<small>d100</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{rolls.flows.surgeTable}}</span><span class="dc">d100</span> '+(veil ? '<b class="die q">?</b>' : nums.map(v => dieF(v, 'sg')).join(' '))+'</div>'
-    + (veil ? '' : surgeLookHtml(nums, D.surge, 'sorc')+(g.back ? '<p><b>{{rolls.flows.tidesBack}}</b></p>' : '')+srMark(g.srv2)) + '</div>'
+    + (veil ? '' : surgeLookHtml(nums, 'sorc')+(g.back ? '<p><b>{{rolls.flows.tidesBack}}</b></p>' : '')+srMark(g.srv2)) + '</div>'
     + (veil ? '' : '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
 }
 // 🎲 Roll d100 (after a surge, or the 2014 DM's call): the number is shown big, with its row or "look it up".
@@ -172,7 +180,7 @@ function surgeD100(own){
   withRoll({ dice: [{n: D.surge && D.surge.twice ? 2 : 1, s:100}], label: 'Wild Magic Surge d100', kind: 'other' }, null, res => {
     g.busy = false; if (surgeRoll !== g) return;
     g.d100s = res.vals[0].slice(); g.d100 = g.d100s[0]; g.srv2 = res.srv;
-    fx('wildsurge', () => { if (surgeRoll !== g) return; flipKeys.add('sg'); flowShow(surgeD100Html(false), true); flipKeys.clear(); say(surgeSay(g.d100s, D.surge, 'sorc')); }, asDice(g.d100s, 100));
+    fx('wildsurge', () => { if (surgeRoll !== g) return; flipKeys.add('sg'); flowShow(surgeD100Html(false), true); flipKeys.clear(); say(surgeSay(g.d100s, 'sorc')); }, asDice(g.d100s, 100));
   }, own ? { own: true } : null);
 }
 // ── Wild Surge (Path of Wild Magic Barbarian) ───────────────────────────────────────────────────────────────
@@ -201,7 +209,7 @@ function wildHtml(veil){
     + '<div class="stepnote">'+wildRule(g.why)+'</div>'
     + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : nums.join(' · '))+'<small>d8</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{rolls.flows.wildTable}}</span><span class="dc">d8</span> '+(veil ? '<b class="die q">?</b>' : nums.map(v => dieF(v, 'sg')).join(' '))+'</div>'
-    + (veil ? '' : surgeLookHtml(nums, w, 'barb')+'<p class="small">{{rolls.flows.wildDc dc='+w.dc+'}}</p>'+srMark(g.srv)) + '</div>'
+    + (veil ? '' : surgeLookHtml(nums, 'barb')+'<p class="small">{{rolls.flows.wildDc dc='+w.dc+'}}</p>'+srMark(g.srv)) + '</div>'
     + (veil ? '' : '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
 }
 // 🎲 Roll the d8 (two with Controlled Surge). own: the player types the d8 they rolled (§6c).
@@ -213,7 +221,7 @@ function wildSurgeFlow(own, why){
   withRoll({ dice: [{n: D.wildBarb.twice ? 2 : 1, s:8}], label: g.why ? 'Unstable Backlash' : 'Wild Surge', kind: 'other' }, null, res => {
     if (wildRoll !== g) return;
     g.vals = res.vals[0].slice(); g.srv = res.srv;
-    fx('wildsurge', () => { if (wildRoll !== g) return; flipKeys.add('sg'); flowShow(wildHtml(false), true); flipKeys.clear(); say(surgeSay(g.vals, D.wildBarb, 'barb')); }, asDice(g.vals, 8));
+    fx('wildsurge', () => { if (wildRoll !== g) return; flipKeys.add('sg'); flowShow(wildHtml(false), true); flipKeys.clear(); say(surgeSay(g.vals, 'barb')); }, asDice(g.vals, 8));
   }, own ? { own: true } : null);
 }
 // ── Bardic Inspiration ─────────────────────────────────────────────────────────────────────────────────────

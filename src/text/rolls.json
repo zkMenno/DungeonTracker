@@ -274,7 +274,9 @@
     "wildPickOne": "<b>Controlled Surge</b>: pick one of the two effects.",
     "wildDoubles": "Doubles ({v} twice): with <b>Controlled Surge</b> you pick any effect on the table.",
     "wildDc": "An effect that calls for a saving throw uses <b>DC {dc}</b> (8 + your proficiency bonus + Constitution).",
-    "sayWild": "Wild Surge: {v} on the d8. Look it up on the Wild Magic table."
+    "sayWild": "Wild Surge: {v} on the d8. Look it up on the Wild Magic table.",
+    "syncForRows": "Tip: sync once on this device (☰ → Sync). If your D&D Beyond sheet has the table, the effect then shows here, on this device only.",
+    "sayDoubles": "Doubles: {v} twice. With Controlled Surge you pick any effect on the table."
   },
   "own": {
     "title": "Your own dice",

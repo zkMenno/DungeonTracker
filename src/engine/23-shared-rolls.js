@@ -88,7 +88,7 @@ function withRoll(spec, local, go, opt){
 }
 // The card's line about where the roll went ('' without a table). Typed numbers (§6c, srv.own) say so: at a table,
 // that the table didn't roll them.
-const srMark = srv => !srv ? '' : srv.own ? '<div class="srmark own">'+(srv.table ? '{{sheet.shared.ownNotShared}}' : '{{sheet.shared.ownDice}}')+'</div>' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
+const srMark = srv => !srv ? '' : srv.many ? '<div class="srmark">{{sheet.shared.tooManyToType}}</div>' : srv.own ? '<div class="srmark own">'+(srv.table ? '{{sheet.shared.ownNotShared}}' : '{{sheet.shared.ownDice}}')+'</div>' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
   : srv.to === 'self' ? '<div class="srmark">{{sheet.shared.justYou}}</div>'
   : srv.to === 'dm' && srv.shared ? '<div class="srmark dm">{{sheet.shared.toDmOnly}}</div>'
   : srv.shared ? '<div class="srmark">{{sheet.shared.sharedWith table='+esc(srv.table || '')+'}}</div>' : '<div class="srmark">{{sheet.shared.notSharedOff}}</div>';

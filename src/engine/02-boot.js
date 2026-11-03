@@ -13,9 +13,6 @@
 //   v1  first format            v2  actions keep their activation type (act); traits/feats keep paragraphs, lists and tables
 //   v3  items keep their base weapon, magic +N bonus and extra damage (Flame Tongue…)
 //   v4  classes keep their rules edition (ed: 2014 or 2024)
-//   (no new version for the Wild Magic features' own table rows and page, table / page on a class feature, 3 Nov 2026:
-//   both are optional, only a handful of characters have them, and a missing one just means "look it up" on the
-//   surge card; a new version would have asked every sheet to sync for nothing.)
 const DATA_V = 4;
 // Brings stored DATA from an older format up to DATA_V with safe defaults. Mutates d; d.vFrom keeps the old version.
 function upgradeData(d){
@@ -27,7 +24,8 @@ function upgradeData(d){
   d.vFrom = from; d.v = DATA_V; return d;
 }
 // The data script holds this page's compact DATA, or (web app, first open) D&D Beyond's raw JSON, compacted here.
-const DATA = upgradeData((j => j && j.data && 'success' in j ? compact(j) : j)(JSON.parse(document.getElementById(PACK.id+'-data').textContent)));
+const DATA_IN = JSON.parse(document.getElementById(PACK.id+'-data').textContent), DATA_RAW = !!(DATA_IN && DATA_IN.data && 'success' in DATA_IN);
+const DATA = upgradeData(DATA_RAW ? compact(DATA_IN) : DATA_IN);
 const DATA_OLD = DATA.vFrom < DATA_V;   // saved before the newest format: some details only appear after a sync
 // Items added in this app that aren't in D&D Beyond yet (Gear → ➕ Add item). They live in the play state (S.added,
 // so they follow the tracker to other devices) and join DATA.inventory as if D&D Beyond had them, marked added:true.
@@ -265,6 +263,27 @@ const $ = s => document.querySelector(s);
 // couldn't save (true when it did), so the tracker can tell a full device (§3 save)
 const ls = {
   get(k){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; }catch(e){ return null; } },
-  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
+  set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){ /* storage blocked: nothing to remove */ } }
 };
-
+// ── Wild Magic tables: the owner's device only ─────────────────────────────────────────────────────────────
+// The surge-table rows from the owner's own D&D Beyond sheet (surgeTablesOf, §1) are kept in this device's storage
+// under SURGE_KEY, never in DATA (DATA reaches party, public and copied sheets; the table is the publisher's text).
+// Written when the owner syncs (§21, on both sheets) and when the web app first compacts D&D Beyond's answer here;
+// read by the surge cards (§8c). Only your own sheet has the key: a shared sheet or a copy (STORE_SFX) never reads or
+// writes it, so they show "look it up". A new device of the owner needs one Sync. Stored even when nothing was found
+// ({sorc: null, barb: null}), so the card knows a sync happened.
+const SURGE_KEY = PACK.id+'-surge-'+DATA.id;
+const surgeMine = () => !STORE_SFX;
+// full: D&D Beyond's character JSON, just read for this character
+function surgeKeep(full){
+  if (!surgeMine()) return;
+  try { const d = full && (full.data || full); if (!d || d.id !== DATA.id) return; ls.set(SURGE_KEY, Object.assign(surgeTablesOf(full), { at: Date.now() })); } catch (_) { /* never in the way of a sync */ }
+}
+// this device's stored tables, checked again (surgeClean): {sorc, barb, at} or null (none stored, or not your sheet)
+function surgeStored(){
+  if (!surgeMine()) return null;
+  const x = ls.get(SURGE_KEY); if (!x || typeof x !== 'object') return null;
+  return { sorc: surgeClean(x.sorc, SURGE_DIE.sorc), barb: surgeClean(x.barb, SURGE_DIE.barb), at: +x.at || 0 };
+}
+if (DATA_RAW) surgeKeep(DATA_IN);   // the web app's first open of your own sheet: D&D Beyond's answer is right here

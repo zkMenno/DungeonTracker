@@ -197,8 +197,8 @@ const CLASS_MODULES = {
     // Path of Wild Magic (Tasha's, 2014 rules; not in the 2024 Player's Handbook), from Barbarian 3: found like the Wild
     // Magic Sorcerer, by the subclass name or its "Wild Surge" feature. wildBarb: the Wild Surge d8 when a rage starts
     // (§8c wildSurgeFlow), Unstable Backlash at 10 (surge again while raging), Controlled Surge at 14 (roll twice, pick;
-    // doubles: pick any), the save DC its effects use (8 + proficiency bonus + Constitution), and the player's own
-    // table rows if their D&D Beyond sheet has them (surgeTable, §1). Magic Awareness and Bolstering Magic are D&D
+    // doubles: pick any) and the save DC its effects use (8 + proficiency bonus + Constitution). The player's own table
+    // rows, if any, are on their own device only (surgeStored, §2), never derived here. Magic Awareness and Bolstering Magic are D&D
     // Beyond's own counters (autos below), so their uses are D&D Beyond's.
     derive: x => { const b = x.lvl('Barbarian'), r = x.act('Rage (Enter)') || x.act('Rage') || x.actRe(/^Rage\b(?!.*Damage)/i), k = x.c.classes.find(c => c.name === 'Barbarian');
       const feats = (k && k.features) || [], has = n => feats.some(f => f.name === n), ws = feats.find(f => /^Wild Surge$/i.test(f.name));
@@ -206,7 +206,7 @@ const CLASS_MODULES = {
       return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''), reckless: b >= 2,
         rage: { max: (r && r.max) || (b >= 17 ? 6 : b >= 12 ? 5 : b >= 6 ? 4 : b >= 3 ? 3 : 2), used: r ? r.used : 0 },
         wildBarb: wild ? { dc: 8 + x.pb + x.mod.con, backlash: b >= 10 || has('Unstable Backlash'), twice: b >= 14 || has('Controlled Surge'),
-          ...surgeTable(feats, 'barb') } : null }; },
+          } : null }; },
     // 2024: one Rage back on a short rest; 2014: back on a long rest only
     resources: D => [{ key:'rage', name:'Rage', emoji:'🔥', max:D.rage.max, used:D.rage.used, short: D.barbEd === 2014 ? 0 : 1, unit:['Rage','Rages'], terms:['Rage','Rage (Enter)'].concat(D.wildBarb ? ['Wild Surge','Unstable Backlash','Controlled Surge'] : []), ddb:'Actions → Rage (Enter)',
       desc:'Bonus action, lasts 10 minutes. +'+D.rageDmg+' damage on Strength attacks, advantage on Strength checks and saves, resistance to bludgeoning, piercing and slashing. '+(D.barbEd === 2014 ? 'All back on a long rest.' : 'One use back on a short rest.'),
@@ -401,10 +401,10 @@ const CLASS_MODULES = {
       const feats = (k && k.features) || [], wf = feats.find(f => /^Wild Magic Surge$/i.test(f.name));
       const wild = /Wild Magic/i.test(k && k.sub || '') || !!wf;
       const t = x.actRe(/^Tides of Chaos/i), s = x.lvl('Sorcerer');
-      // surge: the player's own table rows from D&D Beyond (surgeRows, §1; null: "look it up"), the feature's page if
-      // D&D Beyond gives one, and Controlled Chaos (Sorcerer 14, both editions): roll the d100 twice and pick
+      // surge: Controlled Chaos (Sorcerer 14, both editions): roll the d100 twice and pick. (The player's own table
+      // rows live on their own device only: surgeStored, §2.)
       return { sorcerer: s, sorcEd: x.ed('Sorcerer'), pactLvl: w ? Math.min(5, Math.ceil(w/2)) : 0, wildMagic: wild,
-        surge: wild ? Object.assign({ twice: s >= 14 || feats.some(f => f.name === 'Controlled Chaos') }, surgeTable(feats, 'sorc')) : null,
+        surge: wild ? { twice: s >= 14 || feats.some(f => f.name === 'Controlled Chaos') } : null,
         tides: wild ? { max: (t && t.max) || 1, used: t ? Math.min(t.used, t.max || 1) : 0, name: t ? t.name : 'Tides of Chaos' } : null }; },
     // Tides of Chaos: advantage on one d20 roll, picked before rolling. Back on a long rest, or when a Wild Magic Surge
     // happens (the surge flow, §8c, gives it back). 2024: while it's spent, your next Sorcerer spell cast with a slot

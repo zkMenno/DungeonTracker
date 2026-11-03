@@ -24,6 +24,8 @@
           S.added = items added in the app; they join DATA.inventory until D&D Beyond has them.
      ui = this device's view prefs (tab, roll mode, dice set, card and section order).
      The Notes tab lists every difference between S and the synced numbers, to type into D&D Beyond.
+     Wild Magic surge-table rows from the owner's own D&D Beyond sheet: this device only, key <PACK.id>-surge-<id>
+     (SURGE_KEY, §2), written on the owner's sync, never in DATA (DATA reaches shared and copied sheets).
 
    RENDERING AND EVENTS
      Panels are HTML strings (render() / paint*()). Text is passed through linkify() (glossary terms become
