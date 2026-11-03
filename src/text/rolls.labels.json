@@ -383,7 +383,9 @@
     "wildPickOne": "Wild Surge card with Controlled Surge: two numbers, the player picks",
     "wildDoubles": "Wild Surge card with Controlled Surge: both d8s showed the same number",
     "wildDc": "Wild Surge card: the save DC of its effects",
-    "sayWild": "Screen readers: the Wild Surge number, no table on the sheet"
+    "sayWild": "Screen readers: the Wild Surge number, no table on the sheet",
+    "syncForRows": "Surge cards, your own sheet before any sync on this device: how to see the effect here",
+    "sayDoubles": "Screen readers: Controlled Surge doubles"
   },
   "own": {
     "_": [

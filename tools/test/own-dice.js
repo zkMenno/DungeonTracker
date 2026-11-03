@@ -60,6 +60,15 @@ withBrowser(async browser => {
   // ── Roll for me / Escape: the app rolls that one ──
   await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
   check('Own dice: a check asks for one d20', JSON.stringify(await boxes(p)) === '["d20"]');
+  // a modal box: Tab goes round its own three controls, Shift+Tab from the first box to Use these; Enter aimed at a
+  // page button (outside the box) does nothing to it
+  await p.keyboard.press('Tab'); await p.keyboard.press('Tab'); await p.keyboard.press('Tab');
+  check('Own dice: Tab goes round the box (box → Roll for me → Use these → box)', await p.evaluate(() => document.activeElement === document.querySelector('.ownask input')));
+  await p.keyboard.press('Shift+Tab');
+  check('Own dice: Shift+Tab from the first box goes to Use these', await p.evaluate(() => document.activeElement === document.querySelector('.ownask [data-own="ok"]')));
+  await p.evaluate(() => { const b = document.querySelector('#menubtn'); b.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  check('Own dice: Enter on a page button leaves the box alone', !!(await boxes(p)) && await p.evaluate(() => !!checkRoll.veil));
+  await p.evaluate(() => document.querySelector('.ownask input').focus());
   await click(p, '.ownask [data-own="app"]'); await p.waitForTimeout(500);
   check('Own dice: Roll for me rolls it in the app (no own mark)', !(await boxes(p)) && await p.evaluate(() => !checkRoll.veil && checkRoll.t.pick >= 1 && !(checkRoll.srv && checkRoll.srv.own)));
   await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'dis'); }); await p.waitForTimeout(250);
@@ -93,6 +102,13 @@ withBrowser(async browser => {
   await type(p, [9]); await p.waitForTimeout(300);
   check('Own dice: the hit die heals 9 + CON 3', await p.evaluate(() => S.hp === 32), await p.evaluate(() => S.hp));
   await p.evaluate(() => { closeRoll(); closeRest(); });
+  // the focus goes back to the control that started the roll
+  await p.evaluate(() => { closeRoll(); const b = document.querySelector('#menubtn'); b.focus(); rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
+  await type(p, [5]);
+  check('Own dice: closing the box puts the focus back where the roll started', await p.evaluate(() => document.activeElement === document.querySelector('#menubtn')));
+  // more than 40 dice: no box, the app rolls them and the card says so
+  await p.evaluate(() => { closeRoll(); window.__many = null; withRoll({ dice: [{ n: 41, s: 6 }], label: 'Test', kind: 'other' }, null, res => { window.__many = res; }); }); await p.waitForTimeout(250);
+  check('Own dice: 41 dice → no box, the app rolled them, marked so', !(await boxes(p)) && await p.evaluate(() => window.__many && window.__many.vals[0].length === 41 && window.__many.srv.many && /Too many dice to type/.test(srMark(window.__many.srv))));
   check('no page errors (own dice rolls)', !p.errs.length, p.errs); await p.close2();
 
   // ── no 3D dice for typed numbers (motion allowed), the burst still plays ──
@@ -111,7 +127,7 @@ withBrowser(async browser => {
   await p.evaluate(() => rollCheckMode('Athletics', 6, 'norm')); await p.waitForTimeout(250);
   check('At a table: the entry says typed numbers stay on your sheet', /doesn’t get them as its own rolls/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
   await type(p, [14]); await p.waitForTimeout(400);
-  check('At a table: nothing sent to the server, the card says “not rolled by the table”', await p.evaluate(() => window.__srv === 0 && checkRoll.t.pick === 14) && /not rolled by the table/.test(await dock(p)));
+  check('At a table: nothing sent to the server, the card says “not rolled by the table”', await p.evaluate(() => window.__srv === 0 && checkRoll.t.pick === 14 && checkRoll.srv.table === 'Test table') && /not rolled by the table/.test(await dock(p)));
   await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
   await click(p, '.ownask [data-own="app"]'); await p.waitForTimeout(300);
   check('At a table: Roll for me goes to the table’s server as before', await p.evaluate(() => window.__srv === 1));

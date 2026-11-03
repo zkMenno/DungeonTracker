@@ -609,7 +609,8 @@
     "othersDice": "Text: Show the others’ dice",
     "othersDiceSub": "Text: Their 3D dice roll across your screen, in…",
     "ownDice": "On a roll card: the numbers were typed in from real dice",
-    "ownNotShared": "On a roll card at a table: typed in from real dice, so the table didn’t roll it"
+    "ownNotShared": "On a roll card at a table: typed in from real dice, so the table didn’t roll it",
+    "tooManyToType": "On a roll card with My own dice on: more than 40 dice, so the app rolled them"
   },
   "turns": {
     "_": [

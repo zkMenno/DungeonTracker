@@ -429,7 +429,8 @@
     "othersDice": "Show the others’ dice",
     "othersDiceSub": "Their 3D dice roll across your screen, in their own set. Just this device.",
     "ownDice": "✍️ Your own dice",
-    "ownNotShared": "✍️ Your own dice · not rolled by the table"
+    "ownNotShared": "✍️ Your own dice · not rolled by the table",
+    "tooManyToType": "🎲 Too many dice to type: the app rolled these"
   },
   "turns": {
     "title": "Turn order",

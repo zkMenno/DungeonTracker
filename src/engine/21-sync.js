@@ -4,12 +4,15 @@
    claude.ai: ⬇️ Pull reads D&D Beyond in the Claude app's browser and republishes this page (buildDoc), or fires a
    cloud scheduled task when there's no app browser; ⬆️ Push fires a scheduled task that types the changes in.
    Defines: textOf, extractJson, prefixHtml, buildDoc, REMOTE, changeListHtml, syncBusy, remoteMsg, syncWhen,
-   syncTableHtml, syncFx, syncWindow, pull, pullHere, push, and the update nudge: syncSummary, syncDiff, syncRemember,
+   syncTableHtml, syncFx, syncWindow, syncCompact, pull, pullHere, push, and the update nudge: syncSummary, syncDiff, syncRemember,
    syncChangedCard, syncCard, syncCheck. Uses changes/changesText (§10), compact (§01),
    confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
    Order: the code that runs at load (wrapping three paint functions, render(), bootStore(), the MutationObserver and
    the update nudge) is in §99, the last file, so every section has run before the sheet is drawn.
    ============================================================================ */
+// compact() for the owner's sync, which also keeps this sheet's Wild Magic surge table on this device only (surgeKeep,
+// §2: never in the synced data, which other people may be served)
+const syncCompact = full => { surgeKeep(full); return compact(full); };
 
 // ── Reading D&D Beyond in the Claude app's browser ─────────────────────────────────────────────────────────
 // The text of an MCP tool result: its text blocks joined, or else its payload (as is when it's a string, else JSON).
@@ -118,7 +121,7 @@ async function syncWindow(){
   if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return syncWindow();
   syncing = true; let fx = syncFx('busy'); syncRemember();   // the "what changed" card after the reload
   try {
-    await window.SHEET.pull(compact);
+    await window.SHEET.pull(syncCompact);
     fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400);
   } catch (e) {
     syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
@@ -191,7 +194,7 @@ async function pullHere(mcp){
   const art = await window.claude.use('artifact');
   if (!art) fail('no_save');
   setMsg('{{menu.sync.savingTheNewVersion}}');
-  await art.publish(buildDoc(compact(full)));
+  await art.publish(buildDoc(syncCompact(full)));
 }
 
 // ⬆️ PUSH: this app's changes → D&D Beyond. Two confirmations, the first showing exactly what goes over.
@@ -292,7 +295,7 @@ document.addEventListener('click', async e => {
   if (syncing) return; syncing = true; el.remove(); syncRemember();
   let fx = syncFx('busy');
   // a reading older than two minutes (the card sat open): read D&D Beyond again, so a later edit isn't missed
-  try { await window.SHEET.pull(compact, Date.now() - (el.at || 0) < 120000 ? el.raw : null); fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400); }
+  try { await window.SHEET.pull(syncCompact, Date.now() - (el.at || 0) < 120000 ? el.raw : null); fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400); }
   catch (err) { syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
     await confirmBox('{{menu.sync.couldnTSync}}', esc((err && err.message) || '{{plain:menu.sync.dndBeyondDidnT}}'), WORD.ok, false, null, '{{menu.sync.close}}'); }
 });

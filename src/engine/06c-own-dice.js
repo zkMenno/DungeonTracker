@@ -14,7 +14,7 @@
 // nobody can fake). They stay on the player's own sheet, and the card says so (srMark, srv.own).
 // The dice animation is skipped for typed numbers (the dice were real): fx() (§5) checks ownFx.
 // Defines: ownOn, ownFx, ownAsk.
-// Uses: ui (§3), esc, $ (§2), srActive (§23, at run time), reduceMotion (§4). Styles: the "My own dice" block in src/app.css.
+// Uses: ui (§3), esc, $ (§2), srActive, SR, localRoll (§23, at run time), reduceMotion (§4). Styles: the "My own dice" block in src/app.css.
 
 // True when this device asks for the player's own dice on every roll
 const ownOn = () => ui.rolling === 'own';
@@ -38,19 +38,25 @@ function ownVal(txt, s){
   return v >= 1 && v <= s ? v : null;
 }
 // The typed values → a result in localRoll()'s shape ({vals, d20, srv}); srv.own marks it for the card (srMark), and
-// srv.table that the sheet sits at a table that didn't get it.
+// srv.table names the table that didn't get it, when the sheet sits at one.
 function ownResult(spec, boxes, vals){
   const out = spec.dice.map(() => []);
   boxes.forEach((b, k) => out[b.g].push(vals[k]));
   let d20 = null;
   if (spec.mode) { const two = out[0]; d20 = { dice: two.slice(), pick: spec.mode === 'adv' ? Math.max(...two) : Math.min(...two) }; out[0] = [two[0]]; }
-  return { vals: out, d20, srv: { own: true, table: typeof srActive === 'function' && srActive() } };
+  const at = typeof srActive === 'function' && srActive();
+  return { vals: out, d20, srv: Object.assign({ own: true }, at ? { table: SR.table.name || '{{plain:sheet.shared.yourTable}}' } : {}) };
 }
 // Shows the entry for a roll: done(result) with the typed numbers, app() if the player lets the app roll instead.
 function ownAsk(spec, done, app){
   if (ownOpen) { ownQueue.push([spec, done, app]); return; }
   const boxes = ownBoxes(spec);
-  if (!boxes.length || boxes.length > 40) return app();   // nothing to type, or more boxes than anyone would fill in
+  if (!boxes.length) return app();   // nothing to type
+  // more than 40 dice (the server's own limit for one roll, §23): too many boxes to fill in, so the device rolls them
+  // and the card says so (srv.many). Not sent to a table either: the server would refuse that many anyway.
+  if (boxes.length > 40) { const res = localRoll(spec); res.srv = { many: true }; return done(res); }
+  // where the focus goes back to when the box closes: the control that started the roll (the dock's main button if
+  // that one is gone by then)
   const lastFocus = document.activeElement;
   const el = document.createElement('div'); el.className = 'ownask';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ownttl');
@@ -68,7 +74,8 @@ function ownAsk(spec, done, app){
   // closes the entry, then hands over (and opens the next waiting one)
   const finish = then => {
     document.removeEventListener('keydown', onKey, true); el.remove(); ownOpen = null;
-    if (lastFocus && lastFocus.isConnected && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (_) {} }
+    const back = lastFocus && lastFocus !== document.body && lastFocus.isConnected ? lastFocus : document.querySelector('#dock .roll button.primary, #dock .roll button.done');
+    if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (_) { /* gone meanwhile */ } }
     then();
     if (ownQueue.length && !ownOpen) { const [s, d, a] = ownQueue.shift(); ownAsk(s, d, a); }
   };
@@ -81,13 +88,21 @@ function ownAsk(spec, done, app){
     finish(() => { ownFx = true; try { done(ownResult(spec, boxes, vals)); } finally { ownFx = false; } });
   };
   const roll = () => finish(app);
-  // keys stay inside the entry (the sheet's own shortcuts never see digits typed here): Enter uses the numbers,
-  // Escape lets the app roll; typing itself still works (no preventDefault on other keys)
+  // A modal box (aria-modal): Tab and Shift+Tab go round its own controls; focus that ended up outside comes back in.
+  // Keys typed inside stay inside (the sheet's own shortcuts never see digits typed here): Enter in a box uses the
+  // numbers, Escape lets the app roll; typing itself still works (no preventDefault on other keys). Keys aimed
+  // elsewhere aren't the box's business (Enter on a page button never submits it).
+  const focusables = () => [...el.querySelectorAll('input, button')];
   function onKey(e){
     if (!el.isConnected) return;
+    const inside = e.target && el.contains(e.target);
+    if (e.key === 'Tab') { const f = focusables(), i = f.indexOf(document.activeElement);
+      if (!inside || (e.shiftKey && i <= 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); e.stopPropagation(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); }
+      return; }
+    if (!inside) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return roll(); }
-    if (e.key === 'Enter' && !(e.target && e.target.closest && e.target.closest('[data-own="app"]'))) { e.preventDefault(); e.stopPropagation(); return submit(); }
-    if (e.key !== 'Tab') e.stopPropagation();
+    if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.stopPropagation(); return submit(); }
+    e.stopPropagation();
   }
   document.addEventListener('keydown', onKey, true);
   // clicks stay inside the entry (the page's delegated handler, §20, never sees them)

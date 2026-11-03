@@ -1,7 +1,7 @@
 /* ============================================================================
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
-   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), SURGE_FEATURE,
-   surgeRows(), surgeRowFor(), surgeTable(), clean(),
+   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), SURGE_FEATURES,
+   SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
    compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
    Both transforms are pure: no DOM, no S. This file runs before DATA and D exist (§2 builds them).
@@ -37,34 +37,76 @@ const richText = (s, max) => { let t = String(s||'').replace(/<\/t[dh]>\s*<t[dh]
 // ── Wild Magic tables from the player's own sheet ──────────────────────────────────────────────────────────
 // The Wild Magic Surge (Sorcerer, d100) and Wild Surge (Path of Wild Magic Barbarian, d8) tables are the publisher's
 // text: not in the SRD, so the app never ships them (no table text in the repo, fixtures included). A player's own
-// D&D Beyond sheet may carry the table inside that feature's description, though; then the sheet shows that player's
-// own row after a surge (§8c). The feature names whose description may hold such a table (the feature itself, or a
-// table listed as a feature of its own: not seen in real data yet, so both are read):
-const SURGE_FEATURE = /^(Wild Magic Surge|Wild Surge|Wild Magic)( Table)?$/i;
-// a class's own surge table: the rows of the first such feature that has them (kind: 'sorc' Wild Magic Surge, 'barb'
-// Wild Surge / Wild Magic Table), else rows read from the cut feature text (older saved data), else null. Also the
-// page D&D Beyond gives for it. features: one class's DATA features.
-function surgeTable(features, kind){
-  const re = kind === 'barb' ? /^(Wild Surge|Wild Magic Table)$/i : /^Wild Magic Surge( Table)?$/i, list = (features || []).filter(f => re.test(f.name || ''));
-  const f = list.find(x => x.table && x.table.length) || list.find(x => surgeRows(x.text)) || list[0];
-  return { rows: f ? (f.table && f.table.length ? f.table : surgeRows(f.text)) : null, page: (f && f.page) || null };
-}
-// richText() of a feature description → its table rows [{lo, hi, t}] (lo…hi the numbers on the die, t the effect as
-// plain text, at most 500 characters), sorted; null when fewer than two rows are found. Rows are read from table
-// cells ("01–02 ¦ effect", "1 ¦ effect": a number or a range, then the effect cell) or, without a table, from lines
-// that start with a two-digit range ("01–02 effect"). On a d100 table "00" means 100.
-function surgeRows(text){
-  const rows = [], num = (s, wide) => { const v = +s; return v === 0 && wide ? 100 : v; };
-  String(text || '').split('\n').forEach(line => {
-    const m = line.match(/^\s*(\d{1,3})(?:\s*[–—-]\s*(\d{1,3}))?\s*¦\s*(.+?)\s*$/) || line.match(/^\s*(\d{2})\s*[–—-]\s*(\d{2})\s+(.{3,}?)\s*$/);
-    if (!m) return;
+// D&D Beyond sheet may carry the table inside that feature's description, though. Then, on the owner's own device
+// only, the surge card shows that player's row (§8c): the rows are read from D&D Beyond's answer when the owner syncs
+// (surgeKeep, §2) and kept in this device's storage, never in DATA. DATA is what a party or public sheet and a
+// copy are served, so the publisher's table would reach other people that way (review of 3 Nov).
+// The features whose description may hold the table, per kind: the feature itself, or a table listed as a feature of
+// its own (not seen in real data yet, so both are read).
+const SURGE_FEATURES = { sorc: /^Wild Magic Surge( Table)?$/i, barb: /^(Wild Surge|Wild Magic Table)$/i };
+// the highest number on each kind's die
+const SURGE_DIE = { sorc: 100, barb: 8 };
+// Limits for reading a description: a longer one (homebrew, or not the table at all) is skipped; at most this many
+// rows, each effect cut to so many characters (D&D Beyond's own effects are a sentence or three).
+const SURGE_MAX = { html: 50000, rows: 100, cell: 600, t: 500 };
+// A feature description (D&D Beyond's HTML) → its table rows [{lo, hi, t}] (lo…hi the numbers on the die, t the
+// effect as plain text), sorted; null when fewer than two rows are found. Rows come from the table's own rows (<tr>):
+// the first cell a number or a range ("01–02", "1"), the other cells the effect, every paragraph of it (a cell over
+// several lines stays one row; text after the table is never part of one). Without a table, lines that start with a
+// two-digit range ("01–02 effect") are read. On a d100 table "00" means 100. max: the die's highest number.
+function surgeRows(html, max){
+  const src = String(html || ''), top = max || 100, rows = [];
+  if (!src || src.length > SURGE_MAX.html) return null;
+  const num = (s, wide) => { const v = +s; return v === 0 && wide ? 100 : v; };
+  // one row from its number cell and its effect text
+  const add = (n, effect) => {
+    const m = String(n).trim().match(/^(\d{1,3})(?:\s*[–—-]\s*(\d{1,3}))?$/); if (!m || rows.length >= SURGE_MAX.rows) return;
     const wide = m[1].length > 1 || (m[2] || '').length > 1, lo = num(m[1], wide), hi = m[2] != null ? num(m[2], wide) : lo;
-    const t = m[3].replace(/\s*¦\s*/g, ' · ').trim();
-    if (!(lo >= 1 && hi >= lo && hi <= 100) || !t) return;
-    rows.push({ lo, hi, t: t.length > 500 ? t.slice(0, 497).replace(/\s\S*$/, '') + '…' : t });
+    let t = String(effect || '').replace(/\s+/g, ' ').trim();
+    if (!(lo >= 1 && hi >= lo && hi <= top) || !t) return;
+    if (t.length > SURGE_MAX.t) t = t.slice(0, SURGE_MAX.t - 3).replace(/\s\S*$/, '') + '…';
+    rows.push({ lo, hi, t });
+  };
+  const trs = src.match(/<tr[\s>][\s\S]*?<\/tr>/gi);
+  if (trs) trs.forEach(tr => {
+    const cells = tr.split(/<\/t[dh]>/i).map(c => richText(c.slice(0, SURGE_MAX.cell * 4)).replace(/\n/g, ' ')).filter(c => c.trim());
+    if (cells.length >= 2) add(cells[0], cells.slice(1).join(' · '));
+  });
+  else richText(src).split('\n').forEach(line => {
+    const m = line.slice(0, SURGE_MAX.cell).match(/^\s*(\d{2}\s*[–—-]\s*\d{2})\s+(\S.{2,})$/);
+    if (m) add(m[1], m[2]);
   });
   rows.sort((a, b) => a.lo - b.lo);
   return rows.length >= 2 ? rows : null;
+}
+// D&D Beyond's character JSON (with or without its {data:…} wrapper) → { sorc, barb }: each {rows, page} from the
+// first matching class feature with a table (page: the feature's page in its book, if D&D Beyond gives one), or null.
+function surgeTablesOf(full){
+  const d = (full && (full.data || full)) || {}, out = { sorc: null, barb: null };
+  (d.classes || []).forEach(c => (c && c.classFeatures || []).forEach(f => {
+    const x = f && f.definition; if (!x || !(x.requiredLevel <= (c.level || 0))) return;
+    Object.keys(SURGE_FEATURES).forEach(k => {
+      if (out[k] || !SURGE_FEATURES[k].test(x.name || '')) return;
+      const rows = surgeRows(x.description || x.snippet, SURGE_DIE[k]);
+      if (rows) out[k] = { rows, page: Number.isInteger(+x.sourcePageNumber) && +x.sourcePageNumber > 0 ? +x.sourcePageNumber : null };
+    });
+  }));
+  return out;
+}
+// Stored tables come from this device's storage, so they're checked again before use: rows with whole numbers on the
+// die (1…max, lo ≤ hi) and a text, at most SURGE_MAX.rows, texts cut; a page only as a whole number. → {rows, page}
+// with rows null when none are left.
+function surgeClean(x, max){
+  const rows = (x && Array.isArray(x.rows) ? x.rows : []).filter(r => r && Number.isInteger(r.lo) && Number.isInteger(r.hi) && r.lo >= 1 && r.hi >= r.lo && r.hi <= max && typeof r.t === 'string' && r.t.trim())
+    .slice(0, SURGE_MAX.rows).map(r => ({ lo: r.lo, hi: r.hi, t: r.t.slice(0, SURGE_MAX.t) }));
+  return { rows: rows.length ? rows : null, page: x && Number.isInteger(x.page) && x.page > 0 ? x.page : null };
+}
+// A class feature's description for DATA: as it is, except a Wild Magic surge feature's, whose table (and, without a
+// table, its two-digit-range lines) is left out
+function surgeNoTable(f){
+  const t = f.description || f.snippet || '';
+  if (!Object.values(SURGE_FEATURES).some(re => re.test(f.name || ''))) return t;
+  return String(t).replace(/<table[\s>][\s\S]*?<\/table>/gi, ' ').replace(/<(p|li|div)[^>]*>\s*\d{2}\s*[–—-]\s*\d{2}\s[\s\S]*?<\/\1>/gi, ' ');
 }
 // the row for a number on the die (n), or null
 const surgeRowFor = (rows, n) => (rows || []).find(x => n >= x.lo && n <= x.hi) || null;
@@ -111,11 +153,9 @@ function compact(full){
       ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f && f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
       features: (c.classFeatures||[]).map(f => f && f.definition).filter(Boolean)
         .filter(f => f.requiredLevel <= c.level && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
-        .map(f => Object.assign({name:f.name, level:f.requiredLevel, text: richText(f.description || f.snippet, 1400)},
-          // Wild Magic Surge / Wild Surge: the player's own table rows, read from the whole description (the text above
-          // is cut at 1,400 characters, a d100 table is longer), and the page D&D Beyond gives for the feature, if any.
-          // Optional fields: older saved data simply has neither, and the surge card says "look it up" (§8c).
-          SURGE_FEATURE.test(f.name || '') ? { table: surgeRows(richText(f.description || f.snippet)) || undefined, page: +f.sourcePageNumber > 0 ? +f.sourcePageNumber : undefined } : {}))
+        // (a Wild Magic surge feature's table is left out of its text: the publisher's table must not reach shared
+        // sheets through DATA; the owner's own device keeps the rows instead, surgeKeep §2)
+        .map(f => ({name:f.name, level:f.requiredLevel, text: richText(surgeNoTable(f), 1400)}))
     };
   });
   const mods = [];
