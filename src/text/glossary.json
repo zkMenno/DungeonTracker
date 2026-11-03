@@ -203,6 +203,34 @@
     "concentration": {
       "label": "Rule",
       "text": "**One concentration spell at a time.**\n• Casting another ends the first\n• Taking damage: CON save, DC 10 or half the damage (max 30)\n• Incapacitated → it ends"
+    },
+    "recklessAttack": {
+      "label": "Barbarian",
+      "text": "**Swing all out: advantage now, but you're open.** Decide on your first attack of a turn.\n• Advantage on attack rolls with melee weapons that use Strength, for the rest of the turn\n• Attack rolls against you have advantage until your next turn starts\n• On the sheet: 😤 Go reckless on the attack setup; End it on the Combat tab when your next turn starts"
+    },
+    "wildMagicSurge": {
+      "label": "Sorcerer",
+      "text": "**Your magic can slip its leash.** Right after a Sorcerer spell cast with a spell slot, roll a d20.\n• 2024 rules: a 20 surges; you can do this once per turn\n• 2014 rules: only when the DM asks; a 1 surges\n• A surge means a d100 roll on the Wild Magic Surge table in your book or on D&D Beyond (the sheet shows the number, not the table)"
+    },
+    "tidesOfChaos": {
+      "label": "Sorcerer",
+      "text": "**Bend luck once: advantage on one d20 roll**, chosen before you roll.\n• Back after a long rest, or as soon as you surge\n• 2024 rules: while it's spent, your next Sorcerer spell with a slot surges by itself\n• 2014 rules: while it's spent, the DM may make you surge after a Sorcerer spell"
+    },
+    "psionicEnergy": {
+      "label": "Soulknife",
+      "text": "**Dice of mental power that fuel your Soulknife tricks.** They grow with your Rogue level: d6, d8 at 5, d10 at 11, d12 at 17.\n• Spent on Psi-Bolstered Knack, Psychic Whispers and Homing Strikes\n• 2024 rules: one back on a short rest, all on a long rest\n• 2014 rules: all back on a long rest, plus one back with a bonus action once per short rest"
+    },
+    "psiBolsteredKnack": {
+      "label": "Soulknife",
+      "text": "**A failed check gets a second wind of focus.** When you fail an ability check with a skill or tool you're proficient in, roll a Psionic Energy die and add it.\n• The die is only used up if the check now succeeds\n• On the sheet: 🔮 Knack on the check card, ↩ Still failed gives the die back"
+    },
+    "psychicBlades": {
+      "label": "Soulknife",
+      "text": "**Blades of thought you make as you attack**, gone once they hit or miss.\n• Simple melee weapons with Finesse and Thrown (18 m; 2024 rules: 18/36 m and the Vex mastery)\n• 1d6 psychic damage with the Attack action, then a 1d4 blade as a bonus action\n• They count as finesse weapons, so Sneak Attack works with them"
+    },
+    "homingStrikes": {
+      "label": "Soulknife",
+      "text": "**A missed Psychic Blade bends toward its mark.** Roll a Psionic Energy die and add it to the attack roll.\n• The die is only used up if the attack now hits\n• On the sheet: 🔮 Homing on the hit step; ✕ Remove gives the die back"
     }
   },
   "proficiencies": {

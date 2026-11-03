@@ -117,6 +117,7 @@ let closeTimer = null;
 function closeRoll(dir){
   const dk = $('#dock'), roll = dk.querySelector('.roll');
   if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
+  if (typeof flowBack === 'function') flowBack();   // a class flow opened from the keyboard (§8c): focus goes back to its opener
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }
   if (!roll || reduceMotion()) { dk.hidden = true; return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';

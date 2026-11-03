@@ -1,7 +1,7 @@
 /* ============================================================================
    §7  BOOSTS — dice other people (or your own features) add to a roll: inspiration and blessings
    Defines: the boost bursts and FX.chk (added to FX from §5), chkEmoji / checkEmoji() (the check burst's emoji),
-   BOOST_NAME, boostSum(), hasBoost(), boostLines(), addBoost(), inspDmg().
+   BOOST_NAME, boostSum(), hasBoost(), boostLines(), addBoost(), knackBack() (Psi-Bolstered Knack's refund), inspDmg().
    Relies on: FX, fxParts, fx (§5), r (§4), ABIL_NAME (§1), D, $ (§2), S, save (§3), dieF, flipKeys (§6).
    At run time: cur, checkRoll, paintCur, paintCheck (§8), paintRes, paintUse (§10). Boosts live on the roll
    itself (x.boosts = [{k, s, v}]), so they vanish with it.
@@ -31,7 +31,7 @@ function checkEmoji(label){
 // the burst before a check or save: a ring around chkEmoji
 FX.chk = { d:750, html:() => '<span class="ring"></span><span class="e pulse">'+chkEmoji+'</span>'+fxParts('✦',6,'spark') };
 // boost key → the label on its result-card line
-const BOOST_NAME = {bless:'Bless', guidance:'Guidance', bardic:'Bardic', tactical:'Tactical Mind'};
+const BOOST_NAME = {bless:'Bless', guidance:'Guidance', bardic:'Bardic', tactical:'Tactical Mind', knack:'Psi-Bolstered Knack'};
 // total of the boost dice on a roll
 const boostSum = x => (x && x.boosts || []).reduce((a,b)=>a+b.v, 0);
 // is this boost already on the roll?
@@ -44,10 +44,20 @@ const boostLines = x => (x && x.boosts || []).map(b => '<div class="ln"><span cl
 function addBoost(k, s){
   const tgt = checkRoll || (cur && cur.t && !cur.dmg ? cur : null); if (!tgt || hasBoost(tgt, k)) return;
   if (k==='tactical') { if (!D.secondWind || S.sw >= D.secondWind.max) return; S.sw++; save(); paintRes(); paintUse(); }
+  // Psi-Bolstered Knack (Soulknife): a Psionic Energy die is spent now and given back by knackBack() if the check
+  // still fails, so the tracker is right whichever way it goes
+  if (k==='knack') { if (!checkRoll || !D.psi || S.psi >= D.psi.max) return; S.psi++; save(); paintRes(); paintUse(); }
   const b = {k, s, v: 0}; (tgt.boosts = tgt.boosts || []).push(b); tgt.boostOpen = true;   // on the roll now (once per kind), its die from the server (§23)
   withRoll({ dice: [{n:1, s}], label: BOOST_NAME[k], kind: checkRoll ? checkKind(checkRoll.label) : 'attack', of: tgt.srv && tgt.srv.id }, null, res => {
     b.v = res.vals[0][0]; if (boostTgt() !== tgt) return; flipKeys.add('boost');
     fx(k==='bardic' ? 'bard' : k, () => { if (checkRoll) { paintCheck(true); flipKeys.clear(); } else paintCur(['hit']); }, [{s, v: b.v}]); });
+}
+// ↩ Still failed (Psi-Bolstered Knack): the check didn't succeed even with the die, so the die isn't expended: it
+// goes back on the tracker. The die's number stays on the card (it was rolled), marked as given back. Once per check.
+function knackBack(){
+  const k = checkRoll, b = k && (k.boosts || []).find(x => x.k === 'knack'); if (!b || b.back) return;
+  b.back = true; S.psi = Math.max(0, (S.psi || 0) - 1); save(); paintRes(); paintUse();
+  paintCheck(false); say('{{plain:rolls.boosts.knackBack}}');
 }
 // Heroic Inspiration on damage: reroll the lowest damage die (weapon or rider dice) and keep the new roll.
 // Uses up the inspiration (saved) and notes "old→new" on the damage card.
