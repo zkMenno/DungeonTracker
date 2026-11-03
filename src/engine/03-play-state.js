@@ -86,6 +86,8 @@ function normalizeState(s){
   s.dsS = Math.min(3, Math.max(0, s.dsS)); s.dsF = Math.min(3, Math.max(0, s.dsF)); s.exh = Math.min(6, Math.max(0, Math.round(s.exh)));
   s.hd = nums(s.hd); s.coins = nums(s.coins); s.spent = nums(s.spent);
   s.at = s.at && typeof s.at === 'object' ? nums(s.at) : {};   // change times per field (merging, below)
+  // which device made each field's last change (short random ids, merging below)
+  s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
   s.added = keepAdded(s.added);
   // companions' HP (§12c): only {hp, temp} numbers per creature id (a shared tracker is shown to others)
   s.pet = Object.fromEntries(Object.entries(s.pet && typeof s.pet === 'object' ? s.pet : {})
@@ -119,10 +121,11 @@ const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet'];   // pet: co
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);
-// s's fields as {name: value}: top-level keys, and "map.entry" for each entry of a MAP_KEYS map (stamp and at aren't fields)
+// s's fields as {name: value}: top-level keys, and "map.entry" for each entry of a MAP_KEYS map (stamp, at and by
+// aren't fields)
 function fieldsOf(s){
   const o = {};
-  Object.keys(s).forEach(k => { if (k === 'stamp' || k === 'at') return;
+  Object.keys(s).forEach(k => { if (k === 'stamp' || k === 'at' || k === 'by') return;
     if (MAP_KEYS.includes(k)) Object.keys(s[k] || {}).forEach(e => { o[k+'.'+e] = s[k][e]; }); else o[k] = s[k]; });
   return o;
 }
@@ -132,18 +135,53 @@ const tick = () => (CLOCK = Math.max(Date.now(), CLOCK + 1));
 // note the newest change time in copy s, so tick() goes past it
 const seeTimes = s => Object.values((s && s.at) || {}).forEach(t => { if (t > CLOCK) CLOCK = t; });
 seeTimes(S);
-// Merge two copies of the tracker (same sync): every field from the copy that changed it last. A tie (the same
-// time, or neither copy has one) goes to the larger value as JSON, so either device merging gets the same answer.
-// Returns a new, normalised state.
-function mergeState(mine, theirs){
+// Counters that both copies changed since the copy they last had in common (base) add up instead of the later one
+// winning: phone A takes 7 damage and phone B heals 4, both offline, and the result is −3, not just +4 (two-device
+// test, 3 Nov 2026). Only plain counts: HP, coins, uses spent, hit dice, ammunition, potions and each resource's
+// count (RES, §2). (A companion's HP is a {hp, temp} pair: the later change wins.) Temp HP, exhaustion, death saves, on/off states and conditions are states, not
+// counts, so for those the later change still wins. The coin log keeps both devices' new lines.
+const ADDS = new Set(['hp', 'arrows', 'potions', 'fired']);
+const addsUp = f => { const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
+  return dot > 0 ? ['spent', 'hd', 'coins'].includes(k) : ADDS.has(f) || RES.some(r => r.key === f); };
+// This device's id (random, kept on the device): S.by says which device made each field's last change, so a copy in
+// the db whose change is this device's own earlier one (a save that arrived but whose answer was lost, or one sent
+// before an offline reload) is never added on top of itself (independent review, 3 Nov 2026).
+const DEVICE = (() => { let d = ls.get('dt-device'); if (typeof d !== 'string' || !/^[a-z0-9]{8,16}$/.test(d)) {
+  d = Array.from(crypto.getRandomValues(new Uint8Array(10)), x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); ls.set('dt-device', d); } return d; })();
+const isNum = v => typeof v === 'number' && isFinite(v);
+// The last tracker this device and the db agreed on (sent, or taken in from the db), kept on the device so a merge
+// after an offline reload still knows it. Only for the same sync (stamp); null otherwise.
+const BASE_KEY = SKEY + '-base';
+let BASE = (() => { const b = ls.get(BASE_KEY); return b && b.stamp === S.stamp ? b : null; })();
+// It only moves forward: a late echo of an older save (realtime can deliver one after a newer write) doesn't take it
+// back, since each field keeps the newer of the two (the plain time rule, no adding).
+const setBase = s => { s = JSON.parse(JSON.stringify(s)); BASE = BASE && BASE.stamp === s.stamp ? mergeState(BASE, s) : s; ls.set(BASE_KEY, BASE); };
+// Merge two copies of the tracker (same sync): every field from the copy that changed it last, except counters both
+// changed since base, which add up (above). A tie (the same time, or neither copy has one) goes to the larger value
+// as JSON, so either device merging gets the same answer. Returns a new, normalised state.
+function mergeState(mine, theirs, base){
   const fm = fieldsOf(mine), ft = fieldsOf(theirs), am = mine.at || {}, at = theirs.at || {};
-  const out = { stamp: mine.stamp, at: {} };
+  const fb = base && base.stamp === mine.stamp ? fieldsOf(base) : null, ab = (base && base.at) || {};
+  const bm = mine.by || {}, bt = theirs.by || {};
+  const out = { stamp: mine.stamp, at: {}, by: {} };
   MAP_KEYS.forEach(k => { out[k] = {}; });
   new Set([...Object.keys(fm), ...Object.keys(ft)]).forEach(f => {
     const tm = am[f] || 0, tt = at[f] || 0;
     const ours = tm !== tt ? tm > tt : (f in fm) && (!(f in ft) || canon(fm[f]) >= canon(ft[f]));
-    const v = ours ? fm[f] : ft[f];
-    if (Math.max(tm, tt)) out.at[f] = Math.max(tm, tt);
+    let v = ours ? fm[f] : ft[f], joined = false;
+    // both changed it since base: counts add up, the coin log keeps both sides' new lines
+    // ("changed" by time, not just value: a copy older than base that differs from it is stale, not a change)
+    // (and never this device's own earlier change coming back from the db: bt[f] says who made theirs)
+    if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && canon(fm[f]) !== canon(ft[f]) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && canon(fm[f]) !== canon(fb[f]) && canon(ft[f]) !== canon(fb[f])) {
+      if (addsUp(f) && isNum(fm[f]) && isNum(ft[f]) && isNum(fb[f] || 0)) { v = fm[f] + ft[f] - (fb[f] || 0); joined = true; }
+      else if (f === 'coinLog' && Array.isArray(fm[f]) && Array.isArray(ft[f])) { const left = (fb[f] || []).slice();
+        v = fm[f].concat(ft[f].filter(x => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; })); joined = true; }
+    }
+    // a joined value is a new change of its own: a fresh time, newer than both sides, so the next merge takes it
+    // (with either side's time it would tie with that side's copy, and the tie rule could pick the copy)
+    if (joined) out.at[f] = tick(); else if (Math.max(tm, tt)) out.at[f] = Math.max(tm, tt);
+    const who = joined ? DEVICE : ours ? bm[f] : bt[f]; if (who) out.by[f] = who;
+    if (joined) { const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f; if (dot > 0 && MAP_KEYS.includes(k)) out[k][f.slice(dot + 1)] = v; else out[f] = v; return; }
     if (!(f in (ours ? fm : ft))) return;   // the winner has no such entry
     const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
     if (dot > 0 && MAP_KEYS.includes(k)) out[k][f.slice(dot + 1)] = v; else out[f] = v;
@@ -155,10 +193,12 @@ let PREV = JSON.parse(JSON.stringify(S));
 // Trackers saved before change times existed (or a sync reset) have none: when such a tracker still has unsent
 // changes, every field that differs from D&D Beyond's numbers counts as changed now, so the merge keeps them.
 if (!VIEW && dirtyAt() && !Object.keys(S.at).length) { PREV = freshState(); stampChanges(); }
-// Give every field that changed since PREV a fresh change time (in S.at), then make S the new PREV.
+// Give every field that changed since PREV a fresh change time (in S.at) and this device as its maker (S.by), then
+// make S the new PREV.
 function stampChanges(){
   const now = fieldsOf(S), was = fieldsOf(PREV);
-  new Set([...Object.keys(now), ...Object.keys(was)]).forEach(f => { if (canon(now[f]) !== canon(was[f])) S.at[f] = tick(); });
+  if (!S.by || typeof S.by !== 'object') S.by = {};
+  new Set([...Object.keys(now), ...Object.keys(was)]).forEach(f => { if (canon(now[f]) !== canon(was[f])) { S.at[f] = tick(); S.by[f] = DEVICE; } });
   PREV = JSON.parse(JSON.stringify(S));
 }
 // Persists S locally now, and to the page db shortly after (debounced, pushPlay). Repaints the change list.
@@ -203,7 +243,8 @@ function pushPlay(){
     let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
     if (now && newerSync(now.stamp)) return syncedElsewhere();
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
-    await doc.set(JSON.parse(JSON.stringify(S)));
+    const sent = JSON.parse(JSON.stringify(S));
+    await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
     if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
   })().catch(() => {}).finally(() => { pushing = null; if (pushAgain) { pushAgain = false; pushPlay(); } });
   return pushing;
@@ -217,9 +258,10 @@ function syncedElsewhere(){
   let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
   if (Date.now() - last < 30000) return;
   try { sessionStorage.setItem('synced-reload', Date.now()); } catch(_){}
-  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = '{{plain:sheet.sync.reloading}}';
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); // unsent changes here can't go on top of the new version: say they weren't kept (two-device test, 3 Nov 2026)
+  t.textContent = dirtyAt() ? '{{plain:sheet.sync.reloadingLost}}' : '{{plain:sheet.sync.reloading}}';
   document.body.appendChild(t);
-  setTimeout(() => location.reload(), 1200);
+  setTimeout(() => location.reload(), dirtyAt() ? 4000 : 1200);
 }
 
 // UI prefs (this device only): tab, roll mode, dice set, rolling style (rolling: 'auto' / 'throw', §6b), card/section

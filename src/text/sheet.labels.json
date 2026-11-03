@@ -94,6 +94,7 @@
       "Text: the sheet was synced on another device",
       "Shows briefly before the page reloads."
     ],
+    "reloadingLost": "Toast when another device synced and this one still had unsaved changes (they're dropped)",
     "deviceFull": [
       "Text: This device is full: changes can’t be saved on it…",
       "Shows once per visit when the phone or browser has no room left to keep the tracker."

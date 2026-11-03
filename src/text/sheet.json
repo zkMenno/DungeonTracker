@@ -28,6 +28,7 @@
   },
   "sync": {
     "reloading": "Synced on another device. Reloading…",
+    "reloadingLost": "Synced with D&D Beyond on another device, so this sheet starts over from the new version. Changes made here that hadn’t been saved yet weren’t kept. Reloading…",
     "deviceFull": "This device is full: changes can’t be saved on it. While you’re online they still reach the server. Free up some space on this device to keep working offline."
   },
   "combos": {
