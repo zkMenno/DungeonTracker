@@ -106,7 +106,30 @@ module.exports.KEEP = KEEP; module.exports.TAG = TAG; module.exports.DAY = DAY;
 // cleaned, with only the known keys, or null for "no fight" (null, or {} / no since). `now` is passed in (pure).
 // Why so strict: everyone at the table reads this record, so nothing may go in that a sheet could choke on or that
 // looks like markup (the sheet escapes it anyway), and it has to fit the field (4,000 bytes).
-const TURNS_MAX = 30, TURNS_BYTES = 3800;
+const TURNS_MAX = 30, TURNS_BYTES = 3800, TURNS_STALE = 6 * 3600000;
+// A name as the players' sheets show it (review 3 Nov 2026): format characters (Unicode Cf: zero-width spaces and
+// joiners, right-to-left overrides, the byte-order mark…) are taken out, so a name can't look empty or turn the line
+// around; half an emoji (a lone surrogate, from a cut in the wrong place) and the "broken character" sign U+FFFD go
+// too; control characters become spaces; then it's cut to 60 characters counted as the eye counts them (code
+// points, never inside an emoji). A name with nothing left becomes "?" rather than failing the whole order.
+// (Cf's characters outside the first 65,536, the emoji "tag" letters of some flags, are left alone: they only appear
+// inside a flag and do nothing on their own.)
+const CF = /[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\ufffd]/g;
+function turnName(s) {
+  let out = "";
+  for (let i = 0; i < s.length; i++) {   // drop lone surrogates, keep whole pairs
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) { const d = s.charCodeAt(i + 1); if (d >= 0xdc00 && d <= 0xdfff) { out += s[i] + s[i + 1]; i++; } continue; }
+    if (c >= 0xdc00 && c <= 0xdfff) continue;
+    out += s[i];
+  }
+  out = out.replace(CF, "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").replace(/\s+/g, " ").trim();
+  out = Array.from(out).slice(0, 60).join("").trim();
+  return out || "?";
+}
+module.exports.turnName = turnName;
+// A stored order the clean-up may clear: no time on it, or untouched for 6 hours (the sheets already hide those)
+module.exports.turnsStale = (v, now) => !v || typeof v !== "object" || !(Number(v.at) > now - TURNS_STALE);
 module.exports.TURNS_MAX = TURNS_MAX;
 module.exports.checkTurns = function checkTurns(b, now) {
   const bad = m => { throw new Error(m); };
@@ -121,8 +144,9 @@ module.exports.checkTurns = function checkTurns(b, now) {
   if (!Array.isArray(b.list) || b.list.length > TURNS_MAX) bad("turns: list has at most " + TURNS_MAX + " rows");
   const list = b.list.map(x => {
     if (!x || typeof x !== "object" || Array.isArray(x)) bad("turns: each row is {n, t, c?}");
-    const n = String(x.n == null ? "" : x.n).replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
-    if (!n || n.length > 60) bad("turns: a name of 1 to 60 characters");
+    const raw = String(x.n == null ? "" : x.n);
+    if (!raw.trim() || raw.length > 400) bad("turns: a name of 1 to 60 characters");
+    const n = turnName(raw);
     if (TAG.test(n)) bad("turns: no HTML tags");
     // the total, or null: a roll behind the screen, whose number the players don't get
     let t = null;
@@ -290,6 +314,20 @@ module.exports.allowShare = function allowShare(tableId, userId) {
   return recent("roll-tbl:" + tableId + ":" + userId, 15, 60000) && recent("roll-tbl:" + tableId, 60, 60000);
 };
 
+// The clean-up cron's part for turn orders (table.pb.js, every 15 minutes): a fight untouched for 6 hours (a DM who
+// never pressed End fight) is cleared, so the table record stops carrying it; the sheets already hide it. Each table
+// is read again in a transaction, so a Next turn at that very moment is kept. Returns how many were cleared.
+module.exports.clearStaleTurns = function clearStaleTurns(now) {
+  const rows = arrayOf(new DynamicModel({ id: "" }));
+  $app.db().newQuery("SELECT id FROM tables WHERE turns IS NOT NULL AND turns NOT IN ('', 'null')"
+    + " AND (json_valid(turns) = 0 OR COALESCE(json_extract(turns, '$.at'), 0) < {:cut}) LIMIT 500").bind({ cut: now - TURNS_STALE }).all(rows);
+  let n = 0;
+  for (const r of rows) $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", r.id);
+    if (module.exports.turnsStale(module.exports.turnsOf(T), now)) { T.set("turns", null); tx.save(T); n++; }
+  });
+  return n;
+};
 // a table record's turn order (tables.turns) as a plain object, or null when there's no fight (or it can't be read)
 module.exports.turnsOf = function turnsOf(t) {
   try { const v = JSON.parse(t.getString("turns") || "null"); return v && typeof v === "object" && v.since ? v : null; } catch (_) { return null; }
