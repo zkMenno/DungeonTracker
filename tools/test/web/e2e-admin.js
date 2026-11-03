@@ -107,7 +107,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.fill('#admadd [name=email]', mod); await p.fill('#admadd [name=name]', 'Mo'); await p.fill('#admadd [name=code]', totp(key)); await p.click('#admadd button.primary');
   await p.waitForFunction(x => (document.querySelector('#admstaff') || {}).textContent.includes(x), mod);
   ok('Staff: inviting a moderator lists them as invited', /invite sent/.test(await p.textContent('#admstaff')));
-  ok('…with the same Moderator | Admin switch on their card, Moderator on', await p.evaluate(() => { const g = document.querySelector('#admstaff .admroleseg'); return !!g && g.querySelector('[aria-pressed="true"]').dataset.rolev === 'moderator' && !document.querySelector('#admstaff select'); }));
+  // (their own card: in the full suite admintest.py has already added other staff, admins among them, above it)
+  ok('…with the same Moderator | Admin switch on their card, Moderator on', await p.evaluate(m => { const li = [...document.querySelectorAll('#admstaff .admst')].find(x => x.textContent.includes(m)), g = li && li.querySelector('.admroleseg'); return !!g && g.querySelector('[aria-pressed="true"]').dataset.rolev === 'moderator' && !document.querySelector('#admstaff select'); }, mod));
   await p.screenshot({ path: watch.shot('admin-staff-390.png'), fullPage: true });
   await p.click('#admlogbtn'); await p.waitForSelector('.admlogl li');
   const log = await p.$$eval('.admlogl li', l => l.map(x => x.textContent));

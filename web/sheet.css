@@ -15,7 +15,7 @@
    sticky header that much room on top, so the bar sits on the header's own background and nothing hides under it or
    shows through around it (web/sheet-boot.js offlineBadge) */
 .offline{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:300;box-sizing:border-box;padding:8px 14px;border-radius:12px;
-  background:#14536b;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 14px/1.4 system-ui,sans-serif;text-align:left}
+  background:#14536b;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 1rem/1.4 system-ui,sans-serif;text-align:left}   /* reading size (18 px), Menno 3 Nov 2026 */
 .offline[hidden]{display:none}
 /* ── Try-out bar ───────────────────────────────────────────────────────────────────────────────────────── */
 /* try-out sheets (web/try-boot.js): the bar on top, as wide as the sheet below it. It follows the theme: text
@@ -24,14 +24,14 @@
    short message. */
 .trialbar{padding-top:12px;box-sizing:border-box}
 .trialin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 10px 8px 14px;border-radius:12px;
-  color:var(--bg);font-size:.9rem;line-height:1.35;background:color-mix(in srgb,var(--brass) 80%,var(--ink))!important}
+  color:var(--bg);font-size:1rem;line-height:1.35;background:color-mix(in srgb,var(--brass) 80%,var(--ink))!important}
 .trialin .btn{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:6px 12px;font-size:.85rem;text-decoration:none;white-space:nowrap;
   transition:background .15s,color .15s,transform .15s,box-shadow .15s;margin-left:auto}
 .trialin .btn:hover{background:var(--bg);color:var(--ink);border-color:var(--bg);transform:translateY(-1px);box-shadow:0 4px 14px rgba(42,26,4,.35)}
 .trialshort{display:none}
 @media (max-width:600px){
   .trialtxt{display:none}
-  .trialshort{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:.9rem}
+  .trialshort{display:inline;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-size:1rem}
   .trialin{flex-wrap:nowrap;padding:6px 6px 6px 12px}
   .trialin .btn{padding:6px 10px;font-size:.8rem}
 }

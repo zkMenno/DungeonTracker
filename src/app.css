@@ -33,13 +33,13 @@ h1,h2,h3{font-family:var(--f-display);font-weight:700;text-wrap:balance;margin:0
 /* Never a lonely word or two on a last line (Menno's rule): tooltips and short notes are balanced (every line about
    as long), running text avoids a short last line. Both are only hints to the browser, so long texts still wrap. */
 .bubble,[role=tooltip],.toast,.dst > span,.mgroup,label{text-wrap:balance}
-p,li,dd,summary,.small,.muted,.bd .ln{text-wrap:pretty}
+p,li,dd,summary,.small,.muted,.bd .ln,.roll .stepnote,.roll .od,.roll .sub,.roll .rn,.tip,.why,.note,.item .use,.trbody,.restopt span,.restlog,.srinfo,.srfnote,.condnote,.pettext,.dmnote,.viewnote,.syncno,.syncmsg,.changes,.coinwarn,.coinlog,.diceask,.carryt{text-wrap:pretty}   /* (the reading-size texts, Nov 2026) */
 h1,h2{font-family:var(--f-pirate);font-weight:400;letter-spacing:.02em}
 h2{font-size:1.45rem}
 h3{font-size:1.05rem}
 .eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:700}
 .muted{color:var(--muted)}
-.small{font-size:.86rem}
+.small{font-size:1rem}
 :focus-visible{outline:2px solid var(--sea);outline-offset:2px;border-radius:6px}
 input,textarea,select{font-size:max(16px,1em)}
 
@@ -156,7 +156,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--muted);flex:none}
 .dot.p{background:var(--sea);border-color:var(--sea)}
 .dot.e{background:var(--brass);border-color:var(--brass);box-shadow:0 0 0 2px var(--brass-soft)}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.92rem}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:1rem}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0}
 /* chips (weapon properties, spell tags…); .toggle = an on/off filter */
@@ -172,7 +172,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;font-weight:700;font-size:.85rem;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .mode{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.modeinfo{font-size:.8rem}
+.modeinfo{font-size:1rem}
 /* attack cards (Combat tab), with the ★ favourite button */
 .atk{display:grid;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);position:relative;
   grid-template-columns:minmax(0,1fr);gap:6px;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
@@ -188,7 +188,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .atkhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .atkhead .t{min-width:0}
 .atkhead .atkbtn{flex:none;font-size:1rem;min-height:44px;padding:8px 18px}
-.atk .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem}
+.atk .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:1rem}
 .atk .stats b{font-family:var(--f-num);font-weight:500;font-size:1.05rem}
 .atk .go{align-self:center}
 /* weapon cards: one column; Roll sits on the damage line; tips run full width */
@@ -214,10 +214,10 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .rest{display:flex;gap:8px;flex-wrap:wrap}
 /* combos: numbered steps with action tags */
 .combo{display:grid;gap:10px}
-.combo .why{color:var(--muted);font-size:.92rem}
+.combo .why{color:var(--muted);font-size:1rem}
 .combo .dmg .big{color:var(--hp)}
 .steps{display:grid;gap:6px;margin:0;padding:0;list-style:none;counter-reset:n}
-.steps li{display:flex;gap:10px;align-items:flex-start;font-size:.95rem;counter-increment:n}
+.steps li{display:flex;gap:10px;align-items:flex-start;font-size:1rem;counter-increment:n}
 /* each step's number in a ring (combo steps really are sequential) */
 .steps li::before{content:counter(n);font-family:var(--f-num);font-weight:700;font-size:.78rem;color:var(--muted);width:1.6em;height:1.6em;
   display:inline-grid;place-items:center;border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);border-radius:50%;
@@ -245,18 +245,18 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .steps.opts li:first-child{border-top:0;padding-top:2px}
 /* gear list, callout notes, feature list; treasure-map dashes between the rows */
 .items{display:grid}
-.item{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line);font-size:.95rem;
+.item{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;border-bottom:1px solid var(--line);font-size:1rem;
   border-bottom-color:color-mix(in srgb,var(--rope) 55%,transparent);padding:9px 0;border-bottom-style:dashed}
 .item:last-child{border-bottom:0}
 .item .q{font-family:var(--f-num);color:var(--muted);min-width:2.6em;text-align:right}
 .item .n{flex:1;min-width:0}
-.item .use{display:block;color:var(--muted);font-size:.88rem;margin-top:2px;line-height:1.4}
+.item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink)}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
-.note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:.92rem}
+.note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:1rem}
 .feat{padding:8px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
 /* traits: one line each, tap to unfold */
 .trlist{display:grid}
@@ -271,7 +271,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .trus.none{background:color-mix(in srgb,var(--hp) 16%,transparent);color:var(--hp)}
 .tr .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s;flex:none;margin-left:4px}
 .tr[open] .chev{transform:rotate(225deg) translate(-2px,0)}
-.tr > p,.trbody{margin:0 0 12px;color:var(--muted);font-size:.93rem;line-height:1.5}
+.tr > p,.trbody{margin:0 0 12px;color:var(--muted);font-size:1rem;line-height:1.5}
 .trbody p{margin:0}
 .trbody p + p,.trbody p + ul,.trbody ul + p{margin-top:8px}
 .trtabw{overflow-x:auto;margin-top:8px}
@@ -284,7 +284,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 @media (hover:hover) and (pointer:fine){ .tr > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .feat:last-child{border-bottom:0}
 .feat b{display:block}
-.feat p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+.feat p{margin:2px 0 0;color:var(--muted);font-size:1rem}
 /* the "no tracking yet" note on the Traits tab */
 .supnote{border-color:color-mix(in srgb,var(--brass) 60%,var(--line));padding-top:10px;padding-bottom:10px}
 /* level roadmap; two columns on wider screens */
@@ -328,7 +328,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .ecr .tag .ecnum{line-height:1;flex:none;padding-top:.05em}
 /* tooltips: the bubble itself never scrolls (its pointer arrow made a stray scroll bar); long content scrolls inside, with a slim brass bar */
 .bubble{position:fixed;z-index:50;width:max-content;max-width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--bg);
-  padding:10px 13px 11px;box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:.92rem;line-height:1.4;border:1px solid var(--brass);border-radius:6px;
+  padding:10px 13px 11px;box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:1rem;line-height:1.4;border:1px solid var(--brass);border-radius:6px;
   padding-right:40px;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-height:none;overflow:visible}
 .bubble::after{content:"";position:absolute;left:var(--tx,20px);width:12px;height:12px;background:var(--ink);transform:translateX(-50%) rotate(45deg);
   border-radius:2px;border:1px solid var(--brass);border-width:inherit}
@@ -394,7 +394,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .roll .nums{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
 .roll .n{font-family:var(--f-num);font-size:1.9rem;line-height:1;font-weight:700}
 .roll .n small{font-size:.75rem;opacity:.7;margin-left:4px;font-family:var(--f-body);letter-spacing:.06em;text-transform:uppercase}
-.roll .bd{overflow-wrap:anywhere;font-family:var(--f-body);font-size:.9rem;opacity:1;display:grid;gap:3px;margin-top:4px}
+.roll .bd{overflow-wrap:anywhere;font-family:var(--f-body);font-size:1rem;opacity:1;display:grid;gap:3px;margin-top:4px}
 .roll .flag{font-weight:700;font-size:.85rem}
 /* roll card buttons, the step-up animation, option rows and the next-step row */
 .roll .btn{background:var(--bg);color:var(--ink);border-color:var(--brass)}
@@ -410,13 +410,13 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 }
 .roll .bd.optrow{display:grid;gap:8px}
 .roll .opt{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.roll .od{font-family:var(--f-body);font-size:.84rem;line-height:1.3;text-wrap:pretty}
+.roll .od{font-family:var(--f-body);font-size:1rem;line-height:1.3;text-wrap:pretty}
 .roll .opt .btn{flex:none}
 .roll .nextrow{align-items:center;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .roll .nextrow .od{margin-right:auto;font-weight:700}
-.roll .stepnote{font-size:.88rem;line-height:1.35;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.06);border:1px solid color-mix(in srgb,var(--brass) 55%,transparent);
+.roll .stepnote{font-size:1rem;line-height:1.35;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.06);border:1px solid color-mix(in srgb,var(--brass) 55%,transparent);
   margin:2px 0 4px}
-.roll .optlb{font-weight:700;font-size:.86rem}
+.roll .optlb{font-weight:700;font-size:1rem}
 .roll .optlb:empty{display:none}
 .roll .bd.optrow,.roll .nextrow{border-top:1px solid rgba(0,0,0,.18);padding-top:10px;margin-top:8px}
 .roll .stepnote.hitc{border-color:color-mix(in srgb,var(--roll-hit) 55%,transparent)}
@@ -426,7 +426,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .roll .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1rem;min-height:44px;padding:8px 20px}
 .roll .nextrow [data-act="rolldmg"]::after{content:"➜";display:inline-block;margin-left:7px;font-size:.9em;opacity:.85;animation:nudge 1.6s ease-in-out infinite}
 /* the message line under the header (setMsg, §15) */
-.syncmsg{font-size:.85rem;padding:8px 12px;border-radius:8px;background:var(--brass-soft);border:1px solid var(--brass)}
+.syncmsg{font-size:1rem;padding:8px 12px;border-radius:8px;background:var(--brass-soft);border:1px solid var(--brass)}
 
 /* ── Responsive grid: wider screens and desktop columns ────────────────────────────────────────────────── */
 @media (min-width:700px){
@@ -472,17 +472,17 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   @keyframes pop{from{transform:translateY(8px);opacity:.4}to{transform:none;opacity:1}}
 }
 /* tip lines under cards */
-.tip{margin:8px 0 0;font-size:.86rem;color:var(--muted);border:1px solid color-mix(in srgb,var(--brass) 45%,transparent);border-radius:8px;padding:6px 10px}
+.tip{margin:8px 0 0;font-size:1rem;color:var(--muted);border:1px solid color-mix(in srgb,var(--brass) 45%,transparent);border-radius:8px;padding:6px 10px}
 
 /* ── Change list: differences from D&D Beyond ──────────────────────────────────────────────────────────── */
 .changes{border:1px solid var(--brass);background:var(--brass-soft);border-radius:var(--r);padding:10px 12px;margin-bottom:14px}
-.changes ul{margin:0;padding-left:18px;font-size:.92rem}
-.changes.ok{display:flex;gap:8px;align-items:center;border-color:var(--line);background:transparent;font-size:.9rem;color:var(--muted)}
+.changes ul{margin:0;padding-left:18px;font-size:1rem}
+.changes.ok{display:flex;gap:8px;align-items:center;border-color:var(--line);background:transparent;font-size:1rem;color:var(--muted)}
 /* change list rows */
 .chbtns{display:flex;gap:6px;flex-shrink:0}
 .changes ul.chlist{list-style:none;padding:0;display:grid;gap:8px}
 .chlist li{display:grid;gap:2px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--brass) 40%,var(--line));border-radius:8px}
-.chlist .chw{font-size:.86rem;color:var(--muted)}
+.chlist .chw{font-size:1rem;color:var(--muted)}
 
 /* ── Notes tab ─────────────────────────────────────────────────────────────────────────────────────────── */
 .composer{display:grid;gap:8px}
@@ -524,8 +524,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .restopt{display:grid;gap:2px;text-align:left;border:1px solid var(--line);background:var(--raised);border-radius:var(--r);padding:10px 12px;
   cursor:pointer;font:inherit;color:inherit;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .restopt:hover{border-color:var(--sea)}
-.restopt span{color:var(--muted);font-size:.88rem}
-.restlog{margin:10px 0 0;padding-left:18px;font-size:.9rem}
+.restopt span{color:var(--muted);font-size:1rem}
+.restlog{margin:10px 0 0;padding-left:18px;font-size:1rem}
 /* the default / highlighted action always sits on the right */
 .btnrow{justify-content:flex-end}
 
@@ -585,8 +585,8 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coinform input{width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-family:var(--f-num);font-size:1rem}
 .coinform .seg button{display:inline-flex;align-items:center;gap:4px}
 .coinform .seg .coinico{filter:none}
-.coinwarn{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.92rem}
-.coinlog{margin:8px 0 0;padding-left:18px;font-size:.88rem;color:var(--muted)}
+.coinwarn{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:1rem}
+.coinlog{margin:8px 0 0;padding-left:18px;font-size:1rem;color:var(--muted)}
 .coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
 /* coin ± buttons and the amount box */
 .cstep{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;width:100%;max-width:96px}
@@ -618,7 +618,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coin.sel:is(.c-sp,.c-cp,.c-ep,.c-pp){border-color:var(--cc);box-shadow:0 0 0 1px var(--cc),0 0 14px -4px var(--cc);background:radial-gradient(circle at 50% 25%,color-mix(in srgb,var(--cc) 18%,transparent),var(--raised))}
 .coin.c-sp{--cc:#c4ced9} .coin.c-cp{--cc:#d2834f} .coin.c-ep{--cc:#d9c47e} .coin.c-pp{--cc:#e3e9f0}
 .coin:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
-.amtlabel{display:flex;align-items:center;gap:6px;font-size:.92rem;color:var(--muted)}
+.amtlabel{display:flex;align-items:center;gap:6px;font-size:1rem;color:var(--muted)}
 .amtlabel b{color:var(--ink)}
 .amtrow{display:flex;gap:8px;align-items:center}
 .amtrow input{flex:1 1 60px;min-width:0;max-width:120px}
@@ -661,7 +661,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .die{font-family:var(--f-num);font-weight:700;font-size:1rem;display:inline-block;min-width:1.4em;text-align:center;padding:0 3px;border-radius:4px;background:color-mix(in srgb,var(--bg) 16%,transparent)}
 .roll .die.off{font-weight:500;opacity:.45;background:none}
 .roll .mod{font-family:var(--f-num)}
-.roll .rn{font-size:.8rem;opacity:.7;flex-basis:100%;padding-left:calc(5.5em + 6px)}
+.roll .rn{font-size:1rem;opacity:.7;flex-basis:100%;padding-left:calc(5.5em + 6px)}
 /* roll lines: damage type, uses left */
 .roll .ln .dtype{font-size:.8rem;opacity:.75;margin-left:4px}
 .roll .rleft{opacity:.75;font-size:.88em;white-space:nowrap}
@@ -740,7 +740,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .bardseg button:hover{border-color:rgba(0,0,0,.5)}
 .roll .bardseg button[aria-pressed="true"]{background:var(--bg);color:var(--ink);border-color:var(--bg)}
 .roll .atkpick{display:grid;gap:8px;margin-top:6px}
-.roll .slotopt span{font-size:.88rem;opacity:.8}
+.roll .slotopt span{font-size:1rem;opacity:.8}
 /* auto-closing sheets: a thin bar runs out, then the sheet slides away */
 .roll .autobar{height:3px;border-radius:2px;background:currentColor;opacity:.25;transform-origin:left;animation:autobar 5s linear forwards;margin-top:2px}
 .roll.kept .autobar{display:none}
@@ -758,8 +758,8 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .navrow:has(.dmgbtns .btn + .btn){flex-wrap:nowrap;align-items:flex-end}
 @media (min-width:1040px) and (pointer:fine){ .roll .navrow:has(> span:empty:first-child + [data-act="rollview"]) > span:empty:first-child{display:none} }
 .roll .dmgbtns:has(.btn + .btn){flex-direction:column;flex-wrap:nowrap;align-items:stretch}
-.roll .rn.lnote{opacity:1;font-size:.86rem;line-height:1.35}
-.roll .sub{font-weight:700;font-size:.85rem;opacity:.8;margin-top:4px}
+.roll .rn.lnote{opacity:1;font-size:1rem;line-height:1.35}
+.roll .sub{font-weight:700;font-size:1rem;opacity:.8;margin-top:4px}
 .roll:has([data-heal]) .nums .n,.roll:has([data-heal]) .nums .n small,.roll:has([data-heal]) .ln > b,.roll:has([data-heal]) .ln .die{color:var(--roll-heal)}
 
 /* ── Vitals: the HP tile and its drawer ────────────────────────────────────────────────────────────────── */
@@ -782,7 +782,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 /* shared rolls (§23): the card's "shared with" line, live cards for others' rolls (top of the screen), the Rolls
    list, the menu's Share switch */
-.srmark{margin:6px 0 0;font-size:.875rem;color:var(--muted)} .srmark.local{color:var(--hp,#c0392b)}
+.srmark{margin:6px 0 0;font-size:1rem;color:var(--muted)} .srmark.local{color:var(--hp,#c0392b)}
 #srtoasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:390;display:grid;gap:6px;width:min(420px,calc(100vw - 24px));pointer-events:none}
 .srtoast{pointer-events:auto;cursor:pointer;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.3);
   display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;animation:srin .22s cubic-bezier(.2,.8,.2,1);transition:opacity .2s,transform .2s}
@@ -790,7 +790,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @keyframes srin{from{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){ .srtoast{animation:none} }
 .srtoast .srwho{font-weight:700} .srtoast .srtot{margin-left:auto;font-family:var(--f-num);font-size:1.35rem}
-.srtoast .srline{flex-basis:100%;font-size:.85rem;opacity:.8}
+.srtoast .srline{flex-basis:100%;font-size:1rem;opacity:.8}
 .srtoast.nat20{box-shadow:0 0 0 2px var(--brass),0 10px 30px rgba(0,0,0,.3)} .srtoast.nat1{box-shadow:0 0 0 2px var(--hp,#c0392b),0 10px 30px rgba(0,0,0,.3)}
 .srflag{font-size:.8rem;font-weight:700;color:var(--brass)}
 .srpick{display:flex;align-items:center;gap:8px;margin:0 0 10px} .srpick select{flex:1;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);padding:4px 8px}
@@ -825,7 +825,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .rlrow{display:grid;grid-template-columns:3.2em minmax(4em,7em) 1fr auto;gap:4px 10px;align-items:baseline;padding:8px 4px;border-bottom:1px solid var(--line)}
 .rlrow:last-child{border-bottom:0} .rlrow.me{opacity:.85}
 .srt{font-size:.8rem;color:var(--muted);font-family:var(--f-num)} .srwho{font-weight:700;overflow-wrap:anywhere}
-.srwhat{min-width:0} .srline{display:block;font-size:.85rem;color:var(--muted);font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srwhat{min-width:0} .srline{display:block;font-size:1rem;color:var(--muted);font-family:var(--f-num);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srline s{opacity:.55} .srtot{font-family:var(--f-num);font-weight:800;font-size:1.25rem}
 .rlrow.nat20 .srtot{color:var(--brass)} .rlrow.nat1 .srtot{color:var(--hp,#c0392b)} .rlrow.hid .srwhat{color:var(--muted);grid-column:3 / -1}
 .srmenu{display:flex;align-items:center;gap:12px} .srmenu.static{cursor:default}
@@ -851,7 +851,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .frn{position:absolute;top:-7px;right:-4px;min-width:22px;padding:1px 5px;border-radius:999px;background:var(--brass);color:var(--bg);font-size:.75rem;line-height:1.3}
 .frline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 8px}
 .frformula{font-family:var(--f-num);font-weight:700;font-size:1.05rem;overflow-wrap:anywhere}
-.frformula.muted{font-family:inherit;font-weight:500;font-size:.9rem}   /* the "Tap dice to add them" hint: plain text, not dice numbers */
+.frformula.muted{font-family:inherit;font-weight:500;font-size:1rem}   /* the "Tap dice to add them" hint: plain text, not dice numbers */
 .frmod{display:inline-flex;align-items:center;gap:6px;flex:none} .frmod b{min-width:2.4em;text-align:center;font-family:var(--f-num)}
 .frmod .btn{min-width:40px;min-height:40px}
 .frrow{display:flex;justify-content:flex-end;gap:8px} .frrow .btn{min-height:44px}
@@ -907,9 +907,9 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .mbox h3{margin:0 0 6px}
 /* §22 moving code: a small mono box that scrolls, easy to press-and-hold or paste into */
 .mbox .movecode{width:100%;box-sizing:border-box;margin:4px 0 12px;font:12px/1.35 var(--f-num,ui-monospace,monospace);padding:8px;border-radius:8px;border:1px solid var(--line,#ccc);background:var(--raised);color:inherit;resize:vertical;word-break:break-all}
-.mbox .chlist{max-height:38vh;overflow:auto;margin:0 0 12px;padding-left:18px;font-size:.9rem}
-.mbox .chlist .chw{display:block;color:var(--muted);font-size:.82rem}
-.mbox p{margin:0 0 14px;color:var(--muted);font-size:.95rem;overflow-wrap:anywhere}
+.mbox .chlist{max-height:38vh;overflow:auto;margin:0 0 12px;padding-left:18px;font-size:1rem}
+.mbox .chlist .chw{display:block;color:var(--muted);font-size:1rem}
+.mbox p{margin:0 0 14px;color:var(--muted);font-size:1rem;overflow-wrap:anywhere}
 .mbtns{display:flex;gap:8px;justify-content:flex-end}
 .mbtns .btn{min-height:44px;padding:0 16px}
 .btn.danger.solid{background:#B8301C;border-color:#B8301C;color:#fff}
@@ -1249,10 +1249,10 @@ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--ra
 .dmq[aria-expanded="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
 @media (hover:hover) and (pointer:fine){ .dmq:hover{background:var(--brass);border-color:var(--brass);color:var(--bg)} }
 /* the tooltip: the app's tooltip bubble (§16 style, parchment in dark looks), short and without a close button */
-.bubble.dmtip{z-index:5;width:max-content;max-width:min(320px,calc(100vw - 24px));padding:9px 12px 10px;font-size:.9rem;line-height:1.4;box-sizing:border-box;pointer-events:none}
+.bubble.dmtip{z-index:5;width:max-content;max-width:min(320px,calc(100vw - 24px));padding:9px 12px 10px;font-size:1rem;line-height:1.4;box-sizing:border-box;pointer-events:none}
 /* colours: a swatch (opens the picker) over its name and "?"; four across, two by two on a narrow phone */
 .dmcols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 8px}
-.dmcol{display:grid;justify-items:center;gap:6px;font-size:.88rem;text-align:center;min-width:0}
+.dmcol{display:grid;justify-items:center;gap:6px;font-size:1rem;text-align:center;min-width:0}
 .dmsw{width:100%;max-width:72px;height:44px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer;display:block}
 .dmsw span{display:block;width:100%;height:100%;border-radius:8px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
 .dmsw[aria-expanded="true"]{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
@@ -1277,10 +1277,10 @@ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--ra
 .dmf{font-size:1.5rem;line-height:1.1}
 .dmfonts small{font-size:.8rem;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* the numerals' size: the first row of the Numerals section, above the fonts */
-.dmsize{display:grid;grid-template-columns:auto minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:.92rem;font-weight:700;color:var(--muted);margin:0 0 4px}
+.dmsize{display:grid;grid-template-columns:auto minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-size:1rem;font-weight:700;color:var(--muted);margin:0 0 4px}
 .dmsize input{width:100%;accent-color:var(--brass);min-height:32px}
 .dmsize output{font-family:var(--f-num);color:var(--ink);text-align:right}
-.dmnote{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--brass) 16%,transparent);color:var(--ink);font-size:.88rem}
+.dmnote{padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--brass) 16%,transparent);color:var(--ink);font-size:1rem}
 .dmnote[hidden]{display:none}
 .dmbox .dmfoot{flex:none;flex-wrap:wrap;margin:0;padding:12px 18px 14px;border-top:1px solid var(--line);background:var(--raised)}
 .dmbox .dmdel{margin-right:auto;color:var(--hp);border-color:color-mix(in srgb,var(--hp) 50%,var(--line))}
@@ -1299,7 +1299,7 @@ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--ra
 .dmpc[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--brass),inset 0 0 0 1px rgba(0,0,0,.28)}
 .dmpick.sheet .dmpc{min-height:44px}
 .dmpcustom{display:grid;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
-.dmpcl{font-size:.85rem;font-weight:700;color:var(--muted)}
+.dmpcl{font-size:1rem;font-weight:700;color:var(--muted)}
 .dmpsl,.dmphex{display:grid;grid-template-columns:6em minmax(0,1fr);align-items:center;gap:8px;font-size:.88rem}
 /* the sliders show their own range: every hue, or dark to light in this hue (background set by makerPickShow) */
 .dmpsl input{-webkit-appearance:none;appearance:none;width:100%;height:16px;margin:10px 0;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.3);cursor:pointer}
@@ -1321,16 +1321,16 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 .dsord .jarrows{margin-left:auto;display:flex;gap:6px}
 .mico{flex:none;width:34px;text-align:center;font-size:1.35rem;line-height:1}
 .syncopt:disabled{opacity:.5;cursor:default}
-.dst span{font-size:.84rem;color:var(--muted)}
+.dst span{font-size:1rem;color:var(--muted)}
 /* after a new player's first throw: "fancy a different set?" (dicePromptMaybe, §18) */
 .diceask{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;justify-content:center;
-  width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:.95rem;line-height:1.4}
+  width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:1rem;line-height:1.4}
 .diceask .diceaskbtns{display:flex;gap:8px}
 .diceask .btn{background:var(--brass);color:var(--bg);border-color:var(--brass)}
 .diceask .btn.ghost{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent)}
 /* a short note at the top, such as "Synced on another device. Reloading…" (syncedElsewhere, §03); same pill as above */
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:400;width:max-content;max-width:calc(100vw - 24px);
-  box-sizing:border-box;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:.95rem;line-height:1.4;text-align:center}
+  box-sizing:border-box;padding:10px 16px;border-radius:999px;background:var(--ink);color:var(--bg);box-shadow:0 12px 34px rgba(0,0,0,.35);font-size:1rem;line-height:1.4;text-align:center}
 @media (prefers-reduced-motion:no-preference){
   .diceask{animation:diceaskin .25s ease-out}
   @keyframes diceaskin{from{opacity:0;transform:translate(-50%,-8px)}}
@@ -1421,7 +1421,7 @@ h3 .emo{font-size:.9em}
 .srhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .srfree{margin-bottom:10px}
 .srfrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.srfnote{font-size:.95rem;line-height:1.45;min-width:0}
+.srfnote{font-size:1rem;line-height:1.45;min-width:0}
 .srfrow .btn{flex:none;white-space:nowrap}
 .srhead .qbtn.term{display:inline-grid!important;place-items:center;text-align:center;line-height:1;margin:0;padding:0!important;text-decoration:none!important;border-bottom-width:1px!important;font-size:.95rem!important;width:28px;height:28px}
 .qbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--brass);background:transparent;color:var(--brass);font:700 .95rem var(--f-body);cursor:help;text-decoration:none!important;padding:0}
@@ -1430,7 +1430,7 @@ h3 .emo{font-size:.9em}
 .srrow.out{opacity:.5}
 .srformula{font-size:1.35rem;font-weight:700;white-space:nowrap;grid-area:f}
 .srformula .dice{color:var(--brass);font-size:1em}
-.srinfo{font-size:.88rem;color:var(--muted);grid-area:i}
+.srinfo{font-size:1rem;color:var(--muted);grid-area:i}
 .srinfo b{color:var(--ink)}
 .srbtns{display:flex;gap:6px;grid-area:b}
 .srbtns .btn{min-height:38px}
@@ -1454,7 +1454,7 @@ h3 .emo{font-size:.9em}
 .dmg .small{flex-basis:100%}
 /* weapon stat grid */
 .wgrid{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:12px;row-gap:4px;align-items:baseline;margin:2px 0}
-.wgrid .wl{font-size:.88rem;color:var(--muted);white-space:nowrap}
+.wgrid .wl{font-size:1rem;color:var(--muted);white-space:nowrap}
 .wgrid .wm{font-size:.82rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srbtns .pipwrap{align-items:flex-end}
 
@@ -1509,7 +1509,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spell > :not(.spbtn){grid-column:1}
 .spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:center}
 .spell .spn{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.spell .spr{font-size:.92rem}
+.spell .spr{font-size:1rem}
 .spell .spfree{display:flex;align-items:center;gap:8px}
 .spell.concon .spn .term{color:var(--brass)}
 .spfind .qrsearch{width:100%;transition:border-color .15s,box-shadow .15s}
@@ -1596,7 +1596,7 @@ button.chip.ic.term{text-decoration:none}
 .lrchip.term{font:inherit;font-size:.85rem;color:inherit;text-decoration:none;cursor:help}
 .lrchip .lrt{text-decoration:underline dotted;text-decoration-color:var(--sea);text-underline-offset:3px}
 @media (hover:hover) and (pointer:fine){ .lrchip.term:hover{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 12%,var(--surface))} }
-.lrnotes{margin:0;padding-left:18px;font-size:.9rem}
+.lrnotes{margin:0;padding-left:18px;font-size:1rem}
 .lrnotes li{margin:2px 0}
 /* rest footers: Back + Cancel on the left, the actions on the right */
 .restnav{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
@@ -1630,12 +1630,12 @@ button.chip.ic.term{text-decoration:none}
 .irn{display:grid;gap:1px;min-width:0}
 .irn .small{overflow-wrap:anywhere}
 .iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700}
-.mbox p.isrc{margin:0;padding:8px 16px 12px;font-size:.78rem;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.mbox p.isrc{margin:0;padding:8px 16px 12px;font-size:1rem;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .idet{flex:1;overflow:auto;padding:4px 16px 12px}
 .idet h3{margin:6px 0 2px}
 .idet > p{margin:0 0 10px}
 .idet .chips{margin:0 0 10px}
-.idet .trbody{margin:0 0 12px;font-size:.92rem}
+.idet .trbody{margin:0 0 12px;font-size:1rem}
 .ifield{display:grid;gap:6px;margin:0 0 12px}
 .ifield select{background:var(--surface);font:inherit;-webkit-appearance:none;appearance:none;cursor:pointer;min-height:44px;padding:0 38px 0 14px;
   border-radius:12px;font-weight:600;border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));background-color:var(--raised);
@@ -1689,7 +1689,7 @@ button.chip.ic.term{text-decoration:none}
 .btn.actbtn:disabled{opacity:.45}
 .pipwrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 .pip.ready{background:var(--good);border:2px solid var(--good);color:#0C141C;box-shadow:0 0 10px -3px var(--good)}
-.piplbl{font-size:.78rem;font-weight:700;color:var(--good);white-space:nowrap}
+.piplbl{font-size:1rem;font-weight:700;color:var(--good);white-space:nowrap}
 .piplbl.none{color:var(--hp)}
 :root:not([data-theme="dark"]) .pip.ready{color:#FBF7EC}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .pip.ready{color:#0C141C} }
@@ -1748,19 +1748,19 @@ button.chip.ic.term{text-decoration:none}
 
 /* ── Read-only view of a shared sheet (web app) ────────────────────────────────────────────────────────── */
 /* read-only view of a shared sheet (web app): a banner, controls that would change the tracker dimmed */
-.viewbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--sea);background:color-mix(in srgb,var(--sea) 12%,var(--surface));font-size:.92rem}
+.viewbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--sea);background:color-mix(in srgb,var(--sea) 12%,var(--surface));font-size:1rem}
 .viewbar .vic,.copybar .vic{font-size:1.3rem}
 /* "Play a copy" (an <a>, so the read-only guard lets it through): on the right, never dimmed */
 .viewbar .btn,.copybtns .btn{text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center}
 .viewbar .btn{margin-left:auto}
 /* a private copy of a shared sheet (web app, ?copy=1): where it came from, and Open original · Recopy… · Delete copy */
-.copybar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--surface));font-size:.92rem}
+.copybar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:var(--r);border:1px solid var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--surface));font-size:1rem}
 .copybar > span:nth-child(2){flex:1 1 220px;min-width:0}
 .copybtns{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .viewonly .pip,.viewonly .pool button,.viewonly .stepper button,.viewonly .cstep button,.viewonly .actbtn,.viewonly .resbtns button,.viewonly .rest .btn,
 .viewonly .atkbtn,.viewonly .spbtn,.viewonly .rollbtn,.viewonly .rollpill,.viewonly .composer,.viewonly .addcard,.viewonly .chbtns,.viewonly .concbox button:not([data-act="concopen"]),.viewonly .itemdel,.viewonly .eqbtn{opacity:.4;cursor:not-allowed}
 .viewonly .composer,.viewonly .addcard{display:none}
-.viewnote{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:.9rem;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center}
+.viewnote{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:200;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:1rem;box-shadow:var(--shadow);max-width:calc(100vw - 32px);text-align:center}
 .viewonly #restbtn,.viewonly .hptile{opacity:.6}
 
 /* ── Sync with D&D Beyond window (web app, §21 syncWindow) ─────────────────────────────────────────────── */
@@ -1772,7 +1772,7 @@ button.chip.ic.term{text-decoration:none}
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .synch{display:flex;align-items:center;gap:10px;margin:14px 0 8px;font-size:1.02rem}
 .synch:first-of-type{margin-top:0}
-.syncno{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--brass);color:var(--bg);font-weight:800;font-size:.9rem}
+.syncno{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--brass);color:var(--bg);font-weight:800;font-size:1rem}
 .syncok{padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--good) 14%,transparent);border:1px solid color-mix(in srgb,var(--good) 40%,transparent)}
 .synctabw{overflow-x:auto;margin:0 0 10px;border:1px solid var(--line);border-radius:12px}
 .synctab{width:100%;border-collapse:collapse;font-size:.9rem}
@@ -1787,7 +1787,7 @@ button.chip.ic.term{text-decoration:none}
 /* the moment after a sync: a spinning die, then a ✓ before the page reloads */
 .syncfx{position:fixed;inset:0;z-index:120;display:grid;place-items:center;background:rgba(4,8,12,.55);animation:mfade .15s ease-out}
 .sfxbox{display:grid;justify-items:center;gap:6px;padding:22px 28px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.45);text-align:center}
-.sfxbox b{font-size:1.1rem} .sfxbox span:last-child{color:var(--muted);font-size:.9rem}
+.sfxbox b{font-size:1.1rem} .sfxbox span:last-child{color:var(--muted);font-size:1rem}
 .sfxspin{font-size:2.2rem;display:inline-block}
 .sfxok{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--good);color:#fff;font-size:2rem;font-weight:800}
 @media (prefers-reduced-motion:no-preference){
@@ -1814,7 +1814,7 @@ button.chip.ic.term{text-decoration:none}
   box-shadow:0 2px 0 rgba(0,0,0,.18)}
 @media (min-width:700px){ .atkpick .atkopt{padding:12px 14px} }
 .roll .atkopt b{color:inherit;font-size:1.05rem}
-.roll .atkopt span{font-size:.84rem;color:inherit!important;opacity:.85}
+.roll .atkopt span{font-size:1rem;color:inherit!important;opacity:.85}
 .roll .atkopt.adv b{color:color-mix(in srgb,var(--roll-heal) 55%,var(--ink))}
 .roll .atkopt.adv{border-color:color-mix(in srgb,var(--roll-heal) 70%,var(--ink));background:color-mix(in srgb,var(--bg) 88%,var(--roll-heal))}
 .roll .atkopt.dis b{color:color-mix(in srgb,var(--roll-accent-ink) 55%,var(--ink))}
@@ -1897,7 +1897,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .carrycard .carryt{justify-content:flex-end}
 .carrycard .carryt .eyebrow{display:none}
 .carrycard h2{margin-bottom:6px}
-.carryt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.95rem}
+.carryt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:1rem}
 .carrybar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
 .carrybar i{display:block;height:100%;border-radius:inherit;background:var(--good);transition:width .25s ease}
 .carry.over .carrybar i{background:var(--hp)}
@@ -1931,7 +1931,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .throwtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .throwtop{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px}
 .throwtop b{font-size:1rem}
-.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:.82rem}
+.throwtxt small{color:var(--muted,var(--ink));opacity:.8;font-size:.82rem}   /* the keyboard hint under "Drag and let go to roll": small on purpose */
 /* the dice being rolled, as the sheet writes them (throwHtml): brass "d20" with the small d20 icon, "+" between */
 .throwwhat{display:inline-flex;flex-wrap:wrap;align-items:baseline;row-gap:2px}
 .throwwhat .tpart{white-space:nowrap}
@@ -1970,7 +1970,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
    gone after 2 seconds. No timer bar and no pause: it only confirms. */
 .setsaved{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:10px;
   padding:10px 16px 10px 12px;border-radius:14px;background:var(--raised);color:var(--ink);border:1.5px solid var(--good);box-shadow:0 14px 34px -12px rgba(0,0,0,.55);
-  max-width:calc(100vw - 32px);font-size:.95rem;animation:setin .22s cubic-bezier(.2,.8,.2,1)}
+  max-width:calc(100vw - 32px);font-size:1rem;animation:setin .22s cubic-bezier(.2,.8,.2,1)}
 .setsaved.out{opacity:0;transform:translate(-50%,8px);transition:opacity .25s,transform .25s}
 .setsaved b{color:var(--good);margin-right:4px}
 .setcheck{width:26px;height:26px;flex:none;fill:none;stroke:var(--good);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -2006,7 +2006,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .condstep{display:inline-flex;align-items:center;gap:8px} .condstep b{min-width:1.5em;text-align:center;font-family:var(--f-num);font-size:1.15rem}
 .condstep .btn{min-width:40px;min-height:40px}
 .condsrc{margin:0}
-.condnote{display:grid;gap:2px;margin:6px 0 8px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--hp,#c0392b) 10%,transparent);font-size:.9rem}
+.condnote{display:grid;gap:2px;margin:6px 0 8px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--hp,#c0392b) 10%,transparent);font-size:1rem}
 .restopt.suggest{box-shadow:0 0 0 2px var(--brass)}
 .sugtag{display:block;margin-top:2px;font-style:normal;font-size:.75rem;font-weight:700;color:var(--brass);text-transform:uppercase;letter-spacing:.04em}
 .vt.tile.cut .v{color:var(--hp,#c0392b)}
@@ -2066,9 +2066,9 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .petchk b{font-family:var(--f-num)}
 .petsense{margin:0}
 .petfold summary{cursor:pointer;font-weight:700;padding:2px 0} .petfold summary:hover{color:var(--brass)}
-.pettext{white-space:pre-line;font-size:.9rem;margin-top:4px}
+.pettext{white-space:pre-line;font-size:1rem;margin-top:4px}
 /* A hint that must stay on one line (the bug-report row): shrinks a little on narrow phones instead of wrapping. */
-.dst span.fit1{white-space:nowrap;font-size:min(.84rem,3.4vw)}
+.dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
 /* ☰ → Customise → Units (§3b): the Metric · Imperial switch in the open fold, no wider than the Theme one */
 .unitspick .skinmode{max-width:320px}
 /* Conditions next to Rest in the header (§12b): ⚠️ + "Conditions" (the word goes on narrow phones), a count when
