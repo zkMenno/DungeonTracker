@@ -32,14 +32,18 @@ class Fake(BaseHTTPRequestHandler):
     def do_POST(self):   # the token exchange
         self.rfile.read(int(self.headers.get('content-length') or 0))
         self.answer({'access_token': 'fake-' + WHO['sub'], 'token_type': 'Bearer', 'expires_in': 3600})
-    def do_GET(self):    # the user info
-        self.answer({'sub': WHO['sub'], 'email': WHO['email'], 'email_verified': True, 'name': 'Fake ' + WHO['sub']})
+    def do_GET(self):    # the user info, with a profile picture (which PocketBase no longer tries to fetch: see below)
+        self.answer({'sub': WHO['sub'], 'email': WHO['email'], 'email_verified': True, 'name': 'Fake ' + WHO['sub'],
+                     'picture': 'http://127.0.0.1:%d/pic.png' % P})
 srv = HTTPServer(('127.0.0.1', 0), Fake); P = srv.server_address[1]
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 s, d = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})
 SU = d['token']
 s, users = req('GET', '/api/collections/users', tok=SU)
+# 3 Nov 2026 (migration 1763200000): accounts keep no profile picture: no avatar field, and social sign-in maps none
+check('accounts have no avatar field, and social sign-in fills none', not any(f['name'] == 'avatar' for f in users['fields'])
+      and not (users['oauth2'].get('mappedFields') or {}).get('avatarURL'), users['oauth2'].get('mappedFields'))
 o2 = users['oauth2']; o2['enabled'] = True
 o2['providers'] = (o2.get('providers') or []) + [{'name': 'oidc', 'clientId': 'test', 'clientSecret': 'test', 'displayName': 'Fake',
     'authURL': 'http://127.0.0.1:%d/auth' % P, 'tokenURL': 'http://127.0.0.1:%d/token' % P, 'userInfoURL': 'http://127.0.0.1:%d/userinfo' % P}]
@@ -53,6 +57,11 @@ try:
     # 1. signed out: a new account
     WHO.update(sub='new' + n, email='oauth-new' + n + '@example.test')
     s, d = oauth(); check('signed out: the outside login makes an account and signs in', s == 200 and d.get('record', {}).get('email') == WHO['email'], d)
+    # (PocketBase refuses to download from this machine's own address, so the fake server can't see a fetch; the try
+    # shows in the server's log instead, as "Failed to retrieve OAuth2 avatar", whenever a picture field is mapped)
+    s, lg = req('GET', '/api/logs?filter=' + urllib.request.quote("message~'OAuth2 avatar'"), tok=SU)
+    check('…without trying to fetch or keep the profile picture the provider offered', 'avatar' not in (d.get('record') or {})
+          and s == 200 and lg.get('totalItems') == 0, [d.get('record'), s, lg.get('totalItems') if isinstance(lg, dict) else lg])
     s, d2 = oauth(); check('…and the same login again signs into that same account', s == 200 and d2.get('record', {}).get('id') == (d.get('record') or {}).get('id'), d2)
     # 2. signed in as a player (password account), someone else's outside login: refused, nothing linked
     ve = 'oauth-victim' + n + '@example.test'
