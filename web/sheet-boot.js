@@ -123,6 +123,19 @@ window.withV = withV;
       const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
       return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
     },
+    // Listens to a table's turn order (tables.turns, set by its DM on the DM screen; engine §23b): cb(turns or null)
+    // now, on every change to the table, and after a reconnect, like feed() above. The server's read rule lets only
+    // the table's DM and the players seated at it read the record, so the subscription only works for them.
+    // A table that's deleted (or that this player was removed from) gives null: no fight to show.
+    watchTable(id, cb) {
+      let live = true, tries = 0, un = null;
+      const read = () => pb.collection('tables').getOne(id, { fields: 'id,turns', requestKey: null }).then(r => { if (live) cb(r.turns || null); }, e => { if (live && e && e.status === 404) cb(null); });
+      const sub = () => pb.collection('tables').subscribe(id, e => { if (live) cb(e.action === 'delete' || !e.record ? null : e.record.turns || null); })
+        .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
+      read(); sub();
+      const conn = pb.realtime.subscribe('PB_CONNECT', () => { if (live) read(); }).catch(() => null);
+      return () => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
+    },
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
     // ☰ → Sync → Get D&D Beyond's version (§21 syncWindow): the server fetches it, the engine's compact() shrinks it
