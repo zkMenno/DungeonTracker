@@ -609,6 +609,31 @@
     "othersDice": "Text: Show the others’ dice",
     "othersDiceSub": "Text: Their 3D dice roll across your screen, in…"
   },
+  "turns": {
+    "_": [
+      "Turn order (during a fight)",
+      "The strip under the tiles while the DM runs a fight on the DM screen, and the order it opens."
+    ],
+    "title": "Strip: its name for screen readers",
+    "round": [
+      "Strip: the round",
+      "{n} = the round number"
+    ],
+    "yourTurn": "Strip: when it’s this character’s turn",
+    "theirTurn": [
+      "Strip: someone else’s turn",
+      "{name} = whose turn it is"
+    ],
+    "onDeck": "Strip: a small tag on the right during someone else’s turn, when this character is next",
+    "rollInit": "Strip: a fight has started but nobody has rolled Initiative yet",
+    "you": "In the order: after your own name",
+    "hiddenNum": "In the order: the “?” of a roll made behind the screen (read out, and on hover)",
+    "note": "Under the order",
+    "sayYourTurn": [
+      "Read out by screen readers when it becomes your turn",
+      "{n} = the round number"
+    ]
+  },
   "cond": {
     "_": [
       "Conditions",

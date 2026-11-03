@@ -5,7 +5,9 @@
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
 //   2. The table: who's at it, a picker when you run several, and "Stop being the DM". A code table (phase 2b) also
 //      shows its code, a new code and ✕ to take a character off; "Run a table without a campaign" makes one.
-//   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn and the round are kept on this device.
+//   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn, the round and End fight are kept on
+//      this device first, then sent to the server (POST /api/tables/turns), so the players at the table see the order on
+//      their sheets, live (engine §23b). A roll behind the screen goes out with its name but without its number.
 //   3. Your dice: d4–d100 with counts, a modifier, advantage / disadvantage on a single d20, a label and "Behind the
 //      screen" (to: 'dm': the players see "the DM rolled", only you see the dice). The server makes every roll.
 //   4. Rolls: the table feed and the DM feed together, newest first, live (PocketBase realtime; read again after a
@@ -30,6 +32,8 @@
     tray: { d: {}, m: 0, mode: '', label: '', hid: false },
     last: null, rolling: false, trayMsg: '',
     leaving: false, tableMsg: '', makeMsg: '', working: false,
+    loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
+    sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -48,8 +52,8 @@
   // shows one table and listens to its two feeds
   function pick(t){
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
-    st.cur = t; st.feed = { table: [], dm: [] };
-    if (t) { store.set('dm-table', t.id); listen('table', t.feed); listen('dm', t.dm_feed); }
+    st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false;
+    if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
     paint();
   }
   // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
@@ -57,7 +61,7 @@
   function listen(which, id){
     if (!id) return;
     let live = true, tries = 0, un = null;
-    const got = rolls => { if (!live) return; st.feed[which] = Array.isArray(rolls) ? rolls : []; paintFeed(); };
+    const got = rolls => { if (!live) return; st.feed[which] = Array.isArray(rolls) ? rolls : []; st.loaded[which] = true; paintFeed(); turnsSend(); };
     const read = () => pb.collection('roll_feeds').getOne(id, { requestKey: null }).then(r => got(r.rolls), () => {});
     const sub = () => pb.collection('roll_feeds').subscribe(id, e => { if (e.record) got(e.record.rolls); })
       .then(f => { if (live) { un = f; if (tries) read(); } else f(); }, () => { if (live && tries < 6) setTimeout(sub, 1000 * Math.pow(2, tries++)); });
@@ -187,30 +191,66 @@
     return '<div class="rlrow' + (pickv === 20 ? ' nat20' : pickv === 1 ? ' nat1' : '') + (e._dm ? ' dmonly' : '') + '"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + (mine ? ' <span class="small muted">{{home.dm.you}}</span>' : '') + tag + '</span>'
       + '<span class="srwhat">' + (e.of ? '↻ ' : '') + esc(e.l || '') + '<span class="srline"><span class="srdn">' + esc(dn) + '</span> ' + dice + (e.mod ? ' <span class="srmod">' + sgn(+e.mod) + '</span>' : '') + '</span></span><span class="srtot">' + (+e.t) + '</span></div>';
   }
-  // ── Turn order (D&D Beyond parity, 30 Oct) ──────────────────────────────────────────────────────────────────
+  // ── Turn order (D&D Beyond parity, 30 Oct; on the players' sheets since 3 Nov) ────────────────────────────────
   // Built from the initiative rolls at this table since the DM pressed "New fight": each player's latest Initiative
   // (from their sheet, also "to the DM only"), and the DM's own rolls labelled "Initiative …" (one per label, so
   // "Initiative goblins" and "Initiative boss" each get a row). Highest first. Whose turn it is and the round live on
-  // this device only (dm-turns-<table> in localStorage), so the DM can move on even when offline.
+  // this device first (dm-turns-<table> in localStorage: {since, cur, round, on, at}), so the DM can move on even
+  // when offline; then, while a fight is on (New fight pressed, End fight not), the order goes to the server for the
+  // players (turnsSend). The last one sent wins; a newer one from the DM's other device is taken on at load (turnsAdopt).
   const turnsKey = () => 'dm-turns-' + (st.cur && st.cur.id);
-  const turnsGet = () => { try { const o = JSON.parse(store.get(turnsKey()) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1) }; } catch (_) {} return { since: 0, cur: 0, round: 1 }; };
-  const turnsSet = o => store.set(turnsKey(), JSON.stringify(o));
+  const turnsGet = () => { try { const o = JSON.parse(store.get(turnsKey()) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0 }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0 }; };
+  const turnsSet = o => store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() })));
   function turnOrder(){
     const T = turnsGet(), best = new Map();
     merged().filter(e => !e.h && e.at > T.since && (e.k === 'init' || (!e.c && /^initiative\b/i.test(e.l || '')))).forEach(e => {
       const name = e.c ? e.by : ((e.l || '').replace(/^initiative\b[\s:·-]*/i, '').trim() || '{{plain:home.dm.monsters}}');
       const key = e.c ? 'c:' + e.c : 'm:' + name.toLowerCase();
-      if (!best.has(key)) best.set(key, { name, t: +e.t, pc: !!e.c, at: e.at });   // merged() is newest first: the latest roll counts
+      // hid: from the DM feed (a player's roll "to the DM only", or the DM's own behind the screen): the players get
+      // the name, never the number
+      if (!best.has(key)) best.set(key, { name, t: +e.t, pc: !!e.c, c: e.c || '', hid: !!e._dm, at: e.at });   // merged() is newest first: the latest roll counts
     });
     return [...best.values()].sort((a, b) => b.t - a.t || (b.pc - a.pc) || a.name.localeCompare(b.name));
+  }
+  // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight
+  function turnsPublic(){
+    const T = turnsGet(); if (!T.on || !T.since) return null;
+    const list = turnOrder().slice(0, 30);
+    return { since: T.since, round: Math.min(999, T.round), cur: list.length ? T.cur % list.length : 0,
+      list: list.map(x => Object.assign({ n: String(x.name).replace(/</g, '‹').slice(0, 60), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {})) };
+  }
+  // Sends the order when it changed since the last send (both feeds read first, so a fresh page never sends an empty
+  // list over a full one). One at a time; a failure (offline, the server busy) tries again in 5 s and when the
+  // connection comes back. Nothing is sent for a table where no fight was ever started on this device (at: 0).
+  async function turnsSend(){
+    if (!st.cur || !st.loaded.table || !st.loaded.dm || st.sending) return;
+    const T = turnsGet(), body = turnsPublic(), was = st.unsent;
+    if (!T.on && !T.at) return;
+    const sig = st.cur.id + JSON.stringify(body);
+    if (sig === st.sent) { st.unsent = false; if (was) paintTurns(); return; }
+    st.sending = true; const tid = st.cur.id;
+    try { await api('/api/tables/turns', { table: tid, turns: body }); if (st.cur && st.cur.id === tid) { st.sent = sig; st.unsent = false; } }
+    catch (e) { st.unsent = true; clearTimeout(st.retry); st.retry = setTimeout(turnsSend, 5000); }
+    st.sending = false;
+    if (st.unsent !== was) paintTurns();
+    if (!st.unsent && st.cur && st.cur.id + JSON.stringify(turnsPublic()) !== st.sent) turnsSend();   // changed while sending
+  }
+  addEventListener('online', () => turnsSend());
+  // The server's copy is newer than this device's (the DM moved on from another device): take its fight, round and turn
+  function turnsAdopt(v){
+    if (!v || typeof v !== 'object' || !+v.since) return;
+    const T = turnsGet(); if (+v.at <= T.at) return;
+    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur: +v.cur || 0, round: Math.max(1, +v.round || 1), on: true, at: +v.at }));
   }
   function turnsCard(){
     const list = turnOrder(), T = turnsGet(), cur = list.length ? T.cur % list.length : 0;
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + '"'
-          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + x.t + '</b></li>').join('') + '</ol>'
+          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
         : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
+      + (T.on ? '<p class="small muted dmturnsays" role="status">' + (st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>'
+      + (T.on ? '<button type="button" class="btn" id="dmend">{{home.dm.endFight}}</button>' : '')
       + (list.length ? '<button type="button" class="btn primary" id="dmnext">{{home.dm.nextTurn}}</button>' : '') + '</div></section>';
   }
   function feedCard(){
@@ -225,7 +265,8 @@
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
   const paintTray = () => { const lbl = $('#dmlabel'), focus = document.activeElement === lbl; swap('dmtray', trayCard()); if (focus) { const n = $('#dmlabel'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
-  const paintFeed = () => { swap('dmfeed', feedCard()); swap('dmturns', turnsCard()); };
+  const paintTurns = () => swap('dmturns', turnsCard());
+  const paintFeed = () => { swap('dmfeed', feedCard()); paintTurns(); };
 
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
   box.addEventListener('click', async e => {
@@ -246,8 +287,10 @@
       case 'dmhid': t.hid = !t.hid; return paintTray();
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
       case 'dmroll': return roll();
-      case 'dmnext': { const T = turnsGet(), n = turnOrder().length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); return swap('dmturns', turnsCard()); }
-      case 'dmfight': turnsSet({ since: Date.now(), cur: 0, round: 1 }); return swap('dmturns', turnsCard());
+      case 'dmnext': { const T = turnsGet(), n = turnOrder().length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns(); return turnsSend(); }
+      case 'dmfight': turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
+      // the fight is over: the players' strip goes away; the list starts empty (only rolls after now would count)
+      case 'dmend': turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); paintTurns(); return turnsSend();
       case 'dmleave': st.leaving = true; return paint();
       case 'dmleaveno': st.leaving = false; return paint();
       case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); } catch (_) {} return loadTables(); }

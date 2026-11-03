@@ -16,7 +16,7 @@
    d20: {dice, pick} | null, srv: {id, shared, local, table} | null }.
    Defines: SR, srActive, localRoll, afterShared, withRoll, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
-   esc, $ (§2), noteScope (§17).
+   esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table).
    ============================================================================ */
 // var, not const: the notes panel (§17) and the menu (§18) can be drawn before this section has run, and they look at SR
 var SR = { tables: [], table: null, feed: [], seen: new Set(), unsub: null, share: true, booted: false, to: 'table', toUsed: false };
@@ -135,6 +135,7 @@ function srSetTable(id){
 // by someone else. window.SHEET.feed refetches after a reconnect; rolls already seen (by id) never show twice.
 function srListen(){
   if (SR.unsub) { try { SR.unsub(); } catch (_) {} SR.unsub = null; }
+  trWatch();   // the table's turn order (§23b) follows the table too
   if (!SR.table || !SR.table.feed) return;
   let first = true;
   SR.unsub = window.SHEET.feed(SR.table.feed, rolls => {

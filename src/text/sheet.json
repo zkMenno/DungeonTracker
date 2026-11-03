@@ -429,6 +429,18 @@
     "othersDice": "Show the others’ dice",
     "othersDiceSub": "Their 3D dice roll across your screen, in their own set. Just this device."
   },
+  "turns": {
+    "title": "Turn order",
+    "round": "Round {n}",
+    "yourTurn": "Your turn!",
+    "theirTurn": "{name}’s turn",
+    "onDeck": "You’re next",
+    "rollInit": "Roll Initiative!",
+    "you": "(you)",
+    "hiddenNum": "Rolled behind the screen: only the DM knows",
+    "note": "The DM keeps the order. A roll behind the screen shows without its number.",
+    "sayYourTurn": "Your turn! Round {n}."
+  },
   "cond": {
     "title": "Conditions",
     "none": "none",

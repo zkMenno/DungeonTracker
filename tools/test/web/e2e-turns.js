@@ -1,0 +1,136 @@
+// Turn order on the players' sheets (engine §23b, web/dm.js turnsSend, POST /api/tables/turns): three browsers, a DM
+// and two players. Why: the strip is only useful if it follows the DM within a second or two and names the right
+// player, and it must never show a number the DM rolled behind the screen. The DM runs a code table (no D&D Beyond
+// campaign needed); Pip's and Corwin's players join it with the code. New fight → both sheets show "Round 1 · Roll
+// Initiative!"; Pip rolls Initiative in the open, Corwin to the DM only, the DM rolls "Initiative boss" behind the
+// screen; Next turn → "Your turn!" on the right sheet (said to screen readers), "… 's turn" on the other, "you're next"
+// when it applies; the open order shows "?" for the hidden numbers; End fight → the strip goes. Phone-width
+// screenshots of the strip (light and dark) and of the DM screen go to $OUT (turns-*.png).
+// Run: node tools/test/web/e2e-turns.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const t = Date.now();
+  const signUp = async (email, w = 390) => {
+    const ctx = await b.newContext({viewport:{width:w,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
+    p.errs = []; watch(p, p.errs);
+    await p.goto(B+'/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
+    await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+    return p;
+  };
+  const player = async (email, link) => {
+    const p = await signUp(email);
+    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+    p.cid = await p.evaluate(() => window.SHEET.character.id); p.name = await p.evaluate(() => DATA.name); return p;
+  };
+  const a = await player('tu1'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000002');   // Pip
+  const h = await player('tu2'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000001');   // Corwin
+
+  // the DM runs a table without a campaign, and the two players join it with its code
+  const d = await signUp('tud'+t+'@example.test', 390);
+  await d.goto(B+'/dm.html'); await d.waitForSelector('#dmmake');
+  await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Thursday fight club'); await d.click('#dmmakego');
+  await d.waitForSelector('#dmturns', { timeout: 15000 });
+  const code = await d.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
+  for (const p of [a, h]) {
+    await p.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await p.waitForSelector('#srcode'); await p.fill('#srcode', code); await p.press('#srcode', 'Enter');
+    await p.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {});
+    await p.evaluate(() => goTab(TABS[0][0]));
+  }
+  ok('both players are at the DM\'s table', await a.evaluate(() => SR.table && SR.table.has_dm) && await h.evaluate(() => SR.table && SR.table.has_dm), code);
+  await d.reload(); await d.waitForSelector('#dmturns'); await d.waitForTimeout(800);   // the feeds are live
+  ok('no fight yet: no strip on the sheets', await a.evaluate(() => !document.querySelector('#turnstrip .turnstrip')) && await h.evaluate(() => !document.querySelector('#turnstrip .turnstrip')));
+
+  // New fight: the strip shows up on both sheets within a few seconds
+  const strip = p => p.evaluate(() => { const s = document.querySelector('#turnstrip .turnbar'); return s ? s.textContent.replace(/\s+/g, ' ').trim() : ''; });
+  const waitStrip = (p, re, ms = 4000) => p.waitForFunction(src => { const s = document.querySelector('#turnstrip .turnbar'); return new RegExp(src).test(s ? s.textContent : ''); }, re.source, { timeout: ms }).then(() => true, () => false);
+  // screenshots without the live roll cards over the tiles (they go by themselves after 6 s)
+  const shot = async (p, name) => { await p.evaluate(() => document.querySelectorAll('#srtoasts .srtoast').forEach(e => e.remove())); await p.screenshot({ path: watch.shot(name) }); };
+  let t0 = Date.now();
+  await d.click('#dmfight');
+  const seenA = await waitStrip(a, /Round 1.*Roll Initiative/), seenH = await waitStrip(h, /Round 1.*Roll Initiative/);
+  ok('New fight: both sheets show "Round 1 · Roll Initiative!" within a few seconds', seenA && seenH, { a: await strip(a), h: await strip(h), ms: Date.now() - t0 });
+  ok('…and the DM screen says the players see it', /see this order on their sheets/.test(await d.textContent('#dmturns')));
+
+  // Initiative: Pip in the open, Corwin to the DM only, the DM's boss behind the screen
+  const init = async (p, to) => {
+    if (to) await p.evaluate(to => srToSet(to), to);
+    await p.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await p.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
+    const v = await p.evaluate(() => checkRoll.t.pick + D.initiative); await p.evaluate(() => closeRoll()); return v;
+  };
+  const pipInit = await init(a), corInit = await init(h, 'dm');
+  await d.click('[data-die="20"]'); await d.fill('#dmlabel', 'Initiative boss'); await d.click('#dmhid'); await d.click('#dmroll'); await d.waitForSelector('.dmres', { timeout: 15000 });
+  const bossInit = await d.evaluate(() => +document.querySelector('.dmrt').firstChild.textContent);
+  await d.waitForFunction(() => document.querySelectorAll('#dmturns li').length === 3, null, { timeout: 8000 }).catch(() => {});
+  const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns li')].map(li => ({ n: li.querySelector('.dmtn').textContent, hid: !!li.querySelector('.dmthid') })));
+  ok('the DM sees all three, Corwin\'s and the boss\'s marked 🙈 (the players get no number)', order.length === 3 && order.filter(x => x.hid).map(x => x.n).sort().join() === ['boss', h.name].sort().join(), order);
+
+  // the players' open order: names, Pip's number, "?" for the two hidden ones
+  await waitStrip(a, new RegExp(order[0].n === a.name ? 'Your turn' : '’s turn'));
+  await a.click('#turnstrip .turnbar'); await a.waitForSelector('#turnlist');
+  const rows = await a.evaluate(() => [...document.querySelectorAll('#turnlist li')].map(li => ({ n: li.querySelector('.turnn').textContent, t: li.querySelector('.turnt').textContent })));
+  const want = order.map(x => x.n);
+  ok('tap the strip: the whole order, as the DM has it', JSON.stringify(rows.map(r => r.n.replace(' (you)', ''))) === JSON.stringify(want), { rows, want });
+  ok('…Pip\'s number shows, the hidden ones are "?" (not Corwin\'s ' + corInit + ', not the boss\'s ' + bossInit + ')',
+    rows.every(r => /Pip/.test(r.n) ? r.t === String(pipInit) : r.t === '?'), rows);
+  const tableRec = await a.evaluate(async () => (await window.SHEET.pb.collection('tables').getOne(SR.table.id, { requestKey: null })).turns);
+  ok('…and the table record a player can read holds no hidden number either', tableRec.list.filter(x => x.n !== a.name).every(x => x.t === null) && !JSON.stringify(tableRec).includes('"boss","t":' + bossInit), tableRec);
+  ok('the open order says whose turn it is (aria-current) and the strip says it\'s open', await a.evaluate(() => !!document.querySelector('#turnlist li.on[aria-current="true"]') && document.querySelector('.turnbar').getAttribute('aria-expanded') === 'true'));
+  await shot(a, 'turns-strip-open-390-dark.png');
+  await a.emulateMedia({ colorScheme: 'light' }); await a.waitForTimeout(200);
+  await shot(a, 'turns-strip-open-390-light.png');
+  await a.click('#turnstrip .turnbar'); await a.emulateMedia({ colorScheme: 'dark' });
+
+  // Next turn until it's Pip's: "Your turn!" on Pip's sheet (and said), "Pip's turn" on Corwin's
+  const pipAt = want.indexOf(a.name);
+  for (let i = 0; i < pipAt; i++) { await d.click('#dmnext'); await d.waitForTimeout(150); }
+  if (pipAt === 0) { for (let i = 0; i < 3; i++) { await d.click('#dmnext'); await d.waitForTimeout(150); } }   // round 2, Pip again
+  t0 = Date.now();
+  const mine = await waitStrip(a, /Your turn!/);
+  ok('Next turn to Pip: Pip\'s sheet says "Your turn!" within a few seconds', mine, { a: await strip(a), ms: Date.now() - t0 });
+  await a.waitForTimeout(200);
+  ok('…said to screen readers ("Your turn! Round …")', /Your turn! Round \d/.test(await a.evaluate(() => (document.getElementById('srsay') || {}).textContent || '')));
+  ok('…the strip has its gold "your turn" edge', await a.evaluate(() => document.querySelector('#turnstrip .turnstrip').classList.contains('mine')));
+  const hs = await strip(h), afterPip = want[(pipAt + 1) % want.length];
+  ok('…Corwin\'s sheet says "' + a.name + '’s turn"' + (afterPip === h.name ? ' [You’re next]' : ''), hs.includes(a.name + '’s turn') && (afterPip === h.name) === /You’re next/.test(hs), hs);
+  await shot(a, 'turns-strip-yours-390-dark.png');
+  await shot(h, 'turns-strip-theirs-390-dark.png');
+  for (const p of [a, h]) await p.emulateMedia({ colorScheme: 'light' });
+  await a.waitForTimeout(200);
+  await shot(a, 'turns-strip-yours-390-light.png');
+  await shot(h, 'turns-strip-theirs-390-light.png');
+  ok('…one line for whose turn it is, never wrapped (no word left alone on a line)', await h.evaluate(() => { const w = document.querySelector('.turnwho'); return w && w.getClientRects().length === 1 && w.scrollHeight <= 30; }));
+  ok('the strip fits a phone (no sideways scroll at 390 px)', await a.evaluate(() => document.documentElement.scrollWidth <= 391) && await h.evaluate(() => document.documentElement.scrollWidth <= 391));
+
+  // the DM screen at phone width, dark and light
+  await d.evaluate(() => document.querySelector('#dmturns').scrollIntoView());
+  await d.screenshot({ path: watch.shot('turns-dm-390-dark.png') });
+  await d.emulateMedia({ colorScheme: 'light' }); await d.waitForTimeout(200);
+  await d.screenshot({ path: watch.shot('turns-dm-390-light.png') });
+  ok('the DM screen fits a phone (no sideways scroll at 390 px)', await d.evaluate(() => document.documentElement.scrollWidth <= 391));
+
+  // the next turn: Pip's strip says someone else's turn again, nothing new is said
+  await d.click('#dmnext');
+  ok('Next turn on: Pip\'s strip moves on', await waitStrip(a, /’s turn/), await strip(a));
+
+  // Next turn until the turn just before Corwin's: his strip says someone else's turn with a "You're next" tag
+  const ci = want.indexOf(h.name), before = (ci + want.length - 1) % want.length;
+  for (let cur = (pipAt + 1) % want.length, i = 0; cur !== before && i < 3; cur = (cur + 1) % want.length, i++) { await d.click('#dmnext'); await d.waitForTimeout(150); }
+  ok('the turn before Corwin\'s: his strip says "' + want[before] + '’s turn" with a "You’re next" tag', await waitStrip(h, new RegExp('’s turn.*You’re next')), await strip(h));
+  for (const [scheme, name] of [['dark', 'turns-strip-next-390-dark.png'], ['light', 'turns-strip-next-390-light.png']]) { await h.emulateMedia({ colorScheme: scheme }); await h.waitForTimeout(200); await shot(h, name); }
+
+  // a sheet opened mid-fight shows the strip straight away (from the table list)
+  await h.reload(); await h.waitForSelector('#vitals');
+  ok('a sheet opened during the fight shows the strip', await waitStrip(h, /Round \d/, 8000), await strip(h));
+
+  // End fight: the strip goes
+  t0 = Date.now(); await d.click('#dmend');
+  const gone = async p => p.waitForFunction(() => !document.querySelector('#turnstrip .turnstrip'), null, { timeout: 4000 }).then(() => true, () => false);
+  ok('End fight: the strip leaves both sheets within a few seconds', await gone(a) && await gone(h), { ms: Date.now() - t0 });
+  ok('…and the DM screen goes back to "New fight" only', await d.evaluate(() => !document.querySelector('#dmend') && !!document.querySelector('#dmfight')));
+
+  for (const [n, p] of [['Pip', a], ['Corwin', h], ['DM', d]]) ok(n + ': no page errors or CSP blocks', !p.errs.length, p.errs);
+  await b.close();
+})().catch(e => { console.error('ERR', e.message); process.exit(1); });
