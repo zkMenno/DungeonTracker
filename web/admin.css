@@ -11,7 +11,7 @@
 .admnums{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 .admnum{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
 .admnum b{font-size:1.5rem;line-height:1.1}
-.admnum span{font-size:.85rem;color:var(--muted)}
+.admnum span{font-size:var(--read);color:var(--muted)}
 /* recording: one row per try-out character */
 .admrec{display:grid;gap:10px;margin:10px 0}
 .admrecr{display:grid;gap:10px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
@@ -76,7 +76,7 @@
 .askcode input{font:inherit;font-size:1.2rem;letter-spacing:.3em;text-align:center}
 /* body text: 18 px (this site's rem is about 15 px; it read too small at the default) */
 .admmain .card p,.admmain .card li,.admmain .card label{font-size:1.2rem;line-height:1.55}
-.admmain .card p.small{font-size:1.07rem}
+.admmain .card p.small{font-size:var(--read)}   /* reading size (home.css --read), Menno 3 Nov 2026 */
 /* setting up the app: the code part under its own line, with the same big code box as the sign-in */
 #admtotp{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}
 #admtotp .codein,#admrecf .codein{width:100%;max-width:14rem;padding:12px 16px}
@@ -98,7 +98,7 @@
 .admhit.on{fill:color-mix(in srgb,var(--ink) 6%,transparent)}
 .admgrid{stroke:var(--line);stroke-width:1}
 .admax{fill:var(--muted);font-size:11px}
-.admtip{position:absolute;transform:translateY(-100%);padding:4px 8px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:.85rem;white-space:nowrap;pointer-events:none;box-shadow:var(--shadow)}
+.admtip{position:absolute;transform:translateY(-100%);padding:4px 8px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:var(--read);white-space:nowrap;pointer-events:none;box-shadow:var(--shadow)}
 .admhbars{display:grid;gap:10px;margin-top:6px}
 .admhrow{display:grid;grid-template-columns:minmax(6em,auto) 1fr 3ch;gap:10px;align-items:center}
 .admhl{color:var(--muted)}

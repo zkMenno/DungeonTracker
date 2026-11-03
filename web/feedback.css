@@ -1,19 +1,21 @@
 /* ── Feedback dialog (web/feedback.js) ─────────────────────────────────────────────────────────────────── */
 /* The 🐞 Bug · 💡 Idea · 💬 Other dialog. Loaded by feedback.js the first time the dialog opens, on the home pages
    and the sheet pages alike, so it only uses the theme tokens (src/theme.css, and skins.css built from src/looks/) and its own .fb* classes.
-   .show on .fbpop fades the backdrop in and lifts the card; the thank-you card reuses .fbcard with .fbtick-big. */
+   .show on .fbpop fades the backdrop in and lifts the card; the thank-you card reuses .fbcard with .fbtick-big.
+   Text size: 18 px in px, not rem, because the home pages' rem is 16 px and the sheets' 18 px; every sentence in
+   these dialogs is that size (Menno, 3 Nov 2026), only the BETA badge is smaller. */
 
 /* ── Backdrop and card ─────────────────────────────────────────────────────────────────────────────────── */
 .fbpop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s}
 .fbpop.show{opacity:1}
 .fbcard{position:relative;box-sizing:border-box;width:min(520px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px 22px 20px;border-radius:18px;
   background:var(--surface);color:var(--ink);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line));box-shadow:0 20px 60px rgba(0,0,0,.45);
-  font-family:var(--f-body);font-size:1.05rem;transform:translateY(8px);transition:transform .2s}
+  font-family:var(--f-body);font-size:18px;transform:translateY(8px);transition:transform .2s}
 .fbpop.show .fbcard{transform:none}
 /* ── Heading, intro, close button ──────────────────────────────────────────────────────────────────────── */
-.fbcard h2{margin:0 0 6px;font-family:var(--f-display);font-size:1.45rem}
+.fbcard h2{margin:0 0 6px;font-family:var(--f-display);font-size:24px}
 .fbsub{margin:0 0 14px;color:var(--muted);line-height:1.5}
-.fbbeta{margin:-6px 0 14px;font-size:.875rem;color:var(--muted);line-height:1.5}
+.fbbeta{margin:-6px 0 14px;color:var(--muted);line-height:1.5}
 .fbbeta .betatag{display:inline-block;font-size:.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1;padding:3px 7px;margin-right:4px;border-radius:999px;border:1px solid var(--brass);color:var(--brass)}
 .fbx{position:absolute;top:12px;right:12px;width:36px;height:36px;border-radius:50%;border:0;cursor:pointer;font-size:1.4rem;line-height:1;
   color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent);transition:background .15s,transform .25s}
@@ -33,7 +35,7 @@
 .fbtick input{margin-top:3px;accent-color:var(--brass);width:18px;height:18px;flex:none}
 .fberr{margin:0 0 12px;padding:10px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);background:color-mix(in srgb,var(--hp) 12%,var(--surface))}
 /* ── Buttons (own copy of .btn: the sheet pages don't load home.css) ───────────────────────────────────── */
-.fbmailto{margin:14px 0 0;font-size:.875rem;color:var(--muted);text-align:right;line-height:1.5}
+.fbmailto{margin:14px 0 0;color:var(--muted);text-align:right;line-height:1.5}
 .fbmailto a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}.fbmailto a:hover{color:var(--brass)}.fbmailto a:active{opacity:.7}
 .fbrow{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
 .fbcard .btn{font:inherit;font-weight:700;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);cursor:pointer}
@@ -55,9 +57,9 @@
 .dnway:active{transform:translateY(1px)}
 .dnway:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .dnico{font-size:1.5rem;line-height:1;width:1.5em;text-align:center;flex:none}
-.dntxt{display:grid;gap:2px;flex:1;min-width:0} .dntxt b{font-size:1.05rem} .dntxt span{font-size:.9rem;color:var(--muted)}
+.dntxt{display:grid;gap:2px;flex:1;min-width:0} .dntxt span{color:var(--muted)}
 .dngo{color:var(--brass);font-weight:700;flex:none}
-.dnthanks{margin:0;font-size:.9rem;color:var(--muted);text-align:center}
+.dnthanks{margin:0;color:var(--muted);text-align:center}
 /* Add to home screen (feedback.js openInstall): the d20 icon next to the heading, numbered steps */
 .inhead{display:flex;align-items:center;gap:12px} .inhead img{border-radius:12px;flex:none} .inhead h2{margin:0}
 .insteps{margin:0;padding-left:22px;display:grid;gap:8px;line-height:1.45}
