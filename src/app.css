@@ -1027,16 +1027,19 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 #menubox{margin-top:8px}
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
-/* more above / below: the same "scroll for more" strips as Quick roll (.restbox.more::after), drawn by two zero-height
-   sticky rows just under the sticky header and just over the sticky footer (the menu's own ::after strip would sit
-   behind the footer), shown while there is more to scroll that way (.moreup / .more from markScroll, §18) */
+/* more above / below: the same "scroll for more" strips as Quick roll (.restbox.more::after). Above: a zero-height
+   sticky row just under the sticky header. Below: hung on the sticky Aye footer itself (.menufoot::before), so it
+   always sits right on top of it, whatever the footer's height or the phone's safe area (3 Nov: a separate strip
+   measured once drifted over the Aye button on Android). Shown while there is more to scroll that way (.moreup /
+   .more from markScroll, §18) */
 #menubox .mscroll{position:sticky;height:0;z-index:4;pointer-events:none}
-#menubox .mup{top:var(--mhead,48px)} #menubox .mdown{bottom:var(--mfoot,64px)}
+#menubox .mup{top:var(--mhead,48px)}
 #menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);opacity:0;transition:opacity .2s ease}
 #menubox .mup span{top:0;padding:6px 0 18px;background:linear-gradient(var(--surface) 45%,transparent)}
-#menubox .mdown span{bottom:0;padding:22px 0 6px;background:linear-gradient(transparent,var(--surface) 55%)}
-#menubox .mup span::after{content:'▴ scroll for more'} #menubox .mdown span::after{content:'▾ scroll for more'}
-#menubox.more .mdown span,#menubox.moreup .mup span{opacity:1}
+#menubox .mup span::after{content:'▴ scroll for more'}
+#menubox .menufoot::before{content:'▾ scroll for more';position:absolute;left:0;right:0;bottom:100%;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;
+  letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none;opacity:0;transition:opacity .2s ease}
+#menubox.more .menufoot::before,#menubox.moreup .mup span{opacity:1}
 #menubox.more::after,#menubox.moreup > .cardhead:first-child::after{display:none}   /* the strips above replace these here */
 /* a group heading straight above a row: the row's own 8 px spacer isn't needed */
 #menubox .mgroup + div[style*="height:8px"]{display:none}
@@ -1080,12 +1083,12 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
   #menubox > *{flex:none}
   #menubox .menufoot{position:sticky;bottom:-12px;z-index:3;margin:auto -14px -12px!important;padding:12px 14px;background:var(--surface);border-top:1px solid color-mix(in srgb,var(--brass) 30%,transparent)}
 }
-/* ☰ menu on phones: the confirm button stays in view at the bottom of the screen while you scroll the (long) dice
-   list; desktop already has its sticky footer inside the menu window (above) */
+/* ☰ menu on phones: Aye stays in view at the bottom of the menu while the list scrolls, as a solid bar flush with the
+   menu's bottom edge like on a computer (above). 3 Nov: it used to float 8 px up as a see-through pill, so rows showed
+   underneath it and the phone's safe area pushed it into the "scroll for more" strip. */
 @media not all and (min-width:1040px) and (pointer:fine){
-  #menubox .menufoot{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:3;margin:10px -6px 0!important;padding:10px 8px;
-    border-radius:14px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
-    box-shadow:0 -6px 18px -10px rgba(0,0,0,.45)}
+  #menubox .menufoot{position:sticky;bottom:-12px;z-index:3;margin:10px -14px -12px!important;padding:10px 14px;background:var(--surface);
+    border-top:1px solid color-mix(in srgb,var(--brass) 30%,transparent)}
 }
 @media (min-width:1040px) and (pointer:fine){
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
