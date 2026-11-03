@@ -5,6 +5,7 @@
 <main class="legalmain helpmain">
 <h1 class="pagetitle">{{help.page.title}}</h1>
 <p class="helplede">{{help.page.lede}}</p>
+<div class="card helpfind" hidden><label class="sr-only" for="helpq">{{help.page.searchLabel}}</label><input id="helpq" class="qrsearch" type="search" autocomplete="off" placeholder="{{attr:help.page.searchPh}}"><p id="helpcount" class="small muted" aria-live="polite" data-one="{{attr:help.page.foundOne}}" data-many="{{attr:help.page.foundMany}}"></p><p id="helpnone" class="small" hidden>{{help.page.noMatch}}</p></div>
 <nav class="card helptoc" id="contents" aria-labelledby="contents-h" tabindex="-1">
   <h2 id="contents-h">{{help.page.contents}}</h2>
   <ol>

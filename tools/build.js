@@ -209,7 +209,7 @@ fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { 
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/help.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
   + DICE_DEFS
-  + '<script src="/home-anim.js" defer></script>\n</body></html>', 'help.html (src/help.html, tools/build.js)'));
+  + '<script src="/help.js" defer></script><script src="/home-anim.js" defer></script>\n</body></html>', 'help.html (src/help.html, tools/build.js)'));
 // ── Web app: the DM screen ─────────────────────────────────────────────────────────────────────────────────
 // /dm.html (src/dm.html + web/dm.js, shared rolling 1c): the same frame as Privacy & terms. Signed-in only (dm.js
 // sends anyone else to sign in); not indexed.

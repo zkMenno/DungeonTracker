@@ -37,6 +37,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await ctx.setOffline(true); await p.reload(); await p.waitForTimeout(800);
   ok('opened once, the Help page works offline', await p.evaluate(() => document.querySelectorAll('.helpsec').length >= 10));
   await ctx.setOffline(false);
+  // search: one word narrows the sections and the contents; nonsense shows the "nothing matches" line; empty shows all
+  await p.fill('#helpq', 'verify'); await p.waitForTimeout(150);
+  const sr = await p.evaluate(() => ({ shown: [...document.querySelectorAll('.helpsec')].filter(s => !s.hidden).map(s => s.id), toc: [...document.querySelectorAll('.helptoc li')].filter(l => !l.hidden).length, count: document.getElementById('helpcount').textContent }));
+  ok('search "verify": only the sections that mention it, the contents narrowed too, and a count', sr.shown.length >= 1 && sr.shown.length < 13 && sr.shown.includes('sharing') && sr.toc === sr.shown.length && /^\d+ section/.test(sr.count), sr);
+  await p.fill('#helpq', 'zzqx'); await p.waitForTimeout(150);
+  ok('…a word nothing has: no sections, and the "nothing matches" line', await p.evaluate(() => ![...document.querySelectorAll('.helpsec')].some(s => !s.hidden) && !document.getElementById('helpnone').hidden));
+  await p.fill('#helpq', ''); await p.waitForTimeout(150);
+  ok('…empty: every section again', await p.evaluate(() => ![...document.querySelectorAll('.helpsec')].some(s => s.hidden)));
   // a section link from somewhere else lands on that section
   await p.goto(B + '/help.html#sharing'); await p.waitForTimeout(400);
   ok('/help.html#sharing lands on the sharing section', await p.evaluate(() => { const r = document.getElementById('sharing').getBoundingClientRect(); return r.top >= 0 && r.top < 200; }));

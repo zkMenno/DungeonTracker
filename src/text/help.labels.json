@@ -7,6 +7,11 @@
     ],
     "title": "Page heading",
     "lede": "The line under the heading",
+    "searchLabel": "Search box: its label (read aloud, not shown)",
+    "searchPh": "Search box: example words shown inside it",
+    "foundOne": "Search: after the number when one section matches (\"1 section matches\")",
+    "foundMany": "Search: after the number when several match (\"3 sections match\")",
+    "noMatch": "Search: when no section matches",
     "contents": "Contents: heading",
     "backToTop": "The link at the end of every section"
   },

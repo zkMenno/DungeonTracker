@@ -112,7 +112,8 @@ async function syncWindow(){
     + (n ? '<p>{{menu.sync.dungeonTrackerCanOnly}}</p>' + syncTableHtml(c)
          : '<p class="syncok">{{menu.sync.thisSheetAndDnd}}</p>') + '</section>'
     + '<section class="syncpart"><h4 class="synch"><span class="syncno">2</span>{{menu.sync.syncTheValuesOf}}</h4>'
-    + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+'</p></section>';
+    + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+'</p></section>'
+    + '<p class="small muted synchelp">{{menu.sync.helpLink}}</p>';   // the Help page's Sync section (the web app has one)
   if (!await confirmBox('{{menu.sync.syncWithDndBeyond}}', '<div class="syncwin">'+body+'</div>', '{{menu.sync.getDndBeyondS}}', false, null, '{{menu.sync.back}}')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
   if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return syncWindow();
   syncing = true; let fx = syncFx('busy'); syncRemember();   // the "what changed" card after the reload
