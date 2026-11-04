@@ -1824,6 +1824,28 @@ button.chip.ic.term{text-decoration:none}
 .syncpart + .syncpart{border-top:1px solid var(--line);margin-top:10px}
 .syncpart .synch{margin:0 0 10px;font-size:1.1rem}
 .syncpart .synctab{margin-bottom:6px}
+/* the pick window (§21 syncPickBox): one tick box per difference, items first. The window is a column no taller than
+   the screen: the list scrolls inside it, the All / None buttons above it and Cancel / Bring in below stay in view */
+.mbox.pkbox{display:flex;flex-direction:column;max-height:calc(100dvh - 32px);box-sizing:border-box}
+.mbox.pkbox > *{flex:none}
+.pkbox .syncpick{flex:1 1 auto;min-height:120px;max-height:none;margin-bottom:6px}
+.mbox p.pkintro{margin:0 0 10px;color:var(--ink);line-height:1.45}
+.pkall{align-self:flex-start;margin:0 0 6px}
+.pkall button{min-height:44px;min-width:64px;padding:0 18px;font-size:1rem}
+.pkall button:hover:not([aria-pressed="true"]){color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.pkall button:active{transform:scale(.97)}
+.pkh{margin:12px 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.pklist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pklist li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.pkrow{display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:10px 12px;cursor:pointer}
+.pkrow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.pkrow:active{background:color-mix(in srgb,var(--ink) 11%,transparent)}
+.pkrow input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--brass);cursor:pointer}
+.pkt{min-width:0;font-size:1rem;line-height:1.35;text-wrap:pretty}
+.pkt b{display:block;overflow-wrap:anywhere}
+.pkt .chw{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
+.mbox p.pknote{margin:6px 0 12px;color:var(--ink);line-height:1.45;text-wrap:pretty}
+.snleft{margin:0}
 
 /* ── Roll sheet: the Advantage / Normal / Disadvantage (and spell slot) choices, the ammunition picker ──────────
    Filled buttons in the card's opposite colour (the card is var(--ink) with var(--bg) text, so these are var(--bg)
