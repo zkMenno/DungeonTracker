@@ -14,7 +14,8 @@
      id            storage prefix. Keys: <id>-play-<charId>, <id>-ui, <id>-notes-<charId>, <id>-notes-cache-<charId>,
                    <id>-tab; db doc play/<id>; data script #<id>-data. Changing it orphans saved play state.
      theme         key in THEMES (#themes).
-     tabs          [key, label, emoji] in strip order. Core panels: combat, combos, stats, gear, traits, notes.
+     tabs          [key, label, emoji] in strip order. Core panels: combat, combos, stats, gear, traits, notes (the engine
+                   adds Spells, Combos and Grow when the pack doesn't place them).
    OPTIONAL
      campaignFeats names of DM handouts stored as feats (kept off the Feats list)
      toolNames     {itemId: name} for custom tool proficiencies D&D Beyond stores by id
@@ -147,57 +148,6 @@ const PACK = (() => {
       + (dupes.length ? '<p class="note">You’re carrying spares: '+esc(dupes.join(', '))+'. Selling the spare shortbow alone covers most of a herbalism kit and your first batch of healing potions.</p>' : '');
   }
 
-  /* ---- Brew and Grow tabs (Henry's own goals: potion brewing, the Fighter 5 / Rogue 5 plan) ---- */
-  function brewPanel(){
-    const oil = DATA.inventory.find(i=>i.name==='Oil');
-    const kit = DATA.inventory.find(i=>/Healer/.test(i.name));
-    const potion = DATA.inventory.some(i => i.name === 'Potion of Healing');
-    const hasHerb = D.profs.tools.some(t=>/Herbalism/i.test(t));
-    const hasArcana = D.skills.find(s=>s.name==='Arcana').prof;
-    return '<section class="card"><h2><span class="emo" aria-hidden="true">🧪</span>On hand</h2><div class="items">'
-      + (potion ? '<div class="item"><span class="n"><b class="iname">Potion of Healing</b> <span class="qty" data-invq="Potion of Healing">'+itemCountTxt('Potion of Healing')+'</span><br><span class="small muted">Heals 2d4+2. Drinking it is a bonus action under the 2024 rules.</span></span><button class="btn small" data-act="drink" data-item="Potion of Healing" data-invbtn="Potion of Healing" '+(itemLeft('Potion of Healing')?'':'disabled')+'>Drink</button></div>' : '')
-      + (oil ? '<div class="item"><span class="n"><b class="iname">Oil flask</b> <span class="qty" data-invq="Oil">'+itemCountTxt('Oil')+'</span><br><span class="small muted">'+esc(USES.Oil().text)+'</span></span>'+useBtn('Oil')+'</div>' : '')
-      + (kit ? '<div class="item"><span class="n"><b class="iname">Healer’s Kit</b>'+(kit.uses?' <span class="qty">'+(kit.uses.max-kit.uses.used)+' uses</span>':'')+'<br><span class="small muted">Stabilise a creature at 0 HP without a Medicine check.</span></span></div>' : '')
-      + '</div></section>'
-      + '<section class="card"><h2><span class="emo" aria-hidden="true">⚗️</span>Becoming a brewer</h2><ol class="road">'
-      + '<li class="'+(hasHerb?'':'goal')+'"><span class="lv">Step 1</span><div><b>Herbalism Kit proficiency</b> '+(hasHerb?'<span class="chip">done</span>':'<span class="chip warn">not yet</span>')+'<p class="small muted" style="margin:2px 0 0">Cheapest route: ask your DM to let you swap the Soldier’s dice set for the Herbalism Kit, then add it on D&D Beyond as a custom proficiency (the Soldier dropdown only lists gaming sets). The by-the-book route is the Skilled feat at your next feat level.</p></div></li>'
-      + '<li><span class="lv">Step 2</span><div><b>Buy the kit</b><p class="small muted" style="margin:2px 0 0">About 5 gp. You have '+(S.coins.gp||0)+' gp.</p></div></li>'
-      + '<li><span class="lv">Step 3</span><div><b>Brew Potions of Healing and Antitoxin</b><p class="small muted" style="margin:2px 0 0">Mundane crafting: raw materials cost half the item price, and work takes days in proportion to the price. A healing potion comes to roughly 25 gp of herbs and about 5 days. These numbers come from the 2024 crafting rules; confirm with your DM.</p></div></li>'
-      + '<li class="goal"><span class="lv">Step 4</span><div><b>Magic buff potions</b> '+(hasArcana?'<span class="chip">Arcana ✓</span>':'<span class="chip warn">needs Arcana</span>')+'<p class="small muted" style="margin:2px 0 0">The 2024 DMG requires Arcana proficiency plus the herbalism kit and a formula. A common potion costs about 50 gp and 5 days, uncommon about 200 gp and 10 days. The Skilled feat is the easiest way to pick up Arcana.</p></div></li>'
-      + '</ol></section>'
-      + '<section class="card"><h2><span class="emo" aria-hidden="true">🔮</span>Potions worth chasing for an archer</h2>'
-      + '<div class="feat"><b>Potion of Speed</b><p>Haste for a minute: an extra action each turn that can make one weapon attack. A true double shot. Very rare.</p></div>'
-      + '<div class="feat"><b>Potion of Heroism</b><p>10 temporary HP and Bless for an hour, so +1d4 on every attack. Rare.</p></div>'
-      + '<div class="feat"><b>Potion of Invisibility</b><p>Invisible until you attack. The first shot from invisibility has advantage, so Sneak Attack lands. Very rare.</p></div>'
-      + '<div class="feat"><b>Potion of Climbing</b><p>Climb speed for an hour. Gets you onto rooftops and cliffs for sniping. Common, so a realistic first magic brew.</p></div>'
-      + '<p class="small muted" style="margin:8px 0 0">Rarities are from the core rules; your DM sets what’s available in the Northlands.</p></section>';
-  }
-  function growPanel(){
-    const unused = Object.entries(D.masteries).filter(([w]) => !D.weapons.some(x=>x.name===w && x.equipped));
-    const want = D.weapons.filter(w=>w.equipped && !w.mastery && w.masteryOnItem);
-    const f = D.fighter, rg = D.rogue, L = D.totalLevel;
-    const steps = [];
-    if (f < 3) steps.push(['Lvl 3', 'Fighter', '**Subclass — pick one:**\n• **Champion**: crits on 19–20, and every crit doubles Sneak Attack dice\nOR\n• **Battle Master**: maneuvers like Precision Attack to turn misses into hits']);
-    if (f < 4) steps.push(['Lvl 4', 'Fighter', '**A feat — pick one:**\n• **Poisoner**: poison arrows, the direct unlock\nOR\n• **Sharpshooter**: ignore half and three-quarters cover, no long-range disadvantage\nOR\n• **Skilled**: '+(D.profs.tools.some(t=>/Herbalism/.test(t))?'Arcana for magic potions, plus two more skills or tools':'herbalism kit and Arcana for brewing')]);
-    if (f < 5) steps.push(['Lvl 5', 'Fighter', '**Extra Attack: the real double shot.**\n• Two shots every Attack action\n• Four with Action Surge', true]);
-    if (rg < 4) steps.push(['Lvl 4', 'Rogue', '**Ability score or feat — pick one:**\n• **+2 DEX** (to '+Math.min(20,D.score.dex+2)+')\nOR\n• The feat you skipped at Fighter 4']);
-    if (rg < 5) steps.push(['Lvl 5', 'Rogue', '**Two upgrades:**\n• **Uncanny Dodge**: halve one attack’s damage, as a reaction\n• **Sneak Attack** rises to 3d6', true]);
-    return '<section class="card"><h2><span class="emo" aria-hidden="true">📈</span>Level '+L+'</h2>'
-      + DATA.classes.map(k => '<p class="small" style="margin:4px 0 0">'+classEmo(k.name)+' '+esc(k.name)+' '+k.level+(k.sub?' — '+esc(k.sub.replace(/\s*\(.*\)/,'')):'')+'</p>').join('')
-      + '</section>'
-      + '<section class="card"><h2><span class="emo" aria-hidden="true">🧭</span>Progression plan</h2>'
-      + '<p style="margin:0 0 8px">'+(D.attacksPerAction>1?'You have Extra Attack. Steady Aim on shot one, Vex carries advantage into shot two.':'Today your double shot is Action Surge: two Attack actions, once per short rest. For two shots every turn you need Fighter level 5.')+'</p>'
-      + (steps.length ? '<ol class="plan">'+steps.map(([lv,cls,t,goal],i)=>{ const n = +String(lv).replace(/\D/g,'');
-          return '<li class="pstep'+(goal?' goal':'')+'"><div class="plv">Level '+(L+i+1)+(goal?' <span class="chip brass">key step</span>':'')+'</div>'
-            + '<div class="pcls">'+classEmo(cls)+' '+esc(cls)+' '+(n-1)+' → '+esc(cls)+' '+n+'</div><div class="bx pdesc">'+fmtTip(t)+'</div></li>'; }).join('')+'</ol>'
-          + '<p class="small muted" style="margin:8px 0 0">Taking everything above puts you at Fighter '+Math.max(f,5)+' / Rogue '+Math.max(rg,5)+' — character level '+(L+steps.length)+'. Order and picks here are the current direction, not locked in.</p>' : '')
-      + '</section>'
-      + ((unused.length || want.length) ? '<section class="card"><h2><span class="emo" aria-hidden="true">🛠️</span>Fix your weapon masteries</h2>'
-        + '<p style="margin:0 0 8px">'+(unused.length?'You picked masteries for weapons you don’t carry: '+esc(unused.map(([w,m])=>w+' ('+m+')').join(', '))+'.':'')+'</p>'
-        + (want.length ? '<p style="margin:0 0 8px">Swap them for what’s in your hands: '+esc(want.map(w=>w.name+' ('+w.masteryOnItem+')').join(', '))+'. Shortsword Vex sets up Sneak Attack in melee; Spear Sap gives the enemy disadvantage on its next attack.</p>' : '')
-        + '<p class="small muted" style="margin:0">Your Fighter masteries can change one weapon per long rest. Rogue masteries can all change on a long rest.</p></section>' : '')
-      + '<section class="card"><h2><span class="emo" aria-hidden="true">💪</span>Ability scores</h2><p style="margin:0">DEX '+D.score.dex+' drives everything you do. '+(D.score.dex%2 ? 'A feat with +1 DEX (Sharpshooter and several others include one) takes you to '+(D.score.dex+1)+': +1 to hit, damage, AC and initiative.' : 'At '+D.score.dex+' a +1 does nothing yet; the Ability Score Improvement feat’s +2 DEX takes you to '+(D.score.dex+2)+': +1 to hit, damage, AC and initiative.')+(D.score.str%2 ? ' STR '+D.score.str+' is odd, so a half-feat with +1 STR would also pay off for your spear.' : '')+'</p></section>';
-  }
   /* ---- Glossary: rules explained for Henry's build ---- */
   const abilityUse = () => ({
       str: 'Spear hits, climbing, jumping, forcing things open.',
@@ -275,7 +225,7 @@ const PACK = (() => {
         'Menacing Attack': ['Maneuver', '**On a hit, add a '+D.superiorityDice.die+' to damage.**\n• The target makes a DC '+D.maneuverDC+' WIS save\n• Fail: Frightened of you until the end of your next turn', 'The party: a Frightened enemy has disadvantage on its attacks while it can see you.'],
         'Commanding Presence': ['Maneuver', '**Add a '+D.superiorityDice.die+' to an Intimidation, Performance or Persuasion check.**', 'Only your checks.']
       } : {}),
-      'Uncanny Dodge': ['Rogue 5 · reaction', '**An attack hits you → halve that damage.**\n• You must see the attacker\n## 📈 Progression\n• Unlocks at Rogue 5, next on your growth plan'],
+      'Uncanny Dodge': ['Rogue 5 · reaction', '**An attack hits you → halve that damage.**\n• You must see the attacker\n## 📈 Progression\n• Unlocks at Rogue 5 (see the 📈 Grow tab)'],
       'Platinum': ['🪙 Coin · pp', 'Rare. For big deals: magic items, a horse.', null, null, '1 pp = 10 gp = 1,000 cp'],
       'Gold': ['🪙 Coin · gp', '**The everyday unit for gear.**\n• 20 arrows: 1 gp\n• Herbalism kit: 5 gp\n• Potion of Healing: 50 gp', null, null, '1 gp = 10 sp = 100 cp'],
       'Electrum': ['🪙 Coin · ep', 'An old, rarely used coin. **2 ep = 1 gp.**', null, null, '1 ep = 5 sp = 50 cp'],
@@ -317,8 +267,10 @@ const PACK = (() => {
     // pull = cloud run that fetches D&D Beyond and republishes this page (works from any device);
     // push = run on Menno's computer that types the change list into D&D Beyond in Chrome, then fires pull.
     sync: { pullTask: 'trig_01WtKZtbgk1SGk3XhzzY96sY', pushTask: 'trig_01ESAWjHqDuQbs2JQuXe7awZ' },
-    tabs: [['combat','Combat','⚔️'],['combos','Combos','💥'],['stats','Stats','📊'],['gear','Gear','🎒'],['brew','Brew','🧪'],['traits','Traits','✨'],['grow','Grow','📈'],['notes','Notes','📜']],
-    panels: { combos: combosPanel, brew: brewPanel, grow: growPanel },
+    // (the Grow tab is the engine's own, for every character, §11b: Henry's own Brew and Grow tabs were taken out on
+    // Menno's request, 4 Nov, so his sheet shows what everyone else's does)
+    tabs: [['combat','Combat','⚔️'],['combos','Combos','💥'],['stats','Stats','📊'],['gear','Gear','🎒'],['traits','Traits','✨'],['notes','Notes','📜']],
+    panels: { combos: combosPanel },
     signatureWeapon: () => loadout().bow,
     combos, turnEconomy, attackNote, weaponTip, gearExtras,
     backgroundBlurb: () => 'Trained for war as soon as you reached adulthood. Gave you <button type="button" class="term" data-term="Athletics">Athletics</button>, <button type="button" class="term" data-term="Intimidation">Intimidation</button>, a <button type="button" class="term" data-term="Dice Set">dice set</button> and <button type="button" class="term" data-term="Savage Attacker">Savage Attacker</button>.',

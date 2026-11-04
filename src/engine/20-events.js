@@ -10,6 +10,7 @@
 const VIEW_OK = new Set(['close','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','snd','feedback','install']);
+VIEW_OK.add('grown');   // the Grow tab's look-ahead is a view pref (the plan itself, gstar / gmark, isn't)
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
 let viewNoteT = null;
@@ -147,6 +148,10 @@ document.addEventListener('click', e => {
       return filterTraits(); }
     case 'trall': { ui.trOpen = !ui.trOpen; saveUi(); document.querySelectorAll('[data-panel="traits"] .tr').forEach(t => { if (!t.hidden) t.open = ui.trOpen; }); el.textContent = ui.trOpen ? '{{plain:sheet.messages.foldAll}}' : '{{plain:sheet.messages.openAll}}'; return; }
     case 'spf': spToggle('spF', ds.f); return paintSpells();
+    // Grow tab (§11b): how many levels to look ahead (this device), ★ a pathway as the plan, a level's ASI-or-feat mark
+    case 'grown': ui.growN = +ds.n; saveUi(); return paintGrow();
+    case 'gstar': return growStar(ds.p);
+    case 'gmark': return growMark(ds.k, ds.v);
     case 'spe': spToggle('spE', ds.e); return paintSpells();
     // healing from a roll card, checks, potions
     case 'healself': { const v = +ds.v || 0, g = healMe(v); el.disabled = true; el.innerHTML = '❤️ '+healNote(v, g); return; }

@@ -114,6 +114,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#jumpmenu,#jump
 // and refresh the strip edges, pager and jump button. On desktop Stats is the sidebar, so it opens Combat instead.
 function showTab(k){
   if (spellsDirty && k === 'spells') paintSpells(true);   // it was skipped while hidden (§8b)
+  if (growDirty && k === 'grow') paintGrow();   // built when first opened (§11b)
   if (k==='stats' && window.matchMedia('(min-width:1040px)').matches) k = 'combat';
   // an unknown tab (a saved one this sheet doesn't have) would hide every panel: fall back to the first tab
   const vis = visTabs(); if (!vis.includes(k)) k = vis.includes(TABS[0][0]) ? TABS[0][0] : vis[0];

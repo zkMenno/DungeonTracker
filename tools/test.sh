@@ -52,7 +52,7 @@ else echo "(text checks skipped: run npm install once)"; fail=1; fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-foot conditions units review-fixes edge-cases throw sounds dice-custom home-dice; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-foot conditions units review-fixes edge-cases throw sounds dice-custom home-dice grow; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
