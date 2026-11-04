@@ -13,7 +13,8 @@
 //   v1  first format            v2  actions keep their activation type (act); traits/feats keep paragraphs, lists and tables
 //   v3  items keep their base weapon, magic +N bonus and extra damage (Flame Tongue…)
 //   v4  classes keep their rules edition (ed: 2014 or 2024)
-const DATA_V = 4;
+//   v5  items keep their own description as plain text (desc), for their tooltips on the Gear tab
+const DATA_V = 5;
 // Brings stored DATA from an older format up to DATA_V with safe defaults. Mutates d; d.vFrom keeps the old version.
 function upgradeData(d){
   const from = d.v || 1;
@@ -21,6 +22,7 @@ function upgradeData(d){
   if (from < 3) { (d.inventory||[]).forEach(i => { if (!('xdmg' in i)) { i.base = null; i.xdmg = []; i.bonus = i.bonus || 0; } }); }
   // before v4 the engine only knew the 2024 rules: keep them until a sync says otherwise
   if (from < 4) { (d.classes||[]).forEach(k => { if (!k.ed) k.ed = 2024; }); }
+  // (v5: nothing to fill in. An item without desc shows its facts only in its tooltip, §11 itemTip, until a sync)
   d.vFrom = from; d.v = DATA_V; return d;
 }
 // The data script holds this page's compact DATA, or (web app, first open) D&D Beyond's raw JSON, compacted here.

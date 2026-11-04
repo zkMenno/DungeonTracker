@@ -4,8 +4,9 @@
    described at fmtTip(). Built in layers: rule basics, the pack's glossary, abilities, skills and the pack's
    proficiency notes (each overriding the one before), then spells and engine fallbacks that only fill gaps
    (header tiles, proficiencies, senses, actions, damage types, coins, tracked features).
-   Defines: SKILL_INFO, G, GA (aliases), GKEYS/GRE (what linkify matches), CORE_PROF, linkify, decorate, fmtB, fmtTip,
-   closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock (§11), condBlock (§12b).
+   Defines: SKILL_INFO, G, G_OWN, GA (aliases), GKEYS/GRE (what linkify matches), CORE_PROF, linkify, decorate, fmtB, fmtTip,
+   closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock / itemTips (§11), condBlock (§12b).
+   Item tooltips (itemTips) go in last, after GKEYS, so item names are tappable on the Gear tab but never linked in prose.
    Order: G is built at load, so it calls lrTerms/resTerm from §18. They are function declarations (hoisted) and only
    touch G, D and RES, which already exist; anything they use must stay that way.
    ============================================================================ */
@@ -125,6 +126,9 @@ const CORE_PROF = new Set();   // proficiency terms added here: tappable in the 
   put('Passive Investigation', ['{{plain:glossary.core.passiveInvestigation.label}}', '{{plain:glossary.core.passiveInvestigation.text investigation='+D.passive.investigation+'}}'], false);
   put('Passive Insight', ['{{plain:glossary.core.passiveInsight.label}}', '{{plain:glossary.core.passiveInsight.text insight='+D.passive.insight+'}}'], false);
 })();
+// the terms G has before the core rules and the tracked features' plain entries (resTerm) go in: an item's charges
+// counter's plain entry gives way to the item's own tooltip later (itemTips, §11), a pack's entry never does
+const G_OWN = new Set(Object.keys(G));
 // Core rules every sheet links to (actions, damage types, advantage, rests, boosts, coins, tracked features).
 // A pack may have written richer, character-specific ones already; those are kept.
 (() => {
@@ -201,6 +205,8 @@ const PROF_KEYS = new Set(Object.keys(PROF_INFO()));
 const GKEYS = Object.keys(G).filter(k=>!['Action','Bonus action','Reaction','Free','Free / once per turn','Move','Light','Platinum','Gold','Electrum','Silver','Copper'].includes(k) && !SKILL_INFO[k] && !PROF_KEYS.has(k) && !CORE_PROF.has(k))
   .concat(Object.keys(GA).filter(k=>GA[k])).sort((a,b)=>b.length-a.length);
 const GRE = new RegExp('(^|[^A-Za-z-])(' + GKEYS.map(k=>k.replace(/[.*+?^${}()|[\]\\/]/g,'\\$&')).join('|') + ')(?![A-Za-z])', 'g');
+// every inventory item's tooltip (§11), after the word list above: tappable on the Gear tab, never linked in prose
+itemTips();
 // Turn glossary words in the text under root into tappable .term buttons: the first mention of each term per text
 // node. Skips buttons, links, headings, roll cards, bubbles and other places where a button would be in the way.
 // Then wraps chips whose text is a single term (weapon properties and masteries).

@@ -21,6 +21,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const q = await dev();
   ok('another device shows the Crowbar', await q.evaluate(() => ADDED.some(a => a.inv.name === 'Crowbar') && DATA.inventory.some(i => i.name === 'Crowbar')));
   ok('the server copy of the character data stays as D&D Beyond has it', await q.evaluate(async () => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id); return !c.data.inventory.some(i => i.added); }));
+  // Item descriptions (sheet format v5, Menno 4 Nov): the stored sheet keeps each item's own text as plain text (the
+  // server's markup check let it in), and tapping an item's name on the Gear tab opens it in a bubble
+  {
+    const st = await q.evaluate(async () => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id), inv = c.data.inventory || [];
+      return { v: c.data.v, n: inv.length, withDesc: inv.filter(i => typeof i.desc === 'string' && i.desc.length > 20).length, tags: inv.some(i => /<\s*[a-zA-Z!/?]/.test(i.desc || '')), kb: Math.round(JSON.stringify(c.data).length / 1000) }; });
+    ok('the stored sheet keeps item descriptions as plain text (v' + st.v + ', ' + st.withDesc + ' of ' + st.n + ' items, ' + st.kb + ' KB)', st.v === 5 && st.n > 0 && st.withDesc >= st.n * 0.8 && !st.tags);
+    await q.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await q.waitForTimeout(500);
+    const nm = await q.evaluate(() => { const b = document.querySelector('[data-panel="gear"] .item .iname.term'); b.scrollIntoView({ block: 'center' }); return b.dataset.term; });
+    await q.click('[data-panel="gear"] .item .iname.term'); await q.waitForTimeout(400);
+    ok('tapping an item\'s name (' + nm + ') opens its D&D Beyond description', await q.evaluate(n => { const b = document.querySelector('#bubble'), i = DATA.inventory.find(x => x.name === n && x.desc);
+      return !!b && !!i && b.innerText.replace(/\s+/g, ' ').includes(i.desc.split('\n')[0].slice(0, 40)); }, nm));
+    await q.keyboard.press('Escape'); await q.waitForTimeout(200);
+  }
   // The first open saves D&D Beyond's own items to the server (web/sheet-boot.js, DDB_INV), never this device's drops
   // (S.gear, engine §2): a device that dropped all of an item opens the character while the server has no data for it.
   {

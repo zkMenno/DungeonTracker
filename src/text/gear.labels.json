@@ -97,6 +97,16 @@
       "Note: dropping and unequipping change this sheet only",
       "Shown in the Lost or left behind card, and under Weapons and armour when something is (un)equipped here."
     ],
+    "askDropIt": "Confirm box title: drop the item (the last one)",
+    "askDropOne": "Confirm box title: drop one of a stack",
+    "askDropBody": [
+      "Confirm box text under a drop question",
+      "Plain words: what dropping does and how to undo it."
+    ],
+    "askUnequip": "Confirm box title: unequip the item",
+    "askUnequipBody": "Confirm box text under the unequip question",
+    "askEquip": "Confirm box title: equip the item",
+    "askEquipBody": "Confirm box text under the equip question",
     "getItBack": "Button: get a dropped item back",
     "getOneBack": [
       "Button: get one of several dropped back",
@@ -104,6 +114,28 @@
     ],
     "getBackName": "Screen-reader label: Get {name} back",
     "gotBack": "Short note after getting an item back"
+  },
+  "tip": {
+    "_": [
+      "Item tooltips",
+      "The bubble that opens when you tap an item's name on the Gear tab: its kind, facts and D&D Beyond's own description."
+    ],
+    "simpleWeapon": "Kind line: a simple weapon",
+    "martialWeapon": "Kind line: a martial weapon",
+    "weapon": "Kind line: a weapon D&D Beyond doesn't call simple or martial",
+    "item": "Kind line: an item without a kind",
+    "attuned": "Kind line: the item is attuned",
+    "needsAttunement": "Kind line: the item needs attunement and isn't attuned",
+    "kgPer": [
+      "Facts line: weight of a bundle (arrows: 0.5 kg per 20)",
+      "{n} is how many come in the bundle."
+    ],
+    "more": "Under a description that was cut short",
+    "syncForText": [
+      "Instead of the description, on a sheet saved before descriptions were kept",
+      "Goes away after the next sync."
+    ],
+    "noText": "When D&D Beyond has no description and there are no facts to show"
   },
   "add": {
     "_": [

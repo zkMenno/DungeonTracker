@@ -2,12 +2,14 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, dropping and unequipping gear (gearCtl, lostCard, gearDrop,
-   gearBack, gearEq, refreshCharges), the ➕ Add item picker (CAN_ADD, ITEMS, openItemPicker, addedChanged),
-   traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
+   invQty / paintInv / useItem (counters), gearPanel, item tooltips (itemName, itemTip, itemTips: every item's name is a
+   .term that opens its description in the glossary bubble, §16), dropping and unequipping gear (gearCtl, gearAsk with
+   its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), the ➕ Add item picker (CAN_ADD, ITEMS,
+   openItemPicker, addedChanged), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
    Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
-   (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13).
+   (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13),
+   G / G_OWN (§16, which calls itemTips() once G is built), confirmBox (§17).
    oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
    ============================================================================ */
 // ── Tool checks ────────────────────────────────────────────────────────────────────────────────────────────
@@ -124,15 +126,21 @@ function gearPanel(){
   const pack = inv.filter(i => i.inPack);
   const other = inv.filter(i => !i.inPack && !weaponsArmor.includes(i) && !ammo.includes(i));
   const shown = new Set();
+  // One gear row (Menno's phone feedback, 4 Nov): the name (tap it for the item's description) with its count and
+  // equipped / spare badge on the first line, its "what it does" text, then the row's buttons (🎲 Roll, 🍞 Eat one,
+  // Equip / Unequip, Drop) together, starting under the name's left edge on a phone and right after the name on a wide
+  // screen when they fit (CSS .item.gr). Items added in this app keep their own toggle and × on the right.
   const row = i => {
     const u = USES[i.name] && !shown.has(i.name) ? USES[i.name]() : null; if (u) shown.add(i.name);
-    const live = u && (i.name in CONSUMABLE);
-    return '<div class="item'+(i.added?' added':'')+'"><span class="n"><b class="iname">'+esc(i.name)+'</b>'+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
+    const live = u && (i.name in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
+    const acts = (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
+      + (live ? useBtn(i.name) : '') + (i.added ? '' : gearCtl(i));
+    return '<div class="item gr'+(i.added?' added':'')+'"><span class="n">'+itemName(i.name)+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
+    + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
-    + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
-    + (live ? useBtn(i.name) : '')
-    + (i.added ? addedCtl(i) : (i.equipped && (i.filter==='Weapon'||i.filter==='Armor')?'<span class="chip">equipped</span>':i.filter==='Weapon'||i.filter==='Armor'?'<span class="chip ghost">spare</span>':'') + gearCtl(i, !!(live || (u && u.roll))))+'</div>';
+    + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
+    + (i.added ? addedCtl(i) : '')+'</div>';
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)
@@ -154,6 +162,60 @@ function gearPanel(){
     + (PACK.gearExtras ? PACK.gearExtras(inv) : '');
 }
 
+// ── Item tooltips ──────────────────────────────────────────────────────────────────────────────────────────
+// Every item on the Gear tab (Menno, 4 Nov: "Infernal Puzzle Box of Endless Snackage" too) opens a glossary bubble
+// (§16 toggleTip: keyboard, ✕, Escape, tap outside) with its kind, rarity and attunement on top, a line of facts
+// (damage, range, properties, AC, stealth, weight in kg) and the item's own D&D Beyond description (DATA desc, kept as
+// plain text by compact() since v5, cut at 1,400 characters with a pointer to D&D Beyond for the rest). A sheet saved
+// before v5 has no descriptions yet: its bubbles show the facts and say a sync brings the text. Items added in this
+// app show their SRD text. The footer adds what the sheet already does for that term: "You have ×n" with its use
+// button (invBlock) and an item's charges counter (useBlock).
+// the item's name as a tappable term (plain bold text if the glossary has nothing for it). Only called while the
+// page renders, after §16 has built G.
+const itemName = n => G[n] ? '<button type="button" class="term iname" data-term="'+esc(n)+'">'+esc(n)+'</button>' : '<b class="iname">'+esc(n)+'</b>';
+// one item's glossary entry: [kind · rarity · attunement, facts line + description] (fmtTip markup, §16)
+function itemTip(i){
+  const w = i.filter === 'Weapon' && i.type !== 'Ammunition', ar = !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac);
+  const kind = w ? (i.category === 2 ? '{{plain:gear.tip.martialWeapon}}' : i.category === 1 ? '{{plain:gear.tip.simpleWeapon}}' : '{{plain:gear.tip.weapon}}')
+    : ar ? ARMOR_TXT[i.armorType][0]
+    // (an item added here has the picker's own kind in type, "gear" or "tool": its filter reads better)
+    : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : (i.type || i.filter || '{{plain:gear.tip.item}}');
+  const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(' · ');
+  const m = ft => Math.round(ft / 5 * 1.5 * 10) / 10, props = (i.props || []).filter(Boolean);
+  const facts = [
+    i.damage && (i.damage + (i.bonus ? ' +' + i.bonus : '') + (i.dmgType ? ' ' + String(i.dmgType).toLowerCase() : '') + (i.xdmg || []).map(x => ' + ' + x.dice + (x.type ? ' ' + String(x.type).toLowerCase() : '')).join('')),
+    i.range > 5 && (i.attackType === 2 || props.some(p => /^Thrown/.test(p))) && m(i.range) + (i.longRange > i.range ? '/' + m(i.longRange) : '') + ' m',
+    props.length && props.join(', '),
+    ar && i.ac && (i.armorType === 4 ? '{{plain:gear.explain.ac bonus='+(i.ac + (i.bonus || 0))+'}}' : '{{plain:gear.explain.ac2}} ' + (i.ac + (i.bonus || 0)) + (i.armorType === 1 ? ' {{plain:gear.explain.dex}}' : i.armorType === 2 ? ' {{plain:gear.explain.dexMax2}}' : '')),
+    i.stealthDis && '{{plain:gear.explain.stealthDisadvantage}}',
+    i.weight > 0 && (i.bundle > 1 ? '{{plain:gear.tip.kgPer kg='+lbToKg(i.weight)+' n='+i.bundle+'}}' : '{{plain:gear.explain.kg kg='+lbToKg(i.weight)+'}}')
+  ].filter(Boolean);
+  // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at 260 when it was added)
+  const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= 260 ? t + ' …' : t;
+  const lines = facts.length ? [facts.join(' · ')] : [];
+  // (table cells " ¦ " read as " · " here; a line that would read as a heading in fmtTip stays plain text)
+  if (desc) { lines.push(...desc.split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (/…$/.test(desc)) lines.push('{{plain:gear.tip.more}}'); }
+  else if (!i.added && !('desc' in i)) lines.push('{{plain:gear.tip.syncForText}}');
+  else if (!facts.length) lines.push('{{plain:gear.tip.noText}}');
+  return [cat, lines.join('\n')];
+}
+// item names with an entry made here (they are made again when the inventory changes)
+const ITEM_TIPS = new Set();
+// Add a glossary entry for every item name on the sheet: D&D Beyond's items (dropped ones included, for the Lost or
+// left behind card) and those added here. A term the glossary already explains (a pack's entry, a spell, a tool
+// proficiency, Henry's Oil) keeps its entry; an item's charges counter's plain entry (§18 resTerm) gives way to the
+// item's. Added after linkify's word list is made (§16), so item names never turn into links in other texts.
+// Called by §16 once G is built, and by addedChanged().
+function itemTips(){
+  const all = DDB_INV.concat(DATA.inventory.filter(i => i.added && !DDB_INV.includes(i)));
+  [...new Set(all.map(i => i.name).filter(Boolean))].forEach(n => {
+    const counter = !G_OWN.has(n) && RES.some(r => r.key === 'i_' + slug(n));
+    if (G[n] && !ITEM_TIPS.has(n) && !counter) return;
+    const list = all.filter(i => i.name === n), i = list.find(x => x.desc) || list.find(x => !x.added) || list[0];
+    G[n] = itemTip(i); ITEM_TIPS.add(n);
+  });
+}
+
 // ── Dropped and unequipped gear (S.gear, the layer over D&D Beyond's items, §2) ─────────────────────────────
 // Each D&D Beyond item on the Gear tab gets Equip / Unequip (when equipping it does something here) and Drop one /
 // Drop it. What's gone waits in a folded "Lost or left behind" card with Get it back, so a mistap is never final.
@@ -166,16 +228,31 @@ const canEquip = i => i.type !== 'Ammunition' && !/Arrow|Bolt|Bullet|Needle/.tes
 const ddbItem = id => DDB_INV.find(x => String(x.id) === String(id));
 // can one more of this entry go? Not when a consumable's count is already used up at the table (S.spent)
 const canDrop = i => (i.qty||0) > 0 && (!(i.name in CONSUMABLE || healPotion(i.name)) || itemLeft(i.name) > 0);
-// Equip / Unequip and Drop for one gear row ('' on a shared sheet, for items added here, and for an entry D&D Beyond
-// lists with none). busy: the row already has a button of its own (🍞 Eat one, 🎲 Roll), so on a phone these go on a
-// line of their own too. A consumable's Drop carries data-invdrop, so paintInv() disables it once all are used up.
-function gearCtl(i, busy){
+// Equip / Unequip and Drop buttons for one gear row ('' on a shared sheet, for items added here, and for an entry D&D
+// Beyond lists with none); the row puts them in its .gearctl with its other buttons. Each asks first (gearAsk). A
+// consumable's Drop carries data-invdrop, so paintInv() disables it once all are used up.
+function gearCtl(i){
   if (VIEW || i.added || !ddbItem(i.id) || !((i.qty || 0) > 0)) return '';
   const cons = i.name in CONSUMABLE || !!healPotion(i.name);
   const id = esc(String(i.id)), nm = esc(i.name);
-  return '<span class="gearctl'+(canEquip(i) || busy ? ' two' : '')+'">'
-    + (canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '')
-    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+nm+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button></span>';
+  return (canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '')
+    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+nm+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>';
+}
+// Ask before a drop, an unequip or an equip (Menno, 4 Nov): the sheet's own confirm box (§17) with a plain line on
+// what it does, the action on the right. Cancel, Escape or a tap outside changes nothing; focus goes back to the
+// button. kind: 'drop' or 'eq'. Get it back asks nothing: it is the undo. (Code and tests call gearDrop / gearEq
+// directly; only the buttons ask.)
+async function gearAsk(kind, id){
+  const i = DATA.inventory.find(x => !x.added && String(x.id) === String(id)); if (!i || VIEW) return;
+  const nm = esc(i.name);
+  if (kind === 'drop') {
+    if (!canDrop(i)) return;
+    const one = i.qty > 1;
+    if (await confirmBox(one ? '{{gear.drop.askDropOne name='+nm+'}}' : '{{gear.drop.askDropIt name='+nm+'}}', '{{gear.drop.askDropBody}}', one ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}', false)) gearDrop(id);
+    return;
+  }
+  const on = !!i.equipped;
+  if (await confirmBox(on ? '{{gear.drop.askUnequip name='+nm+'}}' : '{{gear.drop.askEquip name='+nm+'}}', on ? '{{gear.drop.askUnequipBody}}' : '{{gear.drop.askEquipBody}}', on ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}', false)) gearEq(id);
 }
 // is the Lost or left behind card open (this visit only; a repaint keeps it as it was)
 let lostOpen = false;
@@ -190,7 +267,7 @@ function lostCard(){
   return '<details class="card lostcard"'+(lostOpen ? ' open' : '')+'><summary><span class="lostt"><span class="emo" aria-hidden="true">🕳️</span>{{gear.drop.lostTitle}}</span><span class="chip brass">'+n+'</span><span class="chev" aria-hidden="true"></span></summary>'
     + '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p><div class="items">'
     + gone.map(i => { const k = GEAR[String(i.id)].lost, nm = esc(i.name);
-      return '<div class="item"><span class="n"><b class="iname">'+nm+'</b> <span class="qty">×'+k+'</span></span>'
+      return '<div class="item"><span class="n">'+itemName(i.name)+' <span class="qty">×'+k+'</span></span>'
         + (VIEW ? '' : '<button type="button" class="btn primary gback" data-act="gearback" data-k="'+esc(String(i.id))+'" aria-label="{{attr:gear.drop.getBackName name='+nm+'}}">'+(k > 1 ? '{{gear.drop.getOneBack}}' : '{{gear.drop.getItBack}}')+'</button>')+'</div>'; }).join('')
     + '</div></details>';
 }
@@ -385,7 +462,7 @@ function addedCtl(i){
 // the item charge counters, then render the whole page again at the same scroll position
 function addedChanged(){
   ADDED = S.added || []; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA));
-  addPotionUses(); refreshCharges();
+  addPotionUses(); refreshCharges(); itemTips();
   HAS_ARROWS = HAS_ARROWS || DATA.inventory.some(i => /Arrow/.test(i.name)) || D.weapons.some(w => /bow\b/i.test(w.name) && !/crossbow/i.test(w.name));
   const y = window.scrollY; render(); window.scrollTo(0, y);
 }

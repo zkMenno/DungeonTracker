@@ -90,6 +90,16 @@ s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'character':ch['id'
 s,x = req('GET','/api/collections/notes/records/'+n2['id'],tok=ta); check('party note campaign comes from the character', x['campaign']==C1)
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'hp':{'override':'<img src=x onerror=alert(1)>'}}},ta); check('character data with HTML is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'hp':'<svg onload=alert(1)>'}},ta); check('a tracker with HTML is refused', s==400)
+# Item descriptions (sheet format v5, engine compact(): plain text, 1,400 characters each until a 60,000-character
+# budget is spent, 300 after): a big inventory of invented items still fits the data field; a tag inside one is refused.
+s,orig = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta)
+inv = [{'id':900300000+k,'defId':900400000+k,'name':'Invented Trinket %d' % k,'qty':1,'equipped':False,'text':'A made-up trinket.',
+        'desc':('An invented trinket for tests only.\n• It hums when HP < 10 and the moon is out. ' * 30)[:1400 if k < 43 else 300]} for k in range(150)]
+big = dict(orig.get('data') or {}, v=5, inventory=inv)
+s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':big},ta); check('a sheet with long plain-text item descriptions (%d KB) is stored' % (len(json.dumps(big)) // 1000), s==200)
+inv[7] = dict(inv[7], desc=inv[7]['desc'] + ' <b>bold</b>')
+s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':big},ta); check('…and refused with a tag in an item description', s==400)
+s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':orig.get('data')},ta); check('…(put back as it was)', s==200)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'hp':12,'note':'HP < 10 is bad'}},ta); check('a plain "<" in text is fine', s==200)
 # the check reads the saved text, so "<" spelled as a JSON escape (\u003c) must be refused as well
 r = urllib.request.Request(B+'/api/collections/play/records/'+pa['id'], method='PATCH', data=b'{"state":{"hp":"\\u003cimg src=x onerror=alert(1)>"}}', headers={'content-type':'application/json','Authorization':ta})

@@ -1,6 +1,6 @@
 /* ============================================================================
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
-   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), SURGE_FEATURES,
+   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), itemText(), ITEM_DESC, SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
    compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
@@ -34,6 +34,15 @@ const richText = (s, max) => { let t = String(s||'').replace(/<\/t[dh]>\s*<t[dh]
     .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&mdash;/g,'—').replace(/&ndash;/g,'–').replace(/&rsquo;/g,'’').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n').trim();
   if (max && t.length > max) { const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n')); t = (end > max * .5 ? cut.slice(0, end + 1) : cut) + ' …'; }
   return t; };
+// An item's description from D&D Beyond (HTML, homebrew included) → plain text for its tooltip on the Gear tab (§11
+// itemTip), cut like feature texts (richText, max characters, " …"). Also turns the quote and dash entities richText
+// leaves alone into characters, and never leaves a "<" that could read as a tag: the server refuses stored sheets with
+// markup in them (ddb_utils.js assertNoMarkup), and this is shown as escaped text anyway.
+const ITEM_ENT = {quot:'"', apos:"'", lsquo:'‘', rsquo:'’', ldquo:'“', rdquo:'”', hellip:'…', times:'×', minus:'−', frac12:'½', frac14:'¼', deg:'°'};
+const itemText = (s, max) => richText(String(s||'').replace(/&(#\d{2,5}|[a-z]\w{1,7});/gi, (m, e) => {
+    if (e[0] === '#') { const c = +e.slice(1); return c === 60 || c === 62 || c < 32 ? ' ' : String.fromCharCode(c); }
+    return ITEM_ENT[e.toLowerCase()] || (/^(nbsp|amp|mdash|ndash|lt|gt)$/i.test(e) ? m : ' '); }), max)
+  .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/<(?=\s*[a-zA-Z!/?])/g, '‹');
 // ── Wild Magic tables from the player's own sheet ──────────────────────────────────────────────────────────
 // The Wild Magic Surge (Sorcerer, d100) and Wild Surge (Path of Wild Magic Barbarian, d8) tables are the publisher's
 // text: not in the SRD, so the app never ships them (no table text in the repo, fixtures included). A player's own
@@ -133,6 +142,8 @@ function compactCreature(x, i){
 }
 
 // ── compact(): D&D Beyond JSON → DATA ──────────────────────────────────────────────────────────────────────
+// Item descriptions in DATA: at most max characters each (like feature texts), short ones once total is spent.
+const ITEM_DESC = { max: 1400, short: 300, total: 60000 };
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
 // only what the sheet uses, long texts trimmed. Stamps DATA_V and syncedAt (a new syncedAt resets the play state).
 function compact(full){
@@ -172,8 +183,12 @@ function compact(full){
       text: clean(a.snippet || a.description).slice(0,360)});
   }
   // entries without a definition (homebrew gone, D&D Beyond hiccups) are skipped everywhere below, never fatal
+  // (item descriptions share one budget, ITEM_DESC: after it, each item keeps a short one, so a big inventory still fits
+  // the server's limit on a stored sheet)
+  let descLeft = ITEM_DESC.total;
   const inventory = (d.inventory||[]).filter(i => i && i.definition).map(i => {
     const x = i.definition;
+    const desc = itemText(x.description || x.snippet, descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= desc.length;
     return {
       id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,   // defId: what its modifiers name (derive skips those of items not in use)
       name:x.name, type:x.type, filter:x.filterType, sub:x.subType, qty:i.quantity, equipped:!!i.equipped,
@@ -189,7 +204,10 @@ function compact(full){
       bonus: (x.grantedModifiers||[]).filter(m => m.type==='bonus' && m.subType==='magic').reduce((a,m) => a+(m.value||0), 0),
       xdmg: (x.grantedModifiers||[]).filter(m => m.type==='damage' && m.dice).map(m => ({dice: m.dice.diceString, type: m.subType})),
       uses: i.limitedUse ? {max:i.limitedUse.maxUses, used:i.limitedUse.numberUsed} : null,
-      text: clean(x.snippet || x.description).slice(0,260)
+      text: clean(x.snippet || x.description).slice(0,260),
+      // the item's own description as plain text (v5), for its tooltip on the Gear tab (§11 itemTip); '' when D&D
+      // Beyond has none. Shared with party viewers like the feature texts.
+      desc
     };
   });
   const masteryOpts = ((d.options||{}).feat||[]).filter(o => o && o.definition).map(o => o.definition.name);

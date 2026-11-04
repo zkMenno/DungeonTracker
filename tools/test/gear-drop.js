@@ -4,12 +4,23 @@
 // a shield and a magic item (AC from the items, the cloak's bonus), attunement, carried weight, item charges, the change
 // list, a reload, a sync where D&D Beyond changed the item (its numbers win, the local change goes), junk in a saved
 // tracker, and a shared (read-only) sheet that shows the result without buttons.
+// Menno's phone feedback of 4 Nov: every Drop and Equip / Unequip asks first in the sheet's confirm box (Cancel,
+// Escape and the keyboard included; Get it back doesn't ask); a row's buttons sit together under the item's name,
+// starting at its left edge (390 px, all eight looks, light and dark), or right after the name on a wide screen; and
+// every item's name opens its tooltip: D&D Beyond's own description kept by compact() as plain text (v5, cut at
+// 1,400 characters), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note).
 // Uses an invented variant of the rogue-fighter fixture (Pip Marrowby): its two daggers equipped, plus a shield, an
-// attuned Cloak of Protection (+1 AC and saves) and a Wand of Magic Missiles with charges. Never real players' data.
+// attuned Cloak of Protection (+1 AC and saves) and a Wand of Magic Missiles with charges. Never real players' data:
+// the item descriptions here are invented too, never the publisher's.
 // Run: node tools/test/gear-drop.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // Screenshots (390 px, dark and light): $GEAR_SHOTS, else $OUT.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, fixtureSheet, OUT } = require('./lib');
+const { check, withBrowser, openSheet, fixtureSheet, OUT, DIST } = require('./lib');
+// the web app's looks (☰ → Theme), laid over a claude.ai sheet for the layout checks
+const SKINS = path.join(DIST, '..', 'web', 'engine', 'skins.css');
+const LOOKS = [...new Set((fs.readFileSync(SKINS, 'utf8').match(/data-skin=([a-z-]+)/g) || []).map(x => x.slice(10)))];
+const setLook = async (p, look) => { if (!p._skins) { await p.addStyleTag({ path: SKINS }); p._skins = true; }
+  await p.evaluate(l => { document.documentElement.dataset.skin = l; }, look); await p.waitForTimeout(80); };
 const SHOTS = process.env.GEAR_SHOTS || OUT; fs.mkdirSync(SHOTS, { recursive: true });
 const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false });
 const DAGGER = '900100004', SWORD = '900100003', LEATHER = '900100001', SHIELD = '900100020', CLOAK = '900100021', WAND = '900100022', ROPE = '900100010';
@@ -34,7 +45,14 @@ withBrowser(async browser => {
     wand: RES.some(r => r.key === 'i_wand-of-magic-missiles'), lost: [...document.querySelectorAll('.lostcard .item .iname')].map(x => x.textContent),
     ch: changes().map(c => c.t), gear: JSON.parse(JSON.stringify(GEAR)) }));   // GEAR: S.gear as records { id: {q, e, lost?, eq?} }
   const gearTab = p => p.evaluate(() => document.querySelector('[data-tab="gear"]').click()).then(() => p.waitForTimeout(250));
-  const tap = async (p, act, k) => { await p.click('[data-act="'+act+'"][data-k="'+k+'"]'); await p.waitForTimeout(250); };
+  // a gear button; Drop and Equip / Unequip ask first (gearAsk, §11), so the confirm box's action button says yes
+  const tap = async (p, act, k) => { await p.click('[data-act="'+act+'"][data-k="'+k+'"]');
+    if (act !== 'gearback') { await p.waitForSelector('.modal.confirm [data-m="1"]'); await p.click('.modal.confirm [data-m="1"]'); }
+    await p.waitForTimeout(250); };
+  // where each gear row's buttons sit against its name: dx (first button's left − name's left), below (on the next line)
+  const layout = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(r => r.querySelector('.gearctl .btn')).map(r => {
+    const n = r.querySelector('.iname').getBoundingClientRect(), b = r.querySelector('.gearctl .btn').getBoundingClientRect();
+    return { name: r.querySelector('.iname').textContent, dx: Math.round(b.left - n.left), below: b.top >= n.bottom - 2, right: Math.round(b.left - n.right), h: Math.min(...[...r.querySelectorAll('.gearctl .btn')].map(x => x.getBoundingClientRect().height)) }; }));
 
   const p = await openSheet(browser, F, 390, 'dark');
   await gearTab(p);
@@ -44,6 +62,36 @@ withBrowser(async browser => {
     const b = document.querySelector('[data-act="geardrop"][data-k="900100004"]'); return !!b && b.getAttribute('aria-label') === 'Drop one Dagger' && b.textContent === 'Drop one'; }));
   check('buttons are at least 44 px tall at 390 px', await p.evaluate(() => [...document.querySelectorAll('.gearctl .btn')].every(b => b.getBoundingClientRect().height >= 44)));
   check('no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= 390));
+  {
+    const l = await layout(p);
+    check('390 px: every row\'s buttons (Roll, Eat one, Equip, Drop) start under the item\'s name, at its left edge', l.length >= 10 && l.every(r => Math.abs(r.dx) <= 1 && r.below), l);
+  }
+
+  // ── each Drop and Equip / Unequip asks first, in the sheet's own confirm box ──
+  await p.click('[data-act="geardrop"][data-k="'+DAGGER+'"]'); await p.waitForSelector('.modal.confirm');
+  const cf = await p.evaluate(() => { const m = document.querySelector('.modal.confirm'), b = [...m.querySelectorAll('.mbtns .btn')];
+    return { title: m.querySelector('h3').textContent, body: m.querySelector('p').textContent, btns: b.map(x => x.textContent), role: m.getAttribute('role'),
+      right: b[1].classList.contains('primary') && b[1].getBoundingClientRect().left > b[0].getBoundingClientRect().left, focus: document.activeElement === b[0] }; });
+  check('Drop one asks first: "Drop one Dagger?", a plain line, Cancel on the left, Drop one on the right (primary), focus on Cancel',
+    cf.title === 'Drop one Dagger?' && /only changes Dungeon Tracker, not D&D Beyond/.test(cf.body) && /Lost or left behind/.test(cf.body) && cf.btns[1] === 'Drop one' && cf.right && cf.focus && cf.role === 'alertdialog', cf);
+  await p.waitForTimeout(450); await shot(p, 'gear-confirm-drop-390-dark');   // (after the box's fade-in)
+  await p.click('.modal.confirm [data-m="0"]'); await p.waitForTimeout(200);
+  check('Cancel changes nothing, and focus is back on that Drop button', (await look(p)).dagger === 2 && !(await look(p)).ch.length && !(await p.$('.modal.confirm'))
+    && await p.evaluate(() => document.activeElement && document.activeElement.dataset.act === 'geardrop' && document.activeElement.dataset.k === '900100004'));
+  await p.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await p.waitForSelector('.modal.confirm');
+  const ce = await p.evaluate(() => ({ title: document.querySelector('.modal.confirm h3').textContent, body: document.querySelector('.modal.confirm p').textContent, ok: document.querySelector('.modal.confirm [data-m="1"]').textContent }));
+  check('Unequip asks too: "Unequip the Shortsword?", Unequip on the right', ce.title === 'Unequip the Shortsword?' && ce.ok === 'Unequip' && /stays in your gear/.test(ce.body), ce);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  { const x = await look(p); check('Escape cancels: the shortsword stays equipped, nothing on the change list', !(await p.$('.modal.confirm')) && x.attacks.some(t => /^Shortsword/.test(t)) && !x.ch.length, x); }
+  // keyboard only: focus the rope's Drop it, Enter, Tab to the action, Enter
+  await p.focus('[data-act="geardrop"][data-k="'+ROPE+'"]'); await p.keyboard.press('Enter'); await p.waitForSelector('.modal.confirm');
+  check('a single item asks "Drop the Rope?" with Drop it', await p.evaluate(() => document.querySelector('.modal.confirm h3').textContent === 'Drop the Rope?' && document.querySelector('.modal.confirm [data-m="1"]').textContent === 'Drop it'));
+  await p.keyboard.press('Tab'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  check('keyboard: Tab to Drop it and Enter drops the rope', (await look(p)).lost.includes('Rope'));
+  await p.evaluate(() => { document.querySelector('.lostcard').open = true; }); await p.waitForTimeout(100);
+  await p.click('[data-act="gearback"][data-k="'+ROPE+'"]'); await p.waitForTimeout(250);
+  check('Get it back asks nothing (it is the undo): the rope is back at once', !(await p.$('.modal.confirm')) && !(await look(p)).lost.length && !(await look(p)).ch.length);
+  await p.evaluate(() => { document.querySelectorAll('.toast.geartoast').forEach(t => t.remove()); lostOpen = false; });   // (the fold starts closed again below)
 
   // ── drop one of two daggers, then the last ──
   await tap(p, 'geardrop', DAGGER);
@@ -232,6 +280,109 @@ withBrowser(async browser => {
     check('review fixes: no page errors', !q.errs.length, q.errs); await q.close2();
   }
 
+  // ── the layout in every look, light and dark (390 px), and on a wide screen ──
+  for (const scheme of ['dark', 'light']) {
+    const r = await openSheet(browser, F, 390, scheme); await gearTab(r);
+    const bad = [];
+    for (const lk of LOOKS) { await setLook(r, lk);
+      const l = await layout(r), sw = await r.evaluate(() => document.documentElement.scrollWidth), off = l.filter(x => !(Math.abs(x.dx) <= 1 && x.below && x.h >= 44));
+      if (sw > 390 || l.length < 10 || off.length) bad.push({ lk, sw, off }); }
+    check('390 px ' + scheme + ', all ' + LOOKS.length + ' looks: the buttons start under the name at its left edge, 44 px tall, no sideways scroll', LOOKS.length === 8 && !bad.length, bad);
+    for (const lk of ['pirate', 'space']) { await setLook(r, lk);
+      await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
+      await r.waitForTimeout(150); await shot(r, 'gear-rows-390-' + scheme + '-' + lk); }
+    await setLook(r, 'pirate');
+    if (scheme === 'light') { await r.click('[data-act="geareq"][data-k="'+SWORD+'"]'); await r.waitForSelector('.modal.confirm'); await r.waitForTimeout(450); await shot(r, 'gear-confirm-unequip-390-light'); await r.keyboard.press('Escape'); }
+    check('looks ' + scheme + ': no page errors', !r.errs.length, r.errs); await r.close2();
+  }
+  {
+    const r = await openSheet(browser, F, 1100, 'dark'); await gearTab(r);
+    const l = await layout(r), sw = l.find(x => x.name === 'Shortsword');
+    check('wide screen: a short row\'s buttons follow its name (and badge) on the same line', !!sw && !sw.below && sw.right > 0 && sw.right < 160, l);
+    check('wide screen: a row whose text needs the width has its buttons under the name, at its left edge', l.filter(x => x.below).every(x => Math.abs(x.dx) <= 1), l);
+    check('wide screen: no sideways scroll, no page errors', await r.evaluate(() => document.documentElement.scrollWidth <= 1100) && !r.errs.length, r.errs);
+    await r.evaluate(() => { [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)).scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); });
+    await r.waitForTimeout(150); await shot(r, 'gear-rows-1100-dark'); await r.close2();
+  }
+
+  // ── item tooltips: D&D Beyond's own description, kept by compact() as plain text (v5) ──
+  // compact() on an invented D&D Beyond answer: a homebrew item whose description has entities, a list, a table, an
+  // escaped tag and more than 1,400 characters (all text here is made up for this test)
+  const LONG = 'The lid turns a quarter and an invented snack rolls out, still warm. '.repeat(30);
+  const HTML = '<p>This <strong>invented</strong> box&rsquo;s lid opens with a &ldquo;click&rdquo;.</p><ul><li>Snack one</li><li>Snack two</li></ul>'
+    + '<table><tbody><tr><th>d4</th><th>Snack</th></tr><tr><td>1</td><td>Biscuit</td></tr></tbody></table><p>It hums when HP &lt; 10 &amp; shows &lt;b&gt;no tags&lt;/b&gt;.</p><p>' + LONG + '</p>';
+  const BOX = { id: 900100050, quantity: 1, equipped: false, isAttuned: false, containerEntityId: 1, limitedUse: null,
+    definition: { id: 900200050, name: 'Infernal Puzzle Box of Endless Snackage', type: 'Wondrous item', filterType: 'Wondrous item', rarity: 'Rare', canAttune: true, magic: true, weight: 2, isContainer: true, weightMultiplier: 0, description: HTML, snippet: 'Snacks, forever.' } };
+  let box;
+  {
+    const r = await openSheet(browser, F, 390, 'dark');
+    const c = await r.evaluate(x => { const d = compact({ data: { id: 1, name: 'Invented', inventory: [x] } }), i = d.inventory[0];
+      // a big inventory: the descriptions share one budget, then each keeps a short one
+      const many = compact({ data: { id: 1, inventory: Array.from({ length: 120 }, (_, k) => ({ id: k, quantity: 1, containerEntityId: 1, definition: { id: k, name: 'Trinket ' + k, description: '<p>' + 'Invented words. '.repeat(120) + '</p>' } })) } }).inventory;
+      return { v: d.v, i, total: many.reduce((a, j) => a + j.desc.length, 0), last: many[119].desc.length }; }, BOX);
+    box = c.i;
+    check('compact(): the item keeps its description as plain text (v5): entities, list and table kept as text', c.v === 5 && /box’s lid opens with a “click”\./.test(box.desc) && /\n• Snack one\n• Snack two/.test(box.desc) && /d4 ¦ Snack/.test(box.desc) && /HP < 10 & shows/.test(box.desc), box.desc.slice(0, 300));
+    check('compact(): nothing in it reads as a tag (the server refuses markup in a stored sheet)', !/<\s*[a-zA-Z!/?]/.test(JSON.stringify(c.i)) && !/\\u003c/i.test(JSON.stringify(c.i)), box.desc.slice(0, 300));
+    check('compact(): cut like feature texts, at most 1,400 characters, ending in "…"', box.desc.length <= 1402 && /…$/.test(box.desc), box.desc.length);
+    check('compact(): a big inventory shares a 60,000-character budget, then each item keeps a short text', c.total <= 60000 + 1402 + 120 * 302 && c.last <= 302, c);
+    await r.close2();
+  }
+  // the sheet: the variant at v5, every item with an invented description, plus the homebrew box from compact()
+  const F3 = fixtureSheet('rogue-fighter', d3 => { variant(d3); d3.v = 5; d3.inventory.forEach(i => { i.desc = 'Invented test text for the ' + i.name + '.'; }); d3.inventory.push(Object.assign({}, box, { inPack: false, cont: undefined })); }, 'gear-tips');
+  for (const scheme of ['dark', 'light']) {
+    const t = await openSheet(browser, F3, 390, scheme); await gearTab(t);
+    const BOXN = 'Infernal Puzzle Box of Endless Snackage';
+    const tip = async term => { await t.evaluate(n => { closeTip('now'); const b = [...document.querySelectorAll('.iname.term')].find(x => x.dataset.term === n); b.scrollIntoView({ block: 'center' }); }, term);
+      await t.click('.iname.term[data-term="' + term + '"]'); await t.waitForTimeout(300);
+      return t.evaluate(() => { const b = document.querySelector('#bubble'); return b ? { k: b.querySelector('.bk').textContent, title: b.querySelector('.bt').textContent, x: b.querySelector('.bx').innerText, html: b.querySelector('.bx').innerHTML, foot: (b.querySelector('.bfoot') || {}).textContent || '' } : null; }); };
+    const hb = await tip(BOXN);
+    if (scheme === 'dark') {
+      check('every item\'s name is a tappable term on the Gear tab', await t.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr .iname')].every(b => b.matches('button.term[data-term]'))));
+      check('homebrew item: tap its name → its kind, rarity and attunement, then its facts and D&D Beyond\'s text', !!hb && hb.k === 'Wondrous item · Rare · Needs attunement' && hb.title === BOXN
+        && /^0\.9 kg/.test(hb.x) && /box’s lid opens with a “click”\./.test(hb.x) && /<li>Snack one<\/li>/.test(hb.html) && /The rest of the text is on D&D Beyond\./.test(hb.x), hb);
+      check('…shown as text, not markup (the escaped tag stays text)', !!hb && !/<b>no tags/.test(hb.html) && /no tags/.test(hb.x), hb && hb.html.slice(0, 400));
+    }
+    await shot(t, 'gear-tooltip-390-' + scheme);
+    if (scheme === 'light') { check('light: no page errors', !t.errs.length, t.errs); await t.close2(); continue; }
+    const dg = await tip('Dagger');
+    check('a weapon: damage, range in metres, properties, weight in kg, then its text; the footer says how many you have',
+      !!dg && dg.k === 'Simple weapon' && /^1d4 piercing · 6\/18 m · Finesse, Light, Thrown, Nick · 0\.5 kg/.test(dg.x) && /Invented test text for the Dagger\./.test(dg.x) && /×2/.test(dg.foot), dg);
+    const sh = await tip('Shield');
+    check('a shield: +2 AC', !!sh && sh.k === 'Shield' && /^\+2 AC/.test(sh.x), sh);
+    const wd = await tip('Wand of Magic Missiles');
+    check('an item with charges: its own text, with its charges counter in the footer', !!wd && /Invented test text for the Wand/.test(wd.x) && /Uncommon/.test(wd.k) && !!(await t.$('#bubble .bfoot')), wd);
+    // keyboard: Enter on a name opens it, focus goes into the bubble, Escape closes it and focus comes back
+    await t.evaluate(() => closeTip('now'));
+    await t.focus('.iname.term[data-term="Shortsword"]'); await t.keyboard.press('Enter'); await t.waitForTimeout(300);
+    const kb = await t.evaluate(() => ({ open: !!document.querySelector('#bubble'), inside: !!document.querySelector('#bubble') && document.querySelector('#bubble').contains(document.activeElement), title: (document.querySelector('#bubble .bt') || {}).textContent }));
+    await t.keyboard.press('Escape'); await t.waitForTimeout(250);
+    check('keyboard: Enter on an item\'s name opens its bubble with focus inside; Escape closes it and focus is back on the name',
+      kb.open && kb.inside && kb.title === 'Shortsword' && await t.evaluate(() => !document.querySelector('#bubble') && document.activeElement && document.activeElement.dataset.term === 'Shortsword'), kb);
+    check('item names never turn into links in other texts', await t.evaluate(n => !GKEYS.includes(n) && !GKEYS.includes('Dagger') && !GKEYS.includes('Rope'), BOXN));
+    // a dropped item: its name in Lost or left behind opens the same bubble
+    await t.evaluate(() => { gearDrop('900100021'); document.querySelector('.lostcard').open = true; }); await t.waitForTimeout(250);
+    await t.evaluate(() => document.querySelector('.lostcard .iname').scrollIntoView({ block: 'center' })); await t.click('.lostcard .iname.term'); await t.waitForTimeout(300);
+    check('Lost or left behind: the dropped cloak\'s name opens its bubble', await t.evaluate(() => /Invented test text for the Cloak of Protection/.test((document.querySelector('#bubble .bx') || {}).textContent || '')));
+    await t.evaluate(() => { closeTip('now'); gearBack('900100021'); });
+    // an item added here (➕ Add item): its SRD text from the item list (invented here)
+    await t.evaluate(() => setAdded(ADDED.concat([{ inv: invFrom({ n: 'Grappling Hook', k: 'gear', w: 4, d: 'An invented hook text for this test.' }, null, 1, false), had: 0, at: Date.now() }])));
+    const ad = await tip('Grappling Hook');
+    check('an item added here: its tooltip shows its text from the item list', !!ad && /^1\.8 kg/.test(ad.x) && /An invented hook text for this test\./.test(ad.x) && !/Sync with D&D Beyond/.test(ad.x), ad);
+    check('tooltips: no page errors', !t.errs.length, t.errs); await t.close2();
+  }
+  // a sheet saved before v5 (no descriptions yet): the facts it has, and a note that a sync brings the text
+  {
+    const o = await openSheet(browser, fixtureSheet('rogue-fighter', d => { d.v = 4; }, 'gear-tips-old'), 390, 'dark'); await gearTab(o);
+    await o.evaluate(() => document.querySelector('.iname.term[data-term="Dagger"]').scrollIntoView({ block: 'center' })); await o.click('.iname.term[data-term="Dagger"]'); await o.waitForTimeout(300);
+    const x = await o.evaluate(() => ({ old: DATA_OLD, t: (document.querySelector('#bubble .bx') || {}).innerText || '' }));
+    check('an older saved sheet: the bubble shows the facts and "sync to read its description", no description yet', x.old && /^1d4 piercing · 6\/18 m/.test(x.t) && /Sync with D&D Beyond to read this item’s own description here\./.test(x.t) && !/Proficiency with a Dagger/.test(x.t), x);
+    check('older sheet: no page errors', !o.errs.length, o.errs); await o.close2();
+    // a term the sheet already explains keeps its entry: the try-out mage's Thieves' Tools (its tool proficiency)
+    const m = await openSheet(browser, 'trial-mage.html', 390, 'dark'); await gearTab(m);
+    check('an item the sheet already explains keeps that entry (try-out mage: Thieves\' Tools, the tool proficiency), still tappable', await m.evaluate(() => /^Tool/.test(G["Thieves' Tools"][0]) && !ITEM_TIPS.has("Thieves' Tools") && !!document.querySelector('[data-panel="gear"] .iname.term[data-term="Thieves\' Tools"]')));
+    await m.close2();
+  }
+
   // ── a shared, read-only sheet (VIEW): shows the owner's drops, offers no buttons ──
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
@@ -243,6 +394,9 @@ withBrowser(async browser => {
     const r = await v.evaluate(() => ({ view: VIEW, lost: [...document.querySelectorAll('.lostcard .iname')].map(x => x.textContent), buttons: document.querySelectorAll('[data-act="geardrop"],[data-act="geareq"],[data-act="gearback"]').length,
       sword: D.weapons.find(w => w.name === 'Shortsword').equipped }));
     check('shared sheet: the owner\'s drop and unequip show, with no buttons', r.view && r.lost.includes('Leather') && !r.buttons && r.sword === false, r);
+    await v.evaluate(() => document.querySelector('.iname.term[data-term="Shortsword"]').scrollIntoView({ block: 'center' }));
+    await v.click('.iname.term[data-term="Shortsword"]'); await v.waitForTimeout(300);
+    check('shared sheet: an item\'s name still opens its tooltip', await v.evaluate(() => (document.querySelector('#bubble .bt') || {}).textContent === 'Shortsword'));
     check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
   }
 });
