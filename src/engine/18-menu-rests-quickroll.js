@@ -3,7 +3,9 @@
 // dice rolling, sounds, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
 // or tool, with favourites) and the rest window (short rest with hit dice, long rest). Also bindDragList(), the
 // drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
-// Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows.
+// Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows; on
+// phones fitBox() sizes them to the screen. Swipes and the mouse wheel on a drawer or dialog never scroll the page
+// behind it (SCROLL_TRAP).
 // Uses: S, save, ui, saveUi (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
 //   rollStyleRow (§6b); sndRow (§6d); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
@@ -15,7 +17,9 @@
 let menuOpen = false;
 let menuView = 'main';
 // Draws the ☰ menu: back to your characters (web app), Sync, Theme, Dice sets, Feedback. Sections fold open in place
-// (menuView); diceEdit swaps the dice list for up/down arrows. Closing empties the box and resets the view.
+// (menuView); diceEdit swaps the dice list for up/down arrows (its own Aye ends that). Every row applies and saves the
+// moment it changes, so the menu has no confirm button: it closes with ×, ☰ again or Escape. Closing empties the box
+// and resets the view.
 function paintMenu(){
   const box = $('#menubox'), btn = $('#menubtn'); if (!box) return;
   fitDock();
@@ -39,7 +43,6 @@ function paintMenu(){
       : s.tex === 'gem' ? 'linear-gradient(120deg,transparent 30%,rgba(255,255,255,.45) 45%,transparent 60%),radial-gradient(circle at 30% 30%,#fff 0 1px,transparent 2px),'
       : s.tex === 'seaglass' ? 'radial-gradient(circle at 35% 40%,rgba(255,255,255,.6) 0 1px,transparent 2px),radial-gradient(circle at 65% 70%,rgba(255,255,255,.5) 0 1px,transparent 2px),' : '')+'linear-gradient(160deg,'+s.css[0]+','+s.css[1]+')';
     return '<span class="dsw"><span class="dsw20" style="background:'+bg+';color:'+s.css[2]+'">20</span><span class="dsw6" style="background:'+bg+';color:'+s.css[2]+'">6</span></span>'; };
-  const done = '<div class="mode menufoot" style="justify-content:flex-end;margin-top:10px"><button class="btn done" data-act="menu">'+WORD.ok+'</button></div>';
   // sections fold open in place (one at a time); tapping an open one folds it again
   const chev = open => '<span class="chev mchev'+(open?' open':'')+'" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
   // last sync time and the number of differences from D&D Beyond (the change list)
@@ -81,7 +84,8 @@ function paintMenu(){
     ? '<button class="menulink" data-act="syncwin"><span class="mico" aria-hidden="true">🔄</span><span class="dst"><b>{{menu.menu.syncWithDndBeyond}}</b><span>{{menu.menu.lastSynced}} '+esc(when)+(pend ? ' '+(pend===1 ? '{{menu.menu.differenceOne}}' : '{{menu.menu.differenceMany n='+pend+'}}') : '')+(DATA_OLD && !window.SHEET.trial ? ' {{menu.menu.syncForNewDetails}}' : '')+'</span></span><span class="mchev" aria-hidden="true">›</span></button>'
     : null;
   box.innerHTML = '<div class="cardhead" style="margin-bottom:8px"><h2 class="boxh">{{menu.menu.menu}}</h2><button class="x2" data-act="menu" aria-label="{{attr:menu.menu.close}}">×</button></div>'
-    // more above / more below: "scroll for more" strips under the header and over the footer (markScroll; app.css)
+    // more above: a "scroll for more" strip under the header; more below: the drawers' own strip at the bottom edge
+    // (.restbox.more::after; markScroll, app.css)
     + '<div class="mscroll mup" aria-hidden="true"><span></span></div>'
     // web app, in groups (Menno, 30 Oct): back to your characters on top (claude.ai sheets have none); General: sync,
     // support, add to home screen; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23), units;
@@ -103,9 +107,9 @@ function paintMenu(){
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
-    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
-    + (diceEdit ? '' : done);
-  // where the "more above" strip sits: just under the sticky header (the "more below" one hangs on the Aye footer, app.css)
+    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '');
+  // (no Aye at the bottom since 4 Nov, Menno: every row saves the moment it changes; ×, ☰ again or Escape close it)
+  // where the "more above" strip sits: just under the sticky header
   const hd = box.querySelector('.cardhead');
   if (hd) box.style.setProperty('--mhead', Math.max(0, hd.offsetHeight - 12) + 'px');
 }
@@ -565,17 +569,66 @@ function restoreShort(quiet){
     + '</div><div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next') || autoCloseRoll());
 }
 // Drawers that don't fit get a "scroll for more" strip until you reach the bottom (and a top one once scrolled).
-// Binds its scroll and resize listeners once per box.
+// Binds its scroll and resize listeners once per box. On phones it also fits the box to the screen first (fitBox).
 function markScroll(box){
   if (!box) return;
-  const upd = () => {
+  fitBox(box);
+  const upd = () => { fitBox(box);
     // a few pixels of overflow (rounding, margins) shouldn't make a scroll bar: hide it then
     box.classList.remove('noscroll'); const over = box.scrollHeight - box.clientHeight;
     if (over > 0 && over <= 24) { box.classList.add('noscroll'); box.scrollTop = 0; }
     box.classList.toggle('more', !box.classList.contains('noscroll') && box.scrollHeight - box.scrollTop - box.clientHeight > 10); box.classList.toggle('moreup', box.scrollTop > 10); };
-  if (!box.dataset.scrollhint) { box.dataset.scrollhint = '1'; box.addEventListener('scroll', upd, {passive:true}); window.addEventListener('resize', upd); }
+  if (!box.dataset.scrollhint) { box.dataset.scrollhint = '1'; box.addEventListener('scroll', upd, {passive:true}); window.addEventListener('resize', upd);
+    window.addEventListener('scroll', () => { if (!box.hidden) fitBox(box); }, {passive:true}); }
   requestAnimationFrame(upd);
 }
+// Phones: an open drawer (☰ menu, Quick roll, rests) reaches down to 10 px above the bottom of the screen, whatever
+// sits above it in the header, so all three end at the same place and as much as possible fits in the scrolling part
+// (Menno, 4 Nov: the menu stopped short of where Quick roll ended, and Quick roll ran past the screen's bottom edge,
+// its last row and "scroll for more" strip cut off). Measured from where the box is on screen now, again whenever
+// the page scrolls (the header has a banner above it on some sheets until it sticks) or the screen resizes. Desktop
+// windows keep their CSS height (app.css).
+function fitBox(box){
+  if (!box || box.hidden || deskFine()) { if (box) box.style.maxHeight = ''; return; }
+  // (without the opening animation's slide: its translateY would leave the box 8 px off once it lands)
+  const tf = getComputedStyle(box).transform, m = /^matrix\(([^)]+)\)/.exec(tf), ty = m ? +m[1].split(',')[5] || 0 : 0;
+  const top = Math.max(0, box.getBoundingClientRect().top - ty);
+  box.style.maxHeight = Math.max(260, Math.floor(window.innerHeight - top - 10)) + 'px';
+}
+// ── Scrolling stays in the box ───────────────────────────────────────────────────────────────────────────────
+// A swipe or mouse wheel on an open drawer (☰ menu, Quick roll, rests, the HP drawer, ↕ Sections) or a dialog never scrolls the
+// page behind it (Menno, 4 Nov: at the end of Quick roll's list the sheet behind moved on). The boxes have
+// overscroll-behavior: contain (app.css), which stops the scroll passing on once a box is scrolling; this stops the
+// rest: a gesture that starts when nothing under the finger can scroll that way any more (at the end of the list, or
+// a box shorter than the screen) is cancelled. Sideways gestures (sliders, wide tables) and pinch zoom are left alone.
+const SCROLL_TRAP = '#menubox,#rollbox,#restbox,#hpedit,.jumpmenu,.modal,.fbpop,.ownask';
+// true when el or one of its parents up to root can still scroll by dy (down when dy > 0)
+function canScrollY(el, dy, root){
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1
+      && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return true;
+    if (n === root) break;
+  }
+  return false;
+}
+document.addEventListener('wheel', e => {
+  if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const root = e.target.closest && e.target.closest(SCROLL_TRAP);
+  if (root && e.cancelable && !canScrollY(e.target, e.deltaY, root)) e.preventDefault();
+}, { passive: false });
+let trapTouch = null;   // the finger's last place while a touch that started in a box moves: { x, y, root }
+document.addEventListener('touchstart', e => {
+  const root = e.touches.length === 1 && e.target.closest && e.target.closest(SCROLL_TRAP);
+  trapTouch = root ? { x: e.touches[0].clientX, y: e.touches[0].clientY, root } : null;
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!trapTouch || e.touches.length !== 1) return;
+  const t = e.touches[0], dx = trapTouch.x - t.clientX, dy = trapTouch.y - t.clientY;
+  if (Math.abs(dx) > Math.abs(dy) || !dy) return;
+  trapTouch.x = t.clientX; trapTouch.y = t.clientY;
+  if (e.cancelable && !canScrollY(e.target, dy, trapTouch.root)) e.preventDefault();
+}, { passive: false });
 // The summary sheet at the end of a rest: lines of [label, html]; closes itself after 5 s.
 function restSummary(title, lines){
   const ln = (lb, t) => '<div class="ln"><span class="lb">'+lb+'</span>'+t+'</div>';
