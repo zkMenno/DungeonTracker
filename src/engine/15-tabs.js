@@ -43,6 +43,7 @@ const panelOf = k => document.querySelector('.panel[data-panel="'+k+'"]');
 // just under the sticky header. Returns that offset in px, so finishSlide can keep the new panel where it was seen.
 function placePeek(el){
   if (spellsDirty && el && el.dataset && el.dataset.panel === 'spells') paintSpells(true);   // it was skipped while hidden (§8b)
+  if (growDirty && el && el.dataset && el.dataset.panel === 'grow') paintGrow();   // built when first seen (§11b)
   const panes = $('#panes'), top = $('.top'); if (!panes || !el) return 0;
   const hb = top ? top.getBoundingClientRect().bottom : 0, pt = panes.getBoundingClientRect().top;
   const off = Math.max(0, hb + 8 - pt);

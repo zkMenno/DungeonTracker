@@ -5,7 +5,7 @@
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
-//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
+//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, PLAN0, freshState, normalizeState.
 // Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
@@ -39,6 +39,38 @@ const CONDS = [['Blinded',1,'🙈'], ['Charmed',2,'💞'], ['Deafened',3,'🙉']
 const COND_EMO = Object.fromEntries(CONDS.map(c => [c[0], c[2]]));
 // the conditions D&D Beyond had at the last sync (ids kept by compact(), §1) as {name: true}
 const condStart = () => Object.fromEntries(CONDS.filter(c => (DATA.conditions || []).includes(c[1])).map(c => [c[0], true]));
+// ── The Grow tab's plan (§11b): S.plan ──
+// A per-character plan the player makes on the Grow tab (Menno, 4 Nov): the ★ pathway ("path": "all:<class>" or "mix")
+// and per-level marks, keyed "<class>|<class level>|<kind>": asi ("asi" or "feat"), feat, sub (the subclass to pick),
+// aim (spells or actions to go for). Plain text only. It lives in the tracker, so it reaches the owner's other devices
+// through the db (merged entry by entry like the other maps, MAP_KEYS below) and a party viewer sees it read-only. It
+// isn't D&D Beyond's data and isn't play to reset, so like the added items (§2 ADDED) a sync keeps it: freshState()
+// starts from this device's saved plan, with the entries' change times (so a sync on one device doesn't undo a newer
+// plan edit made on another). PLAN_MAX caps it (the play record's server limit is 100 KB): entries, text length.
+const PLAN_MAX = { n: 60, t: 60, aim: 140 };
+const PLAN_KEY = /^[A-Za-z][A-Za-z’' -]{0,29}\|\d{1,2}\|(asi|feat|sub|aim)$/;
+// a clean plan from anything (storage, the db, another device): known keys, short single-line text with no "<", at
+// most PLAN_MAX.n entries; '' stays (an entry cleared on purpose, so the clearing merges like any other change)
+function keepPlan(p){
+  const out = {}; if (!p || typeof p !== 'object' || Array.isArray(p)) return out;
+  Object.keys(p).slice(0, 400).forEach(k => {
+    if (Object.keys(out).length >= PLAN_MAX.n) return;
+    let v = p[k]; if (typeof v !== 'string') return;
+    v = v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/</g, '‹').replace(/\s+/g, ' ').trim();
+    if (k === 'path') { if (v === '' || v === 'mix' || /^all:[A-Za-z][A-Za-z’' -]{0,29}$/.test(v)) out[k] = v; return; }
+    const m = k.match(PLAN_KEY), l = m ? +k.split('|')[1] : 0; if (!m || l < 1 || l > 20) return;
+    if (m[1] === 'asi') { if (['', 'asi', 'feat'].includes(v)) out[k] = v; return; }
+    out[k] = v.slice(0, m[1] === 'aim' ? PLAN_MAX.aim : PLAN_MAX.t);
+  });
+  return out;
+}
+// this device's saved plan and its change times, read before the play state like the added items (none for a shared
+// sheet: the owner's comes with their tracker)
+const PLAN0 = (() => { if (VIEW) return { plan: {}, at: {} };
+  try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, plan = keepPlan(s.plan), at = {};
+    Object.keys(plan).forEach(k => { const t = s.at && +s.at['plan.' + k]; if (Number.isFinite(t) && t > 0) at['plan.' + k] = t; });
+    return { plan, at };
+  } catch (_) { return { plan: {}, at: {} }; } })();
 // Play state as D&D Beyond has it right now (the reset point).
 function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
@@ -48,7 +80,7 @@ function freshState(){
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: gearFlat(GEAR), active: {}, pet: {}, at: {} };
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), at: Object.assign({}, PLAN0.at) };
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -92,6 +124,7 @@ function normalizeState(s){
   // which device made each field's last change (short random ids, merging below)
   s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
   s.added = keepAdded(s.added);
+  s.plan = keepPlan(s.plan);   // the Grow tab's plan (above): clean, capped, plain text
   s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
   // the change list's snapshot from the last Clear (§10 baseline): a plain object with clean maps, or none (independent
   // review, 3 Nov 2026: junk there broke the change list, and with it every repaint, until the next sync)
@@ -157,7 +190,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet', 'gear'];   // pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet', 'gear', 'plan'];   // plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);

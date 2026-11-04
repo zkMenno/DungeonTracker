@@ -194,7 +194,8 @@ const syncDefs = (a, b) => new Set((a.inventory || []).concat(b.inventory || [])
 function syncView(k, d, other, defs){
   const o = {}, empty = v => v == null || v === false || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length);
   syncFields(k, d, other).forEach(f => { if (!empty(d[f])) o[f] = d[f]; });
-  if (k === 'level' && d.classes) o.classes = d.classes.map(c => Object.assign({}, c, { features: undefined }));
+  // (next: the Grow tab's look-ahead, §11b, follows the levels; an older sheet without it isn't a difference)
+  if (k === 'level' && d.classes) o.classes = d.classes.map(c => Object.assign({}, c, { features: undefined, next: undefined }));
   if (k === 'feats') o.cf = (d.classes || []).map(c => [c.name, c.features || []]);
   if (k === 'profs') o.mods = (d.mods || []).filter(m => !(m.src === 'item' && defs.has(m.comp)));
   return canon(o);

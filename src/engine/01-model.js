@@ -2,7 +2,7 @@
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
    Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
-   compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
+   GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
    Both transforms are pure: no DOM, no S. This file runs before DATA and D exist (§2 builds them).
    ============================================================================ */
@@ -132,6 +132,32 @@ function compactCreature(x, i){
     traits: richText(d.specialTraitsDescription, 3000), actions: richText(d.actionsDescription, 3000), bonus: richText(d.bonusActionsDescription, 1500), reactions: richText(d.reactionsDescription, 1500) };
 }
 
+// ── Future features for the Grow tab (§11b) ────────────────────────────────────────────────────────────────
+// D&D Beyond's character JSON lists every feature of a class and its subclass for all 20 levels (classes[].classFeatures,
+// each with definition.requiredLevel; also classes[].definition.classFeatures and subclassDefinition.classFeatures as
+// bare definitions: all three are read, the first one met wins). The Grow tab looks at most GROW_KEEP.ahead levels
+// ahead and never past character level 20, so only those levels are kept: name, level, s (1 for a subclass feature)
+// and a plain-text snippet (richText: no HTML) of at most GROW_KEEP.t characters; at most GROW_KEEP.n per class.
+// A Sorcerer 1 / Fighter 1 / Rogue 1 keeps about 15 entries per class (≈ 4 KB each); a level 20 character none.
+const GROW_KEEP = { ahead: 5, n: 16, t: 240 };
+// one class of D&D Beyond's JSON and the character's total level → [{n, l, s?, t}], by level
+function growNext(c, total){
+  if (!c) return [];
+  const lv = +c.level || 0, top = Math.min(20, lv + Math.min(GROW_KEEP.ahead, Math.max(0, 20 - (+total || 0)))), seen = new Set(), out = [];
+  const add = (f, sub) => {
+    if (!f || typeof f.name !== 'string' || f.hideInSheet) return;
+    const l = +f.requiredLevel; if (!(l > lv && l <= top) || /^Core .* Traits$/.test(f.name)) return;
+    const key = l + '|' + f.name; if (seen.has(key)) return; seen.add(key);
+    // snippet first (D&D Beyond's short version), a Wild Magic table never (surgeNoTable); a stray "<" can't start a tag
+    const t = richText(surgeNoTable({ name: f.name, description: f.snippet || f.description }), GROW_KEEP.t).replace(/\n+/g, ' ').replace(/<(?=\s*[a-zA-Z!/?])/g, '‹');
+    out.push({ n: f.name.slice(0, 80).replace(/</g, '‹'), l, s: sub ? 1 : undefined, t });
+  };
+  (c.classFeatures||[]).forEach(x => x && x.definition && add(x.definition, x.definition.isSubClassFeature));
+  ((c.definition||{}).classFeatures||[]).forEach(f => add(f, false));
+  ((c.subclassDefinition||{}).classFeatures||[]).forEach(f => add(f, true));
+  return out.sort((a, b) => a.l - b.l).slice(0, GROW_KEEP.n);
+}
+
 // ── compact(): D&D Beyond JSON → DATA ──────────────────────────────────────────────────────────────────────
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
 // only what the sheet uses, long texts trimmed. Stamps DATA_V and syncedAt (a new syncedAt resets the play state).
@@ -158,6 +184,9 @@ function compact(full){
         .map(f => ({name:f.name, level:f.requiredLevel, text: richText(surgeNoTable(f), 1400)}))
     };
   });
+  // ── Grow tab (§11b): each class's features of the next levels, from D&D Beyond's own list (k.next, growNext below) ──
+  const growLv = classes.reduce((a, k) => a + (+k.level || 0), 0), growSrc = (d.classes||[]).filter(c => c && c.definition);
+  classes.forEach((k, i) => { k.next = growNext(growSrc[i], growLv); });
   const mods = [];
   for (const [src, list] of Object.entries(d.modifiers||{})) for (const m of (list||[])) {
     mods.push({src, type:m.type, sub:m.subType, value:m.value, fixed:m.fixedValue, dice: m.dice ? m.dice.diceString : null, comp:m.componentId, statId:m.statId, label:m.friendlySubtypeName, pbBonus: (m.bonusTypes||[]).includes(1) || undefined});

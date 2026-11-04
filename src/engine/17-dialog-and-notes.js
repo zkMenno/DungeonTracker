@@ -221,6 +221,7 @@ function takeRemote(r){
 function paintRemote(){
   if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
+  growRemote();   // the Grow tab's plan may have changed (§11b)
 }
 // Ctrl/⌘ + Enter in the composer adds the note
 document.addEventListener('keydown', e => {

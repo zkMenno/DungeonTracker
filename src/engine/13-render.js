@@ -14,10 +14,13 @@ if ((DATA.spells||[]).length && !PTABS.some(t => t[0]==='spells')) PTABS.splice(
 // a character without hand-written combos gets a Combos tab when there are automatic ones: right after Spells, or
 // after the first tab when there's no Spells tab (unless the pack already places one)
 if (!PTABS.some(t => t[0]==='combos') && !PACK.combos && autoCombos().length) PTABS.splice(PTABS.findIndex(t => t[0]==='spells') + 1 || 1, 0, ['combos','{{sheet.page.tabCombos}}','💥']);
+// every character gets the 📈 Grow tab (§11b): right after Traits, else before Notes, else last (unless the pack places it)
+if (!PTABS.some(t => t[0]==='grow')) { const ti = PTABS.findIndex(t => t[0]==='traits'), ni = PTABS.findIndex(t => t[0]==='notes');
+  PTABS.splice(ti >= 0 ? ti + 1 : ni >= 0 ? ni : PTABS.length, 0, ['grow','{{sheet.page.tabGrow}}','📈']); }
 const TABS = PTABS.map(([k,l]) => [k,l]);
 const TAB_EMO = Object.fromEntries(PTABS.map(([k,,e]) => [k,e]));
 // the panel builder for each core tab
-const CORE_PANELS = { spells:spellsPanel, combat:combatPanel, combos:combosPanel, notes:notesPanel, stats:() => statsCards()+skillsCard(), gear:gearPanel, traits:traitsPanel };
+const CORE_PANELS = { spells:spellsPanel, combat:combatPanel, combos:combosPanel, notes:notesPanel, stats:() => statsCards()+skillsCard(), gear:gearPanel, traits:traitsPanel, grow:growPanel };
 // panel builder for a tab key: the pack's (PACK.panels) first, then core. Combos always uses combosPanel, which
 // adds the favourites and then calls the pack's own combos layout itself.
 const panelFn = k => k === 'combos' ? combosPanel : (PACK.panels && PACK.panels[k]) || CORE_PANELS[k];

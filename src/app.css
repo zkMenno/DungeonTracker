@@ -287,12 +287,42 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .feat p{margin:2px 0 0;color:var(--muted);font-size:1rem}
 /* the "no tracking yet" note on the Traits tab */
 .supnote{border-color:color-mix(in srgb,var(--brass) 60%,var(--line));padding-top:10px;padding-bottom:10px}
-/* level roadmap; two columns on wider screens */
-.road{display:grid;gap:0;margin:0;padding:0;list-style:none}
-.road li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.road li:last-child{border-bottom:0}
-.road .lv{font-family:var(--f-num);font-weight:500;color:var(--hp)}
-.road li.goal .lv{color:var(--brass)}
+/* ── Grow tab (§11b): the levels ahead, pathways, dips and the player's plan ── (the level list itself is .plan / .pstep) */
+.growcard > p{margin:0 0 8px}
+.growcard > p:last-child{margin-bottom:0}
+.grownext{padding:8px 12px;border-radius:10px;background:var(--brass-soft);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line))}
+.growahead{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;margin-top:4px}
+.seg.growseg button{min-height:44px;min-width:44px;padding:8px 14px;font-size:.95rem}
+.growfacts{list-style:none;margin:4px 0 6px;padding:0;display:grid;gap:2px;font-size:1rem}
+.growfacts li{padding-left:1.2em;position:relative}
+.growfacts li::before{content:"+";position:absolute;left:0;color:var(--brass);font-weight:700}
+.growpick{margin:6px 0;padding:8px 12px;border-radius:10px;border:1px dashed color-mix(in srgb,var(--brass) 60%,var(--line))}
+.growpick p{margin:2px 0 0;color:var(--muted)}
+.growno{margin:4px 0 0}
+.growf > summary{min-height:44px;box-sizing:border-box}
+.growmarks{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}
+.chip.growmark{background:var(--brass);color:var(--bg);font-size:.85rem;padding:3px 10px}
+.growedit{margin-top:6px;border-top:1px solid var(--line)}
+.growedit > summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--brass);list-style:none}
+.growedit > summary::-webkit-details-marker{display:none}
+.growform{display:grid;gap:10px;padding:2px 0 8px}
+.growfield{display:grid;gap:4px}
+.growfield input{width:100%;box-sizing:border-box;min-height:44px;border-radius:12px;background:var(--raised);color:var(--ink);padding:10px 12px;font:inherit;font-size:1rem;
+  border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:border-color .15s,box-shadow .15s}
+.growfield input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 25%,transparent)}
+.growpath{position:relative;padding:10px 0;border-top:1px solid var(--line)}
+.growpath.mine{padding:10px 12px;margin:0 -4px 6px;border:2px solid var(--brass);border-radius:12px;background:color-mix(in srgb,var(--brass) 8%,var(--surface))}
+.growpathhead{display:flex;align-items:center;gap:8px;padding-right:48px;min-height:44px}
+.growpathhead h3{margin:0;font-size:1.05rem}
+.favbtn.growstar{top:8px;right:0;bottom:auto;width:44px;height:44px}
+.growpath.mine .favbtn.growstar{right:6px}
+.growlines{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}
+.growlines .growmarks{margin:2px 0 0}
+.growlv{font-weight:700;color:var(--brass);font-size:.85rem;letter-spacing:.06em;text-transform:uppercase}
+.growdip .chip{margin-left:auto}
+.growwarn{color:var(--warn)}
+.growfoot{border-style:dashed}
+@media (hover:hover) and (pointer:fine){ .growedit > summary:hover{filter:brightness(1.15)} .growfield input:hover{border-color:var(--brass)} .growpath:not(.mine):hover{background:color-mix(in srgb,var(--ink) 3%,transparent)} }
 .two{display:grid;gap:14px}
 /* "Yer turn at a glance": category rows (.ecr), each with a list of options (.ecl) */
 .ecr{padding:12px 0;border-bottom:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
