@@ -15,9 +15,9 @@
    spells or actions to aim for). In the tracker, so it follows the player to other devices, survives a sync and shows
    read-only to party viewers. Built lazily: only when the tab is opened (growDirty, like the Spells tab's spellsDirty).
    Defines: GROW_SRD, GROW_SPELLS, GROW_PICK, growDirty, growOpen, growBase, growStep, growPath, growPaths, growPlanPath,
-     growSpellTxt, growHtml, growPanel, paintGrow, growRemote, growSet, growMark, growStar; a 'change' listener for the plan's text fields.
+     growSpellTxt, growHtml, growPanel, paintGrow, growRemote, growSet, growNote, growMark, growStar; a 'change' listener for the plan's text fields.
    Relies on: DATA, D, S, save, VIEW, ui, saveUi, esc, sgn, ORD, slotsFor (§2–§3), fillTpl (§2), classEmo (§10), linkify,
-     decorate (§16), ABIL, ABIL_NAME (§1), PLAN_MAX, keepPlan (§3). Events: data-act grown, gstar, gmark (§20).
+     decorate (§16), ABIL, ABIL_NAME (§1), PLAN_MAX, keepPlan, planRoom (§3). Events: data-act grown, gstar, gmark (§20).
    ============================================================================ */
 // ── Rules data (SRD 5.2, CC-BY-4.0; summaries in our own words) ──────────────────────────────────────────────
 // Per class: hit die, multiclass prerequisite (every group needs a 13 in one of its abilities), what level 1 gives, the
@@ -270,9 +270,18 @@ function growRemote(){
 // set one plan entry (k, v: a string) through keepPlan's rules, save the tracker (it merges and syncs, §3), repaint
 function growSet(k, v){
   if (VIEW || !S) return;
-  const next = keepPlan(Object.assign({}, S.plan, { [k]: String(v == null ? '' : v) }));
-  if (!(k in next) && !(k in (S.plan || {}))) return;   // refused (an unknown key, a full plan): nothing changes
+  const val = String(v == null ? '' : v).trim();
+  // a full plan (PLAN_MAX.n marks with text) takes no new mark: a short note says so (cleared ones make room by themselves)
+  if (!planRoom(S.plan, k, val)) { growNote('{{plain:sheet.grow.planFull n='+PLAN_MAX.n+'}}'); paintGrow(); return; }
+  // the new entry counts as the newest change, so the cut (keepPlan) never drops it in favour of an older one
+  const next = keepPlan(Object.assign({}, S.plan, { [k]: val }), Object.assign({}, S.at, { ['plan.' + k]: Number.MAX_SAFE_INTEGER }));
+  if (!(k in next) && !(k in (S.plan || {}))) return;   // refused (an unknown key, a level already reached): nothing changes
   S.plan = next; growSeen = JSON.stringify(S.plan); save(); paintGrow();
+}
+// a short note at the bottom of the screen (4 s)
+function growNote(t){
+  const n = document.createElement('div'); n.className = 'toast'; n.setAttribute('role', 'status'); n.textContent = t;
+  document.body.appendChild(n); setTimeout(() => n.remove(), 4000);
 }
 // ★ a pathway: it becomes the plan; ★ the plan again: no plan
 function growStar(id){ growSet('path', ((S.plan || {}).path || '') === id ? '' : id); }

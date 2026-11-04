@@ -303,4 +303,92 @@ withBrowser(async browser => {
     await v.screenshot({ path: path.join(OUT, 'grow-shared-view-light.png') });
     check('shared sheet: no page errors', !v.errs.length, v.errs); await vctx.close();
   }
+
+  // ── review of 4 Nov: a full plan, the same cut on every device, an older sync's stored plan, homebrew class names ──
+  {
+    const cx = await browser.newContext({ viewport: { width: 390, height: 900 }, colorScheme: 'dark' });
+    await offlineExternal(cx);
+    // a stand-in for the page db (claude.ai's window.claude.use('db')): the play doc's listener and what was stored
+    await cx.addInitScript(() => {
+      const docRef = () => ({ onSnapshot: cb => { window.__playCb = cb; return () => {}; },
+        get: async () => ({ exists: !!window.__stored, data: () => JSON.parse(JSON.stringify(window.__stored)) }),
+        set: async v => { window.__stored = JSON.parse(JSON.stringify(v)); window.__sets = (window.__sets || 0) + 1; } });
+      const db = { doc: docRef, collection: () => ({ onSnapshot: cb => { cb({ docs: [] }); return () => {}; }, doc: () => ({ set: async () => {}, delete: async () => {} }) }) };
+      window.claude = { use: async n => (n === 'db' ? db : null) };
+    });
+    const q = await cx.newPage(); q.errs = []; q.on('pageerror', e => q.errs.push(e.message)); q.setDefaultTimeout(8000);
+    await q.goto('file://' + planFile); await q.waitForTimeout(900);
+    await openGrow(q);
+    // 1. marks for levels already reached are dropped (with their change times); a full plan refuses a new mark with a note;
+    //    cleared entries make room, the oldest going first
+    const r1 = await q.evaluate(() => {
+      const s0 = JSON.parse(JSON.stringify(S));
+      const reached = normalizeState(Object.assign(JSON.parse(JSON.stringify(s0)), { plan: { 'Rogue|3|aim': 'done', 'Fighter|2|feat': 'done', 'Rogue|4|aim': 'ahead' },
+        at: Object.assign({}, s0.at, { 'plan.Rogue|3|aim': 5, 'plan.Fighter|2|feat': 5, 'plan.Rogue|4|aim': 5 }) }));
+      const keys = []; for (let l = 4; l <= 20; l++) ['aim', 'feat', 'sub'].forEach(k => { keys.push('Rogue|' + l + '|' + k); keys.push('Fighter|' + l + '|' + k); });
+      const full = { path: 'all:Rogue' }; keys.slice(0, 59).forEach(k => { full[k] = 'x'; });
+      const at = {}; keys.slice(59, 64).forEach((k, i) => { full[k] = ''; at['plan.' + k] = 100 + i; });
+      const kept = keepPlan(full, at), cleared = Object.keys(kept).filter(k => kept[k] === '');
+      // a full plan in the tracker: the next new mark is refused, with a note
+      S.plan = keepPlan(full, at); save(); paintGrow();
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+      growSet('Fighter|20|aim', 'one too many');
+      const refused = !('Fighter|20|aim' in S.plan) || S.plan['Fighter|20|aim'] === '', note = [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' ');
+      // with one mark cleared there is room again: the new mark goes in, the oldest cleared entries go out
+      growSet(keys[0], '');
+      growSet('Fighter|20|aim', 'now it fits');
+      const after = { fits: S.plan['Fighter|20|aim'] === 'now it fits', n: Object.keys(S.plan).length };
+      return { reached: reached.plan, reachedAt: Object.keys(reached.at).filter(f => /^plan\./.test(f)), n: Object.keys(kept).length, cleared, refused, note, after };
+    });
+    check('review 1: marks for class levels already reached (Rogue 3, Fighter 2) are dropped, with their change times', JSON.stringify(r1.reached) === JSON.stringify({ 'Rogue|4|aim': 'ahead' })
+      && !r1.reachedAt.includes('plan.Rogue|3|aim') && !r1.reachedAt.includes('plan.Fighter|2|feat'), r1);
+    check('review 1: over the cap the oldest cleared entries go first (60 kept: path, 59 marks, none of the 5 cleared)', r1.n === 60 && !r1.cleared.length, r1);
+    check('review 1: a full plan refuses a new mark and says so', r1.refused && /plan is full/.test(r1.note), { refused: r1.refused, note: r1.note });
+    check('review 1: clearing a mark makes room for a new one', r1.after.fits && r1.after.n <= 60, r1.after);
+    // 2. the cut doesn't depend on key order: the same plan and times in any order give the same result, and two
+    //    devices' merges over the cap agree whichever does it
+    const r2 = await q.evaluate(() => {
+      const keys = []; for (let l = 4; l <= 20; l++) ['aim', 'feat', 'sub', 'asi'].forEach(k => keys.push('Rogue|' + l + '|' + k));
+      const plan = { path: 'mix' }, at = {}; keys.forEach((k, i) => { plan[k] = /asi$/.test(k) ? (i % 3 ? 'asi' : '') : (i % 5 ? 'v' + i : ''); at['plan.' + k] = 1000 + (i * 7) % 13; });
+      const rev = Object.fromEntries(Object.entries(plan).reverse());
+      const a = keepPlan(plan, at), b = keepPlan(rev, at);
+      const same = JSON.stringify(Object.keys(a).sort()) === JSON.stringify(Object.keys(b).sort()) && Object.keys(a).every(k => a[k] === b[k]);
+      const base = JSON.parse(JSON.stringify(S)), x = JSON.parse(JSON.stringify(S)), y = JSON.parse(JSON.stringify(S));
+      const t0 = tick() + 1000; x.plan = {}; y.plan = {}; keys.forEach((k, i) => { const f = 'plan.' + k; (i % 2 ? x : y).plan[k] = /asi$/.test(k) ? 'feat' : 'd' + i; (i % 2 ? x : y).at[f] = t0 + i; });
+      const m1 = mergeState(x, y, base), m2 = mergeState(y, x, base);
+      return { same, n: Object.keys(a).length, merged: sameState(m1, m2), mn: Object.keys(m1.plan).length };
+    });
+    check('review 2: the 60-entry cut is the same whatever order the keys come in', r2.same && r2.n === 60, r2);
+    check('review 2: two devices over the cap merge to the same plan either way round (no endless rewrites)', r2.merged && r2.mn === 60, r2);
+    // 3. the stored tracker is from an older sync: this page's tracker replaces it, but the stored plan's newer entries
+    //    are merged in first (another device's edit isn't lost), this device's newer ones stay
+    await q.evaluate(() => { S.plan = {}; save(); growSet('Rogue|5|aim', 'mine, older'); growSet('Rogue|6|aim', 'mine, newer'); });
+    const r3 = await q.evaluate(async () => {
+      const t5 = S.at['plan.Rogue|5|aim'], t6 = S.at['plan.Rogue|6|aim'];
+      const r = { stamp: '2026-11-04T08:00:00.000Z', plan: { 'Rogue|5|aim': 'phone, newer', 'Rogue|6|aim': 'phone, older', 'Rogue|7|feat': 'phone only', path: 'mix' },
+        at: { 'plan.Rogue|5|aim': t5 + 50, 'plan.Rogue|6|aim': t6 - 50, 'plan.Rogue|7|feat': t5, 'plan.path': 1 }, by: {} };
+      window.__playCb({ exists: true, metadata: { hasPendingWrites: false }, data: () => r });
+      await new Promise(ok => setTimeout(ok, 1600));
+      return { plan: S.plan, stored: window.__stored && window.__stored.plan, stamp: window.__stored && window.__stored.stamp, now: DATA.syncedAt,
+        chip: [...document.querySelectorAll('.growmark')].some(c => /phone, newer/.test(c.textContent)) };
+    });
+    check('review 3: an older sync’s stored copy is replaced, but its newer plan entries are kept (tracker and stored copy)',
+      r3.stamp === r3.now && r3.plan['Rogue|5|aim'] === 'phone, newer' && r3.plan['Rogue|6|aim'] === 'mine, newer' && r3.plan['Rogue|7|feat'] === 'phone only'
+      && r3.stored && r3.stored['Rogue|5|aim'] === 'phone, newer' && r3.stored['Rogue|7|feat'] === 'phone only' && r3.stored['Rogue|6|aim'] === 'mine, newer', r3);
+    check('review 3: the merged-in mark shows on the open tab', r3.chip, r3);
+    check('review 1–3: no page errors', !q.errs.length, q.errs); await cx.close();
+    // 4. homebrew and accented class names get a plan too (anything but "|" and "<", 30 characters at most)
+    const h = await openSheet(browser, raw('900000001', 'homebrew', d => { d.classes[0].definition.name = 'Rogue (UA)'; d.classes[1].definition.name = 'Écuyère'; }));
+    await openGrow(h);
+    const r4 = await h.evaluate(() => {
+      document.querySelector('[data-act="gstar"][data-p="all:Rogue (UA)"]').click();
+      const starred = S.plan.path;
+      growSet('Rogue (UA)|4|aim', 'Hide'); growSet('Écuyère|4|feat', 'Alert');
+      const kp = keepPlan({ 'Bad|Name|2|aim': 'z', 'x<y|2|aim': 'z', 'path2': 'z', ['L'.repeat(31) + '|2|aim']: 'z', [' Lead|2|aim']: 'z' });
+      return { starred, plan: S.plan, junk: Object.keys(kp), chips: [...document.querySelectorAll('.growmark')].map(c => c.textContent) };
+    });
+    check('review 4: "Rogue (UA)" and "Écuyère" get a ★ plan and marks; "|", "<", over 30 characters and a leading space are still refused',
+      r4.starred === 'all:Rogue (UA)' && r4.plan['Rogue (UA)|4|aim'] === 'Hide' && r4.plan['Écuyère|4|feat'] === 'Alert' && !r4.junk.length && r4.chips.includes('🎯 Hide'), r4);
+    check('review 4: no page errors', !h.errs.length, h.errs); await h.close2();
+  }
 });

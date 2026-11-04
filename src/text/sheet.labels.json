@@ -810,6 +810,7 @@
     "next": "Grow tab: the plan's next level, in one line",
     "planHow": "Grow tab: under My plan",
     "planView": "Grow tab: under My plan on a shared sheet",
+    "planFull": "Grow tab: message when the plan has no room for another pick",
     "editPicks": "Grow tab: opens a level's plan fields",
     "asiOrFeat": "Grow tab: the two buttons' group name (screen readers)",
     "optAsi": "Grow tab: plan button",
