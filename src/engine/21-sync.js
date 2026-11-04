@@ -4,9 +4,11 @@
    claude.ai: ⬇️ Pull reads D&D Beyond in the Claude app's browser and republishes this page (buildDoc), or fires a
    cloud scheduled task when there's no app browser; ⬆️ Push fires a scheduled task that types the changes in.
    Defines: textOf, extractJson, prefixHtml, buildDoc, REMOTE, changeListHtml, syncBusy, remoteMsg, syncWhen,
-   syncTableHtml, syncFx, syncWindow, syncCompact, pull, pullHere, push, and the update nudge: syncSummary, syncDiff, syncRemember,
-   syncChangedCard, syncCard, syncCheck. Uses changes/changesText (§10), compact (§01), GEAR / DDB_INV (§02),
-   confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
+   syncTableHtml, syncFx, syncWindow, syncRun, syncCompact, pull, pullAsk, pullHere, push, the update nudge: syncSummary,
+   syncDiff, syncRemember, syncChangedCard, syncCard, syncCheck, and choosing what a sync brings in: SYNC_GROUPS,
+   syncStored, syncRows, syncPart, syncMerge, syncPickBox, syncChoose, syncPartApply (called in §99). Uses
+   changes/changesText (§10), compact (§01), GEAR / DDB_INV / keepGear / gearView / mergeAdded (§02), canon / freshState /
+   CONDS / COINS / save (§3), confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
    Order: the code that runs at load (wrapping three paint functions, render(), bootStore(), the MutationObserver and
    the update nudge) is in §99, the last file, so every section has run before the sheet is drawn.
    ============================================================================ */
@@ -103,9 +105,9 @@ function syncFx(state, el){
     : '<div class="sfxbox"><span class="sfxspin" aria-hidden="true">🎲</span><b>{{menu.sync.readingDndBeyond}}</b></div>';
   return el;
 }
-// Open the Sync window (closing the ☰ menu). Get D&D Beyond's version → confirm the replacement if values would be
-// lost (Go back reopens the window) → window.SHEET.pull saves the compacted data on the server → ✓ and reload.
-// A failure shows the server's message in a dialog.
+// Open the Sync window (closing the ☰ menu). Get D&D Beyond's version → pick what to bring in (syncChoose: every
+// difference ticked; with all of them, a "replace these values?" first when values here would be lost) →
+// window.SHEET.pull saves the new characters.data on the server → ✓ and reload. A failure shows the message in a dialog.
 async function syncWindow(){
   if (syncing || !window.SHEET) return;
   if (menuOpen) { menuOpen = false; paintMenu(); }
@@ -115,17 +117,254 @@ async function syncWindow(){
     + (n ? '<p>{{menu.sync.dungeonTrackerCanOnly}}</p>' + syncTableHtml(c)
          : '<p class="syncok">{{menu.sync.thisSheetAndDnd}}</p>') + '</section>'
     + '<section class="syncpart"><h4 class="synch"><span class="syncno">2</span>{{menu.sync.syncTheValuesOf}}</h4>'
-    + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+'</p></section>'
+    + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+' {{menu.sync.youPick}}</p></section>'
     + '<p class="small muted synchelp">{{menu.sync.helpLink}}</p>';   // the Help page's Sync section (the web app has one)
   if (!await confirmBox('{{menu.sync.syncWithDndBeyond}}', '<div class="syncwin">'+body+'</div>', '{{menu.sync.getDndBeyondS}}', false, null, '{{menu.sync.back}}')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
-  if (n && !await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return syncWindow();
-  syncing = true; let fx = syncFx('busy'); syncRemember();   // the "what changed" card after the reload
+  return syncRun(null);
+}
+// The web app's sync from D&D Beyond's answer raw (null: read it now): pick what to bring in, save, ✓ and reload.
+// Shared by the Sync window and the update nudge's Sync button. Cancel in the pick window changes nothing.
+async function syncRun(raw){
+  if (syncing || !window.SHEET) return; syncing = true;
+  let fx = syncFx('busy');
+  const fail = async e => { syncing = false; fx = syncFx('off', fx); ss2.set(syncKey('before'), null);
+    await confirmBox('{{menu.sync.couldnTSync}}', esc((e && e.message) || '{{plain:menu.sync.dndBeyondDidnT}}').replace(/&amp;amp;/g,'&amp;'), WORD.ok, false, null, '{{menu.sync.close}}'); };
+  let pick;
   try {
-    await window.SHEET.pull(syncCompact);
+    if (!raw) raw = await (window.SHEET.read || window.SHEET.peek)();
+    if (!raw || !raw.data || raw.data.id !== DATA.id) throw new Error('{{plain:menu.sync.dndBeyondDidnT}}');
+    fx = syncFx('off', fx);
+    pick = await syncChoose(raw);
+  } catch (e) { return fail(e); }
+  if (!pick) { syncing = false; return; }
+  fx = syncFx('busy'); syncRemember(pick);   // the "what changed" card after the reload
+  try {
+    await window.SHEET.pull(pick.all ? syncCompact : r => syncMerge(r, pick), raw);
     fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400);
-  } catch (e) {
-    syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
-    await confirmBox('{{menu.sync.couldnTSync}}', esc((e && e.message) || '{{plain:menu.sync.dndBeyondDidnT}}').replace(/&amp;amp;/g,'&amp;'), WORD.ok, false, null, '{{menu.sync.close}}');
+  } catch (e) { return fail(e); }
+}
+
+// ── Choosing what a sync brings in (Menno, 3 Nov: "only import this item and not the rest of my character") ──
+// Once D&D Beyond's version is read, the differences between it and the stored character (both compact, §1) are
+// listed with a tick box each (syncPickBox, all ticked): every inventory entry that differs on its own line (by its
+// D&D Beyond inventory id: new, removed, quantity, equipped…), and the rest as one line per group (SYNC_GROUPS).
+// All ticked is a full sync, as before: a new syncedAt, so the tracker starts over. Some ticked: the new stored
+// character is the old one with only those parts taken from D&D Beyond (syncPart), saved the same way. It keeps
+// syncedAt and ddbModified, so the tracker carries on, and the update nudge and the next Sync window still show what
+// was left out (D&D Beyond is still different there): nothing is lost. DATA.partAt marks such a sync. What came in
+// follows D&D Beyond in the tracker too (syncPartApply, after the reload): a picked item's drop, unequip, uses and
+// charges clear, Coins brings D&D Beyond's purse, and so on; everything else in the tracker stays as it was.
+// Fields that are about the sync itself, never a difference of their own (inventory is compared item by item).
+const SYNC_META = ['v', 'vFrom', 'syncedAt', 'ddbModified', 'partAt', 'id', 'inventory'];
+// The groups besides items: k (key), t (its line in the window), f (DATA fields). Two fields are split: classes
+// (each class's features go with 'feats', the rest, levels, subclasses and hit dice, with 'level') and mods (an item's
+// own modifiers, src 'item' for a definition either version lists, go with that item; the rest are 'profs'). Fields
+// no group names (a later compact() may add some) go with 'details'.
+const SYNC_GROUPS = [
+  { k: 'level', t: '{{plain:menu.sync.gLevel}}', f: ['classes', 'hp', 'xp'] },
+  { k: 'abil', t: '{{plain:menu.sync.gAbil}}', f: ['stats', 'bonusStats', 'overrideStats'] },
+  { k: 'spells', t: '{{plain:menu.sync.gSpells}}', f: ['spells', 'slotsUsed', 'pactUsed'] },
+  { k: 'feats', t: '{{plain:menu.sync.gFeats}}', f: ['feats', 'actions', 'race', 'background', 'classOpts', 'maneuvers', 'masteryOpts'] },
+  { k: 'profs', t: '{{plain:menu.sync.gProfs}}', f: ['mods', 'customTools'] },
+  { k: 'coins', t: '{{plain:menu.sync.gCoins}}', f: ['currency'] },
+  { k: 'conds', t: '{{plain:menu.sync.gConds}}', f: ['conditions', 'exhaustion', 'inspiration'] },
+  { k: 'pets', t: '{{plain:menu.sync.gPets}}', f: ['creatures'] },
+  { k: 'details', t: '{{plain:menu.sync.gDetails}}', f: ['name', 'url', 'avatar', 'gender', 'age', 'hair', 'campaign'] }
+];
+// the fields of group k, for characters a and b (details: also every field no group names)
+const syncFields = (k, a, b) => k !== 'details' ? SYNC_GROUPS.find(g => g.k === k).f
+  : [...new Set(SYNC_GROUPS.find(g => g.k === 'details').f.concat(Object.keys(a), Object.keys(b)))].filter(f => !SYNC_META.includes(f) && !SYNC_GROUPS.some(g => g.k !== 'details' && g.f.includes(f)));
+// The stored character as the server has it: DATA with D&D Beyond's own items (no gear layer, no items added here;
+// the same shape web/sheet-boot.js stores), as a copy.
+const syncStored = () => JSON.parse(JSON.stringify(Object.assign({}, DATA, { inventory: DDB_INV.filter(i => !i.added) })));
+// item definition ids either character lists (their modifiers are the items' own)
+const syncDefs = (a, b) => new Set((a.inventory || []).concat(b.inventory || []).map(i => i.defId));
+// group k of character d as comparable text (empty values left out, so an older stored format with a missing list
+// doesn't count as a difference)
+function syncView(k, d, other, defs){
+  const o = {}, empty = v => v == null || v === false || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v).length);
+  syncFields(k, d, other).forEach(f => { if (!empty(d[f])) o[f] = d[f]; });
+  if (k === 'level' && d.classes) o.classes = d.classes.map(c => Object.assign({}, c, { features: undefined }));
+  if (k === 'feats') o.cf = (d.classes || []).map(c => [c.name, c.features || []]);
+  if (k === 'profs') o.mods = (d.mods || []).filter(m => !(m.src === 'item' && defs.has(m.comp)));
+  return canon(o);
+}
+// one item's line: what changed between o (stored) and n (D&D Beyond), either may be missing
+function syncItemLine(o, n){
+  if (!o) return '{{plain:menu.sync.iNew}}' + ((n.qty || 1) > 1 ? ' (×' + n.qty + ')' : '');
+  if (!n) return '{{plain:menu.sync.iGone}}';
+  const out = [], u = x => (x.uses && +x.uses.used) || 0;
+  if (o.name !== n.name) out.push(o.name + ' → ' + n.name);
+  if ((o.qty || 0) !== (n.qty || 0)) out.push('{{plain:menu.sync.iQty}} ' + (o.qty || 0) + ' → ' + (n.qty || 0));
+  if (!!o.equipped !== !!n.equipped) out.push(n.equipped ? '{{plain:menu.sync.iEquipped}}' : '{{plain:menu.sync.iUnequipped}}');
+  if (!!o.attuned !== !!n.attuned) out.push(n.attuned ? '{{plain:menu.sync.iAttuned}}' : '{{plain:menu.sync.iUnattuned}}');
+  if (u(o) !== u(n)) out.push('{{plain:menu.sync.iCharges}} ' + u(o) + ' → ' + u(n));
+  if ((o.cont || null) !== (n.cont || null) || !!o.inPack !== !!n.inPack) out.push('{{plain:menu.sync.iMoved}}');
+  return out.length ? out.join(' · ') : '{{plain:menu.sync.iDetails}}';
+}
+// a group's line: what changed in group k between a (stored) and b (D&D Beyond); da / db their derive() (or null)
+function syncGroupLine(k, a, b, da, db){
+  const out = [], names = l => (l || []).map(x => x && x.name).filter(Boolean);
+  const list = (x, y) => { const add = [...new Set(y.filter(v => !x.includes(v)))], del = [...new Set(x.filter(v => !y.includes(v)))];
+    if (add.length) out.push('{{plain:menu.sync.gNew}}: ' + add.join(', ')); if (del.length) out.push('{{plain:menu.sync.gGone}}: ' + del.join(', ')); };
+  const num = (label, x, y, unit) => { if (x !== y && x != null && y != null) out.push(label + ' ' + x + (unit || '') + ' → ' + y + (unit || '')); };
+  const feats = d => names(d.feats).concat(names(d.actions), (d.classes || []).flatMap(c => names(c.features)), names((d.race || {}).traits));
+  const profs = x => x.profs.armor.concat(x.profs.weapons, x.profs.tools, x.profs.langs, x.skills.filter(s => s.prof).map(s => s.name + (s.exp ? ' (expertise)' : '')));
+  try {
+    if (k === 'level' && da && db) { if (da.totalLevel !== db.totalLevel || da.line !== db.line) out.push('{{plain:menu.sync.dLevel}} ' + da.totalLevel + ' → ' + db.totalLevel + ': ' + db.line);
+      num('{{plain:menu.sync.dHp}}', da.hpMax, db.hpMax); }
+    if (k === 'abil' && da && db) ABIL.forEach(x => num(ABIL_NAME[x], da.score[x], db.score[x]));
+    if (k === 'spells') list(names(a.spells), names(b.spells));
+    if (k === 'feats') list(feats(a), feats(b));
+    if (k === 'profs' && da && db) list(profs(da), profs(db));
+    if (k === 'coins') COINS.forEach(([c]) => num(c, +(a.currency || {})[c] || 0, +(b.currency || {})[c] || 0));
+    if (k === 'conds') { const cn = d => CONDS.filter(c => (d.conditions || []).includes(c[1])).map(c => c[0]);
+      list(cn(a), cn(b)); num('{{plain:menu.sync.gExhaustion}}', +a.exhaustion || 0, +b.exhaustion || 0);
+      if (!!a.inspiration !== !!b.inspiration) out.push(b.inspiration ? '{{plain:menu.sync.gInspOn}}' : '{{plain:menu.sync.gInspOff}}'); }
+    if (k === 'pets') list(names(a.creatures), names(b.creatures));
+    if (k === 'details' && a.name !== b.name) out.push(a.name + ' → ' + b.name);
+  } catch (_) { /* a line is a description only: never in the way of a sync */ }
+  if (!out.length) out.push('{{plain:menu.sync.gOther}}');
+  if (k === 'level') out.push('{{plain:menu.sync.gLevelReset}}');   // picking it resets the HP played here (syncReset)
+  return out.join(' · ');
+}
+// The differences between the stored character a and D&D Beyond's b (both compact): [{k, t, d, item?}], items first
+// (k 'i:<inventory id>'), then the groups (k from SYNC_GROUPS). t: the line's name, d: what changed.
+function syncRows(a, b){
+  const defs = syncDefs(a, b), rows = [], im = (d, def) => (d.mods || []).filter(m => m.src === 'item' && m.comp === def);
+  const ai = new Map((a.inventory || []).map(i => [String(i.id), i])), bi = new Map((b.inventory || []).map(i => [String(i.id), i]));
+  [...new Set([...ai.keys(), ...bi.keys()])].forEach(id => { const o = ai.get(id), n = bi.get(id);
+    if (o && n && canon(o) === canon(n) && canon(im(a, o.defId)) === canon(im(b, n.defId))) return;
+    rows.push({ k: 'i:' + id, t: String((n || o).name || '?'), d: syncItemLine(o, n), item: true }); });
+  let da = null, db = null; try { da = derive(JSON.parse(JSON.stringify(a))); db = derive(JSON.parse(JSON.stringify(b))); } catch (_) { da = db = null; }
+  SYNC_GROUPS.forEach(g => { if (syncView(g.k, a, b, defs) !== syncView(g.k, b, a, defs)) rows.push({ k: g.k, t: g.t, d: syncGroupLine(g.k, a, b, da, db) }); });
+  return rows;
+}
+// The new stored character: a (stored) with only the parts in keys (a Set of row keys) taken from b (D&D Beyond).
+// Pure: copies in, a new object out; a's syncedAt and ddbModified stay. A picked item comes with its own definition
+// (the whole compact entry) and its own modifiers; weights, attunement counts and charges follow from derive() and
+// §2 as for any item. Unpicked parts stay exactly as they were, a removed item that isn't picked included.
+function syncPart(a, b, keys){
+  const old = JSON.parse(JSON.stringify(a)), nw = JSON.parse(JSON.stringify(b)), out = JSON.parse(JSON.stringify(a)), defs = syncDefs(old, nw);
+  const same = (cs, name) => (cs || []).find(c => c.name === name);
+  // classes: levels from 'level' (each class keeps its features), then features from 'feats' (by class name)
+  if (keys.has('level')) { out.classes = (nw.classes || []).map(c => Object.assign({}, c, { features: (same(old.classes, c.name) || {}).features || [] })); out.hp = nw.hp; out.xp = nw.xp; }
+  if (keys.has('feats')) out.classes = (out.classes || []).map(c => Object.assign({}, c, { features: (same(nw.classes, c.name) || c).features || [] }));
+  SYNC_GROUPS.forEach(g => { if (!keys.has(g.k) || g.k === 'level') return;
+    syncFields(g.k, old, nw).forEach(f => { if (f === 'mods') return; if (f in nw) out[f] = nw[f]; else delete out[f]; }); });
+  // items, by D&D Beyond inventory id: a picked one changed or removed in place, a picked new one at the end
+  const picked = i => keys.has('i:' + String(i.id)), bi = new Map((nw.inventory || []).map(i => [String(i.id), i])), had = new Set((old.inventory || []).map(i => String(i.id)));
+  out.inventory = (old.inventory || []).flatMap(i => !picked(i) ? [i] : bi.has(String(i.id)) ? [bi.get(String(i.id))] : [])
+    .concat((nw.inventory || []).filter(i => picked(i) && !had.has(String(i.id))));
+  // modifiers: the items' own from the side each item came from, the rest from the side 'profs' came from
+  const pickedDefs = new Set(old.inventory.concat(nw.inventory).filter(picked).map(i => i.defId)), held = [...new Set(out.inventory.map(i => i.defId))];
+  out.mods = (keys.has('profs') ? nw : old).mods.filter(m => !(m.src === 'item' && defs.has(m.comp)))
+    .concat(held.flatMap(def => (pickedDefs.has(def) ? nw : old).mods.filter(m => m.src === 'item' && m.comp === def)));
+  return out;
+}
+// What a sync of some parts saves (pick from syncChoose: keys, partAt), from D&D Beyond's answer full. Leaves a note
+// for this device's tracker (syncPartApply runs it after the reload). The Wild Magic surge table on this device
+// (surgeKeep, §2) is only read again when the features come in.
+function syncMerge(full, pick){
+  const keys = pick.keys, a = syncStored(), b = compact(full);
+  if (keys.has('feats')) surgeKeep(full);
+  const out = syncPart(a, b, keys); out.partAt = pick.partAt;
+  ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(keys, a, b)));
+  return out;
+}
+// What a pick (keys) resets in the tracker: {groups, ids (picked inventory ids), names (their item names, either side)}
+function syncResetNote(keys, a, b){
+  const ids = [...keys].filter(k => /^i:/.test(k)).map(k => k.slice(2));
+  const names = [...new Set((a.inventory || []).concat(b.inventory || []).filter(i => ids.includes(String(i.id))).map(i => i.name))];
+  return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names };
+}
+// Applies a reset note p to tracker s (a copy is fine) with the fresh values f (freshState()): what the picked parts
+// own takes D&D Beyond's numbers, the rest stays. 'level' resets HP, temporary HP, hit dice and death saves, 'spells'
+// the slots and free casts, 'feats' the other uses, 'coins' the purse, 'conds' the conditions, exhaustion and
+// inspiration, 'pets' the companions' HP; a picked item its drop / unequip (S.gear), its uses (S.spent) and charges.
+function syncReset(s, p, f){
+  const g = new Set(Array.isArray(p.groups) ? p.groups : []), ids = (Array.isArray(p.ids) ? p.ids : []).map(String), names = (Array.isArray(p.names) ? p.names : []).map(String);
+  const take = k => { if (k in f) s[k] = JSON.parse(JSON.stringify(f[k])); };
+  if (g.has('level')) ['hp', 'temp', 'hd', 'dsS', 'dsF'].forEach(take);
+  if (g.has('coins')) ['coins', 'coinLog'].forEach(take);
+  if (g.has('conds')) ['cond', 'exh', 'insp'].forEach(take);
+  if (g.has('pets')) take('pet');
+  RES.forEach(r => { const item = /^i_/.test(r.key);
+    if ((g.has('spells') && r.spell) || (g.has('feats') && !r.spell && !item) || (item && names.includes(r.name))) take(r.key); });
+  s.gear = Object.fromEntries(Object.entries(s.gear || {}).filter(([k]) => !ids.includes(k.slice(0, k.lastIndexOf(':')))));
+  s.spent = Object.fromEntries(Object.entries(s.spent || {}).filter(([k]) => !names.includes(k)));
+  return s;
+}
+// The table changes (Notes → change list, changes() §10) that bringing in keys would lose: the lines that go away
+// once the picked parts' tracker values are reset. Nothing for a pick that owns none of them (Menno, 4 Nov: taking
+// D&D Beyond's new Oil count must not cost the HP and used items played here).
+function syncLost(keys, a, b){
+  const before = changes(), keep = S;
+  try { S = syncReset(JSON.parse(JSON.stringify(S)), syncResetNote(keys, a, b), freshState()); const after = changes().map(x => x.t); return before.filter(x => !after.includes(x.t)); }
+  catch (_) { return before; }   // can't tell: warn about all of them
+  finally { S = keep; }
+}
+// After the reload of a sync of some parts (this device, your own sheet): the tracker's values for what came in take
+// D&D Beyond's (freshState, §3), as a full sync would for them; the rest stays. A picked item's drop or unequip
+// (S.gear), uses (S.spent) and charges clear, so D&D Beyond wins for that item; 'level' resets HP, temporary HP, hit
+// dice and death saves, 'spells' the slots and free casts, 'feats' the other uses, 'coins' the purse, 'conds' the
+// conditions, exhaustion and inspiration, 'pets' the companions' HP. Saved as changes made now, so the merge with
+// the stored tracker and other devices (§3) takes them. Runs once, before the first paint (§99).
+function syncPartApply(){
+  if (VIEW) return;
+  const key = SKEY + '-part', p = ls.get(key);
+  if (!p) return;
+  ls.del(key);
+  if (typeof p !== 'object' || !p.at || p.at !== DATA.partAt) return;   // another sync, or this one didn't save
+  syncReset(S, p, freshState());
+  if (gearMoved()) { GEAR = gearView(keepGear(S.gear)); mergeAdded(); Object.assign(D, derive(DATA)); }
+  save();
+}
+// The pick window: rows from syncRows, ticked (all, or those in was when it opens again). Items first, then the rest;
+// All / None; the main button says "Bring in all" or "Bring in N of M" (none ticked: it can't be pressed), and a line
+// under the list names what's left out. Resolves to the Set of ticked row keys, or null (Cancel).
+// n: how many table changes this sheet has (Notes → change list): then a line says they stay unless picked.
+function syncPickBox(rows, was, n){
+  const M = rows.length, on = r => !was || was.has(r.k);
+  const row = r => '<li><label class="pkrow"><input type="checkbox" data-pk="' + esc(r.k) + '"' + (on(r) ? ' checked' : '') + '><span class="pkt"><b>' + esc(r.t) + '</b><span class="chw">' + esc(r.d) + '</span></span></label></li>';
+  const part = (h, l) => l.length ? '<h4 class="pkh">' + h + '</h4><ul class="pklist">' + l.map(row).join('') + '</ul>' : '';
+  const body = '<p class="pkintro">{{menu.sync.pickIntro}}' + (n ? ' {{menu.sync.pickPlay}}' : '') + '</p><div class="seg pkall" role="group" aria-label="{{attr:menu.sync.pickTicks}}"><button type="button" data-pa="1">{{menu.sync.pickAll}}</button><button type="button" data-pa="0">{{menu.sync.pickNone}}</button></div>'
+    + '<div class="syncwin syncpick">' + part('{{menu.sync.pickItems}}', rows.filter(r => r.item)) + part('{{menu.sync.pickOther}}', rows.filter(r => !r.item)) + '</div>'
+    + '<p class="small pknote" aria-live="polite"></p>';
+  let keys = null;
+  // (Cancel in plain words, whatever the look calls it elsewhere)
+  const box = confirmBox('{{menu.sync.pickTitle}}', body, '{{menu.sync.bringAll}}', false, w => { keys = new Set([...w.querySelectorAll('[data-pk]:checked')].map(x => x.dataset.pk)); }, '{{menu.sync.pickCancel}}');
+  const w = document.body.lastElementChild, ok = w.querySelector('[data-m="1"]'), ticks = [...w.querySelectorAll('[data-pk]')], byK = new Map(ticks.map(x => [x.dataset.pk, x]));
+  w.querySelector('.mbox').classList.add('pkbox');
+  const paint = () => { const n = ticks.filter(x => x.checked).length, left = rows.filter(r => !byK.get(r.k).checked).map(r => r.t), note = w.querySelector('.pknote');
+    ok.innerHTML = n === M ? '{{menu.sync.bringAll}}' : '{{menu.sync.bringSome n='+n+' total='+M+'}}'; ok.disabled = !n;
+    w.querySelector('[data-pa="1"]').setAttribute('aria-pressed', String(n === M)); w.querySelector('[data-pa="0"]').setAttribute('aria-pressed', String(!n));
+    note.innerHTML = !n ? '{{menu.sync.pickNothing}}' : left.length ? '{{menu.sync.leftOut list='+esc(left.join(', '))+'}} {{menu.sync.pickKeep}}' : '';
+    note.hidden = !note.innerHTML; };
+  w.addEventListener('change', paint);
+  w.addEventListener('click', e => { const b = e.target.closest('[data-pa]'); if (!b) return; ticks.forEach(x => { x.checked = b.dataset.pa === '1'; }); paint(); });
+  paint();
+  return box.then(v => v ? keys : null);
+}
+// After D&D Beyond's answer full is read (web app and claude.ai): what to bring in. → {all: true} (everything: the
+// full sync, after a "replace these values?" when values here would be lost), {keys, partAt, took, left} (some
+// parts: syncMerge; took / left: the lines brought in and the names left out, for the card after the reload), or null
+// (Cancel). Nothing differs in what the sheet uses: a full sync, as before.
+// Some parts: the "replace?" lists only the table changes those parts would reset (syncLost), and doesn't show when
+// there are none; Go back returns to the pick window.
+async function syncChoose(full){
+  const a = syncStored(), b = compact(full), rows = syncRows(a, b), n = changes().length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
+  let keys = null;
+  for (;;) {
+    if (rows.length) { keys = await syncPickBox(rows, keys, n); if (!keys) return null; }
+    if (rows.length && keys.size < rows.length) {
+      const lost = n ? syncLost(keys, a, b) : [], k = lost.length, lv = k===1 ? '{{menu.sync.valuesOne n='+k+'}}' : '{{menu.sync.valuesMany n='+k+'}}';
+      if (k && !await confirmBox('{{menu.sync.replaceInThisSheet values='+lv+'}}', '<p>{{menu.sync.pickLost}}</p>' + changeListHtml(lost, '{{menu.sync.keepThem}}'), '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) continue;
+      return { keys, partAt: new Date().toISOString(),
+        took: rows.filter(r => keys.has(r.k)).map(r => r.t + ': ' + r.d), left: rows.filter(r => !keys.has(r.k)).map(r => r.t) };
+    }
+    if (!n || await confirmBox('{{menu.sync.replaceInThisSheet values='+vals+'}}', '<p>{{menu.sync.pressReplaceToUse}}</p><p>{{menu.sync.lostHere values='+vals+'}}</p><p>{{menu.sync.keepThem}}</p>', '{{menu.sync.replace}}', false, null, '<span aria-hidden="true">←</span> {{menu.sync.goBack}}')) return { all: true };
+    if (!rows.length) return null;   // Go back with nothing to pick: back to the sheet
   }
 }
 
@@ -137,12 +376,8 @@ async function pull(){
   if (window.SHEET) return syncWindow();   // web app: the Sync with D&D Beyond window
   if (syncing) return;
   const c = changes();
-  if (c.length) {
-    if (!await confirmBox('{{menu.sync.pullFromDndBeyond}}', changeListHtml(c, (c.length===1 ? '{{menu.sync.pullLoseOne}}' : '{{menu.sync.pullLoseMany n='+c.length+'}}')), '{{menu.sync.continue}} <span aria-hidden="true">→</span>', false)) return;
-    if (!await confirmBox((c.length===1 ? '{{menu.sync.overwriteOne n='+c.length+'}}' : '{{menu.sync.overwriteMany n='+c.length+'}}'), '{{menu.sync.theyLlBeGone}}', '{{menu.sync.pullAnyway}}', true)) return;
-  }
   syncing = true; syncBusy(true, 'pull');
-  const done = html => { syncing = false; syncBusy(false, 'pull'); setMsg(html); };
+  const done = html => { syncing = false; syncBusy(false, 'pull'); if (html != null) setMsg(html); };
   const mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;
   if (!mcp) return done('{{menu.sync.syncingNeedsThisPage}}');
   try {
@@ -150,7 +385,8 @@ async function pull(){
     done('{{menu.sync.syncedReloading}}');
   } catch (e) {
     const code = e && e.code;
-    if (code === 'no_host' || code === 'server_not_connected') {   // no app browser here: hand it to the cloud
+    if (code === 'no_host' || code === 'server_not_connected') {   // no app browser here: hand it to the cloud (it brings in everything)
+      if (c.length && !await pullAsk(c)) return done(null);
       try {
         await mcp.callTool(REMOTE, 'fire_trigger', { trigger_id: PACK.sync.pullTask, text: '{{menu.sync.requestedFromTheApp app='+DATA.name+'}}' }, { cache:false });
         return done('{{menu.sync.claudeIsPullingFrom}}');
@@ -170,9 +406,15 @@ async function pull(){
     done(msgs[code] || ('{{menu.sync.syncFailed}}'+(code?' ('+esc(code)+')':'')+'. Try again in a moment.'));
   }
 }
+// The cloud pull brings in everything, unseen: two confirmations first when it would overwrite the table changes c.
+async function pullAsk(c){
+  if (!await confirmBox('{{menu.sync.pullFromDndBeyond}}', changeListHtml(c, (c.length===1 ? '{{menu.sync.pullLoseOne}}' : '{{menu.sync.pullLoseMany n='+c.length+'}}')), '{{menu.sync.continue}} <span aria-hidden="true">→</span>', false)) return false;
+  return confirmBox((c.length===1 ? '{{menu.sync.overwriteOne n='+c.length+'}}' : '{{menu.sync.overwriteMany n='+c.length+'}}'), '{{menu.sync.theyLlBeGone}}', '{{menu.sync.pullAnyway}}', true);
+}
 // The fast path: open D&D Beyond's character JSON in the Claude app's own browser (reusing the tab id saved in ls),
-// read the page text, check it's this character, rebuild the page and republish it. Throws {code} (see pull's
-// messages); 'no_host' / 'server_not_connected' mean there is no app browser, so pull hands over to the cloud.
+// read the page text, check it's this character, let the player pick what to bring in (syncChoose, as in the web
+// app), rebuild the page and republish it. Throws {code} (see pull's messages); 'no_host' / 'server_not_connected'
+// mean there is no app browser, so pull hands over to the cloud.
 async function pullHere(mcp){
   const fail = code => { throw {code}; };
   const listed = await mcp.listTools(HOST).catch(() => null);
@@ -191,10 +433,12 @@ async function pullHere(mcp){
   let full = null; try { full = extractJson(text); } catch(e){}
   if (!full || !full.data) fail(/truncated/i.test(text) ? 'truncated' : 'no_data');
   if (full.data.id !== DATA.id) fail('wrong_char');
+  const pick = await syncChoose(full);
+  if (!pick) fail('cancelled');
   const art = await window.claude.use('artifact');
   if (!art) fail('no_save');
   setMsg('{{menu.sync.savingTheNewVersion}}');
-  await art.publish(buildDoc(syncCompact(full)));
+  await art.publish(buildDoc(pick.all ? syncCompact(full) : syncMerge(full, pick)));
 }
 
 // ⬆️ PUSH: this app's changes → D&D Beyond. Two confirmations, the first showing exactly what goes over.
@@ -254,18 +498,23 @@ function syncDiff(a, b){
   if (back.length) out.push('{{plain:menu.sync.dGearReset}}: ' + back.join(', '));
   return out;
 }
-// called before a sync: remember the sheet as it is
-const syncRemember = () => ss2.set(syncKey('before'), JSON.stringify(syncSummary()));
+// called before a sync: remember the sheet as it is (for a sync of some parts only, pick also says which sync it is,
+// DATA.partAt after it, and what came in and what was left out)
+const syncRemember = pick => ss2.set(syncKey('before'), JSON.stringify(Object.assign(syncSummary(), pick && !pick.all ? { part: pick.partAt, took: pick.took, left: pick.left } : {})));
 // After a reload: the "what changed" card, once
 function syncChangedCard(){
   let a = null; try { a = JSON.parse(ss2.get(syncKey('before')) || 'null'); } catch (_) {}
-  if (!a || a.at === DATA.syncedAt) return;   // nothing remembered, or this is still the same sync
+  // nothing remembered, or this is still the same sync (a sync of some parts keeps syncedAt and sets DATA.partAt)
+  if (!a || (a.at === DATA.syncedAt && !(a.part && a.part === DATA.partAt))) return;
   ss2.set(syncKey('before'), null);
-  const lines = syncDiff(a, syncSummary());
+  let lines = syncDiff(a, syncSummary());
+  if (!lines.length && a.part && Array.isArray(a.took)) lines = a.took.map(String);   // some parts: what came in, when the summary can't tell
+  const left = a.part && Array.isArray(a.left) ? a.left.map(String) : [];
   // only when something changed: "nothing looks different" told nothing (the sync shows its own "done"), and it could
   // turn up out of context, e.g. on an offline reload after a sync started as the connection dropped (Menno, 1 Nov)
-  if (!lines.length) return;
-  syncCard('<b>{{menu.sync.updatedTitle}}</b>' + '<ul class="snlist">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>',
+  if (!lines.length && !left.length) return;
+  syncCard('<b>{{menu.sync.updatedTitle}}</b>' + '<ul class="snlist">' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>'
+      + (left.length ? '<p class="small muted snleft">{{menu.sync.leftOut list='+esc(left.join(', '))+'}}</p>' : ''),
     '<button type="button" class="btn primary" data-sn="ok">' + WORD.ok + '</button>');
 }
 // a card at the bottom of the screen (one at a time); buttons carry data-sn
@@ -297,10 +546,8 @@ document.addEventListener('click', async e => {
   const el = $('#syncnudge'), what = b.dataset.sn;
   if (what === 'later' && el.when) ls.set(syncKey('snoozed'), el.when);
   if (what !== 'go') return el.remove();
-  if (syncing) return; syncing = true; el.remove(); syncRemember();
-  let fx = syncFx('busy');
-  // a reading older than two minutes (the card sat open): read D&D Beyond again, so a later edit isn't missed
-  try { await window.SHEET.pull(syncCompact, Date.now() - (el.at || 0) < 120000 ? el.raw : null); fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400); }
-  catch (err) { syncing = false; syncFx('off', fx); ss2.set(syncKey('before'), null);
-    await confirmBox('{{menu.sync.couldnTSync}}', esc((err && err.message) || '{{plain:menu.sync.dndBeyondDidnT}}'), WORD.ok, false, null, '{{menu.sync.close}}'); }
+  if (syncing) return; el.remove();
+  // the same choice as ☰ → Sync (syncChoose). A reading older than two minutes (the card sat open): read D&D Beyond
+  // again, so a later edit isn't missed
+  syncRun(Date.now() - (el.at || 0) < 120000 ? el.raw : null);
 });

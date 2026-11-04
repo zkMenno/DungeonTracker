@@ -38,9 +38,13 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('Not now: the same D&D Beyond version doesn\'t ask again', await p.evaluate(() => !document.querySelector('#syncnudge')));
   ok('…and a check isn\'t repeated within the hour', await p.evaluate(() => Object.keys(localStorage).some(k => /^dt-sync-checked-/.test(k))));
 
-  // Update: synced with that reading, then the "what changed" card
+  // Update: the pick window (everything ticked), Bring in all: synced with that reading, then the "what changed" card
   await fresh(); await p.reload(); await p.waitForSelector('#vitals'); await p.waitForSelector('#syncnudge [data-sn=go]', { timeout: 10000 });
   await p.click('#syncnudge [data-sn=go]');
+  await p.waitForSelector('.pkbox');
+  ok('the update card\'s Sync opens the pick window: HP (level group) and spells, all ticked, "Bring in all"', await p.evaluate(() =>
+    [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk + (x.checked ? '+' : '')).join() === 'level+,spells+' && document.querySelector('.pkbox [data-m="1"]').textContent.trim() === 'Bring in all'));
+  await p.click('.pkbox [data-m="1"]');
   await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
   await p.waitForSelector('#syncnudge', { timeout: 6000 }).catch(() => {});
   const what = await p.evaluate(() => [...document.querySelectorAll('#syncnudge li')].map(l => l.textContent));
@@ -49,6 +53,62 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('…and the sheet now has D&D Beyond\'s version', await p.evaluate(n => DATA.spells.some(s => s.name === n) && DATA.syncedAt > '2026-10-21', gone.name));
   await p.click('#syncnudge [data-sn=ok]');
   ok('OK closes it; it doesn\'t come back on the next load', await (async () => { await p.reload(); await p.waitForSelector('#vitals'); await p.waitForTimeout(3500); return p.evaluate(() => !document.querySelector('#syncnudge')); })());
+
+  // ── Bring in only some of it (Menno, 3 Nov: "only import this item") ──
+  // The stored sheet without D&D Beyond's Eversmoking Bottle (so it's new there), 5 HP fewer, a spell fewer, 10 gp
+  // fewer, and an invented "Old Map" D&D Beyond doesn't list (removed there).
+  const BOTTLE = '1011560843', MAP = '1099999901';
+  const rec2 = await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } }), d2 = rec2.data, gone2 = d2.spells.find(s => s.level > 0) || d2.spells[0];
+  d2.syncedAt = '2026-10-02T09:00:00.000Z'; d2.ddbModified = '2026-10-02T08:00:00.000Z'; d2.hp.base -= 5; d2.spells = d2.spells.filter(s => s.name !== gone2.name); d2.currency.gp -= 10;
+  d2.inventory = d2.inventory.filter(i => String(i.id) !== BOTTLE).concat([Object.assign({}, d2.inventory.find(i => i.name === 'Book'), { id: +MAP, defId: 1099999902, name: 'Old Map', qty: 1 })]);
+  await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d2 }) });
+  await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+  // a play change first: 3 damage at the table (Menno, 4 Nov: taking one D&D Beyond change must not cost it)
+  await p.evaluate(() => { S.hp -= 3; save(); }); await p.waitForTimeout(1500);
+  const was = await p.evaluate(() => ({ hpMax: D.hpMax, gp: S.coins.gp, spells: DATA.spells.length, hp: S.hp }));
+  await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]');   // ⬇️ Sync now
+  await p.waitForSelector('.pkbox');
+  const rows = await p.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
+  ok('the pick window: the bottle and the map on their own lines, then level/HP, spells, coins', rows.join() === ['i:' + MAP, 'i:' + BOTTLE, 'level', 'spells', 'coins'].join(), rows);
+  await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="i:' + BOTTLE + '"]'); await p.waitForTimeout(400);
+  ok('only the bottle ticked: "Bring in 1 of 5" on the right, and what\'s left out', await p.evaluate(() => document.querySelector('.pkbox [data-m="1"]').textContent.trim() === 'Bring in 1 of 5'
+    && /^Left out: Old Map, Level, classes and hit points, Spells and spell slots, Coins/.test(document.querySelector('.pknote').textContent)));
+  await p.screenshot({ path: watch.shot('sync-pick-web-390-dark.png') });
+  if (process.env.PSYNC_SHOTS) await p.screenshot({ path: require('path').join(process.env.PSYNC_SHOTS, 'sync-pick-web-390-dark.png') });
+  await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(400);
+  await p.screenshot({ path: watch.shot('sync-pick-web-390-light.png') });
+  if (process.env.PSYNC_SHOTS) await p.screenshot({ path: require('path').join(process.env.PSYNC_SHOTS, 'sync-pick-web-390-light.png') });
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.click('.pkbox [data-m="1"]');
+  await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
+  await p.waitForSelector('#syncnudge', { timeout: 6000 }).catch(() => {});
+  const got = await p.evaluate(m => ({ bottle: DATA.inventory.some(i => i.name === 'Eversmoking Bottle'), map: DATA.inventory.some(i => String(i.id) === m), hpMax: D.hpMax, gp: S.coins.gp, cur: DATA.currency.gp, hp: S.hp,
+    spells: DATA.spells.length, at: DATA.syncedAt, part: !!DATA.partAt, card: (document.querySelector('#syncnudge') || {}).textContent || '' }), MAP);
+  ok('after: the bottle is in, nothing else changed (HP max, spells, coins), the removed-there map is still here', got.bottle && got.map && got.hpMax === was.hpMax && got.gp === was.gp && got.cur === d2.currency.gp && got.spells === was.spells, { got, was });
+  ok('after: same sync time (the tracker carried on), marked as a sync of some parts', got.at === d2.syncedAt && got.part, got);
+  ok('after: the 3 damage played here stayed (no "will be lost" question on the way)', got.hp === was.hp, { got, was });
+  ok('after: the card names the new item and what was left out', /Eversmoking Bottle/.test(got.card) && /Left out: Old Map, Level, classes and hit points, Spells and spell slots, Coins/.test(got.card), got.card);
+  await p.screenshot({ path: watch.shot('sync-part-changed-390.png') });
+  const srv = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
+  ok('the server holds it: the bottle, the map, 5 HP fewer, the spell still missing', srv.inventory.some(i => String(i.id) === BOTTLE) && srv.inventory.some(i => String(i.id) === MAP) && srv.hp.base === d2.hp.base && !srv.spells.some(s => s.name === gone2.name) && !!srv.partAt);
+  await p.click('#syncnudge [data-sn=ok]').catch(() => {});
+  // the left-out differences are still there: the update card asks again, and its Sync shows just those
+  await fresh(); await p.reload(); await p.waitForSelector('#vitals');
+  await p.waitForSelector('#syncnudge [data-sn=go]', { timeout: 10000 }).catch(() => {});
+  ok('the update card still asks (D&D Beyond is still different there)', await p.evaluate(() => !!document.querySelector('#syncnudge [data-sn=go]')));
+  await p.click('#syncnudge [data-sn=go]'); await p.waitForSelector('.pkbox');
+  const rows2 = await p.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
+  ok('…its pick window lists only what was left out', rows2.join() === ['i:' + MAP, 'level', 'spells', 'coins'].join(), rows2);
+  await p.click('.pkbox [data-m="1"]');   // Bring in all
+  await p.waitForSelector('.modal h3'); await p.waitForTimeout(200);
+  ok('Bring in all with the damage played here: "Replace 1 value?" first, as before', /Replace 1 value/.test(await p.textContent('.modal h3')));
+  await p.click('.modal [data-m="1"]');
+  await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
+  const all = await p.evaluate(([m, g]) => ({ map: DATA.inventory.some(i => String(i.id) === m), bottle: DATA.inventory.some(i => i.name === 'Eversmoking Bottle'), spell: DATA.spells.some(s => s.name === g),
+    gp: S.coins.gp, part: 'partAt' in DATA, at: DATA.syncedAt }), [MAP, gone2.name]);
+  ok('Bring in all: everything matches D&D Beyond (map gone, spell back, 45 gp, a new sync time)', !all.map && all.bottle && all.spell && all.gp === 45 && !all.part && all.at > '2026-10-21', all);
+  const left = await p.evaluate(async () => syncRows(syncStored(), compact(await window.SHEET.read())).length);
+  ok('…and no differences are left', left === 0, left);
   ok('no page errors or CSP blocks', !errs.length, errs);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

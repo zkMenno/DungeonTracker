@@ -9,6 +9,8 @@
 [['paintMenu','#menubox'], ['paintRollBox','#rollbox'], ['paintRest','#restbox']].forEach(([fn, sel]) => {
   const orig = window[fn]; window[fn] = function(){ const r = orig.apply(this, arguments); markScroll($(sel)); return r; };
 });
+// after a sync of some parts: the tracker takes D&D Beyond's values for what came in (§21), before the first paint
+syncPartApply();
 // draw the sheet, then connect the tracker and notes store (§17)
 render();
 unitWatch(); unitPass();   // feet and pounds, when chosen (§3b)

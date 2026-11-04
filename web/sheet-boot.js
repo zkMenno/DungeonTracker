@@ -140,14 +140,17 @@ window.withV = withV;
     },
     // the Share switch: stored on the character, so every device follows it
     setShare: (on) => pb.collection('characters').update(ch.id, { hide_rolls: !on }).then(r => { ch.hide_rolls = r.hide_rolls; }),
-    // ☰ → Sync → Get D&D Beyond's version (§21 syncWindow): the server fetches it, the engine's compact() shrinks it
     // the update nudge (engine §21): D&D Beyond's version, read quietly (no retries, no toast); its owner only
     peek: mine ? () => pb.send('/api/ddb/' + ch.ddb_id, { requestKey: null }) : null,
-    // raw: D&D Beyond's character JSON when it was just read (the update nudge, engine §21); else it's read now
+    // ☰ → Sync (engine §21): D&D Beyond's version, read before the window shows what differs and the player picks
+    // what to bring in. A busy server (429) is tried again on its own; a toast says so, since the window only shows a spinner.
+    read: mine ? () => window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => busyToast('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}')) : null,
+    // raw: D&D Beyond's character JSON when it was just read (the sync window or the update nudge, engine §21); else
+    // it's read now. compact(raw) gives the whole new characters.data: D&D Beyond's version, or (when only some parts
+    // were picked, engine §21 syncMerge) the stored character with just those parts replaced. The server takes either.
     async pull(compact, raw) {
       if (!mine) throw new Error('{{common.sheetLoad.onlyTheOwnerCan}}');
-      // a busy server (429) is tried again on its own; a toast says so, since the sync window only shows a spinner
-      if (!raw) raw = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => busyToast('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}'));
+      if (!raw) raw = await window.SHEET.read();
       await pb.collection('characters').update(ch.id, { data: compact(raw) });   // the sync window (§21) shows ✓ and reloads
     },
   };

@@ -20,7 +20,8 @@
      D&D Beyond JSON ──compact()──▶ DATA (stored in the page) ──derive()──▶ D (read-only sheet numbers)
      S  = play state at the table (HP, uses, ammo, coins…): this device's localStorage + the db doc
           play/<PACK.id> (the artifact's db, or PocketBase in the web app), so phone and laptop stay in step.
-          Resets to D&D Beyond's numbers after each sync.
+          Resets to D&D Beyond's numbers after each sync. A sync can bring in only some parts (the player unticks the
+          rest, §21 syncPart): DATA keeps its syncedAt (DATA.partAt marks it) and S only takes the parts brought in.
           S.added = items added in the app; they join DATA.inventory until D&D Beyond has them.
           S.gear = D&D Beyond's items dropped or (un)equipped here, by inventory id (Gear tab, §2 / §11): laid over
           its items in DATA.inventory (DDB_INV keeps them as D&D Beyond has them); kept through a sync until D&D
