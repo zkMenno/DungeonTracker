@@ -131,7 +131,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const pa = await p.evaluate(() => ({ max: D.hpMax, hp: S.hp, cur: D.hpCur, part: DATA.partAt }));
   ok('device A: the level group came in (HP max +10, HP as D&D Beyond has it)', pa.max === qb.max + 10 && pa.hp === pa.cur && !!pa.part, { pa, qb });
   await q.waitForFunction(pt => typeof DATA === 'object' && DATA.partAt === pt && !!document.querySelector('#vitals'), pa.part, { timeout: 20000 }).catch(() => {});
-  const qa = await q.evaluate(() => ({ max: D.hpMax, hp: S.hp, part: DATA.partAt || '' }));
+  await q.waitForFunction(h => typeof S === 'object' && S.hp === h, pa.hp, { timeout: 8000 }).catch(() => {});   // the stored tracker comes in after the reload
+  const qa = await q.evaluate(() => ({ max: D.hpMax, hp: S.hp, part: DATA.partAt || '', hpAt: (S.at || {}).hp || 0, hpBy: (S.by || {}).hp || '', me: DEVICE, dirty: dirtyAt() }));   // (who last set HP, for a failure)
   ok('device B, open meanwhile, reloaded by itself and has the new HP max', qa.part === pa.part && qa.max === pa.max && qa.hp === pa.hp, { qa, pa });
   await q.waitForTimeout(1500); await q.evaluate(() => { S.hp -= 3; save(); }); await q.waitForTimeout(3000); await p.waitForTimeout(1500);
   const both = [await p.evaluate(() => S.hp), await q.evaluate(() => S.hp)];
@@ -149,6 +150,30 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('…and the stored copy is untouched', after4.partAt === d4.partAt && after4.currency.gp === d4.currency.gp);
   await q.click('.modal [data-m="1"]').catch(() => {});
   ok('device B: no page errors or CSP blocks', !errs2.length, errs2); await ctx2.close();
+
+  // ── A false "newer part" (review H1-b): never a reload loop, and tracker changes still reach the server ──
+  await p.reload(); await p.waitForSelector('#vitals'); await p.waitForTimeout(2500);
+  await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+  const FAR = '2099-01-01T00:00:00.000Z';
+  // a Move code from another sheet that did a sync of some parts: its part doesn't come along
+  const mcode = await p.evaluate(far => { const st = JSON.parse(JSON.stringify(S)); st.part = far; return MOVE_TAG + JSON.stringify({ ddb: DATA.id, name: DATA.name, syncedAt: DATA.syncedAt, at: Date.now(), state: st, notes: [] }); }, FAR);
+  await p.evaluate(() => { moveIn(); }); await p.waitForSelector('#movepaste'); await p.fill('#movepaste', mcode); await p.click('.mbtns [data-m="1"]');
+  await p.waitForSelector('.modal h3'); await p.click('.mbtns [data-m="1"]'); await p.waitForTimeout(500);
+  ok('a Move code with another sheet\'s part: the tracker keeps this sheet\'s own', await p.evaluate(() => S.part === (DATA.partAt || '')));
+  // a stored tracker claiming a sync of some parts the server never got (changed under the page)
+  let loads = 0; p.on('load', () => { loads++; });
+  await p.evaluate(() => { try { sessionStorage.removeItem('synced-reload'); } catch (_) {} });
+  await p.waitForTimeout(2000);
+  const play = (await api('/api/collections/play/records?filter=' + encodeURIComponent('character="' + cid + '"'), { headers: { Authorization: su } })).items[0];
+  await api('/api/collections/play/records/' + play.id, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ state: Object.assign({}, play.state, { part: FAR }) }) });
+  await p.waitForTimeout(8000); await p.waitForSelector('#vitals');
+  ok('a false newer part: the page reloads once to look', loads === 1, loads);
+  await p.waitForTimeout(1500); await p.evaluate(() => { S.hp -= 2; save(); }); await p.waitForTimeout(4000);
+  const mineHp = await p.evaluate(() => ({ hp: S.hp, part: DATA.partAt || '' }));
+  const stored = (await api('/api/collections/play/records/' + play.id, { headers: { Authorization: su } })).state;
+  ok('…then settles: the change reaches the server and the false part is gone there', stored.hp === mineHp.hp && stored.part === mineHp.part, { stored: [stored.hp, stored.part], mineHp });
+  await p.waitForTimeout(32000);
+  ok('…and no more reloads (after 30 s more)', loads === 1, loads);
 
   // ── The try-out sheet (review M1): Sync says it's a sample character, no code error ──
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');

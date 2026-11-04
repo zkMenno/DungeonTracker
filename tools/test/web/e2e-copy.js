@@ -127,7 +127,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await a.evaluate(() => { S.hp = 3; save(); }); await a.waitForTimeout(300);
   ok('8. (a copy again, with a tracker)', (await copyKeys(a)).length >= 2, await copyKeys(a));
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'private'})});
-  await a.reload(); await a.waitForSelector('.boot p');
+  // (the loading card is a .boot p too: wait for the answer, not the card; under load the server check takes longer)
+  await a.reload(); await a.waitForFunction(() => /isn’t shared with you any more/.test((document.querySelector('.boot') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
   ok('8. once the original is private, opening the copy online removes it', /isn’t shared with you any more/.test(await a.textContent('.boot')) && !(await copyKeys(a)).length, [await a.textContent('.boot'), await copyKeys(a)]);
 
   // 9. signing out on a shared device: the line under Sign out says what stays (the characters, in the account) and
