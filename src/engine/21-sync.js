@@ -246,8 +246,10 @@ function syncGroupLine(k, a, b, da, db, played){
 function syncRows(a, b){
   const defs = syncDefs(a, b), rows = [], im = (d, def) => (d.mods || []).filter(m => m.src === 'item' && m.comp === def);
   const ai = new Map((a.inventory || []).map(i => [String(i.id), i])), bi = new Map((b.inventory || []).map(i => [String(i.id), i]));
+  // (an item stored before v5 has no description: its new one alone is no difference, like a missing list above)
+  const same = (o, n) => canon(o) === canon('desc' in o ? n : Object.assign({}, n, { desc: undefined }));
   [...new Set([...ai.keys(), ...bi.keys()])].forEach(id => { const o = ai.get(id), n = bi.get(id);
-    if (o && n && canon(o) === canon(n) && canon(im(a, o.defId)) === canon(im(b, n.defId))) return;
+    if (o && n && same(o, n) && canon(im(a, o.defId)) === canon(im(b, n.defId))) return;
     rows.push({ k: 'i:' + id, t: String((n || o).name || '?'), d: syncItemLine(o, n), item: true }); });
   let da = null, db = null; try { da = derive(JSON.parse(JSON.stringify(a))); db = derive(JSON.parse(JSON.stringify(b))); } catch (_) { da = db = null; }
   let played = false; try { const f = freshState(); played = ['hp', 'temp', 'dsS', 'dsF', 'hd'].some(k => canon(S[k]) !== canon(f[k])); } catch (_) { played = false; }

@@ -254,7 +254,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
-.item .iname{font-weight:700;font-size:1.06rem;color:var(--ink)}
+.item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left}   /* a .term button: tap for the item's tooltip (§11) */
+.item .n > .chip{margin-left:4px;vertical-align:2px}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
 .note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:1rem}
 .feat{padding:8px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
@@ -1665,15 +1666,19 @@ button.chip.ic.term{text-decoration:none}
 .item .addline .chip{font-size:.72rem}
 .chip.eqbtn{cursor:pointer;font:inherit;font-size:.8rem}
 .chip.eqbtn:hover{border-color:var(--brass)}
-.item .addctl{align-self:center;flex-wrap:nowrap}
-/* D&D Beyond's items: Equip / Unequip and Drop (§11 gearCtl), on the right of the row; 44 px to tap */
-.gearctl{display:inline-flex;align-items:center;gap:8px;margin-left:auto;align-self:center;flex-wrap:nowrap}
+.item .addctl{align-self:center;flex-wrap:nowrap;margin-left:auto}
+/* A gear row's buttons (🎲 Roll, 🍞 Eat one, Equip / Unequip, Drop: §11 gearPanel) sit together close to the item
+   (Menno, 4 Nov): the name keeps only the width it needs, so on a wide screen they follow it on the same line when
+   they fit, else they start on the next line under the name's left edge; 44 px to tap */
+.item.gr{align-items:center;row-gap:6px}
+.item.gr .n{flex:0 1 auto}
+.gearctl{display:flex;align-items:center;gap:8px;align-self:center;flex-wrap:wrap}
 .gearctl .btn,.lostcard .gback{min-height:44px;padding:6px 14px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .gearctl .gdrop{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .gearctl .btn:not(:disabled):active,.lostcard .gback:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
 .gearnote{margin:8px 0 0}
-/* phones: two buttons get a line of their own under the name, so the name and its text keep the width */
-@media (max-width:600px){ .gearctl.two{flex:1 0 100%;justify-content:flex-end;margin-top:-2px} }
+/* phones: the buttons always get the line under the name, starting at its left edge, so every row reads the same */
+@media (max-width:600px){ .gearctl{flex:1 0 100%} }
 /* the folded Lost or left behind card: the heading is the button */
 .lostcard > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -8px;padding:6px 8px;border-radius:10px;cursor:pointer;transition:background-color .15s}
 .lostcard > summary::-webkit-details-marker{display:none}

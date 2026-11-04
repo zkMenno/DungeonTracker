@@ -54,7 +54,7 @@
 
    SOURCE FILES (src/engine/, joined in name order by tools/build.js into this one script; themes.js, classes.js
    and the pack load before it, and every file shares one global scope)
-      00-header             this map                         11-gear-and-traits    gear (+ Add item), traits panels
+      00-header             this map                         11-gear-and-traits    gear (+ Add item, item tooltips), traits panels
       01-model              compact() and derive()           12-header             vitals tiles and their drawers
       02-boot               DATA, D, modules, resources      13-render             the page, built once
       03-play-state         S, ui, save                      14-jump-and-order     ↕ Sections and card order
