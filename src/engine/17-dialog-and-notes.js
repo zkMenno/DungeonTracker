@@ -192,7 +192,8 @@ async function bootStore(){
       if (Date.now() - last > 30000) { try { sessionStorage.setItem('view-reload', Date.now()); if (r.stamp === DATA.syncedAt) sessionStorage.setItem(PART_KEY, String(r.part).slice(0, 40)); } catch(_){} return location.reload(); } }   // (the part claim is checked after the reload, §3 PART_CAP)
     // the stored copy is from an older sync than this page (another device still on the old data saved it, or it
     // was never replaced after a sync): this page's fresh tracker takes its place
-    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) return save();
+    // (all but the Grow tab's plan, which outlives a sync: its newer entries are merged in first, §3 planTake)
+    if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) { planTake(r); growRemote(); return save(); }
     if (r.stamp !== DATA.syncedAt) return;
     // another device brought in some parts from D&D Beyond since this page loaded: reload to get them, as for a sync
     // (this device's unsent changes stay on it: same stamp, merged after the reload)
@@ -221,6 +222,7 @@ function takeRemote(r){
 function paintRemote(){
   if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) return addedChanged();   // items added, dropped or (un)equipped on another device
   paintRes(); paintCoins(); paintVitals(); try { paintChanges(); } catch(_){}
+  growRemote();   // the Grow tab's plan may have changed (§11b)
 }
 // Ctrl/⌘ + Enter in the composer adds the note
 document.addEventListener('keydown', e => {

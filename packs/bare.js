@@ -13,7 +13,8 @@
      id            storage prefix. Keys: <id>-play-<charId>, <id>-ui, <id>-notes-<charId>, <id>-notes-cache-<charId>,
                    <id>-tab; db doc play/<id>; data script #<id>-data. Changing it orphans saved play state.
      theme         key in THEMES (#themes).
-     tabs          [key, label, emoji] in strip order. Core panels: combat, combos, stats, gear, traits, notes.
+     tabs          [key, label, emoji] in strip order. Core panels: combat, combos, stats, gear, traits, notes (the engine
+                   adds Spells, Combos and Grow when the pack doesn't place them).
    OPTIONAL
      campaignFeats names of DM handouts stored as feats (kept off the Feats list)
      toolNames     {itemId: name} for custom tool proficiencies D&D Beyond stores by id
