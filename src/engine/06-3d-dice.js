@@ -367,6 +367,8 @@ function d3Legible(sets){
 //       finish  one of CD_FINISHES (unknown → 'glossy')
 //       font    one of the keys of CD_FONTS (unknown → 'pirate')
 //       size    the numerals' size, CD_SIZE.min – CD_SIZE.max (clamped, in steps of .05; not a number → 1)
+//       snd?    its sound profile (§6d SND_P key, [a-z]{2,12}; missing or unknown → by the finish). The server drops it
+//               from the look it shows the table, so others hear the finish's sound
 // Bad colours drop the whole entry (there is no sensible stand-in); anything else falls back to its default. The ink
 // is drawn as chosen, even when it's faint on the body (the player's call: the editor only hints, CD_FAINT).
 const CD_KEY = 'dt-dice-custom', CD_MAX = 10, CD_SIZE = { min: .8, max: 1.3 };
@@ -435,6 +437,7 @@ function cdClean(cd){
   const n = typeof cd.size === 'number' ? cd.size : NaN, size = isFinite(n) ? Math.round(Math.max(CD_SIZE.min, Math.min(CD_SIZE.max, n)) * 20) / 20 : 1;
   const out = { col, finish: CD_FINISHES.includes(cd.finish) ? cd.finish : 'glossy', font: Object.prototype.hasOwnProperty.call(CD_FONTS, cd.font) ? cd.font : 'pirate', size };
   if (typeof cd.base === 'string' && /^[a-z][a-z0-9]{0,31}$/.test(cd.base)) out.base = cd.base;
+  if (typeof cd.snd === 'string' && /^[a-z]{2,12}$/.test(cd.snd)) out.snd = cd.snd;   // its sound profile (§6d; an unknown one sounds like the finish)
   return out;
 }
 // A set's name as plain text: anything tag-like, control characters and any other < > removed, spaces tidied, at

@@ -229,6 +229,7 @@ function throwDice(dice, done, opt){
     const k = Math.max(TH.vMin, Math.min(TH.vMax, sp)) / sp; vx *= k; vy *= k;
     objs.forEach(o => { o.x = o.die.position.x; o.y = o.die.position.y; o.z = Math.max(0, o.die.position.z); });
     thSimulate(objs, {x: vx, y: vy}, box);
+    if (typeof sndThrown === 'function') sndThrown(objs);   // the dice's knocks on the table, timed to their paths (§6d)
     blendFrom = objs.map(o => o.die.quaternion.clone());
     grab = null; mode = 'fly'; t0 = performance.now(); wrap.classList.add('thrown');
   };
