@@ -319,12 +319,42 @@ withBrowser(async browser => {
     const c = await r.evaluate(x => { const d = compact({ data: { id: 1, name: 'Invented', inventory: [x] } }), i = d.inventory[0];
       // a big inventory: the descriptions share one budget, then each keeps a short one
       const many = compact({ data: { id: 1, inventory: Array.from({ length: 120 }, (_, k) => ({ id: k, quantity: 1, containerEntityId: 1, definition: { id: k, name: 'Trinket ' + k, description: '<p>' + 'Invented words. '.repeat(120) + '</p>' } })) } }).inventory;
-      return { v: d.v, i, total: many.reduce((a, j) => a + j.desc.length, 0), last: many[119].desc.length }; }, BOX);
+      // the sync window: the same item with its description cut at another length is no difference (review L1)
+      const o2 = JSON.parse(JSON.stringify(d)), n2 = JSON.parse(JSON.stringify(d)); n2.inventory[0].desc = cutText(i.desc, 300);
+      // a description that just ends in " …" (not cut by compact): no "rest is on D&D Beyond" line (review L2)
+      const own = itemTip(Object.assign({}, i, { desc: 'An invented short text that trails off …' }))[1];
+      return { v: d.v, i, total: many.reduce((a, j) => a + j.desc.length, 0), last: many[119].desc.length, dupText: many[0].text, rows: syncRows(o2, n2).map(x => x.k + ":" + x.d), own }; }, BOX);
     box = c.i;
     check('compact(): the item keeps its description as plain text (v5): entities, list and table kept as text', c.v === 5 && /box’s lid opens with a “click”\./.test(box.desc) && /\n• Snack one\n• Snack two/.test(box.desc) && /d4 ¦ Snack/.test(box.desc) && /HP < 10 & shows/.test(box.desc), box.desc.slice(0, 300));
     check('compact(): nothing in it reads as a tag (the server refuses markup in a stored sheet)', !/<\s*[a-zA-Z!/?]/.test(JSON.stringify(c.i)) && !/\\u003c/i.test(JSON.stringify(c.i)), box.desc.slice(0, 300));
     check('compact(): cut like feature texts, at most 1,400 characters, ending in "…"', box.desc.length <= 1402 && /…$/.test(box.desc), box.desc.length);
-    check('compact(): a big inventory shares a 60,000-character budget, then each item keeps a short text', c.total <= 60000 + 1402 + 120 * 302 && c.last <= 302, c);
+    check('compact(): a big inventory shares a 60,000-character budget, then each item keeps a short text', c.total <= 60000 + 1402 + 120 * 302 && c.last <= 302, { total: c.total, last: c.last });
+    check('compact(): an item\'s short text is left out when its description starts with it (kept when it doesn\'t)', c.dupText === '' && box.text === 'Snacks, forever.', [c.dupText, box.text]);
+    check('sync window: a description cut at another length is no difference', !c.rows.length, c.rows);
+    check('tooltip: a text that only ends in " …" gets no "the rest is on D&D Beyond" line', !/The rest of the text/.test(c.own), c.own);
+    // the size cap (independent review M1, 4 Nov): a 3-class caster with the Grow tab's next levels, 40 spells a class
+    // and 250 items with long descriptions (all invented) stays under the trim target (460 KB; the server takes 524,288 bytes); cut, if ever, in a fixed order
+    // n items, spells a class: the size, the Grow next levels, what was cut, and whether reversing the inventory
+    // changes any item's text (it mustn't: the budget and the cut go by D&D Beyond id and length, never list order)
+    const sizeCase = (n, spells) => r.evaluate(([n, spells]) => {
+      const words = k => '<p>' + 'Invented words for the size test, with a little more to say. '.repeat(k) + '</p>';
+      const cls = (name, k) => ({ id: k, level: 1, isStartingClass: k === 1, definition: { name, hitDice: 8, spellCastingAbilityId: 6, sources: [{ sourceId: 145 }],
+          classFeatures: Array.from({ length: 20 }, (_, l) => ({ id: k * 100 + l, name: name + ' Feature ' + l, requiredLevel: l + 1, description: words(20) })) },
+        classFeatures: Array.from({ length: 20 }, (_, l) => ({ definition: { id: k * 100 + l, name: name + ' Feature ' + l, requiredLevel: l + 1, description: words(20) } })) });
+      const raw = { data: { id: 1, name: 'Invented Giant', classes: [cls('Sorcerer', 1), cls('Warlock', 2), cls('Bard', 3)],
+        classSpells: [1, 2, 3].map(k => ({ characterClassId: k, spells: Array.from({ length: spells }, (_, s) => ({ prepared: true, definition: { name: 'Invented Spell ' + k + '-' + s, level: 1 + s % 5, description: words(30) } })) })),
+        inventory: Array.from({ length: n }, (_, k) => ({ id: 5000 + k, quantity: 1, containerEntityId: 1, definition: { id: 6000 + k, name: 'Invented Item ' + k, filterType: 'Wondrous item', description: words(10 + k % 40), snippet: 'Invented Item ' + k + ' snippet.' } })) } };
+      const size = d => new TextEncoder().encode(JSON.stringify(d)).length;
+      const a = compact(raw), rev = JSON.parse(JSON.stringify(raw)); rev.data.inventory.reverse();
+      const b = compact(rev), byId = d => JSON.stringify(d.inventory.map(i => [i.id, i.desc, i.text]).sort((x, y) => x[0] - y[0]));
+      return { kb: Math.round(size(a) / 1000), next: a.classes.map(k => k.next.length), short: a.inventory.filter(i => i.desc.length <= 302).length, empty: a.inventory.filter(i => !i.desc).length,
+        same: byId(a) === byId(b) }; }, [n, spells]);
+    const z = await sizeCase(250, 40);
+    check('size: a 3-class caster (next levels, 120 spells) with 250 long item texts is ' + z.kb + ' KB: under the 460 KB trim target, nothing emptied (the server takes 512 KB)', z.kb <= 460 && !z.empty && z.next.every(n => n > 0), z);
+    check('size: which texts the description budget cuts doesn\'t depend on the inventory\'s order', z.same, z);
+    const zz = await sizeCase(600, 40);
+    check('size cap: a freak sheet (600 items, 120 spells) is cut to ' + zz.kb + ' KB, under the 460 KB target; item texts go first', zz.kb <= 460 && zz.short > 0, zz);
+    check('size cap: the cut doesn\'t depend on the inventory\'s order', zz.same, zz);
     await r.close2();
   }
   // the sheet: the variant at v5, every item with an invented description, plus the homebrew box from compact()
@@ -396,7 +426,8 @@ withBrowser(async browser => {
     check('shared sheet: the owner\'s drop and unequip show, with no buttons', r.view && r.lost.includes('Leather') && !r.buttons && r.sword === false, r);
     await v.evaluate(() => document.querySelector('.iname.term[data-term="Shortsword"]').scrollIntoView({ block: 'center' }));
     await v.click('.iname.term[data-term="Shortsword"]'); await v.waitForTimeout(300);
-    check('shared sheet: an item\'s name still opens its tooltip', await v.evaluate(() => (document.querySelector('#bubble .bt') || {}).textContent === 'Shortsword'));
+    check('shared sheet: an item\'s name still opens its tooltip; a sheet without descriptions yet shows its facts, never "sync" (only the owner can)',
+      await v.evaluate(() => (document.querySelector('#bubble .bt') || {}).textContent === 'Shortsword' && /^1d6 piercing/.test(document.querySelector('#bubble .bx').innerText) && !/Sync/.test(document.querySelector('#bubble .bx').innerText)));
     check('shared sheet: no page errors', !v.errs.length, v.errs); await ctx.close();
   }
 });

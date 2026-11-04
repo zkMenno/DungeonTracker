@@ -179,7 +179,7 @@ window.withV = withV;
         if (now.syncedAt && (now.syncedAt !== DATA.syncedAt || (now.partAt || '') !== (DATA.partAt || ''))) throw new Error('{{plain:common.sheetLoad.changedElsewhere}}');
       }
       if (!raw) raw = await window.SHEET.read();
-      await pb.collection('characters').update(ch.id, { data: compact(raw) });   // the sync window (§21) shows ✓ and reloads
+      await saveData(pb, ch.id, compact(raw));   // the sync window (§21) shows ✓ and reloads, or its error box says why not
     },
   };
   window.claude = { use: async name => name === 'db' ? sheetDb(pb, ch, me, mine) : null };
@@ -188,15 +188,31 @@ window.withV = withV;
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it)
   /* global DATA, DDB_INV */   // the engine's compact character and D&D Beyond's own items (without drops made here), defined by engine/main.js
   window.SHEET.saved = firstSync && typeof DATA === 'object'
-    ? pb.collection('characters').update(ch.id, { data: Object.assign({}, DATA, { inventory: (typeof DDB_INV !== 'undefined' ? DDB_INV : DATA.inventory).filter(i => !i.added) }) }).catch(() => {})
+    ? saveData(pb, ch.id, Object.assign({}, DATA, { inventory: (typeof DDB_INV !== 'undefined' ? DDB_INV : DATA.inventory).filter(i => !i.added) }))
+      .catch(e => { if (e && e.tooBig) busyToast(e.message, 15000); })   // (other failures: the next open tries again)
     : Promise.resolve();
 })();
 
-// A short message at the top of the sheet (the sheet's .toast style), replacing the previous one; gone after 6 s.
-function busyToast(text) {
+// A short message at the top of the sheet (the sheet's .toast style), replacing the previous one; gone after ms (6 s).
+function busyToast(text, ms) {
   document.querySelectorAll('.toast.busy').forEach(t => t.remove());
   const t = document.createElement('div'); t.className = 'toast busy'; t.setAttribute('role', 'status'); t.textContent = text;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 6000);
+  document.body.appendChild(t); setTimeout(() => t.remove(), ms || 6000);
+}
+
+// ── Saving the character (characters.data) ──────────────────────────────────────────────────────────────────
+// The server stores it up to DATA_BYTES (UTF-8; migration 1763400000: 512 KB). The engine's compact() keeps it well under that
+// (engine §1 fitData), but a huge character can still be too big: then, instead of the server's "Failed to update
+// record", the error says so plainly (sync window, engine §21; the first open's toast). e.tooBig marks it.
+// Checked here before sending, and the server's own size refusal is read the same way (independent review M1, 4 Nov).
+const DATA_BYTES = 524288;
+// is this the server refusing a field for its size? (PocketBase's validation codes for a JSON field's maxSize)
+const sizeRefusal = e => !!e && /json_size|size_limit|max_size|maximum allowed json size/i.test(JSON.stringify((e.response && e.response.data) || e.data || {}));
+async function saveData(pb, id, data) {
+  const big = () => Object.assign(new Error('{{plain:common.sheetLoad.tooBig}}'), { tooBig: true });
+  if (new TextEncoder().encode(JSON.stringify(data)).length > DATA_BYTES) throw big();
+  try { return await pb.collection('characters').update(id, { data }); }
+  catch (e) { if (sizeRefusal(e)) throw big(); throw e; }
 }
 
 // ── Play a copy (?copy=1) ──────────────────────────────────────────────────────────────────────────────────

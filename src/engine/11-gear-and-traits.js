@@ -197,8 +197,13 @@ function itemTip(i){
   const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= 260 ? t + ' …' : t;
   const lines = facts.length ? [facts.join(' · ')] : [];
   // (table cells " ¦ " read as " · " here; a line that would read as a heading in fmtTip stays plain text)
-  if (desc) { lines.push(...desc.split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (/…$/.test(desc)) lines.push('{{plain:gear.tip.more}}'); }
-  else if (!i.added && !('desc' in i)) lines.push('{{plain:gear.tip.syncForText}}');
+  // "the rest is on D&D Beyond" only for a text compact() cut: ending in " …" at or near one of its caps (§1 ITEM_DESC;
+  // a cut ends at a sentence past half the cap), never for one that just ends that way
+  const cut = !i.added && /\s…$/.test(desc) && (desc.length >= ITEM_DESC.max * .5 || (desc.length >= ITEM_DESC.short * .5 && desc.length <= ITEM_DESC.short + 2));
+  if (desc) { lines.push(...desc.split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
+  // a sheet saved before v5: its owner is told a sync brings the text; someone viewing a shared sheet can't sync, so
+  // they just see the facts (independent review L3, 4 Nov)
+  else if (!i.added && !('desc' in i)) { if (!VIEW) lines.push('{{plain:gear.tip.syncForText}}'); }
   else if (!facts.length) lines.push('{{plain:gear.tip.noText}}');
   return [cat, lines.join('\n')];
 }

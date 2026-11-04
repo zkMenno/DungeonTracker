@@ -34,6 +34,37 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       return !!b && !!i && b.innerText.replace(/\s+/g, ' ').includes(i.desc.split('\n')[0].slice(0, 40)); }, nm));
     await q.keyboard.press('Escape'); await q.waitForTimeout(200);
   }
+  // A character too big for the server (characters.data holds 524,288 bytes, migration 1763400000; independent review M1, 4 Nov): the sync
+  // says so in plain words instead of "Failed to update record", and the server's own size refusal is read the same way.
+  // D&D Beyond's answer gets 600 invented feats with long texts (feats aren't cut to fit: only item and Grow texts are).
+  {
+    const big = await q.evaluate(async () => {
+      const id = window.SHEET.character.id;
+      let server = null;
+      try { await window.SHEET.pb.collection('characters').update(id, { data: Object.assign({}, DATA, { pad: 'x'.repeat(540000) }) }); server = 'stored'; }
+      catch (e) { server = { status: e.status, sized: sizeRefusal(e) }; }
+      const raw = JSON.parse(JSON.stringify(await window.SHEET.read()));
+      raw.data.feats = Array.from({ length: 600 }, (_, k) => ({ definition: { name: 'Invented Feat ' + k, description: '<p>' + 'An invented feat text for this test only. '.repeat(30) + '</p>' } }));
+      window._bigRaw = raw; return { server, kb: Math.round(new TextEncoder().encode(JSON.stringify(compact(raw))).length / 1000) };
+    });
+    ok('the server refuses a characters.data over its size limit, and the app reads that refusal as "too big" (' + JSON.stringify(big.server) + ')', big.server && big.server.status === 400 && big.server.sized);
+    for (const scheme of ['dark', 'light']) {
+      await q.emulateMedia({ colorScheme: scheme });
+      await q.evaluate(() => { syncRun(window._bigRaw); });
+      let title = '';
+      for (let k = 0; k < 6 && !/Couldn/.test(title); k++) {   // the pick window (and a "replace" question, if any): bring it all in
+        await q.waitForSelector('.modal.confirm h3', { timeout: 15000 }); await q.waitForTimeout(400);
+        title = await q.evaluate(() => document.querySelector('.modal.confirm h3').textContent);
+        if (!/Couldn/.test(title)) { await q.click('.modal.confirm [data-m="1"]'); await q.waitForTimeout(500); }
+      }
+      const msg = await q.evaluate(() => document.querySelector('.modal.confirm p').textContent);
+      ok('a sync of a ' + big.kb + ' KB character says it is too big to store, and what to do (' + scheme + ')', /Couldn/.test(title) && /too big to store in Dungeon Tracker/.test(msg) && /then sync again/.test(msg));
+      { const dir = process.env.OUT || '/tmp/sheet-tests'; require('fs').mkdirSync(dir, { recursive: true }); await q.screenshot({ path: require('path').join(dir, 'sync-too-big-390-' + scheme + '.png') }); }
+      await q.click('.modal.confirm [data-m="1"]'); await q.waitForTimeout(300);
+    }
+    await q.emulateMedia({ colorScheme: 'light' });
+    ok('…and the stored character is still the one from before', await q.evaluate(async () => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id); return c.data.v === 5 && !c.data.pad && c.data.feats.length < 600; }));
+  }
   // The first open saves D&D Beyond's own items to the server (web/sheet-boot.js, DDB_INV), never this device's drops
   // (S.gear, engine §2): a device that dropped all of an item opens the character while the server has no data for it.
   {
