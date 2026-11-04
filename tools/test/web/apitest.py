@@ -91,11 +91,13 @@ s,x = req('GET','/api/collections/notes/records/'+n2['id'],tok=ta); check('party
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'hp':{'override':'<img src=x onerror=alert(1)>'}}},ta); check('character data with HTML is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'hp':'<svg onload=alert(1)>'}},ta); check('a tracker with HTML is refused', s==400)
 # Item descriptions (sheet format v5, engine compact(): plain text, 1,400 characters each until a 60,000-character
-# budget is spent, 300 after): a big inventory of invented items still fits the data field; a tag inside one is refused.
+# budget is spent, 300 after; a sheet over 460 KB gets them cut): a ~480 KB sheet of invented item texts is stored
+# (the field holds 524,288 bytes since migration 1763400000), and a tag inside one is refused.
 s,orig = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta)
 inv = [{'id':900300000+k,'defId':900400000+k,'name':'Invented Trinket %d' % k,'qty':1,'equipped':False,'text':'A made-up trinket.',
-        'desc':('An invented trinket for tests only.\n• It hums when HP < 10 and the moon is out. ' * 30)[:1400 if k < 43 else 300]} for k in range(150)]
+        'desc':('An invented trinket for tests only.\n• It hums when HP < 10 and the moon is out. ' * 30)[:1400]} for k in range(400)]
 big = dict(orig.get('data') or {}, v=5, inventory=inv)
+while len(json.dumps(big)) > 480000: inv.pop()   # (about 480 KB: over the old 300 KB limit, under the new one)
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':big},ta); check('a sheet with long plain-text item descriptions (%d KB) is stored' % (len(json.dumps(big)) // 1000), s==200)
 inv[7] = dict(inv[7], desc=inv[7]['desc'] + ' <b>bold</b>')
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':big},ta); check('…and refused with a tag in an item description', s==400)
@@ -183,8 +185,8 @@ for _ in range(4): req('POST','/api/collections/users/request-otp',{'email':'bob
 s,_ = req('POST','/api/collections/users/request-otp',{'email':'bob@example.test'}); check('a 6th code within the hour for one email is refused', s==429)
 s,_ = req('POST','/api/collections/users/request-otp',{'email':'Bob+again@example.test'}); check('…also with a +tag or capitals (one inbox)', s==429)
 s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':'x'*5000,'password':'000000'}); check('a made-up code id is refused before anything is stored', s==400)
-# Size limits that fit real sheets: a 400 KB sheet is refused.
-s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'pad':'x'*400000}},ta); check('a sheet over 300 KB is refused', s==400)
+# Size limits that fit real sheets: a sheet over 512 KB (524,288 bytes, migration 1763400000) is refused.
+s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'pad':'x'*530000}},ta); check('a sheet over 512 KB is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'pad':'x'*150000}},ta); check('a tracker over 100 KB is refused', s==400)
 # Party logs need a real campaign: a verified character without one can't post a party note.
 verify(tc_['id'])

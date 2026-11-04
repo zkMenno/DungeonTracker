@@ -88,7 +88,7 @@ routerAdd("GET", "/api/ddb/{id}", (e) => {
 onRecordCreateRequest((e) => {
   const u = require(`${__hooks}/ddb_utils.js`), id = e.record.getInt("ddb_id");
   // at most 50 characters per account: plenty for any player or DM, and it caps how much one account can store
-  // (each copy is up to 300 KB). Checked before the D&D Beyond fetch, so a full account costs nothing.
+  // (each copy is up to 512 KB, migration 1763400000). Checked before the D&D Beyond fetch, so a full account costs nothing.
   if (e.auth && $app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id })) >= 50)
     throw new BadRequestError("{{plain:server.ddb.youHave50Characters}}");
   // and at most 10 new ones in 10 minutes per account (the per-IP limit is set for a whole convention on one Wi-Fi)

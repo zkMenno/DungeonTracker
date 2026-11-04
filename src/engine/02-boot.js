@@ -198,7 +198,7 @@ function itemCharges(inv, taken){
     // (potions and scrolls carry a single "use" in D&D Beyond: they're used up, not recharged, so no counter)
     const u = i && i.uses, max = u && +u.max; if (!max || max < 1 || max > 50 || (i.attune && !i.attuned) || /^(Potion|Scroll)$/.test(i.filter || '') || /^(Potion|Scroll|Spell Scroll)\b/.test(i.name || '')) return;
     const key = 'i_' + slug(i.name); if (used.has(key)) return; used.add(key);
-    const text = String(i.text || '').replace(/\s+/g, ' ').trim();
+    const text = String(i.text || i.desc || '').replace(/\s+/g, ' ').trim();   // (text is left out when desc starts with it, §1)
     out.push({ key, name: i.name, emoji: '🪄', max, used: Math.min(max, +u.used || 0), auto: true, short: 0, pool: max > 10 || undefined,
       unit: [i.name, '{{sheet.trackers.chargesUnit name='+i.name+'}}'], terms: [i.name], ddb: '{{sheet.trackers.ddbItems name='+i.name+'}}',
       desc: htmlEsc(text.length > 160 ? text.slice(0, 157).replace(/\s\S*$/, '') + '…' : text) + (text ? ' ' : '') + '{{sheet.trackers.backDawn}}' });

@@ -95,6 +95,7 @@
     "yourCharacter": "Text: your character",
     "onlyTheOwnerCan": "Text: Only the owner can sync this sheet.",
     "changedElsewhere": "Sync: refused because another device synced this sheet since this page opened",
+    "tooBig": ["Sync or first open: the character is too big for the server to store", "Plain words: what happened and what the player can do."],
     "couldnTOpenThe": "Text: Couldn’t open the sheet. Try again",
     "offlineChangesAreKept": "Text: 📴 Offline: changes are kept on this device and saved…",
     "slowShowingSaved": [

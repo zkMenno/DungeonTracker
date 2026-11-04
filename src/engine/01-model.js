@@ -1,6 +1,6 @@
 /* ============================================================================
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
-   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), itemText(), ITEM_DESC, SURGE_FEATURES,
+   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), cutText(), itemText(), ITEM_DESC, flatText(), DATA_FIT / fitData() (the size cap), SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
    GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
@@ -32,8 +32,11 @@ const slug = s => String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[^a
 // With max, the text is cut at the last sentence end before max characters (if that keeps at least half) and gets " …".
 const richText = (s, max) => { let t = String(s||'').replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ' ¦ ').replace(/<caption[^>]*>/gi, '\n').replace(/<\/caption>/gi, '\n').replace(/<li[^>]*>/gi, '\n• ').replace(/<\/(p|li|h\d|div|tr)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g,' ')
     .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&mdash;/g,'—').replace(/&ndash;/g,'–').replace(/&rsquo;/g,'’').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n').trim();
-  if (max && t.length > max) { const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n')); t = (end > max * .5 ? cut.slice(0, end + 1) : cut) + ' …'; }
-  return t; };
+  return cutText(t, max); };
+// Plain text cut to at most max characters: at the last sentence end before max (if that keeps at least half), plus " …".
+// (Also for text that is plain already, like an item description cut shorter to fit, fitData: richText would read a
+// "<" in it as the start of a tag.)
+function cutText(t, max){ t = String(t || ''); if (max && t.length > max) { const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n')); t = (end > max * .5 ? cut.slice(0, end + 1) : cut) + ' …'; } return t; }
 // An item's description from D&D Beyond (HTML, homebrew included) → plain text for its tooltip on the Gear tab (§11
 // itemTip), cut like feature texts (richText, max characters, " …"). Also turns the quote and dash entities richText
 // leaves alone into characters, and never leaves a "<" that could read as a tag: the server refuses stored sheets with
@@ -170,6 +173,30 @@ function growNext(c, total){
 // ── compact(): D&D Beyond JSON → DATA ──────────────────────────────────────────────────────────────────────
 // Item descriptions in DATA: at most max characters each (like feature texts), short ones once total is spent.
 const ITEM_DESC = { max: 1400, short: 300, total: 60000 };
+// one line of text, spaces squeezed (to compare an item's short text with the start of its description)
+const flatText = s => String(s || '').replace(/\s+/g, ' ').trim();
+// ── Size: the server stores characters.data up to 524,288 bytes (migration 1763400000); a bigger one is refused ──
+// compact() keeps the whole sheet under DATA_FIT bytes (UTF-8, as the server counts): when it's bigger, fitData() cuts
+// item descriptions in a fixed order that doesn't depend on the inventory's order (longest first, then by D&D
+// Beyond id): first each one to ITEM_DESC.short, then empty; then the Grow tab's next-level texts (k.next[].t); then the
+// items' short texts to 80 characters. What's cut only shortens tooltips. (Spell and feature texts are never cut.) A sheet still too big is refused by the server: the web app says so plainly
+// (web/sheet-boot.js saveData, "This character is too big…"). Independent review M1, 4 Nov.
+const DATA_FIT = 460000;   // well above any normal sheet (30–150 KB): only a freak one is cut
+const utf8Len = s => new TextEncoder().encode(s).length;
+function fitData(out){
+  let size = utf8Len(JSON.stringify(out));
+  if (size <= DATA_FIT) return out;
+  // set one text field, keeping the running size (a JSON string's bytes: its escaped form)
+  const set = (o, k, v) => { size += utf8Len(JSON.stringify(v)) - utf8Len(JSON.stringify(o[k])); o[k] = v; };
+  const order = (out.inventory || []).filter(i => i.desc).sort((a, b) => b.desc.length - a.desc.length || String(a.id).localeCompare(String(b.id)));
+  for (const i of order) { if (size <= DATA_FIT) return out; if (i.desc.length > ITEM_DESC.short + 2) set(i, 'desc', cutText(i.desc, ITEM_DESC.short)); }
+  // emptied: the short text comes back where it was left out for being the description's start
+  for (const i of order) { if (size <= DATA_FIT) return out; if (!i.text) set(i, 'text', flatText(i.desc).slice(0, 260)); set(i, 'desc', ''); }
+  for (const k of out.classes || []) for (const f of k.next || []) { if (size <= DATA_FIT) return out; if (f.t) set(f, 't', ''); }
+  // last, the items' short texts (a charges counter's line, §2) down to their first 80 characters
+  for (const i of order.concat((out.inventory || []).filter(i => !order.includes(i)))) { if (size <= DATA_FIT) return out; if ((i.text || '').length > 80) set(i, 'text', i.text.slice(0, 79) + '…'); }
+  return out;
+}
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
 // only what the sheet uses, long texts trimmed. Stamps DATA_V and syncedAt (a new syncedAt resets the play state).
 function compact(full){
@@ -213,11 +240,14 @@ function compact(full){
   }
   // entries without a definition (homebrew gone, D&D Beyond hiccups) are skipped everywhere below, never fatal
   // (item descriptions share one budget, ITEM_DESC: after it, each item keeps a short one, so a big inventory still fits
-  // the server's limit on a stored sheet)
-  let descLeft = ITEM_DESC.total;
+  // the server's limit on a stored sheet. Handed out by D&D Beyond inventory id, not list order, so moving an item in
+  // D&D Beyond doesn't change which texts are cut, and the sync window shows no false differences)
+  const descOf = new Map(); let descLeft = ITEM_DESC.total;
+  (d.inventory||[]).filter(i => i && i.definition).sort((a, b) => String(a.id).localeCompare(String(b.id), 'en', { numeric: true })).forEach(i => {
+    const t = itemText(i.definition.description || i.definition.snippet, descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= t.length; descOf.set(i, t); });
   const inventory = (d.inventory||[]).filter(i => i && i.definition).map(i => {
     const x = i.definition;
-    const desc = itemText(x.description || x.snippet, descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= desc.length;
+    const desc = descOf.get(i);
     return {
       id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,   // defId: what its modifiers name (derive skips those of items not in use)
       name:x.name, type:x.type, filter:x.filterType, sub:x.subType, qty:i.quantity, equipped:!!i.equipped,
@@ -233,7 +263,8 @@ function compact(full){
       bonus: (x.grantedModifiers||[]).filter(m => m.type==='bonus' && m.subType==='magic').reduce((a,m) => a+(m.value||0), 0),
       xdmg: (x.grantedModifiers||[]).filter(m => m.type==='damage' && m.dice).map(m => ({dice: m.dice.diceString, type: m.subType})),
       uses: i.limitedUse ? {max:i.limitedUse.maxUses, used:i.limitedUse.numberUsed} : null,
-      text: clean(x.snippet || x.description).slice(0,260),
+      // (left out when the description starts with the same words: no need to store them twice; itemSnip, §2)
+      text: (snip => desc && flatText(desc).startsWith(snip) ? '' : snip)(clean(x.snippet || x.description).slice(0,260)),
       // the item's own description as plain text (v5), for its tooltip on the Gear tab (§11 itemTip); '' when D&D
       // Beyond has none. Shared with party viewers like the feature texts.
       desc
@@ -287,7 +318,7 @@ function compact(full){
       if (first) { if (x.from && x.from !== first.from) (first.alsoFrom = first.alsoFrom || []).push(x.from); return false; } seen.set(x.name, x); return true; });
     slotsUsed = (d.spellSlots||[]).map(x => x.used||0); pactUsed = (d.pactMagic||[]).map(x => x.used||0);
   } catch(e) { console.warn('spells skipped', e); }
-  return {
+  return fitData({
     v:DATA_V, syncedAt: new Date().toISOString(), ddbModified: d.dateModified || null,   // D&D Beyond's own time of its last change (§21 nudge)
     id:d.id, name:d.name, url: d.readonlyUrl, avatar: d.decorations && d.decorations.avatarUrl,
     xp:d.currentXp||0, inspiration: !!d.inspiration, gender:d.gender, age:d.age, hair:d.hair,
@@ -305,7 +336,7 @@ function compact(full){
     exhaustion: ((d.conditions||[]).find(c => c.id === 4) || {}).level || 0,   // D&D Beyond's exhaustion level (§12b)
     creatures: (d.creatures||[]).filter(x => x && x.definition).slice(0, 12).map(compactCreature),   // companions (§12c)
     customTools: (d.characterValues||[]).filter(v=>v.typeId===34 && String(v.valueTypeId)==='2103445194').map(v=>({id:+v.valueId, level:v.value}))
-  };
+  });
 }
 
 // ── derive(): DATA → D ─────────────────────────────────────────────────────────────────────────────────────

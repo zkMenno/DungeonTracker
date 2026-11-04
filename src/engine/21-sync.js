@@ -247,8 +247,12 @@ function syncGroupLine(k, a, b, da, db, played){
 function syncRows(a, b){
   const defs = syncDefs(a, b), rows = [], im = (d, def) => (d.mods || []).filter(m => m.src === 'item' && m.comp === def);
   const ai = new Map((a.inventory || []).map(i => [String(i.id), i])), bi = new Map((b.inventory || []).map(i => [String(i.id), i]));
-  // (an item stored before v5 has no description: its new one alone is no difference, like a missing list above)
-  const same = (o, n) => canon(o) === canon('desc' in o ? n : Object.assign({}, n, { desc: undefined }));
+  // An item's texts only count when they really differ: one stored before v5 has no description (its new one alone is
+  // no difference, like a missing list above), and a description cut shorter or longer (the size budget moved, §1
+  // fitData) or left empty is the same text. The short text follows the description (left out when it's its start).
+  const cutOf = (x, y) => { x = flatText(x).replace(/\s*…$/, ''); y = flatText(y).replace(/\s*…$/, ''); return !x || !y || x.startsWith(y) || y.startsWith(x); };
+  const same = (o, n) => canon(Object.assign({}, o, { desc: undefined, text: undefined })) === canon(Object.assign({}, n, { desc: undefined, text: undefined }))
+    && (!('desc' in o) || !('desc' in n) || (cutOf(o.desc, n.desc) && cutOf(o.text || o.desc, n.text || n.desc)));
   [...new Set([...ai.keys(), ...bi.keys()])].forEach(id => { const o = ai.get(id), n = bi.get(id);
     if (o && n && same(o, n) && canon(im(a, o.defId)) === canon(im(b, n.defId))) return;
     rows.push({ k: 'i:' + id, t: String((n || o).name || '?'), d: syncItemLine(o, n), item: true }); });
@@ -289,7 +293,7 @@ function syncPart(a, b, keys){
 function syncMerge(full, pick){
   const keys = pick.keys, a = syncStored(), b = compact(full);
   if (keys.has('feats')) surgeKeep(full);
-  const out = syncPart(a, b, keys); out.partAt = pick.partAt;
+  const out = fitData(syncPart(a, b, keys)); out.partAt = pick.partAt;   // (kept under the server's size limit like compact(), §1)
   ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(keys, a, b)));
   return out;
 }

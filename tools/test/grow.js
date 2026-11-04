@@ -3,7 +3,7 @@
 // changed per case and compacted by the engine as the page loads (so the next levels' features, DATA.classes[].next,
 // come from compact() as on a real sync), and the compact fixture sheet rogue-fighter for an older saved sheet.
 //   • compact(): the next levels' features kept (name, level, short plain text), no markup, size well under the
-//     server's 300 KB with the largest fixture and a level-1-in-three-classes worst case;
+//     server's 512 KB with the largest fixture and a level-1-in-three-classes worst case;
 //   • a single-class caster (slots, cantrips, prepared spells change), a martial (ASI level, Extra Attack), a multiclass
 //     (each class's line and the mix; slots by the multiclass caster level), no subclass yet (the choice level), level
 //     18 (capped at 20) and 20 (the top), multiclass prerequisites met / not met (and the current classes' own), an
@@ -38,14 +38,14 @@ withBrowser(async browser => {
   {
     const p = await openSheet(browser, raw('900000003', 'kestra'));
     const big = await p.evaluate(() => ({ len: JSON.stringify(DATA).length, next: DATA.classes.map(k => k.next.length), errs: 0 }));
-    check('stored data: Kestra (Sorcerer 8 / Warlock 6 / Bard 6, level 20, the largest fixture) keeps no next levels and stays far under 300 KB', big.next.every(n => n === 0) && big.len < 200000, big);
+    check('stored data: Kestra (Sorcerer 8 / Warlock 6 / Bard 6, level 20, the largest fixture) keeps no next levels and stays far under 512 KB', big.next.every(n => n === 0) && big.len < 200000, big);
     await p.close2();
     const q = await openSheet(browser, raw('900000003', 'kestra-111', d => { d.classes.forEach(c => { c.level = 1; }); }));
     const low = await q.evaluate(() => { const j = JSON.stringify(DATA), nx = JSON.stringify(DATA.classes.map(k => k.next));
       return { len: j.length, nextLen: nx.length, n: DATA.classes.map(k => k.next.length), maxT: Math.max(...DATA.classes.flatMap(k => k.next.map(f => f.t.length))),
         levels: DATA.classes.map(k => [k.level, Math.min(...k.next.map(f => f.l)), Math.max(...k.next.map(f => f.l))]), json: j }; });
     check('stored data: a level 1 / 1 / 1 multiclass keeps 5 levels ahead per class, ≤ 16 entries, texts ≤ 242 characters', low.n.every(n => n > 0 && n <= 16) && low.maxT <= 242 && low.levels.every(([l, a, b]) => a === 2 && b <= 6), { n: low.n, maxT: low.maxT, levels: low.levels });
-    check('stored data: the next levels add under 20 KB, the whole sheet well under 300 KB (' + low.len + ' bytes, next ' + low.nextLen + ')', low.nextLen < 20000 && low.len < 250000, { len: low.len, next: low.nextLen });
+    check('stored data: the next levels add under 20 KB, the whole sheet well under 512 KB (' + low.len + ' bytes, next ' + low.nextLen + ')', low.nextLen < 20000 && low.len < 250000, { len: low.len, next: low.nextLen });
     check('stored data: no markup the server would refuse', !TAG.test(low.json) && !/\\u003c/i.test(low.json));
     check('stored data: no page errors', !q.errs.length, q.errs); await q.close2();
   }
