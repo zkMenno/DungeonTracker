@@ -5,7 +5,7 @@
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
-//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, freshState, normalizeState.
+//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planRoom, planTake, PLAN0, freshState, normalizeState.
 // Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
@@ -39,6 +39,72 @@ const CONDS = [['Blinded',1,'🙈'], ['Charmed',2,'💞'], ['Deafened',3,'🙉']
 const COND_EMO = Object.fromEntries(CONDS.map(c => [c[0], c[2]]));
 // the conditions D&D Beyond had at the last sync (ids kept by compact(), §1) as {name: true}
 const condStart = () => Object.fromEntries(CONDS.filter(c => (DATA.conditions || []).includes(c[1])).map(c => [c[0], true]));
+// ── The Grow tab's plan (§11b): S.plan ──
+// A per-character plan the player makes on the Grow tab (Menno, 4 Nov): the ★ pathway ("path": "all:<class>" or "mix")
+// and per-level marks, keyed "<class>|<class level>|<kind>": asi ("asi" or "feat"), feat, sub (the subclass to pick),
+// aim (spells or actions to go for). Plain text only. It lives in the tracker, so it reaches the owner's other devices
+// through the db (merged entry by entry like the other maps, MAP_KEYS below) and a party viewer sees it read-only. It
+// isn't D&D Beyond's data and isn't play to reset, so like the added items (§2 ADDED) a sync keeps it: freshState()
+// starts from this device's saved plan, with the entries' change times (so a sync on one device doesn't undo a newer
+// plan edit made on another). PLAN_MAX caps it (the play record's server limit is 100 KB): entries, text length.
+const PLAN_MAX = { n: 60, t: 60, aim: 140 };
+// a class name in a key or path: anything but "|", "<" and control characters, 30 at most, not starting with a space
+// (homebrew "Artificer (UA)", accented names; review of 4 Nov)
+const PLAN_CLS = '[^|<\\s\\u0000-\\u001f\\u007f][^|<\\u0000-\\u001f\\u007f]{0,29}';
+const PLAN_KEY = new RegExp('^(' + PLAN_CLS + ')\\|(\\d{1,2})\\|(asi|feat|sub|aim)$'), PLAN_PATH = new RegExp('^all:' + PLAN_CLS + '$');
+// is a mark for a class level the character already has (or passed)? Those are done: dropped (review of 4 Nov)
+const planReached = m => { const k = (DATA.classes || []).find(c => c.name === m[1]); return !!k && +m[2] <= (+k.level || 0); };
+// A clean plan from anything (storage, the db, another device): known keys, short single-line text with no "<",
+// levels 1–20 not reached yet, at most PLAN_MAX.n entries. '' stays (an entry cleared on purpose, so the clearing merges
+// like any other change) until the plan is full: then the oldest cleared ones go first. The cut is the same on every
+// device whatever order the keys came in (review of 4 Nov: two devices over the cap rewrote the db against each other):
+// path first, then marks with text, then cleared ones; within each the newest change time (at, S.at's "plan.<key>")
+// first, then by key.
+function keepPlan(p, at){
+  const out = {}, keep = []; if (!p || typeof p !== 'object' || Array.isArray(p)) return out;
+  const t = k => { const v = at && +at['plan.' + k]; return Number.isFinite(v) ? v : 0; };
+  Object.keys(p).slice(0, 400).forEach(k => {
+    let v = p[k]; if (typeof v !== 'string') return;
+    // (a path is checked as it came: one with "<" or control characters in it is refused, not cleaned)
+    if (k === 'path') { if (v === '' || v === 'mix' || PLAN_PATH.test(v)) keep.push([k, v]); return; }
+    v = v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/</g, '‹').replace(/\s+/g, ' ').trim();
+    const m = k.match(PLAN_KEY), l = m ? +m[2] : 0; if (!m || l < 1 || l > 20 || planReached(m)) return;
+    if (m[3] === 'asi') { if (['', 'asi', 'feat'].includes(v)) keep.push([k, v]); return; }
+    keep.push([k, v.slice(0, m[3] === 'aim' ? PLAN_MAX.aim : PLAN_MAX.t)]);
+  });
+  const rank = ([k, v]) => (k === 'path' ? 0 : v ? 1 : 2);
+  keep.sort((a, b) => rank(a) - rank(b) || t(b[0]) - t(a[0]) || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .slice(0, PLAN_MAX.n).forEach(([k, v]) => { out[k] = v; });
+  return out;
+}
+// may plan p take a new mark k with text v? No when it is full of marks with text (cleared ones make room)
+const planRoom = (p, k, v) => !v || !!(p && p[k]) || Object.keys(p || {}).filter(x => x !== k && p[x]).length < PLAN_MAX.n;
+// This page's tracker replaces an older sync's stored copy (bootStore §17): the plan is the one part that isn't reset
+// by a sync, so the stored copy's plan entries are merged in first, each the newer of the two by change time (an
+// entry only one side has: kept unless the other side cleared it later), so a plan edit made on another device since
+// this one last saw it isn't lost (review of 4 Nov). r: the stored tracker; changes S in place.
+function planTake(r){
+  if (!r || typeof r !== 'object') return;
+  stampChanges();   // this device's unsaved changes get their times first
+  const ra = r.at && typeof r.at === 'object' ? r.at : {}, rp = keepPlan(r.plan, ra), sp = S.plan || {}, out = {};
+  const num = v => (Number.isFinite(+v) ? +v : 0);
+  new Set(Object.keys(rp).concat(Object.keys(sp))).forEach(k => {
+    const f = 'plan.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && !(k in sp));
+    // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
+    const src = theirs ? rp : sp, other = theirs ? sp : rp;
+    if (k in src) out[k] = src[k]; else if (!(theirs ? tr : tm) && k in other) out[k] = other[k];
+    if (Math.max(tm, tr)) S.at[f] = Math.max(tm, tr);
+    if (theirs && tr) { seeTimes({ at: { [f]: tr } }); if (r.by && typeof r.by[f] === 'string') S.by[f] = r.by[f]; }
+  });
+  S.plan = keepPlan(out, S.at); PREV = JSON.parse(JSON.stringify(S));
+}
+// this device's saved plan and its change times, read before the play state like the added items (none for a shared
+// sheet: the owner's comes with their tracker)
+const PLAN0 = (() => { if (VIEW) return { plan: {}, at: {} };
+  try { const s = JSON.parse(localStorage.getItem(SKEY)) || {}, plan = keepPlan(s.plan, s.at), at = {};
+    Object.keys(plan).forEach(k => { const t = s.at && +s.at['plan.' + k]; if (Number.isFinite(t) && t > 0) at['plan.' + k] = t; });
+    return { plan, at };
+  } catch (_) { return { plan: {}, at: {} }; } })();
 // Play state as D&D Beyond has it right now (the reset point).
 function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
@@ -48,7 +114,7 @@ function freshState(){
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: gearFlat(GEAR), active: {}, pet: {}, at: {} };
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), at: Object.assign({}, PLAN0.at) };
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -92,6 +158,9 @@ function normalizeState(s){
   // which device made each field's last change (short random ids, merging below)
   s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
   s.added = keepAdded(s.added);
+  s.plan = keepPlan(s.plan, s.at);   // the Grow tab's plan (above): clean, capped, plain text
+  // (and no change times kept for marks of levels already reached: those are gone for good on every device)
+  Object.keys(s.at).forEach(f => { const m = f.slice(0, 5) === 'plan.' && f.slice(5).match(PLAN_KEY); if (m && planReached(m)) delete s.at[f]; });
   s.gear = keepGear(s.gear);   // dropped / unequipped gear (§2): known D&D Beyond entries only, counts within 0..quantity
   // the change list's snapshot from the last Clear (§10 baseline): a plain object with clean maps, or none (independent
   // review, 3 Nov 2026: junk there broke the change list, and with it every repaint, until the next sync)
@@ -157,7 +226,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet', 'gear'];   // pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet', 'gear', 'plan'];   // plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);
@@ -293,6 +362,7 @@ function pushPlay(){
     if (now && newerSync(now.stamp)) return syncedElsewhere();
     if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
+    else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); }   // an older sync's copy: keep its newer plan entries (planTake)
     const sent = JSON.parse(JSON.stringify(S));
     await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
     if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }

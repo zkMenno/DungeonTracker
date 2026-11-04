@@ -26,6 +26,8 @@
           S.gear = D&D Beyond's items dropped or (un)equipped here, by inventory id (Gear tab, §2 / §11): laid over
           its items in DATA.inventory (DDB_INV keeps them as D&D Beyond has them); kept through a sync until D&D
           Beyond changes that item too.
+          S.plan = the player's plan on the Grow tab (§11b, §3 keepPlan): the ★ pathway and per-level picks, plain
+          text, merged entry by entry across devices and kept through a sync (like S.added).
      ui = this device's view prefs (tab, roll mode, dice set, card and section order).
      The Notes tab lists every difference between S and the synced numbers, to type into D&D Beyond.
      Wild Magic surge-table rows from the owner's own D&D Beyond sheet: this device only, key <PACK.id>-surge-<id>
@@ -55,7 +57,8 @@
    SOURCE FILES (src/engine/, joined in name order by tools/build.js into this one script; themes.js, classes.js
    and the pack load before it, and every file shares one global scope)
       00-header             this map                         11-gear-and-traits    gear (+ Add item, item tooltips), traits panels
-      01-model              compact() and derive()           12-header             vitals tiles and their drawers
+      01-model              compact() and derive()           11b-grow              📈 Grow: next levels, pathways, dips, the plan
+                                                             12-header             vitals tiles and their drawers
       02-boot               DATA, D, modules, resources      13-render             the page, built once
       03-play-state         S, ui, save                      14-jump-and-order     ↕ Sections and card order
       03b-units             metric or imperial (unitPass)
@@ -64,7 +67,7 @@
       06-3d-dice            three.js dice and dice sets      17-dialog-and-notes   confirm dialog, notes, party log
       06b-throw-dice        Throw it yourself (FEATURES)
       06c-own-dice          My own dice: typed-in real dice
-      06d-sounds            sounds on rolls, set profiles, uploads
+      06d-sounds            sounds: dice, actions, nat 20/1, uploads
       07-boosts             inspiration and blessings        18-menu-rests-quickroll ☰ menu, rests, Quick roll
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys
