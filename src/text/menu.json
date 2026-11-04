@@ -124,7 +124,7 @@
       "dark": "Dark: the shadowed side of the gradient on the die’s body.",
       "ink": "Numerals: the colour of the numbers on every face.",
       "edge": "Edge line: an optional thin outline along the die’s edges. Tick it to add one.",
-      "sound": "What these dice sound like: the clatter as they roll, and each roll’s own sound. Hear one with ▶."
+      "sound": "What these dice sound like as they roll, and their natural 20 and natural 1. Hear one with ▶."
     },
     "pickTitle": "{what} colour",
     "custom": "Your own colour",
@@ -491,23 +491,21 @@
     "title": "Sounds",
     "subOn": "On · volume {n}%",
     "subOff": "Off",
-    "switch": "Sounds on rolls",
-    "switchSub": "The dice, hits, crits and the rest, on this device",
+    "switch": "Play sounds",
+    "switchSub": "The dice, your actions and spells, natural 20s and 1s, on this device",
     "volume": "Volume",
-    "setSounds": "{set} sounds like <b>{name}</b>. Tap one to hear it:",
+    "setSounds": "{set} dice sound like <b>{name}</b>. Tap one to hear it:",
     "playLabel": "Play: {what}",
     "type": {
-      "clatter": "Dice",
-      "attack": "Attack",
-      "damage": "Damage",
+      "dice": "Dice",
       "crit": "Natural 20",
       "fumble": "Natural 1",
-      "check": "Check",
-      "save": "Save",
-      "spell": "Spell",
+      "bow": "Bow",
+      "slash": "Sword",
+      "fire": "Fire spell",
       "heal": "Healing",
-      "death": "Death save",
-      "init": "Initiative"
+      "potion": "Potion",
+      "rest": "Short rest"
     },
     "profile": {
       "table": "Tabletop",
@@ -526,14 +524,14 @@
       "inferno": "Hellfire"
     },
     "ownTitle": "Your own sounds",
-    "ownNote": "Up to {n} seconds and {kb} KB each: MP3, OGG, WAV or WebM. Yours play instead of the dice set’s.",
+    "ownNote": "Up to {n} seconds and {kb} KB each: MP3, OGG, WAV or WebM. Yours play instead of the dice set’s (actions keep their own sounds).",
     "slot": {
       "crit": "Natural 20",
       "fumble": "Natural 1",
       "every": "Every roll"
     },
     "none": "Not set: the dice set’s sound plays.",
-    "noneEvery": "Not set. Plays as the dice are thrown, instead of the clatter and the roll’s own sound.",
+    "noneEvery": "Not set. Plays as the dice are thrown, instead of the dice sound.",
     "file": "{name} · {s} s",
     "upload": "Upload",
     "replace": "Replace",

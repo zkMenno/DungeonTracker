@@ -592,7 +592,7 @@
   "sound": {
     "_": [
       "Sounds",
-      "☰ → Customise → Sounds: sounds on rolls (made by the app), the volume, and up to three sounds a player uploads, kept on their device only (§6d)."
+      "☰ → Customise → Sounds: the dice, action and spell sounds (made by the app), the volume, and up to three sounds a player uploads, kept on their device only (§6d)."
     ],
     "title": "Row title",
     "subOn": [
@@ -613,20 +613,18 @@
     ],
     "type": {
       "_": [
-        "Kinds of roll",
-        "The ▶ buttons, one per kind of sound."
+        "Sounds to try",
+        "The ▶ buttons: the dice, the natural 20 and 1, and a few action sounds."
       ],
-      "clatter": "Button: Dice",
-      "attack": "Button: Attack",
-      "damage": "Button: Damage",
+      "dice": "Button: Dice",
       "crit": "Button: Natural 20",
       "fumble": "Button: Natural 1",
-      "check": "Button: Check",
-      "save": "Button: Save",
-      "spell": "Button: Spell",
-      "heal": "Button: Healing",
-      "death": "Button: Death save",
-      "init": "Button: Initiative"
+      "bow": "Button: a bow shot",
+      "slash": "Button: a sword's slash",
+      "fire": "Button: a fire spell",
+      "heal": "Button: a healing spell",
+      "potion": "Button: drinking a potion",
+      "rest": "Button: a short rest's hit die"
     },
     "profile": {
       "_": [
