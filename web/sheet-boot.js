@@ -148,8 +148,16 @@ window.withV = withV;
     // raw: D&D Beyond's character JSON when it was just read (the sync window or the update nudge, engine §21); else
     // it's read now. compact(raw) gives the whole new characters.data: D&D Beyond's version, or (when only some parts
     // were picked, engine §21 syncMerge) the stored character with just those parts replaced. The server takes either.
-    async pull(compact, raw) {
+    // part: only some parts are brought in, so the page's own copy of the character is the base of what's saved.
+    // Then the stored copy must still be the one this page opened with: if another device synced since (full or
+    // some parts), saving would put this page's older parts back over theirs, so it's refused (independent review,
+    // 4 Nov). A whole sync needs no such check: it is D&D Beyond's version, whatever was stored.
+    async pull(compact, raw, part) {
       if (!mine) throw new Error('{{common.sheetLoad.onlyTheOwnerCan}}');
+      if (part) {
+        const now = (await pb.collection('characters').getOne(ch.id, { fields: 'data', requestKey: null })).data || {};
+        if (now.syncedAt && (now.syncedAt !== DATA.syncedAt || (now.partAt || '') !== (DATA.partAt || ''))) throw new Error('{{plain:common.sheetLoad.changedElsewhere}}');
+      }
       if (!raw) raw = await window.SHEET.read();
       await pb.collection('characters').update(ch.id, { data: compact(raw) });   // the sync window (§21) shows ✓ and reloads
     },
