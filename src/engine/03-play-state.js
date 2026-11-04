@@ -106,6 +106,18 @@ function normalizeState(s){
 S = normalizeState(S);
 // this page's character came from a later sync of some parts than the saved tracker knew: say so in it (§21 newerPart)
 if ((DATA.partAt || '') > S.part) S.part = DATA.partAt;
+// A tracker can claim a sync of some parts the server never got (a Move code from another sheet before 4 Nov, an odd
+// copy): reloading for it would never end, and no tracker change would be stored meanwhile (review H1-b, 4 Nov). So a
+// reload for a newer part leaves that part in this tab's sessionStorage (PART_KEY, syncedElsewhere); when the page
+// that loads is still behind it, the claim was false: PART_CAP remembers it, newerPart() ignores it and anything
+// below it, and the merges bring it down to this page's own (mergeState), which the next save stores. A genuine
+// later sync of some parts (newer than the false one) still reloads.
+const PART_KEY = 'part-reload-' + SKEY;
+let PART_CAP = '';
+try { const m = sessionStorage.getItem(PART_KEY); sessionStorage.removeItem(PART_KEY); if (m && m > (DATA.partAt || '')) PART_CAP = m.slice(0, 40); } catch (_) { /* no session storage: no cap */ }
+// a part no newer than the false claim counts as this page's own
+const partCap = p => (PART_CAP && p > (DATA.partAt || '') && p <= PART_CAP ? DATA.partAt || '' : p);
+S.part = partCap(S.part);
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
 if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) { ADDED = S.added; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
@@ -184,7 +196,7 @@ function mergeState(mine, theirs, base){
   const fb = base && base.stamp === mine.stamp ? fieldsOf(base) : null, ab = (base && base.at) || {};
   const bm = mine.by || {}, bt = theirs.by || {}, bb = (base && base.by) || {};
   const pm = typeof mine.part === 'string' ? mine.part : '', pt = typeof theirs.part === 'string' ? theirs.part : '';
-  const out = { stamp: mine.stamp, part: pm > pt ? pm : pt, at: {}, by: {} };   // part: the later sync of some parts
+  const out = { stamp: mine.stamp, part: partCap(pm > pt ? pm : pt), at: {}, by: {} };   // part: the later sync of some parts (a false claim brought down, PART_CAP)
   MAP_KEYS.forEach(k => { out[k] = {}; });
   new Set([...Object.keys(fm), ...Object.keys(ft)]).forEach(f => {
     const tm = am[f] || 0, tt = at[f] || 0;
@@ -263,7 +275,7 @@ function pushPlay(){
   pushing = (async () => {
     let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
     if (now && newerSync(now.stamp)) return syncedElsewhere();
-    if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(true);   // a sync of some parts elsewhere
+    if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
     const sent = JSON.parse(JSON.stringify(S));
     await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
@@ -277,14 +289,16 @@ addEventListener('online', () => { if (dirtyAt()) save(); });
 const newerSync = s => typeof s === 'string' && typeof DATA.syncedAt === 'string' && s > DATA.syncedAt;
 // p (a stored tracker's S.part, the DATA.partAt it was played on) is from a later sync of some parts than this page's
 // DATA (§21): that kind of sync keeps syncedAt, so the stamp alone can't tell (independent review, 4 Nov)
-const newerPart = p => typeof p === 'string' && p > (DATA.partAt || '');
+// (one no newer than a claim found false after a reload doesn't count: PART_CAP above)
+const newerPart = p => typeof p === 'string' && p > (DATA.partAt || '') && p > PART_CAP;
 // Another device synced since this page loaded (see pushPlay): say so briefly, then reload, at most every 30 s.
-// part: it was a sync of some parts, which keeps the tracker, so unsent changes here aren't lost (same stamp: they
-// stay on this device and are merged after the reload).
+// part: the newer part (S.part) when it was a sync of some parts, which keeps the tracker, so unsent changes here
+// aren't lost (same stamp: they stay on this device and are merged after the reload); it's left for the page after
+// the reload, which checks the claim (PART_KEY).
 function syncedElsewhere(part){
   let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
   if (Date.now() - last < 30000) return;
-  try { sessionStorage.setItem('synced-reload', Date.now()); } catch(_){}
+  try { sessionStorage.setItem('synced-reload', Date.now()); if (part) sessionStorage.setItem(PART_KEY, String(part).slice(0, 40)); } catch(_){}
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); // unsent changes here can't go on top of the new version: say they weren't kept (two-device test, 3 Nov 2026)
   const lost = !part && dirtyAt();
   t.textContent = lost ? '{{plain:sheet.sync.reloadingLost}}' : '{{plain:sheet.sync.reloading}}';

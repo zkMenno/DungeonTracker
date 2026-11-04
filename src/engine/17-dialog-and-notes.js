@@ -189,14 +189,14 @@ async function bootStore(){
     // a shared sheet whose owner synced since we opened it: reload to get the new character data (at most every 30 s)
     // (or brought in some parts: same stamp, a newer part, §3 newerPart)
     if (VIEW && (r.stamp !== DATA.syncedAt || newerPart(r.part))) { let last = 0; try { last = +sessionStorage.getItem('view-reload') || 0; } catch(_){}
-      if (Date.now() - last > 30000) { try { sessionStorage.setItem('view-reload', Date.now()); } catch(_){} return location.reload(); } }
+      if (Date.now() - last > 30000) { try { sessionStorage.setItem('view-reload', Date.now()); if (r.stamp === DATA.syncedAt) sessionStorage.setItem(PART_KEY, String(r.part).slice(0, 40)); } catch(_){} return location.reload(); } }   // (the part claim is checked after the reload, §3 PART_CAP)
     // the stored copy is from an older sync than this page (another device still on the old data saved it, or it
     // was never replaced after a sync): this page's fresh tracker takes its place
     if (!VIEW && typeof r.stamp === 'string' && typeof DATA.syncedAt === 'string' && r.stamp < DATA.syncedAt) return save();
     if (r.stamp !== DATA.syncedAt) return;
     // another device brought in some parts from D&D Beyond since this page loaded: reload to get them, as for a sync
     // (this device's unsent changes stay on it: same stamp, merged after the reload)
-    if (newerPart(r.part)) return syncedElsewhere(true);
+    if (newerPart(r.part)) return syncedElsewhere(r.part);
     // merge it in; when this device has something the db's copy lacks (changes made offline, or a write that
     // crossed another device's), send the merged tracker back
     if (takeRemote(r)) save();

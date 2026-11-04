@@ -222,8 +222,10 @@ const SND_R = {
   // a natural 1: a sad, slightly silly "wah wah wahhh" and a thud
   fumble(o, p, t){
     const w = p.voice === 'synth' ? 'square' : 'sawtooth';
-    SND_V.muted(o, t, sndN(p, 3), .26, .2, sndN(p, 2), false, w); SND_V.muted(o, t + .28, sndN(p, 2), .26, .2, sndN(p, 1), false, w);
-    SND_V.muted(o, t + .56, sndN(p, 1), .55, .22, sndN(p, -2), true, w); sndHit(o, t + 1.02, 'stone', .5, p);
+    // (the thud lands at 0.86 s: the room's tail is random noise, and on the wettest profile (abyss, wet .45) a thud at
+    // 1.02 s now and then rang past the 1.5 s limit, up to 1.55 s in 12 renders; measured again after: see sounds.js)
+    SND_V.muted(o, t, sndN(p, 3), .24, .2, sndN(p, 2), false, w); SND_V.muted(o, t + .25, sndN(p, 2), .24, .2, sndN(p, 1), false, w);
+    SND_V.muted(o, t + .5, sndN(p, 1), .46, .22, sndN(p, -2), true, w); sndHit(o, t + .86, 'stone', .5, p);
   },
   // a check or skill: two light notes
   check(o, p, t){ SND_V[p.voice](o, t, sndN(p, 12), .16, .16); SND_V[p.voice](o, t + .1, sndN(p, 19), .42, .16); },

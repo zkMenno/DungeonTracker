@@ -70,7 +70,9 @@ async function moveIn(){
   const drift = d.syncedAt !== DATA.syncedAt;
   if (!await confirmBox('{{menu.move.replaceThisTracker}}', '<p>' + (add.length === 1 ? '{{menu.move.replaceOne n=' + add.length + '}}' : '{{menu.move.replaceMany n=' + add.length + '}}') + '</p>'
       + (drift ? '<p class="small">{{menu.move.theTwoCopiesWere}}</p>' : ''), '{{menu.move.bringItOver}}', true)) return;
-  const st = JSON.parse(JSON.stringify(d.state)); st.stamp = DATA.syncedAt;   // this copy's sync is the reset point now
+  // this copy's sync is the reset point now; and its sync of some parts (§21 partAt): the other sheet's means nothing
+  // here and would make every device reload for a version this server never has (review, 4 Nov)
+  const st = JSON.parse(JSON.stringify(d.state)); st.stamp = DATA.syncedAt; st.part = DATA.partAt || '';
   S = normalizeState(st); save();
   for (const n of add) { try { await DB.collection('notes').doc().set(n); } catch (_) {} }
   if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) addedChanged(); else render();

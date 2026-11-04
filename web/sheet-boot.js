@@ -69,7 +69,12 @@ window.withV = withV;
   // say so, and keep asking the server without a time limit; once it answers, the copy is refreshed and the pill goes.
   if (fromCopy && navigator.onLine) {
     badge.weak(true);
-    findSheet(pb, me, route, { requestKey: null }).then(fresh => { keepCopy(fresh); badge.weak(false); }).catch(() => {});
+    // The server's character turned out newer than the copy (a sync elsewhere, full or of some parts, e.g. the reload
+    // a sync on another device asked for landed on this copy): reload once, so this page plays the stored version.
+    const ver = d => (d && d.syncedAt || '') + '|' + (d && d.partAt || '');
+    findSheet(pb, me, route, { requestKey: null }).then(fresh => { keepCopy(fresh); badge.weak(false);
+      let again = false; try { again = ver(fresh.data) !== ver(ch.data) && sessionStorage.getItem('copy-reload') !== ver(fresh.data); if (again) sessionStorage.setItem('copy-reload', ver(fresh.data)); } catch (_) { again = false; }
+      if (again) location.reload(); }).catch(() => {});
   }
 
   // the pack decides the data element's id
@@ -152,6 +157,8 @@ window.withV = withV;
     // Then the stored copy must still be the one this page opened with: if another device synced since (full or
     // some parts), saving would put this page's older parts back over theirs, so it's refused (independent review,
     // 4 Nov). A whole sync needs no such check: it is D&D Beyond's version, whatever was stored.
+    // Not atomic: the read and the update are two requests, so two devices saving some parts within the same second
+    // can still both pass. Rare and accepted (review L-b, 4 Nov); the server takes a whole characters.data either way.
     async pull(compact, raw, part) {
       if (!mine) throw new Error('{{common.sheetLoad.onlyTheOwnerCan}}');
       if (part) {
