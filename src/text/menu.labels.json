@@ -121,6 +121,8 @@
     "finishLabel": "Heading: the finishes",
     "fontLabel": "Heading: the numerals' font and size",
     "size": "Label: the numerals' size slider",
+    "sound": "Heading: Sound (also the list's name for screen readers)",
+    "soundTry": "Button: ▶ play the picked sound",
     "lowContrast": "Text: when the numerals' colour is faint on the dice (they stay the colour you picked)",
     "savedOnDevice": "Text: where the set is kept",
     "noStorage": "Text: when the browser blocks saving",
@@ -165,7 +167,8 @@
       "light": "Tooltip: the Light colour",
       "dark": "Tooltip: the Dark colour",
       "ink": "Tooltip: the Numerals colour",
-      "edge": "Tooltip: the Edge line colour"
+      "edge": "Tooltip: the Edge line colour",
+      "sound": "Tooltip: Sound"
     },
     "pickTitle": [
       "Title (for screen readers): the colour picker",
@@ -536,5 +539,114 @@
     "overrides": "Units row (open): what the switch does",
     "accountIsMetric": "Units row (open): the account default",
     "accountIsImperial": "Units row (open): the account default"
+  },
+  "sound": {
+    "_": [
+      "Sounds",
+      "☰ → Customise → Sounds: sounds on rolls (made by the app), the volume, and up to three sounds a player uploads, kept on their device only (§6d)."
+    ],
+    "title": "Row title",
+    "subOn": [
+      "Sounds row (closed) when on",
+      "{n}: the volume, 0–100"
+    ],
+    "subOff": "Sounds row (closed) when off",
+    "switch": "Switch: sounds on or off (also its name for screen readers)",
+    "switchSub": "Text: under the switch",
+    "volume": "Label: the volume slider",
+    "setSounds": [
+      "Text: above the ▶ buttons",
+      "{set}: the dice set in use, {name}: its sound (one of the sounds below)"
+    ],
+    "playLabel": [
+      "Screen-reader label: a ▶ button",
+      "{what}: the sound it plays"
+    ],
+    "type": {
+      "_": [
+        "Kinds of roll",
+        "The ▶ buttons, one per kind of sound."
+      ],
+      "clatter": "Button: Dice",
+      "attack": "Button: Attack",
+      "damage": "Button: Damage",
+      "crit": "Button: Natural 20",
+      "fumble": "Button: Natural 1",
+      "check": "Button: Check",
+      "save": "Button: Save",
+      "spell": "Button: Spell",
+      "heal": "Button: Healing",
+      "death": "Button: Death save",
+      "init": "Button: Initiative"
+    },
+    "profile": {
+      "_": [
+        "Sound names",
+        "The dice sets' sounds, shown in the menu and picked in the dice maker."
+      ],
+      "table": "Name of a sound",
+      "tavern": "Name of a sound",
+      "coin": "Name of a sound",
+      "crystal": "Name of a sound",
+      "tide": "Name of a sound",
+      "frost": "Name of a sound",
+      "ember": "Name of a sound",
+      "storm": "Name of a sound",
+      "ooze": "Name of a sound",
+      "crypt": "Name of a sound",
+      "grove": "Name of a sound",
+      "starship": "Name of a sound",
+      "abyss": "Name of a sound",
+      "inferno": "Name of a sound"
+    },
+    "ownTitle": "Heading: the uploads",
+    "ownNote": [
+      "Text: what can be uploaded",
+      "{n}: seconds at most, {kb}: kilobytes at most"
+    ],
+    "slot": {
+      "_": [
+        "Upload slots",
+        "The three sounds a player can upload."
+      ],
+      "crit": "Slot: a natural 20",
+      "fumble": "Slot: a natural 1",
+      "every": "Slot: every roll"
+    },
+    "none": "Text: a slot without a sound (natural 20, natural 1)",
+    "noneEvery": "Text: the Every roll slot without a sound",
+    "file": [
+      "Text: a slot's sound",
+      "{name}: the file name, {s}: its length in seconds"
+    ],
+    "upload": "Button: upload a sound",
+    "replace": "Button: upload another sound",
+    "remove": "Button: remove the sound",
+    "pickFile": [
+      "Screen-reader label: the file chooser",
+      "{what}: the slot"
+    ],
+    "stays": "Text: under the slots (privacy)",
+    "noUploads": "Text: where the browser can't keep files (some embedded pages)",
+    "others": "Text: about other players' rolls (web app)",
+    "saved": "Message: a sound was uploaded",
+    "removed": "Message: a sound was removed",
+    "err": {
+      "_": [
+        "Upload problems",
+        "Messages when an uploaded file is refused."
+      ],
+      "notAudio": "Message: not a sound file",
+      "tooBig": [
+        "Message: file too big",
+        "{n}: kilobytes at most"
+      ],
+      "tooLong": [
+        "Message: sound too long",
+        "{s}: its length, {n}: seconds at most"
+      ],
+      "unreadable": "Message: the file can't be played",
+      "noStore": "Message: the browser wouldn't store it"
+    }
   }
 }

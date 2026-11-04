@@ -173,8 +173,10 @@ function srTheirDice(e){
     if (i === 0 && e.d20 && Array.isArray(e.d20.dice)) dice.push(...d20Dice({ dice: e.d20.dice.map(Number), pick: +e.d20.pick }));
     else (g.v || []).forEach(v => dice.push({ s: +g.s, v: +v })); });
   if (!dice.length) return;
+  const set = srTheirSet(e);
+  if (typeof sndTheirs === 'function') sndTheirs(e, dice, set);   // their dice's sounds, quieter (§6d)
   dice3d(dice.slice(0, 12), () => { if (srQueued) { const q = srQueued; srQueued = null; if (Date.now() - q.at < 10000) setTimeout(() => srTheirDice(q), 300); } },
-    { set: srTheirSet(e), who: e.by, remote: true });
+    { set, who: e.by, remote: true });
 }
 // Their set, drawn on this device: a set of their own from its cd (checked again), else the same key if this device
 // has it, else this look's default set
