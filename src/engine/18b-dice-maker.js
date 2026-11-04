@@ -2,7 +2,7 @@
 // ☰ → Dice sets → "Make your own" (and ✎ on one of your own sets) opens this window. Start from any set (the one in
 // use by default), then change its colours (the body's light and dark, the numerals, an optional edge line), its
 // finish (matte, glossy, metal, pearl, glass, wood, stone), the numerals' font (26 in four groups, each shown in
-// itself) and size, and give it a name. A die in the corner shows the set as you go: it turns slowly, and stands still
+// itself) and size, its sound (§6d: one of the profiles, the set it started from by default), and give it a name. A die in the corner shows the set as you go: it turns slowly, and stands still
 // with reduced motion (a flat swatch without WebGL). Save keeps the set on this device for every character
 // (localStorage dt-dice-custom: the set format and its checks are in §6) and picks it for this character, like its ✓
 // in the list. Up to CD_MAX sets; ✎ edits or deletes one (the list can delete one too, §18).
@@ -16,8 +16,8 @@
 // Defines: MAKER (the open window, or null), openDiceMaker, closeDiceMaker, cdFromSet, cdForget (used by the list's
 //   delete too, §18), CD_PALETTE.
 // Uses: DICE_SETS, DICE_CUSTOM, DEFAULT_DICE, D3, CD_* and cd* helpers, d3Contrast, d3Ready, d3Lights, d3Die (§6);
-//   diceGroups, pickDiceSet, paintMenu, settingSaved (§18); ui (§3); reduceMotion (§4); esc (§2). Styles: "Make your
-//   own dice" in src/app.css.
+//   diceGroups, pickDiceSet, paintMenu, settingSaved (§18); ui (§3); reduceMotion (§4); esc (§2); sndMakerField, sndPreview,
+//   sndFinish, SND_P (§6d). Styles: "Make your own dice" in src/app.css.
 
 // ── Starting from a set ────────────────────────────────────────────────────────────────────────────────────
 // a three.js colour number as '#rrggbb'
@@ -35,13 +35,15 @@ function cdFromSet(s, k){
   // by its kind
   const fam = (fn.match(/"([^"]+)"/) || [])[1], own = fam && Object.keys(CD_FONTS).find(k => CD_FONTS[k].stack.startsWith('"' + fam + '"'));
   const font = !fn ? 'pirate' : own || (/Plex|Mono/i.test(fn) ? 'mono' : /Sans|Exo/.test(fn) ? 'clean' : 'carved');
-  return cdClean({ base: k, col: col.concat(ink), finish, font, size: 1 }) || { col: ['#f2ead8', '#9a8a6c', '#1e140a'], finish: 'glossy', font: 'pirate', size: 1 };
+  // its sound: the set's own profile (§6d), so a copy of a pirate set still clacks like wood
+  const snd = typeof sndProfileOf === 'function' ? sndProfileOf(s) : undefined;
+  return cdClean({ base: k, col: col.concat(ink), finish, font, size: 1, snd }) || { col: ['#f2ead8', '#9a8a6c', '#1e140a'], finish: 'glossy', font: 'pirate', size: 1 };
 }
 
 // ── Tooltips and the palette ───────────────────────────────────────────────────────────────────────────────
 // What each "?" says: the section headings (name … size) and the four colours (light … edge)
 const MAKER_TIPS = { name: '{{plain:menu.maker.help.name}}', from: '{{plain:menu.maker.help.startFrom}}', colours: '{{plain:menu.maker.help.colours}}',
-  finish: '{{plain:menu.maker.help.finish}}', numerals: '{{plain:menu.maker.help.numerals}}', size: '{{plain:menu.maker.help.size}}',
+  finish: '{{plain:menu.maker.help.finish}}', numerals: '{{plain:menu.maker.help.numerals}}', size: '{{plain:menu.maker.help.size}}', sound: '{{plain:menu.maker.help.sound}}',
   light: '{{plain:menu.maker.help.light}}', dark: '{{plain:menu.maker.help.dark}}', ink: '{{plain:menu.maker.help.ink}}', edge: '{{plain:menu.maker.help.edge}}' };
 // the four colours, by their place in cd.col: [tip key, name]
 const MAKER_COLS = [['light', '{{plain:menu.maker.light}}'], ['dark', '{{plain:menu.maker.dark}}'], ['ink', '{{plain:menu.maker.ink}}'], ['edge', '{{plain:menu.maker.edge}}']];
@@ -124,6 +126,8 @@ function openDiceMaker(id){
       + size + '<div class="dmseg dmfonts">'+Object.keys(CD_FONT_GROUPS).map(g =>
         '<span class="dmfgh">'+esc(CD_FONT_GROUPS[g])+'</span>'+Object.keys(CD_FONTS).filter(f => CD_FONTS[f].group === g).map(f => { const st = ' style=\'font-family:'+CD_FONTS[f].stack+';font-weight:'+(CD_FONTS[f].bold ? 700 : 400)+'\'';
         return seg('font', f, '<span class="dmf"'+st+'>20</span><small'+st+'>'+esc(CD_FONT_NAMES[f])+'</small>', f === cd.font); }).join('')).join('')+'</div></fieldset>'
+    // its sound (§6d): one of the profiles, with a ▶
+    + (typeof sndMakerField === 'function' ? '<fieldset class="dmgroup"><legend><span class="dmlab"><span>{{menu.maker.sound}}</span>'+makerQ('sound', '{{plain:menu.maker.sound}}')+'</span></legend>'+sndMakerField(cd)+'</fieldset>' : '')
     + '<p class="dmnote small" role="status" aria-live="polite"></p>'
     + '<p class="small muted dmwhere">{{menu.maker.savedOnDevice}}</p></div>'
     // the footer stays in view (the body above scrolls)
@@ -187,6 +191,7 @@ function makerClick(e){
   if (m === 'pick') return makerPickOpen(+b.dataset.i);
   if (m === 'pc') { makerSetCol(MAKER.pick.i, b.dataset.v); return makerPickClose(true); }
   if (m === 'pickclose') return makerPickClose(true);
+  if (m === 'sndtry') return sndPreview('crit', cd.snd);   // ▶ the set's sound (§6d)
   if (m === 'finish' && CD_FINISHES.includes(b.dataset.v)) cd.finish = b.dataset.v;
   else if (m === 'font' && CD_FONTS[b.dataset.v]) { cd.font = b.dataset.v; cdFont(cd.font).then(() => { if (MAKER) makerRefresh(); }); }
   else if (m === 'shape') MAKER.shape = +b.dataset.v;
@@ -208,7 +213,8 @@ function makerInput(e){
   } else if (m === 'from') {
     if (e.type !== 'change' || !DICE_SETS[t.value]) return;
     MAKER.from = t.value; MAKER.cd = cdFromSet(DICE_SETS[t.value], t.value); makerFill();
-  } else return;
+  } else if (m === 'snd') { cd.snd = t.value; if (e.type === 'change') sndPreview('crit', cd.snd); return; }   // the sound: heard as it's picked
+  else return;
   makerRefresh();
 }
 // the swatch button of colour i (0 light, 1 dark, 2 numerals, 3 edge line)
@@ -229,6 +235,7 @@ function makerFill(){
   el.querySelectorAll('[data-m="finish"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cd.finish)));
   el.querySelectorAll('[data-m="font"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === cd.font)));
   set('[data-m="size"]', Math.round(cd.size * 100)); el.querySelector('.dmsize output').textContent = Math.round(cd.size * 100) + '%';
+  if (typeof sndFinish === 'function' && !SND_P[cd.snd]) cd.snd = sndFinish(cd.finish); set('[data-m="snd"]', cd.snd);
   cdFont(cd.font).then(() => { if (MAKER) makerRefresh(); });
   makerShowFont();
 }

@@ -2173,3 +2173,35 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .actbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 /* ☰ → Dice rolling: three choices since My own dice; on a phone they stack, so none breaks over three lines */
 @media (max-width:479px){ .rollstyle .skinmode{flex-direction:column} }
+/* ── Sounds (☰ → Customise → Sounds, engine §6d) ─────────────────────────────────────────────────────────────
+   The switch, the volume, a ▶ for each sound of the set in use, and the three upload slots; every button 44 px tall.
+   The dice maker's Sound picker is .dmsnd. */
+.sndpick{display:grid;gap:10px}
+.sndon{display:flex;align-items:center;gap:12px}
+.sndsw{flex:none;width:64px;min-height:44px;padding:7px;border:0;background:none;cursor:pointer;display:grid;place-items:center;position:relative}
+.sndsw::before{content:'';width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);box-sizing:border-box;transition:background .15s,border-color .15s}
+.sndsw span{position:absolute;top:11px;left:11px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s,width .1s}
+.sndsw:hover::before{border-color:var(--brass)}
+.sndsw:active span{width:26px}
+.sndsw[aria-checked="true"]::before{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
+.sndsw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
+.sndsw[aria-checked="true"]:active span{transform:translateX(16px)}
+.sndvol{display:grid;grid-template-columns:auto minmax(0,1fr) 3.2em;align-items:center;gap:10px;font-weight:700;color:var(--ink)}
+.sndvol input{width:100%;min-height:44px;margin:0;accent-color:var(--brass);cursor:pointer}
+.sndvol output{font-family:var(--f-num);text-align:right;color:var(--muted)}
+.sndnote{margin:0 2px;font-size:1rem;line-height:1.45;text-wrap:pretty}
+.sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
+.sndplay{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.95rem;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.sndplay span{color:var(--brass);font-size:.8rem;margin-right:2px}
+.sndplay:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))}
+.sndplay:active{transform:scale(.97)}
+.menuh.sndh{margin:8px 2px 0}
+.sndslot{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
+.sndslh .dst span{text-wrap:pretty;overflow-wrap:anywhere}
+.sndbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.sndbtns .btn.small{min-height:44px;padding:6px 16px;font-size:.95rem}
+.sndmsg{margin:0;color:var(--brass);font-weight:700}
+.dmsnd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.dmsnd select{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;min-width:0;width:100%;box-sizing:border-box;cursor:pointer}
+.dmsnd select:hover{border-color:var(--brass)}
+.dmsnd .btn{min-height:44px;padding:6px 16px}

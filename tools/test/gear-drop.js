@@ -147,7 +147,11 @@ withBrowser(async browser => {
     junk: normalizeState({ gear: JSON.parse('{"900100004:lost":99,"900100004:q":1,"900100004:e":true,"nope:lost":1,"nope:q":1,"nope:e":false,"900100003:lost":-5,"900100003:eq":"yes","900100003:q":1,"900100003:e":true,'
       + '"900100013":"junk","900100011:lost":"abc","900100011:q":4,"900100011:e":false,"900100009:lost":1.7,"900100009:q":1,"900100009:e":false,"900100009:extra":"<b>","__proto__:lost":1,"__proto__":{"polluted":1},"constructor:q":1}') }).gear,
     notMap: normalizeState({ gear: ['x'] }).gear, str: normalizeState({ gear: 'x' }).gear, clean: ({}).polluted === undefined && ({}).lost === undefined }));
-  check('normalizeState: unknown ids and junk dropped, counts clamped to 0..quantity, no stray fields, nothing polluted', n.clean && JSON.stringify(n.junk) === JSON.stringify({ '900100004:q': 1, '900100004:e': true, '900100004:lost': 1, '900100009:q': 1, '900100009:e': false, '900100009:lost': 1 }), n);
+  check('normalizeState: unknown ids and junk dropped, counts clamped to 0..quantity (a 0 kept: it is a change too), no stray fields, nothing polluted', n.clean && JSON.stringify(n.junk) === JSON.stringify({ '900100003:q': 1, '900100003:e': true, '900100003:lost': 0, '900100004:q': 1, '900100004:e': true, '900100004:lost': 1,
+    '900100009:q': 1, '900100009:e': false, '900100009:lost': 1, '900100011:q': 4, '900100011:e': false, '900100011:lost': 0 }), n);
+  check('normalizeState: a record from an older test build ({ id: {q, e, lost} }) is read as facts', await p.evaluate(() => JSON.stringify(normalizeState({ gear: { '900100009': { q: 1, e: false, lost: 1 } } }).gear) === JSON.stringify({ '900100009:q': 1, '900100009:e': false, '900100009:lost': 1 })));
+  check('a sync starts over with only the facts that change something', await p.evaluate(() => { const was = GEAR; GEAR = gearEff({ '900100009:q': 1, '900100009:e': false, '900100009:lost': 1, '900100003:q': 1, '900100003:e': true, '900100003:lost': 0, '900100003:eq': true });
+    const f = freshState().gear; GEAR = was; return JSON.stringify(f) === JSON.stringify({ '900100009:q': 1, '900100009:e': false, '900100009:lost': 1 }); }));
   check('normalizeState: a non-map gear becomes empty', JSON.stringify(n.notMap) === '{}' && JSON.stringify(n.str) === '{}', n);
   check('normalizeState: an old tracker without gear still loads', await p.evaluate(() => { const s = normalizeState({ hp: 5 }); return s.hp === 5 && s.gear && typeof s.gear === 'object'; }));
   check('no page errors', !p.errs.length, p.errs); await p.close2();
@@ -166,17 +170,39 @@ withBrowser(async browser => {
       delete S.base; return { base: n2.base, ok1, ok2 }; });
     check('odd base: normalizeState cleans its gear and maps', JSON.stringify(m1.base.gear) === '{}' && JSON.stringify(m1.base.spent) === '{}' && JSON.stringify(m1.base.hd) === '{}', m1);
     check('odd base: the change list and repaint don\'t throw (with junk, and with no coins or hit dice)', m1.ok1 === true && m1.ok2 === true, m1);
-    // M2: two devices, both offline, merge field by field: drops add up, an unequip on the other survives a drop here
+    // Two devices, both offline from a common base, merged fact by fact (mergeState, §3; reviews of 3 and 4 Nov).
+    // side(): base with some facts changed by one device at time t. D = the equipped daggers (×2), A = the arrows (×20).
     const m2 = await q.evaluate(() => {
-      const base = JSON.parse(JSON.stringify(S)), T = Date.now() + 5000, side = (by, t, gear) => { const x = JSON.parse(JSON.stringify(base)); x.gear = gear; x.at = Object.assign({}, base.at); x.by = Object.assign({}, base.by);
-        Object.keys(gear).forEach(k => { x.at['gear.'+k] = t; x.by['gear.'+k] = by; }); return x; };
-      const one = { '900100004:q': 2, '900100004:e': true, '900100004:lost': 1 };
-      const both = mergeState(side(DEVICE, T, one), side('otherdevice1', T + 1, one), base).gear['900100004:lost'];
-      const echo = mergeState(side(DEVICE, T, one), side(DEVICE, T, one), base).gear['900100004:lost'];
-      const mixed = mergeState(side(DEVICE, T, one), side('otherdevice1', T + 1, { '900100003:q': 1, '900100003:e': true, '900100003:eq': false }), base).gear;
-      return { both, echo, mixed }; });
-    check('two devices each drop one dagger offline: two gone after the merge', m2.both === 2, m2);
-    check('…but this device\'s own drop coming back from the db counts once', m2.echo === 1, m2);
+      const D = '900100004', A = '900100006', T0 = Date.now(), T = T0 + 5000;
+      const mkBase = g => { const x = JSON.parse(JSON.stringify(S)); x.gear = g; x.at = Object.assign({}, x.at); x.by = Object.assign({}, x.by);
+        Object.keys(g).forEach(k => { x.at['gear.'+k] = T0; x.by['gear.'+k] = DEVICE; }); return x; };
+      const side = (base, by, t, facts) => { const x = JSON.parse(JSON.stringify(base)); Object.assign(x.gear, facts);
+        Object.keys(facts).forEach(k => { x.at['gear.'+k] = t; x.by['gear.'+k] = by; }); return x; };
+      const eff = st => gearEff(st.gear);
+      // one dagger already dropped, and stored by this device: the common base
+      const b1 = mkBase({ [D+':q']: 2, [D+':e']: true, [D+':lost']: 1 });
+      const backVsDrop = eff(mergeState(side(b1, DEVICE, T, { [D+':lost']: 0 }), side(b1, 'otherdevice1', T + 1, { [D+':lost']: 2 }), b1));
+      const backVsUneq = eff(mergeState(side(b1, DEVICE, T, { [D+':lost']: 0 }), side(b1, 'otherdevice1', T + 1, { [D+':eq']: false }), b1));
+      const bothBack = eff(mergeState(side(b1, DEVICE, T, { [D+':lost']: 0 }), side(b1, 'otherdevice1', T + 1, { [D+':lost']: 0 }), b1));
+      // one arrow already dropped and stored by this device, then each device drops one more offline
+      const b2 = mkBase({ [A+':q']: 20, [A+':e']: true, [A+':lost']: 1 });
+      const bothDrop = mergeState(side(b2, DEVICE, T, { [A+':lost']: 2 }), side(b2, 'otherdevice1', T + 1, { [A+':lost']: 2 }), b2).gear[A+':lost'];
+      // nothing dropped yet (base without the fact)
+      const b0 = mkBase({}), one = { [D+':q']: 2, [D+':e']: true, [D+':lost']: 1 };
+      const firstBoth = mergeState(side(b0, DEVICE, T, one), side(b0, 'otherdevice1', T + 1, one), b0).gear[D+':lost'];
+      // our drop landed but we missed the answer and the echo (base still without it); the other device then dropped
+      // one more and got it back (1, written by it): still one gone, not two
+      const missedEcho = mergeState(side(b0, DEVICE, T, one), side(b0, 'otherdevice1', T + 2, one), b0).gear[D+':lost'];
+      const echo = mergeState(side(b0, DEVICE, T, one), side(b0, DEVICE, T, one), b0).gear[D+':lost'];
+      const mixed = mergeState(side(b0, DEVICE, T, one), side(b0, 'otherdevice1', T + 1, { '900100003:q': 1, '900100003:e': true, '900100003:eq': false }), b0).gear;
+      return { backVsDrop, backVsUneq, bothBack, bothDrop, firstBoth, missedEcho, echo, mixed }; });
+    check('Get it back here, another dagger dropped on the other device: one gone', JSON.stringify(m2.backVsDrop) === JSON.stringify({ '900100004': { q: 2, e: true, lost: 1 } }), m2);
+    check('Get it back here, unequipped on the other device: nothing gone, unequipped', JSON.stringify(m2.backVsUneq) === JSON.stringify({ '900100004': { q: 2, e: true, eq: false } }), m2);
+    check('both devices Get it back: nothing gone', JSON.stringify(m2.bothBack) === '{}', m2);
+    check('one arrow dropped and stored, then one more on each device: three gone', m2.bothDrop === 3, m2);
+    check('the very first drop on both devices from an untouched item counts once (the safe side)', m2.firstBoth === 1, m2);
+    check('our drop landed but its echo was missed, the other device dropped and got one back: one gone, not two', m2.missedEcho === 1, m2);
+    check('…and this device\'s own drop coming back from the db counts once', m2.echo === 1, m2);
     check('a drop here and an unequip on the other device: both kept', m2.mixed['900100004:lost'] === 1 && m2.mixed['900100003:eq'] === false, m2);
     // L1: an entry D&D Beyond lists with none: no buttons; unequipping it (from code) doesn't make it vanish
     check('an entry with none (Javelin ×0): no gear buttons', !(await q.$('[data-k="900100031"]')));
