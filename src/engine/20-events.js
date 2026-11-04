@@ -9,7 +9,7 @@
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
 const VIEW_OK = new Set(['close','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
-  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','feedback','install']);
+  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','snd','feedback','install']);
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
 let viewNoteT = null;
@@ -160,6 +160,7 @@ document.addEventListener('click', e => {
     case 'qroll': return quickRoll(ds.l, +ds.b);
     case 'frdie': return freeDie(+ds.s);
     case 'units': return setUnits(ds.u);       // ☰ → Customise → Units (§3b)
+    case 'snd': return sndAct(ds);              // ☰ → Customise → Sounds (§6d)
     case 'coinpick': return pickCoin(ds.c);   // the coin amount's own pick button (§19)
     case 'frmod': return freeMod(+ds.d);
     case 'frclear': return freeClear();

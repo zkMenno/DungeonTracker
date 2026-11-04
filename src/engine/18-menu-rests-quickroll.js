@@ -1,14 +1,14 @@
 // ── §18 Menu, rests and Quick roll ─────────────────────────────────────────────────────────────────────────
 // The three drawers on the top bar: ☰ menu (General: sync, support, add to home screen; Customise: theme, dice sets,
-// dice rolling, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
+// dice rolling, sounds, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
 // or tool, with favourites) and the rest window (short rest with hit dice, long rest). Also bindDragList(), the
 // drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
 // Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows.
 // Uses: S, save, ui, saveUi (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
-//   rollStyleRow (§6b); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
+//   rollStyleRow (§6b); sndRow (§6d); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
 //   restSpent, freeOpen, restGen.
 
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -98,6 +98,7 @@ function paintMenu(){
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))   // (each row below brings its own 8px gap above it)
+    + (diceEdit ? '' : sndRow(menuView === 'sounds', chev))   // sounds on rolls, and your own (§6d)
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')

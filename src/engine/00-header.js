@@ -57,6 +57,7 @@
       05-action-animations  bursts before a roll lands       16-glossary           terms and their bubbles
       06-3d-dice            three.js dice and dice sets      17-dialog-and-notes   confirm dialog, notes, party log
       06b-throw-dice        Throw it yourself (FEATURES)
+      06d-sounds            sounds on rolls, set profiles, uploads
       07-boosts             inspiration and blessings        18-menu-rests-quickroll ☰ menu, rests, Quick roll
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys
