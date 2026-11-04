@@ -96,6 +96,8 @@
     "finishLabel": "Finish",
     "fontLabel": "Numerals: font & size",
     "size": "Size",
+    "sound": "Sound",
+    "soundTry": "Hear it",
     "lowContrast": "Low contrast: the numerals may be hard to read.",
     "savedOnDevice": "Saved on this device, for all your characters.",
     "noStorage": "This browser won’t let the app save anything, so these dice can’t be kept.",
@@ -121,7 +123,8 @@
       "light": "Light: the lit side of the gradient on the die’s body.",
       "dark": "Dark: the shadowed side of the gradient on the die’s body.",
       "ink": "Numerals: the colour of the numbers on every face.",
-      "edge": "Edge line: an optional thin outline along the die’s edges. Tick it to add one."
+      "edge": "Edge line: an optional thin outline along the die’s edges. Tick it to add one.",
+      "sound": "What these dice sound like: the clatter as they roll, and each roll’s own sound. Hear one with ▶."
     },
     "pickTitle": "{what} colour",
     "custom": "Your own colour",
@@ -476,5 +479,70 @@
     "overrides": "For this character only: it overrides your account’s default (Account → Units).",
     "accountIsMetric": "Your account uses metric.",
     "accountIsImperial": "Your account uses imperial."
+  },
+  "sound": {
+    "title": "Sounds",
+    "subOn": "On · volume {n}%",
+    "subOff": "Off",
+    "switch": "Sounds on rolls",
+    "switchSub": "The dice, hits, crits and the rest, on this device",
+    "volume": "Volume",
+    "setSounds": "{set} sounds like <b>{name}</b>. Tap one to hear it:",
+    "playLabel": "Play: {what}",
+    "type": {
+      "clatter": "Dice",
+      "attack": "Attack",
+      "damage": "Damage",
+      "crit": "Natural 20",
+      "fumble": "Natural 1",
+      "check": "Check",
+      "save": "Save",
+      "spell": "Spell",
+      "heal": "Healing",
+      "death": "Death save",
+      "init": "Initiative"
+    },
+    "profile": {
+      "table": "Tabletop",
+      "tavern": "Ship’s timber",
+      "coin": "Coin purse",
+      "crystal": "Crystal",
+      "tide": "Tide",
+      "frost": "Frost",
+      "ember": "Embers",
+      "storm": "Storm",
+      "ooze": "Ooze",
+      "crypt": "Crypt",
+      "grove": "Grove",
+      "starship": "Starship",
+      "abyss": "Deep caves",
+      "inferno": "Hellfire"
+    },
+    "ownTitle": "Your own sounds",
+    "ownNote": "Up to {n} seconds and {kb} KB each: MP3, OGG, WAV or WebM. Yours play instead of the dice set’s.",
+    "slot": {
+      "crit": "Natural 20",
+      "fumble": "Natural 1",
+      "every": "Every roll"
+    },
+    "none": "Not set: the dice set’s sound plays.",
+    "noneEvery": "Not set. Plays as the dice are thrown, instead of the clatter and the roll’s own sound.",
+    "file": "{name} · {s} s",
+    "upload": "Upload",
+    "replace": "Replace",
+    "remove": "Remove",
+    "pickFile": "Choose a sound file: {what}",
+    "stays": "Your sounds stay on this device: they’re never sent to Dungeon Tracker.",
+    "noUploads": "This page can’t keep files, so your own sounds can’t be added here.",
+    "others": "Others’ rolls at your table play quieter, while “Show the others’ dice” is on.",
+    "saved": "Saved on this device.",
+    "removed": "Removed from this device.",
+    "err": {
+      "notAudio": "That isn’t a sound file: try MP3, OGG, WAV or WebM.",
+      "tooBig": "That file is over {n} KB: try a shorter one.",
+      "tooLong": "That sound lasts {s} seconds: {n} seconds at most.",
+      "unreadable": "Couldn’t play that file: try another one.",
+      "noStore": "This browser wouldn’t keep the file (private browsing?)."
+    }
   }
 }
