@@ -67,14 +67,24 @@ window.withV = withV;
   const badge = offlineBadge();
   // Opened from this device's copy while the device thinks it's online (a weak signal, a slow or restarting server):
   // say so, and keep asking the server without a time limit; once it answers, the copy is refreshed and the pill goes.
-  if (fromCopy && navigator.onLine) {
-    badge.weak(true);
-    // The server's character turned out newer than the copy (a sync elsewhere, full or of some parts, e.g. the reload
-    // a sync on another device asked for landed on this copy): reload once, so this page plays the stored version.
+  // The server's character turned out newer than the copy (a sync elsewhere, full or of some parts, e.g. the reload a
+  // sync on another device asked for landed on this copy): the copy is refreshed first, so even a reload that lands on
+  // the copy again opens the new version, then the page reloads (at most 3 times per version, for a flapping
+  // connection). Asked at boot when the device thinks it's online, and again whenever it comes back online (review M3,
+  // 4 Nov). The same answer tells the engine whether a pending "newer part" claim was real (§3 partSettle).
+  if (fromCopy) {
     const ver = d => (d && d.syncedAt || '') + '|' + (d && d.partAt || '');
-    findSheet(pb, me, route, { requestKey: null }).then(fresh => { keepCopy(fresh); badge.weak(false);
-      let again = false; try { again = ver(fresh.data) !== ver(ch.data) && sessionStorage.getItem('copy-reload') !== ver(fresh.data); if (again) sessionStorage.setItem('copy-reload', ver(fresh.data)); } catch (_) { again = false; }
-      if (again) location.reload(); }).catch(() => {});
+    // (a failed ask is tried again after 5, 10, 20… s, at most every minute: a flapping connection doesn't always
+    // fire 'online', and the server's answer is what lets the page leave the old copy)
+    let asking = false, answered = false, wait = 5000, timer = null;
+    const retry = () => { if (answered) return; clearTimeout(timer); timer = setTimeout(ask, wait); wait = Math.min(60000, wait * 2); };
+    const ask = () => { if (asking || answered) return; if (!navigator.onLine) return retry(); asking = true; badge.weak(true);
+      findSheet(pb, me, route, { requestKey: null }).then(fresh => { answered = true; keepCopy(fresh); badge.weak(false);
+        if (ver(fresh.data) === ver(ch.data)) { fromCopy = false; if (window.SHEET) window.SHEET.fromCopy = false; if (typeof window.partSettle === 'function') window.partSettle(); return; }
+        let n = 0; try { const m = (sessionStorage.getItem('copy-reload') || '').split('#'); n = m[0] === ver(fresh.data) ? +m[1] || 0 : 0;
+          if (n < 3) sessionStorage.setItem('copy-reload', ver(fresh.data) + '#' + (n + 1)); } catch (_) { n = 3; }
+        if (n < 3) location.reload(); }).catch(() => retry()).finally(() => { asking = false; }); };
+    ask(); addEventListener('online', ask);
   }
 
   // the pack decides the data element's id
@@ -101,6 +111,9 @@ window.withV = withV;
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
     pb, character: ch, mine,
+    // opened from this device's offline copy (the server didn't answer in time): the character may be older than the
+    // server's, so the engine doesn't judge a "newer part" claim on it (§3 PART_CAP); false once the server confirms it
+    fromCopy,
     // this character's own units ('metric', 'imperial', '' = the account's), saved on its record (engine §3b)
     setUnits: mine ? async u => { await pb.collection('characters').update(ch.id, { units: u }, { requestKey: null }); ch.units = u; } : null,
     hasCopy: !mine && !!readCopy(copyKey(ch.handle, ch.ddb_id)),   // "Play my copy" instead of "Play a copy" (§13)

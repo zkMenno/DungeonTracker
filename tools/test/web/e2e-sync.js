@@ -175,6 +175,41 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await p.waitForTimeout(32000);
   ok('…and no more reloads (after 30 s more)', loads === 1, loads);
 
+  // ── Offline during a sync of some parts, and the reload landing on the device's offline copy (review M3) ──
+  // B takes 3 damage offline while A brings in Level/HP; back online, B reloads for the newer part, but the server
+  // doesn't answer that boot in time (aborted here), so B opens its offline copy with the old character. B must wait
+  // (no merge, nothing sent) until it is on the new version, then the HP adds up: A's new HP − 3 on both.
+  const offline = async (fails, label) => {
+    const d5 = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
+    d5.syncedAt = new Date().toISOString(); d5.ddbModified = '2026-10-04T08:00:00.000Z'; delete d5.partAt; d5.hp.base -= 15; d5.currency.gp -= 10;
+    await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d5 }) });
+    await p.goto(p.url()); await p.waitForSelector('#vitals'); await p.waitForTimeout(2000); await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+    const cx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}), r = await cx.newPage(); r.setDefaultTimeout(30000);
+    const errs3 = []; watch(r, errs3);
+    await r.goto(B+'/#signin'); await r.fill('input[name=email]', EMAIL); await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=password]', 'Passw0rd-x1'); await r.click('button[value=in]');
+    await r.waitForSelector('#mine .ch'); await r.goto(p.url()); await r.waitForSelector('#vitals'); await r.waitForTimeout(2500);
+    await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+    await cx.setOffline(true); await r.evaluate(() => { S.hp -= 3; save(); }); await r.waitForTimeout(500);
+    await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.pkbox');
+    await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="level"]'); await p.click('.pkbox [data-m="1"]');
+    await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals'); await p.waitForTimeout(2500);
+    const A = await p.evaluate(() => ({ hp: S.hp, max: D.hpMax, part: DATA.partAt }));
+    // the next `fails` reads of the character list fail, as on a connection that drops as the page opens
+    let left = fails; await r.route(u => /\/api\/collections\/characters\/records\?/.test(u.href), rt => { if (left > 0 && rt.request().method() === 'GET') { left--; return rt.abort(); } return rt.continue(); });
+    await cx.setOffline(false); await r.evaluate(() => dispatchEvent(new Event('online')));
+    if (fails > 1) { await r.waitForTimeout(9000); await r.evaluate(() => dispatchEvent(new Event('online'))).catch(() => {}); }   // flapping: back online once more
+    await r.waitForFunction(([pt, h]) => typeof DATA === 'object' && DATA.partAt === pt && typeof S === 'object' && S.hp === h, [A.part, A.hp - 3], { timeout: 30000 }).catch(() => {});
+    await r.waitForTimeout(3000);
+    const Bx = await r.evaluate(() => ({ hp: S.hp, max: D.hpMax, part: DATA.partAt || '', fromCopy: !!window.SHEET.fromCopy, hold: PART_HOLD, cap: PART_CAP,
+      reloads: (() => { try { return sessionStorage.getItem('copy-reload'); } catch (_) { return null; } })() })), Ax = await p.evaluate(() => S.hp);
+    const pl = (await api('/api/collections/play/records?filter=' + encodeURIComponent('character="' + cid + '"'), { headers: { Authorization: su } })).items[0].state;
+    ok(label + ': B ends on the new version with A\'s HP − 3, and so does A; the stored part stays A\'s', Bx.part === A.part && Bx.max === A.max && Bx.hp === A.hp - 3 && Ax === A.hp - 3 && pl.part === A.part && pl.hp === A.hp - 3,
+      { A, Bx, Ax, stored: [pl.hp, pl.part], abortsLeft: left });
+    ok(label + ': B no page errors', !errs3.length, errs3); await cx.close();
+  };
+  await offline(1, 'offline B, its reload lands on the copy');
+  await offline(2, 'offline B, a flapping connection');
+
   // ── The try-out sheet (review M1): Sync says it's a sample character, no code error ──
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.modal h3');
