@@ -12,7 +12,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   const errs = []; watch(p, errs);
-  await p.goto(B+'/#signin'); await p.fill('input[name=email]', 'sync'+Date.now()+'@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
+  const EMAIL = 'sync'+Date.now()+'@example.test';
+  await p.goto(B+'/#signin'); await p.fill('input[name=email]', EMAIL); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
   await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
   await p.waitForTimeout(3500);
@@ -59,7 +60,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // fewer, and an invented "Old Map" D&D Beyond doesn't list (removed there).
   const BOTTLE = '1011560843', MAP = '1099999901';
   const rec2 = await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } }), d2 = rec2.data, gone2 = d2.spells.find(s => s.level > 0) || d2.spells[0];
-  d2.syncedAt = '2026-10-02T09:00:00.000Z'; d2.ddbModified = '2026-10-02T08:00:00.000Z'; d2.hp.base -= 5; d2.spells = d2.spells.filter(s => s.name !== gone2.name); d2.currency.gp -= 10;
+  // (a sync time later than the stored tracker's, as after a real sync, so no page takes this for an older version)
+  d2.syncedAt = new Date().toISOString(); d2.ddbModified = '2026-10-02T08:00:00.000Z'; d2.hp.base -= 5; d2.spells = d2.spells.filter(s => s.name !== gone2.name); d2.currency.gp -= 10;
   d2.inventory = d2.inventory.filter(i => String(i.id) !== BOTTLE).concat([Object.assign({}, d2.inventory.find(i => i.name === 'Book'), { id: +MAP, defId: 1099999902, name: 'Old Map', qty: 1 })]);
   await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d2 }) });
   await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
@@ -106,9 +108,54 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
   const all = await p.evaluate(([m, g]) => ({ map: DATA.inventory.some(i => String(i.id) === m), bottle: DATA.inventory.some(i => i.name === 'Eversmoking Bottle'), spell: DATA.spells.some(s => s.name === g),
     gp: S.coins.gp, part: 'partAt' in DATA, at: DATA.syncedAt }), [MAP, gone2.name]);
-  ok('Bring in all: everything matches D&D Beyond (map gone, spell back, 45 gp, a new sync time)', !all.map && all.bottle && all.spell && all.gp === 45 && !all.part && all.at > '2026-10-21', all);
+  ok('Bring in all: everything matches D&D Beyond (map gone, spell back, 45 gp, a new sync time)', !all.map && all.bottle && all.spell && all.gp === 45 && !all.part && all.at > d2.syncedAt, all);
   const left = await p.evaluate(async () => syncRows(syncStored(), compact(await window.SHEET.read())).length);
   ok('…and no differences are left', left === 0, left);
+
+  // ── Two devices (review H1): a sync of some parts on A reloads B, and their HP adds up after ──
+  // D&D Beyond is ahead in three ways: 10 HP more (level group), 5 gp more, a spell more.
+  const d3 = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data, gone3 = d3.spells.find(s => s.level > 0) || d3.spells[0];
+  // (a sync time later than the stored tracker's, as after a real sync: both pages then start from a fresh tracker)
+  d3.syncedAt = new Date().toISOString(); d3.ddbModified = '2026-10-03T08:00:00.000Z'; d3.hp.base -= 10; d3.currency.gp -= 5; d3.spells = d3.spells.filter(s => s.name !== gone3.name);
+  await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d3 }) });
+  await fresh(); await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+  const ctx2 = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}), q = await ctx2.newPage(); q.setDefaultTimeout(30000);
+  const errs2 = []; watch(q, errs2);
+  await q.goto(B+'/#signin'); await q.fill('input[name=email]', EMAIL); await q.evaluate(() => { document.querySelector('.pwbox').open = true; }); await q.fill('input[name=password]', 'Passw0rd-x1'); await q.click('button[value=in]');
+  await q.waitForSelector('#mine .ch'); await q.goto(p.url()); await q.waitForSelector('#vitals'); await q.waitForTimeout(2500);
+  await q.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+  const qb = await q.evaluate(() => ({ max: D.hpMax, part: DATA.partAt || '' }));
+  await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.pkbox');
+  await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="level"]'); await p.click('.pkbox [data-m="1"]');
+  await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
+  const pa = await p.evaluate(() => ({ max: D.hpMax, hp: S.hp, cur: D.hpCur, part: DATA.partAt }));
+  ok('device A: the level group came in (HP max +10, HP as D&D Beyond has it)', pa.max === qb.max + 10 && pa.hp === pa.cur && !!pa.part, { pa, qb });
+  await q.waitForFunction(pt => typeof DATA === 'object' && DATA.partAt === pt && !!document.querySelector('#vitals'), pa.part, { timeout: 20000 }).catch(() => {});
+  const qa = await q.evaluate(() => ({ max: D.hpMax, hp: S.hp, part: DATA.partAt || '' }));
+  ok('device B, open meanwhile, reloaded by itself and has the new HP max', qa.part === pa.part && qa.max === pa.max && qa.hp === pa.hp, { qa, pa });
+  await q.waitForTimeout(1500); await q.evaluate(() => { S.hp -= 3; save(); }); await q.waitForTimeout(3000); await p.waitForTimeout(1500);
+  const both = [await p.evaluate(() => S.hp), await q.evaluate(() => S.hp)];
+  ok('3 damage on B: both devices show 3 less, on the new HP', both[0] === pa.hp - 3 && both[1] === pa.hp - 3, { both, hp: pa.hp });
+  // a stale page (review H1): another device synced since (here the stored copy is changed under it) → the save is refused
+  const d4 = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
+  d4.partAt = new Date(Date.now() + 1000).toISOString();
+  await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d4 }) });
+  await q.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); syncWindow(); }); await q.waitForSelector('.syncwin'); await q.click('.mbtns [data-m="1"]'); await q.waitForSelector('.pkbox');
+  await q.click('.pkbox [data-pa="0"]'); await q.click('.pkbox [data-pk="coins"]'); await q.click('.pkbox [data-m="1"]');
+  await q.waitForSelector('.modal h3'); await q.waitForTimeout(300);
+  const refused = await q.evaluate(() => document.querySelector('.modal').textContent);
+  ok('a page older than the stored copy: its save is refused ("changed on another device: reload, then sync again")', /Couldn.t sync/.test(refused) && /changed on another device\. Reload it, then sync again/.test(refused), refused);
+  const after4 = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
+  ok('…and the stored copy is untouched', after4.partAt === d4.partAt && after4.currency.gp === d4.currency.gp);
+  await q.click('.modal [data-m="1"]').catch(() => {});
+  ok('device B: no page errors or CSP blocks', !errs2.length, errs2); await ctx2.close();
+
+  // ── The try-out sheet (review M1): Sync says it's a sample character, no code error ──
+  await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
+  await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.modal h3');
+  await p.waitForTimeout(300);
+  const tryMsg = await p.evaluate(() => document.querySelector('.modal').textContent);
+  ok('try-out sheet: Sync says "This is a sample character…"', /This is a sample character/.test(tryMsg) && !/is not a function/.test(tryMsg), tryMsg);
   ok('no page errors or CSP blocks', !errs.length, errs);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

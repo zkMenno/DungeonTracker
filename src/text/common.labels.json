@@ -94,6 +94,7 @@
     ],
     "yourCharacter": "Text: your character",
     "onlyTheOwnerCan": "Text: Only the owner can sync this sheet.",
+    "changedElsewhere": "Sync: refused because another device synced this sheet since this page opened",
     "couldnTOpenThe": "Text: Couldn’t open the sheet. Try again",
     "offlineChangesAreKept": "Text: 📴 Offline: changes are kept on this device and saved…",
     "slowShowingSaved": [

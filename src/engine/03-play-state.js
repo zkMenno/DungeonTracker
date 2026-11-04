@@ -43,7 +43,8 @@ const condStart = () => Object.fromEntries(CONDS.filter(c => (DATA.conditions ||
 function freshState(){
   // dsS / dsF: death save successes and failures (0–3), only while HP is 0 (save() clears them once HP is back)
   // cond / exh: the conditions and exhaustion level (§12b), from D&D Beyond
-  return { stamp: DATA.syncedAt, hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration, dsS: 0, dsF: 0, cond: condStart(), exh: +DATA.exhaustion || 0,
+  // part: the sync of some parts this tracker was played on (DATA.partAt, §21; '' for none), so other devices notice it
+  return { stamp: DATA.syncedAt, part: DATA.partAt || '', hp: D.hpCur, temp: DATA.hp.temp, insp: DATA.inspiration, dsS: 0, dsF: 0, cond: condStart(), exh: +DATA.exhaustion || 0,
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
@@ -69,7 +70,9 @@ function migrateCounters(s){
 // Also used on trackers that arrive from the db (§17), so it must cope with anything. Returns a new object.
 function normalizeState(s){
   migrateCounters(s); if (s && s.base) migrateCounters(s.base);
-  const f = freshState(); s = Object.assign({}, f, s || {});
+  // part only from the copy itself: one without it (an older version's) was played on no sync of some parts we know
+  const part = s && typeof s.part === 'string' && s.part.length <= 40 ? s.part : '';
+  const f = freshState(); s = Object.assign({}, f, s || {}); s.part = part;
   s.hd = Object.assign({}, f.hd, s.hd || {});
   s.coins = Object.assign({}, f.coins, s.coins || {});
   if (!Array.isArray(s.coinLog)) s.coinLog = [];
@@ -101,6 +104,8 @@ function normalizeState(s){
   return s;
 }
 S = normalizeState(S);
+// this page's character came from a later sync of some parts than the saved tracker knew: say so in it (§21 newerPart)
+if ((DATA.partAt || '') > S.part) S.part = DATA.partAt;
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
 if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) { ADDED = S.added; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
@@ -132,7 +137,7 @@ const sameState = (a, b) => canon(a) === canon(b);
 // aren't fields)
 function fieldsOf(s){
   const o = {};
-  Object.keys(s).forEach(k => { if (k === 'stamp' || k === 'at' || k === 'by') return;
+  Object.keys(s).forEach(k => { if (k === 'stamp' || k === 'part' || k === 'at' || k === 'by') return;
     if (MAP_KEYS.includes(k)) Object.keys(s[k] || {}).forEach(e => { o[k+'.'+e] = s[k][e]; }); else o[k] = s[k]; });
   return o;
 }
@@ -178,7 +183,8 @@ function mergeState(mine, theirs, base){
   const fm = fieldsOf(mine), ft = fieldsOf(theirs), am = mine.at || {}, at = theirs.at || {};
   const fb = base && base.stamp === mine.stamp ? fieldsOf(base) : null, ab = (base && base.at) || {};
   const bm = mine.by || {}, bt = theirs.by || {}, bb = (base && base.by) || {};
-  const out = { stamp: mine.stamp, at: {}, by: {} };
+  const pm = typeof mine.part === 'string' ? mine.part : '', pt = typeof theirs.part === 'string' ? theirs.part : '';
+  const out = { stamp: mine.stamp, part: pm > pt ? pm : pt, at: {}, by: {} };   // part: the later sync of some parts
   MAP_KEYS.forEach(k => { out[k] = {}; });
   new Set([...Object.keys(fm), ...Object.keys(ft)]).forEach(f => {
     const tm = am[f] || 0, tt = at[f] || 0;
@@ -257,6 +263,7 @@ function pushPlay(){
   pushing = (async () => {
     let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
     if (now && newerSync(now.stamp)) return syncedElsewhere();
+    if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(true);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
     const sent = JSON.parse(JSON.stringify(S));
     await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
@@ -268,15 +275,21 @@ function pushPlay(){
 addEventListener('online', () => { if (dirtyAt()) save(); });
 // stamp s (a stored tracker's sync time) is from a later sync than this page's DATA
 const newerSync = s => typeof s === 'string' && typeof DATA.syncedAt === 'string' && s > DATA.syncedAt;
+// p (a stored tracker's S.part, the DATA.partAt it was played on) is from a later sync of some parts than this page's
+// DATA (§21): that kind of sync keeps syncedAt, so the stamp alone can't tell (independent review, 4 Nov)
+const newerPart = p => typeof p === 'string' && p > (DATA.partAt || '');
 // Another device synced since this page loaded (see pushPlay): say so briefly, then reload, at most every 30 s.
-function syncedElsewhere(){
+// part: it was a sync of some parts, which keeps the tracker, so unsent changes here aren't lost (same stamp: they
+// stay on this device and are merged after the reload).
+function syncedElsewhere(part){
   let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
   if (Date.now() - last < 30000) return;
   try { sessionStorage.setItem('synced-reload', Date.now()); } catch(_){}
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); // unsent changes here can't go on top of the new version: say they weren't kept (two-device test, 3 Nov 2026)
-  t.textContent = dirtyAt() ? '{{plain:sheet.sync.reloadingLost}}' : '{{plain:sheet.sync.reloading}}';
+  const lost = !part && dirtyAt();
+  t.textContent = lost ? '{{plain:sheet.sync.reloadingLost}}' : '{{plain:sheet.sync.reloading}}';
   document.body.appendChild(t);
-  setTimeout(() => location.reload(), dirtyAt() ? 4000 : 1200);
+  setTimeout(() => location.reload(), lost ? 4000 : 1200);
 }
 
 // UI prefs (this device only): tab, roll mode, dice set, rolling style (rolling: 'auto' / 'throw', §6b), card/section

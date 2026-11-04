@@ -58,6 +58,7 @@
     "pageTitleNoName": "Character Sheet",
     "yourCharacter": "your character",
     "onlyTheOwnerCan": "Only the owner can sync this sheet.",
+    "changedElsewhere": "This sheet changed on another device. Reload it, then sync again.",
     "couldnTOpenThe": "Couldn’t open the sheet. <a href=\"\">Try again</a>",
     "offlineChangesAreKept": "📴 You’ve wandered off the map. Changes stay on this device until you’re back.",
     "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device"

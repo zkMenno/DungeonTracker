@@ -118,8 +118,8 @@ withBrowser(async browser => {
     const r = syncMerge(surge, { keys: new Set(['i:' + d, 'coins', 'feats']), partAt: new Date().toISOString() }); compact = real; return { r, surge: ls.get(SURGE_KEY) }; }, [B, DAGGER]);
   check('Wild Magic: with the features picked, the surge table on this device is read again', m2.surge && 'sorc' in m2.surge && m2.surge.at > 0, m2.surge);
   writeData(F, m2.r); await p.reload(); await p.waitForTimeout(900);
-  const a2 = await p.evaluate(() => ({ hp: S.hp, gp: S.coins.gp, dagger: (DATA.inventory.find(i => i.name === 'Dagger') || {}).qty, gear: JSON.parse(JSON.stringify(GEAR)), sGear: Object.keys(S.gear), rope: DATA.inventory.some(i => i.name === 'Rope') }));
-  check('a picked dagger change: D&D Beyond\'s 1 dagger, the local drop cleared (1 dagger, not 0)', a2.dagger === 1 && !(DAGGER in a2.gear) && !a2.sGear.some(k => k.startsWith(DAGGER + ':')), a2);
+  const a2 = await p.evaluate(() => ({ hp: S.hp, gp: S.coins.gp, dagger: (DATA.inventory.find(i => i.name === 'Dagger') || {}).qty, gear: JSON.parse(JSON.stringify(GEAR)), sGear: Object.keys(S.gear), dlost: S.gear['900100004:lost'] || 0, rope: DATA.inventory.some(i => i.name === 'Rope') }));
+  check('a picked dagger change: D&D Beyond\'s 1 dagger, the local drop cleared (1 dagger, not 0; its facts set, not deleted)', a2.dagger === 1 && !(DAGGER in a2.gear) && !a2.dlost, a2);
   check('…the unpicked shortsword keeps its unequip, the unpicked rope (removed there) stays', a2.gear[SWORD] && a2.gear[SWORD].eq === false && a2.rope, a2);
   check('…Coins came in: the purse is D&D Beyond\'s 52 gp; the HP stays as played', a2.gp === 52 && a2.hp === before.hp, a2);
 
@@ -167,6 +167,36 @@ withBrowser(async browser => {
   await r4.click('.modal [data-m="1"]'); await r4.waitForFunction(() => window.__res !== 'open');
   check('…Replace: a full sync (everything, the tracker starts over)', await r4.evaluate(() => window.__res && window.__res.all === true));
   check('play changes: no page errors', !r4.errs.length, r4.errs); await r4.close2();
+
+  // ── after Clear on the change list (review M2): what comes in never shows as a change to type into D&D Beyond ──
+  const F6 = fixtureSheet('rogue-fighter', null, 'partial-sync-clear');
+  const c6 = await openSheet(browser, F6, 390, 'dark');
+  await c6.evaluate(() => { S.hp -= 4; S.coins.gp -= 1; save(); S.base = snapshotBase(); S.baseAt = Date.now(); save(); });
+  check('Clear: the change list is empty', await c6.evaluate(() => changes().length === 0));
+  const B6 = await c6.evaluate(r => { const b = syncStored(); b.currency.gp += 10; b.hp.base += 5; b.inventory = b.inventory.filter(i => String(i.id) !== r); return b; }, ROPE);
+  const rows6 = await c6.evaluate(b => syncRows(syncStored(), b), B6);
+  check('HP played here: the level line says picking it starts HP over; the groups say what they bring', /your HP and hit dice here start over/.test((rows6.find(r => r.k === 'level') || {}).d) && /hit dice and XP/.test((rows6.find(r => r.k === 'level') || {}).inc), rows6);
+  const m6 = await c6.evaluate(b => { const real = compact; compact = () => JSON.parse(JSON.stringify(b)); const r = syncMerge({ data: { id: DATA.id } }, { keys: new Set(['coins', 'level']), partAt: new Date().toISOString() }); compact = real; return r; }, B6);
+  writeData(F6, m6); await c6.reload(); await c6.waitForTimeout(900);
+  const a6 = await c6.evaluate(() => ({ n: changes().map(c => c.t), gp: S.coins.gp, hp: S.hp, max: D.hpMax }));
+  check('after Clear, Coins + Level brought in: the change list stays empty (D&D Beyond\'s new gold and HP aren\'t "changes")', a6.n.length === 0 && a6.gp === 52 && a6.hp === a6.max, a6);
+  // containers (review L2): a picked item whose bag wasn't picked falls out to the main pack; so do the contents of a
+  // picked removed bag
+  const l2 = await c6.evaluate(() => { const a = syncStored(), BAG = 900100009, ROPE = 900100010, ROD = 900100060;
+    const b = JSON.parse(JSON.stringify(a)), bag2 = Object.assign({}, a.inventory.find(i => i.id === BAG), { id: ROD, name: 'Chest', isContainer: true });
+    b.inventory.push(bag2); b.inventory.find(i => i.id === ROPE).cont = ROD; b.inventory.find(i => i.id === ROPE).inPack = true;
+    const o1 = syncPart(a, b, new Set(['i:' + ROPE])), r1 = o1.inventory.find(i => i.id === ROPE);
+    const a2 = JSON.parse(JSON.stringify(a)); a2.inventory.find(i => i.id === ROPE).cont = BAG; a2.inventory.find(i => i.id === ROPE).inPack = true;
+    const b2 = JSON.parse(JSON.stringify(a2)); b2.inventory = b2.inventory.filter(i => i.id !== BAG);
+    const o2 = syncPart(a2, b2, new Set(['i:' + BAG])), r2 = o2.inventory.find(i => i.id === ROPE);
+    return { r1: [r1.cont, r1.inPack], r2: [r2.cont, r2.inPack], bag: o2.inventory.some(i => i.id === BAG) }; });
+  check('containers: a picked rope whose new chest wasn\'t picked, and the rope in a picked removed backpack, fall out to the main pack', l2.r1[0] === undefined && l2.r1[1] === false && l2.r2[0] === undefined && l2.r2[1] === false && !l2.bag, l2);
+  check('after Clear: no page errors', !c6.errs.length, c6.errs); await c6.close2();
+  // an older stored format (review L3): a sync of some parts keeps its version, so the "sync for new details" hint stays
+  const c7 = await openSheet(browser, fixtureSheet('rogue-fighter', d => { d.v = 3; }, 'partial-sync-v3'), 390, 'dark');
+  const v7 = await c7.evaluate(() => { const a = syncStored(), b = syncStored(); b.currency.gp += 1; b.inventory.pop(); return { stored: a.v, out: syncPart(a, b, new Set(['coins'])).v, vFrom: 'vFrom' in a }; });
+  check('older format: the stored copy keeps v 3 through a sync of some parts', v7.stored === 3 && v7.out === 3 && !v7.vFrom, v7);
+  await c7.close2();
 
   // ── light: the window at 390 px ──
   const pl = await openSheet(browser, fixtureSheet('rogue-fighter', null, 'partial-sync-light'), 390, 'light');

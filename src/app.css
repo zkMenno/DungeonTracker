@@ -1844,6 +1844,7 @@ button.chip.ic.term{text-decoration:none}
 .pkt{min-width:0;font-size:1rem;line-height:1.35;text-wrap:pretty}
 .pkt b{display:block;overflow-wrap:anywhere}
 .pkt .chw{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
+.pkt .pkinc{display:block;margin-top:2px;color:var(--muted);font-style:italic}
 .mbox p.pknote{margin:6px 0 12px;color:var(--ink);line-height:1.45;text-wrap:pretty}
 .snleft{margin:0}
 
