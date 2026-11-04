@@ -591,6 +591,7 @@
     "next": "Next: {cls} {level}:",
     "planHow": "Your ★ pathway, level by level. Open “Your picks” on a level to note what you’re going for; it follows you to your other devices.",
     "planView": "The player’s ★ pathway and picks, level by level.",
+    "planFull": "Your plan is full ({n} picks). Clear a pick you no longer need, then try again.",
     "editPicks": "✏️ Your picks for this level",
     "asiOrFeat": "Ability scores or a feat",
     "optAsi": "Ability scores",
