@@ -11,7 +11,7 @@
 #   MAILSINK, MAILSINK_PORT  the fake mail server's file and port (default /tmp/mailsink.txt, 2525)
 # The server always serves this checkout (APP_DIR, default: the folder this script is in).
 #   bash tools/test.sh          everything (about 10 minutes)
-#   bash tools/test.sh sheets   build, lint, the claude.ai sheet tests, "Make your own" dice and the front page's dice tray
+#   bash tools/test.sh sheets   build, lint, the claude.ai sheet tests (sounds too), "Make your own" dice and the front page's dice tray
 #                               (about 5 minutes)
 #   bash tools/test.sh web      build, lint, server rules, shared rolls, site admin, outside logins, web e2e, limits
 #                               (about 8 minutes)
@@ -49,9 +49,10 @@ else echo "(text checks skipped: run npm install once)"; fail=1; fi
 
 # ── claude.ai sheet tests ───────────────────────────────────────────────────────────────────────────────────
 # (rests: what short and long rests give back on every sheet, by class and rules edition, pinned in expect.json)
+# (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat class-extras own-dice items gear-drop spells death-saves free-roll qr-sort menu-foot conditions units review-fixes edge-cases throw dice-custom home-dice; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat class-extras own-dice items gear-drop spells death-saves free-roll qr-sort menu-foot conditions units review-fixes edge-cases throw sounds dice-custom home-dice; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).

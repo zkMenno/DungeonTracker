@@ -41,6 +41,7 @@
   "insight": "a number",
   "investigation": "a number",
   "kept": "the roll kept",
+  "kb": "a file size in kilobytes",
   "kg": "a weight in kg",
   "kind": "a kind, like light or martial",
   "l": "a level, like 3rd",

@@ -144,7 +144,7 @@ withBrowser(async browser => {
   await s.click('.dmaker [data-m="save"]'); await s.waitForTimeout(400);
   const saved = await stored(s), mine = saved && saved.sets && saved.sets[0];
   check('save: one set stored, validated values', saved && saved.v === 1 && saved.sets.length === 1 && /^[a-z0-9]{6}$/.test(mine.id) && mine.name === 'Moon glass'
-    && JSON.stringify(mine.cd) === JSON.stringify({ col: ['#4a6ab0', '#0e1a3a', '#ffe08a', '#ffd060'], finish: 'glass', font: 'royal', size: 1.2, base: 'emerald' }), saved);
+    && JSON.stringify(mine.cd) === JSON.stringify({ col: ['#4a6ab0', '#0e1a3a', '#ffe08a', '#ffd060'], finish: 'glass', font: 'royal', size: 1.2, base: 'emerald', snd: 'crystal' }), saved);   // snd: the sound of the set it started from (§6d)
   const key = 'my-' + (mine && mine.id);
   check('save: the window closes, the set is in use and leads the list under "Your own dice"', await s.evaluate(k => !document.querySelector('.dmaker') && ui.dice === k
     && document.querySelector('#menubox .dsgh') && document.querySelector('#menubox .dsgh').textContent === 'Your own dice' && !!document.querySelector('#menubox .dspick.on[data-k="' + k + '"]')
@@ -352,12 +352,12 @@ withBrowser(async browser => {
         return { heads: fs.map(f => f.querySelector('legend').textContent), px: fs.map(f => parseFloat(getComputedStyle(f.querySelector('legend')).fontSize)).concat([...document.querySelectorAll('.dmfield > .dmlab')].map(l => parseFloat(getComputedStyle(l).fontSize))),
           lines: fs.map(f => { const s = getComputedStyle(f); return s.borderTopStyle === 'solid' && parseFloat(s.borderTopWidth) === 1 && s.borderTopColor === lineRgb; }),
           sizeFirst: !!(size && fonts && size.compareDocumentPosition(fonts) & Node.DOCUMENT_POSITION_FOLLOWING), cols: [...document.querySelectorAll('.dmaker .dmcol .dmlab')].map(l => l.textContent.replace('?', '').trim()) }; });
-      check(tag + ': headings: Colours, Finish, "Numerals: font & size"; 16 px (Name and Start from too); a thin line in the theme\'s line colour above each section', JSON.stringify(lay.heads.map(x => x.replace('?', '').trim())) === JSON.stringify(['Colours', 'Finish', 'Numerals: font & size'])
-        && lay.px.every(x => x >= 16) && lay.px.length === 5 && lay.lines.every(Boolean), lay);
+      check(tag + ': headings: Colours, Finish, "Numerals: font & size", Sound; 16 px (Name and Start from too); a thin line in the theme\'s line colour above each section', JSON.stringify(lay.heads.map(x => x.replace('?', '').trim())) === JSON.stringify(['Colours', 'Finish', 'Numerals: font & size', 'Sound'])
+        && lay.px.every(x => x >= 16) && lay.px.length === 6 && lay.lines.every(Boolean), lay);
       check(tag + ': the colours read Light, Dark, Numerals, Edge line; the size slider tops the Numerals section, above the fonts', JSON.stringify(lay.cols) === JSON.stringify(['Light', 'Dark', 'Numerals', 'Edge line']) && lay.sizeFirst, lay);
       // tooltips: one "?" per heading and colour; a tap opens it (aria-expanded, aria-describedby), a tap elsewhere or Escape closes it
       const tips = await t.evaluate(() => [...document.querySelectorAll('.dmaker .dmq')].map(q => q.dataset.tip).sort());
-      check(tag + ': a "?" next to Name, Start from, Colours, Finish, Numerals, Size and each colour', JSON.stringify(tips) === JSON.stringify(['colours', 'dark', 'edge', 'finish', 'from', 'ink', 'light', 'name', 'numerals', 'size']), tips);
+      check(tag + ': a "?" next to Name, Start from, Colours, Finish, Numerals, Size, Sound and each colour', JSON.stringify(tips) === JSON.stringify(['colours', 'dark', 'edge', 'finish', 'from', 'ink', 'light', 'name', 'numerals', 'size', 'sound']), tips);
       const tipState = q => t.evaluate(q => { const b = document.querySelector('.dmaker .dmq[data-tip="' + q + '"]'), tip = document.getElementById('dmtip'), r = tip.getBoundingClientRect(), br = b.getBoundingClientRect();
         return { shown: !tip.hidden, text: tip.textContent, exp: b.getAttribute('aria-expanded'), desc: b.getAttribute('aria-describedby'), role: tip.getAttribute('role'),
           gap: Math.max(0, r.top - br.bottom, br.top - r.bottom), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, label: b.getAttribute('aria-label') }; }, q);
