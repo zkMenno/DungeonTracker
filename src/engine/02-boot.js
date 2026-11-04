@@ -3,7 +3,7 @@
 // compacts it into DATA, merges items added in the app, and derives D (read-only sheet numbers).
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
-//   itemKey, ddbQty, itemCharges, keepAdded, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
+//   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
 // Order-sensitive: RES is filled here before §3 builds the play state from it; esc is defined near the end, so code
@@ -212,9 +212,10 @@ const ORD = n => n+(['th','st','nd','rd'][(n%100>10 && n%100<14) ? 0 : n%10] || 
 const SLOT_TABLE = [[],[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
 // 1 = full caster, 2 = half caster (third casters are found by subclass below)
 const CASTER = {Bard:1, Cleric:1, Druid:1, Sorcerer:1, Wizard:1, Paladin:2, Ranger:2, Artificer:2};
-// Casting numbers per class, slot totals (multiclass table) and Pact Magic: {slots, pact: {n, lvl} | null, casters}
-const SPELL = (() => {
-  const cls = DATA.classes, third = k => /Eldritch Knight|Arcane Trickster/.test(k.sub||'');
+// Slot totals (multiclass table) and Pact Magic for a list of classes ({name, level, sub, ed}): {lv (caster level),
+// slots, pact: {n, lvl} | null}. A function so the Grow tab (§11b) can ask the same rules about levels not reached yet.
+function slotsFor(cls){
+  const third = k => /Eldritch Knight|Arcane Trickster/.test(k.sub||'');
   const multi = cls.filter(k => CASTER[k.name] || third(k)).length > 1;
   // full casters count every level, half casters half (rounded up; on 2014 rules rounded down when multiclassed, and a
   // level-1 Paladin or Ranger has no spells yet; the Artificer always rounds up), third casters a third (rounded down
@@ -222,8 +223,13 @@ const SPELL = (() => {
   const half = k => k.name === 'Artificer' ? Math.ceil(k.level/2) : k.ed === 2014 ? (multi ? Math.floor(k.level/2) : k.level < 2 ? 0 : Math.ceil(k.level/2)) : Math.ceil(k.level/2);
   const lv = cls.reduce((t,k) => t + (CASTER[k.name]===1 ? k.level : CASTER[k.name]===2 ? half(k) : third(k) ? (multi ? Math.floor(k.level/3) : Math.ceil(k.level/3)) : 0), 0);
   const wl = (cls.find(k => k.name==='Warlock') || {level:0}).level;
-  const casters = cls.filter(k => k.spellAbility).map(k => { const ab = ABIL[k.spellAbility-1], atk = D.pb + D.mod[ab]; return {cls:k.name, ab, atk, dc: 8 + atk}; });
-  return { slots: SLOT_TABLE[Math.min(20, lv)] || [], pact: wl ? {n: wl >= 17 ? 4 : wl >= 11 ? 3 : wl >= 2 ? 2 : 1, lvl: Math.min(5, Math.ceil(wl/2))} : null, casters };
+  return { lv, slots: SLOT_TABLE[Math.min(20, lv)] || [], pact: wl ? {n: wl >= 17 ? 4 : wl >= 11 ? 3 : wl >= 2 ? 2 : 1, lvl: Math.min(5, Math.ceil(wl/2))} : null };
+}
+// Casting numbers per class, slot totals and Pact Magic: {slots, pact: {n, lvl} | null, casters}
+const SPELL = (() => {
+  const s = slotsFor(DATA.classes);
+  const casters = DATA.classes.filter(k => k.spellAbility).map(k => { const ab = ABIL[k.spellAbility-1], atk = D.pb + D.mod[ab]; return {cls:k.name, ab, atk, dc: 8 + atk}; });
+  return { slots: s.slots, pact: s.pact, casters };
 })();
 // spell slots (sl1…sl9, long rest), Pact Magic slots (short rest) and limited free casts become resources too
 SPELL.slots.forEach((n, i) => RES.push({ key:'sl'+(i+1), name: ORD(i+1)+'-level slots', label: ORD(i+1)+'-level slots', emoji:'🪄', spell:true, slotLevel:i+1, max:n,

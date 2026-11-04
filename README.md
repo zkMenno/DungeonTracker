@@ -48,6 +48,8 @@ Wild Magic surge tables are the publisher's text: no file here holds them, tests
 `tools/test/own-dice.js` checks ☰ → Dice rolling → My own dice (typed-in real dice, `src/engine/06c-own-dice.js`).
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
 `expect.json`; `UPDATE=1` rewrites them, like smoke.js).
+`tools/test/grow.js` checks the 📈 Grow tab every character gets (`src/engine/11b-grow.js`: the next 3–5 levels, pathways,
+multiclass dips, the player's ★ plan in the tracker, `S.plan`) on changed copies of the invented D&D Beyond fixtures.
 
 ## Texts (and the text editor)
 Every sentence, button, message and email the app shows lives in `src/text/*.json` (grouped by screen) and
@@ -139,7 +141,9 @@ shared without permission. Until 29 October 2026 it was public under the AGPL v3
 
 Third-party parts and other rights:
 - the name and logo "Dungeon Tracker", and the character artwork in `web/media/` (all rights reserved);
-- rules text: `data/items.json` comes from the System Reference Document 5.2 by Wizards of the Coast LLC, used under
+- rules text: `data/items.json`, and the Grow tab's class data (`GROW_SRD`, `GROW_SPELLS` in `src/engine/11b-grow.js`:
+  other classes' level 1 summarised, hit dice, multiclass prerequisites and proficiencies, the 2024 cantrip and
+  prepared-spell counts) come from the System Reference Document 5.2 by Wizards of the Coast LLC, used under
   CC-BY-4.0. Dungeon Tracker is an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond.
 - the fonts in `web/fonts/` (26 families from Google Fonts, used on the sheets, in the looks and as the dice maker's
   26 numeral fonts): each under the SIL Open Font License 1.1 (Permanent Marker: Apache License 2.0,
