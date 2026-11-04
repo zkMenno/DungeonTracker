@@ -111,13 +111,29 @@ if ((DATA.partAt || '') > S.part) S.part = DATA.partAt;
 // reload for a newer part leaves that part in this tab's sessionStorage (PART_KEY, syncedElsewhere); when the page
 // that loads is still behind it, the claim was false: PART_CAP remembers it, newerPart() ignores it and anything
 // below it, and the merges bring it down to this page's own (mergeState), which the next save stores. A genuine
-// later sync of some parts (newer than the false one) still reloads.
+// later sync of some parts (newer than the false one) still reloads. (A genuine one that is older than the false one,
+// from a device whose clock runs behind, is ignored on this page until its next reload: rare, and left so.)
+// Only a page opened on the server's character can judge a claim. One opened from the device's offline copy
+// (window.SHEET.fromCopy, web/sheet-boot.js) may simply be behind: the claim stays for the next load, and until then
+// this page holds its tracker writes (PART_HOLD: no merge with the stored tracker, nothing sent; changes stay unsent on
+// the device, as offline). Merging there would store the part back down and clamp HP to the old maximum (review M3,
+// 4 Nov). sheet-boot.js reloads the page once the server answers with a newer version, or calls partSettle() when the
+// copy turns out current, which judges the claim then.
 const PART_KEY = 'part-reload-' + SKEY;
-let PART_CAP = '';
-try { const m = sessionStorage.getItem(PART_KEY); sessionStorage.removeItem(PART_KEY); if (m && m > (DATA.partAt || '')) PART_CAP = m.slice(0, 40); } catch (_) { /* no session storage: no cap */ }
+let PART_CAP = '', PART_HOLD = '';
+function partJudge(){
+  let m = null; try { m = sessionStorage.getItem(PART_KEY); } catch (_) { /* no session storage: nothing pending */ }
+  const drop = () => { try { sessionStorage.removeItem(PART_KEY); } catch (_) { /* nothing to drop */ } };
+  if (!m || m <= (DATA.partAt || '')) { drop(); PART_HOLD = ''; return; }   // none pending, or this page has it: a real one
+  if (window.SHEET && window.SHEET.fromCopy) { PART_HOLD = m.slice(0, 40); return; }   // can't tell on the copy: wait
+  drop(); PART_HOLD = ''; PART_CAP = m.slice(0, 40);   // the server's character is still behind it: a false claim
+}
+partJudge();
 // a part no newer than the false claim counts as this page's own
 const partCap = p => (PART_CAP && p > (DATA.partAt || '') && p <= PART_CAP ? DATA.partAt || '' : p);
 S.part = partCap(S.part);
+// the server confirmed this copy is current (web/sheet-boot.js): judge a pending claim now and send what was held
+window.partSettle = () => { const held = PART_HOLD; partJudge(); if (held && !PART_HOLD) { S.part = partCap(S.part); save(); } };
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
 if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) { ADDED = S.added; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
@@ -269,7 +285,7 @@ function deviceFull(){
 let pushing = null, pushAgain = false;
 function pushPlay(){
   clearTimeout(remoteTimer); remoteTimer = null;
-  if (!DB || VIEW) return Promise.resolve();
+  if (!DB || VIEW || PART_HOLD) return Promise.resolve();   // (PART_HOLD: on an old copy while the server is ahead, above)
   if (pushing) { pushAgain = true; return pushing; }
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
   pushing = (async () => {

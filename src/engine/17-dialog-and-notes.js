@@ -197,6 +197,7 @@ async function bootStore(){
     // another device brought in some parts from D&D Beyond since this page loaded: reload to get them, as for a sync
     // (this device's unsent changes stay on it: same stamp, merged after the reload)
     if (newerPart(r.part)) return syncedElsewhere(r.part);
+    if (PART_HOLD) return;   // on an old offline copy while the server is ahead: no merge until the reload (§3)
     // merge it in; when this device has something the db's copy lacks (changes made offline, or a write that
     // crossed another device's), send the merged tracker back
     if (takeRemote(r)) save();
