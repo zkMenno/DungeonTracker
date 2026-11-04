@@ -396,7 +396,7 @@
     "dungeonTrackerCanOnly": "Text: Dungeon Tracker can only read your D&D Beyond sheet, not…",
     "thisSheetAndDnd": "Text: ✓ This sheet and D&D Beyond match. Nothing to change there.",
     "syncTheValuesOf": "Text: Sync the values of D&D Beyond to this sheet",
-    "helpLink": "Sync window (web app): the link to the Help page's Sync section, at the bottom",
+    "helpLink": "Sync window (web app): the link to the Help page's Sync section, at the bottom; it opens in a new tab (keep target=\"_blank\" rel=\"noopener\")",
     "getYourCharacterS": "Text: Get your character’s latest version from D&D Beyond: new…",
     "andDndBeyondS": "Text: , and D&D Beyond’s numbers for the {values} above.",
     "syncWithDndBeyond": "Text: Sync with D&D Beyond",
