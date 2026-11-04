@@ -511,7 +511,9 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* ── Drawers: rests, Quick roll, ☰ menu (.restbox) ─────────────────────────────────────────────────────── */
 .hbtns{display:flex;gap:6px}
 .restbox{background:var(--surface);border:1px solid var(--sea);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);max-height:70vh;
-  max-height:max(260px,calc(100dvh - 170px));overflow:auto;touch-action:pan-y}
+  max-height:max(260px,calc(100dvh - 170px));overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+/* (phones: fitBox, §18, sets max-height so an open drawer ends 10 px above the screen's bottom edge; the value above is
+   the fallback. overscroll-behavior: the page behind never scrolls on once the list ends; SCROLL_TRAP, §18, does the rest) */
 /* more below: a fading strip with an arrow, pinned to the bottom of a drawer that scrolls */
 .restbox.more::after{content:'▾ scroll for more';position:sticky;bottom:-12px;display:block;margin:0 -14px -12px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
 .restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em}
@@ -902,14 +904,26 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 
 /* ── Confirm dialog (.modal, confirmBox §17) ───────────────────────────────────────────────────────────── */
 .btn.danger{border-color:var(--hp);color:var(--hp)}
-.modal{position:fixed;inset:0;z-index:100;background:rgba(4,8,12,.62);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .14s ease-out}
+.modal{position:fixed;inset:0;z-index:100;background:rgba(4,8,12,.62);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .14s ease-out;overscroll-behavior:contain}
 .mbox{background:var(--raised);color:var(--ink);border:1px solid var(--rope);border-radius:var(--r);padding:18px 18px 14px;max-width:360px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:mpop .16s cubic-bezier(.2,.8,.2,1)}
 .mbox h3{margin:0 0 6px}
 /* §22 moving code: a small mono box that scrolls, easy to press-and-hold or paste into */
 .mbox .movecode{width:100%;box-sizing:border-box;margin:4px 0 12px;font:12px/1.35 var(--f-num,ui-monospace,monospace);padding:8px;border-radius:8px;border:1px solid var(--line,#ccc);background:var(--raised);color:inherit;resize:vertical;word-break:break-all}
-.mbox .chlist{max-height:38vh;overflow:auto;margin:0 0 12px;padding-left:18px;font-size:1rem}
+.mbox .chlist{max-height:38vh;overflow:auto;overscroll-behavior:contain;margin:0 0 12px;padding-left:18px;font-size:1rem}
 .mbox .chlist .chw{display:block;color:var(--muted);font-size:1rem}
 .mbox p{margin:0 0 14px;color:var(--muted);font-size:1rem;overflow-wrap:anywhere}
+/* in-text links in dialogs and drawers (the Sync window's "What a sync changes" …): in the look's own colours, never the
+   browser's blue and purple, in every look, light and dark (Menno, 4 Nov). Ink text with a brass underline; brass on
+   hover, a little dimmer while pressed, a brass ring for the keyboard. */
+:is(.mbox,.restbox) :is(p,li) a:not(.btn){color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-color:var(--brass);text-decoration-thickness:2px;
+  text-underline-offset:3px;border-radius:4px;transition:color .15s,text-decoration-color .15s,opacity .15s}
+:is(.mbox,.restbox) :is(p,li) a:not(.btn):visited{color:var(--ink)}
+:is(.mbox,.restbox) :is(p,li) a:not(.btn):hover{color:var(--brass);text-decoration-color:currentColor}
+:is(.mbox,.restbox) :is(p,li) a:not(.btn):active{color:var(--brass);opacity:.7}
+:is(.mbox,.restbox) :is(p,li) a:not(.btn):focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+/* the Sync window's help line: no lone word on its own line; the link a 44 px tall target without moving the text */
+.synchelp{text-wrap:balance}
+.synchelp a{display:inline-block;padding:9px 0;margin:-9px 0}
 .mbtns{display:flex;gap:8px;justify-content:flex-end}
 .mbtns .btn{min-height:44px;padding:0 16px}
 .btn.danger.solid{background:#B8301C;border-color:#B8301C;color:#fff}
@@ -1027,20 +1041,17 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 #menubox{margin-top:8px}
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
-/* more above / below: the same "scroll for more" strips as Quick roll (.restbox.more::after). Above: a zero-height
-   sticky row just under the sticky header. Below: hung on the sticky Aye footer itself (.menufoot::before), so it
-   always sits right on top of it, whatever the footer's height or the phone's safe area (3 Nov: a separate strip
-   measured once drifted over the Aye button on Android). Shown while there is more to scroll that way (.moreup /
-   .more from markScroll, §18) */
+/* more above / below: the same "scroll for more" strips as Quick roll. Above: a zero-height sticky row just under the
+   sticky header. Below: the drawers' own strip (.restbox.more::after), at the very bottom edge of the scrolling area; it
+   lets taps through and goes once the end is reached, so the last row is never covered (4 Nov: the menu has no Aye
+   footer any more for it to hang on). Shown while there is more to scroll that way (.moreup / .more, markScroll, §18) */
 #menubox .mscroll{position:sticky;height:0;z-index:4;pointer-events:none}
 #menubox .mup{top:var(--mhead,48px)}
 #menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);opacity:0;transition:opacity .2s ease}
 #menubox .mup span{top:0;padding:6px 0 18px;background:linear-gradient(var(--surface) 45%,transparent)}
 #menubox .mup span::after{content:'▴ scroll for more'}
-#menubox .menufoot::before{content:'▾ scroll for more';position:absolute;left:0;right:0;bottom:100%;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;
-  letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none;opacity:0;transition:opacity .2s ease}
-#menubox.more .menufoot::before,#menubox.moreup .mup span{opacity:1}
-#menubox.more::after,#menubox.moreup > .cardhead:first-child::after{display:none}   /* the strips above replace these here */
+#menubox.moreup .mup span{opacity:1}
+#menubox.moreup > .cardhead:first-child::after{display:none}   /* the strip above replaces this here */
 /* a group heading straight above a row: the row's own 8 px spacer isn't needed */
 #menubox .mgroup + div[style*="height:8px"]{display:none}
 .qrtop{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px;padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
@@ -1078,17 +1089,6 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
     box-shadow:0 0 0 100vmax rgba(4,7,12,.66),0 30px 80px -10px rgba(0,0,0,.75),inset 0 0 0 1px color-mix(in srgb,var(--brass) 25%,transparent);
     animation:modalin .24s cubic-bezier(.2,.8,.2,1)}
   #restbox .boxh,#menubox .boxh,#rollbox .boxh{font-size:1.6rem}
-  /* the ☰ menu: full height, Aye pinned to the bottom while the list scrolls */
-  #menubox:not([hidden]){height:calc(100dvh - var(--hdrB, 200px) - 32px);display:flex;flex-direction:column}
-  #menubox > *{flex:none}
-  #menubox .menufoot{position:sticky;bottom:-12px;z-index:3;margin:auto -14px -12px!important;padding:12px 14px;background:var(--surface);border-top:1px solid color-mix(in srgb,var(--brass) 30%,transparent)}
-}
-/* ☰ menu on phones: Aye stays in view at the bottom of the menu while the list scrolls, as a solid bar flush with the
-   menu's bottom edge like on a computer (above). 3 Nov: it used to float 8 px up as a see-through pill, so rows showed
-   underneath it and the phone's safe area pushed it into the "scroll for more" strip. */
-@media not all and (min-width:1040px) and (pointer:fine){
-  #menubox .menufoot{position:sticky;bottom:-12px;z-index:3;margin:10px -14px -12px!important;padding:10px 14px;background:var(--surface);
-    border-top:1px solid color-mix(in srgb,var(--brass) 30%,transparent)}
 }
 @media (min-width:1040px) and (pointer:fine){
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
@@ -1127,7 +1127,7 @@ body.tipopen .jumpbtn{opacity:0;pointer-events:none}
 @media (min-width:1560px){ .jumpbtn{right:auto;left:calc(50% + 652px)} }
 @media (hover:hover){ .jumpbtn:hover{background:var(--brass);color:var(--bg);box-shadow:0 6px 18px rgba(0,0,0,.3);transform:translateY(-2px)} }
 @media (prefers-reduced-motion:reduce){ .jumpbtn:hover{transform:none} }
-.jumpmenu{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:26;min-width:220px;max-width:calc(100vw - 28px);max-height:60vh;overflow:auto;background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:6px;box-shadow:0 12px 34px rgba(0,0,0,.5);animation:jumpin .16s cubic-bezier(.2,.8,.2,1)}
+.jumpmenu{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:26;min-width:220px;max-width:calc(100vw - 28px);max-height:60vh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:6px;box-shadow:0 12px 34px rgba(0,0,0,.5);animation:jumpin .16s cubic-bezier(.2,.8,.2,1)}
 @keyframes jumpin{from{transform:translateY(8px) scale(.97);opacity:0}}
 .jumph{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
 .jumpi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
@@ -1218,7 +1218,7 @@ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--ra
 @media (max-width:420px){ .dsrow:has(.dsmine) .dsroll{display:none} }
 /* the window: a header, a body that scrolls, and the footer (Delete, Cancel, Save and use) always in view, on a phone
    and on a desktop; the box is never taller than the screen */
-.modal.dmaker{align-items:flex-start;overflow-y:auto;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
+.modal.dmaker{align-items:flex-start;overflow-y:auto;overscroll-behavior:contain;padding:max(16px,env(safe-area-inset-top,0px)) 16px max(16px,env(safe-area-inset-bottom,0px))}
 .mbox.dmbox{max-width:560px;display:flex;flex-direction:column;margin:auto 0;padding:0;overflow:hidden;
   max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 .dmbox .cardhead{display:flex;justify-content:space-between;align-items:center;margin:0;padding:14px 16px 12px 18px;border-bottom:1px solid var(--line);flex:none}
@@ -1634,7 +1634,7 @@ button.chip.ic.term{text-decoration:none}
 .irn .small{overflow-wrap:anywhere}
 .iplus{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-weight:700}
 .mbox p.isrc{margin:0;padding:8px 16px 12px;font-size:1rem;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.idet{flex:1;overflow:auto;padding:4px 16px 12px}
+.idet{flex:1;overflow:auto;overscroll-behavior:contain;padding:4px 16px 12px}
 .idet h3{margin:6px 0 2px}
 .idet > p{margin:0 0 10px}
 .idet .chips{margin:0 0 10px}
@@ -1788,7 +1788,7 @@ button.chip.ic.term{text-decoration:none}
 /* ── Sync with D&D Beyond window (web app, §21 syncWindow) ─────────────────────────────────────────────── */
 /* two numbered parts, a table of what differs */
 .mbox:has(.syncwin){max-width:min(680px,calc(100vw - 32px));width:100%}
-.syncwin{max-height:min(62vh,620px);overflow:auto;margin:0 -4px 12px;padding:0 4px}
+.syncwin{max-height:min(62vh,620px);overflow:auto;overscroll-behavior:contain;margin:0 -4px 12px;padding:0 4px}
 .syncwin p{margin:0 0 10px;line-height:1.5}
 /* the two parts stand apart (a divider and room above each, .syncpart below), the heading sits on its own line */
 .syncwin .synclast{margin:-2px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line)}
@@ -2098,7 +2098,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 @keyframes snin{from{transform:translate(-50%,16px);opacity:0}}
 @media (prefers-reduced-motion:reduce){.syncnudge{animation:none}}
 .snbody{display:grid;gap:6px;text-wrap:pretty} .snbody p{margin:0}
-.snlist{margin:0;padding-left:18px;display:grid;gap:3px;max-height:40vh;overflow:auto}
+.snlist{margin:0;padding-left:18px;display:grid;gap:3px;max-height:40vh;overflow:auto;overscroll-behavior:contain}
 .snwarn{color:var(--hp,#c0392b)}
 .snrow{display:flex;gap:8px;justify-content:flex-end}
 /* 🐾 Companions (§12c): one block per creature: picture, AC, speed, HP tracker, next-roll mode, attacks, checks */
@@ -2148,7 +2148,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 /* ── My own dice (§6c): the box where the player types what real dice show ── */
 /* over everything (the roll card stays visible behind it), at the bottom on a phone like the roll dock */
 .ownask{position:fixed;inset:0;z-index:95;display:flex;align-items:flex-end;justify-content:center;background:rgba(8,12,18,.45);padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))}
-.owncard{width:min(440px,100%);box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.owncard{width:min(440px,100%);box-sizing:border-box;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .ownhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:1.1rem}
 .ownwhat{color:var(--muted);font-size:1rem}
 .ownhint{margin:8px 0 10px;font-size:1.125rem;line-height:1.45}

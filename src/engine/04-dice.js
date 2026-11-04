@@ -52,9 +52,12 @@ document.addEventListener('click', e => {
   const b = modalBox(); if (!b || b.contains(e.target) || e.target.closest('#dock,#bubble,.cfm,.confirm,.throwfx,.dmaker,.fbpop')) return;
   e.stopPropagation(); e.preventDefault(); closeModal(b);
 }, true);
-// (on a phone the header drawers aren't windows: Escape closes an open one too, when no bubble is open)
+// (on a phone the header drawers aren't windows: Escape closes an open one too, when no bubble is open, and the ☰ menu,
+// Quick roll or the rest box when no dialog sits on top of them; the menu has no Aye to close it since 4 Nov)
 document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = modalBox(); if (b && !$('#bubble')) { e.preventDefault(); closeModal(b); }
-  else if (!b && !$('#bubble') && typeof drawerKind !== 'undefined' && drawerKind && $('#hpedit') && !$('#hpedit').hidden) { e.preventDefault(); closeDrawer(); } });
+  else if (!b && !$('#bubble') && typeof drawerKind !== 'undefined' && drawerKind && $('#hpedit') && !$('#hpedit').hidden) { e.preventDefault(); closeDrawer(); }
+  else if (!b && !$('#bubble') && !document.querySelector('.modal,.fbpop,.ownask,.throwfx') && !(e.target.matches && e.target.matches('input[type=search]') && e.target.value)) {   // (a search with text: Escape empties it first)
+    const d = ['#menubox','#rollbox','#restbox'].map(q => $(q)).find(x => x && !x.hidden); if (d) { e.preventDefault(); closeModal(d); } } });
 // winopen: a desktop window is open; paneopen: any drawer or panel is open at any width (the menu, rest, Quick roll,
 // the HP/conditions drawers), so the floating Sections button steps aside and never covers their Aye button
 // (Menno, 1 Nov: it sat on the conditions' Aye on a phone)
