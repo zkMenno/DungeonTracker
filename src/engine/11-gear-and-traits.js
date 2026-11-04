@@ -108,7 +108,10 @@ function useItem(n){
   }
   if (n === ARROW_N) S.fired = (S.fired||0) + 1;
   save(); paintRes(); paintInv(n);
-  fx({'Oil':'oil','Rations':'rations','Candle':'candle','Ball Bearings':'bearings'}[n]);
+  const k = {'Oil':'oil','Rations':'rations','Candle':'candle','Ball Bearings':'bearings'}[n];
+  fx(k);
+  // any other potion: the cork's pop and a gulp (§6d), no burst
+  if (!k && /\b(potion|elixir|philter)\b/i.test(n) && typeof sndAction === 'function') sndAction('potion');
 }
 // ── Gear tab ───────────────────────────────────────────────────────────────────────────────────────────────
 // Gear tab: coins (#coinbox, filled by §19), ➕ New gear, weapons and armour, ammo (#ammobox, §19), backpack, kits;

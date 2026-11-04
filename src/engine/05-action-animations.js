@@ -3,7 +3,7 @@
    Defines: FX (burst kinds, extended by §7), fx() (the one entry point), fxParts(), DMG_ICON, dmgIcon(), dmgTag(),
    spellEl(), spellIcon(), healMe(), healNote(), DIE_SHAPE, diceFx() (flat dice when 3D can't run).
    Relies on: reduceMotion, DIE_SVG (§4), esc, WORD, D (§2), S, save (§3). At run time: dice3d (§6), throwWanted and
-   throwDice (§6b), sndRoll (§6d: each roll's sounds), paintRes (§10), paintVitals (§12), COND_FX (§12b), D3.stopRemote (§6). Everything is skipped (the callback runs at once) when the OS asks for reduced motion.
+   throwDice (§6b), sndRoll (§6d: each action's sounds), paintRes (§10), paintVitals (§12), COND_FX (§12b), D3.stopRemote (§6). Everything is skipped (the callback runs at once) when the OS asks for reduced motion.
    ============================================================================ */
 // ── Burst animations ───────────────────────────────────────────────────────────────────────────────────────
 let fxBusy = false;   // a burst or dice tumble is playing: fx() calls made meanwhile skip straight to their callback
@@ -76,14 +76,16 @@ function fx(kind, then, dice, after){
   // numbers typed in from real dice (My own dice, §6c): the burst still plays, the app's dice don't
   const hasDice = dice && dice.length && !ownFx, spec = kind && FX[kind], aft = after && FX[after];
   if (typeof D3 !== 'undefined' && D3.stopRemote) D3.stopRemote();   // someone else's dice make way for your own roll (§23)
-  // this roll's sounds (§6d): the dice clatter as they go, the roll's own sound once as the result shows; null = silent
-  const snd = typeof sndRoll === 'function' ? sndRoll(kind, dice, after) : null;
-  if (reduceMotion() || fxBusy || (!spec && !hasDice && !aft)) { if (snd) snd.result(); then && then(); return; }
+  // this action's sounds (§6d): its own sound with the burst, the dice as they go, a natural 20 / 1 once the result
+  // shows; null = silent. No animation: all at once (now).
+  const snd = typeof sndRoll === 'function' ? sndRoll(kind, hasDice ? dice : null, after) : null;   // (typed-in real dice: no dice sound)
+  if (reduceMotion() || fxBusy || (!spec && !hasDice && !aft)) { if (snd) snd.now(); then && then(); return; }
   fxBusy = true;
+  if (snd) snd.action();
   const done = () => { try { then && then(); } finally { fxBusy = false; } };
   const afterStep = () => { if (snd) snd.result(); return aft ? emojiFx(after, false, done) : done(); };
   // the dice: thrown by the player when this device chose "Throw it yourself" (§6b), else the automatic throw (§6)
-  // (their clatter: on the automatic throw now, flat or 3D; a thrown one sounds when it leaves the hand, sndThrown)
+  // (their sound: on the automatic throw now, flat or 3D; a thrown one sounds when it leaves the hand, sndThrown)
   const diceStep = () => { if (!hasDice) return afterStep(); if (throwWanted()) return throwDice(dice, afterStep);
     if (snd) snd.dice(typeof d3Ready === 'function' && d3Ready() ? 'auto' : 'flat'); return dice3d(dice, afterStep); };
   if (spec) emojiFx(kind, hasDice, diceStep); else diceStep();

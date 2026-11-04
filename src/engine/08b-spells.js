@@ -304,7 +304,8 @@ function castAt(name, lvl, key){
   }
   const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
   if (!rider && (sp.heal || (sp.dmg||[]).length)) return spellEffect(sp, lvl, ended);
-  // no roll: a short confirmation
+  // no roll: a short confirmation, with a soft arcane shimmer (§6d)
+  if (typeof sndAction === 'function') sndAction('arcane');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{spells.cast.cast}}</span>'+(key==='ritual' ? '{{spells.cast.asARitual2}}' : r ? (key==='free' ? '{{spells.cast.freeCast2}}' : '{{spells.cast.level3 slotLevel='+ORD(r.slotLevel)+'}} '+(r.key==='pact'?'{{spells.cast.pactSlot2}}':'slot')) : '{{spells.cast.noSlot}}')+'</div>'
     + (sp.save ? '<div class="ln"><span class="lb">{{spells.cast.save}}</span>{{spells.cast.dc dc='+st.dc+'}} '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
