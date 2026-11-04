@@ -547,7 +547,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
    the fallback. overscroll-behavior: the page behind never scrolls on once the list ends; SCROLL_TRAP, §18, does the rest) */
 /* more below: a fading strip with an arrow, pinned to the bottom of a drawer that scrolls */
 .restbox.more::after{content:'▾ scroll for more';position:sticky;bottom:-12px;display:block;margin:0 -14px -12px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
-.restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em}
+.restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;color:var(--brass)}   /* brass like the drawers' titles (.dhead .dtitle; Menno, 4 Nov) */
 .restbox .btnrow .btn{min-height:44px;padding:8px 18px}
 /* every close ✕ clearly visible in every theme: full-strength colour on a faint round backing, stronger on hover */
 .x2{border:0;font-size:1.4rem;line-height:1;cursor:pointer;color:var(--ink);background:color-mix(in srgb,var(--ink) 9%,transparent)}
