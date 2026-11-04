@@ -27,7 +27,7 @@
 // roll at your table (§23 srTheirDice, only while "Show the others' dice" is on) plays their set's dice and natural 20 /
 // 1, quieter (their weapon isn't known here, so no action sound); your own roll silences it.
 // Never: before a tap (the AudioContext is made or woken on the first pointer or key press), in a hidden tab, or with
-// ☰ → Customise → Sounds switched off (on by default). Settings: localStorage dt-sound {on, vol} for this device.
+// ☰ → Customise → Sounds switched off (off by default; Menno, 4 Nov: a sheet shouldn't make noise until asked). Settings: localStorage dt-sound {on, vol} for this device.
 // Mixed quietly (a table is a shared space): every sound is under 1.5 s and goes through one gain and a compressor.
 // Defines: SND, SND_P, SND_LOOK, SND_TYPES, SND_A, sndPrefs, sndProfileOf, sndRoll, sndAction, sndThrown, sndTheirs,
 //   sndStopTheirs, sndPreview, sndRow (the menu row, §18), sndAct (its buttons, §20), sndMakerField (the dice maker's
@@ -39,9 +39,9 @@
 
 // ── Settings ───────────────────────────────────────────────────────────────────────────────────────────────
 const SND_KEY = 'dt-sound', SND_VOL0 = 50;
-// this device's sound settings: { on (default true), vol 0–100 (default SND_VOL0) }
+// this device's sound settings: { on (default false), vol 0–100 (default SND_VOL0) }
 function sndPrefs(){ const o = ls.get(SND_KEY) || {}; const v = +o.vol;
-  return { on: o.on !== false, vol: isFinite(v) && o.vol !== null && o.vol !== '' ? Math.max(0, Math.min(100, Math.round(v))) : SND_VOL0 }; }
+  return { on: o.on === true, vol: isFinite(v) && o.vol !== null && o.vol !== '' ? Math.max(0, Math.min(100, Math.round(v))) : SND_VOL0 }; }
 function sndSave(p){ ls.set(SND_KEY, Object.assign(sndPrefs(), p)); if (SND.bus) SND.bus.master.gain.setTargetAtTime(document.hidden ? 0 : sndGain(), SND.ctx.currentTime, .03); }
 // the slider (0–100) as a gain: a gentle curve, so the low half is usable; the default is about a third
 const sndGain = v => .9 * Math.pow((v == null ? sndPrefs().vol : v) / 100, 1.6);
