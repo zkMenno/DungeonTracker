@@ -7,6 +7,8 @@
    Defines: SKILL_INFO, G, G_OWN, GA (aliases), GKEYS/GRE (what linkify matches), CORE_PROF, linkify, decorate, fmtB, fmtTip,
    closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock / itemTips (§11), condBlock (§12b).
    Item tooltips (itemTips) go in last, after GKEYS, so item names are tappable on the Gear tab but never linked in prose.
+   An item named like something G already explains (a Shield next to the Shield spell) keeps its own entry in ITEM_G
+   (§11): toggleTip opens that one for an item's name (data-item) and G's everywhere else. Defines G_PACK too.
    Order: G is built at load, so it calls lrTerms/resTerm from §18. They are function declarations (hoisted) and only
    touch G, D and RES, which already exist; anything they use must stay that way.
    ============================================================================ */
@@ -83,7 +85,10 @@ function ruleTips(){
 }
 // G: every tappable term → [category, body, (unused, keep empty), button html, footer]. Later sources overwrite earlier ones here;
 // everything added after this line only fills gaps (if (!G[k])).
-const G = Object.assign({}, ruleTips(), PACK.glossary ? PACK.glossary() : {}, abilityTips(), skillTips(), PROF_INFO());
+const PACK_G = PACK.glossary ? PACK.glossary() : {};
+const G = Object.assign({}, ruleTips(), PACK_G, abilityTips(), skillTips(), PROF_INFO());
+// the pack's own terms (an item's entry there, like Henry's Oil, stays that item's tooltip on the Gear tab, §11 itemTips)
+const G_PACK = new Set(Object.keys(PACK_G));
 // every spell on the sheet: "3rd-level Evocation · Sorcerer" and its spell text
 (DATA.spells||[]).forEach(sp => { if (!G[sp.name]) G[sp.name] = [(sp.level ? ORD(sp.level)+'-level ' : '')+(sp.school||'')+(sp.level ? '' : ' cantrip')+(sp.from && !/^(class|race|feat|item|background)$/.test(sp.from) ? ' · '+[sp.from].concat(sp.alsoFrom||[]).join(' / ') : ''), spellTip(sp)]; });
 // the header tiles (Armour, Speed, Initiative) open these in their drawers; a pack may write richer ones
@@ -303,11 +308,13 @@ function closeTip(dir){
 function toggleTip(el){
   if (tipFor === el) return closeTip();
   closeTip();
-  const g = G[el.dataset.term]; if (!g) return;
+  // an item's name on the Gear tab or in Lost or left behind (data-item, §11 itemName) opens the item's own entry, even
+  // when the glossary explains that name as something else (the Shield spell, the Light cantrip)
+  const item = el.dataset.item ? ITEM_G.get(el.dataset.term) : null, g = item || G[el.dataset.term]; if (!g) return;
   // a dialog (not a tooltip: it holds buttons), named by its term
   const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','dialog'); b.setAttribute('aria-label', el.dataset.term);
   const kb = !!(el.matches && el.matches(':focus-visible'));
-  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc(srcTag(el.dataset.term) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
+  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc((!item && srcTag(el.dataset.term)) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
     + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);

@@ -15,7 +15,7 @@
 // Run: node tools/test/dice-custom.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // TEST_OFFLINE_EXTERNAL=1 answers the claude.ai sheets' Google Fonts / cdnjs requests locally (tools/test/lib.js).
 const http = require('http'), fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, wait, shot, offlineExternal, OUT } = require('./lib');
+const { check, withBrowser, openSheet, wait, settled, shot, offlineExternal, OUT } = require('./lib');
 const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -296,7 +296,8 @@ withBrowser(async browser => {
       check(tag + ': "Back to …" reads clearly (≥ 4.5:1)', ratio(hl.fg, hl.bg) >= 4.5, Object.assign(hl, { ratio: ratio(hl.fg, hl.bg) }));
       await shot(t, 'dice-ui-menu-rows-' + tag);
       // a wide row pressed: no shrinking (only a 1 px press-in)
-      { const r0 = await box(t, '#menubox [data-v="rolling"]'); await t.mouse.move(r0.cx, r0.cy); await t.mouse.down(); await t.waitForTimeout(60);
+      { await settled(t, '#menubox');   // the menu's opening slide over, so only the press can move the row
+        const r0 = await box(t, '#menubox [data-v="rolling"]'); await t.mouse.move(r0.cx, r0.cy); await t.mouse.down(); await t.waitForTimeout(60);
         const r1 = await box(t, '#menubox [data-v="rolling"]'); await letGo(t); await t.waitForTimeout(150);
         check(tag + ': a pressed menu row keeps its size (moves 1 px at most)', Math.abs(r1.w - r0.w) < .5 && Math.abs(r1.cy - r0.cy) <= 1.5, { r0, r1 }); }
 
@@ -305,6 +306,7 @@ withBrowser(async browser => {
       await t.click('#menubox [data-act="menuview"][data-v="dice"]'); await t.waitForTimeout(400);
       await t.click('#menubox .dspick[data-k="my-moon01"]'); await t.waitForTimeout(400);
       await t.evaluate(() => document.querySelector('#menubox .dsrow').scrollIntoView({ block: 'center' })); await t.waitForTimeout(200);
+      await settled(t, '#menubox');   // the ✓'s press and the list's own animations over before measuring
       const btns = await t.evaluate(() => [...document.querySelector('#menubox .dsrow').querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return { c: b.className, x: r.left, w: r.width, h: r.height }; }));
       const small = btns.filter(b => !/dsprev/.test(b.c));
       check(tag + ': a set of my own: ✎, 🗑 and the pick box are 44 × 44 px targets, side by side without overlapping', small.length === 3 && small.every(b => b.w >= 44 && b.h >= 44)
@@ -358,10 +360,12 @@ withBrowser(async browser => {
       // tooltips: one "?" per heading and colour; a tap opens it (aria-expanded, aria-describedby), a tap elsewhere or Escape closes it
       const tips = await t.evaluate(() => [...document.querySelectorAll('.dmaker .dmq')].map(q => q.dataset.tip).sort());
       check(tag + ': a "?" next to Name, Start from, Colours, Finish, Numerals, Size, Sound and each colour', JSON.stringify(tips) === JSON.stringify(['colours', 'dark', 'edge', 'finish', 'from', 'ink', 'light', 'name', 'numerals', 'size', 'sound']), tips);
-      const tipState = q => t.evaluate(q => { const b = document.querySelector('.dmaker .dmq[data-tip="' + q + '"]'), tip = document.getElementById('dmtip'), r = tip.getBoundingClientRect(), br = b.getBoundingClientRect();
+      // (measured once the bubble and its "?" stand still, not after a fixed pause: settled() in tools/test/lib.js)
+      const tipState = async q => { await settled(t, '#dmtip'); await settled(t, '.dmaker .dmq[data-tip="' + q + '"]'); return t.evaluate(q => { const b = document.querySelector('.dmaker .dmq[data-tip="' + q + '"]'), tip = document.getElementById('dmtip'), r = tip.getBoundingClientRect(), br = b.getBoundingClientRect();
         return { shown: !tip.hidden, text: tip.textContent, exp: b.getAttribute('aria-expanded'), desc: b.getAttribute('aria-describedby'), role: tip.getAttribute('role'),
-          gap: Math.max(0, r.top - br.bottom, br.top - r.bottom), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, label: b.getAttribute('aria-label') }; }, q);
-      await t.click('.dmaker .dmq[data-tip="finish"]'); await t.waitForTimeout(150);
+          gap: Math.max(0, r.top - br.bottom, br.top - r.bottom), inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, label: b.getAttribute('aria-label') }; }, q); };
+      await settled(t, '.dmaker .dmq[data-tip="finish"]');   // the window's own opening "pop" over, so the tip is placed against where the "?" stays
+      await t.click('.dmaker .dmq[data-tip="finish"]');
       const tp = await tipState('finish');
       check(tag + ': tooltip: a tap on Finish\'s "?" shows what it does, next to it, on screen, linked for screen readers', tp.shown && /catch the light/.test(tp.text) && tp.exp === 'true' && tp.desc === 'dmtip' && tp.role === 'tooltip' && tp.gap <= 16 && tp.inside && tp.label === 'About Finish', tp);
       await shot(t, 'dice-ui-maker-tip-' + tag);
@@ -382,7 +386,7 @@ withBrowser(async browser => {
       if (!phone) { await t.hover('.dmaker .dmq[data-tip="name"]'); await t.waitForTimeout(120); const hv = await tipState('name'); await t.mouse.move(w - 5, h - 5); await t.waitForTimeout(120);
         check(tag + ': tooltip: hovering a "?" shows it, the pointer leaving hides it', hv.shown && /dice list/.test(hv.text) && !(await tipState('name')).shown, hv); }
       // the colour picker
-      await t.click('.dmaker .dmsw[data-i="1"]'); await t.waitForSelector('.dmpick'); await t.waitForTimeout(250);
+      await t.click('.dmaker .dmsw[data-i="1"]'); await t.waitForSelector('.dmpick'); await settled(t, '.dmpick');   // its slide-in over
       const pk = await t.evaluate(() => { const p = document.querySelector('.dmpick'), r = p.getBoundingClientRect(), a = document.activeElement;
         return { r: { x: r.left, y: r.top, w: r.width, h: r.height }, sheet: p.classList.contains('sheet'), n: p.querySelectorAll('.dmpc').length, exp: document.querySelector('.dmsw[data-i="1"]').getAttribute('aria-expanded'),
           focus: a && a.classList.contains('dmpc'), hex: p.querySelector('[data-m="hex"]').value === MAKER.cd.col[1], role: p.getAttribute('role'), label: p.getAttribute('aria-label'), ih: innerHeight, iw: innerWidth }; });

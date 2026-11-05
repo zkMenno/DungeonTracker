@@ -8,7 +8,9 @@
 // Escape and the keyboard included; Get it back doesn't ask); a row's buttons sit together under the item's name,
 // starting at its left edge (390 px, all eight looks, light and dark), or right after the name on a wide screen; and
 // every item's name opens its tooltip: D&D Beyond's own description kept by compact() as plain text (v5, cut at
-// 1,400 characters), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note).
+// 1,400 characters), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note);
+// an item named like a spell (Shield, Light) opens its own bubble on the Gear tab and in Lost or left behind, while
+// the Spells tab keeps the spell's (screenshots gear-shield-item-tip-390-*).
 // Uses an invented variant of the rogue-fighter fixture (Pip Marrowby): its two daggers equipped, plus a shield, an
 // attuned Cloak of Protection (+1 AC and saves) and a Wand of Magic Missiles with charges. Never real players' data:
 // the item descriptions here are invented too, never the publisher's.
@@ -411,6 +413,37 @@ withBrowser(async browser => {
     const m = await openSheet(browser, 'trial-mage.html', 390, 'dark'); await gearTab(m);
     check('an item the sheet already explains keeps that entry (try-out mage: Thieves\' Tools, the tool proficiency), still tappable', await m.evaluate(() => /^Tool/.test(G["Thieves' Tools"][0]) && !ITEM_TIPS.has("Thieves' Tools") && !!document.querySelector('[data-panel="gear"] .iname.term[data-term="Thieves\' Tools"]')));
     await m.close2();
+  }
+  // an item named like a spell: an invented "Shield" (the variant's) and "Light" (a lamp) next to the Shield spell and
+  // the Light cantrip (invented texts). The Gear tab and Lost or left behind open the item's own bubble; the Spells tab
+  // (and prose, through G) keeps the spell's
+  {
+    const spell = (name, level, text) => ({ name, level, school: level ? 'Abjuration' : 'Evocation', from: 'Wizard', ab: null, prepared: true, always: false, slot: !!level, lu: null, ritual: false, conc: false,
+      castTime: level ? '1 reaction' : '1 action', range: 0, origin: 'Self', aoe: null, duration: level ? '1 Round' : '1 Hour', save: null, attack: null, scale: null, dmg: [], heal: null, extra: [], higher: false, text });
+    const FS = fixtureSheet('rogue-fighter', d => { variant(d); d.v = 5; d.inventory.forEach(i => { i.desc = 'Invented test text for the ' + i.name + ' item.'; });
+      d.inventory.push(Object.assign({}, d.inventory.find(i => i.name === 'Shield'), { id: 900100030, defId: 900200030, name: 'Light', type: 'Adventuring gear', filter: 'Other Gear', ac: null, armorType: null, equipped: false, weight: 1, desc: 'Invented test text for a lamp called Light.' }));
+      d.spells = (d.spells || []).concat([spell('Shield', 1, 'Invented test text for the Shield spell.'), spell('Light', 0, 'Invented test text for the Light cantrip.')]); }, 'gear-spellname');
+    for (const scheme of ['dark', 'light']) {
+      const t = await openSheet(browser, FS, 390, scheme); await gearTab(t);
+      const open = async sel => { await t.evaluate(() => closeTip('now')); await t.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), sel); await t.click(sel); await t.waitForTimeout(300);
+        return t.evaluate(() => { const b = document.querySelector('#bubble'); return b ? { k: b.querySelector('.bk').textContent, title: b.querySelector('.bt').textContent, x: b.querySelector('.bx').innerText } : null; }); };
+      const g = await open('[data-panel="gear"] .item.gr .iname.term[data-term="Shield"]');
+      check(scheme + ': an item named like a spell: the Gear tab\'s Shield opens the item (Shield · +2 AC, its own text), not the spell',
+        !!g && g.k === 'Shield' && g.title === 'Shield' && /^\+2 AC/.test(g.x) && /Invented test text for the Shield item\./.test(g.x) && !/Shield spell/.test(g.x), g);
+      await t.screenshot({ path: path.join(SHOTS, 'gear-shield-item-tip-390-' + scheme + '.png') });
+      if (scheme === 'light') { check('light (spell names): no page errors', !t.errs.length, t.errs); await t.close2(); continue; }
+      const l = await open('[data-panel="gear"] .item.gr .iname.term[data-term="Light"]');
+      check('…and the Gear tab\'s Light opens the lamp, not the Light cantrip', !!l && /lamp called Light/.test(l.x) && !/cantrip/.test(l.k + l.x), l);
+      check('…the glossary still explains Shield and Light as the spells (for prose and the Spells tab)', await t.evaluate(() => /1st-level Abjuration/.test(G.Shield[0]) && /cantrip/.test(G.Light[0]) && ITEM_G.has('Shield') && ITEM_G.has('Light')));
+      await t.evaluate(() => { closeTip('now'); document.querySelector('[data-tab="spells"]').click(); }); await t.waitForTimeout(400);
+      const s = await open('[data-panel="spells"] .spn .term[data-term="Shield"]');
+      check('…the Spells tab\'s Shield opens the spell\'s bubble', !!s && /1st-level Abjuration/.test(s.k) && /Invented test text for the Shield spell\./.test(s.x), s);
+      await t.evaluate(() => { closeTip('now'); document.querySelector('[data-tab="gear"]').click(); }); await t.waitForTimeout(300);
+      await t.evaluate(() => { gearDrop('900100020'); document.querySelector('.lostcard').open = true; }); await t.waitForTimeout(250);
+      const lost = await open('.lostcard .iname.term[data-term="Shield"]');
+      check('…a dropped Shield in Lost or left behind opens the item too', !!lost && lost.k === 'Shield' && /Invented test text for the Shield item\./.test(lost.x), lost);
+      check('spell names: no page errors', !t.errs.length, t.errs); await t.close2();
+    }
   }
 
   // ── a shared, read-only sheet (VIEW): shows the owner's drops, offers no buttons ──

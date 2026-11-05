@@ -544,6 +544,7 @@
     "title": "The road ahead",
     "now": "Level {level} now: {classes}.",
     "intro": "What your next levels bring, class by class. Tap a feature to read it; ★ a pathway to make it your plan.",
+    "introView": "What the next levels bring, class by class. Tap a feature to read it.",
     "lookAhead": "Look ahead",
     "nLevels": "{n} levels",
     "top": "Level 20: the top of the road. No more levels to gain; your DM may still have epic boons in store.",
@@ -562,6 +563,7 @@
     "none": "none",
     "cantrips": "Cantrips known {from} → {to}",
     "prepared": "Spells prepared {from} → {to}",
+    "known": "Spells known {from} → {to}",
     "asi": "Ability Score Improvement or a feat",
     "asiWhy": "+2 to one ability or +1 to two (20 at most), or a feat you qualify for.",
     "boon": "Epic Boon: a feat",
@@ -616,7 +618,7 @@
     "dipProf": "You also gain: {list}.",
     "dipHd": "Hit die {die}: {hp} hit points on average.",
     "dipYours": "Yours: {scores}.",
-    "dip2014": "On the 2014 rules some details differ a little: your Player’s Handbook has them.",
+    "dip2014": "On the 2014 rules each class’s level 1 and the proficiencies it adds differ a little: your Player’s Handbook has them.",
     "foot": "Feats, spells and subclasses come from your books or D&D Beyond, and your DM has the final say. Feature names and texts: your own D&D Beyond sheet. Hit points, proficiency and spell numbers: worked out by the rules. Other classes’ level 1: the D&D System Reference Document 5.2 (CC BY 4.0)."
   }
 }
