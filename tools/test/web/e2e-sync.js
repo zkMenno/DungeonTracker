@@ -253,9 +253,11 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     ok(label + ': …it stays (10 s), the page reloaded only once (for A\'s part), no loop', !!Bs.text && loads === 1, { loads });
     ok(label + ': …and B\'s HP change is held: kept on the device, not on the server', !!Bs.hold && Bs.fromCopy && Bs.dirty && st1.hp === A.hp && Bs.part !== A.part, { Bs, stored: st1.hp, A });
     if (!nocopy) {
-      await r.screenshot({ path: '/tmp/claude-0/-home-claude/26063ad1-68fc-5e3c-b408-bffb8382125f/scratchpad/night5/stale-notice-390-dark.png' });
+      await r.screenshot({ path: watch.shot('stale-notice-390-dark.png') });
+      if (process.env.PSYNC_SHOTS) await r.screenshot({ path: require('path').join(process.env.PSYNC_SHOTS, 'stale-notice-390-dark.png') });
       await r.emulateMedia({ colorScheme: 'light' }); await r.waitForTimeout(400);
-      await r.screenshot({ path: '/tmp/claude-0/-home-claude/26063ad1-68fc-5e3c-b408-bffb8382125f/scratchpad/night5/stale-notice-390-light.png' });
+      await r.screenshot({ path: watch.shot('stale-notice-390-light.png') });
+      if (process.env.PSYNC_SHOTS) await r.screenshot({ path: require('path').join(process.env.PSYNC_SHOTS, 'stale-notice-390-light.png') });
       await r.emulateMedia({ colorScheme: 'dark' });
     } else {
       // back online: one reload by itself; it lands on the old copy again (the copy couldn't be refreshed), and stays

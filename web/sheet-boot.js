@@ -54,6 +54,7 @@ window.withV = withV;
   // its pretty one
   const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id); };
   let ch, fromCopy = false;
+  let stuckCheck = null, engineOn = false;   // the stale bar's check, once the engine runs (stuck below)
   try { ch = await findSheet(pb, me, route, quick(6000)); keepCopy(ch); }
   catch (e) {
     try { const id = localStorage.getItem(ALIAS); ch = offline(e) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
@@ -83,15 +84,20 @@ window.withV = withV;
         if (ver(fresh.data) === ver(ch.data)) { fromCopy = false; if (window.SHEET) window.SHEET.fromCopy = false; if (typeof window.partSettle === 'function') window.partSettle(); return; }
         let n = 0; try { const m = (sessionStorage.getItem('copy-reload') || '').split('#'); n = m[0] === ver(fresh.data) ? +m[1] || 0 : 0;
           if (n < 3) sessionStorage.setItem('copy-reload', ver(fresh.data) + '#' + (n + 1)); } catch (_) { n = 3; }
-        if (n < 3) location.reload(); else stuck(ver(fresh.data)); }).catch(() => retry()).finally(() => { asking = false; }); };
-    // Past the cap the page stays on the old copy, and nothing it changes reaches the server: a pending "newer part"
-    // holds the tracker (engine §3 PART_HOLD), and a save over a newer sync would be refused (engine §3 pushPlay).
-    // That used to be silent (review low, 5 Nov): now the bar says so and offers Reload, and stays until the page goes.
-    // Coming back online tries one more reload by itself, once per server version ('copy-retry'), so a flapping
-    // connection can't loop. Changes made meanwhile are kept on the device (the dirty mark) and merged after it.
-    const stuck = v => { badge.stale(true);
-      addEventListener('online', () => { try { if (sessionStorage.getItem('copy-retry') === v) return; sessionStorage.setItem('copy-retry', v); } catch (_) { return; }
+        if (n < 3) location.reload(); else stuck(ver(fresh.data), (fresh.data && fresh.data.syncedAt || '') > (ch.data && ch.data.syncedAt || '')); }).catch(() => retry()).finally(() => { asking = false; }); };
+    // Past the cap the page stays on the old copy. Its writes are then held when a "newer part" claim is pending
+    // (engine §3 PART_HOLD) or the server has a newer sync (engine §3 pushPlay won't write over it). That used to be
+    // silent (review low, 5 Nov): now the bar says so and offers Reload, and stays until the page goes. Only then:
+    // without either, the page still saves. (The engine may not be running yet when the server answers: judged once
+    // it is, startEngine below.) Coming back online tries one more reload by itself, once per server version
+    // ('copy-retry'), so a flapping connection can't loop; changes made meanwhile are kept on the device (the dirty
+    // mark) and merged after it. Not when the device is full (DIRTY_MEM: changes only in memory, a reload loses them).
+    /* global PART_HOLD, DIRTY_MEM */   // engine §3 (src/engine/03-play-state.js)
+    const stuck = (v, newer) => { stuckCheck = () => { if (!newer && !(typeof PART_HOLD === 'string' && PART_HOLD)) return; badge.stale(true);
+      addEventListener('online', () => { if (typeof DIRTY_MEM === 'number' && DIRTY_MEM) return;
+        try { if (sessionStorage.getItem('copy-retry') === v) return; sessionStorage.setItem('copy-retry', v); } catch (_) { return; }
         location.reload(); }); };
+      if (engineOn) stuckCheck(); };
     ask(); addEventListener('online', ask);
   }
 
@@ -193,6 +199,7 @@ window.withV = withV;
   window.claude = { use: async name => name === 'db' ? sheetDb(pb, ch, me, mine) : null };
 
   if (!await startEngine(app, fail, packName)) return;
+  engineOn = true; if (stuckCheck) stuckCheck();
   // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it)
   /* global DATA, DDB_INV */   // the engine's compact character and D&D Beyond's own items (without drops made here), defined by engine/main.js
   window.SHEET.saved = firstSync && typeof DATA === 'object'
@@ -368,12 +375,16 @@ function offlineBadge() {
       b.style.left = (r.left + pl) + 'px'; b.style.right = Math.max(0, innerWidth - r.right + pr) + 'px'; }
     root.setProperty('--offbar', b.hidden ? '0px' : (b.offsetHeight + 12) + 'px');
   };
-  // stale: on an old copy past its reload cap (the boot code above): a message and a Reload button, shown until the
-  // page goes, online or not (the build replaces the texts, so it's our own HTML)
+  // stale: on an old copy past its reload cap, with writes held (the boot code above): a message and a Reload
+  // button, shown until the page goes, online or not. Built once (a rebuilt role=alert would be read out again).
   let stale = false;
   const set = () => {
-    if (stale) { b.classList.add('stale'); b.setAttribute('role', 'alert'); b.innerHTML = '<span>{{plain:common.sheetLoad.staleNotSaving}}</span><button type="button" class="offre">{{plain:common.sheetLoad.staleReload}}</button>';
-      b.querySelector('.offre').onclick = () => location.reload(); b.hidden = false; requestAnimationFrame(fit); return; }
+    if (stale) { if (!b.classList.contains('stale')) { b.classList.add('stale'); b.setAttribute('role', 'alert'); b.textContent = '';
+      const t = document.createElement('span'), btn = document.createElement('button');
+      t.textContent = '{{plain:common.sheetLoad.staleNotSaving}}'; btn.type = 'button'; btn.className = 'offre'; btn.textContent = '{{plain:common.sheetLoad.staleReload}}';
+      btn.onclick = () => location.reload(); b.append(t, btn); }
+      b.hidden = false; requestAnimationFrame(fit); return; }
+    if (b.classList.contains('stale')) { b.classList.remove('stale'); b.setAttribute('role', 'status'); }
     b.textContent = navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
     b.hidden = navigator.onLine && !weak; requestAnimationFrame(fit); };
   addEventListener('resize', () => requestAnimationFrame(fit));
