@@ -83,7 +83,15 @@ window.withV = withV;
         if (ver(fresh.data) === ver(ch.data)) { fromCopy = false; if (window.SHEET) window.SHEET.fromCopy = false; if (typeof window.partSettle === 'function') window.partSettle(); return; }
         let n = 0; try { const m = (sessionStorage.getItem('copy-reload') || '').split('#'); n = m[0] === ver(fresh.data) ? +m[1] || 0 : 0;
           if (n < 3) sessionStorage.setItem('copy-reload', ver(fresh.data) + '#' + (n + 1)); } catch (_) { n = 3; }
-        if (n < 3) location.reload(); }).catch(() => retry()).finally(() => { asking = false; }); };
+        if (n < 3) location.reload(); else stuck(ver(fresh.data)); }).catch(() => retry()).finally(() => { asking = false; }); };
+    // Past the cap the page stays on the old copy, and nothing it changes reaches the server: a pending "newer part"
+    // holds the tracker (engine §3 PART_HOLD), and a save over a newer sync would be refused (engine §3 pushPlay).
+    // That used to be silent (review low, 5 Nov): now the bar says so and offers Reload, and stays until the page goes.
+    // Coming back online tries one more reload by itself, once per server version ('copy-retry'), so a flapping
+    // connection can't loop. Changes made meanwhile are kept on the device (the dirty mark) and merged after it.
+    const stuck = v => { badge.stale(true);
+      addEventListener('online', () => { try { if (sessionStorage.getItem('copy-retry') === v) return; sessionStorage.setItem('copy-retry', v); } catch (_) { return; }
+        location.reload(); }); };
     ask(); addEventListener('online', ask);
   }
 
@@ -360,14 +368,20 @@ function offlineBadge() {
       b.style.left = (r.left + pl) + 'px'; b.style.right = Math.max(0, innerWidth - r.right + pr) + 'px'; }
     root.setProperty('--offbar', b.hidden ? '0px' : (b.offsetHeight + 12) + 'px');
   };
-  const set = () => { b.textContent = navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
+  // stale: on an old copy past its reload cap (the boot code above): a message and a Reload button, shown until the
+  // page goes, online or not (the build replaces the texts, so it's our own HTML)
+  let stale = false;
+  const set = () => {
+    if (stale) { b.classList.add('stale'); b.setAttribute('role', 'alert'); b.innerHTML = '<span>{{plain:common.sheetLoad.staleNotSaving}}</span><button type="button" class="offre">{{plain:common.sheetLoad.staleReload}}</button>';
+      b.querySelector('.offre').onclick = () => location.reload(); b.hidden = false; requestAnimationFrame(fit); return; }
+    b.textContent = navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
     b.hidden = navigator.onLine && !weak; requestAnimationFrame(fit); };
   addEventListener('resize', () => requestAnimationFrame(fit));
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
-  return { weak(on) { weak = !!on; set(); } };
+  return { weak(on) { weak = !!on; set(); }, stale(on) { stale = !!on; set(); } };
 }
 // An AbortSignal that fires after ms (AbortSignal.timeout where the browser has it: Safari before 16 doesn't).
 function timeout(ms) {

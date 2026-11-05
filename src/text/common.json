@@ -62,7 +62,9 @@
     "tooBig": "This character is too big to store in Dungeon Tracker. Remove some homebrew items or long item texts on D&D Beyond, then sync again.",
     "couldnTOpenThe": "Couldn’t open the sheet. <a href=\"\">Try again</a>",
     "offlineChangesAreKept": "📴 You’ve wandered off the map. Changes stay on this device until you’re back.",
-    "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device"
+    "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device",
+    "staleNotSaving": "This sheet is out of date and isn’t saving. Reload to keep saving.",
+    "staleReload": "Reload"
   },
   "copy": {
     "neverSyncs": "This is your private copy: it never syncs. Recopy it from the original sheet.",

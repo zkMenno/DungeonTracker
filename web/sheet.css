@@ -17,6 +17,15 @@
 .offline{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:12px;right:12px;z-index:300;box-sizing:border-box;padding:8px 14px;border-radius:12px;
   background:#14536b;color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 1rem/1.4 system-ui,sans-serif;text-align:left}   /* reading size (18 px), Menno 3 Nov 2026 */
 .offline[hidden]{display:none}
+/* stale: the sheet is out of date and isn't saving (web/sheet-boot.js offlineBadge stale): the message, Reload on the
+   right (wraps under it on a narrow phone, still on the right); 44 px target, hover and press states */
+.offline.stale{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;background:#7a3b12;padding:8px 8px 8px 14px}
+.offline.stale span{flex:1 1 200px;text-wrap:pretty}
+.offre{margin-left:auto;min-height:44px;min-width:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:#fff;color:#4a2208;
+  font:600 1rem/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
+.offre:hover{background:#ffe9d2;box-shadow:0 3px 10px rgba(0,0,0,.3);transform:translateY(-1px)}
+.offre:active{background:#f5d2ad;transform:translateY(1px);box-shadow:none}
+.offre:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* ── Try-out bar ───────────────────────────────────────────────────────────────────────────────────────── */
 /* try-out sheets (web/try-boot.js): the bar on top, as wide as the sheet below it. It follows the theme: text
    and button in the page's own colours on the accent; the gold leans towards the text's opposite (darker in

@@ -210,6 +210,74 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await offline(1, 'offline B, its reload lands on the copy');
   await offline(2, 'offline B, a flapping connection');
 
+  // ── Stuck on the old copy past the reload cap (review low, 5 Nov) ──
+  // As above, B's reload for A's newer part lands on its offline copy, but this tab has already reloaded 3 times for
+  // that server version (copy-reload at its cap, as on a flapping connection), so B stays on the old copy and holds
+  // its writes (PART_HOLD). That used to be silent. Now: a bar says so with Reload, it stays, no reload loop, and the
+  // held HP reaches the server after the reload. Round 2 also can't refresh the copy (a full device, faked with
+  // nocopy): coming back online reloads once by itself, lands on the old copy again, and never reloads again.
+  const stuck = async (nocopy, label) => {
+    const d6 = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
+    d6.syncedAt = new Date().toISOString(); d6.ddbModified = '2026-10-04T08:00:00.000Z'; delete d6.partAt; d6.hp.base -= 15;
+    await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d6 }) });
+    await p.goto(p.url()); await p.waitForSelector('#vitals'); await p.waitForTimeout(2000); await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+    const cx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}), r = await cx.newPage(); r.setDefaultTimeout(30000);
+    const errs3 = []; watch(r, errs3);
+    // nocopy: the device's copy of a sheet can't be written (as when localStorage is full), once the test says so
+    await cx.addInitScript(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+      if (/^sheet-cache-(?!lru)/.test(k) && sessionStorage.getItem('test-nocopy')) throw new DOMException('full', 'QuotaExceededError');
+      return set.call(this, k, v); }; });
+    await r.goto(B+'/#signin'); await r.fill('input[name=email]', EMAIL); await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=password]', 'Passw0rd-x1'); await r.click('button[value=in]');
+    await r.waitForSelector('#mine .ch'); await r.goto(p.url()); await r.waitForSelector('#vitals'); await r.waitForTimeout(2500);
+    await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+    let loads = 0; r.on('load', () => { loads++; });   // (the reload for A's part can come while "offline": the realtime link may stay up)
+    // (B may be reloading when the test asks something: ask again once its sheet is back)
+    const rev = async (f, a) => { try { return await r.evaluate(f, a); } catch (_) { await r.waitForTimeout(1500); await r.waitForSelector('#vitals'); return r.evaluate(f, a); } };
+    await cx.setOffline(true); await rev(() => { S.hp -= 3; save(); }); await r.waitForTimeout(500);
+    await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.pkbox');
+    await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="level"]'); await p.click('.pkbox [data-m="1"]');
+    await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals'); await p.waitForTimeout(2500);
+    const A = await p.evaluate(() => ({ hp: S.hp, max: D.hpMax, part: DATA.partAt }));
+    const sv = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data, v = sv.syncedAt + '|' + (sv.partAt || '');
+    await rev(([v, nc]) => { sessionStorage.setItem('copy-reload', v + '#3'); if (nc) sessionStorage.setItem('test-nocopy', '1'); }, [v, nocopy]);   // 3 reloads already for this version
+    let left = 1; await r.route(u => /\/api\/collections\/characters\/records\?/.test(u.href), rt => { if (left > 0 && rt.request().method() === 'GET') { left--; return rt.abort(); } return rt.continue(); });
+    const stored = async () => (await api('/api/collections/play/records?filter=' + encodeURIComponent('character="' + cid + '"'), { headers: { Authorization: su } })).items[0].state;
+    await cx.setOffline(false); await rev(() => dispatchEvent(new Event('online')));
+    await r.waitForSelector('.offline.stale', { timeout: 20000 }).catch(() => {});
+    await r.waitForTimeout(1000); await rev(() => { S.hp -= 2; save(); }); await r.waitForTimeout(9000);
+    const Bs = await rev(() => { const n = document.querySelector('.offline.stale'), btn = n && n.querySelector('button'), rc = n && n.getBoundingClientRect(), br = btn && btn.getBoundingClientRect();
+      return { text: n && !n.hidden ? n.textContent : '', btn: btn ? btn.textContent : '', bw: br ? Math.round(br.width) : 0, bh: br ? Math.round(br.height) : 0, right: br && rc ? Math.round(rc.right - br.right) : 99,
+        bottom: rc ? rc.bottom : 999, hold: PART_HOLD, fromCopy: !!window.SHEET.fromCopy, part: DATA.partAt || '', hp: S.hp, dirty: !!dirtyAt() }; });
+    const st1 = await stored();
+    ok(label + ': B stuck on the old copy: "out of date and isn\'t saving" with Reload on the right (44 px), near the top', /out of date and isn.t saving\. Reload to keep saving\./.test(Bs.text) && Bs.btn === 'Reload' && Bs.bw >= 44 && Bs.bh >= 44 && Bs.right < 16 && Bs.bottom < 300, Bs);
+    ok(label + ': …it stays (10 s), the page reloaded only once (for A\'s part), no loop', !!Bs.text && loads === 1, { loads });
+    ok(label + ': …and B\'s HP change is held: kept on the device, not on the server', !!Bs.hold && Bs.fromCopy && Bs.dirty && st1.hp === A.hp && Bs.part !== A.part, { Bs, stored: st1.hp, A });
+    if (!nocopy) {
+      await r.screenshot({ path: '/tmp/claude-0/-home-claude/26063ad1-68fc-5e3c-b408-bffb8382125f/scratchpad/night5/stale-notice-390-dark.png' });
+      await r.emulateMedia({ colorScheme: 'light' }); await r.waitForTimeout(400);
+      await r.screenshot({ path: '/tmp/claude-0/-home-claude/26063ad1-68fc-5e3c-b408-bffb8382125f/scratchpad/night5/stale-notice-390-light.png' });
+      await r.emulateMedia({ colorScheme: 'dark' });
+    } else {
+      // back online: one reload by itself; it lands on the old copy again (the copy couldn't be refreshed), and stays
+      left = 1; await cx.setOffline(true); await r.waitForTimeout(300); await cx.setOffline(false); await rev(() => dispatchEvent(new Event('online')));
+      await r.waitForTimeout(3000); await r.waitForSelector('.offline.stale', { timeout: 20000 }).catch(() => {});
+      await cx.setOffline(true); await r.waitForTimeout(300); await cx.setOffline(false); await rev(() => dispatchEvent(new Event('online'))).catch(() => {});
+      await r.waitForTimeout(6000);
+      const Br = await rev(() => ({ stale: !!document.querySelector('.offline.stale'), hold: PART_HOLD, hp: S.hp }));
+      ok(label + ': back online, B reloads once by itself, lands on the old copy again: the bar is back, and no second reload', loads === 2 && Br.stale && !!Br.hold && Br.hp === Bs.hp, { loads, Br });
+    }
+    // Reload (the server answers now): B on A's version, with A's HP − 3 − 2, on the server too; the bar is gone
+    await r.click('.offline.stale .offre');
+    await r.waitForFunction(([pt, h]) => typeof DATA === 'object' && DATA.partAt === pt && typeof S === 'object' && S.hp === h, [A.part, A.hp - 5], { timeout: 30000 }).catch(() => {});
+    await r.waitForTimeout(3000);
+    const Ba = await rev(() => ({ hp: S.hp, part: DATA.partAt || '', stale: !!document.querySelector('.offline.stale'), dirty: !!dirtyAt() })), st2 = await stored(), Aa = await p.evaluate(() => S.hp);
+    ok(label + ': Reload: the held HP change reaches the server (A\'s HP − 3 − 2 on both), and the bar is gone', Ba.part === A.part && Ba.hp === A.hp - 5 && st2.hp === A.hp - 5 && Aa === A.hp - 5 && !Ba.stale && !Ba.dirty,
+      { Ba, stored: st2.hp, Aa, A, abortsLeft: left });
+    ok(label + ': B no page errors', !errs3.length, errs3); await cx.close();
+  };
+  await stuck(false, 'stuck B');
+  await stuck(true, 'stuck B, copy can\'t be refreshed');
+
   // ── The try-out sheet (review M1): Sync says it's a sample character, no code error ──
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.modal h3');
