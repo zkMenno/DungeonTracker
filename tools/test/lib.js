@@ -92,6 +92,28 @@ const wait = async (page, ms = ROLL_MS) => {
   catch (_) {}
   await page.waitForTimeout(400);
 };
+// Waits until the element sel (if it is there) stands still: no CSS animation or transition running on it, inside it
+// or on a box around it, then the same position and size two frames in a row. Why: a fixed pause after a tap is too short
+// on a busy machine, so a check caught the tooltip mid-"pop" (its 8 px slide read as an 18 px gap) and the phone's
+// colour picker mid-slide. Resolves true once still, false if sel is missing or still moving after ms; never throws
+// (a check after it fails instead).
+const settled = (page, sel, ms = 5000) => page.evaluate(([sel, ms]) => new Promise(done => {
+  const end = performance.now() + ms, frame = () => new Promise(r => requestAnimationFrame(() => r()));
+  const moving = el => document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target
+    && (a.effect.target.contains(el) || el.contains(a.effect.target)));
+  const rect = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(v => Math.round(v * 10)).join(); };
+  (async () => {
+    let last = '';
+    while (performance.now() < end) {
+      const el = document.querySelector(sel); if (!el) return done(false);
+      await frame();
+      if (moving(el)) { last = ''; continue; }
+      const now = rect(el); if (now === last) return done(true);
+      last = now;
+    }
+    done(false);
+  })();
+}), [sel, ms]).catch(() => false);
 // Saves a screenshot as $OUT/<name>.png.
 const shot = (page, name) => page.screenshot({ path: path.join(OUT, name + '.png') });
-module.exports = { check, withBrowser, openSheet, offlineExternal, wait, shot, fixtureSheet, SHEETS, OUT, DIST };
+module.exports = { check, withBrowser, openSheet, offlineExternal, wait, settled, shot, fixtureSheet, SHEETS, OUT, DIST };

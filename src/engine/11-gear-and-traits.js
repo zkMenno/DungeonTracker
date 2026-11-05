@@ -2,14 +2,15 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, item tooltips (itemName, itemTip, itemTips: every item's name is a
-   .term that opens its description in the glossary bubble, §16), dropping and unequipping gear (gearCtl, gearAsk with
+   invQty / paintInv / useItem (counters), gearPanel, item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
+   every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
+   spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), the ➕ Add item picker (CAN_ADD, ITEMS,
    openItemPicker, addedChanged), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
    Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
    (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13),
-   G / G_OWN (§16, which calls itemTips() once G is built), confirmBox (§17).
+   G / G_OWN / G_PACK / PROF_KEYS / profKey (§16, which calls itemTips() once G is built), confirmBox (§17).
    oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
    ============================================================================ */
 // ── Tool checks ────────────────────────────────────────────────────────────────────────────────────────────
@@ -175,7 +176,9 @@ function gearPanel(){
 // button (invBlock) and an item's charges counter (useBlock).
 // the item's name as a tappable term (plain bold text if the glossary has nothing for it). Only called while the
 // page renders, after §16 has built G.
-const itemName = n => G[n] ? '<button type="button" class="term iname" data-term="'+esc(n)+'">'+esc(n)+'</button>' : '<b class="iname">'+esc(n)+'</b>';
+// data-item: open the item's own entry (ITEM_G), not what the glossary says about that name elsewhere (§16 toggleTip)
+const itemName = n => ITEM_G.has(n) ? '<button type="button" class="term iname" data-term="'+esc(n)+'" data-item="1">'+esc(n)+'</button>'
+  : G[n] ? '<button type="button" class="term iname" data-term="'+esc(n)+'">'+esc(n)+'</button>' : '<b class="iname">'+esc(n)+'</b>';
 // one item's glossary entry: [kind · rarity · attunement, facts line + description] (fmtTip markup, §16)
 function itemTip(i){
   const w = i.filter === 'Weapon' && i.type !== 'Ammunition', ar = !!ARMOR_TXT[i.armorType] && (i.filter === 'Armor' || !!i.ac);
@@ -209,17 +212,25 @@ function itemTip(i){
 }
 // item names with an entry made here (they are made again when the inventory changes)
 const ITEM_TIPS = new Set();
+// item name → its own entry, for an item whose name the glossary explains as something else (the Shield spell, the
+// Light cantrip, a rule): its name on the Gear tab and in Lost or left behind opens this one (itemName, §16 toggleTip)
+const ITEM_G = new Map();
+// true when G's entry for name n is about that item itself: the pack's (Henry's Oil) or a tool proficiency's
+// (Thieves' Tools), so the item's name keeps opening it
+const itemAbout = n => G_PACK.has(n) || PROF_KEYS.has(n) || ((D.profs || {}).tools || []).some(x => profKey(x) === profKey(n));
 // Add a glossary entry for every item name on the sheet: D&D Beyond's items (dropped ones included, for the Lost or
-// left behind card) and those added here. A term the glossary already explains (a pack's entry, a spell, a tool
-// proficiency, Henry's Oil) keeps its entry; an item's charges counter's plain entry (§18 resTerm) gives way to the
+// left behind card) and those added here. A term the glossary already explains keeps its entry in G, so prose and
+// the Spells tab still open the spell; when that entry isn't about the item (a spell, a rule term), the item's own
+// goes in ITEM_G for its name on the Gear tab. An item's charges counter's plain entry (§18 resTerm) gives way to the
 // item's. Added after linkify's word list is made (§16), so item names never turn into links in other texts.
 // Called by §16 once G is built, and by addedChanged().
 function itemTips(){
   const all = DDB_INV.concat(DATA.inventory.filter(i => i.added && !DDB_INV.includes(i)));
+  ITEM_G.clear();
   [...new Set(all.map(i => i.name).filter(Boolean))].forEach(n => {
     const counter = !G_OWN.has(n) && RES.some(r => r.key === 'i_' + slug(n));
-    if (G[n] && !ITEM_TIPS.has(n) && !counter) return;
     const list = all.filter(i => i.name === n), i = list.find(x => x.desc) || list.find(x => !x.added) || list[0];
+    if (G[n] && !ITEM_TIPS.has(n) && !counter) { if (!itemAbout(n)) ITEM_G.set(n, itemTip(i)); return; }
     G[n] = itemTip(i); ITEM_TIPS.add(n);
   });
 }

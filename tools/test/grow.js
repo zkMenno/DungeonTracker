@@ -5,13 +5,16 @@
 //   • compact(): the next levels' features kept (name, level, short plain text), no markup, size well under the
 //     server's 512 KB with the largest fixture and a level-1-in-three-classes worst case;
 //   • a single-class caster (slots, cantrips, prepared spells change), a martial (ASI level, Extra Attack), a multiclass
-//     (each class's line and the mix; slots by the multiclass caster level), no subclass yet (the choice level), level
+//     (each class's line and the mix; slots by the multiclass caster level), the third casters (Eldritch Knight,
+//     Arcane Trickster: cantrips and spells by their subclass table), the 2014 rules (spells known, or prepared by the
+//     ability + level formula; the dip card's note), no subclass yet (the choice level), level
 //     18 (capped at 20) and 20 (the top), multiclass prerequisites met / not met (and the current classes' own), an
 //     older saved sheet without the next levels (says ☰ → Sync, still counts HP and ASI levels);
 //   • Henry's pack: no Brew or Grow of its own, the universal Grow tab once, after Traits (on invented data);
 //   • the plan: ★ / un-★ a pathway, marks per level (ASI or feat, feat, subclass, aims), kept over a reload and over a
 //     D&D Beyond sync (a new syncedAt resets the tracker but not the plan), two devices' plans merged entry by entry,
-//     junk and oversized input cleaned, escaping, a shared sheet (VIEW) shows the plan but can't change it;
+//     junk and oversized input cleaned, escaping, a shared sheet (VIEW) shows the plan but can't change it
+//     (and its intro doesn't invite a ★);
 //   • screenshots at 390 px, dark and light, in two looks (the pirate look and the web app's Fantasy look), as grow-*.png in $OUT.
 // Run: node tools/test/grow.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
@@ -28,9 +31,9 @@ const only = (d, ...names) => { d.classes = d.classes.filter(c => names.includes
 const stat = (d, id, v) => { d.stats.find(s => s.id === id).value = v; };
 const openGrow = async p => { await p.evaluate(() => document.querySelector('[data-tab="grow"]').click()); await p.waitForTimeout(500); };
 const growText = p => p.evaluate(() => document.querySelector('[data-panel="grow"]').innerText);
-// a path's steps, compactly: [{name, to, L, asi, pick, feats, slots, pact, cant, prep, pb}]
+// a path's steps, compactly: [{name, to, L, asi, pick, feats, slots, pact, cant, prep, spellKind, pb}]
 const paths = (p, n) => p.evaluate(n => growPaths(n).map(x => ({ id: x.id, steps: x.steps.map(s => ({ name: s.name, to: s.to, L: s.L, asi: s.asi, pick: s.pick, key: s.key, feats: s.feats && s.feats.map(f => f.n),
-  slots: s.slots, pact: s.pact, cant: s.cant, prep: s.prep, pb: s.pb })) })), n);
+  slots: s.slots, pact: s.pact, cant: s.cant, prep: s.prep, spellKind: s.spellKind, pb: s.pb })) })), n);
 const TAG = /<\s*[a-zA-Z!/?]/;   // the server's markup check (server/pb_hooks/ddb_utils.js assertNoMarkup)
 
 withBrowser(async browser => {
@@ -62,6 +65,54 @@ withBrowser(async browser => {
     check('caster: the tab says the slots, cantrips and prepared spells', /Spell slots: 4th level 2 → 3, 5th level 0 → 1/.test(t) && /Cantrips known 5 → 6/.test(t) && /Spells prepared/.test(t), t.slice(0, 800));
     check('caster: no Dip row for its own class, a dip row for Wizard', await p.evaluate(() => { const n = [...document.querySelectorAll('.growdip .trn')].map(x => x.textContent); return !n.some(x => /Sorcerer/.test(x)) && n.some(x => /Wizard/.test(x)); }));
     check('caster: no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+
+  // ── third casters: Corwin as an Eldritch Knight 9 and an Arcane Trickster 3 (subclass names changed; 2024) ──
+  {
+    const p = await openSheet(browser, raw('900000001', 'ek9', d => { only(d, 'Fighter'); lv(d, 'Fighter', 9).subclassDefinition.name = 'Eldritch Knight'; }));
+    await openGrow(p);
+    const [all] = await paths(p, 3), s = all.steps;
+    check('third caster: Eldritch Knight 10 gets a cantrip (2 → 3) and a prepared spell (6 → 7), on top of its slots', JSON.stringify(s[0].cant) === '[2,3]' && JSON.stringify(s[0].prep) === '[6,7]' && s[0].slots.length > 0, s[0]);
+    check('third caster: Eldritch Knight 11 one more prepared spell (7 → 8), 12 none', JSON.stringify(s[1].prep) === '[7,8]' && !s[1].cant && !s[2].prep && !s[2].cant, s.slice(1));
+    const t = await growText(p);
+    check('third caster: the tab says "Cantrips known 2 → 3" and "Spells prepared 6 → 7" (2024 rules)', /Cantrips known 2 → 3/.test(t) && /Spells prepared 6 → 7/.test(t) && !/Spells known/.test(t), t.slice(0, 900));
+    for (const scheme of ['dark', 'light']) {
+      await p.emulateMedia({ colorScheme: scheme }); await p.waitForTimeout(150);
+      await p.evaluate(() => { const st = document.querySelector('[data-panel="grow"] .growstep'); scrollTo(0, st.getBoundingClientRect().top + scrollY - document.querySelector('.top').offsetHeight - 8); }); await p.waitForTimeout(150);
+      await p.screenshot({ path: path.join(OUT, 'grow-third-caster-' + scheme + '.png') });
+    }
+    check('third caster: no page errors', !p.errs.length, p.errs); await p.close2();
+    const q = await openSheet(browser, raw('900000001', 'at3', d => { only(d, 'Rogue'); lv(d, 'Rogue', 3).subclassDefinition.name = 'Arcane Trickster'; }));
+    await openGrow(q);
+    const [at] = await paths(q, 3);
+    check('third caster: Arcane Trickster 4 → one more prepared spell (3 → 4); 10 is where the cantrip comes', JSON.stringify(at.steps[0].prep) === '[3,4]' && !at.steps[0].cant, at.steps[0]);
+    check('third caster: a Battle Master (no spells) still has none', await q.evaluate(() => { const k = { name: 'Fighter', level: 3, sub: 'Battle Master', ed: 2024 }; return growTable(k) === null; }));
+    check('third caster (Arcane Trickster): no page errors', !q.errs.length, q.errs); await q.close2();
+  }
+
+  // ── the 2014 rules: Kestra as a 2014 Sorcerer 8 and a 2014 Wizard 8 (sources changed, no Epic Boon) ───────────
+  {
+    const to2014 = d => d.classes.forEach(c => { c.definition.sources = [{ sourceId: 1 }]; c.classFeatures = (c.classFeatures || []).filter(f => !(f.definition && f.definition.name === 'Epic Boon')); });
+    const p = await openSheet(browser, raw('900000003', 'sorc8-2014', d => { only(d, 'Sorcerer'); to2014(d); }));
+    await openGrow(p);
+    const [all] = await paths(p, 3), s = all.steps;
+    check('2014: the sheet’s class is on the 2014 rules', await p.evaluate(() => DATA.classes[0].ed === 2014));
+    check('2014: Sorcerer 9 knows one more spell (9 → 10), Sorcerer 10 a cantrip (5 → 6) and a spell (10 → 11), 11 one more (11 → 12)',
+      JSON.stringify(s[0].prep) === '[9,10]' && s[0].spellKind === 'known' && JSON.stringify(s[1].cant) === '[5,6]' && JSON.stringify(s[1].prep) === '[10,11]' && JSON.stringify(s[2].prep) === '[11,12]', s);
+    const t = await growText(p);
+    check('2014: the tab says "Spells known", not "Spells prepared"', /Spells known 9 → 10/.test(t) && /Cantrips known 5 → 6/.test(t) && !/Spells prepared/.test(t), t.slice(0, 900));
+    check('2014: the dip card still notes what differs (level 1 and its proficiencies)', /each class’s level 1 and the proficiencies/.test(t));
+    check('2014 (Sorcerer): no page errors', !p.errs.length, p.errs); await p.close2();
+    const q = await openSheet(browser, raw('900000003', 'wiz8-2014', d => { only(d, 'Sorcerer'); to2014(d); d.classes[0].definition.name = 'Wizard'; }));
+    await openGrow(q);
+    const [wz] = await paths(q, 3), m = await q.evaluate(() => D.mod.int);
+    const want = l => Math.max(1, m + l);
+    check('2014: a Wizard prepares INT modifier + level (' + (m >= 0 ? '+' : '') + m + '): 9 → ' + want(9) + ', 10 → ' + want(10),
+      JSON.stringify(wz.steps[0].prep) === JSON.stringify([want(8), want(9)]) && JSON.stringify(wz.steps[1].prep) === JSON.stringify([want(9), want(10)]) && JSON.stringify(wz.steps[1].cant) === '[4,5]', wz.steps);
+    check('2014: a Paladin prepares nothing at 1, then CHA + half its level (at least 1); a Ranger knows 2 spells at 2; a 2014 Eldritch Knight "knows" its spells', await q.evaluate(() => {
+      const pal = growTable({ name: 'Paladin', ed: 2014 }), rng = growTable({ name: 'Ranger', ed: 2014 }), ek = growTable({ name: 'Fighter', sub: 'Eldritch Knight', ed: 2014 });
+      return pal.n(1) === 0 && pal.n(2) === Math.max(1, D.mod.cha + 1) && pal.n(5) === Math.max(1, D.mod.cha + 2) && rng.n(1) === 0 && rng.n(2) === 2 && ek.kind === 'known' && ek.n(3) === 3 && ek.n(20) === 13; }));
+    check('2014 (Wizard): no page errors', !q.errs.length, q.errs); await q.close2();
   }
 
   // ── a martial: Corwin as a Fighter 3 ─────────────────────────────────────────────────────────────────────
@@ -293,6 +344,8 @@ withBrowser(async browser => {
     const r = await v.evaluate(() => ({ view: VIEW, plan: !!document.querySelector('.growplan'), chips: document.querySelectorAll('.growmark').length, stars: document.querySelectorAll('[data-act="gstar"]').length,
       inputs: document.querySelectorAll('[data-gmark],[data-act="gmark"],.growedit').length, text: document.querySelector('.growplan').innerText }));
     check('shared sheet: the owner’s plan and marks show; no stars, no fields', r.view && r.plan && r.chips > 0 && !r.stars && !r.inputs && /The player’s ★ pathway/.test(r.text), r);
+    const intro = await v.evaluate(() => document.querySelector('.growtop .small.muted').textContent);
+    check('shared sheet: the top card’s intro is the view-only one (no "★ a pathway to make it your plan")', /^What the next levels bring/.test(intro) && !/★/.test(intro) && !/your plan/.test(intro), intro);
     const tried = await v.evaluate(() => { const before = JSON.stringify(S.plan); growStar('mix'); growMark('Rogue|4|asi', 'asi');
       const b = document.createElement('button'); b.dataset.act = 'gstar'; b.dataset.p = 'mix'; document.querySelector('[data-panel="grow"]').appendChild(b); b.click();
       return { same: before === JSON.stringify(S.plan), note: !!document.querySelector('#viewnote:not([hidden])') }; });
