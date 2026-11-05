@@ -5,16 +5,17 @@
    Where each piece comes from:
      • feature names and their short texts: the player's own D&D Beyond data (DATA.classes[].next, compact() §1, which
        keeps the next levels' features; older saved sheets have none: the tab then says ☰ → Sync once);
-     • hit points, proficiency bonus, spell slots (slotsFor §2: the multiclass caster rules), cantrips and prepared
-       spells: worked out by the rules; the cantrip and prepared-spell counts are the 2024 class tables (SRD 5.2, so
-       only for 2024-rules classes); Ability Score Improvement and subclass levels when D&D Beyond's list is missing;
+     • hit points, proficiency bonus, spell slots (slotsFor §2: the multiclass caster rules), cantrips and spells
+       known or prepared: worked out by the rules; the counts are the class tables of the class's rules edition (2024:
+       SRD 5.2; 2014: numbers only) and, for an Eldritch Knight or Arcane Trickster, the subclass's (numbers only);
+       Ability Score Improvement and subclass levels when D&D Beyond's list is missing;
      • other classes' level 1, hit die, multiclass proficiencies and prerequisites (GROW_SRD): short summaries of the
        System Reference Document 5.2 by Wizards of the Coast, CC-BY-4.0 (credited in README and Privacy & terms).
        Never publisher text that isn't in the SRD; subclass options: "your book has the options".
    The plan: S.plan (§3, PLAN_MAX / keepPlan): the ★ pathway and per-level marks (ASI or feat, which feat, the subclass,
    spells or actions to aim for). In the tracker, so it follows the player to other devices, survives a sync and shows
    read-only to party viewers. Built lazily: only when the tab is opened (growDirty, like the Spells tab's spellsDirty).
-   Defines: GROW_SRD, GROW_SPELLS, GROW_PICK, growDirty, growOpen, growBase, growStep, growPath, growPaths, growPlanPath,
+   Defines: GROW_SRD, GROW_SPELLS, GROW_SPELLS_2014, GROW_SPELLS_SUB, growTable, GROW_PICK, growDirty, growOpen, growBase, growStep, growPath, growPaths, growPlanPath,
      growSpellTxt, growHtml, growPanel, paintGrow, growRemote, growSet, growNote, growMark, growStar; a 'change' listener for the plan's text fields.
    Relies on: DATA, D, S, save, VIEW, ui, saveUi, esc, sgn, ORD, slotsFor (§2–§3), fillTpl (§2), classEmo (§10), linkify,
      decorate (§16), ABIL, ABIL_NAME (§1), PLAN_MAX, keepPlan, planRoom (§3). Events: data-act grown, gstar, gmark (§20).
@@ -49,8 +50,42 @@ const GROW_SPELLS = {
   Paladin: { c: [], p: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] },
   Ranger: { c: [], p: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] }
 };
+// 2014 class tables (numbers only, as the 2014 rules count them): cantrips known [from level, count], and either
+// spells known by class level 1–20 (k) or prepared spells worked out (prep: the ability modifier + the class level,
+// halved for a Paladin, at least 1, from level `from`). Why both: on the 2014 rules bards, sorcerers, warlocks and
+// rangers learn a fixed number of spells, while clerics, druids, wizards and paladins prepare by a formula.
+const GROW_SPELLS_2014 = {
+  Bard: { c: [[1, 2], [4, 3], [10, 4]], k: [4,5,6,7,8,9,10,11,12,14,15,15,16,18,19,19,20,22,22,22] },
+  Cleric: { c: [[1, 3], [4, 4], [10, 5]], prep: { ab: 'wis', from: 1 } },
+  Druid: { c: [[1, 2], [4, 3], [10, 4]], prep: { ab: 'wis', from: 1 } },
+  Sorcerer: { c: [[1, 4], [4, 5], [10, 6]], k: [2,3,4,5,6,7,8,9,10,11,12,12,13,13,14,14,15,15,15,15] },
+  Warlock: { c: [[1, 2], [4, 3], [10, 4]], k: [2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15] },
+  Wizard: { c: [[1, 3], [4, 4], [10, 5]], prep: { ab: 'int', from: 1 } },
+  Paladin: { c: [], prep: { ab: 'cha', from: 2, half: true } },
+  Ranger: { c: [], k: [0,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11] }
+};
+// The third casters (numbers only: these subclasses aren't in the SRD), by Fighter or Rogue level 1–20: the same
+// counts on both rules editions; spells known on the 2014 rules, prepared on the 2024 rules. Why by subclass: the
+// class itself casts nothing, so the subclass the player chose on D&D Beyond (DATA.classes[].sub) decides.
+const GROW_THIRD = [0,0,3,4,4,4,5,6,6,7,8,8,9,10,10,11,11,11,12,13];
+const GROW_SPELLS_SUB = {
+  'Eldritch Knight': { cls: 'Fighter', c: [[3, 2], [10, 3]], k: GROW_THIRD },
+  'Arcane Trickster': { cls: 'Rogue', c: [[3, 3], [10, 4]], k: GROW_THIRD }
+};
 const growCant = (t, lv) => t.c.reduce((n, [from, c]) => (lv >= from ? c : n), 0);
 const growPrep = (t, lv) => (lv >= 1 ? t.p[Math.min(20, lv) - 1] : 0);
+const growByLv = (arr, lv) => (lv >= 1 ? arr[Math.min(20, lv) - 1] : 0);
+// The spell table for class k (a growBase entry: its name, rules edition and subclass), or null for a class that
+// casts nothing: { c: cantrips as above, n(level) → spells known or prepared, kind: 'known' | 'prep' }
+function growTable(k){
+  const sub = GROW_SPELLS_SUB[k.sub];
+  if (sub && sub.cls === k.name) return { c: sub.c, n: lv => growByLv(sub.k, lv), kind: k.ed === 2014 ? 'known' : 'prep' };
+  if (k.ed !== 2014) { const t = GROW_SPELLS[k.name]; return t ? { c: t.c, n: lv => growPrep(t, lv), kind: 'prep' } : null; }
+  const t = GROW_SPELLS_2014[k.name]; if (!t) return null;
+  if (t.k) return { c: t.c, n: lv => growByLv(t.k, lv), kind: 'known' };
+  const p = t.prep, m = (D.mod || {})[p.ab] || 0;
+  return { c: t.c, n: lv => (lv < p.from ? 0 : Math.max(1, m + (p.half ? Math.floor(lv / 2) : lv))), kind: 'prep' };
+}
 // the subclass level when D&D Beyond's list doesn't say: 3 on the 2024 rules; on the 2014 rules some classes earlier
 const growSubAt = k => (k.ed === 2014 ? ({ Cleric: 1, Sorcerer: 1, Warlock: 1, Druid: 2, Wizard: 2 })[k.name] || 3 : 3);
 // Ability Score Improvement levels when D&D Beyond's list doesn't say (19 is the Epic Boon on the 2024 rules)
@@ -86,12 +121,13 @@ function growStep(cls, name){
   const s0 = slotsFor(cls), s1 = slotsFor(after), slots = [];
   for (let i = 0; i < 9; i++) { const a = s0.slots[i] || 0, b = s1.slots[i] || 0; if (a !== b) slots.push([i + 1, a, b]); }
   const pk = p => (p ? p.n + '×' + p.lvl : ''), pact = pk(s0.pact) !== pk(s1.pact) ? [s0.pact, s1.pact] : null;
-  const t = k.ed !== 2014 && GROW_SPELLS[name];
+  // cantrips and spells known or prepared: the class table of its rules edition, or its third-caster subclass's
+  const t = growTable(k);
   const cant = t && growCant(t, to - 1) !== growCant(t, to) ? [growCant(t, to - 1), growCant(t, to)] : null;
-  const prep = t && growPrep(t, to - 1) !== growPrep(t, to) ? [growPrep(t, to - 1), growPrep(t, to)] : null;
+  const prep = t && t.n(to - 1) !== t.n(to) ? [t.n(to - 1), t.n(to)] : null, spellKind = t ? t.kind : null;
   const key = !!(asi || pick || (feats || []).some(f => GROW_KEYF.test(f.n)) || slots.some(([lv, a]) => !a) || (pact && (!pact[0] || pact[1].lvl > pact[0].lvl)) || dip);
   return { name, to, L, dip, known, feats, asi, pick, hp: avg, die: k.hitDie, pb: growPb(L) !== growPb(L - 1) ? [growPb(L - 1), growPb(L)] : null,
-    slots, pact, cant, prep, key, ed: k.ed, after };
+    slots, pact, cant, prep, spellKind, key, ed: k.ed, after };
 }
 // n levels following chooser(list) → the class name for the next level; stops at character level 20
 function growPath(n, chooser){
@@ -135,7 +171,7 @@ function growFacts(st){
   if (st.pb) li.push('{{sheet.grow.pb from='+sgn(st.pb[0])+' to='+sgn(st.pb[1])+'}}');
   li.push(...growSpellTxt(st));
   if (st.cant) li.push('{{sheet.grow.cantrips from='+st.cant[0]+' to='+st.cant[1]+'}}');
-  if (st.prep) li.push('{{sheet.grow.prepared from='+st.prep[0]+' to='+st.prep[1]+'}}');
+  if (st.prep) li.push(st.spellKind === 'known' ? '{{sheet.grow.known from='+st.prep[0]+' to='+st.prep[1]+'}}' : '{{sheet.grow.prepared from='+st.prep[0]+' to='+st.prep[1]+'}}');
   return '<ul class="growfacts">'+li.map(x => '<li>'+x+'</li>').join('')+'</ul>';
 }
 // one level, in full: facts, choices, the features with their texts (tap to read); edit: the plan's fields under it
@@ -221,7 +257,8 @@ function growHtml(){
     next = '<p class="grownext"><b>{{sheet.grow.next cls='+esc(st.name)+' level='+st.to+'}}</b>'+(bits.length ? ' '+bits.join(' · ') : '')+'</p>'; }
   const top = '<section class="card growcard growtop"><h2><span class="emo" aria-hidden="true">📈</span>{{sheet.grow.title}}</h2>'
     + '<p>{{sheet.grow.now level='+L+' classes='+esc(D.line)+'}}</p>' + next
-    + (left ? '<p class="small muted">{{sheet.grow.intro}}</p>' + seg : '<p>{{sheet.grow.top}}</p>') + '</section>';
+    // a shared sheet's viewer can't ★ (growPathHtml leaves the stars out), so their intro doesn't invite it
+    + (left ? '<p class="small muted">'+(VIEW ? '{{sheet.grow.introView}}' : '{{sheet.grow.intro}}')+'</p>' + seg : '<p>{{sheet.grow.top}}</p>') + '</section>';
   const hint = old ? '<section class="card growcard"><p class="small" style="margin:0">{{sheet.grow.syncHint}}</p></section>' : '';
   const foot = '<section class="card growcard growfoot"><p class="small muted">{{sheet.grow.foot}}</p></section>';
   if (!left) return top + foot;
