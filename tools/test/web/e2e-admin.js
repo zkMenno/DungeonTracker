@@ -54,6 +54,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.screenshot({ path: watch.shot('admin-signin-390.png') });
   await p.fill('#admlogin [name=email]', pemail); await p.fill('#admlogin [name=pw]', 'Passw0rd-x1'); await p.click('#admlogin button'); await p.waitForSelector('.admerr:not(:empty)');
   ok('…and the player password doesn’t work there', /don’t match a staff account/.test(await p.textContent('.admerr')));
+  // a feedback note for the inbox's ✓ Done (the panel reads the inbox when it opens)
+  const fb = await (await fetch(B+'/api/collections/feedback/records', { method: 'POST', headers: S, body: JSON.stringify({ kind: 'idea', text: 'Undo test '+t, page: '/' }) })).json();
+  const fbThere = async () => (await fetch(B+'/api/collections/feedback/records/'+fb.id, { headers: S })).status === 200;
   const key = await firstSignIn(p, boss, 'Staff-Pass-1234');
   ok('the emailed code shows how long it works and holds “Send a new code” back for a minute, in a big code box like the players’ sign-in', /^(10:00|9:5\d)$/.test(p.codeUi.left) && p.codeUi.held === true && p.codeUi.size >= 22, p.codeUi);
   ok('first sign-in: password + emailed code, then the app setup page with a QR code', await p.evaluate(() => !!document.querySelector('.admqr svg') && !!document.querySelector('#admin a[href^="otpauth:"]')));
@@ -63,6 +66,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.click('#admsaved'); await p.waitForSelector('#admnums .admnum');
   ok('…then the panel, with Staff and the admin log', await p.evaluate(() => !!document.querySelector('#admstaff') && !!document.querySelector('#admlogbtn')));
   ok('the player login in this browser is untouched', await p.evaluate(() => localStorage.getItem('pocketbase_auth')) === playerAuth);
+
+  // Feedback ✓ Done waits a few seconds with Undo before it deletes (UX review, 8 Nov)
+  await p.click('[data-admtab=feedback]'); await p.waitForSelector('[data-done="'+fb.id+'"]'); await p.click('[data-done="'+fb.id+'"]'); await p.waitForSelector('.admundo');
+  ok('Feedback: ✓ Done shows “Undo” and keeps the message for now', /deleted in a few seconds/.test(await p.textContent('.admundo')) && await fbThere());
+  await p.click('.admundo button');
+  ok('…Undo brings it back, still on the server', !await p.$('.admundo') && await p.evaluate(id => !document.querySelector('[data-done="'+id+'"]').disabled, fb.id) && await fbThere());
+  await p.click('[data-done="'+fb.id+'"]'); await p.waitForFunction(id => !document.querySelector('[data-done="'+id+'"]'), fb.id, { timeout: 10000 }).catch(() => {});
+  ok('…Done without Undo deletes it after a few seconds', !await fbThere());
+  await p.click('[data-admtab=players]'); await p.fill('.admfind input', 'nobody-'+t); await p.click('.admfind button'); await p.waitForSelector('[data-clear]');
+  ok('Players: no match says what to try and offers “Show everyone”', /part of a username or email/.test(await p.textContent('#admusers')));
+  await p.click('[data-clear]'); await p.waitForSelector('#admusers .admu');
+  ok('…which clears the search and shows the list, newest first', await p.inputValue('.admfind input') === '' && /Newest first/.test(await p.textContent('#admusers')));
+  await p.click('[data-admtab=overview]');
 
   // help a player
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));

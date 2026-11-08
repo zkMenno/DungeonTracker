@@ -229,7 +229,15 @@
         svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show);
         svg.addEventListener('pointerleave', () => { tipEl.hidden = true; svg.querySelectorAll('.admhit.on').forEach(x => x.classList.remove('on')); }); });
     }
-    // the feedback inbox: newest first, each with a Done button that deletes it
+    // the feedback inbox: newest first, each with a Done button that deletes it. Done is for good, so the message
+    // first folds into an "Undo" line for a few seconds and is deleted only then (one stray tap lost a message before).
+    const UNDO_MS = 6000, pendingDone = new Map();   // id → timer of a Done not sent yet
+    const sendDone = async (id, art) => { pendingDone.delete(id);
+      try { await api('/api/admin/feedback/' + encodeURIComponent(id), { method: 'DELETE' }); art.remove(); const box = el.querySelector('#admfb'); if (box && !box.querySelector('.admfbi')) paintFeedback([]); }
+      catch (_) { art.classList.remove('gone'); art.querySelector('.admundo') && art.querySelector('.admundo').remove(); const b = art.querySelector('[data-done]'); if (b) b.disabled = false; } };
+    // leaving the page sends what's waiting (keepalive: the request outlives the tab)
+    addEventListener('pagehide', () => { const t = saved(); pendingDone.forEach((tm, id) => { clearTimeout(tm);
+      if (t) fetch('/api/admin/feedback/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: t.token }, credentials: 'omit', keepalive: true }).catch(() => {}); }); pendingDone.clear(); });
     function paintFeedback(list){
       const box = el.querySelector('#admfb'); if (!box) return;
       const KIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}' };
@@ -240,9 +248,13 @@
           + (f.contact ? '<p class="small">{{admin.panel.replyTo}} <a href="mailto:' + esc(f.contact) + '">' + esc(f.contact) + '</a></p>' : '')
           + (f.device ? '<p class="small muted">' + esc(f.device) + '</p>' : '') + '</article>').join('')
         : '<p class="muted">{{admin.panel.inboxEmptyNothingNew}}</p>';
-      box.querySelectorAll('[data-done]').forEach(b => b.onclick = async () => { b.disabled = true;
-        try { await api('/api/admin/feedback/' + encodeURIComponent(b.dataset.done), { method: 'DELETE' }); b.closest('.admfbi').remove(); if (!box.querySelector('.admfbi')) paintFeedback([]); }
-        catch (_) { b.disabled = false; } });
+      box.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { b.disabled = true;
+        const art = b.closest('.admfbi'), id = b.dataset.done; art.classList.add('gone');
+        const u = document.createElement('p'); u.className = 'admundo small'; u.setAttribute('role', 'status');
+        u.innerHTML = '<span>{{admin.panel.doneUndo}}</span><button class="btn small" type="button">{{admin.panel.undo}}</button>'; art.append(u);
+        u.querySelector('button').onclick = () => { clearTimeout(pendingDone.get(id)); pendingDone.delete(id); u.remove(); art.classList.remove('gone'); b.disabled = false; b.focus(); };
+        u.querySelector('button').focus();
+        pendingDone.set(id, setTimeout(() => sendDone(id, art), UNDO_MS)); });
     }
     // Recording the try-out characters for the front-page videos
     const recordCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🎬</span>{{admin.panel.recordTheTryOut}}</h2>'
@@ -281,15 +293,16 @@
     async function list(q, page, show){
       show = show || last.show || 'all'; last = { q, page, show }; uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
       let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page + '&show=' + encodeURIComponent(show)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
-      box.innerHTML = (d.items.length ? '<ul class="admusers">' + d.items.map(u => '<li><button class="admu" type="button" data-u="' + esc(u.id) + '">'
+      box.innerHTML = (d.items.length ? '<p class="small muted admorder">{{admin.players.newestFirst}}</p><ul class="admusers">' + d.items.map(u => '<li><button class="admu" type="button" data-u="' + esc(u.id) + '">'
           + '<span class="admun"><b>' + esc(u.username || '–') + '</b>' + (u.role ? '<span class="chip">' + ROLE[u.role] + '</span>' : '') + '</span>'
           + '<span class="small muted">' + esc(u.email) + '</span>'
           + '<span class="small muted">' + (u.characters === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters + '}}') + ' · ' + esc(day(u.created))
           + (u.verified ? '' : ' · {{admin.players.unverified}}') + '</span></button></li>').join('') + '</ul>'
-        : '<p class="muted">' + (q || show !== 'all' ? '{{admin.players.noMatch}}' : '{{admin.players.noPlayersYet}}') + '</p>')
+        : (q || show !== 'all' ? '<div class="admnone"><p class="muted">{{admin.players.noMatch}}</p><button class="btn small" type="button" data-clear>{{admin.players.clearSearch}}</button></div>' : '<p class="muted">{{admin.players.noPlayersYet}}</p>'))
         + (page || d.more ? '<div class="row admpage">' + (page ? '<button class="btn small" type="button" data-pg="-1">{{admin.players.newer}}</button>' : '')
           + (d.more ? '<button class="btn small" type="button" data-pg="1">{{admin.players.older}}</button>' : '') + '</div>' : '');
       box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => detail(b.dataset.u));
+      const clr = box.querySelector('[data-clear]'); if (clr) clr.onclick = () => { const f = el.querySelector('.admfind'); f.q.value = ''; f.show.value = 'all'; list('', 0, 'all'); f.q.focus(); };
       box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => list(q, page + Number(b.dataset.pg), show));
     }
     // "23 Oct 2026"

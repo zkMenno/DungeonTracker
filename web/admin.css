@@ -151,3 +151,10 @@
 .admno{color:var(--muted)}
 @media (max-width:520px){ .admroles th,.admroles td{padding:8px} .admroles td{width:5.5em} }
 @media (prefers-reduced-motion:reduce){ .admroles > summary::before{transition:none} }
+/* Feedback ✓ Done: the message dims, with Undo, for a few seconds before it's deleted (web/admin.js paintFeedback) */
+.admfbi.gone > :not(.admundo){opacity:.4}
+.admundo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+.admundo .btn{margin-left:auto}
+/* Players: the order above the list, and "Show everyone" under an empty result */
+.admorder{margin:0 0 8px}
+.admnone{display:grid;gap:8px;justify-items:start}
