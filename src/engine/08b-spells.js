@@ -168,9 +168,15 @@ function paintSpells(force){ const el = document.querySelector('.panel[data-pane
   if (q) { const i = $('#spq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
 // ── Spell tooltips ─────────────────────────────────────────────────────────────────────────────────────────
 // feet → metres in rules text: "60 feet" → "18 m", "5-foot-radius" → "1.5 m radius"
+// Also D&D Beyond's abbreviation (AppTester-03 check, 8 Nov: Bardic Inspiration's "within 60 ft." stayed in feet):
+// "60 ft." / "15-ft. Cone" → "18 m" / "4.5 m Cone"; the abbreviation's dot stays only where it also ends the sentence
+// (end of text or line, or a capital after it), so "within 60 ft. that can see" reads "within 18 m that can see".
+// Plain text in, plain text out: the sheet runs it on traits, items, actions and spells before escaping and decorate().
 function ftText(t){
   const m = n => String(Math.round(n/5*1.5*10)/10).replace('.', '.');
-  return String(t||'').replace(/(\d[\d,]*)-foot-(\w)/g, (_, n, c) => m(+n.replace(/,/g,''))+' m '+c).replace(/(\d[\d,]*)[- ](?:foot|feet)\b/g, (_, n) => m(+n.replace(/,/g,''))+' m');
+  return String(t||'').replace(/(\d[\d,]*)-foot-(\w)/g, (_, n, c) => m(+n.replace(/,/g,''))+' m '+c).replace(/(\d[\d,]*)[- ](?:foot|feet)\b/g, (_, n) => m(+n.replace(/,/g,''))+' m')
+    // (a hyphenated "15-ft. Cone" is mid-sentence: no dot)
+    .replace(/(\d[\d,]*)([- ]?)ft\b(\.)?(?=([ \t]*)(.?))/g, (_, n, hy, dot, sp, next) => m(+n.replace(/,/g,''))+' m'+(dot && hy !== '-' && (!next || next === '\n' || (sp && /[A-Z“"(]/.test(next))) ? '.' : ''));
 }
 // sentence openings that start a new paragraph in spell text: outcomes and follow-up actions ("On a hit…",
 // "As a Magic action on later turns…")
@@ -303,7 +309,7 @@ function castAt(name, lvl, key){
     return attackSetup(sp.name);
   }
   const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
-  if (!rider && (sp.heal || (sp.dmg||[]).length)) return spellEffect(sp, lvl, ended);
+  if (!rider && (sp.heal || (sp.dmg||[]).length)) return spellEffect(sp, lvl, ended, r);
   // no roll: a short confirmation, with a soft arcane shimmer (§6d)
   if (typeof sndAction === 'function') sndAction('arcane');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
@@ -317,9 +323,14 @@ function castAt(name, lvl, key){
 }
 // Damage or healing from a save spell / auto-hit spell / healing spell: sheet first, then the dice, then the numbers.
 // ended = the concentration spell this cast replaced (shown on the card). Healing offers ❤️ Heal myself.
-function spellEffect(sp, lvl, ended){
+// r = the slot spent (null for a free cast, a ritual, a cantrip or an item's spell): a Life Domain Cleric's Disciple of
+// Life (D&D Beyond: the "spell-group-healing" bonus, D.discipleLife = 2) adds that much plus the slot's level to healing
+// cast with a spell slot (AppTester-03 check, 8 Nov: it wasn't added).
+function spellEffect(sp, lvl, ended, r){
   const st = spellStats(sp), groups = spellGroups(sp, lvl).map(g => ({...g, v: rollDice(g.x.n, g.x.d)})), heal = !!sp.heal;
-  let total = groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0), srv = null;
+  const life = heal && D.discipleLife && r && r.spell && !r.freeOf ? D.discipleLife + (r.slotLevel || lvl || 0) : 0;
+  const tot = () => groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0) + life;
+  let total = tot(), srv = null;
   const half = /half as much|half damage|half the damage/i.test(sp.text||'');
   const card = veil => (heal ? '<span hidden data-heal></span>' : '')
     + '<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
@@ -327,6 +338,7 @@ function spellEffect(sp, lvl, ended){
     + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil?'?':(heal?'+':'')+total)+'<small>'+(heal ? '{{spells.cast.hpHealed}}' : '{{spells.cast.damage types='+esc(groups.map(g => g.type).join(' + '))+'}}')+'</small></span></div>'
     + '<div class="bd">'+groups.map((g,i) => '<div class="ln"><span class="lb">'+(groups.length > 1 ? esc(g.type) : esc(sp.name))+'</span><span class="dc">'+g.x.n+'d'+g.x.d+'</span> '
         + (veil ? g.v.map(() => '<b class="die q">?</b>').join(' + ') : g.v.map(v => dieF(v, 'sp'+i)).join(' + '))+((g.x.flat + g.mod) ? ' <span class="mod">'+sgn(g.x.flat + g.mod)+'</span>' : '')+' = <b>'+(veil?'?':sum(g.v)+g.x.flat+g.mod)+'</b></div>').join('')
+    + (life ? '<div class="ln"><span class="lb">{{spells.cast.discipleOfLife}}</span><span class="mod">+'+life+'</span></div>' : '')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + (veil ? '' : srMark(srv)) + '</div>'
     + (veil ? '' : castOfferRow(sp))
     + (veil ? '' : '<div class="nextrow">'+(heal ? '<button class="btn" data-act="healself" data-v="'+total+'">{{spells.cast.healMyself}}</button>' : '<span></span>')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
@@ -334,7 +346,7 @@ function spellEffect(sp, lvl, ended){
   const fk = heal ? 'heal' : FX['el_'+String(spellEl(sp)).toLowerCase()] ? 'el_'+String(spellEl(sp)).toLowerCase() : 'spell';
   // the spell's dice as one shared roll (§23); the card is a fresh one per cast, so no "still the same roll?" check
   const me = {}; spellEffect.me = me;
-  afterShared({ dice: groups.map(g => ({n: g.x.n, s: g.x.d})), mod: groups.reduce((t, g) => t + g.x.flat + g.mod, 0), label: sp.name+(lvl > sp.level ? ' ('+ORD(lvl)+')' : ''), kind: heal ? 'heal' : 'spell' },
-    (res, s2) => { srv = res ? res.srv : s2; if (!res) return; groups.forEach((g, i) => { g.v = res.vals[i]; }); total = groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0); },
+  afterShared({ dice: groups.map(g => ({n: g.x.n, s: g.x.d})), mod: groups.reduce((t, g) => t + g.x.flat + g.mod, 0) + life, label: sp.name+(lvl > sp.level ? ' ('+ORD(lvl)+')' : ''), kind: heal ? 'heal' : 'spell' },
+    (res, s2) => { srv = res ? res.srv : s2; if (!res) return; groups.forEach((g, i) => { g.v = res.vals[i]; }); total = tot(); },
     () => fx(fk, () => { if (spellEffect.me !== me) return; groups.forEach((g,i) => flipKeys.add('sp'+i)); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear(); }, groups.flatMap(g => asDice(g.v, g.x.d)).slice(0, 12)));
 }

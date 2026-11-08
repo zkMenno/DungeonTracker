@@ -117,6 +117,10 @@
     "targetsRollToResist": "Title: Targets roll to resist.",
     "hpHealed": "Small print: HP healed",
     "damage": "Small print: {types} damage",
-    "healMyself": "Button: ❤️ Heal myself"
+    "healMyself": "Button: ❤️ Heal myself",
+    "discipleOfLife": [
+      "Line name on a healing spell's card: the Life Domain bonus",
+      "A feature name: usually left as it is."
+    ]
   }
 }

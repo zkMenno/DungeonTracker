@@ -1,6 +1,7 @@
 /* ============================================================================
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
-   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), cutText(), itemText(), ITEM_DESC, flatText(), DATA_FIT / fitData() (the size cap), SURGE_FEATURES,
+   Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), cutText(), itemText(), ITEM_DESC, flatText(), DATA_FIT / fitData() (the size cap),
+   DDB_DMG (damage type ids), SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
    GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
@@ -30,8 +31,11 @@ const XP_TABLE = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000
 const slug = s => String(s||'').toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 // D&D Beyond HTML → plain text that keeps its shape: paragraph breaks (\n), list items ("• "), table cells (" ¦ ").
 // With max, the text is cut at the last sentence end before max characters (if that keeps at least half) and gets " …".
+// (the curly quotes too: D&D Beyond writes “Metamagic Options” as &ldquo;…&rdquo;, which showed as code on the
+// Traits tab, AppTester-03 check of 8 Nov)
 const richText = (s, max) => { let t = String(s||'').replace(/<\/t[dh]>\s*<t[dh][^>]*>/gi, ' ¦ ').replace(/<caption[^>]*>/gi, '\n').replace(/<\/caption>/gi, '\n').replace(/<li[^>]*>/gi, '\n• ').replace(/<\/(p|li|h\d|div|tr)>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g,' ')
-    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&mdash;/g,'—').replace(/&ndash;/g,'–').replace(/&rsquo;/g,'’').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n').trim();
+    .replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/&mdash;/g,'—').replace(/&ndash;/g,'–').replace(/&rsquo;/g,'’').replace(/&lsquo;/g,'‘').replace(/&ldquo;/g,'“').replace(/&rdquo;/g,'”').replace(/&hellip;/g,'…')
+    .replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{2,}/g,'\n').trim();
   return cutText(t, max); };
 // Plain text cut to at most max characters: at the last sentence end before max (if that keeps at least half), plus " …".
 // (Also for text that is plain already, like an item description cut shorter to fit, fitData: richText would read a
@@ -130,6 +134,10 @@ const clean = s => String(s||'').replace(/<[^>]+>/g,' ').replace(/&nbsp;/g,' ').
 const DDB_SKILL = { 1: 'Athletics', 2: 'Acrobatics', 3: 'Sleight of Hand', 4: 'Stealth', 5: 'Arcana', 6: 'History', 7: 'Investigation', 8: 'Nature', 9: 'Religion',
   10: 'Animal Handling', 11: 'Insight', 12: 'Medicine', 13: 'Perception', 14: 'Survival', 15: 'Deception', 16: 'Intimidation', 17: 'Performance', 18: 'Persuasion' };
 const DDB_MOVE = { 1: '', 2: 'burrow', 3: 'climb', 4: 'fly', 5: 'swim' }, DDB_SENSE = { 1: 'Blindsight', 2: 'Darkvision', 3: 'Tremorsense', 4: 'Truesight' };
+// D&D Beyond's damage type ids (actions and custom actions name the type by number; items and spells by name).
+// 🟡 7 = Fire checked against a real sheet (a Dragonborn's "Breath Weapon (Fire)"); the rest is D&D Beyond's own
+// order of its damage types, as its rules data lists them.
+const DDB_DMG = { 1: 'Bludgeoning', 2: 'Piercing', 3: 'Slashing', 4: 'Necrotic', 5: 'Acid', 6: 'Cold', 7: 'Fire', 8: 'Lightning', 9: 'Thunder', 10: 'Poison', 11: 'Psychic', 12: 'Radiant', 13: 'Force' };
 // one creature: what the card shows and rolls; texts as plain text (richText), never D&D Beyond's HTML
 function compactCreature(x, i){
   const d = x.definition || {}, nick = x.name && x.name !== d.name ? x.name : '';
@@ -202,6 +210,13 @@ function fitData(out){
 function compact(full){
   const d = full.data || full;
   const coreIds = {};
+  // The options picked for a feature or feat (D&D Beyond's options, componentId = the feature's or feat's id): Divine
+  // Order → Thaumaturge, Metamagic → Quickened Spell, Magic Initiate → Charisma. [{n, t}]: name and a plain-text
+  // snippet, at most 8 per feature, shown under it on the Traits tab (AppTester-03 check, 8 Nov: the sheet said
+  // "choose one" without saying which).
+  const optsOf = (list, id) => { const o = (list||[]).filter(x => x && x.definition && x.componentId === id && x.definition.name).slice(0, 8)
+    .map(x => ({ n: String(x.definition.name).slice(0, 80).replace(/</g, '‹'), t: clean(x.definition.snippet || x.definition.description).slice(0, 300).replace(/</g, '‹') }));
+    return o.length ? o : undefined; };
   const classes = (d.classes||[]).filter(c => c && c.definition).map(c => {
     const core = (c.classFeatures||[]).find(f => f && f.definition && /^Core .* Traits$/.test(f.definition.name));
     if (core) coreIds[c.definition.name] = core.definition.id;
@@ -215,19 +230,28 @@ function compact(full){
       // 2024-only "Epic Boon" feature (checked on the unfiltered list, since it's a level 19 feature); else 2014.
       // Rest rules differ between them (Channel Divinity, Wild Shape, Rage, hit dice), see src/classes.js.
       ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f && f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
-      features: (c.classFeatures||[]).map(f => f && f.definition).filter(Boolean)
-        .filter(f => f.requiredLevel <= c.level && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
+      // (D&D Beyond's own hidden copies, hideInSheet, are left out, and a feature listed twice under one class, the
+      // 2024 Bard's "Bardic Inspiration" at levels 1 and 5, shows once: D&D Beyond's sheet shows each once too)
+      features: (seen => (c.classFeatures||[]).map(f => f && f.definition).filter(Boolean)
+        .filter(f => f.requiredLevel <= c.level && !f.hideInSheet && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
+        .filter(f => !seen.has(f.name) && seen.add(f.name))
         // (a Wild Magic surge feature's table is left out of its text: the publisher's table must not reach shared
         // sheets through DATA; the owner's own device keeps the rows instead, surgeKeep §2)
-        .map(f => ({name:f.name, level:f.requiredLevel, text: richText(surgeNoTable(f), 1400)}))
+        .map(f => ({name:f.name, level:f.requiredLevel, text: richText(surgeNoTable(f), 1400), opts: optsOf((d.options||{}).class, f.id)})))(new Set())
     };
   });
   // ── Grow tab (§11b): each class's features of the next levels, from D&D Beyond's own list (k.next, growNext below) ──
   const growLv = classes.reduce((a, k) => a + (+k.level || 0), 0), growSrc = (d.classes||[]).filter(c => c && c.definition);
   classes.forEach((k, i) => { k.next = growNext(growSrc[i], growLv); });
+  // class-feature id → class name (also for the spells and per-level hit points below)
+  const featCls = {};
+  (d.classes||[]).forEach(c => c && c.definition && (c.classFeatures||[]).forEach(f => { if (f && f.definition) featCls[f.definition.id] = c.definition.name; }));
   const mods = [];
   for (const [src, list] of Object.entries(d.modifiers||{})) for (const m of (list||[])) {
-    mods.push({src, type:m.type, sub:m.subType, value:m.value, fixed:m.fixedValue, dice: m.dice ? m.dice.diceString : null, comp:m.componentId, statId:m.statId, label:m.friendlySubtypeName, pbBonus: (m.bonusTypes||[]).includes(1) || undefined});
+    mods.push({src, type:m.type, sub:m.subType, value:m.value, fixed:m.fixedValue, dice: m.dice ? m.dice.diceString : null, comp:m.componentId, statId:m.statId, label:m.friendlySubtypeName, pbBonus: (m.bonusTypes||[]).includes(1) || undefined,
+      // hit points per level from a class feature count that class's levels (Draconic Resilience: +1 per Sorcerer
+      // level), not the character's: D&D Beyond does the same. Feats and species (Tough) count every level.
+      cls: src === 'class' && m.subType === 'hit-points-per-level' && featCls[m.componentId] || undefined});
   }
   const actions = [];
   for (const [src, list] of Object.entries(d.actions||{})) for (const a of (list||[])) {
@@ -236,8 +260,29 @@ function compact(full){
       act: a.activation ? a.activation.activationType : null,   // 1 action, 3 bonus action, 4 reaction, 2 no action, 8 special
       // D&D Beyond often stores uses as a formula (e.g. Bardic Inspiration = CHA mod) with maxUses 0
       statUses: lu && lu.statModifierUsesId || null, pbUses: !!(lu && lu.useProficiencyBonus), pbOp: lu ? lu.proficiencyBonusOperator : null,
-      text: clean(a.snippet || a.description).slice(0,360)});
+      text: clean(a.snippet || a.description).slice(0,360),
+      // an action that deals damage by itself (a Dragonborn's Breath Weapon): its dice as D&D Beyond has them at this
+      // level, the damage type, and the save (ability id) with the ability its DC is worked out from (dcAb) or a fixed
+      // DC. A roll button on the Combat tab (derive featActs, §10 featActsCard). Absent for every other action.
+      roll: a.dice && a.dice.diceString && DDB_DMG[a.damageTypeId] ? { dice: String(a.dice.diceString).replace(/\s+/g, '').slice(0, 20), type: DDB_DMG[a.damageTypeId],
+        save: +a.saveStatId || null, dcAb: +a.abilityModifierStatId || null, dc: +a.fixedSaveDc || null } : undefined});
   }
+  // ── Custom actions (D&D Beyond → Actions → Manage custom actions): what a roll button on the Combat tab needs, as
+  // plain numbers and text (no markup), at most 30, texts cut. kind: D&D Beyond's action type (1 weapon, 2 spell,
+  // 3 general); atk: it has an attack roll (a to-hit stat, a to-hit bonus or an attack type); stat / prof / toHit for
+  // that roll; dice, flat and type for the damage; save (ability id) and dc (fixed) for a saving throw. ──
+  const num = v => (v === null || v === undefined || v === '' || !isFinite(+v)) ? null : +v;
+  const customActions = (Array.isArray(d.customActions) ? d.customActions : []).filter(a => a && a.name).slice(0, 30).map((a, i) => {
+    const n = num(a.diceCount), s = num(a.diceType), stat = num(a.statId);
+    return { id: String(a.id || i + 1).replace(/[^\w-]/g, '').slice(0, 20) || String(i + 1), name: String(a.name).slice(0, 80).replace(/</g, '‹'),
+      text: itemText(a.description || a.snippet, 600), act: num((a.activation || {}).activationType) || num(a.activationType),
+      // (a stat with a saving throw is the DC's ability, not an attack: D&D Beyond shows those as a DC)
+      kind: num(a.actionType), atk: num(a.toHitBonus) != null || num(a.attackSubtype) != null || a.displayAsAttack === true || (stat != null && num(a.saveStatId) == null),
+      stat: stat >= 1 && stat <= 6 ? stat : null, prof: !!a.isProficient, toHit: num(a.toHitBonus),
+      dice: n > 0 && s > 0 ? Math.min(n, 40) + 'd' + Math.min(s, 100) : null, flat: (num(a.fixedValue) || 0) + (num(a.damageBonus) || 0),
+      type: DDB_DMG[a.damageTypeId] || null, save: num(a.saveStatId) >= 1 && num(a.saveStatId) <= 6 ? num(a.saveStatId) : null, dc: num(a.fixedSaveDc),
+      range: num(a.range) };
+  });
   // entries without a definition (homebrew gone, D&D Beyond hiccups) are skipped everywhere below, never fatal
   // (item descriptions share one budget, ITEM_DESC: after it, each item keeps a short one, so a big inventory still fits
   // the server's limit on a stored sheet. Handed out by D&D Beyond inventory id, not list order, so moving an item in
@@ -255,6 +300,9 @@ function compact(full){
       // a container's weight multiplier when it isn't 1 (Bag of Holding: 0, its contents weigh nothing; also homebrew
       // containers set up that way on D&D Beyond; Menno, 4 Nov): carriedLb (§11)
       wm: x.isContainer && typeof x.weightMultiplier === 'number' && x.weightMultiplier !== 1 ? x.weightMultiplier : undefined,
+      // what a container holds by weight, in pounds, when D&D Beyond gives it (Bag of Holding 500, Backpack 30): the
+      // "Inside: … of … kg" line and the full warnings on the Gear tab (§11 contLine)
+      cap: x.isContainer && +x.capacityWeight > 0 ? +x.capacityWeight : undefined,
       weight: x.weight, bundle: x.bundleSize > 1 ? x.bundleSize : 1, damage: x.damage ? x.damage.diceString : null, dmgType: x.damageType,
       props: (x.properties||[]).map(p => p.name + (p.notes ? ' ('+p.notes+')' : '')),
       range: x.range, longRange: x.longRange, attackType: x.attackType, category: x.categoryId,
@@ -270,6 +318,20 @@ function compact(full){
       desc
     };
   });
+  // ── Custom items (D&D Beyond → Equipment → Add custom item): a name, quantity, weight (lb), cost (gp), and the
+  // player's description and notes, cleaned like any item's (itemText, plain text) and from the same budget. They
+  // join the inventory like D&D Beyond's own, marked custom, with ids of their own ("custom-<id>", never a D&D
+  // Beyond inventory id). D&D Beyond can keep one inside a container (containerEntityId = that container's inventory
+  // id, as for its own items); one whose container isn't in the inventory any more counts as carried on you.
+  (Array.isArray(d.customItems) ? d.customItems : []).filter(x => x && x.name).slice(0, 50).forEach((x, i) => {
+    const t = itemText([x.description, x.notes].filter(Boolean).join('\n'), descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= t.length;
+    const cont = x.containerEntityId != null && x.containerEntityId !== d.id && inventory.some(y => y.id === x.containerEntityId && y.isContainer) ? x.containerEntityId : undefined;
+    inventory.push({ id: 'custom-' + (String(x.id || '').replace(/\D/g, '').slice(0, 15) || i + 1), custom: true, name: String(x.name).slice(0, 80).replace(/</g, '‹'),
+      type: null, filter: 'Other Gear', sub: null, qty: Math.max(0, Math.min(9999, Math.floor(num(x.quantity) == null ? 1 : num(x.quantity)))), equipped: false,
+      inPack: cont != null, cont, isContainer: false, magic: false, rarity: null, weight: Math.max(0, num(x.weight) || 0), bundle: 1,
+      damage: null, dmgType: null, props: [], range: null, longRange: null, attackType: null, category: null, ac: null, armorType: null, stealthDis: false,
+      base: null, bonus: 0, xdmg: [], uses: null, cost: num(x.cost) > 0 ? num(x.cost) : undefined, text: '', desc: t });
+  });
   const masteryOpts = ((d.options||{}).feat||[]).filter(o => o && o.definition).map(o => o.definition.name);
   // Battle Master maneuvers: the class options that belong to a "Maneuver…" class feature (componentId = the feature's
   // id). Other class options (Warlock invocations, Metamagic, Elemental Affinity) aren't maneuvers: listing them as
@@ -280,8 +342,11 @@ function compact(full){
   const classOpts = ((d.options||{}).class||[]).filter(o => o && o.definition).map(o => o.definition.name);
   const race = d.race || {};
   // spells, kept compact for the Spells tab. D&D Beyond stores slots *used* only; the app works out the totals.
-  const featCls = {};   // class-feature id → class name, to tell which class a feature-granted spell belongs to
-  (d.classes||[]).forEach(c => c && c.definition && (c.classFeatures||[]).forEach(f => { if (f && f.definition) featCls[f.definition.id] = c.definition.name; }));
+  // (featCls, above: class-feature id → class name, to tell which class a feature-granted spell belongs to. A spell
+  // granted by a class option, Thaumaturgy from the Cleric's Divine Order → Thaumaturge, names the option: its
+  // feature is the option's componentId)
+  const optFeat = {}; ((d.options||{}).class||[]).forEach(o => { if (o && o.definition) optFeat[o.definition.id] = o.componentId; });
+  const spellCls = id => featCls[id] || featCls[optFeat[id]];
   // "2d6 + 3" → "2d6+3"
   const dieStr = dd => dd && dd.diceString ? String(dd.diceString).replace(/\s+/g,'') : null;
   // a modifier's upcast / cantrip steps: [[level, dice], …]
@@ -311,7 +376,7 @@ function compact(full){
       // a class list where nothing is marked prepared is a "spells known" list (2024 Sorcerer, Bard, Warlock…): all of them are ready
       if (!list.some(x => x.level && x.prepared)) list.forEach(x => { x.prepared = true; });
       return list; });
-    const granted = Object.entries(d.spells||{}).map(([src, list]) => (list||[]).filter(sp => sp && sp.definition).map(sp => Object.assign(spellDef(sp, src==='class' ? (featCls[sp.componentId] || 'class') : src), {granted: true, prepared: true})));
+    const granted = Object.entries(d.spells||{}).map(([src, list]) => (list||[]).filter(sp => sp && sp.definition).map(sp => Object.assign(spellDef(sp, src==='class' ? (spellCls(sp.componentId) || 'class') : src), {granted: true, prepared: true})));
     // the same spell from two classes (Cure Wounds: Paladin and Ranger) is listed once; it remembers the other class, and casts with the better ability
     const seen = new Map();
     spells = [].concat(...lists, ...granted).filter(x => { if (!x.name) return false; const first = seen.get(x.name);
@@ -328,8 +393,16 @@ function compact(full){
       traits:(race.racialTraits||[]).map(t=>t && t.definition).filter(t=>t && !t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
         .map(t=>({name:t.name, text:richText(t.description, 1000)}))},
     background: d.background && d.background.definition ? {name:d.background.definition.name, feat:d.background.definition.featureName} : null,
-    classes, mods, actions, inventory, masteryOpts, maneuvers, classOpts, spells, slotsUsed, pactUsed,
-    feats:(d.feats||[]).filter(f=>f && f.definition).map(f=>({name:f.definition.name, text:richText(f.definition.description || f.definition.snippet, 1000)})),
+    classes, mods, actions, customActions, inventory, masteryOpts, maneuvers, classOpts, spells, slotsUsed, pactUsed,
+    // (hide: D&D Beyond's "disguised feats", tagged __DISGUISE_FEAT: campaign hooks every 2024 sheet carries, Hero's
+    // Journey Boon, Dark Bargain, Faction Renown…, empty until the DM grants one. Hidden on the Traits tab while
+    // nothing in them is picked or granted; kept in the list, so code asking "has this feat" still sees every name.)
+    feats:(d.feats||[]).filter(f=>f && f.definition).map(f => { const x = f.definition, id = x.id;
+      const disguised = (x.categories||[]).some(t => t && t.tagName === '__DISGUISE_FEAT');
+      const opts = optsOf((d.options||{}).feat, id);
+      const granted = !!opts || ((d.choices||{}).feat||[]).some(ch => ch && ch.componentId === id && ch.optionValue != null)
+        || ['modifiers', 'actions', 'spells'].some(k => ((d[k]||{}).feat||[]).some(m => m && m.componentId === id));
+      return { name:x.name, text:richText(x.description || x.snippet, 1000), opts, hide: disguised && !granted || undefined }; }),
     currency: d.currencies || {},
     campaign: d.campaign ? d.campaign.name : null,
     conditions: (d.conditions||[]).map(c=>c.id),
@@ -381,14 +454,35 @@ function derive(c){
   // any "advantage on saving throws" modifier is assumed to be the Halfling's Brave trait
   const saveNotes = mods.filter(m=>m.type==='advantage' && m.sub==='saving-throws').length ? ['Advantage on saves vs Frightened (Brave)'] : [];
 
+  // Jack of All Trades (D&D Beyond: half-proficiency on ability checks): half the proficiency bonus, rounded down, on a
+  // check that doesn't add it already. 2024 rules: skill checks only (the feature says "a skill proficiency you
+  // lack"); 2014: every ability check, so raw checks and initiative too (checkBonus, initiative below).
+  const jack = has('half-proficiency', 'ability-checks') ? Math.floor(pb/2) : 0;
+  const jackEd = (c.classes.find(k => k.name === 'Bard') || c.classes.find(k => k.starting) || {}).ed || 2024;
+  // A skill's own bonuses: flat ones, and an ability's modifier (the 2024 Cleric's Thaumaturge adds WIS to Arcana and
+  // Religion, the Druid's Magician WIS to Arcana or Nature, both "minimum of +1"), each named for the skill's bubble.
+  const skillExtra = s => mods.filter(m => m.type === 'bonus' && m.sub === s && !m.dice).reduce((t, m) => t + (m.statId ? Math.max(1, statById(m.statId)) : (m.fixed != null ? m.fixed : (m.value || 0))), 0);
   const skills = SKILLS.map(([name,a]) => {
     const s = slug(name); const exp = has('expertise', s); const prof = exp || has('proficiency', s);
-    return {name, a, prof, exp, bonus: mod[a] + (exp ? 2*pb : prof ? pb : 0)};
+    const extra = skillExtra(s), half = !prof && jack ? jack : 0;
+    return {name, a, prof, exp, jack: half || undefined, extra: extra || undefined, bonus: mod[a] + (exp ? 2*pb : prof ? pb : half) + extra};
   });
+  // a plain ability check's bonus (Quick roll, the ability bubbles): the modifier, plus Jack of All Trades on 2014 rules
+  const checkBonus = Object.fromEntries(ABIL.map(a => [a, mod[a] + (jackEd === 2014 ? jack : 0)]));
+  // senses from the species and class (Darkvision 60 ft. → 18 m): the best range of each, in metres
+  const senses = [];
+  mods.filter(m => /^set-base$|^sense$/.test(m.type) && /^(darkvision|blindsight|tremorsense|truesight)$/.test(m.sub) && +(m.value || m.fixed) > 0).forEach(m => {
+    const name = m.sub[0].toUpperCase() + m.sub.slice(1), ft = +(m.value || m.fixed), had = senses.find(x => x.name === name);
+    if (!had) senses.push({ name, ft }); else had.ft = Math.max(had.ft, ft); });
   const sk = n => skills.find(s=>s.name===n).bonus;
 
   const conLevelHp = mod.con * totalLevel;
-  const hpMax = (+c.hp.override || 0) || (+c.hp.base + conLevelHp + (c.hp.bonus||0) + bonusSum('hit-points-per-level')*totalLevel);
+  // per-level hit points: a class feature's count its class's levels (m.cls, compact); a feat's or species' every level.
+  // Data saved before cls was kept: a class modifier on a sheet with Draconic Resilience is that one (Sorcerer levels).
+  const draconic = c.classes.some(k => k.name === 'Sorcerer' && (k.features || []).some(f => f.name === 'Draconic Resilience'));
+  const perLevelHp = mods.filter(m => m.type === 'bonus' && m.sub === 'hit-points-per-level' && !m.dice)
+    .reduce((t, m) => t + (m.fixed != null ? m.fixed : (m.value || 0)) * (m.cls ? lvl(m.cls) : m.src === 'class' && draconic ? lvl('Sorcerer') : totalLevel), 0);
+  const hpMax = (+c.hp.override || 0) || (+c.hp.base + conLevelHp + (c.hp.bonus||0) + perLevelHp);
   const hpCur = Math.max(0, hpMax - (+c.hp.removed || 0));
 
   // armour
@@ -406,9 +500,12 @@ function derive(c){
 
   // initiative: DEX + bonuses that add an ability (CHA is taken to be Rakish Audacity), proficiency (Alert) or a number
   const initMods = mods.filter(m=>m.type==='bonus' && m.sub==='initiative');
-  const initiative = mod.dex + initMods.reduce((a,m)=>a + (m.statId ? statById(m.statId) : m.pbBonus ? pb : (m.fixed||m.value||0)),0);
+  // (Jack of All Trades on 2014 rules: initiative is a Dexterity check that doesn't add the proficiency bonus, unless Alert does)
+  const initJack = jackEd === 2014 && jack && !initMods.some(m => m.pbBonus) ? jack : 0;
+  const initiative = mod.dex + initJack + initMods.reduce((a,m)=>a + (m.statId ? statById(m.statId) : m.pbBonus ? pb : (m.fixed||m.value||0)),0);
   const initNote = [initMods.some(m=>m.statId===6) && 'Rakish Audacity adds your CHA ('+sgn(mod.cha)+')',
-    initMods.some(m=>m.pbBonus) && (c.feats.some(f=>f.name==='Alert') ? 'Alert' : 'A feature')+' adds your proficiency bonus ('+sgn(pb)+')'].filter(Boolean).join(' · ');
+    initMods.some(m=>m.pbBonus) && (c.feats.some(f=>f.name==='Alert') ? 'Alert' : 'A feature')+' adds your proficiency bonus ('+sgn(pb)+')',
+    initJack && '{{plain:sheet.stats.jackInit bonus='+sgn(initJack)+'}}'].filter(Boolean).join(' · ');
   // walking speed in feet; Unarmored Movement only counts with no armour and no shield
   const speedFt = (c.race.walk||30) + bonusSum('speed') + (!armor && !shield ? bonusSum('unarmored-movement') : 0);
   const ftToM = ft => Math.round(ft/5*1.5*10)/10;   // feet → metres, 1.5 m per 5 ft, one decimal
@@ -477,6 +574,20 @@ function derive(c){
   // attacks a class feature makes (Soulknife's Psychic Blades): added after the inventory's weapons, never replacing
   // one of the same name (an item called the same keeps its place)
   activeModules(c).forEach(m => { if (!m.weapons) return; (m.weapons(x) || []).forEach(w => { if (w && !weapons.some(y => y.name === w.name)) weapons.push(w); }); });
+  // Actions with a roll that aren't weapons or spells, for the Combat tab (§10 featActsCard): D&D Beyond actions that
+  // deal damage by themselves (Breath Weapon, its dice as D&D Beyond scales them) and the player's custom actions.
+  // Each: {key, name, text, act, dice, dmgMod, type, hit (null: no attack roll), save {ab, dc} (dc null when D&D
+  // Beyond can't tell), custom, range}. A D&D Beyond action spends its own counter when rolled (§10 featRoll).
+  const featActs = (c.actions || []).filter(a => a.roll && a.roll.dice).map(a => ({ key: 'a-' + slug(a.name), name: a.name, text: a.text || '', act: a.act,
+      dice: a.roll.dice, dmgMod: 0, type: a.roll.type, hit: null,
+      save: a.roll.save ? { ab: ABIL[a.roll.save - 1], dc: a.roll.dc || 8 + pb + (a.roll.dcAb ? statById(a.roll.dcAb) : 0) } : null }))
+    .filter((x, i, l) => ABIL.includes((x.save || {}).ab || 'str') && l.findIndex(y => y.key === x.key) === i)
+    .concat((c.customActions || []).map(a => { const st = a.stat ? statById(a.stat) : 0;
+      return { key: 'c-' + a.id, name: a.name, text: a.text || '', act: a.act, custom: true, dice: a.dice || null, type: a.type || null,
+        dmgMod: (a.flat || 0) + (a.kind === 1 && a.stat ? st : 0),
+        hit: a.atk ? st + (a.prof ? pb : 0) + (a.toHit || 0) : null,
+        save: a.save ? { ab: ABIL[a.save - 1], dc: a.dc || (a.stat ? 8 + pb + st : null) } : null,
+        range: a.range > 0 ? ftToM(a.range) : null }; }));
   const feats = c.feats.map(f=>f.name);
   const savage = feats.includes('Savage Attacker');
   const ammo = c.inventory.filter(i=>/^Arrows?$/.test(i.name)).reduce((a,i)=>a+i.qty,0);
@@ -503,11 +614,15 @@ function derive(c){
   const critMin = featNames.has('Superior Critical') ? 18 : featNames.has('Improved Critical') ? 19 : 20;
   return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
     speedFt, speedM: ftToM(speedFt), weapons, unarmed, masteries, archery, ...modular,
-    savage, ammo, nextXp, line, profs, feats,
+    savage, ammo, nextXp, line, profs, feats, jack, jackEd, checkBonus, featActs,
+    // Disciple of Life (Life Domain): D&D Beyond's bonus to healing spells, 2; the slot's level is added when cast (§8b)
+    discipleLife: mods.filter(m => m.type === 'bonus' && m.sub === 'spell-group-healing').reduce((t, m) => t + (+(m.fixed != null ? m.fixed : m.value) || 0), 0),
+    senses: senses.map(s => ({ name: s.name, m: ftToM(s.ft) })),
     passive: {perception: 10+sk('Perception'), investigation: 10+sk('Investigation'), insight: 10+sk('Insight')},
     hitDice: c.classes.map(k=>({die:'d'+k.hitDie, total:k.level, used:k.used, cls:k.name})),
     campaignFeats: c.feats.filter(f=>CAMPAIGN_FEATS.includes(f.name)),
-    realFeats: c.feats.filter(f=>!CAMPAIGN_FEATS.includes(f.name) && !/Ability Score Improvements$/.test(f.name))
+    // (an empty disguised feat, hide, isn't shown: compact)
+    realFeats: c.feats.filter(f=>!f.hide && !CAMPAIGN_FEATS.includes(f.name) && !/Ability Score Improvements$/.test(f.name))
   };
 }
 
