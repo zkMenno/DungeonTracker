@@ -35,7 +35,9 @@ document.addEventListener('click', e => {
   if (el.dataset.term) return toggleTip(el);
   const ds = el.dataset;
   if (ds.tab) return goTab(ds.tab);
-  if (ds.hit) return attackSetup(ds.hit);
+  // (from the keyboard, e.detail 0: focus goes to the roll sheet's first option, which is at the far end of the page
+  // otherwise; edge-screens test, 8 Nov. A tap or click leaves focus where it is, as before)
+  if (ds.hit) { attackSetup(ds.hit); const b = !e.detail && document.querySelector('#dock .atkopt.adv'); if (b) b.focus({ preventScroll: true }); return; }
   if (ds.combo) return rollCombo(ds.combo);
   if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', D.mod[ds.check]); }
   if (ds.save) { closeTip(); const s = D.saves.find(x=>x.a===ds.save); return rollCheck(s.name+' save', s.bonus); }
