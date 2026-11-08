@@ -56,6 +56,9 @@ routerUse((e) => {
       "default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline'", "font-src 'self'",   // fonts are self-hosted (web/fonts): nothing loads from Google
       "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+      // the app never shows a page inside a frame, and its only worker is the service worker (sw.js, same site):
+      // nothing may be framed, not even one of our own pages (security review 8 Nov 2026)
+      "frame-src 'none'", "worker-src 'self'",
     ].join("; "));
     h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     // Browser caching (1 Nov 2026). A file at its content-hash address (?v=<10 hex>) is left to server/pocketbase-main.go,
@@ -328,6 +331,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k === "note-site" && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);            // the site's notes an hour
     else if (k.indexOf("ddb-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);    // D&D Beyond reads per account
     else if ((k.indexOf("mail-to:") === 0 || k === "mail-new") && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed (mail_utils.js allowMail)
+    else if (k.indexOf("su-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // superuser codes: a day (admin.pb.js)
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes
