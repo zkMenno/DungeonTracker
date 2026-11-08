@@ -101,8 +101,10 @@ document.addEventListener('click', e => {
   d.classList.toggle('isopen', opening);
   if (reduceMotion() || !list.animate) { d.open = opening; return; }
   if (opening) d.open = true;
-  const full = list.scrollHeight;
-  const a = list.animate([{height:(opening?0:full)+'px', opacity:opening?0:1, marginTop:opening?'0px':'8px'}, {height:(opening?full:0)+'px', opacity:opening?1:0, marginTop:opening?'8px':'0px'}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
+  // the list is a padded panel (app.css): its height, top margin and padding all go to 0 and back, from the CSS's own values
+  const cs = getComputedStyle(list), full = list.offsetHeight, shut = {height:'0px', opacity:0, marginTop:'0px', paddingTop:'0px', paddingBottom:'0px'};
+  const shown = {height:full+'px', opacity:1, marginTop:cs.marginTop, paddingTop:cs.paddingTop, paddingBottom:cs.paddingBottom};
+  const a = list.animate(opening ? [shut, shown] : [shown, shut], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
   list.style.overflow = 'hidden';
   a.onfinish = () => { list.style.overflow = ''; if (!opening) d.open = false; };
 });

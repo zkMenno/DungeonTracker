@@ -124,6 +124,32 @@ withBrowser(async browser => {
     check('keyboard: a save opened with Enter puts focus on its card; Escape closes it and focus is back on that save', k && r1.open && r1.inCard && !r2.open && r2.save === k, { k, r1, r2 });
     await p.close2(); }
 
+  // ── the open Inspiration & Blessings box (Menno, 8 Nov): bar and rows one panel, at 320 px and 1100 px ──
+  // The list hangs from the bar (its top on the bar's bottom edge, the same left and right edges: the bar is the
+  // summary's ::before, 8 px wider on each side), tinted with a border, the bar's bottom corners square; each row's
+  // button on the panel's right (inside its 12 px padding) and centred on the row; "Roll d8" on one line.
+  for (const [w, scheme] of [[320, 'dark'], [1100, 'light']]) {
+    const p = await openSheet(browser, 'rogue-fighter', w, scheme);
+    await p.evaluate(() => rollCheckMode('Wisdom save', D.saves.find(s => s.a === 'wis').bonus, 'norm')); await wait(p);
+    await p.click('#dock details.boosts > summary'); await p.waitForTimeout(500);
+    const b = await p.evaluate(() => {
+      const d = document.querySelector('#dock details.boosts'), sum = d.querySelector('summary'), l = d.querySelector('.boostlist'), lr = l.getBoundingClientRect(), sr = sum.getBoundingClientRect();
+      const cs = getComputedStyle(l), bar = getComputedStyle(sum, '::before'), z = parseFloat(getComputedStyle(d.closest('.roll')).zoom) || 1;   // (the card is zoomed 1.15 on a wide screen)
+      const rows = [...l.querySelectorAll(':scope > .opt')].filter(o => o.querySelector('.btn')).map(o => { const r = o.getBoundingClientRect(), x = o.querySelector('.btn').getBoundingClientRect();
+        return { right: Math.round((lr.right - x.right) / z), mid: Math.round(((x.top + x.bottom) / 2 - (r.top + r.bottom) / 2) / z) }; });
+      const bd = l.querySelector('.bardrow > .btn');
+      return { open: d.open, top: Math.round((lr.top - sr.bottom) / z), left: Math.round((sr.left - lr.left) / z), right: Math.round((lr.right - sr.right) / z),
+        tint: cs.backgroundColor !== 'rgba(0, 0, 0, 0)', border: cs.borderLeftStyle === 'solid' && parseFloat(cs.borderLeftWidth) > 0 && cs.borderTopStyle === 'none', square: bar.borderBottomLeftRadius === '0px' && bar.borderBottomRightRadius === '0px',
+        rows, bardOneLine: !!bd && bd.getBoundingClientRect().height / z < 50 };
+    });
+    check(w + ' px ' + scheme + ': the open Inspiration box\'s rows are inside the same panel as its bar (edges line up, tinted, bordered, bar\'s bottom corners square)',
+      b.open && Math.abs(b.top - 5) <= 1 && Math.abs(b.left - 8) <= 1 && Math.abs(b.right - 8) <= 1 && b.tint && b.border && b.square, b);
+    check(w + ' px ' + scheme + ': each row\'s button on the panel\'s right, centred on its row; Roll d8 on one line',
+      b.rows.length >= 2 && b.rows.every(r => Math.abs(r.right - 13) <= 1 && Math.abs(r.mid) <= 1) && b.bardOneLine, b.rows);
+    await shot(p, 'edge-boosts-open-' + w + '-' + scheme);
+    check(w + ' px ' + scheme + ' Inspiration box: no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+
   // ── characters: no weapons, no spells, level 1, level 20 ──
   const variants = [
     ['no weapons', fixtureSheet('rogue-fighter', d => { d.inventory = d.inventory.filter(i => i.filter !== 'Weapon' && !i.damage); }, 'edge-noweapons')],
