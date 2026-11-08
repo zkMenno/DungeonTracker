@@ -1,7 +1,7 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), drawerKind, termDrawer(), openDrawer() / closeDrawer()
-   (one drawer, #hpedit: under the tiles on phones, a window on desktop), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() (tile values that always fit).
+   (one drawer, #hpedit: under the tiles on phones, a window on desktop), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -201,10 +201,17 @@ function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtm
 // its tile at 320). When a value is wider than its tile, the whole row first drops its icons (#vitals.tight, app.css),
 // then a value that still doesn't fit gets a smaller font size of its own (its small parts, "/145" and "m", are sized in
 // em, so they shrink with it; never under 10 px). Runs after every paint, again a frame later (the unit pass, §3b, may
-// have turned metres into feet by then), when the row changes width (watchTiles: ResizeObserver) and once the fonts load.
-function fitTiles(){
+// have turned metres into feet by then), when the row changes width (watchTiles: ResizeObserver) and when web fonts
+// finish loading (force: true; FONTS_DONE below).
+function fitTiles(force){
+  if (measureLater(fitTiles)) return;   // (during render(): once, in its frame, §4 batchLayout)
   const v = $('#vitals'); if (!v || !v.offsetWidth) return;
   const vals = [...v.querySelectorAll('.vt .v')], over = () => vals.filter(x => x.scrollWidth > x.clientWidth + 0.5);
+  // already fitted: the same tiles at the same width with the same values (render's frame, the observers and a paint
+  // can all ask in one frame). Nothing to do, and no reset below that would lay the page out again.
+  const key = v.offsetWidth + '|' + v.textContent, last = fitTiles.last;
+  if (force !== true && last && last.v === v && last.el === vals[0] && last.key === key) return;
+  fitTiles.last = { v, el: vals[0], key };
   vals.forEach(x => { x.style.fontSize = ''; }); v.classList.remove('tight');
   if (!over().length) return;
   v.classList.add('tight');
@@ -221,7 +228,12 @@ function watchTiles(){
   if (tileObs) tileObs.disconnect();
   if (window.ResizeObserver) { let w = -1; tileObs = new ResizeObserver(() => { if (v.offsetWidth !== w) { w = v.offsetWidth; fitTiles(); } }); tileObs.observe(v); }
   if (window.MutationObserver) new MutationObserver(() => { if (!tileFrame) tileFrame = requestAnimationFrame(() => { tileFrame = 0; fitTiles(); }); }).observe(v, { childList: true, characterData: true, subtree: true });
-  try { document.fonts.ready.then(fitTiles); } catch (_) { /* no font loading API */ }
   fitTiles();
 }
+// When web fonts finish loading (they change the tiles' and tabs' widths, and can change the header's height): refit
+// the tiles, the tab strip's edges and the header's bottom (--hdrB, fitDock), in the next frame. Listened to once,
+// here: reading document.fonts.ready on every render() laid the fresh page out on the spot (8 Nov, the boot render's
+// speed; §4 batchLayout).
+const FONTS_DONE = () => requestAnimationFrame(() => { fitTiles(true); tabEdges(); fitDock(); });
+try { document.fonts.addEventListener('loadingdone', FONTS_DONE); } catch (_) { /* no font loading API */ }
 
