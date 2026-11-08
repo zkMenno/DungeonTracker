@@ -105,7 +105,10 @@ withBrowser(async browser => {
   // the focus goes back to the control that started the roll
   await p.evaluate(() => { closeRoll(); const b = document.querySelector('#menubtn'); b.focus(); rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
   await type(p, [5]);
-  check('Own dice: closing the box puts the focus back where the roll started', await p.evaluate(() => document.activeElement === document.querySelector('#menubtn')));
+  // (since 8 Nov the roll card takes the focus for its next step; closing the card hands it back to where the roll started)
+  check('Own dice: closing the box puts the focus on the roll card\'s next step', await p.evaluate(() => !!(document.activeElement && document.activeElement.closest('#dock .roll'))));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250);
+  check('…and closing the card puts it back where the roll started', await p.evaluate(() => document.activeElement === document.querySelector('#menubtn')));
   // more than 40 dice: no box, the app rolls them and the card says so
   await p.evaluate(() => { closeRoll(); window.__many = null; withRoll({ dice: [{ n: 41, s: 6 }], label: 'Test', kind: 'other' }, null, res => { window.__many = res; }); }); await p.waitForTimeout(250);
   check('Own dice: 41 dice → no box, the app rolled them, marked so', !(await boxes(p)) && await p.evaluate(() => window.__many && window.__many.vals[0].length === 41 && window.__many.srv.many && /Too many dice to type/.test(srMark(window.__many.srv))));

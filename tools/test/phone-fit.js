@@ -105,6 +105,13 @@ withBrowser(async browser => {
       await p.fill('#hpamt', '7'); await p.press('#hpamt', 'Enter'); await p.waitForTimeout(300);
       const after = await p.evaluate(() => ({ hp: S.hp, box: document.querySelector('#hpamt') ? document.querySelector('#hpamt').value : null }));
       check('HP drawer: Enter in the amount box applies Damage (7 off HP, the box empties)', after.hp === before - 7 && after.box === '', { before, after });
+      // the confirmation (Menno, 8 Nov): icons on the three buttons; Heal 3 makes "+3" float up and the HP number flash green
+      const fx = await p.evaluate(() => { const icons = [...document.querySelectorAll('#hpedit .hpbtn')].filter(x => x.querySelector('svg, .ico, img') || /\p{Extended_Pictographic}/u.test(x.textContent)).length;
+        document.querySelector('#hpamt').value = '3'; document.querySelector('#hpedit [data-act="heal"]').click();
+        return { icons, float: [...document.querySelectorAll('.hpfloat.fx-heal')].map(f => f.textContent), flash: !!document.querySelector('#hpval.hpflash.fx-heal') }; });
+      check('HP drawer: Damage, Heal and Temp HP have their icons; Heal 3 floats "+3" up and flashes the HP number', fx.icons === 3 && fx.float.includes('+3') && fx.flash, fx);
+      await p.waitForTimeout(1100); check('…and the floating number is gone afterwards', await p.evaluate(() => !document.querySelector('.hpfloat')));
+      await p.evaluate(() => { S.hp -= 3; save(); paintVitals(); });
       await p.focus('#hpamt'); await p.press('#hpamt', 'Enter'); await p.waitForTimeout(300);
       const again = await p.evaluate(() => S.hp);
       check('HP drawer: Enter in an empty amount box changes nothing', again === after.hp, { again, was: after.hp });
