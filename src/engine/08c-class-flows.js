@@ -18,9 +18,9 @@
    Why a section of its own: these cards aren't attacks or checks (no cur / checkRoll), but they use the same dock,
    dice, shared rolls and animations.
    Accessibility (like the conditions flow, §12b): opened from the keyboard, focus moves onto the card's main button
-   and goes back to the control that opened it when the card closes (flowBack, called by closeRoll §4); every result
+   and goes back to the control that opened it when the card closes (showRoll / closeRoll do it for every card, §4); every result
    is also said to screen readers (say, §2).
-   Defines: CAST_OFFER, castOffer, castOfferRow, flowShow, flowBack, ownOpt, ownStep, surgeLookHtml, surgeFlow, surgeD100, wildReady,
+   Defines: CAST_OFFER, castOffer, castOfferRow, flowShow, ownOpt, ownStep, surgeLookHtml, surgeFlow, surgeD100, wildReady,
    wildSurgeFlow, CLASS_FLOWS, biRollFor.
    Relies on: MODS, D, RES, resBy, esc, ctlKey, say, $ (§2), S, save (§3), showRoll (§4), fx, FX (§5), flipKeys, dieF,
    asDice (§6), ownOn (§6c), surgeRowFor (§1), surgeStored / surgeMine (§2), optRow, ob, nb, cur / checkRoll (§8), withRoll, srMark, srActive (§23, at run time), paintRes /
@@ -32,24 +32,9 @@ Object.assign(FX, {
   knack:     { d:700, html:() => '<span class="ring"></span><span class="e pulse">🔮</span>' }
 });
 // ── Keyboard focus in and out ──────────────────────────────────────────────────────────────────────────────
-// the control that opened the flow from the keyboard (ctlKey): focus returns there when the card closes
-let flowFrom = '';
-// Shows a flow card in the dock. When the opener was reached by keyboard, remember it and move focus onto the card's
-// main button (primary first), so a keyboard or screen-reader player lands on what to do next.
-function flowShow(html, again, trans){
-  const a = document.activeElement, kb = !!(a && a !== document.body && a.matches && a.matches(':focus-visible'));
-  if (kb && !a.closest('#dock')) flowFrom = ctlKey(a);
-  showRoll(html, again, trans);
-  if (kb || flowFrom) { const bs = [...document.querySelectorAll('#dock .roll button:not(.x)')].filter(b => !b.disabled);
-    const f = bs.find(b => b.classList.contains('primary')) || bs[0]; if (f) f.focus({ preventScroll: true }); }
-}
-// The card closed (closeRoll, §4): focus goes back to the opener, if it's still on the page and focus was left in the
-// closing dock (or nowhere).
-function flowBack(){
-  if (!flowFrom) return; const k = flowFrom; flowFrom = '';
-  setTimeout(() => { const a = document.activeElement; if (a && a !== document.body && !a.closest('#dock')) return;
-    const n = [...document.querySelectorAll(k)].find(x => !x.disabled && x.offsetParent !== null && !x.closest('#dock')); if (n) n.focus({ preventScroll: true }); }, 260);
-}
+// Shows a flow card in the dock. Keyboard focus (onto the card's main button, back to the opener on close) is
+// showRoll's own since 8 Nov 2026 (rollFocus / rollBack, §4), for every card; this name stays for the flows below.
+function flowShow(html, again, trans){ showRoll(html, again, trans); }
 // ── After-cast offers ──────────────────────────────────────────────────────────────────────────────────────
 // What the class offers right after the last cast: { spell, act, label, note } or null. Cleared by the next cast and
 // once used, so it's offered once per cast.

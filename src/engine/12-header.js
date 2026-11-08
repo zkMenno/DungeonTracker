@@ -1,7 +1,7 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), drawerKind, termDrawer(), openDrawer() / closeDrawer()
-   (one drawer, #hpedit: under the tiles on phones, a window on desktop), hurt(), vitalsHtml() / paintVitals().
+   (one drawer, #hpedit: under the tiles on phones, a window on desktop), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() (tile values that always fit).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -175,7 +175,37 @@ function vitalsHtml(){
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
-function paintVitals(){ const v = $('#vitals'); if (v) v.innerHTML = vitalsHtml(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal();
+function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtml(); fitTiles(); } const hv = $('#hpval'); if (hv) hv.textContent = hpVal();
   const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
   const cb = $('#condbtn'); if (cb) cb.outerHTML = condBtn();   // and the header button's count
   const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }
+
+// ── Tile values that always fit ────────────────────────────────────────────────────────────────────────────
+// A tile's value never clips (UX review, 8 Nov 2026: Speed "13.5 m" showed as "13 ." at 390 px, HP "111/111" ran past
+// its tile at 320). When a value is wider than its tile, the whole row first drops its icons (#vitals.tight, app.css),
+// then a value that still doesn't fit gets a smaller font size of its own (its small parts, "/145" and "m", are sized in
+// em, so they shrink with it; never under 10 px). Runs after every paint, again a frame later (the unit pass, §3b, may
+// have turned metres into feet by then), when the row changes width (watchTiles: ResizeObserver) and once the fonts load.
+function fitTiles(){
+  const v = $('#vitals'); if (!v || !v.offsetWidth) return;
+  const vals = [...v.querySelectorAll('.vt .v')], over = () => vals.filter(x => x.scrollWidth > x.clientWidth + 0.5);
+  vals.forEach(x => { x.style.fontSize = ''; }); v.classList.remove('tight');
+  if (!over().length) return;
+  v.classList.add('tight');
+  for (const x of over()) {
+    const fs = parseFloat(getComputedStyle(x).fontSize);
+    x.style.fontSize = Math.max(10, Math.floor(fs * x.clientWidth / x.scrollWidth * 10) / 10) + 'px';
+    for (let i = 0; i < 6 && x.scrollWidth > x.clientWidth + 0.5 && parseFloat(x.style.fontSize) > 10; i++) x.style.fontSize = (parseFloat(x.style.fontSize) - 0.5) + 'px';
+  }
+}
+let tileObs = null, tileFrame = 0;
+// started by render() (§13) for each new #vitals: refit on width changes, after the fonts load and a frame after paints
+function watchTiles(){
+  const v = $('#vitals'); if (!v) return;
+  if (tileObs) tileObs.disconnect();
+  if (window.ResizeObserver) { let w = -1; tileObs = new ResizeObserver(() => { if (v.offsetWidth !== w) { w = v.offsetWidth; fitTiles(); } }); tileObs.observe(v); }
+  if (window.MutationObserver) new MutationObserver(() => { if (!tileFrame) tileFrame = requestAnimationFrame(() => { tileFrame = 0; fitTiles(); }); }).observe(v, { childList: true, characterData: true, subtree: true });
+  try { document.fonts.ready.then(fitTiles); } catch (_) { /* no font loading API */ }
+  fitTiles();
+}
+

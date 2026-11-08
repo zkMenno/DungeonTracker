@@ -311,7 +311,8 @@ const INITIALS = DATA.name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].t
 // by the node; refocus() puts focus on the control with that name after the redraw, unless something else has focus.
 const ctlKey = el => { if (!el || el === document.body || !el.tagName) return '';
   if (el.id) return '#' + CSS.escape(el.id);
-  const a = ['act', 'term', 'd', 'c', 'k'].filter(k => el.dataset && el.dataset[k] != null).map(k => '[data-' + k + '="' + CSS.escape(el.dataset[k]) + '"]').join('');
+  // (the roll buttons too, so a closed roll card sends focus back to the attack, save or skill that opened it, §4)
+  const a = ['act', 'term', 'd', 'c', 'k', 'hit', 'combo', 'check', 'save', 'tool', 'skill'].filter(k => el.dataset && el.dataset[k] != null).map(k => '[data-' + k + '="' + CSS.escape(el.dataset[k]) + '"]').join('');
   return a ? el.tagName.toLowerCase() + a : ''; };
 const refocus = (key, scope) => { const a = document.activeElement; if (!key || (a && a !== document.body && a.isConnected)) return;
   const n = [...(scope || document).querySelectorAll(key)].find(x => !x.disabled && x.offsetParent !== null); if (n) n.focus({ preventScroll: true }); };
