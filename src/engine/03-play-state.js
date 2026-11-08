@@ -178,6 +178,7 @@ const hdlCount = (s, cls) => Math.max(0, Math.min(hdlMax(cls), hdlRaw(s, cls)));
 // and makes s.hd agree with it, class by class: an S.hd change newer than every ledger entry of the class (an older
 // page's, or a tracker from before the ledger) becomes a new reset point; otherwise S.hd is the ledger's count.
 // f: freshState(). Changes s in place; s.hd and s.at are already clean numbers.
+const HD_CLASSES_MAX = 12;
 function hdlSettle(s, f){
   const src = s.hdl && typeof s.hdl === 'object' && !Array.isArray(s.hdl) ? s.hdl : {}, keep = [];
   const whole = v => Math.max(-999, Math.min(999, Math.round(+v)));
@@ -186,6 +187,9 @@ function hdlSettle(s, f){
   keep.sort((a, b) => b[2] - a[2] || b[1].e - a[1].e || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   const out = s.hdl = {}; keep.slice(0, HDL_MAX).forEach(([k, v]) => { out[k] = v; });
   Object.keys(f.hdl).forEach(k => { if (!out[k]) out[k] = Object.assign({}, f.hdl[k]); });
+  // a corrupt record with thousands of made-up classes would make this loop (and every load or merge) slow: no real
+  // character has more than a dozen classes, so the rest are dropped (independent review M1, 8 Nov)
+  Object.keys(s.hd).slice(HD_CLASSES_MAX).forEach(cls => { delete s.hd[cls]; });
   Object.keys(s.hd).forEach(cls => {
     if (!hdlKey(cls + '|@')) return;   // a class name too long for a key: S.hd as it is (plain newest change)
     const v = s.hd[cls] = Math.max(0, Math.min(hdlMax(cls), Math.round(s.hd[cls]))), ht = s.at['hd.' + cls] || 0;
