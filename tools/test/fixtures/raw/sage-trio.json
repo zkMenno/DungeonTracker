@@ -174,7 +174,7 @@
     "creatures": [
       {"id": 33001, "name": null, "definition": {"name": "Gull", "armorClass": 11, "averageHitPoints": 1, "hitPointDice": {"diceString": "1d4 - 1"}, "movements": [{"movementId": 1, "speed": 5}, {"movementId": 4, "speed": 60}],
         "stats": [{"statId": 1, "value": 3}, {"statId": 2, "value": 13}, {"statId": 3, "value": 8}, {"statId": 4, "value": 2}, {"statId": 5, "value": 12}, {"statId": 6, "value": 7}],
-        "actionsDescription": "<p><em><strong>Peck.</strong> Melee Weapon Attack:</em> +3 to hit, reach 5 ft., one target. <em>Hit:</em> 1 piercing damage.</p>"}}
+        "actionsDescription": "<p><em><strong>Peck.</strong> Melee Weapon Attack:</em> +3 to hit, reach 5 ft., one target. <em>Hit:</em> 1 piercing damage.</p><p><em><strong>Spit.</strong> Ranged Weapon Attack:</em> +3 to hit, range 80/320 ft., one target. <em>Hit:</em> 1 acid damage.</p>"}}
     ]
   }
 }
