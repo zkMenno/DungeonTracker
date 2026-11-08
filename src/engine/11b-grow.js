@@ -65,7 +65,10 @@ const GROW_SPELLS = {
   Warlock: { c: [[1, 2], [4, 3], [10, 4]], p: [2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15] },
   Wizard: { c: [[1, 3], [4, 4], [10, 5]], p: [4,5,6,7,9,10,11,12,14,15,16,16,17,18,19,21,22,23,24,25] },
   Paladin: { c: [], p: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] },
-  Ranger: { c: [], p: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] }
+  Ranger: { c: [], p: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] },
+  // not in the SRD (Eberron: Forge of the Artificer, 2025): numbers only, matched against the table on dnd-wiki.org
+  // (8 Nov 2026), not the book; the same prepared counts as a Paladin
+  Artificer: { c: [[1, 2], [10, 3], [14, 4]], p: [2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15] }
 };
 // 2014 class tables (numbers only, as the 2014 rules count them): cantrips known [from level, count], and either
 // spells known by class level 1–20 (k) or prepared spells worked out (prep: the ability modifier + the class level,
@@ -79,7 +82,9 @@ const GROW_SPELLS_2014 = {
   Warlock: { c: [[1, 2], [4, 3], [10, 4]], k: [2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15] },
   Wizard: { c: [[1, 3], [4, 4], [10, 5]], prep: { ab: 'int', from: 1 } },
   Paladin: { c: [], prep: { ab: 'cha', from: 2, half: true } },
-  Ranger: { c: [], k: [0,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11] }
+  Ranger: { c: [], k: [0,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11] },
+  // Tasha's / Eberron artificer: INT modifier + half the artificer level (rounded down), at least 1, from level 1
+  Artificer: { c: [[1, 2], [10, 3], [14, 4]], prep: { ab: 'int', from: 1, half: true } }
 };
 // The third casters (numbers only: these subclasses aren't in the SRD), by Fighter or Rogue level 1–20: the same
 // counts on both rules editions; spells known on the 2014 rules, prepared on the 2024 rules. Why by subclass: the
