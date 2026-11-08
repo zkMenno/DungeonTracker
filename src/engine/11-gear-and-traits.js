@@ -541,9 +541,10 @@ function contentsLb(b, depth){
   if ((depth || 0) > 5) return 0;
   return contents(b).reduce((t, i) => t + unitLb(i) * qtyLeft(i) + (i.isContainer ? contentsLb(i, (depth || 0) + 1) * boxMult(i) : 0), 0);
 }
-// containers folded open this visit (by inventory id), so a repaint keeps them open
-const CONT_OPEN = new Set();
-document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('gcont') && t.dataset.cont) { if (t.open) CONT_OPEN.add(t.dataset.cont); else CONT_OPEN.delete(t.dataset.cont); } }, true);
+// A container's list is open by default (Menno, 8 Nov: what's in the backpack is what players look for); the ones the
+// player folded shut this visit (by inventory id) stay shut through a repaint.
+const CONT_SHUT = new Set();
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('gcont') && t.dataset.cont) { if (t.open) CONT_SHUT.delete(t.dataset.cont); else CONT_SHUT.add(t.dataset.cont); } }, true);
 // A container's fold-out (html: its contents' rows): "Inside: 2.3 of 225 kg" and how many things, with a bar when D&D
 // Beyond gives its capacity (cap, lb). From 90 % of that a soft "nearly full", over 100 % a clear warning, shown
 // above the fold so it's seen with the list folded. A Bag of Holding (anything "… of Holding") gets the rules' own
@@ -558,7 +559,7 @@ function contFold(b, html){
   const warn = !cap || pct < .9 ? '' : pct > 1
     ? '<p class="small contwarn over">⚠️ '+(holding ? '{{gear.panel.overHolding}}' : '{{gear.panel.overFull}}')+'</p>'
     : '<p class="small contwarn">'+(holding ? '{{gear.panel.nearHolding kg='+room+'}}' : '{{gear.panel.nearlyFull kg='+room+'}}')+'</p>';
-  return warn + '<details class="gcont'+(pct > 1 ? ' over' : pct >= .9 ? ' near' : '')+'" data-cont="'+id+'"'+(CONT_OPEN.has(String(b.id)) ? ' open' : '')+'>'
+  return warn + '<details class="gcont'+(pct > 1 ? ' over' : pct >= .9 ? ' near' : '')+'" data-cont="'+id+'"'+(CONT_SHUT.has(String(b.id)) ? '' : ' open')+'>'
     + '<summary><span class="contl">'+line+'</span><span class="chip ghost">'+(n === 1 ? '{{gear.panel.thingsOne}}' : '{{gear.panel.thingsMany n='+n+'}}')+'</span><span class="chev" aria-hidden="true"></span>'
     + (cap ? '<span class="carrybar contbar" role="meter" aria-label="{{attr:gear.panel.insideMeter name='+esc(b.name)+'}}" aria-valuemin="0" aria-valuemax="'+lbToKg(cap)+'" aria-valuenow="'+kg+'"><i style="width:'+Math.min(100, pct * 100).toFixed(1)+'%"></i></span>' : '')
     + '</summary><div class="items contitems">'+(html || '<p class="small muted contnone">{{gear.panel.contEmpty}}</p>')+'</div></details>';

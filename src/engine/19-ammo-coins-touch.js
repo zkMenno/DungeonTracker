@@ -61,12 +61,15 @@ function paintCoins(msg){
   if (!shown.some(([k]) => k === coinKind)) coinKind = 'gp';
   const kname = COINS.find(c=>c[0]===coinKind)[1];
   const step = (k, n, d) => '<button class="iconbtn" data-act="coinstep" data-c="'+k+'" data-d="'+d+'" aria-label="'+(d<0?'{{attr:sheet.coins.spend}} ':'{{attr:sheet.coins.gain}} ')+Math.abs(d)+' '+n.toLowerCase()+'">'+(d<0?'−':'+')+Math.abs(d)+'</button>';
-  box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">💰</span>{{sheet.coins.pursePlunder}}</h2><span class="small muted">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins))+'}}</span></div>'
-    // the coins in use (Menno, 8 Nov): a small button between the title and the coins that opens a pop-up of toggles,
-    // one per coin; one the character holds stays on (its amount would vanish otherwise). Tapping outside closes it (§20).
+  // the head (Menno, 8 Nov evening): the title with the "Coins in use" button on its right, and "worth … in total" on
+  // the left under the title's line (on a phone, where title and button don't fit side by side, the button sits on
+  // the right of the "worth" line instead: CSS .coinhead). The button opens a pop-up of toggles, one per coin; one the character holds stays
+  // on (its amount would vanish otherwise). Tapping outside closes it (§20).
+  box.innerHTML = '<div class="cardhead coinhead"><h2><span class="emo" aria-hidden="true">💰</span>{{sheet.coins.pursePlunder}}</h2>'
     + '<details class="coinuse"><summary class="small">'+coinSvg('gp', 16)+'{{sheet.coins.inUse}}</summary><div class="coinpop"><div class="chips">'+COINS.map(([k,n]) => { const held = (S.coins[k]||0) > 0, on = use.includes(k) || held;
         return '<button type="button" class="chip toggle'+(on?' on':'')+'" data-act="coinuse" data-c="'+k+'" aria-pressed="'+on+'"'+(held?' disabled title="{{attr:sheet.coins.inUseHeld}}"':'')+'>'+coinSvg(k, 16)+' '+esc(n)+'</button>'; }).join('')
       + '</div><p class="small muted">{{sheet.coins.inUseNote}}</p></div></details>'
+    + '<p class="small muted cointotal">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins))+'}}</p></div>'
     + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'">'
       + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div>'
       // the amount is the coin's own pick button (a tap anywhere on the card picks it too); not the card itself, which

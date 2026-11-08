@@ -135,8 +135,14 @@ const CLASS_MODULES = {
   // ---- Rogue (Soulknife tracked) ----
   Rogue: {
     // (Thief: nothing to count, Fast Hands and Second-Story Work are text; AppTester-04 check, 8 Nov: its "tracking is
-    // coming" note promised something there is no need for)
-    subs: ['Soulknife', 'Thief'],   // subclasses with their own tracking or nothing to track (subclassNote, §11); others show as text
+    // coming" note promised something there is no need for. Swashbuckler, the same (Menno, 8 Nov): Fancy Footwork,
+    // Rakish Audacity, Panache and Elegant Maneuver have no uses; the one that has, Master Duelist (Rogue 17, once per
+    // short or long rest, both editions), is a limited-use action in D&D Beyond, so it gets an automatic counter
+    // (§2 automatic counters; autos below give it its icon and words).)
+    subs: ['Soulknife', 'Thief', 'Swashbuckler'],   // subclasses with their own tracking or nothing to track (subclassNote, §11); others show as text
+    autos: {
+      'Master Duelist': () => ({ emoji:'🤺', label:'Master Duelist', short:'all',
+        desc:'Missed with an attack roll? Roll it again with advantage. Once per short or long rest.' }) },
     // Sneak Attack dice: 1d6 per two Rogue levels, rounded up. Soulknife (Rogue 3): Psionic Energy dice.
     // Die size by Rogue level, both editions: d6, d8 at 5, d10 at 11, d12 at 17. How many: 2014 (Tasha's) twice the
     // proficiency bonus; 2024 by level, 4 / 6 at 5 / 8 at 9 / 10 at 13 / 12 at 17. D&D Beyond's own count wins when it

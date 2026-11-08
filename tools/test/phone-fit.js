@@ -26,6 +26,8 @@
 //   - a drawer under the tiles never runs past the screen (Menno, 8 Nov: the Conditions drawer's end was out of reach
 //     on his phone): at 390 × 640 px Conditions, HP and Armour end above the bottom edge, and Conditions scrolls inside
 //     itself to its last button (Aye), which can then be tapped
+//   - the lines on a roll card that say where the roll went (shared with the table, DM only, just you, own dice, not
+//     shared) and the Bardic Inspiration die chips: 4.5:1 against the card in every look, light and dark (8 Nov)
 // Screenshots (phone-fit-*): the header per look, mode and width with the long name; phone-fit-cond-end-390x640.
 // Run: node tools/test/phone-fit.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -395,6 +397,31 @@ withBrowser(async browser => {
       const p = await sheet(browser, base, 'brute', 1280, 'pirate', 'dark'), m = await peak(p);
       check('roll animation, pirate dark: the dim behind it and an opaque lantern-gold drawing stay', m.dim && m.opacity >= .95 && m.contrast >= 4.5, m);
       await p.close2();
+    }
+    {
+      // the "where the roll went" lines on a roll card (§23 srMark; Menno, 8 Nov: "🎲 Shared with The Bluff" was pale grey
+      // on the cream card, 1.35:1): every kind, on a check's card, in every look, light and dark, is 4.5:1 or more
+      // against the card (whose colours are the page's turned round), and the Bardic Inspiration die chips too
+      const lines = p => p.evaluate(() => new Promise(done => {
+        const rgb = c => { const n = (c.match(/[\d.]+/g) || []).map(Number); return /^color\(/.test(c) ? n.slice(0, 3) : n.slice(0, 3).map(v => v / 255); };
+        const lum = c => { const [r, g, b] = rgb(c).map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+        const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+        rollCheck('Wisdom check', 2);
+        setTimeout(() => {
+          const card = document.querySelector('#dock .roll'), bg = getComputedStyle(card).backgroundColor;
+          card.insertAdjacentHTML('beforeend', '<div class="bd" id="pf-sr">' + [{ shared: true, table: 'The Bluff' }, { to: 'dm', shared: true }, { to: 'self' },
+            { own: true, table: 'The Bluff' }, { local: true }, { many: true }, {}].map(srMark).join('')
+            + '<div class="bardseg"><button data-act="x" aria-pressed="false">d6</button></div></div>');
+          const out = [...card.querySelectorAll('#pf-sr .srmark, #pf-sr .bardseg button')].map(e => ({ t: e.textContent.trim().slice(0, 26), r: +ratio(getComputedStyle(e).color, bg).toFixed(2) }));
+          done({ bg, out, worst: Math.min(...out.map(x => x.r)) });
+        }, 400);
+      }));
+      for (const look of ['pirate', 'fantasy', 'space', 'woodland', 'gothic', 'underdark', 'icewind', 'avernus']) for (const mode of ['light', 'dark']) {
+        const p = await sheet(browser, base, 'brute', 390, look, mode), m = await lines(p);
+        check('roll card, ' + look + ' ' + mode + ': the shared / DM only / just you / own dice / not shared lines and the die chips are 4.5:1 or more (worst ' + m.worst + ')', m.out.length === 8 && m.worst >= 4.5 && !p.errs.length, { m, errs: p.errs });
+        if (look === 'pirate') await p.screenshot({ path: path.join(OUT, 'phone-fit-shared-lines-' + mode + '.png') });
+        await p.close2();
+      }
     }
   } finally { server.close(); }
 });
