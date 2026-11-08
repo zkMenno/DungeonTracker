@@ -15,7 +15,7 @@
    The plan: S.plan (§3, PLAN_MAX / keepPlan): the ★ pathway and per-level marks (ASI or feat, which feat, the subclass,
    spells or actions to aim for). In the tracker, so it follows the player to other devices, survives a sync and shows
    read-only to party viewers. Built lazily: only when the tab is opened (growDirty, like the Spells tab's spellsDirty).
-   Defines: GROW_SRD, GROW_SPELLS, GROW_SPELLS_2014, GROW_SPELLS_SUB, growTable, GROW_PICK, growDirty, growOpen, growBase, growStep, growPath, growPaths, growPlanPath,
+   Defines: GROW_SRD, GROW_L1_2014, growL1, GROW_SPELLS, GROW_SPELLS_2014, GROW_SPELLS_SUB, growTable, GROW_PICK, growDirty, growOpen, growBase, growStep, growPath, growPaths, growPlanPath,
      growSpellTxt, growHtml, growPanel, paintGrow, growRemote, growSet, growNote, growMark, growStar; a 'change' listener for the plan's text fields.
    Relies on: DATA, D, S, save, VIEW, ui, saveUi, esc, sgn, ORD, slotsFor (§2–§3), fillTpl (§2), classEmo (§10), linkify,
      decorate (§16), ABIL, ABIL_NAME (§1), PLAN_MAX, keepPlan, planRoom (§3). Events: data-act grown, gstar, gmark (§20).
@@ -37,6 +37,23 @@ const GROW_SRD = {
   Warlock: { hd: 8, need: [['cha']], l1: 'Pact Magic (spell slots that come back on a short rest) and an Eldritch Invocation.', prof: 'Light armour' },
   Wizard: { hd: 6, need: [['int']], l1: 'Spellcasting with Intelligence from a spellbook, Ritual Adept and Arcane Recovery.', prof: '' }
 };
+// What level 1 gives on the 2014 rules where it differs (no Weapon Mastery, no 2024 Orders, Innate Sorcery or level 1
+// invocation; a Paladin's and Ranger's spells start at level 2): our own short summaries. The proficiencies a
+// multiclass level 1 adds are the same (AppTester-04 report, 8 Nov: a 2014 sheet's dips named Weapon Mastery).
+const GROW_L1_2014 = {
+  Barbarian: 'Rage (a bonus action: extra damage, resistance to bludgeoning, piercing and slashing damage, advantage on Strength) and Unarmored Defense (10 + DEX + CON without armour).',
+  Cleric: 'Spellcasting with Wisdom and a Divine Domain (its spells and features start at level 1).',
+  Druid: 'Spellcasting with Wisdom and Druidic (the druids’ secret language).',
+  Fighter: 'A Fighting Style and Second Wind (a bonus action: heal 1d10 + your Fighter level, once per short rest).',
+  Paladin: 'Divine Sense (where celestials, fiends and undead are) and Lay on Hands (a pool of healing, 5 × your Paladin level). Spellcasting starts at level 2.',
+  Ranger: 'Favored Enemy and Natural Explorer (a chosen kind of foe and terrain you know well). Spellcasting starts at level 2.',
+  Rogue: 'Expertise in two skills, Sneak Attack (1d6 extra damage once per turn) and Thieves’ Cant.',
+  Sorcerer: 'Spellcasting with Charisma and a Sorcerous Origin (its feature starts at level 1).',
+  Warlock: 'An Otherworldly Patron and Pact Magic (spell slots that come back on a short rest).',
+  Wizard: 'Spellcasting with Intelligence from a spellbook and Arcane Recovery.'
+};
+// what level 1 of class n gives on this sheet's rules ('' when the SRD doesn't have it)
+const growL1 = n => GROW_SRD[n] ? (D.ed === 2014 && GROW_L1_2014[n]) || GROW_SRD[n].l1 : '';
 // a class the SRD doesn't have, whose multiclass prerequisite is still known
 const GROW_NEED = Object.assign({ Artificer: [['int']] }, Object.fromEntries(Object.entries(GROW_SRD).map(([k, v]) => [k, v.need])));
 // 2024 class tables (SRD 5.2): cantrips known [from level, count] and prepared spells by class level 1–20
@@ -180,7 +197,7 @@ function growStepHtml(st, edit){
   if (st.asi) rows.push('<div class="growpick"><b>'+(st.asi === 'boon' ? '{{sheet.grow.boon}}' : '{{sheet.grow.asi}}')+'</b><p>'+(st.asi === 'boon' ? '{{sheet.grow.boonWhy}}' : '{{sheet.grow.asiWhy}}')+'</p></div>');
   if (st.pick) rows.push('<div class="growpick"><b>{{sheet.grow.pick}}</b><p>{{sheet.grow.pickWhy cls='+esc(st.name)+'}}</p></div>');
   if (st.dip) { const s = GROW_SRD[st.name];
-    rows.push('<div class="growpick"><b>{{sheet.grow.dipLevel1}}</b><p>'+(s ? esc(s.l1) : '{{sheet.grow.dipUnknown}}')+'</p>'+(s && s.prof ? '<p class="small muted">{{sheet.grow.dipProf list='+esc(s.prof)+'}}</p>' : '')+'</div>'); }
+    rows.push('<div class="growpick"><b>{{sheet.grow.dipLevel1}}</b><p>'+(s ? esc(growL1(st.name)) : '{{sheet.grow.dipUnknown}}')+'</p>'+(s && s.prof ? '<p class="small muted">{{sheet.grow.dipProf list='+esc(s.prof)+'}}</p>' : '')+'</div>'); }
   (st.feats || []).forEach(f => rows.push('<details class="tr growf"><summary><span class="trn">'+esc(growName(f.n))+'</span>'+(f.s ? '<span class="tag">{{sheet.grow.subTag}}</span>' : '')+'<span class="chev" aria-hidden="true"></span></summary>'
     + '<div class="trbody">'+(f.t ? esc(fillTpl(f.t, st.to)) : '{{sheet.grow.noText}}')+'</div></details>'));
   if (!st.known && !st.dip) rows.push('<p class="small muted growno">{{sheet.grow.noNames}}</p>');
@@ -233,7 +250,7 @@ function growDipHtml(){
     // what's missing: this class's unmet groups, and the current classes' (the same ability only once)
     const miss = [...new Map(s.need.concat(...own.map(o => GROW_NEED[o])).filter(g => !g.some(a => (sc[a] || 0) >= 13)).map(g => [g.join(), g])).values()];
     return '<details class="tr growdip"><summary><span class="trn">'+classEmo(n)+' '+esc(n)+'</span><span class="chip '+(ok ? '' : 'warn')+'">'+(ok ? '{{sheet.grow.dipOk}}' : '{{sheet.grow.dipNeeds need='+needTxt(miss)+'}}')+'</span><span class="chev" aria-hidden="true"></span></summary>'
-      + '<div class="trbody"><p>{{sheet.grow.dipGives text='+esc(s.l1)+'}}</p>'+(s.prof ? '<p>{{sheet.grow.dipProf list='+esc(s.prof)+'}}</p>' : '')
+      + '<div class="trbody"><p>{{sheet.grow.dipGives text='+esc(growL1(n))+'}}</p>'+(s.prof ? '<p>{{sheet.grow.dipProf list='+esc(s.prof)+'}}</p>' : '')
       + '<p>{{sheet.grow.dipHd die='+('d'+s.hd)+' hp='+avg+'}}</p>'+spell.map(x => '<p>'+x+'</p>').join('')
       + '<p class="small muted">{{sheet.grow.dipYours scores='+scores(s.need)+'}}</p></div></details>';
   });

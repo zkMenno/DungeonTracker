@@ -7,7 +7,7 @@
 //   • a single-class caster (slots, cantrips, prepared spells change), a martial (ASI level, Extra Attack), a multiclass
 //     (each class's line and the mix; slots by the multiclass caster level), the third casters (Eldritch Knight,
 //     Arcane Trickster: cantrips and spells by their subclass table), the 2014 rules (spells known, or prepared by the
-//     ability + level formula; the dip card's note), no subclass yet (the choice level), level
+//     ability + level formula; the dip card's note; the dips' 2014 level 1, without Weapon Mastery), no subclass yet (the choice level), level
 //     18 (capped at 20) and 20 (the top), multiclass prerequisites met / not met (and the current classes' own), an
 //     older saved sheet without the next levels (says ☰ → Sync, still counts HP and ASI levels);
 //   • Henry's pack: no Brew or Grow of its own, the universal Grow tab once, after Traits (on invented data);
@@ -102,6 +102,11 @@ withBrowser(async browser => {
     const t = await growText(p);
     check('2014: the tab says "Spells known", not "Spells prepared"', /Spells known 9 → 10/.test(t) && /Cantrips known 5 → 6/.test(t) && !/Spells prepared/.test(t), t.slice(0, 900));
     check('2014: the dip card still notes what differs (level 1 and its proficiencies)', /each class’s level 1 and the proficiencies/.test(t));
+    // (AppTester-04 report, 8 Nov: the 2014 dips named Weapon Mastery, a 2024 rule)
+    const dip14 = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.growdip')].map(x => [x.querySelector('.trn').textContent.replace(/^\S+\s/, ''), x.querySelector('.trbody').textContent.replace(/\s+/g, ' ')])));
+    check('2014: the dips’ level 1 is the 2014 one: no Weapon Mastery, a Fighting Style (not a feat), Divine Sense, Favored Enemy, a Divine Domain',
+      !Object.values(dip14).some(x => /Weapon Mastery/.test(x)) && /A Fighting Style and Second Wind/.test(dip14.Fighter) && /Divine Sense/.test(dip14.Paladin)
+      && /Favored Enemy and Natural Explorer/.test(dip14.Ranger) && /Divine Domain/.test(dip14.Cleric) && /Thieves’ Cant\./.test(dip14.Rogue) && /Bardic Inspiration/.test(dip14.Bard), dip14);
     check('2014 (Sorcerer): no page errors', !p.errs.length, p.errs); await p.close2();
     const q = await openSheet(browser, raw('900000003', 'wiz8-2014', d => { only(d, 'Sorcerer'); to2014(d); d.classes[0].definition.name = 'Wizard'; }));
     await openGrow(q);
@@ -189,6 +194,7 @@ withBrowser(async browser => {
     check('dip: no warning about the current classes (Rogue DEX, Fighter STR or DEX met)', await p.evaluate(() => !document.querySelector('.growwarn')));
     // a Bard dip's level 1 adds a 1st-level caster: 2 slots of the 1st level (from none)
     const bard = await p.evaluate(() => { const d = [...document.querySelectorAll('.growdip')].find(x => /Bard/.test(x.textContent)); return d.querySelector('.trbody').textContent; });
+    check('dip (2024): Barbarian’s and Fighter’s level 1 include Weapon Mastery', await p.evaluate(() => [...document.querySelectorAll('.growdip')].filter(x => /Barbarian|Fighter/.test(x.querySelector('.trn').textContent)).every(x => /Weapon Mastery/.test(x.textContent))));
     check('dip: Bard’s level 1 from the SRD, its hit die and the slots it would give', /Bardic Inspiration/.test(bard) && /Hit die d8/.test(bard) && /1st level 0 → 2/.test(bard), bard);
     check('dip: no page errors', !p.errs.length, p.errs); await p.close2();
     // DEX 10 (a Rogue's own prerequisite) and STR 10: nobody can multiclass, the card says why

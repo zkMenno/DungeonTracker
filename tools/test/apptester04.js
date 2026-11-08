@@ -8,7 +8,8 @@
 //     Danger Sense and Brave on the Stats tab and a save's roll sheet, the 2014 Rage (1 minute) and Frenzy (a bonus
 //     attack, exhaustion when the rage ends, no extra dice), Wild Shape's beast limits and the Wolf under 🐺 Wild Shape
 //     forms, the 2014 background's own feature, D&D Beyond's "ignore coin weight", the older item names ("Oil (flask)")
-//     with their use buttons, a bag of ball bearings counted as one thing, the Thief's "tracking is coming" note gone;
+//     with their use buttons, the oil flask's 2014 rule (a ranged attack), the Grow tab's 2014 dips (no Weapon Mastery),
+//     a bag of ball bearings counted as one thing, the Thief's "tracking is coming" note gone;
 //   what was already right: scores, saves, skills, passives, initiative, AC 18 (leather + DEX + cloak + ring), 7.5 m,
 //     81 HP (69 + CON per level) with 31 left, d8 / d8 / d12 hit dice and half of them back on a long rest, Sneak Attack
 //     3d6, Rage 3 / +2, Wild Shape 2 (all back on a short rest), Natural Recovery (2 slot levels), Druid DC 14 / +6 and
@@ -193,6 +194,11 @@ withBrowser(async browser => {
       oilBtn: !!row('Oil (flask)') && !!row('Oil (flask)').querySelector('[data-act="useitem"][data-item="Oil"]'), bbBtn: !!row('Ball Bearings (bag of 1,000)') && !!row('Ball Bearings (bag of 1,000)').querySelector('[data-act="useitem"][data-item="Ball Bearings"]') }; });
   check('Gear: Thieves\' Tools say Expertise, +13', /you have Expertise, so \+13/.test(g.thieves) && /Roll \+13/.test(g.thieves), g.thieves);
   check('Gear: "Oil (flask)" has Use one and its text, "Ball Bearings (bag of 1,000)" Spill the bag', g.oilBtn && g.bbBtn && /×2/.test(g.oil), g);
+  // (AppTester-04 report, 8 Nov: the 2024 DEX save on a 2014 sheet)
+  const oil24 = await p.evaluate(() => { const e = D.ed; D.ed = 2024; try { return USES.Oil().text; } finally { D.ed = e; } });
+  check('Gear: the oil flask on the 2014 rules: an action, a ranged attack at +5 (DEX, an improvised weapon), 5 extra fire damage; no DEX save',
+    /As an action/.test(g.oil) && /a ranged attack, \+5 to hit/.test(g.oil) && /5 extra fire damage/.test(g.oil) && !/DEX save/.test(g.oil), g.oil);
+  check('…and on the 2024 rules still the DEX save (DC 8 + DEX 5 + proficiency 4: 17)', /DC 17 DEX save/.test(oil24) && !/ranged attack/.test(oil24), oil24);
   check('Gear: the backpack counts the bag of ball bearings as one thing (14)', g.things === '14 things', g.things);
   // review #6: a spilled bag takes off one bag, also from an entry holding two
   const bb = await p.evaluate(() => { const i = DATA.inventory.find(x => useKey(x.name) === 'Ball Bearings'), q0 = i.qty; S.spent = { 'Ball Bearings': 1 };
@@ -201,6 +207,14 @@ withBrowser(async browser => {
   await p.evaluate(() => { useItem('Oil'); }); await p.waitForTimeout(300);
   check('Gear: using an oil flask counts it down and goes on the change list', await p.evaluate(() => itemLeft('Oil') === 1 && changes().some(c => c.t === 'Oil 2 → 1')));
   await p.evaluate(() => { S.spent = {}; save(); render(); }); await tab(p, 'gear');
+
+  // ── Grow: the 2014 dips name no Weapon Mastery (AppTester-04 report, 8 Nov) ──
+  await tab(p, 'grow');
+  const dips = await p.evaluate(() => [...document.querySelectorAll('.growdip')].map(x => x.textContent.replace(/\s+/g, ' ')));
+  check('Grow: the 2014 dips (Fighter, Paladin, Ranger…) without Weapon Mastery, the 2014 Fighter level 1', dips.length > 3 && !dips.some(x => /Weapon Mastery/.test(x))
+    && dips.some(x => /Fighter.*A Fighting Style and Second Wind/.test(x)), dips);
+  await p.evaluate(() => { const d = [...document.querySelectorAll('.growdip')].find(x => /Fighter/.test(x.textContent)); d.open = true; d.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(1500);
+  await shot(p, 'grow-dips-390-dark');
 
   // ── Spells: circle spells, the staff's spells and charges ──
   await p.evaluate(() => { S['i_staff-of-healing'] = 3; save(); });   // (D&D Beyond's 3 used again)
