@@ -2,7 +2,8 @@
 // Why: to choose better defaults later (tabs top or bottom, the order of a tab's cards, how dice roll), Menno wants to
 // know what players actually pick (8 Nov 2026). What: at most once a week per device, a sheet in the web app sends one
 // Umami event "settings" to stats.dungeontracker.com (our own server; web/stats.js has the page views) with this
-// device's display choices, each from a fixed list or a number: look and light/dark, dice rolling mode, sounds on/off,
+// device's display choices, each from a fixed list or a number: look and light/dark, dice rolling mode (auto, throw,
+// own dice), the 3D dice set (built-in name or just "custom"), sounds on/off,
 // "ask about advantage", units, the others' dice, Quick roll's sort, Grow's look-ahead, and per tab whether the
 // cards were reordered and which card is on top (the app's own card titles). Never a name, a character, a link, notes
 // or anything typed. The address sent is "/sheet" (never the sheet's link), like the page views.
@@ -23,7 +24,12 @@ function prefSnapshot(){
     othersDice: ui.othersDice === false ? 'off' : 'on',
     qrSort: pick(ui.qrSort, ['sheet', 'high', 'low']),
     growN: pick(String(ui.growN || ''), ['3', '4', '5']),
-    tabs: ui.tabBar === 'bottom' ? 'bottom' : 'top'
+    tabs: ui.tabBar === 'bottom' ? 'bottom' : 'top',
+    // the 3D dice (Menno, 8 Nov): the built-in set's key (fixed names), "custom" for one the player made (its name
+    // is theirs, so never sent), whether it was picked or still the random first one, and how many sets they made
+    diceSet: typeof DICE_SETS === 'object' && DICE_SETS[ui.dice] ? (DICE_SETS[ui.dice].custom ? 'custom' : String(ui.dice).slice(0, 40)) : 'default',
+    dicePicked: ui.diceAuto ? 'no' : 'yes',
+    diceMade: typeof DICE_SETS === 'object' ? Math.min(20, Object.keys(DICE_SETS).filter(k => DICE_SETS[k].custom).length) : 0
   };
   // per tab: reordered or not, and the card now on top (the app's own titles, cut to 40 characters)
   const so = ui.secOrder && typeof ui.secOrder === 'object' ? ui.secOrder : {};
