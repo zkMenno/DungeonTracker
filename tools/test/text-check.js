@@ -47,6 +47,11 @@ check('texts are strings in groups, without spaces at either end', Object.values
   : typeof v !== 'string' ? f.path + ': ' + k + ' is not a text (' + JSON.stringify(v) + ')'
   : /^\s|\s$/.test(v) ? f.path + ': ' + k + ' starts or ends with a space or line break' : '')));
 
+// The app's screens never name the person who runs it (CLAUDE.md "Never"); only Privacy & terms names the operator,
+// as the law asks (legal.json and site.json). Emails' sender name is the app's too.
+check('no text names Menno outside Privacy & terms', Object.values(texts).filter(f => !['legal', 'site'].includes(f.name))
+  .flatMap(f => TEXT.walk(f.data).filter(([k, v]) => typeof v === 'string' && !k.startsWith('_') && /\bMenno\b/i.test(v)).map(([k]) => f.path + ': ' + k)));
+
 // ── Labels ─────────────────────────────────────────────────────────────────────────────────────────────────
 check('every key has a label, every label a key', Object.values(texts).flatMap(f => {
   const lp = TEXT.labelsPath(f.path), out = [];
