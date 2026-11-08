@@ -9,7 +9,10 @@
 //     ‹ › pager, while those keep their small look; and (sheet polish report, 8 Nov) Short / Long rest, the coins (amount,
 //     ± steppers, amount box, Spend, Gain), Add item, the Notes tab's session − +, note type, Add note, filter chips,
 //     ✓ box, Edit and Delete, the coin ± and session buttons keeping their small look
-//   - the HP drawer: Enter in the amount box applies Damage; Enter in an empty box changes nothing
+//   - the HP drawer: Enter in the amount box applies Damage; Enter in an empty box changes nothing; the last 3 amounts
+//     used show as 44 px buttons under the box (newest first, this character on this device) and a tap only fills the
+//     box; a tap outside the open drawer (HP, Armour, Conditions) closes it, a tap on the tiles still switches or
+//     closes it, and a drag outside leaves it open (8 Nov)
 //   - render() measures the page once, a frame after it (§4 batchLayout), with the same result as before
 //   - the roll animations stand out (Menno, 8 Nov: a pale gold owl on cream): in every look's light mode, a check burst
 //     paused at its peak shows its drawing fully opaque, at 4.5:1 or more against the bright disc behind it, and no
@@ -144,6 +147,40 @@ withBrowser(async browser => {
       await p.focus('#hpamt'); await p.press('#hpamt', 'Enter'); await p.waitForTimeout(300);
       const again = await p.evaluate(() => S.hp);
       check('HP drawer: Enter in an empty amount box changes nothing', again === after.hp, { again, was: after.hp });
+      // the last amounts used (Damage 7, then Heal 3): newest first, 44 px, a tap fills the box and applies nothing
+      const rc = () => p.evaluate(() => [...document.querySelectorAll('#hprecent [data-act="hpfill"]')].map(b => +b.textContent));
+      const r1 = await rc(), rh = await p.evaluate(() => Math.min(...[...document.querySelectorAll('#hprecent .btn')].map(b => b.getBoundingClientRect().height)));
+      check('HP drawer: the last amounts used show under the box, newest first, 44 px tall', JSON.stringify(r1) === '[3,7]' && rh >= 44, { r1, rh });
+      const hp0 = await p.evaluate(() => S.hp);
+      await p.tap('#hprecent [data-n="7"]').catch(() => p.click('#hprecent [data-n="7"]')); await p.waitForTimeout(150);
+      check('HP drawer: tapping 7 fills the Amount box and changes no HP', await p.evaluate(h => document.querySelector('#hpamt').value === '7' && S.hp === h && !document.querySelector('#hpedit').hidden, hp0));
+      await p.click('#hpedit [data-act="dmg"]'); await p.waitForTimeout(200);
+      check('…then Damage applies it (7 off), and 7 moves to the front', await p.evaluate(h => S.hp === h - 7, hp0) && JSON.stringify(await rc()) === '[7,3]', await rc());
+      for (const n of ['2', '9']) { await p.fill('#hpamt', n); await p.click('#hpedit [data-act="temp"]'); await p.waitForTimeout(150); }
+      check('…only the last 3 are kept (9, 2, 7), saved for this character on this device', JSON.stringify(await rc()) === '[9,2,7]'
+        && await p.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem(UI_KEY)).hpRecent[DATA.id]) === '[9,2,7]'), await rc());
+      await p.screenshot({ path: path.join(OUT, 'phone-fit-hp-recent-390.png') });
+      // a tap outside the drawer closes it (the tap lands on the tab's content); the tiles still switch and toggle it
+      const outside = async () => { const r = await p.evaluate(() => { const b = document.querySelector('#hpedit').getBoundingClientRect(); return { x: 195, y: Math.min(innerHeight - 30, b.bottom + 60) }; }); await p.mouse.click(r.x, r.y); await p.waitForTimeout(400); };
+      const open = () => p.evaluate(() => !document.querySelector('#hpedit').hidden && drawerKind);
+      await outside();
+      check('a tap outside the open HP drawer closes it', !(await open()), await open());
+      await p.click('#vitals .hptile'); await p.waitForTimeout(350);
+      check('…and the box remembers the amounts when it opens again', JSON.stringify(await rc()) === '[9,2,7]');
+      await p.click('#vitals [data-term="Armour Class"]'); await p.waitForTimeout(350);
+      check('a tap on another tile switches the drawer (Armour), it stays open', (await open()) === 'term:Armour Class', await open());
+      // a drag outside (pointer moved 40 px) is a scroll, not a tap: the drawer stays
+      await p.evaluate(() => window.scrollTo(0, 0));
+      const dr = await p.evaluate(() => { const b = document.querySelector('#hpedit').getBoundingClientRect(); return { x: 195, y: Math.min(innerHeight - 80, b.bottom + 60) }; });
+      await p.mouse.move(dr.x, dr.y); await p.mouse.down(); await p.mouse.move(dr.x, dr.y + 40, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(350);
+      check('a drag outside leaves the drawer open', (await open()) === 'term:Armour Class', await open());
+      await p.click('#vitals [data-term="Armour Class"]'); await p.waitForTimeout(350);
+      check('a tap on its own tile still closes it', !(await open()));
+      // (the Conditions drawer is taller than a 760 px screen: a taller one leaves room to tap under it)
+      await p.setViewportSize({ width: 390, height: 1200 }); await p.waitForTimeout(200);
+      await p.evaluate(() => document.querySelector('[data-act="condmenu"]').click()); await p.waitForTimeout(350);
+      const wasCond = await open(); await outside();
+      check('the Conditions drawer closes on a tap outside too', wasCond === 'cond' && !(await open()), wasCond);
       check('HP drawer: no page errors', !p.errs.length, p.errs);
       await p.close2(); }
     {

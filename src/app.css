@@ -1847,6 +1847,19 @@ button.chip.ic.term{text-decoration:none}
 .hpbtn.dmgb span{color:var(--hp)} .hpbtn.healb span{color:var(--good)} .hpbtn.tempb span{color:var(--sea)}   /* each icon in its animation's colour */
 .hpbtn.hpdone,.hpq .btn.hpdone{animation:hpdone .5s ease-out}
 @keyframes hpdone{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
+/* HP window: the last amounts used under the Amount box (§12 hpRecentHtml): tap one to fill the box; 44 px targets */
+.hprecent{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.hprecent .btn{min-height:44px;min-width:56px;padding:6px 14px;font-family:var(--f-num);font-size:1rem}
+#hpamt.filled{animation:hpfilled .6s ease-out}
+@keyframes hpfilled{0%{box-shadow:0 0 0 3px var(--sea)}100%{box-shadow:0 0 0 0 transparent}}
+/* hit card: "Roll again with advantage / disadvantage" (§8 againRow): side by side when they fit, else one per line,
+   each label on one line */
+.roll .bd.againrow{display:grid;gap:8px;border-top:1px solid rgba(0,0,0,.18);padding-top:10px;margin-top:8px}
+.againbtns{display:flex;flex-wrap:wrap;gap:8px}
+.againbtns .btn{flex:1 1 15em;min-height:44px;white-space:nowrap;font-size:.95rem}
+/* ☰ → Dice rolling: the "Ask about advantage every time" switch row, under the three choices */
+.askadv{margin-top:10px}
+.askadv .sw::after{content:"";position:absolute;inset:-7px -4px}   /* a 44 px tap area round the 30 px switch */
 .hpflash{transition:color .2s}
 .hpflash.fx-dmg{animation:hpflash .9s ease-out;--fx:var(--hp)} .hpflash.fx-heal{animation:hpflash .9s ease-out;--fx:var(--good)} .hpflash.fx-temp{animation:hpflash .9s ease-out;--fx:var(--sea)}
 @keyframes hpflash{0%,45%{color:var(--fx);text-shadow:0 0 12px color-mix(in srgb,var(--fx) 45%,transparent)}100%{text-shadow:none}}

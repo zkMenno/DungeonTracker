@@ -88,9 +88,13 @@ withBrowser(async browser => {
     const opener = await p.evaluate(() => document.activeElement.dataset.hit);
     await p.keyboard.press('Enter'); await p.waitForTimeout(600);
     const f1 = await focus();
-    check('keyboard: Enter opens the roll sheet and focus moves onto its options (Advantage / Normal / Disadvantage)', f1.inCard && /atkopt/.test(f1.cls), f1);
-    if (!await p.evaluate(() => document.activeElement.matches('#dock .atkopt.adv'))) await tabTo('#dock .atkopt.adv', 10);
-    await p.keyboard.press('Enter'); await wait(p);
+    // (since 8 Nov Attack rolls at once; the Advantage / Normal / Disadvantage question only comes when a choice has to
+    // be made before the roll, e.g. 😤 Go reckless, or when this device asks for it)
+    const asked = /atkopt/.test(f1.cls);
+    check('keyboard: Enter rolls the attack (or asks first) and focus moves into the roll sheet', f1.inCard || (!f1.body && await open()), f1);
+    if (asked) { if (!await p.evaluate(() => document.activeElement.matches('#dock .atkopt.adv'))) await tabTo('#dock .atkopt.adv', 10);
+      await p.keyboard.press('Enter'); }
+    await wait(p);
     const f2 = await focus();
     check('keyboard: after the hit is rolled, focus is on the card\'s next step ("Roll damage"), not the page', f2.inCard && f2.act === 'rolldmg' && await p.evaluate(() => !!cur), f2);
     await p.keyboard.press('Enter'); await wait(p);
@@ -101,7 +105,7 @@ withBrowser(async browser => {
     check('keyboard: Escape closes the roll card', !await open(), f4);
     check('keyboard: …and focus goes back to the attack button that opened it', f4.hit === opener, { f4, opener });
     // Escape with a dialog or a bubble on top closes that first, and the card stays
-    await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+    await p.keyboard.press('Enter'); await wait(p);   // (the attack rolls at once since 8 Nov: let the dice land first)
     await p.evaluate(() => { confirmBox('Test', 'A dialog over the roll card', 'OK'); }); await p.waitForTimeout(200);
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
     const dlg = await p.evaluate(() => ({ dialog: !!document.querySelector('.modal'), card: !document.querySelector('#dock').hidden }));

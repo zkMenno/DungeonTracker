@@ -230,7 +230,7 @@ function featRoll(key){
     const p = parseDice(fa.dice || '');
     SPELL_W[fa.name] = { name: fa.name, spell: true, ranged: false, finesse: false, a: 'str', hit: fa.hit, dice: p.n ? p.n+'d'+p.d : '0d4', dmgMod: fa.dmgMod || 0,
       dmgType: fa.type || '', props: [], versatile: null };
-    return attackSetup(fa.name);
+    return attackGo(fa.name);
   }
   if (fa.dice) return featEffect(fa);
 }

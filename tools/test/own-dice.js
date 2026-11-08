@@ -7,7 +7,9 @@
 //   • typed rolls say so on the card, and play no dice;
 //   • Automatic and Throw it yourself never show the box (their own tests, throw.js and the rest, stay as they were);
 //   • the ☰ → Dice rolling choice (web app only: FEATURES.throwDice) saves 'own' and the Surge's one-off "I rolled it
-//     myself" works whatever the setting.
+//     myself" works whatever the setting; its "Ask about advantage every time" switch is saved on this device;
+//   • "Roll again with advantage / disadvantage" on a normal hit (8 Nov) asks for the one extra d20 and keeps the
+//     higher / lower of the two typed numbers.
 // Then screenshots at 390 px, light and dark, as own-*.png in $OUT.
 // Run: node tools/test/own-dice.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, wait, shot, fixtureSheet } = require('./lib');
@@ -137,6 +139,24 @@ withBrowser(async browser => {
   await p.evaluate(() => { SR.table = null; delete window.SHEET; });
   await p.close2();
 
+  // ── Roll again with advantage / disadvantage: the one extra d20 is typed in too ──
+  p = await openCalm(browser, greatsword);
+  for (const [m, first, second, keep] of [['adv', 6, 14, 14], ['dis', 12, 3, 3]]) {
+    await p.evaluate(() => { if (cur) closeRoll(); ui.rolling = 'own'; saveUi(); attackSetup('Greatsword'); }); await p.waitForTimeout(150);
+    await click(p, '#dock .atkopt.norm'); await p.waitForTimeout(300);
+    await type(p, [first]);
+    check('Own dice ('+m+'): a normal hit offers to roll again', await p.evaluate(() => document.querySelectorAll('#dock [data-act="atkagain"]').length === 2));
+    await click(p, '#dock [data-act="atkagain"][data-m="'+m+'"]'); await p.waitForTimeout(300);
+    const ask = await p.evaluate(() => ({ boxes: [...document.querySelectorAll('.ownask .ownbox .dc')].map(x => x.textContent), what: (document.querySelector('.ownask .ownwhat') || {}).textContent }));
+    check('Own dice ('+m+'): rolling again asks for one d20, named for the attack', JSON.stringify(ask.boxes) === '["d20"]' && new RegExp((m === 'adv' ? 'Advantage' : 'Disadvantage')+' · Greatsword').test(ask.what), ask);
+    await type(p, [second]);
+    const a2 = await p.evaluate(() => ({ dice: cur.t.dice, pick: cur.t.pick, mode: cur.mode, hit: curHit(), w: cur.w.hit, again: document.querySelectorAll('#dock [data-act="atkagain"]').length, txt: document.querySelector('#dock .roll').innerText }));
+    check('Own dice ('+m+'): '+first+' then '+second+' → the '+keep+' counts, the card says it rolled again', JSON.stringify(a2.dice) === JSON.stringify([first, second]) && a2.pick === keep && a2.mode === m && a2.hit === keep + a2.w && !a2.again
+      && new RegExp('Rolled again with '+(m === 'adv' ? 'advantage: kept the higher' : 'disadvantage: kept the lower')).test(a2.txt), a2);
+  }
+  await p.evaluate(() => { if (cur) closeRoll(); });
+  check('no page errors (roll again)', !p.errs.length, p.errs); await p.close2();
+
   // ── the ☰ → Dice rolling choice (web app: FEATURES.throwDice) ──
   p = await openCalm(browser, greatsword);
   await p.evaluate(() => { FEATURES.throwDice = true; });
@@ -146,6 +166,14 @@ withBrowser(async browser => {
     && document.querySelector('[data-act="rollstyle"][data-m="own"]').getAttribute('aria-pressed') === 'true'
     && /type in what they show/.test(document.querySelector('[data-act="menuview"][data-v="rolling"]').innerText)));
   await shot(p, 'own-menu');
+  // "Ask about advantage every time": off by default, on is saved on this device and the next Attack asks again
+  const sw0 = await p.evaluate(() => { const b = document.querySelector('[data-act="askadv"]'); return b && b.getAttribute('aria-checked'); });
+  await p.click('[data-act="askadv"]'); await p.waitForTimeout(200);
+  check('Menu: "Ask about advantage every time" starts off, and switches on (saved on this device)', sw0 === 'false' && await p.evaluate(() => ui.askAdv === true && JSON.parse(localStorage.getItem(UI_KEY)).askAdv === true
+    && document.querySelector('[data-act="askadv"]').getAttribute('aria-checked') === 'true'), sw0);
+  await shot(p, 'own-menu-askadv');
+  await p.click('[data-act="askadv"]'); await p.waitForTimeout(200);
+  check('Menu: …and off again', await p.evaluate(() => ui.askAdv === false && document.querySelector('[data-act="askadv"]').getAttribute('aria-checked') === 'false'));
   check('no page errors (menu)', !p.errs.length, p.errs); await p.close2();
 
   // ── Screenshots: the entry for an attack with advantage and a 2d6+3 damage roll, at 390 px, light and dark ──

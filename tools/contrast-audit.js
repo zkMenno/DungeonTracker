@@ -255,9 +255,9 @@ const SHEET_SCREENS = [
   ['check result', '#dock', async q => { await q.evaluate(() => rollCheck('Wisdom check', 2)); await wait(q, 200); await click(q, '#dock .roll [data-act=chkmode]'); await settle(q); }],
   ['check boosts open', '#dock', async q => { await q.evaluate(() => rollCheck('Wisdom check', 2)); await wait(q, 200); await click(q, '#dock .roll [data-act=chkmode]'); await settle(q);
     await q.evaluate(() => { const d = document.querySelector('#dock .roll details.boosts'); if (d) d.open = true; }); await wait(q, 250); }],
-  ['attack setup', '#dock', async q => { await q.evaluate(() => showTab('combat')); await click(q, '[data-hit]'); await wait(q, 300); }],
-  ['attack hit', '#dock', async q => { await q.evaluate(() => showTab('combat')); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q); }],
-  ['attack damage', '#dock', async q => { await q.evaluate(() => showTab('combat')); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q);
+  ['attack setup', '#dock', async q => { await q.evaluate(() => { showTab('combat'); ui.askAdv = true; }); await click(q, '[data-hit]'); await wait(q, 300); }],
+  ['attack hit', '#dock', async q => { await q.evaluate(() => { showTab('combat'); ui.askAdv = true; }); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q); }],
+  ['attack damage', '#dock', async q => { await q.evaluate(() => { showTab('combat'); ui.askAdv = true; }); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q);
     await click(q, '#dock .roll [data-act=rolldmg]'); await settle(q); }],
   ['glossary bubble', '.bubble', async q => { await click(q, '#vitals [data-term]'); await wait(q, 300); }],
   ...['gp', 'sp', 'cp', 'pp', 'ep'].map(c => ['coins ' + c, '#coinbox', async q => { await q.evaluate(k => { showTab('gear'); S.coins.pp = S.coins.pp || 3; S.coins.ep = S.coins.ep || 2; pickCoin(k); paintCoins(); document.querySelector('#coinbox').scrollIntoView({ block: 'center' }); }, c); await wait(q, 250); }]),
