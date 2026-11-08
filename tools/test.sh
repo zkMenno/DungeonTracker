@@ -64,6 +64,7 @@ if [ "$part" = perf ]; then
   PERF_RUNS=${PERF_RUNS:-3} node tools/perf.js "http://127.0.0.1:${PB_PORT:-8090}" || fail=1
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
   echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint + perf)" || echo "SOMETHING FAILED"; exit $fail
+fi
 # ── Contrast (opt-in) ───────────────────────────────────────────────────────────────────────────────────────
 # Its own fresh local server (no fixed accounts needed: only the try-out sheets and the public pages).
 if [ "$part" = contrast ]; then
