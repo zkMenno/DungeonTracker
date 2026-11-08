@@ -309,7 +309,10 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .growcard > p:last-child{margin-bottom:0}
 .grownext{padding:8px 12px;border-radius:10px;background:var(--brass-soft);border:1px solid color-mix(in srgb,var(--brass) 55%,var(--line))}
 .growahead{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 12px;margin-top:4px}
-.seg.growseg button{min-height:44px;min-width:44px;padding:8px 14px;font-size:.95rem}
+/* Grow's choices (Look ahead, ASI or feat) as separate rounded buttons like the app's other pickers, not one joined bar (Menno, 8 Nov) */
+.seg.growseg{border:0;background:none;border-radius:0;overflow:visible;display:inline-flex;flex-wrap:wrap;gap:6px}
+.seg.growseg button{min-height:44px;min-width:44px;padding:8px 14px;font-size:.95rem;border:1px solid var(--line);border-radius:999px;background:var(--raised)}
+.seg.growseg button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .growfacts{list-style:none;margin:4px 0 6px;padding:0;display:grid;gap:2px;font-size:1rem}
 .growfacts li{padding-left:1.2em;position:relative}
 .growfacts li::before{content:"+";position:absolute;left:0;color:var(--brass);font-weight:700}
