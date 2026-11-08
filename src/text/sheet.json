@@ -300,7 +300,10 @@
     "broke1IntoChange": "(broke 1 {coin} into change)",
     "spent1": "Spent 1",
     "wholeCoins": "Coins come whole: for 2½ gp, spend 2 gp and 5 sp.",
-    "paidFromPurse": "Spent 1 {coin}, paid from the rest of your purse; the change is counted out."
+    "paidFromPurse": "Spent 1 {coin}, paid from the rest of your purse; the change is counted out.",
+    "inUse": "Coins in use",
+    "inUseHeld": "Your character holds some of these, so they stay shown.",
+    "inUseNote": "Pick the coins your table uses. A coin you hold always shows. Kept on this device."
   },
   "messages": {
     "readOnlyThisTracker": "👀 Read-only: this tracker belongs to {name}’s player.",
