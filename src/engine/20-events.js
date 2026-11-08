@@ -87,7 +87,7 @@ document.addEventListener('click', e => {
       const msg = rr && rr.toggle && rr.toggle.end ? rr.toggle.end() : ''; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); paintSpells();
       if (msg) { paintVitals(); showRoll('<div class="head"><span class="title">'+esc(rr.name)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+msg+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
       return; }
-    // an on/off state with no uses, switched on from the attack setup (😤 Go reckless): the setup redraws with
+    // an on/off state with no uses, switched on from the attack setup (💢 Go reckless): the setup redraws with
     // Advantage suggested, focus on it, and screen readers hear the price
     case 'activeon': { if (!MODS.some(m => m.actives && (m.actives(D) || []).some(x => x && x.key === ds.k))) return;
       S.active = Object.assign({}, S.active, {[ds.k]: true}); save(); paintCombat();
@@ -143,7 +143,7 @@ document.addEventListener('click', e => {
     case 'inspdmg': return inspDmg();
     case 'inspgain': return inspGain();
     case 'bardsel': return bardSel(+ds.s);
-    // 😤 Go reckless (a Barbarian's Advantage card): Reckless Attack switches on for the turn, then the roll
+    // 💢 Go reckless (a Barbarian's Advantage card): Reckless Attack switches on for the turn, then the roll
     case 'atkmode': if (ds.reck === '1') { S.active = Object.assign({}, S.active, { reckless: true }); save(); paintCombat(); }
       return pickMode(ds.m, ds.w);
     case 'atkagain': return rollAgain(ds.m);   // "Roll again with advantage / disadvantage" on a hit card (§8)

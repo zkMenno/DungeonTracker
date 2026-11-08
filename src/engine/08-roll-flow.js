@@ -311,7 +311,7 @@ function knownMode(w){
   return { mode, html: ch.html + nowHtml };
 }
 // A choice that has to be made before the d20 is rolled: magic ammunition with some left to pick from, or a class
-// feature's own setup row (😤 Go reckless: Reckless Attack is declared before the first attack, not after seeing it).
+// feature's own setup row (💢 Go reckless: Reckless Attack is declared before the first attack, not after seeing it).
 const preRoll = w => ammoChoices(w).some(a => a.left > 0) || MODS.some(m => m.setupRows && (m.setupRows(w) || []).length);
 // The Attack button (weapons, spell attacks, custom actions). Rolls at once (Menno, 8 Nov: the Advantage / Normal /
 // Disadvantage question was one extra tap on every attack): normal, or with the advantage or disadvantage the sheet
@@ -333,7 +333,7 @@ function attackSetup(name, again){
   const am = ammoChoices(w), pick = ammoPick(w);
   // Normal is highlighted as the usual pick; Disadvantage gets its own warning colour
   const kn = knownMode(w), sug = kn.mode;
-  // A Barbarian (level 2+, Reckless Attack) who hasn't gone reckless this turn: the Advantage card becomes 😤 Go reckless
+  // A Barbarian (level 2+, Reckless Attack) who hasn't gone reckless this turn: the Advantage card becomes 💢 Go reckless (its own icon)
   // (one tap switches Reckless Attack on and rolls with advantage), with the rule on hover and as a tappable term
   // under the cards (Menno, 8 Nov). Other advantage (hidden, an ally's Help…) still comes from "Roll again with
   // advantage" on the hit card. Otherwise a class feature's own choices before the roll show as a row (setupRows).
@@ -350,7 +350,7 @@ function attackSetup(name, again){
         + '</div>'+(pick ? '<p class="small" style="margin:6px 0 0">'+ammoNote(pick)+'</p>' : '')+'</div>' : '')
     + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>' + kn.html + setup
     + '<div class="restpick atkpick">'
-    + (reck ? opt('adv','😤','{{rolls.setup.goReckless}}',' data-reck="1" title="{{attr:rolls.setup.recklessTitle}}"') : opt('adv','⬆️','{{rolls.setup.advantage}}'))
+    + (reck ? opt('adv','💢','{{rolls.setup.goReckless}}',' data-reck="1" title="{{attr:rolls.setup.recklessTitle}}"') : opt('adv','⬆️','{{rolls.setup.advantage}}'))
     + opt('norm','🎯','{{rolls.setup.normal}}') + opt('dis','⬇️','{{rolls.setup.disadvantage}}')
     + '</div>' + (reck ? '<p class="small atkwhen">{{rolls.setup.recklessNote term='+reckTerm+'}}</p>' : '') + modeWhen(w.name, advWhy, disWhy)
     , again);

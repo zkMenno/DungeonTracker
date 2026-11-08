@@ -89,7 +89,7 @@ withBrowser(async browser => {
     await p.keyboard.press('Enter'); await p.waitForTimeout(600);
     const f1 = await focus();
     // (since 8 Nov Attack rolls at once; the Advantage / Normal / Disadvantage question only comes when a choice has to
-    // be made before the roll, e.g. 😤 Go reckless, or when this device asks for it)
+    // be made before the roll, e.g. 💢 Go reckless, or when this device asks for it)
     const asked = /atkopt/.test(f1.cls);
     check('keyboard: Enter rolls the attack (or asks first) and focus moves into the roll sheet', f1.inCard || (!f1.body && await open()), f1);
     if (asked) { if (!await p.evaluate(() => document.activeElement.matches('#dock .atkopt.adv'))) await tabTo('#dock .atkopt.adv', 10);

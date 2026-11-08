@@ -213,7 +213,7 @@
     "sneakOn": "Advantage bubble on an attack: Sneak Attack applies",
     "featureAdvantage": [
       "Text: a class feature gives advantage now",
-      "Under the conditions line on the attack setup, e.g. “😤 Reckless Attack: advantage”. {what} is the feature."
+      "Under the conditions line on the attack setup, e.g. “💢 Reckless Attack: advantage”. {what} is the feature."
     ]
   },
   "riders": {

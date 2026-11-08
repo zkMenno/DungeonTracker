@@ -58,10 +58,10 @@ withBrowser(async browser => {
   await p.evaluate(() => attackSetup('Longbow')); await p.waitForTimeout(150);
   check('Reckless Attack: not offered for the Longbow (a plain Advantage card)', await p.evaluate(() => !document.querySelector('#dock [data-reck]') && /Advantage/.test(document.querySelector('#dock .atkopt.adv').innerText)));
   await p.evaluate(() => attackSetup('Longsword')); await p.waitForTimeout(150);
-  // Menno, 8 Nov: for a Barbarian 2+ the Advantage card itself is 😤 Go reckless, with the rule on hover and as a term
+  // Menno, 8 Nov: for a Barbarian 2+ the Advantage card itself is 💢 Go reckless, with the rule on hover and as a term
   const rk0 = await p.evaluate(() => { const b = document.querySelector('#dock .atkopt.adv'); return { reck: b && b.dataset.reck, txt: b && b.innerText, title: b && b.title,
     term: !!document.querySelector('#dock .atkwhen [data-term="Reckless Attack"]'), row: !!document.querySelector('#dock [data-act="activeon"]'), gl: !!G['Reckless Attack'] }; });
-  check('Reckless Attack: the Longsword question shows 😤 Go reckless instead of Advantage, the rule on hover and as a tappable term, no separate row', rk0.reck === '1' && /Go reckless/.test(rk0.txt) && /attacks against you have advantage/.test(rk0.title) && rk0.term && rk0.gl && !rk0.row, rk0);
+  check('Reckless Attack: the Longsword question shows 💢 Go reckless instead of Advantage, the rule on hover and as a tappable term, no separate row', rk0.reck === '1' && /Go reckless/.test(rk0.txt) && /attacks against you have advantage/.test(rk0.title) && rk0.term && rk0.gl && !rk0.row, rk0);
   await click(p, '#dock .atkopt.adv'); await wait(p, 1200);
   const rk = await p.evaluate(() => ({ on: S.active.reckless, bar: [...document.querySelectorAll('.activebar')].map(x => x.innerText).join(' ') }));
   check('Reckless Attack: Go reckless switches it on for the turn', rk.on, rk);
