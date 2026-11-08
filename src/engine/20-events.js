@@ -299,6 +299,7 @@ document.addEventListener('click', e => {
     }
     // items added in the app, and the change list
     case 'additem': return openItemPicker();
+    case 'foundloot': return openLoot();   // 💰 Found something? (quick loot, §11)
     // D&D Beyond's items: drop one, get one back, equip / unequip (the gear layer, §11). Drop and (un)equip ask first;
     // Get it back is the undo, so it doesn't.
     case 'geardrop': return gearAsk('drop', ds.k);
