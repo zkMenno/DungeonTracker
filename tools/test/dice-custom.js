@@ -429,6 +429,8 @@ withBrowser(async browser => {
       for (const k of looks) for (const m of ['light', 'dark']) {
         await t.evaluate(([k, m]) => { window.Skin.set(k, m); ui.dicePrompted = true; saveUi(); }, [k, m]); await t.reload(); await t.waitForFunction(() => !!document.querySelector('#menubtn'), null, { timeout: 15000 }); await t.waitForTimeout(300);
         await t.click('#menubtn'); await t.waitForTimeout(300);
+        // measure the settled colours: a busy machine can catch the 0.15 s hover fade half-way (an oklab() mix the ratio can't read)
+        await t.addStyleTag({ content: '#menubox a.homelink{transition:none!important}' });
         const col = () => t.evaluate(() => { const a = document.querySelector('#menubox a.homelink'); return [getComputedStyle(a.querySelector('b')).color, getComputedStyle(a).backgroundColor]; });
         const rest = await col(); await t.hover('#menubox a.homelink'); await t.waitForTimeout(350); const hov = await col(); await t.mouse.move(2, 2);
         const r = [ratio(...rest), ratio(...hov)]; if (Math.min(...r) < 4.5) low.push({ k, m, rest: r[0], hover: r[1], hov });

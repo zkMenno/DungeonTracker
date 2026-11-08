@@ -48,8 +48,9 @@ let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); i
   ok('…with the device\'s light/dark, not A\'s', await p.evaluate(() => !document.documentElement.dataset.theme));
   await p.click('[data-hometab=chars]');
   const heads = await p.$$eval('.htab[data-tab=chars] > section > h2', hs => hs.map(h => h.textContent.trim()));
-  ok('Characters tab: Add a character, My characters, Who can see your tracker? (in that order)', JSON.stringify(heads) === JSON.stringify(['Add a character', 'My characters', 'Who can see your tracker?']), heads);
-  ok('…the add box is in the first section, with the public-on-D&D-Beyond note', await p.evaluate(() => { const s = document.querySelector('.htab[data-tab=chars] > section'); return !!s.querySelector('#add') && /Character Privacy → Public/.test(s.textContent); }));
+  // characters first (Menno, 8 Nov: returning players reach their sheet first), then Add a character, Who can see last
+  ok('Characters tab: My characters, then Add a character, then Who can see your tracker? (in that order)', heads[0] === 'My characters' && heads.indexOf('Add a character') === 1 && heads.indexOf('Who can see your tracker?') > 1, heads);
+  ok('…the add box is in the second section, with the public-on-D&D-Beyond note', await p.evaluate(() => { const s = document.querySelectorAll('.htab[data-tab=chars] > section')[1]; return !!s.querySelector('#add') && /Character Privacy → Public/.test(s.textContent); }));
   ok('…who can see: one row per choice, then the verify hint', await p.evaluate(() => [...document.querySelectorAll('.visopts li b')].map(x => x.textContent).join('|') === 'Only me|My party can see|Anyone signed in' && /Verify a character first/.test(document.querySelector('.vishint').textContent)));
   ok('every section heading on every tab has an icon', await p.evaluate(() => [...document.querySelectorAll('.htab section > h2, .htab form.card > h2')].every(h => h.querySelector('.emo svg.ic'))));
   await p.click('[data-hometab=account]');
