@@ -1,6 +1,7 @@
 /* ============================================================================
    §4  DICE — random rolls, the roll dock (#dock, where result cards show) and swiping between its sheets
-   Defines: r(), parseDice(), rollDice(), sum(), d20(), reduceMotion(), DIE_SVG, deskFine(), fitDock(), navArrow(),
+   Defines: r(), parseDice(), rollDice(), sum(), d20(), reduceMotion(), DIE_SVG, deskFine(), measureLater() /
+   batchLayout() (a whole-page render measures once, a frame later), fitDock(), navArrow(),
    navLabel(), modalBox(), closeModal(), rollFrom / rollFocus() / rollBack() (keyboard focus on the roll card), showRoll(),
    closeRoll(), bindRollSwipe(), bindSwipeAway().
    Relies on: $ (§2). Calls functions from later files at run time: closeDrawer (§12), rollNav / rollPeek (§8).
@@ -32,9 +33,32 @@ let rollSwipeDX = 0;   // how far a swipe had dragged the sheet when it let go (
 // ── Layout helpers and desktop windows ─────────────────────────────────────────────────────────────────────
 // desktop layout (wide screen + mouse): the roll card fills the right-hand column and steps move vertically
 const deskFine = () => window.innerWidth >= 1040 && matchMedia('(pointer:fine)').matches;
+// ── Measuring after a whole-page render ────────────────────────────────────────────────────────────────────
+// render() (§13) writes the whole page; the parts that measure it (the tiles' fit, the tab strip's scroll and edge
+// arrows, the header's bottom, the ↕ Sections button) then run once, together, in the next animation frame (before
+// that frame is painted, so nothing shows unmeasured). Before (8 Nov), each forced its own layout of the half-built
+// page: about 200 ms of a 0.5–0.8 s boot render on a 4× slowed phone.
+// layoutQ: the measuring functions queued while render() writes (null when it isn't batching)
+let layoutQ = null;
+// The measuring functions call this first: true = queued for render()'s frame (return now), false = run now.
+function measureLater(fn){ if (!layoutQ) return false; if (!layoutQ.includes(fn)) layoutQ.push(fn); return true; }
+// Runs write() with the measuring queued, then the queue in one frame: the tiles first (dropping their icons can change
+// the header's height), the tab strip, the header's bottom, and last the ↕ Sections button (a write nothing reads).
+// A batch inside a batch joins the outer one.
+function batchLayout(write){
+  if (layoutQ) return write();
+  layoutQ = [];
+  try { write(); }
+  finally {
+    const q = layoutQ; layoutQ = null;
+    const order = [fitTiles, tabIntoView, tabEdges, fitDock, paintJump];
+    requestAnimationFrame(() => order.filter(f => q.includes(f)).concat(q.filter(f => !order.includes(f))).forEach(f => {
+      try { f(); } catch (e) { try { console.error(e); } catch (_) { /* no console */ } } }));
+  }
+}
 // Sets the CSS variables the dock and desktop windows are placed with: --hdrB (bottom of the sticky header),
 // --paneW (width of the tabbed column, desktop) and --paneL (where the tab bar starts, to line it up with that column).
-function fitDock(){ const tp = document.querySelector('.top'); if (tp) document.documentElement.style.setProperty('--hdrB', Math.round(tp.getBoundingClientRect().bottom)+'px');
+function fitDock(){ if (measureLater(fitDock)) return; const tp = document.querySelector('.top'); if (tp) document.documentElement.style.setProperty('--hdrB', Math.round(tp.getBoundingClientRect().bottom)+'px');
   const pn = document.querySelector('.panes'); if (pn && deskFine()) document.documentElement.style.setProperty('--paneW', Math.round(pn.getBoundingClientRect().width)+'px');
   // desktop: line the tab bar up with the tabbed column
   const tw = document.querySelector('.top .wrap'); if (pn && tw && innerWidth >= 1040) { const r = pn.getBoundingClientRect(); if (r.width) document.documentElement.style.setProperty('--paneL', Math.max(0, Math.round(r.left - tw.getBoundingClientRect().left - parseFloat(getComputedStyle(tw).paddingLeft)))+'px'); } }

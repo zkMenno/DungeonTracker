@@ -3,7 +3,7 @@
    Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), cutText(), itemText(), ITEM_DESC, flatText(), DATA_FIT / fitData() (the size cap),
    DDB_DMG (damage type ids), crOfId / crText (challenge ratings), DDB_WILD_GROUP (Wild Shape forms), SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
-   GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), ddbShape() and noMarkup() (odd answers in, no markup out), numOr / inRange / abId, compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
+   GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), ddbShape() and noMarkup() (odd answers in, no markup out), numOr / inRange / abId, itemBack() (an item's charges back at dawn), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
    Both transforms are pure: no DOM, no S. This file runs before DATA and D exist (§2 builds them).
    ============================================================================ */
@@ -257,6 +257,18 @@ const noMarkup = v => typeof v === 'string' ? v.replace(/<(?=\s*[a-zA-Z!/?])/g, 
 const numOr = v => v == null || typeof v === 'number' ? v : Number.isFinite(+v) ? +v : 0;
 const inRange = v => (v = numOr(v)) == null ? v : Math.min(1e6, Math.max(0, v));
 const abId = v => (v >= 1 && v <= 6 ? Math.floor(+v) : null);
+// How many charges an item gets back at dawn, from D&D Beyond's limitedUse: its resetTypeDescription ("Regains 1d6 + 4
+// expended charges daily at dawn"), else the item's own description. → '1d6+4', '1d3', '2' (a fixed number), or
+// undefined: all of them come back (the text says "all", or names no number), as before. The engine treats dawn as
+// the long rest, like D&D Beyond (§18 finishLongRest rolls the dice). AppTester-04 check, 8 Nov: the Staff of Healing
+// came back in full.
+function itemBack(lu, desc){
+  const one = t => { const m = String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+      .match(/\bregains?\s+(all|\d{1,2}d\d{1,2}(?:\s*[+\-−]\s*\d{1,2})?|\d{1,2})\b[^.]{0,40}?\b(?:charges?|uses?)\b/i);
+    return m && (/^all$/i.test(m[1]) ? 'all' : m[1].replace(/\s+/g, '').replace('−', '-')); };
+  const b = one(lu && lu.resetTypeDescription) || one(desc);
+  return b && b !== 'all' && !/^0$/.test(b) ? b : undefined;
+}
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
 // only what the sheet uses, long texts trimmed. Stamps DATA_V and syncedAt (a new syncedAt resets the play state).
 function compact(full){
@@ -376,7 +388,9 @@ function compact(full){
       base: x.type && x.filterType === 'Weapon' && x.type !== 'Ammunition' ? x.type : null,   // "Glaive" for "Glaive, +1": masteries and proficiency go by the base weapon
       bonus: (x.grantedModifiers||[]).filter(m => m.type==='bonus' && m.subType==='magic').reduce((a,m) => a+(m.value||0), 0),
       xdmg: (x.grantedModifiers||[]).filter(m => m.type==='damage' && m.dice).map(m => ({dice: m.dice.diceString, type: m.subType})),
-      uses: i.limitedUse && i.limitedUse.maxUses != null ? {max:inRange(i.limitedUse.maxUses), used:inRange(i.limitedUse.numberUsed)} : null,
+      // (back: the charges that come back at dawn when not all of them do: '1d6+4', itemBack above)
+      uses: i.limitedUse && i.limitedUse.maxUses != null ? Object.assign({max:inRange(i.limitedUse.maxUses), used:inRange(i.limitedUse.numberUsed)},
+        (b => b ? {back: b} : {})(itemBack(i.limitedUse, x.description))) : null,
       // (left out when the description starts with the same words: no need to store them twice; itemSnip, §2)
       text: (snip => desc && flatText(desc).startsWith(snip) ? '' : snip)(clean(x.snippet || x.description).slice(0,260)),
       // the item's own description as plain text (v5), for its tooltip on the Gear tab (§11 itemTip); '' when D&D

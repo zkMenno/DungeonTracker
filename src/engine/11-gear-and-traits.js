@@ -39,7 +39,8 @@ const USE_ALIAS = {'Oil (flask)':'Oil', 'Ball Bearings (bag of 1,000)':'Ball Bea
   'Rope, Hempen (50 feet)':'Rope', 'Rope, Silk (50 feet)':'Rope', "Clothes, Traveler's":"Traveler's Clothes"};
 // an inventory name → the name its uses and counter go by
 const useKey = n => USE_ALIAS[n] || n;
-// the save DC of a thrown oil flask (8 + DEX + proficiency), fixed as the page loads
+// the save DC of a thrown oil flask (8 + DEX + proficiency), fixed as the page loads. On the 2014 rules it's a ranged
+// attack instead, with DEX and no proficiency (an improvised weapon), and an action (AppTester-04 report, 8 Nov).
 const oilDC = 8 + D.mod.dex + D.pb;
 // What a piece of kit does, by inventory name: () → {text, roll?: [check label, bonus]}. Texts are built when shown,
 // so bonuses stay current. Healing potions are added by addPotionUses(); packs can read them.
@@ -50,7 +51,7 @@ const USES = {
   'Tinderbox': () => ({text:'{{plain:gear.items.lightACandleLantern}}'}),
   'Hooded Lantern': () => ({text:'{{plain:gear.items.brightLight9M}}'}),
   'Candle': () => ({text:'{{plain:gear.items.brightLight15}}'}),
-  'Oil': () => ({text:'{{plain:gear.items.throwInsteadOfOne oilDC='+oilDC+'}}'}),
+  'Oil': () => ({text: D.ed === 2014 ? '{{plain:gear.items.throwOil2014 hit='+sgn(D.mod.dex)+'}}' : '{{plain:gear.items.throwInsteadOfOne oilDC='+oilDC+'}}'}),
   'Ball Bearings': () => ({text:'{{plain:gear.items.spillABagTo}}'}),
   'Rope': () => ({text:'{{plain:gear.items.fHemp}}'}),
   'Crowbar': () => ({text:'{{plain:gear.items.advantageOnStrengthChecks str='+sgn(D.mod.str)+'}}'}),
