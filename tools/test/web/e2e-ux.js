@@ -47,8 +47,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const k = await signUp('uxk' + t + '@example.test', 320, 'https://www.dndbeyond.com/characters/900000003');   // Kestra: the longest class line
   await k.goto(B + '/'); await k.waitForSelector('#mine .ch');
   const row = await k.evaluate(() => { const ch = document.querySelector('#mine .ch'), r = s => { const e = ch.querySelector(s); return e ? e.getBoundingClientRect() : null; };
-    return { name: r('.open').width, sel: r('select').width, selH: r('select').height, cont: !!ch.querySelector('.contbtn') }; });
-  ok('home at 320 px: the character row keeps the name wide and the who-can-see list readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44, row);
+    return { name: r('.open').width, sel: r('select').width, selH: r('select').height, selOneLine: r('select').height < 52, cont: !!ch.querySelector('.contbtn') }; });
+  ok('home at 320 px: the character row keeps the name wide and the who-can-see list readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44 && row.selOneLine, row);
   ok('…with Continue → on the row (this sheet was the last one opened)', row.cont, row);
   ok('…and no sideways scroll', await noSideways(k));
   const menu = await k.evaluate(() => { const r = document.querySelector('#tmbtn').getBoundingClientRect(); return [r.width, r.height]; });
