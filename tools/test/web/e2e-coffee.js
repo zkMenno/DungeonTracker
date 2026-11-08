@@ -27,8 +27,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await setState({ days: 3, last: '2000-01-01' }); await home();
   const L = await p.evaluate(() => { const c = document.querySelector('#coffee'); if (!c) return null; const bs = [...c.querySelectorAll('.btnrow > *')].map(x => x.getBoundingClientRect());
     const go = c.querySelector('[data-coffee=go]'); return { right: go === c.querySelector('.btnrow').lastElementChild && bs.every(r => r.right <= go.getBoundingClientRect().right + 0.5),
-      href: go.getAttribute('href'), blank: go.target === '_blank', after: !!c.previousElementSibling && c.previousElementSibling.classList.contains('mycard') }; });
-  ok('day 3: the card shows under My characters, the coffee button last and on the right, opening Buy Me a Coffee in a new tab', L && L.right && L.after && L.blank && /buymeacoffee\.com/.test(L.href), L);
+      href: go.getAttribute('href'), blank: go.target === '_blank', after: !!c.previousElementSibling && c.previousElementSibling.classList.contains('addcard') }; });
+  ok('day 3: the card shows under My characters and Add a character (list first since 8 Nov), the coffee button last and on the right, opening Buy Me a Coffee in a new tab', L && L.right && L.after && L.blank && /buymeacoffee\.com/.test(L.href), L);
   await p.locator('#coffee').screenshot({ path: require('path').join(process.env.OUT || '/tmp', 'home-coffee-card-390.png') });
   // the coffee button opens the support dialog (not straight to one site): three ways, each a new tab; Escape closes
   const dlg = () => p.evaluate(() => { const d = document.querySelector('#dnpop'); return d && { ways: [...d.querySelectorAll('.dnway')].map(a => a.getAttribute('href')), blank: [...d.querySelectorAll('.dnway')].every(a => a.target === '_blank' && /noopener/.test(a.rel)) }; });

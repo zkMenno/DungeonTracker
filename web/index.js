@@ -2,7 +2,7 @@
 // The front page, sign-in and the signed-in home, drawn into #main (index.html is built by tools/build.js). States:
 //   signed out  → the front page (#landing, static HTML from src/landing.html) and, on "Get started" or #signin, the sign-in card
 //   new player  → onboarding: ① add your D&D Beyond character (how to make it public, read-only promise), ② pick a username
-//   returning   → tabs: Characters (add one, yours, who can see a tracker) · Party (shared with you, invite) ·
+//   returning   → tabs: Characters (yours first, then add one, who can see a tracker) · Party (shared with you, invite) ·
 //                 Account (username, sign-in & security, help) · Your data (download, delete the account), under a
 //                 top bar with a ☰ menu (@username, light/dark, feedback, sign out). Signed-in pages wear the front
 //                 page's look; each character's own look is picked on its sheet (☰ → Theme).
@@ -413,21 +413,23 @@ function bindCoffee() {
   });
 }
 
-// Draws the signed-in home: the username card on top while it's still player-xxxxx, then the four tabs. Binds
-// every card, then loads the character lists.
+// Draws the signed-in home: the four tabs, the Characters tab opening on My characters, with Add a character and
+// (while it's still player-xxxxx) the username card under the list. Binds every card, then loads the lists.
+// (Menno, 8 Nov: returning players reach their sheet first. A player with no characters yet sees a one-line empty
+// list, so Add a character is still the first thing they meet.)
 async function renderHome() {
   header();
   const me = pb.authStore.record, auto = isAuto(me.username);
   // tabs keep the page short: Characters · Party · Account · Your data (the last one opened is remembered)
   const TABS = [['chars', '🎲', '{{home.list.characters}}'], ['party', '🍻', '{{home.list.party2}}'], ['account', '⚙️', '{{home.list.account2}}'], ['data', '🗄️', '{{home.list.yourData}}']];
-  $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>' + (auto ? nameCard(me) : '')
+  $('#main').innerHTML = '<h1 class="sr-only">{{home.top.yourAccountPage}}</h1>'
     + '<nav class="hometabs" role="tablist" aria-label="{{attr:home.list.sections}}">' + TABS.map(([k, e, t]) => `<button type="button" role="tab" data-hometab="${k}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('') + '</nav>'
     + `<div class="htab" data-tab="chars">
+    <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
     <section class="card addcard">${secH('➕', '{{home.list.addACharacter}}')}
       <form id="add" class="addrow"><input name="url" placeholder="{{attr:landing.quick.placeholder}}" required autocomplete="off" inputmode="url" aria-label="{{attr:home.list.dndBeyondCharacterLink}}"><button class="btn primary">{{home.list.add}}</button></form>
       <p class="small muted addnote">{{home.list.theCharacterMustBe}}</p></section>
-    <section class="card mycard">${secH('🎲', '{{home.list.myCharacters}}')}<div id="mine" class="list"><p class="muted">{{home.list.loading}}</p></div></section>
-    ${coffeeCard()}${visCard()}
+    ${auto ? nameCard(me) : ''}${coffeeCard()}${visCard()}
     </div>
     <div class="htab" data-tab="party"><section class="card">${secH('🍻', '{{home.list.sharedWithYou}}')}<div id="shared" class="list"><p class="muted">{{home.list.loading}}</p></div></section>` + inviteCard() + dmCard() + '</div>'
     + '<div class="htab" data-tab="account">' + (auto ? '' : nameCard(me)) + unitsCard(me) + secCard(me) + helpCard() + '</div><div class="htab" data-tab="data">' + dataCard() + '</div>';
@@ -481,7 +483,9 @@ function lastSheetId() { try { const l = JSON.parse(localStorage.getItem('last-s
 // a sheet's address: /<username>/<D&D Beyond id>
 const sheetLink = c => '/' + c.handle + '/' + c.ddb_id;
 
-// Your username: it's in every sheet link. New accounts get player-xxxxx; the card sits on top until it's changed.
+// Your username: it's in every sheet link. New accounts get player-xxxxx; until it's changed the card sits on the
+// Characters tab under Add a character (not on top: returning players reach their sheet first, Menno 8 Nov), after
+// that on the Account tab.
 function nameCard(me) {
   const auto = isAuto(me.username);
   return `<form id="uname" class="card">${secH('👤', '{{home.account.yourUsername}}')}
@@ -818,7 +822,7 @@ function drawLists(list, me) {
   const order = (a, b) => (b.pinned - a.pinned) || ((a.sort || 1e6) - (b.sort || 1e6)) || String(a.name).localeCompare(String(b.name));
   const mine = list.filter(c => c.owner === me).sort(order), shared = list.filter(c => c.owner !== me);
   const active = mine.filter(c => !c.archived), arch = mine.filter(c => c.archived);
-  // (.noch marks "no character here yet": the import box above then pulses, home.css)
+  // (.noch marks "no character here yet": the import box below then pulses, home.css)
   $('#mine').innerHTML = (active.length ? active.map(card).join('') : '<p class="muted noch">' + (arch.length ? '{{home.list.allYourCharactersAre}}' : '{{home.list.noneYetPasteA}}') + '</p>')
     + (arch.length ? `<details class="archlist"><summary>{{home.list.archived2 n=${arch.length}}}</summary>${arch.map(card).join('')}</details>` : '');
   bindListTools(active);
