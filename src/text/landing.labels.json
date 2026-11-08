@@ -85,8 +85,8 @@
     "notesText": "Features: 📜 text",
     "combosTitle": "Features: 💥 heading",
     "combosText": "Features: 💥 text",
-    "sheetTitle": "Features: ⭐ heading",
-    "sheetText": "Features: ⭐ text"
+    "dmTitle": "Features: 🛡️ heading (for the DM)",
+    "dmText": "Features: 🛡️ text (the DM screen)"
   },
   "dice": {
     "_": [
@@ -169,6 +169,8 @@
     "title": "Questions: heading",
     "freeQ": "Question 1",
     "freeA": "Answer 1",
+    "needQ": "Question: do you need a D&D Beyond character",
+    "needA": "Answer: yes, or try a sample character first",
     "ddbQ": "Question 2",
     "ddbA": "Answer 2",
     "homebrewQ": "Question 3",

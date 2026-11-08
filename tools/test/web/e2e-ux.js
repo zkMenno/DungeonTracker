@@ -1,6 +1,7 @@
 // The UX review's fixes (8 Nov 2026), so they stay fixed: small phones (320 px) without sideways scrolling or a
 // squeezed character row, 44 px header buttons that never wrap, the ✓ of a theme's OK button never alone on a line,
-// the front page's try-out link in the hero and its question for DMs, no maker's name in the footer, and the DM
+// the front page's try-out link in the hero, its question for DMs, the DM feature card and the "need a D&D Beyond
+// character" question, My characters first on the home page, no maker's name in the footer, and the DM
 // screen asking before it takes a player off, makes a new table code or clears a running fight's turn order.
 // Run: node tools/test/web/e2e-ux.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -25,6 +26,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await f.keyboard.press('Escape');
   ok('the questions include one for DMs, linking to the DM help', await f.evaluate(() => [...document.querySelectorAll('.faqlist summary')].some(s => /DM/.test(s.textContent)) && !!document.querySelector('.faqlist a[href="/help.html#dm"]')));
   ok('…and the FAQ structured data has it too', await f.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /I’m the DM/.test(s.textContent))));
+  // (8 Nov, Menno: the DM card replaced "Your sheet", still six cards; and a question saying you need a D&D Beyond character)
+  const feats = await f.evaluate(() => [...document.querySelectorAll('.features li h3')].map(h => h.textContent.trim()));
+  ok('six feature cards, one for the DM (rolls and turn order), none called “Your sheet”', feats.length === 6 && feats.some(x => /Run the table/.test(x)) && !feats.some(x => /Your sheet/.test(x)), feats);
+  ok('a question says you need a D&D Beyond character, with the sample characters as the way to look first', await f.evaluate(() => [...document.querySelectorAll('.faqlist details')].some(d => /need a D&D\sBeyond\scharacter/.test(d.querySelector('summary').textContent) && !!d.querySelector('a[href="#try"]'))));
+  ok('…and the FAQ structured data has it too', await f.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /need a D&D\sBeyond\scharacter/.test(s.textContent))));
   ok('How it works, step II says where the link comes from', /address from the browser/.test(await f.textContent('.how .steps')));
   ok('the footer names no person', !/Menno/.test(await f.textContent('footer')));
 
@@ -51,6 +57,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('home at 320 px: the character row keeps the name wide and the who-can-see list readable, 44 px tall', row.name >= 170 && row.sel >= 90 && row.selH >= 44 && row.selOneLine, row);
   ok('…with Continue → on the row (this sheet was the last one opened)', row.cont, row);
   ok('…and no sideways scroll', await noSideways(k));
+  // (Menno, 8 Nov: My characters first; Add a character and the player-xxxxx username card under it)
+  const order = await k.evaluate(() => [...document.querySelectorAll('.htab[data-tab=chars] > .card')].map(c => c.classList.contains('mycard') ? 'mine' : c.classList.contains('addcard') ? 'add' : c.id === 'uname' ? 'name' : 'other'));
+  ok('Characters tab: My characters first, then Add a character, then the username card (still player-xxxxx)', order.slice(0, 3).join() === 'mine,add,name' && !await k.$('#main > #uname'), order);
   const menu = await k.evaluate(() => { const r = document.querySelector('#tmbtn').getBoundingClientRect(); return [r.width, r.height]; });
   ok('the ☰ menu button is a 44 px target', menu[0] >= 44 && menu[1] >= 44, menu);
 
