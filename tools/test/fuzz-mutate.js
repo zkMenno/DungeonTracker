@@ -10,7 +10,7 @@
 // containers in each other), levels (0-level classes, 20 classes, level 30), dupes (duplicate ids everywhere), qty
 // (negative, fractional and huge quantities and weights), big (600 items with long descriptions; a real sheet has a few hundred at most, and about 850 plain items alone fill the
 // 512 KB, which the web app then refuses with a plain message), sparse (whole parts
-// of the answer missing or null). All data stays invented: it starts from the invented fixtures in fixtures/ddb.
+// of the answer missing or null), custom (custom items and actions, creatures and picked options with odd values). All data stays invented: it starts from the invented fixtures in fixtures/ddb.
 function fuzzMutate(raw, seed, kind) {
   let a = seed >>> 0;
   // mulberry32: small, fast, the same numbers in Node and the browser
@@ -73,6 +73,19 @@ function fuzzMutate(raw, seed, kind) {
     // 600 items, each with a 6 KB description: the stored sheet must still fit the server's 512 KB
     for (let i = 0; i < 600; i++) inv.push(item(960000000 + i, 'Trinket ' + i + ' ' + pick(WEIRD).slice(0, 40), { definition: Object.assign({}, (inv[0] || {}).definition,
       { id: 960000000 + i, name: 'Trinket ' + i, description: '<p>' + ('An invented trinket with a long story. ').repeat(150) + '</p>', snippet: 'Short ' + i }) }));
+  } else if (kind === 'custom') {
+    // custom items and actions, creatures (Wild Shape forms, challenge ratings), picked options: odd values in each
+    const V = () => VALUES();
+    d.customItems = Array.from({ length: 1 + Math.floor(rnd() * 8) }, (_, i) => rnd() < .1 ? V() : { id: rnd() < .8 ? 70000 + i : V(), name: rnd() < .8 ? pick(WEIRD.concat(EVIL)) || 'Thing' : V(),
+      quantity: V(), weight: V(), cost: V(), description: pick(EVIL) + ' ' + pick(WEIRD), notes: V(), containerEntityId: rnd() < .5 ? (inv[0] || {}).id : V() });
+    d.customActions = Array.from({ length: 1 + Math.floor(rnd() * 6) }, (_, i) => rnd() < .1 ? V() : { id: V(), name: rnd() < .8 ? 'Odd ' + pick(EVIL) : V(), description: pick(EVIL),
+      diceCount: V(), diceType: V(), statId: V(), toHitBonus: V(), fixedValue: V(), damageBonus: V(), damageTypeId: V(), saveStatId: V(), fixedSaveDc: V(),
+      range: V(), activation: rnd() < .5 ? { activationType: V() } : V(), actionType: V(), isProficient: V(), displayAsAttack: V(), attackSubtype: V() });
+    const cr = Array.isArray(d.creatures) ? d.creatures : (d.creatures = []);
+    cr.push(...Array.from({ length: 3 }, (_, i) => ({ id: 60000 + i, name: pick(EVIL), groupId: V(), removedHitPoints: V(), temporaryHitPoints: V(),
+      definition: { name: pick(WEIRD), challengeRatingId: V(), armorClass: V(), averageHitPoints: V(), movements: rnd() < .5 ? [{ movementId: V(), speed: V() }] : V(), stats: V() } })));
+    const o = d.options && typeof d.options === 'object' ? d.options : (d.options = {});
+    o.class = (Array.isArray(o.class) ? o.class : []).concat([{ componentId: V(), definition: { name: pick(EVIL), snippet: V() } }]);
   } else if (kind === 'sparse') {
     const parts = ['classes', 'inventory', 'modifiers', 'actions', 'spells', 'classSpells', 'race', 'stats', 'bonusStats', 'overrideStats', 'feats', 'options',
       'currencies', 'conditions', 'creatures', 'background', 'characterValues', 'spellSlots', 'pactMagic', 'decorations', 'campaign', 'name'];
@@ -80,4 +93,4 @@ function fuzzMutate(raw, seed, kind) {
   }
   return full;
 }
-module.exports = { fuzzMutate, KINDS: ['random', 'evil', 'nest', 'cycle', 'levels', 'dupes', 'qty', 'big', 'sparse'] };
+module.exports = { fuzzMutate, KINDS: ['random', 'evil', 'nest', 'cycle', 'levels', 'dupes', 'qty', 'big', 'sparse', 'custom'] };

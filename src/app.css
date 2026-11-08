@@ -649,7 +649,11 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coin.sel .cv{color:var(--brass)}
 .coin.sel:is(.c-sp,.c-cp,.c-ep,.c-pp) .cv{color:var(--cc)}
 .coin.sel:is(.c-sp,.c-cp,.c-ep,.c-pp){border-color:var(--cc);box-shadow:0 0 0 1px var(--cc),0 0 14px -4px var(--cc);background:radial-gradient(circle at 50% 25%,color-mix(in srgb,var(--cc) 18%,transparent),var(--raised))}
-.coin.c-sp{--cc:#c4ced9} .coin.c-cp{--cc:#d2834f} .coin.c-ep{--cc:#d9c47e} .coin.c-pp{--cc:#e3e9f0}
+/* each metal's colour: deep enough to read on the light pages (Menno, 8 Nov: platinum's pale number vanished), the
+   bright metals in dark mode */
+.coin.c-sp{--cc:#5E6B79} .coin.c-cp{--cc:#9A4F22} .coin.c-ep{--cc:#7A6A1E} .coin.c-pp{--cc:#4F5D70}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .coin.c-sp{--cc:#c4ced9} :root:not([data-theme="light"]) .coin.c-cp{--cc:#d2834f} :root:not([data-theme="light"]) .coin.c-ep{--cc:#d9c47e} :root:not([data-theme="light"]) .coin.c-pp{--cc:#e3e9f0} }
+:root[data-theme="dark"] .coin.c-sp{--cc:#c4ced9} :root[data-theme="dark"] .coin.c-cp{--cc:#d2834f} :root[data-theme="dark"] .coin.c-ep{--cc:#d9c47e} :root[data-theme="dark"] .coin.c-pp{--cc:#e3e9f0}
 .coin:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 .amtlabel{display:flex;align-items:center;gap:6px;font-size:1rem;color:var(--muted)}
 .amtlabel b{color:var(--ink)}
@@ -729,7 +733,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .navrow{justify-content:space-between}
 .roll .die.q{min-width:1.6em;text-align:center;border:1px dashed currentColor;background:transparent}
 .roll details.boosts{border-top:1px solid rgba(0,0,0,.18);padding:10px 0 0;margin-top:8px;display:block}
-.roll .boosts summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:2px 0}
+.roll .boosts summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:4px 4px;min-height:36px}
 .roll .boosts summary::-webkit-details-marker{display:none}
 .roll .boosts .chev{margin-left:auto;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--bg);
   color:var(--ink);border:1px solid var(--brass);font-size:1.35rem;font-weight:700;line-height:1;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
@@ -741,14 +745,16 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* roll card controls: round close button, whole-bar boost toggle */
 .roll .x,.x2{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;transition:background-color .15s,transform .25s cubic-bezier(.2,.8,.2,1),opacity .15s,color .15s}
 .boosts summary{position:relative;isolation:isolate}
-.boosts summary::before{content:'';position:absolute;inset:-5px -8px;border-radius:10px;background:transparent;transition:background-color .15s;z-index:-1}
+.boosts summary::before{content:'';position:absolute;inset:-5px -8px;border-radius:12px;z-index:-1;transition:background-color .15s,border-color .15s;
+  background:color-mix(in srgb,var(--bg) 9%,transparent);border:1px solid color-mix(in srgb,var(--bg) 26%,transparent)}   /* a visible bar in every look, so the fold reads as tappable (Menno, 8 Nov) */
 .boosts .chev,.roll .boosts .chev{padding:0}
+.boosts summary:active::before{background:color-mix(in srgb,var(--bg) 24%,transparent)}
 .boosts .chev svg{display:block}
 @media (hover:hover) and (pointer:fine){
   .roll .x:hover{opacity:1;transform:rotate(90deg)}
   .roll .btn:not(.primary):not(.done):not(:disabled):hover{background:color-mix(in srgb,var(--bg) 84%,var(--ink));transform:translateY(-1px);box-shadow:0 5px 12px -6px rgba(0,0,0,.55);filter:none}
   .roll .btn.primary:not(:disabled):hover,.roll .btn.done:not(:disabled):hover,.roll .nextrow [data-act="rolldmg"]:hover{transform:translateY(-1px);box-shadow:0 5px 12px -6px rgba(0,0,0,.45)}
-  .boosts summary:hover::before{background:rgba(0,0,0,.065)}
+  .boosts summary:hover::before{background:color-mix(in srgb,var(--bg) 17%,transparent);border-color:color-mix(in srgb,var(--bg) 45%,transparent)}
   .boosts summary:hover .chev{filter:brightness(1.12)}
   .roll .x:hover,.bubble .bclose:hover{background:color-mix(in srgb,var(--bg) 26%,transparent)}
 }
@@ -1723,6 +1729,39 @@ button.chip.ic.term{text-decoration:none}
 .lostcard[open] > summary{margin-bottom:4px}
 .lostcard .item{align-items:center}
 @media (hover:hover) and (pointer:fine){ .lostcard > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} .gearctl .gdrop:not(:disabled):hover{border-color:var(--hp);background:color-mix(in srgb,var(--hp) 10%,var(--raised))} }
+/* A container's fold-out under its row on the Gear tab (§11 contFold, 8 Nov): "Inside: … of … kg", how many things, a
+   thin bar when D&D Beyond gives the capacity, then the items inside, indented (no side border). The bar turns brass
+   near full and red over it; the warning line above the fold says the same in words. 44 px to tap. */
+.gcont{border-bottom:1px solid var(--line)}
+.gcont > summary{list-style:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:44px;margin:0 -8px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:.95rem;color:var(--muted);transition:background-color .15s}
+.gcont > summary::-webkit-details-marker{display:none}
+.gcont > summary:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.gcont .contl{flex:1;min-width:0}
+.gcont .contl .num{color:var(--ink)}
+.gcont .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s;flex:none;margin:0 6px 0 4px}
+.gcont[open] .chev{transform:rotate(225deg) translate(-2px,0)}
+.gcont .contbar{flex:1 0 100%;height:6px;margin:2px 0 0}
+.gcont.near .contbar i{background:var(--brass)}
+.gcont.over .contbar i{background:var(--hp)}
+.contitems{padding:0 0 6px 16px}
+.contnone{margin:6px 0}
+.contwarn{margin:4px 0 2px;color:var(--muted)}
+.contwarn.over{color:var(--hp)}
+@media (hover:hover) and (pointer:fine){ .gcont > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
+/* Attunement (§11 gearAskAt, 8 Nov): Attune / End attunement in brass on a gear row, and the confirm box's picker of
+   the attuned items to end one first: a row per item, 44 px to tap, the picked one ringed in brass */
+.gearctl .gat{border-color:color-mix(in srgb,var(--brass) 55%,var(--line))}
+.atpick{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+.atopt{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--ink);transition:border-color .15s,background-color .15s}
+.atopt input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--brass)}
+.atopt:has(input:checked){border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,transparent)}
+.atopt:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.atopt:has(input:focus-visible){outline:2px solid var(--brass);outline-offset:2px}
+.wsfit{margin:6px 0 2px;color:var(--ink)}
+@media (hover:hover) and (pointer:fine){ .atopt:hover{border-color:var(--brass)} .gearctl .gat:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
+/* an action card on the Combat tab (Breath Weapon, a custom action: §10 featActsCard): its text under the numbers */
+.featact .featxt{margin:8px 0 0;color:var(--muted);line-height:1.45}
+
 .iexp{margin:10px 0 0;display:grid;gap:10px}
 .iexp > div{display:block}
 .iexp dt{font-weight:700}
@@ -1743,6 +1782,30 @@ button.chip.ic.term{text-decoration:none}
 /* the controls on the right of a resource row */
 .rctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .rctl.col{flex-direction:column;align-items:flex-end;gap:6px}
+#hovertip{position:fixed;z-index:200;max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;font-size:.9rem;line-height:1.35;pointer-events:none;
+  background:var(--ink);color:var(--bg);box-shadow:0 8px 22px -8px rgba(0,0,0,.5)}   /* the mouse-hover description (§19) */
+.coinuse{position:relative;display:flex;justify-content:flex-end;margin:-6px 0 8px}   /* "Coins in use": a small button above the coins with a pop-up of toggles (Menno, 8 Nov) */
+.coinuse > summary{cursor:pointer;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;list-style:none;padding:6px 12px;border-radius:999px;
+  font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--brass) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:background-color .15s,border-color .15s}
+.coinuse > summary::-webkit-details-marker{display:none}
+.coinuse > summary:hover{background:color-mix(in srgb,var(--brass) 22%,var(--surface));border-color:var(--brass)}
+.coinuse > summary:active{background:color-mix(in srgb,var(--brass) 30%,var(--surface))}
+.coinuse > summary::after{content:'▾';color:var(--brass);transition:transform .15s}
+.coinuse[open] > summary::after{transform:rotate(180deg)}
+.coinpop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(340px,calc(100vw - 56px));box-sizing:border-box;padding:12px;border-radius:12px;
+  background:var(--raised);border:1px solid var(--line);box-shadow:0 14px 34px -12px rgba(0,0,0,.45)}
+.coinpop .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.coinpop p{margin:0}
+.coinuse .chip{min-height:44px;display:inline-flex;align-items:center;gap:6px}
+.resrow.hdmulti{grid-template-columns:minmax(0,1fr)}   /* a multiclass: the hit dice get their own lines under the text */
+.hdlist{display:flex;flex-direction:column}
+.hdgrp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"name pips" "lbl pips";column-gap:12px;row-gap:2px;align-items:center;padding:12px 0}
+.hdgrp + .hdgrp{border-top:1px dashed var(--line)}
+.hdname{grid-area:name;font-weight:700}
+.hdgrp .pipwrap{display:contents}   /* its label and pips join the group's grid: name over label on the left, pips right */
+.hdgrp .piplbl{grid-area:lbl}
+.hdgrp .pips{grid-area:pips;justify-self:end;flex-wrap:wrap;justify-content:flex-end;max-width:none}
+.hdmulti .small{text-wrap:pretty}
 .rctl.chips{max-width:150px}
 /* action buttons on resource rows */
 .btn.actbtn{font-size:1rem;min-height:44px;padding:8px 18px;white-space:nowrap}
@@ -2180,7 +2243,11 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .tipcard p{margin:6px 0 10px;line-height:1.5} .tipcard a{color:var(--brass)}
 .tiphead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tiptarget{outline:2px solid var(--brass);outline-offset:3px;border-radius:12px}
+.tiptarget{position:relative;z-index:1}
+#tipdim{position:fixed;inset:0;z-index:88;pointer-events:none;background:rgba(0,0,0,.62)}   /* the spotlight's dim layer, a hole cut where the target is */
+#tipspot{position:fixed;z-index:89;pointer-events:none;border-radius:10px;box-shadow:0 0 0 2px var(--brass);
+  transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
+@media (prefers-reduced-motion:reduce){ #tipspot{transition:none} }
 @media (prefers-reduced-motion:no-preference){ .tipcard{animation:tipin .25s ease-out} @keyframes tipin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}} }
 
 /* ── My own dice (§6c): the box where the player types what real dice show ── */

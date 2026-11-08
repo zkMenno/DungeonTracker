@@ -8,11 +8,13 @@
 //     every roll goes through the table like the character's own (afterShared, §23), labelled with its name;
 //   • Normal / Advantage / Disadvantage for its next d20 roll;
 //   • its traits, actions, bonus actions and reactions as text, folded.
-// An attack whose text can't be read stays plain text (homebrew phrasing), so nothing breaks. Wild Shape forms are
-// not handled here: they replace the character's own stats.
-// Defines: PET_ABIL, petAttacks, petMod, petState, petCard, companionsCard, petHp, petTemp, petMode, petRoll, petDamage.
-// Relies on: DATA, S, save (§3), afterShared, srMark (§23), showRoll, fx, asDice, dieF, flipKeys, rollDice, r (§4/§6),
-// closeRollBox (§18), closeTip (§16), ddbImg, esc, sgn, sum, WORD, $ (§2).
+// An attack whose text can't be read stays plain text (homebrew phrasing), so nothing breaks. Beasts in D&D Beyond's
+// Wild Shape group (c.ws) get a card of their own, 🐺 Wild Shape forms, with the same blocks and a line saying whether
+// each fits the Druid's Wild Shape now (wsFit: CR, flying, swimming).
+// Defines: PET_ABIL, petAttacks, petMod, petState, petCard, wsFit, isForm, petBlock, companionsCard, petHp, petTemp,
+// petMode, petRoll, petDamage.
+// Relies on: DATA, D, S, save (§3), afterShared, srMark (§23), showRoll, fx, asDice, dieF, flipKeys, rollDice, r (§4/§6),
+// closeRollBox (§18), closeTip (§16), ddbImg, esc, sgn, sum, WORD, $ (§2), crText (§1).
 
 const PET_ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const petMod = v => Math.floor(((+v || 10) - 10) / 2);
@@ -31,7 +33,10 @@ function petAttacks(text){
     const dmg = [...after.matchAll(/\((\d+)d(\d+)(?:\s*([+−-])\s*(\d+))?\)\s*([A-Za-z]+)?\s*damage/gi)]
       .map(m => ({ n: +m[1], s: +m[2], flat: m[3] ? (m[3] === '+' ? 1 : -1) * +m[4] : 0, type: m[5] ? m[5].toLowerCase() : '' }))
       .filter(d => [4, 6, 8, 10, 12, 20, 100].indexOf(d.s) >= 0 && d.n > 0 && d.n <= 20);
-    out.push({ name, hit: +hit[1].replace(/[−\s]/g, m => m === '−' ? '-' : ''), dmg, text: txt });
+    // a hit that does a fixed amount and no dice ("Hit: 1 slashing damage", an Owl's Talons): shown on the button
+    // as it is (nothing to roll; AppTester-03 check, 8 Nov: it read "—")
+    const fixed = dmg.length ? null : (after.match(/Hit:\s*(\d{1,3})\s+([A-Za-z]+)\s+damage/i) || null);
+    out.push({ name, hit: +hit[1].replace(/[−\s]/g, m => m === '−' ? '-' : ''), dmg, fixed: fixed ? +fixed[1] + ' ' + fixed[2].toLowerCase() : '', text: txt });
   });
   return out;
 }
@@ -55,7 +60,7 @@ function petCard(c){
   const abil = PET_ABIL.map((a, i) => chk(ABIL_NAME[a].slice(0, 3), petMod(c.stats[i])));
   const saves = (c.saves || []).map(s => chk(ABIL_NAME[PET_ABIL[s.a]] + ' save', s.v));
   const skills = (c.skills || []).map(s => chk(s.name, s.v));
-  const fold = (title, text) => text ? '<details class="petfold"><summary>'+title+'</summary><div class="pettext">'+esc(text)+'</div></details>' : '';   // plain text, lines kept by CSS
+  const fold = (title, text) => text ? '<details class="petfold"><summary>'+title+'</summary><div class="pettext">'+esc(ftText(text))+'</div></details>' : '';   // plain text, lines kept by CSS
   return '<div class="pet'+(dn ? ' down' : '')+'" id="pet-'+esc(c.id)+'"><div class="pethead">'+(ddbImg(c.avatar) ? '<img class="petimg" src="'+esc(ddbImg(c.avatar))+'" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="petimg petemo" aria-hidden="true">🐾</span>')
       + '<div class="petname"><b>'+esc(c.name)+'</b><span class="small muted">'+esc(c.kind || '')+'</span></div>'
       + '<div class="petstats"><span class="petst"><small>AC</small><b>'+(+c.ac)+'</b></span><span class="petst"><small>{{sheet.pets.speed}}</small><b>'+esc(c.speed || '')+'</b></span></div></div>'
@@ -66,20 +71,39 @@ function petCard(c){
     + '<div class="petmode" role="radiogroup" aria-label="{{attr:sheet.pets.nextRoll}}">'+[['', '{{plain:sheet.pets.normal}}'], ['adv', '{{plain:sheet.pets.adv}}'], ['dis', '{{plain:sheet.pets.dis}}']]
         .map(([k, l]) => '<button type="button" class="btn small tobtn'+(mode === k ? ' on' : '')+'" role="radio" aria-checked="'+(mode === k)+'" data-act="petmode" data-id="'+esc(c.id)+'" data-m="'+k+'">'+l+'</button>').join('')+'</div>'
     + (atk.length ? '<div class="petatk">'+atk.map((a, i) => '<button type="button" class="btn petatkb" data-act="petatk" data-id="'+esc(c.id)+'" data-i="'+i+'"><b>'+esc(a.name)+'</b><span>'+sgn(a.hit)+' · '
-        + esc(a.dmg.map(d => d.n+'d'+d.s+(d.flat ? (d.flat > 0 ? '+' : '−')+Math.abs(d.flat) : '')+(d.type ? ' '+d.type : '')).join(' + ') || '—')+'</span></button>').join('')+'</div>' : '')
+        + esc(a.dmg.map(d => d.n+'d'+d.s+(d.flat ? (d.flat > 0 ? '+' : '−')+Math.abs(d.flat) : '')+(d.type ? ' '+d.type : '')).join(' + ') || a.fixed || '—')+'</span></button>').join('')+'</div>' : '')
     + '<div class="petchks">'+abil.join('')+'</div>'
     + (saves.length || skills.length ? '<div class="petchks">'+saves.concat(skills).join('')+'</div>' : '')
     + (c.senses ? '<p class="small muted petsense">'+esc(c.senses)+'</p>' : '')
     + fold('{{sheet.pets.traits}}', c.traits) + fold('{{sheet.pets.actions}}', c.actions) + fold('{{sheet.pets.bonus}}', c.bonus) + fold('{{sheet.pets.reactions}}', c.reactions)
     + '</div>';
 }
-// The Combat tab's 🐾 Companions card ('' without any)
-function companionsCard(){
-  const list = DATA.creatures || []; if (!list.length) return '';
-  return '<section class="card pets" id="pets"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🐾</span>{{sheet.pets.title}}</h2></div>'+list.map(petCard).join('')
-    + '<p class="small muted" style="margin:10px 0 0">{{sheet.pets.fromDdb}}</p></section>';
+// a Wild Shape form against the Druid's limits now (D.wildShape: cr, fly, swim; src/classes.js): one plain line
+function wsFit(c){
+  const w = D.wildShape, cr = c.cr == null ? null : crText(c.cr);
+  if (c.cr != null && c.cr > w.cr) return '{{sheet.pets.wsOver cr='+cr+' max='+crText(w.cr)+'}}';
+  if (c.fly && !w.fly) return '{{sheet.pets.wsFly}}';
+  if (c.swim && !w.swim) return '{{sheet.pets.wsSwim}}';
+  return cr == null ? '{{sheet.pets.wsFitsNoCr}}' : '{{sheet.pets.wsFits cr='+cr+'}}';
 }
-function petPaint(id){ const el = $('#pet-'+id), c = petBy(id); if (el && c) el.outerHTML = petCard(c); }
+// The Combat tab's 🐾 Companions card ('' without any), and a 🐺 Wild Shape forms card for the beasts a Druid added to
+// D&D Beyond's Wild Shape group (c.ws, §1; AppTester-04 check, 8 Nov: a Wolf form showed as a pet). Each form's
+// block is a companion's (its stat block, rolls and an HP tracker: on 2014 rules you use the beast's hit points) with
+// a line saying whether it fits the Druid's Wild Shape now (CR, flying, swimming).
+// is this creature a Wild Shape form (D&D Beyond's group, and a Druid with Wild Shape)?
+const isForm = c => !!(c && c.ws && D.wildShape);
+// a creature's block: a companion's, or a form's with its fit line above the checks
+const petBlock = c => isForm(c) ? petCard(c).replace('<div class="petchks">', '<p class="small wsfit">'+wsFit(c)+'</p><div class="petchks">') : petCard(c);
+function companionsCard(){
+  const all = DATA.creatures || []; if (!all.length) return '';
+  const forms = all.filter(isForm), list = all.filter(c => !isForm(c));
+  return (list.length ? '<section class="card pets" id="pets"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🐾</span>{{sheet.pets.title}}</h2></div>'+list.map(petCard).join('')
+    + '<p class="small muted" style="margin:10px 0 0">{{sheet.pets.fromDdb}}</p></section>' : '')
+    + (forms.length ? '<section class="card pets wsforms" id="wsforms"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🐺</span>{{sheet.pets.wsTitle}}</h2></div>'+forms.map(petBlock).join('')
+    + '<p class="small muted" style="margin:10px 0 0">'+(D.druidEd === 2014 ? '{{sheet.pets.wsNote2014}}' : '{{sheet.pets.wsNote2024}}')+'</p></section>' : '');
+}
+// (a Wild Shape form keeps its fit line through a repaint of its block)
+function petPaint(id){ const el = $('#pet-'+id), c = petBy(id); if (el && c) el.outerHTML = petBlock(c); }
 
 // ── Rolling for a companion ───────────────────────────────────────────────────────────────────────────────
 // A d20 roll (check, save, skill or an attack's to-hit) with the creature's next-roll mode; the same veiled card,

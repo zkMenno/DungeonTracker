@@ -32,7 +32,8 @@
     "diceProf": "Gaming set. Spot someone cheating (DC 10) or win a game (DC 20). Uses WIS; proficient, so {bonus}. Good for tavern coin and gossip.",
     "diceNoProf": "Gaming set. Spot someone cheating (DC 10) or win a game (DC 20). Uses WIS without proficiency, so {bonus}. Good for tavern coin and gossip.",
     "bagOne": "{n} bag",
-    "bagMany": "{n} bags"
+    "bagMany": "{n} bags",
+    "thievesExp": "Pick a lock (DC 15) or disarm a trap (DC 15). Uses DEX; you have Expertise, so {bonus}. Takes your action."
   },
   "panel": {
     "uses": "({used}/{max} uses)",
@@ -55,7 +56,21 @@
     "addedMany": "{n} items added here, marked",
     "addedThen": ". They go once D&D Beyond has them and you sync.",
     "attuned": "Attuned to {n} of 3 magic items.",
-    "attunedOver": "Attuned to {n} magic items: the rules allow 3 at most."
+    "attunedOver": "Attuned to {n} magic items: the rules allow 3 at most.",
+    "customItem": "custom",
+    "attunedChip": "attuned",
+    "notAttunedChip": "not attuned",
+    "bagsAndPacks": "Bags and packs",
+    "inside": "Inside: {kg} kg",
+    "insideOf": "Inside: {kg} of {cap} kg",
+    "thingsOne": "1 thing",
+    "thingsMany": "{n} things",
+    "insideMeter": "How full {name} is",
+    "contEmpty": "Nothing inside yet.",
+    "nearlyFull": "Nearly full: room for {kg} kg more.",
+    "nearHolding": "Nearly full: room for {kg} kg more. A bag of holding filled past its limit bursts.",
+    "overFull": "<b>Over capacity:</b> there’s more in it than it can hold. Take something out.",
+    "overHolding": "<b>Over capacity!</b> A bag of holding stuffed past its limit splits open, and everything inside is lost to the Astral Plane. Take something out now."
   },
   "drop": {
     "equip": "Equip",
@@ -92,7 +107,10 @@
     "kgPer": "{kg} kg per {n}",
     "more": "The rest of the text is on D&D Beyond.",
     "syncForText": "Sync with D&D Beyond to read this item’s own description here.",
-    "noText": "D&D Beyond has no description for this item."
+    "noText": "D&D Beyond has no description for this item.",
+    "customItem": "Custom item",
+    "cost": "{cost} gp",
+    "holds": "holds {kg} kg"
   },
   "add": {
     "weapons": "⚔️ Weapons",
@@ -213,6 +231,24 @@
     "weaponMasteries": "Weapon masteries",
     "background3": "Background:",
     "skillsAToolAnd": "Skills, a tool and an Origin feat (listed under Feats).",
-    "supportNote": "<b>{list}</b> features show as text here; tracking for them is coming. Count their uses in D&D Beyond for now."
+    "supportNote": "<b>{list}</b> features show as text here; tracking for them is coming. Count their uses in D&D Beyond for now.",
+    "bg2014": "Skills, and languages or tools, plus a feature of its own:"
+  },
+  "attune": {
+    "attune": "Attune",
+    "end": "End attunement",
+    "attuneName": "Attune to {name}",
+    "endName": "End attunement to {name}",
+    "ask": "Attune to the {name}?",
+    "askBody": "Attuning takes a short rest spent with the item. This only changes Dungeon Tracker, not D&D Beyond. Its bonuses count from now.",
+    "askEnd": "End attunement to the {name}?",
+    "askEndBody": "This only changes Dungeon Tracker, not D&D Beyond. Its bonuses stop until you attune to it again.",
+    "fullBody": "You’re attuned to {n} items, the most you can be. Pick one to end first:",
+    "pickLabel": "Attunement to end",
+    "onlyHere": "This only changes Dungeon Tracker, not D&D Beyond.",
+    "endAndAttune": "End and attune",
+    "attuned": "Attuned to the {name}: {n} of 3.",
+    "ended": "Attunement to the {name} ended.",
+    "swapped": "Attuned to the {name}; attunement to the {old} ended."
   }
 }

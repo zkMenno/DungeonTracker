@@ -36,7 +36,11 @@
     "diceProf": "Dice set: what it does (proficient)",
     "diceNoProf": "Dice set: what it does (not proficient)",
     "bagOne": "Ball bearings left: one bag",
-    "bagMany": "Ball bearings left: several bags"
+    "bagMany": "Ball bearings left: several bags",
+    "thievesExp": [
+      "What Thieves' Tools do, for a character with Expertise in them (twice the proficiency bonus)",
+      "{bonus}: the check's bonus, like +13."
+    ]
   },
   "panel": {
     "_": [
@@ -69,7 +73,51 @@
     ],
     "addedThen": "New gear: after the chip",
     "attuned": "Text: Attuned to {n} of 3 magic items.",
-    "attunedOver": "Text: Attuned to {n} magic items: the rules allow 3 at most."
+    "attunedOver": "Text: Attuned to {n} magic items: the rules allow 3 at most.",
+    "customItem": [
+      "Chip on a custom item (one the player made on D&D Beyond)",
+      "Keep it short: it sits next to the item's name."
+    ],
+    "attunedChip": "Chip on a magic item you're attuned to",
+    "notAttunedChip": [
+      "Chip on a magic item that needs attunement and isn't attuned",
+      "Its magic doesn't work until it is."
+    ],
+    "bagsAndPacks": [
+      "Title of the Gear card with the containers (Bag of Holding, Backpack…) and what's in them",
+      "When the character has no container, the card is called Backpack instead."
+    ],
+    "inside": [
+      "A container's fold-out, when D&D Beyond doesn't say how much it holds",
+      "{kg} is the weight of what's inside."
+    ],
+    "insideOf": [
+      "A container's fold-out",
+      "{kg} is the weight of what's inside, {cap} what the container holds."
+    ],
+    "thingsOne": "Chip on a container's fold-out: one thing inside",
+    "thingsMany": [
+      "Chip on a container's fold-out: how many things are inside",
+      "{n} counts every item, a stack of 8 as 8."
+    ],
+    "insideMeter": [
+      "Screen-reader label: the bar on a container's fold-out",
+      "{name} is the container."
+    ],
+    "contEmpty": "An empty container's fold-out",
+    "nearlyFull": [
+      "Above a container's fold-out from 90 % of what it holds",
+      "{kg} is how much more fits."
+    ],
+    "nearHolding": [
+      "The same for a Bag of Holding (anything “… of Holding”)",
+      "{kg} is how much more fits."
+    ],
+    "overFull": "Above a container's fold-out when what's inside weighs more than it holds",
+    "overHolding": [
+      "The same for a Bag of Holding (anything “… of Holding”)",
+      "In our own words, not the rule book's."
+    ]
   },
   "drop": {
     "_": [
@@ -135,7 +183,16 @@
       "Instead of the description, on a sheet saved before descriptions were kept",
       "Goes away after the next sync."
     ],
-    "noText": "When D&D Beyond has no description and there are no facts to show"
+    "noText": "When D&D Beyond has no description and there are no facts to show",
+    "customItem": "Kind line: an item the player made on D&D Beyond",
+    "cost": [
+      "Facts line: a custom item's cost",
+      "{cost} is in gold pieces, as typed on D&D Beyond."
+    ],
+    "holds": [
+      "Facts line: how much a container holds",
+      "{kg} from D&D Beyond's capacity."
+    ]
   },
   "add": {
     "_": [
@@ -268,6 +325,43 @@
     "weaponMasteries": "Text: Weapon masteries",
     "background3": "Text: Background:",
     "skillsAToolAnd": "Text: Skills, a tool and an Origin feat (listed under Feats).",
-    "supportNote": "Traits tab: subclasses the app doesn’t track yet"
+    "supportNote": "Traits tab: subclasses the app doesn’t track yet",
+    "bg2014": [
+      "Traits tab, background card on 2014 rules: what a background gives",
+      "Followed by the background's feature (Shelter of the Faithful…) and its text from D&D Beyond."
+    ]
+  },
+  "attune": {
+    "_": [
+      "Attunement",
+      "Gear tab: attune to a magic item or end the attunement here (this sheet only), at most 3 at a time."
+    ],
+    "attune": "Button on a magic item's gear row that needs attunement: attune to it",
+    "end": "Button on an attuned magic item's gear row, and in its confirm box: end the attunement",
+    "attuneName": "Screen-reader label: Attune to {name}",
+    "endName": "Screen-reader label: End attunement to {name}",
+    "ask": "Confirm box title: attune to a magic item",
+    "askBody": [
+      "Confirm box text under the attune question",
+      "Plain words: the rule, and that D&D Beyond isn't changed."
+    ],
+    "askEnd": "Confirm box title: end the attunement to a magic item",
+    "askEndBody": "Confirm box text under the end-attunement question",
+    "fullBody": [
+      "Confirm box text when attuning a 4th item: above the list of attuned items to pick from",
+      "{n}: how many are attuned now, usually 3."
+    ],
+    "pickLabel": "Screen-reader label of the list of attuned items to pick one from",
+    "onlyHere": "Small print under the list of attuned items to pick from",
+    "endAndAttune": "Confirm box button when attuning a 4th item: end the picked one's attunement and attune to the new one",
+    "attuned": [
+      "Short note after attuning",
+      "{n}: how many are attuned now."
+    ],
+    "ended": "Short note after ending an attunement",
+    "swapped": [
+      "Short note after ending one attunement to make room for another",
+      "{old}: the item whose attunement ended."
+    ]
   }
 }

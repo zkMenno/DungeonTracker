@@ -3,8 +3,10 @@
 //   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
 //                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, sw.js and cms-config.yml (the rest is copied
-//                 from web/)
-//   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in)
+//                 from web/), and a brotli copy (<file>.br) of each text file of 1 KB or more (precompress, below)
+//   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in), plus go-texts.json
+//                 (the texts server/pocketbase-main.go shows)
+//   dist/brcache/  the brotli copies by content hash, so a build only compresses what changed (not served)
 //   dist/text-used.json  which texts the build used, for tools/test/text-check.js (not served)
 //   dist/engine.js       the web engine before minifying, for the lint step of tools/test.sh (not served)
 // dist/web is emptied first, so a file removed from web/ (or no longer built) can't linger in the service worker's list.
@@ -21,7 +23,7 @@
 const fs = require('fs'), path = require('path'), { createHash } = require('crypto');
 // Reads a repo file (path relative to the repo root) as text.
 const R = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
-if (process.argv[2] === '--stamp') { stamp(path.resolve(process.argv[3])); process.exit(0); }
+if (process.argv[2] === '--stamp') { stamp(path.resolve(process.argv[3])); precompress(path.resolve(process.argv[3])); process.exit(0); }
 // The texts (tools/text.js). J fills the markers in a JavaScript source, H in an HTML template; file is only for the
 // error message. USED collects which keys are used and how (the editor's hints say which markup a text takes).
 const TEXT = require('./text.js');
@@ -134,7 +136,14 @@ const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/ti
 const DICE_DEFS = (R('src/landing.html').match(/<svg width="0" height="0"[\s\S]*?<\/svg>/) || [''])[0];
 const BOOT = H('<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.pages.opening}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>', 'tools/build.js (BOOT)');
 // A sheet page around the given <script> tags (sheet.html, try.html).
-const sheetFrame = (title, scripts) => head(title) + '<link rel="stylesheet" href="/engine/app.css"><link rel="stylesheet" href="/sheet.css">\n'
+// ENGINE_PRELOAD: the engine scripts the boot script loads one after the other once the character is known
+// (startEngine in web/sheet-boot.js, web/try-boot.js). Asked for as the page arrives, so the ~190 KB download runs
+// while the sign-in check and the character lookup are on their way, instead of after them: about a second sooner on
+// a phone's first visit (speed review, 8 Nov 2026; tools/perf.js). stamp() gives them their ?v= like any tag, the same
+// address the boot scripts ask for (withV), so the browser uses the preloaded copy. The pack is left out: which one is
+// only known from the character (and it's tiny).
+const ENGINE_PRELOAD = ['/engine/themes.js', '/engine/classes.js', '/engine/main.js'].map(s => '<link rel="preload" as="script" href="' + s + '">').join('');
+const sheetFrame = (title, scripts) => head(title) + '<link rel="stylesheet" href="/engine/app.css"><link rel="stylesheet" href="/sheet.css">' + ENGINE_PRELOAD + '\n'
   + R('src/bgdice.html').replace('class="bgdice"', 'class="bgdice sheetdice"') + DICE_DEFS
   + '<div id="app">' + BOOT + '</div>\n' + scripts + '<script src="/home-anim.js" defer></script>\n</body></html>';
 // Every page goes through H() as a whole, so the texts in its template parts (src/*.html and the strings here) are filled.
@@ -246,6 +255,10 @@ fs.writeFileSync(out+'/web/signed-in.html', H(head(TITLE(TX('common.pages.signed
 fs.rmSync(out+'/pb_hooks', { recursive: true, force: true }); fs.mkdirSync(out+'/pb_hooks', { recursive: true });
 for (const f of fs.readdirSync(path.join(__dirname,'..','server','pb_hooks')))
   fs.writeFileSync(out+'/pb_hooks/'+f, f.endsWith('.js') ? RJ('server/pb_hooks/'+f) : R('server/pb_hooks/'+f));
+// The texts the Go side shows (server/pocketbase-main.go: serverTexts, read at start from the hooks folder): the
+// sign-in code tries moved there from account.pb.js (8 Nov 2026). Plain text; a key here must be one Go knows.
+{ const plain = k => textErr(() => TEXT.fillOne(TEXTS, k, 'plain', {}, USED));
+  fs.writeFileSync(out+'/pb_hooks/go-texts.json', JSON.stringify({ codeGone: plain('server.account.codeGone'), tooManyWrongCodes: plain('server.account.tooManyWrongCodes') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
 // (tools/text.js). Written after every source is filled, so USED knows which markup each text takes. A static file of
@@ -256,7 +269,37 @@ fs.writeFileSync(out+'/web/cms-config.yml', TEXT.cmsConfig(TEXTS, USED));
 fs.writeFileSync(out+'/text-used.json', JSON.stringify({ used: Object.fromEntries([...USED].map(([k, v]) => [k, [...v].sort()])), js: [...FILLED].sort() }, null, 1) + '\n');
 minifyWeb(out + '/web');
 stamp(out + '/web');
+precompress(out + '/web');
 console.log('built', SHEETS.map(s=>s.out).join(', '), '+ web');
+
+// ── Brotli copies ──────────────────────────────────────────────────────────────────────────────────────────
+// precompress(W): next to each text file of the built web app (scripts, styles, pages, JSON, SVG, the manifest) of
+// 1 KB or more, <file>.br: the same bytes compressed with brotli at its best setting. server/pocketbase-main.go
+// (serveBrotli) sends it to browsers that take brotli (every current one), and the live site's Caddy passes an answer
+// that's already compressed through as it is. Brotli at its best is a fifth smaller than the zstd Caddy makes on the
+// fly (engine 196 → 155 KB; a first visit to a sheet ~100 KB less: speed review, 8 Nov 2026), and costs the server
+// nothing per request. Too slow to do per request, so it's done here, once per build. Runs last, after stamp() has
+// written its tags and the service worker, so every copy matches its file; stale copies are removed first. A copy
+// that isn't at least 5 % smaller isn't kept. Not in the service worker's list (stamp leaves out *.br).
+// The best setting takes a few seconds for the whole app, so each result is kept in dist/brcache/ by the content's
+// hash: a build only compresses what changed (the cache keeps only what this build used).
+function precompress(W) {
+  const zlib = require('zlib'), TEXTY = /\.(?:js|css|html|json|svg|webmanifest|txt|xml)$/, CACHE = path.join(__dirname, '..', 'dist', 'brcache');
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  for (const f of walk(W)) if (f.endsWith('.br')) fs.rmSync(f);
+  fs.mkdirSync(CACHE, { recursive: true });
+  const used = new Set();
+  for (const f of walk(W).filter(f => TEXTY.test(f))) {
+    const b = fs.readFileSync(f); if (b.length < 1024) continue;
+    const key = createHash('sha1').update(b).digest('hex') + '.br', c = path.join(CACHE, key); used.add(key);
+    let z; try { z = fs.readFileSync(c); } catch (_) {
+      z = zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 11, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length, [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT } });
+      fs.writeFileSync(c, z); }
+    if (z.length <= b.length * 0.95) fs.writeFileSync(f + '.br', z);
+  }
+  // only a full build tidies the cache (a --stamp run on a copy uses just part of it)
+  if (path.resolve(W) === path.join(__dirname, '..', 'dist', 'web')) for (const k of fs.readdirSync(CACHE)) if (!used.has(k)) fs.rmSync(path.join(CACHE, k));
+}
 
 // ── Minifying ──────────────────────────────────────────────────────────────────────────────────────────────
 // minifyWeb(W): every JavaScript and CSS file of the built web app, minified in place with esbuild (whitespace, comments,
@@ -340,7 +383,7 @@ function stamp(W) {
   for (const [, re] of SHELL) if (!files.some(f => re.test(f))) throw new Error('sw: no file matches ' + re + ' (SHELL in tools/build.js)');
   for (const [page, g] of [['index.html', HOME], ['sheet.html', SHEET]]) for (const m of fs.readFileSync(path.join(W, page), 'utf8').matchAll(TAG))
     if (!(shell(m[2]) & g)) throw new Error('sw: ' + page + ' loads /' + m[2] + ', which is not in its app shell groups (SHELL in tools/build.js)');
-  const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map'))
+  const list = files.filter(f => f !== 'sw.js' && f !== 'cms-config.yml' && !/^media\/.*\.(?:webm|mp4)$/.test(f) && !f.endsWith('.map') && !f.endsWith('.br'))
     .map(f => [f === 'index.html' ? '/' : '/' + f, hashOf(f)].concat(shell(f) ? [shell(f)] : []));
   const version = createHash('sha1').update(JSON.stringify(list)).digest('hex').slice(0, 12);
   fs.writeFileSync(path.join(W, 'sw.js'), R('web/sw.template.js').replace('__VERSION__', version).replace('/*__FILES__*/[]', JSON.stringify(list)));

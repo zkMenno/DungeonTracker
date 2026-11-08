@@ -20,6 +20,7 @@
 #   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
 #                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
+#   bash tools/test.sh perf     build, lint, then page speed with budgets (tools/perf.js; opt-in, ~7 minutes)
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -49,6 +50,19 @@ else echo "(text checks skipped: run npm install once)"; fail=1; fi
 
 [ "$part" = lint ] && { echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint)" || echo "SOMETHING FAILED"; exit $fail; }
 
+# ── Page speed (opt-in, not part of all) ────────────────────────────────────────────────────────────────────
+# bash tools/test.sh perf: the front page, a try-out sheet, a signed-in sheet and the DM screen on a slowed-down phone,
+# with budgets (tools/perf.js), on a fresh local server with the saved D&D Beyond answers: the median of PERF_RUNS runs
+# (default 3: one run alone can catch the machine busy).
+if [ "$part" = perf ]; then
+  PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}; export PB_BIN APP_DIR=${APP_DIR:-$PWD} DDB_FIXTURES=${DDB_FIXTURES:-$PWD/tools/test/fixtures/ddb}
+  [ -x "$PB_BIN" ] || { echo "FAIL perf needs a PocketBase binary (PB_BIN)"; exit 1; }
+  step "page speed"; bash tools/devserver.sh reset >/dev/null || { echo "SOMETHING FAILED (server)"; exit 1; }
+  PERF_RUNS=${PERF_RUNS:-3} node tools/perf.js "http://127.0.0.1:${PB_PORT:-8090}" || fail=1
+  [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
+  echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint + perf)" || echo "SOMETHING FAILED"; exit $fail
+fi
+
 # ── claude.ai sheet tests ───────────────────────────────────────────────────────────────────────────────────
 # (edge-screens: private mode, full storage, 320 px / 200 % zoom / landscape, keyboard-only rolling, no weapons / no spells / level 1 / 20)
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
@@ -58,7 +72,7 @@ else echo "(text checks skipped: run npm install once)"; fail=1; fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll conditions units review-fixes edge-cases edge-screens sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll conditions units review-fixes edge-cases edge-screens sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
@@ -90,7 +104,7 @@ elif [ -x "$PB_BIN" ]; then
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-tables e2e-turns e2e-sync e2e-pets e2e-install e2e-admin e2e-theirdice e2e-legal e2e-help e2e-signedin; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-tables e2e-turns e2e-sync e2e-pets e2e-install e2e-admin e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 

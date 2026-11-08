@@ -353,12 +353,12 @@ function qrRows(){
   const init = row('Initiative','Initiative',D.initiative,'DEX'+(/Rakish/.test(D.initNote)?' + CHA':'')+(/proficiency/.test(D.initNote)?' + PB':''),'init start fight combat');
   const skills = D.skills.map(s => row(s.name, s.name, s.bonus, abbr(s.a)+(tag(s)?' · '+tag(s):''), 'skill'));
   const saves = D.saves.map(s => row(ABIL_NAME[s.a], s.name+' save', s.bonus, abbr(s.a)+(s.prof?' · proficient':''), 'save saving throw'));
-  const checks = [init].concat(['str','dex','con','int','wis','cha'].map(a => row(ABIL_NAME[a], ABIL_NAME[a]+' check', D.mod[a], abbr(a)+' raw', 'ability check')));
+  const checks = [init].concat(['str','dex','con','int','wis','cha'].map(a => row(ABIL_NAME[a], ABIL_NAME[a]+' check', (D.checkBonus || D.mod)[a], abbr(a)+' raw', 'ability check')));
   // tools: the ones this character is proficient with, plus thieves' tools if they carry them
   const owned = n => (DATA.inventory||[]).some(i => i.name.toLowerCase().startsWith(n.toLowerCase()));
   const toolList = [...new Set(D.profs.tools.map(t => profKey(t)).concat(owned("Thieves' Tools") ? ["Thieves' Tools"] : []))];
   const tools = toolList.map(t => { const ab = toolAbility(t), base = t.split(/\s/)[0].replace(/[’']s?$/,'');
-    return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolProf(base)?' · proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
+    return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolExpert(base)?' · expertise':toolProf(base)?' · proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
   // ⭐ Favourites: starred rolls, in the order they were starred
   const all = [].concat(skills, saves, checks, tools), fav = qrFavs().map(l => all.find(r => r.label === l)).filter(Boolean);
   // the sort next to the search (Menno, 3 Nov): sheet order (favourites in the order the player dragged them), or by

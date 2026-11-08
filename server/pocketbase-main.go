@@ -1,5 +1,6 @@
 // The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus routes for sheet links and short
 // addresses (/admin), our own page after a Google/Apple/Discord sign-in (instead of PocketBase's dashboard page),
+// the security and caching headers and the sign-in code tries (Go middlewares, so no request holds a JS engine),
 // and database and JS-engine pool settings sized for a small container (see main).
 // Built by the Dockerfile (go build, CGO off), run as `pocketbase serve --hooksDir … --migrationsDir … --publicDir …`;
 // tools/devserver.sh runs the same flags locally. Relies on server/pb_hooks (routes, checks, email codes),
@@ -11,16 +12,21 @@ package main
 import (
 	"crypto/sha1"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase"
@@ -30,6 +36,7 @@ import (
 	"github.com/pocketbase/pocketbase/plugins/migratecmd"
 	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/router"
+	"github.com/spf13/cast"
 )
 
 // ── Sheet links ────────────────────────────────────────────────────────────────────────────────────────────
@@ -66,6 +73,80 @@ func contentHash(fsys fs.FS, name string) string {
 	h := hex.EncodeToString(sum[:])[:10]
 	contentHashes.Store(name, h)
 	return h
+}
+
+// ── Brotli copies ──────────────────────────────────────────────────────────────────────────────────────────
+
+// The build writes <file>.br next to each text file of 1 KB or more (precompress in tools/build.js: brotli at its best
+// setting, about a fifth smaller than what the live site's Caddy makes on the fly). A browser that takes brotli gets
+// that copy, marked Content-Encoding: br; Caddy passes an answer that's already compressed through as it is. Anything
+// else (no .br, a browser without brotli, a Range request) is served as before. Speed review, 8 Nov 2026.
+var mimeExtra = map[string]string{".webmanifest": "application/manifest+json", ".json": "application/json", ".svg": "image/svg+xml"}
+
+// acceptsBrotli: the Accept-Encoding header lists br (without q=0).
+func acceptsBrotli(h string) bool {
+	for _, part := range strings.Split(h, ",") {
+		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if strings.EqualFold(strings.TrimSpace(name), "br") {
+			q := strings.ReplaceAll(strings.TrimSpace(params), " ", "")
+			return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+		}
+	}
+	return false
+}
+
+// serveBrotli answers with name's .br copy when there is one and the browser takes it; false when it didn't answer
+// (then the caller serves the file as usual). Headers set before (Cache-Control, security headers) stay.
+func serveBrotli(e *core.RequestEvent, fsys fs.FS, name string) bool {
+	if name == "" || !fs.ValidPath(name) {
+		return false
+	}
+	f, err := fsys.Open(name + ".br")
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	rs, ok := f.(io.ReadSeeker)
+	if err != nil || st.IsDir() || !ok {
+		return false
+	}
+	// a file with a brotli copy answers differently by Accept-Encoding, plain or not: caches must keep them apart
+	// (review L4, 8 Nov 2026)
+	h := e.Response.Header()
+	h.Add("Vary", "Accept-Encoding")
+	// the plain file for a browser without brotli, a Range request, and the conditional requests ServeContent would
+	// answer with a 412 or a partial body, where a compressed length would be wrong (review L2)
+	r := e.Request.Header
+	if r.Get("Range") != "" || r.Get("If-Match") != "" || r.Get("If-Unmodified-Since") != "" || r.Get("If-Range") != "" || !acceptsBrotli(r.Get("Accept-Encoding")) {
+		return false
+	}
+	ctype := mimeExtra[path.Ext(name)]
+	if ctype == "" {
+		ctype = mime.TypeByExtension(path.Ext(name))
+	}
+	if ctype == "" {
+		return false
+	}
+	h.Set("Content-Type", ctype)
+	h.Set("Content-Encoding", "br")
+	// the .br's own time and size: a 304 still works (If-Modified-Since), and the length is the compressed one (Go
+	// leaves Content-Length out when Content-Encoding is set, so it's set here: phones can show download progress)
+	h.Set("Content-Length", strconv.FormatInt(st.Size(), 10))
+	http.ServeContent(e.Response, e.Request, name, st.ModTime(), rs)
+	return true
+}
+
+// brotliName is the public-dir file whose .br copy may answer GET urlPath: "/" is index.html; "" (no copy) for any
+// other path ending in "/", which PocketBase's static handler redirects.
+func brotliName(urlPath string) string {
+	if urlPath == "/" {
+		return "index.html"
+	}
+	if strings.HasSuffix(urlPath, "/") {
+		return ""
+	}
+	return strings.TrimPrefix(path.Clean(urlPath), "/")
 }
 
 // ── Page not found ─────────────────────────────────────────────────────────────────────────────────────────
@@ -133,6 +214,141 @@ func (w *oauthRedirectWriter) WriteHeader(code int) {
 // Unwrap gives PocketBase (its Written/Status checks) and http.ResponseController the writer underneath.
 func (w *oauthRedirectWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
+// ── Middlewares in Go, not in the JS hooks ─────────────────────────────────────────────────────────────────
+
+// Why these three live here (speed review, 8 Nov 2026): a JS hook middleware (routerUse in pb_hooks) runs inside one
+// of the pooled JS engines and keeps it for as long as the rest of the request runs, because it calls e.next() from
+// inside that engine. Three of them ran on every request: every file, every API call, and every open realtime
+// connection (each open sheet keeps one), which then held three engines for as long as the sheet stayed open. Past
+// five open sheets the pool of 15 was used up, and every request after that built three fresh engines. Measured on
+// the dev machine with 60 open realtime connections: the server's memory grew 82 MB (1.4 MB per open sheet; with
+// these in Go: 3 MB), and every request took 2-3 times as long. At a convention with a few hundred open sheets that
+// is most of the container's memory. The same rules and texts, so nothing a player sees changes:
+//   • dtHeaders: the security and caching headers (was the routerUse in pb_hooks/ddb.pb.js)
+//   • dtOtpTries: three wrong tries end a sign-in code (was the second routerUse in pb_hooks/account.pb.js)
+// The password-tries limit (the first routerUse in account.pb.js) is now a JS hook on password sign-ins only
+// (onRecordAuthWithPasswordRequest), which runs before the password is checked, so it could stay in JS.
+// Checked by tools/test/web/limits.py (headers), e2e-codes.js and apitest.py (wrong codes), and tools/perf.js.
+
+// cspHeader: scripts only from this server and our own statistics server (stats.dungeontracker.com, web/stats.js),
+// no inline scripts, no inline event handlers, so even a string that slipped past every other check can't run as
+// code. Fonts are self-hosted (web/fonts): nothing loads from Google.
+var cspHeader = strings.Join([]string{
+	"default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
+	"style-src 'self' 'unsafe-inline'", "font-src 'self'",
+	"object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+	// the app never shows a page inside a frame, and its only worker is the service worker (sw.js, same site):
+	// nothing may be framed, not even one of our own pages (security review 8 Nov 2026)
+	"frame-src 'none'", "worker-src 'self'",
+}, "; ")
+
+var (
+	taggedQuery = regexp.MustCompile(`(^|&)v=[0-9a-f]{10}(&|$)`) // a ?v=<content hash> address (tools/build.js stamp)
+	alwaysCheck = regexp.MustCompile(`\.html$|^/sw\.js$|\.webmanifest$`)
+	hasExt      = regexp.MustCompile(`(?i)\.[a-z0-9]+$`)
+)
+
+// securityHeaders sets the headers every response gets. The dashboard (/_/) has its own needs, so it gets only the
+// two harmless ones. Browser caching (1 Nov 2026): a file at its content-hash address (?v=<10 hex>) is left to the
+// catch-all route in main, which sends "a year, immutable" only when the file really has that hash. Here: pages,
+// the service worker and the manifest are always checked (without a header browsers may guess and keep a page for
+// a while after a deploy); other untagged files (the front page's media, icons with a hand-set ?v=4) for a day. The
+// API: nothing (not cached).
+func securityHeaders(e *core.RequestEvent) error {
+	h, p := e.Response.Header(), e.Request.URL.Path
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+	if !strings.HasPrefix(p, "/_/") {
+		h.Set("Content-Security-Policy", cspHeader)
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if !strings.HasPrefix(p, "/api/") && !taggedQuery.MatchString(e.Request.URL.RawQuery) {
+			if p == "/" || alwaysCheck.MatchString(p) || !hasExt.MatchString(p) {
+				h.Set("Cache-Control", "no-cache")
+			} else {
+				h.Set("Cache-Control", "public, max-age=86400")
+			}
+		}
+	}
+	return e.Next()
+}
+
+// PocketBase's emailed sign-in code (users.otp: 10 minutes, one use, deleted once it works). On top of that, three
+// wrong tries end it: the code record is deleted and the player asks for a new one. Counted in memory (the app
+// store, which the JS hooks see as $app.store(): key "otp-try:<otp id>", value "<tries>|<ms>", so the hourly
+// clean-up in pb_hooks/ddb.pb.js drops old entries), which is fine because a restart only gives back a few tries on a
+// 10-minute code. Each try is counted before the code is checked, in one atomic step (SetFunc), so tries sent all at
+// once can't slip past (review 30 Oct): the 4th try is refused even with the right code. The path is matched by
+// pattern, not exact text: PocketBase also answers the same route under the collection's id ("_pb_users_auth_") or
+// another letter case, and those must not skip the count (security review, 27 Oct 2026).
+var otpPath = regexp.MustCompile(`(?i)^/api/collections/[^/]+/auth-with-otp$`)
+var otpIdShape = regexp.MustCompile(`^[a-z0-9]{15}$`)
+
+// serverTexts: the few texts players see from the Go side, from src/text/server.json via the build
+// (dist/pb_hooks/go-texts.json, tools/build.js), so the text editor changes them like every other text. Read once at
+// start; these English ones stand in when the file is missing (an older build).
+var serverTexts = map[string]string{
+	"codeGone":          "That code has run out. Ask for a new one.",
+	"tooManyWrongCodes": "Too many wrong codes. Ask for a new one.",
+}
+
+// loadServerTexts fills serverTexts from <hooksDir>/go-texts.json (keys it doesn't know are ignored).
+func loadServerTexts(hooksDir string) {
+	b, err := os.ReadFile(filepath.Join(hooksDir, "go-texts.json"))
+	if err != nil {
+		log.Printf("go-texts.json: %v (using the built-in English texts)", err)
+		return
+	}
+	var t map[string]string
+	if err := json.Unmarshal(b, &t); err != nil {
+		log.Printf("go-texts.json: %v (using the built-in English texts)", err)
+		return
+	}
+	for k := range serverTexts {
+		if v := strings.TrimSpace(t[k]); v != "" {
+			serverTexts[k] = v
+		}
+	}
+}
+
+// otpTries counts a sign-in code try and refuses the 4th; the 3rd wrong one deletes the code.
+func otpTries(e *core.RequestEvent) error {
+	if e.Request.Method != http.MethodPost || !otpPath.MatchString(e.Request.URL.Path) {
+		return e.Next()
+	}
+	id := ""
+	if info, err := e.RequestInfo(); err == nil && info.Body != nil {
+		if v, ok := info.Body["otpId"]; ok && v != nil {
+			id = cast.ToString(v)
+		}
+	}
+	if id == "" {
+		return e.Next() // a missing field: PocketBase's own 400
+	}
+	// only an id of a record id's shape is counted: a huge made-up one would otherwise sit in memory for an hour
+	// (review 29 Oct). Not looked up: PocketBase makes the code a moment after it answers (so timing can't tell who
+	// has an account), so a quick wrong try could find nothing yet; a 15-character key costs next to nothing anyway.
+	if !otpIdShape.MatchString(id) {
+		return e.BadRequestError(serverTexts["codeGone"], nil)
+	}
+	n := 0
+	e.App.Store().SetFunc("otp-try:"+id, func(old any) any {
+		prev, _ := strconv.Atoi(strings.SplitN(cast.ToString(old), "|", 2)[0])
+		n = prev + 1
+		return strconv.Itoa(n) + "|" + strconv.FormatInt(time.Now().UnixMilli(), 10)
+	})
+	if n > 3 {
+		return e.BadRequestError(serverTexts["tooManyWrongCodes"], nil)
+	}
+	err := e.Next()
+	if err != nil && n >= 3 {
+		if otp, ferr := e.App.FindOTPById(id); ferr == nil {
+			_ = e.App.Delete(otp)
+		}
+		return e.BadRequestError(serverTexts["tooManyWrongCodes"], nil)
+	}
+	return err
+}
+
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
@@ -183,6 +399,10 @@ func main() {
 				return e.Next()
 			},
 		})
+		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
+		loadServerTexts(hooksDir)
+		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
+		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})
 		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to signed-in.html (above).
 		// GET for most providers, POST for Apple (it answers with a form post).
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{
@@ -205,6 +425,9 @@ func main() {
 					return e.Redirect(http.StatusFound, to)
 				}
 				if sheetPath.MatchString(e.Request.URL.Path) {
+					if serveBrotli(e, public, "sheet.html") {
+						return nil
+					}
 					return e.FileFS(public, "sheet.html")
 				}
 				if v := e.Request.URL.Query().Get("v"); taggedV.MatchString(v) {
@@ -212,6 +435,9 @@ func main() {
 					if !strings.HasSuffix(name, ".html") && fs.ValidPath(name) && contentHash(public, name) == v {
 						e.Response.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 					}
+				}
+				if (e.Request.Method == http.MethodGet || e.Request.Method == http.MethodHead) && serveBrotli(e, public, brotliName(e.Request.URL.Path)) {
+					return nil
 				}
 				err := static(e)
 				if errors.Is(err, router.ErrFileNotFound) && notFoundPage(e.Request.URL.Path) {

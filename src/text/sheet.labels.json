@@ -133,7 +133,16 @@
     "skills": "Text: Skills",
     "resistances": "Text: Resistances",
     "immunities": "Text: Immunities",
-    "vulnerabilities": "Text: Vulnerabilities"
+    "vulnerabilities": "Text: Vulnerabilities",
+    "jackInit": [
+      "Initiative bubble: a line when Jack of All Trades adds to initiative (2014 rules)",
+      "{bonus} is half the proficiency bonus, e.g. +2."
+    ],
+    "jackSkills": [
+      "Skills card: the line under the legend when the character has Jack of All Trades",
+      "{bonus} is half the proficiency bonus, e.g. +2."
+    ],
+    "dangerSense": "Line under the saving throws when the character has the Barbarian's Danger Sense"
   },
   "combat": {
     "_": [
@@ -161,7 +170,29 @@
     "attacks": "Text: Attacks",
     "iGettingAdvantage": "Button: ⓘ Getting advantage",
     "attackWith": "Turn card: the Attack line",
-    "twiceExtra": "Turn card: two attacks"
+    "twiceExtra": "Turn card: two attacks",
+    "otherActions": [
+      "Title of the Combat tab card with Breath Weapon and custom actions",
+      "Actions from D&D Beyond that roll damage but aren't weapons or spells."
+    ],
+    "customAction": [
+      "Chip on a custom action (one the player made on D&D Beyond)",
+      "Keep it short: it sits next to the action's name."
+    ],
+    "featRoll": "Button: roll an action's damage (Breath Weapon, a custom action)",
+    "saveRow": "Row name on an action card: the saving throw targets make",
+    "saveDc": [
+      "Saving throw on an action card",
+      "{dc} is the number to beat, {ability} the save's ability (DEX, CON…)."
+    ],
+    "saveNoDc": [
+      "Saving throw on an action card when D&D Beyond gives no DC",
+      "{ability} is the save's ability (DEX, CON…)."
+    ],
+    "featLeft": [
+      "Under an action with limited uses (Breath Weapon)",
+      "{n} uses left of {max}."
+    ]
   },
   "changes": {
     "_": [
@@ -247,7 +278,13 @@
       "{since} is one of the two texts below."
     ],
     "sinceCleared": "Copied change list: since the list was last cleared",
-    "sinceSync": "Copied change list: since the last sync"
+    "sinceSync": "Copied change list: since the last sync",
+    "gearAttune": "Change list line: attuned to an item here",
+    "gearUnattune": "Change list line: an item's attunement ended here",
+    "gearAtTick": "Change list: where to make it so on D&D Beyond (attuned)",
+    "gearAtUntick": "Change list: where to make it so on D&D Beyond (attunement ended)",
+    "attunedV": "Sync table: attuned",
+    "notAttunedV": "Sync table: not attuned"
   },
   "resources": {
     "_": [
@@ -470,7 +507,10 @@
     "broke1IntoChange": "Text: (broke 1 {coin} into change)",
     "spent1": "Text: Spent 1",
     "wholeCoins": "Coins: a fraction typed in the amount box (e.g. 2.5)",
-    "paidFromPurse": "Coins: −1 on a coin you don't have, paid by recounting the whole purse (e.g. electrum for gold)"
+    "paidFromPurse": "Coins: −1 on a coin you don't have, paid by recounting the whole purse (e.g. electrum for gold)",
+    "inUse": "Purse: fold-out title for picking which coins show",
+    "inUseHeld": "Purse: tooltip on a coin toggle that can't be turned off because the character holds some",
+    "inUseNote": "Purse: note under the coin toggles"
   },
   "messages": {
     "_": [
@@ -702,7 +742,21 @@
     "rollDamage": "Companions card: rollDamage",
     "crit": "Companions card: crit",
     "damage": "Companions card: damage",
-    "fromDdb": "Companions card: fromDdb"
+    "fromDdb": "Companions card: fromDdb",
+    "wsTitle": "Title of the card with the beasts added under Wild Shape on D&D Beyond (Combat tab)",
+    "wsFits": [
+      "Line on a Wild Shape form that the Druid can take now",
+      "{cr}: its challenge rating, like 1/4."
+    ],
+    "wsFitsNoCr": "Line on a Wild Shape form without a challenge rating that the Druid can take now",
+    "wsOver": [
+      "Line on a Wild Shape form whose challenge rating is too high for the Druid's level",
+      "{cr}: its challenge rating; {max}: the highest the Druid can take now, like 1/2."
+    ],
+    "wsFly": "Line on a Wild Shape form with a flying speed, before the Druid may take one",
+    "wsSwim": "Line on a Wild Shape form with a swimming speed, before the Druid may take one (2014 rules)",
+    "wsNote2014": "Small print under the Wild Shape forms card on 2014 rules",
+    "wsNote2024": "Small print under the Wild Shape forms card on 2024 rules"
   },
   "condFx": {
     "_": [

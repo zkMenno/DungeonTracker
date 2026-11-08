@@ -24,6 +24,7 @@ def post(path, body):
 s,h = get('/'); csp = h.get('Content-Security-Policy') or ''
 check('app pages send a strict CSP (no inline scripts)', "script-src 'self'" in csp and 'unsafe-inline' not in csp.split('script-src')[1].split(';')[0])
 check('app pages refuse framing', "frame-ancestors 'none'" in csp)
+check('…and frame nothing themselves; workers only from this site (review 8 Nov 2026)', "frame-src 'none'" in csp and "worker-src 'self'" in csp)
 check('nosniff on every answer', (h.get('X-Content-Type-Options') or '') == 'nosniff')
 s,h = get('/_/'); check('the dashboard keeps PocketBase\'s own policy', "base-uri 'none'" not in (h.get('Content-Security-Policy') or ''))
 # Caching (server/pocketbase-main.go): a file at its content-hash address (?v=, as the built pages link it) may be

@@ -3,7 +3,8 @@
 // compacts it into DATA, merges items added in the app, and derives D (read-only sheet numbers).
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
-//   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy, spellStats, resBy, resFind, resWord, srcTag.
+//   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
+//   spellItem, itemSpellOn, spellReady, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
 // Order-sensitive: RES is filled here before §3 builds the play state from it; esc is defined near the end, so code
@@ -57,31 +58,42 @@ let ADDED = keepAdded((() => { if (window.SHEET && window.SHEET.mine === false) 
 // D&D Beyond still has that entry with the same quantity and equipped flag: once the player changes it there too (or
 // it's gone), D&D Beyond wins and the local change is dropped, so nothing is counted twice.
 // S.gear is flat, one entry per fact, keyed "<D&D Beyond inventory id>:<fact>": lost (how many of that entry are gone),
-// eq (equipped here), q / e (D&D Beyond's quantity and equipped flag when the change was made). Flat so two devices merge
+// eq (equipped here), at (attuned here, 1 / 0: Gear → Attune / End attunement, Menno 8 Nov; only for items that need
+// attunement), q / e / a (D&D Beyond's quantity, equipped and attuned flags when the change was made; a only on items
+// that need attunement, and a record without it, from before 8 Nov, still counts). Flat so two devices merge
 // fact by fact (§3 mergeState): drops on both add up like S.spent, while equipped is the later change (independent
-// review, 3 Nov 2026). Within one sync a fact is never deleted, only set: Get it back writes lost 0 and equipping back
-// writes eq equal to D&D Beyond's, so another device's change to the same item still merges with it (a deleted fact
+// review, 3 Nov 2026); attuned too. Within one sync a fact is never deleted, only set: Get it back writes lost 0, equipping
+// back writes eq equal to D&D Beyond's and attuning back at, so another device's change to the same item still merges with it (a deleted fact
 // would win as the newer change and wipe theirs; follow-up review, 4 Nov). A sync starts over with only the facts
 // that still do something (freshState, §3), so the map stays small.
 // keepGear(map, compact) → a clean flat copy, ids sorted: known D&D Beyond entries only, counts whole and within
-// 0..quantity, entries whose q / e no longer match D&D Beyond dropped. compact: also leave out what changes nothing
-// (lost 0, eq as D&D Beyond has it, and records with neither left). Anything else (a tracker from the db, a Move code)
-// is dropped. Records of an older test build ({ id: {q, e, lost, eq} }) are read too.
-const GEAR_FACTS = ['q', 'e', 'lost', 'eq'];
+// 0..quantity, entries whose q / e / a no longer match D&D Beyond dropped. compact: also leave out what changes nothing
+// (lost 0, eq and at as D&D Beyond has them, and records with none left). Anything else (a tracker from the db, a Move
+// code, at on an item that needs no attunement) is dropped. Records of an older test build ({ id: {q, e, lost, eq} })
+// are read too.
+const GEAR_FACTS = ['q', 'e', 'a', 'lost', 'eq', 'at'];
+// a stored attunement fact (1 / 0, or true / false from a hand-made tracker) → 1 / 0, or null for anything else
+const gearBit = v => v === 1 || v === true ? 1 : v === 0 || v === false ? 0 : null;
 const keepGear = (g, compact) => { const out = {};
   if (!g || typeof g !== 'object' || Array.isArray(g)) return out;
   const items = new Map(DDB_INV.map(i => [String(i.id), i])), recs = new Map();
   const put = (id, f, v) => { if (!items.has(id)) return; if (!recs.has(id)) recs.set(id, {}); recs.get(id)[f] = v; };
-  Object.keys(g).forEach(k => { const m = /^(.{1,40}):(q|e|lost|eq)$/.exec(k); if (m) return put(m[1], m[2], g[k]);
+  Object.keys(g).forEach(k => { const m = /^(.{1,40}):(q|e|a|lost|eq|at)$/.exec(k); if (m) return put(m[1], m[2], g[k]);
     const v = g[k]; if (v && typeof v === 'object' && !Array.isArray(v)) GEAR_FACTS.forEach(f => { if (f in v) put(k, f, v[f]); }); });
   [...recs.keys()].sort().forEach(id => { const i = items.get(id), r = recs.get(id);
-    const q = Math.max(0, Math.floor(+i.qty || 0)), e = !!i.equipped;
+    const q = Math.max(0, Math.floor(+i.qty || 0)), e = !!i.equipped, att = i.attune ? (i.attuned ? 1 : 0) : null;
     if (+r.q !== q || r.e !== e) return;   // D&D Beyond changed this item since: its numbers win
+    // (attuned or not on D&D Beyond since: the same; an a that isn't 0 / 1 counts as missing, like a record from before it)
+    const hasA = att != null && gearBit(r.a) != null;
+    if (hasA && gearBit(r.a) !== att) return;
     const hasLost = 'lost' in r, lost = Math.min(q, Math.max(0, Math.floor(Number.isFinite(+r.lost) ? +r.lost : 0))), hasEq = typeof r.eq === 'boolean';
-    if (compact ? !lost && !(hasEq && r.eq !== e) : !hasLost && !hasEq) return;
+    const at = att == null ? null : gearBit(r.at), hasAt = at != null;
+    if (compact ? !lost && !(hasEq && r.eq !== e) && !(hasAt && at !== att) : !hasLost && !hasEq && !hasAt) return;
     out[id+':q'] = q; out[id+':e'] = e;
+    if (att != null && (hasA || hasAt)) out[id+':a'] = att;
     if (compact ? lost : hasLost) out[id+':lost'] = lost;
-    if (compact ? hasEq && r.eq !== e : hasEq) out[id+':eq'] = r.eq; });
+    if (compact ? hasEq && r.eq !== e : hasEq) out[id+':eq'] = r.eq;
+    if (compact ? hasAt && at !== att : hasAt) out[id+':at'] = at; });
   return out; };
 // a clean flat map (keepGear's) → records { id: {q, e, lost?, eq?} }; records → a compact flat map; and the layer that
 // counts: a flat map's records with only the facts that change something
@@ -94,11 +106,11 @@ let GEAR = gearEff((() => { if (window.SHEET && window.SHEET.mine === false) ret
   try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.gear; } catch(_) { return null; } })());
 // does the play state's gear (S.gear, flat) differ from GEAR, the layer the inventory was built with?
 const gearMoved = () => JSON.stringify(gearEff(S.gear)) !== JSON.stringify(GEAR);
-// D&D Beyond's items with the layer applied: fewer of a stack, equipped or not; an entry with all of it dropped is out
+// D&D Beyond's items with the layer applied: fewer of a stack, equipped or not, attuned or not; an entry with all of it dropped is out
 // (it shows under Lost or left behind). Copies, so DDB_INV stays as D&D Beyond has it. (An entry D&D Beyond itself
 // lists with none, only unequipped here, stays.)
 const applyGear = () => DDB_INV.map(i => { const r = GEAR[String(i.id)]; if (!r) return i;
-  return Object.assign({}, i, { qty: (i.qty||0) - (r.lost||0), equipped: 'eq' in r ? r.eq : i.equipped }); }).filter(i => !((GEAR[String(i.id)] || {}).lost && i.qty <= 0));
+  return Object.assign({}, i, { qty: (i.qty||0) - (r.lost||0), equipped: 'eq' in r ? r.eq : i.equipped, attuned: 'at' in r && i.attune ? !!r.at : i.attuned }); }).filter(i => !((GEAR[String(i.id)] || {}).lost && i.qty <= 0));
 // Rebuilds DATA.inventory = D&D Beyond's items (with the gear layer) + the ones added in the app (copies, so edits
 // don't leak back). DATA.goneDefs (not saved: non-enumerable) lists the item definitions now fully gone, so derive()
 // drops their modifiers too (a lost Cloak of Protection stops protecting).
@@ -244,6 +256,12 @@ if (SPELL.pact) RES.push({ key:'pact', name:'Pact Magic slots', emoji:'🪄', sp
 // ── Lookups and helpers ────────────────────────────────────────────────────────────────────────────────────
 // a spell on this sheet by name
 const spellBy = n => (DATA.spells||[]).find(x => x.name === n);
+// The magic item a spell comes from (sp.it, §1), as the sheet has it now (dropped or attuned here included), or null;
+// and whether it's in use: carried, and attuned when it needs it (like its charges counter, itemCharges). A spell
+// that isn't an item's: true. spellReady: a spell the sheet offers now (prepared; an item's own only while in use).
+const spellItem = sp => sp && sp.it ? (DATA.inventory || []).find(i => i.defId === sp.it.d) || null : null;
+const itemSpellOn = sp => !sp || !sp.it || (i => !!i && (i.qty || 0) > 0 && (!i.attune || i.attuned))(spellItem(sp));
+const spellReady = x => !!x && !!x.prepared && (x.from !== 'item' || itemSpellOn(x));
 // The casting numbers for one spell: its own ability (feats), its class's, or the best caster's.
 // Returns {ab, atk, dc, mod}; falls back to Charisma when the sheet has no caster.
 function spellStats(sp){
