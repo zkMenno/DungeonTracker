@@ -649,7 +649,11 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coin.sel .cv{color:var(--brass)}
 .coin.sel:is(.c-sp,.c-cp,.c-ep,.c-pp) .cv{color:var(--cc)}
 .coin.sel:is(.c-sp,.c-cp,.c-ep,.c-pp){border-color:var(--cc);box-shadow:0 0 0 1px var(--cc),0 0 14px -4px var(--cc);background:radial-gradient(circle at 50% 25%,color-mix(in srgb,var(--cc) 18%,transparent),var(--raised))}
-.coin.c-sp{--cc:#c4ced9} .coin.c-cp{--cc:#d2834f} .coin.c-ep{--cc:#d9c47e} .coin.c-pp{--cc:#e3e9f0}
+/* each metal's colour: deep enough to read on the light pages (Menno, 8 Nov: platinum's pale number vanished), the
+   bright metals in dark mode */
+.coin.c-sp{--cc:#5E6B79} .coin.c-cp{--cc:#9A4F22} .coin.c-ep{--cc:#7A6A1E} .coin.c-pp{--cc:#4F5D70}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .coin.c-sp{--cc:#c4ced9} :root:not([data-theme="light"]) .coin.c-cp{--cc:#d2834f} :root:not([data-theme="light"]) .coin.c-ep{--cc:#d9c47e} :root:not([data-theme="light"]) .coin.c-pp{--cc:#e3e9f0} }
+:root[data-theme="dark"] .coin.c-sp{--cc:#c4ced9} :root[data-theme="dark"] .coin.c-cp{--cc:#d2834f} :root[data-theme="dark"] .coin.c-ep{--cc:#d9c47e} :root[data-theme="dark"] .coin.c-pp{--cc:#e3e9f0}
 .coin:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
 .amtlabel{display:flex;align-items:center;gap:6px;font-size:1rem;color:var(--muted)}
 .amtlabel b{color:var(--ink)}
@@ -1745,6 +1749,8 @@ button.chip.ic.term{text-decoration:none}
 /* the controls on the right of a resource row */
 .rctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .rctl.col{flex-direction:column;align-items:flex-end;gap:6px}
+#hovertip{position:fixed;z-index:200;max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;font-size:.9rem;line-height:1.35;pointer-events:none;
+  background:var(--ink);color:var(--bg);box-shadow:0 8px 22px -8px rgba(0,0,0,.5)}   /* the mouse-hover description (§19) */
 .coinuse{position:relative;display:flex;justify-content:flex-end;margin:-6px 0 8px}   /* "Coins in use": a small button above the coins with a pop-up of toggles (Menno, 8 Nov) */
 .coinuse > summary{cursor:pointer;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;list-style:none;padding:6px 12px;border-radius:999px;
   font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--brass) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:background-color .15s,border-color .15s}
