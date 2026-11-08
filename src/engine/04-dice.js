@@ -1,10 +1,11 @@
 /* ============================================================================
    §4  DICE — random rolls, the roll dock (#dock, where result cards show) and swiping between its sheets
    Defines: r(), parseDice(), rollDice(), sum(), d20(), reduceMotion(), DIE_SVG, deskFine(), fitDock(), navArrow(),
-   navLabel(), modalBox(), closeModal(), showRoll(), closeRoll(), bindRollSwipe(), bindSwipeAway().
+   navLabel(), modalBox(), closeModal(), rollFrom / rollFocus() / rollBack() (keyboard focus on the roll card), showRoll(),
+   closeRoll(), bindRollSwipe(), bindSwipeAway().
    Relies on: $ (§2). Calls functions from later files at run time: closeDrawer (§12), rollNav / rollPeek (§8).
    Registers document-level listeners as it loads: window resize (fitDock), a capturing click and Escape that close
-   the open desktop window, and a 300 ms timer that keeps body.winopen (a desktop window is open) and body.paneopen (any
+   the open desktop window (Escape closes an open roll card first), and a 300 ms timer that keeps body.winopen (a desktop window is open) and body.paneopen (any
    drawer is open, any width) in step.
    ============================================================================ */
 // ── Random rolls ───────────────────────────────────────────────────────────────────────────────────────────
@@ -54,7 +55,12 @@ document.addEventListener('click', e => {
 }, true);
 // (on a phone the header drawers aren't windows: Escape closes an open one too, when no bubble is open, and the ☰ menu,
 // Quick roll or the rest box when no dialog sits on top of them; the menu has no Aye to close it since 4 Nov)
-document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = modalBox(); if (b && !$('#bubble')) { e.preventDefault(); closeModal(b); }
+// The roll card goes first: it sits on top of everything but a bubble or a dialog (those close themselves first, the
+// dialogs in a capturing listener), so Escape closes it through its own × (edge-screens test, 8 Nov 2026).
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; const b = modalBox(), dk = $('#dock');
+  if (dk && !dk.hidden && !$('#bubble') && !document.querySelector('.modal,.fbpop,.ownask,.throwfx,.dmaker')) { e.preventDefault();
+    const x = dk.querySelector(':scope > .wrap > .roll [data-act="close"]'); if (x) x.click(); else closeRoll(); return; }
+  if (b && !$('#bubble')) { e.preventDefault(); closeModal(b); }
   else if (!b && !$('#bubble') && typeof drawerKind !== 'undefined' && drawerKind && $('#hpedit') && !$('#hpedit').hidden) { e.preventDefault(); closeDrawer(); }
   else if (!b && !$('#bubble') && !document.querySelector('.modal,.fbpop,.ownask,.throwfx') && !(e.target.matches && e.target.matches('input[type=search]') && e.target.value)) {   // (a search with text: Escape empties it first)
     const d = ['#menubox','#rollbox','#restbox'].map(q => $(q)).find(x => x && !x.hidden); if (d) { e.preventDefault(); closeModal(d); } } });
@@ -67,11 +73,41 @@ setInterval(() => { document.body.classList.toggle('winopen', !!modalBox());
 const navLabel = (dir, t) => deskFine() || dir!=='back' ? t+' '+navArrow(dir) : navArrow(dir)+' '+t;
 
 // ── The roll dock ──────────────────────────────────────────────────────────────────────────────────────────
+// Keyboard focus (edge-screens test, 8 Nov 2026: each step redrew the card and focus fell back to the page, so the next
+// Tab started from the top; closing left focus nowhere). showRoll remembers the control that opened the card from the
+// keyboard (rollFrom, a ctlKey, §2) and, when the card was opened from the keyboard or focus was inside the card it
+// replaces, puts focus on the new card's next primary control (rollFocus). closeRoll sends focus back (rollBack).
+let rollFrom = '';
+// the card on show (not the old one sliding away, which is appended to #dock as a ghost while it animates)
+const rollCard = () => document.querySelector('#dock > .wrap > .roll');
+// Focus in the new card: the control focused before (same ctlKey) when the card was repainted in place and still has
+// it (a boost chip toggled), else its primary button ("Roll damage", "Aye"), the suggested option or the first other
+// button. Never × (Enter there would close the card): while the dice are still rolling and × is all there is, the card
+// itself takes focus (tabindex −1), and the repaint when they land moves it on to the primary button.
+function rollFocus(key, again){
+  const c = rollCard(); if (!c) return;
+  const bs = [...c.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null && !b.classList.contains('x'));
+  const f = (again && key ? bs.find(b => b.matches(key)) : null) || bs.find(b => b.classList.contains('primary')) || bs.find(b => b.classList.contains('suggest')) || bs[0];
+  if (f) return f.focus({ preventScroll: true });
+  c.tabIndex = -1; c.focus({ preventScroll: true });
+}
+// After the card closes: focus back on the control that opened it, if focus was left in the closing card (or nowhere)
+// and no new card opened meanwhile.
+function rollBack(){
+  if (!rollFrom) return; const k = rollFrom; rollFrom = '';
+  setTimeout(() => { const a = document.activeElement, dk = $('#dock');
+    if ((dk && !dk.hidden) || (a && a !== document.body && a.isConnected && !a.closest('#dock'))) return;
+    const n = [...document.querySelectorAll(k)].find(x => !x.disabled && x.offsetParent !== null && !x.closest('#dock')); if (n) n.focus({ preventScroll: true }); }, 230);
+}
 // Show a result card in #dock. again = repaint the card in place (no entrance); trans = 'next' / 'prev' to slide
 // between sheets (sideways on phones, up/down on desktop), or 'up' / 'down' for the older vertical step changes.
 // The old card is kept as a fixed "ghost" while it animates away. Adds .landed (and .inked when fresh values show).
 function showRoll(html, again, trans){
   clearTimeout(closeTimer); closeTimer = null;   // a card closing just now must not hide this one (closeRoll)
+  // keyboard focus (see rollFocus above): fkb = a keyboard player's control has focus, fin = focus is in the card
+  const fa = document.activeElement, fkb = !!(fa && fa !== document.body && fa.matches && fa.matches(':focus-visible')),
+    fin = !!(fa && fa.closest && fa.closest('#dock')), fkey = fin ? ctlKey(fa) : '', typing = fin && fa.matches('input,textarea,select');
+  if (!fin && (fkb || $('#dock').hidden)) rollFrom = fkb ? ctlKey(fa) : '';
   fitDock();
   // desktop: a roll made from inside the rest / menu window sits centred under it, at the window's width
   const dkw = $('#dock'); if (dkw) dkw.classList.toggle('inwin', !!(typeof modalBox === 'function' && modalBox()));
@@ -102,6 +138,7 @@ function showRoll(html, again, trans){
     a.onfinish = () => ghost.remove();
   }
   const roll = dk.querySelector('.roll'); bindRollSwipe(roll);
+  if ((fkb || fin) && !typing) rollFocus(fkey, again);
   if (vert && moving && trans==='next') { roll.style.position = 'relative'; roll.style.zIndex = '32'; roll.animate([{transform:'translateY(calc(100% + 40px))'},{transform:'none'}],{duration:360,easing:'cubic-bezier(.2,.8,.2,1)'}); }
   else if (side && moving && !vert) roll.animate([{transform: W ? 'translateX('+(s*W + dx0)+'px)' : 'translateX('+(s*100)+'%)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
   if (reduceMotion()) { roll.classList.add('landed'); return; }
@@ -120,7 +157,7 @@ let closeTimer = null;
 function closeRoll(dir){
   const dk = $('#dock'), roll = dk.querySelector('.roll');
   if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
-  if (typeof flowBack === 'function') flowBack();   // a class flow opened from the keyboard (§8c): focus goes back to its opener
+  rollBack();   // opened from the keyboard: focus goes back to its opener
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }
   if (!roll || reduceMotion()) { dk.hidden = true; return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';
