@@ -135,6 +135,9 @@ async function syncRun(raw){
     // a sheet that can't read D&D Beyond (the try-out sheet, a copy): its own pull says why ("This is a sample character…")
     if (!raw && !window.SHEET.read && !window.SHEET.peek) { await window.SHEET.pull(syncCompact); throw new Error('{{plain:menu.sync.dndBeyondDidnT}}'); }
     if (!raw) raw = await (window.SHEET.read || window.SHEET.peek)();
+    // a subclass's always-prepared spells, read separately (web/sheet-boot.js withExtras; done once, never fails):
+    // the update nudge's reading (peek) comes without them
+    if (window.SHEET.extras) raw = await window.SHEET.extras(raw);
     if (!raw || !raw.data || raw.data.id !== DATA.id) throw new Error('{{plain:menu.sync.dndBeyondDidnT}}');
     fx = syncFx('off', fx);
     pick = await syncChoose(raw);

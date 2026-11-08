@@ -442,6 +442,18 @@ function compact(full){
       // a class list where nothing is marked prepared is a "spells known" list (2024 Sorcerer, Bard, Warlock…): all of them are ready
       if (!list.some(x => x.level && x.prepared)) list.forEach(x => { x.prepared = true; });
       return list; });
+    // Always-prepared spells D&D Beyond's character answer leaves out (a 2024 Life Domain Cleric's Aid, Bless, Cure
+    // Wounds and Lesser Restoration; a Paladin's oath spells): the web app reads them separately, by subclass, into
+    // d.dtAlwaysPrepared = [{characterClassId, spells}] (web/sheet-boot.js withExtras). Each joins its class (one this
+    // character has) as always prepared, cleaned like any spell (spellDef, noMarkup), unless that class's own list
+    // already has it (by name); at most 6 classes and 40 spells each. Added after the "spells known" check above, so they
+    // never turn a known list into a prepared one. Without the key (claude.ai sheets, a failed read): nothing added.
+    const extra = (Array.isArray(d.dtAlwaysPrepared) ? d.dtAlwaysPrepared : []).slice(0, 6).map(x => {
+      const cls = x && Array.isArray(x.spells) ? clsName(x.characterClassId) : null; if (!cls) return [];
+      const have = new Set((d.classSpells||[]).filter(cs => cs && cs.characterClassId === x.characterClassId)
+        .flatMap(cs => (cs.spells||[]).map(sp => sp && sp.definition && sp.definition.name)));
+      return x.spells.filter(sp => sp && sp.definition && typeof sp.definition.name === 'string' && !have.has(sp.definition.name) && have.add(sp.definition.name))
+        .slice(0, 40).map(sp => Object.assign(spellDef(sp, cls), { prepared: true, always: true })); });
     // A spell from a magic item (a Staff of Healing's Cure Wounds) keeps which item (it.d: the item's definition id, the
     // spell's componentId) and what it costs in charges (it.n: D&D Beyond's maxNumberConsumed; it.min: its
     // minNumberConsumed when the cost goes up with the slot level, 1 charge per level): it's only there while that item is
@@ -452,7 +464,7 @@ function compact(full){
       src === 'item' && sp.componentId != null ? { it: itemCost(sp) } : {})));
     // the same spell from two classes (Cure Wounds: Paladin and Ranger) is listed once; it remembers the other class, and casts with the better ability
     const seen = new Map();
-    spells = [].concat(...lists, ...granted).filter(x => { if (!x.name || typeof x.name !== 'string') return false; const first = seen.get(x.name);
+    spells = [].concat(...lists, ...extra, ...granted).filter(x => { if (!x.name || typeof x.name !== 'string') return false; const first = seen.get(x.name);
       if (first) { if (x.from && x.from !== first.from) (first.alsoFrom = first.alsoFrom || []).push(x.from); if (x.it && !first.it) first.it = x.it; return false; } seen.set(x.name, x); return true; });
     slotsUsed = (d.spellSlots||[]).map(x => x.used||0); pactUsed = (d.pactMagic||[]).map(x => x.used||0);
   } catch(e) { console.warn('spells skipped', e); }
