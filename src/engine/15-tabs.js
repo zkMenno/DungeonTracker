@@ -168,8 +168,8 @@ document.addEventListener('keydown', e => {
 })();
 // ── Tab strip ──────────────────────────────────────────────────────────────────────────────────────────────
 // Touch screens: show the strip's fade and ‹ › arrows (.can-l / .can-r) on the side where more tabs are hidden.
-// Desktop with a mouse: no arrows; if the tabs don't fit, add .tight, .tighter, .tightest one by one (drop the emojis,
-// then tighten the spacing) until they do, so every tab stays visible.
+// Desktop with a mouse: no arrows; if the tabs don't fit, add .tight, .tighter, .tightest one by one (tighter spacing,
+// smaller text, and only then the other tabs' icons: app.css) until they do, so every tab stays visible.
 function tabEdges(){
   if (measureLater(tabEdges)) return;   // (during render(): once, in its frame, §4 batchLayout)
   const nav = $('#tabs'), w = $('#tabwrap'); if (!nav || !w) return;

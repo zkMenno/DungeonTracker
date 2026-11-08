@@ -507,15 +507,15 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 }
 @media (min-width:1040px) and (pointer:fine){
   .tabwrap .tabarrow,.tabwrap::before,.tabwrap::after{display:none!important}
-  .tabwrap.tight .tab:not([aria-selected="true"]) .emo{display:none}
-  .tabwrap.tighter .tabs{gap:0}
-  .tabwrap.tighter .tab{padding:7px 7px;font-size:.86rem}
-  .tabwrap.tightest .tab{padding:6px 5px;font-size:.8rem}
-  .tabwrap.tightest .tab[aria-selected="true"] .emo{display:none}
+  /* every tab keeps its icon (Menno, 8 Nov): first the spacing tightens, then the text; only if it still doesn't fit
+     do the other tabs drop their icons */
+  .tabwrap.tight .tabs{gap:0}
+  .tabwrap.tight .tab{padding:7px 7px;font-size:.86rem}
+  .tabwrap.tighter .tab{padding:6px 5px;font-size:.8rem}
+  .tabwrap.tightest .tab:not([aria-selected="true"]) .emo{display:none}
   .tabwrap .tabstep{display:inline-grid;place-items:center;width:34px;height:34px;padding:0 0 2px;line-height:1;font-size:1.3rem}
 }
-/* narrower desktops: only the open tab keeps its emoji, so the names fit over the column */
-@media (min-width:1040px) and (max-width:1499px){ .tabwrap .tab:not([aria-selected="true"]) .emo{display:none} }
+
 @media (min-width:1040px) and (max-width:1239px){ .tabwrap .tabs{gap:0} .tabwrap .tab{padding:7px 8px;font-size:.88rem} }
 @media (min-width:1300px){ .econ{grid-template-columns:repeat(4,minmax(0,1fr))} }
 @media (prefers-reduced-motion:no-preference){
