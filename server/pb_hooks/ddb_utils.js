@@ -98,12 +98,13 @@ function busyTicket(st, msg) {
   st.set("ddb-next", String(next));
   throw new TooManyRequestsError(msg + " Your turn in " + Math.max(1, Math.ceil((next - now) / 1000)) + " s.");
 }
-// One GET to D&D Beyond's character service, with the guards every fetch shares: the pause after a 429 / 503, the
+// One GET to D&D Beyond's character service, with the guards every fetch shares: the pause after a 429 (and a 503,
+// unless only429: one subclass's spells read answering 503 mustn't pause every character sync; review L2), the
 // count of fetches in flight (all busy: a ticket, busyTicket), the 8 s timeout and our user-agent. path is built by
 // the caller from checked digits only, and always goes to character-service.dndbeyond.com (DDB_URL: load tests only);
 // fixture() stands in for the network in tests (DDB_FIXTURES). check(res) runs while the fetch still counts as in
 // flight and returns what the caller gets. A network failure is "D&D Beyond didn't answer".
-function ddbFetch(path, fixture, check) {
+function ddbFetch(path, fixture, check, only429) {
   const st = $app.store(), fixtures = $os.getenv("DDB_FIXTURES"), base = $os.getenv("DDB_URL");   // tests only
   if (Date.now() < Number(st.get("ddb-pause") || 0)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 30 s.");
   // A rough count of fetches in flight, kept as "<count>|<last change>". Store reads and writes aren't one atomic
@@ -123,7 +124,7 @@ function ddbFetch(path, fixture, check) {
     } catch (_) { throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}"); }
     // only "slow down" (429) and "overloaded" (503) pause everyone: other 5xx can come from one broken sheet, and
     // anyone signed in could ask for that sheet every minute to pause fetches for the whole site
-    if (res.statusCode === 429 || res.statusCode === 503) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
+    if (res.statusCode === 429 || (res.statusCode === 503 && !only429)) st.set("ddb-pause", String(Date.now() + PAUSE_MS));
     return check(res);
   }
   finally { st.set("ddb-busy", Math.max(0, inFlight() - 1) + "|" + Date.now()); }
@@ -153,30 +154,35 @@ module.exports.ddbGet = function ddbGet(id) {
 // list free content, so a subclass from a paid book can still come back empty: those spells stay missing, as before.
 // GET /api/ddb/spells/{classId}/{level} (ddb.pb.js) → D&D Beyond's answer, {data: [spell entries]}, as text:
 //   • only that path, with a subclass id of 1–10 digits and a level 1–20, both built into the URL by us;
-//   • the same guards as a character fetch (ddbFetch), answers over AP_MAX refused, and only a successful answer with a
-//     list of spells is passed on or kept;
+//   • the same guards as a character fetch (ddbFetch; only a 429 pauses, not a 503), answers over AP_MAX refused, and
+//     only a successful answer with a list of spells is passed on or kept;
 //   • kept for AP_MS per subclass and level (AP_KEEP of them at most, the oldest dropped first; answers over AP_CACHE
 //     aren't kept), so a table of Life Clerics costs D&D Beyond one read. Only a real fetch counts against the
-//     account's allowance (allowFetch).
-// The browser adds the answer to the character before compacting it (web/sheet-boot.js withExtras); any failure here
-// just leaves the spells out, the sync goes on.
+//     account's allowance (allowFetch);
+//   • D&D Beyond answering 400, 403 or 404 (a subclass it won't list) is kept for AP_NONE_MS as an empty list, so such
+//     a subclass doesn't cost the player's allowance on every open (review L1). Other failures are errors, not kept.
+// Kept as "<until>|<answer>" under ddbap:<classId>:<level> (the hourly clean-up in ddb.pb.js drops expired ones).
+// The browser adds the answer to the character before compacting it (web/sheet-boot.js withExtras); a failure there
+// keeps the stored always-prepared spells, the sync goes on.
 // Test mode (DDB_FIXTURES): <dir>/always-prepared/<classId>-<level>.json stands in; none is a 404.
-const AP_MAX = 500000, AP_CACHE = 100000, AP_MS = 6 * 3600000, AP_KEEP = 300;
-module.exports.AP_MS = AP_MS;
+const AP_MAX = 500000, AP_CACHE = 50000, AP_MS = 6 * 3600000, AP_NONE_MS = 3600000, AP_KEEP = 300;
+const AP_NONE = '{"id":0,"success":true,"message":"None.","data":[],"pagination":null}';
 module.exports.alwaysPrepared = function alwaysPrepared(classId, level, userId) {
   classId = String(classId); level = String(level);
   if (!/^[1-9]\d{0,9}$/.test(classId) || !/^[1-9]\d?$/.test(level) || +level > 20) throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
   const st = $app.store(), key = "ddbap:" + classId + ":" + level, hit = String(st.get(key) || ""), cut = hit.indexOf("|");
-  if (cut > 0 && Date.now() - Number(hit.slice(0, cut)) < AP_MS) return hit.slice(cut + 1);
+  if (cut > 0 && Date.now() < Number(hit.slice(0, cut))) return hit.slice(cut + 1);
   if (userId) module.exports.allowFetch(userId);
+  let ms = AP_MS;
   const text = ddbFetch("/character/v5/game-data/always-prepared-spells?classId=" + classId + "&classLevel=" + level + "&sharingSetting=2",
     dir => ddbFixture(dir + "/always-prepared", classId + "-" + level), res => {
+      if (res.statusCode === 400 || res.statusCode === 403 || res.statusCode === 404) { ms = AP_NONE_MS; return AP_NONE; }
       if (res.statusCode !== 200 || res.body.length > AP_MAX || !res.json || res.json.success !== true || !Array.isArray(res.json.data))
         throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
       return toString(res.body);
-    });
+    }, true);
   if (text.length <= AP_CACHE) {
-    st.set(key, Date.now() + "|" + text);
+    st.set(key, (Date.now() + ms) + "|" + text);
     // the kept keys, oldest first: past AP_KEEP the oldest is dropped
     let drop = "";
     st.setFunc("ddbap-keys", old => { const k = String(old || "").split(",").filter(x => x && x !== key); k.push(key);

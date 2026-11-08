@@ -228,6 +228,16 @@ withBrowser(async browser => {
   check('always prepared: a known-spells class keeps its own spells ready', a.sorc);
   check('always prepared: texts plain (no markup), unknown classes and odd shapes add nothing', !/<\s*[a-zA-Z!/?]/.test(a.json) && /Invented test text: up to three friends/.test(a.json)
     && !/the same spell listed twice/.test(a.json), a.json.length);
+  // a failed read (review M1) keeps the stored ones as they were; a feat's copy of a domain spell (with its free
+  // casts) is the one kept, not the domain copy (review L4)
+  const f = await ap.evaluate(([raw, aps]) => { const keep = DATA.spells.filter(s => s.always && s.from === 'Cleric').map(s => { const c = Object.assign({}, s); delete c.alsoFrom; return c; });
+    const one = x => JSON.parse(JSON.stringify(x)), k = one(raw); k.data.dtAlwaysPrepared = [{ characterClassId: 5003, failed: true, keep: one(keep).concat([null, 'x', { name: 7 }]) }];
+    const g = one(raw), fb = one(aps[1]); fb.limitedUse = { maxUses: 1, numberUsed: 0, resetType: 2 }; fb.alwaysPrepared = false; g.data.spells = Object.assign({}, g.data.spells, { feat: [fb] });
+    g.data.dtAlwaysPrepared = [{ characterClassId: 5003, spells: aps }];
+    const pick = c => c.spells.filter(s => s.always || s.granted).map(s => [s.name, s.from, !!s.always, !!s.granted, !!s.lu]);
+    return { kept: JSON.stringify(compact(k).spells.filter(s => s.always)) === JSON.stringify(keep), feat: pick(compact(g)) }; }, [RAW, AP]);
+  check('always prepared: a failed read keeps the stored ones exactly (odd entries ignored)', f.kept);
+  check('always prepared: a feat\'s copy with its free cast wins over the domain copy', JSON.stringify(f.feat) === JSON.stringify([['Bless', 'feat', false, true, true], ['Aid', 'Cleric', true, false, false], ['Lesser Restoration', 'Cleric', true, false, false]]), f.feat);
   await tab(ap, 'spells');
   const sv = await ap.evaluate(() => ({ t: document.querySelector('[data-panel="spells"]').textContent.replace(/\s+/g, ' '),
     names: [...document.querySelectorAll('[data-panel="spells"] .spsec .spell .spn .term')].map(x => x.textContent) }));
