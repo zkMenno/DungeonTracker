@@ -127,6 +127,10 @@ character: ☰ → Sync → 📥 Bring over from claude.ai → paste. The tracke
 - Server-set fields: name, campaign, pack, verified, party-log author. Stored data and trackers may not contain HTML.
 - Content-Security-Policy from PocketBase (scripts from the app only), rate limits per IP behind the proxy, dashboard behind
   a password prompt in Caddy. `tools/test/web/limits.py` checks headers and limits.
+- In the browser, `tools/test/web/e2e-security.js` checks that `?next=` after signing in stays on this site, and that a
+  shared sheet, tracker and notes full of attribute breakouts (`"`, `'`) show as plain text to another player.
+- The dashboard's superusers: their emailed sign-in codes count against the email budget like every other code mail
+  (`admin.pb.js`, checked in `admintest.py`).
 - Accounts: email and password changes are proven by codes (`account.pb.js`); a Google/Apple/Discord login sent
   while signed in is refused, so it can't be linked to someone else's account (`tools/test/web/oauthtest.py`, which also checks that the sign-in tab
   lands on `/signed-in.html`, never the dashboard).

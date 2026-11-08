@@ -56,6 +56,9 @@ routerUse((e) => {
       "default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
       "style-src 'self' 'unsafe-inline'", "font-src 'self'",   // fonts are self-hosted (web/fonts): nothing loads from Google
       "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+      // the app never shows a page inside a frame, and its only worker is the service worker (sw.js, same site):
+      // nothing may be framed, not even one of our own pages (security review 8 Nov 2026)
+      "frame-src 'none'", "worker-src 'self'",
     ].join("; "));
     h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
     // Browser caching (1 Nov 2026). A file at its content-hash address (?v=<10 hex>) is left to server/pocketbase-main.go,
