@@ -27,6 +27,15 @@ module.exports.requireStaff = function requireStaff(e, need) {
   return s;
 };
 
+// The stand-in password hash for a sign-in with an address that isn't staff (POST /api/admin/login): a random password
+// nobody knows, hashed once with the staff collection's bcrypt cost and kept in server memory ("staff-dummy-pw"), so
+// every unknown address costs the same check as a real one. Returns that hash (call .validate(password) on it).
+module.exports.staffDummy = function staffDummy() {
+  const r = new Record($app.findCollectionByNameOrId("staff"));
+  r.setPassword($security.randomString(30));
+  const pv = r.getRaw("password"); $app.store().set("staff-dummy-pw", pv); return pv;
+};
+
 // How many admins there are (a change may never leave none).
 module.exports.adminCount = () => $app.countRecords("staff", $dbx.hashExp({ role: "admin" }));
 
