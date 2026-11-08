@@ -5,7 +5,8 @@
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
-//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planRoom, planTake, PLAN0, freshState, normalizeState.
+//   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planRoom, planTake, PLAN0, freshState, normalizeState,
+//   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below).
 // Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
@@ -114,6 +115,7 @@ function freshState(){
     ...Object.fromEntries(RES.map(r => [r.key, r.used||0])),
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
+    hdl: Object.fromEntries(D.hitDice.map(h => [h.cls + '|@', { e: 0, n: h.used }])),   // the hit dice ledger (below)
     coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), at: Object.assign({}, PLAN0.at) };
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
@@ -131,6 +133,83 @@ function migrateCounters(s){
   if (typeof s.arrows === 'number') { const v = qty(ARROW_N) - s.arrows; if (v) s.spent[ARROW_N] = (s.spent[ARROW_N]||0) + v; }
   if (typeof s.potions === 'number') { const v = qty('Potion of Healing') - s.potions; if (v) s.spent['Potion of Healing'] = (s.spent['Potion of Healing']||0) + v; }
   delete s.arrows; delete s.potions;
+}
+// ── Hit dice on two devices: the ledger S.hdl (Menno's go, 8 Nov 2026) ──
+// SPEC. Why: S.hd[class] (hit dice spent) merged as one count per class, so two phones that each spent a d10 offline
+//   both held 1 and the merge kept 1 (the same value on both sides looks like one change seen twice); and a long rest
+//   on one phone met the other phone's older spend as "both changed it" and the two were added.
+// What's stored: S.hdl, a map merged entry by entry like the other maps (MAP_KEYS: each entry, the newest change wins):
+//   "<class>|@"        {e, n}  the class's reset point: its epoch e (a change time from the long rest or reset that
+//                              made it; 0 = the sync) and how many dice were spent right after it (n)
+//   "<class>|<device>" {e, n}  what that device (DEVICE) spent since reset point e, net of its undos (below 0 when it
+//                              undid another device's die). Only that device ever writes its own entry.
+//   Spent = the reset point's n + every device entry with the same e, kept within 0..the class's dice (hdlCount).
+//   S.hd stays, always equal to that: the rest of the engine, the change list and older pages read it as before.
+// Two devices: each only writes its own entry, so their spends never overwrite each other: 1 + 1 = 2 (hdTo).
+// A long rest (hdRest, §18): a new reset point for every class, e = a fresh change time, n = what is still spent.
+//   Device entries of an older e stop counting, so spends the other phone made before it had the rest (offline
+//   meanwhile) go with the rest: the rest is never undone, nothing is counted twice. That phone's next spend starts
+//   its entry over at the new e. Two rests on two phones: the later one wins. (A spend on a phone that hadn't seen the
+//   rest yet, even if made after it, counts as before it: the rest wins. Rare, and the safe side.)
+// Backward compatibility:
+//   • A stored tracker without S.hdl (older pages), or a broken one: freshState()'s reset points fill the gaps and
+//     hdlSettle starts a reset point at its S.hd value, so the dice it shows as spent stay spent.
+//   • An older page still in play knows nothing of hdl: it changes S.hd only; its normalizeState keeps the unknown
+//     field and its merge takes hdl as one plain field (whole, its entries' change times dropped), so nothing breaks.
+//     Its S.hd change is then newer than any ledger entry of that class (this page stamps ledger entries after S.hd,
+//     stampChanges), and hdlSettle takes it as a new reset point at that value and time: an older page's spend or rest
+//     shows, as plain "newest change wins" while it is in play (no adding up with it).
+//   • A full sync starts the tracker over, ledger included; a sync of some parts that takes the level (§21
+//     syncReset) sets new reset points at D&D Beyond's numbers.
+// (hdlSettle runs inside normalizeState, before DEVICE and tick exist below: it uses neither.)
+const HDL_MAX = 64, HDL_DEV = /^[a-z0-9]{1,16}$/;
+// an entry key's class and device ("@" for the reset point); null for a bad key (device ids have no "|")
+const hdlKey = k => { const i = k.lastIndexOf('|'), who = k.slice(i + 1);
+  return i > 0 && i <= 60 && (who === '@' || HDL_DEV.test(who)) ? { cls: k.slice(0, i), who } : null; };
+// the class's dice, or no cap for a class this character doesn't have (any more)
+const hdlMax = cls => { const h = D.hitDice.find(x => x.cls === cls); return h ? h.total : Infinity; };
+// spent dice for cls in tracker s, as the ledger has it: the reset point plus the device entries of its epoch
+function hdlRaw(s, cls){
+  const l = s.hdl || {}, m = l[cls + '|@'] || { e: 0, n: 0 };
+  return Object.keys(l).reduce((a, k) => { const p = hdlKey(k); return p && p.cls === cls && p.who !== '@' && l[k].e === m.e ? a + l[k].n : a; }, m.n);
+}
+const hdlCount = (s, cls) => Math.max(0, Math.min(hdlMax(cls), hdlRaw(s, cls)));
+// Cleans s.hdl (whole numbers, known key shapes, at most HDL_MAX entries: reset points first, then the newest epochs)
+// and makes s.hd agree with it, class by class: an S.hd change newer than every ledger entry of the class (an older
+// page's, or a tracker from before the ledger) becomes a new reset point; otherwise S.hd is the ledger's count.
+// f: freshState(). Changes s in place; s.hd and s.at are already clean numbers.
+function hdlSettle(s, f){
+  const src = s.hdl && typeof s.hdl === 'object' && !Array.isArray(s.hdl) ? s.hdl : {}, keep = [];
+  const whole = v => Math.max(-999, Math.min(999, Math.round(+v)));
+  Object.keys(src).slice(0, 400).forEach(k => { const v = src[k], p = hdlKey(k);
+    if (p && v && typeof v === 'object' && Number.isFinite(+v.e) && +v.e >= 0 && Number.isFinite(+v.n)) keep.push([k, { e: +v.e, n: whole(v.n) }, p.who === '@']); });
+  keep.sort((a, b) => b[2] - a[2] || b[1].e - a[1].e || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const out = s.hdl = {}; keep.slice(0, HDL_MAX).forEach(([k, v]) => { out[k] = v; });
+  Object.keys(f.hdl).forEach(k => { if (!out[k]) out[k] = Object.assign({}, f.hdl[k]); });
+  Object.keys(s.hd).forEach(cls => {
+    if (!hdlKey(cls + '|@')) return;   // a class name too long for a key: S.hd as it is (plain newest change)
+    const v = s.hd[cls] = Math.max(0, Math.min(hdlMax(cls), Math.round(s.hd[cls]))), ht = s.at['hd.' + cls] || 0;
+    if (hdlCount(s, cls) === v) return;
+    const lt = Object.keys(s.at).reduce((a, k) => { const p = k.slice(0, 4) === 'hdl.' && hdlKey(k.slice(4)); return p && p.cls === cls ? Math.max(a, s.at[k]) : a; }, 0);
+    if (lt > ht) { s.hd[cls] = hdlCount(s, cls); return; }
+    // a new reset point at S.hd's value and time (less whatever device entries already sit at that epoch)
+    out[cls + '|@'] = { e: ht, n: 0 }; out[cls + '|@'].n = v - hdlRaw(s, cls);
+    if (ht) s.at['hdl.' + cls + '|@'] = ht; else delete s.at['hdl.' + cls + '|@'];
+  });
+}
+// Sets the hit dice spent for cls to v on this device (a spend is S.hd + 1, an undo S.hd − 1): this device's own ledger
+// entry takes the difference, so other devices' spends stay. The caller saves, as for any change.
+function hdTo(cls, v){
+  v = Math.max(0, Math.min(hdlMax(cls), Math.round(v)));
+  const l = S.hdl, m = l[cls + '|@'] || (l[cls + '|@'] = { e: 0, n: 0 }), k = cls + '|' + DEVICE;
+  const own = l[k] && l[k].e === m.e ? l[k].n : 0;   // (an entry of an older epoch doesn't count: it starts over)
+  l[k] = { e: m.e, n: own + v - hdlRaw(S, cls) };
+  S.hd[cls] = v;
+}
+// A long rest gave back[cls] dice: a new reset point for every class at what is still spent (see the spec above)
+function hdRest(back){
+  Object.keys(S.hd).forEach(cls => { const n = Math.max(0, (S.hd[cls] || 0) - ((back || {})[cls] || 0));
+    if (hdlKey(cls + '|@')) S.hdl[cls + '|@'] = { e: tick(), n }; S.hd[cls] = n; });
 }
 // Fills gaps in saved state (older versions, other devices) with fresh values and forces every counter to a number.
 // Also used on trackers that arrive from the db (§17), so it must cope with anything. Returns a new object.
@@ -155,6 +234,7 @@ function normalizeState(s){
   s.dsS = Math.min(3, Math.max(0, s.dsS)); s.dsF = Math.min(3, Math.max(0, s.dsF)); s.exh = Math.min(6, Math.max(0, Math.round(s.exh)));
   s.hd = nums(s.hd); s.coins = nums(s.coins); s.spent = nums(s.spent);
   s.at = s.at && typeof s.at === 'object' ? nums(s.at) : {};   // change times per field (merging, below)
+  hdlSettle(s, f);   // the hit dice ledger: clean, and S.hd made to agree with it (above)
   // which device made each field's last change (short random ids, merging below)
   s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
   s.added = keepAdded(s.added);
@@ -226,7 +306,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'coins', 'active', 'cond', 'pet', 'gear', 'plan'];   // plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'pet', 'gear', 'plan'];   // hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);
@@ -247,12 +327,12 @@ seeTimes(S);
 // Counters that both copies changed since the copy they last had in common (base) add up instead of the later one
 // winning: phone A takes 7 damage and phone B heals 4, both offline, and the result is −3, not just +4 (two-device
 // test, 3 Nov 2026). Only plain counts: HP, coins, uses spent, hit dice, ammunition, potions and each resource's
-// count (RES, §2). (A companion's HP is a {hp, temp} pair: the later change wins.) Temp HP, exhaustion, death saves, on/off states and conditions are states, not
+// count (RES, §2). (Hit dice add up through their own ledger, S.hdl below, so S.hd itself isn't one of these.) (A companion's HP is a {hp, temp} pair: the later change wins.) Temp HP, exhaustion, death saves, on/off states and conditions are states, not
 // counts, so for those the later change still wins. The coin log keeps both devices' new lines.
 const ADDS = new Set(['hp', 'arrows', 'potions', 'fired']);
 // (gear: only the drops, "gear.<id>:lost"; equipped and D&D Beyond's numbers are states)
 const addsUp = f => { const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
-  return dot > 0 ? ['spent', 'hd', 'coins'].includes(k) || (k === 'gear' && /:lost$/.test(f)) : ADDS.has(f) || RES.some(r => r.key === f); };
+  return dot > 0 ? ['spent', 'coins'].includes(k) || (k === 'gear' && /:lost$/.test(f)) : ADDS.has(f) || RES.some(r => r.key === f); };
 // Drops are counts the player makes one tap at a time: two devices that each dropped one dagger of a stack offline
 // have the same number, and still dropped two. So for them the same value on both sides adds up too, when each side's
 // change was made by a different device (S.by) since base, and base itself is this device's own stored write (bb: who
@@ -321,7 +401,10 @@ if (!VIEW && dirtyAt() && !Object.keys(S.at).length) { PREV = freshState(); stam
 function stampChanges(){
   const now = fieldsOf(S), was = fieldsOf(PREV);
   if (!S.by || typeof S.by !== 'object') S.by = {};
-  new Set([...Object.keys(now), ...Object.keys(was)]).forEach(f => { if (canon(now[f]) !== canon(was[f])) { S.at[f] = tick(); S.by[f] = DEVICE; } });
+  // (the hit dice ledger's entries last, so they are always newer than the S.hd change made with them: hdlSettle tells
+  // an older page's S.hd change, which has no ledger change after it, by that)
+  [...new Set([...Object.keys(now), ...Object.keys(was)])].sort((a, b) => (a.slice(0, 4) === 'hdl.') - (b.slice(0, 4) === 'hdl.'))
+    .forEach(f => { if (canon(now[f]) !== canon(was[f])) { S.at[f] = tick(); S.by[f] = DEVICE; } });
   PREV = JSON.parse(JSON.stringify(S));
 }
 // Persists S locally now, and to the page db shortly after (debounced, pushPlay). Repaints the change list.

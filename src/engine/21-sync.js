@@ -8,7 +8,7 @@
    syncDiff, syncRemember, syncChangedCard, syncCard, syncCheck, and choosing what a sync brings in: SYNC_GROUPS,
    syncStored, syncRows, syncPart, syncMerge, syncPickBox, syncChoose, syncPartApply (called in §99). Uses
    changes/changesText (§10), compact (§01), GEAR / DDB_INV / keepGear / gearView / mergeAdded (§02), canon / freshState /
-   CONDS / COINS / save (§3), confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
+   CONDS / COINS / save / hdlKey / tick (§3), confirmBox (§17), setMsg (§15), HOST, ls, PACK, DATA, THEME (§02).
    Order: the code that runs at load (wrapping three paint functions, render(), bootStore(), the MutationObserver and
    the update nudge) is in §99, the last file, so every section has run before the sheet is drawn.
    ============================================================================ */
@@ -322,6 +322,10 @@ function syncReset(s, p, f){
   const gear = p.gear && typeof p.gear === 'object' ? p.gear : {};
   const take = k => { if (k in f) s[k] = JSON.parse(JSON.stringify(f[k])); };
   if (g.has('level')) ['hp', 'temp', 'hd', 'dsS', 'dsF'].forEach(take);
+  // (and the hit dice ledger, §3: a new reset point per class at D&D Beyond's number, so older spends on any device stop
+  // counting; not on the change list's snapshot, which has no ledger)
+  if (g.has('level') && s.hdl && typeof s.hdl === 'object') { s.hdl = Object.assign({}, s.hdl);
+    Object.keys(s.hd || {}).forEach(c => { if (hdlKey(c + '|@')) s.hdl[c + '|@'] = { e: tick(), n: +s.hd[c] || 0 }; }); }
   if (g.has('coins')) ['coins', 'coinLog'].forEach(take);
   if (g.has('conds')) ['cond', 'exh', 'insp'].forEach(take);
   if (g.has('pets')) take('pet');
