@@ -56,7 +56,9 @@
     "skills": "Skills",
     "resistances": "Resistances",
     "immunities": "Immunities",
-    "vulnerabilities": "Vulnerabilities"
+    "vulnerabilities": "Vulnerabilities",
+    "jackInit": "Jack of All Trades adds half your proficiency bonus ({bonus})",
+    "jackSkills": "<b>Jack of All Trades</b>: {bonus} on every skill without a dot."
   },
   "combat": {
     "pickThisWeaponAs": "Pick this weapon as a mastery to use it",
@@ -80,7 +82,14 @@
     "attacks": "Attacks",
     "iGettingAdvantage": "ⓘ Getting advantage",
     "attackWith": "Attack: {weapon} {hit}",
-    "twiceExtra": "(×2 with Extra Attack)"
+    "twiceExtra": "(×2 with Extra Attack)",
+    "otherActions": "Other actions",
+    "customAction": "custom",
+    "featRoll": "🎲 Roll",
+    "saveRow": "Save",
+    "saveDc": "DC {dc} {ability}",
+    "saveNoDc": "{ability} save",
+    "featLeft": "{n} of {max} left"
   },
   "changes": {
     "hpOf": "HP {from} → {to} (of {max})",
@@ -300,7 +309,10 @@
     "broke1IntoChange": "(broke 1 {coin} into change)",
     "spent1": "Spent 1",
     "wholeCoins": "Coins come whole: for 2½ gp, spend 2 gp and 5 sp.",
-    "paidFromPurse": "Spent 1 {coin}, paid from the rest of your purse; the change is counted out."
+    "paidFromPurse": "Spent 1 {coin}, paid from the rest of your purse; the change is counted out.",
+    "inUse": "Coins in use",
+    "inUseHeld": "Your character holds some of these, so they stay shown.",
+    "inUseNote": "Pick the coins your table uses. A coin you hold always shows. Kept on this device."
   },
   "messages": {
     "readOnlyThisTracker": "👀 Read-only: this tracker belongs to {name}’s player.",

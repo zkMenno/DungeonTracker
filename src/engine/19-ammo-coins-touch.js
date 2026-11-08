@@ -2,8 +2,9 @@
    §19 AMMO, COINS, TOUCH AND KEYBOARD
    The quiver card (arrows, recovery) and the purse (coin buttons, the amount box, change-making), plus page-wide
    input polish: press feedback that survives a repaint, and on-screen keyboard handling on phones.
-   Defines: paintAmmo, coinKind/coinNeed, coinValue, fmtGp, METAL, coinSvg, paintCoins, pickCoin, spendCoins,
-   gainCoins, quickCoin, coinAmt, coinLog, makeChange, isField, blurField; at load it adds the touch and key listeners.
+   Defines: paintAmmo, coinKind/coinNeed, coinValue, fmtGp, METAL, coinSvg, paintCoins, coinUse, toggleCoinUse, pickCoin, spendCoins,
+   gainCoins, quickCoin, coinAmt, coinLog, makeChange, isField, blurField; at load it adds the touch and key listeners
+   and the mouse-hover descriptions (#hovertip).
    Uses: S, save, normalizeState, COINS, ARROW_N, arrowsLeft (§03), D, DATA (§02), SIG_W (§09), paintRes (§10).
    Coin amounts live in S.coins ({pp, gp, ep, sp, cp}); COINS rows are [key, name, value in copper].
    ============================================================================ */
@@ -53,11 +54,19 @@ function coinSvg(k, size){
 function paintCoins(msg){
   if (typeof paintCarry === 'function') paintCarry();   // coins weigh something too (§11)
   const box = $('#coinbox'); if (!box) return;
-  const shown = COINS.filter(([k]) => ['gp','sp','cp'].includes(k) || S.coins[k]);
+  // which coins show: the ones this character's table uses (☰-free: the "Coins in use" row under the purse, kept per
+  // character on this device in ui.coinUse; gold, silver and copper until chosen) plus any coin the character holds,
+  // so money never hides (Menno, 8 Nov: Henry's table uses three coins, AppTester-03 all five)
+  const use = coinUse(), shown = COINS.filter(([k]) => use.includes(k) || S.coins[k]);
   if (!shown.some(([k]) => k === coinKind)) coinKind = 'gp';
   const kname = COINS.find(c=>c[0]===coinKind)[1];
   const step = (k, n, d) => '<button class="iconbtn" data-act="coinstep" data-c="'+k+'" data-d="'+d+'" aria-label="'+(d<0?'{{attr:sheet.coins.spend}} ':'{{attr:sheet.coins.gain}} ')+Math.abs(d)+' '+n.toLowerCase()+'">'+(d<0?'−':'+')+Math.abs(d)+'</button>';
   box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">💰</span>{{sheet.coins.pursePlunder}}</h2><span class="small muted">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins))+'}}</span></div>'
+    // the coins in use (Menno, 8 Nov): a small button between the title and the coins that opens a pop-up of toggles,
+    // one per coin; one the character holds stays on (its amount would vanish otherwise). Tapping outside closes it (§20).
+    + '<details class="coinuse"><summary class="small">'+coinSvg('gp', 16)+'{{sheet.coins.inUse}}</summary><div class="coinpop"><div class="chips">'+COINS.map(([k,n]) => { const held = (S.coins[k]||0) > 0, on = use.includes(k) || held;
+        return '<button type="button" class="chip toggle'+(on?' on':'')+'" data-act="coinuse" data-c="'+k+'" aria-pressed="'+on+'"'+(held?' disabled title="{{attr:sheet.coins.inUseHeld}}"':'')+'>'+coinSvg(k, 16)+' '+esc(n)+'</button>'; }).join('')
+      + '</div><p class="small muted">{{sheet.coins.inUseNote}}</p></div></details>'
     + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'">'
       + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div>'
       // the amount is the coin's own pick button (a tap anywhere on the card picks it too); not the card itself, which
@@ -69,7 +78,18 @@ function paintCoins(msg){
     + '<button class="btn" data-act="coinspend">{{sheet.coins.spend2}}</button><button class="btn" data-act="coingain">{{sheet.coins.gain2}}</button></div></div>'
     + (coinNeed ? '<div class="coinwarn">{{sheet.coins.youOnlyHave n='+(S.coins[coinNeed.k]||0)+' coin='+coinNeed.k+'}} <button class="btn small" data-act="coinchange">{{sheet.coins.payUsingChange n='+coinNeed.n+' coin='+coinNeed.k+'}}</button></div>' : '')
     + '<p class="small muted" id="coinmsg" style="margin:8px 0 0">'+(msg ? esc(msg) : '{{sheet.coins.tapACoinTo}}')+'</p>'
+
     + (S.coinLog && S.coinLog.length ? '<ul class="coinlog">'+S.coinLog.slice(-5).reverse().map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '');
+}
+// The coins this character's table uses (keys, in COINS order): ui.coinUse[character id] on this device, else gold,
+// silver and copper. toggleCoinUse flips one (a held coin stays shown anyway) and repaints the purse.
+function coinUse(){ const v = ui.coinUse && ui.coinUse[DATA.id]; const ks = COINS.map(c => c[0]);
+  return Array.isArray(v) ? v.filter(k => ks.includes(k)) : ['gp','sp','cp']; }
+function toggleCoinUse(k){
+  if (!COINS.some(c => c[0] === k)) return; const now = coinUse(), next = now.includes(k) ? now.filter(x => x !== k) : now.concat(k);
+  ui.coinUse = Object.assign({}, ui.coinUse, { [DATA.id]: COINS.map(c => c[0]).filter(x => next.includes(x)) }); saveUi();
+  const open = !!document.querySelector('#coinbox .coinuse[open]'); paintCoins(); if (open) { const d = document.querySelector('#coinbox .coinuse'); if (d) d.open = true; }
+  const b = document.querySelector('#coinbox [data-act="coinuse"][data-c="'+k+'"]'); if (b) b.focus();
 }
 // Pick the coin the amount box spends or adds. Repaints the purse, keeping what was typed in the amount box.
 function pickCoin(k){ if (coinKind === k) return; coinKind = k; coinNeed = null; const v = ($('#coin-amt')||{}).value; paintCoins(); const i = $('#coin-amt'); if (i && v) i.value = v; }
@@ -193,3 +213,28 @@ document.addEventListener('keydown', e => {
 });
 // coin tiles are radio buttons: Enter or Space picks one (and keeps focus on it after the repaint)
 document.addEventListener('keydown', e => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.pick) { e.preventDefault(); pickCoin(t.dataset.pick); const n = document.querySelector('[data-pick="'+t.dataset.pick+'"]'); if (n) n.focus(); } });
+
+// ── Hover descriptions ───────────────────────────────────────────────────────────────────────────────────────
+// With a mouse (Menno, 8 Nov: "the select button of a dice set has no description; none of the buttons do"), any
+// button, link or fold-out whose name isn't already its visible text gets a small description after a short pause:
+// its aria-label (what a screen reader says), else its title. The native title is held back while ours shows, so
+// the two never stack. Only on devices that hover (pointer:fine); touch screens never see it. Plain text only
+// (textContent). Goes on a scroll, a click, a key or the pointer leaving.
+(() => {
+  if (!matchMedia('(hover:hover) and (pointer:fine)').matches) return;
+  let tip = null, on = null, timer = 0, held = null;
+  const clean = t => String(t || '').replace(/\s+/g, ' ').trim();
+  const textOf = el => { const v = clean(el.getAttribute('aria-label') || el.dataset.tip || el.getAttribute('title')); if (!v) return '';
+    const shown = clean(el.textContent); return shown && (shown === v || shown.toLowerCase().includes(v.toLowerCase())) ? '' : v; };
+  const hide = () => { clearTimeout(timer); if (tip) tip.hidden = true; if (on && held != null) { on.setAttribute('title', held); } held = null; on = null; };
+  const show = el => { const t = textOf(el); if (!t) return;
+    if (!tip) { tip = document.createElement('div'); tip.id = 'hovertip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+    if (el.hasAttribute('title')) { held = el.getAttribute('title'); el.removeAttribute('title'); }
+    tip.textContent = t; tip.hidden = false; const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    const x = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)), y = r.top - h - 8 >= 8 ? r.top - h - 8 : r.bottom + 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
+  document.addEventListener('mouseover', e => { const el = e.target.closest && e.target.closest('button,a[href],summary,[role="button"],[data-act]');
+    if (el === on) return; hide(); if (!el || el.disabled && !el.title) return; on = el; timer = setTimeout(() => { if (on === el) show(el); }, 450); });
+  document.addEventListener('mouseout', e => { if (on && (!e.relatedTarget || !on.contains(e.relatedTarget))) hide(); });
+  ['scroll', 'pointerdown', 'keydown'].forEach(k => addEventListener(k, hide, { capture: true, passive: true }));
+})();

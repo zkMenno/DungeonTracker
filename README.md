@@ -28,6 +28,9 @@ One engine, two ways to run it:
     bash tools/test.sh perf              # page speed on a slowed-down phone, with budgets (tools/perf.js; opt-in, not in `all`, ~7 min)
     node tools/refresh.js tester2 apptester2.html <ddb id>   # pull fresh D&D Beyond data into data/tester2.json
     bash tools/devserver.sh reset        # needs the pocketbase binary at /home/claude/pbbin/pocketbase
+    # the binary must be ours, built from server/ (cd server && go build): the security headers (CSP), the
+    # three-wrong-codes limit and the brotli copies live in its Go code, not in the hooks. devserver.sh rebuilds an
+    # older one into $PB_WORK/pocketbase when Go 1.27 is here, and refuses to test against one that sends no CSP
     bash tools/devserver.sh reset fixtures   # same, but D&D Beyond answers come from tools/test/fixtures/ddb (no network)
     DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI's Wed/Sun browser run does
 On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
@@ -49,6 +52,9 @@ Wild Magic surge tables are the publisher's text: no file here holds them, tests
 `tools/test/own-dice.js` checks ☰ → Dice rolling → My own dice (typed-in real dice, `src/engine/06c-own-dice.js`).
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
 `expect.json`; `UPDATE=1` rewrites them, like smoke.js).
+`tools/test/apptester03.js` checks custom items and actions, disguised feats, container fold-outs with their capacity
+warnings and the rules fixes of the AppTester-03 check (8 Nov) on `tools/test/fixtures/raw/sage-trio.json`, an invented
+raw D&D Beyond answer (Odessa Brightscale, Sorcerer 5 / Bard 5 / Cleric 3) that the engine compacts itself.
 `tools/test/grow.js` checks the 📈 Grow tab every character gets (`src/engine/11b-grow.js`: the next 3–5 levels, pathways,
 multiclass dips, the player's ★ plan in the tracker, `S.plan`) on changed copies of the invented D&D Beyond fixtures.
 
@@ -94,6 +100,11 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 - The image: PocketBase + hooks + migrations + the built web app. Port 3000, `GET /health` → 200, data in the volume at
   `/pb/pb_data` (also PocketBase's daily backups: 10:00 UTC, 3 kept; the server copies the newest at 10:30 and keeps 14 days), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.
 - Settings that need the dashboard (SMTP for login codes, etc.): `https://dungeontracker.com/_/`, behind the Caddy password prompt.
+  Signing in there takes the superuser password and an emailed code (at most 10 code mails an hour, 40 a day, per
+  superuser: `admin.pb.js`). No code arriving (mail down, or someone used up the cap by asking for codes)? Either
+  restart the dnd container (the cap lives in server memory), or on the server run
+  `pocketbase superuser otp <email> --dir=/pb/pb_data` inside the container: it makes a code without sending a mail.
+  `superuser upsert` only resets the password, which isn't enough while the emailed code is required.
 - Arm: the server binary targets Armv8.2 (`GOARM64` in the Dockerfile; `--build-arg GOARM64=v8.0` for older Arm boards).
   Local build: `docker build -t dnd-tracker .` (registry mirror if rate-limited: `--build-arg REG=mirror.gcr.io/library/`).
 
@@ -128,6 +139,10 @@ character: ☰ → Sync → 📥 Bring over from claude.ai → paste. The tracke
 - Server-set fields: name, campaign, pack, verified, party-log author. Stored data and trackers may not contain HTML.
 - Content-Security-Policy from PocketBase (scripts from the app only), rate limits per IP behind the proxy, dashboard behind
   a password prompt in Caddy. `tools/test/web/limits.py` checks headers and limits.
+- In the browser, `tools/test/web/e2e-security.js` checks that `?next=` after signing in stays on this site, and that a
+  shared sheet, tracker and notes full of attribute breakouts (`"`, `'`) show as plain text to another player.
+- The dashboard's superusers: their emailed sign-in codes have a cap of their own (`admin.pb.js`, checked in
+  `admintest.py`; how to get in when it's used up: see Deploy).
 - Accounts: email and password changes are proven by codes (`account.pb.js`); a Google/Apple/Discord login sent
   while signed in is refused, so it can't be linked to someone else's account (`tools/test/web/oauthtest.py`, which also checks that the sign-in tab
   lands on `/signed-in.html`, never the dashboard).
