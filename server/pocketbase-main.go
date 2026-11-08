@@ -98,7 +98,7 @@ func acceptsBrotli(h string) bool {
 // serveBrotli answers with name's .br copy when there is one and the browser takes it; false when it didn't answer
 // (then the caller serves the file as usual). Headers set before (Cache-Control, security headers) stay.
 func serveBrotli(e *core.RequestEvent, fsys fs.FS, name string) bool {
-	if name == "" || e.Request.Header.Get("Range") != "" || !acceptsBrotli(e.Request.Header.Get("Accept-Encoding")) || !fs.ValidPath(name) {
+	if name == "" || !fs.ValidPath(name) {
 		return false
 	}
 	f, err := fsys.Open(name + ".br")
@@ -111,6 +111,16 @@ func serveBrotli(e *core.RequestEvent, fsys fs.FS, name string) bool {
 	if err != nil || st.IsDir() || !ok {
 		return false
 	}
+	// a file with a brotli copy answers differently by Accept-Encoding, plain or not: caches must keep them apart
+	// (review L4, 8 Nov 2026)
+	h := e.Response.Header()
+	h.Add("Vary", "Accept-Encoding")
+	// the plain file for a browser without brotli, a Range request, and the conditional requests ServeContent would
+	// answer with a 412 or a partial body, where a compressed length would be wrong (review L2)
+	r := e.Request.Header
+	if r.Get("Range") != "" || r.Get("If-Match") != "" || r.Get("If-Unmodified-Since") != "" || r.Get("If-Range") != "" || !acceptsBrotli(r.Get("Accept-Encoding")) {
+		return false
+	}
 	ctype := mimeExtra[path.Ext(name)]
 	if ctype == "" {
 		ctype = mime.TypeByExtension(path.Ext(name))
@@ -118,10 +128,8 @@ func serveBrotli(e *core.RequestEvent, fsys fs.FS, name string) bool {
 	if ctype == "" {
 		return false
 	}
-	h := e.Response.Header()
 	h.Set("Content-Type", ctype)
 	h.Set("Content-Encoding", "br")
-	h.Add("Vary", "Accept-Encoding")
 	// the .br's own time and size: a 304 still works (If-Modified-Since), and the length is the compressed one (Go
 	// leaves Content-Length out when Content-Encoding is set, so it's set here: phones can show download progress)
 	h.Set("Content-Length", strconv.FormatInt(st.Size(), 10))
@@ -229,6 +237,9 @@ var cspHeader = strings.Join([]string{
 	"default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
 	"style-src 'self' 'unsafe-inline'", "font-src 'self'",
 	"object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
+	// the app never shows a page inside a frame, and its only worker is the service worker (sw.js, same site):
+	// nothing may be framed, not even one of our own pages (security review 8 Nov 2026)
+	"frame-src 'none'", "worker-src 'self'",
 }, "; ")
 
 var (

@@ -7,7 +7,7 @@
 // Adding a button: give it data-act="<name>", add a case here, and add the name to VIEW_OK if a viewer may use it.
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
-const VIEW_OK = new Set(['close','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
+const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','snd','feedback','install']);
 VIEW_OK.add('grown');   // the Grow tab's look-ahead is a view pref (the plan itself, gstar / gmark, isn't)
@@ -25,6 +25,8 @@ function viewNote(){
 // then the data-* shortcuts; then the data-act switch. Each branch returns, so only one action runs per click.
 document.addEventListener('click', e => {
   if (!e.target.closest('.bubble') && !e.target.closest('.term,.tile')) closeTip();
+  // an open "Coins in use" pop-up closes on a tap outside it (§19)
+  document.querySelectorAll('.coinuse[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
   const pick = !e.target.closest('button') && e.target.closest('[data-pick]'); if (pick) return pickCoin(pick.dataset.pick);
   const el = e.target.closest('button'); if (!el) return;
   if (VIEW && !viewAllowed(el)) { e.preventDefault(); return viewNote(); }
@@ -37,7 +39,7 @@ document.addEventListener('click', e => {
   if (ds.tab) return goTab(ds.tab);
   if (ds.hit) return attackSetup(ds.hit);
   if (ds.combo) return rollCombo(ds.combo);
-  if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', D.mod[ds.check]); }
+  if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', (D.checkBonus || D.mod)[ds.check]); }
   if (ds.save) { closeTip(); const s = D.saves.find(x=>x.a===ds.save); return rollCheck(s.name+' save', s.bonus); }
   if (ds.tool) { closeTip(); return rollCheck(ds.tool, +ds.b); }
   if (ds.skill) { closeTip(); const s = D.skills.find(x=>x.name===ds.skill); return rollCheck(s.name, s.bonus); }
@@ -135,6 +137,7 @@ document.addEventListener('click', e => {
     case 'atkmode': return pickMode(ds.m, ds.w);
     case 'cast': return castSpell(ds.spell);
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);
+    case 'featroll': return featRoll(ds.k);   // Breath Weapon, a custom action (§10)
     case 'concend': S.conc = null; concOpen = false; save(); return paintSpells();
     // concentration picker (Spells tab): tap a spell to hold it (tap it again to drop it); Change shows the list
     case 'concset': { const n = ds.k; if (RES.some(r => r.toggle && r.toggle.noSpells && S.active[r.key])) return;
@@ -174,6 +177,7 @@ document.addEventListener('click', e => {
     case 'frdie': return freeDie(+ds.s);
     case 'units': return setUnits(ds.u);       // ☰ → Customise → Units (§3b)
     case 'snd': return sndAct(ds);              // ☰ → Customise → Sounds (§6d)
+    case 'coinuse': return toggleCoinUse(ds.c);   // the coins in use, this device's view of the purse (§19)
     case 'coinpick': return pickCoin(ds.c);   // the coin amount's own pick button (§19)
     case 'frmod': return freeMod(+ds.d);
     case 'frclear': return freeClear();

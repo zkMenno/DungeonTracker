@@ -141,6 +141,10 @@ function gearPanel(){
       + (live ? useBtn(i.name) : '') + (i.added ? '' : gearCtl(i));
     return '<div class="item gr'+(i.added?' added':'')+'"><span class="n">'+itemName(i.name)+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
+    // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
+    + (i.custom ? ' <span class="chip ghost">{{gear.panel.customItem}}</span>' : '')
+    // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
+    + (i.attune ? (i.attuned ? ' <span class="chip">{{gear.panel.attunedChip}}</span>' : ' <span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
@@ -149,6 +153,22 @@ function gearPanel(){
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)
   const eqNote = list => list.some(i => !i.added && 'eq' in (GEAR[String(i.id)] || {})) ? '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p>' : '';
+  // Containers (AppTester-03 check, 8 Nov): every bag, pack or box in the inventory (isContainer) is a row like any
+  // item, with a fold-out under it listing what D&D Beyond keeps inside it (cont = the container's inventory id) and
+  // an "Inside: … of … kg" line, plus a warning near or over what it holds (contFold). A container inside another
+  // folds out inside that one's list (at most 4 deep). Items whose container isn't in the inventory (older saved
+  // sheets, a container dropped here) stay loose in the card, as before.
+  const boxes = inv.filter(i => i.isContainer), isBox = id => id != null && boxes.some(b => String(b.id) === String(id));
+  // (each item is drawn once: done. A container more than 4 deep, or in a loop of containers inside each other (a
+  // hand-edited sheet), and whatever it holds then show as top-level rows instead of vanishing; review L3, 8 Nov)
+  const done = new Set();
+  const boxRow = (b, depth) => { done.add(b); const inner = contents(b).filter(i => !done.has(i) && (!i.isContainer || depth < 4));
+    inner.forEach(i => { if (!i.isContainer) done.add(i); });
+    return row(b) + contFold(b, inner.map(i => i.isContainer ? (done.has(i) ? '' : boxRow(i, depth + 1)) : row(i)).join('')); };
+  const topBoxes = boxes.filter(b => !isBox(b.cont)), loose = pack.filter(i => !isBox(i.cont) && !i.isContainer);
+  let packHtml = topBoxes.map(b => boxRow(b, 1)).join('') + loose.map(row).join('');
+  for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
+  packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
@@ -156,8 +176,8 @@ function gearPanel(){
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.panel.backpack}}</h2><div class="items">'+pack.map(row).join('')+'</div>'+eqNote(pack)+'</section>'
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!i.isContainer && !/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
     + eqNote(other)
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
     + (attuneCount() ? '<p class="small muted" style="margin:4px 0 0">'+(attuneCount() > 3 ? '{{gear.panel.attunedOver n='+attuneCount()+'}}' : '{{gear.panel.attuned n='+attuneCount()+'}}')+'</p>' : '')
@@ -185,7 +205,7 @@ function itemTip(i){
   const kind = w ? (i.category === 2 ? '{{plain:gear.tip.martialWeapon}}' : i.category === 1 ? '{{plain:gear.tip.simpleWeapon}}' : '{{plain:gear.tip.weapon}}')
     : ar ? ARMOR_TXT[i.armorType][0]
     // (an item added here has the picker's own kind in type, "gear" or "tool": its filter reads better)
-    : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : (i.type || i.filter || '{{plain:gear.tip.item}}');
+    : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : i.custom ? '{{plain:gear.tip.customItem}}' : (i.type || i.filter || '{{plain:gear.tip.item}}');
   const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(' · ');
   const m = ft => Math.round(ft / 5 * 1.5 * 10) / 10, props = (i.props || []).filter(Boolean);
   const facts = [
@@ -194,7 +214,10 @@ function itemTip(i){
     props.length && props.join(', '),
     ar && i.ac && (i.armorType === 4 ? '{{plain:gear.explain.ac bonus='+(i.ac + (i.bonus || 0))+'}}' : '{{plain:gear.explain.ac2}} ' + (i.ac + (i.bonus || 0)) + (i.armorType === 1 ? ' {{plain:gear.explain.dex}}' : i.armorType === 2 ? ' {{plain:gear.explain.dexMax2}}' : '')),
     i.stealthDis && '{{plain:gear.explain.stealthDisadvantage}}',
-    i.weight > 0 && (i.bundle > 1 ? '{{plain:gear.tip.kgPer kg='+lbToKg(i.weight)+' n='+i.bundle+'}}' : '{{plain:gear.explain.kg kg='+lbToKg(i.weight)+'}}')
+    i.weight > 0 && (i.bundle > 1 ? '{{plain:gear.tip.kgPer kg='+lbToKg(i.weight)+' n='+i.bundle+'}}' : '{{plain:gear.explain.kg kg='+lbToKg(i.weight)+'}}'),
+    // (a custom item's cost, as the player typed it on D&D Beyond, in gold pieces; a container's capacity)
+    i.custom && +i.cost > 0 && '{{plain:gear.tip.cost cost='+(+i.cost)+'}}',
+    i.isContainer && +i.cap > 0 && '{{plain:gear.tip.holds kg='+lbToKg(+i.cap)+'}}'
   ].filter(Boolean);
   // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at 260 when it was added)
   const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= 260 ? t + ' …' : t;
@@ -203,7 +226,7 @@ function itemTip(i){
   // "the rest is on D&D Beyond" only for a text compact() cut: ending in " …" at or near one of its caps (§1 ITEM_DESC;
   // a cut ends at a sentence past half the cap), never for one that just ends that way
   const cut = !i.added && /\s…$/.test(desc) && (desc.length >= ITEM_DESC.max * .5 || (desc.length >= ITEM_DESC.short * .5 && desc.length <= ITEM_DESC.short + 2));
-  if (desc) { lines.push(...desc.split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
+  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
   // a sheet saved before v5: its owner is told a sync brings the text; someone viewing a shared sheet can't sync, so
   // they just see the facts (independent review L3, 4 Nov)
   else if (!i.added && !('desc' in i)) { if (!VIEW) lines.push('{{plain:gear.tip.syncForText}}'); }
@@ -422,14 +445,54 @@ function itemExplain(it, base){
 // multiplier, so for them a Bag of Holding, Handy Haversack or Portable Hole still counts as 0 by name. The container
 // itself always weighs its own weight. Returns pounds.
 const carryCap = () => (D.score.str||10) * 15 * ((DATA.race && (DATA.race.traits||[]).some(t => /^Powerful Build$/i.test(t.name))) || /large/i.test(String(DATA.race && DATA.race.size || '')) ? 2 : 1);
+// D&D Beyond weighs ammunition and the like per bundle (Arrows: 1 lb for 20); older saved sheets lack .bundle
+const BUNDLE = {'Arrows':20, 'Bolts':20, 'Needles':50, 'Bullets, Sling':20, 'Bullets, Firearm':10, 'Ball Bearings':1000, 'Caltrops':20};
+// one of an item, in pounds
+const unitLb = i => (i.weight||0) / (i.bundle || BUNDLE[i.name] || 1);
+// a container's weight multiplier: D&D Beyond's own number (0..1), else 0 for the named weightless bags, else 1
+const WEIGHTLESS = /^(Bag of Holding|Handy Haversack|Heward's Handy Haversack|Portable Hole)$/i;
+const boxMult = i => typeof i.wm === 'number' && isFinite(i.wm) ? Math.min(1, Math.max(0, i.wm)) : WEIGHTLESS.test(i.name) ? 0 : 1;
+// ── What's inside a container (Gear tab fold-outs) ─────────────────────────────────────────────────────────
+// the items D&D Beyond keeps inside container b (its inventory id), never b itself
+const contents = b => DATA.inventory.filter(i => i !== b && i.cont != null && String(i.cont) === String(b.id));
+// how many of an item are still there: a consumable used up at the table (S.spent, by name) counts on its first
+// entry only, like carriedLb
+const qtyLeft = i => { const k = (S.spent || {})[i.name] || 0, first = DATA.inventory.find(x => x.name === i.name) === i;
+  return Math.max(0, (i.qty || 0) - (first && k > 0 ? Math.min(k, i.qty || 0) : 0)); };
+// The weight of what's inside container b, in pounds, as the container feels it: each item's own weight, and a
+// container inside it with what that one holds times its multiplier (a Bag of Holding in a backpack weighs its 5 lb).
+// At most 5 deep, so a hand-edited loop can't hang the page.
+function contentsLb(b, depth){
+  if ((depth || 0) > 5) return 0;
+  return contents(b).reduce((t, i) => t + unitLb(i) * qtyLeft(i) + (i.isContainer ? contentsLb(i, (depth || 0) + 1) * boxMult(i) : 0), 0);
+}
+// containers folded open this visit (by inventory id), so a repaint keeps them open
+const CONT_OPEN = new Set();
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('gcont') && t.dataset.cont) { if (t.open) CONT_OPEN.add(t.dataset.cont); else CONT_OPEN.delete(t.dataset.cont); } }, true);
+// A container's fold-out (html: its contents' rows): "Inside: 2.3 of 225 kg" and how many things, with a bar when D&D
+// Beyond gives its capacity (cap, lb). From 90 % of that a soft "nearly full", over 100 % a clear warning, shown
+// above the fold so it's seen with the list folded. A Bag of Holding (anything "… of Holding") gets the rules' own
+// warning in plain words: overfilled, it bursts and what's inside is lost. Read-only on a shared sheet too.
+function contFold(b, html){
+  const lb = contentsLb(b), kg = lbToKg(lb), cap = +b.cap > 0 ? +b.cap : 0, pct = cap ? lb / cap : 0, holding = /\bof Holding\b/i.test(b.name);
+  const n = contents(b).reduce((t, i) => t + (qtyLeft(i) || 0), 0), id = esc(String(b.id));
+  const num = '<b class="num" data-u="kg">'+kg+'</b>';
+  const line = cap ? '{{gear.panel.insideOf kg='+num+' cap='+lbToKg(cap)+'}}' : '{{gear.panel.inside kg='+num+'}}';
+  const room = Math.max(0, Math.round((cap - lb) * 0.45 * 10) / 10);
+  const warn = !cap || pct < .9 ? '' : pct > 1
+    ? '<p class="small contwarn over">⚠️ '+(holding ? '{{gear.panel.overHolding}}' : '{{gear.panel.overFull}}')+'</p>'
+    : '<p class="small contwarn">'+(holding ? '{{gear.panel.nearHolding kg='+room+'}}' : '{{gear.panel.nearlyFull kg='+room+'}}')+'</p>';
+  return warn + '<details class="gcont'+(pct > 1 ? ' over' : pct >= .9 ? ' near' : '')+'" data-cont="'+id+'"'+(CONT_OPEN.has(String(b.id)) ? ' open' : '')+'>'
+    + '<summary><span class="contl">'+line+'</span><span class="chip ghost">'+(n === 1 ? '{{gear.panel.thingsOne}}' : '{{gear.panel.thingsMany n='+n+'}}')+'</span><span class="chev" aria-hidden="true"></span>'
+    + (cap ? '<span class="carrybar contbar" role="meter" aria-label="{{attr:gear.panel.insideMeter name='+esc(b.name)+'}}" aria-valuemin="0" aria-valuemax="'+lbToKg(cap)+'" aria-valuenow="'+kg+'"><i style="width:'+Math.min(100, pct * 100).toFixed(1)+'%"></i></span>' : '')
+    + '</summary><div class="items contitems">'+(html || '<p class="small muted contnone">{{gear.panel.contEmpty}}</p>')+'</div></details>';
+}
 function carriedLb(){
-  // D&D Beyond weighs ammunition and the like per bundle (Arrows: 1 lb for 20); older saved sheets lack .bundle
-  const BUNDLE = {'Arrows':20, 'Bolts':20, 'Needles':50, 'Bullets, Sling':20, 'Bullets, Firearm':10, 'Ball Bearings':1000, 'Caltrops':20};
-  const unit = i => (i.weight||0) / (i.bundle || BUNDLE[i.name] || 1);
+  const unit = unitLb;
   // each container's multiplier, by D&D Beyond's item id (older saved sheets don't know which container an item is
-  // in, so for them nothing changes): D&D Beyond's own number (0..1), else 0 for the named weightless bags, else 1
-  const NAMED = /^(Bag of Holding|Handy Haversack|Heward's Handy Haversack|Portable Hole)$/i, mult = new Map();
-  DATA.inventory.forEach(i => { if (i.isContainer) mult.set(i.id, typeof i.wm === 'number' && isFinite(i.wm) ? Math.min(1, Math.max(0, i.wm)) : NAMED.test(i.name) ? 0 : 1); });
+  // in, so for them nothing changes)
+  const mult = new Map();
+  DATA.inventory.forEach(i => { if (i.isContainer) mult.set(i.id, boxMult(i)); });
   // the share of an item's weight that counts: the multipliers of the containers it sits in, outwards (at most 5 deep)
   const share = i => { let f = 1, c = i.cont; for (let n = 0; c != null && n < 5; n++) { if (!mult.has(c)) break; f *= mult.get(c); const box = DATA.inventory.find(x => x.id === c); c = box ? box.cont : null; } return f; };
   const counts = i => share(i) > 0;
@@ -610,8 +673,9 @@ const lead = x => { const m = String(x).match(/^([A-Z][A-Za-z’'+\-]*(?: [A-Za-
 // Long trait text → <div class="trbody"> with paragraphs, bullet lists and tables. Text that kept its own lines
 // (richText, §1) is used as is; one long line is split into short paragraphs, and "the following benefits: A. B. C."
 // becomes a bullet list. D&D Beyond's own UI hints ("clicking on this feature…") are dropped.
+// (feet in D&D Beyond's text become metres first, ftText §8b: "within 60 feet" / "60 ft." → "18 m")
 function traitBody(text){
-  const raw = String(text||'').trim();
+  const raw = ftText(String(text||'')).trim();
   if (raw.includes('\n')) {   // the sheet kept its own paragraphs and lists: use them
     const out = []; let li = [], tb = [];
     const endL = () => { if (li.length) out.push('<ul class="tl">'+li.map(x => '<li>'+lead(x)+'</li>').join('')+'</ul>'); li = []; };
@@ -651,11 +715,16 @@ function supportNote(){
   const list = plain.length === 1 ? plain[0] : '{{gear.traits.and list='+plain.slice(0, -1).join(', ')+' last='+plain[plain.length-1]+'}}';
   return '<section class="card supnote"><p class="small" style="margin:0">{{gear.traits.supportNote list='+esc(list)+'}}</p></section>';
 }
+// A feature's or feat's picked options (compact opts: Divine Order → Thaumaturge, Metamagic → Quickened Spell): their
+// names after the level on the folded row (" · Thaumaturge", escaped), and each one's text as its own paragraph
+// under the feature's ("Thaumaturge. You know one extra cantrip…", traitBody makes the name bold).
+const optNames = f => f && Array.isArray(f.opts) && f.opts.length ? ' · '+esc(f.opts.map(o => o.n).join(', ')) : '';
+const withOpts = f => String(f.text || '') + (Array.isArray(f.opts) ? f.opts.map(o => '\n' + o.n + (o.t ? '. ' + o.t : '')).join('') : '');
 function traitsPanel(){
   const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
   const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, k.name])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
   const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' · '+esc(k.sub.replace(/\s*\(.*\)/,'')):''), k.name,
-      k.features.map(f => traitRow(f.name, fillTpl(f.text, k.level), k.name, '{{gear.traits.level level='+f.level+'}}'))
+      k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+f.level+'}}'+optNames(f)))
       .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
   const f = ui.trF || [], so = ui.trS || [];
@@ -668,7 +737,7 @@ function traitsPanel(){
   return supportNote() + finder
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
-    + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, x.text, 'feats'))
+    + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^ · /, '') : undefined))
         .concat(Object.keys(D.masteries||{}).length ? [traitRow('{{gear.traits.weaponMasteries}}', Object.entries(D.masteries).map(([w,m]) => w+' ('+m+')').join(', '), 'feats')] : []))
     + '<section class="card trsec" data-src="background"><h2><span class="emo" aria-hidden="true">🎖️</span>{{gear.traits.background3}} '+esc(DATA.background?DATA.background.name:'—')+'</h2>'+(PACK.backgroundBlurb ? '<p class="muted" style="margin:0">'+PACK.backgroundBlurb()+'</p>' : '<p class="muted" style="margin:0">'+esc((DATA.background && DATA.background.text) || '{{plain:gear.traits.skillsAToolAnd}}')+'</p>')+'</section>';
 }

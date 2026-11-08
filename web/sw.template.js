@@ -41,6 +41,9 @@ async function keep(c, key, res) {
   if (res.status !== 200 || res.type !== 'basic') return;
   const buf = await res.arrayBuffer(), headers = new Headers(res.headers);
   headers.set('x-sw-hash', await hashOf(buf));
+  // the body here is already decoded (brotli from the server, gzip/zstd from Caddy): the saved copy must not claim to
+  // be compressed, nor keep the compressed length (review L5, 8 Nov 2026)
+  headers.delete('content-encoding'); headers.delete('content-length');
   await c.put(key, new Response(buf, { status: 200, statusText: res.statusText, headers }));
 }
 // Hand res to the page and save a copy under key while the fetch event e lasts. The copy is taken now: once the page
