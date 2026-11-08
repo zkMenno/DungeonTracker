@@ -33,7 +33,7 @@
     tray: { d: {}, m: 0, mode: '', label: '', hid: false },
     last: null, rolling: false, trayMsg: '',
     leaving: false, tableMsg: '', makeMsg: '', working: false,
-    ask: null,                             // a yes/no waiting in place: {k: 'kick', character, name} or {k: 'code'} (table card), {k: 'fight'} (turn order)
+    ask: null,                             // a yes/no waiting in place: {k: 'kick', character, name} or {k: 'code'} (table card), {k: 'fight'} (turn order); focus goes to Cancel, so a second Enter never confirms
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
@@ -301,7 +301,7 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
-    if (b.dataset.kick) { st.ask = { k: 'kick', character: b.dataset.kick, name: b.dataset.name }; st.tableMsg = ''; paint(); const y = $('#dmaskyes'); if (y) y.focus(); return; }
+    if (b.dataset.kick) { st.ask = { k: 'kick', character: b.dataset.kick, name: b.dataset.name }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
     if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) {} return; }
     if (b.dataset.mod) { t.m = Math.max(-50, Math.min(50, t.m + +b.dataset.mod)); return paintTray(); }
     if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }
@@ -310,7 +310,7 @@
       case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
       case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); } catch (_) {} return loadTables(); }
-      case 'dmnewcode': { st.ask = { k: 'code' }; st.tableMsg = ''; paint(); const y = $('#dmaskyes'); if (y) y.focus(); return; }
+      case 'dmnewcode': { st.ask = { k: 'code' }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       case 'dmaskno': { const k = st.ask && st.ask.k; st.ask = null; if (k === 'fight') { paintTurns(); const f = $('#dmfight'); if (f) f.focus(); } else paint(); return; }
       case 'dmaskyes': { const a = st.ask; st.ask = null; if (!a) return paint();
         return a.k === 'kick' ? tableDo('/api/tables/kick', { character: a.character }, '{{plain:home.dm.kicked}}') : tableDo('/api/tables/code', {}, '{{plain:home.dm.codeChanged}}'); }
@@ -320,7 +320,7 @@
       case 'dmroll': return roll();
       case 'dmnext': { const T = turnsGet(), n = turnOrder().length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns(); return turnsSend(); }
       // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
-      case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const y = $('#dmfightyes'); if (y) y.focus(); return; }
+      case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       // falls through: nothing to lose
       case 'dmfightyes': st.ask = null; turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
       // the fight is over: the players' strip goes away; the list starts empty (only rolls after now would count)
