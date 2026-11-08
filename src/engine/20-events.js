@@ -39,7 +39,7 @@ document.addEventListener('click', e => {
   if (ds.tab) return goTab(ds.tab);
   if (ds.hit) return attackSetup(ds.hit);
   if (ds.combo) return rollCombo(ds.combo);
-  if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', D.mod[ds.check]); }
+  if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', (D.checkBonus || D.mod)[ds.check]); }
   if (ds.save) { closeTip(); const s = D.saves.find(x=>x.a===ds.save); return rollCheck(s.name+' save', s.bonus); }
   if (ds.tool) { closeTip(); return rollCheck(ds.tool, +ds.b); }
   if (ds.skill) { closeTip(); const s = D.skills.find(x=>x.name===ds.skill); return rollCheck(s.name, s.bonus); }
@@ -137,6 +137,7 @@ document.addEventListener('click', e => {
     case 'atkmode': return pickMode(ds.m, ds.w);
     case 'cast': return castSpell(ds.spell);
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);
+    case 'featroll': return featRoll(ds.k);   // Breath Weapon, a custom action (§10)
     case 'concend': S.conc = null; concOpen = false; save(); return paintSpells();
     // concentration picker (Spells tab): tap a spell to hold it (tap it again to drop it); Change shows the list
     case 'concset': { const n = ds.k; if (RES.some(r => r.toggle && r.toggle.noSpells && S.active[r.key])) return;

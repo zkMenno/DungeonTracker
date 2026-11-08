@@ -56,7 +56,9 @@
     "skills": "Skills",
     "resistances": "Resistances",
     "immunities": "Immunities",
-    "vulnerabilities": "Vulnerabilities"
+    "vulnerabilities": "Vulnerabilities",
+    "jackInit": "Jack of All Trades adds half your proficiency bonus ({bonus})",
+    "jackSkills": "<b>Jack of All Trades</b>: {bonus} on every skill without a dot."
   },
   "combat": {
     "pickThisWeaponAs": "Pick this weapon as a mastery to use it",
@@ -80,7 +82,14 @@
     "attacks": "Attacks",
     "iGettingAdvantage": "ⓘ Getting advantage",
     "attackWith": "Attack: {weapon} {hit}",
-    "twiceExtra": "(×2 with Extra Attack)"
+    "twiceExtra": "(×2 with Extra Attack)",
+    "otherActions": "Other actions",
+    "customAction": "custom",
+    "featRoll": "🎲 Roll",
+    "saveRow": "Save",
+    "saveDc": "DC {dc} {ability}",
+    "saveNoDc": "{ability} save",
+    "featLeft": "{n} of {max} left"
   },
   "changes": {
     "hpOf": "HP {from} → {to} (of {max})",
