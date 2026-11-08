@@ -91,6 +91,7 @@ footer.foot a{white-space:nowrap}
 }
 @media (max-width:520px){ .chctl{width:100%;justify-content:flex-start} }
 .chctl select{max-width:190px}
+.chctl select,.chctl .btn{min-height:44px;box-sizing:border-box}   /* 44 px to tap */
 @media (max-width:560px){ .chctl select{padding-left:12px;padding-right:32px;flex:1 1 auto;min-width:0;max-width:none} }
 /* sign in: the password option folded under the code button; open, it is one framed box with the summary on top */
 /* the divider above stays put whether the box is open or not (it's on the wrapper); opening only draws the frame
@@ -126,6 +127,11 @@ footer.foot a{white-space:nowrap}
 #who .btn.toplogin{font-size:1rem;padding:8px 16px;border-radius:999px;font-weight:700;color:var(--ink);border-color:color-mix(in srgb,var(--ink) 35%,transparent);background:var(--raised)}
 #who .btn.toplogin:hover{border-color:var(--brass);color:var(--brass)}
 @media (max-width:520px){ #who .btn.toplogin{font-size:.875rem;padding:8px 12px} }
+/* the header's one button (Roll in, ‹ Back, ☰) is a 44 px target, and "Roll in →" never breaks over two lines */
+#who .btn.toplogin,#who .tmbtn{min-height:44px;min-width:44px;box-sizing:border-box;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+/* 320 px phones: a smaller name and no BETA pill (the footer still says it), so the header fits without sideways
+   scrolling (it made the front page 339 px wide) */
+@media (max-width:360px){ .top .brand{font-size:1.0625rem;gap:6px} .top .brand .betatag{display:none} #who .btn.toplogin{padding:8px 10px} }
 #main .btn{font-size:1rem}
 #main{font-size:var(--read)}
 #main input,#main select{font-size:1rem}
@@ -865,10 +871,18 @@ body > #msg.bad::before{top:9px}
 .helpshot img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .helpshot figcaption{font-size:var(--read);color:var(--muted);margin-top:6px;line-height:1.4;text-align:center}
 @media (max-width:620px){ .helpshot{float:none;width:min(300px,86%);margin:12px auto 16px} .helpsec{padding:18px 16px} .helpsec h2{font-size:1.5rem} }
-.helptop{display:inline-block;margin-top:12px;font-size:var(--read);color:var(--muted);text-decoration:none;padding:4px 2px;border-radius:6px}
-.helptop:hover{color:var(--brass)}
+.helptop{display:inline-block;margin-top:4px;font-size:var(--read);color:var(--muted);text-decoration:none;padding:10px 2px;min-height:44px;box-sizing:border-box;border-radius:6px}   /* 44 px to tap */
+.helptop:hover{color:var(--brass);text-decoration:underline}
+.helptop:active{opacity:.7}
 .faqmore{text-align:center;color:var(--muted);margin:20px 0 0}
 .faqmore a{color:var(--brass)}
+/* links inside running text (questions, Privacy & terms, the hero's try-out link): a thicker underline on hover and
+   a dimmer one while pressed, so they answer the pointer like every button does (no colour change: that's the theme's) */
+.faqlist details a,.faqmore a,.legal a,.herotry a{text-decoration-line:underline;text-underline-offset:3px;text-decoration-thickness:1px;transition:text-decoration-thickness var(--t-fade,.15s),opacity var(--t-fade,.15s)}
+.faqlist details a:hover,.faqmore a:hover,.legal a:hover,.herotry a:hover{text-decoration-thickness:2px}
+.faqlist details a:active,.faqmore a:active,.legal a:active,.herotry a:active{opacity:.7}
+.herotry{margin:0;font-size:var(--read)}
+.herotry a{color:var(--brass);font-weight:700;display:inline-block;padding:10px 0;min-height:44px;box-sizing:border-box}
 .legal th{color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
 .legal a{color:var(--brass)}
 @media (max-width:600px){ .legal table{display:block;overflow-x:auto;font-size:.875rem} }   /* phones: the storage table keeps 14 px (at 18 px it is 1.7 times the screen, scrolling) */
@@ -1047,6 +1061,16 @@ select option:disabled{color:var(--muted)}
   .ch > .small.muted{grid-column:1/-1}
   .secrow .secbtns > .btn{align-self:auto}
 }
+/* 320 px phones: the name takes the whole first line (with ⋯), ☆ moves down next to Verify and who-can-see, and
+   Continue → takes a line of its own (the list shrank to a bare ▾ and the name to one word a line) */
+@media (max-width:380px){
+  .ch > .open{grid-row:1;grid-column:1/4}
+  .ch > .chstar{grid-row:2;grid-column:1}
+  .ch > .chctl{grid-row:2;grid-column:2/-1;flex-wrap:nowrap}
+  .ch > .chctl select{white-space:nowrap;padding-left:10px;padding-right:26px}
+  .ch > .chctl .btn{padding-left:10px;padding-right:10px}
+  .ch > .contbtn{grid-row:3;grid-column:1/-1;justify-self:stretch;justify-content:center}
+}
 /* Front page "How it works", phones: the Roman numeral sits in line with the heading and everything below it
    (bullets, the link box, notes) runs the full width of the box instead of hanging under an empty column */
 @media (max-width:560px){
@@ -1104,6 +1128,8 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 /* ── DM screen (/dm.html, web/dm.js) ──────────────────────────────────────────────────────────────────────────
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
 .dmmain{display:grid;gap:14px}
+/* the cards inside #dm are spaced like the page's (the intro touched the first card, the cards each other) */
+#dm{display:grid;gap:14px}
 .dmintro{margin:0}
 .dmmain .card{display:grid;gap:10px}
 .dmmain .sech{margin:0}
@@ -1114,11 +1140,15 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dmcoderow code{font-family:var(--f-num,monospace);font-size:1.3rem;font-weight:700;letter-spacing:.06em;user-select:all}
 .dmmsg.bad{color:var(--hp,#c0392b)}
-details.dmbecome>summary{cursor:pointer;list-style:none;display:flex;align-items:center}
+details.dmbecome>summary{cursor:pointer;list-style:none;display:flex;align-items:center;min-height:44px}
 details.dmbecome>summary::-webkit-details-marker{display:none}
 details.dmbecome>summary::after{content:"＋";margin-left:auto;color:var(--muted);transition:transform .15s}
 details.dmbecome[open]>summary::after{transform:rotate(45deg)}
 details.dmbecome>summary:hover{color:var(--brass)}
+details.dmbecome>summary:active{opacity:.75}
+/* "Take off the table": its own label above the players' ✕ buttons, then a yes/no in place */
+.dmkick .dmkickl{flex-basis:100%}
+.dmask{display:grid;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--hp,#c0392b)}
 details.dmbecome:not([open]){gap:0}
 .dmmain .saverow{display:flex;gap:8px;flex-wrap:wrap}
 .dmmain .btn.quiet{background:transparent;border-color:transparent;color:var(--muted)}
@@ -1165,7 +1195,7 @@ details.dmbecome:not([open]){gap:0}
 .dmfeed .rlrow.nat1 .srtot{color:var(--hp,#c0392b)}
 .dmtag{font-size:.75rem;font-weight:600;color:var(--brass);white-space:nowrap}
 .onbdm{max-width:520px;margin:12px auto 0;text-align:center}
-.dmkick{display:flex;flex-wrap:wrap;gap:6px}
+.dmkick{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 /* DM screen: turn order (web/dm.js turnsCard) */
 .dmturnl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
 .dmturnl li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);min-height:44px}

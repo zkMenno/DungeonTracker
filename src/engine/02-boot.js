@@ -331,8 +331,9 @@ const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protoco
 // CSP may not allow images from other sites, so those sheets keep the initials. A portrait that fails to load shows
 // the initials too (bindCrest, §13).
 const AVATAR = window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
-// the theme's confirm tick gets a gentle pulse (same rhythm as the next-step arrows); WORD.ok is HTML from here on
-WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, ' <span class="okmk" aria-hidden="true">$1</span>');
+// the theme's confirm tick gets a gentle pulse (same rhythm as the next-step arrows); WORD.ok is HTML from here on.
+// A no-break space before it: the ✓ never drops onto a line of its own ("Aye / ✓" in the HP drawer on a phone).
+WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, '&nbsp;<span class="okmk" aria-hidden="true">$1</span>');
 // +n / −n
 const sgn = D.sgn;
 // first element matching a selector
