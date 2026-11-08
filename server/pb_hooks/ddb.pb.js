@@ -61,8 +61,8 @@ routerAdd("GET", "/api/ddb/{id}", (e) => {
 }, $apis.requireAuth());
 // GET /api/ddb/spells/{classId}/{level} → a subclass's always-prepared spells at that class level (D&D Beyond's
 // character answer leaves them out; ddb_utils.js alwaysPrepared has the guards). Signed-in users only; the same
-// per-IP limit as the character proxy (the "/api/ddb/" rule). Kept 6 hours, so only a real fetch counts against the
-// account. The browser treats any failure as "no extra spells" (web/sheet-boot.js withExtras).
+// per-IP limit as the character proxy (the "/api/ddb/" rule). Kept up to 6 hours, so only a real fetch counts against the
+// account. On any failure the browser keeps the stored ones (web/sheet-boot.js withExtras).
 routerAdd("GET", "/api/ddb/spells/{classId}/{level}", (e) => {
   const u = require(`${__hooks}/ddb_utils.js`);
   return e.blob(200, "application/json", u.alwaysPrepared(e.request.pathValue("classId"), e.request.pathValue("level"), e.auth.id));
@@ -305,7 +305,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
       + " LIMIT 500").bind({ day: iso(Date.now() - 24 * 3600000), hour: iso(Date.now() - 3600000) }).all(rows);
     for (const r of rows) { try { $app.delete($app.findRecordById("users", r.id)); gone++; } catch (_) {} }
   } catch (err) { console.log("cleanup accounts: " + err); }
-  const st = $app.store(), now = Date.now(), apMs = require(`${__hooks}/ddb_utils.js`).AP_MS;
+  const st = $app.store(), now = Date.now();
   for (const k of Object.keys(st.getAll() || {})) {
     const v = String(st.get(k) || "");
     if (k.indexOf("otp-try:") === 0 && now - Number(v.split("|")[1] || 0) > 15 * 60000) st.remove(k);          // a code lives 10 minutes
@@ -320,7 +320,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes
-    else if (k.indexOf("ddbap:") === 0 && now - Number(v.slice(0, v.indexOf("|"))) > apMs) st.remove(k);        // always-prepared spells: 6 hours
+    else if (k.indexOf("ddbap:") === 0 && now > Number(v.slice(0, v.indexOf("|")))) st.remove(k);              // always-prepared spells: past their time
   }
   if (gone) console.log("cleanup: removed " + gone + " unused accounts");
 });

@@ -3,7 +3,8 @@
 // and, after the reload, a card lists what changed. The test makes Pip's stored sheet older (an earlier sync time, a
 // lower HP base and one spell fewer) through the superuser, so D&D Beyond's saved answer (fixtures) is "newer".
 // Also: a subclass's always-prepared spells (web/sheet-boot.js withExtras): a failing read leaves Pip's sheet as it is,
-// and the invented Life Domain Cleric Odessa (900000040) gets her domain spells, kept through a sync.
+// and the invented Life Domain Cleric Odessa (900000040) gets her domain spells, kept through a sync, also through one
+// whose spells read fails (review M1).
 // Run: node tools/test/web/e2e-sync.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -51,6 +52,22 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     await r.screenshot({ path: watch.shot('sync-always-prepared-390-dark.png'), fullPage: true });
     const left = await r.evaluate(async () => syncRows(syncStored(), compact(await window.SHEET.read())).length);
     ok('Life Domain: a sync reads them again, so no false differences', left === 0, left);
+    // review M1: the spells read fails at the next sync (here: the network refuses it). The stored domain spells are
+    // kept, so the Sync window doesn't offer to remove them, and bringing in the rest keeps them.
+    const recL = (await api('/api/collections/characters/records?filter=' + encodeURIComponent('ddb_id=900000040'), { headers: { Authorization: su } })).items[0], dL = recL.data;
+    dL.hp.base -= 5; await api('/api/collections/characters/records/' + recL.id, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: dL }) });
+    await r.route(/\/api\/ddb\/spells\//, rt => rt.abort());
+    await r.reload(); await r.waitForSelector('#vitals'); await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+    await r.evaluate(() => { syncWindow(); }); await r.waitForSelector('.syncwin'); await r.click('.mbtns [data-m="1"]'); await r.waitForSelector('.pkbox');
+    const rowsL = await r.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
+    ok('Life Domain, spells read failing: the Sync window offers the HP change only, no spell change', rowsL.join() === 'level', rowsL);
+    await r.click('.pkbox [data-m="1"]');
+    await r.waitForSelector('.modal h3', { timeout: 3000 }).then(() => r.click('.modal [data-m="1"]')).catch(() => {});   // "Replace 1 value?" (the tracker's HP)
+    await r.waitForNavigation({ timeout: 15000 }).catch(() => {}); await r.waitForSelector('#vitals');
+    const keptL = (await api('/api/collections/characters/records/' + recL.id, { headers: { Authorization: su } })).data;
+    ok('…and after the sync the domain spells are still there, always prepared', keptL.hp.base === dL.hp.base + 5
+      && ['Aid', 'Bless', 'Lesser Restoration'].every(n => keptL.spells.some(s => s.name === n && s.always && s.from === 'Cleric')), { hp: [keptL.hp.base, dL.hp.base], always: keptL.spells.filter(s => s.always).map(s => s.name), modal: await r.evaluate(() => (document.querySelector('.modal') || {}).textContent || '') });
+    await r.unroute(/\/api\/ddb\/spells\//);
     ok('Life Domain: no page errors', !errsL.length, errsL); await cx.close();
   }
 

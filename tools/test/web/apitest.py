@@ -41,7 +41,9 @@ check('always-prepared spells: odd ids and levels refused', all(req('GET','/api/
   ['abc/3', '1103/0', '1103/21', '1103/3a', '01103/3', '12345678901/3', '-1/3', '1103/%2e%2e', '1103%3F/3']))
 check('always-prepared spells: other paths are not routes', all(req('GET',p,tok=ta)[0] == 404 for p in
   ['/api/ddb/spells/1103/3/x', '/api/ddb/spells/1103', '/api/ddb/game-data/1103/3']))
-s,_ = req('GET','/api/ddb/spells/2190995/6',tok=ta); check('always-prepared spells: no answer from D&D Beyond is an error (the sheet goes on without them)', s==400)
+s,_ = req('GET','/api/ddb/spells/2190995/6',tok=ta); check('always-prepared spells: a failing D&D Beyond answer is an error (the sheet keeps what it had)', s==400)
+s,d = req('GET','/api/ddb/spells/1103/4',tok=ta); check('always-prepared spells: D&D Beyond\'s 404 (no saved answer) is an empty list', s==200 and d['data'] == [])
+s,d = req('GET','/api/ddb/spells/1103/4',tok=ta); check('…and asked again, still an empty list', s==200 and d['data'] == [])
 # Adds a character record (the browser's "campaign": "FAKE" must be replaced by the server's).
 mk = lambda tok, owner, ddb, vis, extra={}: req('POST','/api/collections/characters/records',dict({'ddb_id':ddb,'owner':owner,'pack':'bare','data':{'id':ddb},'visibility':vis,'campaign':'FAKE'},**extra),tok)
 
