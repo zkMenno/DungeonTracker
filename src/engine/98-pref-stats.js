@@ -15,8 +15,8 @@ const PREFSTATS_KEY = 'dt-prefstats-at', PREFSTATS_EVERY = 7 * 864e5;
 function prefSnapshot(){
   const pick = (v, ok) => ok.includes(v) ? v : (v == null || v === '' ? 'default' : 'other');
   const out = {
-    look: window.Skin ? pick(Skin.skin(), Skin.list.map(x => x[0])) : 'default',
-    mode: window.Skin ? pick(Skin.mode(), ['light', 'dark', 'auto']) : 'default',
+    look: window.Skin ? pick(window.Skin.skin(), window.Skin.list.map(x => x[0])) : 'default',
+    mode: window.Skin ? pick(window.Skin.mode(), ['light', 'dark', 'auto']) : 'default',
     rolling: pick(ui.rolling, ['auto', 'throw', 'own']),
     sounds: typeof sndPrefs === 'function' && sndPrefs().on ? 'on' : 'off',
     askAdv: ui.askAdv ? 'on' : 'off',
