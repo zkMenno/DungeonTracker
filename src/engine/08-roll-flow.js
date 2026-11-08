@@ -333,9 +333,14 @@ function attackSetup(name, again){
   const am = ammoChoices(w), pick = ammoPick(w);
   // Normal is highlighted as the usual pick; Disadvantage gets its own warning colour
   const kn = knownMode(w), sug = kn.mode;
-  // a class feature's own choices before the roll (😤 Go reckless)
-  const setup = optRow('', MODS.flatMap(m => m.setupRows ? m.setupRows(w) : []));
-  const opt = (m, icon, t) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"', sug);
+  // A Barbarian (level 2+, Reckless Attack) who hasn't gone reckless this turn: the Advantage card becomes 😤 Go reckless
+  // (one tap switches Reckless Attack on and rolls with advantage), with the rule on hover and as a tappable term
+  // under the cards (Menno, 8 Nov). Other advantage (hidden, an ally's Help…) still comes from "Roll again with
+  // advantage" on the hit card. Otherwise a class feature's own choices before the roll show as a row (setupRows).
+  const reck = !!(D.reckless && !S.active.reckless && recklessOK(w));
+  const setup = reck ? '' : optRow('', MODS.flatMap(m => m.setupRows ? m.setupRows(w) : []));
+  const opt = (m, icon, t, extra) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"'+(extra || ''), sug);
+  const reckTerm = '<button type="button" class="term" data-term="Reckless Attack">Reckless Attack</button>';
   const advWhy = w.spell ? '{{plain:rolls.setup.hiddenOrTheTarget}}' : [MODS.map(m => m.advNote ? m.advNote(w) : '').filter(Boolean).join('. '), '{{plain:rolls.setup.hiddenOrTheTarget}}', w.mastery === 'Vex' ? '{{plain:rolls.setup.vexFromYourLast}}' : ''].filter(Boolean).join('. ')+(saOK(w)?'. {{plain:rolls.setup.sneakOn}}':'');
   const disWhy = w.spell ? (w.ranged ? '{{plain:rolls.setup.anEnemyWithin1}}' : '{{plain:rolls.setup.youCanTSee}}') : '{{plain:rolls.setup.beyondNormalRangeOr}}'+(saOK(w)?'. No Sneak Attack.':'');
   showRoll('<div class="head"><span class="title">'+esc(w.name)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.setup.close}}">×</button></div>'
@@ -345,8 +350,9 @@ function attackSetup(name, again){
         + '</div>'+(pick ? '<p class="small" style="margin:6px 0 0">'+ammoNote(pick)+'</p>' : '')+'</div>' : '')
     + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>' + kn.html + setup
     + '<div class="restpick atkpick">'
-    + opt('adv','⬆️','{{rolls.setup.advantage}}') + opt('norm','🎯','{{rolls.setup.normal}}') + opt('dis','⬇️','{{rolls.setup.disadvantage}}')
-    + '</div>' + modeWhen(w.name, advWhy, disWhy)
+    + (reck ? opt('adv','😤','{{rolls.setup.goReckless}}',' data-reck="1" title="{{attr:rolls.setup.recklessTitle}}"') : opt('adv','⬆️','{{rolls.setup.advantage}}'))
+    + opt('norm','🎯','{{rolls.setup.normal}}') + opt('dis','⬇️','{{rolls.setup.disadvantage}}')
+    + '</div>' + (reck ? '<p class="small atkwhen">{{rolls.setup.recklessNote term='+reckTerm+'}}</p>' : '') + modeWhen(w.name, advWhy, disWhy)
     , again);
 }
 // ── Magic ammunition ───────────────────────────────────────────────────────────────────────────────────────

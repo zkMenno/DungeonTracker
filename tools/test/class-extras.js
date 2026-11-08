@@ -56,15 +56,16 @@ withBrowser(async browser => {
   await p.evaluate(() => { closeRoll(); delete S.active.sacred; save(); paintCombat(); });
   // Reckless: offered for the Strength melee weapon, not the bow
   await p.evaluate(() => attackSetup('Longbow')); await p.waitForTimeout(150);
-  check('Reckless Attack: not offered for the Longbow', !(await p.evaluate(() => !!document.querySelector('#dock [data-act="activeon"]'))));
+  check('Reckless Attack: not offered for the Longbow (a plain Advantage card)', await p.evaluate(() => !document.querySelector('#dock [data-reck]') && /Advantage/.test(document.querySelector('#dock .atkopt.adv').innerText)));
   await p.evaluate(() => attackSetup('Longsword')); await p.waitForTimeout(150);
-  check('Reckless Attack: 😤 Go reckless on the Longsword setup', await p.evaluate(() => !!document.querySelector('#dock [data-act="activeon"][data-k="reckless"]')));
-  await click(p, '#dock [data-act="activeon"][data-k="reckless"]'); await p.waitForTimeout(200);
-  const rk = await p.evaluate(() => ({ on: S.active.reckless, sug: !!document.querySelector('#dock .atkopt.adv.suggest'), note: (document.querySelector('#dock .condnote') || {}).innerText || '',
-    bar: [...document.querySelectorAll('.activebar')].map(x => x.innerText).join(' '), btn: !!document.querySelector('#dock [data-act="activeon"]') }));
-  check('Reckless Attack: on, Advantage suggested with the reason, no second button', rk.on && rk.sug && /Reckless Attack: advantage/.test(rk.note) && !rk.btn, rk);
-  check('Reckless Attack: the Combat tab says attacks against you have advantage', /Reckless/.test(rk.bar) && /against you have advantage/i.test(rk.bar), rk.bar);
+  // Menno, 8 Nov: for a Barbarian 2+ the Advantage card itself is 😤 Go reckless, with the rule on hover and as a term
+  const rk0 = await p.evaluate(() => { const b = document.querySelector('#dock .atkopt.adv'); return { reck: b && b.dataset.reck, txt: b && b.innerText, title: b && b.title,
+    term: !!document.querySelector('#dock .atkwhen [data-term="Reckless Attack"]'), row: !!document.querySelector('#dock [data-act="activeon"]'), gl: !!G['Reckless Attack'] }; });
+  check('Reckless Attack: the Longsword question shows 😤 Go reckless instead of Advantage, the rule on hover and as a tappable term, no separate row', rk0.reck === '1' && /Go reckless/.test(rk0.txt) && /attacks against you have advantage/.test(rk0.title) && rk0.term && rk0.gl && !rk0.row, rk0);
   await click(p, '#dock .atkopt.adv'); await wait(p, 1200);
+  const rk = await p.evaluate(() => ({ on: S.active.reckless, bar: [...document.querySelectorAll('.activebar')].map(x => x.innerText).join(' ') }));
+  check('Reckless Attack: Go reckless switches it on for the turn', rk.on, rk);
+  check('Reckless Attack: the Combat tab says attacks against you have advantage', /Reckless/.test(rk.bar) && /against you have advantage/i.test(rk.bar), rk.bar);
   check('Reckless Attack: the Longsword is rolled with advantage and the hit step lists it with its price', await p.evaluate(() => cur.mode === 'adv' && cur.t.dice.length === 2 && !!cur.hrid.reckless && /against you have advantage/.test(document.querySelector('#dock').innerText)));
   await p.evaluate(() => { closeRoll(); attackSetup('Longbow'); }); await p.waitForTimeout(150);
   check('Reckless Attack: no advantage suggested for the Longbow', await p.evaluate(() => !document.querySelector('#dock .atkopt.adv.suggest') && !/Reckless/.test((document.querySelector('#dock .condnote') || {}).innerText || '')));
@@ -79,7 +80,7 @@ withBrowser(async browser => {
   // a Barbarian 1 can't go reckless yet
   p = await openCalm(browser, fixtureSheet('paladin-barb', d => { d.classes[1].level = 1; }, 'paladin-barb1'));
   await p.evaluate(() => attackSetup('Longsword')); await p.waitForTimeout(150);
-  check('Reckless Attack: not before Barbarian 2', await p.evaluate(() => !document.querySelector('#dock [data-act="activeon"]') && !D.reckless));
+  check('Reckless Attack: not before Barbarian 2', await p.evaluate(() => !document.querySelector('#dock [data-reck]') && !D.reckless));
   await p.close2();
 
   // ── Wild Magic Surge (2024 Wild Magic Sorcerer 5) ──────────────────────────────────────────────────────────
@@ -366,7 +367,6 @@ withBrowser(async browser => {
     const s = '-'+scheme;
     p = await openCalm(browser, 'paladin-barb', 390, scheme);
     await p.evaluate(() => attackSetup('Longsword')); await p.waitForTimeout(250); await shot(p, 'xtra-reckless-setup'+s);
-    await click(p, '#dock [data-act="activeon"]'); await p.waitForTimeout(250); await shot(p, 'xtra-reckless-on'+s);
     await click(p, '#dock .atkopt.adv'); await wait(p, 1200); await shot(p, 'xtra-reckless-hit'+s);
     await p.evaluate(() => { closeRoll(); document.querySelector('.activebar').scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(400); await shot(p, 'xtra-reckless-bar'+s);
     await click(p, '[data-act="resbtn"][data-k="cd"][data-i="0"]'); await p.evaluate(() => closeRoll());
