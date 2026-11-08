@@ -87,6 +87,11 @@ withBrowser(async browser => {
     const [at] = await paths(q, 3);
     check('third caster: Arcane Trickster 4 → one more prepared spell (3 → 4); 10 is where the cantrip comes', JSON.stringify(at.steps[0].prep) === '[3,4]' && !at.steps[0].cant, at.steps[0]);
     check('third caster: a Battle Master (no spells) still has none', await q.evaluate(() => { const k = { name: 'Fighter', level: 3, sub: 'Battle Master', ed: 2024 }; return growTable(k) === null; }));
+    // the Artificer (not in the SRD; numbers from the class tables): 2024 prepares 2 at level 1, 9 at 9, 15 at 20, with
+    // cantrips 2 → 3 at 10 → 4 at 14; 2014 prepares INT modifier + half its level (at least 1)
+    const art = await q.evaluate(() => { const a = growTable({ name: 'Artificer', level: 1, ed: 2024 }), b = growTable({ name: 'Artificer', level: 1, ed: 2014 });
+      return { a1: a && a.n(1), a9: a && a.n(9), a20: a && a.n(20), c9: a && growCant(a, 9), c10: a && growCant(a, 10), c14: a && growCant(a, 14), kindA: a && a.kind, b1: b && b.n(1), b8: b && b.n(8), kindB: b && b.kind }; });
+    check('Artificer: 2024 prepared 2 / 9 / 15 at levels 1 / 9 / 20, cantrips 2 → 3 at 10 → 4 at 14; 2014 by INT + half the level', art.a1 === 2 && art.a9 === 9 && art.a20 === 15 && art.c9 === 2 && art.c10 === 3 && art.c14 === 4 && art.kindA === 'prep' && art.kindB === 'prep' && art.b1 >= 1 && art.b8 > art.b1, art);
     check('third caster (Arcane Trickster): no page errors', !q.errs.length, q.errs); await q.close2();
   }
 
@@ -101,7 +106,7 @@ withBrowser(async browser => {
       JSON.stringify(s[0].prep) === '[9,10]' && s[0].spellKind === 'known' && JSON.stringify(s[1].cant) === '[5,6]' && JSON.stringify(s[1].prep) === '[10,11]' && JSON.stringify(s[2].prep) === '[11,12]', s);
     const t = await growText(p);
     check('2014: the tab says "Spells known", not "Spells prepared"', /Spells known 9 → 10/.test(t) && /Cantrips known 5 → 6/.test(t) && !/Spells prepared/.test(t), t.slice(0, 900));
-    check('2014: the dip card still notes what differs (level 1 and its proficiencies)', /each class’s level 1 and the proficiencies/.test(t));
+    check('2014: the dip card says these are the 2014 level 1 features and where the dip proficiencies are', /2014 rules’ level 1 features/.test(t) && /proficiencies a multiclass dip adds/.test(t));
     // (AppTester-04 report, 8 Nov: the 2014 dips named Weapon Mastery, a 2024 rule)
     const dip14 = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.growdip')].map(x => [x.querySelector('.trn').textContent.replace(/^\S+\s/, ''), x.querySelector('.trbody').textContent.replace(/\s+/g, ' ')])));
     check('2014: the dips’ level 1 is the 2014 one: no Weapon Mastery, a Fighting Style (not a feat), Divine Sense, Favored Enemy, a Divine Domain',
