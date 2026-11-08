@@ -276,37 +276,48 @@
     // the filter next to the search (the server only knows these names: admin.pb.js GET /api/admin/users)
     const SHOWS = [['all', '{{admin.players.showAll}}'], ['week', '{{admin.players.showWeek}}'], ['unverified', '{{admin.players.showUnverified}}'],
       ['password', '{{admin.players.showPassword}}'], ['social', '{{admin.players.showSocial}}'], ['chars', '{{admin.players.showChars}}'], ['nochars', '{{admin.players.showNoChars}}']];
+    // the order (Menno, 8 Nov): the server's fixed list too (GET /api/admin/users sort=); each has its line above the list
+    const SORTS = [['joined', '{{admin.players.sortJoined}}', '{{admin.players.newestFirst}}'], ['active', '{{admin.players.sortActive}}', '{{admin.players.orderActive}}'],
+      ['chars', '{{admin.players.sortChars}}', '{{admin.players.orderChars}}']];
     const playersCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">👥</span>{{admin.players.players}}</h2>'
       + '<form class="admfind" role="search"><input type="search" name="q" maxlength="100" autocomplete="off" aria-label="{{attr:admin.players.nameOrEmail}}" placeholder="{{attr:admin.players.nameOrEmail}}">'
       + '<select name="show" aria-label="{{attr:admin.players.show}}">' + SHOWS.map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join('') + '</select>'
+      + '<select name="sort" aria-label="{{attr:admin.players.sort}}">' + SORTS.map(([k, t]) => '<option value="' + k + '">' + t + '</option>').join('') + '</select>'
       + '<button class="btn primary" type="submit">{{admin.players.search}}</button></form>'
       + '<div id="admusers" aria-live="polite"></div><p class="small admerr" id="admuerr" role="alert"></p></section>';
     let last = { q: '', page: 0 };
     function bindPlayers(){
       const f = el.querySelector('.admfind');
-      f.onsubmit = ev => { ev.preventDefault(); list(f.q.value.trim(), 0, f.show.value); };
-      f.show.onchange = () => list(f.q.value.trim(), 0, f.show.value);   // a new filter shows at once
-      list('', 0, 'all');
+      f.onsubmit = ev => { ev.preventDefault(); list(f.q.value.trim(), 0, f.show.value, f.sort.value); };
+      f.show.onchange = f.sort.onchange = () => list(f.q.value.trim(), 0, f.show.value, f.sort.value);   // a new filter or order shows at once
+      list('', 0, 'all', 'joined');
     }
     const uerr = m => { const p = el.querySelector('#admuerr'); if (p) p.textContent = m || ''; };
-    // one page of players (25), newest first
-    async function list(q, page, show){
-      show = show || last.show || 'all'; last = { q, page, show }; uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
-      let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page + '&show=' + encodeURIComponent(show)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
-      box.innerHTML = (d.items.length ? '<p class="small muted admorder">{{admin.players.newestFirst}}</p><ul class="admusers">' + d.items.map(u => '<li><button class="admu" type="button" data-u="' + esc(u.id) + '">'
+    // one page of players (25), in the chosen order. Each row: name, email, then characters · joined · last active
+    // (when they last signed in with a code or played: how the server works it out is in admin.pb.js)
+    async function list(q, page, show, sort){
+      show = show || last.show || 'all'; sort = sort || last.sort || 'joined'; last = { q, page, show, sort }; uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
+      let d; try { d = await api('/api/admin/users?q=' + encodeURIComponent(q) + '&page=' + page + '&show=' + encodeURIComponent(show) + '&sort=' + encodeURIComponent(sort)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      const order = (SORTS.find(x => x[0] === d.sort) || SORTS[0])[2];
+      box.innerHTML = (d.items.length ? '<p class="small muted admorder">' + order + '</p><ul class="admusers">' + d.items.map(u => '<li><button class="admu" type="button" data-u="' + esc(u.id) + '">'
           + '<span class="admun"><b>' + esc(u.username || '–') + '</b>' + (u.role ? '<span class="chip">' + ROLE[u.role] + '</span>' : '') + '</span>'
           + '<span class="small muted">' + esc(u.email) + '</span>'
-          + '<span class="small muted">' + (u.characters === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters + '}}') + ' · ' + esc(day(u.created))
+          + '<span class="small muted admmeta">' + (u.characters === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters + '}}')
+          + ' · <span>{{admin.players.joinedOn when=' + esc(day(u.created)) + '}}</span>'
+          + ' · <span class="admactive">' + (day(u.active) ? '{{admin.players.activeOn when=' + esc(ago(u.active)) + '}}' : '{{admin.players.neverActive}}') + '</span>'
           + (u.verified ? '' : ' · {{admin.players.unverified}}') + '</span></button></li>').join('') + '</ul>'
         : (q || show !== 'all' ? '<div class="admnone"><p class="muted">{{admin.players.noMatch}}</p><button class="btn small" type="button" data-clear>{{admin.players.clearSearch}}</button></div>' : '<p class="muted">{{admin.players.noPlayersYet}}</p>'))
         + (page || d.more ? '<div class="row admpage">' + (page ? '<button class="btn small" type="button" data-pg="-1">{{admin.players.newer}}</button>' : '')
           + (d.more ? '<button class="btn small" type="button" data-pg="1">{{admin.players.older}}</button>' : '') + '</div>' : '');
       box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => detail(b.dataset.u));
       const clr = box.querySelector('[data-clear]'); if (clr) clr.onclick = () => { const f = el.querySelector('.admfind'); f.q.value = ''; f.show.value = 'all'; list('', 0, 'all'); f.q.focus(); };
-      box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => list(q, page + Number(b.dataset.pg), show));
+      box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => list(q, page + Number(b.dataset.pg), show, sort));
     }
     // "23 Oct 2026"
-    const day = iso => { const d = new Date(String(iso).replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    const day = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return !iso || isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    // last active: "today" / "yesterday" (by this computer's calendar), else the day as above
+    const ago = iso => { const d = new Date(String(iso).replace(' ', 'T')), t = new Date(); t.setHours(0, 0, 0, 0);
+      return d >= t ? '{{plain:admin.players.today}}' : d >= t - 864e5 ? '{{plain:admin.players.yesterday}}' : day(iso); };
     const SHARE = { private: '{{admin.players.private}}', party: '{{admin.players.party}}', public: '{{admin.players.everyone}}' };
     // one player: facts, characters and what can be done for them
     async function detail(id){

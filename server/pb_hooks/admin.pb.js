@@ -283,23 +283,50 @@ routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
 // login), so "reset a password" means: clear the code limits so a new code can go out, sign them out everywhere, or
 // (admins) remove the password or move the account to a new email address. Every action is written to admin_log.
 
-// GET /api/admin/users?q=&page=&show= → {items, page, more, show} — 25 a page, newest first; q matches username or email.
+// GET /api/admin/users?q=&page=&show=&sort= → {items, page, more, show, sort} — 25 a page; q matches username or email.
 // show=all|week|unverified|password|social|chars|nochars narrows the list: new this week, email not yet confirmed,
 // has a password, signs in with Google/Apple/Discord, has characters, has none.
+// sort=joined|active|chars orders it (Menno, 8 Nov): newest account first (the default, as before), most recently
+// active first, most characters first (ties: newest account first).
+// Each item's "active" is when the player last did something the database dates, without a field of its own: the
+// latest of their last sign-in with an emailed code (users.otp_at), a change to one of their characters
+// (characters.updated: add, sync, sharing, ⭐), a save of a character's play state while playing (play.updated) and a
+// note they wrote (notes.created). Sign-ins with a password or Google/Apple/Discord leave no date (PocketBase's
+// sign-in alerts, which would, are off: schema migration), so it reads "last seen doing something", which almost
+// always follows a sign-in. users.updated is left out on purpose: staff actions (sign out everywhere, move to a new
+// email) change it too and would look like the player's own visit.
+// One SQL query put together only from the fixed pieces below, never from a filter or sort sent by the browser; q,
+// the week, the users collection id and the offset are bound parameters.
 routerAdd("GET", "/api/admin/users", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
-  const q = String(e.request.url.query().get("q") || "").trim().slice(0, 100), page = Math.max(0, Math.min(400, parseInt(e.request.url.query().get("page"), 10) || 0));
+  const qp = e.request.url.query();
+  const q = String(qp.get("q") || "").trim().slice(0, 100), page = Math.max(0, Math.min(400, parseInt(qp.get("page"), 10) || 0));
   // show (the filter next to the search): only one of these fixed choices, never a filter string from the browser
-  const SHOW = { all: "", week: "created >= {:week}", unverified: "verified = false", password: "pw_set = true",
-    social: "@collection._externalAuths.recordRef ?= id", chars: "@collection.characters.owner ?= id", nochars: "@collection.characters.owner != id" };   // every character is someone else's ("?!=" would mean "some character isn't theirs": almost everyone)
-  const show = Object.prototype.hasOwnProperty.call(SHOW, e.request.url.query().get("show")) ? e.request.url.query().get("show") : "all";
+  // (nochars: no character is theirs)
+  const SHOW = { all: "", week: "u.created >= {:week}", unverified: "u.verified = 0", password: "u.pw_set = 1",
+    social: "EXISTS (SELECT 1 FROM _externalAuths x WHERE x.collectionRef = {:uc} AND x.recordRef = u.id)",
+    chars: "EXISTS (SELECT 1 FROM characters c WHERE c.owner = u.id)", nochars: "NOT EXISTS (SELECT 1 FROM characters c WHERE c.owner = u.id)" };
+  // sort: the same, a fixed list of orders; anything else is "joined"
+  const SORT = { joined: "u.created DESC, u.id DESC", active: "active DESC, u.created DESC, u.id DESC", chars: "chars DESC, u.created DESC, u.id DESC" };
+  const pick = (map, k, dflt) => Object.prototype.hasOwnProperty.call(map, k) ? k : dflt;
+  const show = pick(SHOW, qp.get("show"), "all"), sort = pick(SORT, qp.get("sort"), "joined");
   const week = new Date(Date.now() - 7 * 864e5).toISOString().replace("T", " ");   // as in /overview
-  const parts = [q ? "(username ~ {:q} || email ~ {:q})" : "", SHOW[show] ? "(" + SHOW[show] + ")" : ""].filter(Boolean);
-  const filter = parts.length ? parts.join(" && ") : "id != ''";
-  const rows = $app.findRecordsByFilter("users", filter, "-created", 26, page * 25, { q, week });
-  const items = rows.slice(0, 25).map(r => ({ id: r.id, username: r.getString("username"), email: r.email(), created: r.getString("created"),
-    verified: r.verified(), characters: $app.countRecords("characters", $dbx.hashExp({ owner: r.id })) }));
-  return e.json(200, { items, page, more: rows.length > 25, show });
+  // q: "contains", as PocketBase's ~ did, with LIKE's own % and _ (and the escape mark !) taken as typed
+  const like = "%" + q.replace(/[!%_]/g, ch => "!" + ch) + "%";
+  const where = [q ? "(u.username LIKE {:q} ESCAPE '!' OR u.email LIKE {:q} ESCAPE '!')" : "", SHOW[show] ? "(" + SHOW[show] + ")" : ""].filter(Boolean);
+  const rows = arrayOf(new DynamicModel({ id: "", username: "", email: "", created: "", verified: false, chars: 0, active: "" }));
+  $app.db().newQuery("SELECT u.id, u.username, u.email, u.created, u.verified,"
+    + " (SELECT COUNT(*) FROM characters c WHERE c.owner = u.id) AS chars,"
+    + " MAX(COALESCE(u.otp_at, ''),"
+    + " COALESCE((SELECT MAX(c.updated) FROM characters c WHERE c.owner = u.id), ''),"
+    + " COALESCE((SELECT MAX(p.updated) FROM play p JOIN characters c ON c.id = p.character WHERE c.owner = u.id), ''),"
+    + " COALESCE((SELECT MAX(n.created) FROM notes n WHERE n.author = u.id), '')) AS active"
+    + " FROM users u" + (where.length ? " WHERE " + where.join(" AND ") : "")
+    + " ORDER BY " + SORT[sort] + " LIMIT 26 OFFSET {:off}")
+    .bind({ q: like, week, uc: $app.findCollectionByNameOrId("users").id, off: page * 25 }).all(rows);
+  const items = rows.slice(0, 25).map(r => ({ id: r.id, username: r.username, email: r.email, created: r.created,
+    verified: !!r.verified, characters: r.chars, active: r.active || "" }));
+  return e.json(200, { items, page, more: rows.length > 25, show, sort });
 }, $apis.requireAuth("staff"));
 
 // GET /api/admin/users/{id} → one player: account facts, sign-in ways and characters (names, sharing)
