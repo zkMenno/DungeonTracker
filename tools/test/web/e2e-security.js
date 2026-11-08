@@ -68,9 +68,16 @@ const taint = (v, k) => typeof v === 'string' ? (KEEP.test(k || '') || /^\d+$/.t
   // ── 1. ?next= stays on this site ──
   // another site's page answers "away" (no network needed); a signed-in player opening the link goes to next at once
   await v.route(/^https?:\/\/evil\.example\//, r => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>away</p>' }));
-  for (const next of ['//evil.example/x', '/.//evil.example/x', '/..//evil.example/x', '/./\\evil.example/x', 'https://evil.example/x']) {
-    await v.goto(B + '/?next=' + encodeURIComponent(next)); await v.waitForTimeout(1200);
-    ok('?next=' + next + ' stays on this site', new URL(v.url()).host === new URL(B).host, v.url());
+  // Each must end on one of our own pages: the home page's character list (a refused next), or our "page not found"
+  // page (a path on this site that doesn't exist, like "//evil.example/x" read as a path). Waited for, not guessed.
+  const landed = () => v.waitForFunction(() => location.host === window.__ourHost && !!(document.querySelector('#mine') || document.querySelector('.lostcard')), null, { timeout: 15000 })
+    .then(() => true, () => false);
+  await v.addInitScript(h => { window.__ourHost = h; }, new URL(B).host);
+  for (const next of ['//evil.example/x', '/.//evil.example/x', '/..//evil.example/x', '/./\\evil.example/x', 'https://evil.example/x',
+    '\t//evil.example/x', 'javascript:alert(1)', 'data:text/html,<p>away</p>']) {
+    await v.goto(B + '/?next=' + encodeURIComponent(next));
+    const home = await landed();
+    ok('?next=' + JSON.stringify(next) + ' stays on this site and ends on one of our pages', home && new URL(v.url()).host === new URL(B).host, v.url());
   }
   await v.goto(B + '/?next=' + encodeURIComponent(v.path)); await v.waitForURL(u => new URL(u).pathname === v.path);
   ok('?next= to a sheet on this site still works', new URL(v.url()).pathname === v.path, v.url());

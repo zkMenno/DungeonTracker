@@ -39,10 +39,11 @@ routerAdd("POST", "/api/admin/login", (e) => {
     const fresh = f && now - f.at < 15 * 60000; n = (fresh ? f.n : 0) + 1; return JSON.stringify({ n, at: fresh ? f.at : now }); }); return n > max; };
   if (bump(lkIp, 10) | bump(lkAll, 100)) throw new TooManyRequestsError("{{plain:server.admin.tooManyTries}}");
   let s = null; try { s = $app.findAuthRecordByEmail("staff", email); } catch (_) {}
-  // An address that isn't staff still costs one password check (against any staff record's hash), as PocketBase's
-  // own sign-in does: answering it at once, while a real address takes the ~50–100 ms of a bcrypt check, would tell a
-  // stranger which addresses are staff (security review 8 Nov 2026).
-  if (!s) { try { $app.findFirstRecordByFilter("staff", "id != ''").validatePassword(pw || "-"); } catch (_) {} }
+  // An address that isn't staff still costs one password check, as PocketBase's own sign-in does: answering it at
+  // once, while a real address takes the ~50–150 ms of a bcrypt check, would tell a stranger which addresses are staff
+  // (security review 8 Nov 2026). The check is against a fixed hash of a random password nobody knows, made once
+  // (admin_utils.js staffDummy), so it never depends on which staff records exist or what they hold.
+  if (!s) { try { const d = $app.store().get("staff-dummy-pw") || u.staffDummy(); d.validate(pw || "-"); } catch (_) {} }
   if (!s || !pw || !s.validatePassword(pw)) throw new BadRequestError("{{plain:server.admin.wrongLogin}}");
   $app.store().remove(lkIp);
   const id = $security.randomString(40);
@@ -393,18 +394,25 @@ onRecordRequestEmailChangeRequest(() => { throw new NotFoundError(); }, "staff")
 onRecordConfirmEmailChangeRequest(() => { throw new NotFoundError(); }, "staff");
 onRecordRequestOTPRequest((e) => e.json(200, { otpId: $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789") }), "staff");
 
-// ── The PocketBase dashboard's superusers: their sign-in codes count against the email budget ─────────────────
+// ── The PocketBase dashboard's superusers: a cap on their emailed sign-in codes ─────────────────────────────────
 // With two-step sign-in on (migration 1762500000), anyone can ask PocketBase to mail a superuser a code, straight to
 // /api/collections/_superusers/request-otp, without the password and past Caddy's prompt (which guards only /_/).
 // PocketBase keeps at most ~10 live codes per account, so that was about 120 mails an hour to Menno's address, from
-// the same monthly allowance as the players' sign-in codes, and outside the budget in mail_utils.js (security review
-// 8 Nov 2026). Now these mails go through allowMail like every other code mail: 5 an hour per address and the day's
-// budget. Over it the answer looks like PocketBase's own for an unknown address (a made-up otpId, nothing sent), so it
-// still doesn't tell anyone which addresses are superusers. Locked out by someone asking codes for the address: wait
-// an hour, or on the server `pocketbase superuser upsert`.
+// the same monthly allowance as the players' sign-in codes (security review 8 Nov 2026). Now at most 10 an hour and
+// 40 a day per superuser account, on a counter of their own ("su-mail:<the account's email>"), apart from the
+// players' and staff's mail counters: a flood of superuser asks never holds up Menno's player or staff codes. Over the
+// cap the answer looks like PocketBase's own for an unknown address (a made-up otpId, nothing sent), so it doesn't
+// tell anyone which addresses are superusers.
+// Locked out because someone keeps asking codes for the address (the dashboard needs the password AND a code)? Either
+// restart the dnd container (the counters live in server memory), or on the server run
+// `pocketbase superuser otp <email>`, which makes a code without any mail (README, Deploy).
 onRecordRequestOTPRequest((e) => {
-  const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
-  if (e.record && require(`${__hooks}/mail_utils.js`).allowMail(email, true))
-    return e.json(200, { otpId: $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789") });
+  if (!e.record) return e.next();   // unknown address: PocketBase's own made-up answer, nothing sent
+  const key = "su-mail:" + e.record.email().toLowerCase(), now = Date.now(); let ok = true;
+  // counted in one step (setFunc), so asks sent all at once can't slip past
+  $app.store().setFunc(key, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < 86400000);
+    if (t.length >= 40 || t.filter(x => now - x < 3600000).length >= 10) { ok = false; return t.join(","); }
+    t.push(now); return t.join(","); });
+  if (!ok) return e.json(200, { otpId: $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789") });
   return e.next();
 }, "_superusers");

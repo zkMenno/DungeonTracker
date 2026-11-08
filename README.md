@@ -93,6 +93,11 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 - The image: PocketBase + hooks + migrations + the built web app. Port 3000, `GET /health` → 200, data in the volume at
   `/pb/pb_data` (also PocketBase's daily backups: 10:00 UTC, 3 kept; the server copies the newest at 10:30 and keeps 14 days), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.
 - Settings that need the dashboard (SMTP for login codes, etc.): `https://dungeontracker.com/_/`, behind the Caddy password prompt.
+  Signing in there takes the superuser password and an emailed code (at most 10 code mails an hour, 40 a day, per
+  superuser: `admin.pb.js`). No code arriving (mail down, or someone used up the cap by asking for codes)? Either
+  restart the dnd container (the cap lives in server memory), or on the server run
+  `pocketbase superuser otp <email> --dir=/pb/pb_data` inside the container: it makes a code without sending a mail.
+  `superuser upsert` only resets the password, which isn't enough while the emailed code is required.
 - Arm: the server binary targets Armv8.2 (`GOARM64` in the Dockerfile; `--build-arg GOARM64=v8.0` for older Arm boards).
   Local build: `docker build -t dnd-tracker .` (registry mirror if rate-limited: `--build-arg REG=mirror.gcr.io/library/`).
 
@@ -129,8 +134,8 @@ character: ☰ → Sync → 📥 Bring over from claude.ai → paste. The tracke
   a password prompt in Caddy. `tools/test/web/limits.py` checks headers and limits.
 - In the browser, `tools/test/web/e2e-security.js` checks that `?next=` after signing in stays on this site, and that a
   shared sheet, tracker and notes full of attribute breakouts (`"`, `'`) show as plain text to another player.
-- The dashboard's superusers: their emailed sign-in codes count against the email budget like every other code mail
-  (`admin.pb.js`, checked in `admintest.py`).
+- The dashboard's superusers: their emailed sign-in codes have a cap of their own (`admin.pb.js`, checked in
+  `admintest.py`; how to get in when it's used up: see Deploy).
 - Accounts: email and password changes are proven by codes (`account.pb.js`); a Google/Apple/Discord login sent
   while signed in is refused, so it can't be linked to someone else's account (`tools/test/web/oauthtest.py`, which also checks that the sign-in tab
   lands on `/signed-in.html`, never the dashboard).
