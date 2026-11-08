@@ -10,7 +10,7 @@
 // ?copy=1 on someone's sheet: your private copy of it, kept on this device only and never synced (playCopy below).
 // Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, timeout, loadScript, sheetDb,
 //   loadPack, putData, startEngine, playCopy and the copy helpers (COPY_MAX, copyKey, readCopy, copies, saveCopy,
-//   dropCopy, askDropOldest, escHtml), busyToast, COPY_RE, SHEET_DB.
+//   dropCopy, askDropOldest, escHtml), busyToast, withExtras (a subclass's always-prepared spells), COPY_RE, SHEET_DB.
 
 // ── Build tags ─────────────────────────────────────────────────────────────────────────────────────────────
 // ASSET_V: path → content hash (first 10 hex of its sha1) of each file loaded by script (engine, packs, item list),
@@ -109,6 +109,8 @@ window.withV = withV;
     ask(); addEventListener('online', ask);
   }
 
+  // the stored character (compact) a sync starts from: the engine's DATA once it runs, else the record's
+  const stored = () => (typeof DATA === 'object' && DATA) || ch.data || null;
   // the pack decides the data element's id
   const { packName, pid } = await loadPack(ch.pack);
 
@@ -118,7 +120,7 @@ window.withV = withV;
     if (!mine) return fail('{{common.sheetLoad.thisCharacterHasnT}}');
     app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.sheetLoad.readingDndBeyond}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
     const bootMsg = t => { const p = app.querySelector('.boot p'); if (p) p.textContent = t; };
-    try { payload = await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}')); firstSync = true; }
+    try { payload = await withExtras(pb, await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}'))); firstSync = true; }
     catch (e) { return fail((e && safe(e.message)) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
   }
   putData(pid, payload);
@@ -184,7 +186,9 @@ window.withV = withV;
     peek: mine ? () => pb.send('/api/ddb/' + ch.ddb_id, { requestKey: null }) : null,
     // ☰ → Sync (engine §21): D&D Beyond's version, read before the window shows what differs and the player picks
     // what to bring in. A busy server (429) is tried again on its own; a toast says so, since the window only shows a spinner.
-    read: mine ? () => window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => busyToast('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}')) : null,
+    read: mine ? () => window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => busyToast('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}')).then(r => withExtras(pb, r, stored())) : null,
+    // adds the always-prepared spells to an answer read without them (the update nudge's peek, engine §21 syncRun)
+    extras: mine ? raw => withExtras(pb, raw, stored()) : null,
     // raw: D&D Beyond's character JSON when it was just read (the sync window or the update nudge, engine §21); else
     // it's read now. compact(raw) gives the whole new characters.data: D&D Beyond's version, or (when only some parts
     // were picked, engine §21 syncMerge) the stored character with just those parts replaced. The server takes either.
@@ -215,6 +219,28 @@ window.withV = withV;
       .catch(e => { if (e && e.tooBig) busyToast(e.message, 15000); })   // (other failures: the next open tries again)
     : Promise.resolve();
 })();
+
+// ── Always-prepared spells (D&D Beyond's character answer leaves them out) ────────────────────────────────
+// A 2024 Life Domain Cleric's Aid, Bless, Cure Wounds and Lesser Restoration, a Paladin's oath spells: D&D Beyond's
+// own sheet reads them separately, by subclass and class level. withExtras(pb, raw, stored) does the same through our
+// server (GET /api/ddb/spells/{subclass id}/{level}, server/pb_hooks/ddb_utils.js alwaysPrepared) for each class with a
+// subclass, at the same time, and adds what comes back as raw.data.dtAlwaysPrepared = [{characterClassId, spells}];
+// compact() (engine §1) puts them on the Spells tab as always prepared. Returns raw, never fails. A busy server (429)
+// is waited for (busyRetry). A read that still fails (offline, a timeout, D&D Beyond down) gives
+// {characterClassId, failed: true, keep}: keep is that class's always-prepared spells from the stored character
+// (stored: its compact DATA, null on a first open), which compact() keeps as they are, so a sync never shows them as
+// removed just because the read failed (independent review M1, 8 Nov). Done once per answer. At most 6 classes.
+async function withExtras(pb, raw, stored) {
+  const d = raw && raw.data;
+  if (!d || typeof d !== 'object' || Array.isArray(d.dtAlwaysPrepared)) return raw;
+  const subs = (Array.isArray(d.classes) ? d.classes : []).filter(c => c && c.subclassDefinition && /^\d{1,10}$/.test(String(c.subclassDefinition.id))
+    && +c.level >= 1 && +c.level <= 20).slice(0, 6);
+  const had = (stored && Array.isArray(stored.spells) ? stored.spells : []).filter(x => x && x.always && !x.granted && typeof x.name === 'string');
+  d.dtAlwaysPrepared = await Promise.all(subs.map(c => window.busyRetry(() => pb.send('/api/ddb/spells/' + c.subclassDefinition.id + '/' + Math.floor(+c.level), { requestKey: null, signal: timeout(8000) }))
+    .then(r => ({ characterClassId: c.id, spells: r && Array.isArray(r.data) ? r.data : [] }),
+      () => ({ characterClassId: c.id, failed: true, keep: had.filter(x => x.from === (c.definition && c.definition.name)) }))));
+  return raw;
+}
 
 // A short message at the top of the sheet (the sheet's .toast style), replacing the previous one; gone after ms (6 s).
 function busyToast(text, ms) {

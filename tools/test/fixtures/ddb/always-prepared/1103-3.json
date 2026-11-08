@@ -1,0 +1,315 @@
+{
+ "id": 0,
+ "success": true,
+ "message": "Always prepared spells successfully received.",
+ "data": [
+  {
+   "id": 99101,
+   "entityTypeId": 435869154,
+   "definitionId": 0,
+   "prepared": false,
+   "alwaysPrepared": true,
+   "usesSpellSlot": true,
+   "spellCastingAbilityId": null,
+   "limitedUse": null,
+   "componentId": 0,
+   "componentTypeId": 0,
+   "spellListId": null,
+   "range": {
+    "origin": "Ranged",
+    "rangeValue": 30,
+    "aoeType": null,
+    "aoeValue": null
+   },
+   "activation": {
+    "activationTime": 1,
+    "activationType": 1
+   },
+   "definition": {
+    "id": 99201,
+    "name": "Aid",
+    "level": 2,
+    "school": "Abjuration",
+    "description": "<p>Invented test text: up to three friends gain hit points for a while.</p>",
+    "snippet": "",
+    "concentration": false,
+    "ritual": false,
+    "duration": {
+     "durationType": "Time",
+     "durationUnit": "Hour",
+     "durationInterval": 8
+    },
+    "activation": {
+     "activationTime": 1,
+     "activationType": 1
+    },
+    "range": {
+     "origin": "Ranged",
+     "rangeValue": 30,
+     "aoeType": null,
+     "aoeValue": null
+    },
+    "saveDcAbilityId": null,
+    "attackType": null,
+    "modifiers": [],
+    "atHigherLevels": {
+     "higherLevelDefinitions": []
+    },
+    "sources": [
+     {
+      "sourceId": 145
+     }
+    ]
+   }
+  },
+  {
+   "id": 99102,
+   "entityTypeId": 435869154,
+   "definitionId": 0,
+   "prepared": false,
+   "alwaysPrepared": true,
+   "usesSpellSlot": true,
+   "spellCastingAbilityId": null,
+   "limitedUse": null,
+   "componentId": 0,
+   "componentTypeId": 0,
+   "spellListId": null,
+   "range": {
+    "origin": "Ranged",
+    "rangeValue": 30,
+    "aoeType": null,
+    "aoeValue": null
+   },
+   "activation": {
+    "activationTime": 1,
+    "activationType": 1
+   },
+   "definition": {
+    "id": 99202,
+    "name": "Bless",
+    "level": 1,
+    "school": "Enchantment",
+    "description": "<p>Invented test text: up to three creatures add a d4 to attack rolls and saves.</p>",
+    "snippet": "",
+    "concentration": true,
+    "ritual": false,
+    "duration": {
+     "durationType": "Concentration",
+     "durationUnit": "Minute",
+     "durationInterval": 1
+    },
+    "activation": {
+     "activationTime": 1,
+     "activationType": 1
+    },
+    "range": {
+     "origin": "Ranged",
+     "rangeValue": 30,
+     "aoeType": null,
+     "aoeValue": null
+    },
+    "saveDcAbilityId": null,
+    "attackType": null,
+    "modifiers": [],
+    "atHigherLevels": {
+     "higherLevelDefinitions": []
+    },
+    "sources": [
+     {
+      "sourceId": 145
+     }
+    ]
+   }
+  },
+  {
+   "id": 99103,
+   "entityTypeId": 435869154,
+   "definitionId": 0,
+   "prepared": false,
+   "alwaysPrepared": true,
+   "usesSpellSlot": true,
+   "spellCastingAbilityId": null,
+   "limitedUse": null,
+   "componentId": 0,
+   "componentTypeId": 0,
+   "spellListId": null,
+   "range": {
+    "origin": "Touch",
+    "rangeValue": 0,
+    "aoeType": null,
+    "aoeValue": null
+   },
+   "activation": {
+    "activationTime": 1,
+    "activationType": 1
+   },
+   "definition": {
+    "id": 99203,
+    "name": "Cure Wounds",
+    "level": 1,
+    "school": "Abjuration",
+    "description": "<p>Invented test text: a creature you touch regains hit points.</p>",
+    "snippet": "",
+    "concentration": false,
+    "ritual": false,
+    "duration": {
+     "durationType": "Instantaneous",
+     "durationUnit": null,
+     "durationInterval": 0
+    },
+    "activation": {
+     "activationTime": 1,
+     "activationType": 1
+    },
+    "range": {
+     "origin": "Touch",
+     "rangeValue": 0,
+     "aoeType": null,
+     "aoeValue": null
+    },
+    "saveDcAbilityId": null,
+    "attackType": null,
+    "modifiers": [
+     {
+      "type": "bonus",
+      "subType": "hit-points",
+      "die": {
+       "diceString": "2d8"
+      },
+      "usePrimaryStat": true,
+      "atHigherLevels": {
+       "higherLevelDefinitions": []
+      }
+     }
+    ],
+    "atHigherLevels": {
+     "higherLevelDefinitions": []
+    },
+    "sources": [
+     {
+      "sourceId": 145
+     }
+    ]
+   }
+  },
+  {
+   "id": 99104,
+   "entityTypeId": 435869154,
+   "definitionId": 0,
+   "prepared": false,
+   "alwaysPrepared": true,
+   "usesSpellSlot": true,
+   "spellCastingAbilityId": null,
+   "limitedUse": null,
+   "componentId": 0,
+   "componentTypeId": 0,
+   "spellListId": null,
+   "range": {
+    "origin": "Touch",
+    "rangeValue": 0,
+    "aoeType": null,
+    "aoeValue": null
+   },
+   "activation": {
+    "activationTime": 1,
+    "activationType": 3
+   },
+   "definition": {
+    "id": 99204,
+    "name": "Lesser Restoration",
+    "level": 2,
+    "school": "Abjuration",
+    "description": "<p>Invented test text: end one condition on a creature you touch.</p>",
+    "snippet": "",
+    "concentration": false,
+    "ritual": false,
+    "duration": {
+     "durationType": "Instantaneous",
+     "durationUnit": null,
+     "durationInterval": 0
+    },
+    "activation": {
+     "activationTime": 1,
+     "activationType": 3
+    },
+    "range": {
+     "origin": "Touch",
+     "rangeValue": 0,
+     "aoeType": null,
+     "aoeValue": null
+    },
+    "saveDcAbilityId": null,
+    "attackType": null,
+    "modifiers": [],
+    "atHigherLevels": {
+     "higherLevelDefinitions": []
+    },
+    "sources": [
+     {
+      "sourceId": 145
+     }
+    ]
+   }
+  },
+  {
+   "id": 99105,
+   "entityTypeId": 435869154,
+   "definitionId": 0,
+   "prepared": false,
+   "alwaysPrepared": true,
+   "usesSpellSlot": true,
+   "spellCastingAbilityId": null,
+   "limitedUse": null,
+   "componentId": 0,
+   "componentTypeId": 0,
+   "spellListId": null,
+   "range": {
+    "origin": "Touch",
+    "rangeValue": 0,
+    "aoeType": null,
+    "aoeValue": null
+   },
+   "activation": {
+    "activationTime": 1,
+    "activationType": 3
+   },
+   "definition": {
+    "id": 99205,
+    "name": "Lesser Restoration",
+    "level": 2,
+    "school": "Abjuration",
+    "description": "<p>Invented test text: the same spell listed twice.</p>",
+    "snippet": "",
+    "concentration": false,
+    "ritual": false,
+    "duration": {
+     "durationType": "Instantaneous",
+     "durationUnit": null,
+     "durationInterval": 0
+    },
+    "activation": {
+     "activationTime": 1,
+     "activationType": 3
+    },
+    "range": {
+     "origin": "Touch",
+     "rangeValue": 0,
+     "aoeType": null,
+     "aoeValue": null
+    },
+    "saveDcAbilityId": null,
+    "attackType": null,
+    "modifiers": [],
+    "atHigherLevels": {
+     "higherLevelDefinitions": []
+    },
+    "sources": [
+     {
+      "sourceId": 145
+     }
+    ]
+   }
+  }
+ ],
+ "pagination": null
+}
