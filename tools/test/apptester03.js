@@ -99,7 +99,9 @@ withBrowser(async browser => {
   check('roll: Breath Weapon shows its DC and spends one use', /DC 16/.test(roll2 || '') && /3d10/.test(roll2 || '') && left === '3 of 5 left', [roll2, left]);
   await p.evaluate(() => closeRoll()); await p.waitForTimeout(300);
   await p.evaluate(() => document.querySelector('[data-act="featroll"][data-k="c-77002"]').click()); await p.waitForTimeout(400);
-  check('roll: the custom attack goes to the attack setup', /Ink Dart/.test(await txt(p, '#dock .roll') || '') && !!(await p.$('#dock [data-act="atkmode"]')), await txt(p, '#dock .roll'));
+  // (since 8 Nov an attack rolls at once: straight to the hit card, which offers Roll again with advantage)
+  await p.waitForFunction(() => cur && cur.t && !cur.veil, null, { timeout: 10000 }).catch(() => {});
+  check('roll: the custom attack rolls to hit', /Ink Dart/.test(await txt(p, '#dock .roll') || '') && await p.evaluate(() => !!(cur && cur.w.name === 'Ink Dart' && cur.t)) && !!(await p.$('#dock [data-act="atkagain"]')), await txt(p, '#dock .roll'));
   await p.evaluate(() => closeRoll()); await p.waitForTimeout(300);
   check('a shared sheet can\'t roll them (read-only)', await p.evaluate(() => !VIEW_OK.has('featroll')));
   const pet = await txt(p, '.petatkb');

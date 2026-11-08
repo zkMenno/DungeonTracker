@@ -5,7 +5,7 @@
    filters and search, itemCharge / itemCasts (a magic item's spells cast with its charges), castSpell / castAt /
    spellEffect.
    Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
-   icons, §8 attackSetup / afterSheet. At run time: pipsHtml, classEmo (§10), linkify, decorate, closeTip (§16),
+   icons, §8 attackGo / afterSheet. At run time: pipsHtml, classEmo (§10), linkify, decorate, closeTip (§16),
    autoCloseRoll (§18). Spell filter picks, the search text and favourites live in ui (this device).
    ============================================================================ */
 // ── Spell numbers and dice ─────────────────────────────────────────────────────────────────────────────────
@@ -345,7 +345,7 @@ function castAt(name, lvl, key){
     const g = spellGroups(sp, lvl)[0], n = spellCount(sp, lvl);
     SPELL_W[sp.name] = { name: sp.name, spell: true, ranged: sp.attack === 2, finesse: false, a: st.ab, hit: st.atk,
       dice: g ? diceTxt(g.x) : '0d4', dmgMod: (g ? g.x.flat + g.mod : 0), dmgType: g ? (g.type||'').replace(/^./, c => c.toUpperCase()) : '', props: [], versatile: null, beams: n, beamWord: spellWord(sp).replace(/s$/,'') };
-    return attackSetup(sp.name);
+    return attackGo(sp.name);
   }
   const rider = sp.conc && !sp.save && !sp.attack && !sp.heal && (sp.dmg||[]).length;
   if (!rider && (sp.heal || (sp.dmg||[]).length)) return spellEffect(sp, lvl, ended, r);

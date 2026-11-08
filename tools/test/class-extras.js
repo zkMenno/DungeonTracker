@@ -103,7 +103,7 @@ withBrowser(async browser => {
   await click(p, '[data-act="resbtn"][data-k="tides"][data-i="0"]'); await p.waitForTimeout(150);
   check('Tides of Chaos: 🌊 Use spends it', await p.evaluate(() => S.tides === 1));
   await p.evaluate(() => { closeRoll(); castAt('Chromatic Orb', 1, 'sl1'); }); await p.waitForTimeout(200);
-  await click(p, '#dock .atkopt.norm'); await wait(p, 1200);
+  await wait(p, 1200);   // (a spell attack rolls at once since 8 Nov, §8 attackGo)
   check('Surge: a spell attack’s hit step offers the check too', await p.evaluate(() => !!document.querySelector('#dock [data-act="surge"]')));
   await click(p, '#dock [data-act="surge"]'); await p.waitForTimeout(300);
   check('Surge 2024 with Tides spent: no d20, straight to the d100, Tides of Chaos back', await p.evaluate(() => surgeRoll.auto && surgeRoll.d20 == null && surgeRoll.d100 >= 1 && S.tides === 0) && /surges by itself/.test(await dock(p)) && /Tides of Chaos is back/.test(await dock(p)));

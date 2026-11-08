@@ -1,6 +1,7 @@
 /* ============================================================================
    §8  ROLL FLOW — hit first, then damage; checks and saves. Rerolls are buttons you choose to press.
-   An attack: attackSetup() (mode step) → pickMode() → startAttack() (hit sheet) → rollDamage() (damage sheet), with
+   An attack: attackGo() (rolls at once, or the attackSetup() mode step when asked for) → pickMode() → startAttack()
+   (hit sheet, where rollAgain() can add a d20 for advantage / disadvantage) → rollDamage() (damage sheet), with
    riders (see Riders below) and boosts (§7) added from buttons on the cards. A check: rollCheck() → rollCheckMode().
    Defines: cur (the open attack) and checkRoll (the open check; only one is set at a time), the card builders and
    paint functions (paintCur, paintCheck), ob() / nb() / optRow() buttons, findW(), riders, AMMO and ammo helpers.
@@ -15,12 +16,13 @@ let cur = null, checkRoll = null;
 const dieB = v => '<b class="die">'+v+'</b>';
 // The "d20 [a, b] + bonus = total" line of a hit or check card. The die that counts is plain, the other is struck
 // through; notes for advantage, disadvantage, Halfling Luck and Inspiration rerolls follow.
-function d20Line(t, bonus, mode, label){
+// again: the second die came from "Roll again with advantage / disadvantage" (rollAgain), so the note says so.
+function d20Line(t, bonus, mode, label, again){
   const pickI = t.dice.length>1 && t.dice[0]===t.dice[1] ? 0 : t.dice.indexOf(t.pick);
   const dice = t.dice.map((v,i) => i===pickI ? dieF(v,'d20') : '<s class="die off'+(flipKeys.has('d20')?' flip':'')+'">'+v+'</s>').join(' ');
   const notes = [];
-  if (mode==='adv') notes.push('{{rolls.d20.advantageKeptTheHigher}}');
-  if (mode==='dis') notes.push('{{rolls.d20.disadvantageKeptTheLower}}');
+  if (mode==='adv') notes.push(again ? '{{rolls.d20.againAdvKept}}' : '{{rolls.d20.advantageKeptTheHigher}}');
+  if (mode==='dis') notes.push(again ? '{{rolls.d20.againDisKept}}' : '{{rolls.d20.disadvantageKeptTheLower}}');
   if (t.luck.length) notes.push('{{rolls.d20.halflingLuck rolls='+esc(t.luck.join(', '))+'}}');
   if (t.insp) notes.push('{{rolls.d20.inspiration roll='+esc(t.insp)+'}}');
   return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+dice+' <span class="mod">'+sgn(bonus)+'</span> = <b>'+(t.pick+bonus)+'</b>'+(notes.length?'<span class="rn">'+notes.join(' · ')+'</span>':'')+'</div>';
@@ -134,7 +136,7 @@ function startAttack(w, o){
   }
   const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit', exh: condPen('attack') }; checkRoll = null;
   ridersFor(w, cur, 'hit').filter(x => x.auto).forEach(x => applyRider(x, true, 'hit'));   // Sacred Weapon and the like
-  const k = w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash';
+  const k = atkFx(w);
   paintCur([], true, 'next');   // 1. the empty sheet slides in from the right
   // 2. the server rolls (shared with the table, §23), 3. animations, 4. write the roll in
   // one shared roll: the d20 and the automatic hit riders' dice (a Bless-like d4), so the table's total is the server's
@@ -143,6 +145,23 @@ function startAttack(w, o){
       mod: w.hit + Object.values(me.hrid).reduce((t, x) => t + (x.flat || 0), 0) + me.exh, label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
     (res, srv) => { if (cur !== me) return; if (res) { me.t = srvD20(res); hk.forEach((k, i) => { me.hrid[k].vals = res.vals[i + 1]; }); } me.srv = res ? res.srv : srv; },
     () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+}
+// the burst an attack plays: its damage type's for a spell attack, a bow shot for ranged weapons, else a blade
+const atkFx = w => w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash';
+// "Roll again with advantage / disadvantage" on a hit card rolled normal (m = 'adv' | 'dis'; Menno, 8 Nov): one more d20,
+// keep the higher / lower. The new die is part of the same shared roll at a table (of: the attack's roll id, like a
+// Halfling Luck reroll; its total uses the attack's own bonuses, so the table sees what that die makes) and is typed in
+// with My own dice (§6c, withRoll asks). The card then reads as an advantage / disadvantage roll; a crit or a natural 1
+// follows the kept die, and damage (not rolled yet: the buttons go once it is) doubles on a crit as usual.
+function rollAgain(m){
+  const c = cur, t = c && c.t;
+  if (!t || c.dmg || c.veil || c.mode !== 'norm' || t.dice.length !== 1 || t.busy || (m !== 'adv' && m !== 'dis')) return;
+  t.busy = true;   // a second tap while the server answers does nothing
+  withRoll({ dice: [{n:1, s:20}], mod: curHit() - t.pick, label: (m === 'adv' ? '{{plain:rolls.attack.againAdvLabel}}' : '{{plain:rolls.attack.againDisLabel}}')+' · '+c.w.name, kind: 'attack', of: c.srv && c.srv.id }, null, res => {
+    t.busy = false; if (cur !== c) return;
+    const v = res.vals[0][0];
+    t.dice.push(v); t.pick = pickOf(t.dice, m); c.mode = m; c.again = true; c.view = 'hit'; flipKeys.add('d20');
+    fx(null, () => { if (cur === c) paintCur(['hit']); }, [{s:20, v}], curCrit() ? 'crit' : t.pick === 1 ? 'fumble' : null); });
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
@@ -193,9 +212,10 @@ function curSheetHtml(anim){
   if (view==='hit') {
     h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?' · '+o.step:'')+'</div>';
+    if (o.why) h += o.why;   // rolled with advantage / disadvantage by itself (attackGo): the conditions or feature that say so
     h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'
       + (veil ? '' : curCrit() ? '<span class="flag">'+(c.t.pick===20 ? '{{rolls.attack.natural20ACrit}}' : '{{rolls.attack.critRange n='+c.t.pick+'}}')+'</span>' : c.t.pick===1 ? '<span class="flag">{{rolls.attack.natural1AMiss}}</span>' : '') + '</div>';
-    let bd = veil ? d20Veil(c.t.dice.length, w.hit) : d20Line(c.t, w.hit, c.mode);
+    let bd = veil ? d20Veil(c.t.dice.length, w.hit) : d20Line(c.t, w.hit, c.mode, '', c.again);
     bd += riderLines(c.hrid);
     bd += boostLines(c) + exhLine(c.exh);
     if (!veil) bd += srMark(c.srv);
@@ -203,6 +223,7 @@ function curSheetHtml(anim){
     if (veil) { /* options appear once the roll is in */ }
     else if (!d) {
       h += optRow('{{rolls.attack.rerolls}}', [canLuck(c.t) && [ob('luck','{{rolls.attack.halflingLuck}}'), '{{rolls.attack.rolledA1Reroll}}']]);
+      h += againRow(c);
       h += riderRows(w, c, 'hit');
       h += castOfferRow(w);   // a spell attack just cast: its class's after-cast offer (Wild Magic Surge, §8c)
       h += boostBox([inspItem('inspre','d20'), !hasBoost(c,'bless') && blessItem(), !hasBoost(c,'bardic') && bardItem()]);
@@ -235,6 +256,11 @@ function curSheetHtml(anim){
   }
   return h;
 }
+// The "Roll again with advantage / disadvantage" buttons (rollAgain) on a hit rolled normal with one d20, until damage
+// is rolled; '' otherwise (already two dice, or advantage / disadvantage known before the roll).
+const againRow = c => c.mode !== 'norm' || c.t.dice.length !== 1 ? '' : '<div class="bd againrow"><span class="optlb">{{rolls.attack.againTitle}}</span>'
+  + '<div class="againbtns"><button class="btn" data-act="atkagain" data-m="adv"><span aria-hidden="true">⬆️</span> {{rolls.attack.againAdv}}</button>'
+  + '<button class="btn" data-act="atkagain" data-m="dis"><span aria-hidden="true">⬇️</span> {{rolls.attack.againDis}}</button></div></div>';
 // redraw the attack card for its current step; fresh = a new sheet rather than a repaint, trans = how it slides in
 function paintCur(anim, fresh, trans){ const h = curSheetHtml(anim); showRoll(h, !fresh, trans); flipKeys.clear(); }
 // The sheet beside this one in the flow (left swipe = next, right = previous), for the swipe peek; null if none.
@@ -273,19 +299,40 @@ function modeWhen(what, advWhy, disWhy){
   const a = term('Advantage', advWhy), d = term('Disadvantage', disWhy);
   return a || d ? '<p class="small atkwhen">{{rolls.mode.whenMightYouHave terms='+[a, d].filter(Boolean).join(' or ')+'}}</p>' : '';
 }
+// What the sheet already knows about this attack's advantage: { mode, html }. mode: 'adv' / 'dis' from the conditions
+// (Poisoned, Prone, Invisible…, §12b) and from class features that give advantage right now (advNow: Reckless Attack
+// switched on), 'norm' when an advantage and a disadvantage cancel out, null when nothing says either. Any disadvantage
+// still cancels a feature's advantage (one of each = a normal roll). html: the lines that say why (condnote).
+function knownMode(w){
+  const ch = condHint('attack');
+  const now = MODS.map(m => m.advNow ? m.advNow(w) : '').filter(Boolean);
+  const mode = now.length ? (ch.mode === 'dis' || ch.mode === 'norm' ? 'norm' : 'adv') : ch.mode;
+  const nowHtml = now.length ? '<div class="condnote">'+now.map(t => '<span>{{rolls.setup.featureAdvantage what='+esc(t)+'}}</span>').join('')+'</div>' : '';
+  return { mode, html: ch.html + nowHtml };
+}
+// A choice that has to be made before the d20 is rolled: magic ammunition with some left to pick from, or a class
+// feature's own setup row (😤 Go reckless: Reckless Attack is declared before the first attack, not after seeing it).
+const preRoll = w => ammoChoices(w).some(a => a.left > 0) || MODS.some(m => m.setupRows && (m.setupRows(w) || []).length);
+// The Attack button (weapons, spell attacks, custom actions). Rolls at once (Menno, 8 Nov: the Advantage / Normal /
+// Disadvantage question was one extra tap on every attack): normal, or with the advantage or disadvantage the sheet
+// already knows (knownMode), and the hit card then offers "Roll again with advantage / disadvantage" (rollAgain).
+// The old question (attackSetup) still comes when this device asks for it (☰ → Dice rolling, ui.askAdv) or when
+// something has to be chosen before the roll (preRoll).
+function attackGo(name){
+  const w = findW(name); if (!w) return;
+  if (ui.askAdv || preRoll(w)) return attackSetup(name);
+  const kn = knownMode(w);
+  pickMode(kn.mode || 'norm', name, kn.mode ? kn.html : '');
+}
 // Step 0 for an attack: pick how you roll (advantage / normal / disadvantage, with reasons that fit this weapon),
 // and the ammunition when there's magic ammo for it. One tap on a mode rolls (pickMode). Clears any open roll.
+// Shown by attackGo when this device asks every time or a choice comes before the roll; the tests call it directly.
 function attackSetup(name, again){
   const w = findW(name); if (!w) return;
   cur = null; checkRoll = null;
   const am = ammoChoices(w), pick = ammoPick(w);
   // Normal is highlighted as the usual pick; Disadvantage gets its own warning colour
-  const ch = condHint('attack');   // conditions: Poisoned, Prone, Invisible… (§12b)
-  // advantage a class feature gives right now (Reckless Attack switched on): suggested like a condition's, and any
-  // disadvantage still cancels it out (one of each = a normal roll)
-  const now = MODS.map(m => m.advNow ? m.advNow(w) : '').filter(Boolean);
-  const sug = now.length ? (ch.mode === 'dis' || ch.mode === 'norm' ? 'norm' : 'adv') : ch.mode;
-  const nowHtml = now.length ? '<div class="condnote">'+now.map(t => '<span>{{rolls.setup.featureAdvantage what='+esc(t)+'}}</span>').join('')+'</div>' : '';
+  const kn = knownMode(w), sug = kn.mode;
   // a class feature's own choices before the roll (😤 Go reckless)
   const setup = optRow('', MODS.flatMap(m => m.setupRows ? m.setupRows(w) : []));
   const opt = (m, icon, t) => modeOpt(m, icon, t, 'atkmode', ' data-w="'+esc(w.name)+'"', sug);
@@ -296,7 +343,7 @@ function attackSetup(name, again){
         + [{name:'', label:'{{rolls.setup.plainS ammo='+w.ammoKind.toLowerCase()+'}}', left: plainAmmo(w.ammoKind) ? itemLeft(plainAmmo(w.ammoKind)) : null}].concat(am.map(a => ({name:a.name, label:a.name, left:a.left})))
           .map(a => '<button class="chip toggle'+((pick ? pick.name : '') === a.name ? ' on' : '')+'" data-act="ammo" data-w="'+esc(w.name)+'" data-n="'+esc(a.name)+'" aria-pressed="'+((pick ? pick.name : '') === a.name)+'"'+(a.left === 0 ? ' disabled' : '')+'>'+esc(a.label)+(a.left != null ? ' <span class="cost">'+a.left+'</span>' : '')+'</button>').join('')
         + '</div>'+(pick ? '<p class="small" style="margin:6px 0 0">'+ammoNote(pick)+'</p>' : '')+'</div>' : '')
-    + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>' + ch.html + nowHtml + setup
+    + '<div class="stepnote">{{rolls.setup.howAreYouRolling}}</div>' + kn.html + setup
     + '<div class="restpick atkpick">'
     + opt('adv','⬆️','{{rolls.setup.advantage}}') + opt('norm','🎯','{{rolls.setup.normal}}') + opt('dis','⬇️','{{rolls.setup.disadvantage}}')
     + '</div>' + modeWhen(w.name, advWhy, disWhy)
@@ -316,13 +363,14 @@ let AMMO = {};   // weapon name → the magic ammunition picked for it (this vis
 const ammoPick = w => { const n = AMMO[w.name]; return n ? ammoChoices(w).find(a => a.name === n && a.left > 0) || null : null; };
 // one line on what the picked ammunition does
 const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'}} ' : '')+(a.xdmg.length ? '{{rolls.setup.extraToAddOn dice='+a.xdmg.map(x => x.dice+' '+x.type.toLowerCase()).join(' + ')+'}} ' : '')+'{{rolls.setup.oneIsUsedUp}}';
-// a mode was picked on the mode step: roll to hit. Weapons can add Sneak Attack and Savage Attacker; spells can't.
-function pickMode(m, name){
+// a mode was picked on the mode step (or by attackGo): roll to hit. Weapons can add Sneak Attack and Savage Attacker;
+// spells can't. why: the lines saying why the sheet rolled with advantage / disadvantage by itself (attackGo), shown on the hit card.
+function pickMode(m, name, why){
   const w = findW(name); if (!w) return;
   // spells with several beams / rays (Eldritch Blast, Scorching Ray) queue one attack per beam
-  if (w.spell) { const n = w.beams || 1, s1 = {w, mode:m, sneak:false, savage:false, label:w.name+(n > 1 ? ' · '+w.beamWord : '')};
+  if (w.spell) { const n = w.beams || 1, s1 = {w, mode:m, why, sneak:false, savage:false, label:w.name+(n > 1 ? ' · '+w.beamWord : '')};
     return startAttack(w, n > 1 ? {...s1, title:w.name, queue: Array.from({length:n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+n+'}}', n} : s1); }
-  startAttack(w, {mode:m, sneak:true, savage:true});
+  startAttack(w, {mode:m, why, sneak:true, savage:true});
 }
 // a weapon by name, or a spell attack set up by castSpell()
 const findW = name => D.weapons.find(x=>x.name===name) || SPELL_W[name];

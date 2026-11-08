@@ -10,7 +10,7 @@
 // along its own path and comes to rest showing the value the roll already uses.
 // Feature switch: FEATURES.throwDice (below). Off, nothing here runs: the menu row is empty, throwWanted() is false
 // and fx() (§5) plays dice3d() as it always did.
-// Defines: FEATURES, previewHost, throwOn, throwWanted, rollStyleRow, setRollStyle, throwDice.
+// Defines: FEATURES, previewHost, throwOn, throwWanted, rollStyleRow, askAdvRow, setRollStyle, throwDice.
 // Uses: THREE, D3, d3Ready, d3Die, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); ui, saveUi (§3); reduceMotion (§4);
 //   paintMenu, dicePromptMaybe (§18); dicePromptAfterRoll (§4). Styles: the "Throw it yourself" block at the end of
 //   src/app.css.
@@ -48,16 +48,22 @@ const throwOn = () => !!FEATURES.throwDice && ui.rolling !== 'auto' && ui.rollin
 // the menu (those always roll by themselves), motion is allowed and the 3D dice can run. Otherwise fx() uses dice3d().
 const throwWanted = () => throwOn() && !DICE_PREVIEW && !reduceMotion() && d3Ready();
 // The ☰ menu row "Dice rolling" (under Customise, after Dice sets), styled like Theme and Dice sets: the current choice and a line on
-// what it means; open, the three choices (Throw it yourself, Automatic, My own dice §6c). Empty where the feature is
-// off. open: this row is the open one (menuView 'rolling'); chev: the menu's open/closed chevron.
+// what it means; open, the three choices (Throw it yourself, Automatic, My own dice §6c) and the "Ask about advantage
+// every time" switch. Empty where the feature is off. open: this row is the open one (menuView 'rolling'); chev: the menu's open/closed chevron.
 function rollStyleRow(open, chev){
   if (!FEATURES.throwDice) return '';
   const own = ownOn(), on = throwOn(), b = (m, t, pressed) => '<button data-act="rollstyle" data-m="'+m+'" aria-pressed="'+pressed+'">'+t+'</button>';
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="rolling" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">🎲</span>'
     + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(own ? '{{rolls.rolling.ownDiceType}}' : on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
     + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on && !own)+b('own', '{{rolls.rolling.ownDice}}', own)+'</div>'
-      + '<p class="small muted" style="margin:6px 2px 0">'+(own ? '{{rolls.rolling.ownDiceNote}}' : on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
+      + '<p class="small muted" style="margin:6px 2px 0">'+(own ? '{{rolls.rolling.ownDiceNote}}' : on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p>'
+      + askAdvRow() + '</div>' : '');
 }
+// "Ask about advantage every time" (Menno, 8 Nov; off by default, this device): on, Attack first asks Advantage /
+// Normal / Disadvantage as before; off, it rolls at once and the hit card offers to roll again (§8 attackGo, rollAgain).
+// The same switch as the Shared rolls rows (.srmenu .sw).
+const askAdvRow = () => '<div class="menulink srmenu static askadv"><span class="dst"><b id="askadvl">{{rolls.rolling.askAdv}}</b><span>{{rolls.rolling.askAdvSub}}</span></span>'
+  + '<button class="sw" role="switch" data-act="askadv" aria-checked="'+!!ui.askAdv+'" aria-labelledby="askadvl"><span></span></button></div>';
 // Picks the rolling style ('auto', 'throw' or 'own') for this device and redraws the menu.
 function setRollStyle(m){
   if (!FEATURES.throwDice) return;

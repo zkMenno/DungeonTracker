@@ -1,6 +1,9 @@
 // The hit → damage flow and its extras: Sneak Attack / Menacing / Precision (the Rogue / Fighter fixture), Rage /
 // Smite / Colossus Slayer / Frenzy, Flurry, Lay on Hands, no spells while raging, magic arrows (AppTester-02),
-// damage-type tooltip over the roll sheet (the Sorcerer / Warlock / Bard fixture).
+// damage-type tooltip over the roll sheet (the Sorcerer / Warlock / Bard fixture). Attack rolls at once (8 Nov): normal,
+// or with the advantage / disadvantage the conditions or Reckless Attack already give, "Roll again with advantage /
+// disadvantage" on the hit card (crits and fumbles follow the kept die, damage doubles), the second d20 linked to the
+// same shared roll at a table (a stand-in server), and the old question when "Ask about advantage every time" is on.
 // Run: node tools/test/combat.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 // Each part runs at phone (390 px) and desktop (1400 px) width. Dice are random, so checks compare totals with
@@ -118,7 +121,7 @@ withBrowser(async browser => {
     // The damage-type tooltip opens on top of the roll sheet, not behind it (a spell attack; Kestra is the
     // sorc-warlock-bard fixture sheet).
     p = await openSheet(browser, 'sorc-warlock-bard', width);
-    await p.evaluate(() => { ui.mode = 'norm'; castSpell('Shocking Grasp'); }); await p.waitForTimeout(500);
+    await p.evaluate(() => { ui.mode = 'norm'; castSpell('Shocking Grasp'); }); await p.waitForTimeout(500); await wait(p);   // (rolls at once since 8 Nov)
     for (let i = 0; i < 4; i++) { const nx = await p.$('#dock [data-act="rolldmg"], #dock .atkopt.norm'); if (!nx) break; await nx.click(); await wait(p); }
     await p.click('#dock .term.dt'); await p.waitForTimeout(400);
     check(at+'Damage-type tooltip opens on top of the roll sheet', await p.evaluate(() => { const b = document.querySelector('#bubble'); if (!b) return false; const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2); return !!(e && e.closest('#bubble')); }));
@@ -167,6 +170,86 @@ withBrowser(async browser => {
       return { wrote, toast: t && t.textContent };
     });
     check(at+'a newer synced copy is not overwritten', !pushed.wrote && pushed.toast === 'Synced on another device. Reloading…', pushed);
+    await p.close2();
+  }
+
+  // ── Attack rolls at once; "Roll again with advantage / disadvantage" (Menno, 8 Nov) ────────────────────────
+  for (const width of [390, 1400]) {
+    const at = 'roll again @'+width+': ';
+    let p = await openSheet(browser, 'rogue-fighter', width), h;
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    const go = async () => { await p.evaluate(() => { if (cur) closeRoll(); }); await p.waitForTimeout(250); await p.evaluate(() => document.querySelector('[data-hit="Shortsword"]').click()); await wait(p); };
+    // the hit card's state
+    const hc = () => p.evaluate(() => ({ step: !!document.querySelector('#dock .atkopt'), mode: cur && cur.mode, dice: cur && cur.t.dice.slice(), pick: cur && cur.t.pick, hit: cur && curHit(),
+      again: document.querySelectorAll('#dock [data-act="atkagain"]').length, title: (document.querySelector('#dock .roll .title') || {}).textContent || '', txt: (document.querySelector('#dock .roll') || {}).innerText || '' }));
+    await go();
+    h = await hc();
+    check(at+'Attack rolls at once: no question, one d20, normal', !h.step && h.mode === 'norm' && h.dice.length === 1, h);
+    check(at+'…and the hit card offers Roll again with advantage / disadvantage', h.again === 2 && /Roll again with advantage/.test(h.txt) && /Roll again with disadvantage/.test(h.txt), h);
+    await shot(p, 'again-offer-'+width);
+    // advantage: the second die is a 20 (Math.random held high for it): kept, a crit, and the damage dice double
+    const hit1 = h.hit - h.pick;
+    await p.evaluate(() => { const R = Math.random; Math.random = () => 0.999; setTimeout(() => { Math.random = R; }, 0); document.querySelector('#dock [data-act="atkagain"][data-m="adv"]').click(); }); await wait(p);
+    h = await hc();
+    check(at+'Roll again with advantage: two dice, the higher (20) kept, shown as advantage', h.mode === 'adv' && h.dice.length === 2 && h.dice[1] === 20 && h.pick === 20 && h.hit === 20 + hit1
+      && /advantage/.test(h.title) && /Rolled again with advantage: kept the higher/.test(h.txt) && !h.again, h);
+    check(at+'…the kept 20 is a crit', await p.evaluate(() => curCrit()) && /Natural 20/.test(h.txt), h);
+    await shot(p, 'again-adv-crit-'+width);
+    await p.click('#dock [data-act="rolldmg"]'); await wait(p);
+    check(at+'…and its damage dice double', await p.evaluate(() => cur.dmg.mult === 2 && cur.dmg.wd.length === 2), await p.evaluate(() => cur.dmg));
+    // disadvantage: the second die is a 1: kept, a miss
+    await go();
+    await p.evaluate(() => { const R = Math.random; Math.random = () => 0; setTimeout(() => { Math.random = R; }, 0); document.querySelector('#dock [data-act="atkagain"][data-m="dis"]').click(); }); await wait(p);
+    h = await hc();
+    check(at+'Roll again with disadvantage: the lower (1) kept, a natural 1', h.mode === 'dis' && h.dice.length === 2 && h.pick === 1 && /disadvantage/.test(h.title) && /Rolled again with disadvantage: kept the lower/.test(h.txt) && /Natural 1/.test(h.txt), h);
+    // only once, and not after damage is rolled
+    await p.evaluate(() => rollAgain('adv')); await p.waitForTimeout(200);
+    check(at+'…a second Roll again does nothing', (await p.evaluate(() => cur.t.dice.length)) === 2);
+    await go(); await p.click('#dock [data-act="rolldmg"]'); await wait(p);
+    await p.evaluate(() => rollAgain('adv')); await p.waitForTimeout(200);
+    check(at+'…nor once damage is rolled', (await p.evaluate(() => cur.t.dice.length)) === 1);
+    // conditions the sheet knows: Poisoned rolls with disadvantage straight away and says why; Invisible too cancels it
+    await p.evaluate(() => { S.cond = { Poisoned: true }; }); await go();
+    h = await hc();
+    check(at+'Poisoned: Attack rolls with disadvantage at once, says why, no Roll again', !h.step && h.mode === 'dis' && h.dice.length === 2 && h.pick === Math.min(...h.dice) && /Poisoned/.test(h.txt) && !h.again, h);
+    await shot(p, 'again-poisoned-'+width);
+    await p.evaluate(() => { S.cond = { Poisoned: true, Invisible: true }; }); await go();
+    h = await hc();
+    check(at+'Poisoned and Invisible cancel out: a normal roll (Roll again still offered)', h.mode === 'norm' && h.dice.length === 1 && h.again === 2, h);
+    await p.evaluate(() => { S.cond = {}; });
+    // "Ask about advantage every time" on: the old question comes back
+    await p.evaluate(() => { ui.askAdv = true; }); await p.evaluate(() => { if (cur) closeRoll(); }); await p.waitForTimeout(250);
+    await p.evaluate(() => document.querySelector('[data-hit="Shortsword"]').click()); await p.waitForTimeout(300);
+    check(at+'Ask about advantage every time: Attack asks Advantage / Normal / Disadvantage first', await p.evaluate(() => document.querySelectorAll('#dock .atkopt').length === 3 && !cur));
+    await p.evaluate(() => { ui.askAdv = false; closeRoll(); }); await p.waitForTimeout(250);
+    // at a table (a stand-in server): the second d20 is part of the same shared roll (of: the attack's roll id)
+    const sent = await p.evaluate(async () => {
+      const bodies = [], was = window.SHEET;
+      window.SHEET = { character: { id: 'c1' }, roll: async b => { bodies.push(b); return { id: 'roll' + bodies.length, shared: true, vals: b.dice.map(g => Array(g.n).fill(9)), d20: null }; } };
+      SR.table = { id: 't1', name: 'Test table' };
+      try {
+        attackGo('Shortsword'); await new Promise(f => setTimeout(f, 900));
+        rollAgain('adv'); await new Promise(f => setTimeout(f, 600));
+        return { bodies, dice: cur.t.dice.slice(), pick: cur.t.pick, mark: (document.querySelector('#dock .srmark') || {}).textContent };
+      } finally { window.SHEET = was; SR.table = null; }
+    });
+    const [b1, b2] = sent.bodies;
+    check(at+'at a table: the attack and its second d20 go to the server, the second linked to the first', sent.bodies.length === 2 && b1.kind === 'attack' && !b1.mode && !b1.of
+      && b2.of === 'roll1' && b2.kind === 'attack' && JSON.stringify(b2.dice) === '[{"n":1,"s":20}]' && b2.mod === b1.mod && /^Advantage · Shortsword$/.test(b2.label) && b2.table === 't1', sent);
+    check(at+'…and the card uses the server\'s dice', JSON.stringify(sent.dice) === '[9,9]' && sent.pick === 9, sent);
+    // a Barbarian who could still go reckless: the question stays (Reckless Attack is chosen before the roll); once
+    // reckless, Attack rolls with advantage at once and says why
+    await p.close2();
+    p = await openSheet(browser, 'paladin-barb', width);
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.evaluate(() => document.querySelector('[data-hit="Longsword"]').click()); await p.waitForTimeout(300);
+    check(at+'Reckless Attack not yet on: the Longsword still asks first (😤 Go reckless is on the question)', await p.evaluate(() => !!document.querySelector('#dock .atkopt') && !!document.querySelector('#dock [data-act="activeon"][data-k="reckless"]')));
+    await p.evaluate(() => { closeRoll(); S.active = Object.assign({}, S.active, { reckless: true }); }); await p.waitForTimeout(250);
+    await p.evaluate(() => document.querySelector('[data-hit="Longsword"]').click()); await wait(p);
+    h = await hc();
+    check(at+'Reckless Attack on: the Longsword rolls with advantage at once and says why', !h.step && h.mode === 'adv' && h.dice.length === 2 && /Reckless Attack/.test(h.txt) && !h.again, h);
+    await shot(p, 'again-reckless-'+width);
+    check(at+'no page errors (roll again)', !p.errs.length, p.errs);
     await p.close2();
   }
 });
