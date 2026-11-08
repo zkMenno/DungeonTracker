@@ -2,7 +2,8 @@
 // Server hooks for the character sheets (PocketBase JS hooks):
 //   • the site's address (APP_URL / ORIGIN) and the email templates in the settings; GET /health; an hourly
 //     clean-up of stale rate-limit counters (the security and caching headers are set in Go: server/pocketbase-main.go)
-//   • GET /api/ddb/{id}: D&D Beyond proxy (browsers can't fetch it: CORS)
+//   • GET /api/ddb/{id}: D&D Beyond proxy (browsers can't fetch it: CORS); GET /api/ddb/spells/{classId}/{level}: a
+//     subclass's always-prepared spells, which the character answer leaves out
 //   • characters: name, campaign, pack and handle come from the server; stored data and trackers may not hold markup
 //   • verify-by-code (optional, unlocks party features)
 //   • notes: party-log author name and campaign set by the server
@@ -57,6 +58,14 @@ routerAdd("GET", "/health", (e) => { $app.db().newQuery("SELECT 1").execute(); r
 routerAdd("GET", "/api/ddb/{id}", (e) => {
   const u = require(`${__hooks}/ddb_utils.js`); u.allowFetch(e.auth.id);   // 40 reads in 10 minutes per account
   return e.blob(200, "application/json", u.ddbGet(e.request.pathValue("id")).body);
+}, $apis.requireAuth());
+// GET /api/ddb/spells/{classId}/{level} → a subclass's always-prepared spells at that class level (D&D Beyond's
+// character answer leaves them out; ddb_utils.js alwaysPrepared has the guards). Signed-in users only; the same
+// per-IP limit as the character proxy (the "/api/ddb/" rule). Kept up to 6 hours, so only a real fetch counts against the
+// account. On any failure the browser keeps the stored ones (web/sheet-boot.js withExtras).
+routerAdd("GET", "/api/ddb/spells/{classId}/{level}", (e) => {
+  const u = require(`${__hooks}/ddb_utils.js`);
+  return e.blob(200, "application/json", u.alwaysPrepared(e.request.pathValue("classId"), e.request.pathValue("level"), e.auth.id));
 }, $apis.requireAuth());
 
 // ── Characters ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -279,7 +288,8 @@ onRecordUpdate((e) => {
 //    verified (PocketBase's verification mail is off), so pw_set is what keeps them. Nothing of value is lost.
 // 2. Short-lived counters in $app.store() (memory) that would otherwise only grow: code and password tries, per-email
 //    code times, new characters, notes (minute, day, site), the email budget's new-address counts, the one-a-minute
-//    account code limit, D&D Beyond reads and remembered facts. Each is dropped once it's older than
+//    account code limit, D&D Beyond reads, remembered facts and always-prepared spells (their list of kept keys,
+//    ddbap-keys, only names them: a dropped one is fetched again). Each is dropped once it's older than
 //    what it guards.
 cronAdd("hourly-cleanup", "23 * * * *", () => {
   const iso = ms => new Date(ms).toISOString().replace("T", " ");   // PocketBase's stored date format
@@ -310,6 +320,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes
+    else if (k.indexOf("ddbap:") === 0 && now > Number(v.slice(0, v.indexOf("|")))) st.remove(k);              // always-prepared spells: past their time
   }
   if (gone) console.log("cleanup: removed " + gone + " unused accounts");
 });
