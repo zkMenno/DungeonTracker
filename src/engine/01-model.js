@@ -203,6 +203,14 @@ function fitData(out){
   for (const k of out.classes || []) for (const f of k.next || []) { if (size <= DATA_FIT) return out; if (f.t) set(f, 't', ''); }
   // last, the items' short texts (a charges counter's line, §2) down to their first 80 characters
   for (const i of order.concat((out.inventory || []).filter(i => !order.includes(i)))) { if (size <= DATA_FIT) return out; if ((i.text || '').length > 80) set(i, 'text', i.text.slice(0, 79) + '…'); }
+  // still too big (review L1, 8 Nov: a sheet with huge custom actions or feature texts): custom actions' texts to 200,
+  // picked options' snippets to 120, then the feature and feat texts to 300 and, last, empty. So any sheet fits.
+  for (const a of out.customActions || []) { if (size <= DATA_FIT) return out; if ((a.text || '').length > 202) set(a, 'text', cutText(a.text, 200)); }
+  const feats = (out.classes || []).flatMap(k => k.features || []).concat(out.feats || []);
+  for (const f of feats) for (const o of f.opts || []) { if (size <= DATA_FIT) return out; if ((o.t || '').length > 122) set(o, 't', cutText(o.t, 120)); }
+  for (const f of feats) { if (size <= DATA_FIT) return out; if ((f.text || '').length > 302) set(f, 'text', cutText(f.text, 300)); }
+  for (const f of feats) { if (size <= DATA_FIT) return out; if (f.text) set(f, 'text', ''); }
+  for (const a of out.customActions || []) { if (size <= DATA_FIT) return out; if (a.text) set(a, 'text', ''); }
   return out;
 }
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
@@ -246,12 +254,16 @@ function compact(full){
   // class-feature id → class name (also for the spells and per-level hit points below)
   const featCls = {};
   (d.classes||[]).forEach(c => c && c.definition && (c.classFeatures||[]).forEach(f => { if (f && f.definition) featCls[f.definition.id] = c.definition.name; }));
+  // the class options whose ability bonus to a skill is "minimum of +1" (2024 Cleric Thaumaturge, Druid Magician), by
+  // option id = the modifier's componentId (min1 below; review L5: not every ability bonus has that floor)
+  const min1Opts = new Set(((d.options||{}).class||[]).filter(o => o && o.definition && /^(Thaumaturge|Magician)$/i.test(o.definition.name || '')).map(o => o.definition.id));
   const mods = [];
   for (const [src, list] of Object.entries(d.modifiers||{})) for (const m of (list||[])) {
     mods.push({src, type:m.type, sub:m.subType, value:m.value, fixed:m.fixedValue, dice: m.dice ? m.dice.diceString : null, comp:m.componentId, statId:m.statId, label:m.friendlySubtypeName, pbBonus: (m.bonusTypes||[]).includes(1) || undefined,
       // hit points per level from a class feature count that class's levels (Draconic Resilience: +1 per Sorcerer
       // level), not the character's: D&D Beyond does the same. Feats and species (Tough) count every level.
-      cls: src === 'class' && m.subType === 'hit-points-per-level' && featCls[m.componentId] || undefined});
+      cls: src === 'class' && m.subType === 'hit-points-per-level' && featCls[m.componentId] || undefined,
+      min1: m.statId && min1Opts.has(m.componentId) || undefined});
   }
   const actions = [];
   for (const [src, list] of Object.entries(d.actions||{})) for (const a of (list||[])) {
@@ -264,7 +276,7 @@ function compact(full){
       // an action that deals damage by itself (a Dragonborn's Breath Weapon): its dice as D&D Beyond has them at this
       // level, the damage type, and the save (ability id) with the ability its DC is worked out from (dcAb) or a fixed
       // DC. A roll button on the Combat tab (derive featActs, §10 featActsCard). Absent for every other action.
-      roll: a.dice && a.dice.diceString && DDB_DMG[a.damageTypeId] ? { dice: String(a.dice.diceString).replace(/\s+/g, '').slice(0, 20), type: DDB_DMG[a.damageTypeId],
+      roll: a.dice && a.dice.diceString && DDB_DMG[a.damageTypeId] ? { dice: String(a.dice.diceString).replace(/[^\dd+-]/gi, '').slice(0, 20), type: DDB_DMG[a.damageTypeId],
         save: +a.saveStatId || null, dcAb: +a.abilityModifierStatId || null, dc: +a.fixedSaveDc || null } : undefined});
   }
   // ── Custom actions (D&D Beyond → Actions → Manage custom actions): what a roll button on the Combat tab needs, as
@@ -460,8 +472,9 @@ function derive(c){
   const jack = has('half-proficiency', 'ability-checks') ? Math.floor(pb/2) : 0;
   const jackEd = (c.classes.find(k => k.name === 'Bard') || c.classes.find(k => k.starting) || {}).ed || 2024;
   // A skill's own bonuses: flat ones, and an ability's modifier (the 2024 Cleric's Thaumaturge adds WIS to Arcana and
-  // Religion, the Druid's Magician WIS to Arcana or Nature, both "minimum of +1"), each named for the skill's bubble.
-  const skillExtra = s => mods.filter(m => m.type === 'bonus' && m.sub === s && !m.dice).reduce((t, m) => t + (m.statId ? Math.max(1, statById(m.statId)) : (m.fixed != null ? m.fixed : (m.value || 0))), 0);
+  // Religion, the Druid's Magician WIS to Arcana or Nature, both "minimum of +1": m.min1, compact). mods is already
+  // without the modifiers of items not in use (unequipped, or not attuned when they need it).
+  const skillExtra = s => mods.filter(m => m.type === 'bonus' && m.sub === s && !m.dice).reduce((t, m) => t + (m.statId ? (m.min1 ? Math.max(1, statById(m.statId)) : statById(m.statId)) : (m.fixed != null ? m.fixed : (m.value || 0))), 0);
   const skills = SKILLS.map(([name,a]) => {
     const s = slug(name); const exp = has('expertise', s); const prof = exp || has('proficiency', s);
     const extra = skillExtra(s), half = !prof && jack ? jack : 0;

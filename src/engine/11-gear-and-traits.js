@@ -159,9 +159,16 @@ function gearPanel(){
   // folds out inside that one's list (at most 4 deep). Items whose container isn't in the inventory (older saved
   // sheets, a container dropped here) stay loose in the card, as before.
   const boxes = inv.filter(i => i.isContainer), isBox = id => id != null && boxes.some(b => String(b.id) === String(id));
-  const boxRow = (b, depth) => row(b) + contFold(b, contents(b).map(i => i.isContainer && depth < 4 ? boxRow(i, depth + 1) : row(i)).join(''));
+  // (each item is drawn once: done. A container more than 4 deep, or in a loop of containers inside each other (a
+  // hand-edited sheet), and whatever it holds then show as top-level rows instead of vanishing; review L3, 8 Nov)
+  const done = new Set();
+  const boxRow = (b, depth) => { done.add(b); const inner = contents(b).filter(i => !done.has(i) && (!i.isContainer || depth < 4));
+    inner.forEach(i => { if (!i.isContainer) done.add(i); });
+    return row(b) + contFold(b, inner.map(i => i.isContainer ? (done.has(i) ? '' : boxRow(i, depth + 1)) : row(i)).join('')); };
   const topBoxes = boxes.filter(b => !isBox(b.cont)), loose = pack.filter(i => !isBox(i.cont) && !i.isContainer);
-  const packHtml = topBoxes.map(b => boxRow(b, 1)).join('') + loose.map(row).join('');
+  let packHtml = topBoxes.map(b => boxRow(b, 1)).join('') + loose.map(row).join('');
+  for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
+  packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
