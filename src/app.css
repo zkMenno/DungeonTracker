@@ -547,7 +547,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .nt .ntext{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
 .nt.done .ntext{color:var(--muted);text-decoration:line-through}
 .nmeta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.nact{margin-left:auto;display:flex;gap:10px}
+.nact{margin-left:auto;display:flex;gap:12px}   /* 12 px: Edit's and Delete's 44 px tap areas just meet ("Tap areas") */
 .linkbtn{background:none;border:0;padding:2px 0;color:var(--sea);cursor:pointer;font-weight:700;font-size:.82rem}
 .check{width:26px;height:26px;border-radius:7px;border:2px solid var(--brass);background:transparent;color:var(--bg);cursor:pointer;font-weight:700;line-height:1;margin-top:2px}
 .check[aria-pressed="true"]{background:var(--brass)}
@@ -631,7 +631,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coin{display:grid;justify-items:center;gap:2px;padding:10px 6px;border-radius:var(--r);border:1px solid var(--line);background:var(--raised);
   cursor:pointer;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .coin .cv{font-size:1.35rem;line-height:1.1}
-.coin .cpick{appearance:none;background:none;border:0;padding:0;margin:0;font-family:inherit;color:inherit;cursor:pointer;text-align:inherit}
+.coin .cpick{appearance:none;background:none;border:0;padding:0;margin:0;font-family:inherit;color:inherit;cursor:pointer;text-align:center;min-width:44px;min-height:44px}   /* a 44 px tap area ("Tap areas"); no background, so it looks the same */
 .coin .cn{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}
 .coin.c-gp{border-color:color-mix(in srgb,var(--rope) 70%,var(--line));background:var(--raised)}
 .coinform{flex-wrap:wrap;align-items:center;display:grid;gap:6px}
@@ -642,7 +642,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coinlog{margin:8px 0 0;padding-left:18px;font-size:1rem;color:var(--muted)}
 .coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}   /* a step toward ink: 4.5:1 on a selected coin's tint too */
 /* coin ± buttons and the amount box */
-.cstep{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;width:100%;max-width:96px}
+.cstep{display:grid;grid-template-columns:1fr 1fr;gap:10px 5px;margin-top:4px;width:100%;max-width:96px}
 .cstep .iconbtn{width:auto;height:34px;font-family:var(--f-num);font-size:.85rem;padding:0}
 /* d20 roll pills on list rows */
 .row .nm .term{text-align:left}
@@ -2356,6 +2356,17 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 /* save and skill rows are 44 px apart (min-height on .row), so their pills' tap areas meet without overlapping; a pip's
    tap area sits over the label under it ("d8 · 4 of 4 left", plain text) */
 .pip::after{z-index:1}
+/* The last small ones (sheet polish report, 8 Nov): Short / Long rest in the resources card, Spend / Gain under the
+   coins, Add item, Add note and the note type (Story / To do) simply become 44 px tall. The coin ± buttons (43 × 34,
+   the arrows' too) and the session − + (32 px) keep their look with the same invisible box; the ± rows sit 10 px apart,
+   so a box never reaches the button under it. A coin's amount (its pick button, plain text) gets a 44 px box of its
+   own: it has no background, so nothing shows. A note's ✓ box, Edit and Delete get the box too (Edit and Delete 12 px
+   apart: their boxes just meet, and the pair still fits beside the date on a phone). Checked in tools/test/phone-fit.js. */
+.rest .btn,.amtrow .btn,.amtrow input,.addcard .btn[data-act="additem"],.btn[data-act="addnote"],#notekinds button{min-height:44px;box-sizing:border-box}
+.nact .linkbtn:first-child::after{z-index:1}   /* where Edit's and Delete's boxes meet, Edit's is on top */
+.cstep .iconbtn,.sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
+.cstep .iconbtn::after,.sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
+  top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
 
 
 /* ── Roll card focus: while the dice roll, the card itself holds keyboard focus (§4 rollFocus) for a moment; no ring ── */

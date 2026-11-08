@@ -6,7 +6,9 @@
 //     temp HP, at 320 / 390 / 768 px
 //   - 44 px tap areas (a real tap at 21 px from the centre lands on the control) for the tabs, the header buttons, the
 //     tab arrows, save and skill roll pills, use and hit-die pips, rule chips (on spells, action tags, Getting advantage) and the
-//     ‹ › pager, while those keep their small look
+//     ‹ › pager, while those keep their small look; and (sheet polish report, 8 Nov) Short / Long rest, the coins (amount,
+//     ± steppers, amount box, Spend, Gain), Add item, the Notes tab's session − +, note type, Add note, filter chips,
+//     ✓ box, Edit and Delete, the coin ± and session buttons keeping their small look
 //   - the HP drawer: Enter in the amount box applies Damage; Enter in an empty box changes nothing
 // Screenshots (phone-fit-*): the header per look, mode and width with the long name.
 // Run: node tools/test/phone-fit.js (after node tools/build.js), or via bash tools/test.sh sheets.
@@ -86,9 +88,17 @@ withBrowser(async browser => {
     { const p = await sheet(browser, base, 'mage', 390, 'pirate', 'dark');
       const groups = [['combat', 'the tabs', '#tabs .tab'], ['combat', 'the header buttons (⚠, Rest, ☰)', '.hbtns .btn'], ['combat', 'the › tab arrow', '.tabarrow.r'],
         ['combat', 'use and hit-die pips', '.res .pip, .hdgrp .pip'], ['spells', 'rule chips on spells (concentration, ritual…)', '[data-panel="spells"] .chip.term'], ['combat', 'the "Getting advantage" rule link', '.term.modeinfo'], ['combat', 'action tags (Action, Bonus action…)', '.tag.term'],
-        ['combat', 'the ‹ › pager buttons', '.pager .btn'], ['stats', 'save and skill roll pills', '[data-panel="stats"] .rollpill']];
-      for (const [tab, what, sel] of groups) {
+        ['combat', 'the ‹ › pager buttons', '.pager .btn'], ['stats', 'save and skill roll pills', '[data-panel="stats"] .rollpill'],
+        // the last small ones (sheet polish report, 8 Nov): 39, 43 × 34 and 32 px before
+        ['combat', 'Short rest and Long rest in the resources card', '.rest .btn'],
+        ['gear', 'the coins: their amounts (pick), the ± steppers, the amount box, Spend and Gain', '.coin .cpick, .cstep .iconbtn, .amtrow input, .amtrow .btn'],
+        ['gear', 'Add item', '[data-act="additem"]'],
+        ['notes', 'the session − +, the note type (Story / To do) and Add note', '.sess .iconbtn, #notekinds button, [data-act="addnote"]'],
+        ['notes', 'with notes: the filter chips, a to-do\'s ✓ box, Edit and Delete', '#notefilters .chip, .nt .check, .nact .linkbtn', true]];
+      for (const [tab, what, sel, notes] of groups) {
         await p.evaluate(t => { showTab(t); scrollTo(0, 0); }, tab); await p.waitForTimeout(250);
+        if (notes) for (const [k, x] of [['story', 'We met a talking crab'], ['todo', 'Buy rope']]) {   // one note of each kind
+          await p.click('[data-act="notekind"][data-k="' + k + '"]'); await p.fill('#note-text', x); await p.click('[data-act="addnote"]'); await p.waitForTimeout(250); }
         const r = await tap44(p, sel);
         check('44 px tap areas at 390 px: ' + what + ' (' + r.n + ')', r.n > 0 && !r.bad.length, r);
       }
@@ -96,6 +106,10 @@ withBrowser(async browser => {
       const look = await p.evaluate(() => { showTab('stats'); const pill = document.querySelector('[data-panel="stats"] .rollpill').getBoundingClientRect();
         showTab('combat'); const pip = document.querySelector('.res .pip').getBoundingClientRect(); return { pill: Math.round(pill.height), pip: Math.round(pip.height) }; });
       check('…while the roll pills and pips keep their size (under 36 px drawn)', look.pill < 36 && look.pip < 36, look);
+      const look2 = await p.evaluate(() => { showTab('gear'); const st = document.querySelector('.cstep .iconbtn').getBoundingClientRect();
+        showTab('notes'); const ss = document.querySelector('.sess .iconbtn').getBoundingClientRect(); return { coinStep: Math.round(st.height), session: Math.round(ss.height) }; });
+      check('…and the coin ± and session − + buttons too (34 and 32 px drawn)', look2.coinStep < 36 && look2.session < 36, look2);
+      await p.screenshot({ path: path.join(OUT, 'phone-fit-notes-390.png') });
       await p.close2(); }
 
     // ── HP drawer: Enter in the amount box applies Damage ──
