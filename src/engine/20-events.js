@@ -227,7 +227,7 @@ document.addEventListener('click', e => {
       if (ds.act==='dmg') hurt(n);
       if (ds.act==='heal') S.hp = Math.min(D.hpMax, S.hp + n);
       if (ds.act==='temp') S.temp = Math.max(S.temp, n);
-      $('#hpamt').value = ''; save(); return paintVitals();
+      $('#hpamt').value = ''; save(); paintVitals(); return hpFx(ds.act, n);
     }
     case 'hpclose': return closeHpMenu();
     // ☰ menu: sync, feedback, add to home screen, move, ordering, dice sets, theme

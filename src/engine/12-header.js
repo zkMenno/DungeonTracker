@@ -42,7 +42,8 @@ function hpMenu(){
     + '<button class="btn" data-act="hpadj" data-n="1">+1</button><button class="btn" data-act="hpadj" data-n="5">+5</button>'
     + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>' + dsBox()
     + '<div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
-    + '<button class="btn small" data-act="dmg">{{sheet.header.damage}}</button><button class="btn small" data-act="heal">{{sheet.header.heal}}</button><button class="btn small" data-act="temp">{{sheet.header.tempHp}}</button></div>'
+    // each with its icon (Menno, 8 Nov), the same symbols as the damage, healing and temp HP animations
+    + '<button class="btn small hpbtn dmgb" data-act="dmg"><span aria-hidden="true">💥</span> {{sheet.header.damage}}</button><button class="btn small hpbtn healb" data-act="heal"><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button><button class="btn small hpbtn tempb" data-act="temp"><span aria-hidden="true">🛡️</span> {{sheet.header.tempHp}}</button></div>'
     + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
 
@@ -175,6 +176,20 @@ function vitalsHtml(){
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
+// The confirmation when Damage, Heal or Temp HP is applied with an amount (Menno, 8 Nov): the button pops, the HP
+// number in the window and on the tile flashes red / green / blue, and "−7", "+7" or "+7 temp" floats up from it.
+// Plain motion only (no sound); with reduced motion just the colour flash. kind: 'dmg' | 'heal' | 'temp'.
+function hpFx(kind, n){
+  const btn = document.querySelector('#hpedit [data-act="'+kind+'"]'), txt = (kind === 'dmg' ? '−' : '+') + n + (kind === 'temp' ? ' {{plain:sheet.header.tempShort}}' : '');
+  const calm = typeof reduceMotion === 'function' && reduceMotion();
+  if (btn && !calm) { btn.classList.remove('hpdone'); void btn.offsetWidth; btn.classList.add('hpdone'); setTimeout(() => btn.classList.remove('hpdone'), 600); }
+  ['#hpval', '#vitals .hptile .v'].forEach(sel => { const el = document.querySelector(sel); if (!el) return;
+    el.classList.remove('hpflash', 'fx-dmg', 'fx-heal', 'fx-temp'); void el.offsetWidth; el.classList.add('hpflash', 'fx-'+kind); setTimeout(() => el.classList.remove('hpflash', 'fx-'+kind), 900);
+    if (calm) return;
+    const r = el.getBoundingClientRect(); if (!r.width) return;
+    const f = document.createElement('span'); f.className = 'hpfloat fx-'+kind; f.setAttribute('aria-hidden', 'true'); f.textContent = txt;
+    f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 1000); });
+}
 function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtml(); fitTiles(); } const hv = $('#hpval'); if (hv) hv.textContent = hpVal();
   const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
   const cb = $('#condbtn'); if (cb) cb.outerHTML = condBtn();   // and the header button's count

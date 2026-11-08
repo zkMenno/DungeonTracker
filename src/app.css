@@ -948,7 +948,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    jump menu block, so the jump menu's ✓ keeps it) */
 .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1.05rem;min-height:46px;padding:8px 26px}
 .btn.done:hover{filter:brightness(1.08)}
-@media (max-width:420px){ .hpedit{flex-wrap:wrap} }
+@media (max-width:420px){ .hpedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} .hpedit label{grid-column:1} .hpedit input{grid-column:2 / span 2} .hpedit .btn{justify-content:center;min-height:44px} }   /* phones: Amount and the box on one row, Damage / Heal / Temp HP evenly under it */
 .hpedit .btn{white-space:nowrap;padding:4px 9px}
 .hpedit label{white-space:nowrap}
 /* the skull on the HP tile at 0 HP */
@@ -1803,6 +1803,16 @@ button.chip.ic.term{text-decoration:none}
 /* the controls on the right of a resource row */
 .rctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .rctl.col{flex-direction:column;align-items:flex-end;gap:6px}
+/* HP window: Damage / Heal / Temp HP confirmation (§12 hpFx): the button pops, the HP number flashes, the amount floats up */
+.hpbtn span{margin-right:2px}
+.hpbtn.hpdone{animation:hpdone .5s ease-out}
+@keyframes hpdone{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
+.hpflash{transition:color .2s}
+.hpflash.fx-dmg{animation:hpflash .9s ease-out;--fx:var(--hp)} .hpflash.fx-heal{animation:hpflash .9s ease-out;--fx:var(--good)} .hpflash.fx-temp{animation:hpflash .9s ease-out;--fx:var(--sea)}
+@keyframes hpflash{0%,45%{color:var(--fx);text-shadow:0 0 12px color-mix(in srgb,var(--fx) 45%,transparent)}100%{text-shadow:none}}
+.hpfloat{position:fixed;z-index:120;pointer-events:none;transform:translate(-50%,-4px);font-family:var(--f-num);font-weight:700;font-size:1.2rem;white-space:nowrap;animation:hpfloat 1s ease-out forwards}
+.hpfloat.fx-dmg{color:var(--hp)} .hpfloat.fx-heal{color:var(--good)} .hpfloat.fx-temp{color:var(--sea)}
+@keyframes hpfloat{0%{opacity:0;transform:translate(-50%,0)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-38px)}}
 #hovertip{position:fixed;z-index:200;max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;font-size:.9rem;line-height:1.35;pointer-events:none;
   background:var(--ink);color:var(--bg);box-shadow:0 8px 22px -8px rgba(0,0,0,.5)}   /* the mouse-hover description (§19) */
 .coinuse{position:relative;display:flex;justify-content:flex-end;margin:-6px 0 8px}   /* "Coins in use": a small button above the coins with a pop-up of toggles (Menno, 8 Nov) */

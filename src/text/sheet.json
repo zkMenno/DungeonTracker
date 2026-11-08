@@ -229,7 +229,8 @@
     "quickRollAnyCheck": "Quick roll: any check, save or skill",
     "roll": "Roll",
     "hpLabel": "Hit points {hp} of {max}{temp}. Tap to change.",
-    "hpTemp": ", plus {n} temporary"
+    "hpTemp": ", plus {n} temporary",
+    "tempShort": "temp"
   },
   "page": {
     "tabSpells": "Spells",

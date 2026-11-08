@@ -84,10 +84,13 @@ const rollCard = () => document.querySelector('#dock > .wrap > .roll');
 // it (a boost chip toggled), else its primary button ("Roll damage", "Aye"), the suggested option or the first other
 // button. Never × (Enter there would close the card): while the dice are still rolling and × is all there is, the card
 // itself takes focus (tabindex −1), and the repaint when they land moves it on to the primary button.
+// rollHeld: the card had the keyboard focus. A veiled card (dice still rolling) can't take focus, so it falls to the page;
+// the next repaint then still knows to put it back in the card (own-dice test, 8 Nov: focus ended on the page body).
+let rollHeld = false;
 function rollFocus(key, again){
-  const c = rollCard(); if (!c) return;
+  const c = rollCard(); if (!c) return; rollHeld = true;
   const bs = [...c.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent !== null && !b.classList.contains('x'));
-  const f = (again && key ? bs.find(b => b.matches(key)) : null) || bs.find(b => b.classList.contains('primary')) || bs.find(b => b.classList.contains('suggest')) || bs[0];
+  const f = (again && key ? bs.find(b => b.matches(key)) : null) || bs.find(b => b.classList.contains('primary')) || bs.find(b => b.classList.contains('done')) || bs.find(b => b.classList.contains('suggest')) || bs.find(b => !b.classList.contains('term')) || bs[0];   // a rule word (.term) only last: the result card's ✓ comes first
   if (f) return f.focus({ preventScroll: true });
   c.tabIndex = -1; c.focus({ preventScroll: true });
 }
@@ -106,7 +109,7 @@ function showRoll(html, again, trans){
   clearTimeout(closeTimer); closeTimer = null;   // a card closing just now must not hide this one (closeRoll)
   // keyboard focus (see rollFocus above): fkb = a keyboard player's control has focus, fin = focus is in the card
   const fa = document.activeElement, fkb = !!(fa && fa !== document.body && fa.matches && fa.matches(':focus-visible')),
-    fin = !!(fa && fa.closest && fa.closest('#dock')), fkey = fin ? ctlKey(fa) : '', typing = fin && fa.matches('input,textarea,select');
+    fin = !!(fa && fa.closest && fa.closest('#dock')) || (rollHeld && (!fa || fa === document.body) && !$('#dock').hidden), fkey = fin ? ctlKey(fa) : '', typing = fin && fa.matches('input,textarea,select');
   if (!fin && (fkb || $('#dock').hidden)) rollFrom = fkb ? ctlKey(fa) : '';
   fitDock();
   // desktop: a roll made from inside the rest / menu window sits centred under it, at the window's width
@@ -155,6 +158,7 @@ let closeTimer = null;
 // doesn't touch cur / checkRoll (§8). If the first
 // throw asked to offer another dice set, that note appears once the sheet has gone.
 function closeRoll(dir){
+  rollHeld = false;
   const dk = $('#dock'), roll = dk.querySelector('.roll');
   if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
   rollBack();   // opened from the keyboard: focus goes back to its opener
