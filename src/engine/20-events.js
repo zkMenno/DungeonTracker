@@ -39,7 +39,8 @@ document.addEventListener('click', e => {
   if (ds.tab) return goTab(ds.tab);
   // (from the keyboard, e.detail 0: focus goes to the roll sheet's first option, which is at the far end of the page
   // otherwise; edge-screens test, 8 Nov. A tap or click leaves focus where it is, as before)
-  if (ds.hit) { attackSetup(ds.hit); const b = !e.detail && document.querySelector('#dock .atkopt.adv'); if (b) b.focus({ preventScroll: true }); return; }
+  // (Attack rolls at once since 8 Nov, attackGo §8; the mode step still comes when this device asks for it)
+  if (ds.hit) { attackGo(ds.hit); const b = !e.detail && document.querySelector('#dock .atkopt.adv'); if (b) b.focus({ preventScroll: true }); return; }
   if (ds.combo) return rollCombo(ds.combo);
   if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', (D.checkBonus || D.mod)[ds.check]); }
   if (ds.save) { closeTip(); const s = D.saves.find(x=>x.a===ds.save); return rollCheck(s.name+' save', s.bonus); }
@@ -143,6 +144,8 @@ document.addEventListener('click', e => {
     case 'inspgain': return inspGain();
     case 'bardsel': return bardSel(+ds.s);
     case 'atkmode': return pickMode(ds.m, ds.w);
+    case 'atkagain': return rollAgain(ds.m);   // "Roll again with advantage / disadvantage" on a hit card (§8)
+    case 'askadv': ui.askAdv = !ui.askAdv; saveUi(); paintMenu(); if (typeof settingSaved === 'function') settingSaved(ui.askAdv ? '{{plain:rolls.rolling.askAdvOn}}' : '{{plain:rolls.rolling.askAdvOff}}'); return;   // ☰ → Dice rolling
     case 'cast': return castSpell(ds.spell);
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);
     case 'featroll': return featRoll(ds.k);   // Breath Weapon, a custom action (§10)
@@ -229,8 +232,9 @@ document.addEventListener('click', e => {
       if (ds.act==='dmg') hurt(n);
       if (ds.act==='heal') S.hp = Math.min(D.hpMax, S.hp + n);
       if (ds.act==='temp') S.temp = Math.max(S.temp, n);
-      $('#hpamt').value = ''; save(); paintVitals(); return hpFx(ds.act, n);
+      $('#hpamt').value = ''; save(); paintVitals(); hpRemember(n); return hpFx(ds.act, n);
     }
+    case 'hpfill': return hpFill(+ds.n);   // a recent amount under the box: fills it, doesn't apply it (§12)
     case 'hpclose': return closeHpMenu();
     // ☰ menu: sync, feedback, add to home screen, move, ordering, dice sets, theme
     case 'sync': case 'pull': return window.SHEET ? syncWindow() : pull();

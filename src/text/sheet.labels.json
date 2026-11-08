@@ -389,7 +389,9 @@
       "{temp} is the \"plus … temporary\" text below, when you have temporary HP."
     ],
     "hpTemp": "Screen-reader label: temporary HP on the HP tile",
-    "tempShort": "HP window: short word after a temporary HP amount in the floating confirmation (\"+7 temp\")"
+    "tempShort": "HP window: short word after a temporary HP amount in the floating confirmation (\"+7 temp\")",
+    "recent": "Small print: before the HP window’s last-used amounts",
+    "recentFill": "Screen-reader label: a last-used amount’s button (it fills the Amount box)"
   },
   "page": {
     "_": [
