@@ -71,6 +71,8 @@ function panelSafe(k){
   catch (err) { try { console.error('panel ' + k, err); } catch (_) {}
     return '<section class="card"><p class="small muted" style="margin:0">{{sheet.page.panelFailed}}</p></section>'; }
 }
+// (The name never gets cut to a few letters: it may take two lines, h1.long is a step smaller on phones, and on phones
+// it has the header's first row to itself; app.css "Header".)
 // Build the whole page into #app: header (name, Conditions, Rest, ☰, vitals, drawers, tabs), the desktop sidebars, every panel,
 // the ↕ Sections button and the roll dock; then bind and paint the live parts. msg = an optional line under the
 // header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
@@ -82,7 +84,7 @@ function render(msg){
   // the attack under way vanished between hit and damage; sync-edge test, 8 Nov). Its clicks are delegated (§20).
   const openDock = $('#dock') && !$('#dock').hidden ? $('#dock') : null;
   $('#app').innerHTML =
-    '<header class="top"><div class="wrap"><div class="idrow"><button class="crest'+(AVATAR?' pic':'')+'" data-act="reload" aria-label="{{attr:sheet.page.reloadTheSheet}}" title="{{attr:sheet.page.reload}}">'+crestHtml()+'</button><div class="who"><h1><button class="namebtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}">'+esc(DATA.name)+'</button></h1><button class="sub subbtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}">{{sheet.page.subtitle species='+esc(DATA.race.name)+' classes='+esc(D.line)+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}</button></div>'
+    '<header class="top"><div class="wrap"><div class="idrow"><button class="crest'+(AVATAR?' pic':'')+'" data-act="reload" aria-label="{{attr:sheet.page.reloadTheSheet}}" title="{{attr:sheet.page.reload}}">'+crestHtml()+'</button><div class="who"><h1'+(String(DATA.name||'').length > 16 ? ' class="long"' : '')+'><button class="namebtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}"><span class="nm">'+esc(DATA.name)+'</span></button></h1><button class="sub subbtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}">{{sheet.page.subtitle species='+esc(DATA.race.name)+' classes='+esc(D.line)+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}</button></div>'
     + '<div class="sync"><div class="hbtns">'+condBtn()+'<button class="btn" data-act="rest" aria-expanded="false" id="restbtn">{{sheet.page.rest}}</button><button class="btn menubtn" id="menubtn" data-act="menu" aria-label="{{attr:sheet.page.menu}}" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div></div>'
     + '<div id="restbox" class="restbox" hidden></div><div id="menubox" class="restbox" hidden></div><div id="syncmsg" '+(msg?'':'hidden')+' class="syncmsg">'+(msg||'')+'</div>'
     + '<div class="vitals" id="vitals">'+vitalsHtml()+'</div><div class="condrow" id="condrow">'+condRow()+'</div><div id="turnstrip" class="turnwrap">'+trStrip()+'</div><div id="hpedit" class="hpmenu" hidden></div><div id="rollbox" class="restbox" hidden></div>'
@@ -97,7 +99,7 @@ function render(msg){
     + '<nav class="pager" id="pager" aria-label="{{attr:sheet.page.previousAndNextSection}}"></nav>'
     + '</div></div></div></main><button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" aria-label="{{attr:sheet.page.jumpToASection}}" hidden>{{sheet.page.sections}}</button><div id="jumpmenu" class="jumpmenu" hidden></div><div id="dock" class="dock" hidden></div>';
   if (openDock) $('#dock').replaceWith(openDock);
-  bindCrest(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
+  bindCrest(); watchTiles(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
   document.querySelectorAll('main .panel, main aside').forEach(r => { linkify(r); decorate(r); });
   applyAllSecOrder();
 }

@@ -207,9 +207,14 @@ if (window.visualViewport) {
     vh = h;
   });
 }
-// Enter in a number box closes the keyboard instead of submitting anything
+// Enter in a number box closes the keyboard instead of submitting anything; in the HP drawer's amount box it applies
+// Damage, the drawer's main use in combat (UX review P7, 8 Nov 2026: type, Enter, done); an empty box stays as it is
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.target && e.target.matches && e.target.matches('input[type=number]')) { e.preventDefault(); e.target.blur(); }
+  if (e.key !== 'Enter' || !e.target || !e.target.matches || !e.target.matches('input[type=number]')) return;
+  e.preventDefault();
+  const dmg = e.target.id === 'hpamt' && document.querySelector('#hpedit [data-act="dmg"]');
+  if (dmg) { if (e.target.value !== '') dmg.click(); return; }
+  e.target.blur();
 });
 // coin tiles are radio buttons: Enter or Space picks one (and keeps focus on it after the repaint)
 document.addEventListener('keydown', e => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t && t.dataset && t.dataset.pick) { e.preventDefault(); pickCoin(t.dataset.pick); const n = document.querySelector('[data-pick="'+t.dataset.pick+'"]'); if (n) n.focus(); } });

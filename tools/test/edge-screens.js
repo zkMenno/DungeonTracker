@@ -5,8 +5,9 @@
 //   • storage full (quota exceeded on writes): one "nothing is kept on this device" note, the change still holds
 //   • 320 px wide, a laptop at 200 % zoom (640 px), a phone in landscape (844 × 390): no sideways scroll on any tab,
 //     and the roll sheet fits the screen (or scrolls inside itself) with its close button on screen
-//   • keyboard only: Tab to an attack, Enter (focus moves to the roll sheet's options), roll with advantage, roll
-//     damage, Tab to close: every step reachable (lines starting KNOWN: focus and Escape issues reported, not fixed)
+//   • keyboard only: Tab to an attack, Enter (focus moves to the roll sheet's options), roll with advantage (focus on
+//     "Roll damage"), roll damage, Escape closes the card (not while a dialog is on top) and focus is back on the attack;
+//     the same for a save from the Stats list
 //   • a sheet with no weapons, one with no spells, a level 1 and a level 20 character: every tab draws, no NaN
 // Run: node tools/test/edge-screens.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, offlineExternal, fixtureSheet, wait, shot, SHEETS } = require('./lib');
@@ -73,32 +74,54 @@ withBrowser(async browser => {
   }
 
   // ── keyboard only: attack → advantage → damage → Escape ──
+  // (focus and Escape were KNOWN issues until 8 Nov 2026: each roll step redrew the card and focus fell back to the page,
+  // Escape didn't close the card, and after closing focus was nowhere; §4 rollFocus / rollBack and its Escape now)
   { const p = await openSheet(browser, 'rogue-fighter', 1280);
     await p.evaluate(() => showTab('combat'));
-    const tabTo = async (sel, max) => { for (let i = 0; i < max; i++) { await p.keyboard.press('Tab');
+    const tabTo = async (sel, max, key = 'Tab') => { for (let i = 0; i < max; i++) { await p.keyboard.press(key);
         if (await p.evaluate(s => !!(document.activeElement && document.activeElement.matches(s)), sel)) return i + 1; } return 0; };
+    const focus = () => p.evaluate(() => { const a = document.activeElement; return { inCard: !!(a && a.closest('#dock > .wrap > .roll')), body: !a || a === document.body,
+      act: a && a.dataset ? (a.dataset.act || '') : '', hit: a && a.dataset ? (a.dataset.hit || '') : '', cls: a ? a.className : '' }; });
+    const open = () => p.evaluate(() => !document.querySelector('#dock').hidden);
     const n1 = await tabTo('[data-hit]', 250);
     check('keyboard: an attack button is reached with Tab', n1 > 0, n1);
+    const opener = await p.evaluate(() => document.activeElement.dataset.hit);
     await p.keyboard.press('Enter'); await p.waitForTimeout(600);
-    const inDock = await p.evaluate(() => !!document.activeElement.closest('#dock'));
-    const n2 = inDock && await p.evaluate(() => document.activeElement.matches('.atkopt')) ? 1 : await tabTo('#dock .atkopt.adv', 30);
-    check('keyboard: Enter opens the roll sheet and its options are next (focus moved into it, or a few Tabs away)', n2 > 0, { inDock, n2 });
+    const f1 = await focus();
+    check('keyboard: Enter opens the roll sheet and focus moves onto its options (Advantage / Normal / Disadvantage)', f1.inCard && /atkopt/.test(f1.cls), f1);
     if (!await p.evaluate(() => document.activeElement.matches('#dock .atkopt.adv'))) await tabTo('#dock .atkopt.adv', 10);
     await p.keyboard.press('Enter'); await wait(p);
-    const n3 = await tabTo('#dock [data-act="rolldmg"]', 40);
-    check('keyboard: the hit is rolled and "roll damage" is reached with Tab', n3 > 0 && await p.evaluate(() => !!cur), n3);
+    const f2 = await focus();
+    check('keyboard: after the hit is rolled, focus is on the card\'s next step ("Roll damage"), not the page', f2.inCard && f2.act === 'rolldmg' && await p.evaluate(() => !!cur), f2);
     await p.keyboard.press('Enter'); await wait(p);
-    const dmg = await p.evaluate(() => ({ ok: !!(cur && cur.dmg), lost: document.activeElement === document.body }));
-    // KNOWN (reported 8 Nov, not fixed here: the roll card is the combat code's): each roll step redraws the card, so
-    // focus falls back to the page body and the next Tab starts from the top; and Escape doesn't close the card
-    if (dmg.lost) console.log('KNOWN keyboard: after a roll step focus falls back to the page body (the roll card is redrawn)');
+    const dmg = await p.evaluate(() => !!(cur && cur.dmg)), f3 = await focus();
+    check('keyboard: Enter on it rolls the damage, and focus stays on the card (its primary control)', dmg && f3.inCard && !f3.body, { dmg, f3 });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+    const f4 = await focus();
+    check('keyboard: Escape closes the roll card', !await open(), f4);
+    check('keyboard: …and focus goes back to the attack button that opened it', f4.hit === opener, { f4, opener });
+    // Escape with a dialog or a bubble on top closes that first, and the card stays
+    await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+    await p.evaluate(() => { confirmBox('Test', 'A dialog over the roll card', 'OK'); }); await p.waitForTimeout(200);
     await p.keyboard.press('Escape'); await p.waitForTimeout(500);
-    if (await p.evaluate(() => !document.querySelector('#dock').hidden)) console.log('KNOWN keyboard: Escape doesn\'t close the roll card');
-    const n4 = await tabTo('#dock [data-act="close"]', 60); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
-    const after = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, body: document.activeElement === document.body || !document.activeElement }));
-    if (after.body) console.log('KNOWN keyboard: after closing the roll card focus is on the page body, not back on the Attack button');
-    check('keyboard: damage rolled; the card\'s close button is reached with Tab and closes it', dmg.ok && n4 > 0 && !after.open, { dmg, n4, after });
+    const dlg = await p.evaluate(() => ({ dialog: !!document.querySelector('.modal'), card: !document.querySelector('#dock').hidden }));
+    check('keyboard: Escape with a dialog over the roll card closes the dialog only', !dlg.dialog && dlg.card, dlg);
+    // the card's × by keyboard closes it too (it sits before the options: Shift+Tab), and focus goes back again
+    const n4 = await tabTo('#dock [data-act="close"]', 10, 'Shift+Tab'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+    const f5 = await focus();
+    check('keyboard: the card\'s close button is reached with Shift+Tab and closes it; focus back on the attack', n4 > 0 && !await open() && f5.hit === opener, { n4, f5 });
     check('keyboard: no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+
+  // ── keyboard: a save from the Stats list, its card closed with Escape: focus back on that save's roll button ──
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    await p.evaluate(() => showTab('stats'));
+    const k = await p.evaluate(() => { const b = [...document.querySelectorAll('[data-panel="stats"] .rollpill[data-save]')].find(x => x.offsetParent); return b ? b.dataset.save : null; });
+    await p.focus('[data-panel="stats"] .rollpill[data-save="' + k + '"]'); await p.keyboard.press('Enter'); await p.waitForTimeout(700);
+    const r1 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, inCard: !!document.activeElement.closest('#dock') }));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+    const r2 = await p.evaluate(() => ({ open: !document.querySelector('#dock').hidden, save: document.activeElement.dataset.save || '' }));
+    check('keyboard: a save opened with Enter puts focus on its card; Escape closes it and focus is back on that save', k && r1.open && r1.inCard && !r2.open && r2.save === k, { k, r1, r2 });
     await p.close2(); }
 
   // ── characters: no weapons, no spells, level 1, level 20 ──
