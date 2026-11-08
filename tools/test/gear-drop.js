@@ -5,8 +5,9 @@
 // list, a reload, a sync where D&D Beyond changed the item (its numbers win, the local change goes), junk in a saved
 // tracker, and a shared (read-only) sheet that shows the result without buttons.
 // Menno's phone feedback of 4 Nov: every Drop and Equip / Unequip asks first in the sheet's confirm box (Cancel,
-// Escape and the keyboard included; Get it back doesn't ask); a row's buttons sit together under the item's name,
-// starting at its left edge (390 px, all eight looks, light and dark), or right after the name on a wide screen; and
+// Escape and the keyboard included; Get it back doesn't ask); a row's buttons sit in a group on the right (Menno,
+// 8 Nov): Drop first, Equip / Unequip (or Roll, Eat one) last, every group on the row's right edge, beside a short
+// name or under a long one (390 px, all eight looks, light and dark; 1100 px), Attune under the name on the left; and
 // every item's name opens its tooltip: D&D Beyond's own description kept by compact() as plain text (v5, cut at
 // 1,400 characters), a homebrew item, an item added here, and a sheet saved before v5 (its facts and a sync note);
 // an item named like a spell (Shield, Light) opens its own bubble on the Gear tab and in Lost or left behind, while
@@ -51,10 +52,18 @@ withBrowser(async browser => {
   const tap = async (p, act, k) => { await p.click('[data-act="'+act+'"][data-k="'+k+'"]');
     if (act !== 'gearback') { await p.waitForSelector('.modal.confirm [data-m="1"]'); await p.click('.modal.confirm [data-m="1"]'); }
     await p.waitForTimeout(250); };
-  // where each gear row's buttons sit against its name: dx (first button's left − name's left), below (on the next line)
-  const layout = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(r => r.querySelector('.gearctl .btn')).map(r => {
-    const n = r.querySelector('.iname').getBoundingClientRect(), b = r.querySelector('.gearctl .btn').getBoundingClientRect();
-    return { name: r.querySelector('.iname').textContent, dx: Math.round(b.left - n.left), below: b.top >= n.bottom - 2, right: Math.round(b.left - n.right), h: Math.min(...[...r.querySelectorAll('.gearctl .btn')].map(x => x.getBoundingClientRect().height)) }; }));
+  // where each gear row's buttons sit: acts (their data-act / class, left to right), gap (row's right edge − the last
+  // button's right edge), below (the group starts under the name), beside (right of the name and its text), h (smallest height), at (the Attune button: under
+  // the name, at its left edge, and not in the group)
+  const layout = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr')].filter(r => r.querySelector('.gearctl .btn') && r.offsetParent).map(r => {
+    const n = r.querySelector('.iname').getBoundingClientRect(), bs = [...r.querySelectorAll('.gearctl .btn')], b0 = bs[0].getBoundingClientRect(), bl = bs[bs.length - 1].getBoundingClientRect();
+    const at = r.querySelector('.atline .gat'), ar = at && at.getBoundingClientRect();
+    return { name: r.querySelector('.iname').textContent, acts: bs.map(x => x.dataset.act || (x.classList.contains('rollbtn') ? 'roll' : '?')),
+      gap: Math.round(r.getBoundingClientRect().right - bl.right), below: b0.top >= n.bottom - 2, beside: b0.left >= r.querySelector('.n').getBoundingClientRect().right - 1, h: Math.min(...[...r.querySelectorAll('.gearctl .btn,.atline .btn')].map(x => x.getBoundingClientRect().height)),
+      at: !at ? null : { inGroup: !!r.querySelector('.gearctl .gat'), under: ar.top >= n.bottom - 2, dx: Math.round(ar.left - n.left) } }; }));
+  // the order rule: Drop first (when there is one), Equip / Unequip last (when there is one); right edge within 1 px
+  const tidy = r => (!r.acts.includes('geardrop') || r.acts[0] === 'geardrop') && (!r.acts.includes('geareq') || r.acts[r.acts.length - 1] === 'geareq')
+    && Math.abs(r.gap) <= 1 && r.h >= 44 && (!r.at || (!r.at.inGroup && r.at.under && Math.abs(r.at.dx) <= 1));
 
   const p = await openSheet(browser, F, 390, 'dark');
   await gearTab(p);
@@ -66,7 +75,8 @@ withBrowser(async browser => {
   check('no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= 390));
   {
     const l = await layout(p);
-    check('390 px: every row\'s buttons (Roll, Eat one, Equip, Drop) start under the item\'s name, at its left edge', l.length >= 10 && l.every(r => Math.abs(r.dx) <= 1 && r.below), l);
+    check('390 px: every row\'s buttons are a group on its right edge, Drop first and Equip / Unequip last', l.length >= 10 && l.every(tidy), l.filter(r => !tidy(r)));
+    check('390 px: a short row (the Shield) keeps its buttons beside the name, a row with a text has them under it', l.some(r => r.name === 'Shield' && !r.below) && l.some(r => r.name === 'Rope' && r.below), l);
   }
 
   // ── each Drop and Equip / Unequip asks first, in the sheet's own confirm box ──
@@ -287,9 +297,9 @@ withBrowser(async browser => {
     const r = await openSheet(browser, F, 390, scheme); await gearTab(r);
     const bad = [];
     for (const lk of LOOKS) { await setLook(r, lk);
-      const l = await layout(r), sw = await r.evaluate(() => document.documentElement.scrollWidth), off = l.filter(x => !(Math.abs(x.dx) <= 1 && x.below && x.h >= 44));
+      const l = await layout(r), sw = await r.evaluate(() => document.documentElement.scrollWidth), off = l.filter(x => !tidy(x));
       if (sw > 390 || l.length < 10 || off.length) bad.push({ lk, sw, off }); }
-    check('390 px ' + scheme + ', all ' + LOOKS.length + ' looks: the buttons start under the name at its left edge, 44 px tall, no sideways scroll', LOOKS.length === 8 && !bad.length, bad);
+    check('390 px ' + scheme + ', all ' + LOOKS.length + ' looks: the buttons on the right edge (Drop first, Equip last), Attune under the name, 44 px tall, no sideways scroll', LOOKS.length === 8 && !bad.length, bad);
     for (const lk of ['pirate', 'space']) { await setLook(r, lk);
       await r.evaluate(() => { const s = [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)); s.scrollIntoView({ block: 'start' }); window.scrollBy(0, -150); });
       await r.waitForTimeout(150); await shot(r, 'gear-rows-390-' + scheme + '-' + lk); }
@@ -300,8 +310,8 @@ withBrowser(async browser => {
   {
     const r = await openSheet(browser, F, 1100, 'dark'); await gearTab(r);
     const l = await layout(r), sw = l.find(x => x.name === 'Shortsword');
-    check('wide screen: a short row\'s buttons follow its name (and badge) on the same line', !!sw && !sw.below && sw.right > 0 && sw.right < 160, l);
-    check('wide screen: a row whose text needs the width has its buttons under the name, at its left edge', l.filter(x => x.below).every(x => Math.abs(x.dx) <= 1), l);
+    check('wide screen: every row\'s buttons sit beside its name on the right edge, Drop first and Equip / Unequip last, Attune under the name', !!sw && l.length >= 10 && l.every(x => tidy(x) && x.beside), l.filter(x => !tidy(x) || !x.beside));
+    check('wide screen: the cloak\'s End attunement is under its name, not in the group', l.some(x => x.name === 'Cloak of Protection' && x.at && !x.at.inGroup && x.at.under), l.find(x => x.name === 'Cloak of Protection'));
     check('wide screen: no sideways scroll, no page errors', await r.evaluate(() => document.documentElement.scrollWidth <= 1100) && !r.errs.length, r.errs);
     await r.evaluate(() => { [...document.querySelectorAll('[data-panel="gear"] section.card')].find(c => /Weapons and armour/.test(c.textContent)).scrollIntoView({ block: 'start' }); window.scrollBy(0, -200); });
     await r.waitForTimeout(150); await shot(r, 'gear-rows-1100-dark'); await r.close2();
