@@ -3,7 +3,7 @@
    The floating ↕ Sections button (#jumpbtn) opens #jumpmenu: jump to a card on the open tab, or ↕ Reorder to move
    cards up and down (and, on the Combat tab, attacks). Card order is saved per tab in ui.secOrder (this device only).
    Defines: jumpSecs, secBlocks, applySecOrder, applyAllSecOrder, moveSec, paintJump, closeJump, jumpAnim, openJump,
-   jumpTo, showTab. Uses: ui/saveUi (§03), $ and esc (§02), reduceMotion (§04), atkItems (§10), WORD.
+   jumpTo, showTab, tabIntoView. Uses: ui/saveUi (§03), $ and esc (§02), reduceMotion (§04), atkItems (§10), WORD.
    showTab sits here, not in §15, because every tab switch repaints the jump button. It calls tabEdges and
    paintPager (§15); that's fine because nothing calls showTab before the whole script has loaded.
    ============================================================================ */
@@ -50,7 +50,8 @@ function moveSec(i, d){
 }
 // ── The ↕ Sections menu ────────────────────────────────────────────────────────────────────────────────────
 // Show the ↕ Sections button only when the open tab has two or more sections; closes the menu.
-function paintJump(){ const b = $('#jumpbtn'); if (!b) return; b.hidden = jumpSecs().length < 2; closeJump(); }
+// (During render() it waits for render's frame, §4 batchLayout: jumpSecs measures the page.)
+function paintJump(){ if (measureLater(paintJump)) return; const b = $('#jumpbtn'); if (!b) return; b.hidden = jumpSecs().length < 2; closeJump(); }
 // Close the jump menu (and leave Reorder). Animated: the menu is emptied once it has shrunk, unless it reopened
 // in the meantime.
 function closeJump(){
@@ -121,7 +122,12 @@ function showTab(k){
   ui.tab = k; saveUi();
   document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab===k)));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel===k));
+  tabIntoView(); tabEdges(); paintPager(); paintJump();
+}
+// Scroll the tab strip so the open tab shows with a little room beside it. (During render() it waits for render's
+// frame, §4 batchLayout: it measures the tabs.)
+function tabIntoView(){
+  if (measureLater(tabIntoView)) return;
   const nav = $('#tabs'), act = nav && nav.querySelector('[aria-selected="true"]');
   if (nav && act) { const l = act.offsetLeft - nav.offsetLeft, r = l + act.offsetWidth; if (l < nav.scrollLeft + 24) nav.scrollLeft = Math.max(0, l - 32); else if (r > nav.scrollLeft + nav.clientWidth - 24) nav.scrollLeft = r - nav.clientWidth + 32; }
-  tabEdges(); paintPager(); paintJump();
 }

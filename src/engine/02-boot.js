@@ -202,7 +202,8 @@ const AUTOS = MODS.flatMap(m => Object.entries(m.autos || {}).map(([k, fn]) => {
 })();
 // Item charges (D&D Beyond parity, 30 Oct): a magic item with charges or uses in D&D Beyond (a wand, a staff, boots
 // with a daily use) gets a counter like the automatic ones above, key i_<slug>, while it's in use: carried, and attuned
-// when it needs it. D&D Beyond's maximum and used count are the start; most come back at dawn, here on a long rest.
+// when it needs it. D&D Beyond's maximum and used count are the start; they come back at dawn, here on a long rest:
+// all of them, or the dice the item names (back: '1d6+4', compact's itemBack §1), rolled by the long rest (§18).
 // itemCharges(inventory, taken keys) → the counters (a function, so the tests can call it)
 function itemCharges(inv, taken){
   const used = new Set(taken), out = [], htmlEsc = t => String(t || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -211,9 +212,11 @@ function itemCharges(inv, taken){
     const u = i && i.uses, max = u && +u.max; if (!max || max < 1 || max > 50 || (i.attune && !i.attuned) || /^(Potion|Scroll)$/.test(i.filter || '') || /^(Potion|Scroll|Spell Scroll)\b/.test(i.name || '')) return;
     const key = 'i_' + slug(i.name); if (used.has(key)) return; used.add(key);
     const text = String(i.text || i.desc || '').replace(/\s+/g, ' ').trim();   // (text is left out when desc starts with it, §1)
-    out.push({ key, name: i.name, emoji: '🪄', max, used: Math.min(max, +u.used || 0), auto: true, short: 0, pool: max > 10 || undefined,
+    // (back from the stored data, so only a dice text of the shape itemBack writes; anything else: all back)
+    const back = typeof u.back === 'string' && /^\d{1,2}(d\d{1,2}([+-]\d{1,2})?)?$/.test(u.back) ? u.back : undefined;
+    out.push({ key, name: i.name, emoji: '🪄', max, used: Math.min(max, +u.used || 0), auto: true, short: 0, pool: max > 10 || undefined, back,
       unit: [i.name, '{{sheet.trackers.chargesUnit name='+i.name+'}}'], terms: [i.name], ddb: '{{sheet.trackers.ddbItems name='+i.name+'}}',
-      desc: htmlEsc(text.length > 160 ? text.slice(0, 157).replace(/\s\S*$/, '') + '…' : text) + (text ? ' ' : '') + '{{sheet.trackers.backDawn}}' });
+      desc: htmlEsc(text.length > 160 ? text.slice(0, 157).replace(/\s\S*$/, '') + '…' : text) + (text ? ' ' : '') + (back ? '{{sheet.trackers.backDawnSome dice='+back.replace(/([+-])/, ' $1 ')+'}}' : '{{sheet.trackers.backDawn}}') });
   });
   return out;
 }

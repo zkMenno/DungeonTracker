@@ -10,6 +10,7 @@
 //     ± steppers, amount box, Spend, Gain), Add item, the Notes tab's session − +, note type, Add note, filter chips,
 //     ✓ box, Edit and Delete, the coin ± and session buttons keeping their small look
 //   - the HP drawer: Enter in the amount box applies Damage; Enter in an empty box changes nothing
+//   - render() measures the page once, a frame after it (§4 batchLayout), with the same result as before
 // Screenshots (phone-fit-*): the header per look, mode and width with the long name.
 // Run: node tools/test/phone-fit.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -131,5 +132,21 @@ withBrowser(async browser => {
       check('HP drawer: Enter in an empty amount box changes nothing', again === after.hp, { again, was: after.hp });
       check('HP drawer: no page errors', !p.errs.length, p.errs);
       await p.close2(); }
+    {
+      // render() measures the fresh page once, in the next frame (8 Nov, the boot render's speed: §4 batchLayout): a
+      // frame after it the tiles' fit, the tab strip's arrows and scroll, the header's bottom and ↕ Sections are as before
+      const p = await sheet(browser, base, 'brute', 320, 'pirate', 'dark');
+      const rb = await p.evaluate(async () => {
+        const frame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
+        const look = () => { const w = document.querySelector('#tabwrap'), v = document.querySelector('#vitals');
+          return { jump: !document.querySelector('#jumpbtn').hidden, l: w.classList.contains('can-l'), r: w.classList.contains('can-r'), scroll: document.querySelector('#tabs').scrollLeft,
+            hdr: document.documentElement.style.getPropertyValue('--hdrB'), tight: v.classList.contains('tight'), fs: [...v.querySelectorAll('.vt .v')].map(x => x.style.fontSize).join() }; };
+        showTab('gear'); await frame(); const before = look();
+        render(); const now = look(); await frame(); return { before, now, after: look() }; });
+      check('render(): straight after it nothing is measured yet (one frame later, together)', !rb.now.jump && !rb.now.r && !rb.now.tight, rb.now);
+      check('render(): a frame later the ↕ Sections button, the tab arrows and scroll, the header\'s bottom and the tiles\' fit are as before', JSON.stringify(rb.after) === JSON.stringify(rb.before) && rb.after.jump && rb.after.r, rb);
+      check('render(): no page errors', !p.errs.length, p.errs);
+      await p.close2();
+    }
   } finally { server.close(); }
 });

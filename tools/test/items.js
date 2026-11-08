@@ -1,5 +1,6 @@
 // ➕ Add item: the picker, gear, AC and attack cards, the change list, remove / equip, reload, and the sync drop-off.
-// Also the shared item counters (arrows, potions), old trackers carrying over, drinking potions and self-heals.
+// Also the shared item counters (arrows, potions), old trackers carrying over, drinking potions and self-heals, and a
+// wand's charges back at dawn by its dice (1d6 + 1) on a long rest.
 // Run: node tools/test/items.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
@@ -117,6 +118,25 @@ withBrowser(async browser => {
     await p.evaluate(() => { S.wholeness = 0; save(); paintRes(); });
     await p.click('[data-act="resbtn"][data-k="wholeness"]'); await p.waitForFunction(() => S.hp > 50, null, {timeout: 12000}).catch(() => {});
     check('Wholeness of Body heals 1d8+1 and spends its use', await p.evaluate(() => S.hp >= 52 && S.hp <= 59 && S.wholeness === 1));
+    check('no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+  // ── Wands and staffs: charges back at dawn (the long rest) by D&D Beyond's dice ─────────────────────────────
+  // A Wand of Magic Missiles (7 charges, 1d6 + 1 back) and a ring that gets all its charges back, on a counter of
+  // their own (itemCharges, §2); a long rest rolls the wand's dice and gives the ring all back. Junk in a stored
+  // "back" (another device's data) means all back. The AppTester-04 report of 8 Nov.
+  {
+    const p = await openSheet(browser, 'rogue-fighter', 390);
+    const w = await p.evaluate(() => {
+      const it = (name, uses, filter) => ({ id: name, name, filter: filter || 'Wand', qty: 1, magic: true, props: [], uses, text: '' });
+      const c = itemCharges([it('Wand of Magic Missiles', { max: 7, used: 5, back: '1d6+1' }), it('Ring of Rain', { max: 3, used: 3 }, 'Ring'),
+        it('Wand of Junk', { max: 4, used: 1, back: '<b>1d6</b>' }), it('Staff of Odd', { max: 4, used: 1, back: 7 }, 'Staff')], RES.map(r => r.key));
+      RES.push(...c); c.forEach(r => { S[r.key] = r.used; });
+      const rnd = Math.random; Math.random = () => 0;   // (every die shows 1: the wand gets 1 + 1 = 2 back)
+      try { finishLongRest(); } finally { Math.random = rnd; }
+      const out = { back: c.map(r => r.back || null), desc: c[0].desc, after: c.map(r => S[r.key]) };
+      c.forEach(r => RES.splice(RES.indexOf(r), 1)); return out; });
+    check('wand: 1d6 + 1 back at dawn on its counter, junk in a stored "back" means all back', JSON.stringify(w.back) === '["1d6+1",null,null,null]' && /1d6 \+ 1 back at dawn/.test(w.desc), w);
+    check('long rest: the wand rolled 1d6 + 1 = 2 (5 used → 3), the others all back', JSON.stringify(w.after) === '[3,0,0,0]', w);
     check('no page errors', !p.errs.length, p.errs); await p.close2();
   }
   // ── Sync drop-off ────────────────────────────────────────────────────────────────────────────────────────

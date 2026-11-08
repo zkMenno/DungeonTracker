@@ -1,7 +1,7 @@
 /* ============================================================================
    §13 RENDER — the whole page, built once; panels repaint themselves after that
    Defines: TABS ([key, label]) and TAB_EMO, CORE_PANELS, panelFn(), PANEL_ORDER, crestHtml(), bindCrest(), COPY_OF,
-   viewBar(), copyBar(), copyAgain(), copyDelete(), panelSafe(), render().
+   viewBar(), copyBar(), copyAgain(), copyDelete(), panelSafe(), render() (renderPage() inside batchLayout(), §4: the page is measured once, a frame later).
    Relies on: PACK, DATA, D, VIEW, INITIALS, AVATAR, esc, $ (§2–§3), ui (§3), autoCombos (§9), every panel builder (§8b–§11,
    §17), confirmBox (§17) and setMsg (§15) for the copy banner, and, inside render(), the binders and painters of §4 and §10–§19. The tab list is fixed as this file loads,
    so autoCombos() runs here once. render() runs at start-up (§99) and again whenever the whole page changes.
@@ -76,7 +76,11 @@ function panelSafe(k){
 // Build the whole page into #app: header (name, Conditions, Rest, ☰, vitals, drawers, tabs), the desktop sidebars, every panel,
 // the ↕ Sections button and the roll dock; then bind and paint the live parts. msg = an optional line under the
 // header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
-function render(msg){
+function render(msg){ batchLayout(() => renderPage(msg)); }
+// render()'s writes; what measures the page (fitTiles, tabIntoView, tabEdges, fitDock, paintJump) waits for one frame
+// after it (§4 batchLayout), so the fresh page is laid out once, not once per measurement (8 Nov: ~200 ms at boot on a
+// 4× slowed phone).
+function renderPage(msg){
   document.body.classList.toggle('viewonly', VIEW);
   // a saved tab this sheet doesn't have (another character's, an older version's) would leave every panel hidden
   if (!TABS.some(t => t[0] === ui.tab)) ui.tab = TABS[0][0];

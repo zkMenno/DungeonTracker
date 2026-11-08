@@ -171,6 +171,7 @@ document.addEventListener('keydown', e => {
 // Desktop with a mouse: no arrows; if the tabs don't fit, add .tight, .tighter, .tightest one by one (drop the emojis,
 // then tighten the spacing) until they do, so every tab stays visible.
 function tabEdges(){
+  if (measureLater(tabEdges)) return;   // (during render(): once, in its frame, §4 batchLayout)
   const nav = $('#tabs'), w = $('#tabwrap'); if (!nav || !w) return;
   if (deskFine()) {
     w.classList.remove('tight', 'tighter', 'tightest');
@@ -183,15 +184,14 @@ function tabEdges(){
   w.classList.toggle('can-l', nav.scrollLeft > 4);
   w.classList.toggle('can-r', nav.scrollLeft < max - 4);
 }
-// Wire up the tab strip after a render: re-check its edges on scroll, on resize of the strip or any tab, and once the
-// web fonts have loaded. (The keys and swipes are bound once at load, above.)
+// Wire up the tab strip after a render: re-check its edges on scroll and on resize of the strip or any tab (web fonts
+// arriving resize the tabs; §12 FONTS_DONE re-checks too). (The keys and swipes are bound once at load, above.)
 function bindTabs(){
   const nav = $('#tabs'); if (!nav) return;
   nav.addEventListener('scroll', tabEdges, {passive:true});
   // the strip and its tabs change size when desktop lines it up with the column, or when the fonts arrive
   // one observer at a time: render() calls this again (added items, sync), so the old one is let go first
   if (window.ResizeObserver) { if (bindTabs.ro) bindTabs.ro.disconnect(); const ro = bindTabs.ro = new ResizeObserver(() => tabEdges()); ro.observe(nav); [...nav.children].forEach(t => ro.observe(t)); }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => tabEdges());
   tabEdges();
 }
 window.addEventListener('resize', () => tabEdges());
