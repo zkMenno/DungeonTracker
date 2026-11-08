@@ -36,7 +36,11 @@
     "diceProf": "Dice set: what it does (proficient)",
     "diceNoProf": "Dice set: what it does (not proficient)",
     "bagOne": "Ball bearings left: one bag",
-    "bagMany": "Ball bearings left: several bags"
+    "bagMany": "Ball bearings left: several bags",
+    "thievesExp": [
+      "What Thieves' Tools do, for a character with Expertise in them (twice the proficiency bonus)",
+      "{bonus}: the check's bonus, like +13."
+    ]
   },
   "panel": {
     "_": [
@@ -321,6 +325,43 @@
     "weaponMasteries": "Text: Weapon masteries",
     "background3": "Text: Background:",
     "skillsAToolAnd": "Text: Skills, a tool and an Origin feat (listed under Feats).",
-    "supportNote": "Traits tab: subclasses the app doesn’t track yet"
+    "supportNote": "Traits tab: subclasses the app doesn’t track yet",
+    "bg2014": [
+      "Traits tab, background card on 2014 rules: what a background gives",
+      "Followed by the background's feature (Shelter of the Faithful…) and its text from D&D Beyond."
+    ]
+  },
+  "attune": {
+    "_": [
+      "Attunement",
+      "Gear tab: attune to a magic item or end the attunement here (this sheet only), at most 3 at a time."
+    ],
+    "attune": "Button on a magic item's gear row that needs attunement: attune to it",
+    "end": "Button on an attuned magic item's gear row, and in its confirm box: end the attunement",
+    "attuneName": "Screen-reader label: Attune to {name}",
+    "endName": "Screen-reader label: End attunement to {name}",
+    "ask": "Confirm box title: attune to a magic item",
+    "askBody": [
+      "Confirm box text under the attune question",
+      "Plain words: the rule, and that D&D Beyond isn't changed."
+    ],
+    "askEnd": "Confirm box title: end the attunement to a magic item",
+    "askEndBody": "Confirm box text under the end-attunement question",
+    "fullBody": [
+      "Confirm box text when attuning a 4th item: above the list of attuned items to pick from",
+      "{n}: how many are attuned now, usually 3."
+    ],
+    "pickLabel": "Screen-reader label of the list of attuned items to pick one from",
+    "onlyHere": "Small print under the list of attuned items to pick from",
+    "endAndAttune": "Confirm box button when attuning a 4th item: end the picked one's attunement and attune to the new one",
+    "attuned": [
+      "Short note after attuning",
+      "{n}: how many are attuned now."
+    ],
+    "ended": "Short note after ending an attunement",
+    "swapped": [
+      "Short note after ending one attunement to make room for another",
+      "{old}: the item whose attunement ended."
+    ]
   }
 }

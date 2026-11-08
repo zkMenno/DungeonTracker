@@ -51,6 +51,9 @@ Wild Magic surge tables are the publisher's text: no file here holds them, tests
 `tools/test/apptester03.js` checks custom items and actions, disguised feats, container fold-outs with their capacity
 warnings and the rules fixes of the AppTester-03 check (8 Nov) on `tools/test/fixtures/raw/sage-trio.json`, an invented
 raw D&D Beyond answer (Odessa Brightscale, Sorcerer 5 / Bard 5 / Cleric 3) that the engine compacts itself.
+`tools/test/apptester04.js` checks the AppTester-04 fixes (2014 multiclass proficiencies, tool Expertise, Rage and Frenzy
+on 2014 rules, Wild Shape forms, item spells paid in charges) and Gear → Attune / End attunement with its 3-item picker,
+on `tools/test/fixtures/raw/thistledown.json` (Pell Thistledown, an invented 2014 Rogue 5 / Druid 4 / Barbarian 3).
 `tools/test/grow.js` checks the 📈 Grow tab every character gets (`src/engine/11b-grow.js`: the next 3–5 levels, pathways,
 multiclass dips, the player's ★ plan in the tracker, `S.plan`) on changed copies of the invented D&D Beyond fixtures.
 
