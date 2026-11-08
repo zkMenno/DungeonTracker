@@ -114,6 +114,12 @@ withBrowser(async browser => {
   await p.click('[data-act="resbtn"][data-k="rage"][data-i="'+fz.i+'"]'); await p.waitForTimeout(400);
   check('Frenzy: its card says the bonus attack and the exhaustion; the strip shows', /one melee weapon attack as a bonus action/.test(await txt(p, '#dock .roll') || '') && await p.evaluate(() => !!S.active.frenzy));
   await p.evaluate(() => closeRoll()); await p.waitForTimeout(300);
+  // review #1: the frenzy lasts the rage; its strip has no End of its own, and ending it from code is refused, so the
+  // exhaustion can't be skipped
+  const fe = await p.evaluate(() => { const strip = [...document.querySelectorAll('.activebar')].find(x => /Frenzy/.test(x.querySelector('h2').textContent));
+    const b = document.createElement('button'); b.dataset.act = 'resoff'; b.dataset.k = 'frenzy'; document.querySelector('#app').appendChild(b); b.click(); b.remove();
+    return { strip: !!strip, off: strip ? strip.querySelectorAll('[data-act="resoff"]').length : -1, still: !!S.active.frenzy }; });
+  check('Frenzy strip: no End button of its own; a resoff for it from code is refused', fe.strip && fe.off === 0 && fe.still, fe);
   // (the rapier swung with Strength, so Rage counts)
   const rid = await p.evaluate(() => { const w = Object.assign({}, D.weapons.find(x => x.name === 'Rapier'), { a: 'str' }); return ridersFor(w, { o: {}, mode: 'adv', t: { pick: 15 } }, 'dmg').map(r => r.key); });
   check('Frenzy (2014): no extra d6s on a reckless attack, Rage still adds itself', rid.includes('rage') && !rid.includes('frenzy'), rid);
@@ -122,6 +128,11 @@ withBrowser(async browser => {
   await p.click('[data-act="resoff"][data-k="rage"]'); await p.waitForTimeout(400);
   check('End rage: the frenzy ends with one level of exhaustion', await p.evaluate(() => S.exh === 1 && !S.active.frenzy && !S.active.rage) && /one level of exhaustion \(now 1\)/.test(await txt(p, '#dock .roll') || ''));
   await p.evaluate(() => { closeRoll(); S.exh = 0; save(); render(); }); await p.waitForTimeout(300);
+  // review #7: Frenzy's "only while raging" is checked on the press too, not only by the disabled button
+  const fw = await p.evaluate(() => { const i = RES.find(r => r.key === 'rage').buttons.findIndex(x => x.activate === 'frenzy');
+    const b = document.createElement('button'); b.dataset.act = 'resbtn'; b.dataset.k = 'rage'; b.dataset.i = i; document.querySelector('#app').appendChild(b); b.click(); b.remove();
+    const r = { frenzy: !!S.active.frenzy, card: !!document.querySelector('#dock .roll') && !document.querySelector('#dock').hidden }; closeRoll(); return r; });
+  check('Frenzy pressed while not raging: refused', !fw.frenzy && !fw.card, fw);
 
   // ── a save's roll sheet: Brave, Danger Sense; Lucky on a 1 ──
   await p.evaluate(() => rollCheckMode('Dexterity save', 11, 'norm')); await p.waitForTimeout(4800);
@@ -151,6 +162,10 @@ withBrowser(async browser => {
   check('Gear: Thieves\' Tools say Expertise, +13', /you have Expertise, so \+13/.test(g.thieves) && /Roll \+13/.test(g.thieves), g.thieves);
   check('Gear: "Oil (flask)" has Use one and its text, "Ball Bearings (bag of 1,000)" Spill the bag', g.oilBtn && g.bbBtn && /×2/.test(g.oil), g);
   check('Gear: the backpack counts the bag of ball bearings as one thing (14)', g.things === '14 things', g.things);
+  // review #6: a spilled bag takes off one bag, also from an entry holding two
+  const bb = await p.evaluate(() => { const i = DATA.inventory.find(x => useKey(x.name) === 'Ball Bearings'), q0 = i.qty; S.spent = { 'Ball Bearings': 1 };
+    const one = qtyLeft(i); i.qty = 2000; const two = qtyLeft(i); i.qty = q0; S.spent = {}; return [one, two]; });
+  check('ball bearings: one bag spilled leaves none of one bag, one bag of two', JSON.stringify(bb) === '[0,1000]', bb);
   await p.evaluate(() => { useItem('Oil'); }); await p.waitForTimeout(300);
   check('Gear: using an oil flask counts it down and goes on the change list', await p.evaluate(() => itemLeft('Oil') === 1 && changes().some(c => c.t === 'Oil 2 → 1')));
   await p.evaluate(() => { S.spent = {}; save(); render(); }); await tab(p, 'gear');
@@ -204,6 +219,8 @@ withBrowser(async browser => {
   await yes(p, 'gearat', STAFF);
   a1 = await look(p);
   check('staff ended: no charges counter, no Lesser Restoration, and Cure Wounds without the staff', !a1.staff && !a1.lr && await p.evaluate(() => { castSpell('Cure Wounds'); const k = [...document.querySelectorAll('#dock [data-act="castat"]')].map(b => b.dataset.k); closeRoll(); return !k.some(x => /^item:/.test(x)); }), a1);
+  // review #3: an item's spell is never free, even with its item's counter gone
+  check('…Lesser Restoration from code: nothing to cast it with (no free cast)', await p.evaluate(() => { castSpell('Lesser Restoration'); const k = [...document.querySelectorAll('#dock [data-act="castat"]')].map(b => b.dataset.k); closeRoll(); return !k.length; }));
   await yes(p, 'gearat', STAFF);
   a1 = await look(p);
   check('staff attuned again: the counter is back with its 4 used, the spells too', a1.staff && a1.staffUsed === 4 && a1.lr, a1);
@@ -249,9 +266,10 @@ withBrowser(async browser => {
   check('the sync note of a picked item carries its attunement', await p.evaluate(() => { const a = syncStored(), n = syncResetNote(new Set(['i:900402', 'i:900405']), a, a); return n.gear['900402'].a === 1 && !('a' in n.gear['900405']); }));
 
   // ── junk in a saved tracker ──
-  const j = await p.evaluate(() => normalizeState({ gear: JSON.parse('{"900402:q":1,"900402:e":true,"900402:a":1,"900402:at":"yes","900405:q":1,"900405:e":true,"900405:at":0,"900403:q":1,"900403:e":true,"900403:a":1,"900403:at":false,"900404:q":1,"900404:e":true,"900404:a":1,"900404:at":1}') }).gear);
+  const j = await p.evaluate(() => normalizeState({ gear: JSON.parse('{"900402:q":1,"900402:e":true,"900402:a":1,"900402:at":"yes","900405:q":1,"900405:e":true,"900405:at":0,"900403:q":1,"900403:e":true,"900403:a":1,"900403:at":false,"900404:q":1,"900404:e":true,"900404:a":1,"900404:at":1,"900401:q":1,"900401:e":true,"900401:a":"x","900401:at":0}') }).gear);
   check('normalizeState: a non-0/1 at dropped, at on armour that needs no attunement dropped, true/false read as 1/0, a record whose a no longer matches dropped',
-    JSON.stringify(j) === JSON.stringify({ '900403:q': 1, '900403:e': true, '900403:a': 1, '900403:at': 0 }), j);
+    JSON.stringify(j) === JSON.stringify({ '900401:q': 1, '900401:e': true, '900401:a': 1, '900401:at': 0, '900403:q': 1, '900403:e': true, '900403:a': 1, '900403:at': 0 }), j);
+  // (review #5: the cloak's a "x" counts as missing, like a record from before 8 Nov: its at 0 is kept, a written fresh)
 
   // ── two devices, merged fact by fact (later wins for attunement, like equipped) ──
   const mg = await p.evaluate(() => {

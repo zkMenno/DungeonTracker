@@ -44,7 +44,7 @@
      riders(w, c)    → extra damage on a hit (see §8 Riders in 08-roll-flow): Sneak Attack, Rage, Divine Smite…
      hitRiders(w, c) → the same for the attack roll, listed on the hit step: Precision Attack, Sacred Weapon, Reckless
                        Attack (a note only: its advantage is picked on the mode step), Homing Strikes
-     actives(D)      → [{ key, chip, desc, off }] on/off states switched on by a resource button (activate: key) or a
+     actives(D)      → [{ key, chip, desc, off? }] on/off states (no off: it ends with something else, a 2014 Frenzy) switched on by a resource button (activate: key) or a
                        setup row (Reckless Attack); shown as a strip on the Combat tab while on
      advNote(w)      → a reason this weapon attack can have advantage, shown on the attack setup (Reckless Attack)
      advNow(w)       → a reason this attack HAS advantage right now (Reckless Attack switched on): the mode step
@@ -253,7 +253,8 @@ const CLASS_MODULES = {
       '<b>Reckless Attack</b>: advantage on your Strength melee attacks this turn, but attacks against you have advantage until your next turn.']] : [],
     actives: D => [D.reckless && { key:'reckless', chip:'😤 Reckless', off:'End',
       desc:'<b>Advantage</b> on your Strength melee attacks this turn. <b>Attacks against you have advantage</b> until the start of your next turn: end it then.' },
-      D.frenzy14 && { key:'frenzy', chip:'😤 Frenzy', off:'End',
+      // (no off button: a frenzy lasts the rage and ends with it, End rage, which adds its exhaustion; review #1)
+      D.frenzy14 && { key:'frenzy', chip:'😤 Frenzy',
         desc:'Each turn: <b>one melee weapon attack as a bonus action</b>. When the rage ends: <b>one level of exhaustion</b> (added when you tap End rage).' }],
     // on the hit step: a reminder that the price is paid (no number: the advantage was the roll's mode)
     hitRiders: (w, c) => S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'😤', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
