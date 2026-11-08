@@ -240,7 +240,8 @@ withBrowser(async browser => {
   let a0 = await look(p);
   check('Gear: End attunement on the three attuned, Attune on the brooch, "Attuned to 3 of 3"', a0.btn[CLOAK] === 'End attunement' && a0.btn[RING] === 'End attunement' && a0.btn[STAFF] === 'End attunement'
     && a0.btn[BROOCH] === 'Attune' && !a0.btn[LEATHER] && /Attuned to 3 of 3/.test(a0.line), a0);
-  check('Gear: the attunement buttons are 44 px tall and in the row\'s buttons', await p.evaluate(() => [...document.querySelectorAll('.gearctl .gat')].every(b => b.getBoundingClientRect().height >= 44)));
+  check('Gear: the attunement buttons are 44 px tall, on their own line under the name (Menno, 8 Nov), not in the row\'s buttons on the right', await p.evaluate(() => { const at = [...document.querySelectorAll('[data-panel="gear"] .atline .gat')];
+    return at.length === 4 && !document.querySelector('.gearctl .gat') && at.every(b => { const r = b.getBoundingClientRect(), n = b.closest('.item').querySelector('.iname').getBoundingClientRect(); return r.height >= 44 && r.top >= n.bottom - 2 && Math.abs(r.left - n.left) <= 1; }); }));
   await p.evaluate(() => document.querySelector('[data-act="gearat"][data-k="900402"]').scrollIntoView({ block: 'center' }));
   await shot(p, 'gear-attune-390-dark');
   // End attunement: asks first

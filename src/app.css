@@ -760,7 +760,19 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
   color:var(--ink);border:1px solid var(--brass);font-size:1.35rem;font-weight:700;line-height:1;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 .roll .boosts.isopen .chev{transform:rotate(180deg)}
 .roll .boosts .chip{font-size:.72rem;padding:1px 8px}
-.roll .boostlist{display:grid;gap:8px;margin-top:8px}
+/* The open box (Menno, 8 Nov: "extend it to the collapsed content"): the bar and its rows are one panel, the same tint
+   and border as the bar (summary::before below, which bleeds 5 px up and down and 8 px to the sides; the list bleeds
+   the same 8 px so the edges line up). Open, the bar's bottom corners go square and its bottom border is the thin line
+   between bar and rows; the rows are split by the same thin lines, each button on the right, centred on its text.
+   (§8 boostBox; the slide open / shut in §8 animates the list's height, margin and padding from these values.) */
+.roll .boostlist{display:grid;gap:0;box-sizing:border-box;margin:5px -8px 0;padding:2px 12px 4px;border-radius:0 0 12px 12px;
+  background:color-mix(in srgb,var(--bg) 9%,transparent);border:1px solid color-mix(in srgb,var(--bg) 26%,transparent);border-top:0}
+.roll details.boosts[open] > summary::before{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:color-mix(in srgb,var(--bg) 20%,transparent)}
+.roll .boostlist > .opt{padding:9px 0;min-height:44px;box-sizing:border-box}
+.roll .boostlist > .opt + .opt,.roll .boostlist > .bardrow + .opt{border-top:1px solid color-mix(in srgb,var(--bg) 20%,transparent)}
+.roll .boostlist > .bardopt{padding-bottom:6px}
+.roll .boostlist > .bardrow{margin:0;padding:0 0 10px}
+.roll .bardrow > .btn{flex:none;white-space:nowrap}   /* "Roll d8" never breaks in two on a 320 px phone: the die chips wrap instead */
 .roll .boostlist .od{position:relative;padding-left:14px}
 .roll .boostlist .od::before{content:'';position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.6}
 /* roll card controls: round close button, whole-bar boost toggle */
@@ -1734,18 +1746,32 @@ button.chip.ic.term{text-decoration:none}
 .chip.eqbtn{cursor:pointer;font:inherit;font-size:.8rem}
 .chip.eqbtn:hover{border-color:var(--brass)}
 .item .addctl{align-self:center;flex-wrap:nowrap;margin-left:auto}
-/* A gear row's buttons (🎲 Roll, 🍞 Eat one, Equip / Unequip, Drop: §11 gearPanel) sit together close to the item
-   (Menno, 4 Nov): the name keeps only the width it needs, so on a wide screen they follow it on the same line when
-   they fit, else they start on the next line under the name's left edge; 44 px to tap */
-.item.gr{align-items:center;row-gap:6px}
-.item.gr .n{flex:0 1 auto}
-.gearctl{display:flex;align-items:center;gap:8px;align-self:center;flex-wrap:wrap}
+/* A gear row (§11 gearPanel; Menno, 8 Nov: "move it to the right, like other buttons"): the name, badges and text on
+   the left, the buttons in a group on the right (Drop first, the main action last), so every row's group shares the
+   card's right edge. Attune / End attunement (.atline) sits on its own line under the name, on the left. All 44 px.
+   The layout follows the list's own width (a container query: the Gear cards are narrow columns even on a laptop):
+   - a list 400 px or wider: two columns, the buttons beside the name and its text, centred on the row;
+   - narrower (phones): the buttons stay beside a short name when they fit, else go on the line under it, still on the
+     right; on an attunement row Attune takes the left of that line and the buttons the right. */
+[data-panel="gear"] .items{container-type:inline-size}
+.item.gr{align-items:center;gap:6px 12px}
+.item.gr .n{flex:1 1 auto}
+.item.gr:has(> .atline) .n{flex-basis:100%}
+.item.gr > .atline{flex:none}
+.gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;align-self:center;flex-wrap:wrap;flex:0 1 auto;max-width:100%;margin-left:auto}
+@container (min-width:400px){
+  .item.gr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n ctl";column-gap:16px}
+  .item.gr:has(> .atline){grid-template-areas:"n ctl" "at ctl"}
+  .item.gr > .n{grid-area:n}
+  .item.gr > .atline{grid-area:at;justify-self:start}
+  .item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0}
+}
+.item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
 .gearctl .btn,.lostcard .gback{min-height:44px;padding:6px 14px;font-size:.9rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .gearctl .gdrop{border-color:color-mix(in srgb,var(--hp) 45%,var(--line))}
 .gearctl .btn:not(:disabled):active,.lostcard .gback:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
 .gearnote{margin:8px 0 0}
-/* phones: the buttons always get the line under the name, starting at its left edge, so every row reads the same */
-@media (max-width:600px){ .gearctl{flex:1 0 100%} }
 /* the folded Lost or left behind card: the heading is the button */
 .lostcard > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -8px;padding:6px 8px;border-radius:10px;cursor:pointer;transition:background-color .15s}
 .lostcard > summary::-webkit-details-marker{display:none}
@@ -1776,9 +1802,9 @@ button.chip.ic.term{text-decoration:none}
 .contwarn{margin:4px 0 2px;color:var(--muted)}
 .contwarn.over{color:var(--hp)}
 @media (hover:hover) and (pointer:fine){ .gcont > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
-/* Attunement (§11 gearAskAt, 8 Nov): Attune / End attunement in brass on a gear row, and the confirm box's picker of
+/* Attunement (§11 gearAskAt, 8 Nov): Attune / End attunement in brass under a gear row's name, and the confirm box's picker of
    the attuned items to end one first: a row per item, 44 px to tap, the picked one ringed in brass */
-.gearctl .gat{border-color:color-mix(in srgb,var(--brass) 55%,var(--line))}
+.atline .gat{border-color:color-mix(in srgb,var(--brass) 55%,var(--line))}
 .atpick{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
 .atopt{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;color:var(--ink);transition:border-color .15s,background-color .15s}
 .atopt input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--brass)}
@@ -1786,7 +1812,7 @@ button.chip.ic.term{text-decoration:none}
 .atopt:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
 .atopt:has(input:focus-visible){outline:2px solid var(--brass);outline-offset:2px}
 .wsfit{margin:6px 0 2px;color:var(--ink)}
-@media (hover:hover) and (pointer:fine){ .atopt:hover{border-color:var(--brass)} .gearctl .gat:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
+@media (hover:hover) and (pointer:fine){ .atopt:hover{border-color:var(--brass)} .atline .gat:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))} }
 /* an action card on the Combat tab (Breath Weapon, a custom action: §10 featActsCard): its text under the numbers */
 .featact .featxt{margin:8px 0 0;color:var(--muted);line-height:1.45}
 
