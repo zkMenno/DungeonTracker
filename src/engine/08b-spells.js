@@ -2,8 +2,9 @@
    §8b SPELLS — the Spells tab: casting numbers, slots, the spell list, and casting through the roll flow
    Defines: SPELL_W (spell attacks as weapons, read by findW in §8), spell dice helpers (spellDice, spellCount,
    spellGroups, diceTxt), concBox, spellsPanel / paintSpells, spellTip (the spell glossary bubble, §16), the
-   filters and search, castSpell / castAt / spellEffect.
-   Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
+   filters and search, itemCharge / itemCasts (a magic item's spells cast with its charges), castSpell / castAt /
+   spellEffect.
+   Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
    icons, §8 attackSetup / afterSheet. At run time: pipsHtml, classEmo (§10), linkify, decorate, closeTip (§16),
    autoCloseRoll (§18). Spell filter picks, the search text and favourites live in ui (this device).
    ============================================================================ */
@@ -107,7 +108,7 @@ function slotCardHtml(){
 // Spells tab: casting numbers (one box per ability and bonus, shared by classes), concentration, slots, ⭐ favourites,
 // the filter card, then the prepared spells by level. Clears saved filter picks that no longer match any spell.
 function spellsPanel(){
-  const sp = (DATA.spells||[]).filter(x => x.prepared);
+  const sp = (DATA.spells||[]).filter(spellReady);   // (an item's spells only while it's in use, §2)
   if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spells}}</h2><p class="small muted">{{spells.tab.noSpellsOnThe}}</p></section>';
   const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2><button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button></div>' + concBox(sp)
     + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(' · ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
@@ -284,6 +285,17 @@ function filterSpells(){
 document.addEventListener('input', e => { if (e.target && e.target.id === 'spq') { ui.spQ = e.target.value; filterSpells(); } });
 
 // ── Casting ────────────────────────────────────────────────────────────────────────────────────────────────
+// A magic item's spell (sp.it, §1: a Staff of Healing's Cure Wounds, Lesser Restoration, Mass Cure Wounds): the item's
+// charges counter (i_<slug>, §2 itemCharges) and the casts it can pay for now: [[slot level, charges]]. A fixed cost
+// (it.n) casts at the spell's own level; a cost per level (it.min, it.n: Cure Wounds 1 to 4 charges) one level higher
+// for each charge more. Empty while the item isn't in use (not attuned here, dropped) or has no counter.
+const itemCharge = sp => { const i = itemSpellOn(sp) && spellItem(sp); return i ? RES.find(r => r.key === 'i_' + slug(i.name)) || null : null; };
+function itemCasts(sp){
+  const r = sp && sp.it && sp.it.n ? itemCharge(sp) : null; if (!r) return [];
+  const left = r.max - (S[r.key] || 0), lv = sp.level || 0, lo = sp.it.min || sp.it.n, out = [];
+  for (let c = lo; c <= sp.it.n && lv + (c - lo) <= 9; c++) if (c <= left) out.push([lv + (c - lo), c]);
+  return out;
+}
 // 🪄 Cast: pick a slot (free cast, a slot of the spell's level or higher, Pact slot, or as a ritual), then castAt().
 // Cantrips go straight to castAt. While Rage (or another noSpells toggle) is on, it says so and offers to end it.
 function castSpell(name){
@@ -295,21 +307,32 @@ function castSpell(name){
   const opts = [];
   const free = RES.find(r => r.freeOf === sp.name);
   if (free && S[free.key] < free.max) opts.push(['free', sp.level, '{{spells.cast.freeCast}}', '{{spells.cast.left n='+(free.max - S[free.key])+' when='+(free.short ? '{{spells.cast.backOnAShort}}' : '{{spells.cast.backOnALong}}')+'}}']);
-  RES.filter(r => r.spell && !r.freeOf && r.slotLevel >= sp.level).sort((a,b) => a.slotLevel - b.slotLevel).forEach(r => {
+  // (a spell only a magic item gives, paid in its charges, isn't cast with your own slots: the staff's Lesser Restoration)
+  const itemOnly = sp.from === 'item' && !!(sp.it && sp.it.n);
+  RES.filter(r => !itemOnly && r.spell && !r.freeOf && r.slotLevel >= sp.level).sort((a,b) => a.slotLevel - b.slotLevel).forEach(r => {
     const left = r.max - S[r.key]; if (left <= 0) return;
     opts.push([r.key, r.slotLevel, (r.key==='pact' ? '{{spells.cast.pactSlot}} ' : '🪄 ')+ORD(r.slotLevel)+' level', '{{spells.cast.left2 left='+left+'}}'+(r.slotLevel > sp.level && sp.higher ? ' {{spells.cast.stronger}}' : '')]); });
+  // (from the item: its charges, one option per level it can pay for; Menno, 8 Nov)
+  const it = spellItem(sp), ic = itemCharge(sp);
+  itemCasts(sp).forEach(([l, c]) => opts.push(['item:'+c, l, '🪄 '+esc(it.name)+(l > sp.level ? ' · '+ORD(l)+' level' : ''), (c === 1 ? '{{spells.cast.chargeOne}}' : '{{spells.cast.charges n='+c+'}}')+' · {{spells.cast.chargesLeft n='+(ic.max - S[ic.key])+'}}']));
   if (sp.ritual) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);
-  if (!sp.slot && !free) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
+  // (an item's spell that costs charges is cast with them, never for free; one D&D Beyond gives no cost for still is)
+  if (!sp.slot && !free && !(sp.from === 'item' && sp.it && sp.it.n && ic)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
   if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">{{spells.cast.noSlotsOfLevel level='+sp.level+'}}</div>');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + '<div class="stepnote">{{spells.cast.whichSlot sp='+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'}}</div>'
     + '<div class="atkpick slotpick">'+opts.map(([k,l,t,why]) => '<button class="atkopt slotopt" data-act="castat" data-spell="'+esc(sp.name)+'" data-l="'+l+'" data-k="'+k+'"><b>'+t+'</b><span>'+why+'</span></button>').join('')+'</div>', false, 'next');
 }
-// Cast a spell at level lvl with key = a slot's resource key, 'free', 'ritual' or '' (no slot): spend it, start
-// concentration (ending any other), then: an attack spell goes to the attack mode step as SPELL_W[name]; damage or
-// healing goes to spellEffect(); anything else (or a concentration rider like Hex) gets a short self-closing card.
+// Cast a spell at level lvl with key = a slot's resource key, 'free', 'ritual', 'item:<charges>' (from its magic item)
+// or '' (no slot): spend it, start concentration (ending any other), then: an attack spell goes to the attack mode step
+// as SPELL_W[name]; damage or healing goes to spellEffect(); anything else (or a concentration rider like Hex) gets a
+// short self-closing card.
 function castAt(name, lvl, key){
   const sp = spellBy(name); if (!sp) return;
+  const ik = /^item:(\d{1,2})$/.exec(key || '');
+  let fromItem = '';   // (cast with the item's charges: what the card says instead of a slot)
+  if (ik) { const c = +ik[1], ir = itemCharge(sp); if (!ir || !itemCasts(sp).some(([l, n]) => n === c && l === (lvl || sp.level))) return; S[ir.key] += c; key = '';
+    fromItem = '{{spells.cast.fromItem name='+esc(spellItem(sp).name)+' n='+c+'}}'; }
   const r = key && key !== 'ritual' ? (key === 'free' ? RES.find(x => x.freeOf === sp.name) : resBy(key)) : null;
   if (r) { if (S[r.key] >= r.max) return; S[r.key]++; }
   castOffer(sp, r);   // what the class offers right after this cast (Wild Magic Surge), shown on its card (§8c)
@@ -329,7 +352,7 @@ function castAt(name, lvl, key){
   // no roll: a short confirmation, with a soft arcane shimmer (§6d)
   if (typeof sndAction === 'function') sndAction('arcane');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
-    + '<div class="bd"><div class="ln"><span class="lb">{{spells.cast.cast}}</span>'+(key==='ritual' ? '{{spells.cast.asARitual2}}' : r ? (key==='free' ? '{{spells.cast.freeCast2}}' : '{{spells.cast.level3 slotLevel='+ORD(r.slotLevel)+'}} '+(r.key==='pact'?'{{spells.cast.pactSlot2}}':'slot')) : '{{spells.cast.noSlot}}')+'</div>'
+    + '<div class="bd"><div class="ln"><span class="lb">{{spells.cast.cast}}</span>'+(fromItem || (key==='ritual' ? '{{spells.cast.asARitual2}}' : r ? (key==='free' ? '{{spells.cast.freeCast2}}' : '{{spells.cast.level3 slotLevel='+ORD(r.slotLevel)+'}} '+(r.key==='pact'?'{{spells.cast.pactSlot2}}':'slot')) : '{{spells.cast.noSlot}}'))+'</div>'
     + (sp.save ? '<div class="ln"><span class="lb">{{spells.cast.save}}</span>{{spells.cast.dc dc='+st.dc+'}} '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
     + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+g.type).join(' + ')+'</div>' : '')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'

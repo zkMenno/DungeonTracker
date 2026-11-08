@@ -21,7 +21,8 @@
                         terms: [glossary terms],         their bubbles show this tracker
                         button?: {act, label, use},      a quick-use button (panel label / bubble label)
                         pool?: true,                     a pool of points (Lay on Hands): −5 / −1 / +1 instead of pips
-                        toggle?: {on, off, onChip, onDesc, noSpells?, start?},   an on/off state (Rage): on spends a use
+                        toggle?: {on, off, onChip, onDesc, noSpells?, start?, end?},   an on/off state (Rage): on spends a use;
+                                                         end() runs on its off button and may return a note (Frenzy)
                         buttons?: [{label, n, title, tip?, when?, note | attacks:{w, n} | heal | healRoll | activate,
                                     restore?, gain?, make?, choices?, recover?}],
                                                          spend buttons (Focus); healRoll: a rolled self-heal;
@@ -133,7 +134,9 @@ const CLASS_MODULES = {
   },
   // ---- Rogue (Soulknife tracked) ----
   Rogue: {
-    subs: ['Soulknife'],   // subclasses with their own tracking (subclassNote, §11); others show as text
+    // (Thief: nothing to count, Fast Hands and Second-Story Work are text; AppTester-04 check, 8 Nov: its "tracking is
+    // coming" note promised something there is no need for)
+    subs: ['Soulknife', 'Thief'],   // subclasses with their own tracking or nothing to track (subclassNote, §11); others show as text
     // Sneak Attack dice: 1d6 per two Rogue levels, rounded up. Soulknife (Rogue 3): Psionic Energy dice.
     // Die size by Rogue level, both editions: d6, d8 at 5, d10 at 11, d12 at 17. How many: 2014 (Tasha's) twice the
     // proficiency bonus; 2024 by level, 4 / 6 at 5 / 8 at 9 / 10 at 13 / 12 at 17. D&D Beyond's own count wins when it
@@ -204,29 +207,42 @@ const CLASS_MODULES = {
       const feats = (k && k.features) || [], has = n => feats.some(f => f.name === n), ws = feats.find(f => /^Wild Surge$/i.test(f.name));
       const wild = b >= 3 && (/Wild Magic/i.test(k && k.sub || '') || !!ws);
       return { barbarian: b, barbEd: x.ed('Barbarian'), attacksPerAction: b >= 5 ? 2 : 1, rageDmg: b >= 16 ? 4 : b >= 9 ? 3 : 2, berserker: /Berserker/.test(k && k.sub || ''), reckless: b >= 2,
+        frenzy14: b >= 3 && x.ed('Barbarian') === 2014 && /Berserker/.test(k && k.sub || ''),
         rage: { max: (r && r.max) || (b >= 17 ? 6 : b >= 12 ? 5 : b >= 6 ? 4 : b >= 3 ? 3 : 2), used: r ? r.used : 0 },
         wildBarb: wild ? { dc: 8 + x.pb + x.mod.con, backlash: b >= 10 || has('Unstable Backlash'), twice: b >= 14 || has('Controlled Surge'),
           } : null }; },
     // 2024: one Rage back on a short rest; 2014: back on a long rest only
     resources: D => [{ key:'rage', name:'Rage', emoji:'🔥', max:D.rage.max, used:D.rage.used, short: D.barbEd === 2014 ? 0 : 1, unit:['Rage','Rages'], terms:['Rage','Rage (Enter)'].concat(D.wildBarb ? ['Wild Surge','Unstable Backlash','Controlled Surge'] : []), ddb:'Actions → Rage (Enter)',
-      desc:'Bonus action, lasts 10 minutes. +'+D.rageDmg+' damage on Strength attacks, advantage on Strength checks and saves, resistance to bludgeoning, piercing and slashing. '+(D.barbEd === 2014 ? 'All back on a long rest.' : 'One use back on a short rest.'),
-      // Path of Wild Magic: 🌀 Wild Surge any time (the DM may call for one, or the player forgot to tap it), no use spent
-      buttons: D.wildBarb ? [{ label:'🌀 Wild Surge', n:0, title:'Wild Surge', flow:'wildSurge' }] : undefined,
+      // (a 2014 rage lasts 1 minute and can't be kept going with a bonus action; AppTester-04 check, 8 Nov)
+      desc:'Bonus action, lasts '+(D.barbEd === 2014 ? '1 minute' : '10 minutes')+'. +'+D.rageDmg+' damage on Strength attacks, advantage on Strength checks and saves, resistance to bludgeoning, piercing and slashing. '+(D.barbEd === 2014 ? 'All back on a long rest.' : 'One use back on a short rest.'),
+      // Path of Wild Magic: 🌀 Wild Surge any time (the DM may call for one, or the player forgot to tap it), no use spent.
+      // 2014 Berserker: 😤 Frenzy while raging switches on the frenzy (its strip, actives below; its exhaustion when the
+      // rage ends, toggle.end)
+      buttons: D.wildBarb ? [{ label:'🌀 Wild Surge', n:0, title:'Wild Surge', flow:'wildSurge' }]
+        : D.frenzy14 ? [{ label:'😤 Frenzy', n:0, title:'Frenzy', activate:'frenzy', when: () => !!S.active.rage && !S.active.frenzy,
+          tip:'Only while raging', note:'You’re in a frenzy for the rest of this rage: on each of your turns after this one, you can make <b>one melee weapon attack as a bonus action</b>. When the rage ends, you suffer <b>one level of exhaustion</b>.' }] : undefined,
       toggle:{ on:'🔥 Rage', off:'End rage', onChip:'🔥 Raging',
         // Path of Wild Magic: the rage card offers the Wild Surge d8 (§8c), and the Raging strip Unstable Backlash
         offer: D.wildBarb ? { act:'wildsurge', label:'🌀 Wild Surge', note:'<b>Wild Surge</b>: you entered your rage, so roll a d8 on the Wild Magic table.' } : undefined,
         extra: D.wildBarb && D.wildBarb.backlash ? [{ act:'wildready', label:'🌀 Unstable Backlash', why:'backlash' }] : undefined,
-        onDesc:'<b>+'+D.rageDmg+' damage</b> on Strength attacks (added for you). <b>Advantage</b> on Strength checks and saves. <b>Resistance</b> to bludgeoning, piercing and slashing. <b>No spells, no concentration.</b> Ends early if you don’t attack, take damage or keep it going with a bonus action each turn.'+(D.berserker ? ' <b>Frenzy:</b> attack recklessly and your first hit each turn adds '+D.rageDmg+'d6.' : ''),
+        onDesc:'<b>+'+D.rageDmg+' damage</b> on Strength attacks (added for you). <b>Advantage</b> on Strength checks and saves. <b>Resistance</b> to bludgeoning, piercing and slashing. <b>No spells, no concentration.</b> '+(D.barbEd === 2014 ? 'Lasts 1 minute; ends early if you haven’t attacked or taken damage since your last turn.' : 'Ends early if you don’t attack, take damage or keep it going with a bonus action each turn.')
+          +(D.frenzy14 ? ' <b>Frenzy:</b> tap 😤 Frenzy for a bonus-action melee attack each turn; one level of exhaustion when the rage ends.' : D.berserker ? ' <b>Frenzy:</b> attack recklessly and your first hit each turn adds '+D.rageDmg+'d6.' : ''),
         noSpells:'You can’t cast spells while raging.',
-        start: () => { if (!S.conc) return ''; const c = S.conc; S.conc = null; return 'Your concentration on '+esc(c)+' ends.'; } } }],
+        start: () => { if (!S.conc) return ''; const c = S.conc; S.conc = null; return 'Your concentration on '+esc(c)+' ends.'; },
+        // the rage ends (End rage): a 2014 frenzy ends with it and costs one level of exhaustion (§12b S.exh, at most 6)
+        end: () => { if (!S.active.frenzy) return ''; const a = Object.assign({}, S.active); delete a.frenzy; S.active = a; S.exh = Math.min(6, (+S.exh || 0) + 1);
+          return '<b>Frenzy</b> is over: one level of exhaustion (now '+S.exh+'). A long rest takes one off.'; } } }],
     // Rage damage on Strength attacks while raging (added automatically); Frenzy on a reckless (advantage) attack
     riders: (w, c) => {
       if (!S.active.rage || w.spell || w.a !== 'str') return [];
       return [{ key:'rage', label:'Rage', emoji:'🔥', flat:D.rageDmg, auto:true, note:'+'+D.rageDmg+' on Strength attacks while raging.' },
-        D.berserker && c.mode === 'adv' && { key:'frenzy', label:'Frenzy', emoji:'😤', dice:D.rageDmg+'d6', type:w.dmgType, once:'turn', note:'You attacked recklessly while raging: the first target you hit this turn takes '+D.rageDmg+'d6 more.' }];
+        // (the 2024 Frenzy; the 2014 one is the bonus-action attack above, no extra dice)
+        D.berserker && !D.frenzy14 && c.mode === 'adv' && { key:'frenzy', label:'Frenzy', emoji:'😤', dice:D.rageDmg+'d6', type:w.dmgType, once:'turn', note:'You attacked recklessly while raging: the first target you hit this turn takes '+D.rageDmg+'d6 more.' }];
     },
     // a reminder on Strength checks while raging
-    checkRows: k => S.active.rage && /^(Strength|Athletics)/.test(k.label) ? [optRow('🔥 Raging', [['', 'Advantage on Strength checks and saves: roll with advantage.']])] : [],
+    // and Danger Sense (Barbarian 2) on a Dexterity save (AppTester-04 check, 8 Nov: it was nowhere on the sheet)
+    checkRows: k => [S.active.rage && /^(Strength|Athletics)/.test(k.label) && optRow('🔥 Raging', [['', 'Advantage on Strength checks and saves: roll with advantage.']]),
+      D.barbarian >= 2 && k.label === 'Dexterity save' && optRow('🪓 Danger Sense', [['', 'Advantage if it’s against an effect you can see (a trap, a spell), unless you’re blinded, deafened or incapacitated.']])].filter(Boolean),
     // Reckless Attack (Barbarian 2): on your first attack of a turn you can go reckless: advantage on attack rolls that
     // use Strength with melee weapons this turn, and attacks against you have advantage until your next turn. Same in
     // both editions. An on/off state (S.active.reckless, no uses): switched on from the attack setup, shown as a strip
@@ -236,7 +252,9 @@ const CLASS_MODULES = {
     setupRows: w => D.reckless && !S.active.reckless && recklessOK(w) ? [[ob('activeon','😤 Go reckless',' data-k="reckless" data-w="'+esc(w.name)+'"'),
       '<b>Reckless Attack</b>: advantage on your Strength melee attacks this turn, but attacks against you have advantage until your next turn.']] : [],
     actives: D => [D.reckless && { key:'reckless', chip:'😤 Reckless', off:'End',
-      desc:'<b>Advantage</b> on your Strength melee attacks this turn. <b>Attacks against you have advantage</b> until the start of your next turn: end it then.' }],
+      desc:'<b>Advantage</b> on your Strength melee attacks this turn. <b>Attacks against you have advantage</b> until the start of your next turn: end it then.' },
+      D.frenzy14 && { key:'frenzy', chip:'😤 Frenzy', off:'End',
+        desc:'Each turn: <b>one melee weapon attack as a bonus action</b>. When the rage ends: <b>one level of exhaustion</b> (added when you tap End rage).' }],
     // on the hit step: a reminder that the price is paid (no number: the advantage was the roll's mode)
     hitRiders: (w, c) => S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'😤', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
       note:'You went reckless: this attack is rolled with advantage.' }] : [],
@@ -373,15 +391,21 @@ const CLASS_MODULES = {
     // Wild Shape uses (D&D Beyond's, else by level), Circle of the Land, Natural Recovery
     derive: x => { const d = x.lvl('Druid'), ed = x.ed('Druid'), ws = x.act('Wild Shape') || x.actRe(/^Wild Shape(?!:)/i), k = x.c.classes.find(c => c.name === 'Druid'),
         land = /Land/.test(k && k.sub || ''), nr = x.actRe(/^Natural Recovery/i);
+      // the beasts Wild Shape allows (both editions' Beast Shapes tables): CR 1/4 at Druid 2 (2014: no flying or swimming
+      // speed; 2024: no flying), CR 1/2 at 4 (no flying), CR 1 at 8. Circle of the Moon: CR 1 from 2, a third of the Druid
+      // level (rounded down) from 6. AppTester-04 check, 8 Nov: the limits weren't said anywhere.
+      const moon = /Moon/.test(k && k.sub || ''), cr = moon ? (d >= 6 ? Math.floor(d / 3) : 1) : d >= 8 ? 1 : d >= 4 ? 0.5 : 0.25;
       return { druid: d, druidEd: ed,
-        wildShape: d >= 2 ? { max: (ws && ws.max) || (ed === 2014 ? 2 : d >= 17 ? 4 : d >= 6 ? 3 : 2), used: ws ? ws.used : 0, name: ws ? ws.name : 'Wild Shape' } : null,
+        wildShape: d >= 2 ? { max: (ws && ws.max) || (ed === 2014 ? 2 : d >= 17 ? 4 : d >= 6 ? 3 : 2), used: ws ? ws.used : 0, name: ws ? ws.name : 'Wild Shape',
+          cr, fly: d >= 8, swim: ed !== 2014 || d >= 4 } : null,
         // Natural Recovery: Circle of the Land, Druid 6 (2024) or 2 (2014); slot levels up to half the Druid level
         natRec: land && (d >= (ed === 2014 ? 2 : 6) || nr) ? { max: (nr && nr.max) || 1, used: nr ? nr.used : 0, name: nr ? nr.name : 'Natural Recovery', budget: Math.ceil(d/2) } : null }; },
     // Wild Shape with the beast-form switch (and Wild Companion in 2024); Natural Recovery opens the slot picker
     resources: D => [D.wildShape && { key:'wild', name:'Wild Shape', emoji:'🐾', max:D.wildShape.max, used:D.wildShape.used, short: D.druidEd === 2014 ? 'all' : 1, unit:['use','uses'],
         terms:['Wild Shape', D.wildShape.name, 'Wild Companion'], ddb:'Actions → Wild Shape',
-        desc: D.druidEd === 2014 ? 'Action: become a beast you have seen, for up to '+Math.floor(D.druid/2)+' hours. All back on a short or long rest.'
-          : 'Bonus action: become a beast you know, for up to '+Math.floor(D.druid/2)+' hours. One use back on a short rest, all on a long rest.',
+        desc: (D.druidEd === 2014 ? 'Action: become a beast you have seen, for up to '+Math.floor(D.druid/2)+' hours. All back on a short or long rest.'
+          : 'Bonus action: become a beast you know, for up to '+Math.floor(D.druid/2)+' hours. One use back on a short rest, all on a long rest.')
+          + ' Beasts up to CR '+crText(D.wildShape.cr)+(D.wildShape.fly ? '.' : D.wildShape.swim ? ', none with a flying speed.' : ', none with a flying or swimming speed.'),
         toggle:{ on:'🐾 Wild Shape', off:'Back to normal', onChip:'🐾 In beast form',
           onDesc: D.druidEd === 2014
             ? 'You use the beast’s game statistics and <b>its Hit Points</b>; at 0 you change back and any extra damage carries over to you. You keep your Intelligence, Wisdom and Charisma. <b>No spells</b> (concentration you already had goes on).'
@@ -502,9 +526,11 @@ const CLASS_MODULES = {
     // a reminder on Strength checks while Large
     checkRows: k => S.active.large && / check$|^Athletics/.test(k.label) && /^(Strength|Athletics)/.test(k.label) ? [optRow('⛰️ Large Form', [['', 'Advantage on Strength checks: roll with advantage.']])] : []
   },
-  // Halfling: Luck (reroll a natural 1 on a d20), read by the roll code as D.luck
+  // Halfling: Luck (reroll a natural 1 on a d20), read by the roll code as D.luck; Brave on every saving throw's sheet
+  // (AppTester-04 check, 8 Nov: Brave was only a line on the Stats tab)
   Halfling: {
     match: d => /halfling/i.test(d.race && d.race.name || '') || ((d.race && d.race.traits) || []).some(t => t.name === 'Luck'),
-    derive: () => ({ luck: true })
+    derive: () => ({ luck: true }),
+    checkRows: k => / save$/.test(k.label) ? [optRow('🍀 Brave', [['', 'Advantage on this save if it’s against being frightened.']])] : []
   }
 };

@@ -141,7 +141,8 @@
     "jackSkills": [
       "Skills card: the line under the legend when the character has Jack of All Trades",
       "{bonus} is half the proficiency bonus, e.g. +2."
-    ]
+    ],
+    "dangerSense": "Line under the saving throws when the character has the Barbarian's Danger Sense"
   },
   "combat": {
     "_": [
@@ -277,7 +278,13 @@
       "{since} is one of the two texts below."
     ],
     "sinceCleared": "Copied change list: since the list was last cleared",
-    "sinceSync": "Copied change list: since the last sync"
+    "sinceSync": "Copied change list: since the last sync",
+    "gearAttune": "Change list line: attuned to an item here",
+    "gearUnattune": "Change list line: an item's attunement ended here",
+    "gearAtTick": "Change list: where to make it so on D&D Beyond (attuned)",
+    "gearAtUntick": "Change list: where to make it so on D&D Beyond (attunement ended)",
+    "attunedV": "Sync table: attuned",
+    "notAttunedV": "Sync table: not attuned"
   },
   "resources": {
     "_": [
@@ -735,7 +742,21 @@
     "rollDamage": "Companions card: rollDamage",
     "crit": "Companions card: crit",
     "damage": "Companions card: damage",
-    "fromDdb": "Companions card: fromDdb"
+    "fromDdb": "Companions card: fromDdb",
+    "wsTitle": "Title of the card with the beasts added under Wild Shape on D&D Beyond (Combat tab)",
+    "wsFits": [
+      "Line on a Wild Shape form that the Druid can take now",
+      "{cr}: its challenge rating, like 1/4."
+    ],
+    "wsFitsNoCr": "Line on a Wild Shape form without a challenge rating that the Druid can take now",
+    "wsOver": [
+      "Line on a Wild Shape form whose challenge rating is too high for the Druid's level",
+      "{cr}: its challenge rating; {max}: the highest the Druid can take now, like 1/2."
+    ],
+    "wsFly": "Line on a Wild Shape form with a flying speed, before the Druid may take one",
+    "wsSwim": "Line on a Wild Shape form with a swimming speed, before the Druid may take one (2014 rules)",
+    "wsNote2014": "Small print under the Wild Shape forms card on 2014 rules",
+    "wsNote2024": "Small print under the Wild Shape forms card on 2024 rules"
   },
   "condFx": {
     "_": [

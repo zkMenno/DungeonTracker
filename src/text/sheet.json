@@ -58,7 +58,8 @@
     "immunities": "Immunities",
     "vulnerabilities": "Vulnerabilities",
     "jackInit": "Jack of All Trades adds half your proficiency bonus ({bonus})",
-    "jackSkills": "<b>Jack of All Trades</b>: {bonus} on every skill without a dot."
+    "jackSkills": "<b>Jack of All Trades</b>: {bonus} on every skill without a dot.",
+    "dangerSense": "Advantage on Dexterity saves against effects you can see (Danger Sense)"
   },
   "combat": {
     "pickThisWeaponAs": "Pick this weapon as a mastery to use it",
@@ -159,7 +160,13 @@
     "addOne": "Add {name}",
     "copyHead": "{name}, changes to enter in D&D Beyond (since {since}, {when}):",
     "sinceCleared": "last cleared",
-    "sinceSync": "sync"
+    "sinceSync": "sync",
+    "gearAttune": "Attune to {name}",
+    "gearUnattune": "End attunement: {name}",
+    "gearAtTick": "Inventory → {name}: tick Attuned",
+    "gearAtUntick": "Inventory → {name}: untick Attuned",
+    "attunedV": "attuned",
+    "notAttunedV": "not attuned"
   },
   "resources": {
     "use": "{name} use",
@@ -507,7 +514,15 @@
     "rollDamage": "Roll damage",
     "crit": "critical hit",
     "damage": "damage",
-    "fromDdb": "From your character’s Extras on D&D Beyond. HP here is tracked on this sheet; a sync starts it over."
+    "fromDdb": "From your character’s Extras on D&D Beyond. HP here is tracked on this sheet; a sync starts it over.",
+    "wsTitle": "Wild Shape forms",
+    "wsFits": "CR {cr} beast: fits your Wild Shape now.",
+    "wsFitsNoCr": "Fits your Wild Shape now.",
+    "wsOver": "CR {cr}: above your Wild Shape’s CR {max} for now.",
+    "wsFly": "It can fly: your Wild Shape can’t take a flying form yet.",
+    "wsSwim": "It can swim: your Wild Shape can’t take a swimming form yet.",
+    "wsNote2014": "Added under Wild Shape on D&D Beyond. In beast form you use its hit points, tracked here; a sync starts them over.",
+    "wsNote2024": "Added under Wild Shape on D&D Beyond. In beast form you keep your own hit points and gain temporary ones; the beast’s HP here is for reference."
   },
   "condFx": {
     "blindedOn": "You can't see a thing!",

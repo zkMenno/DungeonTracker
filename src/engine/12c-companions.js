@@ -8,11 +8,13 @@
 //     every roll goes through the table like the character's own (afterShared, §23), labelled with its name;
 //   • Normal / Advantage / Disadvantage for its next d20 roll;
 //   • its traits, actions, bonus actions and reactions as text, folded.
-// An attack whose text can't be read stays plain text (homebrew phrasing), so nothing breaks. Wild Shape forms are
-// not handled here: they replace the character's own stats.
-// Defines: PET_ABIL, petAttacks, petMod, petState, petCard, companionsCard, petHp, petTemp, petMode, petRoll, petDamage.
-// Relies on: DATA, S, save (§3), afterShared, srMark (§23), showRoll, fx, asDice, dieF, flipKeys, rollDice, r (§4/§6),
-// closeRollBox (§18), closeTip (§16), ddbImg, esc, sgn, sum, WORD, $ (§2).
+// An attack whose text can't be read stays plain text (homebrew phrasing), so nothing breaks. Beasts in D&D Beyond's
+// Wild Shape group (c.ws) get a card of their own, 🐺 Wild Shape forms, with the same blocks and a line saying whether
+// each fits the Druid's Wild Shape now (wsFit: CR, flying, swimming).
+// Defines: PET_ABIL, petAttacks, petMod, petState, petCard, wsFit, isForm, petBlock, companionsCard, petHp, petTemp,
+// petMode, petRoll, petDamage.
+// Relies on: DATA, D, S, save (§3), afterShared, srMark (§23), showRoll, fx, asDice, dieF, flipKeys, rollDice, r (§4/§6),
+// closeRollBox (§18), closeTip (§16), ddbImg, esc, sgn, sum, WORD, $ (§2), crText (§1).
 
 const PET_ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const petMod = v => Math.floor(((+v || 10) - 10) / 2);
@@ -76,13 +78,32 @@ function petCard(c){
     + fold('{{sheet.pets.traits}}', c.traits) + fold('{{sheet.pets.actions}}', c.actions) + fold('{{sheet.pets.bonus}}', c.bonus) + fold('{{sheet.pets.reactions}}', c.reactions)
     + '</div>';
 }
-// The Combat tab's 🐾 Companions card ('' without any)
-function companionsCard(){
-  const list = DATA.creatures || []; if (!list.length) return '';
-  return '<section class="card pets" id="pets"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🐾</span>{{sheet.pets.title}}</h2></div>'+list.map(petCard).join('')
-    + '<p class="small muted" style="margin:10px 0 0">{{sheet.pets.fromDdb}}</p></section>';
+// a Wild Shape form against the Druid's limits now (D.wildShape: cr, fly, swim; src/classes.js): one plain line
+function wsFit(c){
+  const w = D.wildShape, cr = c.cr == null ? null : crText(c.cr);
+  if (c.cr != null && c.cr > w.cr) return '{{sheet.pets.wsOver cr='+cr+' max='+crText(w.cr)+'}}';
+  if (c.fly && !w.fly) return '{{sheet.pets.wsFly}}';
+  if (c.swim && !w.swim) return '{{sheet.pets.wsSwim}}';
+  return cr == null ? '{{sheet.pets.wsFitsNoCr}}' : '{{sheet.pets.wsFits cr='+cr+'}}';
 }
-function petPaint(id){ const el = $('#pet-'+id), c = petBy(id); if (el && c) el.outerHTML = petCard(c); }
+// The Combat tab's 🐾 Companions card ('' without any), and a 🐺 Wild Shape forms card for the beasts a Druid added to
+// D&D Beyond's Wild Shape group (c.ws, §1; AppTester-04 check, 8 Nov: a Wolf form showed as a pet). Each form's
+// block is a companion's (its stat block, rolls and an HP tracker: on 2014 rules you use the beast's hit points) with
+// a line saying whether it fits the Druid's Wild Shape now (CR, flying, swimming).
+// is this creature a Wild Shape form (D&D Beyond's group, and a Druid with Wild Shape)?
+const isForm = c => !!(c && c.ws && D.wildShape);
+// a creature's block: a companion's, or a form's with its fit line above the checks
+const petBlock = c => isForm(c) ? petCard(c).replace('<div class="petchks">', '<p class="small wsfit">'+wsFit(c)+'</p><div class="petchks">') : petCard(c);
+function companionsCard(){
+  const all = DATA.creatures || []; if (!all.length) return '';
+  const forms = all.filter(isForm), list = all.filter(c => !isForm(c));
+  return (list.length ? '<section class="card pets" id="pets"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🐾</span>{{sheet.pets.title}}</h2></div>'+list.map(petCard).join('')
+    + '<p class="small muted" style="margin:10px 0 0">{{sheet.pets.fromDdb}}</p></section>' : '')
+    + (forms.length ? '<section class="card pets wsforms" id="wsforms"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🐺</span>{{sheet.pets.wsTitle}}</h2></div>'+forms.map(petBlock).join('')
+    + '<p class="small muted" style="margin:10px 0 0">'+(D.druidEd === 2014 ? '{{sheet.pets.wsNote2014}}' : '{{sheet.pets.wsNote2024}}')+'</p></section>' : '');
+}
+// (a Wild Shape form keeps its fit line through a repaint of its block)
+function petPaint(id){ const el = $('#pet-'+id), c = petBy(id); if (el && c) el.outerHTML = petBlock(c); }
 
 // ── Rolling for a companion ───────────────────────────────────────────────────────────────────────────────
 // A d20 roll (check, save, skill or an attack's to-hit) with the creature's next-roll mode; the same veiled card,

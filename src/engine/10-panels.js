@@ -3,7 +3,7 @@
    Defines: classEmo(), combosPanel / paintCombos, statsCards / skillsCard (also the desktop sidebars), throwHtml(),
    weaponCard / combatPanel / paintCombat, favourite attacks, autoEconomy(), tracked / baseline / changes() (the
    change list), pipsHtml(), useBlock / paintUse (trackers in bubbles), HAS_ARROWS, resHtml / paintRes, comboCard().
-   Relies on: DATA, D, RES, resBy, MODS, USE_RES, WORD, ADDED, DDB_INV, ddbQty, FIRST_NAME, esc, $ (§2), S, ui, saveUi, VIEW,
+   Relies on: DATA, D, RES, resBy, itemSpellOn, MODS, USE_RES, WORD, ADDED, DDB_INV, ddbQty, FIRST_NAME, esc, $ (§2), S, ui, saveUi, VIEW,
    DB, COINS, ARROW_N, freshState (§3), §4 deskFine / reduceMotion, §5 dmgTag, §8b spell helpers, §9 combos / SIG_W.
    At run time: linkify / decorate / G (§16), applySecOrder (§14), bindDragList (§18), syncTableHtml (§21) and the
    item helpers in §11. paintRes() is the usual "something changed" repaint: it also repaints the change list, vitals,
@@ -156,7 +156,7 @@ function moveAtk(k, d){
 function autoEconomy(){
   const uniq = a => [...new Set(a.filter(Boolean))];
   const acts = t => uniq((DATA.actions||[]).filter(a => a.act === t).map(a => a.name.replace(/^Font of Magic: /,'')).filter(n => !/^Circle Spell:|^Create Spell Slot/.test(n)));
-  const sp = (DATA.spells||[]).filter(x => x.prepared || x.always || !x.level);
+  const sp = (DATA.spells||[]).filter(x => (x.prepared || x.always || !x.level) && (x.from !== 'item' || itemSpellOn(x)));
   const cast = re => uniq(sp.filter(x => re.test(x.castTime||'')).sort((a,b) => (spIsFav(b.name)-spIsFav(a.name)) || a.level - b.level).map(x => x.name));
   const list = (pre, a, n) => a.length ? pre + a.slice(0, n).join(', ') + (a.length > n ? '…' : '') : '';
   const w = D.weapons.filter(x => x.equipped).sort((a,b) => (isFav(b.name)-isFav(a.name)))[0];
@@ -289,7 +289,11 @@ function changes(){
       if (q - lb <= 0) add('{{plain:sheet.changes.gearGone name='+n+'}}', '{{plain:sheet.changes.gearRemove name='+n+'}}', n, '{{plain:sheet.changes.goneHere}}', q - la);
       else add(n+' '+(q-la)+' → '+(q-lb), '{{plain:sheet.changes.inventoryQuantity name='+n+' n='+(q-lb)+'}}', n, q-lb, q-la); }
     if (ea !== eb && q - lb > 0) add(eb ? '{{plain:sheet.changes.gearEquip name='+n+'}}' : '{{plain:sheet.changes.gearUnequip name='+n+'}}', eb ? '{{plain:sheet.changes.gearTick name='+n+'}}' : '{{plain:sheet.changes.gearUntick name='+n+'}}', n,
-      eb ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}', ea ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}'); });
+      eb ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}', ea ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}');
+    // attuned or not here (Gear → Attune / End attunement, §11): tick or untick Attuned on D&D Beyond
+    const ta = i.attune && 'at' in a ? !!a.at : !!i.attuned, tb = i.attune && 'at' in b ? !!b.at : !!i.attuned;
+    if (i.attune && ta !== tb && q - lb > 0) add(tb ? '{{plain:sheet.changes.gearAttune name='+n+'}}' : '{{plain:sheet.changes.gearUnattune name='+n+'}}', tb ? '{{plain:sheet.changes.gearAtTick name='+n+'}}' : '{{plain:sheet.changes.gearAtUntick name='+n+'}}', n,
+      tb ? '{{plain:sheet.changes.attunedV}}' : '{{plain:sheet.changes.notAttunedV}}', ta ? '{{plain:sheet.changes.attunedV}}' : '{{plain:sheet.changes.notAttunedV}}'); });
   spentMoved.forEach(n => { const a = sp0[n]||0, b = sp1[n]||0;
     if (n==='Ball Bearings') add(b ? '{{plain:sheet.changes.bbSpilled}}' : '{{plain:sheet.changes.bbBack}}', b ? '{{plain:sheet.changes.bbRemove}}' : '{{plain:sheet.changes.bbKeep}}', 'Ball Bearings', b?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}', a?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}');
     // (q0: the count before, with what was dropped since the last Clear put back; q: what the sheet has now)
