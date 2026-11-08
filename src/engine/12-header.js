@@ -1,7 +1,8 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
-   (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit).
+   (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -168,6 +169,10 @@ function openDrawer(kind){
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
   drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind.slice(5));
+  // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
+  // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
+  // drawer ran past the bottom of his phone and its end couldn't be reached). §18 markScroll / fitBox.
+  markScroll(box);
   if (kb) { const f = [...box.querySelectorAll('button, input')].find(x => !x.disabled && !x.classList.contains('winx') && x.offsetParent !== null); if (f) f.focus({ preventScroll: true }); }
   if (reduceMotion() || !box.animate) return;
   if (deskFine()) { if (wasOpen) box.lastElementChild.animate([{opacity:0},{opacity:1}], {duration:160, easing:'ease-out'}); return; }   // desktop window: its CSS animation brings it in
@@ -241,7 +246,7 @@ function hpFx(kind, n, from){
 }
 function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtml(); fitTiles(); } const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
   const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
-  const cb = $('#condbtn'); if (cb) cb.outerHTML = condBtn();   // and the header button's count
+  const cb = $('#condbtn'); if (cb) { cb.outerHTML = condBtn(); fitHdr(); }   // and the header button's count (and whether its word fits)
   const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }
 
 // ── Tile values that always fit ────────────────────────────────────────────────────────────────────────────
@@ -274,7 +279,7 @@ let tileObs = null, tileFrame = 0;
 function watchTiles(){
   const v = $('#vitals'); if (!v) return;
   if (tileObs) tileObs.disconnect();
-  if (window.ResizeObserver) { let w = -1; tileObs = new ResizeObserver(() => { if (v.offsetWidth !== w) { w = v.offsetWidth; fitTiles(); } }); tileObs.observe(v); }
+  if (window.ResizeObserver) { let w = -1; tileObs = new ResizeObserver(() => { if (v.offsetWidth !== w) { w = v.offsetWidth; fitTiles(); fitHdr(); } }); tileObs.observe(v); }
   if (window.MutationObserver) new MutationObserver(() => { if (!tileFrame) tileFrame = requestAnimationFrame(() => { tileFrame = 0; fitTiles(); }); }).observe(v, { childList: true, characterData: true, subtree: true });
   fitTiles();
 }
@@ -282,6 +287,92 @@ function watchTiles(){
 // the tiles, the tab strip's edges and the header's bottom (--hdrB, fitDock), in the next frame. Listened to once,
 // here: reading document.fonts.ready on every render() laid the fresh page out on the spot (8 Nov, the boot render's
 // speed; §4 batchLayout).
-const FONTS_DONE = () => requestAnimationFrame(() => { fitTiles(true); tabEdges(); fitDock(); });
+const FONTS_DONE = () => requestAnimationFrame(() => { fitTiles(true); fitHdr(true); tabEdges(); fitDock(); });
 try { document.fonts.addEventListener('loadingdone', FONTS_DONE); } catch (_) { /* no font loading API */ }
+
+// ── Full screen ────────────────────────────────────────────────────────────────────────────────────────────
+// The full-screen button left of ☰ (Menno, 8 Nov): the sheet fills the whole screen, without the browser's bars, at
+// the table. Only where the browser can do it (Chrome and others on Android and computers; iPhone browsers have no
+// element full screen, and a claude.ai sheet's frame may not allow it) and not when the sheet already runs as an
+// installed app (the manifest's display: standalone, or iOS's home-screen mode), where there are no bars to hide.
+// Browsers only go full screen from a tap, so it never starts by itself. <html> is what goes full screen, so
+// everything fixed (the roll card, toasts, ↕ Sections, menus, dialogs) stays inside it and keeps working.
+const FS_ICON = {
+  // four corners pointing out (go full screen) / pointing in (leave it), drawn like the ☰ lines next to them
+  on:  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  off: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+// the element shown full screen right now (null when none), with the older webkit name
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+// true where a full-screen button makes sense: the API is there and allowed, and the sheet isn't an installed app
+function fsOk(){
+  try {
+    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return false;
+    if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)) return false;
+    return !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  } catch (_) { return false; }
+}
+// the button (render(), §13, puts it in the header's top row, left of ☰; '' where full screen can't work)
+function fsBtn(){
+  if (!fsOk()) return '';
+  const on = !!fsEl(), lab = on ? '{{attr:sheet.page.leaveFullScreen}}' : '{{attr:sheet.page.fullScreen}}';
+  return '<button type="button" class="btn menubtn fsbtn" id="fsbtn" data-act="fullscreen" aria-pressed="'+on+'" aria-label="'+lab+'">'+(on ? FS_ICON.off : FS_ICON.on)+'</button>';
+}
+// the tap (§20): in or out of full screen (a refused request, e.g. a frame without permission, changes nothing)
+function toggleFullscreen(){
+  const de = document.documentElement;
+  try {
+    const p = fsEl() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+    if (p && p.catch) p.catch(() => {});
+  } catch (_) { /* not allowed here */ }
+}
+// any change (the button, Esc, the browser's own exit): swap the icon and label, and re-measure the header's bottom
+// (the sticky header's --hdrB places the desktop windows) and the Conditions word
+const FS_CHANGE = () => { const b = $('#fsbtn'); if (b) { const f = document.activeElement === b; b.outerHTML = fsBtn(); if (f && $('#fsbtn')) $('#fsbtn').focus({ preventScroll: true }); } fitHdr(true); fitDock(); };
+document.addEventListener('fullscreenchange', FS_CHANGE);
+document.addEventListener('webkitfullscreenchange', FS_CHANGE);
+
+// ── The header's fit: the name, the Conditions button's word ───────────────────────────────────────────────
+// With ☰ (and full screen) up on the name's row (Menno, 8 Nov):
+//   - the name is never cut: where two lines at its size aren't enough beside the buttons (a long name on a 320–390 px
+//     phone), it steps down 1 px at a time, to NAME_MIN px at the least, until it shows whole (like the tiles,
+//     fitTiles); a name still cut at that size hides the full-screen button (.idrow.nofs), then gets a third line (h1.n3);
+//   - the ⚠ Conditions button shows its word next to the icon where there's room: the line under the name
+//     ("Halfling · Rogue 3 · …"), which shares that row, keeps at least SUB_MIN px, and the word shows whole.
+//     Otherwise just the icon, with the count of active conditions, which always shows (a short "Cond." read worse
+//     than the icon alone, and the word is never cut mid-way).
+// Measured after render (§4 batchLayout), when the header changes width (watchTiles), when the count changes
+// (paintVitals), in or out of full screen and when the fonts load (force: true). Skipped when nothing it depends on
+// changed (paintVitals runs on every HP change).
+const SUB_MIN = 140, NAME_MIN = 15;
+// true when the name shows only part of itself (the two-line limit hides some, or a word runs past its box)
+// (measured with the limit lifted: both the -webkit- and the standard line-clamp, which newer Chromium applies on its
+// own and which leaves the hidden lines out of scrollHeight; and with words kept whole, so a word too wide for the
+// box counts as cut rather than as broken mid-way: "IRONVO / W")
+function nameCut(nm){
+  const shown = nm.clientHeight, st = nm.style;
+  st.setProperty('-webkit-line-clamp', 'none'); st.setProperty('line-clamp', 'none'); st.display = 'block'; st.overflowWrap = 'normal';
+  const full = nm.scrollHeight, wide = nm.scrollWidth > nm.clientWidth;   // (no slack: 1 px over already breaks the word)
+  st.removeProperty('-webkit-line-clamp'); st.removeProperty('line-clamp'); st.display = ''; st.overflowWrap = '';
+  return full > shown + 4 || wide;
+}
+function fitHdr(force){
+  if (measureLater(fitHdr)) return;
+  const row = $('.idrow'), sub = $('.who .sub'), lab = $('#condbtn .cblab'), nm = $('.namebtn .nm'), h1 = nm && nm.closest('h1');
+  if (!row || !sub || !row.offsetWidth) return;
+  const key = row.offsetWidth + '|' + ($('#condbtn') || {}).textContent + '|' + !!$('#fsbtn'), last = fitHdr.last;
+  if (force !== true && last && last.row === row && last.key === key) return;
+  fitHdr.last = { row, key };
+  // the word first (the name's row doesn't depend on it: app.css gives each row's buttons their own column)
+  row.classList.remove('nolab');
+  if (lab && (sub.clientWidth < SUB_MIN || lab.scrollWidth > lab.clientWidth + 1)) row.classList.add('nolab');
+  if (!h1) return;
+  const shrink = () => { h1.style.fontSize = '';
+    for (let i = 0; i < 16 && nameCut(nm); i++) { const fs = parseFloat(getComputedStyle(h1).fontSize); if (fs <= NAME_MIN) break; h1.style.fontSize = Math.max(NAME_MIN, fs - 1) + 'px'; } };
+  h1.classList.remove('n3'); row.classList.remove('nofs'); shrink();
+  // still cut at the smallest size (a long name in a wide look on a 320 px phone): the full-screen button makes way
+  // first (the name matters more), and only then a third line rather than "Thistlewoo…"
+  if (nameCut(nm) && $('#fsbtn')) { row.classList.add('nofs'); shrink(); }
+  if (nameCut(nm)) h1.classList.add('n3');
+}
 
