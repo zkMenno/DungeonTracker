@@ -1,7 +1,8 @@
 // ── §18 Menu, rests and Quick roll ─────────────────────────────────────────────────────────────────────────
 // The three drawers on the top bar: ☰ menu (General: sync, support, add to home screen; Customise: theme, dice sets,
 // dice rolling, sounds, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
-// or tool, with favourites) and the rest window (short rest with hit dice, long rest). Also bindDragList(), the
+// or tool, with favourites) and the rest window (short rest with hit dice, long rest, which rolls a magic item's dice of
+// charges back: rollCharges). Also bindDragList(), the
 // drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
 // Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows; on
 // phones fitBox() sizes them to the screen. Swipes and the mouse wheel on a drawer or dialog never scroll the page
@@ -672,17 +673,36 @@ function hdLongBack(){
   D.hitDice.slice().sort((x, y) => +y.die.slice(1) - +x.die.slice(1)).forEach(h => { const n = Math.min(left, S.hd[h.cls]||0); out[h.cls] = n; left -= n; });
   return out;
 }
+// A magic item's charges back at dawn when the item names dice (r.back '1d6+4', §2 itemCharges): rolls them →
+// { dice: [faces], mod, got } (got: the total, never more than was spent). '2' (a fixed number) rolls nothing.
+function rollCharges(back){
+  const m = /^(\d+)(?:d(\d+)([+-]\d+)?)?$/.exec(back) || [];
+  if (!m[2]) return { dice: [], mod: +m[1] || 0, got: +m[1] || 0 };
+  const dice = Array.from({ length: +m[1] }, () => r(+m[2])), mod = +(m[3] || 0);
+  return { dice, mod, got: Math.max(0, dice.reduce((a, v) => a + v, 0) + mod) };
+}
 // Long rest: full HP, hit dice (all, or half on 2014 rules) and uses back, temporary HP and concentration end; then the summary.
+// A magic item that regains dice of charges at dawn (Staff of Healing 1d6 + 4) rolls them here, D&D Beyond's dawn
+// being the long rest; its line on the summary shows the dice (AppTester-04 check, 8 Nov).
 function finishLongRest(){
   restGen++;
   const hp = S.hp, back = hdLongBack(), half = D.ed === 2014, nBack = Object.values(back).reduce((a, n) => a + n, 0);
-  RES.forEach(r => { S[r.key] = 0; }); S.conc = null; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
+  const rolled = RES.filter(r => r.back).map(r => { const used = Math.max(0, +S[r.key] || 0), x = used ? rollCharges(r.back) : null;
+    return { r, x, left: r.max - Math.max(0, used - (x ? x.got : 0)) }; });
+  RES.forEach(r => { S[r.key] = 0; }); rolled.forEach(({ r, left }) => { S[r.key] = r.max - left; });
+  S.conc = null; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
   Object.keys(S.hd).forEach(k => S.hd[k] = Math.max(0, (S.hd[k]||0) - (back[k]||0))); save(); paintRes();
   restLog = [half ? '{{plain:menu.rest.longRestDoneHalf}}' : '{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
+  const dn = b => b.replace(/([+-])/, ' $1 ');   // '1d6+4' → '1d6 + 4'
+  rolled.forEach(({ r, x }) => { if (x) restLog.push('{{plain:menu.rest.rolledCharges name='+r.name+' dice='+dn(r.back)+' n='+Math.min(x.got, r.max)+'}}'); });
+  const all = RES.filter(r => !r.spell && !r.back);
   fx('longrest', () => restSummary('{{menu.rest.longRestDone}}', [
     ['{{menu.rest.hitPoints}}', hp+' → <b>'+D.hpMax+'</b> / '+D.hpMax],
     ['{{menu.rest.hitDice}}', half ? '{{menu.rest.halfBack n='+nBack+'}}' : '{{menu.rest.allBack dice='+D.hitDice.map(h => h.total+h.die).join(' + ')+'}}'],
-    RES.length && ['{{menu.rest.abilities}}', '{{menu.rest.featuresBack list='+esc(RES.filter(r => !r.spell).map(r => r.max === 1 ? r.name : '{{menu.rest.allOf what='+r.unit[1]+'}}').concat(RES.some(r => r.spell) ? ['{{menu.rest.allSpellSlots}}'] : []).join(', '))+'}}']
+    (all.length || RES.some(r => r.spell)) && ['{{menu.rest.abilities}}', '{{menu.rest.featuresBack list='+esc(all.map(r => r.max === 1 ? r.name : '{{menu.rest.allOf what='+r.unit[1]+'}}').concat(RES.some(r => r.spell) ? ['{{menu.rest.allSpellSlots}}'] : []).join(', '))+'}}'],
+    // (the item's dice: 1d6 + 4 → [3] + 4 = 7, then what it has now)
+    ...rolled.map(({ r, x, left }) => ['🪄 '+esc(r.name), '<span class="lrcharge" data-charge="'+esc(r.key)+'">'+(x ? '<span class="dc">'+dn(r.back)+'</span> '+x.dice.map(v => dieF(v, 'ch')).join(' ')
+      + (x.dice.length && x.mod ? ' <span class="mod">'+sgn(x.mod)+'</span>' : '')+' = <b>+'+x.got+'</b> · ' : '{{menu.rest.chargesFull}} · ')+'{{menu.rest.chargesLeft left='+left+' total='+r.max+'}}</span>'])
   ].filter(Boolean)));
 }
 // Short rest: roll one hit die in the app. Sheet first, then the animation and dice, then the result is written in;
@@ -761,7 +781,8 @@ function paintRest(){
   if (restMode === 'long') {
     // grouped cards: health, abilities, spellcasting, extras
     // every chip opens its tooltip (the feature, the spell, or how slots work)
-    const chip = (ic, t, n, term) => '<button type="button" class="lrchip term" data-term="'+esc(term||t)+'">'+(ic ? '<span aria-hidden="true">'+ic+'</span> ' : '')+'<span class="lrt">'+esc(t)+'</span>'+(n ? ' <b>×'+n+'</b>' : '')+'</button>';
+    // (n: how many come back, ×n; a magic item's dice of charges show as +1d6 + 4)
+    const chip = (ic, t, n, term) => '<button type="button" class="lrchip term" data-term="'+esc(term||t)+'">'+(ic ? '<span aria-hidden="true">'+ic+'</span> ' : '')+'<span class="lrt">'+esc(t)+'</span>'+(n ? ' <b>'+(typeof n === 'string' ? esc(n) : '×'+n)+'</b>' : '')+'</button>';
     const tm = (k, t) => '<button type="button" class="term" data-term="'+esc(k)+'">'+esc(t||k)+'</button>';
     lrTerms();
     const abil = RES.filter(r => !r.spell), slots = RES.filter(r => r.spell && !r.freeOf), free = RES.filter(r => r.freeOf);
@@ -771,7 +792,7 @@ function paintRest(){
       + '<p class="small muted" style="margin:0 0 10px">{{menu.rest.everythingComesBack}}</p><div class="lrgrid">'
       + grp('❤️', '{{menu.rest.health}}', '<div class="lrrow"><span>'+tm('Hit points')+'</span><b>'+S.hp+' → '+D.hpMax+'</b></div>'+(S.temp ? '<div class="lrrow small muted"><span>{{menu.rest.temporaryHp}}</span><span>ends</span></div>' : '')
           + '<div class="lrrow"><span>'+tm('Hit dice')+'</span><b>'+(D.ed === 2014 ? '{{menu.rest.halfPreview n='+Object.values(hdLongBack()).reduce((a, n) => a + n, 0)+'}}' : D.hitDice.map(h => h.total+h.die).join(' + '))+'</b></div>')
-      + (abil.length ? grp('⚡', '{{menu.rest.abilities2}}', '<div class="lrchips">'+abil.map(r => chip(r.emoji && r.emoji !== '🔋' ? r.emoji : '', r.label || r.name.replace(/^Font of Magic: /,''), r.max > 1 ? r.max : 0, resTerm(r))).join('')+'</div>') : '')
+      + (abil.length ? grp('⚡', '{{menu.rest.abilities2}}', '<div class="lrchips">'+abil.map(r => chip(r.emoji && r.emoji !== '🔋' ? r.emoji : '', r.label || r.name.replace(/^Font of Magic: /,''), r.back ? '+'+r.back.replace(/([+-])/, ' $1 ') : r.max > 1 ? r.max : 0, resTerm(r))).join('')+'</div>') : '')
       + (slots.length || free.length ? grp('🪄', '{{menu.rest.spellcasting}}', '<div class="lrchips">'+slots.map(r => chip('', r.key==='pact' ? 'Pact Magic' : ORD(r.slotLevel), r.max, r.key==='pact' ? 'Pact Magic' : 'Spell slots')).join('')+free.map(r => chip('✨', r.freeOf, r.max > 1 ? r.max : 0, G[r.freeOf] ? r.freeOf : resTerm(r))).join('')+'</div>'
           + (slots.length ? '<div class="small muted" style="margin-top:6px">{{menu.rest.spellSlotsByLevel}}</div>' : '')) : '')
       + grp('📜', '{{menu.rest.also}}', '<ul class="lrnotes">'+notes.map(n => '<li>'+esc(n.replace(/^./, ch => ch.toUpperCase()))+'</li>').join('')+'</ul>')

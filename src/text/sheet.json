@@ -16,7 +16,8 @@
     "fromFeat": "Feat",
     "chargesUnit": "{name} charges",
     "ddbItems": "Inventory → {name}",
-    "backDawn": "Back at dawn (on a long rest here)."
+    "backDawn": "Back at dawn (on a long rest here).",
+    "backDawnSome": "{dice} back at dawn (on a long rest here)."
   },
   "words": {
     "ok": "Done ✓",

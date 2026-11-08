@@ -13,7 +13,8 @@
 //     81 HP (69 + CON per level) with 31 left, d8 / d8 / d12 hit dice and half of them back on a long rest, Sneak Attack
 //     3d6, Rage 3 / +2, Wild Shape 2 (all back on a short rest), Natural Recovery (2 slot levels), Druid DC 14 / +6 and
 //     4 + 3 slots, Barkskin and Spider Climb, Lucky, the custom actions, the companions, disguised feats hidden;
-//   a magic item's spells (Staff of Healing): there only while it's attuned, cast with its charges;
+//   a magic item's spells (Staff of Healing): there only while it's attuned, cast with its charges; its charges back
+//     at dawn (the long rest): 1d6 + 4 rolled, not all 10 (D&D Beyond's resetTypeDescription);
 //   attunement: Attune / End attunement with the confirm box ("This only changes Dungeon Tracker, not D&D Beyond"),
 //     AC, saves, charges and spells following at once, "Attuned to n of 3", the change list, the 4th-item picker (the
 //     action waits for a pick; Cancel changes nothing), two devices merged, a sync where D&D Beyond changed the item
@@ -152,6 +153,37 @@ withBrowser(async browser => {
   await shot(p, 'rest-long-390-dark');
   await p.evaluate(() => closeRoll()); await p.waitForTimeout(400);
 
+  // ── the Staff of Healing regains 1d6 + 4 charges at dawn (the long rest), not all 10 (AppTester-04 report, 8 Nov) ──
+  const ib = await p.evaluate(() => ({ stored: DATA.inventory.find(i => i.name === 'Staff of Healing').uses, res: RES.find(r => r.key === 'i_staff-of-healing'),
+    parse: ['Regains 1d6 + 4 expended charges daily at dawn. If you expend the last charge, roll 1d20.', 'The wand regains 1d6 + 1 expended charges daily at dawn.',
+      'This item regains all expended charges at dawn.', 'It regains 1d3 charges at dawn', 'regains 2 expended charges daily', '', 'Regains 1d6 − 1 uses at dawn']
+      .map(t => itemBack({ resetTypeDescription: t }) || null),
+    fromDesc: itemBack({ resetType: 'Dawn', resetTypeDescription: '' }, '<p><strong>Regaining Charges.</strong> The staff regains 1d6 + 4 expended charges daily at dawn.</p>') }));
+  check('staff: D&D Beyond\'s "regains 1d6 + 4 expended charges daily at dawn" is stored and on its counter', ib.stored.back === '1d6+4' && ib.res.back === '1d6+4' && /1d6 \+ 4 back at dawn/.test(ib.res.desc), ib);
+  check('recharge texts: dice, "all" (all back, as before), a fixed number, nothing; the item text when the reset text is empty',
+    JSON.stringify(ib.parse) === JSON.stringify(['1d6+4', '1d6+1', null, '1d3', '2', null, '1d6-1']) && ib.fromDesc === '1d6+4', ib);
+  // (Math.random 0.4: the d6 shows 3, so 3 + 4 = 7 charges back)
+  const lrc = await p.evaluate(() => { const rnd = Math.random; Math.random = () => 0.4; S['i_staff-of-healing'] = 8; S.rage = 2; save();
+    try { finishLongRest(); } finally { Math.random = rnd; } return { used: S['i_staff-of-healing'], rage: S.rage }; });
+  // (waits for the summary with this staff line: the card before it may still be sliding away)
+  const lrDone = re => p.waitForFunction(re => /Long rest done/.test((document.querySelector('#dock .roll .title') || {}).textContent || '')
+    && new RegExp(re).test((document.querySelector('#dock .roll [data-charge="i_staff-of-healing"]') || {}).textContent || ''), (re || /./).source, { timeout: 8000 }).catch(() => {});
+  await lrDone();
+  const lrcTxt = await txt(p, '#dock .roll'), lrcLog = await p.evaluate(() => restLog.slice());
+  check('long rest: 8 used, rolled 1d6 + 4 = 3 + 4 = 7 back: 1 used, 9 of 10 (Rage still all back)', lrc.used === 1 && lrc.rage === 0, lrc);
+  check('…the summary shows the dice and the charges now', /Staff of Healing\s*1d6 \+ 4\s*3\s*\+4\s*=\s*\+7 · 9 of 10 charges/.test(lrcTxt || '') && !/all Staff of Healing charges/.test(lrcTxt || ''), lrcTxt);
+  check('…and the rest notes say what was rolled', lrcLog.some(t => t === 'Staff of Healing: rolled 1d6 + 4 → +7 charges'), lrcLog);
+  await p.waitForTimeout(700); await shot(p, 'rest-long-staff-390-dark');
+  const lrc2 = await p.evaluate(() => { closeRoll(); const rnd = Math.random; Math.random = () => 0.99; S['i_staff-of-healing'] = 3; save();
+    try { finishLongRest(); } finally { Math.random = rnd; } return S['i_staff-of-healing']; });
+  await lrDone(/10 of 10/);
+  check('long rest: 3 used, rolled 6 + 4 = 10: full, never more than the 10 charges', lrc2 === 0 && /10 of 10 charges/.test(await txt(p, '#dock .roll') || ''), lrc2);
+  await p.evaluate(() => { closeRoll(); finishLongRest(); }); await lrDone(/already full/);
+  check('long rest with the staff full: nothing rolled, "already full"', await p.evaluate(() => S['i_staff-of-healing']) === 0 && /already full · 10 of 10 charges/.test(await txt(p, '#dock .roll') || ''));
+  await p.evaluate(() => { closeRoll(); S['i_staff-of-healing'] = 8; openRest('long'); }); await p.waitForTimeout(500);
+  check('the long rest window shows the staff\'s chip as +1d6 + 4', /Staff of Healing\s*\+1d6 \+ 4/.test(await txt(p, '#restbox') || ''), await txt(p, '#restbox'));
+  await p.evaluate(() => { closeRest(); S['i_staff-of-healing'] = 0; save(); }); await p.waitForTimeout(300);
+
   // ── Gear: tools, the older item names, the backpack ──
   await tab(p, 'gear');
   const g = await p.evaluate(() => { document.querySelectorAll('details.gcont').forEach(x => { x.open = true; });
@@ -171,7 +203,7 @@ withBrowser(async browser => {
   await p.evaluate(() => { S.spent = {}; save(); render(); }); await tab(p, 'gear');
 
   // ── Spells: circle spells, the staff's spells and charges ──
-  await p.evaluate(() => { S['i_staff-of-healing'] = 3; save(); });   // (the long rest above gave all 10 back: D&D Beyond's 3 used again)
+  await p.evaluate(() => { S['i_staff-of-healing'] = 3; save(); });   // (D&D Beyond's 3 used again)
   await tab(p, 'spells');
   const sp =await p.evaluate(() => [...document.querySelectorAll('[data-panel="spells"] .spell .spn .term')].map(x => x.textContent));
   check('Spells: Barkskin and Spider Climb, Guidance, and the staff\'s Lesser Restoration and Mass Cure Wounds', ['Barkskin', 'Spider Climb', 'Guidance', 'Lesser Restoration', 'Mass Cure Wounds', 'Cure Wounds'].every(n => sp.includes(n)), sp);
