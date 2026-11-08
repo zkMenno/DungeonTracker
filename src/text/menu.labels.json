@@ -464,7 +464,7 @@
     "dGoneItems": "What changed: items removed",
     "dGearReset": [
       "What changed: gear changed here that D&D Beyond took over",
-      "A sync brought a new quantity or equipped state for these, or they're gone there, so the change made here is replaced."
+      "A sync brought a new quantity, equipped or attuned state for these, or they're gone there, so the change made here is replaced."
     ],
     "updatedTitle": "Card after a sync: heading",
     "nudgeTitle": "Update card: heading ({name} = first name)",

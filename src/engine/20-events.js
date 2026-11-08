@@ -77,7 +77,11 @@ document.addEventListener('click', e => {
       // a module's offer on this card (Rage → 🌀 Wild Surge, §8c): a button, never forced
       const of = rr.toggle.offer, offer = of ? optRow('', [[ob(of.act, esc(of.label)), of.note], ownOpt(of.act)]) : '';
       return flowShow('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div>'+offer+'<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
-    case 'resoff': { const a = Object.assign({}, S.active); delete a[ds.k]; S.active = a; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); return paintSpells(); }
+    // (a toggle's end() may change more and return a note, shown on a card: a 2014 Frenzy's exhaustion, src/classes.js)
+    case 'resoff': { const rr = resBy(ds.k), a = Object.assign({}, S.active); delete a[ds.k]; S.active = a;
+      const msg = rr && rr.toggle && rr.toggle.end ? rr.toggle.end() : ''; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); paintSpells();
+      if (msg) { paintVitals(); showRoll('<div class="head"><span class="title">'+esc(rr.name)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+msg+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+      return; }
     // an on/off state with no uses, switched on from the attack setup (😤 Go reckless): the setup redraws with
     // Advantage suggested, focus on it, and screen readers hear the price
     case 'activeon': { if (!MODS.some(m => m.actives && (m.actives(D) || []).some(x => x && x.key === ds.k))) return;
@@ -294,6 +298,8 @@ document.addEventListener('click', e => {
     case 'geardrop': return gearAsk('drop', ds.k);
     case 'gearback': return gearBack(ds.k);
     case 'geareq': return gearAsk('eq', ds.k);
+    // Attune / End attunement (asks first; with 3 attuned, which one to end: §11 gearAskAt). Not for viewers (VIEW_OK).
+    case 'gearat': return gearAskAt(ds.k);
     case 'itemeq': setAdded(ADDED.map(x => x.inv.id === ds.id ? Object.assign({}, x, {inv: Object.assign({}, x.inv, {equipped: !x.inv.equipped})}) : x)); return;
     case 'itemdel': {
       const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;

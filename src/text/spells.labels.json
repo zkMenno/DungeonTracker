@@ -121,6 +121,10 @@
     "discipleOfLife": [
       "Line name on a healing spell's card: the Life Domain bonus",
       "A feature name: usually left as it is."
-    ]
+    ],
+    "chargeOne": "Slot picker, a magic item's option: it costs one charge",
+    "charges": "Slot picker, a magic item's option: what it costs in charges",
+    "chargesLeft": "Slot picker, a magic item's option: its charges left",
+    "fromItem": "Cast card: the spell was cast with a magic item's charges"
   }
 }
