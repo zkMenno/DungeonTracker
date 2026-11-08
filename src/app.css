@@ -810,9 +810,10 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    segmented bar */
 .roll .bardrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:-2px}
 .roll .bardseg{border:0;background:none;border-radius:0;overflow:visible;display:flex;gap:6px;flex-wrap:wrap}
-.roll .bardseg button{font-size:.86rem;cursor:pointer;border:1px solid rgba(0,0,0,.28);border-radius:999px;padding:6px 12px;min-width:46px;
-  background:rgba(255,255,255,.18);color:inherit;font-weight:700;transition:background .15s,border-color .15s}
-.roll .bardseg button:hover{border-color:rgba(0,0,0,.5)}
+.roll .bardseg button{font-size:.86rem;cursor:pointer;border:1px solid color-mix(in srgb,var(--bg) 45%,transparent);border-radius:999px;padding:6px 12px;min-width:46px;
+  background:color-mix(in srgb,var(--bg) 10%,transparent);color:inherit;font-weight:700;transition:background .15s,border-color .15s}
+/* the chips are tinted with the card's own text colour (a white wash greyed a dark card: d6 was 3.9–4.5:1, 8 Nov) */
+.roll .bardseg button:hover{border-color:color-mix(in srgb,var(--bg) 80%,transparent)}
 .roll .bardseg button[aria-pressed="true"]{background:var(--bg);color:var(--ink);border-color:var(--bg)}
 .roll .atkpick{display:grid;gap:8px;margin-top:6px}
 .roll .slotopt span{font-size:1rem;opacity:.8}
@@ -858,6 +859,13 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* shared rolls (§23): the card's "shared with" line, live cards for others' rolls (top of the screen), the Rolls
    list, the menu's Share switch */
 .srmark{margin:6px 0 0;font-size:1rem;color:var(--muted)} .srmark.local{color:var(--hp,#c0392b)}
+/* On a roll card the colours are turned round (card = --ink, its text = --bg), so the page's muted, brass and red
+   (made for text on --bg) all but vanished there: "🎲 Shared with The Bluff" was 1.35:1, pale on the cream card
+   (Menno, 8 Nov). On the card each line is the card's own text colour, softened a little or tinted, which keeps
+   4.5:1 or more in every look, light and dark (tools/contrast-audit.js "shared lines", tools/test/edge-screens.js). */
+.roll .srmark{color:color-mix(in srgb,var(--bg) 80%,var(--ink))}
+.roll .srmark.local{color:color-mix(in srgb,var(--hp,#c0392b) 35%,var(--bg))}
+.roll .srmark:is(.dm,.own){color:color-mix(in srgb,var(--brass) 35%,var(--bg))}
 #srtoasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:390;display:grid;gap:6px;width:min(420px,calc(100vw - 24px));pointer-events:none}
 .srtoast{pointer-events:auto;cursor:pointer;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.3);
   display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;animation:srin .22s cubic-bezier(.2,.8,.2,1);transition:opacity .2s,transform .2s}
@@ -1897,7 +1905,16 @@ button.chip.ic.term{text-decoration:none}
 @keyframes hpfloat{0%{opacity:0;transform:translate(-50%,0)}15%{opacity:1}100%{opacity:0;transform:translate(-50%,-38px)}}
 #hovertip{position:fixed;z-index:200;max-width:min(280px,calc(100vw - 16px));padding:6px 10px;border-radius:8px;font-size:.9rem;line-height:1.35;pointer-events:none;
   background:var(--ink);color:var(--bg);box-shadow:0 8px 22px -8px rgba(0,0,0,.5)}   /* the mouse-hover description (§19) */
-.coinuse{position:relative;display:flex;justify-content:flex-end;margin:-6px 0 8px}   /* "Coins in use": a small button above the coins with a pop-up of toggles (Menno, 8 Nov) */
+.coinuse{position:relative;display:flex;justify-content:flex-end;margin:-6px 0 8px}   /* "Coins in use": a small button on the purse's title row with a pop-up of toggles (Menno, 8 Nov) */
+/* The purse's head (Menno, 8 Nov evening): the title, "Coins in use" on its right and "worth … in total" on the left
+   under the title's line. Floats, so it fits itself to each look's title font without a breakpoint: the title floats
+   left and the button right; where both fit (a laptop) they share the row, and where they don't (Dragon Keep's wide
+   Cinzel title on a phone, any look at 320 px) the button drops to the right of the "worth" line, so the title never
+   breaks round it and no row holds the button alone. */
+.coinhead{display:flow-root;margin-bottom:10px}
+.coinhead > h2{float:left;margin:0 10px 8px 0}
+.coinhead > .coinuse{float:right;margin:0 0 4px}
+.coinhead > .cointotal{clear:left;margin:0;padding-top:12px;text-wrap:balance}
 .coinuse > summary{cursor:pointer;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;list-style:none;padding:6px 12px;border-radius:999px;
   font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--brass) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:background-color .15s,border-color .15s}
 .coinuse > summary::-webkit-details-marker{display:none}

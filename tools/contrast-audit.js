@@ -16,7 +16,8 @@
 //
 // Screens: the try-out sheets (try.html?c=mage and ?c=brute) on every tab, the ☰ menu and each of its sections (Theme,
 // Dice sets, Rolling, Sounds, Units), the Sync window, Quick roll, the rest window (choose, short, long), a check's roll
-// sheet (setup, result, Inspiration & Blessings open), an attack (setup, hit, damage), a glossary bubble, the purse
+// sheet (setup, result, Inspiration & Blessings open), an attack (setup, hit, damage), a damage and a check result with
+// every kind of "where the roll went" line drawn in (shared with the table, DM only, just you, own dice, not shared), a glossary bubble, the purse
 // with each coin picked and its "Coins in use" pop-up, the first-time tips; and the front page, Help, Privacy & terms and the 404 page (those always
 // wear the pirate look; two other looks are forced onto them as well, in case one ever shows there).
 //
@@ -170,10 +171,12 @@ const PAGE = () => {
     it.el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
     let s = it.el.parentElement; while (s && s !== document.body && !(s.scrollHeight > s.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
     if (s && s !== document.body) s.scrollBy({ top: -s.clientHeight / 4, behavior: 'instant' }); else scrollBy({ top: -innerHeight * 0.4, behavior: 'instant' }); };
-  // Hide every text, icon and caret (the screenshot then shows only what is behind them).
+  // Hide every text, icon and caret (the screenshot then shows only what is behind them), and the focus ring (an outline
+  // or a box-shadow ring): rings are measured on their own (rings() below), and the ring round the damage type's button
+  // on a damage card is not the background of "damage" beside it (it read as 1.14:1, a light ring on the dark card). outline-style, as the roll card sets its ring's colour !important.
   W.hide = on => {
     let s = document.getElementById('ca-hide');
-    if (on && !s) { s = document.createElement('style'); s.id = 'ca-hide'; s.textContent = '*,*::before,*::after,*::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important;caret-color:transparent!important;transition:none!important}svg *{stroke:transparent!important;fill:transparent!important}.ic{--iao:0!important}'; document.head.appendChild(s); }
+    if (on && !s) { s = document.createElement('style'); s.id = 'ca-hide'; s.textContent = '*,*::before,*::after,*::placeholder{color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;text-decoration-color:transparent!important;caret-color:transparent!important;transition:none!important}svg *{stroke:transparent!important;fill:transparent!important}.ic{--iao:0!important}:focus,:focus-visible{outline-style:none!important;box-shadow:none!important}'; document.head.appendChild(s); }
     if (!on && s) s.remove();
   };
   // Measure the given items on a screenshot (PNG as base64; one CSS pixel per pixel).
@@ -259,6 +262,13 @@ const SHEET_SCREENS = [
   ['attack hit', '#dock', async q => { await q.evaluate(() => { showTab('combat'); ui.askAdv = true; }); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q); }],
   ['attack damage', '#dock', async q => { await q.evaluate(() => { showTab('combat'); ui.askAdv = true; }); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q);
     await click(q, '#dock .roll [data-act=rolldmg]'); await settle(q); }],
+  // the line under a result that says where the roll went (§23 srMark: shared with the table, DM only, just you, typed,
+  // not shared). The try-out sheet has no table, so every kind is drawn into the landed card directly (Menno, 8 Nov:
+  // "🎲 Shared with The Bluff" was pale grey on the cream damage card).
+  ['attack damage shared lines', '#dock', async q => { await q.evaluate(() => { showTab('combat'); ui.askAdv = true; }); await click(q, '[data-hit]'); await wait(q, 200); await click(q, '#dock .roll [data-act=atkmode]'); await settle(q);
+    await click(q, '#dock .roll [data-act=rolldmg]'); await settle(q); await q.evaluate(() => srMarkAll('#dock .roll .bd')); }],
+  ['check result shared lines', '#dock', async q => { await q.evaluate(() => rollCheck('Wisdom check', 2)); await wait(q, 200); await click(q, '#dock .roll [data-act=chkmode]'); await settle(q);
+    await q.evaluate(() => srMarkAll('#dock .roll .bd')); }],
   ['glossary bubble', '.bubble', async q => { await click(q, '#vitals [data-term]'); await wait(q, 300); }],
   ...['gp', 'sp', 'cp', 'pp', 'ep'].map(c => ['coins ' + c, '#coinbox', async q => { await q.evaluate(k => { showTab('gear'); S.coins.pp = S.coins.pp || 3; S.coins.ep = S.coins.ep || 2; pickCoin(k); paintCoins(); document.querySelector('#coinbox').scrollIntoView({ block: 'center' }); }, c); await wait(q, 250); }]),
   ['coins pop-up', '#coinbox', async q => { await q.evaluate(() => { showTab('gear'); paintCoins(); const d = document.querySelector('#coinbox .coinuse'); if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); } }); await wait(q, 250); }],
@@ -344,7 +354,7 @@ async function ringsNow(q, ctx, steps){
     await q.keyboard.press('Tab'); await wait(q, 40);
     const f = await q.evaluate(() => window.__ca.ring()); if (!f || seen.has(f.sel + f.text)) continue; seen.add(f.sel + f.text);
     if (!f.col || f.col[3] < 0.05) { out.push(Object.assign({}, ctx, { kind: 'focus ring', sel: f.sel, text: f.text, ratio: 0, need: 3, fg: 'none', bg: '' })); continue; }
-    await q.evaluate(() => { const s = document.createElement('style'); s.id = 'ca-ring'; s.textContent = ':focus,:focus-visible{outline-color:transparent!important;box-shadow:none!important}'; document.head.appendChild(s); });
+    await q.evaluate(() => { const s = document.createElement('style'); s.id = 'ca-ring'; s.textContent = ':focus,:focus-visible{outline-style:none!important;box-shadow:none!important}'; document.head.appendChild(s); });
     const png = await snap(q);
     await q.evaluate(() => document.getElementById('ca-ring').remove());
     const v = await q.evaluate(([b, x]) => window.__ca.ringSample(b, x), [png.toString('base64'), f]);
@@ -370,6 +380,9 @@ async function runLook(b, look, mode){
   for (const c of ['mage', 'brute']) {
     const ctx = await b.newContext(ctxo), q = await ctx.newPage(); q.setDefaultTimeout(15000); watch(q, errs); await focused(q);
     await ctx.addInitScript(PAGE); await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+    // every kind of "where the roll went" line (§23 srMark), added under a landed result for the "shared lines" screens
+    await ctx.addInitScript(() => { window.srMarkAll = sel => { const b = document.querySelector(sel); if (b) b.insertAdjacentHTML('beforeend',
+      [{ shared: true, table: 'The Bluff' }, { to: 'dm', shared: true }, { to: 'self' }, { own: true, table: 'The Bluff' }, { own: true }, { local: true }, { many: true }, {}].map(srMark).join('')); }; });
     await q.goto(B + '/try.html?c=' + c); await q.waitForSelector('#vitals');
     await q.evaluate(([l, m]) => { window.Skin.set(l, m); ui.dicePrompted = true; ui.rolling = 'auto'; saveUi(); }, [look, mode]);
     await q.reload(); await q.waitForSelector('#vitals'); await wait(q, 600);
