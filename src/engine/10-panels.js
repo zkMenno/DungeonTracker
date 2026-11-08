@@ -291,7 +291,13 @@ function resHtml(){
         + '<div class="rctl'+(x.button || x.buttons || x.toggle ? ' col' : '')+'">'+resButtons(x)+(x.pool ? poolCtl(x) : pips(x.max,S[x.key],x.key))+'</div></div>').join('')
     + (HAS_ARROWS ? '<div class="resrow"><div><b>{{sheet.resources.arrows}}</b><div class="small muted">{{sheet.resources.recoverHalfAfterA}}</div></div><div class="rctl">'+stepper(ARROW_N,'arrow')+'</div></div>' : '')
     + potionNames().map(n => '<div class="resrow"><div><b>'+esc(n)+'</b><div class="small muted">'+potionDice(n)+'. Bonus action: drink it yourself or give it to an ally within 1.5 m.</div></div><div class="rctl col"><button class="btn primary actbtn" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>{{sheet.resources.drink}}</button>'+stepper(n, 'potion')+'</div></div>').join('')
-    + '<div class="resrow"><div><b>{{sheet.resources.hitDice}}</b><div class="small muted">{{sheet.resources.yourHealingDiceFor con='+sgn(D.mod.con)+'}}</div></div><div class="rctl col">'+D.hitDice.slice().sort((x,y)=> +y.die.slice(1) - +x.die.slice(1)).map(h=>diePips(h, h.die)).join('')+'</div></div>'
+    // one group: the pips on the right as before; several (a multiclass): each class on its own line under the text,
+    // its name and die on the left, pips on the right, a dashed line between them (Menno, 8 Nov: the stacked pips
+    // and labels ran together)
+    + (D.hitDice.length > 1
+      ? '<div class="resrow hdmulti"><div><b>{{sheet.resources.hitDice}}</b><div class="small muted">{{sheet.resources.yourHealingDiceFor con='+sgn(D.mod.con)+'}}</div></div><div class="hdlist">'
+        + D.hitDice.slice().sort((x,y)=> +y.die.slice(1) - +x.die.slice(1)).map(h=>'<div class="hdgrp"><span class="hdname">'+esc(h.cls)+'</span>'+diePips(h, h.die)+'</div>').join('')+'</div></div>'
+      : '<div class="resrow"><div><b>{{sheet.resources.hitDice}}</b><div class="small muted">{{sheet.resources.yourHealingDiceFor con='+sgn(D.mod.con)+'}}</div></div><div class="rctl col">'+D.hitDice.map(h=>diePips(h, h.die)).join('')+'</div></div>')
     + '<div class="rest"><button class="btn" data-act="rest" data-rest="short">{{sheet.resources.shortRest}}</button><button class="btn" data-act="rest" data-rest="long">{{sheet.resources.longRest}}</button><span class="small muted" id="restmsg"></span></div></div>';
 }
 // On/off states that are on right now (Rage, or states a module's actives() lists, like Sacred Weapon), as cards on
