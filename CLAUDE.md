@@ -41,7 +41,7 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
 ## Never
 - Type passwords or secrets in browser tools; create accounts on staging or live; change data, accounts or the server
   without a go; anything but read-only probes on live.
-- Name Menno in the app's UI. Write "Dungeon Tracker" (two words) or "DungeonTracker.com".
+- Name Menno in the app's UI (exception, Menno 8 Nov: the footer's "a fellow player" links to his GitHub; naming him there is fine). Write "Dungeon Tracker" (two words) or "DungeonTracker.com".
 
 ## Voice and design (Menno)
 - D&D voice: "Roll in", "Leave the table", "Inscribe"; keep plain: Delete, Cancel, Close, legal and privacy text,

@@ -621,6 +621,7 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .pc figcaption .bt{display:block;font-family:var(--f-display);font-weight:700;font-size:1rem;margin:0 0 2px}
 .pc:hover,.pc:focus-visible{z-index:5;transform:translateY(-8px);filter:brightness(1.08) drop-shadow(0 0 14px color-mix(in srgb,var(--brass) 35%,transparent))}
 .pc:hover figcaption,.pc:focus-visible figcaption{opacity:1;transform:translate(-50%,0)}
+.pc:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:18px;box-shadow:0 0 0 10px var(--bg)}   /* keyboard: a ring in the page's ink colour on a halo of the page colour, so it reads over the neighbouring characters too (contrast audit 8 Nov: the glow alone was 2.1:1 on light looks) */
 .pc-wizard{height:300px}
 @media (prefers-reduced-motion:reduce){ .pc,.pc figcaption{transition:none} .pc:hover,.pc:focus-visible{transform:none} }
 @media (max-width:1100px){
@@ -889,7 +890,7 @@ body > #msg.bad::before{top:9px}
 .faqlist details a:hover,.faqmore a:hover,.legal a:hover,.herotry a:hover{text-decoration-thickness:2px}
 .faqlist details a:active,.faqmore a:active,.legal a:active,.herotry a:active{opacity:.7}
 .herotry{margin:0;font-size:var(--read)}
-.herotry a{color:var(--brass);font-weight:700;display:inline-block;padding:10px 0;min-height:44px;box-sizing:border-box}
+.herotry a{color:var(--ink);text-decoration-color:var(--brass);font-weight:700;display:inline-block;padding:10px 0;min-height:44px;box-sizing:border-box}
 .legal th{color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
 .legal a{color:var(--brass)}
 @media (max-width:600px){ .legal table{display:block;overflow-x:auto;font-size:.875rem} }   /* phones: the storage table keeps 14 px (at 18 px it is 1.7 times the screen, scrolling) */
