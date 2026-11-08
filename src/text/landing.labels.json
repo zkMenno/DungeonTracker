@@ -21,7 +21,8 @@
       "What takes the worry away: free, no password, nothing changes on D&D Beyond."
     ],
     "tryAsk": "Under the six features, above the dice: the line before the try-out button",
-    "tryButton": "Under the six features, above the dice: the try-out button"
+    "tryButton": "Under the six features, above the dice: the try-out button",
+    "tryLink": "Link under the big button: open the sample characters"
   },
   "cta": {
     "_": [
@@ -178,6 +179,8 @@
     "offlineA": "Answer 5",
     "partyQ": "Question 6",
     "partyA": "Answer 6",
+    "dmQ": "Question: for the DM",
+    "dmA": "Answer: the DM screen",
     "dataQ": "Question 7",
     "dataA": "Answer 7",
     "more": "Questions: the line under the last question, linking to the Help page"
