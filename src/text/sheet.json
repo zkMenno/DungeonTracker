@@ -243,6 +243,8 @@
     "tapToReload": "Tap to reload",
     "rest": "⛺ Rest",
     "menu": "Menu",
+    "fullScreen": "Full screen",
+    "leaveFullScreen": "Leave full screen",
     "previousSectionLeftArrow": "Previous section (left arrow key)",
     "previousSection": "Previous section (←)",
     "showEarlierTabs": "Show earlier tabs",
