@@ -61,6 +61,11 @@ function paintCoins(msg){
   const kname = COINS.find(c=>c[0]===coinKind)[1];
   const step = (k, n, d) => '<button class="iconbtn" data-act="coinstep" data-c="'+k+'" data-d="'+d+'" aria-label="'+(d<0?'{{attr:sheet.coins.spend}} ':'{{attr:sheet.coins.gain}} ')+Math.abs(d)+' '+n.toLowerCase()+'">'+(d<0?'−':'+')+Math.abs(d)+'</button>';
   box.innerHTML = '<div class="cardhead"><h2><span class="emo" aria-hidden="true">💰</span>{{sheet.coins.pursePlunder}}</h2><span class="small muted">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins))+'}}</span></div>'
+    // the coins in use (Menno, 8 Nov): a small button between the title and the coins that opens a pop-up of toggles,
+    // one per coin; one the character holds stays on (its amount would vanish otherwise). Tapping outside closes it (§20).
+    + '<details class="coinuse"><summary class="small">'+coinSvg('gp', 16)+'{{sheet.coins.inUse}}</summary><div class="coinpop"><div class="chips">'+COINS.map(([k,n]) => { const held = (S.coins[k]||0) > 0, on = use.includes(k) || held;
+        return '<button type="button" class="chip toggle'+(on?' on':'')+'" data-act="coinuse" data-c="'+k+'" aria-pressed="'+on+'"'+(held?' disabled title="{{attr:sheet.coins.inUseHeld}}"':'')+'>'+coinSvg(k, 16)+' '+esc(n)+'</button>'; }).join('')
+      + '</div><p class="small muted">{{sheet.coins.inUseNote}}</p></div></details>'
     + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'">'
       + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div>'
       // the amount is the coin's own pick button (a tap anywhere on the card picks it too); not the card itself, which
@@ -72,10 +77,7 @@ function paintCoins(msg){
     + '<button class="btn" data-act="coinspend">{{sheet.coins.spend2}}</button><button class="btn" data-act="coingain">{{sheet.coins.gain2}}</button></div></div>'
     + (coinNeed ? '<div class="coinwarn">{{sheet.coins.youOnlyHave n='+(S.coins[coinNeed.k]||0)+' coin='+coinNeed.k+'}} <button class="btn small" data-act="coinchange">{{sheet.coins.payUsingChange n='+coinNeed.n+' coin='+coinNeed.k+'}}</button></div>' : '')
     + '<p class="small muted" id="coinmsg" style="margin:8px 0 0">'+(msg ? esc(msg) : '{{sheet.coins.tapACoinTo}}')+'</p>'
-    // the coins in use: a toggle per coin; one the character holds stays on (its amount would vanish otherwise)
-    + '<details class="coinuse"><summary class="small">{{sheet.coins.inUse}}</summary><div class="chips">'+COINS.map(([k,n]) => { const held = (S.coins[k]||0) > 0, on = use.includes(k) || held;
-        return '<button type="button" class="chip toggle'+(on?' on':'')+'" data-act="coinuse" data-c="'+k+'" aria-pressed="'+on+'"'+(held?' disabled title="{{attr:sheet.coins.inUseHeld}}"':'')+'>'+coinSvg(k, 16)+' '+esc(n)+'</button>'; }).join('')
-      + '</div><p class="small muted">{{sheet.coins.inUseNote}}</p></details>'
+
     + (S.coinLog && S.coinLog.length ? '<ul class="coinlog">'+S.coinLog.slice(-5).reverse().map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '');
 }
 // The coins this character's table uses (keys, in COINS order): ui.coinUse[character id] on this device, else gold,

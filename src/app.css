@@ -729,7 +729,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .navrow{justify-content:space-between}
 .roll .die.q{min-width:1.6em;text-align:center;border:1px dashed currentColor;background:transparent}
 .roll details.boosts{border-top:1px solid rgba(0,0,0,.18);padding:10px 0 0;margin-top:8px;display:block}
-.roll .boosts summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:2px 0}
+.roll .boosts summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:4px 4px;min-height:36px}
 .roll .boosts summary::-webkit-details-marker{display:none}
 .roll .boosts .chev{margin-left:auto;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--bg);
   color:var(--ink);border:1px solid var(--brass);font-size:1.35rem;font-weight:700;line-height:1;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
@@ -741,14 +741,16 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* roll card controls: round close button, whole-bar boost toggle */
 .roll .x,.x2{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;transition:background-color .15s,transform .25s cubic-bezier(.2,.8,.2,1),opacity .15s,color .15s}
 .boosts summary{position:relative;isolation:isolate}
-.boosts summary::before{content:'';position:absolute;inset:-5px -8px;border-radius:10px;background:transparent;transition:background-color .15s;z-index:-1}
+.boosts summary::before{content:'';position:absolute;inset:-5px -8px;border-radius:12px;z-index:-1;transition:background-color .15s,border-color .15s;
+  background:color-mix(in srgb,var(--bg) 9%,transparent);border:1px solid color-mix(in srgb,var(--bg) 26%,transparent)}   /* a visible bar in every look, so the fold reads as tappable (Menno, 8 Nov) */
 .boosts .chev,.roll .boosts .chev{padding:0}
+.boosts summary:active::before{background:color-mix(in srgb,var(--bg) 24%,transparent)}
 .boosts .chev svg{display:block}
 @media (hover:hover) and (pointer:fine){
   .roll .x:hover{opacity:1;transform:rotate(90deg)}
   .roll .btn:not(.primary):not(.done):not(:disabled):hover{background:color-mix(in srgb,var(--bg) 84%,var(--ink));transform:translateY(-1px);box-shadow:0 5px 12px -6px rgba(0,0,0,.55);filter:none}
   .roll .btn.primary:not(:disabled):hover,.roll .btn.done:not(:disabled):hover,.roll .nextrow [data-act="rolldmg"]:hover{transform:translateY(-1px);box-shadow:0 5px 12px -6px rgba(0,0,0,.45)}
-  .boosts summary:hover::before{background:rgba(0,0,0,.065)}
+  .boosts summary:hover::before{background:color-mix(in srgb,var(--bg) 17%,transparent);border-color:color-mix(in srgb,var(--bg) 45%,transparent)}
   .boosts summary:hover .chev{filter:brightness(1.12)}
   .roll .x:hover,.bubble .bclose:hover{background:color-mix(in srgb,var(--bg) 26%,transparent)}
 }
@@ -1743,13 +1745,18 @@ button.chip.ic.term{text-decoration:none}
 /* the controls on the right of a resource row */
 .rctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .rctl.col{flex-direction:column;align-items:flex-end;gap:6px}
-.coinuse{margin-top:10px}
-.coinuse > summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none;color:var(--muted)}
-.coinuse > summary:hover{color:var(--ink)}
+.coinuse{position:relative;display:flex;justify-content:flex-end;margin:-6px 0 8px}   /* "Coins in use": a small button above the coins with a pop-up of toggles (Menno, 8 Nov) */
+.coinuse > summary{cursor:pointer;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;list-style:none;padding:6px 12px;border-radius:999px;
+  font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--brass) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:background-color .15s,border-color .15s}
 .coinuse > summary::-webkit-details-marker{display:none}
-.coinuse > summary::after{content:'▾';transition:transform .15s}
+.coinuse > summary:hover{background:color-mix(in srgb,var(--brass) 22%,var(--surface));border-color:var(--brass)}
+.coinuse > summary:active{background:color-mix(in srgb,var(--brass) 30%,var(--surface))}
+.coinuse > summary::after{content:'▾';color:var(--brass);transition:transform .15s}
 .coinuse[open] > summary::after{transform:rotate(180deg)}
-.coinuse .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.coinpop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:min(340px,calc(100vw - 56px));box-sizing:border-box;padding:12px;border-radius:12px;
+  background:var(--raised);border:1px solid var(--line);box-shadow:0 14px 34px -12px rgba(0,0,0,.45)}
+.coinpop .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 6px}
+.coinpop p{margin:0}
 .coinuse .chip{min-height:44px;display:inline-flex;align-items:center;gap:6px}
 .resrow.hdmulti{grid-template-columns:minmax(0,1fr)}   /* a multiclass: the hit dice get their own lines under the text */
 .hdlist{display:flex;flex-direction:column}
