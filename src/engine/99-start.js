@@ -17,6 +17,8 @@ unitWatch(); unitPass();   // feet and pounds, when chosen (§3b)
 bootStore();
 // web app: what changed after a sync, else (at most hourly) whether D&D Beyond has a newer version
 if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout(syncCheck, 2500); }
+// which display settings this device uses, anonymously, at most weekly (§98; web app only, off with "Count my visits")
+if (window.SHEET && !VIEW) setTimeout(sendPrefStats, 20000);
 // First-time tips (web app, your own sheet or a try-out sheet): three short pointers in a card at the bottom, the first
 // time this device opens a sheet. Each tip outlines what it talks about. "Got it" or "Skip tips" ends them for good on
 // this device (dt-tips). Not on a shared sheet (read-only) or the claude.ai sheets. Nothing blocks the sheet meanwhile.

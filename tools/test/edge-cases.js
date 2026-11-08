@@ -92,4 +92,15 @@ withBrowser(async browser => {
     await shot(p, 'edge-hp-temp-390');
     check('no page errors', !p.errs.length, p.errs);
     await p.close2(); }
+
+  // ── anonymous settings stats (§98, Menno 8 Nov): at most weekly, '/sheet' as the address, nothing personal, off switch ──
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    const r = await p.evaluate(() => { const sent = []; window.umami = { track: f => sent.push(typeof f === 'function' ? f({ url: location.href, title: document.title }) : f) };
+      localStorage.removeItem('dt-prefstats-at'); localStorage.setItem('umami.disabled', '1'); sendPrefStats(); const off = sent.length;
+      localStorage.removeItem('umami.disabled'); sendPrefStats(); sendPrefStats();
+      const e = sent[0] || {}, js = JSON.stringify(e);
+      return { off, n: sent.length, name: e.name, url: e.url, title: e.title, keys: Object.keys(e.data || {}).length, leaks: [DATA.name, location.pathname].filter(x => x && x.length > 3 && js.includes(x)), look: (e.data || {}).look }; });
+    check('settings stats: none with "Count my visits" off; one event "settings" a week, sent as /sheet with no name or link in it', r.off === 0 && r.n === 1 && r.name === 'settings' && r.url === '/sheet' && r.title === '/sheet' && r.keys >= 10 && !r.leaks.length && !!r.look, r);
+    check('settings stats: no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
 });
