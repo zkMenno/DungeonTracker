@@ -95,6 +95,7 @@
   },
   "footer": {
     "madeBy": "Made with 🎲 by a fellow player",
+    "madeByUrl": "https://github.com/zkMenno",
     "supportWhy": "Free, no ads. A coffee keeps the server running.",
     "coffee": "☕ Buy me a coffee",
     "fan": "This is an unofficial fan project. Dungeon Tracker is not affiliated with Wizards of the Coast or D&D Beyond.",

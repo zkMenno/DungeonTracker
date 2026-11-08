@@ -202,8 +202,9 @@
     ],
     "madeBy": [
       "Footer: made by",
-      "No personal name here: the app's UI never names its maker (CLAUDE.md). Privacy & terms names the operator, as the law asks."
+      "Links to madeByUrl (Menno, 8 Nov: naming him in the footer is fine; the text says a fellow player, the link goes to his GitHub)."
     ],
+    "madeByUrl": ["Footer: made-by link", "Where \"Made with 🎲 by a fellow player\" leads (opens in a new tab)."],
     "supportWhy": [
       "Footer: the line before the coffee button"
     ],
