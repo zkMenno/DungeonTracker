@@ -143,7 +143,9 @@ document.addEventListener('click', e => {
     case 'inspdmg': return inspDmg();
     case 'inspgain': return inspGain();
     case 'bardsel': return bardSel(+ds.s);
-    case 'atkmode': return pickMode(ds.m, ds.w);
+    // 😤 Go reckless (a Barbarian's Advantage card): Reckless Attack switches on for the turn, then the roll
+    case 'atkmode': if (ds.reck === '1') { S.active = Object.assign({}, S.active, { reckless: true }); save(); paintCombat(); }
+      return pickMode(ds.m, ds.w);
     case 'atkagain': return rollAgain(ds.m);   // "Roll again with advantage / disadvantage" on a hit card (§8)
     case 'askadv': ui.askAdv = !ui.askAdv; saveUi(); paintMenu(); if (typeof settingSaved === 'function') settingSaved(ui.askAdv ? '{{plain:rolls.rolling.askAdvOn}}' : '{{plain:rolls.rolling.askAdvOff}}'); return;   // ☰ → Dice rolling
     case 'cast': return castSpell(ds.spell);
