@@ -327,11 +327,11 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .growfield input{width:100%;box-sizing:border-box;min-height:44px;border-radius:12px;background:var(--raised);color:var(--ink);padding:10px 12px;font:inherit;font-size:1rem;
   border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:border-color .15s,box-shadow .15s}
 .growfield input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
-.growpath{position:relative;padding:10px 0;border-top:1px solid var(--line)}
+.growpath{position:relative;padding:10px 12px;margin:0 -12px;border-top:1px solid var(--line)}   /* the hover tint runs edge to edge, past the text on both sides (Menno, 8 Nov) */
 .growpath.mine{padding:10px 12px;margin:0 -4px 6px;border:2px solid var(--brass);border-radius:12px;background:color-mix(in srgb,var(--brass) 8%,var(--surface))}
 .growpathhead{display:flex;align-items:center;gap:8px;padding-right:48px;min-height:44px}
 .growpathhead h3{margin:0;font-size:1.05rem}
-.favbtn.growstar{top:8px;right:0;bottom:auto;width:44px;height:44px}
+.favbtn.growstar{top:8px;right:6px;bottom:auto;width:44px;height:44px}
 .growpath.mine .favbtn.growstar{right:6px}
 .growlines{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}
 .growlines .growmarks{margin:2px 0 0}
@@ -339,7 +339,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .growdip .chip{margin-left:auto}
 .growwarn{color:var(--warn)}
 .growfoot{border-style:dashed}
-@media (hover:hover) and (pointer:fine){ .growedit > summary:hover{filter:brightness(1.15)} .growfield input:hover{border-color:var(--brass)} .growpath:not(.mine):hover{background:color-mix(in srgb,var(--ink) 3%,transparent)} }
+@media (hover:hover) and (pointer:fine){ .growedit > summary:hover{filter:brightness(1.15)} .growfield input:hover{border-color:var(--brass)} .growpath:not(.mine):hover{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:10px} }
 .two{display:grid;gap:14px}
 /* "Yer turn at a glance": category rows (.ecr), each with a list of options (.ecl) */
 .ecr{padding:12px 0;border-bottom:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
