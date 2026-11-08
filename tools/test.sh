@@ -17,6 +17,8 @@
 #                               (about 8 minutes)
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Wed and Sun)
+#   bash tools/test.sh stress   build, lint, then server stress and edge tests on their own fresh server (opt-in, not in
+#                               "all"; about 2 minutes): tools/test/web/stress.py
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
 set -u
@@ -54,11 +56,11 @@ else echo "(text checks skipped: run npm install once)"; fail=1; fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll conditions units review-fixes edge-cases fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll conditions units review-fixes edge-cases fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
-[ "$part" = sheets ] || [ "$part" = server ] || { step "web e2e-sw (offline copy across deploys)"; node tools/test/web/e2e-sw.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; }
+[ "$part" = sheets ] || [ "$part" = server ] || [ "$part" = stress ] || { step "web e2e-sw (offline copy across deploys)"; node tools/test/web/e2e-sw.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; }
 # A fresh local PocketBase (tools/devserver.sh, binary $PB_BIN) serving this checkout. Several web tests use fixed
 # accounts, so they need this fresh database; e2e runs before e2e-items, which uses its account.
 PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}; export PB_BIN APP_DIR=${APP_DIR:-$PWD}
@@ -66,6 +68,13 @@ B=http://127.0.0.1:${PB_PORT:-8090}   # every web test takes the server URL as i
 # True once something accepts connections on 127.0.0.1:<port>.
 listening(){ (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
 if [ "$part" = sheets ]; then :
+elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
+  # Its own fresh server, reading D&D Beyond from the stand-in that stress.py starts on DDB_STUB_PORT (slow, broken and
+  # oversized answers besides the saved fixtures), so DDB_FIXTURES is left out for it.
+  step "server for the stress tests (fresh database, D&D Beyond stand-in on port ${DDB_STUB_PORT:-8097})"
+  ( unset DDB_FIXTURES; export DDB_URL=http://127.0.0.1:${DDB_STUB_PORT:-8097}; bash tools/devserver.sh reset >/dev/null ) && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
+  step "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)"; python3 tools/test/web/stress.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
   step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers})"; bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   step "server rules"; python3 tools/test/web/apitest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
