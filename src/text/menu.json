@@ -552,5 +552,15 @@
       "unreadable": "Couldn’t play that file: try another one.",
       "noStore": "This browser wouldn’t keep the file (private browsing?)."
     }
+  },
+  "tabs": {
+    "title": "Tabs",
+    "top": "Top",
+    "bottom": "Bottom",
+    "subTop": "At the top, under your tiles",
+    "subBottom": "At the bottom, in thumb reach",
+    "group": "Where the tabs sit",
+    "savedTop": "Tabs at the top",
+    "savedBottom": "Tabs at the bottom"
   }
 }

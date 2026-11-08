@@ -92,10 +92,12 @@ function renderPage(msg){
     + '<div class="sync"><div class="hbtns">'+condBtn()+'<button class="btn" data-act="rest" aria-expanded="false" id="restbtn">{{sheet.page.rest}}</button><button class="btn menubtn" id="menubtn" data-act="menu" aria-label="{{attr:sheet.page.menu}}" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div></div>'
     + '<div id="restbox" class="restbox" hidden></div><div id="menubox" class="restbox" hidden></div><div id="syncmsg" '+(msg?'':'hidden')+' class="syncmsg">'+(msg||'')+'</div>'
     + '<div class="vitals" id="vitals">'+vitalsHtml()+'</div><div class="condrow" id="condrow">'+condRow()+'</div><div id="turnstrip" class="turnwrap">'+trStrip()+'</div><div id="hpedit" class="hpmenu" hidden></div><div id="rollbox" class="restbox" hidden></div>'
-    + '<div class="tabwrap" id="tabwrap"><button class="iconbtn tabstep tsl" data-act="tabprev" aria-label="{{attr:sheet.page.previousSectionLeftArrow}}" title="{{attr:sheet.page.previousSection}}">‹</button><button class="tabarrow l" data-act="tabl" aria-label="{{attr:sheet.page.showEarlierTabs}}" tabindex="-1">‹</button>'
+    // the tab strip sits in .tabbar: display:contents at the top (no box of its own, so the header's grid is unchanged);
+    // fixed to the bottom of the screen when the player picks Tabs: Bottom in ☰ (§15 applyTabBar, app.css "Tabs at the bottom")
+    + '<div class="tabbar" id="tabbar"><div class="tabwrap" id="tabwrap"><button class="iconbtn tabstep tsl" data-act="tabprev" aria-label="{{attr:sheet.page.previousSectionLeftArrow}}" title="{{attr:sheet.page.previousSection}}">‹</button><button class="tabarrow l" data-act="tabl" aria-label="{{attr:sheet.page.showEarlierTabs}}" tabindex="-1">‹</button>'
     + '<nav class="tabs" id="tabs" role="tablist" aria-label="{{attr:sheet.page.sheetSections}}">'+TABS.map(([k,l])=>'<button class="tab" role="tab" data-tab="'+k+'" aria-selected="'+(ui.tab===k)+'"><span class="emo" aria-hidden="true">'+TAB_EMO[k]+'</span>'+l+'</button>').join('')+'</nav>'
     + '<button class="tabarrow r" data-act="tabr" aria-label="{{attr:sheet.page.showMoreTabs}}" tabindex="-1">›</button>'
-    + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div></div></header>'
+    + '<button class="iconbtn tabstep tsr" data-act="tabnext" aria-label="{{attr:sheet.page.nextSectionRightArrow}}" title="{{attr:sheet.page.nextSection}}">›</button></div></div></div></header>'
     + '<main><div class="wrap">'+(VIEW ? viewBar() : COPY_OF ? copyBar() : '')+'<div class="grid">'
     + '<aside class="col-stats" aria-label="{{attr:sheet.page.statsAside}}">'+statsCards()+'</aside><aside class="col-skills" aria-label="{{attr:sheet.page.skillsAside}}">'+skillsCard()+'</aside>'
     + '<div id="panes" class="panes">'
@@ -103,7 +105,7 @@ function renderPage(msg){
     + '<nav class="pager" id="pager" aria-label="{{attr:sheet.page.previousAndNextSection}}"></nav>'
     + '</div></div></div></main><button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" aria-label="{{attr:sheet.page.jumpToASection}}" hidden>{{sheet.page.sections}}</button><div id="jumpmenu" class="jumpmenu" hidden></div><div id="dock" class="dock" hidden></div>';
   if (openDock) $('#dock').replaceWith(openDock);
-  bindCrest(); watchTiles(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
+  bindCrest(); watchTiles(); applyTabBar(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
   document.querySelectorAll('main .panel, main aside').forEach(r => { linkify(r); decorate(r); });
   applyAllSecOrder();
 }
