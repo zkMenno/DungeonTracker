@@ -1805,6 +1805,7 @@ button.chip.ic.term{text-decoration:none}
 .rctl.col{flex-direction:column;align-items:flex-end;gap:6px}
 /* HP window: Damage / Heal / Temp HP confirmation (§12 hpFx): the button pops, the HP number flashes, the amount floats up */
 .hpbtn span{margin-right:2px}
+.hpbtn.dmgb span{color:var(--hp)} .hpbtn.healb span{color:var(--good)} .hpbtn.tempb span{color:var(--sea)}   /* each icon in its animation's colour */
 .hpbtn.hpdone{animation:hpdone .5s ease-out}
 @keyframes hpdone{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
 .hpflash{transition:color .2s}
