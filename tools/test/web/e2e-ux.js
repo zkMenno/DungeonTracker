@@ -67,7 +67,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.reload(); await d.waitForSelector('[data-kick]');
   ok('the ✕ buttons have a visible “Take off the table” label', /Take off the table/.test(await d.textContent('.dmkick')));
   await d.click('[data-kick]'); await d.waitForSelector('.dmask');
-  ok('✕ asks first, naming the player', /Kestra/.test(await d.textContent('.dmask')));
+  ok('✕ asks first, naming the player, with Cancel focused (a second Enter doesn’t confirm)', /Kestra/.test(await d.textContent('.dmask')) && await d.evaluate(() => document.activeElement && document.activeElement.id === 'dmaskno'));
   await d.click('#dmaskno');
   ok('…Cancel leaves her at the table', !await d.$('.dmask') && /Kestra/.test(await d.textContent('.dmtable')));
   await d.click('#dmnewcode'); await d.waitForSelector('.dmask');
