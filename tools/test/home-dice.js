@@ -320,11 +320,11 @@ withBrowser(async browser => {
       check('the promise line sits right under the hero button, the proof line above it', await h.evaluate(() => {
         const b = document.querySelector('.hero .btn.cta'), r = b.nextElementSibling, p = b.parentElement.previousElementSibling;
         return !!r && r.classList.contains('risk') && r.textContent.trim().length > 0 && !!p && p.classList.contains('proof'); }));
-      // questions: eight closed rows that open on a tap; the same eight in the FAQPage data (no CSP: it's not run)
+      // questions: nine closed rows that open on a tap; the same nine in the FAQPage data (no CSP: it's not run)
       const faq = await h.evaluate(() => ({ rows: [...document.querySelectorAll('.faqlist details')].map(d => ({ q: d.querySelector('summary').textContent.replace(/\u00a0/g, ' ').trim(), open: d.open })),
         data: (() => { try { return JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent); } catch (e) { return null; } })() }));
-      check('eight questions (the DM one added 8 Nov), all closed at first', faq.rows.length === 8 && faq.rows.every(r => !r.open), faq.rows);
-      check('the FAQPage data has the same eight questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 8
+      check('nine questions (the DM one and “Do I need a D&D Beyond character?” added 8 Nov), all closed at first', faq.rows.length === 9 && faq.rows.every(r => !r.open), faq.rows);
+      check('the FAQPage data has the same nine questions, answers without tags', !!faq.data && faq.data['@type'] === 'FAQPage' && faq.data.mainEntity.length === 9
         && faq.data.mainEntity.every((e, i) => e.name === faq.rows[i].q && e.acceptedAnswer.text.length > 20 && !/[<>]/.test(e.acceptedAnswer.text)), faq.data && faq.data.mainEntity[0]);
       await h.evaluate(() => document.querySelector('.faq').scrollIntoView({ block: 'center' })); await h.waitForTimeout(800);
       await h.click('.faqlist details:first-child summary'); await h.waitForTimeout(600);

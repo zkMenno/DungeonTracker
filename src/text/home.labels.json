@@ -48,7 +48,7 @@
     "whoCanSeeThe": "Screen-reader label: Who can see the tracker",
     "verifyFirst": "Text: (verify first)",
     "allYourCharactersAre": "Text: All your characters are archived.",
-    "noneYetPasteA": "Text: None yet. Paste a D&D Beyond link above.",
+    "noneYetPasteA": "Text: None yet. Paste a D&D Beyond link below.",
     "archived2": "Fold-out title: 🗄️ Archived ({n})",
     "nobodyHasSharedA": "Text: Nobody has shared a sheet with you yet. Party members…",
     "saved": "Text: Saved: {who}.",

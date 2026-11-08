@@ -157,4 +157,6 @@
 .admundo .btn{margin-left:auto}
 /* Players: the order above the list, and "Show everyone" under an empty result */
 .admorder{margin:0 0 8px}
+/* a row's "joined …" and "last active …" each stay on one line */
+.admmeta > span{white-space:nowrap}
 .admnone{display:grid;gap:8px;justify-items:start}

@@ -91,11 +91,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('…hovering a day shows its count', await p.waitForFunction(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return !t.hidden && /: \d+ new/.test(t.textContent); }, null, { timeout: 3000 }).then(() => true, () => false),
     await p.evaluate(() => { const t = document.querySelector('[data-chart=signups] .admtip'); return t && [t.hidden, t.textContent]; }));
   await p.click('[data-admtab=players]'); await p.fill('.admfind input', pname); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
-  await p.selectOption('.admfind select', 'nochars'); await p.waitForTimeout(400);
+  await p.selectOption('.admfind select[name=show]', 'nochars'); await p.waitForTimeout(400);
   ok('Players: the filter narrows the list (No characters yet: the new player is there)', await p.evaluate(x => [...document.querySelectorAll('#admusers .admu')].some(b => b.textContent.includes(x)), pname));
-  await p.selectOption('.admfind select', 'chars'); await p.waitForTimeout(400);
+  await p.selectOption('.admfind select[name=show]', 'chars'); await p.waitForTimeout(400);
   ok('…and Has characters leaves them out', await p.evaluate(x => ![...document.querySelectorAll('#admusers .admu')].some(b => b.textContent.includes(x)), pname));
-  await p.selectOption('.admfind select', 'all'); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
+  await p.selectOption('.admfind select[name=show]', 'all'); await p.click('.admfind button'); await p.waitForFunction(() => document.querySelectorAll('#admusers .admu').length === 1);
   await p.click('#admusers .admu'); await p.waitForSelector('.admud');
   ok('the player page is in sections: info, characters, assist, account changes (admin)', await p.evaluate(() => document.querySelectorAll('.admud .admsec').length === 4));
   ok('a player’s page: sign-in ways, help steps and the admin actions', await p.evaluate(() => { const x = document.querySelector('.admud').textContent;
