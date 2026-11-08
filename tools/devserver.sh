@@ -6,7 +6,8 @@
 #             sets DDB_FIXTURES for PocketBase (see ddbGet in server/pb_hooks/ddb_utils.js). A DDB_FIXTURES already in
 #             the environment is passed on as it is, with or without this word.
 # Run node tools/build.js first. Every path can be changed with an environment variable (defaults: this machine):
-#   PB_BIN   the PocketBase binary            (/home/claude/pbbin/pocketbase; CI builds it from server/)
+#   PB_BIN   the PocketBase binary            (/home/claude/pbbin/pocketbase; CI builds it from server/; rebuilt
+#                                             into $PB_WORK/pocketbase when older than server/, see below)
 #   APP_DIR  the checkout to serve            (/home/claude/sheetapp: its server/pb_migrations, dist/pb_hooks, dist/web)
 #   PB_WORK  where pb_data and the copies go  (/home/claude/pbtest; made if missing)
 #   PB_PORT  the port on 127.0.0.1            (8090)
@@ -32,6 +33,17 @@ APP_DIR=$(cd "$APP_DIR" && pwd) || exit 1
 if [ -n "${DDB_FIXTURES:-}" ]; then DDB_FIXTURES=$(cd "$DDB_FIXTURES" && pwd) || exit 1; export DDB_FIXTURES; fi
 mkdir -p "$PB_WORK" && cd "$PB_WORK" || exit 1
 [ -f "$PB_PID" ] && kill "$(cat "$PB_PID")" 2>/dev/null; sleep 1
+# The binary must be built from this checkout's server/ (pocketbase-main.go): the security headers (CSP), the
+# three-wrong-codes limit, the brotli copies and the sheet links live there, not in the hooks. One older than
+# server/pocketbase-main.go or go.mod is rebuilt into $PB_WORK/pocketbase when Go is here (go.mod's version, 1.27);
+# without Go the old one runs with a warning, and the check after start fails if it sends no CSP.
+if [ ! -x "$PB_BIN" ] || [ "$APP_DIR/server/pocketbase-main.go" -nt "$PB_BIN" ] || [ "$APP_DIR/server/go.mod" -nt "$PB_BIN" ]; then
+  if command -v go >/dev/null; then
+    echo "building PocketBase from $APP_DIR/server (the binary was missing or older)" >&2
+    (cd "$APP_DIR/server" && CGO_ENABLED=0 go build -o "$PB_WORK/pocketbase" .) || { echo "go build failed" >&2; exit 1; }
+    PB_BIN=$PB_WORK/pocketbase
+  else echo "warning: $PB_BIN is older than server/pocketbase-main.go and there's no Go to rebuild it" >&2; fi
+fi
 # fresh copies: no stale files. The hooks come from the build (dist/pb_hooks: server/pb_hooks with their texts filled in)
 [ -d "$APP_DIR/dist/pb_hooks" ] || { echo "no $APP_DIR/dist/pb_hooks: run node tools/build.js first" >&2; exit 1; }
 rm -rf pb_migrations pb_hooks && cp -r "$APP_DIR/server/pb_migrations" "$APP_DIR/dist/pb_hooks" .
@@ -41,5 +53,9 @@ rm -rf pb_migrations pb_hooks && cp -r "$APP_DIR/server/pb_migrations" "$APP_DIR
 [ -n "${DDB_FIXTURES:-}" ] && echo "D&D Beyond answers from $DDB_FIXTURES (no network)" >&2
 MAIL_DAY=${MAIL_DAY:-100000} MAIL_NEW=${MAIL_NEW:-100000} nohup "$PB_BIN" serve --http=127.0.0.1:"$PB_PORT" --dir=./pb_data --hooksDir=./pb_hooks --migrationsDir=./pb_migrations --publicDir="$APP_DIR/dist/web" > "$PB_LOG" 2>&1 &
 echo $! > "$PB_PID"
-for _ in $(seq 1 30); do curl -sf "127.0.0.1:$PB_PORT/api/health" && exit 0; sleep 0.5; done
+for _ in $(seq 1 30); do if curl -sf "127.0.0.1:$PB_PORT/api/health"; then
+  # an old binary (from before the headers moved to Go) serves pages without a CSP: refuse to test against it
+  curl -sI "127.0.0.1:$PB_PORT/" | grep -qi '^content-security-policy:' && exit 0
+  echo "$PB_BIN sends no Content-Security-Policy: build it from server/ (go build there, see README)" >&2; exit 1
+fi; sleep 0.5; done
 echo "PocketBase didn't start; log: $PB_LOG" >&2; tail -20 "$PB_LOG" >&2; exit 1

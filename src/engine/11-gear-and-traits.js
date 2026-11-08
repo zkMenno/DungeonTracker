@@ -5,7 +5,8 @@
    invQty / paintInv / useItem (counters), gearPanel, item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
-   its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), the ➕ Add item picker (CAN_ADD, ITEMS,
+   its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
+   gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), the ➕ Add item picker (CAN_ADD, ITEMS,
    openItemPicker, addedChanged), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
    Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
@@ -16,8 +17,10 @@
 // ── Tool checks ────────────────────────────────────────────────────────────────────────────────────────────
 // proficient with a tool? (matched on the start of its name, so 'Thieves' finds "Thieves' Tools")
 const toolProf = n => D.profs.tools.some(t => t.toLowerCase().startsWith(n.toLowerCase()));
-// check bonus with a tool: ability mod + proficiency if proficient
-const toolBonus = (a, n) => D.mod[a] + (toolProf(n) ? D.pb : 0);
+// Expertise with a tool (a Rogue's Thieves' Tools, D.profs.toolExp, §1), matched the same way
+const toolExpert = n => (D.profs.toolExp || []).some(t => t.toLowerCase().startsWith(n.toLowerCase()));
+// check bonus with a tool: ability mod + proficiency if proficient, twice that with Expertise
+const toolBonus = (a, n) => D.mod[a] + (toolExpert(n) ? 2 * D.pb : toolProf(n) ? D.pb : 0);
 // the ability a tool check uses (2024 rules), for the tools with a fixed one
 const TOOL_ABIL = {"Thieves' Tools":'dex',"Herbalism Kit":'int',"Alchemist's Supplies":'int',"Brewer's Supplies":'int',"Calligrapher's Supplies":'dex',"Carpenter's Tools":'str',
   "Cartographer's Tools":'wis',"Cobbler's Tools":'dex',"Cook's Utensils":'wis',"Disguise Kit":'cha',"Forgery Kit":'dex',"Glassblower's Tools":'int',"Jeweler's Tools":'int',
@@ -29,12 +32,19 @@ const toolAbility = t => TOOL_ABIL[t] || (/set$|dice|cards|dragonchess|three-dra
 const TOOL_WORDS = {"Thieves' Tools":'lock trap pick',"Herbalism Kit":'herb plant brew potion',"Alchemist's Supplies":'acid fire potion',"Disguise Kit":'disguise costume',"Forgery Kit":'forge document',"Poisoner's Kit":'poison'};
 
 // ── Item uses and consumables ──────────────────────────────────────────────────────────────────────────────
+// D&D Beyond's older (2014) item names for the kit below, by the name USES and CONSUMABLE know it by: "Oil (flask)" is
+// Oil, "Ball Bearings (bag of 1,000)" Ball Bearings (AppTester-04 check, 8 Nov: a 2014 Burglar's Pack had no Use one
+// or Spill the bag buttons). Counters (S.spent) and the change list use the short name.
+const USE_ALIAS = {'Oil (flask)':'Oil', 'Ball Bearings (bag of 1,000)':'Ball Bearings', 'Rations (1 day)':'Rations', 'Lantern, Hooded':'Hooded Lantern',
+  'Rope, Hempen (50 feet)':'Rope', 'Rope, Silk (50 feet)':'Rope', "Clothes, Traveler's":"Traveler's Clothes"};
+// an inventory name → the name its uses and counter go by
+const useKey = n => USE_ALIAS[n] || n;
 // the save DC of a thrown oil flask (8 + DEX + proficiency), fixed as the page loads
 const oilDC = 8 + D.mod.dex + D.pb;
 // What a piece of kit does, by inventory name: () → {text, roll?: [check label, bonus]}. Texts are built when shown,
 // so bonuses stay current. Healing potions are added by addPotionUses(); packs can read them.
 const USES = {
-  "Thieves' Tools": () => ({text:(toolProf('Thieves') ? '{{plain:gear.items.thievesProf bonus='+sgn(toolBonus('dex','Thieves'))+'}}' : '{{plain:gear.items.thievesNoProf bonus='+sgn(toolBonus('dex','Thieves'))+'}}'), roll:['{{plain:gear.items.thievesTools2}}', toolBonus('dex','Thieves')]}),
+  "Thieves' Tools": () => ({text:(toolExpert('Thieves') ? '{{plain:gear.items.thievesExp bonus='+sgn(toolBonus('dex','Thieves'))+'}}' : toolProf('Thieves') ? '{{plain:gear.items.thievesProf bonus='+sgn(toolBonus('dex','Thieves'))+'}}' : '{{plain:gear.items.thievesNoProf bonus='+sgn(toolBonus('dex','Thieves'))+'}}'), roll:['{{plain:gear.items.thievesTools2}}', toolBonus('dex','Thieves')]}),
   'Dice': () => ({text:(toolProf('Dice') ? '{{plain:gear.items.diceProf bonus='+sgn(toolBonus('wis','Dice'))+'}}' : '{{plain:gear.items.diceNoProf bonus='+sgn(toolBonus('wis','Dice'))+'}}'), roll:['{{plain:gear.items.diceSet}}', toolBonus('wis','Dice')]}),
   "Healer's Kit": () => ({text:'{{plain:gear.items.stabiliseACreatureAt}}'}),
   'Tinderbox': () => ({text:'{{plain:gear.items.lightACandleLantern}}'}),
@@ -66,9 +76,9 @@ addPotionUses();
 // plain arrows left
 const arrowsLeft = () => itemLeft(ARROW_N);
 // how many of an item the inventory lists (D&D Beyond's, plus items added here)
-const invQty = n => DATA.inventory.filter(i=>i.name===n).reduce((a,i)=>a+(i.qty||0),0);
+const invQty = n => DATA.inventory.filter(i=>useKey(i.name)===n).reduce((a,i)=>a+(i.qty||0),0);
 // inventory item name for a glossary term (curly apostrophes made straight), or null
-const invName = term => { const n = String(term).replace(/[’‘]/g,"'"); return DATA.inventory.some(i=>i.name===n) ? n : null; };
+const invName = term => { const n = useKey(String(term).replace(/[’‘]/g,"'")); return DATA.inventory.some(i=>useKey(i.name)===n) ? n : null; };
 // how many are left right now (after uses at the table); ball bearings count as one bag
 function itemLeft(n){
   const used = (S.spent||{})[n]||0;
@@ -135,12 +145,16 @@ function gearPanel(){
   // Equip / Unequip, Drop) together, starting under the name's left edge on a phone and right after the name on a wide
   // screen when they fit (CSS .item.gr). Items added in this app keep their own toggle and × on the right.
   const row = i => {
-    const u = USES[i.name] && !shown.has(i.name) ? USES[i.name]() : null; if (u) shown.add(i.name);
-    const live = u && (i.name in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
+    const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
+    const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
     const acts = (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
-      + (live ? useBtn(i.name) : '') + (i.added ? '' : gearCtl(i));
-    return '<div class="item gr'+(i.added?' added':'')+'"><span class="n">'+itemName(i.name)+(live?' <span class="qty" data-invq="'+esc(i.name)+'">'+itemCountTxt(i.name)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
+      + (live ? useBtn(un) : '') + (i.added ? '' : gearCtl(i));
+    return '<div class="item gr'+(i.added?' added':'')+'"><span class="n">'+itemName(i.name)+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
+    // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
+    + (i.custom ? ' <span class="chip ghost">{{gear.panel.customItem}}</span>' : '')
+    // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
+    + (i.attune ? (i.attuned ? ' <span class="chip">{{gear.panel.attunedChip}}</span>' : ' <span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
@@ -149,6 +163,22 @@ function gearPanel(){
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)
   const eqNote = list => list.some(i => !i.added && 'eq' in (GEAR[String(i.id)] || {})) ? '<p class="small muted gearnote">{{gear.drop.trackerOnly}}</p>' : '';
+  // Containers (AppTester-03 check, 8 Nov): every bag, pack or box in the inventory (isContainer) is a row like any
+  // item, with a fold-out under it listing what D&D Beyond keeps inside it (cont = the container's inventory id) and
+  // an "Inside: … of … kg" line, plus a warning near or over what it holds (contFold). A container inside another
+  // folds out inside that one's list (at most 4 deep). Items whose container isn't in the inventory (older saved
+  // sheets, a container dropped here) stay loose in the card, as before.
+  const boxes = inv.filter(i => i.isContainer), isBox = id => id != null && boxes.some(b => String(b.id) === String(id));
+  // (each item is drawn once: done. A container more than 4 deep, or in a loop of containers inside each other (a
+  // hand-edited sheet), and whatever it holds then show as top-level rows instead of vanishing; review L3, 8 Nov)
+  const done = new Set();
+  const boxRow = (b, depth) => { done.add(b); const inner = contents(b).filter(i => !done.has(i) && (!i.isContainer || depth < 4));
+    inner.forEach(i => { if (!i.isContainer) done.add(i); });
+    return row(b) + contFold(b, inner.map(i => i.isContainer ? (done.has(i) ? '' : boxRow(i, depth + 1)) : row(i)).join('')); };
+  const topBoxes = boxes.filter(b => !isBox(b.cont)), loose = pack.filter(i => !isBox(i.cont) && !i.isContainer);
+  let packHtml = topBoxes.map(b => boxRow(b, 1)).join('') + loose.map(row).join('');
+  for (let b; (b = boxes.find(x => !done.has(x))); ) packHtml += boxRow(b, 1);
+  packHtml += pack.filter(i => !i.isContainer && !done.has(i) && !loose.includes(i)).map(row).join('');
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
@@ -156,11 +186,12 @@ function gearPanel(){
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>{{gear.panel.backpack}}</h2><div class="items">'+pack.map(row).join('')+'</div>'+eqNote(pack)+'</section>'
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧰</span>{{gear.panel.kitsToolsAndClothes}}</h2><div class="items">'+other.filter(i=>!i.isContainer && !/Backpack|Quiver/.test(i.name)).map(row).join('')+'</div>'
     + eqNote(other)
     + '<p class="small muted" style="margin:8px 0 0">{{gear.panel.beingProficientWithA pb='+D.pb+'}}</p>'
-    + (attuneCount() ? '<p class="small muted" style="margin:4px 0 0">'+(attuneCount() > 3 ? '{{gear.panel.attunedOver n='+attuneCount()+'}}' : '{{gear.panel.attuned n='+attuneCount()+'}}')+'</p>' : '')
+    // (also at 0 while anything could be attuned: Attune / End attunement change it, gearAskAt)
+    + (attuneCount() || inv.some(i => i.attune) ? '<p class="small muted attline" style="margin:4px 0 0">'+(attuneCount() > 3 ? '{{gear.panel.attunedOver n='+attuneCount()+'}}' : '{{gear.panel.attuned n='+attuneCount()+'}}')+'</p>' : '')
     + '</section>'
     + lostCard()
     + (PACK.gearExtras ? PACK.gearExtras(inv) : '');
@@ -185,7 +216,7 @@ function itemTip(i){
   const kind = w ? (i.category === 2 ? '{{plain:gear.tip.martialWeapon}}' : i.category === 1 ? '{{plain:gear.tip.simpleWeapon}}' : '{{plain:gear.tip.weapon}}')
     : ar ? ARMOR_TXT[i.armorType][0]
     // (an item added here has the picker's own kind in type, "gear" or "tool": its filter reads better)
-    : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : (i.type || i.filter || '{{plain:gear.tip.item}}');
+    : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : i.custom ? '{{plain:gear.tip.customItem}}' : (i.type || i.filter || '{{plain:gear.tip.item}}');
   const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(' · ');
   const m = ft => Math.round(ft / 5 * 1.5 * 10) / 10, props = (i.props || []).filter(Boolean);
   const facts = [
@@ -194,7 +225,10 @@ function itemTip(i){
     props.length && props.join(', '),
     ar && i.ac && (i.armorType === 4 ? '{{plain:gear.explain.ac bonus='+(i.ac + (i.bonus || 0))+'}}' : '{{plain:gear.explain.ac2}} ' + (i.ac + (i.bonus || 0)) + (i.armorType === 1 ? ' {{plain:gear.explain.dex}}' : i.armorType === 2 ? ' {{plain:gear.explain.dexMax2}}' : '')),
     i.stealthDis && '{{plain:gear.explain.stealthDisadvantage}}',
-    i.weight > 0 && (i.bundle > 1 ? '{{plain:gear.tip.kgPer kg='+lbToKg(i.weight)+' n='+i.bundle+'}}' : '{{plain:gear.explain.kg kg='+lbToKg(i.weight)+'}}')
+    i.weight > 0 && (i.bundle > 1 ? '{{plain:gear.tip.kgPer kg='+lbToKg(i.weight)+' n='+i.bundle+'}}' : '{{plain:gear.explain.kg kg='+lbToKg(i.weight)+'}}'),
+    // (a custom item's cost, as the player typed it on D&D Beyond, in gold pieces; a container's capacity)
+    i.custom && +i.cost > 0 && '{{plain:gear.tip.cost cost='+(+i.cost)+'}}',
+    i.isContainer && +i.cap > 0 && '{{plain:gear.tip.holds kg='+lbToKg(+i.cap)+'}}'
   ].filter(Boolean);
   // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at 260 when it was added)
   const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= 260 ? t + ' …' : t;
@@ -203,7 +237,7 @@ function itemTip(i){
   // "the rest is on D&D Beyond" only for a text compact() cut: ending in " …" at or near one of its caps (§1 ITEM_DESC;
   // a cut ends at a sentence past half the cap), never for one that just ends that way
   const cut = !i.added && /\s…$/.test(desc) && (desc.length >= ITEM_DESC.max * .5 || (desc.length >= ITEM_DESC.short * .5 && desc.length <= ITEM_DESC.short + 2));
-  if (desc) { lines.push(...desc.split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
+  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
   // a sheet saved before v5: its owner is told a sync brings the text; someone viewing a shared sheet can't sync, so
   // they just see the facts (independent review L3, 4 Nov)
   else if (!i.added && !('desc' in i)) { if (!VIEW) lines.push('{{plain:gear.tip.syncForText}}'); }
@@ -246,16 +280,18 @@ const canEquip = i => i.type !== 'Ammunition' && !/Arrow|Bolt|Bullet|Needle/.tes
 // D&D Beyond's own entry for an id (a string from a data-k attribute), or undefined
 const ddbItem = id => DDB_INV.find(x => String(x.id) === String(id));
 // can one more of this entry go? Not when a consumable's count is already used up at the table (S.spent)
-const canDrop = i => (i.qty||0) > 0 && (!(i.name in CONSUMABLE || healPotion(i.name)) || itemLeft(i.name) > 0);
+const canDrop = i => (i.qty||0) > 0 && (!(useKey(i.name) in CONSUMABLE || healPotion(i.name)) || itemLeft(useKey(i.name)) > 0);
 // Equip / Unequip and Drop buttons for one gear row ('' on a shared sheet, for items added here, and for an entry D&D
 // Beyond lists with none); the row puts them in its .gearctl with its other buttons. Each asks first (gearAsk). A
 // consumable's Drop carries data-invdrop, so paintInv() disables it once all are used up.
 function gearCtl(i){
   if (VIEW || i.added || !ddbItem(i.id) || !((i.qty || 0) > 0)) return '';
-  const cons = i.name in CONSUMABLE || !!healPotion(i.name);
+  const cons = useKey(i.name) in CONSUMABLE || !!healPotion(i.name);
   const id = esc(String(i.id)), nm = esc(i.name);
-  return (canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '')
-    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+nm+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>';
+  // (Attune / End attunement first, on a magic item that needs it: gearAskAt)
+  return (i.attune ? '<button type="button" class="btn small gat" data-act="gearat" data-k="'+id+'" aria-label="'+(i.attuned ? '{{attr:gear.attune.endName name='+nm+'}}' : '{{attr:gear.attune.attuneName name='+nm+'}}')+'">'+(i.attuned ? '{{gear.attune.end}}' : '{{gear.attune.attune}}')+'</button>' : '')
+    + (canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '')
+    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+esc(useKey(i.name))+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>';
 }
 // Ask before a drop, an unequip or an equip (Menno, 4 Nov): the sheet's own confirm box (§17) with a plain line on
 // what it does, the action on the right. Cancel, Escape or a tap outside changes nothing; focus goes back to the
@@ -291,16 +327,22 @@ function lostCard(){
     + '</div></details>';
 }
 // Change one entry's record (fn(record, D&D Beyond's item)), save, and rebuild the sheet. The record keeps D&D
-// Beyond's quantity and equipped flag as they are now, so a later sync can tell whether D&D Beyond changed it.
+// Beyond's quantity, equipped and attuned flags as they are now, so a later sync can tell whether D&D Beyond changed it.
 // Focus goes back to the same button (or the card) after the repaint, for keyboard and screen-reader players.
-// Returns true when something changed.
-function setGear(id, fn){
-  const i = ddbItem(id); if (!i || VIEW) return false;
-  // (facts are set, never deleted, so another device's change to the same item still merges in: §2)
-  const key = String(i.id), raw = keepGear(S.gear), r = Object.assign({}, gearView(raw)[key] || {}, { q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped });
-  fn(r, i);
-  const next = {}; Object.keys(raw).forEach(k => { if (!k.startsWith(key + ':')) next[k] = raw[k]; });
-  ['q', 'e', 'lost', 'eq'].forEach(f => { if (f in r) next[key + ':' + f] = r[f]; });
+// Returns true when something changed. setGears([[id, fn], …]) changes several entries in one go (ending one
+// attunement to make room for another: one save, one repaint).
+function setGear(id, fn){ return setGears([[id, fn]]); }
+function setGears(list){
+  if (VIEW) return false;
+  const raw = keepGear(S.gear), next = Object.assign({}, raw);
+  for (const [id, fn] of list) {
+    const i = ddbItem(id); if (!i) return false;
+    // (facts are set, never deleted, so another device's change to the same item still merges in: §2)
+    const key = String(i.id), r = Object.assign({}, gearView(raw)[key] || {}, { q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {});
+    fn(r, i);
+    Object.keys(next).forEach(k => { if (k.startsWith(key + ':')) delete next[k]; });
+    GEAR_FACTS.forEach(f => { if (f in r) next[key + ':' + f] = r[f]; });
+  }
   const clean = keepGear(next);
   if (JSON.stringify(gearEff(clean)) === JSON.stringify(GEAR)) return false;
   const k = ctlKey(document.activeElement);
@@ -317,6 +359,51 @@ function gearDrop(id){
 function gearBack(id){ const i = ddbItem(id); if (!i) return; if (setGear(id, r => { r.lost = Math.max(0, (r.lost || 0) - 1); })) gearToast('{{plain:gear.drop.gotBack name='+i.name+'}}'); }
 // Equip or unequip an entry (as D&D Beyond has it, unless changed here)
 function gearEq(id){ setGear(id, (r, i) => { r.eq = !('eq' in r ? r.eq : !!i.equipped); }); }
+// ── Attunement (Menno, 8 Nov): Attune / End attunement on a magic item that needs it, a fact of the gear layer
+// (<id>:at, §2), so its bonuses, charges counter and spells (derive §1, refreshCharges, itemSpellOn §8b) follow at once
+// and "Attuned to n of 3" with them. At most 3 at a time (the rules): attuning a 4th asks which one to end first, in
+// the same confirm box, and never goes over by itself. A sheet D&D Beyond already has over 3 keeps its number; the
+// line under the kits says so.
+const ATTUNE_MAX = 3;
+// the D&D Beyond entry with this id as the sheet has it now (the layer applied), or undefined
+const gearNow = id => DATA.inventory.find(x => !x.added && String(x.id) === String(id));
+// attune (on) or end the attunement of one entry, and say so
+function gearAt(id, on){
+  const i = gearNow(id); if (!i || !i.attune) return;
+  if (setGear(id, r => { r.at = on ? 1 : 0; })) gearToast(on ? '{{plain:gear.attune.attuned name='+i.name+' n='+attuneCount()+'}}' : '{{plain:gear.attune.ended name='+i.name+'}}');
+}
+// end one attunement (endId) and attune another (id) in one change
+function gearAtSwap(id, endId){
+  const i = gearNow(id), x = gearNow(endId); if (!i || !x || !i.attune || !x.attuned || i.attuned) return;
+  if (setGears([[endId, r => { r.at = 0; }], [id, r => { r.at = 1; }]])) gearToast('{{plain:gear.attune.swapped name='+i.name+' old='+x.name+'}}');
+}
+// Ask first (like Drop and Equip): End attunement; Attune while there's room; with 3 attuned already, a small picker
+// of those (radio buttons, none picked, so the action button waits for a pick) to end one first.
+async function gearAskAt(id){
+  const i = gearNow(id); if (!i || VIEW || !i.attune) return;
+  const nm = esc(i.name);
+  if (i.attuned) {
+    if (await confirmBox('{{gear.attune.askEnd name='+nm+'}}', '{{gear.attune.askEndBody}}', '{{gear.attune.end}}', false)) gearAt(id, false);
+    return;
+  }
+  const on = DATA.inventory.filter(x => x.attune && x.attuned);
+  if (on.length < ATTUNE_MAX) {
+    if (await confirmBox('{{gear.attune.ask name='+nm+'}}', '{{gear.attune.askBody}}', '{{gear.attune.attune}}', false)) gearAt(id, true);
+    return;
+  }
+  // (only D&D Beyond's own entries can be ended here; an item added in this app has no attunement of its own)
+  const ends = on.filter(x => !x.added && ddbItem(x.id));
+  if (!ends.length) return;
+  let pick = null;
+  const body = '<p>{{gear.attune.fullBody n='+on.length+'}}</p><div class="atpick" role="radiogroup" aria-label="{{attr:gear.attune.pickLabel}}">'
+    + ends.map(x => '<label class="atopt"><input type="radio" name="atend" value="'+esc(String(x.id))+'"><span>'+esc(x.name)+'</span></label>').join('')
+    + '</div><p class="small muted">{{gear.attune.onlyHere}}</p>';
+  const ask = confirmBox('{{gear.attune.ask name='+nm+'}}', body, '{{gear.attune.endAndAttune}}', false, w => { const r = w.querySelector('input[name="atend"]:checked'); pick = r ? r.value : null; });
+  // the action waits for a pick (confirmBox puts the box on the page at once)
+  const box = [...document.querySelectorAll('.modal.confirm')].pop(), ok = box && box.querySelector('[data-m="1"]');
+  if (ok) { ok.disabled = true; box.addEventListener('change', () => { ok.disabled = !box.querySelector('input[name="atend"]:checked'); }); }
+  if (await ask && pick) gearAtSwap(id, pick);
+}
 // a short note at the bottom of the screen (and said to screen readers): where a dropped item went
 function gearToast(text){
   document.querySelectorAll('.toast.geartoast').forEach(t => t.remove());
@@ -422,20 +509,64 @@ function itemExplain(it, base){
 // multiplier, so for them a Bag of Holding, Handy Haversack or Portable Hole still counts as 0 by name. The container
 // itself always weighs its own weight. Returns pounds.
 const carryCap = () => (D.score.str||10) * 15 * ((DATA.race && (DATA.race.traits||[]).some(t => /^Powerful Build$/i.test(t.name))) || /large/i.test(String(DATA.race && DATA.race.size || '')) ? 2 : 1);
+// D&D Beyond weighs ammunition and the like per bundle (Arrows: 1 lb for 20); older saved sheets lack .bundle
+const BUNDLE = {'Arrows':20, 'Bolts':20, 'Needles':50, 'Bullets, Sling':20, 'Bullets, Firearm':10, 'Ball Bearings':1000, 'Caltrops':20};
+// one of an item, in pounds
+const unitLb = i => (i.weight||0) / (i.bundle || BUNDLE[i.name] || 1);
+// a container's weight multiplier: D&D Beyond's own number (0..1), else 0 for the named weightless bags, else 1
+const WEIGHTLESS = /^(Bag of Holding|Handy Haversack|Heward's Handy Haversack|Portable Hole)$/i;
+const boxMult = i => typeof i.wm === 'number' && isFinite(i.wm) ? Math.min(1, Math.max(0, i.wm)) : WEIGHTLESS.test(i.name) ? 0 : 1;
+// ── What's inside a container (Gear tab fold-outs) ─────────────────────────────────────────────────────────
+// the items D&D Beyond keeps inside container b (its inventory id), never b itself
+const contents = b => DATA.inventory.filter(i => i !== b && i.cont != null && String(i.cont) === String(b.id));
+// how many of an item are still there: a consumable used up at the table (S.spent, by name) counts on its first
+// entry only, like carriedLb
+// (by its use name, useKey: "Oil (flask)" counts as Oil; a spilled bag of ball bearings, however many it held, is empty)
+const qtyLeft = i => { const n = useKey(i.name), k = (S.spent || {})[n] || 0, first = DATA.inventory.find(x => useKey(x.name) === n) === i;
+  if (n === 'Ball Bearings' && first && k > 0) return 0;
+  return Math.max(0, (i.qty || 0) - (first && k > 0 ? Math.min(k, i.qty || 0) : 0)); };
+// The weight of what's inside container b, in pounds, as the container feels it: each item's own weight, and a
+// container inside it with what that one holds times its multiplier (a Bag of Holding in a backpack weighs its 5 lb).
+// At most 5 deep, so a hand-edited loop can't hang the page.
+function contentsLb(b, depth){
+  if ((depth || 0) > 5) return 0;
+  return contents(b).reduce((t, i) => t + unitLb(i) * qtyLeft(i) + (i.isContainer ? contentsLb(i, (depth || 0) + 1) * boxMult(i) : 0), 0);
+}
+// containers folded open this visit (by inventory id), so a repaint keeps them open
+const CONT_OPEN = new Set();
+document.addEventListener('toggle', e => { const t = e.target; if (t && t.classList && t.classList.contains('gcont') && t.dataset.cont) { if (t.open) CONT_OPEN.add(t.dataset.cont); else CONT_OPEN.delete(t.dataset.cont); } }, true);
+// A container's fold-out (html: its contents' rows): "Inside: 2.3 of 225 kg" and how many things, with a bar when D&D
+// Beyond gives its capacity (cap, lb). From 90 % of that a soft "nearly full", over 100 % a clear warning, shown
+// above the fold so it's seen with the list folded. A Bag of Holding (anything "… of Holding") gets the rules' own
+// warning in plain words: overfilled, it bursts and what's inside is lost. Read-only on a shared sheet too.
+function contFold(b, html){
+  const lb = contentsLb(b), kg = lbToKg(lb), cap = +b.cap > 0 ? +b.cap : 0, pct = cap ? lb / cap : 0, holding = /\bof Holding\b/i.test(b.name);
+  // (a bag of ball bearings is one thing, not the 1,000 D&D Beyond's 2014 entry counts)
+  const n = contents(b).reduce((t, i) => t + (useKey(i.name) === 'Ball Bearings' ? Math.min(1, qtyLeft(i)) : qtyLeft(i) || 0), 0), id = esc(String(b.id));
+  const num = '<b class="num" data-u="kg">'+kg+'</b>';
+  const line = cap ? '{{gear.panel.insideOf kg='+num+' cap='+lbToKg(cap)+'}}' : '{{gear.panel.inside kg='+num+'}}';
+  const room = Math.max(0, Math.round((cap - lb) * 0.45 * 10) / 10);
+  const warn = !cap || pct < .9 ? '' : pct > 1
+    ? '<p class="small contwarn over">⚠️ '+(holding ? '{{gear.panel.overHolding}}' : '{{gear.panel.overFull}}')+'</p>'
+    : '<p class="small contwarn">'+(holding ? '{{gear.panel.nearHolding kg='+room+'}}' : '{{gear.panel.nearlyFull kg='+room+'}}')+'</p>';
+  return warn + '<details class="gcont'+(pct > 1 ? ' over' : pct >= .9 ? ' near' : '')+'" data-cont="'+id+'"'+(CONT_OPEN.has(String(b.id)) ? ' open' : '')+'>'
+    + '<summary><span class="contl">'+line+'</span><span class="chip ghost">'+(n === 1 ? '{{gear.panel.thingsOne}}' : '{{gear.panel.thingsMany n='+n+'}}')+'</span><span class="chev" aria-hidden="true"></span>'
+    + (cap ? '<span class="carrybar contbar" role="meter" aria-label="{{attr:gear.panel.insideMeter name='+esc(b.name)+'}}" aria-valuemin="0" aria-valuemax="'+lbToKg(cap)+'" aria-valuenow="'+kg+'"><i style="width:'+Math.min(100, pct * 100).toFixed(1)+'%"></i></span>' : '')
+    + '</summary><div class="items contitems">'+(html || '<p class="small muted contnone">{{gear.panel.contEmpty}}</p>')+'</div></details>';
+}
 function carriedLb(){
-  // D&D Beyond weighs ammunition and the like per bundle (Arrows: 1 lb for 20); older saved sheets lack .bundle
-  const BUNDLE = {'Arrows':20, 'Bolts':20, 'Needles':50, 'Bullets, Sling':20, 'Bullets, Firearm':10, 'Ball Bearings':1000, 'Caltrops':20};
-  const unit = i => (i.weight||0) / (i.bundle || BUNDLE[i.name] || 1);
+  const unit = unitLb;
   // each container's multiplier, by D&D Beyond's item id (older saved sheets don't know which container an item is
-  // in, so for them nothing changes): D&D Beyond's own number (0..1), else 0 for the named weightless bags, else 1
-  const NAMED = /^(Bag of Holding|Handy Haversack|Heward's Handy Haversack|Portable Hole)$/i, mult = new Map();
-  DATA.inventory.forEach(i => { if (i.isContainer) mult.set(i.id, typeof i.wm === 'number' && isFinite(i.wm) ? Math.min(1, Math.max(0, i.wm)) : NAMED.test(i.name) ? 0 : 1); });
+  // in, so for them nothing changes)
+  const mult = new Map();
+  DATA.inventory.forEach(i => { if (i.isContainer) mult.set(i.id, boxMult(i)); });
   // the share of an item's weight that counts: the multipliers of the containers it sits in, outwards (at most 5 deep)
   const share = i => { let f = 1, c = i.cont; for (let n = 0; c != null && n < 5; n++) { if (!mult.has(c)) break; f *= mult.get(c); const box = DATA.inventory.find(x => x.id === c); c = box ? box.cont : null; } return f; };
   const counts = i => share(i) > 0;
   let lb = DATA.inventory.reduce((a, i) => a + unit(i) * (i.qty||0) * share(i), 0);
-  lb += Object.values(S.coins || {}).reduce((a, n) => a + Math.max(0, +n || 0), 0) / 50;
-  Object.entries(S.spent||{}).forEach(([n, k]) => { const i = DATA.inventory.find(x => x.name === n); if (i && counts(i) && k > 0) lb -= unit(i) * Math.min(k, invQty(n)) * share(i); });
+  // (50 coins to the pound, unless D&D Beyond's "Ignore coin weight" is on: DATA.noCoinWt, §1)
+  if (!DATA.noCoinWt) lb += Object.values(S.coins || {}).reduce((a, n) => a + Math.max(0, +n || 0), 0) / 50;
+  Object.entries(S.spent||{}).forEach(([n, k]) => { const i = DATA.inventory.find(x => useKey(x.name) === n); if (i && counts(i) && k > 0) lb -= unit(i) * Math.min(k, invQty(n)) * share(i); });
   return Math.max(0, lb);
 }
 // The carrying line: "Carrying 34 kg of 116 kg" with a bar; addLb shows what it becomes with an item added.
@@ -610,8 +741,9 @@ const lead = x => { const m = String(x).match(/^([A-Z][A-Za-z’'+\-]*(?: [A-Za-
 // Long trait text → <div class="trbody"> with paragraphs, bullet lists and tables. Text that kept its own lines
 // (richText, §1) is used as is; one long line is split into short paragraphs, and "the following benefits: A. B. C."
 // becomes a bullet list. D&D Beyond's own UI hints ("clicking on this feature…") are dropped.
+// (feet in D&D Beyond's text become metres first, ftText §8b: "within 60 feet" / "60 ft." → "18 m")
 function traitBody(text){
-  const raw = String(text||'').trim();
+  const raw = ftText(String(text||'')).trim();
   if (raw.includes('\n')) {   // the sheet kept its own paragraphs and lists: use them
     const out = []; let li = [], tb = [];
     const endL = () => { if (li.length) out.push('<ul class="tl">'+li.map(x => '<li>'+lead(x)+'</li>').join('')+'</ul>'); li = []; };
@@ -651,11 +783,16 @@ function supportNote(){
   const list = plain.length === 1 ? plain[0] : '{{gear.traits.and list='+plain.slice(0, -1).join(', ')+' last='+plain[plain.length-1]+'}}';
   return '<section class="card supnote"><p class="small" style="margin:0">{{gear.traits.supportNote list='+esc(list)+'}}</p></section>';
 }
+// A feature's or feat's picked options (compact opts: Divine Order → Thaumaturge, Metamagic → Quickened Spell): their
+// names after the level on the folded row (" · Thaumaturge", escaped), and each one's text as its own paragraph
+// under the feature's ("Thaumaturge. You know one extra cantrip…", traitBody makes the name bold).
+const optNames = f => f && Array.isArray(f.opts) && f.opts.length ? ' · '+esc(f.opts.map(o => o.n).join(', ')) : '';
+const withOpts = f => String(f.text || '') + (Array.isArray(f.opts) ? f.opts.map(o => '\n' + o.n + (o.t ? '. ' + o.t : '')).join('') : '');
 function traitsPanel(){
   const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
   const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, k.name])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
   const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' · '+esc(k.sub.replace(/\s*\(.*\)/,'')):''), k.name,
-      k.features.map(f => traitRow(f.name, fillTpl(f.text, k.level), k.name, '{{gear.traits.level level='+f.level+'}}'))
+      k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+f.level+'}}'+optNames(f)))
       .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
   const f = ui.trF || [], so = ui.trS || [];
@@ -668,9 +805,12 @@ function traitsPanel(){
   return supportNote() + finder
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
-    + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, x.text, 'feats'))
+    + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^ · /, '') : undefined))
         .concat(Object.keys(D.masteries||{}).length ? [traitRow('{{gear.traits.weaponMasteries}}', Object.entries(D.masteries).map(([w,m]) => w+' ('+m+')').join(', '), 'feats')] : []))
-    + '<section class="card trsec" data-src="background"><h2><span class="emo" aria-hidden="true">🎖️</span>{{gear.traits.background3}} '+esc(DATA.background?DATA.background.name:'—')+'</h2>'+(PACK.backgroundBlurb ? '<p class="muted" style="margin:0">'+PACK.backgroundBlurb()+'</p>' : '<p class="muted" style="margin:0">'+esc((DATA.background && DATA.background.text) || '{{plain:gear.traits.skillsAToolAnd}}')+'</p>')+'</section>';
+    + '<section class="card trsec" data-src="background"><h2><span class="emo" aria-hidden="true">🎖️</span>{{gear.traits.background3}} '+esc(DATA.background?DATA.background.name:'—')+'</h2>'+(PACK.backgroundBlurb ? '<p class="muted" style="margin:0">'+PACK.backgroundBlurb()+'</p>'
+      // a 2014 background: skills and languages or tools, and its own feature (no Origin feat), with D&D Beyond's text
+      : D.ed === 2014 && DATA.background && DATA.background.feat ? '<p class="muted" style="margin:0">{{gear.traits.bg2014}}</p><p style="margin:6px 0 0"><b>'+esc(DATA.background.feat)+'.</b> '+esc(ftText(DATA.background.ftext || ''))+'</p>'
+      : '<p class="muted" style="margin:0">'+esc((DATA.background && DATA.background.text) || '{{plain:gear.traits.skillsAToolAnd}}')+'</p>')+'</section>';
 }
 // show / hide traits for the search and chips (no repaint, so open traits stay open); a search of 3+ letters opens
 // the traits it finds

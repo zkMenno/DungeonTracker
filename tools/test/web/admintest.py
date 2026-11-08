@@ -69,6 +69,15 @@ s,_ = req('POST','/api/collections/staff/auth-with-password',{'identity':'owner@
 s,_ = req('POST','/api/collections/users/auth-with-password',{'identity':'owner@example.test','password':'Staff-Pass-1234'}); check('the staff password doesn’t open the player account', s==400)
 s,_ = req('POST','/api/admin/login',{'email':'owner@example.test','password':'Passw0rd-owner'}); check('the player password doesn’t open the staff account', s==400)
 s,e1 = req('POST','/api/admin/login',{'email':'nobody@example.test','password':'x'}); check('unknown email: the same answer as a wrong password', s==400 and e1['message']==_['message'])
+# …and about the same time: an unknown address also costs a password check (security review 8 Nov 2026). Medians of
+# 4 tries each, from their own network (X-Forwarded-For), so the lock tests below start from zero.
+def _took(email):
+    ts = []
+    for _i in range(4):
+        t0 = time.time(); req('POST','/api/admin/login',{'email':email,'password':'wrong-guess'},hdr={'X-Forwarded-For':'10.77.0.1'}); ts.append(time.time()-t0)
+    return sorted(ts)[2]
+known, unknown = _took('owner@example.test'), _took('nobody-timing@example.test')
+check('unknown email takes about as long as a wrong password (%.0f ms vs %.0f ms)' % (unknown*1000, known*1000), unknown > known * 0.5)
 s,t = req('POST','/api/admin/login',{'email':'OWNER@example.test','password':'Staff-Pass-1234'}); check('a right password gives a ticket; no app yet', s==200 and t['setup'] is True and t['app'] is False)
 s,_ = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'app','code':'123456'}); check('no app yet: an app code can’t be used', s==400)
 s,_ = req('POST','/api/admin/login/email',{'ticket':t['ticket']}); c = acode('owner@example.test'); check('step 2 by email: a code arrives', s==200 and c)
@@ -244,4 +253,34 @@ with _TP(10) as ex: r10 = list(ex.map(lambda _i: req('POST','/api/account/confir
 wrong = [x for x in r10 if 'isn’t right' in str(x[1])]
 check('10 wrong account codes at once: at most 2 get “isn’t right”, the rest end the code', len(wrong) <= 2 and all(x[0]==400 for x in r10))
 s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o['otpId'],'password':c2}); check('a code works only once', s in (400,404))
+
+# ── The dashboard's superusers: a cap of their own on emailed sign-in codes (admin.pb.js) ──
+# On the live site superusers sign in with a password and an emailed code (migration 1762500000; off in test runs, so
+# switched on here for the check, and off again in finally). Anyone could ask for such a code without the password:
+# at most 10 mails an hour per superuser now, on their own counter, and the answer stays the same past that (security
+# review 8 Nov). PocketBase itself stops mailing after 10 live codes, so each code is deleted after its ask: 14 asks
+# would then send 14 mails without the cap.
+sumails = lambda: len([p for p in open(SINK, encoding='utf8', errors='replace').read().split('=== TO ') if p.startswith('admin@example.test')])
+try:
+    req('PATCH','/api/collections/_superusers',{'otp':{'enabled':True,'duration':300,'length':8}},SU)
+    before, asks = sumails(), []
+    for _i in range(14):
+        asks.append(req('POST','/api/collections/_superusers/request-otp',{'email':'admin@example.test'}))
+        time.sleep(0.3)   # PocketBase makes the code and sends its mail in the background
+        for o in (req('GET','/api/collections/_otps/records?perPage=50',tok=SU)[1] or {}).get('items', []): req('DELETE','/api/collections/_otps/records/'+o['id'],tok=SU)
+    time.sleep(2)
+    sent = sumails() - before
+    check('superuser codes: every ask gets the usual answer', all(x[0]==200 and x[1].get('otpId') for x in asks))
+    check('…but at most 10 mails go out in an hour (%d went)' % sent, sent == 10)
+    s,x = req('POST','/api/collections/_superusers/request-otp',{'email':'not-a-superuser@example.test'}); check('…and an unknown address still gets the same answer', s==200 and x.get('otpId'))
+    # a player account with the superuser's address still gets its sign-in codes: the cap is the superuser's own
+    req('POST','/api/collections/users/records',{'email':'admin@example.test','password':'Passw0rd-su','passwordConfirm':'Passw0rd-su'})
+    b2 = sumails(); s,_ = req('POST','/api/collections/users/request-otp',{'email':'admin@example.test'}); time.sleep(1.5)
+    check('…and a player account with the same address still gets its code', s==200 and sumails() == b2 + 1)
+finally:
+    # off again; PocketBase switched two-step sign-in (mfa) on with the codes, so that goes off too, else the tests
+    # after this one couldn't sign in as superuser with the password alone
+    s,_ = req('PATCH','/api/collections/_superusers',{'otp':{'enabled':False},'mfa':{'enabled':False}},SU)
+    s2,d = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})
+    check('…and the test superuser signs in with the password alone again', s==200 and s2==200 and d.get('token'))
 sys.exit(0 if ok else 1)
