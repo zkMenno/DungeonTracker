@@ -1,0 +1,114 @@
+// The sheet header and controls on phones (UX review of 8 Nov 2026), on try-out sheets in the web app (dist/web served
+// here, no PocketBase), in three looks (pirate, Dragon Keep's wide Cinzel title, the spaced-out Space one), light and dark:
+//   - the character's name is never cut: at 320, 390 and 768 px it shows whole (one or two lines; "Torg" before), with
+//     a long name too (Seraphina Thistlewood-Vane), and the name row stays compact
+//   - tile values always fit their tile: Speed 13.5 m ("13 ." at 390 px before), HP 111/111, 100/145 and 154/154 with
+//     temp HP, at 320 / 390 / 768 px
+//   - 44 px tap areas (a real tap at 21 px from the centre lands on the control) for the tabs, the header buttons, the
+//     tab arrows, save and skill roll pills, use and hit-die pips, rule chips (on spells, action tags, Getting advantage) and the
+//     ‹ › pager, while those keep their small look
+//   - the HP drawer: Enter in the amount box applies Damage; Enter in an empty box changes nothing
+// Screenshots (phone-fit-*): the header per look, mode and width with the long name.
+// Run: node tools/test/phone-fit.js (after node tools/build.js), or via bash tools/test.sh sheets.
+const http = require('http'), fs = require('fs'), path = require('path');
+const { check, withBrowser, OUT } = require('./lib');
+const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
+
+// A static server for dist/web on a free port (as tools/test/menu-scroll.js does). Resolves { server, base }.
+function serve(){
+  const server = http.createServer((q, s) => {
+    const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), f = path.join(WEB, u === '/' ? 'index.html' : u);
+    if (!f.startsWith(WEB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
+    s.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
+  });
+  return new Promise(r => server.listen(0, '127.0.0.1', () => r({ server, base: 'http://127.0.0.1:' + server.address().port })));
+}
+// A try-out sheet (c = brute: Torgan, Speed 13.5 m, HP 111; mage: Vexa) at width × 760 on a touch phone, in look / mode;
+// name: another name for the character.
+async function sheet(browser, base, c, width, look, mode, name){
+  const ctx = await browser.newContext({ viewport: { width, height: 760 }, hasTouch: true, isMobile: width < 700, colorScheme: mode, serviceWorkers: 'block' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+  await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
+  if (name) await ctx.route(/\/trial\/trial-[a-z]+\.json/, async r => { const res = await r.fetch(), d = await res.json(); d.name = name;
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); });
+  const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
+  const ready = () => p.waitForFunction(() => !!window.Skin && !!document.querySelector('#menubtn') && typeof ui !== 'undefined', null, { timeout: 15000 });
+  await p.goto(base + '/try.html?c=' + c); await ready();
+  await p.evaluate(([k, m]) => { window.Skin.set(k, m); ui.dicePrompted = true; saveUi(); }, [look, mode]);
+  await p.reload(); await ready(); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(400);
+  p.close2 = () => ctx.close();
+  return p;
+}
+// the name and the tiles as drawn: is the name whole, how tall is the name row, which tile values don't fit
+const measure = p => p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const nm = document.querySelector('.namebtn .nm'), row = document.querySelector('.idrow');
+  // cut: the two-line limit hides some of it (its full height, unclamped, is more than it shows), or a word runs past
+  const shown = nm.clientHeight; nm.style.webkitLineClamp = 'unset'; nm.style.display = 'block'; const full = nm.scrollHeight; nm.style.webkitLineClamp = ''; nm.style.display = '';
+  const cut = full > shown + 4 || nm.scrollWidth > nm.clientWidth + 2 || nm.getBoundingClientRect().right > innerWidth;
+  const lh = parseFloat(getComputedStyle(nm).lineHeight) || parseFloat(getComputedStyle(nm).fontSize) * 1.05;
+  const clipped = [...document.querySelectorAll('#vitals .vt .v')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent.trim());
+  const small = [...document.querySelectorAll('#vitals .vt .v')].map(v => parseFloat(getComputedStyle(v).fontSize)).filter(f => f < 10);
+  done({ cut, lines: Math.round(nm.clientHeight / lh), row: Math.round(row.getBoundingClientRect().height), clipped, small, wide: document.documentElement.scrollWidth > innerWidth + 1 });
+}))));
+// true when a tap 21 px above, below, left and right of the control's centre lands on it (its tap area is 44 × 44 px)
+const tap44 = (p, sel) => p.evaluate(sel => {
+  const out = { n: 0, bad: [] };
+  for (const e of document.querySelectorAll(sel)) {
+    if (!e.offsetParent || e.closest('[hidden]')) continue;
+    if (e.closest('#tabs')) { const r = e.getBoundingClientRect(); if (r.left < 36 || r.right > innerWidth - 36) continue; }   // tabs scrolled out of sight or under a ‹ › arrow
+    if (!e.closest('header')) e.scrollIntoView({ block: 'center' });
+    const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; out.n++;
+    const miss = [[0, -21], [0, 21], [-21, 0], [21, 0]].filter(([dx, dy]) => { const h = document.elementFromPoint(cx + dx, cy + dy); return !(h && (h === e || e.contains(h))); });
+    if (miss.length) out.bad.push((e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+  }
+  return out;
+}, sel);
+
+withBrowser(async browser => {
+  const { server, base } = await serve();
+  try {
+    // ── the name and the tiles, in three looks, light and dark ──
+    for (const look of ['pirate', 'fantasy', 'space']) for (const mode of ['light', 'dark']) for (const w of [320, 390, 768]) {
+      for (const [name, hp] of [[null, null], ['Seraphina Thistlewood-Vane', [100, 145, 0]], ['Bo', [154, 154, 12]]]) {
+        const p = await sheet(browser, base, 'brute', w, look, mode, name);
+        if (hp) await p.evaluate(([h, m, t]) => { D.hpMax = m; S.hp = h; S.temp = t; paintVitals(); }, hp);
+        const m = await measure(p), who = (name || 'Torgan Ironvow') + (hp ? ', HP ' + hp[0] + '/' + hp[1] + (hp[2] ? ' +' + hp[2] : '') : ', Speed 13.5 m, HP 111/111');
+        check(look + ' ' + mode + ' ' + w + ' px, ' + who + ': the name shows whole (' + m.lines + ' line' + (m.lines > 1 ? 's' : '') + '), the name row stays compact', !m.cut && m.lines <= 2 && m.row <= (w < 600 ? 120 : 100), m);
+        check(look + ' ' + mode + ' ' + w + ' px, ' + who + ': every tile value fits its tile (no smaller than 10 px), no sideways scroll', !m.clipped.length && !m.small.length && !m.wide && !p.errs.length, { m, errs: p.errs });
+        if (name === 'Seraphina Thistlewood-Vane' && w < 700) await p.screenshot({ path: path.join(OUT, 'phone-fit-' + look + '-' + mode + '-' + w + '.png'), clip: { x: 0, y: 0, width: w, height: 300 } });
+        await p.close2();
+      }
+    }
+
+    // ── 44 px tap areas at 390 px ──
+    { const p = await sheet(browser, base, 'mage', 390, 'pirate', 'dark');
+      const groups = [['combat', 'the tabs', '#tabs .tab'], ['combat', 'the header buttons (⚠, Rest, ☰)', '.hbtns .btn'], ['combat', 'the › tab arrow', '.tabarrow.r'],
+        ['combat', 'use and hit-die pips', '.res .pip, .hdgrp .pip'], ['spells', 'rule chips on spells (concentration, ritual…)', '[data-panel="spells"] .chip.term'], ['combat', 'the "Getting advantage" rule link', '.term.modeinfo'], ['combat', 'action tags (Action, Bonus action…)', '.tag.term'],
+        ['combat', 'the ‹ › pager buttons', '.pager .btn'], ['stats', 'save and skill roll pills', '[data-panel="stats"] .rollpill']];
+      for (const [tab, what, sel] of groups) {
+        await p.evaluate(t => { showTab(t); scrollTo(0, 0); }, tab); await p.waitForTimeout(250);
+        const r = await tap44(p, sel);
+        check('44 px tap areas at 390 px: ' + what + ' (' + r.n + ')', r.n > 0 && !r.bad.length, r);
+      }
+      // the pills and pips keep their small look (the tap area is invisible)
+      const look = await p.evaluate(() => { showTab('stats'); const pill = document.querySelector('[data-panel="stats"] .rollpill').getBoundingClientRect();
+        showTab('combat'); const pip = document.querySelector('.res .pip').getBoundingClientRect(); return { pill: Math.round(pill.height), pip: Math.round(pip.height) }; });
+      check('…while the roll pills and pips keep their size (under 36 px drawn)', look.pill < 36 && look.pip < 36, look);
+      await p.close2(); }
+
+    // ── HP drawer: Enter in the amount box applies Damage ──
+    { const p = await sheet(browser, base, 'brute', 390, 'pirate', 'dark');
+      await p.click('#vitals .hptile'); await p.waitForSelector('#hpamt');
+      const before = await p.evaluate(() => S.hp);
+      await p.fill('#hpamt', '7'); await p.press('#hpamt', 'Enter'); await p.waitForTimeout(300);
+      const after = await p.evaluate(() => ({ hp: S.hp, box: document.querySelector('#hpamt') ? document.querySelector('#hpamt').value : null }));
+      check('HP drawer: Enter in the amount box applies Damage (7 off HP, the box empties)', after.hp === before - 7 && after.box === '', { before, after });
+      await p.focus('#hpamt'); await p.press('#hpamt', 'Enter'); await p.waitForTimeout(300);
+      const again = await p.evaluate(() => S.hp);
+      check('HP drawer: Enter in an empty amount box changes nothing', again === after.hp, { again, was: after.hp });
+      check('HP drawer: no page errors', !p.errs.length, p.errs);
+      await p.close2(); }
+  } finally { server.close(); }
+});

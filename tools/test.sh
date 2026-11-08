@@ -64,7 +64,8 @@ if [ "$part" = perf ]; then
 fi
 
 # ── claude.ai sheet tests ───────────────────────────────────────────────────────────────────────────────────
-# (edge-screens: private mode, full storage, 320 px / 200 % zoom / landscape, keyboard-only rolling, no weapons / no spells / level 1 / 20)
+# (edge-screens: private mode, full storage, 320 px / 200 % zoom / landscape, keyboard-only rolling (focus, Escape), no weapons / no spells / level 1 / 20)
+# (phone-fit: the name whole and tile values that fit at 320 / 390 / 768 px in three looks, 44 px tap areas, Enter = Damage in the HP drawer)
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
 # (fuzz-play: two devices editing one tracker offline in random orders, 80 seeded scenarios, about 1 minute)
 # (fuzz-sheet: compact() and derive() on ~300 seeded odd D&D Beyond answers, and 17 of them drawn as sheets, about 1 minute)
@@ -72,7 +73,7 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll conditions units review-fixes edge-cases edge-screens sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll conditions units review-fixes edge-cases edge-screens phone-fit sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).

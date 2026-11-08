@@ -53,7 +53,20 @@ input,textarea,select{font-size:max(16px,1em)}
 body.typing .top{position:relative;top:auto}
 .idrow{display:flex;align-items:center;gap:12px;min-width:0}
 .who{min-width:0;flex:1}
-.who h1{line-height:1;font-size:clamp(1.35rem,6.4vw,1.9rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who h1{line-height:1.05;font-size:clamp(1.35rem,6.4vw,1.9rem);overflow-wrap:break-word}
+/* the name is never cut to a few letters: it wraps onto a second line (a name longer than two lines ends in …) */
+.who h1.long{font-size:clamp(1.1rem,5.4vw,1.5rem)}   /* a long name (over 16 letters, §13 render): a step smaller */
+.namebtn .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+/* Phones: the name gets the whole first row beside the crest; the line under it shares the second row with the
+   buttons (⚠ Rest ☰). Before (UX review, 8 Nov 2026) the buttons left the name 34 px at 320 px ("Torg"). */
+@media (max-width:600px){
+  .idrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"crest name name" "crest sub btns";column-gap:12px;row-gap:2px}
+  .idrow > .crest{grid-area:crest}
+  .who{display:contents}
+  .who h1{grid-area:name;align-self:end}
+  .who .sub{grid-area:sub;align-self:center}
+  .idrow > .sync{grid-area:btns}
+}
 .who .sub{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sync{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .btn{border:1px solid var(--line);background:var(--raised);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:700;font-size:.9rem;
@@ -69,13 +82,16 @@ body.typing .top{position:relative;top:auto}
 .vt .k{text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   font-size:clamp(.47rem,2.35vw,.62rem);letter-spacing:.02em}
 .vt .v{font-family:var(--f-num);font-size:1.25rem;font-weight:500;line-height:1.2}
-.vt .v small{font-size:.75rem;color:var(--muted)}
+.vt .v small{font-size:.6em;color:var(--muted)}
 /* tile icons */
 .vt .v .ico{width:.62em;height:.62em;vertical-align:.04em;margin-right:.1em;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;opacity:.75}
 .vt .v .ico .thin{stroke-width:1.6}
 .hptile .v .ico{fill:currentColor;stroke:none;opacity:.85}
 .vitals .vt{background:var(--raised)}
 .vitals .vt .v{white-space:nowrap}
+/* a value that doesn't fit its tile: first the row drops its icons (.tight), then fitTiles (§12) sets a smaller size
+   on that value only (Speed "13.5 m" showed as "13 ." at 390 px; UX review, 8 Nov 2026) */
+.vitals.tight .vt .v .ico{display:none}
 /* tappable header tiles; tooltip body (fmtTip markup) and footer (trackers, inventory, buttons) */
 .vt.tile{cursor:help;font:inherit;color:inherit}
 .tile .k{text-decoration:underline dotted;text-decoration-color:var(--sea);text-underline-offset:3px}
@@ -100,7 +116,7 @@ body.typing .top{position:relative;top:auto}
 .tabwrap.can-l .tabarrow.l,.tabwrap.can-r .tabarrow.r{display:flex}
 .tabs::-webkit-scrollbar{display:none}
 /* tabs: a light tint at rest so they read as tabs, a border on hover, filled when selected */
-.tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:var(--muted);cursor:pointer;font-size:.95rem}
+.tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:var(--muted);cursor:pointer;font-size:.95rem;min-height:44px}   /* 44 px tap target */
 /* the selected tab: its text is the page colour, so it stays dark on the light pink tabs of the dark looks and light
    on the dark red of the light ones */
 .tab:hover{border-color:var(--hp);color:var(--ink)}
@@ -149,7 +165,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .ab.tile[aria-expanded="true"]{border-color:var(--sea)}
 /* list rows (saves, skills, senses) with proficiency dots; key/value lists */
 .list{display:grid}
-.row{display:flex;align-items:center;gap:10px;padding:5px 4px;border-bottom:1px solid var(--line);background:transparent;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
+.row{display:flex;align-items:center;gap:10px;padding:5px 4px;min-height:44px;border-bottom:1px solid var(--line);background:transparent;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
 .row:last-child{border-bottom:0}
 .row .nm{flex:1;min-width:0}
 .row .ab3{font-size:.7rem;color:var(--muted);letter-spacing:.06em;font-weight:700;width:30px}
@@ -208,7 +224,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .resrow:last-of-type{border-bottom:0}
 .pips{display:flex;gap:6px}
 /* resource pips wrap after five so long counters (Sorcery Points, many hit dice) don't squeeze the text */
-.res .pips{flex-wrap:wrap;justify-content:flex-end;max-width:166px}
+.res .pips{flex-wrap:wrap;justify-content:flex-end;max-width:166px;gap:14px}   /* 14 px apart: each pip's 44 px tap area (see "Tap areas") doesn't reach the next one */
 .stepper{display:flex;align-items:center;gap:6px}
 .stepper output{font-family:var(--f-num);min-width:2.2em;text-align:center}
 .rest{display:flex;gap:8px;flex-wrap:wrap}
@@ -807,10 +823,10 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .hptile .k{color:inherit}
 .hptile .k,.hptile small{opacity:1}
 .hptile .v{font-family:var(--f-num);font-size:1.25rem;line-height:1.2;color:inherit;white-space:nowrap}
-.hptile .v small{font-size:.7rem;color:inherit;opacity:1}
+.hptile .v small{font-size:.56em;color:inherit;opacity:1}
 .hptile .v .tmp{margin-left:3px;padding:0 4px;border-radius:4px;background:rgba(255,255,255,.25)}
 /* three-digit HP (or HP + temp) gets a slightly smaller number on phones so it fits its tile */
-@media (max-width:700px){ .hptile .v.big{font-size:1.05rem} .hptile .v.big small{font-size:.62rem} .hptile .v.big .ico{width:.8em;height:.8em} }
+@media (max-width:700px){ .hptile .v.big{font-size:1.05rem} .hptile .v.big small{font-size:.59em} .hptile .v.big .ico{width:.8em;height:.8em} }
 /* phones: temp HP as a badge on the tile's corner, so "154/154 +12" never runs past the tile (edge-case hunt, 1 Nov) */
 @media (max-width:700px){ .hptile{position:relative} .hptile .v .tmp{position:absolute;top:-8px;right:-4px;margin:0;padding:1px 6px;border-radius:999px;
   background:var(--ink);color:var(--bg);font-size:.68rem;line-height:1.3;box-shadow:0 1px 3px rgba(0,0,0,.35)} }
@@ -1607,7 +1623,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .dtag{font-size:.82rem;color:var(--muted);white-space:nowrap}
 .chip.ic{padding:1px 6px;font-size:.85rem;background:transparent;border:1px solid var(--line)}
 /* spell tag icons are buttons now */
-button.chip.ic{cursor:help;font:inherit;line-height:1.2;border:1px solid transparent}
+button.chip.ic{cursor:help;font:inherit;line-height:1.2;border:1px solid transparent;min-width:38px}   /* 38 + the row's 6 px gap: side by side, their 44 px tap areas meet without overlapping */
 button.chip.ic:hover{border-color:var(--sea)}
 button.chip.ic.term{text-decoration:none}
 .spels{margin-top:6px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
@@ -1804,7 +1820,7 @@ button.chip.ic.term{text-decoration:none}
 .hdname{grid-area:name;font-weight:700}
 .hdgrp .pipwrap{display:contents}   /* its label and pips join the group's grid: name over label on the left, pips right */
 .hdgrp .piplbl{grid-area:lbl}
-.hdgrp .pips{grid-area:pips;justify-self:end;flex-wrap:wrap;justify-content:flex-end;max-width:none}
+.hdgrp .pips{grid-area:pips;justify-self:end;flex-wrap:wrap;justify-content:flex-end;max-width:none;gap:14px}
 .hdmulti .small{text-wrap:pretty}
 .rctl.chips{max-width:150px}
 /* action buttons on resource rows */
@@ -2311,3 +2327,21 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .dmsnd select{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;min-width:0;width:100%;box-sizing:border-box;cursor:pointer}
 .dmsnd select:hover{border-color:var(--brass)}
 .dmsnd .btn{min-height:44px;padding:6px 16px}
+
+/* ── Tap areas: 44 px for small controls that should keep their small look ──────────────────────────────────
+   Menno's rule: every target at least 44 × 44 px. The roll pills on saves and skills (29 px), use and hit-die pips
+   (30 px), the rule chips on weapons and in the turn list (26 px), the ‹ › tab arrows (30 px) and the stars keep their
+   size; an invisible box (::after) around each grows the tap area to 44 px where the control is smaller (inset is
+   min(0, half the size − 22 px), so a control that is already bigger keeps its own edges). The header buttons and the
+   ‹ › pager buttons simply become 44 px tall. Checked in tools/test/phone-fit.js (UX review, 8 Nov 2026). */
+.rollpill,.pip,.chip.term,.tag.term,.term.modeinfo,.chip.toggle,.spstar{position:relative}
+.rollpill::after,.pip::after,.chip.term::after,.tag.term::after,.term.modeinfo::after,.chip.toggle::after,.spstar::after,.tabarrow::after,.favbtn::after{content:"";position:absolute;
+  top:min(0px,calc(50% - 22px));bottom:min(0px,calc(50% - 22px));left:min(0px,calc(50% - 22px));right:min(0px,calc(50% - 22px))}
+.hbtns .btn,.pager .btn{min-height:44px;min-width:44px}
+/* save and skill rows are 44 px apart (min-height on .row), so their pills' tap areas meet without overlapping; a pip's
+   tap area sits over the label under it ("d8 · 4 of 4 left", plain text) */
+.pip::after{z-index:1}
+
+
+/* ── Roll card focus: while the dice roll, the card itself holds keyboard focus (§4 rollFocus) for a moment; no ring ── */
+.roll[tabindex="-1"]:focus{outline:none}
