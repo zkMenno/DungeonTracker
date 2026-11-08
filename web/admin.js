@@ -310,7 +310,7 @@
         + (page || d.more ? '<div class="row admpage">' + (page ? '<button class="btn small" type="button" data-pg="-1">{{admin.players.newer}}</button>' : '')
           + (d.more ? '<button class="btn small" type="button" data-pg="1">{{admin.players.older}}</button>' : '') + '</div>' : '');
       box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => detail(b.dataset.u));
-      const clr = box.querySelector('[data-clear]'); if (clr) clr.onclick = () => { const f = el.querySelector('.admfind'); f.q.value = ''; f.show.value = 'all'; list('', 0, 'all'); f.q.focus(); };
+      const clr = box.querySelector('[data-clear]'); if (clr) clr.onclick = () => { const f = el.querySelector('.admfind'); f.q.value = ''; f.show.value = 'all'; list('', 0, 'all', f.sort.value); f.q.focus();   /* keeps the chosen order (review L3) */ };
       box.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => list(q, page + Number(b.dataset.pg), show, sort));
     }
     // "23 Oct 2026"
