@@ -5,6 +5,8 @@
 //   • storage full (quota exceeded on writes): one "nothing is kept on this device" note, the change still holds
 //   • 320 px wide, a laptop at 200 % zoom (640 px), a phone in landscape (844 × 390): no sideways scroll on any tab,
 //     and the roll sheet fits the screen (or scrolls inside itself) with its close button on screen
+//   • the 320 px and landscape screens again with the tabs at the bottom (☰ → Tabs, 8 Nov): the roll card stands on
+//     the bar, every tab's pager clears it
 //   • keyboard only: Tab to an attack, Enter (focus moves to the roll sheet's options), roll with advantage (focus on
 //     "Roll damage"), roll damage, Escape closes the card (not while a dialog is on top) and focus is back on the attack;
 //     the same for a save from the Stats list
@@ -71,6 +73,34 @@ withBrowser(async browser => {
       check(what + ', ' + sheet + ': no page errors', !p.errs.length, p.errs);
       await p.close2();
     }
+  }
+
+  // ── the same small screens with the tabs at the bottom (☰ → Tabs: Bottom, §15; Menno, 8 Nov): the roll card stands
+  // on the bar through hit and damage, whole or scrolling in itself, close button on screen; every tab clears the bar ──
+  for (const [w, h, what] of [[320, 640, '320 px phone'], [844, 390, 'phone in landscape (844 × 390)']]) {
+    const p = await openSheet(browser, 'sorc-warlock-bard', w); await p.setViewportSize({ width: w, height: h });
+    await p.evaluate(() => setTabBar('bottom')); await p.waitForTimeout(300);
+    const t = await tabsCheck(p);
+    const ends = await p.evaluate(async () => { const out = [];
+      for (const k of visTabs()) { showTab(k); await new Promise(r => setTimeout(r, 100)); scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => setTimeout(r, 120));
+        const top = document.querySelector('#tabbar').getBoundingClientRect().top, pg = [...document.querySelectorAll('#pager .btn')].map(x => x.getBoundingClientRect().bottom);
+        if (!pg.length || Math.max(...pg) > top - 4) out.push({ k, pager: pg.map(Math.round), top: Math.round(top) }); }
+      showTab('combat'); scrollTo(0, 0); return out; });
+    await p.evaluate(() => attackSetup(D.weapons[0].name)); await p.waitForTimeout(500);
+    const onBar = () => p.evaluate(() => { const d = document.querySelector('#dock .roll'), bar = document.querySelector('#tabbar').getBoundingClientRect(); if (!d) return { none: true };
+      const r = d.getBoundingClientRect(), x = d.querySelector('[data-act="close"]'), xr = x && x.getBoundingClientRect();
+      const scrolls = d.scrollHeight > d.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(d).overflowY);
+      return { inBar: document.body.classList.contains('tabsbottom'), bottom: Math.round(r.bottom), top: Math.round(r.top), bar: Math.round(bar.top), scrolls, close: !!xr && xr.top >= 0 && xr.bottom <= bar.top }; });
+    const d1 = await onBar();
+    await p.click('#dock .atkopt.adv').catch(() => {}); await wait(p);
+    await p.click('#dock [data-act="rolldmg"]').catch(() => {}); await wait(p);
+    const d2 = await onBar();
+    await shot(p, 'edge-tabbar-' + w + 'x' + h);
+    const ok = d => !d.none && d.inBar && d.bottom <= d.bar + 1 && d.top >= -1 && d.close;
+    check(what + ', tabs at the bottom: no sideways scroll on any tab; every tab\'s ‹ › pager shows above the bar', !t.wide.length && !t.nan && !ends.length, { t, ends });
+    check(what + ', tabs at the bottom: the roll card stands on the bar (not under it), close button on screen, through hit and damage', ok(d1) && ok(d2), { d1, d2 });
+    check(what + ', tabs at the bottom: no page errors', !p.errs.length, p.errs);
+    await p.close2();
   }
 
   // ── keyboard only: attack → advantage → damage → Escape ──

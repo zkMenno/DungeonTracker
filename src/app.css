@@ -46,7 +46,7 @@ input,textarea,select{font-size:max(16px,1em)}
 /* ── Header: sticky top bar, name and crest, buttons ───────────────────────────────────────────────────── */
 .top{position:sticky;top:env(safe-area-inset-top,0px);padding-top:var(--offbar,0px);z-index:20;background:var(--grain),var(--chart);border-bottom:0;padding-bottom:10px}
 .top .wrap{padding-block:12px 10px;display:grid;gap:10px}
-.top::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:8px;background:var(--rope);
+.top::after,body.tabsbottom .tabbar::before{content:"";position:absolute;left:0;right:0;bottom:2px;height:8px;background:var(--rope);
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3 V5 Q18 8 12 5 T0 5Z' fill='black'/%3E%3C/svg%3E") repeat-x 0 0/24px 8px;
           mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3 V5 Q18 8 12 5 T0 5Z' fill='black'/%3E%3C/svg%3E") repeat-x 0 0/24px 8px;pointer-events:none}
 /* while typing on a phone: header scrolls away so the field and keyboard have room */
@@ -115,6 +115,24 @@ body.typing .top{position:relative;top:auto}
 .tabarrow.r{right:0}
 .tabwrap.can-l .tabarrow.l,.tabwrap.can-r .tabarrow.r{display:flex}
 .tabs::-webkit-scrollbar{display:none}
+/* Tabs at the bottom (☰ → Customise → Tabs, phones and tablets; §15 applyTabBar sets body.tabsbottom below desktop
+   widths only). #tabbar has no box of its own at the top (display:contents); at the bottom it is a bar fixed to the
+   screen's bottom edge, in the header's colours, with the header's wavy rope along its top edge and room for the
+   iPhone home bar under the tabs. --tbh (its height, measured by fitTabBar) lifts what sits at the bottom of the screen
+   above it: the page's own end, ↕ Sections and its menu, the roll card, the "saved" note, tips and banners. */
+.tabbar{display:contents}
+body.tabsbottom .tabbar{display:block;position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--grain),var(--chart);
+  padding:12px 0 calc(6px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 24px -18px rgba(0,0,0,.6)}
+body.tabsbottom .tabbar::before{top:2px;bottom:auto}
+body.tabsbottom .tabbar > .tabwrap{margin:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+body.tabsbottom.typing .tabbar{display:none}   /* typing on a phone: the keyboard and the field get the room */
+body.tabsbottom main .wrap{padding-bottom:calc(120px + var(--tbh,0px))}
+body.tabsbottom .jumpbtn{bottom:calc(14px + var(--tbh,0px))}
+body.tabsbottom .jumpmenu{bottom:calc(66px + var(--tbh,0px));max-height:min(60vh,calc(100dvh - 90px - var(--tbh,0px)))}
+body.tabsbottom .dock{bottom:var(--tbh,0px)}
+body.tabsbottom #dock .roll{padding-bottom:12px;max-height:calc(100dvh - 20px - env(safe-area-inset-top,0px) - var(--tbh,0px))}
+body.tabsbottom .setsaved{bottom:calc(24px + var(--tbh,0px))}
+body.tabsbottom :is(.viewnote,.syncnudge,.tipcard){bottom:calc(16px + var(--tbh,0px))}
 /* tabs: a light tint at rest so they read as tabs, a border on hover, filled when selected */
 .tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:color-mix(in srgb,var(--muted) 70%,var(--ink));cursor:pointer;font-size:.95rem;min-height:44px}   /* 44 px tap target */
 /* the selected tab: its text is the page colour, so it stays dark on the light pink tabs of the dark looks and light
@@ -2342,6 +2360,12 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
 /* ☰ → Customise → Units (§3b): the Metric · Imperial switch in the open fold, no wider than the Theme one */
 .unitspick .skinmode{max-width:320px}
+/* ☰ → Tabs: Top | Bottom on the row itself (§18 tabBarRow), 44 px targets; on a narrow phone the two buttons go
+   under the title, side by side */
+.tabpos{flex-wrap:wrap}
+.tabpos .dst{flex:1 1 140px;min-width:0}
+.tabpos .skinmode{margin-top:0;flex:0 1 auto;margin-left:auto}
+.tabpos .skinmode button{min-height:44px;min-width:76px}
 /* Conditions next to Rest in the header (§12b): ⚠️ + "Conditions" (the word goes on narrow phones), a count when
    some are on; the row under the tiles then only lists the ones that are on */
 .condbtn{display:inline-flex;align-items:center;gap:6px}

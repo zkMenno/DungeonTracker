@@ -10,6 +10,7 @@
 //     roll used to run past it, its last row cut off).
 //   - scrolling past the end of Quick roll, the menu or a short box (the rest window) with a finger or the mouse wheel
 //     leaves the page behind where it was.
+//   - ☰ → Tabs: Bottom (8 Nov) is kept like the other rows, and the open menu then ends 10 px above the bottom tab bar
 //   - the Sync window's "What a sync changes" link opens in a new tab and wears the look's colours (ink, brass
 //     underline; never the browser's blue) in all eight looks, light and dark.
 // Screenshots (menu-scroll-*): the menu at the top and scrolled to the end, the Sync window, Quick roll at the end of
@@ -159,6 +160,11 @@ withBrowser(async browser => {
       let sndWas = null;
       if (snd) { await openMenu(p); await p.click('[data-act="menuview"][data-v="sounds"]'); await p.waitForTimeout(250); sndWas = await p.evaluate(() => sndPrefs().on);
         await p.click('#menubox [data-act="snd"][data-do="on"]'); await p.waitForTimeout(250); }
+      // Tabs: Bottom (§15): applies at once, and the open menu then ends 10 px above the bottom tab bar, not under it
+      await openMenu(p); const tabsWas = await p.evaluate(() => ui.tabBar || 'top');
+      await p.click('#menubox [data-act="tabbar"][data-p="bottom"]'); await p.waitForTimeout(400);
+      const tb = await p.evaluate(() => ({ bottom: Math.round(document.querySelector('#menubox').getBoundingClientRect().bottom), bar: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top), ih: innerHeight }));
+      check('390: Tabs → Bottom: the menu now ends 10 px above the bottom tab bar', tabsWas === 'top' && tb.bar < tb.ih && Math.abs(tb.bar - 10 - tb.bottom) <= 2, { tabsWas, tb });
       await p.evaluate(() => { if (menuOpen) toggleMenu(); }); await p.waitForTimeout(300);
       await p.reload(); await p.waitForFunction(() => !!document.querySelector('#menubtn') && typeof ui !== 'undefined', null, { timeout: 15000 }); await p.waitForTimeout(400);
       const after = await p.evaluate(() => ({ mode: window.Skin.mode(), dice: ui.dice, order: ui.diceOrder, rolling: ui.rolling, units: unitsOf(), snd: typeof sndPrefs === 'function' ? sndPrefs().on : null }));
@@ -168,6 +174,7 @@ withBrowser(async browser => {
       if (rolling) check('390: Dice rolling is kept without any Aye', after.rolling === 'throw', after);
       if (units) check('390: Units are kept without any Aye', after.units === 'imperial', after);
       if (snd) check('390: the Sounds switch is kept without any Aye', after.snd === !sndWas, { sndWas, after });
+      check('390: Tabs at the bottom is kept without any Aye', await p.evaluate(() => ui.tabBar === 'bottom' && document.body.classList.contains('tabsbottom')));
       check('390 (rows): no page errors', !p.errs.length, p.errs); await p.ctx.close();
     }
 
