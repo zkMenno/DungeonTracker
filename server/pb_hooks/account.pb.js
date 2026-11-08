@@ -1,8 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Account settings routes: set, change or remove a password, change the email, sign out everywhere else.
 // Called from the Account tab on the home page (web/index.js). All routes need a signed-in user.
-// Also: a Google/Apple/Discord sign-in is refused while signed in; ten password tries per account per 15 minutes;
-// three tries per sign-in code.
+// Also: a Google/Apple/Discord sign-in is refused while signed in; ten password tries per account per 15 minutes
+// (three tries per sign-in code is in Go: otpTries in server/pocketbase-main.go).
 // Most players sign in with emailed codes and never had a password, so no change asks for the old one. Proof comes
 // from 6-digit codes instead: a password change sends one to the current email; an email change sends one to the new
 // address (proving you can read it) AND one to the current address (proving it's you, not someone holding your
@@ -155,48 +155,28 @@ routerAdd("POST", "/api/account/remove-password", (e) => {
 // Each try is counted BEFORE the password is checked, in one atomic step (setFunc), so tries sent all at once can't
 // slip past (review 30 Oct); a sign-in that works clears the count. A restart gives back a few tries, which the IP
 // limit still slows down. Someone who knows a username can lock its owner out for 15 minutes at a time: they still
-// get in with an emailed code. The path is matched by pattern, like the codes below.
-routerUse((e) => {
-  if (e.request.method !== "POST" || !/^\/api\/collections\/(users|_pb_users_auth_)\/auth-with-password$/i.test(e.request.url.path)) return e.next();
-  let b = {}; try { b = e.requestInfo().body || {}; } catch (_) {}
-  const ident = String(b.identity || "").trim().slice(0, 200);
-  if (!ident || !b.password) return e.next();   // a missing field: PocketBase's own 400, not a try
-  let acct = null;
-  try { acct = ident.indexOf("@") > 0 ? $app.findAuthRecordByEmail("users", ident) : $app.findFirstRecordByFilter("users", "username = {:u}", { u: ident.toLowerCase() }); } catch (_) {}
-  if (!acct) return e.next();   // no such account: PocketBase answers as for a wrong password
-  const key = "pw-try:" + acct.id, now = Date.now(); let n = 0;
+// get in with an emailed code.
+// A hook on password sign-ins (8 Nov 2026; it was a routerUse, which ran on every request and kept a JS engine for
+// each open realtime connection: see the speed review in server/pocketbase-main.go). PocketBase runs it after finding
+// the account (by email or username, as it always does; e.record is empty when there is none: then PocketBase answers
+// as for a wrong password and nothing is counted) and before it checks the password. It runs for the collection
+// whatever the address says ("users" or its id "_pb_users_auth_", any letter case), so no spelling skips the count.
+// e.next() checks the password and throws when it's wrong, so only a sign-in that works clears the count.
+onRecordAuthWithPasswordRequest((e) => {
+  if (!e.record) return e.next();
+  const key = "pw-try:" + e.record.id, now = Date.now(); let n = 0;
   $app.store().setFunc(key, old => { const p = String(old || "0|0").split("|").map(Number), fresh = now - (p[1] || 0) < 15 * 60000;
     n = (fresh ? p[0] || 0 : 0) + 1; return n + "|" + (fresh ? p[1] : now); });
   if (n > 10) throw new TooManyRequestsError("{{plain:server.account.tooManyPasswords}}");
-  const out = e.next(); $app.store().remove(key); return out;
-});
+  e.next(); $app.store().remove(key);
+}, "users");
 
 // ── Sign-in codes: three tries ──────────────────────────────────────────────────────────────────────────────
-// PocketBase's emailed sign-in code (users.otp: 10 minutes, one use — it's deleted once it works). On top of that,
-// three wrong tries end it: the code record is deleted and the player asks for a new one. Counted in memory
-// ($app.store(), key "otp-try:<otp id>", "<tries>|<time>" so the hourly clean-up in ddb.pb.js can drop old entries),
-// which is fine because a restart only gives back a few tries on a 10-minute code. Each try is counted before the
-// code is checked, in one atomic step (setFunc), so tries sent all at once can't slip past (review 30 Oct): the 4th
-// try is refused even with the right code.
-// The path is matched by pattern, not exact text: PocketBase also answers the same route under the collection's id
-// ("_pb_users_auth_") or another letter case, and those must not skip the count (security review, 27 Oct 2026).
-routerUse((e) => {
-  if (e.request.method !== "POST" || !/^\/api\/collections\/[^/]+\/auth-with-otp$/i.test(e.request.url.path)) return e.next();
-  let id = ""; try { id = String((e.requestInfo().body || {}).otpId || ""); } catch (_) {}
-  if (!id) return e.next();
-  // only an id of a record id's shape is counted: a huge made-up one would otherwise sit in memory for an hour (review
-  // 29 Oct). Not looked up: PocketBase makes the code a moment after it answers (so timing can't tell who has an
-  // account), so a quick wrong try could find nothing yet; a 15-character key costs next to nothing anyway.
-  if (!/^[a-z0-9]{15}$/.test(id)) throw new BadRequestError("{{plain:server.account.codeGone}}");
-  const key = "otp-try:" + id; let n = 0;
-  $app.store().setFunc(key, old => { n = (Number(String(old || "0").split("|")[0]) || 0) + 1; return n + "|" + Date.now(); });
-  if (n > 3) throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}");
-  try { return e.next(); }
-  catch (err) {
-    if (n >= 3) { try { $app.delete($app.findOTPById(id)); } catch (_) {} throw new BadRequestError("{{plain:server.account.tooManyWrongCodes}}"); }
-    throw err;
-  }
-});
+// Three wrong tries end an emailed sign-in code: otpTries in server/pocketbase-main.go (Go since 8 Nov 2026, for the
+// same reason as above; PocketBase checks a code before any JS hook could see a wrong one, so it has to be a
+// middleware). Its texts, server.account.codeGone and tooManyWrongCodes, reach it through dist/pb_hooks/go-texts.json
+// (tools/build.js). Its counts ("otp-try:<otp id>") are in the same app store, dropped by the hourly clean-up in
+// ddb.pb.js.
 
 // ── PocketBase's own account mails: off ─────────────────────────────────────────────────────────────────────
 // PocketBase has built-in routes that email an account (password reset, verification, email change). The app never
