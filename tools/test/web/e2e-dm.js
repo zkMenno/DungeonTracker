@@ -3,6 +3,8 @@
 // becomes the DM with the code in the campaign description (the fixtures' description holds DM-FIXT01; the test
 // gives the table that code, as if the DM had pasted theirs), sees a player's roll "to the DM only" in full while the
 // other player sees "rolled to the DM", rolls in the open and behind the screen, and steps down again.
+// Also the mouse-hover descriptions (web/hovertip.js): with a mouse, the modifier − button shows "Modifier one lower";
+// a touch phone never gets one; the site's pages load the script and the sheet pages don't (they have the engine's).
 // Run: node tools/test/web/e2e-dm.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -92,6 +94,23 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await h.waitForFunction(() => [...document.querySelectorAll('#srtoasts .srtoast')].some(e => /Goblin attack/.test(e.textContent)), null, { timeout: 6000 }).catch(() => {});
   const seen = await h.evaluate(() => { const e = [...document.querySelectorAll('#srtoasts .srtoast')].find(x => /Goblin attack/.test(x.textContent)); return e && { text: e.textContent, tot: +(e.querySelector('.srtot') || {}).textContent }; });
   ok('a DM roll in the open: the players see it, the same total', seen && /DM/.test(seen.text) && seen.tot === open, { seen, open });
+  // hover descriptions: a mouse on an icon-only button shows its name after a moment; a button that says it already doesn't
+  await d.hover('[data-mod="-1"]');
+  const tipOf = () => d.evaluate(() => { const x = document.querySelector('#hovertip'); return x && !x.hidden ? x.textContent : ''; });
+  await d.waitForFunction(() => { const x = document.querySelector('#hovertip'); return x && !x.hidden; }, null, { timeout: 3000 }).catch(() => {});
+  const tip = await tipOf();
+  ok('hover descriptions: a mouse on the modifier − shows "Modifier one lower" (its aria-label)', tip === 'Modifier one lower', tip);
+  await d.screenshot({ path: watch.shot('dm-hovertip-1024.png'), clip: { x: 0, y: Math.max(0, (await d.evaluate(() => document.querySelector('[data-mod="-1"]').getBoundingClientRect().top)) - 80), width: 1024, height: 160 } });
+  await d.hover('#dmroll'); await d.waitForTimeout(800);
+  ok('…and nothing on a button whose text already says it (Roll)', await tipOf() === '');
+  { const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); const q = await ctx.newPage(); q.errs = []; watch(q, q.errs);
+    await q.goto(B + '/help.html'); await q.waitForLoadState('load');
+    await q.evaluate(() => { const x = document.createElement('button'); x.id = 'tiptest'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕'; document.querySelector('main, body').prepend(x); });
+    await q.hover('#tiptest'); await q.waitForTimeout(900);
+    ok('…a touch phone gets none (an icon-only ✕ hovered on the Help page)', await q.evaluate(() => { const x = document.querySelector('#hovertip'); return !x || x.hidden; }) && !q.errs.length, q.errs);
+    await ctx.close(); }
+  { const tags = {}; for (const u of ['/', '/dm.html', '/admin.html', '/help.html', '/legal.html', '/no-such-page', '/signed-in.html', '/sheet.html', '/try.html']) tags[u] = /<script src="\/hovertip\.js/.test(await (await fetch(B + u)).text());
+    ok('…loaded on the site\'s pages (front page and home, DM screen, admin, help, privacy, 404, after sign-in), not on the sheets', Object.entries(tags).every(([u, v]) => v === !/sheet|try/.test(u)), tags); }
   const hidden = await dmRoll(true, 'Perception for the ogre');
   await d.screenshot({ path: watch.shot('dm-screen-1024.png'), fullPage: true });
   await h.waitForTimeout(2000);
