@@ -447,8 +447,8 @@ function pushPlay(){
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
   pushing = (async () => {
     let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
-    if (now && newerSync(now.stamp)) return syncedElsewhere();
-    if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part);   // a sync of some parts elsewhere
+    if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
+    if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
     else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); }   // an older sync's copy: keep its newer plan entries (planTake)
     const sent = JSON.parse(JSON.stringify(S));
@@ -469,9 +469,22 @@ const newerPart = p => typeof p === 'string' && p > (DATA.partAt || '') && p > P
 // part: the newer part (S.part) when it was a sync of some parts, which keeps the tracker, so unsent changes here
 // aren't lost (same stamp: they stay on this device and are merged after the reload); it's left for the page after
 // the reload, which checks the claim (PART_KEY).
-function syncedElsewhere(part){
+// onSave: called for a save (pushPlay). Then, within 30 s of the last such reload, the reload waits for the end of the
+// 30 s instead of being skipped (review low, 5 Nov: a page stuck on an old offline copy behind a full sync,
+// web/sheet-boot.js's "isn't saving" bar, reloaded only on a save made more than 30 s after its last reload, so a
+// change made sooner sat unsent with nothing more tried). Only for a save: a db delivery (§17, which also comes once
+// as each page loads) is still just skipped within the 30 s, or a page that keeps landing on an old copy would reload
+// every 30 s by itself, with nobody playing (e2e-sync's "no second reload").
+// No automatic reload while changes are only in memory (DIRTY_MEM: a full device) on a page whose tracker would
+// otherwise survive the reload (a sync of some parts, or a page opened from the device's copy, which opens on the copy
+// again): the reload would lose them. They wait; the next save once the device has room tries again (the stale bar's
+// Reload button stays for the player to choose).
+let elseTimer = null;
+function syncedElsewhere(part, onSave){
   let last = 0; try { last = +sessionStorage.getItem('synced-reload') || 0; } catch(_){}
-  if (Date.now() - last < 30000) return;
+  if (DIRTY_MEM && (part || (window.SHEET && window.SHEET.fromCopy))) return;
+  const wait = 30000 - (Date.now() - last);
+  if (wait > 0) { if (onSave) { clearTimeout(elseTimer); elseTimer = setTimeout(() => { elseTimer = null; syncedElsewhere(part, true); }, Math.min(30000, wait) + 50); } return; }
   try { sessionStorage.setItem('synced-reload', Date.now()); if (part) sessionStorage.setItem(PART_KEY, String(part).slice(0, 40)); } catch(_){}
   const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); // unsent changes here can't go on top of the new version: say they weren't kept (two-device test, 3 Nov 2026)
   const lost = !part && dirtyAt();

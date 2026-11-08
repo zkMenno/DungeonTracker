@@ -9,6 +9,8 @@
 //     ghost in "Lost or left behind", no stale facts in the tracker, the other items' changes kept
 //   • the tracker changing under an open roll sheet (another device's save arrives: HP, an item added there): the
 //     roll goes on to damage and closes, no page errors
+//   • a page behind a full sync elsewhere keeps trying: a save within 30 s of its last reload reloads when the 30 s are
+//     up (not skipped), the change kept on the device; no automatic reload with changes only in memory
 // The new versions are made here from the stored character (as partial-sync.js does); the page file is rewritten and
 // reloaded, with the same storage, as after a real sync.
 // Run: node tools/test/sync-edge.js (after node tools/build.js), or via bash tools/test.sh sheets.
@@ -47,6 +49,9 @@ withBrowser(async browser => {
     check('D&D Beyond took away the Fighter class and a Rogue level (' + (how === 'some' ? 'brought in on its own' : 'a full sync') + '): every tab draws, no NaN or "undefined"',
       !w.notDrawn && !w.nan && w.classes.join() === 'Rogue 2' && w.level === 2, w);
     check('…hit dice spent stay within the levels there are now, HP within the new maximum', w.hdOk && w.hp[0] >= 0 && w.hp[0] <= w.hp[1], w);
+    // the hit dice ledger (§3 S.hdl) follows: D&D Beyond's 0 for Rogue, and a spend after it counts from there
+    const led = await p.evaluate(() => { const was = { hd: S.hd.Rogue, count: hdlCount(S, 'Rogue') }; spendHitDie('Rogue'); return Object.assign(was, { after: S.hd.Rogue, countAfter: hdlCount(S, 'Rogue') }); });
+    check('…the hit dice ledger agrees (Rogue 0 spent), and a spend after the sync makes 1', led.hd === 0 && led.count === 0 && led.after === 1 && led.countAfter === 1, led);
     const rest = await p.evaluate(async () => { try { S.hp = 1; save(); finishLongRest(); } catch (e) { return 'threw ' + e.message; }
       await new Promise(r => setTimeout(r, 1500)); return { hp: S.hp, max: D.hpMax, hd: S.hd, sd: 'sd' in S ? S.sd : null, res: RES.map(r => r.key) }; }).catch(e => 'threw ' + e.message);
     check('…a long rest works: full HP, the old class\'s resources gone (no superiority dice tracker)', rest && typeof rest === 'object' && rest.hp === rest.max && !rest.res.includes('sd'), rest);
@@ -98,5 +103,37 @@ withBrowser(async browser => {
     await p.click('#dock [data-act="close"]').catch(() => {}); await p.waitForTimeout(700);
     check('another device\'s save arrives while a roll sheet is open: the roll goes on to damage, the added item shows, no page errors',
       mid.dock && mid.torch && dmg && await p.evaluate(() => document.querySelector('#dock').hidden) && !p.errs.length, { mid, dmg, errs: p.errs });
+    await p.close2(); }
+
+  // ── a page behind a full sync keeps trying (§3 syncedElsewhere; review low of 5 Nov) ──
+  // The db holds a tracker from a newer sync (another device synced D&D Beyond), so pushPlay writes nothing and the page
+  // reloads for the new character, at most every 30 s. A save made within 30 s of the last such reload used to be
+  // skipped, with nothing tried again (a page stuck on an old offline copy sat with the change unsent): now its reload
+  // comes when the 30 s are up. The change stays on the device meanwhile (dirty mark). With changes only in memory (a
+  // full device) on a page whose tracker survives the reload (a sync of some parts, or one opened from the offline
+  // copy), no automatic reload: it would lose them.
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    let loads = 0; p.on('load', () => { loads++; });
+    await p.evaluate(() => { window.__sets = 0;
+      DB = { doc: () => ({ get: async () => ({ exists: true, data: () => ({ stamp: '2999-01-01T00:00:00.000Z' }) }), set: async () => { window.__sets++; } }) };
+      sessionStorage.setItem('synced-reload', Date.now() - 24000);   // the last reload for it was 24 s ago
+      S.hp -= 1; save(); });
+    const hp = await p.evaluate(() => S.hp);
+    await p.waitForTimeout(3500);
+    const early = await p.evaluate(() => ({ sets: window.__sets, dirty: !!dirtyAt() })), earlyLoads = loads;
+    await p.waitForTimeout(12500);   // (the reload comes ~6 s after the save's push, after 4 s of the "not kept" note)
+    const after = await p.evaluate(() => ({ hp: S.hp, dirty: !!dirtyAt() })).catch(e => ({ err: e.message }));
+    check('behind a full sync, a save 24 s after the last reload: nothing written, no reload at once, the reload comes when the 30 s are up',
+      earlyLoads === 0 && loads === 1 && early.sets === 0 && early.dirty, { earlyLoads, loads, early });
+    check('…the change is still on the device after that reload (same version here: the dirty mark and HP stay)', after.hp === hp && after.dirty, { after, hp });
+    // a full device: changes only in memory, on a page opened from the offline copy (or a sync of some parts): no automatic reload
+    const l0 = loads;
+    await p.evaluate(() => { sessionStorage.setItem('synced-reload', 0); window.SHEET = { fromCopy: true }; DIRTY_MEM = Date.now(); syncedElsewhere(); syncedElsewhere('2999-01-01T00:00:00.000Z');
+      delete window.SHEET; syncedElsewhere('2999-01-01T00:00:00.000Z'); });
+    await p.waitForTimeout(6000);
+    check('…a full device (changes only in memory) on a page from the offline copy or behind a sync of some parts: no automatic reload', loads === l0, { loads, l0 });
+    await p.evaluate(() => { DIRTY_MEM = 0; syncedElsewhere(); }); await p.waitForTimeout(6000);
+    check('…once the device has room again, the next try reloads', loads === l0 + 1, { loads, l0 });
+    check('…no page errors', !p.errs.length, p.errs);
     await p.close2(); }
 });
