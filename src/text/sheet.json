@@ -231,7 +231,9 @@
     "roll": "Roll",
     "hpLabel": "Hit points {hp} of {max}{temp}. Tap to change.",
     "hpTemp": ", plus {n} temporary",
-    "tempShort": "temp"
+    "tempShort": "temp",
+    "recent": "Last used:",
+    "recentFill": "Put {n} in the Amount box"
   },
   "page": {
     "tabSpells": "Spells",

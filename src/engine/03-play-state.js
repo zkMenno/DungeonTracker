@@ -500,7 +500,7 @@ function syncedElsewhere(part, onSave){
 // settings: in the web app only the ones that belong to the device (UI_DEVICE: rolling style, roll mode, dice), on a
 // claude.ai sheet all of them, since there each sheet has its own storage and the old key was this character's.
 const UI_KEY = PACK.id+'-ui-'+DATA.id;
-const UI_DEVICE = ['rolling', 'mode', 'bardDie', 'dice', 'diceAuto', 'dicePrompted', 'diceBySkin', 'diceOrder', 'diceGroupOrder'];
+const UI_DEVICE = ['rolling', 'askAdv', 'mode', 'bardDie', 'dice', 'diceAuto', 'dicePrompted', 'diceBySkin', 'diceOrder', 'diceGroupOrder'];
 let ui = ls.get(UI_KEY) || (() => {
   const old = ls.get(PACK.id+'-ui'), o = { tab: PACK.tabs[0][0], mode: 'adv' };
   if (old && typeof old === 'object') Object.keys(old).forEach(k => { if (!window.SHEET || UI_DEVICE.includes(k)) o[k] = old[k]; });

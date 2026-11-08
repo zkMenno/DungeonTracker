@@ -49,7 +49,11 @@
     ],
     "ownDiceType": "Text: the menu row’s line when My own dice is on",
     "ownDiceNote": "Text: what My own dice means",
-    "diceRollingOwn": "Text: the “saved” message after picking My own dice"
+    "diceRollingOwn": "Text: the “saved” message after picking My own dice",
+    "askAdv": "Title: the switch for asking Advantage / Normal / Disadvantage before every attack",
+    "askAdvSub": "Text: what the switch does when it is off",
+    "askAdvOn": "Text: the “saved” message after switching it on",
+    "askAdvOff": "Text: the “saved” message after switching it off"
   },
   "throw": {
     "_": [
@@ -107,7 +111,9 @@
     "disadvantageKeptTheLower": "Text: Disadvantage: kept the lower die",
     "halflingLuck": "Text: Halfling Luck: {rolls}",
     "inspiration": "Text: Inspiration: {roll}",
-    "toHit": "Text: To hit"
+    "toHit": "Text: To hit",
+    "againAdvKept": "Text: the d20 line’s note after “Roll again with advantage”",
+    "againDisKept": "Text: the d20 line’s note after “Roll again with disadvantage”"
   },
   "attack": {
     "_": [
@@ -155,7 +161,18 @@
     "stepOf": "Text: {n} of {total}",
     "savageRerolled": "Damage card: Savage Attacker result",
     "critRangeHits": "Hit step: a 19 or 18 that crits (Champion)",
-    "critRange": "Hit card flag: a 19 or 18 that crits (Champion)"
+    "critRange": "Hit card flag: a 19 or 18 that crits (Champion)",
+    "againTitle": "Small heading over the two “Roll again” buttons on a hit card rolled normal",
+    "againAdv": [
+      "Button: roll one more d20 and keep the higher",
+      "Keep it short: it sits on a button."
+    ],
+    "againDis": [
+      "Button: roll one more d20 and keep the lower",
+      "Keep it short: it sits on a button."
+    ],
+    "againAdvLabel": "Text: what the table’s roll list calls that extra d20 (before the weapon’s name)",
+    "againDisLabel": "Text: what the table’s roll list calls that extra d20 (before the weapon’s name)"
   },
   "mode": {
     "_": [

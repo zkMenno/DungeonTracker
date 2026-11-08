@@ -282,7 +282,7 @@ withBrowser(async browser => {
   check('a fire spell (Burning Hands): the fire sound, then the dice', is(h, 'fire/action dice/set'), h);
   h = await act(m, () => { const sp = JSON.parse(JSON.stringify(spellBy('Burning Hands'))); sp.name = 'Cone of Cold (test)'; sp.dmg.forEach(x => { x.type = 'cold'; }); spellEffect(sp, 1); });
   check('…a cold spell: the icy sound instead', is(h, 'cold/action dice/set'), h);
-  h = await roll(m, 12, "castAt('Eldritch Blast', 0, ''); pickMode('norm', 'Eldritch Blast')");
+  h = await roll(m, 12, "castAt('Eldritch Blast', 0, '')");   // (a spell attack rolls at once since 8 Nov, §8 attackGo)
   check('a force spell attack (Eldritch Blast): its hit plays the force thrum, then the dice', /^force\/action dice\/set/.test(seq(h)) && acts(h) === 1, h);
   check('no page errors (mage)', !m.errs.length, m.errs);
   await m.close2();

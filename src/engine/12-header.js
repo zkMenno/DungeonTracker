@@ -1,7 +1,7 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
-   Defines: hpColour(), ICON, hpTile(), hpMenu(), drawerKind, termDrawer(), openDrawer() / closeDrawer()
-   (one drawer, #hpedit: under the tiles on phones, a window on desktop), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit).
+   Defines: hpColour(), ICON, hpTile(), hpMenu(), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
+   (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -36,7 +36,7 @@ function hpTile(){
     + '<div class="k">'+(S.hp<=0 ? (S.dsF>=3 ? '{{sheet.death.dead}}' : S.dsS>=3 ? '{{sheet.death.stable}}' : '{{sheet.header.down}}') : '{{sheet.header.hitPoints}}')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
 }
 // HP drawer (restyled, Menno 8 Nov): the title, a health bar with "39/81" under it, a divider, then −5 / −1 / +1 / +5 /
-// Full and an amount box for Damage, Heal or Temp HP
+// Full and an amount box for Damage, Heal or Temp HP, with the last amounts used under it (hpRecentHtml)
 function hpMenu(){
   return '<div class="hpm">'+dhead('❤️','{{sheet.header.hitPoints}}', '')+hpBar()+'<hr class="ddiv">'+'<div class="hpq">'
     + '<button class="btn" data-act="hpadj" data-n="-5">−5</button><button class="btn" data-act="hpadj" data-n="-1">−1</button>'
@@ -46,8 +46,29 @@ function hpMenu(){
     // each with its own icon (Menno, 8 Nov): a cracked heart, a heart with a plus, a shield with a plus (tools/gen-icons.py),
     // tinted like the animation they start (red, green, blue)
     + '<button class="btn small hpbtn dmgb" data-act="dmg"><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button class="btn small hpbtn healb" data-act="heal"><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button><button class="btn small hpbtn tempb" data-act="temp"><span aria-hidden="true">⛨</span> {{sheet.header.tempHp}}</button></div>'
+    + hpRecentHtml()
     + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
+
+// ── Recent amounts ─────────────────────────────────────────────────────────────────────────────────────────
+// The last 3 amounts used with Damage, Heal or Temp HP (Menno, 8 Nov: the same 7 from the same goblin, again and again),
+// newest first, as buttons under the Amount box. A tap only fills the box (hpfill, §20): Damage, Heal or Temp HP still
+// decide what it does, so a tap can't hurt or heal by mistake. Kept per character on this device (ui.hpRecent[character
+// id], like ui.coinUse), not synced: they're a typing shortcut, not the character's state.
+const hpRecent = () => { const v = ui.hpRecent && ui.hpRecent[DATA.id]; return Array.isArray(v) ? v.filter(n => Number.isInteger(n) && n > 0).slice(0, 3) : []; };
+// remember n as the newest amount (a repeat moves to the front) and redraw the buttons in the open drawer
+function hpRemember(n){
+  ui.hpRecent = Object.assign({}, ui.hpRecent, { [DATA.id]: [n].concat(hpRecent().filter(x => x !== n)).slice(0, 3) }); saveUi();
+  const r = $('#hprecent'); if (r) r.outerHTML = hpRecentHtml();
+}
+// the row of buttons (an empty placeholder, hidden, before any amount was used, so hpRemember can fill it in place)
+function hpRecentHtml(){
+  const ns = hpRecent(); if (!ns.length) return '<div id="hprecent" hidden></div>';
+  return '<div id="hprecent" class="hprecent" role="group" aria-labelledby="hprecentl"><span id="hprecentl" class="small muted">{{sheet.header.recent}}</span>'
+    + ns.map(n => '<button type="button" class="btn small" data-act="hpfill" data-n="'+n+'" aria-label="{{attr:sheet.header.recentFill n='+n+'}}">'+n+'</button>').join('') + '</div>';
+}
+// a recent amount's button: put it in the Amount box (nothing is applied yet); the box flashes so the tap shows
+function hpFill(n){ const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
 
 // ── Death saves ────────────────────────────────────────────────────────────────────────────────────────────
 // At 0 HP the HP drawer shows three success and three failure pips (tap to set them by hand, e.g. after rolling real
@@ -172,6 +193,21 @@ function closeDrawer(){
 }
 // older name for closeDrawer, used by the hpclose action (§20)
 const closeHpMenu = closeDrawer;
+// A tap outside the open drawer (HP, Armour, Speed, Initiative, Conditions) closes it, like the Sections menu (§14):
+// the tap still does what it was for (an Attack button attacks too). Not a tap on the tiles row or the conditions
+// row and button (they open, switch or close drawers themselves), nor in what sits on top (the roll card, a bubble,
+// a dialog, typed dice, a throw), and not the end of a drag or scroll: a pointer that moved more than 10 px since
+// it went down. On desktop the drawer is a window and §4 closes it (modalBox). Capture phase: the tap's own handler
+// may redraw what was tapped, and a detached target would look like "outside".
+let drawerDown = null;
+document.addEventListener('pointerdown', e => { drawerDown = { x: e.clientX, y: e.clientY }; }, true);
+document.addEventListener('click', e => {
+  const box = $('#hpedit'); if (!box || box.hidden || !drawerKind || modalBox()) return;
+  if (box.contains(e.target) || !e.target.isConnected || e.target.closest('#vitals,#condrow,#condbtn,[data-act="condmenu"],[data-act="hpedit"],[data-act="hpmenu"],#dock,#bubble,.bubble,.modal,.cfm,.confirm,.ownask,.throwfx,.dmaker,.fbpop')) return;
+  const d = drawerDown; drawerDown = null;
+  if (d && e.detail && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;   // (e.detail 0: a key press, no pointer)
+  closeDrawer();
+}, true);
 
 // ── Damage and the vitals row ──────────────────────────────────────────────────────────────────────────────
 // take n damage: temp HP first, then HP (never below 0). Changes S only; the caller saves and repaints.

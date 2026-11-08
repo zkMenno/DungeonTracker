@@ -25,7 +25,11 @@
     "ownDice": "✍️ My own dice",
     "ownDiceType": "My own dice: roll real dice and type in what they show",
     "ownDiceNote": "Every roll asks for the numbers on your real dice, and the app adds them up. At a table, typed rolls stay on your sheet.",
-    "diceRollingOwn": "Dice rolling: my own dice"
+    "diceRollingOwn": "Dice rolling: my own dice",
+    "askAdv": "Ask about advantage every time",
+    "askAdvSub": "Off: Attack rolls at once, and the card offers to roll again.",
+    "askAdvOn": "Attacks ask about advantage first",
+    "askAdvOff": "Attacks roll at once"
   },
   "throw": {
     "dialogLabel": "Throw the dice ({dice}): drag and let go, tap, or press Enter",
@@ -59,7 +63,9 @@
     "disadvantageKeptTheLower": "Disadvantage: kept the lower die",
     "halflingLuck": "Halfling Luck: {rolls}",
     "inspiration": "Inspiration: {roll}",
-    "toHit": "To hit"
+    "toHit": "To hit",
+    "againAdvKept": "Rolled again with advantage: kept the higher die",
+    "againDisKept": "Rolled again with disadvantage: kept the lower die"
   },
   "attack": {
     "advantage": "· advantage",
@@ -100,7 +106,12 @@
     "stepOf": "{n} of {total}",
     "savageRerolled": "Savage Attacker: rerolled, kept {kept} over {other}",
     "critRangeHits": "A {n} is a critical hit for you (Improved Critical): it hits.",
-    "critRange": "⚓ {n}: a crit (Improved Critical)!"
+    "critRange": "⚓ {n}: a crit (Improved Critical)!",
+    "againTitle": "Advantage or disadvantage?",
+    "againAdv": "Roll again with advantage",
+    "againDis": "Roll again with disadvantage",
+    "againAdvLabel": "Advantage",
+    "againDisLabel": "Disadvantage"
   },
   "mode": {
     "rollTwoD20sKeep": "Roll two d20s, keep the higher one.",
