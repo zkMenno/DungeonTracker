@@ -7,8 +7,8 @@
 //   custom actions (customActions): roll buttons on the Combat tab (a save one with its dice and damage type, an
 //     attack one with its to-hit, one with nothing to roll), and Breath Weapon (DC, dice, uses spent on a roll);
 //   disguised feats (__DISGUISE_FEAT): hidden while empty, shown with what's granted, still in DATA.feats;
-//   containers on the Gear tab: a fold-out with what's inside and "Inside: … of … kg", the warnings near 90 % and over
-//     100 % (a Bag of Holding's own warning);
+//   containers on the Gear tab: a fold-out with what's inside and "Inside: … of … kg", open to begin with (shut by the
+//     player, it stays shut through a repaint), the warnings near 90 % and over 100 % (a Bag of Holding's own warning);
 //   the analysis fixes: per-class hit points (Draconic Resilience), Jack of All Trades (2024 skills only, 2014 every
 //     check), Thaumaturge's WIS on Arcana and Religion, Darkvision in Senses, a feature listed twice shown once, hidden
 //     copies left out, picked options (Divine Order → Thaumaturge), curly quotes decoded, Disciple of Life on a healing
@@ -118,13 +118,16 @@ withBrowser(async browser => {
   const bag = g.folds.find(x => x.id === '880001') || {}, pack = g.folds.find(x => x.id === '880002') || {};
   check('Gear: the containers card is called Bags and packs', g.head.some(h => /Bags and packs/.test(h)), g.head);
   check('Gear: the Bag of Holding folds out with its contents and "Inside: 2 of 225 kg"', /Inside: 2 of 225 kg/.test(bag.sum || '') && /2 things/.test(bag.sum || '')
-    && JSON.stringify(bag.items) === '["Potion of Healing","Staff of Healing"]' && bag.open === false, bag);
+    && JSON.stringify(bag.items) === '["Potion of Healing","Staff of Healing"]', bag);
+  check('Gear: every container\'s list is open to begin with (Menno, 8 Nov)', g.folds.length >= 2 && g.folds.every(x => x.open), g.folds.map(x => x.id + ' ' + x.open));
   check('Gear: the backpack folds out with the rope and the custom map', /Inside: 9\.2 of 13\.5 kg/.test(pack.sum || '') && JSON.stringify(pack.items) === '["Rope","Folded Reef Map"]', pack);
   check('Gear: no warning while there\'s room', !g.warn.length, g.warn);
   check('Gear: the custom item is listed with its chip', /Lucky Sea Shell ×2 custom/.test(g.kits), g.kits.slice(0, 300));
   check('carrying: the bag\'s contents weigh nothing, the backpack\'s count (coins too)', g.lb === 38.1, g.lb);   // bag 5 (contents × 0), backpack 5 + 20.5, wand 1, staff 4, shells 2, coins 0.6
   await p.evaluate(() => document.querySelector('details.gcont[data-cont="880001"] > summary').click()); await p.waitForTimeout(200);
-  check('Gear: the fold-out opens and stays open through a repaint', await p.evaluate(() => { render(); return document.querySelector('details.gcont[data-cont="880001"]').open; }));
+  check('Gear: a fold-out the player shuts stays shut through a repaint (the others stay open)', await p.evaluate(() => { render(); return !document.querySelector('details.gcont[data-cont="880001"]').open && document.querySelector('details.gcont[data-cont="880002"]').open; }));
+  await p.evaluate(() => document.querySelector('details.gcont[data-cont="880001"] > summary').click()); await p.waitForTimeout(200);
+  check('Gear: …and opens again, staying open through a repaint', await p.evaluate(() => { render(); return document.querySelector('details.gcont[data-cont="880001"]').open; }));
   await tab(p, 'gear');
   await p.evaluate(() => { closeTip("now"); document.querySelector('[data-panel="gear"] .iname[data-term="Lucky Sea Shell"]').scrollIntoView({ block: "center" }); });
   await p.click('[data-panel="gear"] .iname[data-term="Lucky Sea Shell"]'); await p.waitForTimeout(400);

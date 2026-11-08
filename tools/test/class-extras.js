@@ -13,7 +13,9 @@
 //   • Soulknife: Psychic Blades (1d6 / 1d4 psychic, Finesse and Thrown, metric ranges by edition), Psionic Energy die
 //     size and count by Rogue level and edition, Psi-Bolstered Knack (spent, ↩ given back; proficient skill and tool
 //     checks only), Homing Strikes on the hit step (spent, removed = given back);
-//   • giving Bardic Inspiration: a use spent, the die by Bard level, rolled for the ally; D&D Beyond's counter too.
+//   • giving Bardic Inspiration: a use spent, the die by Bard level, rolled for the ally; D&D Beyond's counter too;
+//   • the Traits tab's "tracking is coming" note: none for a Swashbuckler (Master Duelist counted at Rogue 17), still
+//     there for a subclass the sheet doesn't cover.
 // Dice are made predictable where the rule depends on the number (Math.random pinned in the page); animations are
 // skipped (reduced motion) so the checks don't wait on them. Then phone-width screenshots of every new card, light and
 // dark, as xtra-*.png in $OUT.
@@ -137,6 +139,22 @@ withBrowser(async browser => {
   await p.evaluate(() => closeRoll()); await click(p, '[data-act="resbtn"][data-k="'+bk+'"][data-i="0"]'); await p.waitForTimeout(200);
   check('Give Bardic Inspiration (D&D Beyond’s counter): a use spent, the d8 shown', await p.evaluate(([k, b]) => S[k] === b + 1 && biGive.die === 'd8', [bk, b0]) && /d8/.test(await dock(p)));
   check('Kestra: no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── The Traits tab's "tracking for them is coming" note (§11 supportNote; Menno, 8 Nov) ──────────────────────
+  // It shows for a class with no module and for a subclass its class's module doesn't list (subs). A Swashbuckler has
+  // nothing of its own to count until Master Duelist (Rogue 17), which D&D Beyond lists as a limited-use action and the
+  // automatic counters count: no note. A subclass the sheet doesn't cover (Arcane Trickster) still gets it.
+  { const sw = d => { const r = d.classes.find(k => k.name === 'Rogue'); r.sub = 'Swashbuckler'; r.level = 17;
+      d.actions.push({ src: 'class', name: 'Master Duelist', max: 1, used: 0, reset: 1, act: 8, statUses: null, pbUses: false, pbOp: null,
+        text: 'If you miss with an attack roll, you can roll it again with Advantage. Once you do so, you can’t use this feature again until you finish a Short or Long Rest.' }); };
+    const q = await openCalm(browser, fixtureSheet('rogue-fighter', sw, 'swash-17'));
+    const r = await q.evaluate(() => { const md = RES.find(x => x.name === 'Master Duelist'); const note = supportNote();
+      const k = DATA.classes.find(c => c.name === 'Rogue'); k.sub = 'Arcane Trickster'; const at = supportNote(); k.sub = 'Swashbuckler';
+      return { note, at, md: md && { max: md.max, short: md.short, emoji: md.emoji } }; });
+    check('Traits: no "tracking is coming" note for a Swashbuckler (nothing of its own to count but Master Duelist)', r.note === '', r.note);
+    check('Swashbuckler 17: Master Duelist is counted (1 use, all back on a short rest, 🤺)', !!r.md && r.md.max === 1 && r.md.short === 'all' && r.md.emoji === '🤺', r.md);
+    check('Traits: a subclass the sheet doesn\'t cover (Arcane Trickster) still gets the note', /Arcane Trickster \(Rogue\)/.test(r.at), r.at);
+    check('Swashbuckler sheet: no page errors', !q.errs.length, q.errs); await q.close2(); }
 
   // ── Soulknife (2024 Rogue 9, DEX 18) ───────────────────────────────────────────────────────────────────────
   p = await openCalm(browser, 'soulknife');
