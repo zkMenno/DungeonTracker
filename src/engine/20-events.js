@@ -78,7 +78,9 @@ document.addEventListener('click', e => {
       const of = rr.toggle.offer, offer = of ? optRow('', [[ob(of.act, esc(of.label)), of.note], ownOpt(of.act)]) : '';
       return flowShow('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div>'+offer+'<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
     // (a toggle's end() may change more and return a note, shown on a card: a 2014 Frenzy's exhaustion, src/classes.js)
-    case 'resoff': { const rr = resBy(ds.k), a = Object.assign({}, S.active); delete a[ds.k]; S.active = a;
+    // (a state with no off button, a 2014 Frenzy, can't be ended on its own: it ends with its rage)
+    case 'resoff': { const rr = resBy(ds.k); if (!rr && !MODS.some(m => m.actives && (m.actives(D) || []).some(x => x && x.key === ds.k && x.off))) return;
+      const a = Object.assign({}, S.active); delete a[ds.k]; S.active = a;
       const msg = rr && rr.toggle && rr.toggle.end ? rr.toggle.end() : ''; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); paintSpells();
       if (msg) { paintVitals(); showRoll('<div class="head"><span class="title">'+esc(rr.name)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+msg+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
       return; }
@@ -103,7 +105,7 @@ document.addEventListener('click', e => {
     case 'knackback': return knackBack();
     // a resource's quick button (Focus…): spend n uses, then heal, switch something on, restore, roll a heal or attack
     case 'resbtn': { const rr = resBy(ds.k), b = rr && rr.buttons && rr.buttons[+ds.i]; if (!b) return;
-      if ((b.n||0) > rr.max - S[rr.key] || !effectReady(b) || (b.healRoll && healBusy)) return;
+      if ((b.n||0) > rr.max - S[rr.key] || (b.when && !b.when()) || !effectReady(b) || (b.healRoll && healBusy)) return;   // (when: checked on the press too, Frenzy only while raging)
       if (b.choices || b.recover) return openEffect(rr, +ds.i);   // a sheet to pick from first: nothing is spent yet (§10)
       // a class flow of its own (Bardic Inspiration: give one, §8c): spend the use, then open it
       if (b.flow && CLASS_FLOWS[b.flow]) { S[rr.key] += (b.n||0); save(); paintRes(); paintUse(); return CLASS_FLOWS[b.flow](b, rr); }

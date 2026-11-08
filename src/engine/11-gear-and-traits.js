@@ -521,9 +521,10 @@ const boxMult = i => typeof i.wm === 'number' && isFinite(i.wm) ? Math.min(1, Ma
 const contents = b => DATA.inventory.filter(i => i !== b && i.cont != null && String(i.cont) === String(b.id));
 // how many of an item are still there: a consumable used up at the table (S.spent, by name) counts on its first
 // entry only, like carriedLb
-// (by its use name, useKey: "Oil (flask)" counts as Oil; a spilled bag of ball bearings, however many it held, is empty)
+// (by its use name, useKey: "Oil (flask)" counts as Oil; ball bearings are spent by the bag: each spilled bag takes
+// off a whole bag, D&D Beyond's 1,000 of a 2014 entry or one of a 2024 one, never the whole entry at once)
 const qtyLeft = i => { const n = useKey(i.name), k = (S.spent || {})[n] || 0, first = DATA.inventory.find(x => useKey(x.name) === n) === i;
-  if (n === 'Ball Bearings' && first && k > 0) return 0;
+  if (n === 'Ball Bearings' && first && k > 0) return Math.max(0, (i.qty || 0) - k * Math.max(1, i.bundle || 1));
   return Math.max(0, (i.qty || 0) - (first && k > 0 ? Math.min(k, i.qty || 0) : 0)); };
 // The weight of what's inside container b, in pounds, as the container feels it: each item's own weight, and a
 // container inside it with what that one holds times its multiplier (a Bag of Holding in a backpack weighs its 5 lb).
