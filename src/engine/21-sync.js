@@ -171,7 +171,7 @@ const SYNC_GROUPS = [
   { k: 'level', t: '{{plain:menu.sync.gLevel}}', f: ['classes', 'hp', 'xp'], inc: '{{plain:menu.sync.incLevel}}' },
   { k: 'abil', t: '{{plain:menu.sync.gAbil}}', f: ['stats', 'bonusStats', 'overrideStats'], inc: '{{plain:menu.sync.incAbil}}' },
   { k: 'spells', t: '{{plain:menu.sync.gSpells}}', f: ['spells', 'slotsUsed', 'pactUsed'], inc: '{{plain:menu.sync.incSpells}}' },
-  { k: 'feats', t: '{{plain:menu.sync.gFeats}}', f: ['feats', 'actions', 'race', 'background', 'classOpts', 'maneuvers', 'masteryOpts'], inc: '{{plain:menu.sync.incFeats}}' },
+  { k: 'feats', t: '{{plain:menu.sync.gFeats}}', f: ['feats', 'actions', 'customActions', 'race', 'background', 'classOpts', 'maneuvers', 'masteryOpts'], inc: '{{plain:menu.sync.incFeats}}' },
   { k: 'profs', t: '{{plain:menu.sync.gProfs}}', f: ['mods', 'customTools'], inc: '{{plain:menu.sync.incProfs}}' },
   { k: 'coins', t: '{{plain:menu.sync.gCoins}}', f: ['currency'] },
   { k: 'conds', t: '{{plain:menu.sync.gConds}}', f: ['conditions', 'exhaustion', 'inspiration'] },
@@ -220,7 +220,7 @@ function syncGroupLine(k, a, b, da, db, played){
   const list = (x, y) => { const add = [...new Set(y.filter(v => !x.includes(v)))], del = [...new Set(x.filter(v => !y.includes(v)))];
     if (add.length) out.push('{{plain:menu.sync.gNew}}: ' + add.join(', ')); if (del.length) out.push('{{plain:menu.sync.gGone}}: ' + del.join(', ')); };
   const num = (label, x, y, unit) => { if (x !== y && x != null && y != null) out.push(label + ' ' + x + (unit || '') + ' → ' + y + (unit || '')); };
-  const feats = d => names(d.feats).concat(names(d.actions), (d.classes || []).flatMap(c => names(c.features)), names((d.race || {}).traits));
+  const feats = d => names(d.feats).concat(names(d.actions), names(d.customActions), (d.classes || []).flatMap(c => names(c.features)), names((d.race || {}).traits));
   const profs = x => x.profs.armor.concat(x.profs.weapons, x.profs.tools, x.profs.langs, x.skills.filter(s => s.prof).map(s => s.name + (s.exp ? ' (expertise)' : '')));
   try {
     if (k === 'level' && da && db) { if (da.totalLevel !== db.totalLevel || da.line !== db.line) out.push('{{plain:menu.sync.dLevel}} ' + da.totalLevel + ' → ' + db.totalLevel + ': ' + db.line);
