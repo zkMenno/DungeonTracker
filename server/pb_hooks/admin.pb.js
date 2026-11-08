@@ -21,6 +21,8 @@
 // lasting changes), and every other admin gets an email when staff are added (security review 30 Oct).
 // New staff: an admin adds them (POST /api/admin/staff); they get an email with a link to set their own password
 // (POST /api/admin/invite), valid 3 days.
+// At the end: PocketBase's own routes switched off for staff, and the dashboard superusers' emailed sign-in codes held
+// to the email budget.
 
 // ── Signing in ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -37,6 +39,10 @@ routerAdd("POST", "/api/admin/login", (e) => {
     const fresh = f && now - f.at < 15 * 60000; n = (fresh ? f.n : 0) + 1; return JSON.stringify({ n, at: fresh ? f.at : now }); }); return n > max; };
   if (bump(lkIp, 10) | bump(lkAll, 100)) throw new TooManyRequestsError("{{plain:server.admin.tooManyTries}}");
   let s = null; try { s = $app.findAuthRecordByEmail("staff", email); } catch (_) {}
+  // An address that isn't staff still costs one password check (against any staff record's hash), as PocketBase's
+  // own sign-in does: answering it at once, while a real address takes the ~50–100 ms of a bcrypt check, would tell a
+  // stranger which addresses are staff (security review 8 Nov 2026).
+  if (!s) { try { $app.findFirstRecordByFilter("staff", "id != ''").validatePassword(pw || "-"); } catch (_) {} }
   if (!s || !pw || !s.validatePassword(pw)) throw new BadRequestError("{{plain:server.admin.wrongLogin}}");
   $app.store().remove(lkIp);
   const id = $security.randomString(40);
@@ -386,3 +392,19 @@ onRecordConfirmVerificationRequest(() => { throw new NotFoundError(); }, "staff"
 onRecordRequestEmailChangeRequest(() => { throw new NotFoundError(); }, "staff");
 onRecordConfirmEmailChangeRequest(() => { throw new NotFoundError(); }, "staff");
 onRecordRequestOTPRequest((e) => e.json(200, { otpId: $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789") }), "staff");
+
+// ── The PocketBase dashboard's superusers: their sign-in codes count against the email budget ─────────────────
+// With two-step sign-in on (migration 1762500000), anyone can ask PocketBase to mail a superuser a code, straight to
+// /api/collections/_superusers/request-otp, without the password and past Caddy's prompt (which guards only /_/).
+// PocketBase keeps at most ~10 live codes per account, so that was about 120 mails an hour to Menno's address, from
+// the same monthly allowance as the players' sign-in codes, and outside the budget in mail_utils.js (security review
+// 8 Nov 2026). Now these mails go through allowMail like every other code mail: 5 an hour per address and the day's
+// budget. Over it the answer looks like PocketBase's own for an unknown address (a made-up otpId, nothing sent), so it
+// still doesn't tell anyone which addresses are superusers. Locked out by someone asking codes for the address: wait
+// an hour, or on the server `pocketbase superuser upsert`.
+onRecordRequestOTPRequest((e) => {
+  const email = String((e.requestInfo().body || {}).email || "").trim().toLowerCase();
+  if (e.record && require(`${__hooks}/mail_utils.js`).allowMail(email, true))
+    return e.json(200, { otpId: $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789") });
+  return e.next();
+}, "_superusers");
