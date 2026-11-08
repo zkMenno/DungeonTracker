@@ -100,6 +100,8 @@ window.withV = withV;
     // it is, startEngine below.) Coming back online tries one more reload by itself, once per server version
     // ('copy-retry'), so a flapping connection can't loop; changes made meanwhile are kept on the device (the dirty
     // mark) and merged after it. Not when the device is full (DIRTY_MEM: changes only in memory, a reload loses them).
+    // Behind a full sync the engine also keeps trying on its own: each save asks the server, and a save made within
+    // 30 s of the last reload gets its reload once the 30 s are up, never skipped (engine §3 syncedElsewhere).
     /* global PART_HOLD, DIRTY_MEM */   // engine §3 (src/engine/03-play-state.js)
     const stuck = (v, newer) => { stuckCheck = () => { if (!newer && !(typeof PART_HOLD === 'string' && PART_HOLD)) return; badge.stale(true);
       addEventListener('online', () => { if (typeof DIRTY_MEM === 'number' && DIRTY_MEM) return;

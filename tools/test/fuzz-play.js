@@ -10,8 +10,12 @@
 //   • after both settle, A, B and the db hold the same tracker, within a few rounds (no takeRemote → save churn)
 //   • counters that add up (HP, coins, items used, hit dice) end at the start value plus every change both devices
 //     made (gear drops: at least each device's own, at most both together: the documented "first drop counts once").
-//     The two devices change counters by different sizes (B by 3 or 100 where A by 1), because two changes that leave
-//     the same value on both sides count once (see KNOWN below: reported, not fixed here)
+//     The two devices change most counters by different sizes (B by 3 or 100 where A by 1), because two changes that
+//     leave the same value on both sides count once; hit dice don't: they have their own ledger (§3 S.hdl), so both
+//     devices spend one die at a time on the same classes
+//   • hit dice by hand: one each offline counts twice, a long rest on one phone beats the other's older spend, records
+//     from before the ledger load and merge (and, with OLD_DIST set to an older build's dist/claude, the older engine
+//     itself takes a tracker with the ledger and its spend comes through)
 //   • merging two offline copies gives the same tracker on either device (mergeState in both orders), times aside
 //   • normalizeState on random junk never throws and always gives counters that are finite numbers
 // FUZZ_N=<n> scenarios (default 80). Run: node tools/test/fuzz-play.js (after the build), or bash tools/test.sh sheets.
@@ -27,13 +31,14 @@ function pageStart([skew, hp]) {
   CLOCK = 0; BASE = null; try { localStorage.removeItem(BASE_KEY); } catch (_) {}
   GEAR = gearEff({}); mergeAdded(); Object.assign(D, derive(DATA));   // no drops left from the last scenario
   S = freshState(); S.hp = hp; S = normalizeState(S); PREV = JSON.parse(JSON.stringify(S)); save();
-  return { device: DEVICE, items: DATA.inventory.filter(i => !i.added && i.qty >= 4).map(i => [String(i.id), i.name, i.qty]), names: [...new Set(DATA.inventory.map(i => i.name))].slice(0, 4), cls: D.hitDice.map(h => h.cls), max: D.hpMax };
+  return { device: DEVICE, items: DATA.inventory.filter(i => !i.added && i.qty >= 4).map(i => [String(i.id), i.name, i.qty]), names: [...new Set(DATA.inventory.map(i => i.name))].slice(0, 4), cls: D.hitDice.map(h => h.cls), dice: D.hitDice.map(h => h.total), max: D.hpMax };
 }
 // One edit, as a tap would make it (then save(), which stamps it)
 function pageEdit(e) {
   if (e.k === 'gear') { gearDrop(e.id); return; }
   if (e.k === 'hp') S.hp += e.d; else if (e.k === 'spent') S.spent[e.n] = (S.spent[e.n] || 0) + e.d;
-  else if (e.k === 'coins') S.coins[e.c] = (S.coins[e.c] || 0) + e.d; else if (e.k === 'hd') S.hd[e.c] = (S.hd[e.c] || 0) + e.d;
+  else if (e.k === 'coins') S.coins[e.c] = (S.coins[e.c] || 0) + e.d; else if (e.k === 'hd') hdTo(e.c, (S.hd[e.c] || 0) + e.d);   // as spendHitDie (§18)
+  else if (e.k === 'rest') hdRest(hdLongBack());   // a long rest's hit dice, as finishLongRest (§18)
   else if (e.k === 'cond') { S.cond = Object.assign({}, S.cond); if (e.v) S.cond[e.n] = true; else delete S.cond[e.n]; }
   else S[e.k] = e.v;
   save();
@@ -71,7 +76,7 @@ withBrowser(async browser => {
     await A.evaluate(pageStart, [0, hp0]); await B.evaluate(pageStart, [skew, hp0]);
     // the common start: A stores it, B takes it in
     let server = await A.evaluate(pagePush, null); await B.evaluate(pageDeliver, server); await B.evaluate(pagePush, server);
-    const sum = { hp: 0, spent: {}, coins: {}, hd: {} }, drops = [{}, {}], used = [{ hp: 0 }, { hp: 0 }];
+    const sum = { hp: 0, spent: {}, coins: {}, hd: {} }, drops = [{}, {}], used = [{ hp: 0 }, { hp: 0 }], hd0 = await A.evaluate(() => freshState().hd);
     const steps = 6 + Math.floor(r() * 24), log = [];
     for (let s = 0; s < steps; s++) {
       const who = r() < .5 ? 0 : 1, pg = who ? B : A, w = r();
@@ -82,7 +87,9 @@ withBrowser(async browser => {
         if (k === 'hp') { const d = (who ? 3 : 1) * pick([-1, 1]); if (Math.abs(used[who].hp + d) > (who ? 6 : 2)) continue; used[who].hp += d; sum.hp += d; e = { k, d }; }
         else if (k === 'spent') { const n = pick(info.names), d = (who ? 100 : 1) * pick([1, 1, 2, -1]); sum.spent[n] = (sum.spent[n] || 0) + d; e = { k, n, d }; }
         else if (k === 'coins') { const c = pick(['gp', 'sp', 'cp']), d = (who ? 100 : 1) * pick([-3, -1, 1, 5]); sum.coins[c] = (sum.coins[c] || 0) + d; e = { k, c, d }; }
-        else if (k === 'hd') { const c = info.cls[who % info.cls.length], d = 1; sum.hd[c] = (sum.hd[c] || 0) + d; e = { k, c, d }; }
+        // (hit dice: both devices on the same classes, one die at a time, the same change on both sides included: the
+        // ledger, §3 hdl; kept under the class's dice so no clamp hides a lost spend)
+        else if (k === 'hd') { const j = Math.floor(r() * info.cls.length), c = info.cls[j], d = 1; if ((hd0[c] || 0) + (sum.hd[c] || 0) + d > info.dice[j]) continue; sum.hd[c] = (sum.hd[c] || 0) + d; e = { k, c, d }; }
         else if (k === 'gear') { const it = pick(info.items); if ((drops[who][it[0]] || 0) + 1 >= it[2] / 2) continue; drops[who][it[0]] = (drops[who][it[0]] || 0) + 1; e = { k, id: it[0] }; }
         else if (k === 'temp') e = { k, v: pick([0, 3, 7]) }; else if (k === 'cond') e = { k, n: pick(['Poisoned', 'Prone', 'Blinded']), v: r() < .6 };
         else if (k === 'exh') e = { k, v: pick([0, 1, 2]) }; else e = { k, v: r() < .5 };
@@ -106,7 +113,6 @@ withBrowser(async browser => {
     Object.entries(sum.spent).forEach(([n, d]) => { if ((sa.spent[n] || 0) !== d) probs.push('used ' + n + ' ' + (sa.spent[n] || 0) + ', expected ' + d); });
     const coins0 = await A.evaluate(() => freshState().coins);
     Object.entries(sum.coins).forEach(([c, d]) => { if (sa.coins[c] !== coins0[c] + d) probs.push(c + ' ' + sa.coins[c] + ', expected ' + (coins0[c] + d)); });
-    const hd0 = await A.evaluate(() => freshState().hd);
     Object.entries(sum.hd).forEach(([c, d]) => { if (sa.hd[c] !== (hd0[c] || 0) + d) probs.push('hit dice ' + c + ' ' + sa.hd[c] + ', expected ' + ((hd0[c] || 0) + d)); });
     new Set(Object.keys(drops[0]).concat(Object.keys(drops[1]))).forEach(gid => { const lost = sa.gear[gid + ':lost'] || 0, a = drops[0][gid] || 0, b = drops[1][gid] || 0;
       if (lost < Math.max(a, b) || lost > a + b) probs.push('item ' + gid + ' lost ' + lost + ', dropped ' + a + ' + ' + b); });
@@ -130,29 +136,102 @@ withBrowser(async browser => {
   }
   check('mergeState in both orders (A merging B, B merging A) gives the same tracker', !symFails.length, symFails.slice(0, 6));
 
-  // ── KNOWN (reported 8 Nov, not fixed here): the same change on both devices counts once ──
-  // Both phones offline, each spends one hit die (or fires one arrow, takes 2 damage) from the same start: both copies
-  // hold the same value, mergeState can't tell that from one change seen twice, so 1 is kept, not 2 (gear drops
-  // have the same "first drop counts once" rule on purpose). Telling them apart needs each device's own count of
-  // changes (a per-device counter): a design change for Menno and a reviewer. Printed, not counted as a failure.
+  // ── Hit dice: the ledger (§3 S.hdl, 8 Nov) ──
+  // Until 8 Nov the same change on both phones counted once: each spent one hit die offline, both copies held 1, and
+  // the merge kept 1. Now each device counts its own spends since the last long rest. Then a long rest on one phone
+  // meets the other phone's older spend; records without the ledger (older pages) load and merge.
   { const info = await A.evaluate(pageStart, [0, 20]); await B.evaluate(pageStart, [0, 20]);
+    const c = info.cls[0], c2 = info.cls[1 % info.cls.length], hd0 = await A.evaluate(() => freshState().hd);
     let sv = await A.evaluate(pagePush, null); await B.evaluate(pageDeliver, sv); await B.evaluate(pagePush, sv);
-    const e = { k: 'hd', c: info.cls[0], d: 1 }; await A.evaluate(pageEdit, e); await B.evaluate(pageEdit, e);
-    sv = await A.evaluate(pagePush, sv); sv = await B.evaluate(pagePush, sv); await A.evaluate(pageDeliver, sv);
-    const n = (await A.evaluate(pageState)).hd[info.cls[0]];
-    console.log((n === 2 ? 'PASS' : 'KNOWN') + ' each device spends one ' + info.cls[0] + ' hit die offline: ' + n + ' spent after the merge (2 would be right)'); }
+    // settle: both send, then deliveries until nobody sends back; returns [A's, B's, the db's]
+    const settle = async () => { sv = await A.evaluate(pagePush, sv); sv = await B.evaluate(pagePush, sv);
+      for (let i = 0; i < 6; i++) { let sent = false; for (const pg of [A, B]) if (await pg.evaluate(pageDeliver, sv)) { sv = await pg.evaluate(pagePush, sv); sent = true; } if (!sent) break; }
+      return [await A.evaluate(pageState), await B.evaluate(pageState), sv]; };
+    const hdOf = s => s.hd[c] - (hd0[c] || 0);
+    // 1. each device spends one die of the same class offline: both count
+    const e = { k: 'hd', c, d: 1 }; await A.evaluate(pageEdit, e); await B.evaluate(pageEdit, e);
+    let [sa, sb, db] = await settle();
+    check('hit dice: each phone spends one ' + c + ' die offline → 2 spent on both phones and in the db', hdOf(sa) === 2 && hdOf(sb) === 2 && hdOf(db) === 2, [hdOf(sa), hdOf(sb), hdOf(db)]);
+    // …and one undo on B takes one off (the ledger counts net)
+    await B.evaluate(pageEdit, { k: 'hd', c, d: -1 }); [sa, sb, db] = await settle();
+    check('hit dice: an undo on the other phone takes one off → 1', hdOf(sa) === 1 && hdOf(sb) === 1, [hdOf(sa), hdOf(sb)]);
+    // 2. B spends one more offline; later A takes a long rest (also offline). The rest happened after B's spend: it wins
+    await B.evaluate(pageEdit, e); if (c2 !== c) await B.evaluate(pageEdit, { k: 'hd', c: c2, d: 1 });
+    await A.evaluate(() => new Promise(r => setTimeout(r, 5)));
+    await A.evaluate(pageEdit, { k: 'rest' }); const afterRest = (await A.evaluate(pageState)).hd;
+    [sa, sb, db] = await settle();
+    check('hit dice: a long rest on A after B\'s older offline spend → A\'s rest stands on both phones (' + JSON.stringify(afterRest) + ')',
+      JSON.stringify(sa.hd) === JSON.stringify(afterRest) && JSON.stringify(sb.hd) === JSON.stringify(afterRest) && JSON.stringify(db.hd) === JSON.stringify(afterRest), { a: sa.hd, b: sb.hd, rest: afterRest });
+    // …and B, having seen the rest, spends one: counted on top of the rest (B's older entry starts over)
+    await B.evaluate(pageEdit, e); [sa, sb] = await settle();
+    check('hit dice: B spends one after it got the rest → the rest\'s count + 1', sa.hd[c] === afterRest[c] + 1 && sb.hd[c] === afterRest[c] + 1, [sa.hd[c], afterRest[c]]);
+    // …and A and B again each spend one offline after the rest: both count
+    await A.evaluate(pageEdit, e); await B.evaluate(pageEdit, e); [sa, sb] = await settle();
+    check('hit dice: after the rest, one each offline again → both count', sa.hd[c] === afterRest[c] + 3 && sb.hd[c] === afterRest[c] + 3, [sa.hd[c], afterRest[c] + 3]);
+    // 3. a rest on both, then a spend on B made before B saw A's later rest: A's rest (the later) wins (documented)
+    await B.evaluate(pageEdit, { k: 'rest' }); await B.evaluate(pageEdit, e); await A.evaluate(() => new Promise(r => setTimeout(r, 5)));
+    await A.evaluate(pageEdit, { k: 'rest' }); const rest2 = (await A.evaluate(pageState)).hd; [sa, sb] = await settle();
+    check('hit dice: two rests on two phones → the later one wins, B\'s spend before it stays gone', JSON.stringify(sa.hd) === JSON.stringify(rest2) && JSON.stringify(sb.hd) === JSON.stringify(rest2), { a: sa.hd, b: sb.hd, rest2 });
+    // 4. Older records. A tracker stored before the ledger (no hdl), with 2 dice spent and a change time: loads with 2
+    // spent, and a spend on it makes 3
+    const old = await A.evaluate(([c]) => { const s = JSON.parse(JSON.stringify(S)); delete s.hdl; Object.keys(s.at).forEach(k => { if (/^hdl\./.test(k)) delete s.at[k]; });
+      s.hd[c] = 2; s.at['hd.' + c] = tick(); const n = normalizeState(JSON.parse(JSON.stringify(s)));
+      // and a very old one: no change times at all
+      const s2 = JSON.parse(JSON.stringify(s)); s2.at = {}; s2.hd[c] = 1; const n2 = normalizeState(s2);
+      const got = { hd: n.hd[c], count: hdlCount(n, c), veryOld: n2.hd[c], veryOldCount: hdlCount(n2, c) };
+      const keep = S; S = n; hdTo(c, S.hd[c] + 1); got.after = S.hd[c]; S = keep;
+      return got; }, [c]);
+    check('hit dice: a tracker stored before the ledger keeps its spent dice (2; 1 with no change times) and a spend on it makes 3',
+      old.hd === 2 && old.count === 2 && old.veryOld === 1 && old.veryOldCount === 1 && old.after === 3, old);
+    // An older page's write (what its merge stores: hdl as one plain field, the entries' change times dropped, and its
+    // own later S.hd change): A takes the older page's value, as "newest change wins", and both phones settle on it
+    [sa] = await settle(); const want = Math.min(sa.hd[c] + 1, info.dice[0]);
+    sv = await A.evaluate(([s, c, want]) => { const o = JSON.parse(JSON.stringify(s)); Object.keys(o.at).forEach(k => { if (/^hdl\./.test(k)) delete o.at[k]; });
+      o.hd[c] = want; o.at['hd.' + c] = tick() + 1000; o.by = Object.assign({}, o.by, { ['hd.' + c]: 'olderpage01' }); return o; }, [sa, c, want]);
+    await A.evaluate(pageDeliver, sv); [sa, sb, db] = await settle();
+    check('hit dice: an older page\'s spend (no ledger) comes through on both phones', sa.hd[c] === want && sb.hd[c] === want && db.hd[c] === want, [sa.hd[c], sb.hd[c], want]);
+    // …and the same older page's copy with nothing changed (only the ledger's times dropped) changes nothing
+    const before = sa.hd; sv = await A.evaluate(s => { const o = JSON.parse(JSON.stringify(s)); Object.keys(o.at).forEach(k => { if (/^hdl\./.test(k)) delete o.at[k]; }); return o; }, sa);
+    await A.evaluate(pageDeliver, sv); [sa, sb] = await settle();
+    check('hit dice: an older page\'s copy with the ledger\'s change times dropped changes nothing', JSON.stringify(sa.hd) === JSON.stringify(before) && JSON.stringify(sb.hd) === JSON.stringify(before), { a: sa.hd, before });
+    // 5. The older engine itself (OLD_DIST=<a dist/claude built from 66e1a80>): it takes a tracker with the ledger in
+    // without errors, shows its hit dice, keeps the ledger, and its own spend reaches this page
+    if (process.env.OLD_DIST) {
+      const fs = require('fs'), path = require('path'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
+      const data = fs.readFileSync(path.join(__dirname, 'fixtures', 'sheets', 'rogue-fighter.json'), 'utf8').trim(), f = path.join(require('./lib').OUT, 'fixture-rogue-fighter-old.html');
+      fs.writeFileSync(f, fs.readFileSync(path.join(process.env.OLD_DIST, 'trial-brute.html'), 'utf8').replace(re, (m, a, b) => a + data + b));
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } }); await offlineExternal(ctx);
+      await ctx.addInitScript(() => { try { localStorage.setItem('dt-device', JSON.stringify('deviceold0003')); } catch (_) {} });
+      const O = await ctx.newPage(); O.errs = []; O.on('pageerror', x => O.errs.push(x.message)); await O.goto('file://' + f); await O.waitForTimeout(900);
+      [sa] = await settle();
+      const o = await O.evaluate(([s, c]) => { const had = typeof hdTo === 'function'; S = normalizeState(JSON.parse(JSON.stringify(s))); PREV = JSON.parse(JSON.stringify(S)); BASE = null;
+        const r = JSON.parse(JSON.stringify(s)); takeRemote(r); const shown = S.hd[c];
+        S.hd[c] = Math.max(0, S.hd[c] - 1); save();   // the older page's undo of a die (unspendHitDie then)
+        return { had, shown, kept: canon(S.hdl) === canon(s.hdl), out: JSON.parse(JSON.stringify(S)) }; }, [sa, c]);
+      check('older engine (OLD_DIST): takes a tracker with the ledger without errors, shows its hit dice, keeps the ledger', !o.had && o.shown === sa.hd[c] && o.kept && !O.errs.length, { had: o.had, shown: o.shown, want: sa.hd[c], kept: o.kept, errs: O.errs });
+      sv = o.out; await A.evaluate(pageDeliver, sv); [sa, sb] = await settle();
+      check('older engine (OLD_DIST): its undo reaches both new phones', sa.hd[c] === o.shown - 1 && sb.hd[c] === o.shown - 1, [sa.hd[c], sb.hd[c], o.shown - 1]);
+      await ctx.close();
+    } else console.log('SKIP older engine check (set OLD_DIST to a dist/claude built from an older commit)');
+  }
 
   // ── normalizeState on junk ──
   const junk = await A.evaluate(() => {
     const VALS = [null, undefined, 0, -1, 1e308, -1e308, 'abc', '', '12', [], {}, [1, 2], { a: 1 }, true, '<b>x</b>', '🐉'], bad = [], val = () => JSON.parse(JSON.stringify(VALS[Math.floor(Math.random() * VALS.length)]) ?? null);
-    const f = freshState();
+    const f = freshState(), pick2 = a => a[Math.floor(Math.random() * a.length)];
     for (let i = 0; i < 400; i++) {
       const s = JSON.parse(JSON.stringify(f));
       Object.keys(s).concat(['base', 'pet', 'gear', 'plan', 'at', 'by', 'arrows', 'potions']).forEach(k => { if (Math.random() < .3) s[k] = val(); });
       ['spent', 'hd', 'coins'].forEach(k => { if (s[k] && typeof s[k] === 'object' && Math.random() < .5) s[k].x = val(); });
+      // the hit dice ledger's entries: junk values, odd keys, epochs and counts (§3 hdlSettle)
+      if (s.hdl && typeof s.hdl === 'object') { const k0 = Object.keys(s.hdl)[0] || 'Rogue|@';
+        if (Math.random() < .5) s.hdl[k0] = val(); if (Math.random() < .5) s.hdl[k0.replace(/\|@$/, '|') + pick2(['abc12345', '@', '', 'Bad Id', 'x|y'])] = { e: val(), n: val() };
+        if (Math.random() < .3) s.hdl['|@'] = { e: 1, n: 5 }; }
       let n; try { n = normalizeState(s); } catch (e) { bad.push('threw: ' + e.message); continue; }
       const nums = [n.hp, n.temp, n.dsS, n.dsF, n.exh, n.fired].concat(Object.values(n.spent), Object.values(n.hd), Object.values(n.coins), RES.map(r => n[r.key]));
       if (nums.some(v => typeof v !== 'number' || !Number.isFinite(v))) bad.push('not a finite number in ' + JSON.stringify(s).slice(0, 120));
+      // S.hd agrees with the ledger, within 0..the class's dice
+      D.hitDice.forEach(h => { if (n.hd[h.cls] !== hdlCount(n, h.cls) || n.hd[h.cls] < 0 || n.hd[h.cls] > h.total) bad.push('hit dice ' + h.cls + ' ' + n.hd[h.cls] + ' vs ledger ' + hdlCount(n, h.cls)); });
       try { mergeState(n, normalizeState(JSON.parse(JSON.stringify(s))), n); } catch (e) { bad.push('merge threw: ' + e.message); }
     }
     return bad;
