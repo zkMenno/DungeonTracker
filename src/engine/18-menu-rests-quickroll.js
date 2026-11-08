@@ -7,7 +7,7 @@
 // Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows; on
 // phones fitBox() sizes them to the screen. Swipes and the mouse wheel on a drawer or dialog never scroll the page
 // behind it (SCROLL_TRAP).
-// Uses: S, save, ui, saveUi (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
+// Uses: S, save, ui, saveUi, hdTo, hdRest (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
 //   rollStyleRow (§6b); sndRow (§6d); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
@@ -691,7 +691,7 @@ function finishLongRest(){
     return { r, x, left: r.max - Math.max(0, used - (x ? x.got : 0)) }; });
   RES.forEach(r => { S[r.key] = 0; }); rolled.forEach(({ r, left }) => { S[r.key] = r.max - left; });
   S.conc = null; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
-  Object.keys(S.hd).forEach(k => S.hd[k] = Math.max(0, (S.hd[k]||0) - (back[k]||0))); save(); paintRes();
+  hdRest(back); save(); paintRes();   // (a new reset point in the hit dice ledger, §3: another device's older spends stay gone)
   restLog = [half ? '{{plain:menu.rest.longRestDoneHalf}}' : '{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
   const dn = b => b.replace(/([+-])/, ' $1 ');   // '1d6+4' → '1d6 + 4'
   rolled.forEach(({ r, x }) => { if (x) restLog.push('{{plain:menu.rest.rolledCharges name='+r.name+' dice='+dn(r.back)+' n='+Math.min(x.got, r.max)+'}}'); });
@@ -730,7 +730,7 @@ function rollHitDie(cls){
     () => fx(heal > 0 ? 'heal' : 'rest', () => {
     hdBusy = false;
     if (gen !== restGen) return;   // a long rest came in between: it already restored everything
-    S.hd[cls] = (S.hd[cls]||0) + 1; restSpent[cls] = (restSpent[cls]||0) + 1; S.hp = Math.min(D.hpMax, S.hp + heal);
+    hdTo(cls, (S.hd[cls]||0) + 1); restSpent[cls] = (restSpent[cls]||0) + 1; S.hp = Math.min(D.hpMax, S.hp + heal);
     restLog.push(cls+' {{plain:menu.rest.rolledHp die='+h.die+' roll='+v+' con='+sgn(con)+' heal='+heal+'}}');
     save(); paintRes(); paintRest();
     flipKeys.add('hd'); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear();   // stays until you tap Aye: easy to miss otherwise
@@ -739,12 +739,12 @@ function rollHitDie(cls){
 // Short rest: spend a hit die rolled with real dice (healing is added by hand on the HP tile).
 function spendHitDie(cls){
   const h = D.hitDice.find(x=>x.cls===cls); if (!h || hdLeft(h) <= 0) return;
-  S.hd[cls] = (S.hd[cls]||0) + 1; restSpent[cls] = (restSpent[cls]||0) + 1; save(); paintRes(); paintRest();
+  hdTo(cls, (S.hd[cls]||0) + 1); restSpent[cls] = (restSpent[cls]||0) + 1; save(); paintRes(); paintRest();   // (hdTo: this device's entry in the ledger, §3)
 }
 // undo a spent hit die
 function unspendHitDie(cls){
   if (!((S.hd[cls]||0) > 0)) return;
-  S.hd[cls] = Math.max(0, (S.hd[cls]||0) - 1); if (restSpent[cls] > 0) restSpent[cls]--; save(); paintRes(); paintRest();
+  hdTo(cls, (S.hd[cls]||0) - 1); if (restSpent[cls] > 0) restSpent[cls]--; save(); paintRes(); paintRest();
 }
 // Long rest tooltips: the glossary key for a resource (its own entry, or one made from its description and added
 // to G).
