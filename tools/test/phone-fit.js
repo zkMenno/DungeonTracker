@@ -11,6 +11,9 @@
 //     ✓ box, Edit and Delete, the coin ± and session buttons keeping their small look
 //   - the HP drawer: Enter in the amount box applies Damage; Enter in an empty box changes nothing
 //   - render() measures the page once, a frame after it (§4 batchLayout), with the same result as before
+//   - the roll animations stand out (Menno, 8 Nov: a pale gold owl on cream): in every look's light mode, a check burst
+//     paused at its peak shows its drawing fully opaque, at 4.5:1 or more against the bright disc behind it, and no
+//     dark dim; in dark mode the dim and the lantern gold stay
 // Screenshots (phone-fit-*): the header per look, mode and width with the long name.
 // Run: node tools/test/phone-fit.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -157,6 +160,33 @@ withBrowser(async browser => {
       check('render(): straight after it nothing is measured yet (one frame later, together)', !rb.now.jump && !rb.now.r && !rb.now.tight, rb.now);
       check('render(): a frame later the ↕ Sections button, the tab arrows and scroll, the header\'s bottom and the tiles\' fit are as before', JSON.stringify(rb.after) === JSON.stringify(rb.before) && rb.after.jump && rb.after.r, rb);
       check('render(): no page errors', !p.errs.length, p.errs);
+      await p.close2();
+    }
+    {
+      // the roll animations (§05, --fx-* tokens in src/theme.css): a check burst paused at its peak (260 ms of 750); the
+      // drawing's colour is the icon's (web/icons.js swaps the emoji for an <svg> in the web app)
+      const peak = p => p.evaluate(() => new Promise(done => {
+        // a computed colour (rgb(), rgba() or color(srgb …), which color-mix() gives) as [r, g, b] in 0–1
+        const rgb = c => { const n = (c.match(/[\d.]+/g) || []).map(Number); return /^color\(/.test(c) ? n.slice(0, 3) : n.slice(0, 3).map(v => v / 255); };
+        const lum = c => { const [r, g, b] = rgb(c).map(v => v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+        const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+        showTab('gear'); chkEmoji = '🦉'; fxBusy = false; fx('chk');
+        requestAnimationFrame(() => {
+          const f = document.querySelector('.fx'); f.getAnimations({ subtree: true }).forEach(a => { a.pause(); a.currentTime = 260; });
+          const e = f.querySelector('.e'), probe = document.createElement('i'); probe.style.color = 'var(--raised)'; f.appendChild(probe);
+          const ink = getComputedStyle(e.querySelector('svg') || e).color, disc = getComputedStyle(probe).color, bg = getComputedStyle(f).backgroundImage;
+          let op = 1; for (let x = e; x; x = x.parentElement) op *= parseFloat(getComputedStyle(x).opacity);
+          f.getAnimations({ subtree: true }).forEach(a => a.finish()); fxBusy = false;
+          done({ ink, disc, contrast: +ratio(ink, disc).toFixed(2), opacity: +op.toFixed(2), dim: /rgba\(8, 12, 18/.test(bg) });
+        });
+      }));
+      for (const look of ['pirate', 'fantasy', 'space', 'woodland', 'gothic', 'underdark', 'icewind', 'avernus']) {
+        const p = await sheet(browser, base, 'brute', 1280, look, 'light'), m = await peak(p);
+        check('roll animation, ' + look + ' light: at its peak the drawing is opaque and 4.5:1 against the bright disc, no dark dim', m.opacity >= .95 && m.contrast >= 4.5 && !m.dim && !p.errs.length, { m, errs: p.errs });
+        await p.close2();
+      }
+      const p = await sheet(browser, base, 'brute', 1280, 'pirate', 'dark'), m = await peak(p);
+      check('roll animation, pirate dark: the dim behind it and an opaque lantern-gold drawing stay', m.dim && m.opacity >= .95 && m.contrast >= 4.5, m);
       await p.close2();
     }
   } finally { server.close(); }
