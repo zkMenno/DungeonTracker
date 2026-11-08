@@ -13,8 +13,8 @@
 :root{
   --bg:#ECE2CC; --surface:#F6EFDD; --raised:#FBF7EC; --ink:#2A2119; --muted:#625140; --line:#D6C6A5;
   --rope:#B08F5E; --chart:#E4D7BA;
-  --sea:#1E4E68; --sea-ink:#FBF7EC; --sea-soft:#D3E0E3; --brass:#875B0D; --brass-soft:#F0DFB4;
-  --hp:#8E2A22; --good:#2E6B3F; --aye:#2A6239; --warn:#9A5B00; --shadow:0 1px 2px rgba(60,40,15,.08),0 6px 18px rgba(60,40,15,.08);
+  --sea:#1E4E68; --sea-ink:#FBF7EC; --sea-soft:#D3E0E3; --brass:#83580D; --brass-soft:#F0DFB4;
+  --hp:#8E2A22; --good:#2E6B3F; --aye:#2A6239; --warn:#8C5300; --shadow:0 1px 2px rgba(60,40,15,.08),0 6px 18px rgba(60,40,15,.08);
   --f-pirate:"Pirata One","Alegreya SC",Georgia,serif;
   --f-display:"Alegreya SC",Georgia,"Times New Roman",serif;
   --f-body:"Alegreya Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -39,6 +39,11 @@
   --hp:#E26A5C; --press:rgba(255,240,210,.14); --good:#6CC48A; --aye:#2B7343; --warn:#E3A44B; --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.3);
   --grain:repeating-linear-gradient(0deg,rgba(255,240,210,.018) 0 1px,transparent 1px 3px);
   --glow:radial-gradient(ellipse 120% 60% at 50% 0%,rgba(226,176,74,.08),transparent 70%); color-scheme:dark}
+
+/* ── Placeholders, everywhere ─────────────────────────────────────────────────────────────────────────────────
+   Hint text in an empty box reads like the muted text around it (4.5:1 on every page colour, which tools/looks.js
+   checks), not the browser's own light grey (4.3:1 on the light pages). */
+::placeholder{color:var(--muted);opacity:1}
 
 /* ── Scrollbars, everywhere ────────────────────────────────────────────────────────────────────────────────────
    Every scroll area on every page (sheet, home, windows, menus, the sync window…) in the look's accent: a slim

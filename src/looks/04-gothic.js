@@ -3,7 +3,7 @@ module.exports = {
   label: 'Ravenloft', emoji: '🦇', pick: 5,   // place in the theme picker (1 = first)
   swatch: ['#161118', '#D9B26A', '#E9E4E2'],   // the theme picker's swatch: dark background, accent, light background
   // colour tokens (the names in src/theme.css), light and dark
-  light: { bg:'#E9E4E2', surface:'#F5F1EF', raised:'#FCFAF9', ink:'#1C1519', muted:'#5F4F58', line:'#D4C8CC', rope:'#8F7480', chart:'#E2DBD9', sea:'#5A3D7A', 'sea-ink':'#FCFAF9', 'sea-soft':'#E5DCEE', brass:'#8E2236', 'brass-soft':'#F1D9DE', hp:'#B0261E', good:'#2F6B47', aye:'#2D6342', warn:'#9A5B00' },
+  light: { bg:'#E9E4E2', surface:'#F5F1EF', raised:'#FCFAF9', ink:'#1C1519', muted:'#5F4F58', line:'#D4C8CC', rope:'#8F7480', chart:'#E2DBD9', sea:'#5A3D7A', 'sea-ink':'#FCFAF9', 'sea-soft':'#E5DCEE', brass:'#8E2236', 'brass-soft':'#F1D9DE', hp:'#B0261E', good:'#2F6B47', aye:'#2D6342', warn:'#8F5500' },
   dark: { bg:'#0C090E', surface:'#161118', raised:'#1F1822', ink:'#ECE3E8', muted:'#BCADB7', line:'#2F2533', rope:'#563C4C', chart:'#110C13', sea:'#B99BDD', 'sea-ink':'#0C090E', 'sea-soft':'#2A1F38', brass:'#D9B26A', 'brass-soft':'#3A2E18', hp:'#FF6B6B', good:'#79CF98', aye:'#2F7A4D', warn:'#E8AE55' },
   // title font (--f-pirate) and optionally display / body; fontFiles: the web/fonts files they and the dice need
   fonts: { title:'"Grenze Gotisch","Pirata One",Georgia,serif' },
