@@ -141,15 +141,18 @@ function gearPanel(){
   const pack = inv.filter(i => i.inPack);
   const other = inv.filter(i => !i.inPack && !weaponsArmor.includes(i) && !ammo.includes(i));
   const shown = new Set();
-  // One gear row (Menno's phone feedback, 4 Nov): the name (tap it for the item's description) with its count and
-  // equipped / spare badge on the first line, its "what it does" text, then the row's buttons (🎲 Roll, 🍞 Eat one,
-  // Equip / Unequip, Drop) together, starting under the name's left edge on a phone and right after the name on a wide
-  // screen when they fit (CSS .item.gr). Items added in this app keep their own toggle and × on the right.
+  // One gear row (Menno, 8 Nov: "feels off and messy with all the buttons directly after the item names"): on the
+  // left the name (tap it for the item's description) with its count and badges, its "what it does" text, and on a
+  // magic item that needs it Attune / End attunement on its own line under the name; on the right the row's buttons,
+  // Drop first and the main action last, on the far right (🎲 Roll, 🍞 Eat one, Equip / Unequip), every row's group on
+  // the same right edge. When they don't fit beside the name they go on the line under it, still on the right (CSS
+  // .item.gr). Items added in this app keep their own toggle and × on the right.
   const row = i => {
     const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
     const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
-    const acts = (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
-      + (live ? useBtn(un) : '') + (i.added ? '' : gearCtl(i));
+    const g = i.added ? {at: '', eq: '', drop: ''} : gearCtl(i);
+    const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
+      + (live ? useBtn(un) : '') + g.eq;
     return '<div class="item gr'+(i.added?' added':'')+'"><span class="n">'+itemName(i.name)+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
     // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
@@ -158,6 +161,7 @@ function gearPanel(){
     + (i.attune ? (i.attuned ? ' <span class="chip">{{gear.panel.attunedChip}}</span>' : ' <span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
     + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
+    + (g.at ? '<span class="atline">'+g.at+'</span>' : '')
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
     + (i.added ? addedCtl(i) : '')+'</div>';
   };
@@ -282,17 +286,19 @@ const canEquip = i => i.type !== 'Ammunition' && !/Arrow|Bolt|Bullet|Needle/.tes
 const ddbItem = id => DDB_INV.find(x => String(x.id) === String(id));
 // can one more of this entry go? Not when a consumable's count is already used up at the table (S.spent)
 const canDrop = i => (i.qty||0) > 0 && (!(useKey(i.name) in CONSUMABLE || healPotion(i.name)) || itemLeft(useKey(i.name)) > 0);
-// Equip / Unequip and Drop buttons for one gear row ('' on a shared sheet, for items added here, and for an entry D&D
-// Beyond lists with none); the row puts them in its .gearctl with its other buttons. Each asks first (gearAsk). A
-// consumable's Drop carries data-invdrop, so paintInv() disables it once all are used up.
+// Attune / End attunement, Equip / Unequip and Drop buttons for one gear row, as {at, eq, drop} (all '' on a shared
+// sheet, for items added here, and for an entry D&D Beyond lists with none). The row places them (gearPanel): Attune
+// on its own line under the name, Drop first in the buttons on the right, Equip / Unequip last. Each asks first
+// (gearAsk, gearAskAt). A consumable's Drop carries data-invdrop, so paintInv() disables it once all are used up.
 function gearCtl(i){
-  if (VIEW || i.added || !ddbItem(i.id) || !((i.qty || 0) > 0)) return '';
+  const none = {at: '', eq: '', drop: ''};
+  if (VIEW || i.added || !ddbItem(i.id) || !((i.qty || 0) > 0)) return none;
   const cons = useKey(i.name) in CONSUMABLE || !!healPotion(i.name);
   const id = esc(String(i.id)), nm = esc(i.name);
-  // (Attune / End attunement first, on a magic item that needs it: gearAskAt)
-  return (i.attune ? '<button type="button" class="btn small gat" data-act="gearat" data-k="'+id+'" aria-label="'+(i.attuned ? '{{attr:gear.attune.endName name='+nm+'}}' : '{{attr:gear.attune.attuneName name='+nm+'}}')+'">'+(i.attuned ? '{{gear.attune.end}}' : '{{gear.attune.attune}}')+'</button>' : '')
-    + (canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '')
-    + '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+esc(useKey(i.name))+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>';
+  return {
+    at: i.attune ? '<button type="button" class="btn small gat" data-act="gearat" data-k="'+id+'" aria-label="'+(i.attuned ? '{{attr:gear.attune.endName name='+nm+'}}' : '{{attr:gear.attune.attuneName name='+nm+'}}')+'">'+(i.attuned ? '{{gear.attune.end}}' : '{{gear.attune.attune}}')+'</button>' : '',
+    eq: canEquip(i) ? '<button type="button" class="btn small geq" data-act="geareq" data-k="'+id+'" aria-label="'+(i.equipped ? '{{attr:gear.drop.unequipName name='+nm+'}}' : '{{attr:gear.drop.equipName name='+nm+'}}')+'">'+(i.equipped ? '{{gear.drop.unequip}}' : '{{gear.drop.equip}}')+'</button>' : '',
+    drop: '<button type="button" class="btn small gdrop" data-act="geardrop" data-k="'+id+'"'+(cons ? ' data-invdrop="'+esc(useKey(i.name))+'"' : '')+(canDrop(i) ? '' : ' disabled')+' aria-label="'+(i.qty > 1 ? '{{attr:gear.drop.dropOneName name='+nm+'}}' : '{{attr:gear.drop.dropItName name='+nm+'}}')+'">'+(i.qty > 1 ? '{{gear.drop.dropOne}}' : '{{gear.drop.dropIt}}')+'</button>' };
 }
 // Ask before a drop, an unequip or an equip (Menno, 4 Nov): the sheet's own confirm box (§17) with a plain line on
 // what it does, the action on the right. Cancel, Escape or a tap outside changes nothing; focus goes back to the
