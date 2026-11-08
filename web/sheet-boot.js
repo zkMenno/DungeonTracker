@@ -225,8 +225,9 @@ window.withV = withV;
 // own sheet reads them separately, by subclass and class level. withExtras(pb, raw, stored) does the same through our
 // server (GET /api/ddb/spells/{subclass id}/{level}, server/pb_hooks/ddb_utils.js alwaysPrepared) for each class with a
 // subclass, at the same time, and adds what comes back as raw.data.dtAlwaysPrepared = [{characterClassId, spells}];
-// compact() (engine §1) puts them on the Spells tab as always prepared. Returns raw, never fails. A busy server (429)
-// is waited for (busyRetry). A read that still fails (offline, a timeout, D&D Beyond down) gives
+// compact() (engine §1) puts them on the Spells tab as always prepared. Returns raw, never fails. These reads are
+// optional, so a busy server (429) is not waited for (busyRetry could hold the first open for minutes: review, 8 Nov):
+// a read that fails in any way (busy, offline, an 8 s timeout, D&D Beyond down) gives
 // {characterClassId, failed: true, keep}: keep is that class's always-prepared spells from the stored character
 // (stored: its compact DATA, null on a first open), which compact() keeps as they are, so a sync never shows them as
 // removed just because the read failed (independent review M1, 8 Nov). Done once per answer. At most 6 classes.
@@ -236,7 +237,7 @@ async function withExtras(pb, raw, stored) {
   const subs = (Array.isArray(d.classes) ? d.classes : []).filter(c => c && c.subclassDefinition && /^\d{1,10}$/.test(String(c.subclassDefinition.id))
     && +c.level >= 1 && +c.level <= 20).slice(0, 6);
   const had = (stored && Array.isArray(stored.spells) ? stored.spells : []).filter(x => x && x.always && !x.granted && typeof x.name === 'string');
-  d.dtAlwaysPrepared = await Promise.all(subs.map(c => window.busyRetry(() => pb.send('/api/ddb/spells/' + c.subclassDefinition.id + '/' + Math.floor(+c.level), { requestKey: null, signal: timeout(8000) }))
+  d.dtAlwaysPrepared = await Promise.all(subs.map(c => pb.send('/api/ddb/spells/' + c.subclassDefinition.id + '/' + Math.floor(+c.level), { requestKey: null, signal: timeout(8000) })
     .then(r => ({ characterClassId: c.id, spells: r && Array.isArray(r.data) ? r.data : [] }),
       () => ({ characterClassId: c.id, failed: true, keep: had.filter(x => x.from === (c.definition && c.definition.name)) }))));
   return raw;

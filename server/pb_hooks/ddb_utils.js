@@ -159,8 +159,10 @@ module.exports.ddbGet = function ddbGet(id) {
 //   • kept for AP_MS per subclass and level (AP_KEEP of them at most, the oldest dropped first; answers over AP_CACHE
 //     aren't kept), so a table of Life Clerics costs D&D Beyond one read. Only a real fetch counts against the
 //     account's allowance (allowFetch);
-//   • D&D Beyond answering 400, 403 or 404 (a subclass it won't list) is kept for AP_NONE_MS as an empty list, so such
-//     a subclass doesn't cost the player's allowance on every open (review L1). Other failures are errors, not kept.
+//   • D&D Beyond answering 400 or 404 (a subclass it won't list) is kept for AP_NONE_MS as an empty list, so such
+//     a subclass doesn't cost the player's allowance on every open (review L1). Other failures are errors, not kept:
+//     a 403 can be D&D Beyond's firewall blocking our server, and kept as "none" it would make every such
+//     player's Sync offer to remove those spells for an hour (review, 8 Nov); as an error, the browser keeps them.
 // Kept as "<until>|<answer>" under ddbap:<classId>:<level> (the hourly clean-up in ddb.pb.js drops expired ones).
 // The browser adds the answer to the character before compacting it (web/sheet-boot.js withExtras); a failure there
 // keeps the stored always-prepared spells, the sync goes on.
@@ -176,7 +178,7 @@ module.exports.alwaysPrepared = function alwaysPrepared(classId, level, userId) 
   let ms = AP_MS;
   const text = ddbFetch("/character/v5/game-data/always-prepared-spells?classId=" + classId + "&classLevel=" + level + "&sharingSetting=2",
     dir => ddbFixture(dir + "/always-prepared", classId + "-" + level), res => {
-      if (res.statusCode === 400 || res.statusCode === 403 || res.statusCode === 404) { ms = AP_NONE_MS; return AP_NONE; }
+      if (res.statusCode === 400 || res.statusCode === 404) { ms = AP_NONE_MS; return AP_NONE; }
       if (res.statusCode !== 200 || res.body.length > AP_MAX || !res.json || res.json.success !== true || !Array.isArray(res.json.data))
         throw new BadRequestError("{{plain:server.ddb.dndBeyondDidnT}}");
       return toString(res.body);
