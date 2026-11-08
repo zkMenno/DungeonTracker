@@ -83,12 +83,14 @@ const keepGear = (g, compact) => { const out = {};
   [...recs.keys()].sort().forEach(id => { const i = items.get(id), r = recs.get(id);
     const q = Math.max(0, Math.floor(+i.qty || 0)), e = !!i.equipped, att = i.attune ? (i.attuned ? 1 : 0) : null;
     if (+r.q !== q || r.e !== e) return;   // D&D Beyond changed this item since: its numbers win
-    if (att != null && 'a' in r && gearBit(r.a) !== att) return;   // (attuned or not on D&D Beyond since: the same)
+    // (attuned or not on D&D Beyond since: the same; an a that isn't 0 / 1 counts as missing, like a record from before it)
+    const hasA = att != null && gearBit(r.a) != null;
+    if (hasA && gearBit(r.a) !== att) return;
     const hasLost = 'lost' in r, lost = Math.min(q, Math.max(0, Math.floor(Number.isFinite(+r.lost) ? +r.lost : 0))), hasEq = typeof r.eq === 'boolean';
     const at = att == null ? null : gearBit(r.at), hasAt = at != null;
     if (compact ? !lost && !(hasEq && r.eq !== e) && !(hasAt && at !== att) : !hasLost && !hasEq && !hasAt) return;
     out[id+':q'] = q; out[id+':e'] = e;
-    if (att != null && ('a' in r || hasAt)) out[id+':a'] = att;
+    if (att != null && (hasA || hasAt)) out[id+':a'] = att;
     if (compact ? lost : hasLost) out[id+':lost'] = lost;
     if (compact ? hasEq && r.eq !== e : hasEq) out[id+':eq'] = r.eq;
     if (compact ? hasAt && at !== att : hasAt) out[id+':at'] = at; });

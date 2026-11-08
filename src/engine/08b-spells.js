@@ -317,7 +317,7 @@ function castSpell(name){
   itemCasts(sp).forEach(([l, c]) => opts.push(['item:'+c, l, '🪄 '+esc(it.name)+(l > sp.level ? ' · '+ORD(l)+' level' : ''), (c === 1 ? '{{spells.cast.chargeOne}}' : '{{spells.cast.charges n='+c+'}}')+' · {{spells.cast.chargesLeft n='+(ic.max - S[ic.key])+'}}']));
   if (sp.ritual) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);
   // (an item's spell that costs charges is cast with them, never for free; one D&D Beyond gives no cost for still is)
-  if (!sp.slot && !free && !(sp.from === 'item' && sp.it && sp.it.n && ic)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
+  if (!sp.slot && !free && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
   if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">{{spells.cast.noSlotsOfLevel level='+sp.level+'}}</div>');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + '<div class="stepnote">{{spells.cast.whichSlot sp='+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'}}</div>'
