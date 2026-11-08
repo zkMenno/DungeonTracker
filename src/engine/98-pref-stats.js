@@ -23,7 +23,7 @@ function prefSnapshot(){
     othersDice: ui.othersDice === false ? 'off' : 'on',
     qrSort: pick(ui.qrSort, ['sheet', 'high', 'low']),
     growN: pick(String(ui.growN || ''), ['3', '4', '5']),
-    tabs: pick(ui.tabsAt, ['top', 'bottom'])
+    tabs: ui.tabBar === 'bottom' ? 'bottom' : 'top'
   };
   // per tab: reordered or not, and the card now on top (the app's own titles, cut to 40 characters)
   const so = ui.secOrder && typeof ui.secOrder === 'object' ? ui.secOrder : {};
