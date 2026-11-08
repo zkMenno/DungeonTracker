@@ -229,15 +229,10 @@ function fitTabBar(){
   const h = tabBarH(), root = document.documentElement.style;
   if (h) { if (root.getPropertyValue('--tbh') !== h + 'px') root.setProperty('--tbh', h + 'px'); } else root.removeProperty('--tbh');
 }
-// The HP / Armour / Conditions drawer (#hpedit, under the tiles on phones) ends above the bottom bar: past that it
-// scrolls in itself. Only with the tabs at the bottom on a phone; otherwise it keeps its natural height, as before.
-function fitHpDrawer(){
-  const box = $('#hpedit'); if (!box) return;
-  const h = tabBarH();
-  if (!h || box.hidden || deskFine()) { if (box.style.maxHeight) { box.style.maxHeight = box.style.overflowY = ''; } return; }
-  const room = Math.max(160, Math.floor(window.innerHeight - h - box.getBoundingClientRect().top - 10)) + 'px';
-  if (box.style.maxHeight !== room) { box.style.maxHeight = room; box.style.overflowY = 'auto'; }
-}
+// The HP / Armour / Conditions drawer (#hpedit, under the tiles on phones) ends 10 px above the screen's bottom, or
+// above the bottom bar, and scrolls in itself past that: §18 fitBox does both (it subtracts the bar's height), the
+// same as the menu and Quick roll (merge of the bottom tab bar and the header's drawer fix, 8 Nov).
+function fitHpDrawer(){ const box = $('#hpedit'); if (box && !box.hidden) fitBox(box); }
 // Picks where the tabs sit ('top' or 'bottom') for this device, from the ☰ menu, and says it was saved.
 function setTabBar(p){
   if (p === 'bottom') ui.tabBar = 'bottom'; else delete ui.tabBar;
