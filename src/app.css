@@ -1723,6 +1723,28 @@ button.chip.ic.term{text-decoration:none}
 .lostcard[open] > summary{margin-bottom:4px}
 .lostcard .item{align-items:center}
 @media (hover:hover) and (pointer:fine){ .lostcard > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} .gearctl .gdrop:not(:disabled):hover{border-color:var(--hp);background:color-mix(in srgb,var(--hp) 10%,var(--raised))} }
+/* A container's fold-out under its row on the Gear tab (§11 contFold, 8 Nov): "Inside: … of … kg", how many things, a
+   thin bar when D&D Beyond gives the capacity, then the items inside, indented (no side border). The bar turns brass
+   near full and red over it; the warning line above the fold says the same in words. 44 px to tap. */
+.gcont{border-bottom:1px solid var(--line)}
+.gcont > summary{list-style:none;display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:44px;margin:0 -8px;padding:6px 8px;border-radius:10px;cursor:pointer;font-size:.95rem;color:var(--muted);transition:background-color .15s}
+.gcont > summary::-webkit-details-marker{display:none}
+.gcont > summary:active{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.gcont .contl{flex:1;min-width:0}
+.gcont .contl .num{color:var(--ink)}
+.gcont .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s;flex:none;margin:0 6px 0 4px}
+.gcont[open] .chev{transform:rotate(225deg) translate(-2px,0)}
+.gcont .contbar{flex:1 0 100%;height:6px;margin:2px 0 0}
+.gcont.near .contbar i{background:var(--brass)}
+.gcont.over .contbar i{background:var(--hp)}
+.contitems{padding:0 0 6px 16px}
+.contnone{margin:6px 0}
+.contwarn{margin:4px 0 2px;color:var(--muted)}
+.contwarn.over{color:var(--hp)}
+@media (hover:hover) and (pointer:fine){ .gcont > summary:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
+/* an action card on the Combat tab (Breath Weapon, a custom action: §10 featActsCard): its text under the numbers */
+.featact .featxt{margin:8px 0 0;color:var(--muted);line-height:1.45}
+
 .iexp{margin:10px 0 0;display:grid;gap:10px}
 .iexp > div{display:block}
 .iexp dt{font-weight:700}

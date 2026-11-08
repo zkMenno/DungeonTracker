@@ -53,11 +53,16 @@ function savesHtml(){
 // skill rows (dot = proficient or expertise, then the ability) and the legend
 function skillsHtml(){
   return '<div class="list">' + D.skills.map(s => '<div class="row"><span class="dot '+(s.exp?'e':s.prof?'p':'')+'"></span><span class="ab3">'+abbr(s.a)+'</span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-skill="'+esc(s.name)+'"', s.name, s.bonus)+'</div>').join('') + '</div>'
-   + '<p class="small muted" style="margin:8px 0 0"><span class="dot p" style="display:inline-block"></span> <button type="button" class="term" data-term="Proficient">proficient</button> &nbsp; <span class="dot e" style="display:inline-block"></span> <button type="button" class="term" data-term="Expertise">expertise</button><br>'+D20+' {{sheet.stats.rollBonusTapTo}}</p>';
+   + '<p class="small muted" style="margin:8px 0 0"><span class="dot p" style="display:inline-block"></span> <button type="button" class="term" data-term="Proficient">proficient</button> &nbsp; <span class="dot e" style="display:inline-block"></span> <button type="button" class="term" data-term="Expertise">expertise</button><br>'+D20+' {{sheet.stats.rollBonusTapTo}}'
+   // Jack of All Trades: which rows it's in (every skill without a dot), so a +2 on an untrained skill reads right
+   + (D.skills.some(s => s.jack) ? '<br>{{sheet.stats.jackSkills bonus='+sgn(D.jack)+'}}' : '')+'</p>';
 }
 // passive Perception, Investigation and Insight
+// (and the species' and class's senses with their range, Darkvision 18 m: D&D Beyond lists them here too; the name opens
+// its bubble when the glossary has one, e.g. the species trait)
 function sensesHtml(){
-  return '<dl class="kv"><dt>Passive Perception</dt><dd class="num">'+D.passive.perception+'</dd><dt>Passive Investigation</dt><dd class="num">'+D.passive.investigation+'</dd><dt>Passive Insight</dt><dd class="num">'+D.passive.insight+'</dd></dl>';
+  return '<dl class="kv"><dt>Passive Perception</dt><dd class="num">'+D.passive.perception+'</dd><dt>Passive Investigation</dt><dd class="num">'+D.passive.investigation+'</dd><dt>Passive Insight</dt><dd class="num">'+D.passive.insight+'</dd>'
+    + (D.senses || []).map(x => '<dt>'+(G[x.name] ? '<button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button>' : esc(x.name))+'</dt><dd class="num">'+x.m+' m</dd>').join('')+'</dl>';
 }
 // armour, weapon, tool and language proficiencies; each one opens its glossary bubble (§16)
 function profsHtml(){
@@ -174,9 +179,79 @@ function combatPanel(){
   return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools"><button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
     + atkItems().map(([k, html]) => '<div class="atkdrag" data-key="'+esc(k)+'">'+html+'</div>').join('')
     + '</div>'+(PACK.attackNote ? '<p class="small muted" style="margin:10px 0 0">'+PACK.attackNote()+'</p>' : '')+'</section>'
+    + featActsCard()     // Breath Weapon and the player's custom actions, '' without any
     + companionsCard()   // 🐾 familiars, beast companions… (§12c), '' without any
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🧭</span>'+WORD.turn+'</h2><div class="econ rows">' + econ.map(([k,t,l],i) => '<div class="ecr"><button class="tag term '+k+'" data-term="'+esc(t)+'"><span class="ecnum" aria-hidden="true">'+(i+1)+'</span>'+esc(t)+'</button><ul class="ecl">'+l.filter(Boolean).map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul></div>').join('') + '</div></section>'
     + '<section class="card" id="res"></section>';
+}
+// ── Combat tab: other actions with a roll ──────────────────────────────────────────────────────────────────
+// D.featActs (§1 derive): D&D Beyond actions that deal damage by themselves (a Dragonborn's Breath Weapon) and the
+// player's own custom actions from D&D Beyond (AppTester-03 check, 8 Nov: neither had a button). Each card looks like
+// a weapon's: 🎲 Attack when it has an attack roll (then the usual hit → damage flow, as SPELL_W), else 🎲 Roll for
+// its damage with the save's DC on the card (featEffect). One with nothing to roll is just its name and text. A D&D
+// Beyond action with its own counter (Breath Weapon: uses = proficiency bonus) spends one use per roll and shows
+// what's left; with none left the button waits for a rest. Shared sheets show the cards; the buttons say read-only.
+const FEAT_ACT_TERM = { 1: 'Action', 3: 'Bonus action', 4: 'Reaction' };
+// the counter a D&D Beyond action spends (never for a custom action: D&D Beyond doesn't count those)
+const featRes = fa => fa.custom ? null : (r => r && !r.spell ? r : null)(resFind(fa.name));
+// its text: D&D Beyond's {{…}} numbers filled in, feet in metres, one paragraph
+// (D&D Beyond's short texts write "{{…}}<strong>d10</strong>", which reads "3 d10" once the markup's gone; ftText, §8b,
+// turns "15-ft." into metres)
+const featText = fa => ftText(fillTpl(fa.text || '', D.totalLevel))
+  .replace(/(\d)\s+d(\d)/g, '$1d$2').replace(/\s+/g, ' ').trim();
+function featActsCard(){
+  const list = D.featActs || []; if (!list.length) return '';
+  const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
+  return '<section class="card featcard"><h2><span class="emo" aria-hidden="true">✨</span>{{sheet.combat.otherActions}}</h2><div class="atklist">'
+    + list.map(fa => { const r = featRes(fa), left = r ? r.max - S[r.key] : null, roll = fa.hit != null || !!fa.dice, t = featText(fa);
+      return '<div class="atk featact" data-feat="'+esc(fa.key)+'"><div class="atkhead"><div class="t">'+esc(fa.name)
+        + (fa.custom ? ' <span class="chip ghost">{{sheet.combat.customAction}}</span>' : '')+'</div>'
+        + (roll ? '<button class="btn primary go atkbtn" data-act="featroll" data-k="'+esc(fa.key)+'"'+(left === 0 ? ' disabled' : '')+'>'+(fa.hit != null ? '{{sheet.combat.attack}}' : '{{sheet.combat.featRoll}}')+'</button>' : '')+'</div>'
+        // (when it's used, Action / Bonus action / Reaction, opens its glossary bubble; then the range and the uses left)
+        + (FEAT_ACT_TERM[fa.act] || fa.range || left != null ? '<div class="small muted wrange">'+[FEAT_ACT_TERM[fa.act] && '<button type="button" class="term" data-term="'+FEAT_ACT_TERM[fa.act]+'">'+FEAT_ACT_TERM[fa.act]+'</button>',
+            fa.range && '{{sheet.combat.range range='+(fa.range+' m')+'}}', left != null && '<span class="featleft">{{sheet.combat.featLeft n='+left+' max='+r.max+'}}</span>'].filter(Boolean).join(' · ')+'</div>' : '')
+        + (roll || fa.save ? '<div class="wgrid">'
+          + (fa.hit != null ? row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(fa.hit)), '') : '')
+          + (fa.save ? row('{{sheet.combat.saveRow}}', '<span class="throw"><span class="tbon">'+(fa.save.dc ? '{{sheet.combat.saveDc dc='+fa.save.dc+' ability='+fa.save.ab.toUpperCase()+'}}' : '{{sheet.combat.saveNoDc ability='+fa.save.ab.toUpperCase()+'}}')+'</span></span>', '') : '')
+          + (fa.dice ? row('{{sheet.combat.damage}}', throwHtml(fa.dice+(fa.dmgMod ? sgn(fa.dmgMod) : '')), dmgTag(fa.type)) : '')
+          + '</div>' : '')
+        + (t ? '<p class="small featxt">'+esc(t.length > 260 ? t.slice(0, 257).replace(/\s\S*$/, '')+'…' : t)+'</p>' : '')
+        + '</div>'; }).join('')
+    + '</div></section>';
+}
+// 🎲 on one of them: spend its counter (if it has one), then the attack flow or the damage card
+function featRoll(key){
+  const fa = (D.featActs || []).find(x => x.key === key); if (!fa) return;
+  const r = featRes(fa);
+  if (r) { if (S[r.key] >= r.max) return; S[r.key]++; save(); paintCombat(); }
+  cur = null; checkRoll = null; closeTip();
+  if (fa.hit != null) {
+    // (as a spell attack would: no weapon riders, Sneak Attack or crit range, unless D&D Beyond calls it a weapon)
+    const p = parseDice(fa.dice || '');
+    SPELL_W[fa.name] = { name: fa.name, spell: true, ranged: false, finesse: false, a: 'str', hit: fa.hit, dice: p.n ? p.n+'d'+p.d : '0d4', dmgMod: fa.dmgMod || 0,
+      dmgType: fa.type || '', props: [], versatile: null };
+    return attackSetup(fa.name);
+  }
+  if (fa.dice) return featEffect(fa);
+}
+// The damage card for a save or automatic action, like a save spell's (§8b spellEffect): the DC, the dice veiled
+// while they roll (shared with the table, §23), then the total; half on a success when the text says so.
+function featEffect(fa){
+  const p = parseDice(fa.dice), flat = fa.dmgMod || 0; let vals = rollDice(p.n, p.d), srv = null;
+  const half = /half/i.test(fa.text || '');
+  const card = veil => '<div class="head"><span class="title">'+esc(fa.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
+    + (fa.save ? '<div class="stepnote dmgc"><b>'+(fa.save.dc ? '{{spells.cast.dcSave dc='+fa.save.dc+' ability='+fa.save.ab.toUpperCase()+'}}' : '{{sheet.combat.saveNoDc ability='+fa.save.ab.toUpperCase()+'}}')+'</b> '+(half ? '{{spells.cast.halfDamageOnA}}' : '{{spells.cast.targetsRollToResist}}')+'</div>' : '')
+    + '<div class="nums"><span class="n'+(veil?' still':'')+'">'+(veil ? '?' : sum(vals) + flat)+'<small>{{spells.cast.damage types='+esc(String(fa.type || '').toLowerCase())+'}}</small></span></div>'
+    + '<div class="bd"><div class="ln"><span class="lb">'+esc(fa.name)+'</span><span class="dc">'+p.n+'d'+p.d+'</span> '
+    + (veil ? vals.map(() => '<b class="die q">?</b>').join(' + ') : vals.map((v, i) => dieF(v, 'fa'+i)).join(' + '))+(flat ? ' <span class="mod">'+sgn(flat)+'</span>' : '')+' = <b>'+(veil ? '?' : sum(vals) + flat)+'</b></div>'
+    + (veil ? '' : srMark(srv)) + '</div>'
+    + (veil ? '' : '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
+  showRoll(card(true), false, 'next');
+  const fk = FX['el_'+String(fa.type || '').toLowerCase()] ? 'el_'+String(fa.type).toLowerCase() : 'spell';
+  const me = {}; featEffect.me = me;
+  afterShared({ dice: [{ n: p.n, s: p.d }], mod: flat, label: fa.name, kind: 'spell' },
+    (res, s2) => { srv = res ? res.srv : s2; if (res) vals = res.vals[0]; },
+    () => fx(fk, () => { if (featEffect.me !== me) return; vals.forEach((v, i) => flipKeys.add('fa'+i)); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear(); }, asDice(vals, p.d).slice(0, 12)));
 }
 // ── Change list ────────────────────────────────────────────────────────────────────────────────────────────
 // the parts of S the change list compares (every resource key included)

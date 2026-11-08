@@ -353,7 +353,7 @@ function qrRows(){
   const init = row('Initiative','Initiative',D.initiative,'DEX'+(/Rakish/.test(D.initNote)?' + CHA':'')+(/proficiency/.test(D.initNote)?' + PB':''),'init start fight combat');
   const skills = D.skills.map(s => row(s.name, s.name, s.bonus, abbr(s.a)+(tag(s)?' · '+tag(s):''), 'skill'));
   const saves = D.saves.map(s => row(ABIL_NAME[s.a], s.name+' save', s.bonus, abbr(s.a)+(s.prof?' · proficient':''), 'save saving throw'));
-  const checks = [init].concat(['str','dex','con','int','wis','cha'].map(a => row(ABIL_NAME[a], ABIL_NAME[a]+' check', D.mod[a], abbr(a)+' raw', 'ability check')));
+  const checks = [init].concat(['str','dex','con','int','wis','cha'].map(a => row(ABIL_NAME[a], ABIL_NAME[a]+' check', (D.checkBonus || D.mod)[a], abbr(a)+' raw', 'ability check')));
   // tools: the ones this character is proficient with, plus thieves' tools if they carry them
   const owned = n => (DATA.inventory||[]).some(i => i.name.toLowerCase().startsWith(n.toLowerCase()));
   const toolList = [...new Set(D.profs.tools.map(t => profKey(t)).concat(owned("Thieves' Tools") ? ["Thieves' Tools"] : []))];

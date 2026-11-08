@@ -48,6 +48,9 @@ Wild Magic surge tables are the publisher's text: no file here holds them, tests
 `tools/test/own-dice.js` checks ☰ → Dice rolling → My own dice (typed-in real dice, `src/engine/06c-own-dice.js`).
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
 `expect.json`; `UPDATE=1` rewrites them, like smoke.js).
+`tools/test/apptester03.js` checks custom items and actions, disguised feats, container fold-outs with their capacity
+warnings and the rules fixes of the AppTester-03 check (8 Nov) on `tools/test/fixtures/raw/sage-trio.json`, an invented
+raw D&D Beyond answer (Odessa Brightscale, Sorcerer 5 / Bard 5 / Cleric 3) that the engine compacts itself.
 `tools/test/grow.js` checks the 📈 Grow tab every character gets (`src/engine/11b-grow.js`: the next 3–5 levels, pathways,
 multiclass dips, the player's ★ plan in the tracker, `S.plan`) on changed copies of the invented D&D Beyond fixtures.
 

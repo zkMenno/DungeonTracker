@@ -55,7 +55,21 @@
     "addedMany": "{n} items added here, marked",
     "addedThen": ". They go once D&D Beyond has them and you sync.",
     "attuned": "Attuned to {n} of 3 magic items.",
-    "attunedOver": "Attuned to {n} magic items: the rules allow 3 at most."
+    "attunedOver": "Attuned to {n} magic items: the rules allow 3 at most.",
+    "customItem": "custom",
+    "attunedChip": "attuned",
+    "notAttunedChip": "not attuned",
+    "bagsAndPacks": "Bags and packs",
+    "inside": "Inside: {kg} kg",
+    "insideOf": "Inside: {kg} of {cap} kg",
+    "thingsOne": "1 thing",
+    "thingsMany": "{n} things",
+    "insideMeter": "How full {name} is",
+    "contEmpty": "Nothing inside yet.",
+    "nearlyFull": "Nearly full: room for {kg} kg more.",
+    "nearHolding": "Nearly full: room for {kg} kg more. A bag of holding filled past its limit bursts.",
+    "overFull": "<b>Over capacity:</b> there’s more in it than it can hold. Take something out.",
+    "overHolding": "<b>Over capacity!</b> A bag of holding stuffed past its limit splits open, and everything inside is lost to the Astral Plane. Take something out now."
   },
   "drop": {
     "equip": "Equip",
@@ -92,7 +106,10 @@
     "kgPer": "{kg} kg per {n}",
     "more": "The rest of the text is on D&D Beyond.",
     "syncForText": "Sync with D&D Beyond to read this item’s own description here.",
-    "noText": "D&D Beyond has no description for this item."
+    "noText": "D&D Beyond has no description for this item.",
+    "customItem": "Custom item",
+    "cost": "{cost} gp",
+    "holds": "holds {kg} kg"
   },
   "add": {
     "weapons": "⚔️ Weapons",

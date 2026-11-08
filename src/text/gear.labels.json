@@ -69,7 +69,51 @@
     ],
     "addedThen": "New gear: after the chip",
     "attuned": "Text: Attuned to {n} of 3 magic items.",
-    "attunedOver": "Text: Attuned to {n} magic items: the rules allow 3 at most."
+    "attunedOver": "Text: Attuned to {n} magic items: the rules allow 3 at most.",
+    "customItem": [
+      "Chip on a custom item (one the player made on D&D Beyond)",
+      "Keep it short: it sits next to the item's name."
+    ],
+    "attunedChip": "Chip on a magic item you're attuned to",
+    "notAttunedChip": [
+      "Chip on a magic item that needs attunement and isn't attuned",
+      "Its magic doesn't work until it is."
+    ],
+    "bagsAndPacks": [
+      "Title of the Gear card with the containers (Bag of Holding, Backpack…) and what's in them",
+      "When the character has no container, the card is called Backpack instead."
+    ],
+    "inside": [
+      "A container's fold-out, when D&D Beyond doesn't say how much it holds",
+      "{kg} is the weight of what's inside."
+    ],
+    "insideOf": [
+      "A container's fold-out",
+      "{kg} is the weight of what's inside, {cap} what the container holds."
+    ],
+    "thingsOne": "Chip on a container's fold-out: one thing inside",
+    "thingsMany": [
+      "Chip on a container's fold-out: how many things are inside",
+      "{n} counts every item, a stack of 8 as 8."
+    ],
+    "insideMeter": [
+      "Screen-reader label: the bar on a container's fold-out",
+      "{name} is the container."
+    ],
+    "contEmpty": "An empty container's fold-out",
+    "nearlyFull": [
+      "Above a container's fold-out from 90 % of what it holds",
+      "{kg} is how much more fits."
+    ],
+    "nearHolding": [
+      "The same for a Bag of Holding (anything “… of Holding”)",
+      "{kg} is how much more fits."
+    ],
+    "overFull": "Above a container's fold-out when what's inside weighs more than it holds",
+    "overHolding": [
+      "The same for a Bag of Holding (anything “… of Holding”)",
+      "In our own words, not the rule book's."
+    ]
   },
   "drop": {
     "_": [
@@ -135,7 +179,16 @@
       "Instead of the description, on a sheet saved before descriptions were kept",
       "Goes away after the next sync."
     ],
-    "noText": "When D&D Beyond has no description and there are no facts to show"
+    "noText": "When D&D Beyond has no description and there are no facts to show",
+    "customItem": "Kind line: an item the player made on D&D Beyond",
+    "cost": [
+      "Facts line: a custom item's cost",
+      "{cost} is in gold pieces, as typed on D&D Beyond."
+    ],
+    "holds": [
+      "Facts line: how much a container holds",
+      "{kg} from D&D Beyond's capacity."
+    ]
   },
   "add": {
     "_": [
