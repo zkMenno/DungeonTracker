@@ -195,6 +195,20 @@ s,d = req('GET','/api/admin/users?q=example.test&show=nochars',tok=TO); em = [x[
 check('filter "No characters yet": a player with a character is left out, one without is in', s==200 and 'owner@example.test' not in em and 'bobby@example.test' in em)
 s,d = req('GET','/api/admin/users?q=example.test&show=chars',tok=TO); em = [x['email'] for x in d.get('items',[])]
 check('filter "Has characters": the player with a character is in, one without is not', s==200 and 'owner@example.test' in em and 'bobby@example.test' not in em)
+# the order (Menno, 8 Nov): joined / last active / most characters, only from a fixed list; each row has "active"
+s,d = req('GET','/api/admin/users?q=example.test&sort=chars',tok=TO); n = [x['characters'] for x in d.get('items',[])]
+check('sort "Most characters": most first', s==200 and d.get('sort')=='chars' and n and n==sorted(n, reverse=True) and n[0]>=1)
+s,d = req('GET','/api/admin/users?q=example.test&sort=active',tok=TO); a = [x.get('active') for x in d.get('items',[])]
+check('sort "Last active": most recent first, every row a date or "" (never)', s==200 and d.get('sort')=='active' and a and all(isinstance(x,str) for x in a) and a==sorted(a, reverse=True))
+s,d = req('GET','/api/admin/users?q=owner@example.test&sort=active',tok=TO); it = d.get('items',[])
+check('…the player who just added a character was active today', s==200 and len(it)==1 and it[0]['active'][:10]==time.strftime('%Y-%m-%d', time.gmtime()))
+s,d = req('GET','/api/admin/users?q=bobby@example.test',tok=TO); it = d.get('items',[])
+check('…one who never signed in with a code or played: "" (not active yet)', s==200 and len(it)==1 and it[0]['active']=='')
+s,_ = req('GET','/api/admin/users?sort=active',tok=to); check('the ordered list is still staff-only (a player login gets nothing)', s in (401,403,404))
+s,d = req('GET','/api/admin/users?q=example.test&sort=created%20DESC%3B--',tok=TO)
+check('an unknown order falls back to newest first (never used as SQL)', s==200 and d.get('sort')=='joined' and len(d['items'])>=3)
+s,d = req('GET','/api/admin/users?q=%25',tok=TO); check('a % in the search is taken as typed (matches nobody here)', s==200 and d['items']==[])
+s,d = req('GET','/api/admin/users?q=example.test&sort=active&page=1',tok=TO); check('paging still works with an order', s==200 and isinstance(d.get('items'),list) and d.get('page')==1)
 s,d = req('GET','/api/admin/users/'+ib,tok=TO); check('one player: facts and sign-in ways', s==200 and d['pw'] is True and d['characters']==[])
 s,_ = req('POST','/api/admin/users/'+ib+'/nuke',tok=TO); check('an unknown action is refused', s==404)
 s,_ = req('POST','/api/admin/users/'+ib+'/remove-password',tok=TO); check('an admin removes a password', s==200)
