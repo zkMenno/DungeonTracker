@@ -385,7 +385,12 @@
     "hiddenNum": "Rolled behind the screen: the players see the name, not the number",
     "hiddenRow": "A hidden figure",
     "turnsFailed": "The players can’t get this turn order. Reload the page to try again.",
-    "monsters": "Monsters"
+    "monsters": "Monsters",
+    "kickSure": "Take {name} off the table? The table gets a new code: share it with whoever stays.",
+    "kickYes": "Take off",
+    "newCodeSure": "Make a new table code? The old one stops working: whoever is at the table stays, anyone still to join needs the new code.",
+    "newCodeYes": "Make a new code",
+    "newFightSure": "Start a new fight? This turn order is cleared and the list fills again from new Initiative rolls."
   },
   "units": {
     "title": "Units",

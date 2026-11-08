@@ -4,7 +4,8 @@
 //      this account has a verified character on the D&D Beyond account that runs the campaign. Otherwise it hands out
 //      a code (POST /api/dm/claim) to put in the campaign's description; Check again and the server reads it there.
 //   2. The table: who's at it, a picker when you run several, and "Stop being the DM". A code table (phase 2b) also
-//      shows its code, a new code and ✕ to take a character off; "Run a table without a campaign" makes one.
+//      shows its code, a new code and ✕ to take a character off (both ask first, in place, as does New fight once a fight
+//      has rolls); "Run a table without a campaign" makes one.
 //   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn, the round and End fight are kept on
 //      this device first, then sent to the server (POST /api/tables/turns), so the players at the table see the order on
 //      their sheets, live (engine §23b). A roll behind the screen goes out with its name but without its number.
@@ -32,6 +33,7 @@
     tray: { d: {}, m: 0, mode: '', label: '', hid: false },
     last: null, rolling: false, trayMsg: '',
     leaving: false, tableMsg: '', makeMsg: '', working: false,
+    ask: null,                             // a yes/no waiting in place: {k: 'kick', character, name} or {k: 'code'} (table card), {k: 'fight'} (turn order); focus goes to Cancel, so a second Enter never confirms
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
@@ -52,6 +54,10 @@
   }
   // shows one table and listens to its two feeds
   function pick(t){
+    // the same table again (after New code, ✕ or a reload of the list): keep its feeds and listeners. Listening
+    // afresh to the same feeds dropped the live rolls until the page was reloaded (the old listener's late
+    // unsubscribe took the new one with it; UX review, 8 Nov)
+    if (t && st.cur && t.id === st.cur.id && st.unsub.length) { st.cur = t; turnsAdopt(t.turns); return paint(); }
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
@@ -134,9 +140,14 @@
       ? '<p class="small">' + esc('{{plain:home.dm.leaveSure name=' + (t.name || '') + '}}') + '</p><div class="row saverow"><button type="button" class="btn" id="dmleaveno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmleaveyes">{{home.dm.leaveYes}}</button></div>'
       : '<div class="row saverow"><button type="button" class="btn small quiet" id="dmleave">{{home.dm.leave}}</button></div>';
     // a code table (phase 2b): its code to share, a new one, and a ✕ to take a character off (the code changes too)
+    // Both change the code for everyone still to join, so each asks first, in place (a stray tap mid-session took a
+    // player off at once). The ✕ buttons have a visible label: on their own they read like name tags.
+    const a = st.ask && (st.ask.k === 'kick' || st.ask.k === 'code') ? st.ask : null;
+    const ask = a ? '<div class="dmask" role="group" aria-labelledby="dmaskq"><p class="small" id="dmaskq">' + (a.k === 'kick' ? esc('{{plain:home.dm.kickSure name=' + (a.name || '') + '}}') : '{{home.dm.newCodeSure}}') + '</p>'
+        + '<div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmaskyes">' + (a.k === 'kick' ? '{{home.dm.kickYes}}' : '{{home.dm.newCodeYes}}') + '</button></div></div>' : '';
     const code = t.kind === 'code' ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
         + '<button type="button" class="btn small" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
-        + ((t.members || []).length ? '<div class="dmkick">' + t.members.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + '</div>' : '';
+        + ((t.members || []).length ? '<div class="dmkick"><span class="small muted dmkickl">{{home.dm.remove}}</span>' + t.members.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
     return '<section class="card dmtable">' + secH('🍻', esc(t.name || '{{plain:home.dm.tableTitle}}')) + picker
       + '<p class="small muted">' + (names.length ? esc('{{plain:home.dm.atTable names=' + names.join(', ') + '}}') : '{{home.dm.nobody}}') + '</p>' + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
   }
@@ -265,6 +276,7 @@
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
         : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
       + (T.on || st.refused ? '<p class="small muted dmturnsays" role="status">' + (st.refused ? '{{home.dm.turnsFailed}}' : st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
+      + (st.ask && st.ask.k === 'fight' ? '<div class="dmask" role="group" aria-labelledby="dmaskf"><p class="small" id="dmaskf">{{home.dm.newFightSure}}</p><div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmfightyes">{{home.dm.newFight}}</button></div></div>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>'
       + (T.on ? '<button type="button" class="btn" id="dmend">{{home.dm.endFight}}</button>' : '')
       + (list.length ? '<button type="button" class="btn primary" id="dmnext">{{home.dm.nextTurn}}</button>' : '') + '</div></section>';
@@ -289,7 +301,7 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
-    if (b.dataset.kick) return tableDo('/api/tables/kick', { character: b.dataset.kick }, '{{plain:home.dm.kicked}}');
+    if (b.dataset.kick) { st.ask = { k: 'kick', character: b.dataset.kick, name: b.dataset.name }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
     if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) {} return; }
     if (b.dataset.mod) { t.m = Math.max(-50, Math.min(50, t.m + +b.dataset.mod)); return paintTray(); }
     if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }
@@ -298,13 +310,19 @@
       case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
       case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); } catch (_) {} return loadTables(); }
-      case 'dmnewcode': return tableDo('/api/tables/code', {}, '{{plain:home.dm.codeChanged}}');
+      case 'dmnewcode': { st.ask = { k: 'code' }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
+      case 'dmaskno': { const k = st.ask && st.ask.k; st.ask = null; if (k === 'fight') { paintTurns(); const f = $('#dmfight'); if (f) f.focus(); } else paint(); return; }
+      case 'dmaskyes': { const a = st.ask; st.ask = null; if (!a) return paint();
+        return a.k === 'kick' ? tableDo('/api/tables/kick', { character: a.character }, '{{plain:home.dm.kicked}}') : tableDo('/api/tables/code', {}, '{{plain:home.dm.codeChanged}}'); }
       case 'dmcopy': { const code = st.claim && st.claim.code; try { await navigator.clipboard.writeText(code); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) { const c = $('#dmcodev'); if (c) getSelection().selectAllChildren(c); } return; }
       case 'dmhid': t.hid = !t.hid; return paintTray();
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
       case 'dmroll': return roll();
       case 'dmnext': { const T = turnsGet(), n = turnOrder().length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns(); return turnsSend(); }
-      case 'dmfight': turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
+      // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
+      case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }
+      // falls through: nothing to lose
+      case 'dmfightyes': st.ask = null; turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
       // the fight is over: the players' strip goes away; the list starts empty (only rolls after now would count)
       case 'dmend': turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); paintTurns(); return turnsSend();
       case 'dmleave': st.leaving = true; return paint();

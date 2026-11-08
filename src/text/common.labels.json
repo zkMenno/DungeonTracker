@@ -201,7 +201,8 @@
       "The small print at the bottom of the home page and Privacy & terms."
     ],
     "madeBy": [
-      "Footer: made by"
+      "Footer: made by",
+      "No personal name here: the app's UI never names its maker (CLAUDE.md). Privacy & terms names the operator, as the law asks."
     ],
     "supportWhy": [
       "Footer: the line before the coffee button"
