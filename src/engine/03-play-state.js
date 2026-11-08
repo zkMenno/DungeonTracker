@@ -290,9 +290,12 @@ function mergeState(mine, theirs, base){
     // both changed it since base: counts add up, the coin log keeps both sides' new lines
     // ("changed" by time, not just value: a copy older than base that differs from it is stale, not a change)
     // (and never this device's own earlier change coming back from the db: bt[f] says who made theirs)
-    if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && (canon(fm[f]) !== canon(ft[f]) || sameAddsUp(f, bm[f], bt[f], bb[f])) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && canon(fm[f]) !== canon(fb[f]) && canon(ft[f]) !== canon(fb[f])) {
+    // (a count one side changed and then changed back to base's value, 3 damage then healed, still adds its 0: two-device
+    // fuzz test of 8 Nov, tools/test/fuzz-play.js, where the other phone's +3 heal was lost to the later time)
+    const moved = canon(fm[f]) !== canon(fb && fb[f]) && canon(ft[f]) !== canon(fb && fb[f]);
+    if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && (canon(fm[f]) !== canon(ft[f]) || sameAddsUp(f, bm[f], bt[f], bb[f])) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && (moved || addsUp(f))) {
       if (addsUp(f) && isNum(fm[f]) && isNum(ft[f]) && isNum(fb[f] || 0)) { v = fm[f] + ft[f] - (fb[f] || 0); joined = true; }
-      else if (f === 'coinLog' && Array.isArray(fm[f]) && Array.isArray(ft[f])) { const left = (fb[f] || []).slice();
+      else if (moved && f === 'coinLog' && Array.isArray(fm[f]) && Array.isArray(ft[f])) { const left = (fb[f] || []).slice();
         v = fm[f].concat(ft[f].filter(x => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; })); joined = true; }
     }
     // a joined value is a new change of its own: a fresh time, newer than both sides, so the next merge takes it
