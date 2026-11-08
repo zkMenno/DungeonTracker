@@ -134,7 +134,14 @@ const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/ti
 const DICE_DEFS = (R('src/landing.html').match(/<svg width="0" height="0"[\s\S]*?<\/svg>/) || [''])[0];
 const BOOT = H('<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.pages.opening}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>', 'tools/build.js (BOOT)');
 // A sheet page around the given <script> tags (sheet.html, try.html).
-const sheetFrame = (title, scripts) => head(title) + '<link rel="stylesheet" href="/engine/app.css"><link rel="stylesheet" href="/sheet.css">\n'
+// ENGINE_PRELOAD: the engine scripts the boot script loads one after the other once the character is known
+// (startEngine in web/sheet-boot.js, web/try-boot.js). Asked for as the page arrives, so the ~190 KB download runs
+// while the sign-in check and the character lookup are on their way, instead of after them: about a second sooner on
+// a phone's first visit (speed review, 8 Nov 2026; tools/perf.js). stamp() gives them their ?v= like any tag, the same
+// address the boot scripts ask for (withV), so the browser uses the preloaded copy. The pack is left out: which one is
+// only known from the character (and it's tiny).
+const ENGINE_PRELOAD = ['/engine/themes.js', '/engine/classes.js', '/engine/main.js'].map(s => '<link rel="preload" as="script" href="' + s + '">').join('');
+const sheetFrame = (title, scripts) => head(title) + '<link rel="stylesheet" href="/engine/app.css"><link rel="stylesheet" href="/sheet.css">' + ENGINE_PRELOAD + '\n'
   + R('src/bgdice.html').replace('class="bgdice"', 'class="bgdice sheetdice"') + DICE_DEFS
   + '<div id="app">' + BOOT + '</div>\n' + scripts + '<script src="/home-anim.js" defer></script>\n</body></html>';
 // Every page goes through H() as a whole, so the texts in its template parts (src/*.html and the strings here) are filled.
