@@ -1,0 +1,45 @@
+// ── §98 Which settings players pick (anonymous) ─────────────────────────────────────────────────────────────
+// Why: to choose better defaults later (tabs top or bottom, the order of a tab's cards, how dice roll), Menno wants to
+// know what players actually pick (8 Nov 2026). What: at most once a week per device, a sheet in the web app sends one
+// Umami event "settings" to stats.dungeontracker.com (our own server; web/stats.js has the page views) with this
+// device's display choices, each from a fixed list or a number: look and light/dark, dice rolling mode, sounds on/off,
+// "ask about advantage", units, the others' dice, Quick roll's sort, Grow's look-ahead, and per tab whether the
+// cards were reordered and which card is on top (the app's own card titles). Never a name, a character, a link, notes
+// or anything typed. The address sent is "/sheet" (never the sheet's link), like the page views.
+// Only where Umami runs (the web app on dungeontracker.com: not the claude.ai sheets, staging or tests) and never when
+// this browser switched visit counting off (Privacy & terms → "Count my visits", localStorage "umami.disabled").
+// Kept in localStorage "dt-prefstats-at" (the last send time), per device, not per character.
+const PREFSTATS_KEY = 'dt-prefstats-at', PREFSTATS_EVERY = 7 * 864e5;
+// The snapshot: short keys, values from fixed lists (unknown values become "other"), at most ~40 entries.
+function prefSnapshot(){
+  const pick = (v, ok) => ok.includes(v) ? v : (v == null || v === '' ? 'default' : 'other');
+  const out = {
+    look: window.Skin ? pick(Skin.skin(), Skin.list.map(x => x[0])) : 'default',
+    mode: window.Skin ? pick(Skin.mode(), ['light', 'dark', 'auto']) : 'default',
+    rolling: pick(ui.rolling, ['auto', 'throw', 'own']),
+    sounds: typeof sndPrefs === 'function' && sndPrefs().on ? 'on' : 'off',
+    askAdv: ui.askAdv ? 'on' : 'off',
+    units: pick(ui.units, ['m', 'ft']),
+    othersDice: ui.othersDice === false ? 'off' : 'on',
+    qrSort: pick(ui.qrSort, ['sheet', 'high', 'low']),
+    growN: pick(String(ui.growN || ''), ['3', '4', '5']),
+    tabs: pick(ui.tabsAt, ['top', 'bottom'])
+  };
+  // per tab: reordered or not, and the card now on top (the app's own titles, cut to 40 characters)
+  const so = ui.secOrder && typeof ui.secOrder === 'object' ? ui.secOrder : {};
+  (typeof TABS !== 'undefined' ? TABS : []).forEach(([k]) => { const o = so[k];
+    out['order_' + k] = Array.isArray(o) && o.length ? 'custom' : 'default';
+    if (Array.isArray(o) && o.length && typeof o[0] === 'string') out['top_' + k] = o[0].slice(0, 40); });
+  return out;
+}
+// Send it if a week has passed (and remember when). Called once, a while after the sheet opened (§99).
+function sendPrefStats(){
+  try {
+    if (!window.umami || typeof window.umami.track !== 'function' || VIEW) return;
+    if (localStorage.getItem('umami.disabled') === '1') return;
+    const last = +localStorage.getItem(PREFSTATS_KEY) || 0; if (Date.now() - last < PREFSTATS_EVERY) return;
+    const data = prefSnapshot();
+    window.umami.track(p => Object.assign({}, p, { url: '/sheet', title: '/sheet', referrer: '', name: 'settings', data }));
+    localStorage.setItem(PREFSTATS_KEY, String(Date.now()));
+  } catch (_) {}
+}
