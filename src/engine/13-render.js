@@ -78,6 +78,9 @@ function render(msg){
   document.body.classList.toggle('viewonly', VIEW);
   // a saved tab this sheet doesn't have (another character's, an older version's) would leave every panel hidden
   if (!TABS.some(t => t[0] === ui.tab)) ui.tab = TABS[0][0];
+  // an open roll card stays through a redraw (another device's save that adds or drops an item redraws the page:
+  // the attack under way vanished between hit and damage; sync-edge test, 8 Nov). Its clicks are delegated (§20).
+  const openDock = $('#dock') && !$('#dock').hidden ? $('#dock') : null;
   $('#app').innerHTML =
     '<header class="top"><div class="wrap"><div class="idrow"><button class="crest'+(AVATAR?' pic':'')+'" data-act="reload" aria-label="{{attr:sheet.page.reloadTheSheet}}" title="{{attr:sheet.page.reload}}">'+crestHtml()+'</button><div class="who"><h1><button class="namebtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}">'+esc(DATA.name)+'</button></h1><button class="sub subbtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}">{{sheet.page.subtitle species='+esc(DATA.race.name)+' classes='+esc(D.line)+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}</button></div>'
     + '<div class="sync"><div class="hbtns">'+condBtn()+'<button class="btn" data-act="rest" aria-expanded="false" id="restbtn">{{sheet.page.rest}}</button><button class="btn menubtn" id="menubtn" data-act="menu" aria-label="{{attr:sheet.page.menu}}" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div></div></div>'
@@ -93,6 +96,7 @@ function render(msg){
     + PANEL_ORDER.map(k => '<div class="panel" data-panel="'+k+'">'+(panelFn(k) ? panelSafe(k) : '')+'</div>').join('')
     + '<nav class="pager" id="pager" aria-label="{{attr:sheet.page.previousAndNextSection}}"></nav>'
     + '</div></div></div></main><button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" aria-label="{{attr:sheet.page.jumpToASection}}" hidden>{{sheet.page.sections}}</button><div id="jumpmenu" class="jumpmenu" hidden></div><div id="dock" class="dock" hidden></div>';
+  if (openDock) $('#dock').replaceWith(openDock);
   bindCrest(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
   document.querySelectorAll('main .panel, main aside').forEach(r => { linkify(r); decorate(r); });
   applyAllSecOrder();
