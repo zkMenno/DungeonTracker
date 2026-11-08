@@ -358,7 +358,7 @@ function qrRows(){
   const owned = n => (DATA.inventory||[]).some(i => i.name.toLowerCase().startsWith(n.toLowerCase()));
   const toolList = [...new Set(D.profs.tools.map(t => profKey(t)).concat(owned("Thieves' Tools") ? ["Thieves' Tools"] : []))];
   const tools = toolList.map(t => { const ab = toolAbility(t), base = t.split(/\s/)[0].replace(/[’']s?$/,'');
-    return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolProf(base)?' · proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
+    return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolExpert(base)?' · expertise':toolProf(base)?' · proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
   // ⭐ Favourites: starred rolls, in the order they were starred
   const all = [].concat(skills, saves, checks, tools), fav = qrFavs().map(l => all.find(r => r.label === l)).filter(Boolean);
   // the sort next to the search (Menno, 3 Nov): sheet order (favourites in the order the player dragged them), or by

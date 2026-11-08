@@ -3,7 +3,7 @@
    queues the combo's attacks through the roll flow (§8).
    A combo: { id, title, when, steps: [[A/B/F/M/R tag, text, button?]], formula, mode, roll: [{w, label, mode, …}] }.
    Defines: SIG_W (also the default favourite attack, §10), combos(), autoCombos(), rollCombo().
-   Relies on: PACK, DATA, D, RES, resBy (§2), parseDice (§4), startAttack / findW (§8), spell helpers (§8b).
+   Relies on: PACK, DATA, D, RES, resBy, itemSpellOn (§2), parseDice (§4), startAttack / findW (§8), spell helpers (§8b).
    SIG_W is worked out once as this file loads, from D as it is then. The Combos tab itself is in §10.
    ============================================================================ */
 // The weapon a combo step uses when it doesn't name one (the pack's signature weapon, else the first equipped).
@@ -21,7 +21,7 @@ function autoCombos(){
   if (AUTO_COMBOS) return AUTO_COMBOS;
   const out = [];
   try {
-    const sp = (DATA.spells||[]).filter(x => x.prepared || x.always || !x.level);
+    const sp = (DATA.spells||[]).filter(x => (x.prepared || x.always || !x.level) && (x.from !== 'item' || itemSpellOn(x)));
     // helpers: 🪄 Cast button, favourites first, a spell's damage dice and average size, action / bonus casting
     const castBtn = n => '<button class="btn small primary rollbtn" data-act="cast" data-spell="'+esc(n)+'">{{rolls.combos.cast}}</button>';
     const fav = n => spIsFav(n) ? 1 : 0;
@@ -72,7 +72,7 @@ function autoCombos(){
     if (resBy('rage') && melee) out.push({ id:'auto-rage', title:'{{plain:rolls.combos.rageAndSwing}}', when:'{{plain:rolls.combos.yourBigMeleeTurn}}', mode:'adv',
       steps:[['B','{{plain:rolls.combos.rageBonusActionDamage damage='+D.rageDmg+'}}', '<button class="btn small rollbtn" data-act="reson" data-k="rage">{{rolls.combos.rage2}}</button>'],
              ['A','{{plain:rolls.combos.rageAttack weapon='+melee.name+' twice='+(two ? ' {{plain:rolls.combos.twiceExtra}}' : '')+'}}'],
-             D.berserker && ['F','{{plain:rolls.combos.frenzyYourFirstHit dice='+D.rageDmg+'}}']].filter(Boolean),
+             D.berserker && !D.frenzy14 && ['F','{{plain:rolls.combos.frenzyYourFirstHit dice='+D.rageDmg+'}}']].filter(Boolean),
       formula: Array(atkN).fill(melee.dice+sgn(melee.dmgMod+D.rageDmg)).join(' + '), roll: atkSteps(melee, {mode:'adv'}) });
     if (resBy('focus') && fist) out.push({ id:'auto-flurry', title:'{{plain:rolls.combos.attackAndFlurry}}', when:'{{plain:rolls.combos.theMostHitsIn n='+(atkN+2)+'}}', mode:'norm',
       steps:[['A','{{plain:rolls.combos.flurryAttack weapon='+fist.name+' twice='+(two ? ' {{plain:rolls.combos.twice}}' : '')+'}}'], ['B','{{plain:rolls.combos.flurryOfBlowsTwo}}', spend('focus', 1, '{{rolls.combos.spend1}}')]],

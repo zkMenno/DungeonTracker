@@ -26,7 +26,7 @@
           DATA also keeps the player's custom items (in DATA.inventory, custom: true, id "custom-<id>", a container's
           contents by cont) and custom actions (DATA.customActions); derive() turns those and damage-dealing D&D Beyond
           actions (Breath Weapon) into D.featActs, the Combat tab's "Other actions" (§10).
-          S.gear = D&D Beyond's items dropped or (un)equipped here, by inventory id (Gear tab, §2 / §11): laid over
+          S.gear = D&D Beyond's items dropped, (un)equipped or (un)attuned here, by inventory id (Gear tab, §2 / §11): laid over
           its items in DATA.inventory (DDB_INV keeps them as D&D Beyond has them); kept through a sync until D&D
           Beyond changes that item too.
           S.plan = the player's plan on the Grow tab (§11b, §3 keepPlan): the ★ pathway and per-level picks, plain

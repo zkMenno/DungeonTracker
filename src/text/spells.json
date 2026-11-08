@@ -102,6 +102,10 @@
     "hpHealed": "HP healed",
     "damage": "{types} damage",
     "healMyself": "❤️ Heal myself",
-    "discipleOfLife": "Disciple of Life"
+    "discipleOfLife": "Disciple of Life",
+    "chargeOne": "1 charge",
+    "charges": "{n} charges",
+    "chargesLeft": "{n} left",
+    "fromItem": "From the {name}, {n} of its charges"
   }
 }

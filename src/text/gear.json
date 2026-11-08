@@ -32,7 +32,8 @@
     "diceProf": "Gaming set. Spot someone cheating (DC 10) or win a game (DC 20). Uses WIS; proficient, so {bonus}. Good for tavern coin and gossip.",
     "diceNoProf": "Gaming set. Spot someone cheating (DC 10) or win a game (DC 20). Uses WIS without proficiency, so {bonus}. Good for tavern coin and gossip.",
     "bagOne": "{n} bag",
-    "bagMany": "{n} bags"
+    "bagMany": "{n} bags",
+    "thievesExp": "Pick a lock (DC 15) or disarm a trap (DC 15). Uses DEX; you have Expertise, so {bonus}. Takes your action."
   },
   "panel": {
     "uses": "({used}/{max} uses)",
@@ -230,6 +231,24 @@
     "weaponMasteries": "Weapon masteries",
     "background3": "Background:",
     "skillsAToolAnd": "Skills, a tool and an Origin feat (listed under Feats).",
-    "supportNote": "<b>{list}</b> features show as text here; tracking for them is coming. Count their uses in D&D Beyond for now."
+    "supportNote": "<b>{list}</b> features show as text here; tracking for them is coming. Count their uses in D&D Beyond for now.",
+    "bg2014": "Skills, and languages or tools, plus a feature of its own:"
+  },
+  "attune": {
+    "attune": "Attune",
+    "end": "End attunement",
+    "attuneName": "Attune to {name}",
+    "endName": "End attunement to {name}",
+    "ask": "Attune to the {name}?",
+    "askBody": "Attuning takes a short rest spent with the item. This only changes Dungeon Tracker, not D&D Beyond. Its bonuses count from now.",
+    "askEnd": "End attunement to the {name}?",
+    "askEndBody": "This only changes Dungeon Tracker, not D&D Beyond. Its bonuses stop until you attune to it again.",
+    "fullBody": "You’re attuned to {n} items, the most you can be. Pick one to end first:",
+    "pickLabel": "Attunement to end",
+    "onlyHere": "This only changes Dungeon Tracker, not D&D Beyond.",
+    "endAndAttune": "End and attune",
+    "attuned": "Attuned to the {name}: {n} of 3.",
+    "ended": "Attunement to the {name} ended.",
+    "swapped": "Attuned to the {name}; attunement to the {old} ended."
   }
 }

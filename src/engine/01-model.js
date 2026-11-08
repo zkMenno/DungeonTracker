@@ -1,7 +1,7 @@
 /* ============================================================================
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
    Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), cutText(), itemText(), ITEM_DESC, flatText(), DATA_FIT / fitData() (the size cap),
-   DDB_DMG (damage type ids), SURGE_FEATURES,
+   DDB_DMG (damage type ids), crOfId / crText (challenge ratings), DDB_WILD_GROUP (Wild Shape forms), SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
    GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
@@ -138,11 +138,22 @@ const DDB_MOVE = { 1: '', 2: 'burrow', 3: 'climb', 4: 'fly', 5: 'swim' }, DDB_SE
 // 🟡 7 = Fire checked against a real sheet (a Dragonborn's "Breath Weapon (Fire)"); the rest is D&D Beyond's own
 // order of its damage types, as its rules data lists them.
 const DDB_DMG = { 1: 'Bludgeoning', 2: 'Piercing', 3: 'Slashing', 4: 'Necrotic', 5: 'Acid', 6: 'Cold', 7: 'Fire', 8: 'Lightning', 9: 'Thunder', 10: 'Poison', 11: 'Psychic', 12: 'Radiant', 13: 'Force' };
+// D&D Beyond's challenge rating ids → the rating: 1 = 0, 2 = 1/8, 3 = 1/4, 4 = 1/2, then id − 4 (🟡 checked against
+// a real sheet: Mastiff 2 = 1/8, Wolf 3 = 1/4, Adult Blue Dragon 20 = 16; AppTester-04, 8 Nov). null when unknown.
+const crOfId = id => { id = +id; return !(id >= 1 && id <= 40) ? null : id === 1 ? 0 : id === 2 ? 0.125 : id === 3 ? 0.25 : id === 4 ? 0.5 : id - 4; };
+// a challenge rating as the books write it: 1/8, 1/4, 1/2, 1, 2…
+const crText = cr => cr === 0.125 ? '1/8' : cr === 0.25 ? '1/4' : cr === 0.5 ? '1/2' : String(cr);
+// D&D Beyond's Extras group of Wild Shape forms (🟡 seen once: the Wolf a Druid added under Wild Shape, groupId 1, next
+// to pets in group 2; AppTester-04, 8 Nov). Those show as forms with the Druid's limits (§12c), the rest as companions.
+const DDB_WILD_GROUP = 1;
 // one creature: what the card shows and rolls; texts as plain text (richText), never D&D Beyond's HTML
 function compactCreature(x, i){
   const d = x.definition || {}, nick = x.name && x.name !== d.name ? x.name : '';
   const ft = v => Math.round((+v || 0) / 5 * 1.5 * 10) / 10 + ' m';   // feet → metres, as derive()'s ftToM
+  const moves = (d.movements || []).filter(m => +m.speed > 0).map(m => m.movementId);
   return { id: String(x.id || '').replace(/\D/g, '') || String(i + 1), name: nick || d.name || '?', kind: nick ? d.name : '', avatar: d.avatarUrl || d.largeAvatarUrl || null,
+    // (its challenge rating, flying and swimming speeds and D&D Beyond's group: what a Wild Shape form is checked against)
+    cr: crOfId(d.challengeRatingId), fly: moves.includes(4) || undefined, swim: moves.includes(5) || undefined, ws: +x.groupId === DDB_WILD_GROUP || undefined,
     ac: +d.armorClass || 10, hpMax: +d.averageHitPoints || 1, hpDice: (d.hitPointDice || {}).diceString || '', removed: +x.removedHitPoints || 0, temp: +x.temporaryHitPoints || 0,
     speed: (d.movements || []).map(m => (DDB_MOVE[m.movementId] ? DDB_MOVE[m.movementId] + ' ' : '') + ft(m.speed)).join(', '),
     stats: [1, 2, 3, 4, 5, 6].map(i => ((d.stats || []).find(s => s.statId === i) || {}).value || 10),
@@ -257,9 +268,16 @@ function compact(full){
   // the class options whose ability bonus to a skill is "minimum of +1" (2024 Cleric Thaumaturge, Druid Magician), by
   // option id = the modifier's componentId (min1 below; review L5: not every ability bonus has that floor)
   const min1Opts = new Set(((d.options||{}).class||[]).filter(o => o && o.definition && /^(Thaumaturge|Magician)$/i.test(o.definition.name || '')).map(o => o.definition.id));
+  // Multiclassing: a class taken after the first grants only some of its starting proficiencies (2014 Druid: armour
+  // and shields, not its saving throws or the Herbalism Kit; 2014 Barbarian: shields and weapons, not STR / CON saves).
+  // D&D Beyond marks each modifier of a class feature with availableToMulticlass; the 2014 classes' "Proficiencies"
+  // feature isn't the 2024 "Core … Traits" one derive() knows by name, so the flag is kept (nomc) and derive() leaves
+  // those out (AppTester-04 check, 8 Nov: a Rogue / Druid / Barbarian showed five proficient saves instead of two).
+  const startCls = ((d.classes||[]).find(c => c && c.isStartingClass && c.definition) || {definition:{}}).definition.name || null;
   const mods = [];
   for (const [src, list] of Object.entries(d.modifiers||{})) for (const m of (list||[])) {
     mods.push({src, type:m.type, sub:m.subType, value:m.value, fixed:m.fixedValue, dice: m.dice ? m.dice.diceString : null, comp:m.componentId, statId:m.statId, label:m.friendlySubtypeName, pbBonus: (m.bonusTypes||[]).includes(1) || undefined,
+      nomc: src === 'class' && m.availableToMulticlass === false && startCls && featCls[m.componentId] && featCls[m.componentId] !== startCls || undefined,
       // hit points per level from a class feature count that class's levels (Draconic Resilience: +1 per Sorcerer
       // level), not the character's: D&D Beyond does the same. Feats and species (Tough) count every level.
       cls: src === 'class' && m.subType === 'hit-points-per-level' && featCls[m.componentId] || undefined,
@@ -388,11 +406,18 @@ function compact(full){
       // a class list where nothing is marked prepared is a "spells known" list (2024 Sorcerer, Bard, Warlock…): all of them are ready
       if (!list.some(x => x.level && x.prepared)) list.forEach(x => { x.prepared = true; });
       return list; });
-    const granted = Object.entries(d.spells||{}).map(([src, list]) => (list||[]).filter(sp => sp && sp.definition).map(sp => Object.assign(spellDef(sp, src==='class' ? (spellCls(sp.componentId) || 'class') : src), {granted: true, prepared: true})));
+    // A spell from a magic item (a Staff of Healing's Cure Wounds) keeps which item (it.d: the item's definition id, the
+    // spell's componentId) and what it costs in charges (it.n: D&D Beyond's maxNumberConsumed; it.min: its
+    // minNumberConsumed when the cost goes up with the slot level, 1 charge per level): it's only there while that item is
+    // in use, and casting it spends the item's charges (§8b; Menno, 8 Nov: spells from items follow attunement).
+    const itemCost = sp => { const lu = sp.limitedUse || {}, n = +lu.maxNumberConsumed, m = +lu.minNumberConsumed;
+      return { d: sp.componentId, n: n > 0 && n <= 50 ? n : null, min: m > 0 && m <= 50 && n > m ? m : undefined }; };
+    const granted = Object.entries(d.spells||{}).map(([src, list]) => (list||[]).filter(sp => sp && sp.definition).map(sp => Object.assign(spellDef(sp, src==='class' ? (spellCls(sp.componentId) || 'class') : src), {granted: true, prepared: true},
+      src === 'item' && sp.componentId != null ? { it: itemCost(sp) } : {})));
     // the same spell from two classes (Cure Wounds: Paladin and Ranger) is listed once; it remembers the other class, and casts with the better ability
     const seen = new Map();
     spells = [].concat(...lists, ...granted).filter(x => { if (!x.name) return false; const first = seen.get(x.name);
-      if (first) { if (x.from && x.from !== first.from) (first.alsoFrom = first.alsoFrom || []).push(x.from); return false; } seen.set(x.name, x); return true; });
+      if (first) { if (x.from && x.from !== first.from) (first.alsoFrom = first.alsoFrom || []).push(x.from); if (x.it && !first.it) first.it = x.it; return false; } seen.set(x.name, x); return true; });
     slotsUsed = (d.spellSlots||[]).map(x => x.used||0); pactUsed = (d.pactMagic||[]).map(x => x.used||0);
   } catch(e) { console.warn('spells skipped', e); }
   return fitData({
@@ -404,7 +429,10 @@ function compact(full){
     race:{name: race.fullName, walk: race.weightSpeeds && race.weightSpeeds.normal ? race.weightSpeeds.normal.walk : 30,
       traits:(race.racialTraits||[]).map(t=>t && t.definition).filter(t=>t && !t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
         .map(t=>({name:t.name, text:richText(t.description, 1000)}))},
-    background: d.background && d.background.definition ? {name:d.background.definition.name, feat:d.background.definition.featureName} : null,
+    // (ftext: a 2014 background's own feature, Acolyte's Shelter of the Faithful, as plain text: the Traits tab said
+    // "an Origin feat", the 2024 rule; AppTester-04 check, 8 Nov)
+    background: d.background && d.background.definition ? {name:d.background.definition.name, feat:d.background.definition.featureName,
+      ftext: d.background.definition.featureName ? richText(d.background.definition.featureDescription, 800) || undefined : undefined} : null,
     classes, mods, actions, customActions, inventory, masteryOpts, maneuvers, classOpts, spells, slotsUsed, pactUsed,
     // (hide: D&D Beyond's "disguised feats", tagged __DISGUISE_FEAT: campaign hooks every 2024 sheet carries, Hero's
     // Journey Boon, Dark Bargain, Faction Renown…, empty until the DM grants one. Hidden on the Traits tab while
@@ -416,6 +444,9 @@ function compact(full){
         || ['modifiers', 'actions', 'spells'].some(k => ((d[k]||{}).feat||[]).some(m => m && m.componentId === id));
       return { name:x.name, text:richText(x.description || x.snippet, 1000), opts, hide: disguised && !granted || undefined }; }),
     currency: d.currencies || {},
+    // D&D Beyond's "Ignore coin weight" setting (Preferences): coins then weigh nothing in Carrying (§11 carriedLb;
+    // AppTester-04 check, 8 Nov: 1,038 coins added 9.3 kg D&D Beyond doesn't count)
+    noCoinWt: !!(d.preferences && d.preferences.ignoreCoinWeight) || undefined,
     campaign: d.campaign ? d.campaign.name : null,
     conditions: (d.conditions||[]).map(c=>c.id),
     exhaustion: ((d.conditions||[]).find(c => c.id === 4) || {}).level || 0,   // D&D Beyond's exhaustion level (§12b)
@@ -446,7 +477,8 @@ function derive(c){
   const inv = c.inventory || [], inUse = i => i.equipped && (!i.attune || i.attuned);
   // (c.goneDefs: items D&D Beyond holds but the player dropped here, §2: held, so their modifiers go too)
   const itemsHeld = new Set(inv.map(i => i.defId).concat(c.goneDefs || [])), itemsOn = new Set(inv.filter(inUse).map(i => i.defId));
-  const mods = c.mods.filter(m => !(nonStartCore.has(m.comp) && m.type==='proficiency' && /saving-throws$|^choose-|heavy-armor/.test(m.sub)))
+  // (m.nomc: a starting-class-only modifier of a class taken later, compact)
+  const mods = c.mods.filter(m => !m.nomc && !(nonStartCore.has(m.comp) && m.type==='proficiency' && /saving-throws$|^choose-|heavy-armor/.test(m.sub)))
     .filter(m => !(m.src === 'item' && m.comp != null && itemsHeld.has(m.comp) && !itemsOn.has(m.comp)));
   // is there a modifier of this type and subtype (e.g. 'proficiency', 'stealth')?
   const has = (type, sub) => mods.some(m => m.type===type && m.sub===sub);
@@ -465,6 +497,10 @@ function derive(c){
   const saves = ABIL.map(a => { const p = has('proficiency', ABIL_SLUG[a]+'-saving-throws'); return {a, name:ABIL_NAME[a], prof:p, bonus: mod[a] + (p?pb:0) + saveAll + bonusSum(ABIL_SLUG[a]+'-saving-throws')}; });
   // any "advantage on saving throws" modifier is assumed to be the Halfling's Brave trait
   const saveNotes = mods.filter(m=>m.type==='advantage' && m.sub==='saving-throws').length ? ['Advantage on saves vs Frightened (Brave)'] : [];
+  // Danger Sense (Barbarian 2, both editions): D&D Beyond's "advantage on Dexterity saving throws" from a class feature
+  // (AppTester-04 check, 8 Nov: it wasn't said anywhere). The roll sheet of a DEX save says it too (src/classes.js).
+  const dangerSense = mods.some(m => m.type === 'advantage' && m.sub === 'dexterity-saving-throws' && m.src === 'class');
+  if (dangerSense) saveNotes.push('{{plain:sheet.stats.dangerSense}}');
 
   // Jack of All Trades (D&D Beyond: half-proficiency on ability checks): half the proficiency bonus, rounded down, on a
   // check that doesn't add it already. 2024 rules: skill checks only (the feature says "a skill proficiency you
@@ -530,6 +566,10 @@ function derive(c){
   // weapon masteries picked on D&D Beyond come as "Longsword (Sap)": base weapon → mastery
   const masteries = {};
   c.masteryOpts.forEach(n => { const m = n.match(/^(.+) \((\w+)\)$/); if (m && MASTERY_WORDS.includes(m[2])) masteries[m[1]] = m[2]; });
+  // Weapon masteries are a 2024 rule: a character on 2014 rules (every class) without a Weapon Mastery feature or pick
+  // gets no "Vex: not picked" hint on its weapons (AppTester-04 check, 8 Nov: D&D Beyond's newer item list carries the
+  // mastery on every weapon, also for a 2014 character)
+  const masteryOK = c.masteryOpts.length > 0 || c.classes.some(k => k.ed !== 2014 || (k.features || []).some(f => f.name === 'Weapon Mastery'));
   // Archery fighting style: bonus to ranged attack rolls
   const archery = mods.filter(m=>m.type==='bonus' && m.sub==='ranged-weapon-attacks').reduce((a,m)=>a+(m.value||0),0);
   // proficient with this weapon: simple / martial category, or the base weapon by name
@@ -556,7 +596,7 @@ function derive(c){
       thrownHit: thrown ? mod[a] + (profWith(w)?pb:0) + mb : null,
       mastery: masteries[w.base || w.name] || masteries[w.name] || null, base: w.base || w.name, xdmg: w.xdmg || [], twoHanded: w.props.some(p => /^Two-Handed/.test(p)),
       ammoKind: ranged && w.props.some(p => /^Ammunition/.test(p)) ? (/crossbow/i.test(w.base||w.name) ? 'Bolt' : /sling/i.test(w.base||w.name) ? 'Bullet' : /blowgun/i.test(w.base||w.name) ? 'Needle' : 'Arrow') : null,
-      masteryOnItem: (w.props.find(p=>MASTERY_WORDS.includes(p))||null),
+      masteryOnItem: masteryOK ? (w.props.find(p=>MASTERY_WORDS.includes(p))||null) : null,
       props: w.props.filter(p=>!MASTERY_WORDS.includes(p) && !/^Range|^Ammunition/.test(p))
     });
   });
@@ -612,8 +652,11 @@ function derive(c){
   const profs = {
     armor: ['light','medium','heavy'].filter(t=>has('proficiency',t+'-armor')).map(t=>t[0].toUpperCase()+t.slice(1)).concat(has('proficiency','shields')?['Shields']:[]),
     weapons: (has('proficiency','simple-weapons')?['Simple']:[]).concat(has('proficiency','martial-weapons')?['Martial']:[]),
-    tools: [...new Set(mods.filter(m=>m.type==='proficiency' && !/^choose-/.test(m.sub) && /tools|set|kit|supplies/.test(m.sub)).map(m=>m.label)
+    tools: [...new Set(mods.filter(m=>(m.type==='proficiency' || m.type==='expertise') && !/^choose-/.test(m.sub) && /tools|set|kit|supplies/.test(m.sub)).map(m=>m.label)
       .concat((c.customTools||[]).filter(t=>t.level>=3).map(t=>TOOL_IDS[t.id]||('Tool #'+t.id))))],
+    // tools with Expertise (a Rogue's Thieves' Tools): twice the proficiency bonus (§11 toolBonus; AppTester-04 check,
+    // 8 Nov: Thieves' Tools rolled +9, not +13). Expertise counts as proficiency too, so they're in tools as well.
+    toolExp: [...new Set(mods.filter(m=>m.type==='expertise' && /tools|set|kit|supplies/.test(m.sub)).map(m=>m.label))],
     langs: [...new Set(mods.filter(m=>m.type==='language').map(m=>m.label))],
     // defences (D&D Beyond parity, 30 Oct): damage types and conditions from race, class, feats and the magic items
     // in use (resistance: half damage; immunity: none, or the condition can't take hold; vulnerability: double)
