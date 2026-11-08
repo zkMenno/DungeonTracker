@@ -172,11 +172,27 @@ function paintSpells(force){ const el = document.querySelector('.panel[data-pane
 // "60 ft." / "15-ft. Cone" → "18 m" / "4.5 m Cone"; the abbreviation's dot stays only where it also ends the sentence
 // (end of text or line, or a capital after it), so "within 60 ft. that can see" reads "within 18 m that can see".
 // Plain text in, plain text out: the sheet runs it on traits, items, actions and spells before escaping and decorate().
+// Review of 8 Nov (M1, M2): a range converts both numbers ("80/320 ft." → "24/96 m."), decimals are part of the number
+// ("2.5 ft." → "0.8 m"), "5 ft. 10 in." is one length (1.8 m), and a number glued to letters, a dot, a comma or a slash
+// before it ("a5ft.html", the "5" of "2.5") is never a distance.
 function ftText(t){
-  const m = n => String(Math.round(n/5*1.5*10)/10).replace('.', '.');
-  return String(t||'').replace(/(\d[\d,]*)-foot-(\w)/g, (_, n, c) => m(+n.replace(/,/g,''))+' m '+c).replace(/(\d[\d,]*)[- ](?:foot|feet)\b/g, (_, n) => m(+n.replace(/,/g,''))+' m')
+  // (made here, not at the top level: §2 calls ftText while the trackers are built, before this file's constants exist)
+  const FT_NUM = '(?<![\\w.,/])(\\d[\\d,]*(?:\\.\\d+)?)';
+  const FT_RX = {
+    inch: new RegExp(FT_NUM + '[- ]?(?:ft\\.?|feet|foot)\\s+(\\d{1,2})\\s?(?:in\\b\\.?|inch(?:es)?\\b)', 'g'),
+    range: new RegExp(FT_NUM + '\\/(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:ft\\b(\\.)?|feet\\b|foot\\b)(?=([ \\t]*)(.?))', 'g'),
+    foot: new RegExp(FT_NUM + '-foot-(\\w)', 'g'),
+    feet: new RegExp(FT_NUM + '[- ](?:foot|feet)\\b', 'g'),
     // (a hyphenated "15-ft. Cone" is mid-sentence: no dot)
-    .replace(/(\d[\d,]*)([- ]?)ft\b(\.)?(?=([ \t]*)(.?))/g, (_, n, hy, dot, sp, next) => m(+n.replace(/,/g,''))+' m'+(dot && hy !== '-' && (!next || next === '\n' || (sp && /[A-Z“"(]/.test(next))) ? '.' : ''));
+    ft: new RegExp(FT_NUM + '([- ]?)ft\\b(\\.)?(?![a-z])(?=([ \\t]*)(.?))', 'g') };
+  const m = n => String(Math.round(n/5*1.5*10 + 1e-9)/10), num = s => +String(s).replace(/,/g, '');
+  // the abbreviation's dot kept where it also ends the sentence: end of text or line, or a capital after a space
+  const end = (dot, sp, next) => dot && (!next || next === '\n' || (sp && /[A-Z“"(]/.test(next))) ? '.' : '';
+  return String(t||'')
+    .replace(FT_RX.inch, (_, a, b) => m(num(a) + num(b) / 12) + ' m')
+    .replace(FT_RX.range, (_, a, b, dot, sp, next) => m(num(a)) + '/' + m(num(b)) + ' m' + end(dot, sp, next))
+    .replace(FT_RX.foot, (_, n, c) => m(num(n))+' m '+c).replace(FT_RX.feet, (_, n) => m(num(n))+' m')
+    .replace(FT_RX.ft, (_, n, hy, dot, sp, next) => m(num(n))+' m'+(hy !== '-' ? end(dot, sp, next) : ''));
 }
 // sentence openings that start a new paragraph in spell text: outcomes and follow-up actions ("On a hit…",
 // "As a Magic action on later turns…")

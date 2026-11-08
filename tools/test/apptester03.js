@@ -169,6 +169,33 @@ withBrowser(async browser => {
   check('warning sheets: no page errors', !q.errs.length, q.errs);
   await q.close2();
 
+  // ── review of 8 Nov: ranges, decimals and inches in feet; dice cleaned; fitData; containers in a loop; skill bonuses ──
+  const rv = await openSheet(browser, rawSheet('sage-trio-review', x => {
+    x.inventory.find(i => i.id === 880001).containerEntityId = 880002;   // the bag in the backpack and the backpack in the bag
+    x.inventory.find(i => i.id === 880002).containerEntityId = 880001;
+    x.actions.race[0].dice.diceString = '3d10<b>';
+    x.inventory.push({ id: 880009, containerEntityId: 900000040, quantity: 1, equipped: false, isAttuned: false, limitedUse: null,
+      definition: { id: 9009, name: 'Boots of Quiet', type: 'Wondrous item', filterType: 'Wondrous item', magic: true, canAttune: true, isContainer: false, weight: 1, description: '<p>Invented.</p>', grantedModifiers: [] } });
+    x.modifiers.item.push({ type: 'bonus', subType: 'stealth', value: 5, fixedValue: 5, componentId: 9009, friendlySubtypeName: 'Stealth' });   // boots not worn: no +5
+    x.modifiers.race.push({ type: 'bonus', subType: 'nature', statId: 1, componentId: 40009, friendlySubtypeName: 'Nature' });   // STR −1, no "minimum +1"
+  }), 390);
+  await tab(rv, 'gear'); await tab(rv, 'combat');
+  const r = await rv.evaluate(() => { showTab('gear'); const names = [...document.querySelectorAll('[data-panel="gear"] .iname')].map(n => n.textContent);
+    const big = JSON.parse(JSON.stringify(DATA)); big.customActions = Array.from({ length: 30 }, (_, i) => ({ id: String(i), name: 'A' + i, text: 'Words. '.repeat(85) }));
+    big.classes.forEach(k => { for (let i = 0; i < 120; i++) k.features.push({ name: 'F' + i, level: 1, text: 'Long feature text. '.repeat(73), opts: [{ n: 'O', t: 'x'.repeat(300) }] }); });
+    const before = new TextEncoder().encode(JSON.stringify(big)).length, after = new TextEncoder().encode(JSON.stringify(fitData(big))).length;
+    return { names, before, after, fit: DATA_FIT, dice: D.featActs[0].dice, stealth: D.skills.find(s => s.name === 'Stealth').bonus, nature: D.skills.find(s => s.name === 'Nature').bonus,
+      arcana: D.skills.find(s => s.name === 'Arcana').bonus, pet: [...document.querySelectorAll('.pettext')].map(x => x.textContent).join(' | '),
+      ft: [ftText('range 80/320 ft.'), ftText('20/60 feet away'), ftText('reach 2.5 ft. Then'), ftText('see a5ft.html'), ftText('5 ft. 10 in. tall'), ftText('a 1,000-foot drop')] }; });
+  check('review M1: ranges convert both numbers', r.ft[0] === 'range 24/96 m.' && r.ft[1] === '6/18 m away' && /24\/96 m/.test(r.pet), [r.ft, r.pet]);
+  check('review M2: decimals, glued numbers and feet-and-inches', r.ft[2] === 'reach 0.8 m. Then' && r.ft[3] === 'see a5ft.html' && r.ft[4] === '1.8 m tall' && r.ft[5] === 'a 300 m drop', r.ft);
+  check('review L1: an oversized sheet is cut to fit (custom actions, options, feature texts)', r.before > r.fit && r.after <= r.fit, [r.before, r.after]);
+  check('review L2: an action\'s dice keep only dice characters', r.dice === '3d10', r.dice);
+  check('review L3: containers inside each other still show, with their contents', ['Bag of Holding', 'Backpack', 'Potion of Healing', 'Staff of Healing', 'Rope', 'Folded Reef Map'].every(n => r.names.filter(x => x === n).length === 1), r.names);
+  check('review L5: an unworn item\'s skill bonus doesn\'t count; "minimum +1" only for Thaumaturge', r.stealth === 3 && r.nature === 1 && r.arcana === 12, [r.stealth, r.nature, r.arcana]);
+  check('review sheet: no page errors', !rv.errs.length, rv.errs);
+  await rv.close2();
+
   // ── 2014 Jack of All Trades: every ability check, initiative too ──
   const old = await openSheet(browser, rawSheet('sage-trio-2014', x => { x.classes.forEach(k => { k.definition.sources = [{ sourceId: 1 }]; }); }), 390);
   const o = await old.evaluate(() => ({ init: D.initiative, str: D.checkBonus.str, note: D.initNote, ath: D.skills.find(s => s.name === 'Athletics').bonus }));
