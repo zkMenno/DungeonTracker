@@ -2,7 +2,7 @@
    §1  MODEL — D&D Beyond JSON → compact() → DATA → derive() → D. Rules constants first, then the two transforms.
    Defines: ABIL, ABIL_NAME, ABIL_SLUG, SKILLS, MASTERY_WORDS, MA_DIE, CAMPAIGN_FEATS, slug(), richText(), cutText(), itemText(), ITEM_DESC, flatText(), DATA_FIT / fitData() (the size cap), SURGE_FEATURES,
    SURGE_DIE, SURGE_MAX, surgeRows(), surgeTablesOf(), surgeClean(), surgeNoTable(), surgeRowFor(), clean(),
-   GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
+   GROW_KEEP, growNext() (the next levels' features, for the Grow tab §11b), ddbShape() and noMarkup() (odd answers in, no markup out), numOr / inRange / abId, compact() (used by Sync, §21; each class gets its rules edition, ed), activeModules() and derive() (re-run whenever the inventory changes).
    Relies on: PACK (the pack script), CLASS_MODULES (src/classes.js, optional), DATA_V (§2, read when compact() runs).
    Both transforms are pure: no DOM, no S. This file runs before DATA and D exist (§2 builds them).
    ============================================================================ */
@@ -197,25 +197,58 @@ function fitData(out){
   for (const i of order.concat((out.inventory || []).filter(i => !order.includes(i)))) { if (size <= DATA_FIT) return out; if ((i.text || '').length > 80) set(i, 'text', i.text.slice(0, 79) + '…'); }
   return out;
 }
+// ── Odd answers (fuzz test of 8 Nov, tools/test/fuzz-sheet.js) ──
+// D&D Beyond's answer is read as it comes, so a list that came as something else (null is fine, a string or an object
+// isn't) or a null inside one made compact() throw: a failed sync, or a blank sheet on a first open in the web app.
+// ddbShape() fixes the shape in place before compact() reads it: these keys, wherever they are, become a list ([] if
+// they weren't one), a null entry in such a list an empty object; DDB_GROUPS (lists by source: race, class, feat…) become
+// objects of lists. Changes the answer it is given (callers pass a fresh parse) and returns it.
+const DDB_LISTS = new Set(['classes', 'classFeatures', 'inventory', 'properties', 'grantedModifiers', 'bonusTypes', 'creatures', 'stats', 'bonusStats',
+  'overrideStats', 'senses', 'savingThrows', 'skills', 'movements', 'spells', 'classSpells', 'feats', 'conditions', 'characterValues', 'spellSlots',
+  'pactMagic', 'racialTraits', 'sources', 'higherLevelDefinitions']);
+const DDB_GROUPS = ['modifiers', 'actions', 'spells', 'options'];
+function ddbShape(d){
+  const isObj = v => v && typeof v === 'object' && !Array.isArray(v), seen = new Set();
+  const walk = (o, depth) => { if (!o || typeof o !== 'object' || seen.has(o) || depth > 12) return; seen.add(o);
+    Object.keys(o).forEach(k => { let v = o[k];
+      if (!Array.isArray(o) && DDB_LISTS.has(k) && v != null && !(k === 'spells' && o === d)) { if (!Array.isArray(v)) v = o[k] = []; for (let i = 0; i < v.length; i++) if (v[i] == null) v[i] = {}; }
+      walk(v, depth + 1); }); };
+  if (!isObj(d)) return {};
+  DDB_GROUPS.forEach(g => { if (d[g] == null) return; if (!isObj(d[g])) d[g] = {};
+    Object.keys(d[g]).forEach(k => { const l = d[g][k]; d[g][k] = Array.isArray(l) ? l.map(x => x == null ? {} : x) : []; }); });
+  walk(d, 0);
+  return d;
+}
+// The stored sheet may hold no markup (the server's assertNoMarkup refuses it, ddb_utils.js): names, labels and other
+// strings compact() keeps as they are (an item, spell or feature name, a homebrew label) lose a tag-like "<" here,
+// keys too: "<b>Axe" → "‹b>Axe". A plain "<" ("HP < 10", "<3") stays. Applied to compact()'s output.
+const noMarkup = v => typeof v === 'string' ? v.replace(/<(?=\s*[a-zA-Z!/?])/g, '‹')
+  : Array.isArray(v) ? v.map(noMarkup)
+  : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [noMarkup(k), noMarkup(x)])) : v;
+// a number from D&D Beyond as it is, or (a text where a number belongs) that text as a number, else 0; null stays null
+// (inRange: the same, within 0…a million: no negative or absurd quantity or weight; abId: an ability id 1–6, or null)
+const numOr = v => v == null || typeof v === 'number' ? v : Number.isFinite(+v) ? +v : 0;
+const inRange = v => (v = numOr(v)) == null ? v : Math.min(1e6, Math.max(0, v));
+const abId = v => (v >= 1 && v <= 6 ? Math.floor(+v) : null);
 // D&D Beyond character JSON (with or without its {data:…} wrapper) → the small DATA object stored in the page:
 // only what the sheet uses, long texts trimmed. Stamps DATA_V and syncedAt (a new syncedAt resets the play state).
 function compact(full){
-  const d = full.data || full;
+  const d = ddbShape((full && full.data) || full);
   const coreIds = {};
   const classes = (d.classes||[]).filter(c => c && c.definition).map(c => {
     const core = (c.classFeatures||[]).find(f => f && f.definition && /^Core .* Traits$/.test(f.definition.name));
     if (core) coreIds[c.definition.name] = core.definition.id;
     return {
-      name: c.definition.name, level: c.level, starting: !!c.isStartingClass, cid: c.id,
-      spellAbility: c.definition.spellCastingAbilityId || (c.subclassDefinition && c.subclassDefinition.spellCastingAbilityId) || null,
-      hitDie: c.definition.hitDice, used: c.hitDiceUsed||0,
-      sub: c.subclassDefinition ? c.subclassDefinition.name : null,
+      name: c.definition.name, level: Math.min(20, Math.max(0, Math.floor(+c.level) || 0)), starting: !!c.isStartingClass, cid: c.id,
+      spellAbility: abId(c.definition.spellCastingAbilityId || (c.subclassDefinition && c.subclassDefinition.spellCastingAbilityId)),
+      hitDie: c.definition.hitDice, used: Math.max(0, Math.floor(+c.hitDiceUsed) || 0),
+      sub: c.subclassDefinition && typeof c.subclassDefinition.name === 'string' ? c.subclassDefinition.name : null,
       coreId: core ? core.definition.id : null,
       // rules edition: 2024 when the class comes from the 2024 Player's Handbook (D&D Beyond source 145) or has the
       // 2024-only "Epic Boon" feature (checked on the unfiltered list, since it's a level 19 feature); else 2014.
       // Rest rules differ between them (Channel Divinity, Wild Shape, Rage, hit dice), see src/classes.js.
       ed: ((c.definition.sources||[]).some(s => s.sourceId === 145) || (c.classFeatures||[]).some(f => f && f.definition && f.definition.name === 'Epic Boon')) ? 2024 : 2014,
-      features: (c.classFeatures||[]).map(f => f && f.definition).filter(Boolean)
+      features: (c.classFeatures||[]).map(f => f && f.definition).filter(f => f && typeof f.name === 'string')
         .filter(f => f.requiredLevel <= c.level && !/^Core .* Traits$/.test(f.name) && !/Subclass$/.test(f.name))
         // (a Wild Magic surge feature's table is left out of its text: the publisher's table must not reach shared
         // sheets through DATA; the owner's own device keeps the rows instead, surgeKeep §2)
@@ -231,6 +264,7 @@ function compact(full){
   }
   const actions = [];
   for (const [src, list] of Object.entries(d.actions||{})) for (const a of (list||[])) {
+    if (typeof a.name !== 'string') continue;   // a nameless action (odd data) can't be shown or matched to a feature
     const lu = a.limitedUse;
     actions.push({src, name:a.name, max: lu ? lu.maxUses : null, used: lu ? lu.numberUsed : 0, reset: lu ? lu.resetType : null,
       act: a.activation ? a.activation.activationType : null,   // 1 action, 3 bonus action, 4 reaction, 2 no action, 8 special
@@ -250,19 +284,19 @@ function compact(full){
     const desc = descOf.get(i);
     return {
       id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,   // defId: what its modifiers name (derive skips those of items not in use)
-      name:x.name, type:x.type, filter:x.filterType, sub:x.subType, qty:i.quantity, equipped:!!i.equipped,
+      name: x.name == null ? '' : String(x.name), type:x.type, filter:x.filterType, sub:x.subType, qty:inRange(i.quantity), equipped:!!i.equipped,
       inPack: i.containerEntityId !== d.id, cont: i.containerEntityId !== d.id ? i.containerEntityId : undefined, isContainer: !!x.isContainer, magic: !!x.magic, rarity:x.rarity,
       // a container's weight multiplier when it isn't 1 (Bag of Holding: 0, its contents weigh nothing; also homebrew
       // containers set up that way on D&D Beyond; Menno, 4 Nov): carriedLb (§11)
       wm: x.isContainer && typeof x.weightMultiplier === 'number' && x.weightMultiplier !== 1 ? x.weightMultiplier : undefined,
-      weight: x.weight, bundle: x.bundleSize > 1 ? x.bundleSize : 1, damage: x.damage ? x.damage.diceString : null, dmgType: x.damageType,
+      weight: inRange(x.weight), bundle: x.bundleSize > 1 ? x.bundleSize : 1, damage: x.damage ? x.damage.diceString : null, dmgType: x.damageType,
       props: (x.properties||[]).map(p => p.name + (p.notes ? ' ('+p.notes+')' : '')),
       range: x.range, longRange: x.longRange, attackType: x.attackType, category: x.categoryId,
       ac: x.armorClass, armorType: x.armorTypeId, stealthDis: x.stealthCheck === 2,
       base: x.type && x.filterType === 'Weapon' && x.type !== 'Ammunition' ? x.type : null,   // "Glaive" for "Glaive, +1": masteries and proficiency go by the base weapon
       bonus: (x.grantedModifiers||[]).filter(m => m.type==='bonus' && m.subType==='magic').reduce((a,m) => a+(m.value||0), 0),
       xdmg: (x.grantedModifiers||[]).filter(m => m.type==='damage' && m.dice).map(m => ({dice: m.dice.diceString, type: m.subType})),
-      uses: i.limitedUse ? {max:i.limitedUse.maxUses, used:i.limitedUse.numberUsed} : null,
+      uses: i.limitedUse && i.limitedUse.maxUses != null ? {max:inRange(i.limitedUse.maxUses), used:inRange(i.limitedUse.numberUsed)} : null,
       // (left out when the description starts with the same words: no need to store them twice; itemSnip, §2)
       text: (snip => desc && flatText(desc).startsWith(snip) ? '' : snip)(clean(x.snippet || x.description).slice(0,260)),
       // the item's own description as plain text (v5), for its tooltip on the Gear tab (§11 itemTip); '' when D&D
@@ -270,14 +304,14 @@ function compact(full){
       desc
     };
   });
-  const masteryOpts = ((d.options||{}).feat||[]).filter(o => o && o.definition).map(o => o.definition.name);
+  const masteryOpts = ((d.options||{}).feat||[]).filter(o => o && o.definition && typeof o.definition.name === 'string').map(o => o.definition.name);
   // Battle Master maneuvers: the class options that belong to a "Maneuver…" class feature (componentId = the feature's
   // id). Other class options (Warlock invocations, Metamagic, Elemental Affinity) aren't maneuvers: listing them as
   // such once blanked a Fighter/Warlock's sheet (edge-case hunt, 1 Nov 2026).
   const featName = {}; (d.classes||[]).forEach(c => c && (c.classFeatures||[]).forEach(f => { if (f && f.definition) featName[f.definition.id] = f.definition.name || ''; }));
   const maneuvers = ((d.options||{}).class||[]).filter(o => o && o.definition && /maneuver/i.test(featName[o.componentId] || '')).map(o => ({name:o.definition.name, text: clean(o.definition.description).slice(0,300)}));
   // every class option by name (invocations, Metamagic…), for code that asks "has this character got X" (Agonizing Blast, §8b)
-  const classOpts = ((d.options||{}).class||[]).filter(o => o && o.definition).map(o => o.definition.name);
+  const classOpts = ((d.options||{}).class||[]).filter(o => o && o.definition && typeof o.definition.name === 'string').map(o => o.definition.name);
   const race = d.race || {};
   // spells, kept compact for the Spells tab. D&D Beyond stores slots *used* only; the app works out the totals.
   const featCls = {};   // class-feature id → class name, to tell which class a feature-granted spell belongs to
@@ -290,12 +324,12 @@ function compact(full){
   const spellDef = (sp, from) => { const x = sp.definition || {}; const act = x.activation || {}, rng = sp.range || x.range || {}, dur = x.duration || {}, mods = x.modifiers || [];
     const hl = (x.atHigherLevels||{}).higherLevelDefinitions || [], lu = sp.limitedUse && sp.limitedUse.maxUses ? {max: sp.limitedUse.maxUses, used: sp.limitedUse.numberUsed||0, reset: sp.limitedUse.resetType} : null;
     const hm = mods.find(m => m.type==='bonus' && m.subType==='hit-points' && m.die && m.die.diceString);
-    return { name:x.name, level:x.level||0, school:x.school, from, ab: sp.spellCastingAbilityId || null,
+    return { name:x.name, level:x.level||0, school:x.school, from, ab: abId(sp.spellCastingAbilityId),
       prepared: !!(sp.prepared || sp.alwaysPrepared || (x.level||0) === 0), always: !!sp.alwaysPrepared, slot: !!sp.usesSpellSlot, lu,
       ritual: !!x.ritual, conc: !!x.concentration, castTime: act.activationTime ? act.activationTime+' '+(['','action','no action','bonus action','reaction','','minute','hour','special'][act.activationType]||'') : null,
-      range: rng.rangeValue || null, origin: rng.origin || null, aoe: rng.aoeType ? [rng.aoeType, rng.aoeValue||0] : null,
+      range: numOr(rng.rangeValue) || null, origin: rng.origin || null, aoe: rng.aoeType ? [rng.aoeType, rng.aoeValue||0] : null,
       duration: dur.durationInterval ? dur.durationInterval+' '+(dur.durationUnit||'') : (dur.durationType||null),
-      save: x.saveDcAbilityId || null, attack: x.attackType || null,   // attackType 1 melee, 2 ranged
+      save: abId(x.saveDcAbilityId), attack: x.attackType || null,   // attackType 1 melee, 2 ranged
       scale: x.scaleType || null,
       dmg: mods.filter(m => m.type==='damage' && m.die && m.die.diceString).map(m => ({dice: dieStr(m.die), type: m.subType, up: ups(m)})).slice(0,3),
       heal: hm ? {dice: dieStr(hm.die), mod: !!hm.usePrimaryStat, up: ups(hm)} : null,
@@ -314,29 +348,29 @@ function compact(full){
     const granted = Object.entries(d.spells||{}).map(([src, list]) => (list||[]).filter(sp => sp && sp.definition).map(sp => Object.assign(spellDef(sp, src==='class' ? (featCls[sp.componentId] || 'class') : src), {granted: true, prepared: true})));
     // the same spell from two classes (Cure Wounds: Paladin and Ranger) is listed once; it remembers the other class, and casts with the better ability
     const seen = new Map();
-    spells = [].concat(...lists, ...granted).filter(x => { if (!x.name) return false; const first = seen.get(x.name);
+    spells = [].concat(...lists, ...granted).filter(x => { if (!x.name || typeof x.name !== 'string') return false; const first = seen.get(x.name);
       if (first) { if (x.from && x.from !== first.from) (first.alsoFrom = first.alsoFrom || []).push(x.from); return false; } seen.set(x.name, x); return true; });
     slotsUsed = (d.spellSlots||[]).map(x => x.used||0); pactUsed = (d.pactMagic||[]).map(x => x.used||0);
   } catch(e) { console.warn('spells skipped', e); }
-  return fitData({
+  return fitData(noMarkup({
     v:DATA_V, syncedAt: new Date().toISOString(), ddbModified: d.dateModified || null,   // D&D Beyond's own time of its last change (§21 nudge)
     id:d.id, name:d.name, url: d.readonlyUrl, avatar: d.decorations && d.decorations.avatarUrl,
     xp:d.currentXp||0, inspiration: !!d.inspiration, gender:d.gender, age:d.age, hair:d.hair,
     hp:{base:d.baseHitPoints, bonus:d.bonusHitPoints, override:d.overrideHitPoints, removed:d.removedHitPoints||0, temp:d.temporaryHitPoints||0},
     stats:(d.stats||[]).map(s=>s.value), bonusStats:(d.bonusStats||[]).map(s=>s.value), overrideStats:(d.overrideStats||[]).map(s=>s.value),
     race:{name: race.fullName, walk: race.weightSpeeds && race.weightSpeeds.normal ? race.weightSpeeds.normal.walk : 30,
-      traits:(race.racialTraits||[]).map(t=>t && t.definition).filter(t=>t && !t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
+      traits:(race.racialTraits||[]).map(t=>t && t.definition).filter(t=>t && typeof t.name === 'string' && !t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
         .map(t=>({name:t.name, text:richText(t.description, 1000)}))},
     background: d.background && d.background.definition ? {name:d.background.definition.name, feat:d.background.definition.featureName} : null,
     classes, mods, actions, inventory, masteryOpts, maneuvers, classOpts, spells, slotsUsed, pactUsed,
-    feats:(d.feats||[]).filter(f=>f && f.definition).map(f=>({name:f.definition.name, text:richText(f.definition.description || f.definition.snippet, 1000)})),
+    feats:(d.feats||[]).filter(f=>f && f.definition && typeof f.definition.name === 'string').map(f=>({name:f.definition.name, text:richText(f.definition.description || f.definition.snippet, 1000)})),
     currency: d.currencies || {},
     campaign: d.campaign ? d.campaign.name : null,
     conditions: (d.conditions||[]).map(c=>c.id),
     exhaustion: ((d.conditions||[]).find(c => c.id === 4) || {}).level || 0,   // D&D Beyond's exhaustion level (§12b)
     creatures: (d.creatures||[]).filter(x => x && x.definition).slice(0, 12).map(compactCreature),   // companions (§12c)
     customTools: (d.characterValues||[]).filter(v=>v.typeId===34 && String(v.valueTypeId)==='2103445194').map(v=>({id:+v.valueId, level:v.value}))
-  });
+  }));
 }
 
 // ── derive(): DATA → D ─────────────────────────────────────────────────────────────────────────────────────
@@ -366,12 +400,12 @@ function derive(c){
   // is there a modifier of this type and subtype (e.g. 'proficiency', 'stealth')?
   const has = (type, sub) => mods.some(m => m.type===type && m.sub===sub);
   // total of the flat 'bonus' modifiers with this subtype (dice bonuses are left out)
-  const bonusSum = sub => mods.filter(m=>m.type==='bonus' && m.sub===sub && !m.dice).reduce((a,m)=>a+(m.fixed!=null?m.fixed:(m.value||0)),0);
+  const bonusSum = sub => mods.filter(m=>m.type==='bonus' && m.sub===sub && !m.dice).reduce((a,m)=>a+(+(m.fixed!=null?m.fixed:m.value)||0),0);
 
   const score = {}, mod = {};
   ABIL.forEach((a,i) => {
     const ov = c.overrideStats[i];
-    score[a] = ov ? +ov || 10 : (+c.stats[i]||10) + (c.bonusStats[i]||0) + bonusSum(ABIL_SLUG[a]+'-score');
+    score[a] = ov ? +ov || 10 : (+c.stats[i]||10) + (+c.bonusStats[i]||0) + bonusSum(ABIL_SLUG[a]+'-score');
     mod[a] = Math.floor((score[a]-10)/2);
   });
   const statById = id => mod[ABIL[id-1]] || 0;   // D&D Beyond stat ids: 1 STR … 6 CHA
@@ -388,7 +422,8 @@ function derive(c){
   const sk = n => skills.find(s=>s.name===n).bonus;
 
   const conLevelHp = mod.con * totalLevel;
-  const hpMax = (+c.hp.override || 0) || (+c.hp.base + conLevelHp + (c.hp.bonus||0) + bonusSum('hit-points-per-level')*totalLevel);
+  // (at most a million: an absurd homebrew number never shows as Infinity; fuzz test of 8 Nov)
+  const hpMax = Math.min(1e6, (+c.hp.override || 0) || ((+c.hp.base||0) + conLevelHp + (+c.hp.bonus||0) + bonusSum('hit-points-per-level')*totalLevel));
   const hpCur = Math.max(0, hpMax - (+c.hp.removed || 0));
 
   // armour
@@ -396,12 +431,13 @@ function derive(c){
   const armor = eq.find(i=>i.armorType && i.armorType<=3);
   const shield = eq.find(i=>i.armorType===4);
   let ac = 10 + mod.dex;
-  if (armor) ac = (armor.bonus||0) + (armor.armorType===1 ? armor.ac + mod.dex : armor.armorType===2 ? armor.ac + Math.min(mod.dex,2) : armor.ac);
+  // (an armour without its AC, odd homebrew: 10, not NaN; fuzz test of 8 Nov)
+  if (armor) { const aac = +armor.ac || 10; ac = (+armor.bonus||0) + (armor.armorType===1 ? aac + mod.dex : armor.armorType===2 ? aac + Math.min(mod.dex,2) : aac); }
   else {   // Unarmored Defense / Draconic Resilience: 10 + DEX + another ability, whichever set is best
     const ua = mods.filter(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId).map(m => 10 + mod.dex + statById(m.statId));
     if (ua.length) ac = Math.max(ac, ...ua);
   }
-  if (shield) ac += (shield.ac || 2) + (shield.bonus||0);
+  if (shield) ac += (+shield.ac || 2) + (+shield.bonus||0);
   ac += bonusSum('armor-class');
 
   // initiative: DEX + bonuses that add an ability (CHA is taken to be Rakish Audacity), proficiency (Alert) or a number
