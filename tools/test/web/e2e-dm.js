@@ -3,7 +3,8 @@
 // becomes the DM with the code in the campaign description (the fixtures' description holds DM-FIXT01; the test
 // gives the table that code, as if the DM had pasted theirs), sees a player's roll "to the DM only" in full while the
 // other player sees "rolled to the DM", rolls in the open and behind the screen, and steps down again.
-// Also the mouse-hover descriptions (web/hovertip.js): with a mouse, the modifier − button shows "Modifier one lower";
+// The ⚔️ Initiative switch puts a DM roll in the turn order with a plain label ("goblins"); roll times are 24-hour
+// (HH:MM) even in an en-US browser. Also the mouse-hover descriptions (web/hovertip.js): with a mouse, the modifier − button shows "Modifier one lower";
 // a touch phone never gets one; the site's pages load the script and the sheet pages don't (they have the engine's).
 // Run: node tools/test/web/e2e-dm.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -16,7 +17,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const signUp = async (email, w = 390) => {
-    const ctx = await b.newContext({viewport:{width:w,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
+    const ctx = await b.newContext({viewport:{width:w,height:844}, colorScheme:'dark', reducedMotion: 'reduce', locale: 'en-US'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
     p.errs = []; watch(p, p.errs);
     await p.goto(B+'/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
     await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
@@ -117,22 +118,34 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const st = await h.evaluate(() => ({ feed: SR.feed.slice(-1)[0], toast: [...document.querySelectorAll('#srtoasts .srtoast')].map(e => e.textContent).join(' | ') }));
   ok('a roll behind the screen: the players get "rolled behind the screen", no label, no dice', st.feed && st.feed.h === true && !st.feed.l && !st.feed.g && !/ogre/.test(st.toast) && /behind the screen/.test(st.toast), st);
   ok('…and the DM\'s own list shows it in full, the same total', await d.evaluate(n => [...document.querySelectorAll('#dmfeed .rlrow.dmonly')].some(r => /ogre/.test(r.textContent) && /behind the screen/.test(r.textContent) && +r.querySelector('.srtot').textContent === n), hidden));
+  { const times = await d.evaluate(() => [...document.querySelectorAll('#dmfeed .srt')].map(x => x.textContent));
+    ok('roll times are 24-hour HH:MM (no AM/PM, en-US browser)', times.length >= 2 && times.every(x => /^\d\d:\d\d$/.test(x)), times); }
   ok('the DM screen fits a phone too (no sideways scroll at 390 px)', await (async () => { await d.setViewportSize({ width: 390, height: 844 }); await d.waitForTimeout(200); return d.evaluate(() => document.documentElement.scrollWidth <= 391); })());
   await d.screenshot({ path: watch.shot('dm-screen-390.png'), fullPage: true });
   ok('hidden is the DM\'s own: a player can\'t read the DM feed', (await api('/api/collections/roll_feeds/records?filter='+encodeURIComponent("audience='dm'"), { headers: { Authorization: await h.evaluate(() => window.SHEET.pb.authStore.token) } })).items.length === 0);
 
-  // ⚔️ Turn order: a new fight, Pip rolls Initiative on the sheet, the DM rolls "Initiative goblins"; highest first,
-  // Next turn moves on and starts round 2 after the last
+  // ⚔️ Turn order: a new fight, Pip rolls Initiative on the sheet, the DM rolls the goblins' with the ⚔️ Initiative
+  // switch (label "goblins"); highest first, Next turn moves on and starts round 2 after the last. (Typing a label
+  // that starts with "Initiative" still works: tools/test/web/e2e-turns.js rolls "Initiative boss" that way.)
   await d.setViewportSize({ width: 1024, height: 900 });
   await d.click('#dmfight'); await d.waitForFunction(() => /line up here/.test(document.querySelector('#dmturns').textContent));
   ok('⚔️ Turn order: a new fight starts empty', true);
   await a.evaluate(() => rollCheckMode('Initiative', D.initiative, 'norm')); await a.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
   const pipInit = await a.evaluate(() => checkRoll.t.pick + D.initiative); await a.evaluate(() => closeRoll());
-  const gob = await dmRoll(false, 'Initiative goblins');
+  await d.click('#dmclear'); await d.click('#dminit');
+  ok('⚔️ Initiative switch: on, and with no dice picked it starts with a d20', await d.evaluate(() => document.querySelector('#dminit').getAttribute('aria-checked') === 'true' && document.querySelector('.frformula').textContent.trim() === '1d20'));
+  if (await d.getAttribute('#dmhid', 'aria-checked') === 'true') await d.click('#dmhid');   // in the open this time
+  await d.click('[data-mod="1"]'); await d.fill('#dmlabel', 'goblins'); await d.click('#dmroll'); await d.waitForSelector('.dmres', { timeout: 15000 });
+  const gob = await d.evaluate(() => +document.querySelector('.dmrt').firstChild.textContent);
+  await d.screenshot({ path: watch.shot('dm-initiative-1024.png'), fullPage: true });
+  ok('…the roll reads "Initiative goblins" in the feed', await d.evaluate(() => [...document.querySelectorAll('#dmfeed .rlrow')].some(r => /Initiative goblins/.test(r.textContent))));
+  const fd = (await api('/api/collections/roll_feeds/records?filter='+encodeURIComponent("table='"+T.id+"' && audience='table'"), { headers: { Authorization: su } })).items[0];
+  const ge = fd && (fd.rolls || []).find(e => e.l === 'Initiative goblins');
+  ok('…stored as before: label "Initiative goblins", kind init (a kind the sheets already send)', ge && ge.k === 'init' && !ge.c, ge || (fd ? fd.rolls.map(e => e.l + '|' + e.k) : 'no feed'));
   await d.waitForFunction(() => document.querySelectorAll('#dmturns li').length === 2, null, { timeout: 8000 }).catch(() => {});
   const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns li')].map(li => ({ n: li.querySelector('.dmtn').textContent, t: +li.querySelector('.dmtt').textContent, on: li.classList.contains('on') })));
   const want = [{ n: 'Pip', t: pipInit }, { n: 'goblins', t: gob }].sort((x, y) => y.t - x.t || (x.n === 'Pip' ? -1 : 1));
-  ok('…Pip\'s Initiative and the goblins\', highest first, the first one\'s turn', order.length === 2 && /Pip/.test(order[0].n) === /Pip/.test(want[0].n) && order[0].t === want[0].t && order[0].on, { order, want });
+  ok('…Pip\'s Initiative and the goblins\' (from the switch), highest first, the first one\'s turn', order.length === 2 && /Pip/.test(order[0].n) === /Pip/.test(want[0].n) && order[0].t === want[0].t && order[0].on, { order, want });
   await d.click('#dmnext'); await d.click('#dmnext');
   ok('…Next turn twice: back to the top, round 2', await d.evaluate(() => document.querySelector('#dmturns li').classList.contains('on') && /Round 2/.test(document.querySelector('#dmturns').textContent)));
   await d.screenshot({ path: watch.shot('dm-turns-1024.png') });

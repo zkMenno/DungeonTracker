@@ -394,6 +394,8 @@
     "dis": "Mode button",
     "hidden": "Switch: roll hidden",
     "hiddenHelp": "Under the switch: what players see",
+    "initiative": "Switch: this roll is an Initiative (it goes into the turn order)",
+    "initiativeHelp": "Under the Initiative switch: what it does and what the label is for",
     "clear": "Button: clear the dice",
     "roll": "Button: roll",
     "total": "Under the result’s number",

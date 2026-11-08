@@ -212,8 +212,10 @@ function srDice(e){
 // a natural 20 or 1 on the d20 that counts
 const srNat = e => { const p = e.d20 ? e.d20.pick : (e.g && e.g[0] && e.g[0].s === 20 && e.g[0].n === 1 ? e.g[0].v[0] : 0); return p === 20 ? 20 : p === 1 ? 1 : 0; };
 // one entry as a row of the Rolls list
+// a roll's time as 24-hour HH:MM in the device's own time zone (Menno: no AM/PM, whatever the browser's language)
+const srTime = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 function srRow(e){
-  const time = new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), me = window.SHEET && e.c === window.SHEET.character.id;
+  const time = srTime(e.at), me = window.SHEET && e.c === window.SHEET.character.id;
   if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span></div>';
   const nat = srNat(e);
   return '<div class="rlrow'+(nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '')+(me ? ' me' : '')+'"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+(me ? ' <span class="small muted">{{sheet.shared.you}}</span>' : '')+'</span>'
