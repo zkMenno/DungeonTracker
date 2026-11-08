@@ -36,7 +36,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   }
   // A character too big for the server (characters.data holds 524,288 bytes, migration 1763400000; independent review M1, 4 Nov): the sync
   // says so in plain words instead of "Failed to update record", and the server's own size refusal is read the same way.
-  // D&D Beyond's answer gets 600 invented feats with long texts (feats aren't cut to fit: only item and Grow texts are).
+  // D&D Beyond's answer gets 1,200 invented spells with long texts (spells aren't cut to fit).
   {
     const big = await q.evaluate(async () => {
       const id = window.SHEET.character.id;
@@ -44,7 +44,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       try { await window.SHEET.pb.collection('characters').update(id, { data: Object.assign({}, DATA, { pad: 'x'.repeat(540000) }) }); server = 'stored'; }
       catch (e) { server = { status: e.status, sized: sizeRefusal(e) }; }
       const raw = JSON.parse(JSON.stringify(await window.SHEET.read()));
-      raw.data.feats = Array.from({ length: 600 }, (_, k) => ({ definition: { name: 'Invented Feat ' + k, description: '<p>' + 'An invented feat text for this test only. '.repeat(30) + '</p>' } }));
+      // spell texts are never cut to fit (fitData trims items, Grow, actions and features since 8 Nov), so 1,200 invented
+      // spells with long texts still make the character too big after trimming
+      const cs = (raw.data.classSpells && raw.data.classSpells[0]) || (raw.data.classSpells = [{ characterClassId: (raw.data.classes[0] || {}).id, spells: [] }])[0];
+      cs.spells = (cs.spells || []).concat(Array.from({ length: 1200 }, (_, k) => ({ prepared: true, definition: { id: 900000 + k, name: 'Invented Spell ' + k, level: 1, school: 'Evocation', description: '<p>' + 'An invented spell text for this test only. '.repeat(14) + '</p>' } })));
       window._bigRaw = raw; return { server, kb: Math.round(new TextEncoder().encode(JSON.stringify(compact(raw))).length / 1000) };
     });
     ok('the server refuses a characters.data over its size limit, and the app reads that refusal as "too big" (' + JSON.stringify(big.server) + ')', big.server && big.server.status === 400 && big.server.sized);

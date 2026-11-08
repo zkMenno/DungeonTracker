@@ -1,0 +1,2454 @@
+{
+ "id": 900000050,
+ "success": true,
+ "message": "Invented test character for tools/test/apptester04.js: every name, id and text made up, shaped like a D&D Beyond answer (a 2014 Lightfoot Halfling Acolyte, Rogue 5 Thief / Druid 4 Land / Barbarian 3 Berserker). Edit it, never refresh it.",
+ "data": {
+  "id": 900000050,
+  "readonlyUrl": "https://www.dndbeyond.com/characters/900000050",
+  "decorations": {},
+  "name": "Pell Thistledown",
+  "gender": "",
+  "age": null,
+  "hair": "",
+  "inspiration": false,
+  "baseHitPoints": 69,
+  "bonusHitPoints": null,
+  "overrideHitPoints": null,
+  "removedHitPoints": 50,
+  "temporaryHitPoints": 0,
+  "currentXp": 0,
+  "stats": [
+   {
+    "id": 1,
+    "value": 13
+   },
+   {
+    "id": 2,
+    "value": 15
+   },
+   {
+    "id": 3,
+    "value": 12
+   },
+   {
+    "id": 4,
+    "value": 10
+   },
+   {
+    "id": 5,
+    "value": 14
+   },
+   {
+    "id": 6,
+    "value": 8
+   }
+  ],
+  "bonusStats": [
+   {
+    "id": 1,
+    "value": null
+   },
+   {
+    "id": 2,
+    "value": null
+   },
+   {
+    "id": 3,
+    "value": null
+   },
+   {
+    "id": 4,
+    "value": null
+   },
+   {
+    "id": 5,
+    "value": null
+   },
+   {
+    "id": 6,
+    "value": null
+   }
+  ],
+  "overrideStats": [
+   {
+    "id": 1,
+    "value": null
+   },
+   {
+    "id": 2,
+    "value": null
+   },
+   {
+    "id": 3,
+    "value": null
+   },
+   {
+    "id": 4,
+    "value": null
+   },
+   {
+    "id": 5,
+    "value": null
+   },
+   {
+    "id": 6,
+    "value": null
+   }
+  ],
+  "preferences": {
+   "ignoreCoinWeight": true,
+   "encumbranceType": 1
+  },
+  "background": {
+   "definition": {
+    "id": 400050,
+    "name": "Acolyte",
+    "featureName": "Shelter of the Faithful",
+    "featureDescription": "<p>Invented: the temple folk of your faith give you and your friends a bed and a meal.</p>"
+   }
+  },
+  "race": {
+   "fullName": "Lightfoot Halfling",
+   "weightSpeeds": {
+    "normal": {
+     "walk": 25,
+     "fly": 0,
+     "burrow": 0,
+     "swim": 0,
+     "climb": 0
+    }
+   },
+   "racialTraits": [
+    {
+     "definition": {
+      "id": 50001,
+      "name": "Lucky",
+      "description": "<p>Invented: Lucky.</p>",
+      "hideInSheet": false,
+      "displayConfiguration": {
+       "RACIALTRAIT": 1
+      }
+     }
+    },
+    {
+     "definition": {
+      "id": 50002,
+      "name": "Brave",
+      "description": "<p>Invented: Brave.</p>",
+      "hideInSheet": false,
+      "displayConfiguration": {
+       "RACIALTRAIT": 1
+      }
+     }
+    },
+    {
+     "definition": {
+      "id": 50003,
+      "name": "Halfling Nimbleness",
+      "description": "<p>Invented: Halfling Nimbleness.</p>",
+      "hideInSheet": false,
+      "displayConfiguration": {
+       "RACIALTRAIT": 1
+      }
+     }
+    },
+    {
+     "definition": {
+      "id": 50004,
+      "name": "Naturally Stealthy",
+      "description": "<p>Invented: Naturally Stealthy.</p>",
+      "hideInSheet": false,
+      "displayConfiguration": {
+       "RACIALTRAIT": 1
+      }
+     }
+    }
+   ]
+  },
+  "currencies": {
+   "cp": 500,
+   "sp": 460,
+   "ep": 60,
+   "gp": 15,
+   "pp": 3
+  },
+  "classes": [
+   {
+    "id": 7001,
+    "level": 5,
+    "isStartingClass": true,
+    "hitDiceUsed": 0,
+    "definition": {
+     "id": 1201,
+     "name": "Rogue",
+     "hitDice": 8,
+     "spellCastingAbilityId": null,
+     "sources": [
+      {
+       "sourceId": 1
+      }
+     ]
+    },
+    "subclassDefinition": {
+     "id": 1211,
+     "name": "Thief"
+    },
+    "classFeatures": [
+     {
+      "definition": {
+       "id": 70100,
+       "name": "Proficiencies",
+       "requiredLevel": 1,
+       "description": "<p>Armour, weapons, tools, saves and skills.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70101,
+       "name": "Expertise",
+       "requiredLevel": 1,
+       "description": "<p>Double proficiency in two picks.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70102,
+       "name": "Sneak Attack",
+       "requiredLevel": 1,
+       "description": "<p>Extra damage once a turn.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70103,
+       "name": "Thieves’ Cant",
+       "requiredLevel": 1,
+       "description": "<p>A secret tongue.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70104,
+       "name": "Cunning Action",
+       "requiredLevel": 2,
+       "description": "<p>Dash, Disengage or Hide as a bonus action.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70105,
+       "name": "Roguish Archetype",
+       "requiredLevel": 3,
+       "description": "<p>Pick an archetype.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70106,
+       "name": "Fast Hands",
+       "requiredLevel": 3,
+       "description": "<p>Cunning Action can also use an object.</p>",
+       "snippet": "",
+       "isSubClassFeature": true
+      }
+     },
+     {
+      "definition": {
+       "id": 70107,
+       "name": "Second-Story Work",
+       "requiredLevel": 3,
+       "description": "<p>Climb at full speed.</p>",
+       "snippet": "",
+       "isSubClassFeature": true
+      }
+     },
+     {
+      "definition": {
+       "id": 70108,
+       "name": "Ability Score Improvement",
+       "requiredLevel": 4,
+       "description": "<p>Raise scores.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70109,
+       "name": "Uncanny Dodge",
+       "requiredLevel": 5,
+       "description": "<p>Halve one attack's damage.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70110,
+       "name": "Equipment",
+       "requiredLevel": 1,
+       "description": "<p>A hidden copy.</p>",
+       "snippet": "",
+       "hideInSheet": true
+      }
+     }
+    ]
+   },
+   {
+    "id": 7002,
+    "level": 4,
+    "isStartingClass": false,
+    "hitDiceUsed": 0,
+    "definition": {
+     "id": 1202,
+     "name": "Druid",
+     "hitDice": 8,
+     "spellCastingAbilityId": 5,
+     "sources": [
+      {
+       "sourceId": 1
+      }
+     ]
+    },
+    "subclassDefinition": {
+     "id": 1212,
+     "name": "Circle of the Land"
+    },
+    "classFeatures": [
+     {
+      "definition": {
+       "id": 70200,
+       "name": "Proficiencies",
+       "requiredLevel": 1,
+       "description": "<p>Armour, weapons, a kit, saves and skills.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70201,
+       "name": "Druidic",
+       "requiredLevel": 1,
+       "description": "<p>A secret tongue.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70202,
+       "name": "Spellcasting",
+       "requiredLevel": 1,
+       "description": "<p>Wisdom spells.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70203,
+       "name": "Wild Shape",
+       "requiredLevel": 2,
+       "description": "<p>Become a beast.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70204,
+       "name": "Druid Circle",
+       "requiredLevel": 2,
+       "description": "<p>Pick a circle.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70205,
+       "name": "Bonus Cantrip",
+       "requiredLevel": 2,
+       "description": "<p>One more cantrip.</p>",
+       "snippet": "",
+       "isSubClassFeature": true
+      }
+     },
+     {
+      "definition": {
+       "id": 70206,
+       "name": "Natural Recovery",
+       "requiredLevel": 2,
+       "description": "<p>Slots back on a short rest.</p>",
+       "snippet": "",
+       "isSubClassFeature": true
+      }
+     },
+     {
+      "definition": {
+       "id": 70207,
+       "name": "Circle Spells",
+       "requiredLevel": 3,
+       "description": "<p>Spells always prepared.</p>",
+       "snippet": "",
+       "isSubClassFeature": true
+      }
+     },
+     {
+      "definition": {
+       "id": 70208,
+       "name": "Wild Shape Improvement",
+       "requiredLevel": 4,
+       "description": "<p>Bigger beasts.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70209,
+       "name": "Ability Score Improvement",
+       "requiredLevel": 4,
+       "description": "<p>Raise scores.</p>",
+       "snippet": ""
+      }
+     }
+    ]
+   },
+   {
+    "id": 7003,
+    "level": 3,
+    "isStartingClass": false,
+    "hitDiceUsed": 0,
+    "definition": {
+     "id": 1203,
+     "name": "Barbarian",
+     "hitDice": 12,
+     "spellCastingAbilityId": null,
+     "sources": [
+      {
+       "sourceId": 1
+      }
+     ]
+    },
+    "subclassDefinition": {
+     "id": 1213,
+     "name": "Path of the Berserker"
+    },
+    "classFeatures": [
+     {
+      "definition": {
+       "id": 70300,
+       "name": "Proficiencies",
+       "requiredLevel": 1,
+       "description": "<p>Armour, weapons, saves and skills.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70301,
+       "name": "Rage",
+       "requiredLevel": 1,
+       "description": "<p>Fight in a fury.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70302,
+       "name": "Unarmored Defense",
+       "requiredLevel": 1,
+       "description": "<p>10 + DEX + CON without armour.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70303,
+       "name": "Reckless Attack",
+       "requiredLevel": 2,
+       "description": "<p>Advantage, and against you.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70304,
+       "name": "Danger Sense",
+       "requiredLevel": 2,
+       "description": "<p>Advantage on DEX saves you can see coming.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70305,
+       "name": "Primal Path",
+       "requiredLevel": 3,
+       "description": "<p>Pick a path.</p>",
+       "snippet": ""
+      }
+     },
+     {
+      "definition": {
+       "id": 70306,
+       "name": "Frenzy",
+       "requiredLevel": 3,
+       "description": "<p>A bonus-action attack while raging, exhaustion after.</p>",
+       "snippet": "",
+       "isSubClassFeature": true
+      }
+     }
+    ]
+   }
+  ],
+  "modifiers": {
+   "race": [
+    {
+     "type": "bonus",
+     "subType": "dexterity-score",
+     "componentId": 50101,
+     "friendlySubtypeName": "Dexterity Score",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 2
+    },
+    {
+     "type": "bonus",
+     "subType": "charisma-score",
+     "componentId": 50102,
+     "friendlySubtypeName": "Charisma Score",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "advantage",
+     "subType": "saving-throws",
+     "componentId": 50002,
+     "friendlySubtypeName": "Saving Throws",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "language",
+     "subType": "common",
+     "componentId": 50103,
+     "friendlySubtypeName": "Common",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "language",
+     "subType": "halfling",
+     "componentId": 50103,
+     "friendlySubtypeName": "Halfling",
+     "availableToMulticlass": true,
+     "isGranted": true
+    }
+   ],
+   "class": [
+    {
+     "type": "proficiency",
+     "subType": "light-armor",
+     "componentId": 70100,
+     "friendlySubtypeName": "Light Armor",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "simple-weapons",
+     "componentId": 70100,
+     "friendlySubtypeName": "Simple Weapons",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "rapier",
+     "componentId": 70100,
+     "friendlySubtypeName": "Rapier",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "thieves-tools",
+     "componentId": 70100,
+     "friendlySubtypeName": "Thieves' Tools",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "dexterity-saving-throws",
+     "componentId": 70100,
+     "friendlySubtypeName": "Dexterity Saving Throws",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "intelligence-saving-throws",
+     "componentId": 70100,
+     "friendlySubtypeName": "Intelligence Saving Throws",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "stealth",
+     "componentId": 70100,
+     "friendlySubtypeName": "Stealth",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "perception",
+     "componentId": 70100,
+     "friendlySubtypeName": "Perception",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "acrobatics",
+     "componentId": 70100,
+     "friendlySubtypeName": "Acrobatics",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "sleight-of-hand",
+     "componentId": 70100,
+     "friendlySubtypeName": "Sleight of Hand",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "expertise",
+     "subType": "stealth",
+     "componentId": 70101,
+     "friendlySubtypeName": "Stealth",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "expertise",
+     "subType": "thieves-tools",
+     "componentId": 70101,
+     "friendlySubtypeName": "Thieves' Tools",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "bonus",
+     "subType": "dexterity-score",
+     "componentId": 70108,
+     "friendlySubtypeName": "Dexterity Score",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "bonus",
+     "subType": "dexterity-score",
+     "componentId": 70108,
+     "friendlySubtypeName": "Dexterity Score",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "language",
+     "subType": "thieves-cant",
+     "componentId": 70103,
+     "friendlySubtypeName": "Thieves’ Cant",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "light-armor",
+     "componentId": 70200,
+     "friendlySubtypeName": "Light Armor",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "medium-armor",
+     "componentId": 70200,
+     "friendlySubtypeName": "Medium Armor",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "shields",
+     "componentId": 70200,
+     "friendlySubtypeName": "Shields",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "herbalism-kit",
+     "componentId": 70200,
+     "friendlySubtypeName": "Herbalism Kit",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "intelligence-saving-throws",
+     "componentId": 70200,
+     "friendlySubtypeName": "Intelligence Saving Throws",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "wisdom-saving-throws",
+     "componentId": 70200,
+     "friendlySubtypeName": "Wisdom Saving Throws",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "choose-a-druid-skill",
+     "componentId": 70200,
+     "friendlySubtypeName": "Choose a Druid Skill",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "language",
+     "subType": "druidic",
+     "componentId": 70201,
+     "friendlySubtypeName": "Druidic",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "bonus",
+     "subType": "dexterity-score",
+     "componentId": 70209,
+     "friendlySubtypeName": "Dexterity Score",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "bonus",
+     "subType": "wisdom-score",
+     "componentId": 70209,
+     "friendlySubtypeName": "Wisdom Score",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "proficiency",
+     "subType": "light-armor",
+     "componentId": 70300,
+     "friendlySubtypeName": "Light Armor",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "medium-armor",
+     "componentId": 70300,
+     "friendlySubtypeName": "Medium Armor",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "shields",
+     "componentId": 70300,
+     "friendlySubtypeName": "Shields",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "simple-weapons",
+     "componentId": 70300,
+     "friendlySubtypeName": "Simple Weapons",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "martial-weapons",
+     "componentId": 70300,
+     "friendlySubtypeName": "Martial Weapons",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "strength-saving-throws",
+     "componentId": 70300,
+     "friendlySubtypeName": "Strength Saving Throws",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "constitution-saving-throws",
+     "componentId": 70300,
+     "friendlySubtypeName": "Constitution Saving Throws",
+     "availableToMulticlass": false,
+     "isGranted": true
+    },
+    {
+     "type": "set",
+     "subType": "unarmored-armor-class",
+     "componentId": 70302,
+     "friendlySubtypeName": "Unarmored Armor Class",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "statId": 3
+    },
+    {
+     "type": "advantage",
+     "subType": "strength-attacks",
+     "componentId": 70303,
+     "friendlySubtypeName": "Strength Attacks",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "advantage",
+     "subType": "dexterity-saving-throws",
+     "componentId": 70304,
+     "friendlySubtypeName": "Dexterity Saving Throws",
+     "availableToMulticlass": true,
+     "isGranted": true
+    }
+   ],
+   "background": [
+    {
+     "type": "proficiency",
+     "subType": "insight",
+     "componentId": 400050,
+     "friendlySubtypeName": "Insight",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "proficiency",
+     "subType": "religion",
+     "componentId": 400050,
+     "friendlySubtypeName": "Religion",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "language",
+     "subType": "celestial",
+     "componentId": 400050,
+     "friendlySubtypeName": "Celestial",
+     "availableToMulticlass": true,
+     "isGranted": true
+    },
+    {
+     "type": "language",
+     "subType": "giant",
+     "componentId": 400050,
+     "friendlySubtypeName": "Giant",
+     "availableToMulticlass": true,
+     "isGranted": true
+    }
+   ],
+   "item": [
+    {
+     "type": "bonus",
+     "subType": "armor-class",
+     "componentId": 900301,
+     "friendlySubtypeName": "Armor Class",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "bonus",
+     "subType": "saving-throws",
+     "componentId": 900301,
+     "friendlySubtypeName": "Saving Throws",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "bonus",
+     "subType": "armor-class",
+     "componentId": 900302,
+     "friendlySubtypeName": "Armor Class",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    },
+    {
+     "type": "bonus",
+     "subType": "saving-throws",
+     "componentId": 900302,
+     "friendlySubtypeName": "Saving Throws",
+     "availableToMulticlass": true,
+     "isGranted": true,
+     "value": 1
+    }
+   ],
+   "feat": []
+  },
+  "actions": {
+   "class": [
+    {
+     "name": "Rage",
+     "componentId": 70301,
+     "limitedUse": {
+      "maxUses": 3,
+      "numberUsed": 0,
+      "resetType": 2
+     },
+     "activation": {
+      "activationTime": 1,
+      "activationType": 3
+     },
+     "snippet": "Invented: rage."
+    },
+    {
+     "name": "Wild Shape",
+     "componentId": 70203,
+     "limitedUse": {
+      "maxUses": 2,
+      "numberUsed": 0,
+      "resetType": 1
+     },
+     "activation": {
+      "activationTime": 1,
+      "activationType": 1
+     },
+     "snippet": "Invented: wild shape."
+    },
+    {
+     "name": "Natural Recovery",
+     "componentId": 70206,
+     "limitedUse": {
+      "maxUses": 1,
+      "numberUsed": 0,
+      "resetType": 2
+     },
+     "activation": {
+      "activationTime": null,
+      "activationType": 8
+     },
+     "snippet": "Invented: natural recovery."
+    },
+    {
+     "name": "Sneak Attack",
+     "componentId": 70102,
+     "limitedUse": null,
+     "activation": {
+      "activationTime": null,
+      "activationType": 8
+     },
+     "dice": {
+      "diceString": "3d6"
+     },
+     "damageTypeId": null,
+     "snippet": "Invented."
+    },
+    {
+     "name": "Cunning Action",
+     "componentId": 70104,
+     "limitedUse": null,
+     "activation": {
+      "activationTime": 1,
+      "activationType": 3
+     },
+     "snippet": "Invented."
+    },
+    {
+     "name": "Uncanny Dodge",
+     "componentId": 70109,
+     "limitedUse": null,
+     "activation": {
+      "activationTime": 1,
+      "activationType": 4
+     },
+     "snippet": "Invented."
+    },
+    {
+     "name": "Frenzy Attack",
+     "componentId": 70306,
+     "limitedUse": null,
+     "activation": {
+      "activationTime": null,
+      "activationType": 3
+     },
+     "snippet": "Invented."
+    }
+   ],
+   "race": [],
+   "feat": []
+  },
+  "customActions": [
+   {
+    "id": "880501",
+    "name": "Thrown Bottle",
+    "toHitBonus": null,
+    "description": "Invented: a bottle, thrown hard.",
+    "snippet": "",
+    "isProficient": false,
+    "statId": 2,
+    "rangeId": 2,
+    "diceCount": 1,
+    "diceType": 6,
+    "fixedValue": null,
+    "damageTypeId": null,
+    "saveStatId": null,
+    "fixedSaveDc": null,
+    "actionType": 3,
+    "attackSubtype": null,
+    "range": null,
+    "displayAsAttack": true
+   },
+   {
+    "id": "880502",
+    "name": "Taunt",
+    "toHitBonus": null,
+    "description": "Invented: a rude rhyme about their mother.",
+    "snippet": "",
+    "isProficient": false,
+    "statId": null,
+    "rangeId": null,
+    "diceCount": null,
+    "diceType": null,
+    "fixedValue": null,
+    "damageTypeId": null,
+    "saveStatId": null,
+    "fixedSaveDc": null,
+    "actionType": 3,
+    "attackSubtype": null,
+    "range": null,
+    "displayAsAttack": false
+   }
+  ],
+  "inventory": [
+   {
+    "id": 900401,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": true,
+    "limitedUse": null,
+    "definition": {
+     "id": 900301,
+     "name": "Cloak of Protection",
+     "type": "Wondrous item",
+     "filterType": "Wondrous item",
+     "subType": null,
+     "magic": true,
+     "canAttune": true,
+     "isContainer": false,
+     "weight": 1,
+     "bundleSize": 1,
+     "description": "<p>Invented: cloak of protection.</p>",
+     "snippet": "",
+     "grantedModifiers": [
+      {
+       "type": "bonus",
+       "subType": "armor-class",
+       "value": 1
+      },
+      {
+       "type": "bonus",
+       "subType": "saving-throws",
+       "value": 1
+      }
+     ],
+     "properties": [],
+     "rarity": "Uncommon"
+    }
+   },
+   {
+    "id": 900402,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": true,
+    "limitedUse": null,
+    "definition": {
+     "id": 900302,
+     "name": "Ring of Protection",
+     "type": "Ring",
+     "filterType": "Ring",
+     "subType": null,
+     "magic": true,
+     "canAttune": true,
+     "isContainer": false,
+     "weight": 0,
+     "bundleSize": 1,
+     "description": "<p>Invented: ring of protection.</p>",
+     "snippet": "",
+     "grantedModifiers": [
+      {
+       "type": "bonus",
+       "subType": "armor-class",
+       "value": 1
+      },
+      {
+       "type": "bonus",
+       "subType": "saving-throws",
+       "value": 1
+      }
+     ],
+     "properties": [],
+     "rarity": "Rare"
+    }
+   },
+   {
+    "id": 900403,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": true,
+    "limitedUse": {
+     "maxUses": 10,
+     "numberUsed": 3,
+     "resetType": "Dawn"
+    },
+    "definition": {
+     "id": 900303,
+     "name": "Staff of Healing",
+     "type": "Staff",
+     "filterType": "Staff",
+     "subType": null,
+     "magic": true,
+     "canAttune": true,
+     "isContainer": false,
+     "weight": 4,
+     "bundleSize": 1,
+     "description": "<p>Invented: staff of healing.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [],
+     "rarity": "Rare"
+    }
+   },
+   {
+    "id": 900404,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900304,
+     "name": "Brooch of Quiet Steps",
+     "type": "Wondrous item",
+     "filterType": "Wondrous item",
+     "subType": null,
+     "magic": true,
+     "canAttune": true,
+     "isContainer": false,
+     "weight": 0,
+     "bundleSize": 1,
+     "description": "<p>Invented: brooch of quiet steps.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [],
+     "rarity": "Uncommon"
+    }
+   },
+   {
+    "id": 900405,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900305,
+     "name": "Leather",
+     "type": "Leather",
+     "filterType": "Armor",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 10,
+     "bundleSize": 1,
+     "description": "<p>Invented: leather.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [],
+     "armorClass": 11,
+     "armorTypeId": 1
+    }
+   },
+   {
+    "id": 900406,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900306,
+     "name": "Dagger",
+     "type": "Dagger",
+     "filterType": "Weapon",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 1,
+     "bundleSize": 1,
+     "description": "<p>Invented: dagger.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [
+      {
+       "name": "Finesse",
+       "notes": null
+      },
+      {
+       "name": "Light",
+       "notes": null
+      },
+      {
+       "name": "Thrown",
+       "notes": null
+      },
+      {
+       "name": "Nick",
+       "notes": null
+      }
+     ],
+     "damage": {
+      "diceString": "1d4"
+     },
+     "damageType": "Piercing",
+     "attackType": 1,
+     "categoryId": 1,
+     "range": 20,
+     "longRange": 60
+    }
+   },
+   {
+    "id": 900407,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900306,
+     "name": "Dagger",
+     "type": "Dagger",
+     "filterType": "Weapon",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 1,
+     "bundleSize": 1,
+     "description": "<p>Invented: dagger.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [
+      {
+       "name": "Finesse",
+       "notes": null
+      },
+      {
+       "name": "Light",
+       "notes": null
+      },
+      {
+       "name": "Thrown",
+       "notes": null
+      },
+      {
+       "name": "Nick",
+       "notes": null
+      }
+     ],
+     "damage": {
+      "diceString": "1d4"
+     },
+     "damageType": "Piercing",
+     "attackType": 1,
+     "categoryId": 1,
+     "range": 20,
+     "longRange": 60
+    }
+   },
+   {
+    "id": 900408,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900307,
+     "name": "Shortbow",
+     "type": "Shortbow",
+     "filterType": "Weapon",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 2,
+     "bundleSize": 1,
+     "description": "<p>Invented: shortbow.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [
+      {
+       "name": "Ammunition",
+       "notes": "Range 80/320"
+      },
+      {
+       "name": "Two-Handed",
+       "notes": null
+      },
+      {
+       "name": "Vex",
+       "notes": null
+      }
+     ],
+     "damage": {
+      "diceString": "1d6"
+     },
+     "damageType": "Piercing",
+     "attackType": 2,
+     "categoryId": 1,
+     "range": 80,
+     "longRange": 320
+    }
+   },
+   {
+    "id": 900409,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": true,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900308,
+     "name": "Rapier",
+     "type": "Rapier",
+     "filterType": "Weapon",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 2,
+     "bundleSize": 1,
+     "description": "<p>Invented: rapier.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [
+      {
+       "name": "Finesse",
+       "notes": null
+      },
+      {
+       "name": "Vex",
+       "notes": null
+      }
+     ],
+     "damage": {
+      "diceString": "1d8"
+     },
+     "damageType": "Piercing",
+     "attackType": 1,
+     "categoryId": 2,
+     "range": 5,
+     "longRange": 5
+    }
+   },
+   {
+    "id": 900410,
+    "containerEntityId": 900000050,
+    "quantity": 20,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900309,
+     "name": "Arrows",
+     "type": "Ammunition",
+     "filterType": "Weapon",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 1,
+     "bundleSize": 20,
+     "description": "<p>Invented: arrows.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": []
+    }
+   },
+   {
+    "id": 900411,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900310,
+     "name": "Backpack",
+     "type": "Adventuring Gear",
+     "filterType": "Other Gear",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": true,
+     "weight": 5,
+     "bundleSize": 1,
+     "description": "<p>Invented: backpack.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": [],
+     "capacityWeight": 30,
+     "weightMultiplier": 1
+    }
+   },
+   {
+    "id": 900412,
+    "containerEntityId": 900000050,
+    "quantity": 1,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900311,
+     "name": "Thieves' Tools",
+     "type": "Tool",
+     "filterType": "Other Gear",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 1,
+     "bundleSize": 1,
+     "description": "<p>Invented: thieves' tools.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": []
+    }
+   },
+   {
+    "id": 900413,
+    "containerEntityId": 900411,
+    "quantity": 1000,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900312,
+     "name": "Ball Bearings (bag of 1,000)",
+     "type": "Adventuring Gear",
+     "filterType": "Other Gear",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 2,
+     "bundleSize": 1000,
+     "description": "<p>Invented: ball bearings (bag of 1,000).</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": []
+    }
+   },
+   {
+    "id": 900414,
+    "containerEntityId": 900411,
+    "quantity": 2,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900313,
+     "name": "Oil (flask)",
+     "type": "Adventuring Gear",
+     "filterType": "Other Gear",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 1,
+     "bundleSize": 1,
+     "description": "<p>Invented: oil (flask).</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": []
+    }
+   },
+   {
+    "id": 900415,
+    "containerEntityId": 900411,
+    "quantity": 5,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900314,
+     "name": "Candle",
+     "type": "Adventuring Gear",
+     "filterType": "Other Gear",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 0,
+     "bundleSize": 1,
+     "description": "<p>Invented: candle.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": []
+    }
+   },
+   {
+    "id": 900416,
+    "containerEntityId": 900411,
+    "quantity": 5,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900315,
+     "name": "Rations (1 day)",
+     "type": "Adventuring Gear",
+     "filterType": "Other Gear",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 2,
+     "bundleSize": 1,
+     "description": "<p>Invented: rations (1 day).</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": []
+    }
+   },
+   {
+    "id": 900417,
+    "containerEntityId": 900411,
+    "quantity": 1,
+    "equipped": false,
+    "isAttuned": false,
+    "limitedUse": null,
+    "definition": {
+     "id": 900316,
+     "name": "Crowbar",
+     "type": "Adventuring Gear",
+     "filterType": "Other Gear",
+     "subType": null,
+     "magic": false,
+     "canAttune": false,
+     "isContainer": false,
+     "weight": 5,
+     "bundleSize": 1,
+     "description": "<p>Invented: crowbar.</p>",
+     "snippet": "",
+     "grantedModifiers": [],
+     "properties": []
+    }
+   }
+  ],
+  "customItems": [],
+  "feats": [
+   {
+    "componentId": 0,
+    "definition": {
+     "id": 1980001,
+     "name": "Hero's Journey Boon",
+     "description": "<p>Invented: a boon the DM may grant.</p>",
+     "categories": [
+      {
+       "tagName": "__DISGUISE_FEAT"
+      }
+     ]
+    }
+   },
+   {
+    "componentId": 0,
+    "definition": {
+     "id": 1980002,
+     "name": "Dark Bargain",
+     "description": "<p>Invented: a bargain the DM may offer.</p>",
+     "categories": [
+      {
+       "tagName": "__DISGUISE_FEAT"
+      }
+     ]
+    }
+   }
+  ],
+  "options": {
+   "class": [],
+   "feat": [],
+   "race": []
+  },
+  "choices": {
+   "class": [],
+   "feat": [],
+   "race": []
+  },
+  "classSpells": [
+   {
+    "characterClassId": 7002,
+    "spells": [
+     {
+      "definition": {
+       "id": 910001,
+       "name": "Shillelagh",
+       "level": 0,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 3
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Shillelagh does.</p>",
+       "concentration": false,
+       "ritual": false,
+       "modifiers": [],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       }
+      },
+      "prepared": false,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910002,
+       "name": "Produce Flame",
+       "level": 0,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 1
+       },
+       "range": {
+        "origin": "Ranged",
+        "rangeValue": 30
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Produce Flame does.</p>",
+       "concentration": false,
+       "ritual": false,
+       "modifiers": [
+        {
+         "type": "damage",
+         "subType": "fire",
+         "die": {
+          "diceString": "1d8"
+         }
+        }
+       ],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       },
+       "attackType": 2
+      },
+      "prepared": false,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910003,
+       "name": "Thunderclap",
+       "level": 0,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 1
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Thunderclap does.</p>",
+       "concentration": false,
+       "ritual": false,
+       "modifiers": [
+        {
+         "type": "damage",
+         "subType": "thunder",
+         "die": {
+          "diceString": "1d6"
+         }
+        }
+       ],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       },
+       "saveDcAbilityId": 3
+      },
+      "prepared": false,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910004,
+       "name": "Healing Word",
+       "level": 1,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 3
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Healing Word does.</p>",
+       "concentration": false,
+       "ritual": false,
+       "modifiers": [
+        {
+         "type": "bonus",
+         "subType": "hit-points",
+         "die": {
+          "diceString": "1d4"
+         },
+         "usePrimaryStat": true
+        }
+       ],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       }
+      },
+      "prepared": true,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910005,
+       "name": "Cure Wounds",
+       "level": 1,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 1
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Cure Wounds does.</p>",
+       "concentration": false,
+       "ritual": false,
+       "modifiers": [
+        {
+         "type": "bonus",
+         "subType": "hit-points",
+         "die": {
+          "diceString": "1d8"
+         },
+         "usePrimaryStat": true
+        }
+       ],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       }
+      },
+      "prepared": true,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910006,
+       "name": "Entangle",
+       "level": 1,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 1
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Entangle does.</p>",
+       "concentration": true,
+       "ritual": false,
+       "modifiers": [],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       },
+       "saveDcAbilityId": 1
+      },
+      "prepared": true,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910007,
+       "name": "Goodberry",
+       "level": 1,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 1
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Goodberry does.</p>",
+       "concentration": false,
+       "ritual": false,
+       "modifiers": [],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       }
+      },
+      "prepared": true,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910008,
+       "name": "Moonbeam",
+       "level": 2,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 1
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Moonbeam does.</p>",
+       "concentration": true,
+       "ritual": false,
+       "modifiers": [
+        {
+         "type": "damage",
+         "subType": "radiant",
+         "die": {
+          "diceString": "2d10"
+         }
+        }
+       ],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       },
+       "saveDcAbilityId": 3
+      },
+      "prepared": true,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     },
+     {
+      "definition": {
+       "id": 910009,
+       "name": "Flaming Sphere",
+       "level": 2,
+       "school": "Invented",
+       "activation": {
+        "activationTime": 1,
+        "activationType": 1
+       },
+       "range": {
+        "origin": "Touch",
+        "rangeValue": 0
+       },
+       "duration": {
+        "durationInterval": 1,
+        "durationUnit": "Minute",
+        "durationType": "Time"
+       },
+       "description": "<p>Invented: what Flaming Sphere does.</p>",
+       "concentration": true,
+       "ritual": false,
+       "modifiers": [
+        {
+         "type": "damage",
+         "subType": "fire",
+         "die": {
+          "diceString": "2d6"
+         }
+        }
+       ],
+       "atHigherLevels": {
+        "higherLevelDefinitions": []
+       },
+       "saveDcAbilityId": 2
+      },
+      "prepared": true,
+      "alwaysPrepared": false,
+      "usesSpellSlot": true,
+      "limitedUse": null
+     }
+    ]
+   }
+  ],
+  "spells": {
+   "class": [
+    {
+     "definition": {
+      "id": 910010,
+      "name": "Guidance",
+      "level": 0,
+      "school": "Invented",
+      "activation": {
+       "activationTime": 1,
+       "activationType": 1
+      },
+      "range": {
+       "origin": "Touch",
+       "rangeValue": 0
+      },
+      "duration": {
+       "durationInterval": 1,
+       "durationUnit": "Minute",
+       "durationType": "Time"
+      },
+      "description": "<p>Invented: what Guidance does.</p>",
+      "concentration": true,
+      "ritual": false,
+      "modifiers": [],
+      "atHigherLevels": {
+       "higherLevelDefinitions": []
+      }
+     },
+     "prepared": false,
+     "alwaysPrepared": false,
+     "usesSpellSlot": false,
+     "limitedUse": null,
+     "componentId": 70205
+    },
+    {
+     "definition": {
+      "id": 910011,
+      "name": "Barkskin",
+      "level": 2,
+      "school": "Invented",
+      "activation": {
+       "activationTime": 1,
+       "activationType": 1
+      },
+      "range": {
+       "origin": "Touch",
+       "rangeValue": 0
+      },
+      "duration": {
+       "durationInterval": 1,
+       "durationUnit": "Minute",
+       "durationType": "Time"
+      },
+      "description": "<p>Invented: what Barkskin does.</p>",
+      "concentration": true,
+      "ritual": false,
+      "modifiers": [],
+      "atHigherLevels": {
+       "higherLevelDefinitions": []
+      }
+     },
+     "prepared": false,
+     "alwaysPrepared": false,
+     "usesSpellSlot": true,
+     "limitedUse": null,
+     "componentId": 70207
+    },
+    {
+     "definition": {
+      "id": 910012,
+      "name": "Spider Climb",
+      "level": 2,
+      "school": "Invented",
+      "activation": {
+       "activationTime": 1,
+       "activationType": 1
+      },
+      "range": {
+       "origin": "Touch",
+       "rangeValue": 0
+      },
+      "duration": {
+       "durationInterval": 1,
+       "durationUnit": "Minute",
+       "durationType": "Time"
+      },
+      "description": "<p>Invented: what Spider Climb does.</p>",
+      "concentration": true,
+      "ritual": false,
+      "modifiers": [],
+      "atHigherLevels": {
+       "higherLevelDefinitions": []
+      }
+     },
+     "prepared": false,
+     "alwaysPrepared": false,
+     "usesSpellSlot": true,
+     "limitedUse": null,
+     "componentId": 70207
+    }
+   ],
+   "item": [
+    {
+     "definition": {
+      "id": 910005,
+      "name": "Cure Wounds",
+      "level": 1,
+      "school": "Invented",
+      "activation": {
+       "activationTime": 1,
+       "activationType": 1
+      },
+      "range": {
+       "origin": "Touch",
+       "rangeValue": 0
+      },
+      "duration": {
+       "durationInterval": 1,
+       "durationUnit": "Minute",
+       "durationType": "Time"
+      },
+      "description": "<p>Invented: what Cure Wounds does.</p>",
+      "concentration": false,
+      "ritual": false,
+      "modifiers": [
+       {
+        "type": "bonus",
+        "subType": "hit-points",
+        "die": {
+         "diceString": "1d8"
+        },
+        "usePrimaryStat": true
+       }
+      ],
+      "atHigherLevels": {
+       "higherLevelDefinitions": []
+      }
+     },
+     "prepared": false,
+     "alwaysPrepared": false,
+     "usesSpellSlot": false,
+     "limitedUse": {
+      "maxUses": 0,
+      "numberUsed": 0,
+      "minNumberConsumed": 1,
+      "maxNumberConsumed": 4
+     },
+     "componentId": 900303
+    },
+    {
+     "definition": {
+      "id": 910013,
+      "name": "Lesser Restoration",
+      "level": 2,
+      "school": "Invented",
+      "activation": {
+       "activationTime": 1,
+       "activationType": 1
+      },
+      "range": {
+       "origin": "Touch",
+       "rangeValue": 0
+      },
+      "duration": {
+       "durationInterval": 1,
+       "durationUnit": "Minute",
+       "durationType": "Time"
+      },
+      "description": "<p>Invented: what Lesser Restoration does.</p>",
+      "concentration": false,
+      "ritual": false,
+      "modifiers": [],
+      "atHigherLevels": {
+       "higherLevelDefinitions": []
+      }
+     },
+     "prepared": false,
+     "alwaysPrepared": false,
+     "usesSpellSlot": false,
+     "limitedUse": {
+      "maxUses": 0,
+      "numberUsed": 0,
+      "minNumberConsumed": null,
+      "maxNumberConsumed": 2
+     },
+     "componentId": 900303
+    },
+    {
+     "definition": {
+      "id": 910014,
+      "name": "Mass Cure Wounds",
+      "level": 5,
+      "school": "Invented",
+      "activation": {
+       "activationTime": 1,
+       "activationType": 1
+      },
+      "range": {
+       "origin": "Ranged",
+       "rangeValue": 60
+      },
+      "duration": {
+       "durationInterval": 1,
+       "durationUnit": "Minute",
+       "durationType": "Time"
+      },
+      "description": "<p>Invented: what Mass Cure Wounds does.</p>",
+      "concentration": false,
+      "ritual": false,
+      "modifiers": [
+       {
+        "type": "bonus",
+        "subType": "hit-points",
+        "die": {
+         "diceString": "3d8"
+        },
+        "usePrimaryStat": true
+       }
+      ],
+      "atHigherLevels": {
+       "higherLevelDefinitions": []
+      }
+     },
+     "prepared": false,
+     "alwaysPrepared": false,
+     "usesSpellSlot": false,
+     "limitedUse": {
+      "maxUses": 0,
+      "numberUsed": 0,
+      "minNumberConsumed": null,
+      "maxNumberConsumed": 5
+     },
+     "componentId": 900303
+    }
+   ],
+   "race": [],
+   "feat": [],
+   "background": []
+  },
+  "spellSlots": [
+   {
+    "level": 1,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 2,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 3,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 4,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 5,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 6,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 7,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 8,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 9,
+    "used": 0,
+    "available": 0
+   }
+  ],
+  "pactMagic": [
+   {
+    "level": 1,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 2,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 3,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 4,
+    "used": 0,
+    "available": 0
+   },
+   {
+    "level": 5,
+    "used": 0,
+    "available": 0
+   }
+  ],
+  "creatures": [
+   {
+    "id": 880601,
+    "name": null,
+    "groupId": 2,
+    "removedHitPoints": 0,
+    "temporaryHitPoints": null,
+    "definition": {
+     "name": "Mastiff",
+     "armorClass": 12,
+     "averageHitPoints": 5,
+     "hitPointDice": {
+      "diceString": "1d8+1"
+     },
+     "challengeRatingId": 2,
+     "movements": [
+      {
+       "movementId": 1,
+       "speed": 40
+      }
+     ],
+     "stats": [
+      {
+       "statId": 1,
+       "value": 13
+      },
+      {
+       "statId": 2,
+       "value": 14
+      },
+      {
+       "statId": 3,
+       "value": 12
+      },
+      {
+       "statId": 4,
+       "value": 3
+      },
+      {
+       "statId": 5,
+       "value": 12
+      },
+      {
+       "statId": 6,
+       "value": 7
+      }
+     ],
+     "savingThrows": [],
+     "skills": [],
+     "senses": [],
+     "passivePerception": 13,
+     "actionsDescription": "<p>Bite. Melee Weapon Attack: +3 to hit, reach 5 ft. Hit: 4 (1d6 + 1) piercing damage.</p>"
+    }
+   },
+   {
+    "id": 880602,
+    "name": null,
+    "groupId": 2,
+    "removedHitPoints": 0,
+    "temporaryHitPoints": null,
+    "definition": {
+     "name": "Adult Blue Dragon",
+     "armorClass": 19,
+     "averageHitPoints": 225,
+     "hitPointDice": {
+      "diceString": "18d12+108"
+     },
+     "challengeRatingId": 20,
+     "movements": [
+      {
+       "movementId": 1,
+       "speed": 40
+      },
+      {
+       "movementId": 2,
+       "speed": 30
+      },
+      {
+       "movementId": 4,
+       "speed": 80
+      }
+     ],
+     "stats": [
+      {
+       "statId": 1,
+       "value": 25
+      },
+      {
+       "statId": 2,
+       "value": 10
+      },
+      {
+       "statId": 3,
+       "value": 23
+      },
+      {
+       "statId": 4,
+       "value": 16
+      },
+      {
+       "statId": 5,
+       "value": 15
+      },
+      {
+       "statId": 6,
+       "value": 19
+      }
+     ],
+     "savingThrows": [],
+     "skills": [],
+     "senses": [],
+     "passivePerception": 22,
+     "actionsDescription": "<p>Claw. Melee Weapon Attack: +12 to hit, reach 5 ft. Hit: 14 (2d6 + 7) slashing damage.</p>"
+    }
+   },
+   {
+    "id": 880603,
+    "name": null,
+    "groupId": 1,
+    "removedHitPoints": 0,
+    "temporaryHitPoints": null,
+    "definition": {
+     "name": "Wolf",
+     "armorClass": 13,
+     "averageHitPoints": 11,
+     "hitPointDice": {
+      "diceString": "2d8+2"
+     },
+     "challengeRatingId": 3,
+     "movements": [
+      {
+       "movementId": 1,
+       "speed": 40
+      }
+     ],
+     "stats": [
+      {
+       "statId": 1,
+       "value": 12
+      },
+      {
+       "statId": 2,
+       "value": 15
+      },
+      {
+       "statId": 3,
+       "value": 12
+      },
+      {
+       "statId": 4,
+       "value": 3
+      },
+      {
+       "statId": 5,
+       "value": 12
+      },
+      {
+       "statId": 6,
+       "value": 6
+      }
+     ],
+     "savingThrows": [],
+     "skills": [],
+     "senses": [],
+     "passivePerception": 13,
+     "actionsDescription": "<p>Bite. Melee Weapon Attack: +4 to hit, reach 5 ft. Hit: 7 (2d4 + 2) piercing damage.</p>"
+    }
+   }
+  ],
+  "conditions": [],
+  "characterValues": [],
+  "campaign": null,
+  "dateModified": "2026-11-08T10:00:00Z"
+ }
+}

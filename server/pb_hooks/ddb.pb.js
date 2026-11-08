@@ -1,7 +1,7 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Server hooks for the character sheets (PocketBase JS hooks):
-//   • the site's address (APP_URL / ORIGIN) and the email templates in the settings; GET /health; security and
-//     caching headers on every app page; an hourly clean-up of stale rate-limit counters
+//   • the site's address (APP_URL / ORIGIN) and the email templates in the settings; GET /health; an hourly
+//     clean-up of stale rate-limit counters (the security and caching headers are set in Go: server/pocketbase-main.go)
 //   • GET /api/ddb/{id}: D&D Beyond proxy (browsers can't fetch it: CORS)
 //   • characters: name, campaign, pack and handle come from the server; stored data and trackers may not hold markup
 //   • verify-by-code (optional, unlocks party features)
@@ -43,33 +43,11 @@ onBootstrap((e) => {
 routerAdd("GET", "/health", (e) => { $app.db().newQuery("SELECT 1").execute(); return e.string(200, "ok"); });
 
 // ── Security headers ───────────────────────────────────────────────────────────────────────────────────────
-// Adds headers to every response. A strict Content-Security-Policy: scripts only from this server and our own
-// statistics server (stats.dungeontracker.com), no inline scripts, no inline event handlers, so even a string that slipped past every other check can't run as code.
-// The dashboard (/_/) has its own needs, so it gets only the two harmless headers.
-routerUse((e) => {
-  const h = e.response.header();
-  h.set("X-Content-Type-Options", "nosniff");
-  h.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  if (!e.request.url.path.startsWith("/_/")) {
-    h.set("Content-Security-Policy", [
-      // stats.dungeontracker.com: the visit statistics (Umami, our own server; web/stats.js)
-      "default-src 'self'", "script-src 'self' https://stats.dungeontracker.com", "connect-src 'self' https://stats.dungeontracker.com", "img-src 'self' data: https:",
-      "style-src 'self' 'unsafe-inline'", "font-src 'self'",   // fonts are self-hosted (web/fonts): nothing loads from Google
-      "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-    ].join("; "));
-    h.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    // Browser caching (1 Nov 2026). A file at its content-hash address (?v=<10 hex>) is left to server/pocketbase-main.go,
-    // which sends "a year, immutable" only when the file really has that hash. Here: pages, the service worker and the
-    // manifest are always checked (without a header browsers may guess and keep a page for a while after a deploy);
-    // other untagged files (the front page's media, icons with a hand-set ?v=4) for a day. The API: nothing (not cached).
-    const path = e.request.url.path, q = e.request.url.rawQuery || "";
-    if (!path.startsWith("/api/") && !/(^|&)v=[0-9a-f]{10}(&|$)/.test(q)) {
-      if (path === "/" || /\.html$|^\/sw\.js$|\.webmanifest$/.test(path) || !/\.[a-z0-9]+$/i.test(path)) h.set("Cache-Control", "no-cache");
-      else h.set("Cache-Control", "public, max-age=86400");
-    }
-  }
-  return e.next();
-});
+// The security and caching headers every response gets (Content-Security-Policy and the rest) are set in Go:
+// securityHeaders in server/pocketbase-main.go. They were a routerUse here until 8 Nov 2026, but a JS middleware
+// keeps one of the pooled JS engines for the whole request, and an open sheet's realtime connection lasts as long as
+// the sheet is open (the speed review there has the numbers). Don't add a routerUse to the hooks: use a hook on the
+// one route or record event it's for, or a Go middleware.
 
 // ── D&D Beyond proxy ───────────────────────────────────────────────────────────────────────────────────────
 // GET /api/ddb/{id} → D&D Beyond's character JSON. Signed-in users only; rate limited in the settings migration.
@@ -328,6 +306,7 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k === "note-site" && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);            // the site's notes an hour
     else if (k.indexOf("ddb-rl:") === 0 && !v.split(",").some(t => now - Number(t) < 600000)) st.remove(k);    // D&D Beyond reads per account
     else if ((k.indexOf("mail-to:") === 0 || k === "mail-new") && !v.split(",").some(t => now - Number(t) < 3600000)) st.remove(k);  // the hour has passed (mail_utils.js allowMail)
+    else if (k.indexOf("su-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // superuser codes: a day (admin.pb.js)
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes

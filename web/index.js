@@ -237,8 +237,11 @@ async function renderLogin(mode) {
 async function signedIn() {
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   const next = new URLSearchParams(location.search).get('next');
-  if (next) { try { const u = new URL(next, location.origin);   // only somewhere on this site (no "//other.site", no tricks with tabs or backslashes)
-    if (u.origin === location.origin) { location.href = u.pathname + u.search + u.hash; return; } } catch (_) {} }
+  // only somewhere on this site (no "//other.site", no tricks with tabs or backslashes). The whole address (u.href)
+  // is what goes to the browser, never the path alone: "/.//other.site" parses as this site with the path
+  // "//other.site", which on its own reads as another site's address (security review 8 Nov 2026: an open redirect)
+  if (next) { try { const u = new URL(next, location.origin);
+    if (u.origin === location.origin) { location.href = u.href; return; } } catch (_) {} }
   const pend = ss.get(PENDING); ss.set(PENDING, null);
   if (pend) return addById(+pend, true);
   // has characters? This device's saved list says so at once; only without one the server is asked

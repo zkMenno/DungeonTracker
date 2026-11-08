@@ -39,7 +39,7 @@ document.addEventListener('click', e => {
   if (ds.tab) return goTab(ds.tab);
   if (ds.hit) return attackSetup(ds.hit);
   if (ds.combo) return rollCombo(ds.combo);
-  if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', D.mod[ds.check]); }
+  if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', (D.checkBonus || D.mod)[ds.check]); }
   if (ds.save) { closeTip(); const s = D.saves.find(x=>x.a===ds.save); return rollCheck(s.name+' save', s.bonus); }
   if (ds.tool) { closeTip(); return rollCheck(ds.tool, +ds.b); }
   if (ds.skill) { closeTip(); const s = D.skills.find(x=>x.name===ds.skill); return rollCheck(s.name, s.bonus); }
@@ -77,7 +77,11 @@ document.addEventListener('click', e => {
       // a module's offer on this card (Rage → 🌀 Wild Surge, §8c): a button, never forced
       const of = rr.toggle.offer, offer = of ? optRow('', [[ob(of.act, esc(of.label)), of.note], ownOpt(of.act)]) : '';
       return flowShow('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div>'+offer+'<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
-    case 'resoff': { const a = Object.assign({}, S.active); delete a[ds.k]; S.active = a; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); return paintSpells(); }
+    // (a toggle's end() may change more and return a note, shown on a card: a 2014 Frenzy's exhaustion, src/classes.js)
+    case 'resoff': { const rr = resBy(ds.k), a = Object.assign({}, S.active); delete a[ds.k]; S.active = a;
+      const msg = rr && rr.toggle && rr.toggle.end ? rr.toggle.end() : ''; save(); if (el.closest('#dock')) closeRoll(); paintRes(); paintCombat(); paintSpells();
+      if (msg) { paintVitals(); showRoll('<div class="head"><span class="title">'+esc(rr.name)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+msg+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+      return; }
     // an on/off state with no uses, switched on from the attack setup (😤 Go reckless): the setup redraws with
     // Advantage suggested, focus on it, and screen readers hear the price
     case 'activeon': { if (!MODS.some(m => m.actives && (m.actives(D) || []).some(x => x && x.key === ds.k))) return;
@@ -137,6 +141,7 @@ document.addEventListener('click', e => {
     case 'atkmode': return pickMode(ds.m, ds.w);
     case 'cast': return castSpell(ds.spell);
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);
+    case 'featroll': return featRoll(ds.k);   // Breath Weapon, a custom action (§10)
     case 'concend': S.conc = null; concOpen = false; save(); return paintSpells();
     // concentration picker (Spells tab): tap a spell to hold it (tap it again to drop it); Change shows the list
     case 'concset': { const n = ds.k; if (RES.some(r => r.toggle && r.toggle.noSpells && S.active[r.key])) return;
@@ -293,6 +298,8 @@ document.addEventListener('click', e => {
     case 'geardrop': return gearAsk('drop', ds.k);
     case 'gearback': return gearBack(ds.k);
     case 'geareq': return gearAsk('eq', ds.k);
+    // Attune / End attunement (asks first; with 3 attuned, which one to end: §11 gearAskAt). Not for viewers (VIEW_OK).
+    case 'gearat': return gearAskAt(ds.k);
     case 'itemeq': setAdded(ADDED.map(x => x.inv.id === ds.id ? Object.assign({}, x, {inv: Object.assign({}, x.inv, {equipped: !x.inv.equipped})}) : x)); return;
     case 'itemdel': {
       const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;

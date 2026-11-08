@@ -1,0 +1,180 @@
+{
+  "id": 900000040,
+  "success": true,
+  "message": "Invented test character for tools/test/apptester03.js: every name, id and text made up, shaped like a D&D Beyond answer (a 2024 Dragonborn Sage, Sorcerer 5 / Bard 5 / Cleric 3). Edit it, never refresh it.",
+  "data": {
+    "id": 900000040,
+    "readonlyUrl": "https://www.dndbeyond.com/characters/900000040",
+    "decorations": {},
+    "name": "Odessa Brightscale",
+    "gender": "", "age": null, "hair": "",
+    "inspiration": false,
+    "baseHitPoints": 62, "bonusHitPoints": null, "overrideHitPoints": null, "removedHitPoints": 46, "temporaryHitPoints": 0,
+    "currentXp": 0,
+    "stats": [{"id": 1, "value": 8}, {"id": 2, "value": 12}, {"id": 3, "value": 14}, {"id": 4, "value": 10}, {"id": 5, "value": 13}, {"id": 6, "value": 15}],
+    "bonusStats": [{"id": 1, "value": null}, {"id": 2, "value": null}, {"id": 3, "value": null}, {"id": 4, "value": null}, {"id": 5, "value": null}, {"id": 6, "value": null}],
+    "overrideStats": [{"id": 1, "value": null}, {"id": 2, "value": null}, {"id": 3, "value": null}, {"id": 4, "value": null}, {"id": 5, "value": null}, {"id": 6, "value": null}],
+    "background": {"definition": {"id": 400040, "name": "Sage", "featureName": null}},
+    "race": {"fullName": "Dragonborn", "weightSpeeds": {"normal": {"walk": 30, "fly": 0, "burrow": 0, "swim": 0, "climb": 0}},
+      "racialTraits": [{"definition": {"id": 40001, "name": "Darkvision", "description": "<p>You see in dim light within 60 feet as if it were bright light.</p>", "hideInSheet": false, "displayConfiguration": {"RACIALTRAIT": 1}}}]},
+    "currencies": {"cp": 9, "sp": 5, "gp": 11, "ep": 3, "pp": 2},
+    "classes": [
+      {"id": 5001, "level": 5, "isStartingClass": true, "hitDiceUsed": 0,
+        "definition": {"id": 1001, "name": "Sorcerer", "hitDice": 6, "spellCastingAbilityId": 6, "sources": [{"sourceId": 145}]},
+        "subclassDefinition": {"id": 1101, "name": "Draconic Sorcery"},
+        "classFeatures": [
+          {"definition": {"id": 60000, "name": "Core Sorcerer Traits", "requiredLevel": 1, "description": "<p>Invented core traits.</p>"}},
+          {"definition": {"id": 60001, "name": "Draconic Resilience", "requiredLevel": 3, "isSubClassFeature": true, "description": "<p>Scales: AC 10 + DEX + CHA without armour, and 1 more Hit Point per Sorcerer level.</p>"}},
+          {"definition": {"id": 60002, "name": "Innate Sorcery", "requiredLevel": 1, "description": "<p>Unleash your magic for a minute.</p>"}},
+          {"definition": {"id": 60003, "name": "Innate Sorcery", "requiredLevel": 1, "hideInSheet": true, "description": "<p>A hidden copy.</p>"}},
+          {"definition": {"id": 60004, "name": "Font of Magic", "requiredLevel": 2, "description": "<p>Sorcery Points.</p>"}},
+          {"definition": {"id": 60005, "name": "Metamagic", "requiredLevel": 2, "description": "<p>Pick two &ldquo;Metamagic Options&rdquo; to bend your spells.</p>"}},
+          {"definition": {"id": 60006, "name": "Metamagic Options", "requiredLevel": 2, "description": "<p>The options you can pick.</p>"}}
+        ]},
+      {"id": 5002, "level": 5, "isStartingClass": false, "hitDiceUsed": 0,
+        "definition": {"id": 1002, "name": "Bard", "hitDice": 8, "spellCastingAbilityId": 6, "sources": [{"sourceId": 145}]},
+        "subclassDefinition": {"id": 1102, "name": "College of Lore"},
+        "classFeatures": [
+          {"definition": {"id": 61000, "name": "Core Bard Traits", "requiredLevel": 1, "description": "<p>Invented core traits.</p>"}},
+          {"definition": {"id": 61001, "name": "Bardic Inspiration", "requiredLevel": 1, "description": "<p>Inspire an ally with a die.</p>"}},
+          {"definition": {"id": 61002, "name": "Jack of All Trades", "requiredLevel": 2, "description": "<p>Half your proficiency bonus on skills you lack.</p>"}},
+          {"definition": {"id": 61006, "name": "Expertise", "requiredLevel": 2, "description": "<p>Double proficiency in two skills.</p>"}},
+          {"definition": {"id": 61005, "name": "Cutting Words", "requiredLevel": 3, "isSubClassFeature": true, "description": "<p>Subtract your die from a roll.</p>"}},
+          {"definition": {"id": 61003, "name": "Font of Inspiration", "requiredLevel": 5, "description": "<p>Inspiration back on a short rest.</p>"}},
+          {"definition": {"id": 61004, "name": "Bardic Inspiration", "requiredLevel": 5, "description": "<p>The same feature listed again at level 5.</p>"}}
+        ]},
+      {"id": 5003, "level": 3, "isStartingClass": false, "hitDiceUsed": 0,
+        "definition": {"id": 1003, "name": "Cleric", "hitDice": 8, "spellCastingAbilityId": 5, "sources": [{"sourceId": 145}]},
+        "subclassDefinition": {"id": 1103, "name": "Life Domain"},
+        "classFeatures": [
+          {"definition": {"id": 62000, "name": "Core Cleric Traits", "requiredLevel": 1, "description": "<p>Invented core traits.</p>"}},
+          {"definition": {"id": 62001, "name": "Divine Order", "requiredLevel": 1, "description": "<p>Pick a sacred role.</p>"}},
+          {"definition": {"id": 62002, "name": "Channel Divinity", "requiredLevel": 2, "description": "<p>Divine power, twice per rest.</p>"}},
+          {"definition": {"id": 62003, "name": "Disciple of Life", "requiredLevel": 3, "isSubClassFeature": true, "description": "<p>Healing spells heal 2 + the slot level more.</p>"}}
+        ]}
+    ],
+    "modifiers": {
+      "race": [
+        {"type": "set-base", "subType": "darkvision", "value": 60, "fixedValue": 60, "componentId": 40001, "friendlySubtypeName": "Darkvision"},
+        {"type": "resistance", "subType": "fire", "componentId": 40002, "friendlySubtypeName": "Fire"},
+        {"type": "language", "subType": "common", "componentId": 40003, "friendlySubtypeName": "Common"},
+        {"type": "language", "subType": "draconic", "componentId": 40003, "friendlySubtypeName": "Draconic"}
+      ],
+      "class": [
+        {"type": "proficiency", "subType": "constitution-saving-throws", "componentId": 60000, "friendlySubtypeName": "Constitution Saving Throws"},
+        {"type": "proficiency", "subType": "charisma-saving-throws", "componentId": 60000, "friendlySubtypeName": "Charisma Saving Throws"},
+        {"type": "proficiency", "subType": "deception", "componentId": 60000, "friendlySubtypeName": "Deception"},
+        {"type": "proficiency", "subType": "persuasion", "componentId": 60000, "friendlySubtypeName": "Persuasion"},
+        {"type": "proficiency", "subType": "simple-weapons", "componentId": 60000, "friendlySubtypeName": "Simple Weapons"},
+        {"type": "bonus", "subType": "hit-points-per-level", "value": 1, "fixedValue": 1, "componentId": 60001, "friendlySubtypeName": "Hit Points per Level"},
+        {"type": "set", "subType": "unarmored-armor-class", "statId": 6, "componentId": 60001, "friendlySubtypeName": "Unarmored Armor Class"},
+        {"type": "proficiency", "subType": "performance", "componentId": 61000, "friendlySubtypeName": "Performance"},
+        {"type": "proficiency", "subType": "light-armor", "componentId": 61000, "friendlySubtypeName": "Light Armor"},
+        {"type": "proficiency", "subType": "insight", "componentId": 61005, "friendlySubtypeName": "Insight"},
+        {"type": "proficiency", "subType": "medicine", "componentId": 61005, "friendlySubtypeName": "Medicine"},
+        {"type": "proficiency", "subType": "history", "componentId": 61005, "friendlySubtypeName": "History"},
+        {"type": "expertise", "subType": "arcana", "componentId": 61006, "friendlySubtypeName": "Arcana"},
+        {"type": "expertise", "subType": "persuasion", "componentId": 61006, "friendlySubtypeName": "Persuasion"},
+        {"type": "half-proficiency", "subType": "ability-checks", "componentId": 61002, "friendlySubtypeName": "Ability Checks"},
+        {"type": "bonus", "subType": "arcana", "statId": 5, "componentId": 62101, "friendlySubtypeName": "Arcana"},
+        {"type": "bonus", "subType": "religion", "statId": 5, "componentId": 62101, "friendlySubtypeName": "Religion"},
+        {"type": "bonus", "subType": "spell-group-healing", "value": 2, "fixedValue": 2, "componentId": 62003, "friendlySubtypeName": "Spell Group - Healing", "bonusTypes": [3]}
+      ],
+      "background": [
+        {"type": "proficiency", "subType": "arcana", "componentId": 400040, "friendlySubtypeName": "Arcana"},
+        {"type": "proficiency", "subType": "religion", "componentId": 400040, "friendlySubtypeName": "Religion"}
+      ],
+      "item": [],
+      "feat": [
+        {"type": "bonus", "subType": "charisma-score", "value": 2, "fixedValue": 2, "componentId": 70001, "friendlySubtypeName": "Charisma Score"},
+        {"type": "bonus", "subType": "charisma-score", "value": 1, "fixedValue": 1, "componentId": 70003, "friendlySubtypeName": "Charisma Score"},
+        {"type": "bonus", "subType": "constitution-score", "value": 1, "fixedValue": 1, "componentId": 70003, "friendlySubtypeName": "Constitution Score"},
+        {"type": "bonus", "subType": "wisdom-score", "value": 2, "fixedValue": 2, "componentId": 70004, "friendlySubtypeName": "Wisdom Score"},
+        {"type": "bonus", "subType": "constitution-score", "value": 1, "fixedValue": 1, "componentId": 70004, "friendlySubtypeName": "Constitution Score"}
+      ]
+    },
+    "options": {
+      "race": [],
+      "class": [
+        {"componentId": 62001, "definition": {"id": 62101, "name": "Thaumaturge", "description": "<p>An extra cantrip, and your Wisdom on Arcana and Religion checks.</p>"}},
+        {"componentId": 60006, "definition": {"id": 62102, "name": "Quickened Spell", "description": "<p>Cast an action spell as a bonus action.</p>"}}
+      ],
+      "feat": [
+        {"componentId": 70002, "definition": {"id": 70102, "name": "Charisma", "description": "<p>Charisma is your spellcasting ability for this feat.</p>"}},
+        {"componentId": 70012, "definition": {"id": 70112, "name": "Harbour Guild: Trusted", "description": "<p>Free passage on the guild's ships.</p>"}}
+      ]
+    },
+    "choices": {
+      "feat": [
+        {"componentId": 70010, "label": null, "optionValue": null},
+        {"componentId": 70011, "label": null, "optionValue": null}
+      ]
+    },
+    "feats": [
+      {"componentId": 60000, "definition": {"id": 70001, "name": "Ability Score Improvement", "description": "<p>Raise your scores.</p>", "categories": [{"tagName": "General"}]}},
+      {"componentId": 61000, "definition": {"id": 70003, "name": "Ability Score Improvement", "description": "<p>Raise your scores.</p>", "categories": [{"tagName": "General"}]}},
+      {"componentId": 400040, "definition": {"id": 70004, "name": "Sage Ability Score Improvements", "description": "<p>Background scores.</p>", "categories": [{"tagName": "__INITIAL_ASI"}, {"tagName": "__DISPLAY_WITH_DATA_ORIGIN"}]}},
+      {"componentId": 400040, "definition": {"id": 70002, "name": "Magic Initiate (Wizard)", "description": "<p>Two cantrips and a level 1 spell.</p>", "categories": [{"tagName": "Origin"}]}},
+      {"componentId": 400040, "definition": {"id": 70010, "name": "Hero's Journey Boon", "description": "<p>Your GM may grant you a boon.</p>", "categories": [{"tagName": "__DISGUISE_FEAT"}, {"tagName": "__DISPLAY_WITH_DATA_ORIGIN"}]}},
+      {"componentId": 400040, "definition": {"id": 70011, "name": "Dark Bargain", "description": "<p>Your GM may offer you a bargain.</p>", "categories": [{"tagName": "__DISGUISE_FEAT"}, {"tagName": "__DISPLAY_WITH_DATA_ORIGIN"}]}},
+      {"componentId": 400040, "definition": {"id": 70012, "name": "Faction Renown", "description": "<p>Standing with the factions of the world.</p>", "categories": [{"tagName": "__DISGUISE_FEAT"}, {"tagName": "__DISPLAY_WITH_DATA_ORIGIN"}]}}
+    ],
+    "actions": {
+      "race": [
+        {"componentId": 40004, "name": "Breath Weapon (Fire)", "snippet": "Exhale a 15-ft. Cone or a 30-ft. Line. Each creature makes a DC {{savedc:con}} Dex. saving throw, taking {{1+((1+characterlevel)/6)@rounddown}}<strong>d10</strong> Fire damage on a failed save or half as much on a success.",
+          "limitedUse": {"maxUses": 0, "numberUsed": 1, "resetType": 2, "useProficiencyBonus": true, "proficiencyBonusOperator": 1, "statModifierUsesId": null},
+          "activation": {"activationType": 1}, "dice": {"diceCount": 3, "diceValue": 10, "diceString": "3d10"}, "damageTypeId": 7, "saveStatId": 2, "abilityModifierStatId": 3, "fixedSaveDc": null}
+      ],
+      "class": [
+        {"componentId": 61001, "name": "Bardic Inspiration", "snippet": "Inspire an ally within <strong>60 ft.</strong> who can hear you.", "limitedUse": {"maxUses": 0, "numberUsed": 0, "resetType": 1, "statModifierUsesId": 6}, "activation": {"activationType": 3}, "dice": {"diceString": "1d8"}},
+        {"componentId": 62002, "name": "Channel Divinity", "snippet": "Divine power.", "limitedUse": {"maxUses": 2, "numberUsed": 0, "resetType": 2}, "activation": {"activationType": 1}},
+        {"componentId": 62002, "name": "Channel Divinity: Divine Spark", "snippet": "Heal or harm.", "activation": {"activationType": 1}, "dice": {"diceString": "1d8"}, "damageTypeId": null, "saveStatId": 3}
+      ],
+      "feat": []
+    },
+    "customActions": [
+      {"id": "77001", "name": "Tail Swipe", "description": "<p>A sweep of the <strong>tail</strong> at everyone close by.</p>", "snippet": null, "statId": null, "toHitBonus": null, "isProficient": false, "rangeId": 1,
+        "diceCount": 1, "diceType": 8, "fixedValue": null, "damageTypeId": 13, "saveStatId": 6, "fixedSaveDc": null, "actionType": 2, "attackSubtype": null, "activationType": 1, "displayAsAttack": false, "range": null, "damageBonus": null},
+      {"id": "77002", "name": "Ink Dart", "description": "Spit a dart of ink.", "statId": 2, "toHitBonus": null, "isProficient": true, "rangeId": 2,
+        "diceCount": 2, "diceType": 4, "fixedValue": 1, "damageTypeId": 10, "saveStatId": null, "fixedSaveDc": null, "actionType": 1, "attackSubtype": null, "activationType": 3, "displayAsAttack": true, "range": 30, "damageBonus": null},
+      {"id": "77003", "name": "Sea Shanty", "description": "Everyone nearby hums along.", "statId": null, "toHitBonus": null, "diceCount": null, "diceType": null, "damageTypeId": null, "saveStatId": null, "actionType": 3, "activationType": 1}
+    ],
+    "inventory": [
+      {"id": 880001, "containerEntityId": 900000040, "quantity": 1, "equipped": true, "isAttuned": false, "limitedUse": null,
+        "definition": {"id": 9001, "name": "Bag of Holding", "type": "Wondrous item", "filterType": "Wondrous item", "magic": true, "rarity": "Uncommon", "canAttune": false, "isContainer": true, "weight": 5, "weightMultiplier": 0, "capacityWeight": 500, "capacity": "64 Cubic ft.", "description": "<p>A bag bigger inside than out.</p>", "grantedModifiers": []}},
+      {"id": 880002, "containerEntityId": 900000040, "quantity": 1, "equipped": true, "isAttuned": false, "limitedUse": null,
+        "definition": {"id": 9002, "name": "Backpack", "type": "Adventuring Gear", "filterType": "Other Gear", "magic": false, "rarity": "Common", "isContainer": true, "weight": 5, "weightMultiplier": 1, "capacityWeight": 30, "description": "<p>A pack with straps.</p>", "grantedModifiers": []}},
+      {"id": 880003, "containerEntityId": 880001, "quantity": 1, "equipped": false, "isAttuned": false, "limitedUse": {"maxUses": 1, "numberUsed": 0},
+        "definition": {"id": 9003, "name": "Potion of Healing", "type": "Potion", "filterType": "Potion", "magic": true, "rarity": "Common", "isContainer": false, "weight": 0.5, "description": "<p>Red and fizzy.</p>", "grantedModifiers": []}},
+      {"id": 880004, "containerEntityId": 880001, "quantity": 1, "equipped": false, "isAttuned": false, "limitedUse": {"maxUses": 10, "numberUsed": 0},
+        "definition": {"id": 9004, "name": "Staff of Healing", "type": "Staff", "filterType": "Staff", "magic": true, "rarity": "Rare", "canAttune": true, "isContainer": false, "weight": 4, "description": "<p>A staff that mends.</p>", "grantedModifiers": []}},
+      {"id": 880005, "containerEntityId": 900000040, "quantity": 1, "equipped": true, "isAttuned": false, "limitedUse": {"maxUses": 7, "numberUsed": 2},
+        "definition": {"id": 9005, "name": "Wand of Magic Missiles", "type": "Wand", "filterType": "Wand", "magic": true, "rarity": "Uncommon", "canAttune": false, "isContainer": false, "weight": 1, "description": "<p>Darts of force.</p>", "grantedModifiers": []}},
+      {"id": 880006, "containerEntityId": 900000040, "quantity": 1, "equipped": true, "isAttuned": false, "limitedUse": null,
+        "definition": {"id": 9006, "name": "Quarterstaff", "type": "Quarterstaff", "filterType": "Weapon", "magic": false, "isContainer": false, "weight": 4, "categoryId": 1, "attackType": 1,
+          "damage": {"diceString": "1d6"}, "damageType": "Bludgeoning", "properties": [{"name": "Versatile", "notes": "1d8"}, {"name": "Topple"}], "description": "<p>A stout stick.</p>", "grantedModifiers": []}},
+      {"id": 880007, "containerEntityId": 880002, "quantity": 4, "equipped": false, "isAttuned": false, "limitedUse": null,
+        "definition": {"id": 9007, "name": "Rope", "type": "Adventuring Gear", "filterType": "Other Gear", "magic": false, "isContainer": false, "weight": 5, "description": "<p>Fifty feet of hemp.</p>", "grantedModifiers": []}}
+    ],
+    "customItems": [
+      {"id": 5550001, "name": "Lucky Sea Shell", "description": "<p>Hums when <strong>storms</strong> are near.</p>", "notes": "From the old harbour master.", "weight": 1, "cost": 3, "quantity": 2},
+      {"id": 5550002, "name": "Folded Reef Map", "description": "A map of the reef, with one cove circled.", "notes": null, "weight": 0.5, "cost": null, "quantity": 1, "containerEntityId": 880002}
+    ],
+    "spells": {"class": [], "race": [], "item": [], "feat": []},
+    "classSpells": [
+      {"characterClassId": 5003, "spells": [
+        {"prepared": true, "alwaysPrepared": false, "usesSpellSlot": true, "spellCastingAbilityId": null,
+          "definition": {"name": "Cure Wounds", "level": 1, "school": "Abjuration", "activation": {"activationTime": 1, "activationType": 1}, "range": {"origin": "Touch"}, "duration": {"durationType": "Instantaneous"},
+            "description": "<p>Invented: a touch heals.</p>", "modifiers": [{"type": "bonus", "subType": "hit-points", "die": {"diceString": "2d8"}, "usePrimaryStat": true}]}}
+      ]}
+    ],
+    "spellSlots": [], "pactMagic": [],
+    "conditions": [],
+    "characterValues": [],
+    "creatures": [
+      {"id": 33001, "name": null, "definition": {"name": "Gull", "armorClass": 11, "averageHitPoints": 1, "hitPointDice": {"diceString": "1d4 - 1"}, "movements": [{"movementId": 1, "speed": 5}, {"movementId": 4, "speed": 60}],
+        "stats": [{"statId": 1, "value": 3}, {"statId": 2, "value": 13}, {"statId": 3, "value": 8}, {"statId": 4, "value": 2}, {"statId": 5, "value": 12}, {"statId": 6, "value": 7}],
+        "actionsDescription": "<p><em><strong>Peck.</strong> Melee Weapon Attack:</em> +3 to hit, reach 5 ft., one target. <em>Hit:</em> 1 piercing damage.</p><p><em><strong>Spit.</strong> Ranged Weapon Attack:</em> +3 to hit, range 80/320 ft., one target. <em>Hit:</em> 1 acid damage.</p>"}}
+    ]
+  }
+}
