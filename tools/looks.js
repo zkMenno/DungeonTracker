@@ -1,4 +1,5 @@
-// The looks players pick in ☰ → Theme (web app only): reads src/looks/*.js, checks every look is complete, and makes
+// The looks players pick in ☰ → Theme (web app only): reads src/looks/*.js, checks every look is complete (and that its
+// text and accent colours reach 4.5:1 on its page colours), and makes
 // what the web app needs from them. Used by tools/build.js; `node tools/looks.js` runs the check on its own.
 //   skins.css   colour tokens (light + dark), title fonts, the line under the header, the page grid, the textured roll
 //               sheet and tooltip, which floating theme symbols show (→ dist/web/engine/skins.css)
@@ -115,7 +116,8 @@ function skinsCss(looks){
   // (the slots marked bdg-mix in src/bgdice.html, one per look, spread around the page)
   css.push(':root.pub .bdg{display:none}', ':root.pub .bdg.bdg-mix{display:block}');
   // Roll sheet + tooltips: no parchment outside the pirate look. Every look adds an accent glow top-left and a shade
-  // bottom-right over its texture, so even a quiet texture never reads as a flat colour.
+  // bottom-right over its texture, so even a quiet texture never reads as a flat colour (the glow kept faint: text
+  // there must still reach 4.5:1, tools/contrast-audit.js).
   // (Original note:) no parchment outside the pirate look. Light mode keeps the dark card (ink on paper,
   // inverted); dark mode gets a dark card too (a lifted, accent-tinted panel with light text) instead of a bright
   // sheet. Done by swapping --ink/--bg inside the card, so everything in it that reads "paper colour / text colour"
@@ -123,9 +125,9 @@ function skinsCss(looks){
   // dark palette's raised + brass) in dark mode, with chips readable on it.
   for (const s of SK) {
     const sel = ':root[data-skin="' + s.key + '"]', dk = s.dark;
-    css.push(sel + ' #dock .roll,' + sel + ' .bubble{background-image:' + s.texture.map(layer).join(',') + ',radial-gradient(130% 85% at 0% 0%,color-mix(in srgb,var(--brass) 20%,transparent),transparent 62%),radial-gradient(120% 90% at 100% 100%,rgba(0,0,0,.26),transparent 60%)!important;background-size:auto!important;background-repeat:repeat!important;border:1px solid color-mix(in srgb,var(--brass) 45%,transparent);box-shadow:0 18px 50px -12px rgba(0,0,0,.55),' + VIG + '}');
+    css.push(sel + ' #dock .roll,' + sel + ' .bubble{background-image:' + s.texture.map(layer).join(',') + ',radial-gradient(130% 85% at 0% 0%,color-mix(in srgb,var(--brass) 12%,transparent),transparent 62%),radial-gradient(120% 90% at 100% 100%,rgba(0,0,0,.26),transparent 60%)!important;background-size:auto!important;background-repeat:repeat!important;border:1px solid color-mix(in srgb,var(--brass) 45%,transparent);box-shadow:0 18px 50px -12px rgba(0,0,0,.55),' + VIG + '}');
     css.push(sel + ' .bubble::after{border:0}');
-    const inv = '--ink:' + mix(dk.raised, dk.brass, .10) + ';--bg:' + dk.ink + ';--good:#7FD89C;--roll-hit:#8CC4DC;--roll-on:#1B140C;--roll-accent:#F08F5E;--roll-accent-ink:#F4A07A;box-shadow:0 18px 50px -12px rgba(0,0,0,.7),inset 0 0 0 1px color-mix(in srgb,var(--brass) 30%,transparent),' + VIG;
+    const inv = '--ink:' + mix(dk.raised, dk.brass, .06) + ';--bg:' + dk.ink + ';--good:#7FD89C;--roll-hit:#A6D5EA;--roll-on:#1B140C;--roll-accent:#F6A57E;--roll-accent-ink:#F8B595;box-shadow:0 18px 50px -12px rgba(0,0,0,.7),inset 0 0 0 1px color-mix(in srgb,var(--brass) 30%,transparent),' + VIG;
     css.push('@media (prefers-color-scheme: dark){' + sel + ':not([data-theme="light"]) #dock .roll,' + sel + ':not([data-theme="light"]) .bubble{' + inv + '}}');
     css.push(sel + '[data-theme="dark"] #dock .roll,' + sel + '[data-theme="dark"] .bubble{' + inv + '}');
     // chips inside the dark card: light text on their dark tint
@@ -146,6 +148,14 @@ const SYSTEM_FONTS = ['Times New Roman', 'Segoe UI', 'Georgia', 'Arial', 'Helvet
 // Dice: groups per look and sets per group (like the pirate sets).
 const DICE_GROUPS = 6, SETS_PER_GROUP = 4;
 const HEX = /^#[0-9A-Fa-f]{6}$/;
+// Text tokens that must read on every page-colour token (checkLooks); the accents, used as text too (headings, tags,
+// warnings, dice) and as the crest's coin under page-coloured letters, must read on the page; and the WCAG contrast
+// ratio of two #RRGGBB colours.
+const CONTRAST_TEXT = ['ink', 'muted'], CONTRAST_PAGE = ['bg', 'surface', 'raised'], CONTRAST_ACCENT = ['sea', 'brass', 'hp', 'good', 'warn'];
+function contrast(a, b){
+  const L = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
 // Every problem with the looks, as "<file>: <what is missing>" lines (empty = all complete).
 function checkLooks(root, looks){
   const R = p => fs.readFileSync(path.join(root, p), 'utf8'), errs = [];
@@ -242,6 +252,17 @@ function checkLooks(root, looks){
     for (let i = 0; i < 4; i++) if (!landing.includes('<symbol id="g-' + l.key + '-' + i + '"')) e('symbol <symbol id="g-' + l.key + '-' + i + '"> missing in src/landing.html');
     if (!bgdice.includes('bdg-' + l.key + '"')) e('no floating symbol slots (class "bd bdg bdg-' + l.key + '") in src/bgdice.html');
   }
+  // text colours readable on every page colour (WCAG AA, 4.5:1): ink and muted on bg, surface and raised, and the
+  // accents on bg, light and dark, every look (pirate's from src/theme.css). The full check of real screens is
+  // tools/contrast-audit.js.
+  const pirateDark = {}; for (const m of ((themeCss.match(/:root\[data-theme="dark"\]\{([^}]*)\}/) || [, ''])[1]).matchAll(/--([a-z-]+):\s*([^;]+);/g)) pirateDark[m[1]] = m[2].trim();
+  for (const l of looks) for (const [mode, t] of [['light', l.base ? baseToks : l.light], ['dark', l.base ? pirateDark : l.dark]]) {
+    if (!t) continue;
+    for (const [fg, bg] of [...CONTRAST_TEXT.flatMap(f => CONTRAST_PAGE.map(b => [f, b])), ...CONTRAST_ACCENT.map(f => [f, 'bg'])]) {
+      if (!HEX.test(t[fg] || '') || !HEX.test(t[bg] || '')) continue;
+      const r = contrast(t[fg], t[bg]); if (r < 4.5) errs.push((l.base ? 'src/theme.css' : l.file) + ': ' + mode + ' ' + fg + ' on ' + bg + ' is ' + r.toFixed(2) + ':1, needs 4.5:1 (WCAG AA text)');
+    }
+  }
   for (const [, id] of bgdice.matchAll(/href="#(g-[a-z0-9]+-\d+)"/g)) if (!landing.includes('<symbol id="' + id + '"')) errs.push('src/bgdice.html: #' + id + ' has no <symbol> in src/landing.html');
   return [...new Set(errs)];
 }
@@ -263,7 +284,7 @@ function inject(text, name, value, file){
   if (parts.length !== 2) throw new Error('looks: ' + file + ' needs exactly one /*__' + name + '__*/ placeholder (found ' + (parts.length - 1) + ')');
   return parts[0] + JSON.stringify(value) + parts[1];
 }
-module.exports = { build, inject, loadLooks, checkLooks, skinsCss };
+module.exports = { build, inject, loadLooks, checkLooks, skinsCss, contrast };
 // `node tools/looks.js`: just the check.
 if (require.main === module) {
   try { const b = build(path.join(__dirname, '..')); console.log('looks ok:', b.looks.map(l => l.key).join(', ')); }

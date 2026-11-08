@@ -3,7 +3,7 @@ module.exports = {
   label: 'Dragon Keep', emoji: '🏰', pick: 1,   // place in the theme picker (1 = first)
   swatch: ['#171B36', '#E9C766', '#F1EBDD'],   // the theme picker's swatch: dark background, accent, light background
   // colour tokens (the names in src/theme.css), light and dark
-  light: { bg:'#F1EBDD', surface:'#FAF6EC', raised:'#FFFCF4', ink:'#231D35', muted:'#615878', line:'#DCD1BA', rope:'#B89A5A', chart:'#E9E1CE', sea:'#2D4C93', 'sea-ink':'#FFFCF4', 'sea-soft':'#D9E1F2', brass:'#9A7414', 'brass-soft':'#F2E4BC', hp:'#9C1F33', good:'#2F6B47', aye:'#2D6342', warn:'#9A5B00' },
+  light: { bg:'#F1EBDD', surface:'#FAF6EC', raised:'#FFFCF4', ink:'#231D35', muted:'#615878', line:'#DCD1BA', rope:'#B89A5A', chart:'#E9E1CE', sea:'#2D4C93', 'sea-ink':'#FFFCF4', 'sea-soft':'#D9E1F2', brass:'#816111', 'brass-soft':'#F2E4BC', hp:'#9C1F33', good:'#2F6B47', aye:'#2D6342', warn:'#955800' },
   dark: { bg:'#0F1124', surface:'#171B36', raised:'#1F2444', ink:'#EEE7D3', muted:'#C2B9D8', line:'#2C3260', rope:'#6C5B2C', chart:'#13162C', sea:'#93B4FF', 'sea-ink':'#0F1124', 'sea-soft':'#1E2A55', brass:'#E9C766', 'brass-soft':'#3A3016', hp:'#F07C8C', good:'#79CF98', aye:'#2F7A4D', warn:'#E8AE55' },
   // title font (--f-pirate) and optionally display / body; fontFiles: the web/fonts files they and the dice need
   fonts: { title:'"Cinzel Decorative","Cinzel",Georgia,serif', display:'"Cinzel",Georgia,serif' },

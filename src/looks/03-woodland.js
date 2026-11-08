@@ -3,7 +3,7 @@ module.exports = {
   label: 'Feywild', emoji: '🍃', pick: 2,   // place in the theme picker (1 = first)
   swatch: ['#132119', '#DCB867', '#E6ECD8'],   // the theme picker's swatch: dark background, accent, light background
   // colour tokens (the names in src/theme.css), light and dark
-  light: { bg:'#E6ECD8', surface:'#F2F6E8', raised:'#FAFCF3', ink:'#1C2619', muted:'#57684F', line:'#C8D3B1', rope:'#8BA266', chart:'#DEE6CC', sea:'#2D6A4C', 'sea-ink':'#FAFCF3', 'sea-soft':'#D5E6D8', brass:'#946719', 'brass-soft':'#EFE2BE', hp:'#A3302A', good:'#2C7A45', aye:'#2A6E40', warn:'#9A5B00' },
+  light: { bg:'#E6ECD8', surface:'#F2F6E8', raised:'#FAFCF3', ink:'#1C2619', muted:'#57684F', line:'#C8D3B1', rope:'#8BA266', chart:'#DEE6CC', sea:'#2D6A4C', 'sea-ink':'#FAFCF3', 'sea-soft':'#D5E6D8', brass:'#855D17', 'brass-soft':'#EFE2BE', hp:'#A3302A', good:'#297140', aye:'#2A6E40', warn:'#925600' },
   dark: { bg:'#0C1510', surface:'#132119', raised:'#1A2C21', ink:'#E2EBD5', muted:'#B5C6A4', line:'#253B2B', rope:'#4E6B42', chart:'#0F1B13', sea:'#86D3A6', 'sea-ink':'#0C1510', 'sea-soft':'#173326', brass:'#DCB867', 'brass-soft':'#352D16', hp:'#EE7C6C', good:'#7FD89C', aye:'#2B7647', warn:'#E8AE55' },
   // title font (--f-pirate) and optionally display / body; fontFiles: the web/fonts files they and the dice need
   fonts: { title:'"Uncial Antiqua","Alegreya SC",Georgia,serif' },

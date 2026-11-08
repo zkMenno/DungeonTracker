@@ -3,7 +3,7 @@ module.exports = {
   label: 'Icebreaker', emoji: '❄️', pick: 6,   // place in the theme picker (1 = first)
   swatch: ['#08111A', '#9EDBFF', '#E8EFF3'],   // the theme picker's swatch: dark background, accent, light background
   // colour tokens (the names in src/theme.css), light and dark
-  light: { bg:'#E8EFF3', surface:'#F4F8FA', raised:'#FFFFFF', ink:'#142231', muted:'#4F6475', line:'#C9D8E2', rope:'#8FAABD', chart:'#DEE8EE', sea:'#4A5C8C', 'sea-ink':'#FFFFFF', 'sea-soft':'#DDE3F2', brass:'#1F6E99', 'brass-soft':'#D5E8F3', hp:'#B2303A', good:'#2C7A45', aye:'#2A6E40', warn:'#9A5B00' },
+  light: { bg:'#E8EFF3', surface:'#F4F8FA', raised:'#FFFFFF', ink:'#142231', muted:'#4F6475', line:'#C9D8E2', rope:'#8FAABD', chart:'#DEE8EE', sea:'#4A5C8C', 'sea-ink':'#FFFFFF', 'sea-soft':'#DDE3F2', brass:'#1F6E99', 'brass-soft':'#D5E8F3', hp:'#B2303A', good:'#2A7542', aye:'#2A6E40', warn:'#975900' },
   dark: { bg:'#08111A', surface:'#0F1B27', raised:'#152433', ink:'#E6F0F7', muted:'#A9BDCC', line:'#213345', rope:'#3A5268', chart:'#0B1520', sea:'#C6CCFF', 'sea-ink':'#08111A', 'sea-soft':'#1D2747', brass:'#9EDBFF', 'brass-soft':'#13324A', hp:'#FF7A85', good:'#7FD89C', aye:'#2B7647', warn:'#E8AE55' },
   // title font (--f-pirate) and optionally display / body; fontFiles: the web/fonts files they and the dice need
   fonts: { title:'"Cinzel","Alegreya SC",Georgia,serif' },

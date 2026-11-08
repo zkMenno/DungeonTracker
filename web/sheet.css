@@ -69,3 +69,5 @@ html.grab-die, html.grab-die *{cursor:grab!important} html.grabbing-die, html.gr
 
 /* Recording mode (try.html?rec=1, from Site admin → Record): nothing on screen that isn't the sheet itself */
 html.rec [data-feedback],html.rec .menulink[data-act="feedback"],html.rec #jumpbtn,html.rec #jumpmenu,html.rec .diceask,html.rec footer{display:none!important}
+/* keyboard focus on the try-out bar's button: a ring in the bar's text colour (the usual sea ring vanished on the brass bar) */
+.trialin .btn:focus-visible{outline-color:var(--bg)}
