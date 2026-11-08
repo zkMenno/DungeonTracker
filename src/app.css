@@ -1743,6 +1743,15 @@ button.chip.ic.term{text-decoration:none}
 /* the controls on the right of a resource row */
 .rctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .rctl.col{flex-direction:column;align-items:flex-end;gap:6px}
+.resrow.hdmulti{grid-template-columns:minmax(0,1fr)}   /* a multiclass: the hit dice get their own lines under the text */
+.hdlist{display:flex;flex-direction:column}
+.hdgrp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"name pips" "lbl pips";column-gap:12px;row-gap:2px;align-items:center;padding:12px 0}
+.hdgrp + .hdgrp{border-top:1px dashed var(--line)}
+.hdname{grid-area:name;font-weight:700}
+.hdgrp .pipwrap{display:contents}   /* its label and pips join the group's grid: name over label on the left, pips right */
+.hdgrp .piplbl{grid-area:lbl}
+.hdgrp .pips{grid-area:pips;justify-self:end;flex-wrap:wrap;justify-content:flex-end;max-width:none}
+.hdmulti .small{text-wrap:pretty}
 .rctl.chips{max-width:150px}
 /* action buttons on resource rows */
 .btn.actbtn{font-size:1rem;min-height:44px;padding:8px 18px;white-space:nowrap}
@@ -2180,7 +2189,11 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .tipcard p{margin:6px 0 10px;line-height:1.5} .tipcard a{color:var(--brass)}
 .tiphead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tiptarget{outline:2px solid var(--brass);outline-offset:3px;border-radius:12px}
+.tiptarget{position:relative;z-index:1}
+#tipdim{position:fixed;inset:0;z-index:88;pointer-events:none;background:rgba(0,0,0,.62)}   /* the spotlight's dim layer, a hole cut where the target is */
+#tipspot{position:fixed;z-index:89;pointer-events:none;border-radius:10px;box-shadow:0 0 0 2px var(--brass);
+  transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
+@media (prefers-reduced-motion:reduce){ #tipspot{transition:none} }
 @media (prefers-reduced-motion:no-preference){ .tipcard{animation:tipin .25s ease-out} @keyframes tipin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}} }
 
 /* ── My own dice (§6c): the box where the player types what real dice show ── */

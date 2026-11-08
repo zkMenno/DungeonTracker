@@ -61,10 +61,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await q.goto(B + '/try.html?c=brute'); await q.waitForSelector('#tips', { timeout: 8000 }).catch(() => {});
     const t1 = await q.evaluate(() => ({ card: !!document.getElementById('tips'), outlined: !!document.querySelector('#vitals.tiptarget') }));
     ok('first visit: the tips card shows, and the tiles are outlined', t1.card && t1.outlined, t1);
-    await q.click('#tips [data-tip="1"]'); await q.click('#tips [data-tip="2"]');
+    // the spotlight (Menno, 8 Nov): the rest dims, the tip's target sits in the lit box, and taps still reach the sheet
+    const spot = () => q.evaluate(sel => { const s = document.getElementById('tipspot'), d = document.getElementById('tipdim'), el = document.querySelector(sel); if (!s || !d || !el) return null;
+      const a = s.getBoundingClientRect(), b = el.getBoundingClientRect(), cs = getComputedStyle(s);
+      return { around: a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom, dim: /evenodd/.test(d.style.clipPath) && getComputedStyle(d).backgroundColor !== 'rgba(0, 0, 0, 0)', through: cs.pointerEvents === 'none' && getComputedStyle(d).pointerEvents === 'none' }; }, '.tiptarget');
+    let sp = await spot(); ok('…the screen dims around the tiles, which stay lit, and the sheet stays usable', sp && sp.around && sp.dim && sp.through, sp);
+    await q.click('#tips [data-tip="1"]'); await q.waitForTimeout(400);
+    sp = await spot(); ok('…step 2 moves the spotlight to its own target', sp && sp.around, sp);
+    await q.click('#tips [data-tip="2"]'); await q.waitForTimeout(400);
+    sp = await spot(); ok('…step 3 lights the ☰ button', sp && sp.around && await q.evaluate(() => !!document.querySelector('[data-act="menu"].tiptarget')), sp);
+    if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/tips-step3.png' });
     ok('…three steps, the last one says Got it', /Got it/.test(await q.textContent('#tips .btn.primary')));
     await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(200);
-    ok('…which closes them for good on this device', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '1' && !document.querySelector('.tiptarget')));
+    ok('…which closes them for good on this device', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '1' && !document.querySelector('.tiptarget') && !document.getElementById('tipspot') && !document.getElementById('tipdim')));
     await q.reload(); await q.waitForTimeout(2200);
     ok('…and they don\'t come back', await q.evaluate(() => !document.getElementById('tips')));
     await q.close(); }
