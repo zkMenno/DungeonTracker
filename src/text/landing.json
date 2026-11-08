@@ -57,8 +57,8 @@
     "notesText": "Your own session notes, plus a running log shared with your party.",
     "combosTitle": "Explore combos",
     "combosText": "See which of your (bonus) actions and spells work well together.",
-    "sheetTitle": "Your sheet",
-    "sheetText": "Set favourite actions, pick themes and dice sets, and more."
+    "dmTitle": "Run the table: rolls and turn order live",
+    "dmText": "For the DM: a screen with the party’s shared rolls as they land and a turn order that lines up by itself. Table codes bring in groups outside D&D Beyond."
   },
   "dice": {
     "theme": "Theme:",
@@ -116,6 +116,8 @@
     "title": "Questions players ask",
     "freeQ": "Is it free?",
     "freeA": "Yes. No ads, no tracking cookies and no paid version: Dungeon Tracker is a free hobby project. If you enjoy it, you can <a href=\"https://buymeacoffee.com/zkmenno\" target=\"_blank\" rel=\"noopener\">buy me a coffee</a>.",
+    "needQ": "Do I need a D&D Beyond character?",
+    "needA": "Yes. Dungeon Tracker reads your character from D&D Beyond, so you need one there, set to public (making one is free). Not ready yet? <a href=\"#try\">Try a sample character</a> first: no account needed.",
     "ddbQ": "Does it change my D&D Beyond sheet?",
     "ddbA": "No. Dungeon Tracker only reads your public sheet and can’t change anything on D&D Beyond. Level up or add spells there, then tap <b>☰ → Sync</b> on your sheet to copy the changes over. What changes in play (HP, slots, uses) stays here, and what you may want to copy back is listed under <b>Notes</b>.",
     "homebrewQ": "Does homebrew work?",
