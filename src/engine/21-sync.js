@@ -171,7 +171,7 @@ const SYNC_GROUPS = [
   { k: 'level', t: '{{plain:menu.sync.gLevel}}', f: ['classes', 'hp', 'xp'], inc: '{{plain:menu.sync.incLevel}}' },
   { k: 'abil', t: '{{plain:menu.sync.gAbil}}', f: ['stats', 'bonusStats', 'overrideStats'], inc: '{{plain:menu.sync.incAbil}}' },
   { k: 'spells', t: '{{plain:menu.sync.gSpells}}', f: ['spells', 'slotsUsed', 'pactUsed'], inc: '{{plain:menu.sync.incSpells}}' },
-  { k: 'feats', t: '{{plain:menu.sync.gFeats}}', f: ['feats', 'actions', 'race', 'background', 'classOpts', 'maneuvers', 'masteryOpts'], inc: '{{plain:menu.sync.incFeats}}' },
+  { k: 'feats', t: '{{plain:menu.sync.gFeats}}', f: ['feats', 'actions', 'customActions', 'race', 'background', 'classOpts', 'maneuvers', 'masteryOpts'], inc: '{{plain:menu.sync.incFeats}}' },
   { k: 'profs', t: '{{plain:menu.sync.gProfs}}', f: ['mods', 'customTools'], inc: '{{plain:menu.sync.incProfs}}' },
   { k: 'coins', t: '{{plain:menu.sync.gCoins}}', f: ['currency'] },
   { k: 'conds', t: '{{plain:menu.sync.gConds}}', f: ['conditions', 'exhaustion', 'inspiration'] },
@@ -220,7 +220,7 @@ function syncGroupLine(k, a, b, da, db, played){
   const list = (x, y) => { const add = [...new Set(y.filter(v => !x.includes(v)))], del = [...new Set(x.filter(v => !y.includes(v)))];
     if (add.length) out.push('{{plain:menu.sync.gNew}}: ' + add.join(', ')); if (del.length) out.push('{{plain:menu.sync.gGone}}: ' + del.join(', ')); };
   const num = (label, x, y, unit) => { if (x !== y && x != null && y != null) out.push(label + ' ' + x + (unit || '') + ' → ' + y + (unit || '')); };
-  const feats = d => names(d.feats).concat(names(d.actions), (d.classes || []).flatMap(c => names(c.features)), names((d.race || {}).traits));
+  const feats = d => names(d.feats).concat(names(d.actions), names(d.customActions), (d.classes || []).flatMap(c => names(c.features)), names((d.race || {}).traits));
   const profs = x => x.profs.armor.concat(x.profs.weapons, x.profs.tools, x.profs.langs, x.skills.filter(s => s.prof).map(s => s.name + (s.exp ? ' (expertise)' : '')));
   try {
     if (k === 'level' && da && db) { if (da.totalLevel !== db.totalLevel || da.line !== db.line) out.push('{{plain:menu.sync.dLevel}} ' + da.totalLevel + ' → ' + db.totalLevel + ': ' + db.line);
@@ -298,17 +298,18 @@ function syncMerge(full, pick){
   return out;
 }
 // What a pick (keys) resets in the tracker: {groups, ids (picked inventory ids), names (their item names, either side),
-// gear ({id: {q, e}}: D&D Beyond's new quantity and equipped flag of each picked item it still lists)}
+// gear ({id: {q, e, a?}}: D&D Beyond's new quantity, equipped flag and, for an item that needs attunement, attuned
+// flag (1 / 0) of each picked item it still lists)}
 function syncResetNote(keys, a, b){
   const ids = [...keys].filter(k => /^i:/.test(k)).map(k => k.slice(2));
   const names = [...new Set((a.inventory || []).concat(b.inventory || []).filter(i => ids.includes(String(i.id))).map(i => i.name))];
-  const gear = {}; (b.inventory || []).forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = { q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }; });
+  const gear = {}; (b.inventory || []).forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
   return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names, gear };
 }
 // Applies a reset note p to tracker s (a copy is fine) with the fresh values f (freshState()): what the picked parts
 // own takes D&D Beyond's numbers, the rest stays. 'level' resets HP, temporary HP, hit dice and death saves, 'spells'
 // the slots and free casts, 'feats' the other uses, 'coins' the purse, 'conds' the conditions, exhaustion and
-// inspiration, 'pets' the companions' HP; a picked item its drop / unequip (S.gear), its uses (S.spent) and charges.
+// inspiration, 'pets' the companions' HP; a picked item its drop / unequip / attunement (S.gear), its uses (S.spent) and charges.
 // Gear facts and uses are set to "nothing changed here", never deleted (a fact is never deleted within one sync, §2:
 // a deletion would beat another device's change as the newer one). The change list's Clear snapshot (s.base) gets
 // the same values, so what came in never shows as a change to type into D&D Beyond (independent review, 4 Nov).
@@ -326,7 +327,8 @@ function syncReset(s, p, f){
   s.gear = Object.assign({}, s.gear || {}); s.spent = Object.assign({}, s.spent || {});
   ids.forEach(id => { const n = gear[id];
     if (!n) return Object.keys(s.gear).forEach(k => { if (k.slice(0, k.lastIndexOf(':')) === id) delete s.gear[k]; });   // gone from D&D Beyond: an unknown id, dropped anyway (§2 keepGear)
-    s.gear[id+':q'] = n.q; s.gear[id+':e'] = n.e; s.gear[id+':lost'] = 0; s.gear[id+':eq'] = n.e; });
+    s.gear[id+':q'] = n.q; s.gear[id+':e'] = n.e; s.gear[id+':lost'] = 0; s.gear[id+':eq'] = n.e;
+    if (n.a === 0 || n.a === 1) { s.gear[id+':a'] = n.a; s.gear[id+':at'] = n.a; } });   // (attuned as D&D Beyond has it now)
   names.forEach(n => { if (n in s.spent) s.spent[n] = 0; });
   return s;
 }

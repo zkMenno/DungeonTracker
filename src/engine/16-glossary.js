@@ -63,7 +63,7 @@ function abilityTips(){
       '{{plain:glossary.abilities.modifierSave mod='+sgn(D.mod[a])+' save='+sgn(save.bonus)+'}}'+(save.prof?' {{plain:glossary.abilities.proficient}}':'')+(use[a] ? '\n'+use[a] : '')
         + (sk.length ? '\n## 🎯 Skills\n'+sk.map(x=>'• '+x).join('\n') : ''),
       null,
-      '<button class="btn rollbtn savebtn" data-save="'+a+'">{{glossary.abilities.save bonus='+sgn(save.bonus)+'}}</button> <button class="btn primary rollbtn" data-check="'+a+'">{{glossary.abilities.check mod='+sgn(D.mod[a])+'}}</button>'];
+      '<button class="btn rollbtn savebtn" data-save="'+a+'">{{glossary.abilities.save bonus='+sgn(save.bonus)+'}}</button> <button class="btn primary rollbtn" data-check="'+a+'">{{glossary.abilities.check mod='+sgn((D.checkBonus || D.mod)[a])+'}}</button>'];
   });
   return out;
 }

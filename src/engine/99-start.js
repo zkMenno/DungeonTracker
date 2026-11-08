@@ -23,15 +23,33 @@ if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout
 const TIPS = [['{{plain:sheet.tips.t1title}}', '{{sheet.tips.t1}}', '#vitals'], ['{{plain:sheet.tips.t2title}}', '{{sheet.tips.t2}}', '[data-hit]|[data-act="rollflow"]'],
   ['{{plain:sheet.tips.t3title}}', '{{sheet.tips.t3}}', '[data-act="menu"]']];
 function showTips(i){
-  let box = $('#tips'); const off = () => document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget'));
+  let box = $('#tips'); const off = () => { document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null); };
   if (i >= TIPS.length) { off(); if (box) box.remove(); try { localStorage.setItem('dt-tips', '1'); } catch (_) {} return; }
   if (!box) { box = document.createElement('section'); box.id = 'tips'; box.className = 'tipcard'; box.setAttribute('aria-label', '{{attr:sheet.tips.label}}'); document.body.appendChild(box); }
   const [t, body, target] = TIPS[i], last = i === TIPS.length - 1;
   box.innerHTML = '<div class="tiphead"><b>' + esc(t) + '</b><span class="small muted">' + (i + 1) + ' {{sheet.tips.of}} ' + TIPS.length + '</span></div><p>' + body + '</p>'
     + '<div class="tipfoot"><button type="button" class="linkbtn small" data-tip="end">{{sheet.tips.skip}}</button><button type="button" class="btn primary" data-tip="' + (i + 1) + '">' + (last ? '{{sheet.tips.done}}' : '{{sheet.tips.next}} →') + '</button></div>';
   // the first of its targets that's on the page (an Attack button; a sheet without weapons: the Roll tile)
-  off(); const el = target.split('|').map(q => document.querySelector(q)).find(Boolean); if (el) el.classList.add('tiptarget');
+  off(); const el = target.split('|').map(q => document.querySelector(q)).find(Boolean);
+  if (el) { el.classList.add('tiptarget'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} tipSpot(el); }
   box.querySelectorAll('[data-tip]').forEach(b => b.addEventListener('click', () => showTips(b.dataset.tip === 'end' ? TIPS.length : +b.dataset.tip)));
+}
+// The spotlight (Menno, 8 Nov: the outlined button alone wasn't clear): the rest of the screen dims and only what the
+// tip talks about stays lit, with a brass ring. Two fixed layers: #tipdim covers the screen with a hole cut out
+// (clip-path, even-odd), #tipspot is the ring around the hole. (A box with a huge shadow as the dim layer didn't paint
+// on the web sheet.) Both ignore taps (pointer-events:none), so the sheet still works under them, as the tips promise.
+// They follow the target while the page scrolls or resizes; tipSpot(null) removes them.
+function tipSpot(el){
+  let s = $('#tipspot'), d = $('#tipdim'); if (tipSpot.stop) { tipSpot.stop(); tipSpot.stop = null; }
+  if (!el) { if (s) s.remove(); if (d) d.remove(); return; }
+  if (!d) { d = document.createElement('div'); d.id = 'tipdim'; d.setAttribute('aria-hidden', 'true'); document.body.appendChild(d); }
+  if (!s) { s = document.createElement('div'); s.id = 'tipspot'; s.setAttribute('aria-hidden', 'true'); document.body.appendChild(s); }
+  const place = () => { const r = el.getBoundingClientRect(), pad = 6, x1 = r.left - pad, y1 = r.top - pad, x2 = r.right + pad, y2 = r.bottom + pad;
+    Object.assign(s.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px' });
+    d.style.clipPath = 'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' + x1 + 'px ' + y1 + 'px, ' + x1 + 'px ' + y2 + 'px, ' + x2 + 'px ' + y2 + 'px, ' + x2 + 'px ' + y1 + 'px, ' + x1 + 'px ' + y1 + 'px)'; };
+  place(); let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(place); };
+  addEventListener('scroll', later, { passive: true, capture: true }); addEventListener('resize', later);
+  tipSpot.stop = () => { removeEventListener('scroll', later, { capture: true }); removeEventListener('resize', later); cancelAnimationFrame(raf); };
 }
 if (window.SHEET && !VIEW && !window.SHEET.copy) { let seen = false; try { seen = !!localStorage.getItem('dt-tips'); } catch (_) { seen = true; }
   if (!seen) setTimeout(() => { if (!$('#syncnudge') && !document.querySelector('.modal')) showTips(0); }, 1500); }
