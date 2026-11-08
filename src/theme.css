@@ -22,6 +22,11 @@
   --r:8px; --press:rgba(60,40,15,.12);
   --grain:repeating-linear-gradient(0deg,rgba(110,80,30,.035) 0 1px,transparent 1px 3px);
   --glow:radial-gradient(ellipse 120% 70% at 50% 0%,rgba(255,250,235,.55),transparent 70%);
+  /* the action animations (src/app.css §05), per mode. Light: a bright disc in the page colour behind the burst with a
+     soft dark rim (a dark dim over cream turned it muddy grey, so pale gold vanished), drawings in the brass, a touch darker, a light edge and a shadow so they stand off the glow; every look reads its own tokens here */
+  --fx-scrim:radial-gradient(circle min(92vw,340px) at 50% 50%,color-mix(in srgb,var(--raised) 96%,transparent) 0,color-mix(in srgb,var(--raised) 88%,transparent) 58%,color-mix(in srgb,var(--ink) 24%,transparent) 74%,color-mix(in srgb,var(--ink) 8%,transparent) 86%,transparent 100%);
+  --fx-ink:color-mix(in srgb,var(--brass) 88%,var(--ink)); --fx-glow:color-mix(in srgb,var(--brass) 70%,transparent); --fx-hi:var(--brass); --fx-iao:.45;
+  --fx-edge:drop-shadow(0 0 1.5px var(--raised)) drop-shadow(0 3px 7px rgba(40,25,10,.45));
 }
 /* ── Dark: follows the device, unless light is chosen ──────────────────────────────────────────────────── */
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
@@ -30,7 +35,9 @@
   --sea:#72B4CF; --sea-ink:#0C141C; --sea-soft:#183447; --brass:#E2B04A; --brass-soft:#3A2E16;
   --hp:#E26A5C; --press:rgba(255,240,210,.14); --good:#6CC48A; --aye:#2B7343; --warn:#E3A44B; --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.3);
   --grain:repeating-linear-gradient(0deg,rgba(255,240,210,.018) 0 1px,transparent 1px 3px);
-  --glow:radial-gradient(ellipse 120% 60% at 50% 0%,rgba(226,176,74,.08),transparent 70%); color-scheme:dark}}
+  --glow:radial-gradient(ellipse 120% 60% at 50% 0%,rgba(226,176,74,.08),transparent 70%); color-scheme:dark;
+  --fx-scrim:radial-gradient(circle at 50% 50%,rgba(8,12,18,.6) 0,rgba(8,12,18,.35) 32%,rgba(8,12,18,0) 62%);
+  --fx-ink:var(--brass); --fx-glow:#E2B04A; --fx-hi:#FFF4D6; --fx-iao:.3; --fx-edge:drop-shadow(0 6px 14px rgba(0,0,0,.45))}}
 /* ── Dark: chosen (☰ → Theme in the web app) ───────────────────────────────────────────────────────────── */
 :root[data-theme="dark"]{
   --bg:#0C141C; --surface:#122030; --raised:#18293A; --ink:#EDE3CC; --muted:#CFC0A2; --line:#2A3B4C;
@@ -38,7 +45,9 @@
   --sea:#72B4CF; --sea-ink:#0C141C; --sea-soft:#183447; --brass:#E2B04A; --brass-soft:#3A2E16;
   --hp:#E26A5C; --press:rgba(255,240,210,.14); --good:#6CC48A; --aye:#2B7343; --warn:#E3A44B; --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 22px rgba(0,0,0,.3);
   --grain:repeating-linear-gradient(0deg,rgba(255,240,210,.018) 0 1px,transparent 1px 3px);
-  --glow:radial-gradient(ellipse 120% 60% at 50% 0%,rgba(226,176,74,.08),transparent 70%); color-scheme:dark}
+  --glow:radial-gradient(ellipse 120% 60% at 50% 0%,rgba(226,176,74,.08),transparent 70%); color-scheme:dark;
+  --fx-scrim:radial-gradient(circle at 50% 50%,rgba(8,12,18,.6) 0,rgba(8,12,18,.35) 32%,rgba(8,12,18,0) 62%);
+  --fx-ink:var(--brass); --fx-glow:#E2B04A; --fx-hi:#FFF4D6; --fx-iao:.3; --fx-edge:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
 
 /* ── Placeholders, everywhere ─────────────────────────────────────────────────────────────────────────────────
    Hint text in an empty box reads like the muted text around it (4.5:1 on every page colour, which tools/looks.js
