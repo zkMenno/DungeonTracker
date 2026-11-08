@@ -2,6 +2,8 @@
 // sync gets a card asking to update; Not now hides it until D&D Beyond changes again; Update syncs with that reading
 // and, after the reload, a card lists what changed. The test makes Pip's stored sheet older (an earlier sync time, a
 // lower HP base and one spell fewer) through the superuser, so D&D Beyond's saved answer (fixtures) is "newer".
+// Also: a subclass's always-prepared spells (web/sheet-boot.js withExtras): a failing read leaves Pip's sheet as it is,
+// and the invented Life Domain Cleric Odessa (900000040) gets her domain spells, kept through a sync.
 // Run: node tools/test/web/e2e-sync.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -13,11 +15,44 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   const errs = []; watch(p, errs);
   const EMAIL = 'sync'+Date.now()+'@example.test';
+  // the always-prepared spells read (GET /api/ddb/spells/…, web/sheet-boot.js withExtras): its answers, by path
+  const extraReads = {}; p.on('response', r => { const m = /\/api\/ddb\/spells\/(\d+\/\d+)$/.exec(r.url()); if (m) extraReads[m[1]] = r.status(); });
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', EMAIL); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
   await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
   await p.waitForTimeout(3500);
   ok('a freshly added sheet: no update card', await p.evaluate(() => !document.querySelector('#syncnudge')));
+  // Pip's patron has no saved always-prepared answer (fixtures/ddb/always-prepared), so that read fails: the sheet
+  // still opens with D&D Beyond's spells (its patron spells come in the character answer)
+  ok('a failing always-prepared read: the sheet still syncs, with its own spells', extraReads['2190995/6'] === 400
+    && await p.evaluate(() => DATA.spells.length > 5 && DATA.spells.some(s => s.name === 'Hunger of Hadar')), extraReads);
+
+  // ── Always-prepared domain spells: the invented Odessa Brightscale (Cleric 3, Life Domain; 900000040) ──
+  // D&D Beyond's character answer leaves the domain spells out; the saved answer for the Life Domain at level 3
+  // (fixtures/ddb/always-prepared/1103-3.json) adds Aid, Bless and Lesser Restoration as always prepared.
+  {
+    const cx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}), r = await cx.newPage(); r.setDefaultTimeout(30000);
+    const errsL = []; watch(r, errsL); const reads = {};
+    r.on('response', x => { const m = /\/api\/ddb\/spells\/(\d+\/\d+)$/.exec(x.url()); if (m) reads[m[1]] = x.status(); });
+    await r.goto(B+'/#signin'); await r.fill('input[name=email]', 'life'+Date.now()+'@example.test'); await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=password]', 'Passw0rd-x1');
+    await r.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await r.click('#pwgo'); await r.waitForSelector('#add');
+    await r.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000040'); await r.click('#add button'); await watch.onboard(r); await r.waitForURL(/\/[a-z0-9-]+\/\d+$/); await r.waitForSelector('#vitals');
+    await r.waitForTimeout(2500);
+    const L = await r.evaluate(() => ({ sp: DATA.spells.filter(s => s.always).map(s => [s.name, s.from]), dc: ['Aid', 'Bless', 'Lesser Restoration'].map(n => spellStats(spellBy(n)).dc),
+      cleric: (SPELL.casters.find(c => c.cls === 'Cleric') || {}).dc }));
+    ok('Life Domain: the three missing domain spells come in as always prepared, from the Cleric (Cure Wounds was there already)', reads['1103/3'] === 200
+      && JSON.stringify(L.sp) === JSON.stringify([['Aid', 'Cleric'], ['Bless', 'Cleric'], ['Lesser Restoration', 'Cleric']]), { L, reads });
+    ok('Life Domain: cast with the Cleric\'s save DC', !!L.cleric && L.dc.every(x => x === L.cleric), L);
+    const srvL = (await api('/api/collections/characters/records?filter=' + encodeURIComponent('ddb_id=900000040'), { headers: { Authorization: su } })).items[0].data;
+    ok('Life Domain: saved on the server with the character', ['Aid', 'Bless', 'Lesser Restoration'].every(n => srvL.spells.some(s => s.name === n && s.always)));
+    await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); closeTip(); showTab('spells'); }); await r.waitForTimeout(400);
+    const names = await r.evaluate(() => [...document.querySelectorAll('[data-panel="spells"] .spell .spn .term')].map(x => x.textContent));
+    ok('Life Domain: listed on the Spells tab', ['Aid', 'Bless', 'Lesser Restoration'].every(n => names.includes(n)), names);
+    await r.screenshot({ path: watch.shot('sync-always-prepared-390-dark.png'), fullPage: true });
+    const left = await r.evaluate(async () => syncRows(syncStored(), compact(await window.SHEET.read())).length);
+    ok('Life Domain: a sync reads them again, so no false differences', left === 0, left);
+    ok('Life Domain: no page errors', !errsL.length, errsL); await cx.close();
+  }
 
   // make the stored sheet older than D&D Beyond's (fixture dateModified: 20 Oct 2026)
   const cid = await p.evaluate(() => window.SHEET.character.id);

@@ -13,6 +13,8 @@
 //     check), Thaumaturge's WIS on Arcana and Religion, Darkvision in Senses, a feature listed twice shown once, hidden
 //     copies left out, picked options (Divine Order → Thaumaturge), curly quotes decoded, Disciple of Life on a healing
 //     spell cast with a slot, a companion's fixed damage, stored data plain text and in size, older saved data.
+//   always-prepared domain spells (dtAlwaysPrepared, added by the web app, web/sheet-boot.js withExtras): Aid, Bless and
+//     Lesser Restoration join the Cleric as always prepared with the Cleric's DC, no doubles, odd shapes ignored.
 // Run: node tools/test/apptester03.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // Screenshots (390 px): $OUT/at03-*.png.
 const fs = require('fs'), path = require('path');
@@ -207,4 +209,30 @@ withBrowser(async browser => {
   check('older saved data: loads, hit points still per Sorcerer level, only Breath Weapon to roll', back.hp === 106 && JSON.stringify(back.fa) === '["Breath Weapon (Fire)"]' && back.feats === 6, back);
   check('2014 sheet: no page errors', !old.errs.length, old.errs);
   await old.close2();
+
+  // ── always-prepared domain spells (D&D Beyond's character answer leaves them out; the web app adds them as
+  // dtAlwaysPrepared, web/sheet-boot.js withExtras): the invented Life Domain answer in fixtures/ddb/always-prepared ──
+  const AP = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'ddb', 'always-prepared', '1103-3.json'), 'utf8')).data;
+  const ap = await openSheet(browser, rawSheet('sage-trio-ap', x => {
+    const known = JSON.parse(JSON.stringify(x.classSpells[0].spells[0])); known.prepared = false; known.definition.name = 'Shield';   // a Sorcerer's known spell
+    x.classSpells.push({ characterClassId: 5001, spells: [known] });
+    x.dtAlwaysPrepared = [{ characterClassId: 5003, spells: AP },
+    { characterClassId: 5001, spells: [AP[0]] },                 // a "spells known" class (Sorcerer) with one: its own list stays ready
+    { characterClassId: 424242, spells: AP }, { characterClassId: 5002, spells: 'odd' }, null]; }), 390, 'dark');   // no such class, odd shapes: nothing
+  const a = await ap.evaluate(() => ({ sp: DATA.spells.filter(s => /^(Aid|Bless|Cure Wounds|Lesser Restoration)$/.test(s.name)).map(s => [s.name, s.from, s.always, s.prepared, s.level]),
+    sorc: (DATA.spells.find(s => s.name === 'Shield') || {}).prepared === true && (DATA.spells.find(s => s.name === 'Aid').alsoFrom || []).includes('Sorcerer'), cleric: SPELL.casters.find(c => c.cls === 'Cleric'),
+    dc: ['Bless', 'Lesser Restoration'].map(n => spellStats(spellBy(n)).dc), json: JSON.stringify(DATA) }));
+  check('always prepared: Aid, Bless and Lesser Restoration join the Cleric as always prepared; Cure Wounds (already prepared) once',
+    JSON.stringify(a.sp) === JSON.stringify([['Cure Wounds', 'Cleric', false, true, 1], ['Aid', 'Cleric', true, true, 2], ['Bless', 'Cleric', true, true, 1], ['Lesser Restoration', 'Cleric', true, true, 2]]), a.sp);
+  check('always prepared: cast with the Cleric\'s save DC (Aid, also the Sorcerer\'s here, takes the better one, as any shared spell)', !!a.cleric && a.dc.every(x => x === a.cleric.dc), [a.dc, a.cleric]);
+  check('always prepared: a known-spells class keeps its own spells ready', a.sorc);
+  check('always prepared: texts plain (no markup), unknown classes and odd shapes add nothing', !/<\s*[a-zA-Z!/?]/.test(a.json) && /Invented test text: up to three friends/.test(a.json)
+    && !/the same spell listed twice/.test(a.json), a.json.length);
+  await tab(ap, 'spells');
+  const sv = await ap.evaluate(() => ({ t: document.querySelector('[data-panel="spells"]').textContent.replace(/\s+/g, ' '),
+    names: [...document.querySelectorAll('[data-panel="spells"] .spsec .spell .spn .term')].map(x => x.textContent) }));
+  check('Spells tab: Aid, Bless and Lesser Restoration are listed, under the Cleric', ['Aid', 'Bless', 'Lesser Restoration'].every(n => sv.names.includes(n)) && /Aid.{0,80}Cleric/.test(sv.t), sv.names);
+  await ap.screenshot({ path: path.join(OUT, 'at03-always-prepared-390.png'), fullPage: true });
+  check('always-prepared sheet: no page errors', !ap.errs.length, ap.errs);
+  await ap.close2();
 });

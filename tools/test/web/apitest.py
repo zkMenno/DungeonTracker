@@ -32,6 +32,16 @@ verify = lambda rid: req('PATCH','/api/collections/characters/records/'+rid,{'ve
 (ta,ia),(tb,ib),(tc,ic) = user('alice'), user('bob'), user('carol')
 s,d = req('GET','/api/ddb/900000002',tok=ta); check('proxy fetches D&D Beyond for a signed-in user', s==200 and d['data']['name'])
 s,_ = req('GET','/api/ddb/900000002'); check('proxy refuses anonymous', s==401)
+# A subclass's always-prepared spells (ddb_utils.js alwaysPrepared): the invented Life Domain answer (fixtures/ddb/
+# always-prepared/1103-3.json); only digits and a level 1-20, nothing else reaches D&D Beyond; a missing answer fails.
+s,d = req('GET','/api/ddb/spells/1103/3',tok=ta); check('always-prepared spells: the saved answer for a signed-in user', s==200 and [x['definition']['name'] for x in d['data']][:2] == ['Aid','Bless'])
+s,d2 = req('GET','/api/ddb/spells/1103/3',tok=tb); check('always-prepared spells: the same answer again (kept)', s==200 and d2 == d)
+s,_ = req('GET','/api/ddb/spells/1103/3'); check('always-prepared spells: anonymous refused', s==401)
+check('always-prepared spells: odd ids and levels refused', all(req('GET','/api/ddb/spells/'+p,tok=ta)[0] == 400 for p in
+  ['abc/3', '1103/0', '1103/21', '1103/3a', '01103/3', '12345678901/3', '-1/3', '1103/%2e%2e', '1103%3F/3']))
+check('always-prepared spells: other paths are not routes', all(req('GET',p,tok=ta)[0] == 404 for p in
+  ['/api/ddb/spells/1103/3/x', '/api/ddb/spells/1103', '/api/ddb/game-data/1103/3']))
+s,_ = req('GET','/api/ddb/spells/2190995/6',tok=ta); check('always-prepared spells: no answer from D&D Beyond is an error (the sheet goes on without them)', s==400)
 # Adds a character record (the browser's "campaign": "FAKE" must be replaced by the server's).
 mk = lambda tok, owner, ddb, vis, extra={}: req('POST','/api/collections/characters/records',dict({'ddb_id':ddb,'owner':owner,'pack':'bare','data':{'id':ddb},'visibility':vis,'campaign':'FAKE'},**extra),tok)
 
