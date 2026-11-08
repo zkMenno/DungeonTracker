@@ -1,6 +1,6 @@
 // ➕ Add item: the picker, gear, AC and attack cards, the change list, remove / equip, reload, and the sync drop-off.
 // Also the shared item counters (arrows, potions), old trackers carrying over, drinking potions and self-heals, and a
-// wand's charges back at dawn by its dice (1d6 + 1) on a long rest.
+// wand's charges back at dawn by its dice (1d6 + 1) on a long rest, charges on items added here, and 💰 Found something?.
 // Run: node tools/test/items.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
@@ -138,6 +138,76 @@ withBrowser(async browser => {
     check('wand: 1d6 + 1 back at dawn on its counter, junk in a stored "back" means all back', JSON.stringify(w.back) === '["1d6+1",null,null,null]' && /1d6 \+ 1 back at dawn/.test(w.desc), w);
     check('long rest: the wand rolled 1d6 + 1 = 2 (5 used → 3), the others all back', JSON.stringify(w.after) === '[3,0,0,0]', w);
     check('no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+  // ── Charges on items added here (8 Nov) ───────────────────────────────────────────────────────────────────
+  // A Staff of Healing picked through ➕ Add item gets the same 🪄 counter as an imported one (the item list's ch /
+  // chb: 10 charges, 1d6 + 4 back at dawn), and the long rest rolls its dice. A Rope gets none.
+  {
+    const p = await openSheet(browser, 'trial-mage', 390);
+    await p.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await p.waitForTimeout(300);
+    await p.click('[data-act="additem"]'); await p.waitForSelector('#itq');
+    await p.fill('#itq', 'staff of heal'); await p.click('.irow[data-n="Staff of Healing"]'); await p.click('[data-i="add"]'); await p.waitForTimeout(300);
+    const c = await p.evaluate(() => { const r = RES.find(x => x.key === 'i_' + slug('Staff of Healing')), inv = ADDED.find(a => a.inv.name === 'Staff of Healing').inv;
+      return { r: r && { max: r.max, back: r.back, desc: r.desc, emoji: r.emoji }, uses: inv.uses, rope: itemUses({ n: 'Rope', k: 'gear' }), junk: itemUses({ n: 'X', ch: 99 }),
+        rows: [...document.querySelectorAll('.resrow b')].filter(b => b.textContent === 'Staff of Healing').length,
+        gear: [...document.querySelectorAll('.item.added')].map(e => e.textContent).find(t => /Staff of Healing/.test(t)) || '' }; });
+    check('added Staff of Healing: 🪄 counter of 10, 1d6 + 4 back at dawn', c.r && c.r.max === 10 && c.r.back === '1d6+4' && c.r.emoji === '🪄' && /1d6 \+ 4 back at dawn/.test(c.r.desc), c);
+    check('its stored uses are D&D Beyond\'s shape; a Rope and junk get none', JSON.stringify(c.uses) === '{"max":10,"used":0,"back":"1d6+4"}' && c.rope === null && c.junk === null, c);
+    check('the counter shows on the sheet (Action resources), and "10/10 uses" on its Gear row', c.rows > 0 && /10\/10 uses/.test(c.gear), c);
+    const lr = await p.evaluate(() => { const k = 'i_' + slug('Staff of Healing'); S[k] = 8; save();
+      const rnd = Math.random; Math.random = () => 0; try { finishLongRest(); } finally { Math.random = rnd; } return S[k]; });
+    check('long rest rolls 1d6 + 4 = 5 back (8 used → 3)', lr === 3, lr);
+    await p.reload(); await p.waitForTimeout(900);
+    check('counter and its count kept after reload', await p.evaluate(() => { const r = RES.find(x => x.key === 'i_' + slug('Staff of Healing')); return !!r && S[r.key] === 3; }));
+    check('no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+  // ── 💰 Found something? (quick loot at the table, 8 Nov) ──────────────────────────────────────────────────
+  // From the Gear tab: a list item by its suggestion (Rope ×2), a name of your own, coins straight into the purse,
+  // a potion the sheet already counts (its counter goes up, no new entry), and a magic weapon that needs a base
+  // (pointed to ➕ Add item). Everything lands on the "To enter in D&D Beyond" list; reload keeps it. Phone and
+  // laptop width, light and dark, with screenshots.
+  for (const [width, scheme] of [[390, 'dark'], [1100, 'light']]) {
+    const p = await openSheet(browser, 'rogue-fighter', width, scheme), at = 'loot @'+width+' '+scheme+': ';
+    await p.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await p.waitForTimeout(300);
+    const s0 = await p.evaluate(() => ({ gp: S.coins.gp || 0, n: ADDED.length, pots: itemLeft('Potion of Healing') }));
+    const open = async () => { await p.click('[data-act="foundloot"]'); await p.waitForSelector('#lootname'); };
+    await open();
+    check(at+'Stow it is off until there is something to stow', await p.evaluate(() => document.querySelector('[data-l="stow"]').disabled));
+    await p.fill('#lootname', 'rop');
+    const sugs = await p.evaluate(() => [...document.querySelectorAll('.lootsug')].map(b => b.dataset.n));
+    check(at+'suggestions from the item list', sugs.includes('Rope') && sugs.length <= 6, sugs);
+    await p.click('.lootsug[data-n="Rope"]'); await p.click('[data-l="qty"][data-d="1"]');
+    await p.fill('#lootcoins', '30');
+    await shot(p, 'loot-'+width+'-'+scheme+'-form');
+    const geo = await p.evaluate(() => { const b = document.querySelector('.lootbox').getBoundingClientRect(), stow = document.querySelector('[data-l="stow"]').getBoundingClientRect(), cancel = document.querySelector('.lootbox .mbtns [data-l="close"]').getBoundingClientRect();
+      const small = [...document.querySelectorAll('.lootbox button, .lootbox input')].filter(e => e.offsetHeight < 44 && !e.classList.contains('x2')).map(e => e.outerHTML.slice(0, 60));
+      return { fits: b.left >= 0 && b.right <= innerWidth, right: stow.left > cancel.left, small, what: document.querySelector('#lootwhat').textContent }; });
+    check(at+'window fits, Stow it on the right, 44 px controls', geo.fits && geo.right && !geo.small.length, geo);
+    check(at+'says it is from the item list', /item list/.test(geo.what), geo.what);
+    await p.click('[data-l="stow"]'); await p.waitForTimeout(300);
+    const r1 = await p.evaluate(() => ({ rope: (ADDED.find(a => a.inv.name === 'Rope') || {}).inv, gp: S.coins.gp, log: S.coinLog.slice(-1)[0], said: (document.querySelector('.lootsaid') || {}).textContent, ch: changes().map(c => c.t) }));
+    check(at+'Rope ×2 added like ➕ Add item (pack, not equipped)', r1.rope && r1.rope.qty === 2 && r1.rope.added && r1.rope.inPack && !r1.rope.equipped, r1.rope);
+    check(at+'30 gp into the purse, with a coin log line', r1.gp === s0.gp + 30 && r1.log === '+30 gp', r1);
+    check(at+'both on the To enter in D&D Beyond list', r1.ch.includes('Add 2× Rope') && r1.ch.some(t => /^Gold .*\(\+30 gp\)$/.test(t)), r1.ch);
+    check(at+'a line on the New gear card says what was stowed', /Rope/.test(r1.said || '') && /30 gp/.test(r1.said || ''), r1.said);
+    await shot(p, 'loot-'+width+'-'+scheme+'-stowed');
+    // a name of your own, no coins; then a potion the sheet already counts
+    await open(); await p.fill('#lootname', '  Strange <blue> gem ');
+    check(at+'own name: says it goes in the backpack', /backpack/.test(await p.textContent('#lootwhat')));
+    await p.press('#lootname', 'Enter'); await p.waitForTimeout(300);
+    await open(); await p.fill('#lootname', 'potion of healing'); await p.click('[data-l="stow"]'); await p.waitForTimeout(300);
+    const r2 = await p.evaluate(() => ({ gem: (ADDED.find(a => /gem/.test(a.inv.name)) || {}).inv, n: ADDED.length, pots: itemLeft('Potion of Healing') }));
+    check(at+'own item: name cleaned, an added entry in the pack', r2.gem && r2.gem.name === 'Strange ‹blue> gem' && r2.gem.inPack && r2.gem.filter === 'Other Gear', r2.gem);
+    check(at+'a potion the sheet counts: its counter goes up, no new entry', r2.pots === s0.pots + 1 && r2.n === s0.n + 2, [s0, r2]);
+    // needs a base: pointed to ➕ Add item, nothing stowed
+    await open(); await p.fill('#lootname', 'Weapon +1');
+    const nb = await p.evaluate(() => ({ off: document.querySelector('[data-l="stow"]').disabled, t: document.querySelector('#lootwhat').textContent }));
+    check(at+'a magic weapon on a base: Stow it off, points to Add item', nb.off && /Add item/.test(nb.t), nb);
+    await p.keyboard.press('Escape');
+    check(at+'Escape closes', await p.evaluate(() => !document.querySelector('.lootmodal')));
+    await p.reload(); await p.waitForTimeout(900);
+    check(at+'kept after reload', await p.evaluate(gp => ADDED.some(a => a.inv.name === 'Rope') && S.coins.gp === gp, s0.gp + 30));
+    check(at+'no page errors', !p.errs.length, p.errs); await p.close2();
   }
   // ── Sync drop-off ────────────────────────────────────────────────────────────────────────────────────────
   // A sync where D&D Beyond now lists one of two added items: that one goes, the other stays. Uses a copy of

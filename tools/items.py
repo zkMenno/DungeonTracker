@@ -5,7 +5,8 @@
 # Run it from the repo root: it writes data/items.json relative to the current directory. Then node tools/build.js.
 # Short keys keep the file small: n name, k kind, c cost, w weight, d description; weapons: cat (1 simple, 2 martial),
 # at (1 melee, 2 ranged), dmg, dt, p properties, r/lr range; armour: ac, arm (1 light … 4 shield), sd (stealth
-# disadvantage), str (minimum); magic: mk, rar, att, b bonus, gen (needs a base item); q quantity, has pack contents.
+# disadvantage), str (minimum); magic: mk, rar, att, b bonus, gen (needs a base item), ch charges and chb what comes
+# back at dawn ('1d6+4', '2'; left out when all of them do); q quantity, has pack contents.
 import json, re, sys, urllib.request, concurrent.futures as cf
 B = 'https://www.dnd5eapi.co'
 # The equipment and magic-item lists, from the two files given or fetched from the API (8 at a time).
@@ -24,6 +25,19 @@ def txt(parts, n=560):
     t = re.sub(r'\s+', ' ', t)
     if len(t) > n: cut = t[:n]; e = cut.rfind('. '); t = (cut[:e+1] if e > n*.5 else cut) + ' …'
     return t
+# An item's charges, read from its whole description (before txt() cuts it, so a staff's "Regaining Charges" at the
+# end still counts): → (max, back) or None. max: "has 10 charges", "starts with 10 charges", "1 of its 3 charges"; a
+# random maximum (Luck Blade's 1d3) counts as none. back: the charges it regains daily at dawn, in the shape the
+# sheet's own D&D Beyond reader writes (engine §1 itemBack: '1d6+4', '1d3', '2'), or '' when all of them come back.
+# Only charges that come back at dawn count: items that never regain them (Ring of Three Wishes, Scarab of
+# Protection) or do after 7 days (a Figurine's goat) get none, since the sheet's counter refills on a long rest. Used by ➕ Add item for the item's 🪄 counter (engine §11 invFrom).
+def charges(parts):
+    t = re.sub(r'<[^>]+>|[*_]', ' ', ' '.join(p for p in parts if p)); t = re.sub(r'\s+', ' ', t)
+    m = re.search(r'\b(?:has|have|starts with|of its)\s+(\d{1,2})\s+charges\b', t, re.I)
+    b = re.search(r'\bregains?\s+(all|\d{1,2}d\d{1,2}(?:\s*[+\-\u2212]\s*\d{1,2})?|\d{1,2})\b[^.]{0,40}?\b(?:charges?|uses?)\b[^.]{0,30}\bdawn\b', t, re.I)
+    if not m or not b or not 0 < int(m.group(1)) <= 50: return None
+    back = b.group(1).lower()
+    return int(m.group(1)), '' if back == 'all' else re.sub(r'\s+', '', back).replace('\u2212', '-')
 # "10 gp" from the API's cost object ('' if none).
 cost = lambda c: (str(c['quantity'])+' '+c['unit']) if c else ''
 # ── Equipment ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -73,6 +87,10 @@ for x in M:
     if m: it['b'] = int(m.group(1))
     if re.match(r'(Weapon|Armor|Ammunition)\s*\(any', first, re.I): it['gen'] = first.split(' ')[0].lower()   # needs a base item
     it['d'] = txt(desc[1:] if re.match(r'^(Wondrous|Weapon|Armor|Ring|Potion|Wand|Staff|Rod|Scroll)', first) else desc)
+    ch = charges(desc)
+    if ch:
+        it['ch'] = ch[0]
+        if ch[1]: it['chb'] = ch[1]
     if it['mk'] == 'Potion': it['k'] = 'potion'; it['magic'] = 1
     out.append(it)
 # "Potions of Healing" is one SRD entry with a table: drop it and add the three bigger potions (the plain Potion of

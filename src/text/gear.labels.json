@@ -55,6 +55,7 @@
     "carryingCapacity": "Text: Carrying capacity",
     "newGear": "Text: New gear",
     "addItem": "Button: ➕ Add item",
+    "foundSomething": "Button: opens the quick loot window",
     "pickedSomethingUpAdd": "Text: Picked something up? Add it here. It works straight away…",
     "weaponsAndArmour": "Text: Weapons and armour",
     "backpack": "Text: Backpack",
@@ -364,5 +365,26 @@
       "Short note after ending one attunement to make room for another",
       "{old}: the item whose attunement ended."
     ]
+  },
+  "loot": {
+    "_": [
+      "💰 Found something?",
+      "The small window on the Gear tab for logging loot at the table: an item, how many, and coins."
+    ],
+    "title": "Title of the window",
+    "intro": "Text under the title",
+    "whatLabel": "Label above the item name field",
+    "whatPlaceholder": "Placeholder in the item name field (examples)",
+    "fromList": [
+      "Text before an item's facts",
+      "When the name matches the SRD item list, followed by e.g. “Uncommon · 0.5 kg”."
+    ],
+    "ownItem": "Text when the name isn't on the item list",
+    "needsBase": "Text when a magic weapon or armour needs its base item picked in Add item",
+    "coinsLabel": "Label beside the coins field",
+    "coinKind": "Screen-reader label: the coin kind buttons",
+    "cancel": "Button: Cancel (keep it plain)",
+    "stow": "Button: puts the loot on the sheet (D&D voice)",
+    "stowed": "Text shown on the New gear card after stowing ({list}: what was stowed)"
   }
 }

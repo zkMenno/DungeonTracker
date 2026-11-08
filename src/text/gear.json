@@ -44,6 +44,7 @@
     "carryingCapacity": "Carrying capacity",
     "newGear": "New gear",
     "addItem": "➕ Add item",
+    "foundSomething": "💰 Found something?",
     "pickedSomethingUpAdd": "Picked something up? Add it here. It works straight away and goes on the change list until it’s in D&D Beyond.",
     "weaponsAndArmour": "Weapons and armour",
     "backpack": "Backpack",
@@ -251,5 +252,19 @@
     "attuned": "Attuned to the {name}: {n} of 3.",
     "ended": "Attunement to the {name} ended.",
     "swapped": "Attuned to the {name}; attunement to the {old} ended."
+  },
+  "loot": {
+    "title": "Found at the table",
+    "intro": "Loot goes on your sheet now, and on the “To enter in D&D Beyond” list on the Notes tab.",
+    "whatLabel": "What did you find?",
+    "whatPlaceholder": "Rope, Potion of Healing, a strange gem…",
+    "fromList": "From the item list:",
+    "ownItem": "Not on the item list: it goes in your backpack under this name.",
+    "needsBase": "This one needs a weapon or armour to go with it: use ➕ Add item to pick it.",
+    "coinsLabel": "Coins found",
+    "coinKind": "Which coin",
+    "cancel": "Cancel",
+    "stow": "Stow it",
+    "stowed": "Stowed: {list}. It’s on the “To enter in D&D Beyond” list."
   }
 }

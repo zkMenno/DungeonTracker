@@ -1746,7 +1746,36 @@ button.chip.ic.term{text-decoration:none}
 .chip.addtag{border-style:dashed;border-color:var(--brass);color:var(--brass);background:transparent}
 .addctl{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .addctl .itemdel{width:30px;height:30px;font-size:1.2rem}
-.addcard .cardhead{margin-bottom:6px}
+.addcard .cardhead{margin-bottom:6px;flex-wrap:wrap;row-gap:8px}
+/* the New gear card's two buttons (💰 Found something?, ➕ Add item): together on the right, Add item (primary) last;
+   on a narrow phone they go under the title as a pair, still on the right */
+.addbtns{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-left:auto}
+/* ── 💰 Found something? window (Gear tab, §11 openLoot) ─────────────────────────────────────────────────
+   A small dialog on the same pieces as ➕ Add item (.ifield, .irow2, .istep): name, suggestions as chips, how many,
+   coins found; Cancel and Stow it at the bottom right. Every control is 44 px tall; reading text 1rem (18 px). */
+.mbox.lootbox{max-width:480px;max-height:calc(100dvh - 32px);overflow:auto;overscroll-behavior:contain}
+.lootbox .cardhead{margin-bottom:4px}
+.lootbox h3{margin:0}
+.mbox p.lootsub{margin:0 0 12px;text-wrap:pretty}
+.lootbox .qrsearch{min-height:44px}
+.lootsugs{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+.lootsugs:empty,.mbox p.lootwhat:empty{display:none}
+.lootsugs .chip.toggle{min-height:44px;font-size:.95rem;text-align:left}
+.mbox p.lootwhat{margin:-2px 0 10px;text-wrap:pretty}
+.lootrow .iconbtn{width:44px;height:44px}
+.lootcoins{padding-top:10px;border-top:1px solid var(--line)}
+.lootcoin{display:flex;align-items:center;gap:8px}
+.lootcoin input{width:7.5em;min-height:44px;box-sizing:border-box;padding:0 12px;border-radius:12px;border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));
+  background:var(--surface);color:var(--ink);font-family:var(--f-num);font-weight:700;text-align:right;transition:border-color .15s,box-shadow .15s;
+  -moz-appearance:textfield;appearance:textfield}
+.lootcoin input::-webkit-inner-spin-button,.lootcoin input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.lootcoin input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+@media (hover:hover) and (pointer:fine){ .lootcoin input:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
+.lootunit{font-weight:700;min-width:2ch}
+.lootkinds{display:flex;gap:4px}
+.lootkinds .chip.toggle{min-height:44px;min-width:44px;justify-content:center}
+.lootbox .mbtns{margin-top:4px}
+.addcard p.lootsaid{margin:8px 0 0;font-size:1rem;color:var(--ink);text-wrap:pretty}
 .item .addline{display:block;margin-top:3px}
 .item .addline .chip{font-size:.72rem}
 .chip.eqbtn{cursor:pointer;font:inherit;font-size:.8rem}
@@ -2401,7 +2430,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
    so a box never reaches the button under it. A coin's amount (its pick button, plain text) gets a 44 px box of its
    own: it has no background, so nothing shows. A note's ✓ box, Edit and Delete get the box too (Edit and Delete 12 px
    apart: their boxes just meet, and the pair still fits beside the date on a phone). Checked in tools/test/phone-fit.js. */
-.rest .btn,.amtrow .btn,.amtrow input,.addcard .btn[data-act="additem"],.btn[data-act="addnote"],#notekinds button{min-height:44px;box-sizing:border-box}
+.rest .btn,.amtrow .btn,.amtrow input,.addcard .btn[data-act="additem"],.addcard .btn[data-act="foundloot"],.btn[data-act="addnote"],#notekinds button{min-height:44px;box-sizing:border-box}
 .nact .linkbtn:first-child::after{z-index:1}   /* where Edit's and Delete's boxes meet, Edit's is on top */
 .cstep .iconbtn,.sess .iconbtn,.nt .check,.nact .linkbtn{position:relative}
 .cstep .iconbtn::after,.sess .iconbtn::after,.nt .check::after,.nact .linkbtn::after{content:"";position:absolute;
