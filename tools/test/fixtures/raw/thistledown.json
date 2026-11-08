@@ -1124,7 +1124,8 @@
     "limitedUse": {
      "maxUses": 10,
      "numberUsed": 3,
-     "resetType": "Dawn"
+     "resetType": "Dawn",
+     "resetTypeDescription": "Regains 1d6 + 4 expended charges daily at dawn."
     },
     "definition": {
      "id": 900303,

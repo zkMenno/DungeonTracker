@@ -329,6 +329,8 @@
       "On the long rest screen, before you take it."
     ],
     "allSpellSlots": "Text: all spell slots",
+    "chargesLeft": ["Text: {left} of {total} charges", "The long rest summary, after a magic item rolled its charges back (Staff of Healing: 1d6 + 4)"],
+    "chargesFull": ["Text: already full", "The long rest summary: a magic item that had all its charges"],
     "hitDie": "Text: Hit die · {cls}",
     "classDice": [
       "Short rest: hit dice row, e.g. “Fighter dice”",
@@ -338,6 +340,7 @@
     "hitDie2": "Text: Hit die",
     "rollAnother": "Button: 🎲 Roll another",
     "rolledHp": "Text: {die}: rolled {roll} {con} → +{heal} HP",
+    "rolledCharges": ["Text: {name}: rolled {dice} → +{n} charges", "The rest notes: a magic item's charges back at dawn"],
     "takeARest": "Text: Take a rest",
     "shortRest": "Title: ⛺ Short rest",
     "ourSpendHit": "Text: 1 hour. Spend hit dice to heal.",
