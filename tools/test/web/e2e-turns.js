@@ -3,7 +3,8 @@
 // player, and it must never show a number the DM rolled behind the screen. The DM runs a code table (no D&D Beyond
 // campaign needed); Pip's and Corwin's players join it with the code. New fight → both sheets show "Round 1 · Roll
 // Initiative!"; Pip rolls Initiative in the open, Corwin to the DM only, the DM rolls "Initiative boss" behind the
-// screen; Next turn → "Your turn!" on the right sheet (said to screen readers), "… 's turn" on the other, "you're next"
+// screen by typing the label (the route from before the ⚔️ Initiative switch, still working; the switch: e2e-dm.js);
+// the Rolls list on a sheet shows 24-hour times in an en-US browser; Next turn → "Your turn!" on the right sheet (said to screen readers), "… 's turn" on the other, "you're next"
 // when it applies; the open order shows "?" for the hidden numbers; End fight → the strip goes. Phone-width
 // screenshots of the strip (light and dark) and of the DM screen go to $OUT (turns-*.png).
 // Run: node tools/test/web/e2e-turns.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
@@ -14,7 +15,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   const signUp = async (email, w = 390) => {
-    const ctx = await b.newContext({viewport:{width:w,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
+    const ctx = await b.newContext({viewport:{width:w,height:844}, colorScheme:'dark', reducedMotion: 'reduce', locale: 'en-US'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
     p.errs = []; watch(p, p.errs);
     await p.goto(B+'/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
     await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
@@ -80,6 +81,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     rows.every(r => /Pip/.test(r.n) ? r.t === String(pipInit) : r.t === '?'), rows);
   const tableRec = await a.evaluate(async () => (await window.SHEET.pb.collection('tables').getOne(SR.table.id, { requestKey: null })).turns);
   ok('…and the table record a player can read holds no hidden number, and not the label "boss"', tableRec.list.filter(x => x.n !== a.name).every(x => x.t === null) && !/boss/.test(JSON.stringify(tableRec)) && tableRec.list.some(x => x.n === LURK), tableRec);
+  { const times = await h.evaluate(() => { goTab('notes'); setNoteScope('rolls'); const t = [...document.querySelectorAll('.srlist .srt')].map(x => x.textContent); setNoteScope('own'); goTab(TABS[0][0]); return t; });
+    ok('the Rolls list on a sheet shows 24-hour times (HH:MM, no AM/PM in an en-US browser)', times.length >= 2 && times.every(x => /^\d\d:\d\d$/.test(x)), times); }
   // a 60-character name in the strip (drawn on this sheet only, then the real order back): cut with …, the header stays put
   ok('…the strip is no wider than the phone, even with a 60-character name in it', await a.evaluate(rec => {
     trSet(Object.assign({}, rec, { cur: 0, list: [{ n: 'Bartholomew Quillfeather the Unreasonably Long-Named Wanderer', t: 9 }].concat(rec.list) }), true);

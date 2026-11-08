@@ -9,7 +9,8 @@
 //   ⚔️ Turn order: the initiative rolls since "New fight", highest first; Next turn, the round and End fight are kept on
 //      this device first, then sent to the server (POST /api/tables/turns), so the players at the table see the order on
 //      their sheets, live (engine §23b). A roll behind the screen goes out with its name but without its number.
-//   3. Your dice: d4–d100 with counts, a modifier, advantage / disadvantage on a single d20, a label and "Behind the
+//   3. Your dice: d4–d100 with counts, a modifier, advantage / disadvantage on a single d20, a label, "⚔️ Initiative"
+//      (the roll goes into the turn order: kind 'init', the label "Initiative <what you typed>") and "Behind the
 //      screen" (to: 'dm': the players see "the DM rolled", only you see the dice). The server makes every roll.
 //   4. Rolls: the table feed and the DM feed together, newest first, live (PocketBase realtime; read again after a
 //      reconnect). A player's roll "to the DM only" shows in full here and as a stub to everyone else.
@@ -30,7 +31,7 @@
     unsub: [],                             // stops listening to them
     claim: null,                           // {campaign, code, name} while a code is waiting in the description
     msg: '', bad: false, busy: false,      // the Become card's message
-    tray: { d: {}, m: 0, mode: '', label: '', hid: false },
+    tray: { d: {}, m: 0, mode: '', label: '', hid: false, init: false },   // init: the ⚔️ Initiative switch (stays on for the next group)
     last: null, rolling: false, trayMsg: '',
     leaving: false, tableMsg: '', makeMsg: '', working: false,
     ask: null,                             // a yes/no waiting in place: {k: 'kick', character, name} or {k: 'code'} (table card), {k: 'fight'} (turn order); focus goes to Cancel, so a second Enter never confirms
@@ -98,14 +99,19 @@
   const sgn = n => (n < 0 ? '−' : '+') + Math.abs(n);
   const formula = () => { const t = st.tray, parts = SIDES.filter(s => t.d[s] > 0).map(s => t.d[s] + 'd' + s);
     return parts.length ? parts.join(' + ') + (t.m ? ' ' + (t.m < 0 ? '−' : '+') + ' ' + Math.abs(t.m) : '') : ''; };
+  // With ⚔️ Initiative on, the label reads "Initiative goblins" (just "Initiative" when empty; a typed "Initiative …"
+  // stays as it is): the same label the typed route has always used, so the feeds, the players' strip and turnOrder()
+  // read it the same way; kind 'init' (a kind the server already takes from the sheets) marks it too. 80 characters,
+  // as the label box allows.
+  const initLabel = (on, l) => !on || /^initiative\b/i.test(l) ? l : ('Initiative ' + l).trim().slice(0, 80);
   async function roll(){
     const t = st.tray; if (!count() || st.rolling || !st.cur) return;
     const dice = SIDES.filter(s => t.d[s] > 0).map(s => ({ n: +t.d[s], s }));
     const mode = single20() ? t.mode : '';
     st.rolling = true; st.trayMsg = ''; paintTray();
     try {
-      const label = (t.label || '').replace(/</g, '‹').slice(0, 80) || formula();
-      const r = await api('/api/roll', { table: st.cur.id, dice, mode, mod: t.m, label, kind: 'other', to: t.hid ? 'dm' : 'table' });
+      const label = initLabel(t.init, (t.label || '').replace(/</g, '‹').slice(0, 80)) || formula();
+      const r = await api('/api/roll', { table: st.cur.id, dice, mode, mod: t.m, label, kind: t.init ? 'init' : 'other', to: t.hid ? 'dm' : 'table' });
       st.last = { dice, vals: r.vals, d20: r.d20, total: r.total, mod: t.m, label, hid: t.hid };
     } catch (e) { st.trayMsg = navigator.onLine ? (errText(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
     st.rolling = false; paintTray();
@@ -183,6 +189,7 @@
       + '<span class="frmod"><button type="button" class="btn small" data-mod="-1" aria-label="{{attr:home.dm.modDown}}">−</button><b>' + sgn(t.m) + '</b><button type="button" class="btn small" data-mod="1" aria-label="{{attr:home.dm.modUp}}">+</button></span></div>'
       + (one20 ? '<div class="tochoice" role="radiogroup">' + modes.map(([k, l]) => '<button type="button" class="btn tobtn' + (t.mode === k ? ' on' : '') + '" role="radio" aria-checked="' + (t.mode === k) + '" data-mode="' + k + '">' + l + '</button>').join('') + '</div>' : '')
       + '<label class="dmfield"><span class="small muted">{{home.dm.label}}</span><input id="dmlabel" maxlength="80" autocomplete="off" placeholder="{{attr:home.dm.labelPh}}" value="' + esc(t.label) + '"></label>'
+      + '<button type="button" class="dmhid" id="dminit" role="switch" aria-checked="' + t.init + '"><span class="dmsw" aria-hidden="true"><span></span></span><span><b>{{home.dm.initiative}}</b><span class="small muted">{{home.dm.initiativeHelp}}</span></span></button>'
       + '<button type="button" class="dmhid" id="dmhid" role="switch" aria-checked="' + t.hid + '"><span class="dmsw" aria-hidden="true"><span></span></span><span><b>{{home.dm.hidden}}</b><span class="small muted">{{home.dm.hiddenHelp}}</span></span></button>'
       + res + (st.trayMsg ? '<p class="small dmmsg bad" role="status">' + esc(st.trayMsg) + '</p>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="dmclear"' + (f || t.m ? '' : ' disabled') + '>{{home.dm.clear}}</button><button type="button" class="btn primary" id="dmroll"' + (f && !st.rolling ? '' : ' disabled') + '>🎲 {{home.dm.roll}}</button></div></section>';
@@ -193,8 +200,10 @@
     const list = st.feed.table.filter(e => e && e.id && !full.has(e.id)).concat([...full.values()]);
     return list.sort((a, b) => b.at - a.at);
   }
+  // a roll's time as 24-hour HH:MM in the device's own time zone (Menno: no AM/PM, whatever the browser's language)
+  const hhmm = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   function row(e){
-    const time = new Date(+e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), mine = !e.c;
+    const time = hhmm(e.at), mine = !e.c;
     if (e.h) return '<div class="rlrow hid"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + '</span><span class="srwhat">{{plain:sheet.shared.rolledToDm}}</span></div>';
     const g0 = (e.g || [])[0], pickv = e.d20 ? +e.d20.pick : g0 && g0.n === 1 && g0.s === 20 ? +g0.v[0] : 0;
     const dice = (e.g || []).map((g, i) => i === 0 && e.d20 ? e.d20.dice.map(Number).map(v => v === +e.d20.pick ? '<b>' + v + '</b>' : '<s>' + v + '</s>').join(' ') : (g.v || []).map(Number).join(' + ')).join(' · ');
@@ -316,6 +325,8 @@
         return a.k === 'kick' ? tableDo('/api/tables/kick', { character: a.character }, '{{plain:home.dm.kicked}}') : tableDo('/api/tables/code', {}, '{{plain:home.dm.codeChanged}}'); }
       case 'dmcopy': { const code = st.claim && st.claim.code; try { await navigator.clipboard.writeText(code); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) { const c = $('#dmcodev'); if (c) getSelection().selectAllChildren(c); } return; }
       case 'dmhid': t.hid = !t.hid; return paintTray();
+      // Initiative on with no dice picked yet: a d20 to start with (an Initiative is a d20 + the modifier)
+      case 'dminit': { t.init = !t.init; if (t.init && !count()) t.d = { 20: 1 }; paintTray(); const n = $('#dminit'); if (n) n.focus(); return; }
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
       case 'dmroll': return roll();
       case 'dmnext': { const T = turnsGet(), n = turnOrder().length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns(); return turnsSend(); }
