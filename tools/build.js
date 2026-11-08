@@ -102,7 +102,8 @@ fs.writeFileSync(out+'/web/sw-register.js', inject(RJ('web/sw-register.js'), 'LO
 // A web page's <head>: the same as the claude.ai sheets (reset, fonts), then engine CSS by link. Every path is
 // absolute: sheet.html is also served at /<username>/<D&D Beyond id> (server/pocketbase-main.go), where relative
 // paths would miss. Fonts: the web app serves its own copies (web/fonts, GDPR: no visitor ever contacts Google);
-// claude.ai sheets keep Google Fonts. Adds the manifest, icons, theme and skin CSS, and the offline script.
+// claude.ai sheets keep Google Fonts. Adds the manifest, icons, theme and skin CSS, and the offline script, and on every
+// page but the sheets (opts.sheet) the mouse-hover descriptions (web/hovertip.js; the sheets have the engine's own).
 // Page titles: "<what this page is> - Dungeon Tracker", the same pattern as pageTitle() in web/sw-register.js.
 // TX(key): a text for HTML from the build's own page parts (escaped, no tags); TITLE(what): the title pattern of
 // common.titles.page, filled with what (HTML).
@@ -129,7 +130,8 @@ const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/ti
     .replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
   + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=4" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=4" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">'
   + '<meta name="theme-color" content="#0f1720"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'
-  + '<link rel="stylesheet" href="/icons.css"><script src="/sw-register.js"></script><script src="/icons.js" defer></script><script src="/feedback.js" defer></script>';   // offline (web/sw.template.js) · 🐞 feedback box; no inline scripts (CSP)
+  + '<link rel="stylesheet" href="/icons.css"><script src="/sw-register.js"></script><script src="/icons.js" defer></script><script src="/feedback.js" defer></script>'   // offline (web/sw.template.js) · 🐞 feedback box; no inline scripts (CSP)
+  + (opts.sheet ? '' : '<script src="/hovertip.js" defer></script>');   // mouse-hover descriptions; the sheets have the engine's own (opts.sheet)
 // Sheet pages: the tumbling background dice (the same ones as the home page, throwable via home-anim.js) and a
 // loading card with a gold bar while the character and the engine load. DICE_DEFS is the hidden <svg> of dice
 // shapes (<symbol>s) taken from src/landing.html.
@@ -143,7 +145,7 @@ const BOOT = H('<div class="boot"><svg class="bootd20" aria-hidden="true" viewBo
 // address the boot scripts ask for (withV), so the browser uses the preloaded copy. The pack is left out: which one is
 // only known from the character (and it's tiny).
 const ENGINE_PRELOAD = ['/engine/themes.js', '/engine/classes.js', '/engine/main.js'].map(s => '<link rel="preload" as="script" href="' + s + '">').join('');
-const sheetFrame = (title, scripts) => head(title) + '<link rel="stylesheet" href="/engine/app.css"><link rel="stylesheet" href="/sheet.css">' + ENGINE_PRELOAD + '\n'
+const sheetFrame = (title, scripts) => head(title, { sheet: true }) + '<link rel="stylesheet" href="/engine/app.css"><link rel="stylesheet" href="/sheet.css">' + ENGINE_PRELOAD + '\n'
   + R('src/bgdice.html').replace('class="bgdice"', 'class="bgdice sheetdice"') + DICE_DEFS
   + '<div id="app">' + BOOT + '</div>\n' + scripts + '<script src="/home-anim.js" defer></script>\n</body></html>';
 // Every page goes through H() as a whole, so the texts in its template parts (src/*.html and the strings here) are filled.
@@ -358,7 +360,7 @@ function stamp(W) {
     [ALL, /^sheet\.html$/],                                                // every sheet address
     [ALL, /^(?:sw-register|feedback|home-anim|icons|stats)\.js$|^icons\.(?:css|svg)$|^engine\/(?:theme|skins)\.css$|^fonts\/fonts\.css$/],   // every page's <head> (+ the icon sprite)
     [ALL, /^pocketbase\.umd\.js$|^sheet-boot\.js$|^sheet\.css$/],          // sheet.html's own scripts (pocketbase: the home page's too)
-    [HOME, /^index\.html$|^(?:index|home-dice)\.js$|^home\.css$/],          // the home page
+    [HOME, /^index\.html$|^(?:index|home-dice|hovertip)\.js$|^home\.css$/],   // the home page
     [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets
     // the default (pirate) look's fonts, latin only (latin-ext loads only for letters outside it): Pirata One,
     // Alegreya SC 500/700, Alegreya Sans 400/500/700, IBM Plex Mono 500/700 (--f-* in src/theme.css)
