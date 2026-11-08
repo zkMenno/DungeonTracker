@@ -411,7 +411,7 @@
     "another": "DM screen, for a DM who already has a table: the folded “become the DM” card",
     "codeShare": "Code table: above its code",
     "newCode": "Code table: button for a new code",
-    "remove": "Code table: ✕ button (screen readers), before the name",
+    "remove": "Code table: label above the ✕ buttons, and before the name for screen readers",
     "makeTitle": "Folded card: make a code table",
     "makeText": "Make card: how it works",
     "makeName": "Make card: field label",
@@ -434,7 +434,12 @@
     "hiddenNum": "On the 🙈 next to a number rolled behind the screen (read out, and on hover)",
     "hiddenRow": "The name the players see for an Initiative the DM rolled behind the screen (the DM still sees the real label)",
     "turnsFailed": "Under the turn order when the server refused it (not just offline)",
-    "monsters": "Text: Monsters"
+    "monsters": "Text: Monsters",
+    "kickSure": "Asking before taking a character off ({name})",
+    "kickYes": "Button: yes, take them off",
+    "newCodeSure": "Asking before making a new table code",
+    "newCodeYes": "Button: yes, a new code",
+    "newFightSure": "Asking before New fight, when a fight with rolls is on"
   },
   "units": {
     "_": [
