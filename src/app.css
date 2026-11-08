@@ -54,14 +54,14 @@ body.typing .top{position:relative;top:auto}
 .idrow{display:flex;align-items:center;gap:12px;min-width:0}
 .who{min-width:0;flex:1}
 .who h1{line-height:1;font-size:clamp(1.35rem,6.4vw,1.9rem);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.who .sub{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who .sub{color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sync{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .btn{border:1px solid var(--line);background:var(--raised);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:700;font-size:.9rem;
   min-height:36px;border-color:var(--rope)}
 .btn:hover{border-color:var(--sea)}
 .btn.primary{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
 .btn.small{padding:4px 10px;min-height:30px;font-size:.82rem}
-.btn[disabled]{opacity:.55;cursor:default}
+.btn[disabled]{opacity:.65;cursor:default}   /* faded, but still readable (WCAG exempts disabled controls) */
 /* vitals tiles (HP, AC, speed, initiative, roll) and the HP editor */
 .vitals{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));gap:6px}
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
@@ -100,7 +100,7 @@ body.typing .top{position:relative;top:auto}
 .tabwrap.can-l .tabarrow.l,.tabwrap.can-r .tabarrow.r{display:flex}
 .tabs::-webkit-scrollbar{display:none}
 /* tabs: a light tint at rest so they read as tabs, a border on hover, filled when selected */
-.tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:var(--muted);cursor:pointer;font-size:.95rem}
+.tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:color-mix(in srgb,var(--muted) 70%,var(--ink));cursor:pointer;font-size:.95rem}
 /* the selected tab: its text is the page colour, so it stays dark on the light pink tabs of the dark looks and light
    on the dark red of the light ones */
 .tab:hover{border-color:var(--hp);color:var(--ink)}
@@ -268,8 +268,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .trn{font-weight:700}
 .trlv{font-size:.8rem}
 .trtags{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
-.trus{font-family:var(--f-num);font-size:.78rem;font-weight:700;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
-.trus.none{background:color-mix(in srgb,var(--hp) 16%,transparent);color:var(--hp)}
+.trus{font-family:var(--f-num);font-size:.78rem;font-weight:700;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--good) 18%,transparent);color:color-mix(in srgb,var(--good) 65%,var(--ink))}
+.trus.none{background:color-mix(in srgb,var(--hp) 16%,transparent);color:color-mix(in srgb,var(--hp) 75%,var(--ink))}
 .tr .chev{width:10px;height:10px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s;flex:none;margin-left:4px}
 .tr[open] .chev{transform:rotate(225deg) translate(-2px,0)}
 .tr > p,.trbody{margin:0 0 12px;color:var(--muted);font-size:1rem;line-height:1.5}
@@ -310,7 +310,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .growfield{display:grid;gap:4px}
 .growfield input{width:100%;box-sizing:border-box;min-height:44px;border-radius:12px;background:var(--raised);color:var(--ink);padding:10px 12px;font:inherit;font-size:1rem;
   border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:border-color .15s,box-shadow .15s}
-.growfield input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 25%,transparent)}
+.growfield input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 .growpath{position:relative;padding:10px 0;border-top:1px solid var(--line)}
 .growpath.mine{padding:10px 12px;margin:0 -4px 6px;border:2px solid var(--brass);border-radius:12px;background:color-mix(in srgb,var(--brass) 8%,var(--surface))}
 .growpathhead{display:flex;align-items:center;gap:8px;padding-right:48px;min-height:44px}
@@ -334,7 +334,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .ecl li::before{content:'';width:5px;height:5px;margin:.6em auto 0;background:color-mix(in srgb,var(--muted) 55%,transparent);border-radius:50%}
 /* "Yer turn at a glance" category badges: numbered 1–4, the options under each are not */
 .ecnum{display:inline-grid;place-items:center;width:1.5em;height:1.5em;margin-right:6px;font-family:var(--f-num);font-size:.85em;font-weight:700;
-  border:1px solid currentColor;border-radius:50%;opacity:.8;vertical-align:-.3em}
+  border:1px solid currentColor;border-radius:50%;vertical-align:-.3em}
 
 /* ── Glossary words (.term), action tags (.tag) and tooltip bubbles (§16) ──────────────────────────────── */
 /* action tags (Action / Bonus / Reaction / Free / Move): the plain label comes first, because an action tag is also a
@@ -347,12 +347,13 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .tag.term{cursor:help;font-family:inherit;text-decoration:none;font-size:.72rem;font-weight:700;letter-spacing:.08em;padding:3px 9px;
   border-radius:5px;border:1px solid transparent;line-height:1.3}
 .term:hover,.term[aria-expanded="true"]{color:var(--sea);text-decoration-color:var(--sea)}
-/* action tags: tinted, with a tinted outline, in their kind's colour (after the hover above, so a tag keeps its colour) */
+/* action tags: tinted, with a tinted outline, in their kind's colour (after the hover above, so a tag keeps its colour);
+   the text is that colour a quarter of the way to ink, so it keeps 4.5:1 on its own tint in every look, light and dark */
 .tag.M{background:color-mix(in srgb,var(--sea) 8%,transparent);color:var(--ink)}
-.tag.A{background:color-mix(in srgb,var(--sea) 14%,transparent);color:var(--sea);border-color:color-mix(in srgb,var(--sea) 40%,transparent)}
-.tag.B{background:color-mix(in srgb,var(--brass) 14%,transparent);color:var(--brass);border-color:color-mix(in srgb,var(--brass) 40%,transparent)}
-.tag.R{background:color-mix(in srgb,var(--hp) 14%,transparent);color:var(--hp);border-color:color-mix(in srgb,var(--hp) 40%,transparent)}
-.tag.F{background:transparent;color:var(--muted);border-color:color-mix(in srgb,var(--muted) 40%,transparent)}
+.tag.A{background:color-mix(in srgb,var(--sea) 14%,transparent);color:color-mix(in srgb,var(--sea) 75%,var(--ink));border-color:color-mix(in srgb,var(--sea) 40%,transparent)}
+.tag.B{background:color-mix(in srgb,var(--brass) 14%,transparent);color:color-mix(in srgb,var(--brass) 75%,var(--ink));border-color:color-mix(in srgb,var(--brass) 40%,transparent)}
+.tag.R{background:color-mix(in srgb,var(--hp) 14%,transparent);color:color-mix(in srgb,var(--hp) 75%,var(--ink));border-color:color-mix(in srgb,var(--hp) 40%,transparent)}
+.tag.F{background:transparent;color:color-mix(in srgb,var(--muted) 75%,var(--ink));border-color:color-mix(in srgb,var(--muted) 40%,transparent)}
 @media (hover:hover) and (pointer:fine){ .tag.term:hover,.chip.term:hover{filter:brightness(1.15)} }
 /* "Yer turn at a glance": the category tags hold their number badge (.ecnum) */
 .ecr .tag{display:inline-flex;align-items:center;line-height:1.2}
@@ -365,7 +366,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   border-radius:2px;border:1px solid var(--brass);border-width:inherit}
 .bubble.down::after{top:-5px}
 .bubble.up::after{bottom:-5px}
-.bubble .bk{font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;opacity:.65}
+.bubble .bk{font-size:.66rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;opacity:.85}
 .bubble .bt{margin:1px 0 3px;font-family:var(--f-pirate);font-weight:400;font-size:1.3rem}
 /* phones: every tooltip uses the full width, short ones included */
 @media (max-width:700px){ .bubble{width:calc(100vw - 24px);max-width:calc(100vw - 24px)} }
@@ -411,7 +412,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* parchment texture on the roll card */
 #dock .roll{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-width:0;margin-bottom:0;
   padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.22),transparent 45%);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .24 0 0 0 0 .1 0 0 0 .16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 .22 -.04'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E"),radial-gradient(ellipse at 50% 35%,transparent 55%,rgba(120,72,18,.2) 100%),radial-gradient(circle at 18% 10%,rgba(255,255,255,.1),transparent 45%);
   background-size:180px 180px,420px 420px,100% 100%,100% 100%}
 /* the roll sheet sits on the bottom edge of the screen */
 .roll{pointer-events:auto;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.25);width:100%;max-width:440px;display:grid;gap:4px;
@@ -424,7 +425,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .roll .x{border:0;cursor:pointer;font-size:1.3rem;line-height:1}
 .roll .nums{display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
 .roll .n{font-family:var(--f-num);font-size:1.9rem;line-height:1;font-weight:700}
-.roll .n small{font-size:.75rem;opacity:.7;margin-left:4px;font-family:var(--f-body);letter-spacing:.06em;text-transform:uppercase}
+.roll .n small{font-size:.75rem;margin-left:4px;font-family:var(--f-body);letter-spacing:.06em;text-transform:uppercase}
 .roll .bd{overflow-wrap:anywhere;font-family:var(--f-body);font-size:1rem;opacity:1;display:grid;gap:3px;margin-top:4px}
 .roll .flag{font-weight:700;font-size:.85rem}
 /* roll card buttons, the step-up animation, option rows and the next-step row */
@@ -601,10 +602,13 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .crest.pic::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--brass);pointer-events:none}
 .crest .crestpic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
 /* the doubloon: a brass coin with an embossed rim */
-.crest,button.crest{width:48px;height:48px;color:var(--ink);font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;
-  background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--brass) 55%,#fff6d8) 0 18%,var(--brass) 60%,color-mix(in srgb,var(--brass) 70%,#000) 100%);
-  box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--brass) 75%,#000),inset 0 0 0 5px color-mix(in srgb,var(--brass) 40%,#fff6d8),0 2px 6px rgba(0,0,0,.25);
-  text-shadow:0 1px 0 rgba(255,246,216,.45)}
+/* the crest: initials struck into a brass coin. They take the page colour, which is the brass's opposite in both modes
+   (4.5:1 against it, tools/looks.js); the coin's shine stays up in the corner and its rim leans toward ink (away from the letters),
+   since wide initials reach it */
+.crest,button.crest{width:48px;height:48px;color:var(--bg);font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;
+  background:radial-gradient(circle at 27% 20%,color-mix(in srgb,var(--brass) 70%,#fff6d8) 0 4%,var(--brass) 16% 55%,color-mix(in srgb,var(--brass) 75%,#000) 100%);
+  box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--brass) 75%,#000),inset 0 0 0 5px color-mix(in srgb,var(--brass) 80%,var(--ink)),0 2px 6px rgba(0,0,0,.25);
+  text-shadow:0 1px 1px color-mix(in srgb,var(--ink) 45%,transparent)}
 
 /* ── Purse and quiver (§19) ────────────────────────────────────────────────────────────────────────────── */
 .purse{display:grid;gap:8px;margin-bottom:12px;grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
@@ -612,7 +616,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
   cursor:pointer;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .coin .cv{font-size:1.35rem;line-height:1.1}
 .coin .cpick{appearance:none;background:none;border:0;padding:0;margin:0;font-family:inherit;color:inherit;cursor:pointer;text-align:inherit}
-.coin .cn{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.coin .cn{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}
 .coin.c-gp{border-color:color-mix(in srgb,var(--rope) 70%,var(--line));background:var(--raised)}
 .coinform{flex-wrap:wrap;align-items:center;display:grid;gap:6px}
 .coinform input{width:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-family:var(--f-num);font-size:1rem}
@@ -620,7 +624,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .coinform .seg .coinico{filter:none}
 .coinwarn{margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:1rem}
 .coinlog{margin:8px 0 0;padding-left:18px;font-size:1rem;color:var(--muted)}
-.coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.coin .cn.term{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:color-mix(in srgb,var(--muted) 75%,var(--ink))}   /* a step toward ink: 4.5:1 on a selected coin's tint too */
 /* coin ± buttons and the amount box */
 .cstep{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:4px;width:100%;max-width:96px}
 .cstep .iconbtn{width:auto;height:34px;font-family:var(--f-num);font-size:.85rem;padding:0}
@@ -692,16 +696,16 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .flag,.roll .dmgn small{color:var(--roll-accent-ink)}
 .roll .n small .term.dt{color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration-color:var(--roll-accent)}
 .roll .ln{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
-.roll .lb{min-width:5.5em;opacity:.75}
+.roll .lb{min-width:5.5em;opacity:.88}
 .roll .dc{font-family:var(--f-num);font-size:.78rem;color:inherit;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:4px;
-  padding:0 .35em;display:inline-block;line-height:1.35;opacity:.75}
+  padding:0 .35em;display:inline-block;line-height:1.35;opacity:.9}
 .roll .die{font-family:var(--f-num);font-weight:700;font-size:1rem;display:inline-block;min-width:1.4em;text-align:center;padding:0 3px;border-radius:4px;background:color-mix(in srgb,var(--bg) 16%,transparent)}
-.roll .die.off{font-weight:500;opacity:.45;background:none}
+.roll .die.off{font-weight:500;opacity:.78;background:none}   /* the die not kept: struck through and lighter, still readable (4.5:1) */
 .roll .mod{font-family:var(--f-num)}
-.roll .rn{font-size:1rem;opacity:.7;flex-basis:100%;padding-left:calc(5.5em + 6px)}
+.roll .rn{font-size:1rem;opacity:.88;flex-basis:100%;padding-left:calc(5.5em + 6px)}
 /* roll lines: damage type, uses left */
-.roll .ln .dtype{font-size:.8rem;opacity:.75;margin-left:4px}
-.roll .rleft{opacity:.75;font-size:.88em;white-space:nowrap}
+.roll .ln .dtype{font-size:.8rem;opacity:.9;margin-left:4px}
+.roll .rleft{opacity:.9;font-size:.88em;white-space:nowrap}
 /* roll breakdown lines that may wrap (weapon dice, extras): label column on the left, values on the right;
    a second line of dice (or a long label) stays indented, so it reads as part of the same line */
 .roll .ln.hang{display:grid;grid-template-columns:fit-content(46%) minmax(0,1fr);column-gap:8px;align-items:baseline}
@@ -709,14 +713,15 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .ln.hang .lnv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;min-width:0}
 .roll .ln.hang .rn{grid-column:2;padding-left:0}
 /* --roll-hit: the hit step's blue; --roll-on: text on it (light and dark) */
-/* roll card accents: brass vanished on the parchment card, so they turn oxblood-orange */
+/* roll card accents: brass vanished on the parchment card, so they turn oxblood-orange (light enough on the dark card,
+   deep enough on the parchment one, for 4.5:1: tools/contrast-audit.js) */
 /* healing rolls (hit dice, potions, Second Wind): results in green */
 /* Save buttons: their own green */
-:root{--roll-hit:#8CC4DC;--roll-on:#1B140C;--roll-accent:#F08F5E;--roll-accent-ink:#F4A07A;--roll-heal:#7FD08F;--save:#2F7A63;--save-ink:#FFFFFF}
+:root{--roll-hit:#A6D5EA;--roll-on:#1B140C;--roll-accent:#F6A57E;--roll-accent-ink:#F8B595;--roll-heal:#7FD08F;--save:#2F7A63;--save-ink:#FFFFFF}
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){--roll-hit:#1F5C7C;--roll-on:#FFFFFF;--roll-accent:#C84A36;--roll-accent-ink:#A8361F;--roll-heal:#2E7A3C}
+  :root:not([data-theme="light"]){--roll-hit:#184A64;--roll-on:#FFFFFF;--roll-accent:#8E2B1C;--roll-accent-ink:#842816;--roll-heal:#2E7A3C}
 }
-:root[data-theme="dark"]{--roll-hit:#1F5C7C;--roll-on:#FFFFFF;--roll-accent:#C84A36;--roll-accent-ink:#A8361F;--roll-heal:#2E7A3C}
+:root[data-theme="dark"]{--roll-hit:#184A64;--roll-on:#FFFFFF;--roll-accent:#8E2B1C;--roll-accent-ink:#842816;--roll-heal:#2E7A3C}
 /* step colours on buttons: hit step blue, damage step red */
 .roll:has(.stepnote.hitc) .opt .btn,.roll:has(.stepnote.hitc) .bardrow > .btn{background:var(--roll-hit);border-color:var(--roll-hit);color:var(--roll-on)}
 .roll:has(.stepnote.hitc) .bardseg button[aria-pressed="true"],.roll:has(.stepnote.hitc) .boosts .chev{background:var(--roll-hit);border-color:var(--roll-hit);color:var(--roll-on)}
@@ -915,7 +920,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .hpq .btn.primary{font-family:var(--f-body)}
 @media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:8px} }
 /* the line under the name; header fit on narrow phones */
-.subbtn{display:block;width:100%;border:0;background:none;padding:0;margin:0;font:inherit;font-size:.9rem;color:var(--muted);text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subbtn{display:block;width:100%;border:0;background:none;padding:0;margin:0;font:inherit;font-size:.9rem;color:color-mix(in srgb,var(--muted) 80%,var(--ink));text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .subbtn:active,.subbtn.pressing{transform:none;box-shadow:none;opacity:.6}
 @media (max-width:380px){ .vitals{grid-template-columns:minmax(0,1.2fr) repeat(4,minmax(0,1fr));gap:5px} .vt{padding:6px 2px} }
 .hpmenu .winx{display:none}
@@ -1111,7 +1116,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .qrhint{margin:4px 0 8px}
 /* the Quick roll button on each row */
 .qrgo{flex:none;min-width:86px}
-.qrdraghint{font-family:var(--f-body,inherit);font-size:.7rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:8px;opacity:.8}
+.qrdraghint{font-family:var(--f-body,inherit);font-size:.7rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:8px}
 /* draggable rows (Quick roll favourites, favourite spells, attacks): a long press drags instead of selecting */
 .qrfav .qrrow,.spfavlist > .spell,.atklist > .atkdrag{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 /* while a drag is on, nothing on the page gets selected */
@@ -1208,7 +1213,7 @@ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--ra
 .dsrow{padding:0;gap:0;cursor:default}
 .dsprev{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 4px 10px 12px;border:0;background:none;color:inherit;
   font:inherit;cursor:pointer;border-radius:12px}
-.dsroll{margin-left:auto;font-size:1.05rem;opacity:.35;transition:opacity .15s,transform .2s}
+.dsroll{margin-left:auto;font-size:1.05rem;opacity:.7;transition:opacity .15s,transform .2s}
 /* the pick box: a 44 px target around the 30 px circle you see (.dsdot) */
 .dspick{flex:none;width:44px;height:44px;margin:0 6px 0 2px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--bg);font-weight:800;font-size:1rem;line-height:1;display:grid;place-items:center;cursor:pointer;transition:transform .15s}
 .dsdot{width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,var(--ink) 35%,transparent);display:grid;place-items:center;transition:background-color .15s,border-color .15s}
@@ -1442,12 +1447,12 @@ h3 .emo{font-size:.9em}
 .dhead .dtitle{font-family:var(--f-pirate);color:var(--brass)}
 .dhead .dval{margin-left:auto;font-family:var(--f-num);font-weight:700;color:var(--ink);white-space:nowrap}
 .hpm .dhead{margin-bottom:10px}
-/* −/+ : oxblood to spend, sea-green to gain */
+/* −/+ : oxblood to spend, sea-green to gain (the text a step toward ink: 4.5:1 on the tinted button) */
 .iconbtn[data-d^="-"],.btn[data-act="hpadj"][data-n^="-"],.btn[data-act="coinspend"]{
-  color:var(--hp);border-color:color-mix(in srgb,var(--hp) 55%,var(--rope));
+  color:color-mix(in srgb,var(--hp) 80%,var(--ink));border-color:color-mix(in srgb,var(--hp) 55%,var(--rope));
   background:linear-gradient(180deg,color-mix(in srgb,var(--hp) 16%,var(--raised)),color-mix(in srgb,var(--hp) 8%,var(--raised)))}
 .iconbtn[data-d]:not([data-d^="-"]),.btn[data-act="hpadj"]:not([data-n^="-"]),.btn[data-act="coingain"]{
-  color:var(--good);border-color:color-mix(in srgb,var(--good) 55%,var(--rope));
+  color:color-mix(in srgb,var(--good) 80%,var(--ink));border-color:color-mix(in srgb,var(--good) 55%,var(--rope));
   background:linear-gradient(180deg,color-mix(in srgb,var(--good) 16%,var(--raised)),color-mix(in srgb,var(--good) 8%,var(--raised)))}
 .iconbtn[data-d^="-"]:active,.iconbtn[data-d^="-"].pressing,.btn[data-act="coinspend"]:active,.btn[data-act="hpadj"][data-n^="-"].pressing{background:color-mix(in srgb,var(--hp) 32%,var(--raised))}
 .iconbtn[data-d]:not([data-d^="-"]):active,.btn[data-act="coingain"]:active,.iconbtn[data-d]:not([data-d^="-"]).pressing,.btn[data-act="hpadj"]:not([data-n^="-"]).pressing{background:color-mix(in srgb,var(--good) 32%,var(--raised))}
@@ -1577,7 +1582,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .dragmode .spell.dragging{background:linear-gradient(90deg,var(--brass-soft),transparent 90%),var(--surface)}
 .spfavlist > .spell.fav + .spell.fav{margin-top:0}
 .spsec[hidden]{display:none}
-.spfind .qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 35%,transparent)}
+.spfind .qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 @media (hover:hover) and (pointer:fine){
   .spfilters .chip:not(.on):hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised));transform:translateY(-1px)}
   .spfilters .chip.on:hover{filter:brightness(1.08)}
@@ -1685,7 +1690,7 @@ button.chip.ic.term{text-decoration:none}
   color:var(--ink);background-image:linear-gradient(45deg,transparent 50%,var(--brass) 50%),linear-gradient(135deg,var(--brass) 50%,transparent 50%);
   background-position:right 19px center,right 13px center;background-size:6px 6px,6px 6px;background-repeat:no-repeat;
   transition:border-color .15s,box-shadow .15s}
-.ifield select:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
+.ifield select:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 @media (hover:hover) and (pointer:fine){ .ifield select:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 .ifield select option{background:var(--surface);color:var(--ink)}
 .irow2{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);margin:0}
@@ -1776,7 +1781,7 @@ button.chip.ic.term{text-decoration:none}
 .rctl.chips{max-width:150px}
 /* action buttons on resource rows */
 .btn.actbtn{font-size:1rem;min-height:44px;padding:8px 18px;white-space:nowrap}
-.btn.actbtn:disabled{opacity:.45}
+.btn.actbtn:disabled{opacity:.65}
 .pipwrap{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 .pip.ready{background:var(--good);border:2px solid var(--good);color:#0C141C;box-shadow:0 0 10px -3px var(--good)}
 .piplbl{font-size:1rem;font-weight:700;color:var(--good);white-space:nowrap}
@@ -1928,9 +1933,9 @@ button.chip.ic.term{text-decoration:none}
 @media (min-width:700px){ .atkpick .atkopt{padding:12px 14px} }
 .roll .atkopt b{color:inherit;font-size:1.05rem}
 .roll .atkopt span{font-size:1rem;color:inherit!important;opacity:.85}
-.roll .atkopt.adv b{color:color-mix(in srgb,var(--roll-heal) 55%,var(--ink))}
+.roll .atkopt.adv b{color:color-mix(in srgb,var(--roll-heal) 40%,var(--ink))}
 .roll .atkopt.adv{border-color:color-mix(in srgb,var(--roll-heal) 70%,var(--ink));background:color-mix(in srgb,var(--bg) 88%,var(--roll-heal))}
-.roll .atkopt.dis b{color:color-mix(in srgb,var(--roll-accent-ink) 55%,var(--ink))}
+.roll .atkopt.dis b{color:color-mix(in srgb,var(--roll-accent-ink) 40%,var(--ink))}
 .roll .atkopt.dis{border-color:color-mix(in srgb,var(--roll-accent) 70%,var(--ink));background:color-mix(in srgb,var(--bg) 88%,var(--roll-accent))}
 .roll .atkopt.norm,.roll .atkopt.slotopt{border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
 .roll .atkopt.last{border:2px solid var(--brass)}
@@ -2027,8 +2032,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
   transition:background-color .15s,transform .2s cubic-bezier(.2,.8,.2,1)}
 .qrsearch::-webkit-search-cancel-button:hover{background-color:color-mix(in srgb,var(--brass) 28%,transparent);transform:rotate(90deg)}
 .qrsearch::-webkit-search-cancel-button:active{background-color:color-mix(in srgb,var(--brass) 45%,transparent);transform:rotate(90deg) scale(.85)}
-.qrsearch::placeholder{color:var(--muted);opacity:1}
-.qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
+.qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 @media (hover:hover) and (pointer:fine){ .qrsearch:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 /* Quick roll: the search and its sort (Sheet order / Highest first / Lowest first) side by side, the sort styled like
    the search box with a brass chevron (Menno, 3 Nov) */
@@ -2039,7 +2043,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
   border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));
   background-image:linear-gradient(45deg,transparent 50%,var(--brass) 50%),linear-gradient(135deg,var(--brass) 50%,transparent 50%);
   background-position:right 17px center,right 11px center;background-size:6px 6px,6px 6px;background-repeat:no-repeat;transition:border-color .15s,box-shadow .15s}
-.qrsort:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
+.qrsort:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 .qrsort:active{border-color:var(--brass)}
 .qrsort option{background:var(--surface);color:var(--ink)}
 @media (hover:hover) and (pointer:fine){ .qrsort:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
@@ -2229,7 +2233,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .ownbox .dc{font-weight:700;color:var(--brass);font-size:.95rem}
 .ownbox input{width:64px;height:52px;box-sizing:border-box;text-align:center;font:inherit;font-family:var(--f-num,inherit);font-size:1.4rem;font-weight:700;border-radius:10px;border:2px solid var(--line);background:var(--raised);color:var(--ink);transition:border-color .15s}
 .ownbox input:hover{border-color:color-mix(in srgb,var(--brass) 60%,var(--line))}
-.ownbox input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 30%,transparent)}
+.ownbox input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 .ownbox input[aria-invalid="true"]{border-color:var(--hp,#c0392b)}
 .ownerr{margin:8px 0 0;min-height:1.2em;color:var(--hp,#c0392b);font-weight:700;font-size:1rem}
 .ownerr:empty{min-height:0;margin:0}

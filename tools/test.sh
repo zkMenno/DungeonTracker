@@ -18,6 +18,9 @@
 #   bash tools/test.sh server   build, lint, server rules, shared rolls, site admin, outside logins, limits: no browser (what CI runs on
 #                               every push since 1 Nov; the browser tests run there on Wed and Sun)
 #   bash tools/test.sh lint     build + lint only (seconds; what CI runs before building the image: npm run check)
+#   bash tools/test.sh contrast build, lint, then tools/contrast-audit.js on a fresh local server: every text, icon and focus
+#                               ring in every look, light and dark, against WCAG AA (opt-in, not part of all: about 20
+#                               minutes on two cores; report in $OUT/contrast, default /tmp/sheet-tests/contrast)
 # Order: build first (lint and every test use dist/); limits.py last, because it uses up this IP's sign-in allowance.
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -46,6 +49,18 @@ if [ -d node_modules/espree ] && [ -d node_modules/js-yaml ] && [ -d node_module
 else echo "(text checks skipped: run npm install once)"; fail=1; fi
 
 [ "$part" = lint ] && { echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint)" || echo "SOMETHING FAILED"; exit $fail; }
+
+# ── Contrast (opt-in) ───────────────────────────────────────────────────────────────────────────────────────
+# Its own fresh local server (no fixed accounts needed: only the try-out sheets and the public pages).
+if [ "$part" = contrast ]; then
+  PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}; export PB_BIN APP_DIR=${APP_DIR:-$PWD}
+  [ -x "$PB_BIN" ] || { echo "(contrast needs a PocketBase binary: PB_BIN)"; exit 1; }
+  step "server (fresh database)"; bash tools/devserver.sh reset fixtures >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
+  step "contrast (WCAG AA, every look, light and dark)"
+  OUT=${OUT:-/tmp/sheet-tests} node tools/contrast-audit.js "http://127.0.0.1:${PB_PORT:-8090}" || fail=1
+  [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
+  echo; [ $fail = 0 ] && echo "ALL GREEN (contrast)" || echo "SOMETHING FAILED"; exit $fail
+fi
 
 # ── claude.ai sheet tests ───────────────────────────────────────────────────────────────────────────────────
 # (rests: what short and long rests give back on every sheet, by class and rules edition, pinned in expect.json)
