@@ -1743,6 +1743,15 @@ button.chip.ic.term{text-decoration:none}
 /* the controls on the right of a resource row */
 .rctl{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .rctl.col{flex-direction:column;align-items:flex-end;gap:6px}
+.coinuse{margin-top:10px}
+.coinuse > summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--muted)}
+.coinuse > summary:hover{color:var(--ink)}
+.coinuse > summary::-webkit-details-marker{display:none}
+.coinuse > summary{list-style:none;gap:6px}
+.coinuse > summary::after{content:'▾';transition:transform .15s}
+.coinuse[open] > summary::after{transform:rotate(180deg)}
+.coinuse .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 6px}
+.coinuse .chip{min-height:44px;display:inline-flex;align-items:center;gap:6px}
 .resrow.hdmulti{grid-template-columns:minmax(0,1fr)}   /* a multiclass: the hit dice get their own lines under the text */
 .hdlist{display:flex;flex-direction:column}
 .hdgrp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"name pips" "lbl pips";column-gap:12px;row-gap:2px;align-items:center;padding:12px 0}

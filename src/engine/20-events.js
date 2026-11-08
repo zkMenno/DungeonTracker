@@ -7,7 +7,7 @@
 // Adding a button: give it data-act="<name>", add a case here, and add the name to VIEW_OK if a viewer may use it.
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
-const VIEW_OK = new Set(['close','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
+const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','snd','feedback','install']);
 VIEW_OK.add('grown');   // the Grow tab's look-ahead is a view pref (the plan itself, gstar / gmark, isn't)
@@ -174,6 +174,7 @@ document.addEventListener('click', e => {
     case 'frdie': return freeDie(+ds.s);
     case 'units': return setUnits(ds.u);       // ☰ → Customise → Units (§3b)
     case 'snd': return sndAct(ds);              // ☰ → Customise → Sounds (§6d)
+    case 'coinuse': return toggleCoinUse(ds.c);   // the coins in use, this device's view of the purse (§19)
     case 'coinpick': return pickCoin(ds.c);   // the coin amount's own pick button (§19)
     case 'frmod': return freeMod(+ds.d);
     case 'frclear': return freeClear();

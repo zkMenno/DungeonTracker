@@ -2,7 +2,7 @@
    §19 AMMO, COINS, TOUCH AND KEYBOARD
    The quiver card (arrows, recovery) and the purse (coin buttons, the amount box, change-making), plus page-wide
    input polish: press feedback that survives a repaint, and on-screen keyboard handling on phones.
-   Defines: paintAmmo, coinKind/coinNeed, coinValue, fmtGp, METAL, coinSvg, paintCoins, pickCoin, spendCoins,
+   Defines: paintAmmo, coinKind/coinNeed, coinValue, fmtGp, METAL, coinSvg, paintCoins, coinUse, toggleCoinUse, pickCoin, spendCoins,
    gainCoins, quickCoin, coinAmt, coinLog, makeChange, isField, blurField; at load it adds the touch and key listeners.
    Uses: S, save, normalizeState, COINS, ARROW_N, arrowsLeft (§03), D, DATA (§02), SIG_W (§09), paintRes (§10).
    Coin amounts live in S.coins ({pp, gp, ep, sp, cp}); COINS rows are [key, name, value in copper].
@@ -53,7 +53,10 @@ function coinSvg(k, size){
 function paintCoins(msg){
   if (typeof paintCarry === 'function') paintCarry();   // coins weigh something too (§11)
   const box = $('#coinbox'); if (!box) return;
-  const shown = COINS.filter(([k]) => ['gp','sp','cp'].includes(k) || S.coins[k]);
+  // which coins show: the ones this character's table uses (☰-free: the "Coins in use" row under the purse, kept per
+  // character on this device in ui.coinUse; gold, silver and copper until chosen) plus any coin the character holds,
+  // so money never hides (Menno, 8 Nov: Henry's table uses three coins, AppTester-03 all five)
+  const use = coinUse(), shown = COINS.filter(([k]) => use.includes(k) || S.coins[k]);
   if (!shown.some(([k]) => k === coinKind)) coinKind = 'gp';
   const kname = COINS.find(c=>c[0]===coinKind)[1];
   const step = (k, n, d) => '<button class="iconbtn" data-act="coinstep" data-c="'+k+'" data-d="'+d+'" aria-label="'+(d<0?'{{attr:sheet.coins.spend}} ':'{{attr:sheet.coins.gain}} ')+Math.abs(d)+' '+n.toLowerCase()+'">'+(d<0?'−':'+')+Math.abs(d)+'</button>';
@@ -69,7 +72,21 @@ function paintCoins(msg){
     + '<button class="btn" data-act="coinspend">{{sheet.coins.spend2}}</button><button class="btn" data-act="coingain">{{sheet.coins.gain2}}</button></div></div>'
     + (coinNeed ? '<div class="coinwarn">{{sheet.coins.youOnlyHave n='+(S.coins[coinNeed.k]||0)+' coin='+coinNeed.k+'}} <button class="btn small" data-act="coinchange">{{sheet.coins.payUsingChange n='+coinNeed.n+' coin='+coinNeed.k+'}}</button></div>' : '')
     + '<p class="small muted" id="coinmsg" style="margin:8px 0 0">'+(msg ? esc(msg) : '{{sheet.coins.tapACoinTo}}')+'</p>'
+    // the coins in use: a toggle per coin; one the character holds stays on (its amount would vanish otherwise)
+    + '<details class="coinuse"><summary class="small">{{sheet.coins.inUse}}</summary><div class="chips">'+COINS.map(([k,n]) => { const held = (S.coins[k]||0) > 0, on = use.includes(k) || held;
+        return '<button type="button" class="chip toggle'+(on?' on':'')+'" data-act="coinuse" data-c="'+k+'" aria-pressed="'+on+'"'+(held?' disabled title="{{attr:sheet.coins.inUseHeld}}"':'')+'>'+coinSvg(k, 16)+' '+esc(n)+'</button>'; }).join('')
+      + '</div><p class="small muted">{{sheet.coins.inUseNote}}</p></details>'
     + (S.coinLog && S.coinLog.length ? '<ul class="coinlog">'+S.coinLog.slice(-5).reverse().map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '');
+}
+// The coins this character's table uses (keys, in COINS order): ui.coinUse[character id] on this device, else gold,
+// silver and copper. toggleCoinUse flips one (a held coin stays shown anyway) and repaints the purse.
+function coinUse(){ const v = ui.coinUse && ui.coinUse[DATA.id]; const ks = COINS.map(c => c[0]);
+  return Array.isArray(v) ? v.filter(k => ks.includes(k)) : ['gp','sp','cp']; }
+function toggleCoinUse(k){
+  if (!COINS.some(c => c[0] === k)) return; const now = coinUse(), next = now.includes(k) ? now.filter(x => x !== k) : now.concat(k);
+  ui.coinUse = Object.assign({}, ui.coinUse, { [DATA.id]: COINS.map(c => c[0]).filter(x => next.includes(x)) }); saveUi();
+  const open = !!document.querySelector('#coinbox .coinuse[open]'); paintCoins(); if (open) { const d = document.querySelector('#coinbox .coinuse'); if (d) d.open = true; }
+  const b = document.querySelector('#coinbox [data-act="coinuse"][data-c="'+k+'"]'); if (b) b.focus();
 }
 // Pick the coin the amount box spends or adds. Repaints the purse, keeping what was typed in the amount box.
 function pickCoin(k){ if (coinKind === k) return; coinKind = k; coinNeed = null; const v = ($('#coin-amt')||{}).value; paintCoins(); const i = $('#coin-amt'); if (i && v) i.value = v; }
