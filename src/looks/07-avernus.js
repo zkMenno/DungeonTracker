@@ -3,7 +3,7 @@ module.exports = {
   label: 'Avernus', emoji: '🔥', pick: 8,   // place in the theme picker (1 = first)
   swatch: ['#120806', '#FFB347', '#F0E4DA'],   // the theme picker's swatch: dark background, accent, light background
   // colour tokens (the names in src/theme.css), light and dark
-  light: { bg:'#F0E4DA', surface:'#F8EFE8', raised:'#FDF8F4', ink:'#2A1410', muted:'#6E4A40', line:'#DEC6B8', rope:'#B07A5E', chart:'#E8D8CC', sea:'#7A2E1E', 'sea-ink':'#FDF8F4', 'sea-soft':'#F1DCD4', brass:'#B4410E', 'brass-soft':'#F6DCCB', hp:'#A3201B', good:'#2C7A45', aye:'#2A6E40', warn:'#9A5B00' },
+  light: { bg:'#F0E4DA', surface:'#F8EFE8', raised:'#FDF8F4', ink:'#2A1410', muted:'#6E4A40', line:'#DEC6B8', rope:'#B07A5E', chart:'#E8D8CC', sea:'#7A2E1E', 'sea-ink':'#FDF8F4', 'sea-soft':'#F1DCD4', brass:'#AD3E0D', 'brass-soft':'#F6DCCB', hp:'#A3201B', good:'#28703F', aye:'#2A6E40', warn:'#8F5500' },
   dark: { bg:'#120806', surface:'#1C0E0B', raised:'#26130F', ink:'#F3E3DA', muted:'#CDAE9F', line:'#3A1E17', rope:'#5E2F22', chart:'#170A08', sea:'#FF9A6B', 'sea-ink':'#120806', 'sea-soft':'#3A1810', brass:'#FFB347', 'brass-soft':'#3D2710', hp:'#FF5E57', good:'#7FD89C', aye:'#2B7647', warn:'#FFB347' },
   // title font (--f-pirate) and optionally display / body; fontFiles: the web/fonts files they and the dice need
   fonts: { title:'"Grenze Gotisch","Pirata One",Georgia,serif' },
