@@ -1,6 +1,6 @@
 // ── §18 Menu, rests and Quick roll ─────────────────────────────────────────────────────────────────────────
 // The three drawers on the top bar: ☰ menu (General: sync, support, add to home screen; Customise: theme, dice sets,
-// dice rolling, sounds, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
+// tabs at the top or bottom, dice rolling, sounds, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
 // or tool, with favourites) and the rest window (short rest with hit dice, long rest, which rolls a magic item's dice of
 // charges back: rollCharges). Also bindDragList(), the
 // drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
@@ -9,7 +9,7 @@
 // behind it (SCROLL_TRAP).
 // Uses: S, save, ui, saveUi, hdTo, hdRest (§3); RES, D, DATA, WORD, esc (§2); DICE_SETS, DICE_GROUPS, DICE_LOOK, DICE_PREVIEW, DICE_CUSTOM, CD_MAX (§6);
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
-//   rollStyleRow (§6b); sndRow (§6d); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
+//   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
 // State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
 //   restSpent, freeOpen, restGen.
@@ -99,6 +99,7 @@ function paintMenu(){
     + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupCustomise}}</h3>' : '')
     + skinRow(skinOpen, chev)
+    + (diceEdit ? '' : tabBarRow())   // tabs at the top or the bottom of the screen (§15), phones and tablets only
     + '<div style="height:8px"></div>'
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
@@ -124,6 +125,14 @@ function skinRow(open, chev){
           + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
         + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
         + '<p class="small muted" style="margin:6px 2px 0">{{menu.theme.savedForOnThis name='+esc(DATA.name || '{{menu.theme.thisCharacter}}')+'}}</p></div>' : '');
+}
+// ☰ → Customise → Tabs: Top | Bottom, where the tab strip sits on this device (setTabBar, §15). Applies at once, like
+// light / dark. Not on desktop widths, whose tab bar always stays in the header (isDesk, §15).
+function tabBarRow(){
+  if (isDesk()) return '';
+  const bot = ui.tabBar === 'bottom', b = (p, t, on) => '<button type="button" data-act="tabbar" data-p="'+p+'" aria-pressed="'+on+'">'+t+'</button>';
+  return '<div style="height:8px"></div><div class="menulink srmenu static tabpos"><span class="mico" aria-hidden="true">🧭</span><span class="dst"><b id="tabposl">{{menu.tabs.title}}</b><span>'+(bot ? '{{menu.tabs.subBottom}}' : '{{menu.tabs.subTop}}')+'</span></span>'
+    + '<div class="skinmode" role="group" aria-label="{{attr:menu.tabs.group}}">'+b('top', '{{menu.tabs.top}}', !bot)+b('bottom', '{{menu.tabs.bottom}}', bot)+'</div></div>';
 }
 // picks a look; a different look reloads the page (theme words and dice sets are read at load)
 function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(); K.set(k, K.mode());
@@ -594,7 +603,8 @@ function fitBox(box){
   // (without the opening animation's slide: its translateY would leave the box 8 px off once it lands)
   const tf = getComputedStyle(box).transform, m = /^matrix\(([^)]+)\)/.exec(tf), ty = m ? +m[1].split(',')[5] || 0 : 0;
   const top = Math.max(0, box.getBoundingClientRect().top - ty);
-  box.style.maxHeight = Math.max(260, Math.floor(window.innerHeight - top - 10)) + 'px';
+  // (with the tabs at the bottom, §15, it ends 10 px above that bar instead of the screen's edge)
+  box.style.maxHeight = Math.max(260, Math.floor(window.innerHeight - tabBarH() - top - 10)) + 'px';
 }
 // ── Scrolling stays in the box ───────────────────────────────────────────────────────────────────────────────
 // A swipe or mouse wheel on an open drawer (☰ menu, Quick roll, rests, the HP drawer, ↕ Sections) or a dialog never scrolls the

@@ -183,6 +183,98 @@ withBrowser(async browser => {
       check('the Conditions drawer closes on a tap outside too', wasCond === 'cond' && !(await open()), wasCond);
       check('HP drawer: no page errors', !p.errs.length, p.errs);
       await p.close2(); }
+    // ── Tabs at the bottom (Menno, 8 Nov: ☰ → Customise → Tabs: Top | Bottom, phones and tablets, this device) ──
+    for (const w of [390, 320]) {
+      const p = await sheet(browser, base, 'mage', w, 'pirate', 'dark'), cdp = await p.context().newCDPSession(p);
+      // where the strip, its bar and the header are now
+      const where = () => p.evaluate(() => { const t = document.querySelector('#tabs').getBoundingClientRect(), bar = document.querySelector('#tabbar').getBoundingClientRect(), top = document.querySelector('.top').getBoundingClientRect();
+        return { on: document.body.classList.contains('tabsbottom'), saved: ui.tabBar || null, tabsTop: Math.round(t.top), tabsBottom: Math.round(t.bottom), barTop: Math.round(bar.top), barBottom: Math.round(bar.bottom),
+          hdr: Math.round(top.bottom), ih: innerHeight, tbh: document.documentElement.style.getPropertyValue('--tbh') }; });
+      const d = await where();
+      check(w + ' px: by default the tabs sit at the top, in the header (nothing saved)', !d.on && !d.saved && d.tabsBottom <= d.hdr && d.tabsTop < 400 && !d.tbh, d);
+      await p.click('#menubtn'); await p.waitForTimeout(450);
+      const row = await p.evaluate(() => { const r = document.querySelector('#menubox .tabpos'); if (!r) return null; const bs = [...r.querySelectorAll('[data-act="tabbar"]')];
+        return { title: r.querySelector('b').textContent, pressed: bs.map(b => b.dataset.p + ':' + b.getAttribute('aria-pressed')).join(), h: Math.min(...bs.map(b => b.getBoundingClientRect().height)) }; });
+      check(w + ' px: ☰ has the Tabs row, Top | Bottom with Top on, 44 px buttons', row && row.title === 'Tabs' && row.pressed === 'top:true,bottom:false' && row.h >= 44, row);
+      await p.click('#menubox [data-act="tabbar"][data-p="bottom"]'); await p.waitForTimeout(400);
+      const b = await where();
+      check(w + ' px: Bottom puts the tab strip at the bottom of the screen (its bar ends at the bottom edge, --tbh is its height)',
+        b.on && b.saved === 'bottom' && b.barBottom === b.ih && b.tabsBottom <= b.ih && b.tabsTop >= b.ih - 90 && parseInt(b.tbh) === b.ih - b.barTop, b);
+      const lifted = await p.evaluate(() => { const top = document.querySelector('#tabbar').getBoundingClientRect().top, s = document.querySelector('.setsaved'), m = document.querySelector('#menubox');
+        return { saved: s ? Math.round(s.getBoundingClientRect().bottom) : null, menu: Math.round(m.getBoundingClientRect().bottom), top: Math.round(top),
+          pressed: [...m.querySelectorAll('.tabpos [data-act="tabbar"]')].map(x => x.getAttribute('aria-pressed')).join() }; });
+      check(w + ' px: the "saved" note and the open menu end above the bar; the row now shows Bottom on', lifted.saved !== null && lifted.saved <= lifted.top && lifted.menu <= lifted.top - 8 && lifted.pressed === 'false,true', lifted);
+      await p.click('#menubtn'); await p.waitForTimeout(400);
+      // the last content of every tab clears the bar; ↕ Sections sits above it
+      const ends = await p.evaluate(async () => { const out = [];
+        for (const k of visTabs()) { showTab(k); await new Promise(r => setTimeout(r, 120)); scrollTo(0, document.documentElement.scrollHeight); await new Promise(r => setTimeout(r, 150));
+          const top = document.querySelector('#tabbar').getBoundingClientRect().top, pg = [...document.querySelectorAll('#pager .btn')].map(x => x.getBoundingClientRect().bottom);
+          const cards = [...document.querySelector('.panel.on').children].filter(x => x.offsetParent), last = cards.length ? cards[cards.length - 1].getBoundingClientRect().bottom : 0;
+          if (Math.max(last, ...pg) > top - 4) out.push({ k, last: Math.round(last), pager: pg.map(Math.round), top: Math.round(top) }); }
+        showTab('combat'); scrollTo(0, 0); return out; });
+      check(w + ' px, bottom: scrolled to the end, every tab\'s last card and the ‹ › pager show above the bar', !ends.length, ends);
+      await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(300);
+      const jb = await p.evaluate(() => { const j = document.querySelector('#jumpbtn'), r = j.getBoundingClientRect(); return { shown: !j.hidden && getComputedStyle(j).opacity !== '0', bottom: Math.round(r.bottom), top: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }; });
+      check(w + ' px, bottom: the ↕ Sections button sits above the bar, not on it', jb.shown && jb.bottom <= jb.top - 8, jb);
+      await p.click('#jumpbtn'); await p.waitForTimeout(350);
+      const jm = await p.evaluate(() => { const m = document.querySelector('#jumpmenu').getBoundingClientRect(); return { top: Math.round(m.top), bottom: Math.round(m.bottom), bar: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }; });
+      check(w + ' px, bottom: its menu opens above the bar and on screen', jm.bottom <= jm.bar && jm.top >= 0, jm);
+      if (w === 390) await p.screenshot({ path: path.join(OUT, 'phone-fit-tabbar-sections-' + w + '.png') });
+      await p.click('#jumpbtn'); await p.waitForTimeout(300);
+      // an open roll card stands on the bar
+      await p.evaluate(() => { showTab('stats'); scrollTo(0, 0); }); await p.waitForTimeout(250);
+      await p.click('[data-panel="stats"] .rollpill'); await p.waitForTimeout(1500);
+      const rc = await p.evaluate(() => { const r = document.querySelector('#dock .roll'), b = document.querySelector('#tabbar').getBoundingClientRect(); if (!r) return null; const x = r.getBoundingClientRect();
+        return { top: Math.round(x.top), bottom: Math.round(x.bottom), bar: Math.round(b.top), close: !!r.querySelector('[data-act="close"]') }; });
+      check(w + ' px, bottom: an open roll card stands on the bar, whole on screen, not under it', rc && rc.bottom <= rc.bar + 1 && rc.top >= 0 && rc.close, rc);
+      if (w === 390) await p.screenshot({ path: path.join(OUT, 'phone-fit-tabbar-roll-' + w + '.png') });
+      await p.evaluate(() => { closeRoll(); showTab('combat'); scrollTo(0, 0); }); await p.waitForTimeout(400);
+      // the HP drawer and Quick roll end above the bar
+      await p.click('#vitals .hptile'); await p.waitForTimeout(450);
+      const hp = await p.evaluate(() => ({ bottom: Math.round(document.querySelector('#hpedit').getBoundingClientRect().bottom), bar: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }));
+      check(w + ' px, bottom: the HP drawer ends above the bar', hp.bottom <= hp.bar, hp);
+      await p.evaluate(() => closeDrawer()); await p.waitForTimeout(350);
+      await p.evaluate(() => openRollBox()); await p.waitForTimeout(500);
+      const qr = await p.evaluate(() => ({ bottom: Math.round(document.querySelector('#rollbox').getBoundingClientRect().bottom), bar: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }));
+      check(w + ' px, bottom: Quick roll ends 10 px above the bar', Math.abs(qr.bar - 10 - qr.bottom) <= 2, qr);
+      await p.evaluate(() => closeRollBox()); await p.waitForTimeout(400);
+      // moving between tabs still works: a tab tap, the strip's › arrow, the keyboard arrows, a swipe; the open tab scrolls into view
+      await p.click('#tabs .tab[data-tab="spells"]'); await p.waitForTimeout(500);
+      const t1 = await p.evaluate(() => ui.tab);
+      const arrow = await p.evaluate(() => { const w = document.querySelector('#tabwrap'); return { r: w.classList.contains('can-r'), s0: document.querySelector('#tabs').scrollLeft }; });
+      if (arrow.r) { await p.click('.tabarrow.r'); await p.waitForTimeout(500); }
+      const s1 = await p.evaluate(() => document.querySelector('#tabs').scrollLeft);
+      await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500);
+      const t2 = await p.evaluate(() => ui.tab);
+      await p.evaluate(() => showTab('notes')); await p.waitForTimeout(400);
+      const inView = await p.evaluate(() => { const n = document.querySelector('#tabs').getBoundingClientRect(), a = document.querySelector('#tabs [aria-selected="true"]').getBoundingClientRect(); return a.left >= n.left - 1 && a.right <= n.right + 1; });
+      const t3 = await p.evaluate(() => { showTab('combat'); scrollTo(0, 0); return ui.tab; }); await p.waitForTimeout(300);
+      const y = Math.round(await p.evaluate(() => Math.min(innerHeight / 2, document.querySelector('#tabbar').getBoundingClientRect().top - 120)));
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: w - 50, y }] });
+      for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: w - 50 - Math.round((w - 110) * i / 10), y }] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await p.waitForTimeout(700);
+      const t4 = await p.evaluate(() => ui.tab);
+      check(w + ' px, bottom: a tab tap, the › arrow, the → key and a swipe still move between tabs, and the open tab scrolls into view',
+        t1 === 'spells' && (!arrow.r || s1 > arrow.s0) && t2 !== t1 && inView && t3 === 'combat' && t4 !== 'combat', { t1, arrow, s1, t2, inView, t4 });
+      if (w === 320) await p.screenshot({ path: path.join(OUT, 'phone-fit-tabbar-' + w + '.png') });
+      // the choice is kept on this device; Top puts the strip back in the header
+      await p.reload(); await p.waitForFunction(() => !!document.querySelector('#menubtn') && typeof ui !== 'undefined', null, { timeout: 15000 }); await p.waitForTimeout(500);
+      const r = await where();
+      check(w + ' px: after a reload the tabs are still at the bottom', r.on && r.saved === 'bottom' && r.barBottom === r.ih && r.tabsTop >= r.ih - 90, r);
+      await p.click('#menubtn'); await p.waitForTimeout(450); await p.click('#menubox [data-act="tabbar"][data-p="top"]'); await p.waitForTimeout(400);
+      const back = await where();
+      check(w + ' px: Top puts them back under the tiles (nothing saved, no --tbh)', !back.on && !back.saved && back.tabsBottom <= back.hdr && !back.tbh, back);
+      check(w + ' px, tabs at the bottom: no page errors, no sideways scroll', !p.errs.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), p.errs);
+      await p.close2();
+    }
+    // desktop keeps its tab bar in the header, even with Bottom saved on this device; the menu has no Tabs row there
+    { const p = await sheet(browser, base, 'mage', 1280, 'pirate', 'dark');
+      await p.evaluate(() => { ui.tabBar = 'bottom'; saveUi(); }); await p.reload();
+      await p.waitForFunction(() => !!document.querySelector('#menubtn') && typeof ui !== 'undefined', null, { timeout: 15000 }); await p.waitForTimeout(500);
+      await p.click('#menubtn'); await p.waitForTimeout(450);
+      const dk = await p.evaluate(() => ({ on: document.body.classList.contains('tabsbottom'), row: !!document.querySelector('#menubox .tabpos'), tabs: Math.round(document.querySelector('#tabs').getBoundingClientRect().bottom), hdr: Math.round(document.querySelector('.top').getBoundingClientRect().bottom) }));
+      check('1280 px: with Bottom saved the desktop tab bar stays in the header, and ☰ has no Tabs row', !dk.on && !dk.row && dk.tabs <= dk.hdr, dk);
+      await p.close2(); }
     {
       // render() measures the fresh page once, in the next frame (8 Nov, the boot render's speed: §4 batchLayout): a
       // frame after it the tiles' fit, the tab strip's arrows and scroll, the header's bottom and ↕ Sections are as before

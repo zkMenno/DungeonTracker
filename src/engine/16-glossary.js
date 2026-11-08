@@ -5,7 +5,7 @@
    proficiency notes (each overriding the one before), then spells and engine fallbacks that only fill gaps
    (header tiles, proficiencies, senses, actions, damage types, coins, tracked features).
    Defines: SKILL_INFO, G, G_OWN, GA (aliases), GKEYS/GRE (what linkify matches), CORE_PROF, linkify, decorate, fmtB, fmtTip,
-   closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock / itemTips (§11), condBlock (§12b).
+   closeTip, toggleTip. Uses D, DATA, RES, PACK (§02), spellTip (§08b), srcTag (§02), useBlock (§10), invBlock / itemTips (§11), condBlock (§12b), tabBarH (§15: the bottom tab bar, when the tabs sit there).
    Item tooltips (itemTips) go in last, after GKEYS, so item names are tappable on the Gear tab but never linked in prose.
    An item named like something G already explains (a Shield next to the Shield spell) keeps its own entry in ITEM_G
    (§11): toggleTip opens that one for an item's name (data-item) and G's everywhere else. Defines G_PACK too.
@@ -321,10 +321,11 @@ function toggleTip(el){
   document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside
   // long tooltips: shrink the scrolling part so the whole bubble fits in the bigger gap above or below its word
   { const r0 = el.getBoundingClientRect(), top0 = el.closest('.top') ? 0 : (($('.top') || {getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom);
-    const room = Math.max(window.innerHeight - r0.bottom - 24, r0.top - 24 - top0), sc = b.querySelector('.bscroll');
+    // (the screen ends at the bottom tab bar when the tabs sit there, §15 tabBarH)
+    const room = Math.max(window.innerHeight - tabBarH() - r0.bottom - 24, r0.top - 24 - top0), sc = b.querySelector('.bscroll');
     if (sc && b.offsetHeight > room) sc.style.maxHeight = Math.max(120, sc.clientHeight - (b.offsetHeight - room))+'px';
     if (sc) b.classList.toggle('bscrolls', sc.scrollHeight > sc.clientHeight + 2); }
-  const rc = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  const rc = el.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight - tabBarH();
   const w = b.offsetWidth, h = b.offsetHeight, gutter = 12;
   let left = Math.min(Math.max(gutter, rc.left + rc.width/2 - w/2), vw - w - gutter);
   // above only if it fits fully below the sticky header; otherwise go below (and scroll it into view further down)
@@ -349,7 +350,7 @@ function toggleTip(el){
   // if the bottom of the tooltip (where its buttons are) is off-screen, scroll down just enough to show it,
   // without pushing the word it belongs to up under the sticky header
   if (!inTop) {
-    const over = b.getBoundingClientRect().bottom - (window.innerHeight - 12);
+    const over = b.getBoundingClientRect().bottom - (window.innerHeight - tabBarH() - 12);
     if (over > 0) {
       const top = $('.top'), hb = top ? top.getBoundingClientRect().bottom : 0;
       const room = el.getBoundingClientRect().top - hb - 12;

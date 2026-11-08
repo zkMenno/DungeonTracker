@@ -4,7 +4,10 @@
    panel gets .peek (absolutely placed beside the current one) and both move together, so the screen is never empty.
    Defines: isDesk, visTabs, tabLabel, paintPager, keepPanesInView, panelOf, placePeek, clearPeek, slideTo, finishSlide,
    goTab, wrapTab, stepTab, bump, tabEdges, bindTabs, setMsg; at load it adds the ← → key and touch-swipe listeners.
-   Uses: TABS (§13), ui (§03), closeTip (§16), deskFine and reduceMotion (§04), $ and esc (§02).
+   Also where the strip sits on phones (top or bottom of the screen): tabsBottom, tabBarH, applyTabBar, fitTabBar,
+   fitHpDrawer, setTabBar.
+   Uses: TABS (§13), ui and saveUi (§03), closeTip (§16), deskFine, reduceMotion, measureLater, fitDock (§04),
+   paintJump (§14), paintMenu, menuOpen and settingSaved (§18), $ and esc (§02).
    `animating` blocks a second slide (or swipe) until the current one has finished.
    ============================================================================ */
 
@@ -191,10 +194,57 @@ function bindTabs(){
   nav.addEventListener('scroll', tabEdges, {passive:true});
   // the strip and its tabs change size when desktop lines it up with the column, or when the fonts arrive
   // one observer at a time: render() calls this again (added items, sync), so the old one is let go first
-  if (window.ResizeObserver) { if (bindTabs.ro) bindTabs.ro.disconnect(); const ro = bindTabs.ro = new ResizeObserver(() => tabEdges()); ro.observe(nav); [...nav.children].forEach(t => ro.observe(t)); }
+  // (the bottom bar's height follows the tabs too: fitTabBar; and the HP drawer is kept above that bar: fitHpDrawer)
+  if (window.ResizeObserver) { if (bindTabs.ro) bindTabs.ro.disconnect(); const ro = bindTabs.ro = new ResizeObserver(() => { tabEdges(); fitTabBar(); fitHpDrawer(); }); ro.observe(nav); [...nav.children].forEach(t => ro.observe(t));
+    const hp = $('#hpedit'); if (hp) ro.observe(hp); }
   tabEdges();
 }
-window.addEventListener('resize', () => tabEdges());
+window.addEventListener('resize', () => { applyTabBar(); tabEdges(); });
+
+// ── Tabs at the bottom (phones and tablets) ────────────────────────────────────────────────────────────────
+// Menno, 8 Nov: on a phone the tab strip can sit at the bottom of the screen, in thumb reach, instead of under the
+// tiles. ☰ → Customise → Tabs: Top | Bottom (tabBarRow, §18) saves ui.tabBar = 'bottom' on this device (one of the
+// UI_DEVICE keys, §3); top is the default (no key). Desktop widths (isDesk) always keep their tab bar in the header,
+// so body.tabsbottom is only set below them, and dropped again when the window grows past them.
+// How: the strip's wrapper (#tabbar, §13) is display:contents at the top and a bar fixed to the bottom edge otherwise
+// (app.css "Tabs at the bottom"), with the header's wavy rope on its top edge. Its height, the iPhone home bar's safe
+// area included, goes into --tbh on <html>: CSS lifts what sits at the bottom of the screen above it (↕ Sections and
+// its menu, the roll card, "saved" notes, tips) and pads the page so its last line clears it; tabBarH() gives the same
+// height to what's placed in JS (the drawers, fitBox §18; tooltips, §16; the HP drawer, below). While typing on a
+// phone (body.typing, §19) the bar steps aside, so the keyboard and the field get the room.
+const tabsBottom = () => ui.tabBar === 'bottom' && !isDesk();
+// the bottom bar's height on screen now, in px (0 with the tabs at the top, or while typing)
+const tabBarH = () => {
+  const b = document.body; if (!b.classList.contains('tabsbottom') || b.classList.contains('typing')) return 0;
+  const bar = $('#tabbar'); return bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+};
+// Puts the strip where this device wants it (render() and every resize), then measures the bar (fitTabBar).
+function applyTabBar(){
+  document.body.classList.toggle('tabsbottom', tabsBottom());
+  fitTabBar();
+}
+// --tbh = the bar's height (unset at the top: the CSS falls back to the safe area alone). Waits for render()'s frame.
+function fitTabBar(){
+  if (measureLater(fitTabBar)) return;
+  const h = tabBarH(), root = document.documentElement.style;
+  if (h) { if (root.getPropertyValue('--tbh') !== h + 'px') root.setProperty('--tbh', h + 'px'); } else root.removeProperty('--tbh');
+}
+// The HP / Armour / Conditions drawer (#hpedit, under the tiles on phones) ends above the bottom bar: past that it
+// scrolls in itself. Only with the tabs at the bottom on a phone; otherwise it keeps its natural height, as before.
+function fitHpDrawer(){
+  const box = $('#hpedit'); if (!box) return;
+  const h = tabBarH();
+  if (!h || box.hidden || deskFine()) { if (box.style.maxHeight) { box.style.maxHeight = box.style.overflowY = ''; } return; }
+  const room = Math.max(160, Math.floor(window.innerHeight - h - box.getBoundingClientRect().top - 10)) + 'px';
+  if (box.style.maxHeight !== room) { box.style.maxHeight = room; box.style.overflowY = 'auto'; }
+}
+// Picks where the tabs sit ('top' or 'bottom') for this device, from the ☰ menu, and says it was saved.
+function setTabBar(p){
+  if (p === 'bottom') ui.tabBar = 'bottom'; else delete ui.tabBar;
+  saveUi(); applyTabBar(); fitHpDrawer(); tabIntoView(); tabEdges(); fitDock(); paintJump();
+  if (typeof menuOpen !== 'undefined' && menuOpen) paintMenu();
+  if (typeof settingSaved === 'function') settingSaved(p === 'bottom' ? '{{plain:menu.tabs.savedBottom}}' : '{{plain:menu.tabs.savedTop}}');
+}
 
 // ── Message line ───────────────────────────────────────────────────────────────────────────────────────────
 // Show a message in #syncmsg under the header (sync status, move results…); empty hides it. html is inserted as HTML,

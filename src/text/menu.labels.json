@@ -698,5 +698,16 @@
       "unreadable": "Message: the file can't be played",
       "noStore": "Message: the browser wouldn't store it"
     }
+  },
+  "tabs": {
+    "_": ["Tabs", "☰ → Customise → Tabs (phones and tablets): the tab strip (Combat, Spells, Stats…) at the top of the screen or fixed to the bottom, on this device (§15)."],
+    "title": "Row title",
+    "top": "Button: tabs at the top (the default)",
+    "bottom": "Button: tabs at the bottom of the screen",
+    "subTop": "Under the title when the tabs are at the top",
+    "subBottom": "Under the title when the tabs are at the bottom",
+    "group": "Name of the Top / Bottom switch for screen readers",
+    "savedTop": "Text: the “saved” message after choosing Top",
+    "savedBottom": "Text: the “saved” message after choosing Bottom"
   }
 }
