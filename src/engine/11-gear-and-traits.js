@@ -7,11 +7,12 @@
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
    gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), the ➕ Add item picker (CAN_ADD, ITEMS,
-   openItemPicker, addedChanged), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
+   openItemPicker, addedChanged, stowItem, itemUses: an item's charges from the list), 💰 Found something? (openLoot:
+   quick loot at the table, list items and names of your own, coins into the purse), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
    Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
    fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
    (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13),
-   G / G_OWN / G_PACK / PROF_KEYS / profKey (§16, which calls itemTips() once G is built), confirmBox (§17).
+   G / G_OWN / G_PACK / PROF_KEYS / profKey (§16, which calls itemTips() once G is built), confirmBox (§17), coinUse / coinLog (§19).
    oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
    ============================================================================ */
 // ── Tool checks ────────────────────────────────────────────────────────────────────────────────────────────
@@ -187,7 +188,7 @@ function gearPanel(){
   // carrying first by default; like every titled card it can be moved with ↕ Sections → Reorder
   return '<section class="card carrycard"><h2><span class="emo" aria-hidden="true">⚖️</span>{{gear.panel.carryingCapacity}}</h2>'+carryHTML()+'</section>'
     + '<section class="card" id="coinbox"></section>'
-    + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></div>'
+    + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
@@ -606,8 +607,16 @@ function invFrom(it, base, qty, eq){
     sub:null, qty, equipped: !!(eq && (w || ar)), inPack: !(w || ar), isContainer:false, magic: it.k==='magic' || !!it.magic, rarity: it.rar || null,
     weight: (base ? base.w : it.w) || null, bundle: !base && it.q > 1 ? it.q : 1, damage: w ? w.dmg : null, dmgType: w ? w.dt : null, props: w ? (w.p||[]).slice() : [],
     range: w ? w.r : null, longRange: w ? w.lr : null, attackType: w ? w.at : null, category: w ? w.cat : null,
-    ac: ar ? ar.ac : null, armorType: ar ? ar.arm : null, stealthDis: !!(ar && ar.sd), uses:null,
+    ac: ar ? ar.ac : null, armorType: ar ? ar.arm : null, stealthDis: !!(ar && ar.sd), uses: itemUses(it),
     text: String(it.d || (base && base.d) || '').slice(0, 260), bonus: it.b || 0, added:true };
+}
+// An item from the list with charges that come back at dawn (ch, and chb: '1d6+4', none when all do; tools/items.py)
+// → the same uses D&D Beyond's items carry ({max, used, back}, §1 compact), so itemCharges (§2) gives it its 🪄 counter
+// and the long rest rolls its dice (§18), like an imported Staff of Healing. Anything else: null, no counter.
+// (checked here too, since an added item's uses come back from the tracker: §2 itemCharges checks back again)
+function itemUses(it){
+  const max = Math.floor(+it.ch || 0); if (!(max >= 1 && max <= 50)) return null;
+  return Object.assign({ max, used: 0 }, typeof it.chb === 'string' && /^\d{1,2}(d\d{1,2}([+-]\d{1,2})?)?$/.test(it.chb) ? { back: it.chb } : {});
 }
 // equip toggle and remove button on an added item's gear row
 function addedCtl(i){
@@ -631,6 +640,18 @@ function setAdded(list){ S.added = list; save(); addedChanged(); }
 function bumpCounter(name, qty){
   if ((name in CONSUMABLE || healPotion(name)) && name !== 'Ball Bearings' && invQty(name)) { S.spent = Object.assign({}, S.spent, {[name]: ((S.spent||{})[name]||0) - qty}); return true; }
   return false;
+}
+// Puts a picked item on the sheet (➕ Add item, and 💰 Found something? below): a counter this sheet already tracks
+// goes up (bumpCounter: returns true, the caller saves), else a new entry joins S.added with what to search for in
+// D&D Beyond (find / pick for a magic weapon on a base). Returns false then: the caller saves and rebuilds
+// (setAdded / addedChanged). Nothing is saved here.
+function stowItem(it, base, qty, eq){
+  const inv = invFrom(it, base, qty, eq);
+  if (!base && bumpCounter(inv.name, qty)) return true;
+  const entry = { inv, had: ddbQty(inv.name), at: Date.now() };
+  if (base && it.b) { entry.find = base.n; entry.pick = '{{plain:gear.add.theVersion bonus='+it.b+'}}'; }
+  else if (base) { entry.find = it.n; entry.pick = base.n; }
+  S.added = ADDED.concat([entry]); return false;
 }
 let itemBox = null;   // the open picker window, if any
 // The picker window: search + category chips, then one item's details with base weapon / armour, quantity and
@@ -698,19 +719,108 @@ async function openItemPicker(){
       case 'back': pick = null; return paint();
       case 'qty': qty = Math.max(1, Math.min(999, qty + +b.dataset.d)); return paint();
       case 'add': {
-        const it = pick, inv = invFrom(it, base, qty, eq);
         close();
-        if (!base && bumpCounter(inv.name, qty)) { save(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
-        const entry = { inv, had: ddbQty(inv.name), at: Date.now() };
-        if (base && it.b) { entry.find = base.n; entry.pick = '{{plain:gear.add.theVersion bonus='+it.b+'}}'; }
-        else if (base) { entry.find = it.n; entry.pick = base.n; }
-        return setAdded(ADDED.concat([entry]));
+        if (stowItem(pick, base, qty, eq)) { save(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
+        return setAdded(S.added);
       }
     }
   });
   paint();
 }
 
+
+// ── 💰 Found something? (quick loot at the table) ─────────────────────────────────────────────────────────────
+// Menno, 8 Nov: during a session the party finds a potion, a rope, a gem, 30 gp, and logging it should take seconds.
+// A small window from the New gear card: a name (with suggestions from the same SRD item list as ➕ Add item, or any
+// name of your own, "Strange blue gem"), how many, and coins found, straight into the purse. Nothing new is stored:
+// a list item goes on the sheet exactly as ➕ Add item puts it there (stowItem: a counter this sheet tracks goes up,
+// else an S.added entry, weapons and armour not equipped: found, not worn); an item of your own is the same entry with
+// just its name, in the backpack. Coins go into S.coins with a coin log line, like the coin box's +. The "To enter in
+// D&D Beyond" list on the Notes tab (§10 changes) already shows added items and coin changes, so both land there.
+// Magic weapons and armour that need a base (Weapon +1, Flame Tongue) can't be picked here: the window points to
+// ➕ Add item, where the base is chosen.
+let lootBox = null;   // the open window, if any
+// a name typed by the player → a safe item name: one line, at most 80 characters, no markup (like D&D Beyond's custom
+// items, §1)
+const lootName = t => String(t || '').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/</g, '‹');
+async function openLoot(){
+  if (lootBox || itemBox) return;
+  const prev = document.activeElement;
+  const wrap = document.createElement('div'); wrap.className = 'modal itemmodal lootmodal'; wrap.setAttribute('role','dialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-labelledby','loottitle');
+  wrap.innerHTML = '<div class="mbox lootbox"><p class="muted">{{gear.add.openingTheItemList}}</p></div>';
+  document.body.appendChild(wrap); lootBox = wrap;
+  const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); lootBox = null; if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} };
+  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', key, true);
+  // (no item list, offline on a first visit: names of your own and coins still work)
+  let list = [];
+  try { list = (await loadItems()).items; } catch (_) {}
+  if (!lootBox) return;   // closed while the list loaded
+  const kinds = coinUse();
+  let qty = 1, coinK = kinds.includes('gp') ? 'gp' : kinds[0] || 'gp';
+  const box = wrap.querySelector('.lootbox');
+  box.innerHTML = '<div class="cardhead"><h3 id="loottitle"><span class="emo" aria-hidden="true">💰</span>{{gear.loot.title}}</h3><button class="x2" data-l="close" aria-label="{{attr:gear.add.close2}}">×</button></div>'
+    + '<p class="small muted lootsub">{{gear.loot.intro}}</p>'
+    + '<label class="ifield"><span class="eyebrow">{{gear.loot.whatLabel}}</span><input id="lootname" class="qrsearch" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" placeholder="{{attr:gear.loot.whatPlaceholder}}"></label>'
+    + '<div class="lootsugs" id="lootsugs"></div><p class="small muted lootwhat" id="lootwhat" aria-live="polite"></p>'
+    + '<div class="irow2 lootrow"><span class="eyebrow" id="lootqtyl">{{gear.add.howMany2}}</span><span class="istep" role="group" aria-labelledby="lootqtyl"><button class="iconbtn" data-l="qty" data-d="-1" aria-label="{{attr:gear.add.oneFewer}}">−</button><output class="num" id="lootqty">1</output><button class="iconbtn" data-l="qty" data-d="1" aria-label="{{attr:gear.add.oneMore}}">+</button></span></div>'
+    + '<div class="ifield lootcoins"><label class="eyebrow" for="lootcoins">{{gear.loot.coinsLabel}}</label><span class="lootcoin"><input id="lootcoins" type="number" inputmode="numeric" min="0" max="99999" step="1" placeholder="0">'
+    + (kinds.length > 1 ? '<span class="lootkinds" role="group" aria-label="{{attr:gear.loot.coinKind}}">'+kinds.map(k => '<button class="chip toggle'+(k===coinK?' on':'')+'" data-l="kind" data-k="'+k+'" aria-pressed="'+(k===coinK)+'">'+k+'</button>').join('')+'</span>' : '<span class="lootunit">'+esc(coinK)+'</span>')
+    + '</span></div>'
+    + '<div class="mbtns"><button class="btn" data-l="close">{{gear.loot.cancel}}</button><button class="btn primary" data-l="stow" disabled>{{gear.loot.stow}}</button></div>';
+  const inp = box.querySelector('#lootname'), coins = box.querySelector('#lootcoins'), stowBtn = box.querySelector('[data-l="stow"]');
+  // what the name stands for: a list item (by its exact name, any case), or the player's own (null); '' typed: nothing
+  const found = () => { const t = lootName(inp.value).toLowerCase(); return t ? list.find(it => it.n.toLowerCase() === t) || null : undefined; };
+  const coinN = () => { const n = Math.floor(+coins.value); return Number.isFinite(n) && n > 0 ? Math.min(99999, n) : 0; };
+  const paint = () => {
+    const t = lootName(inp.value).toLowerCase(), it = found();
+    // up to 6 suggestions: names starting with what's typed first, then names with a word starting with it, then any
+    // name containing it; within each, everyday kit before magic items (a found potion is more often Healing than
+    // Animal Friendship), then the shorter name
+    const rank = x => { const l = x.n.toLowerCase(); return (l.startsWith(t) ? 0 : l.includes(' ' + t) ? 2 : 4) + (x.k === 'magic' || x.rar ? 1 : 0); };
+    const m = t.length < 2 || it ? [] : list.filter(x => x.n.toLowerCase().includes(t)).sort((a, b) => rank(a) - rank(b) || a.n.length - b.n.length).slice(0, 6);
+    box.querySelector('#lootsugs').innerHTML = m.map(x => '<button class="chip toggle lootsug" data-l="sug" data-n="'+esc(x.n)+'">'+esc(x.n)+'</button>').join('');
+    const blocked = it && needsBase(it);
+    box.querySelector('#lootwhat').innerHTML = it === undefined ? '' : blocked ? '{{gear.loot.needsBase}}'
+      : it ? '{{gear.loot.fromList}} '+esc(itemFacts(it)) : '{{gear.loot.ownItem}}';
+    box.querySelector('#lootqty').textContent = qty;
+    stowBtn.disabled = blocked || (it === undefined && !coinN());
+  };
+  inp.addEventListener('input', paint); coins.addEventListener('input', paint);
+  // Enter in either field stows, when there's something to stow
+  box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target === inp || e.target === coins)) { e.preventDefault(); if (!stowBtn.disabled) stow(); } });
+  const stow = () => {
+    const it = found(), n = coinN(), name = lootName(inp.value), said = [];
+    if (it && needsBase(it)) return;
+    close();
+    let rebuild = false;
+    if (it !== undefined) {
+      // (an item of your own: the same entry ➕ Add item makes, with only a name; it goes in the backpack)
+      rebuild = !stowItem(it || { n: name, k: 'gear' }, null, qty, false);
+      said.push(qty > 1 ? qty+'× '+(it ? it.n : name) : it ? it.n : name);
+    }
+    if (n) { S.coins = Object.assign({}, S.coins, { [coinK]: (S.coins[coinK] || 0) + n }); coinLog('+'+n+' '+coinK); said.push(n+' '+coinK); }
+    save();
+    if (rebuild) addedChanged(); else { const y = window.scrollY; render(); window.scrollTo(0, y); }
+    // a short line on the New gear card: what went where (gone at the next repaint)
+    const card = document.querySelector('.addcard');
+    if (card) { const p = document.createElement('p'); p.className = 'small lootsaid'; p.setAttribute('role', 'status'); p.textContent = '{{plain:gear.loot.stowed list='+said.join(', ')+'}}'; card.appendChild(p); }
+  };
+  wrap.addEventListener('click', e => {
+    if (e.target === wrap) return close();
+    const b = e.target.closest('[data-l]'); if (!b) return;
+    switch (b.dataset.l) {
+      case 'close': return close();
+      case 'stow': return stow();
+      case 'qty': qty = Math.max(1, Math.min(999, qty + +b.dataset.d)); return paint();
+      case 'kind': coinK = b.dataset.k; box.querySelectorAll('[data-l="kind"]').forEach(c => { const on = c.dataset.k === coinK; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); }); return;
+      // a suggestion: its name in the field, and its usual count (Arrows come 20 to a bundle, like ➕ Add item)
+      case 'sug': { const it = list.find(x => x.n === b.dataset.n); if (!it) return; inp.value = it.n; qty = it.q || 1; paint(); return inp.focus({preventScroll:true}); }
+    }
+  });
+  paint();
+  if (deskFine()) inp.focus({preventScroll:true});
+}
 
 // ── Traits tab ─────────────────────────────────────────────────────────────────────────────────────────────
 // Traits tab: every trait folds to one line (name · how you use it · uses left); tap to read it.
