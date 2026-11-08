@@ -35,9 +35,10 @@ function hpTile(){
   return '<button class="vt hptile'+(low?' low':'')+'" data-act="hpmenu" aria-expanded="'+(drawerKind==='hp')+'" aria-label="{{attr:sheet.header.hpLabel hp='+S.hp+' max='+D.hpMax+' temp='+(S.temp?'{{attr:sheet.header.hpTemp n='+S.temp+'}}':'')+'}}" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bg+'">'
     + '<div class="k">'+(S.hp<=0 ? (S.dsF>=3 ? '{{sheet.death.dead}}' : S.dsS>=3 ? '{{sheet.death.stable}}' : '{{sheet.header.down}}') : '{{sheet.header.hitPoints}}')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
 }
-// HP drawer: −5 / −1 / +1 / +5 / Full, and an amount box for Damage, Heal or Temp HP
+// HP drawer (restyled, Menno 8 Nov): the title, a health bar with "39/81" under it, a divider, then −5 / −1 / +1 / +5 /
+// Full and an amount box for Damage, Heal or Temp HP
 function hpMenu(){
-  return '<div class="hpm">'+dhead('❤️','{{sheet.header.hitPoints}}', hpVal(), 'hpval')+'<div class="hpq">'
+  return '<div class="hpm">'+dhead('❤️','{{sheet.header.hitPoints}}', '')+hpBar()+'<hr class="ddiv">'+'<div class="hpq">'
     + '<button class="btn" data-act="hpadj" data-n="-5">−5</button><button class="btn" data-act="hpadj" data-n="-1">−1</button>'
     + '<button class="btn" data-act="hpadj" data-n="1">+1</button><button class="btn" data-act="hpadj" data-n="5">+5</button>'
     + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>' + dsBox()
@@ -100,6 +101,15 @@ const DRAWER_HEAD = {
 const hpVal = () => S.hp+'/'+D.hpMax+(S.temp?' +'+S.temp:'');
 // drawer header: emoji, title, value (id lets a repaint update the value in place)
 const dhead = (emo, title, val, id) => '<div class="dhead"><span class="emo" aria-hidden="true">'+emo+'</span><span class="dtitle">'+esc(title)+'</span><span class="dval"'+(id?' id="'+id+'"':'')+'>'+esc(val)+'</span></div>';
+// The HP drawer's health bar: filled to HP / max in the tile's colour (hpColour), temp HP as a blue piece after it
+// (never past the end), and the number under it (#hpval). paintHpBar() updates it in place, so the width slides.
+const hpPct = () => { const m = D.hpMax || 1, h = Math.max(0, Math.min(1, S.hp / m)); return { h: h * 100, t: Math.min(1 - h, (S.temp || 0) / m) * 100 }; };
+function hpBar(){ const p = hpPct(), c = hpColour();
+  return '<div class="hpbarw"><div class="hpbar" role="meter" aria-valuemin="0" aria-valuemax="'+D.hpMax+'" aria-valuenow="'+Math.max(0, S.hp)+'" aria-label="{{attr:sheet.header.hitPoints}}">'
+    + '<span class="hpfill" style="width:'+p.h+'%;background:'+c.bg+'"></span><span class="hptmp" style="width:'+p.t+'%"></span></div>'
+    + '<div class="hpnum" id="hpval">'+esc(hpVal())+'</div></div>'; }
+function paintHpBar(){ const w = $('#hpedit .hpbarw'); if (!w) return; const p = hpPct(), f = w.querySelector('.hpfill'), t = w.querySelector('.hptmp'), b = w.querySelector('.hpbar');
+  f.style.width = p.h + '%'; f.style.background = hpColour().bg; t.style.width = p.t + '%'; b.setAttribute('aria-valuenow', Math.max(0, S.hp)); }
 // The drawer version of a glossary bubble for a term (G[term] = [category, body, unused, button HTML, subtitle], §16),
 // with its usage tracker and inventory row; '' if the term has no entry.
 function termDrawer(term){
@@ -109,7 +119,7 @@ function termDrawer(term){
   if (h) { // tile drawers (AC, speed, initiative): the term's buttons beside the "Yours" list, ok bottom-right
     let body = fmtTip(g[1]), side = false;
     if (g[3]) body = body.replace(/(Yours<\/div>)(<ul class="tl">[\s\S]*?<\/ul>)/, (m, a, ul) => { side = true; return a+'<div class="tlrow">'+ul+'<div class="ba">'+g[3]+'</div></div>'; });
-    return '<div class="tdr"><div class="bk">'+bk+'</div>'+dhead(h[0], term, String(h[1]()))+'<div class="bx">'+body+'</div>'
+    return '<div class="tdr"><div class="bk">'+bk+'</div>'+dhead(h[0], term, String(h[1]()))+'<hr class="ddiv"><div class="bx">'+body+'</div>'
     + useBlock(term) + invBlock(term)
     + '<div class="hpfoot tdfoot"><div class="ba">'+(side ? '' : (g[3]||''))+'</div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>'; }
   return '<div class="tdr"><div class="bk">'+bk+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div>'
@@ -179,11 +189,13 @@ function vitalsHtml(){
 // repaint the vitals row, and the HP value in an open HP drawer
 // The confirmation when Damage, Heal or Temp HP is applied with an amount (Menno, 8 Nov): the button pops, the HP
 // number in the window and on the tile flashes red / green / blue, and "−7", "+7" or "+7 temp" floats up from it.
-// Plain motion only (no sound); with reduced motion just the colour flash. kind: 'dmg' | 'heal' | 'temp'.
-function hpFx(kind, n){
-  const btn = document.querySelector('#hpedit [data-act="'+kind+'"]'), txt = (kind === 'dmg' ? '−' : '+') + n + (kind === 'temp' ? ' {{plain:sheet.header.tempShort}}' : '');
+// Plain motion only (no sound); with reduced motion just the colour flash. kind: 'dmg' | 'heal' | 'temp'. The quick
+// buttons (−5 … +5, Full) use it too, with the button pressed as from; n = 0 (already full) only pops the button.
+function hpFx(kind, n, from){
+  const btn = from || document.querySelector('#hpedit [data-act="'+kind+'"]'), txt = (kind === 'dmg' ? '−' : '+') + n + (kind === 'temp' ? ' {{plain:sheet.header.tempShort}}' : '');
   const calm = typeof reduceMotion === 'function' && reduceMotion();
   if (btn && !calm) { btn.classList.remove('hpdone'); void btn.offsetWidth; btn.classList.add('hpdone'); setTimeout(() => btn.classList.remove('hpdone'), 600); }
+  if (!n) return;
   ['#hpval', '#vitals .hptile .v'].forEach(sel => { const el = document.querySelector(sel); if (!el) return;
     el.classList.remove('hpflash', 'fx-dmg', 'fx-heal', 'fx-temp'); void el.offsetWidth; el.classList.add('hpflash', 'fx-'+kind); setTimeout(() => el.classList.remove('hpflash', 'fx-'+kind), 900);
     if (calm) return;
@@ -191,7 +203,7 @@ function hpFx(kind, n){
     const f = document.createElement('span'); f.className = 'hpfloat fx-'+kind; f.setAttribute('aria-hidden', 'true'); f.textContent = txt;
     f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 1000); });
 }
-function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtml(); fitTiles(); } const hv = $('#hpval'); if (hv) hv.textContent = hpVal();
+function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtml(); fitTiles(); } const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
   const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
   const cb = $('#condbtn'); if (cb) cb.outerHTML = condBtn();   // and the header button's count
   const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }

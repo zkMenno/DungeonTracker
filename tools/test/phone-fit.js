@@ -126,6 +126,17 @@ withBrowser(async browser => {
         return { icons, float: [...document.querySelectorAll('.hpfloat.fx-heal')].map(f => f.textContent), flash: !!document.querySelector('#hpval.hpflash.fx-heal') }; });
       check('HP drawer: Damage, Heal and Temp HP have their icons; Heal 3 floats "+3" up and flashes the HP number', fx.icons === 3 && fx.float.includes('+3') && fx.flash, fx);
       await p.waitForTimeout(1100); check('…and the floating number is gone afterwards', await p.evaluate(() => !document.querySelector('.hpfloat')));
+      // the restyle (Menno, 8 Nov): a health bar with the number under it and a divider; the quick buttons confirm too
+      const q = await p.evaluate(() => { S.hp = Math.round(D.hpMax / 2); save(); paintVitals();
+        const w0 = document.querySelector('#hpedit .hpfill').style.width; document.querySelector('#hpedit [data-act="hpadj"][data-n="5"]').click();
+        const r = { w0, w1: document.querySelector('#hpedit .hpfill').style.width, div: !!document.querySelector('#hpedit .hpbarw + hr.ddiv'),
+          num: document.querySelector('#hpedit .hpbarw #hpval').textContent, float: [...document.querySelectorAll('.hpfloat.fx-heal')].map(f => f.textContent),
+          pop: document.querySelector('#hpedit [data-n="5"]').classList.contains('hpdone') };
+        document.querySelector('#hpedit [data-act="hpadj"][data-n="-1"]').click(); r.dmg = [...document.querySelectorAll('.hpfloat.fx-dmg')].map(f => f.textContent); return r; });
+      check('HP drawer: health bar with the number under it and a divider; +5 grows the bar, pops the button and floats "+5"; −1 floats "−1"',
+        q.div && /\d+\/\d+/.test(q.num) && parseFloat(q.w1) > parseFloat(q.w0) && q.float.includes('+5') && q.pop && q.dmg.includes('−1'), q);
+      await p.waitForTimeout(1100);
+      await p.evaluate(h => { S.hp = h; save(); paintVitals(); }, after.hp + 3);   // back to where the next check expects it
       await p.evaluate(() => { S.hp -= 3; save(); paintVitals(); });
       await p.focus('#hpamt'); await p.press('#hpamt', 'Enter'); await p.waitForTimeout(300);
       const again = await p.evaluate(() => S.hp);

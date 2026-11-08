@@ -212,8 +212,10 @@ document.addEventListener('click', e => {
     case 'maneuver': return useManeuver(ds.man);
     // HP drawer
     case 'hpedit': case 'hpmenu': return openDrawer('hp');
-    case 'hpadj': { const n = +ds.n; if (n < 0) hurt(-n); else S.hp = Math.min(D.hpMax, S.hp + n); save(); return paintVitals(); }
-    case 'hpfull': S.hp = D.hpMax; save(); return paintVitals();
+    // the quick buttons get the same confirmation as Damage / Heal (Menno, 8 Nov): −5 floats "−5", +5 the HP gained
+    case 'hpadj': { const n = +ds.n, was = S.hp; if (n < 0) hurt(-n); else S.hp = Math.min(D.hpMax, S.hp + n); save(); paintVitals();
+      return hpFx(n < 0 ? 'dmg' : 'heal', n < 0 ? -n : S.hp - was, el); }
+    case 'hpfull': { const was = S.hp; S.hp = D.hpMax; save(); paintVitals(); return hpFx('heal', S.hp - was, el); }
     case 'dspip': return dsPip(ds.k, +ds.i);
     // conditions (§12b)
     case 'condmenu': return openDrawer('cond');
