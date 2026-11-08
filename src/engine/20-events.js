@@ -9,7 +9,7 @@
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
 const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
-  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','snd','feedback','install']);
+  'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','rollstyle','snd','feedback','install','fullscreen']);
 VIEW_OK.add('grown');   // the Grow tab's look-ahead is a view pref (the plan itself, gstar / gmark, isn't)
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
@@ -245,6 +245,7 @@ document.addEventListener('click', e => {
     case 'movein': return moveIn();
     case 'push': return push();
     case 'menu': return toggleMenu();
+    case 'fullscreen': return toggleFullscreen();   // the header's full-screen button (§12)
     case 'jump': return openJump();
     case 'jumpto': return jumpTo(+ds.i);
     case 'jumpedit': jumpEdit = !jumpEdit; return openJump(true);

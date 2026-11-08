@@ -410,6 +410,8 @@
     "tapToReload": "Hover text: Tap to reload",
     "rest": "Button: ⛺ Rest",
     "menu": "Screen-reader label: Menu",
+    "fullScreen": "Screen-reader label and hover text of the header's full-screen button (left of ☰; not on iPhones or installed apps)",
+    "leaveFullScreen": "Screen-reader label and hover text of the same button while the sheet is full screen",
     "previousSectionLeftArrow": "Screen-reader label: Previous section (left arrow key)",
     "previousSection": "Hover text: Previous section (←)",
     "showEarlierTabs": "Screen-reader label: Show earlier tabs",

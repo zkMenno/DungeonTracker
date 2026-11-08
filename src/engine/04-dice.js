@@ -51,7 +51,7 @@ function batchLayout(write){
   try { write(); }
   finally {
     const q = layoutQ; layoutQ = null;
-    const order = [fitTiles, tabIntoView, tabEdges, fitDock, paintJump];
+    const order = [fitTiles, fitHdr, tabIntoView, tabEdges, fitDock, paintJump];   // (fitHdr, §12: the name's size can change the header's height)
     requestAnimationFrame(() => order.filter(f => q.includes(f)).concat(q.filter(f => !order.includes(f))).forEach(f => {
       try { f(); } catch (e) { try { console.error(e); } catch (_) { /* no console */ } } }));
   }

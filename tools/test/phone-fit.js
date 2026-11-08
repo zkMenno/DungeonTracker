@@ -17,7 +17,16 @@
 //   - the roll animations stand out (Menno, 8 Nov: a pale gold owl on cream): in every look's light mode, a check burst
 //     paused at its peak shows its drawing fully opaque, at 4.5:1 or more against the bright disc behind it, and no
 //     dark dim; in dark mode the dim and the lantern gold stay
-// Screenshots (phone-fit-*): the header per look, mode and width with the long name.
+//   - the header's two rows (Menno, 8 Nov): ☰ sits on the name's row at 320 and 390 px (and 1100), with ⚠ Conditions
+//     and ⛺ Rest on the row under it; the full-screen button left of ☰, as big, where the browser has full screen
+//     (Chromium), not where document.fullscreenEnabled is false (iPhone browsers) or the sheet runs as an installed
+//     app (display-mode: standalone); a tap asks for full screen (requestFullscreen, stubbed and counted) and the
+//     icon and label swap on fullscreenchange; the Conditions word shows where there's room (768 px), only the icon
+//     and the count at 320 px
+//   - a drawer under the tiles never runs past the screen (Menno, 8 Nov: the Conditions drawer's end was out of reach
+//     on his phone): at 390 × 640 px Conditions, HP and Armour end above the bottom edge, and Conditions scrolls inside
+//     itself to its last button (Aye), which can then be tapped
+// Screenshots (phone-fit-*): the header per look, mode and width with the long name; phone-fit-cond-end-390x640.
 // Run: node tools/test/phone-fit.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { check, withBrowser, OUT } = require('./lib');
@@ -35,10 +44,11 @@ function serve(){
   return new Promise(r => server.listen(0, '127.0.0.1', () => r({ server, base: 'http://127.0.0.1:' + server.address().port })));
 }
 // A try-out sheet (c = brute: Torgan, Speed 13.5 m, HP 111; mage: Vexa) at width × 760 on a touch phone, in look / mode;
-// name: another name for the character.
-async function sheet(browser, base, c, width, look, mode, name){
+// name: another name for the character; init: a script run before the page's own (stubs).
+async function sheet(browser, base, c, width, look, mode, name, init){
   const ctx = await browser.newContext({ viewport: { width, height: 760 }, hasTouch: true, isMobile: width < 700, colorScheme: mode, serviceWorkers: 'block' });
   await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+  if (init) await ctx.addInitScript(init);
   await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   if (name) await ctx.route(/\/trial\/trial-[a-z]+\.json/, async r => { const res = await r.fetch(), d = await res.json(); d.name = name;
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); });
@@ -54,8 +64,11 @@ async function sheet(browser, base, c, width, look, mode, name){
 const measure = p => p.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
   const nm = document.querySelector('.namebtn .nm'), row = document.querySelector('.idrow');
   // cut: the two-line limit hides some of it (its full height, unclamped, is more than it shows), or a word runs past
-  const shown = nm.clientHeight; nm.style.webkitLineClamp = 'unset'; nm.style.display = 'block'; const full = nm.scrollHeight; nm.style.webkitLineClamp = ''; nm.style.display = '';
-  const cut = full > shown + 4 || nm.scrollWidth > nm.clientWidth + 2 || nm.getBoundingClientRect().right > innerWidth;
+  // (both line-clamps lifted: newer Chromium applies the standard one on its own and leaves the hidden lines out of scrollHeight)
+  const st = nm.style, shown = nm.clientHeight; st.setProperty('-webkit-line-clamp', 'none'); st.setProperty('line-clamp', 'none'); st.display = 'block';
+  const full = nm.scrollHeight; st.removeProperty('-webkit-line-clamp'); st.removeProperty('line-clamp'); st.display = '';
+  // (or it runs past its own column, under the buttons beside it: "IRONVOW" under the full-screen button, 8 Nov)
+  const cut = full > shown + 4 || nm.scrollWidth > nm.clientWidth + 2 || nm.getBoundingClientRect().right > Math.min(innerWidth, nm.closest('h1').getBoundingClientRect().right + 1);
   const lh = parseFloat(getComputedStyle(nm).lineHeight) || parseFloat(getComputedStyle(nm).fontSize) * 1.05;
   const clipped = [...document.querySelectorAll('#vitals .vt .v')].filter(v => v.scrollWidth > v.clientWidth + 1).map(v => v.textContent.trim());
   const small = [...document.querySelectorAll('#vitals .vt .v')].map(v => parseFloat(getComputedStyle(v).fontSize)).filter(f => f < 10);
@@ -84,7 +97,8 @@ withBrowser(async browser => {
         const p = await sheet(browser, base, 'brute', w, look, mode, name);
         if (hp) await p.evaluate(([h, m, t]) => { D.hpMax = m; S.hp = h; S.temp = t; paintVitals(); }, hp);
         const m = await measure(p), who = (name || 'Torgan Ironvow') + (hp ? ', HP ' + hp[0] + '/' + hp[1] + (hp[2] ? ' +' + hp[2] : '') : ', Speed 13.5 m, HP 111/111');
-        check(look + ' ' + mode + ' ' + w + ' px, ' + who + ': the name shows whole (' + m.lines + ' line' + (m.lines > 1 ? 's' : '') + '), the name row stays compact', !m.cut && m.lines <= 2 && m.row <= (w < 600 ? 120 : 100), m);
+        // (a 26-letter name in the widest look at 320 px may take a third line since ☰ shares its row, 8 Nov: fitHdr, §12)
+        check(look + ' ' + mode + ' ' + w + ' px, ' + who + ': the name shows whole (' + m.lines + ' line' + (m.lines > 1 ? 's' : '') + '), the name row stays compact', !m.cut && m.lines <= (w === 320 && name && name.length > 20 ? 3 : 2) && m.row <= (w < 600 ? 120 : 100), m);
         check(look + ' ' + mode + ' ' + w + ' px, ' + who + ': every tile value fits its tile (no smaller than 10 px), no sideways scroll', !m.clipped.length && !m.small.length && !m.wide && !p.errs.length, { m, errs: p.errs });
         if (name === 'Seraphina Thistlewood-Vane' && w < 700) await p.screenshot({ path: path.join(OUT, 'phone-fit-' + look + '-' + mode + '-' + w + '.png'), clip: { x: 0, y: 0, width: w, height: 300 } });
         await p.close2();
@@ -117,6 +131,70 @@ withBrowser(async browser => {
         showTab('notes'); const ss = document.querySelector('.sess .iconbtn').getBoundingClientRect(); return { coinStep: Math.round(st.height), session: Math.round(ss.height) }; });
       check('…and the coin ± and session − + buttons too (34 and 32 px drawn)', look2.coinStep < 36 && look2.session < 36, look2);
       await p.screenshot({ path: path.join(OUT, 'phone-fit-notes-390.png') });
+      await p.close2(); }
+
+    // ── the header's rows: ☰ and full screen on the name's row, Conditions and Rest under it ──
+    const rows = p => p.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetParent) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
+      return { menu: r('#menubtn'), fs: r('#fsbtn'), cond: r('#condbtn'), rest: r('#restbtn'), name: r('.who h1'), sub: r('.who .sub'), word: !!r('#condbtn .cblab'), count: r('#condbtn .cbn'),
+        label: (document.querySelector('#fsbtn') || {}).ariaLabel || null, pressed: (document.querySelector('#fsbtn') || { getAttribute: () => null }).getAttribute('aria-pressed') }; });
+    for (const w of [320, 390, 1100]) {
+      const p = await sheet(browser, base, 'brute', w, 'pirate', 'dark', 'Seraphina Thistlewood-Vane');
+      await p.evaluate(() => { S.cond = Object.assign({}, S.cond, { Poisoned: true, Prone: true }); save(); paintVitals(); }); await p.waitForTimeout(100);
+      const h = await rows(p), m = await measure(p);
+      check(w + ' px: ☰ is on the name\'s row (right), ⚠ Conditions and Rest on the row under it, the name still whole', h.menu && h.cond && h.rest && h.menu.bottom <= h.cond.top + 2 && h.menu.top < h.sub.top
+        && h.menu.right >= h.rest.right - 2 && h.menu.top <= h.name.top + 6 && !m.cut && m.lines <= 2 && !m.wide, { h, m });
+      check(w + ' px: the full-screen button is just left of ☰, as big', h.fs && h.fs.w === h.menu.w && h.fs.h === h.menu.h && Math.abs(h.fs.top - h.menu.top) <= 1 && h.fs.right <= h.menu.left && h.menu.left - h.fs.right <= 12 && h.label === 'Full screen', h);
+      if (w === 320) check('320 px: Conditions shows its icon and the count (2), not its word', !h.word && h.count && h.count.w > 0, h);
+      if (w === 1100) check('1100 px: Conditions shows its word and the count', h.word && h.count, h);
+      if (w === 390) {
+        // a tap asks for full screen (stubbed: headless Chromium can't show it), and a change swaps the icon and the label
+        const t = await p.evaluate(() => { let n = 0; document.documentElement.requestFullscreen = () => { n++; return Promise.resolve(); };
+          const before = document.querySelector('#fsbtn').innerHTML; document.querySelector('#fsbtn').click();
+          Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.documentElement });
+          document.dispatchEvent(new Event('fullscreenchange'));
+          const b = document.querySelector('#fsbtn'); let x = 0; document.exitFullscreen = () => { x++; return Promise.resolve(); }; b.click();
+          return { n, x, label: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), swapped: b.innerHTML !== before }; });
+        check('390 px: tapping the full-screen button asks for full screen once; in full screen it says "Leave full screen" with the other icon, and a tap leaves',
+          t.n === 1 && t.x === 1 && t.label === 'Leave full screen' && t.pressed === 'true' && t.swapped, t);
+        await p.screenshot({ path: path.join(OUT, 'phone-fit-header-390.png'), clip: { x: 0, y: 0, width: 390, height: 240 } });
+      }
+      check(w + ' px: header rows, no page errors', !p.errs.length, p.errs);
+      await p.close2();
+    }
+    for (const [what, init] of [['document.fullscreenEnabled is false (iPhone browsers)', () => { Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); Object.defineProperty(Document.prototype, 'webkitFullscreenEnabled', { get: () => false }); }],
+      ['the sheet runs as an installed app (display-mode: standalone)', () => { const mm = window.matchMedia.bind(window); window.matchMedia = q => /display-mode/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q); }]]) {
+      const p = await sheet(browser, base, 'brute', 390, 'pirate', 'light', null, init), h = await rows(p);
+      check('390 px, ' + what + ': no full-screen button, ☰ still on the name\'s row', !h.fs && !(await p.$('#fsbtn')) && h.menu && h.menu.bottom <= h.cond.top + 2 && !p.errs.length, { h, errs: p.errs });
+      await p.close2();
+    }
+
+    // ── drawers under the tiles stay on the screen; Conditions scrolls to its end (390 × 640) ──
+    { const p = await sheet(browser, base, 'brute', 390, 'pirate', 'dark');
+      await p.setViewportSize({ width: 390, height: 640 }); await p.waitForTimeout(200);
+      for (const [what, sel] of [['HP', '#vitals .hptile'], ['Armour', '#vitals [data-term="Armour Class"]'], ['Conditions', '#condbtn']]) {
+        await p.evaluate(() => { scrollTo(0, 0); if (drawerKind) closeDrawer(); }); await p.waitForTimeout(300);
+        await p.click(sel); await p.waitForTimeout(450);
+        const d = await p.evaluate(() => { const b = document.querySelector('#hpedit'), r = b.getBoundingClientRect(); return { open: !b.hidden, kind: drawerKind, bottom: Math.round(r.bottom), ih: innerHeight, scrolls: b.scrollHeight > b.clientHeight + 1 }; });
+        check('390 × 640: the ' + what + ' drawer ends above the screen\'s bottom edge', d.open && d.bottom <= d.ih, d);
+        if (what !== 'Conditions') continue;
+        // a finger's swipe up on the drawer (touch events, as on the phone) scrolls it; then to its very end
+        const sw = await p.evaluate(() => { const b = document.querySelector('#hpedit'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.bottom - 60;
+          const tp = (yy) => new Touch({ identifier: 1, target: b, clientX: x, clientY: yy });
+          b.dispatchEvent(new TouchEvent('touchstart', { touches: [tp(y)], bubbles: true, cancelable: true }));
+          const mv = new TouchEvent('touchmove', { touches: [tp(y - 120)], bubbles: true, cancelable: true }); b.dispatchEvent(mv);
+          b.dispatchEvent(new TouchEvent('touchend', { touches: [], bubbles: true, cancelable: true }));
+          return { blocked: mv.defaultPrevented, scrolls: b.scrollHeight > b.clientHeight + 1 }; });
+        check('390 × 640: the Conditions drawer is taller than its room and a swipe on it isn\'t blocked (it scrolls inside itself)', sw.scrolls && !sw.blocked, sw);
+        await p.evaluate(() => { const b = document.querySelector('#hpedit'); b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(350);
+        const e = await p.evaluate(() => { const b = document.querySelector('#hpedit'), btns = [...b.querySelectorAll('button')], l = btns[btns.length - 1], r = l.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { last: l.dataset.act, top: Math.round(r.top), bottom: Math.round(r.bottom), ih: innerHeight, hit: !!hit && (hit === l || l.contains(hit)), more: b.classList.contains('more'), open: !b.hidden }; });
+        check('390 × 640: scrolled to its end, the Conditions drawer\'s last button (Aye) is on the screen and can be tapped; the drawer stays open', e.open && e.last === 'condclose' && e.bottom <= e.ih && e.top >= 0 && e.hit && !e.more, e);
+        await p.screenshot({ path: path.join(OUT, 'phone-fit-cond-end-390x640.png') });
+        await p.click('#hpedit [data-act="condclose"]'); await p.waitForTimeout(400);
+        check('…and Aye closes it', await p.evaluate(() => document.querySelector('#hpedit').hidden));
+      }
+      check('drawers at 390 × 640: no page errors', !p.errs.length, p.errs);
       await p.close2(); }
 
     // ── HP drawer: Enter in the amount box applies Damage ──
