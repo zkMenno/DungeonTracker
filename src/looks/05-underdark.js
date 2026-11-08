@@ -15,6 +15,15 @@ module.exports = {
     { svg:'<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140"><g fill="#7DF7DF"><circle cx="18" cy="24" r="1.4" fill-opacity=".22"/><circle cx="96" cy="14" r="1" fill-opacity=".18"/><circle cx="60" cy="70" r="1.8" fill-opacity=".14"/><circle cx="122" cy="96" r="1.2" fill-opacity=".2"/><circle cx="30" cy="118" r="1" fill-opacity=".16"/><circle cx="84" cy="128" r="1.5" fill-opacity=".12"/></g></svg>' },
     { noise:{ freq:[.9, .9], octaves:2, alpha:.05 } },
   ],
+  // Light mode (Menno, 8 Nov: the near-black roll sheet felt harsh on the pale Underdark page; the dark-mode card is
+  // fine): the card becomes a softer deep violet from the light palette with a teal sheen, so it still reads as the
+  // dark card the roll sheet is designed around (paper-coloured options on it) without the black hole.
+  // Inside the card --ink is the card colour and --bg the text (tools/looks.js).
+  css: sel => {
+    const soft = '--ink:#3B2D57;box-shadow:0 18px 44px -14px rgba(40,20,70,.45),inset 0 0 0 1px #5B4A7C';
+    return ['@media (prefers-color-scheme: light){' + sel + ':not([data-theme="dark"]) #dock .roll,' + sel + ':not([data-theme="dark"]) .bubble{' + soft + '}}',
+      sel + '[data-theme="light"] #dock .roll,' + sel + '[data-theme="light"] .bubble{' + soft + '}'];
+  },
   // the few words this look says its own way (left out: plain English)
   words: { cancel:'Retreat', log:'Expedition log', clean:'🍄 All quiet below.', critIcon:'🍄' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
