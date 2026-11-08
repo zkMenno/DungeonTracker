@@ -248,16 +248,16 @@ const CLASS_MODULES = {
     // both editions. An on/off state (S.active.reckless, no uses): switched on from the attack setup, shown as a strip
     // on the Combat tab with its End button, and cleared by a rest. Applies to Strength melee attacks only.
     advNote: w => D.reckless && !S.active.reckless && recklessOK(w) ? 'Reckless Attack (enemies get advantage on you until your next turn)' : '',
-    advNow: w => S.active.reckless && recklessOK(w) ? '😤 Reckless Attack' : '',
-    setupRows: w => D.reckless && !S.active.reckless && recklessOK(w) ? [[ob('activeon','😤 Go reckless',' data-k="reckless" data-w="'+esc(w.name)+'"'),
+    advNow: w => S.active.reckless && recklessOK(w) ? '💢 Reckless Attack' : '',
+    setupRows: w => D.reckless && !S.active.reckless && recklessOK(w) ? [[ob('activeon','💢 Go reckless',' data-k="reckless" data-w="'+esc(w.name)+'"'),
       '<b>Reckless Attack</b>: advantage on your Strength melee attacks this turn, but attacks against you have advantage until your next turn.']] : [],
-    actives: D => [D.reckless && { key:'reckless', chip:'😤 Reckless', off:'End',
+    actives: D => [D.reckless && { key:'reckless', chip:'💢 Reckless', off:'End',
       desc:'<b>Advantage</b> on your Strength melee attacks this turn. <b>Attacks against you have advantage</b> until the start of your next turn: end it then.' },
       // (no off button: a frenzy lasts the rage and ends with it, End rage, which adds its exhaustion; review #1)
       D.frenzy14 && { key:'frenzy', chip:'😤 Frenzy',
         desc:'Each turn: <b>one melee weapon attack as a bonus action</b>. When the rage ends: <b>one level of exhaustion</b> (added when you tap End rage).' }],
     // on the hit step: a reminder that the price is paid (no number: the advantage was the roll's mode)
-    hitRiders: (w, c) => S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'😤', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
+    hitRiders: (w, c) => S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'💢', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
       note:'You went reckless: this attack is rolled with advantage.' }] : [],
     // Path of Wild Magic's own uses, counted by D&D Beyond (their maximum and uses stay D&D Beyond's): the module only
     // adds the icon and a short note in its own words. Names matched loosely (not yet seen in real data).

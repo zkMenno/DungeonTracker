@@ -83,7 +83,7 @@ withBrowser(async browser => {
     await p.click('[data-act="resbtn"][data-k="cd"][data-i="0"]'); await p.waitForTimeout(500);
     check(at+'Sacred Weapon: a Channel Divinity use spent, switched on, strip on the Combat tab', await p.evaluate(() => S.active.sacred && S.cd === 2 && !!document.querySelector('.activebar')));
     await p.click('#dock [data-act="close"]'); await p.waitForTimeout(500);
-    // (the Glaive's Advantage card above was 😤 Go reckless, Menno 8 Nov: it switched Reckless Attack on; end it)
+    // (the Glaive's Advantage card above was 💢 Go reckless, Menno 8 Nov: it switched Reckless Attack on; end it)
     await p.evaluate(() => { const a = Object.assign({}, S.active); delete a.reckless; S.active = a; save(); paintCombat(); attackSetup('Glaive, +1'); }); await p.waitForTimeout(400);
     check(at+'Reckless Attack named in the advantage tooltip', /Reckless Attack/.test(await p.evaluate(() => (G['When you have advantage'] || [])[1] + ' ' + (document.querySelector('#dock .atkwhen') || {}).innerText)));
     // Steady Aim is a Rogue feature: never offered to a sheet without Rogue levels
@@ -244,7 +244,7 @@ withBrowser(async browser => {
     p = await openSheet(browser, 'paladin-barb', width);
     await p.emulateMedia({ reducedMotion: 'reduce' });
     await p.evaluate(() => document.querySelector('[data-hit="Longsword"]').click()); await p.waitForTimeout(300);
-    check(at+'Reckless Attack not yet on: the Longsword still asks first (😤 Go reckless is the Advantage card)', await p.evaluate(() => !!document.querySelector('#dock .atkopt.adv[data-reck="1"]')));
+    check(at+'Reckless Attack not yet on: the Longsword still asks first (💢 Go reckless is the Advantage card)', await p.evaluate(() => !!document.querySelector('#dock .atkopt.adv[data-reck="1"]')));
     await p.evaluate(() => { closeRoll(); S.active = Object.assign({}, S.active, { reckless: true }); }); await p.waitForTimeout(250);
     await p.evaluate(() => document.querySelector('[data-hit="Longsword"]').click()); await wait(p);
     h = await hc();

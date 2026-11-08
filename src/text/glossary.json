@@ -206,7 +206,7 @@
     },
     "recklessAttack": {
       "label": "Barbarian",
-      "text": "**Swing all out: advantage now, but you're open.** Decide on your first attack of a turn.\n• Advantage on attack rolls with melee weapons that use Strength, for the rest of the turn\n• Attack rolls against you have advantage until your next turn starts\n• On the sheet: 😤 Go reckless on the attack setup; End it on the Combat tab when your next turn starts"
+      "text": "**Swing all out: advantage now, but you're open.** Decide on your first attack of a turn.\n• Advantage on attack rolls with melee weapons that use Strength, for the rest of the turn\n• Attack rolls against you have advantage until your next turn starts\n• On the sheet: 💢 Go reckless on the attack question; End it on the Combat tab when your next turn starts"
     },
     "wildMagicSurge": {
       "label": "Sorcerer",
