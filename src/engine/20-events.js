@@ -25,6 +25,8 @@ function viewNote(){
 // then the data-* shortcuts; then the data-act switch. Each branch returns, so only one action runs per click.
 document.addEventListener('click', e => {
   if (!e.target.closest('.bubble') && !e.target.closest('.term,.tile')) closeTip();
+  // an open "Coins in use" pop-up closes on a tap outside it (§19)
+  document.querySelectorAll('.coinuse[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
   const pick = !e.target.closest('button') && e.target.closest('[data-pick]'); if (pick) return pickCoin(pick.dataset.pick);
   const el = e.target.closest('button'); if (!el) return;
   if (VIEW && !viewAllowed(el)) { e.preventDefault(); return viewNote(); }
