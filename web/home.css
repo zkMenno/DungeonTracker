@@ -19,7 +19,7 @@
    colour and opacity. */
 
 /* ── Base: page, top bar, cards, form fields, buttons, character rows ──────────────────────────────────── */
-:root{--ease:cubic-bezier(.22,1,.36,1);--t-move:.5s;--t-fade:.3s;--read:1.125rem}
+:root{--ease:cubic-bezier(.22,1,.36,1);--t-move:.5s;--t-fade:.3s;--read:1.125rem;--logo:#9A4F22}   /* --logo: see the wordmark below */
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--read);margin:0;position:relative;min-height:100vh}   /* head.html's shell says 14 px */
 /* line breaks: headings share their words out evenly over the lines, body text never ends on one lonely word */
 h1,h2,h3,.pagetitle,.tagline-text{text-wrap:balance}
@@ -138,10 +138,21 @@ footer.foot a{white-space:nowrap}
 
 /* ── Brand, top bar and buttons: logo d20, hover and focus states for every .btn ───────────────────────── */
 .brand{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-family:var(--f-display);font-size:1.5rem;font-weight:700;letter-spacing:.01em}
-.brand-d20{width:30px;height:30px;color:var(--brass);flex:none;transform:rotate(-18deg);transition:transform var(--t-move) var(--ease)}
+.brand-d20{width:30px;height:30px;color:var(--logo);flex:none;transform:rotate(-18deg);transition:transform var(--t-move) var(--ease)}
 .brand:hover .brand-d20{transform:rotate(-40deg)}
 /* the Dungeon Tracker name keeps its own lettering in every theme (until there's a proper logo) */
 .brand span{white-space:nowrap;font-family:"Alegreya SC",Georgia,"Times New Roman",serif;letter-spacing:normal}
+/* The wordmark (Menno, 9 Nov): "Dungeon" Alegreya SC 700 in ink, "Tracker" Alegreya SC 500 italic in the logo colour.
+   --logo is lantern gold on dark; on light it is copper, because gold there falls under 3:1 (the rule: gold unless it
+   can't be read). .wm-stack is the primary, stacked logo (front page): "Tracker" right-aligned under "Dungeon". */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--logo:#E2B04A}}
+:root[data-theme="dark"]{--logo:#E2B04A}
+.wm{font-family:"Alegreya SC",Georgia,"Times New Roman",serif;letter-spacing:normal;white-space:nowrap}
+.wm .wm-a{font-weight:700;color:var(--ink)}
+.wm .wm-b{font-weight:500;font-style:italic;color:var(--logo)}
+.wm-stack{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:.92}
+.hero-logo{display:flex;align-items:center;gap:clamp(14px,2.4vw,22px);margin:0 0 18px;font-size:clamp(2.5rem,6vw,3.75rem)}
+.hero-logo .hero-d20{width:1.85em;height:1.85em;flex:none;color:var(--logo);transform:rotate(-18deg)}
 .btn:hover{border-color:var(--brass)} .btn:active{transform:translateY(1px) scale(.98)}
 /* full-width buttons and rows on the signed-in pages (the ☰ menu's rows, "Use a password instead") press in by 1 px
    and shade, without the scale: on a wide row a scale moves its far ends several pixels, as it did in the sheet's
@@ -169,14 +180,14 @@ body.front{background:
     radial-gradient(ellipse 70% 45% at 75% 8%,color-mix(in srgb,var(--brass) 16%,transparent),transparent 70%),
     radial-gradient(ellipse 60% 40% at 10% 0%,color-mix(in srgb,var(--sea) 14%,transparent),transparent 70%),
     var(--bg);overflow-x:clip}
-/* The page inherited the sheet's compact 14 px base, and Alegreya Sans' small x-height made that read like
-   12 px. The landing gets an 18 px base; cards and steps 17 px; headings follow. */
+/* The page inherited the sheet's compact 14 px base, which read like 12 px. The landing gets an 18 px base; cards and steps 17 px; headings follow. */
 .landing{max-width:1080px;margin:0 auto;padding:8px 16px 40px;font-size:1.125rem;position:relative;padding-bottom:12px}
 /* Everything that moves is behind prefers-reduced-motion or html.anim (set by the script), so without either
    it's still. .phone gets its tilt (--rot) here. */
 .hero{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding:24px 0 40px;position:relative}
 .eyebrow{font-family:var(--f-num);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in srgb,var(--brass) 75%,var(--ink));margin:0 0 8px;font-size:.875rem}
-.hero-title{font-family:var(--f-display);font-size:clamp(2.25rem,5.4vw,3.75rem);line-height:1.04;margin:0 0 16px;letter-spacing:-.005em;max-width:680px}
+/* the tagline: Alegreya italic 500, upper and lower case (Menno, 9 Nov) */
+.hero-title{font-family:var(--f-body);font-style:italic;font-weight:500;font-size:clamp(1.625rem,3.4vw,2.25rem);line-height:1.2;margin:0 0 12px;max-width:680px;color:var(--muted)}
 /* hero copy: the lede, the perks list (further down), Get started "or" Log in, the paste-a-link box */
 .lede{color:var(--ink);opacity:.92;max-width:680px;font-size:1.25rem;line-height:1.55;margin:0 0 16px}
 @media (max-width:520px){ .lede{font-size:1.25rem} }

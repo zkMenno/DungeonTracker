@@ -122,7 +122,7 @@
     p.id = 'inpop'; p.className = 'fbpop'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'intitle');
     p.innerHTML = `<div class="fbcard incard">
       <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">×</button>
-      <div class="inhead"><img src="/icon-192.png?v=4" alt="" width="56" height="56"><h2 id="intitle">{{common.install.title}}</h2></div>
+      <div class="inhead"><img src="/icon-192.png?v=5" alt="" width="56" height="56"><h2 id="intitle">{{common.install.title}}</h2></div>
       <p class="fbsub">{{common.install.text}}</p>
       <ol class="insteps">${steps}</ol>
       <div class="fbrow"><button type="button" class="btn primary inok">{{common.install.ok}}</button></div></div>`;

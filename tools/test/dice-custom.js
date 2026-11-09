@@ -255,7 +255,7 @@ withBrowser(async browser => {
       await setField(t, '[data-m="name"]', 'Pearl of the Deep'); await setCol(t, 0, '#fbe9f1'); await setCol(t, 1, '#9a6a88');
       await setCol(t, 2, '#3a1030'); await t.click('.dmaker [data-m="finish"][data-v="pearl"]'); await t.click('.dmaker [data-m="font"][data-v="carved"]');
       await t.evaluate(() => document.fonts.ready); await t.waitForTimeout(900);
-      const fontsOk = await t.evaluate(() => ['700 66px "Alegreya SC"', '700 66px "Cinzel"', '66px "Pirata One"', '700 66px "IBM Plex Mono"', '700 66px "Alegreya Sans"'].every(f => document.fonts.check(f)));
+      const fontsOk = await t.evaluate(() => ['700 66px "Alegreya SC"', '700 66px "Cinzel"', '66px "Pirata One"', '700 66px "IBM Plex Mono"', '66px "Alegreya"'].every(f => document.fonts.check(f)));
       check(w + ': try-out sheet: the five numeral fonts are loaded from the app itself', fontsOk);
       await shot(t, 'dice-custom-editor-' + w + '-' + scheme);
       await t.click('.dmaker [data-m="save"]'); await t.waitForTimeout(400);

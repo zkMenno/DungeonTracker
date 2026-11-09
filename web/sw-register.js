@@ -45,8 +45,9 @@
     d.classList.toggle('pub', front);   // public pages: a symbol of every look among the background dice
     if (m === 'light' || m === 'dark') d.setAttribute('data-theme', m); else d.removeAttribute('data-theme');
   };
-  // light/dark for this page: the character's own, else the device's
-  const modeNow = () => own().mode || get('dt-mode');
+  // light/dark for this page: the character's own, else this device's choice (☰ → Light / Dark / Auto); with no choice
+  // yet, public pages are dark, the brand's default look (Menno, 9 Nov), and character pages follow the device
+  const modeNow = () => own().mode || get('dt-mode') || (front ? 'dark' : '');
   apply(cur, modeNow());
   // list: the skins for the picker; who: this page's character ('' if none); skin()/mode(): the current choice;
   // front(on): entering/leaving a public screen; set(s, m): save a new choice for this page's character and apply it

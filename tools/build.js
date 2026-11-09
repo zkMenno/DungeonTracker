@@ -128,8 +128,8 @@ const share = (title, opts) => [
 const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
     .replace('</head>', share(title, opts) + '</head>')
     .replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
-  + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=4" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=4" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=4">'
-  + '<meta name="theme-color" content="#0f1720"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'
+  + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=5" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=5" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=5">'
+  + '<meta name="theme-color" content="#0C141C"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'
   + '<link rel="stylesheet" href="/icons.css"><script src="/sw-register.js"></script><script src="/icons.js" defer></script><script src="/feedback.js" defer></script>'   // offline (web/sw.template.js) · 🐞 feedback box; no inline scripts (CSP)
   + (opts.sheet ? '' : '<script src="/hovertip.js" defer></script>');   // mouse-hover descriptions; the sheets have the engine's own (opts.sheet)
 // Sheet pages: the tumbling background dice (the same ones as the home page, throwable via home-anim.js) and a
@@ -166,8 +166,13 @@ const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.f
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
 // signed-in #main, so it works whichever of the two is showing.
+// The wordmark (Menno, 9 Nov; brand board "Dungeon Tracker brand"): the name's first word in Alegreya SC 700 (ink), the
+// rest in Alegreya SC 500 italic in the logo colour (web/home.css .wm*). Split here so the text editor still edits one
+// text, common.pages.brand. WORDMARK('wm-stack') stacks the two words, the second right-aligned under the first.
+const WORDMARK = extra => { const [a, ...b] = TX('common.pages.brand').split(' ');
+  return '<span class="wm' + (extra ? ' ' + extra : '') + '"><span class="wm-a">' + a + '</span> <span class="wm-b">' + b.join(' ') + '</span></span>'; };
 const TOPBAR = who => '<a class="skip" href="#content">{{common.pages.skip}}</a>\n' + R('src/bgdice.html')
-  + '<header class="top"><nav class="topnav" aria-label="{{attr:common.pages.navLabel}}"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><span>{{common.pages.brand}}</span><span class="betatag" title="{{attr:common.beta.title}}">{{common.beta.tag}}</span></a>'
+  + '<header class="top"><nav class="topnav" aria-label="{{attr:common.pages.navLabel}}"><a class="brand" href="/"><svg class="brand-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg>' + WORDMARK() + '<span class="betatag" title="{{attr:common.beta.title}}">{{common.beta.tag}}</span></a>'
   + '<span id="who">' + who + '</span></nav></header>\n<span id="content" tabindex="-1"></span>\n';
 // The front page's questions and answers (landing.faq.*Q / *A, shown in src/landing.html) as schema.org FAQPage
 // JSON-LD for search engines. A data block, not a script: browsers never run it, so the CSP (scripts from this server
@@ -187,7 +192,7 @@ function faqData() {
 fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title: TX('common.pages.shareTitle'), url: '/' })
   + '<link rel="stylesheet" href="/home.css">\n'
   + TOPBAR('')
-  + R('src/landing.html') + '\n<p id="msg" class="msg"></p><main id="main"></main>\n'
+  + R('src/landing.html').replace('<!--WORDMARK-->', WORDMARK('wm-stack')) + '\n<p id="msg" class="msg"></p><main id="main"></main>\n'
   + SITE_FOOT + faqData()
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-dice.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
@@ -364,8 +369,8 @@ function stamp(W) {
     [HOME, /^index\.html$|^(?:index|home-dice|hovertip)\.js$|^home\.css$/],   // the home page
     [SHEET, /^engine\/(?:app\.css|themes\.js|classes\.js|main\.js)$|^packs\/bare\.js$/],   // a sheet: engine, the pack everyone gets
     // the default (pirate) look's fonts, latin only (latin-ext loads only for letters outside it): Pirata One,
-    // Alegreya SC 500/700, Alegreya Sans 400/500/700, IBM Plex Mono 500/700 (--f-* in src/theme.css)
-    [ALL, /^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-sans-(?:400|500|700)|ibm-plex-mono-(?:500|700))-latin\.woff2$/],
+    // Alegreya SC 500/700 (+ italic 500, "Tracker"), Alegreya 400/500/700 (+ italic 400/500), IBM Plex Mono 500/700 (--f-* in src/theme.css)
+    [ALL, /^fonts\/(?:pirata-one-400|alegreya-sc-(?:500|700)|alegreya-sc-italic-500|alegreya-(?:400|500|700)|alegreya-italic-(?:400|500)|ibm-plex-mono-(?:500|700))-latin\.woff2$/],
   ];
   const hashOf = rel => createHash('sha1').update(fs.readFileSync(path.join(W, rel))).digest('hex').slice(0, 10);
   const files = [], walk = d => fs.readdirSync(path.join(W, d)).forEach(f => { const rel = d ? d + '/' + f : f;

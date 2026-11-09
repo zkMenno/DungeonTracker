@@ -16,7 +16,7 @@ One engine, two ways to run it:
   `sw.template.js` + `sw-register.js` (offline: the app shell of the pages this device uses, home page and/or sheet, is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
 - `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (D&D Beyond proxy with a 60 s cache, plus a subclass's always-prepared spells, kept 6 hours, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks; the security and caching headers and the sign-in code tries as Go middlewares, never JS ones: a JS `routerUse` holds a JS engine for each open sheet's realtime connection; the build's brotli copies (`<file>.br`) for browsers that take them; and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; any other address that isn't a file gets `404.html` (from `src/404.html`) with status 404, except under `/api/` and `/_/`; after a Google/Apple/Discord sign-in the provider's tab lands on `signed-in.html` (from `src/signed-in.html` + `web/signed-in.js`: closes itself or goes home) instead of PocketBase's dashboard page behind the password prompt; build with `go build`)
 - `Dockerfile`: the app image (see Deploy)
-- `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `share-image.js` (the link-preview picture `web/media/share.png`, from the headline and the party art), `devserver.sh`, and the tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app)
+- `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `share-image.js` (the link-preview picture `web/media/share.png`, from the logo, the tagline and the party art), `make-icons.js` (favicon, app icons and the email logo `web/mail-logo.png`, from the brand's d20), `devserver.sh`, and the tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app)
 
 ## Build and test
     npm ci                               # once: esbuild (the build minifies the web app's JavaScript), eslint, playwright
@@ -95,6 +95,27 @@ staging app gets the new wording. `tools/text.js` explains it all at the top; in
 4. `node tools/build.js` (or `node tools/looks.js` for just the check): the build stops and lists anything still missing
    (colour tokens, words, fonts, symbols, dice groups and sets).
 
+
+## Brand (Menno, 9 Nov 2026)
+
+The brand board is the Claude Design canvas "Dungeon Tracker brand" (logo set, colours, type, components, in use);
+explored options are in "Dungeon Tracker brand · backup options".
+
+- **Logo:** the d20 outline, always tilted −18°, all its lines at every size (a thicker stroke when small), with the
+  wordmark: "Dungeon" in Alegreya SC 700 (ink) and "Tracker" in Alegreya SC 500 *italic* (the logo colour). Stacked
+  ("Tracker" right-aligned under "Dungeon") is the primary logo (front page hero, link preview); horizontal is the
+  secondary (the top bar of every page, emails). Built from one text, `common.pages.brand` (`WORDMARK` in
+  `tools/build.js`, `.wm*` in `web/home.css`).
+- **Logo colour:** lantern gold `#E2B04A`, unless it falls below 3:1 against the background; then copper `#9A4F22`
+  (light pages). `--logo` in `web/home.css`.
+- **Dark first:** the front page, account and other public pages are dark unless the device chose Light or Auto
+  (`modeNow` in `web/sw-register.js`); character sheets follow the device or the character's own choice.
+- **Type:** headings Alegreya SC 700; tagline "Your character, ready at the table." in Alegreya italic 500, upper and
+  lower case; body text Alegreya (serif, `--f-body`); numbers IBM Plex Mono; Pirata One for the pirate look's titles.
+- **Icons and pictures:** `node tools/make-icons.js` (favicon, app icons, `web/mail-logo.png`) and
+  `node tools/share-image.js` (`web/media/share.png`); bump their `?v=` after a change.
+- **Emails:** `server/pb_hooks/mail_utils.js`, the dark look with the logo picture on its own dark panel (readable
+  when a mail app lightens the mail); text falls back to Georgia where mail apps have no web fonts.
 ## Deploy (shared server via AppInfra)
 The live app runs at **dungeontracker.com** (www.dungeontracker.com and dnd.menno.vg redirect there) on the shared Hetzner server, managed by **github.com/zkMenno/AppInfra** (one Docker
 Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dnd`). This repo only builds the image.
@@ -166,6 +187,6 @@ Third-party parts and other rights:
   other classes' level 1 summarised, hit dice, multiclass prerequisites and proficiencies, the 2024 cantrip and
   prepared-spell counts) come from the System Reference Document 5.2 by Wizards of the Coast LLC, used under
   CC-BY-4.0. Dungeon Tracker is an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond.
-- the fonts in `web/fonts/` (26 families from Google Fonts, used on the sheets, in the looks and as the dice maker's
+- the fonts in `web/fonts/` (27 families from Google Fonts, used on the sheets, in the looks and as the dice maker's
   26 numeral fonts): each under the SIL Open Font License 1.1 (Permanent Marker: Apache License 2.0,
   `web/fonts/APACHE-2.0.txt`), with its copyright notice in `web/fonts/OFL.txt`.

@@ -1,14 +1,18 @@
 // The look of every email Dungeon Tracker sends: sign-in codes (PocketBase's own OTP mail), account codes
-// (account.pb.js), the admin code (admin.pb.js) and notices. One layout in the front page's style: the dark
-// navy page, a card with a thin gold edge, the d20 logo and name in gold small capitals, the code in a gold-framed
-// box, and the small print at the bottom. The logo is web/logo-mail.png: the gold d20 on a transparent background (a
-// PNG, since most mail apps don't show SVG), so it sits on the mail's own navy whatever shade the app draws.
-// Email clients ignore most CSS: the layout is tables with inline styles, system and Georgia fonts (no web fonts),
-// and the logo is a PNG (above). Not a hook file (no .pb.js); hooks require() it inside their handlers.
+// (account.pb.js), the admin code (admin.pb.js) and notices. One layout in the brand's dark look (brand board
+// "Dungeon Tracker brand", Menno 9 Nov: dark and lantern gold by default): the night-sea page, a card with a thin gold
+// edge, the logo, the code in a gold-framed box, and the small print at the bottom. The logo is web/mail-logo.png
+// (tools/make-icons.js): the horizontal lockup, "Dungeon" in parchment and "Tracker" in gold italic, on its own
+// night-sea panel, so it stays readable even when a mail app lightens the rest of the mail. It is a PNG because most
+// mail apps show neither SVG nor web fonts; web/logo-mail.png (the old gold d20) stays for mails already sent.
+// Email clients ignore most CSS: the layout is tables with inline styles; text asks for Alegreya and falls back to
+// Georgia (most mail apps have no web fonts), the title to Alegreya SC / Georgia small capitals. Not a hook file (no .pb.js); hooks require() it inside their handlers.
 // layout() also gives PocketBase's templates ({OTP}, {ACTION_URL}… placeholders pass through untouched);
 // ddb.pb.js sets those at start-up, so this file is the only place the emails are designed.
 
-const C = { page: "#0E151E", card: "#16212D", edge: "#5A4A26", gold: "#E3B04B", ink: "#EDE3CC", muted: "#A9B3BF", box: "#0F1822" };
+// the brand's dark tokens (src/theme.css): night sea, card, a gold-brown edge, lantern gold, parchment, muted parchment
+const C = { page: "#0C141C", card: "#18293A", edge: "#5A4A26", gold: "#E2B04A", ink: "#EDE3CC", muted: "#CFC0A2", box: "#0F1A25" };
+const SERIF = "'Alegreya',Georgia,'Times New Roman',serif", SC = "'Alegreya SC',Georgia,'Times New Roman',serif";
 const SITE = "https://dungeontracker.com";
 
 // Escapes text for HTML (names and addresses that go into a mail).
@@ -19,27 +23,28 @@ module.exports.esc = esc;
 // note (HTML: the small print, e.g. "Didn't ask for this?…"), foot (HTML: replaces the footer's last words) }. Every part but
 // title is optional.
 module.exports.layout = function layout(o) {
-  const p = (html, extra) => '<p style="margin:0 0 14px;font:16px/1.55 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.ink + ';' + (extra || "") + '">' + html + "</p>";
+  const p = (html, extra) => '<p style="margin:0 0 14px;font:17px/1.55 ' + SERIF + ';color:' + C.ink + ';' + (extra || "") + '">' + html + "</p>";
   return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light"><title>' + esc(o.title) + "</title></head>"
     + '<body style="margin:0;padding:0;background:' + C.page + '">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.page + ';padding:28px 12px"><tr><td align="center">'
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">'
     // the logo row
-    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + SITE + '/logo-mail.png" width="32" height="32" alt="" style="vertical-align:middle;border:0">'
-    + '<span style="vertical-align:middle;margin-left:10px;font:700 18px/1 Georgia,\'Times New Roman\',serif;letter-spacing:.06em;font-variant:small-caps;color:' + C.gold + '">{{emails.layout.brand}}</span></a></td></tr>'
+    // (the alt text, in gold small capitals, stands in when a mail app blocks pictures)
+    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + SITE + '/mail-logo.png?v=1" width="225" height="44" alt="{{attr:emails.layout.brand}}"'
+    + ' style="display:block;border:0;font:700 20px/44px ' + SC + ';font-variant:small-caps;color:' + C.gold + '"></a></td></tr>'
     // the card
     + '<tr><td style="background:' + C.card + ';border:1px solid ' + C.edge + ';border-radius:16px;padding:26px 24px">'
-    + '<h1 style="margin:0 0 14px;font:700 22px/1.25 Georgia,\'Times New Roman\',serif;font-variant:small-caps;letter-spacing:.03em;color:' + C.ink + '">' + esc(o.title) + "</h1>"
+    + '<h1 style="margin:0 0 14px;font:700 23px/1.25 ' + SC + ';font-variant:small-caps;letter-spacing:.03em;color:' + C.ink + '">' + esc(o.title) + "</h1>"
     + (o.lead ? p(o.lead) : "")
     + (o.code ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td style="background:' + C.box + ';border:1.5px solid ' + C.gold + ';border-radius:12px;padding:14px 22px;'
       + 'font:700 32px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:8px;color:' + C.gold + '">' + o.code + "</td></tr></table>" : "")
     + (o.button ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 18px"><tr><td style="background:' + C.gold + ';border-radius:999px">'
-      + '<a href="' + o.button.href + '" style="display:inline-block;padding:12px 22px;font:700 16px/1 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1B140C;text-decoration:none">' + esc(o.button.text) + "</a></td></tr></table>" : "")
+      + '<a href="' + o.button.href + '" style="display:inline-block;padding:12px 22px;font:700 17px/1 ' + SERIF + ';color:#1B140C;text-decoration:none">' + esc(o.button.text) + "</a></td></tr></table>" : "")
     + (o.after ? p(o.after, "color:" + C.muted + ";") : "")
-    + (o.note ? '<p style="margin:18px 0 0;padding-top:14px;border-top:1px solid ' + C.edge + ';font:13px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.muted + '">' + o.note + "</p>" : "")
+    + (o.note ? '<p style="margin:18px 0 0;padding-top:14px;border-top:1px solid ' + C.edge + ';font:14px/1.5 ' + SERIF + ';color:' + C.muted + '">' + o.note + "</p>" : "")
     + "</td></tr>"
     // the footer
-    + '<tr><td style="padding:16px 4px 0;font:12px/1.5 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:' + C.muted + '">'
+    + '<tr><td style="padding:16px 4px 0;font:13px/1.5 ' + SERIF + ';color:' + C.muted + '">'
     + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a> · ' + (o.foot || "{{emails.layout.footer}}")
     // the help line on its own, with some room above it (Menno, 31 Oct)
     + '<p style="margin:12px 0 0">{{emails.layout.help}}</p></td></tr>'
