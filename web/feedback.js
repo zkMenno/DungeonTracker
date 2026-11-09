@@ -110,7 +110,7 @@
   // ── Add to home screen ──────────────────────────────────────────────────────────────────────────────────────
   // Any [data-install] button (the home page's ☰ menu, the sheet's ☰ menu). Where the browser has its own install box
   // (window.installEvt, web/sw-register.js) that box opens straight away; otherwise a small dialog shows the steps
-  // for this device: iPhone/iPad (Share → Add to Home Screen), Android in other browsers (⋮ → Add to Home screen),
+  // for this device: iPhone/iPad (Share → Add to Home Screen; a note for Brave, which can't, 9 Nov), Android in other browsers (⋮ → Add to Home screen),
   // or a computer. The icon is the site's d20 (icon-192/512 in the manifest, apple-touch-icon for Apple).
   async function openInstall() {
     if (window.installEvt) { const ev = window.installEvt; window.installEvt = null; try { await ev.prompt(); } catch (_) {} return; }
@@ -124,7 +124,7 @@
       <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">×</button>
       <div class="inhead"><img src="/icon-192.png?v=5" alt="" width="56" height="56"><h2 id="intitle">{{common.install.title}}</h2></div>
       <p class="fbsub">{{common.install.text}}</p>
-      <ol class="insteps">${steps}</ol>
+      <ol class="insteps">${steps}</ol>${ios ? '<p class="fbsub">{{common.install.iosBrave}}</p>' : ''}
       <div class="fbrow"><button type="button" class="btn primary inok">{{common.install.ok}}</button></div></div>`;
     const release = window.trapFocus ? window.trapFocus(p) : () => {};
     const close = () => { p.classList.remove('show'); setTimeout(() => p.remove(), 200); document.removeEventListener('keydown', key, true); release(); };

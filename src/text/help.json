@@ -259,7 +259,7 @@
     "p04": "Offline, rolls aren't shared, and Sync, verifying and the DM screen don't work. Sheets shared with you aren't kept: tap <b>🎭 Play a copy</b> while online.",
     "h05": "Add to home screen",
     "p06": "Tap <b>📲 Add to home screen</b> in the ☰ menu for steps. It opens full screen like an app, without installing one.",
-    "li07": "<b>iPhone (Safari):</b> <b>Share</b> → <b>Add to Home Screen</b> → <b>Add</b>.",
+    "li07": "<b>iPhone (Safari):</b> <b>Share</b> → <b>Add to Home Screen</b> → <b>Add</b>. In Brave, open the page in Safari first: Brave on iPhone can’t add sites to the Home Screen.",
     "li08": "<b>Android:</b> menu <b>⋮</b> → <b>Add to Home screen</b> (or <b>Install app</b>).",
     "h09": "New versions",
     "p10": "Dungeon Tracker updates itself. You get a new version the next time you open or reload a page while online."

@@ -330,6 +330,7 @@
     "text": "Dialog: what it gives you",
     "ios1": "Steps on iPhone/iPad: step 1",
     "ios2": "Steps on iPhone/iPad: step 2",
+    "iosBrave": "Steps on iPhone/iPad: the note under the steps for Brave users (Brave on iPhone has no Add to Home Screen; checked 9 Nov 2026)",
     "android1": "Steps on Android in browsers without an install box: step 1",
     "android2": "Steps on Android in browsers without an install box: step 2",
     "desktop1": "Steps on a computer: step 1",
