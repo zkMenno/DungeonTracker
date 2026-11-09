@@ -3,7 +3,7 @@
 //     on a player's own sheet, "Not now" closes it for good, light/dark applies at once
 //   • ☰ → Theme and ☰ → Dice Sets are saved for the open character only (web/sw-register.js Skin, dt-look-<id>):
 //     character B keeps its own look, light/dark and dice when A changes, and A gets its own back
-//   • the account pages wear the front page's look (no data-skin, html.pub) with the device's light/dark; the
+//   • the account pages wear the front page's look (no data-skin, html.pub), dark unless this device chose light; the
 //     Characters tab's sections in order; no theme picker on the Account tab; the top bar's ☰ menu (who is signed
 //     in, light/dark, feedback, Escape, Sign out)
 // Browser tests normally skip the "Pick a theme" window (navigator.webdriver); this one turns it on with
@@ -45,7 +45,9 @@ let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); i
   // ── the account pages: front-page look, Characters tab sections, no Account theme card ──
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch');
   ok('the account pages wear the front page look (no data-skin, html.pub)', await p.evaluate(() => !document.documentElement.dataset.skin && document.documentElement.classList.contains('pub')));
-  ok('…with the device\'s light/dark, not A\'s', await p.evaluate(() => !document.documentElement.dataset.theme));
+  // dark first (Menno, 9 Nov): with no light/dark chosen on this device, the account pages are dark; that comes from
+  // the brand default, not from A (A's choice lives in dt-look-900000002 only, the device's dt-mode stays unset)
+  ok('…dark by default (no device choice), not A\'s', await p.evaluate(() => document.documentElement.dataset.theme === 'dark' && !localStorage.getItem('dt-mode')));
   await p.click('[data-hometab=chars]');
   const heads = await p.$$eval('.htab[data-tab=chars] > section > h2', hs => hs.map(h => h.textContent.trim()));
   // characters first (Menno, 8 Nov: returning players reach their sheet first), then Add a character, Who can see last
