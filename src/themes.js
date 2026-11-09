@@ -27,7 +27,7 @@
 const THEMES = {
   pirate: {
     name: 'Pirate',
-    fonts: 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+SC:wght@500;700&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&family=Cinzel:wght@700&family=Cinzel+Decorative:wght@700&family=MedievalSharp&family=Uncial+Antiqua&family=Almendra&family=Macondo&family=Spectral+SC:wght@700&family=Eagle+Lake&family=Metamorphous&family=Grenze+Gotisch:wght@700&family=UnifrakturMaguntia&family=New+Rocker&family=Creepster&family=Orbitron:wght@700&family=Caveat&family=Patrick+Hand&family=Permanent+Marker&family=Bebas+Neue&family=Rubik:wght@700&family=Exo+2:wght@700&family=Audiowide&family=Share+Tech+Mono&display=swap',
+    fonts: 'https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Alegreya+SC:ital,wght@0,500;0,700;1,500&family=Alegreya+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@500;700&family=Cinzel:wght@700&family=Cinzel+Decorative:wght@700&family=MedievalSharp&family=Uncial+Antiqua&family=Almendra&family=Macondo&family=Spectral+SC:wght@700&family=Eagle+Lake&family=Metamorphous&family=Grenze+Gotisch:wght@700&family=UnifrakturMaguntia&family=New+Rocker&family=Creepster&family=Orbitron:wght@700&family=Caveat&family=Patrick+Hand&family=Permanent+Marker&family=Bebas+Neue&family=Rubik:wght@700&family=Exo+2:wght@700&family=Audiowide&family=Share+Tech+Mono&display=swap',
     words: {
       ok: 'Aye ✓',                       // closes a drawer / confirms
       cancel: 'Belay that',              // dismisses a confirm dialog
