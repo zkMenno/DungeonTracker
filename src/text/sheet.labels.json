@@ -842,6 +842,7 @@
     "none": "Grow tab: no slots",
     "cantrips": "Grow tab: more cantrips",
     "prepared": "Grow tab: more prepared spells",
+    "preparedMod": "Grow tab: more prepared spells on the 2014 rules (cleric, druid, wizard, paladin, artificer: the count uses the ability modifier of today; {ability} = Wisdom etc., {mod} = +3)",
     "known": "Grow tab: more spells known (2014 rules, and the 2014 Eldritch Knight and Arcane Trickster)",
     "asi": "Grow tab: a level with an ASI",
     "asiWhy": "Grow tab: what an ASI is",

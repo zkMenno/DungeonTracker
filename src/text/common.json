@@ -156,6 +156,7 @@
     "text": "One tap from your home screen to your characters, like an app, without installing one. It opens full screen and works offline too.",
     "ios1": "Tap <b>Share</b> (the square with an arrow, at the bottom or top of Safari).",
     "ios2": "Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.",
+    "iosBrave": "In <b>Brave</b>? Open this page in <b>Safari</b> first: Brave on iPhone can’t add sites to the Home Screen.",
     "android1": "Tap the browser’s menu <b>⋮</b> (top right).",
     "android2": "Tap <b>Add to Home screen</b> (or <b>Install app</b>), then <b>Add</b>.",
     "desktop1": "In Chrome or Edge: the install icon at the right end of the address bar, or the menu <b>⋮</b> → <b>Install Dungeon Tracker</b>.",

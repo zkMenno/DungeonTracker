@@ -106,7 +106,9 @@ function growTable(k){
   const t = GROW_SPELLS_2014[k.name]; if (!t) return null;
   if (t.k) return { c: t.c, n: lv => growByLv(t.k, lv), kind: 'known' };
   const p = t.prep, m = (D.mod || {})[p.ab] || 0;
-  return { c: t.c, n: lv => (lv < p.from ? 0 : Math.max(1, m + (p.half ? Math.floor(lv / 2) : lv))), kind: 'prep' };
+  // the modifier is today's: a later Ability Score Improvement in that ability adds to it (growFacts says so, with
+  // the ability and today's modifier, since the plan doesn't record which ability an ASI goes to)
+  return { c: t.c, n: lv => (lv < p.from ? 0 : Math.max(1, m + (p.half ? Math.floor(lv / 2) : lv))), kind: 'prep', ab: p.ab, mod: m };
 }
 // the subclass level when D&D Beyond's list doesn't say: 3 on the 2024 rules; on the 2014 rules some classes earlier
 const growSubAt = k => (k.ed === 2014 ? ({ Cleric: 1, Sorcerer: 1, Warlock: 1, Druid: 2, Wizard: 2 })[k.name] || 3 : 3);
@@ -146,10 +148,10 @@ function growStep(cls, name){
   // cantrips and spells known or prepared: the class table of its rules edition, or its third-caster subclass's
   const t = growTable(k);
   const cant = t && growCant(t, to - 1) !== growCant(t, to) ? [growCant(t, to - 1), growCant(t, to)] : null;
-  const prep = t && t.n(to - 1) !== t.n(to) ? [t.n(to - 1), t.n(to)] : null, spellKind = t ? t.kind : null;
+  const prep = t && t.n(to - 1) !== t.n(to) ? [t.n(to - 1), t.n(to)] : null, spellKind = t ? t.kind : null, prepAb = t && t.ab ? { ab: t.ab, mod: t.mod } : null;
   const key = !!(asi || pick || (feats || []).some(f => GROW_KEYF.test(f.n)) || slots.some(([lv, a]) => !a) || (pact && (!pact[0] || pact[1].lvl > pact[0].lvl)) || dip);
   return { name, to, L, dip, known, feats, asi, pick, hp: avg, die: k.hitDie, pb: growPb(L) !== growPb(L - 1) ? [growPb(L - 1), growPb(L)] : null,
-    slots, pact, cant, prep, spellKind, key, ed: k.ed, after };
+    slots, pact, cant, prep, spellKind, prepAb, key, ed: k.ed, after };
 }
 // n levels following chooser(list) → the class name for the next level; stops at character level 20
 function growPath(n, chooser){
@@ -193,7 +195,10 @@ function growFacts(st){
   if (st.pb) li.push('{{sheet.grow.pb from='+sgn(st.pb[0])+' to='+sgn(st.pb[1])+'}}');
   li.push(...growSpellTxt(st));
   if (st.cant) li.push('{{sheet.grow.cantrips from='+st.cant[0]+' to='+st.cant[1]+'}}');
-  if (st.prep) li.push(st.spellKind === 'known' ? '{{sheet.grow.known from='+st.prep[0]+' to='+st.prep[1]+'}}' : '{{sheet.grow.prepared from='+st.prep[0]+' to='+st.prep[1]+'}}');
+  // 2014 prepared casters: the count uses today's modifier, so say which and that raising it adds more (Menno's go, 9 Nov)
+  if (st.prep) li.push(st.spellKind === 'known' ? '{{sheet.grow.known from='+st.prep[0]+' to='+st.prep[1]+'}}'
+    : st.prepAb ? '{{sheet.grow.preparedMod from='+st.prep[0]+' to='+st.prep[1]+' ability='+ABIL_NAME[st.prepAb.ab]+' mod='+sgn(st.prepAb.mod)+'}}'
+    : '{{sheet.grow.prepared from='+st.prep[0]+' to='+st.prep[1]+'}}');
   return '<ul class="growfacts">'+li.map(x => '<li>'+x+'</li>').join('')+'</ul>';
 }
 // one level, in full: facts, choices, the features with their texts (tap to read); edit: the plan's fields under it

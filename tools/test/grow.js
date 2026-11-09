@@ -122,6 +122,10 @@ withBrowser(async browser => {
     check('2014: a Paladin prepares nothing at 1, then CHA + half its level (at least 1); a Ranger knows 2 spells at 2; a 2014 Eldritch Knight "knows" its spells', await q.evaluate(() => {
       const pal = growTable({ name: 'Paladin', ed: 2014 }), rng = growTable({ name: 'Ranger', ed: 2014 }), ek = growTable({ name: 'Fighter', sub: 'Eldritch Knight', ed: 2014 });
       return pal.n(1) === 0 && pal.n(2) === Math.max(1, D.mod.cha + 1) && pal.n(5) === Math.max(1, D.mod.cha + 2) && rng.n(1) === 0 && rng.n(2) === 2 && ek.kind === 'known' && ek.n(3) === 3 && ek.n(20) === 13; }));
+    // the count uses today's modifier: the tab names the ability and the modifier, and that raising it adds more (Menno's go, 9 Nov)
+    const wt = await growText(q);
+    check('2014 (Wizard): "Spells prepared … with your Intelligence modifier of today (' + (m >= 0 ? '+' : '') + m + '). Raising Intelligence adds more."',
+      new RegExp('Spells prepared ' + want(8) + ' → ' + want(9) + ', with your Intelligence modifier of today \\(' + (m >= 0 ? '\\+' : '') + m + '\\)\\. Raising Intelligence adds more').test(wt), wt.slice(0, 900));
     check('2014 (Wizard): no page errors', !q.errs.length, q.errs); await q.close2();
   }
 

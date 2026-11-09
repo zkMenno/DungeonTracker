@@ -596,6 +596,7 @@
     "none": "none",
     "cantrips": "Cantrips known {from} → {to}",
     "prepared": "Spells prepared {from} → {to}",
+    "preparedMod": "Spells prepared {from} → {to}, with your {ability} modifier of today ({mod}). Raising {ability} adds more.",
     "known": "Spells known {from} → {to}",
     "asi": "Ability Score Improvement or a feat",
     "asiWhy": "+2 to one ability or +1 to two (20 at most), or a feat you qualify for.",
