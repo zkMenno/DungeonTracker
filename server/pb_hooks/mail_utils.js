@@ -14,6 +14,9 @@
 const C = { page: "#0C141C", card: "#18293A", edge: "#5A4A26", gold: "#E2B04A", ink: "#EDE3CC", muted: "#CFC0A2", box: "#0F1A25" };
 const SERIF = "'Alegreya',Georgia,'Times New Roman',serif", SC = "'Alegreya SC',Georgia,'Times New Roman',serif";
 const SITE = "https://dungeontracker.com";
+// Where the logo picture comes from: the site that sends the mail (APP_URL / ORIGIN, as in ddb.pb.js), so staging's
+// mails show staging's copy and a new logo shows before it is live; dungeontracker.com when that isn't an https address.
+const PIC = (() => { try { const u = String($os.getenv("APP_URL") || $os.getenv("ORIGIN") || "").replace(/\/$/, ""); return /^https:\/\/[a-z0-9.-]+$/i.test(u) ? u : SITE; } catch (_) { return SITE; } })();
 
 // Escapes text for HTML (names and addresses that go into a mail).
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -30,7 +33,7 @@ module.exports.layout = function layout(o) {
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">'
     // the logo row
     // (the alt text, in gold small capitals, stands in when a mail app blocks pictures)
-    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + SITE + '/mail-logo.png?v=1" width="225" height="44" alt="{{attr:emails.layout.brand}}"'
+    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + PIC + '/mail-logo.png?v=1" width="225" height="44" alt="{{attr:emails.layout.brand}}"'
     + ' style="display:block;border:0;font:700 20px/44px ' + SC + ';font-variant:small-caps;color:' + C.gold + '"></a></td></tr>'
     // the card
     + '<tr><td style="background:' + C.card + ';border:1px solid ' + C.edge + ';border-radius:16px;padding:26px 24px">'
