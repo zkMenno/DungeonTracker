@@ -63,12 +63,12 @@ withBrowser(async browser => {
       const junk = jn && { keys: Object.keys(jn.addm).sort().join(), name: (jn.addm['add-j2'] || { inv: {} }).inv.name, props: Array.isArray((jn.addm['add-j2'] || { inv: {} }).inv.props),
         text: ((jn.addm['add-j7'] || { inv: {} }).inv.text || '').length, deep: JSON.stringify((jn.addm['add-j7'] || { inv: {} }).inv.deep), find: (jn.addm['add-j7'] || {}).find,
         entered: 'entered' in (jn.addm['add-j7'] || {}), markup: /</.test(JSON.stringify(jn.addm) + JSON.stringify(jn.added)) };
-      // caps: 60 live entries, 250 tombstones
+      // caps: 70 live entries, 250 tombstones
       const c = JSON.parse(JSON.stringify(S)); c.added = []; c.addm = {}; const now = Date.now();
-      for (let i = 0; i < 60; i++) c.addm['add-cap' + String(i).padStart(3, '0')] = L(null, 'Cap ' + i, 1000 + i);
+      for (let i = 0; i < 70; i++) c.addm['add-cap' + String(i).padStart(3, '0')] = L(null, 'Cap ' + i, 1000 + i);
       for (let i = 0; i < 250; i++) c.addm['add-gone' + String(i).padStart(3, '0')] = { gone: now - 1000 * i };
       const cn = normalizeState(c), live = Object.keys(cn.addm).filter(k => cn.addm[k].inv), gone = Object.keys(cn.addm).filter(k => !cn.addm[k].inv);
-      const caps = { live: live.length, first: live.includes('add-cap000') && live.includes('add-cap049') && !live.includes('add-cap050'), gone: gone.length, newest: gone.includes('add-gone000') && !gone.includes('add-gone200') };
+      const caps = { live: live.length, first: live.includes('add-cap000') && live.includes('add-cap059') && !live.includes('add-cap060'), gone: gone.length, newest: gone.includes('add-gone000') && !gone.includes('add-gone100') };
       // tombstones go after 30 days; an older page's mirror can't bring back an item whose tombstone has gone (the
       // time in its id is older than the cutoff), while a new item it added (a recent id) comes in
       const day = 864e5, oldId = 'add-' + (now - 40 * day).toString(36) + 'abcd', newId = 'add-' + (now - 1000).toString(36) + 'wxyz';
@@ -83,7 +83,7 @@ withBrowser(async browser => {
       r.mig.n === 3 && r.mig.lampT === 1000 && r.mig.lampAt === 1000 && r.mig.made === 2 && r.mig.same && r.mig.mirror === 'Odd Lamp,Odd Cup,Odd Spoon' && !r.mig.mirrorText && r.mig.times === '1000,2000,3000', r.mig);
     check('…junk in addm: bad ids, non-entries, nameless items and bad tombstones dropped; markup cleaned, text cut to 260, nesting cut, no "<" anywhere',
       !r.err && r.junk && r.junk.keys === 'add-j2,add-j7' && r.junk.name === '‹b>Bold‹/b> thing' && r.junk.props && r.junk.text === 260 && r.junk.deep === '{}' && r.junk.find === '‹i>it‹/i>' && !r.junk.entered && !r.junk.markup, r);
-    check('…caps: 50 live entries (the first added), 200 tombstones (the newest)', r.caps.live === 50 && r.caps.first && r.caps.gone === 200 && r.caps.newest, r.caps);
+    check('…caps: 60 live entries stored (the first added; ➕ Add item stops at 50), 100 tombstones (the newest)', r.caps.live === 60 && r.caps.first && r.caps.gone === 100 && r.caps.newest, r.caps);
     check('…a tombstone goes after 30 days (31 days: gone, 29: kept); an older page can\'t bring back an item whose id is older than that, but its new item comes in at its time',
       !r.purge.old31 && r.purge.old29 && !r.purge.revived && r.purge.fresh && r.purge.freshT, r.purge);
     check('…no page errors', !p.errs.length, p.errs);

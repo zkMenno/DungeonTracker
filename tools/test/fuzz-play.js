@@ -21,8 +21,8 @@
 //     removed, one removed never comes back unless the other phone changed it (newest change wins), nothing appears
 //     that nobody added; Move replaces the added items (what it doesn't bring gets a tombstone); and a third actor,
 //     an older page (it knows only S.added: the whole list, newest wins; addm carried as one plain field, its entries'
-//     change times dropped): everything settles with no write loop, nothing removed comes back, and its loss of the new
-//     pages' items is measured (none when it takes the db before each change and sends right after)
+//     change times dropped): everything settles with no write loop, no new page's item is lost (the older page's ×
+//     isn't taken over, so its removals may come back: counted), nothing removed on a new page comes back
 //   • normalizeState on random junk never throws and always gives counters that are finite numbers
 // FUZZ_N=<n> scenarios (default 80). Run: node tools/test/fuzz-play.js (after the build), or bash tools/test.sh sheets.
 const { check, withBrowser, offlineExternal, SHEETS } = require('./lib');
@@ -228,7 +228,8 @@ withBrowser(async browser => {
     const before = sa.hd; sv = await A.evaluate(s => { const o = JSON.parse(JSON.stringify(s)); Object.keys(o.at).forEach(k => { if (/^hdl\./.test(k)) delete o.at[k]; }); return o; }, sa);
     await A.evaluate(pageDeliver, sv); [sa, sb] = await settle();
     check('hit dice: an older page\'s copy with the ledger\'s change times dropped changes nothing', JSON.stringify(sa.hd) === JSON.stringify(before) && JSON.stringify(sb.hd) === JSON.stringify(before), { a: sa.hd, before });
-    // 5. The older engine itself (OLD_DIST=<a dist/claude built from 66e1a80>): it takes a tracker with the ledger in
+    // 5. The older engine itself (OLD_DIST=<a dist/claude built from an older commit: 66e1a80, before the ledger, or
+    // e30612d, before S.addm>): it takes a tracker with the ledger in
     // without errors, shows its hit dice, keeps the ledger, and its own spend reaches this page
     if (process.env.OLD_DIST) {
       const fs = require('fs'), path = require('path'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
@@ -242,9 +243,25 @@ withBrowser(async browser => {
         const r = JSON.parse(JSON.stringify(s)); takeRemote(r); const shown = S.hd[c];
         S.hd[c] = Math.max(0, S.hd[c] - 1); save();   // the older page's undo of a die (unspendHitDie then)
         return { had, shown, kept: canon(S.hdl) === canon(s.hdl), out: JSON.parse(JSON.stringify(S)) }; }, [sa, c]);
-      check('older engine (OLD_DIST): takes a tracker with the ledger without errors, shows its hit dice, keeps the ledger', !o.had && o.shown === sa.hd[c] && o.kept && !O.errs.length, { had: o.had, shown: o.shown, want: sa.hd[c], kept: o.kept, errs: O.errs });
+      // (o.had: that engine has the ledger itself, as from 8 Nov on; either way this must hold)
+      check('older engine (OLD_DIST): takes a tracker with the ledger without errors, shows its hit dice, keeps the ledger', o.shown === sa.hd[c] && o.kept && !O.errs.length, { had: o.had, shown: o.shown, want: sa.hd[c], kept: o.kept, errs: O.errs });
       sv = o.out; await A.evaluate(pageDeliver, sv); [sa, sb] = await settle();
       check('older engine (OLD_DIST): its undo reaches both new phones', sa.hd[c] === o.shown - 1 && sb.hd[c] === o.shown - 1, [sa.hd[c], sb.hd[c], o.shown - 1]);
+      // added items (§2 S.addm) with the older engine in play: it shows the new phones' items from the mirror, keeps
+      // addm, and an item it adds (its own way: S.added) reaches both new phones, description included; its × of a new
+      // phone's item isn't taken over (the item stays: review of 10 Nov)
+      const [ix] = await A.evaluate(pageEdit, { k: 'add', n: 'Olden X' }); [sa] = await settle();
+      const oa = await O.evaluate(([s, ix]) => { BASE = null; takeRemote(JSON.parse(JSON.stringify(s)));
+        const shown = ADDED.some(a => a.inv.id === ix), kept = canon(S.addm) === canon(s.addm), hasAddm = typeof addSet === 'function';
+        stowItem({ n: 'Olden Y', k: 'gear', d: 'An invented text from the older page.' }, null, 1, false); setAdded(S.added);
+        const y = ADDED.find(a => a.inv.name === 'Olden Y').inv.id;
+        setAdded(ADDED.filter(a => a.inv.id !== ix));   // its × of A's item
+        return { shown, kept, hasAddm, y, out: JSON.parse(JSON.stringify(S)) }; }, [sa, ix]);
+      sv = oa.out; await A.evaluate(pageDeliver, sv); [sa, sb] = await settle();
+      const ya = sa.addm[oa.y], yb = sb.addm[oa.y];
+      check('older engine (OLD_DIST, before S.addm): shows the new phones\' added items, keeps addm; its own added item reaches both new phones with its description; its × of a new phone\'s item doesn\'t remove it there',
+        !oa.hasAddm && oa.shown && oa.kept && !!(ya && ya.inv && yb && yb.inv) && /older page/.test((ya || { inv: {} }).inv.text || '') && !!(sa.addm[ix] && sa.addm[ix].inv) && !O.errs.length,
+        { shown: oa.shown, kept: oa.kept, hasAddm: oa.hasAddm, y: !!ya, yText: ya && ya.inv.text, x: sa.addm[ix], errs: O.errs });
       await ctx.close();
     } else console.log('SKIP older engine check (set OLD_DIST to a dist/claude built from an older commit)');
   }
@@ -334,13 +351,13 @@ withBrowser(async browser => {
     live.ids.forEach(i => { if (!(i in added)) probs.push('item ' + i + ' nobody added'); });
     if (!live.mirror) probs.push('S.added isn\'t the mirror of S.addm');
     Object.keys(added).forEach(i => { if (added[i] === 2) oldStats.old++; else oldStats.new++;
-      if (!(i in removed) && !liveSet.has(i)) { if (added[i] === 2) oldStats.lostOld++; else { oldStats.lostNew++; if (calm) probs.push('lost ' + i + ' (calm)'); } } });
+      if (!(i in removed) && !liveSet.has(i)) { if (added[i] === 2) oldStats.lostOld++; else { oldStats.lostNew++; probs.push('new page\'s item ' + i + ' lost'); } } });
     oldStats.runs++;
     if (probs.length) oldFails.push(id + ': ' + probs.join('; ') + (ONE != null ? '\n     ' + log.join('\n     ') : ''));
   }
-  console.log('   older page: ' + oldStats.runs + ' scenarios; items lost: ' + oldStats.lostNew + ' of ' + oldStats.new + ' added on the new pages (the documented risk, spec §4), ' + oldStats.lostOld + ' of ' + oldStats.old + ' added on the older page; '
-    + oldStats.back + ' removed on the older page came back (one list wins there, as before 10 Nov)');
-  check('older page in play: one tracker in the end (and the older page shows its list), nothing removed on a new page comes back, nothing invented; calm: no new page\'s item lost', !oldFails.length, oldFails.slice(0, 6));
+  console.log('   older page: ' + oldStats.runs + ' scenarios; items lost: ' + oldStats.lostNew + ' of ' + oldStats.new + ' added on the new pages, ' + oldStats.lostOld + ' of ' + oldStats.old + ' added on the older page (one list wins there, as before 10 Nov); '
+    + oldStats.back + ' removed on the older page came back (an older page\'s removal is never taken over: review of 10 Nov)');
+  check('older page in play: one tracker in the end (and the older page shows its list), no new page\'s item lost, nothing removed on a new page comes back, nothing invented', !oldFails.length, oldFails.slice(0, 6));
   check('…and no write loop between the older page and the new ones', !oldChurn.length, oldChurn);
 
   // ── normalizeState on junk ──

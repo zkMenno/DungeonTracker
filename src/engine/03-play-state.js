@@ -3,7 +3,7 @@
 // localStorage at once (key SKEY) and to the page db doc PLAY_DOC 800 ms later; bootStore() (§17) connects the db and
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
-// Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
+// Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
@@ -47,7 +47,7 @@ const condStart = () => Object.fromEntries(CONDS.filter(c => (DATA.conditions ||
 // through the db (merged entry by entry like the other maps, MAP_KEYS below) and a party viewer sees it read-only. It
 // isn't D&D Beyond's data and isn't play to reset, so like the added items (§2 ADDED) a sync keeps it: freshState()
 // starts from this device's saved plan, with the entries' change times (so a sync on one device doesn't undo a newer
-// plan edit made on another). PLAN_MAX caps it (the play record's server limit is 100 KB): entries, text length.
+// plan edit made on another). PLAN_MAX caps it (the play record's server limit is 256 KB): entries, text length.
 const PLAN_MAX = { n: 60, t: 60, aim: 140 };
 // a class name in a key or path: anything but "|", "<" and control characters, 30 at most, not starting with a space
 // (homebrew "Artificer (UA)", accented names; review of 4 Nov)
@@ -434,7 +434,10 @@ function stampChanges(){
   // after their mirror S.added, §2 addSettle, whose own times t / gone take the stamp too)
   const late = f => f.slice(0, 4) === 'hdl.' || f.slice(0, 5) === 'addm.';
   [...new Set([...Object.keys(now), ...Object.keys(was)])].sort((a, b) => late(a) - late(b))
-    .forEach(f => { if (canon(now[f]) !== canon(was[f])) { const t = S.at[f] = tick();
+    .forEach(f => { if (canon(now[f]) !== canon(was[f])) {
+      // (an added item's entry gone from the map without a tombstone, dropped or replaced, needs no time: §2 addSettle drops those)
+      if (f.slice(0, 5) === 'addm.' && !(f in now)) { delete S.at[f]; return; }
+      const t = S.at[f] = tick();
       // (an added item's entry keeps no maker in S.by: nothing adds up there, and an older page drops it with the times,
       // so a copy that passed through one would always differ and be sent back and forth, §2 addSettle)
       if (f.slice(0, 5) !== 'addm.') { S.by[f] = DEVICE; return; }
@@ -485,11 +488,29 @@ function pushPlay(){
     if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
     else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
+    if (!playFits()) return;   // too big for the server: nothing sent, the change stays marked unsent (playFits)
     const sent = JSON.parse(JSON.stringify(S));
     await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
     if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
   })().catch(() => {}).finally(() => { pushing = null; if (pushAgain) { pushAgain = false; pushPlay(); } });
   return pushing;
+}
+// The server keeps a play record of at most 256 KB (UTF-8 bytes, 1763500000_bigger_play.js) and refuses a bigger one,
+// which pushPlay's catch would swallow: syncing would stop with nothing said (independent review, 10 Nov). So before sending, over PLAY_BYTES the
+// added items' oldest tombstones go first (§2 S.addm: an item removed long ago); still over, nothing is sent and a
+// toast says why, once a visit. The change stays on this device, marked unsent, and goes when there's room.
+const PLAY_BYTES = 250000, playBytes = s => new TextEncoder().encode(JSON.stringify(s)).length;
+let bigSaid = false;
+function playFits(){
+  if (playBytes(S) <= PLAY_BYTES) return true;
+  const gone = Object.keys(S.addm || {}).filter(id => !S.addm[id].inv).sort((a, b) => S.addm[a].gone - S.addm[b].gone);
+  while (gone.length && playBytes(S) > PLAY_BYTES) gone.splice(0, 10).forEach(id => { delete S.addm[id]; delete S.at['addm.' + id]; });
+  PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S);
+  if (playBytes(S) <= PLAY_BYTES) return true;
+  if (!bigSaid) { bigSaid = true;
+    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = '{{plain:sheet.sync.tooFull}}';
+    document.body.appendChild(t); setTimeout(() => t.remove(), 12000); }
+  return false;
 }
 // back online with unsaved changes: push them
 addEventListener('online', () => { if (dirtyAt()) save(); });
