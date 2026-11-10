@@ -6,10 +6,11 @@ outcomes, prove with tests and screenshots). Code map: `claude/sheet-architectur
 deploy: `README.md`. Every code file opens with a header saying what it does and why.
 
 ## Start and end of every session
-- At the start and before finishing, check this repo's open issues labelled `handoff` (the inbox:
-  `gh api "repos/zkMenno/DungeonTracker/issues?labels=handoff&state=open"`): act on them, close what's done with a
-  one-line comment. Requests for another chat: an issue labelled `handoff` in its repo (`zkMenno/AppInfra`,
-  `zkMenno/GardenLayer`), body starting `From: Dungeon Tracker chat`. Use `gh api` (REST; GraphQL is blocked here).
+- At the start, before any push to `staging` or `main`, and before finishing, check this repo's open issues labelled
+  `handoff` (the inbox: `gh api "repos/zkMenno/DungeonTracker/issues?labels=handoff&state=open"`): act on them, close
+  what's done with a one-line comment. Issues titled `Notice:` are broadcasts for every chat, running ones included
+  (a rule changed while they work): follow them, leave them open; the Merge chat closes one once no older chat is left.
+  Requests for another chat: an issue labelled `handoff` in its repo (`zkMenno/AppInfra`, `zkMenno/GardenLayer`), body starting `From: Dungeon Tracker chat`. Use `gh api` (REST; GraphQL is blocked here).
   Never ask Menno to carry messages between chats. (`claude/handoffs.md` is retired since 10 Nov.)
 - Builder chats don't edit `claude/todo.md` or the shipped logs; the merge chat writes them once per batch (see "How
   changes ship"). The merge chat reads `claude/todo.md` fresh right before writing it and changes only what the batch touched.

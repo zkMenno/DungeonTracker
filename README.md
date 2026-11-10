@@ -167,6 +167,18 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    CLAUDE.md rule 4); for sensitive work, the independent reviewer's result. It then tells Menno the work is parked and
    the issue number.
    `gh api repos/zkMenno/DungeonTracker/issues -f title='Ready: <topic>' -f 'labels[]=ready-to-merge' -F body=@ready.md`
+   Body template (`ready.md`):
+   ```
+   Branch: <topic>-<date>
+   Started from: <staging commit sha>
+   Tier: <0|1|2>   Sensitive: <yes|no>
+   What changed: <1 to 3 sentences>
+   Tested: <what, and how>
+   Not verified: <what, or "nothing">
+   Docs touched: <README / DESIGN.md / spec, or "none">
+   Phone checks (5 min): <only what needs a person>
+   Independent review: <result, for sensitive work; else "n/a">
+   ```
 5. A change that only touches repo docs may be merged by the chat itself (standing rule 1), as a PR into `main`. Afterwards
    it brings `staging` up to date with `main` (a fast-forward when `staging` has nothing new, else merge `main` into
    `staging`; both pushes are docs-only, so no CI), so "ship it" stays a fast-forward. Urgent security fixes are landed
