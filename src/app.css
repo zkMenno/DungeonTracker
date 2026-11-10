@@ -90,12 +90,23 @@ body.typing .top{position:relative;top:auto}
 /* vitals tiles (HP, AC, speed, initiative, roll) and the HP editor */
 .vitals{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));gap:6px}
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
-  border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
+  border-color:color-mix(in srgb,var(--rope) 70%,var(--line));container-type:inline-size}   /* a size container: its label swaps by its own width (below) */
 .vt .k{text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:.556rem;letter-spacing:.03em}   /* 10 px (11 px from 440 px wide); where "INITIATIVE" and "HIT POINTS" don't fit at that size (under 410 px) the tile says "INIT" and "HP" (.ks) */
+  font-size:.556rem;letter-spacing:.03em}   /* 10 px (11 px from 440 px wide); a word that doesn't fit its tile at that size swaps to its short one (.ks, container queries below) */
 .vt .ks{display:none}
 @media (min-width:440px){ .vt .k{font-size:.611rem} }
-@media (max-width:409px){ .vt .ks{display:inline} .vt .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+/* Each tile is a size container: a label swaps to its short word (HP, AC, Init) only when its own tile is narrower than the
+   whole word, measured with the web fonts on 11 Nov at 10 px (from 440 px wide: 11 px), plus about 1 px of room: "Hit points"
+   56 (61), "Initiative" 54 (59), "Armour" 43 (47). The HP tile is wider, so on most phones it keeps "Hit points" while
+   Initiative already says "Init". The full word stays in the page for screen readers (.kl clipped, .ks aria-hidden). */
+@container (width < 57px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 56px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 44px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@media (min-width:440px){
+  @container (width < 63px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 61px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 48px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+}
 .vt .v{font-family:var(--f-num);font-size:1.25rem;font-weight:500;line-height:1.2}
 .vt .v small{font-size:.6em;color:var(--muted)}
 /* tile icons */
@@ -1251,6 +1262,8 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @media (min-width:1040px) and (pointer:fine) and (prefers-reduced-motion:reduce){
   #restbox:not([hidden]),#menubox:not([hidden]),#rollbox:not([hidden]),#hpedit:not([hidden]){animation:modalfade 150ms var(--ease-out)}
 }
+/* opened from the keyboard (Enter or Space on its button): the window is there at once, no entrance (markKey, §4; DESIGN.md §3.3) */
+@media (min-width:1040px) and (pointer:fine){ :is(#restbox,#menubox,#rollbox,#hpedit).keyopen:not([hidden]){animation:none} }
 @media (min-width:1040px) and (pointer:fine){
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
   #hpedit:not([hidden]){overflow-y:auto;padding:22px 26px 20px;background:var(--surface)}
@@ -1459,6 +1472,7 @@ a.menulink.homelink .mico{font-size:1.6rem;line-height:1;font-weight:700;color:v
   border:1px solid var(--brass);background:var(--raised);color:var(--ink);box-shadow:0 18px 44px -10px rgba(0,0,0,.6)}
 .dmpick.sheet{left:0;right:0;bottom:0;width:auto;max-width:none;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px))}
 @media (prefers-reduced-motion:no-preference){ .dmpick{animation:pop .14s ease-out} .dmpick.sheet{animation:dmsheet .2s var(--ease-out)} }
+@media (prefers-reduced-motion:reduce){ .dmpick{animation:fadein 150ms ease-out} }   /* reduced motion: a fade, no pop or rise (DESIGN.md §7) */
 @keyframes dmsheet{from{transform:translateY(40px);opacity:0}}
 .dmphead{display:flex;align-items:center;gap:10px}
 .dmphead b{flex:1;min-width:0}
@@ -2470,9 +2484,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .tiptarget{position:relative;z-index:1}
 #tipdim{position:fixed;inset:0;z-index:88;pointer-events:none;background:rgba(0,0,0,.62)}   /* the spotlight's dim layer, a hole cut where the target is */
-#tipspot{position:fixed;z-index:89;pointer-events:none;border-radius:10px;box-shadow:0 0 0 2px var(--brass);
-  transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
-@media (prefers-reduced-motion:reduce){ #tipspot{transition:none} }
+#tipspot{position:fixed;z-index:89;pointer-events:none;border-radius:10px;box-shadow:0 0 0 2px var(--brass)}   /* (it glides to the next target by transform from the old box, tipSpot in §99; no left/top/width/height transition) */
 
 /* ── My own dice (§6c): the box where the player types what real dice show ── */
 /* over everything (the roll card stays visible behind it), at the bottom on a phone like the roll dock */
@@ -2494,7 +2506,8 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .owncard .nextrow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .owncard .nextrow .btn:active{transform:scale(.97)}
 .srmark.own{color:var(--brass)}
-@media (prefers-reduced-motion:no-preference){ .owncard{animation:ownin .2s ease-out} @keyframes ownin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}} }
+@media (prefers-reduced-motion:no-preference){ .owncard{animation:ownin var(--t-menu) var(--ease-out)} @keyframes ownin{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}} }
+@media (prefers-reduced-motion:reduce){ .owncard{animation:fadein 150ms ease-out} }
 /* ── Wild Magic (§8c): the player's own surge-table rows, from their D&D Beyond sheet ── */
 .surgerows{display:grid;gap:6px;margin:8px 0 4px}
 .surgerow{display:flex;gap:10px;align-items:baseline;font-size:1.125rem;line-height:1.45}

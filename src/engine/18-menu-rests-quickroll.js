@@ -199,7 +199,7 @@ function skinMode(m){ const K = window.Skin; if (!K) return; K.set(K.skin(), m);
 // Reduced motion: the fade alone, 150 ms.
 function winOut(box, done){
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
-  if (!box.animate) return done();
+  if (!box.animate || keyNow) return done();   // (Escape: gone at once)
   const rm = reduceMotion();
   const an = box.animate(rm ? [{opacity:1}, {opacity:0}] : [{opacity:1, transform:'translate(-50%,0) scale(1)'}, {opacity:0, transform:'translate(-50%,-10px) scale(.97)'}], {duration: rm ? 150 : 180, easing:EASE.out, fill:'forwards'});
   an.onfinish = () => { done(); an.cancel(); };
@@ -216,7 +216,7 @@ function toggleMenu(){
   menuOpen = !menuOpen;
   if (menuOpen) { if (restMode) closeRest(); if (rollBoxOpen) closeRollBox(); if (drawerKind && !$('#hpedit').hidden) closeDrawer(); }
   const wasShown = !!(mb && !mb.hidden);
-  paintMenu();
+  paintMenu(); if (menuOpen && !wasShown) markKey(mb);
   if (menuOpen && mb) foldOpen(mb, !wasShown);
 }
 // ── Dice sets in the menu ──────────────────────────────────────────────────────────────────────────────────
@@ -313,8 +313,8 @@ function openRest(mode){
   restMode = mode; if (mode !== 'short') restLog = mode === 'long' ? [] : restLog;
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
-  paintRest();
-  if (wasOpen) { box.querySelectorAll(':scope > *').forEach(c => c.animate && c.animate([{opacity:0},{opacity:1}], {duration:160, easing:EASE.out})); foldOpen(box, false); return; }
+  paintRest(); if (!wasOpen) markKey(box);
+  if (wasOpen) { if (!keyNow) box.querySelectorAll(':scope > *').forEach(c => c.animate && c.animate([{opacity:0},{opacity:1}], {duration:160, easing:EASE.out})); foldOpen(box, false); return; }
   foldOpen(box, true);   // (desktop: it opens as a window with its own CSS animation, in place)
 }
 // Closes the rest window. dir 'left' / 'right' slides it out that way (a swipe, then it folds up); otherwise it folds up.
@@ -342,7 +342,7 @@ function openRollBox(){
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
   const wasShown = !box.hidden; clearTimeout(box._swipe);
-  paintRollBox();
+  paintRollBox(); if (!wasShown) markKey(box);
   foldOpen(box, !wasShown);
 }
 // Closes Quick roll; dir 'left' / 'right' slides it out that way (a swipe, then it folds up).

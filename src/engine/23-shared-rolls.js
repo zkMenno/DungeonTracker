@@ -230,8 +230,10 @@ function srToast(e){
   el.innerHTML = e.h ? '<span class="srwho">🙈 '+esc(e.by)+'</span> <span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span>'
     : '<span class="srwho">🎲 '+esc(e.by)+'</span> <span class="srwhat">'+esc(e.l || '')+'</span> <b class="srtot">'+(+e.t)+'</b>'+(nat ? '<span class="srflag">'+(nat === 20 ? '{{sheet.shared.nat20}}' : '{{sheet.shared.nat1}}')+'</span>' : '')+'<span class="srline">'+srDice(e)+'</span>';
   let stack = $('#srtoasts'); if (!stack) { stack = document.createElement('div'); stack.id = 'srtoasts'; stack.setAttribute('aria-live', 'polite'); document.body.appendChild(stack); }
-  enterPre(el); stack.appendChild(el); enterGo(el); while (stack.children.length > 3) stack.firstElementChild.remove();
-  const bye = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
+  enterPre(el); stack.appendChild(el); enterGo(el);
+  const bye = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }; el._bye = bye;
+  // more than three: the oldest leave the way every toast leaves (a fade up), not by vanishing (review-animations, 11 Nov)
+  [...stack.children].filter(x => !x.classList.contains('out')).slice(0, -3).forEach(x => x._bye ? x._bye() : x.remove());
   el.addEventListener('click', bye); setTimeout(bye, 6000);
 }
 // The 🎲 Rolls sub-tab (Notes, §17) is srPanel() then srTablesCard(), each redrawn on its own: the "Rolling to" picker when there's more than one table, then the feed, newest

@@ -292,7 +292,7 @@ function closeTip(dir){
   if (tipFor) tipFor.setAttribute('aria-expanded','false'); tipFor = null; document.body.classList.remove('tipopen');
   if (!b) return;
   b.id = ''; // a new bubble can open while this one leaves
-  if (dir === 'now') { b.remove(); return; }
+  if (dir === 'now' || keyNow) { b.remove(); return; }   // (Escape or a key: gone at once, DESIGN.md §3.3)
   if (!dir || dir === 'fade' || reduceMotion()) {          // fade out right where it is, pinned to its word (it shrinks back toward it; reduced motion: a 150 ms fade, no scale)
     const rm = reduceMotion();
     b.style.transition = rm ? 'opacity .15s linear' : 'opacity .13s '+EASE.out+', transform .13s '+EASE.out; b.style.opacity = '0'; if (!rm) b.style.transform = 'scale(.95)';
@@ -319,6 +319,7 @@ function toggleTip(el){
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
     + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);
+  if (keyNow) b.style.transition = 'none';   // opened from the keyboard: no grow-in (it gets its transition back for closing)
   enterPre(b); document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside
   // long tooltips: shrink the scrolling part so the whole bubble fits in the bigger gap above or below its word
   { const r0 = el.getBoundingClientRect(), top0 = el.closest('.top') ? 0 : (($('.top') || {getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom);
@@ -344,7 +345,7 @@ function toggleTip(el){
   b._anchorTop = rc.top; b._top0 = parseFloat(b.style.top);   // lets a tip inside a scrolling panel follow its word
   b.classList.add(below ? 'down' : 'up');
   b.style.setProperty('--tx', Math.min(Math.max(14, rc.left + rc.width/2 - left), w - 14) + 'px');
-  enterGo(b);   // (it grows from its word: transform-origin follows --tx and .up / .down, app.css)
+  enterGo(b); if (b.style.transition === 'none') requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = ''; }));   // (it grows from its word: transform-origin follows --tx and .up / .down, app.css)
   el.setAttribute('aria-expanded','true'); el.setAttribute('aria-controls','bubble'); tipFor = el; document.body.classList.add('tipopen');
   // opened from the keyboard: focus moves into the bubble (its first button: Activate, Use…, else ✕), so its buttons
   // aren't a hundred Tabs away at the end of the page (accessibility check, 3 Nov 2026)

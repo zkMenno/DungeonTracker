@@ -227,6 +227,7 @@
     "close": "Close",
     "armourClassExplain": "Armour Class {ac}, explain",
     "armour": "Armour",
+    "armourShort": "AC",
     "speedMetresExplain": "Speed {m} metres, explain",
     "speed": "Speed",
     "initiativeExplain": "Initiative {bonus}, explain",
