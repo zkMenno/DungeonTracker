@@ -829,6 +829,7 @@ body > #msg.bad::before{top:9px}
 .delclaim .delask label{display:inline;font-weight:700}
 .delclaim input{width:100%;box-sizing:border-box;margin:0 0 12px}
 .btn.danger.solid{background:var(--hp);border-color:var(--hp);color:#fff}
+@media (hover:hover) and (pointer:fine){ .btn.danger.solid:hover{filter:brightness(1.1)} }   /* (its own border is already red, so the .btn hover's border change can't show) */
 
 /* primary (blue) buttons keep their own border on hover; the gold edge is for the outlined ones */
 @media (hover:hover) and (pointer:fine){ .btn.primary:hover{filter:brightness(1.08);border-color:var(--sea)} }
@@ -1216,6 +1217,7 @@ details.dmbecome:not([open]){gap:0}
 .dmsw{flex:none;width:46px;height:28px;border-radius:999px;border:1px solid var(--line);background:var(--surface);position:relative;transition:background .15s}
 .dmsw span{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
 .dmhid[aria-checked="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))}
+@media (hover:hover) and (pointer:fine){ .dmhid[aria-checked="true"]:hover{background:color-mix(in srgb,var(--brass) 18%,var(--raised))} }   /* switched on, the border is brass already: the hover deepens the fill */
 .dmhid[aria-checked="true"] .dmsw{background:var(--brass)}
 .dmhid[aria-checked="true"] .dmsw span{transform:translateX(18px);background:var(--bg)}
 .dmres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
@@ -1230,8 +1232,8 @@ details.dmbecome:not([open]){gap:0}
 .dmfeed .rlrow:first-child{border-top:0}
 .dmfeed .srt{grid-area:t;color:var(--muted);font-size:.8rem}
 .dmfeed .srwho{grid-area:who;font-weight:700}
-.dmfeed .srwhat{grid-area:what;display:grid;font-size:.9rem}
-.dmfeed .srline{color:var(--muted);font-size:.85rem}
+.dmfeed .srwhat{grid-area:what;display:grid;grid-template-columns:minmax(0,1fr);min-width:0;font-size:.9rem;overflow-wrap:anywhere}
+.dmfeed .srline{color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}   /* a 3 × d100 line after a reload wraps instead of widening the page */
 .dmfeed .srline s{opacity:.6}
 .dmfeed .srtot{grid-area:tot;font-size:1.4rem;font-weight:700;font-family:var(--f-num,inherit)}
 .dmfeed .rlrow.hid .srwhat{color:var(--muted);font-style:italic}
@@ -1271,8 +1273,10 @@ details.dmbecome:not([open]){gap:0}
 @keyframes addpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 60%,transparent)}60%{box-shadow:0 0 0 7px color-mix(in srgb,var(--brass) 0%,transparent)}}
 @media (prefers-reduced-motion:reduce){ .onb label input:placeholder-shown,.htab:has(#mine .noch) .addrow input:placeholder-shown{animation:none} }
 
-/* DM screen: enemies (web/dm-foes.js) — the fight list, a row's HP bar, the attack buttons, My enemies and its form */
-.foelist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+/* DM screen: enemies (web/dm-foes.js) — the fight list, a row's HP bar, the attack buttons, My enemies and its form.
+   Every grid here has one minmax(0,1fr) column: an auto column would take the width of the longest unbroken word (an
+   enemy called Benachrichtigungseinstellungendrache) and push the card past a 320 px screen (UI craft port, 11 Nov). */
+.foelist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
@@ -1286,7 +1290,7 @@ details.dmbecome:not([open]){gap:0}
 .foerow.down .foehp b{color:var(--hp,#c0392b);font-size:1rem}
 .foebar{grid-area:bar;display:block;height:6px;border-radius:999px;background:var(--surface);overflow:hidden}
 .foebar>span{display:block;height:100%;background:var(--hp,#c0392b);transform-origin:left center;transition:transform .2s var(--ease-out,ease)}
-.foebody{display:grid;gap:10px;padding:4px 12px 12px}
+.foebody{display:grid;gap:10px;padding:4px 12px 12px;grid-template-columns:minmax(0,1fr)}
 .foehpedit{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center}
 .foehpedit label{grid-column:1/-1}
 .foehpedit input{min-width:0;min-height:44px;font-variant-numeric:tabular-nums}
@@ -1300,21 +1304,21 @@ details.dmbecome:not([open]){gap:0}
 .foetot{grid-column:2;grid-row:1/span 2;font-size:1.8rem;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;line-height:1}
 .foeres>.btn{grid-column:1/-1;justify-self:end}
 .foedmg{grid-column:1/-1;justify-self:end;font-variant-numeric:tabular-nums}
-.foenotes{margin:0;text-wrap:pretty}
-.foetype{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.foenotes{margin:0;text-wrap:pretty;overflow-wrap:anywhere}
+.foetype{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);grid-template-columns:minmax(0,1fr)}
 .foetn{display:grid;gap:2px;min-width:0}
 .foetn b{overflow-wrap:anywhere}
 .foetctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .foetctl .frmod b{font-variant-numeric:tabular-nums}
-.foebook{display:grid;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}
+.foebook{display:grid;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line);grid-template-columns:minmax(0,1fr)}
 .foebook input,.foebook select{min-width:0;min-height:44px}
 .foebook .dmfield{display:grid;gap:4px;min-width:0}
 .foebook .foerow3{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .foebn{justify-content:space-between}
 .foebook #foebres .foelist{max-height:60vh;overflow-y:auto;overscroll-behavior:contain}
-.foestat{margin:0;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;max-height:50vh;overflow-y:auto}
-.foeform{display:grid;gap:10px;margin-top:8px}
+.foestat{margin:0;min-width:0;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;max-height:50vh;overflow-y:auto}
+.foeform{display:grid;gap:10px;margin-top:8px;grid-template-columns:minmax(0,1fr)}
 .foeform .dmfield{display:grid;gap:4px;min-width:0}
 .foeform input{min-width:0;min-height:44px}
 .foerow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

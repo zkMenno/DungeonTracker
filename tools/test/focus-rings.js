@@ -25,7 +25,7 @@ async function auditFocus(p, max = 80){
     await p.keyboard.press('Tab');
     const r = await p.evaluate(() => {
       const el = document.activeElement; if (!el || el === document.body) return null;
-      const key = el.tagName + '|' + (el.id || el.className || '') + '|' + (el.textContent || el.getAttribute('aria-label') || el.name || '').trim().slice(0, 24);
+      const key = el.tagName + '|' + (el.id || el.className || '') + '|' + (el.textContent || el.getAttribute('aria-label') || el.name || '').trim().slice(0, 24) + '|' + [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => a.value).join(',');   // (data-* too: rows whose text starts alike, e.g. 12 copies of one enemy, are still told apart)
       const snap = e => { const c = getComputedStyle(e); return { ol: c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0 && c.outlineColor !== 'rgba(0, 0, 0, 0)', sh: c.boxShadow, bd: c.borderColor, bg: c.backgroundColor, td: c.textDecorationLine + c.textDecorationColor, tf: c.transform, op: c.opacity }; };
       const on = snap(el), vis = el.offsetParent !== null || getComputedStyle(el).position === 'fixed';
       el.blur(); const off = snap(el); el.focus();

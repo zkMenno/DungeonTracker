@@ -64,6 +64,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   { await p.click('[data-admtab=players]'); await p.waitForSelector('#admusers .admu');
     const first = await p.$('#admusers .admu'); await first.click().catch(() => {}); await p.waitForTimeout(400);
     const o = await overflow(p); ok('admin players: an opened long-named player fits 320 px', !o.wide && !o.bad.length, o); }
+  ok('admin: the role chip beside a 40-letter name stays on one line', await p.evaluate(() => { const c = document.querySelector('.admhead .chip'); return !!c && c.getBoundingClientRect().height < 40; }));
+  // for the contact sheet: the Players tab with long names at 320 px, dark and light
+  await p.click('[data-admtab=players]'); await p.waitForTimeout(300); await p.evaluate(() => window.scrollTo(0, 0));
+  for (const scheme of ['dark', 'light']) { await p.emulateMedia({ colorScheme: scheme }); await p.evaluate(m => document.documentElement.setAttribute('data-theme', m), scheme); await p.waitForTimeout(250); await p.screenshot({ path: watch.shot('worstcase-admin-320-' + scheme + '.png') }); }
   ok('admin: no page errors', !p.errs.length, p.errs);
   await p.ctx.close();
 
@@ -134,18 +138,21 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await fits('a monster\'s stat block');
   await d.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await d.waitForTimeout(200);
   await fits('the whole page, scrolled to the bottom');
-  await d.screenshot({ path: watch.shot('worstcase-dm-enemies-320.png'), fullPage: true });
+  // for the contact sheet: the enemy tracker (an open row with a rolled attack) at 320 px, dark and light
+  await d.evaluate(() => { const r = document.querySelector('.foerow.open') || document.querySelector('#dmfoes'); r.scrollIntoView({ block: 'start' }); window.scrollBy(0, -60); });
+  for (const scheme of ['dark', 'light']) { await d.emulateMedia({ colorScheme: scheme }); await d.evaluate(m => document.documentElement.setAttribute('data-theme', m), scheme); await d.waitForTimeout(250); await d.screenshot({ path: watch.shot('worstcase-dm-320-' + scheme + '.png') }); }
+  await d.emulateMedia({ colorScheme: 'dark' }); await d.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 
   // ── focus rings, hover and press on the DM screen with the enemy tracker open ──
   { const r = await auditFocus(d, 160); ok('DM screen with enemies: every control the Tab key reaches shows a focus ring (' + r.count + ' checked)', r.count > 30 && !r.bad.length, r.bad); }
-  // each kind of control in the tracker, once: a hover changes how it looks (border, colour or background) and a press scales it
+  // each kind of control in the tracker, once: a hover changes how it looks (border, colour, background, underline, brightness or shadow) and a press scales it
   const kinds = await d.evaluate(() => { const seen = new Map();
     for (const el of document.querySelectorAll('#dmfoes button:not([disabled])')) { const k = el.className.trim().replace(/\s+/g, '.') || el.tagName; if (!seen.has(k) && el.offsetParent) { el.dataset.hp = k; seen.set(k, 1); } }
     return [...seen.keys()]; });
   const noHover = [], noPress = [];
   for (const k of kinds) {
     const loc = d.locator('[data-hp="' + k + '"]'); await loc.scrollIntoViewIfNeeded(); await d.mouse.move(0, 0); await d.waitForTimeout(150);
-    const look = () => loc.evaluate(e => { const c = getComputedStyle(e); return [c.borderColor, c.color, c.backgroundColor, c.textDecorationLine].join('|'); });
+    const look = () => loc.evaluate(e => { const c = getComputedStyle(e); return [c.borderColor, c.color, c.backgroundColor, c.textDecorationLine, c.filter, c.boxShadow].join('|'); });
     const before = await look(); await loc.hover(); await d.waitForTimeout(200); if (await look() === before) noHover.push(k);
     const box = await loc.boundingBox(); await d.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await d.mouse.down();
     const tf = await loc.evaluate(e => getComputedStyle(e).transform); await d.mouse.move(0, 0); await d.mouse.up();
