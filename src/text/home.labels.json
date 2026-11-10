@@ -441,7 +441,87 @@
     "kickYes": "Button: yes, take them off",
     "newCodeSure": "Asking before making a new table code",
     "newCodeYes": "Button: yes, a new code",
-    "newFightSure": "Asking before New fight, when a fight with rolls is on"
+    "newFightSure": "Asking before New fight, when a fight with rolls is on",
+    "foes": {
+      "_": [
+        "Enemies on the DM screen",
+        "The enemy tracker: a fight list and the DM's own list of enemies (web/dm-foes.js)."
+      ],
+      "fightTitle": [
+        "Text: Enemies in the fight",
+        "Heading of the card listing the enemies in the fight (DM screen)."
+      ],
+      "fightEmpty": "Text: No enemies yet. Add some from My enemies below.",
+      "libTitle": "Text: My enemies",
+      "libEmpty": "Text: Your list is empty. Add the first enemy: its na…",
+      "new": "Text: New enemy",
+      "add": "Text: Add to fight",
+      "edit": "Text: Edit",
+      "fewer": "Text: One fewer",
+      "more": "Text: One more",
+      "stats": [
+        "Text: AC {ac}, {hp} HP",
+        "Under an enemy's name in My enemies. {ac} is the armour class, {hp} its hit points."
+      ],
+      "acShort": [
+        "Text: AC {ac}",
+        "On an enemy's row in the fight. {ac} is its armour class."
+      ],
+      "down": [
+        "Text: Down",
+        "Shown on an enemy at 0 hit points."
+      ],
+      "amount": "Text: Amount",
+      "heal": "Text: Heal",
+      "hurt": "Text: Damage",
+      "remove": "Text: Remove",
+      "removeSure": [
+        "Text: Take {name} out of the fight?",
+        "Asked before removing one enemy from the fight. {name} is the enemy."
+      ],
+      "clear": "Text: Clear enemies",
+      "clearSure": "Text: Take every enemy out of the fight?",
+      "rollInit": "Text: Roll initiative",
+      "initHelp": "Text: Press New fight first, so your players see the …",
+      "hidTitle": "Text: Behind the screen",
+      "hidHelp": "Text: Attacks and damage are rolled for you alone. Yo…",
+      "eachTitle": "Text: Roll each",
+      "eachHelp": "Text: Initiative: one roll for every enemy, not one f…",
+      "rollHpTitle": "Text: Roll their hit points",
+      "rollHpHelp": "Text: New enemies get hit points from their dice (lik…",
+      "nat20": "Text: Natural 20",
+      "nat1": "Text: Natural 1",
+      "damage": "Text: Damage",
+      "again": "Text: Damage again",
+      "dmgWord": [
+        "Text: damage",
+        "After a number: \"7 damage\"."
+      ],
+      "crit": "Text: critical",
+      "full": "Text: The fight is full: 40 enemies at most.",
+      "libFull": "Text: Your list is full: 60 enemies at most.",
+      "errName": "Text: Give it a name.",
+      "errHp": "Text: Hit points must be a number, 1 or more.",
+      "errDice": "Text: Use dice like 1d6+2 or 2d8: d4, d6, d8, d10, d1…",
+      "formTitle": "Text: Enemy",
+      "fName": "Text: Name",
+      "fAc": "Text: Armour class",
+      "fHp": "Text: Hit points",
+      "fInit": "Text: Initiative bonus",
+      "fHpf": "Text: Hit point dice (optional)",
+      "fAtks": "Text: Attacks, up to 6",
+      "fAtkName": "Text: Attack",
+      "fAtkHit": "Text: To hit",
+      "fAtkDmg": "Text: Damage",
+      "addAtk": "Text: Add an attack",
+      "fNotes": "Text: Notes: traits to remember",
+      "delete": "Text: Delete",
+      "deleteSure": [
+        "Text: Delete {name} from your list? Enemies already i…",
+        "Asked before deleting an enemy type from My enemies. {name} is its name."
+      ],
+      "inscribe": "Text: Inscribe"
+    }
   },
   "units": {
     "_": [
