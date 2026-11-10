@@ -59,15 +59,36 @@ const FX = {
 // one burst per damage type (el_fire 🔥, el_cold ❄️…), for spells and spell attacks
 Object.entries(DMG_ICON).forEach(([k, e]) => { FX['el_'+k] = { d:800, html:() => '<span class="e twirl">'+e+'</span>'+fxParts('✦',8,'spark') }; });
 
+// Quick rolls (Menno, 10 Nov: "Faster + a setting"; DESIGN.md §3): unless ☰ → Dice rolling → Long roll animations is
+// on, everyday bursts last QUICK_MS (conditions COND_MS) and play alongside the dice instead of before them, the dice
+// settle sooner and a tap skips to the result. These rare moments keep their full length either way.
+const LONG_FX = new Set(['crit','fumble','hearts','rest','restore','shortrest','longrest','potion','oil','rations','candle','bearings','wind','surge']);
+const QUICK_MS = 350, COND_MS = 400;
+const quickRolls = () => !(typeof ui !== 'undefined' && ui.longRolls);
+const quickFx = kind => quickRolls() && !LONG_FX.has(kind);
+// A tap during an animation finishes it at once (it never stands between the player and the number). skip runs
+// once, before the tap's own action, which then goes ahead as usual (a tap on a button both skips and presses it).
+// Returns a function that stops listening.
+function tapToSkip(skip){
+  const on = () => { off(); skip(); };
+  const off = () => document.removeEventListener('click', on, true);
+  document.addEventListener('click', on, true); return off;
+}
 // Play one FX burst, then call cb. short = dice follow, so the burst is cut to 80% and cb runs a little later.
-// An unknown kind calls cb at once.
+// quick (quickFx): the burst lasts QUICK_MS and cb runs straight away when dice follow (they play together), else
+// once it has played. An unknown kind calls cb at once.
 function emojiFx(kind, short, cb){
   const spec = FX[kind]; if (!spec) return cb();
-  const dur = short ? Math.round(spec.d * .8) : spec.d;
-  const el = document.createElement('div'); el.className = 'fx fx-'+kind; el.style.setProperty('--d', spec.d+'ms'); el.setAttribute('aria-hidden','true');
+  const q = quickFx(kind), full = q ? Math.min(spec.d, /^cond/.test(kind) ? COND_MS : QUICK_MS) : spec.d;
+  const dur = q ? full : short ? Math.round(spec.d * .8) : spec.d;
+  const el = document.createElement('div'); el.className = 'fx fx-'+kind; el.style.setProperty('--d', full+'ms'); el.setAttribute('aria-hidden','true');
   el.innerHTML = '<div class="stage"><div class="glow"></div>'+spec.html()+'</div>';
   document.body.appendChild(el);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 160); setTimeout(cb, short ? 60 : 0); }, dur - 100);
+  let ended = false, tm = 0, stop = () => {};
+  const end = now => { if (ended) return; ended = true; clearTimeout(tm); stop(); el.classList.add('out'); setTimeout(() => el.remove(), now ? 0 : 160); };
+  if (q && short) { tm = setTimeout(end, dur); return cb(); }   // the dice start now; the burst plays out over them
+  stop = tapToSkip(() => { end(true); cb(); });
+  tm = setTimeout(() => { end(); setTimeout(cb, short ? 60 : 0); }, Math.max(0, dur - 100));
 }
 // fx(kind, then, dice, after): emoji burst → dice tumble (dice = [{s: sides, v: value}], §6) → optional "after"
 // burst (crit / fumble reveal) → then(). Any part can be missing. With reduced motion, or while another fx is
@@ -114,7 +135,7 @@ function diceFx(dice, done){
   const n = dice.length, perRow = Math.min(n, 4), gap = n > 4 ? 70 : 84;
   el.innerHTML = '<div class="stage">'+dice.map(d => '<span class="dd '+DIE_SHAPE(d.s)+'"><i>?</i><small>d'+d.s+'</small></span>').join('')+'</div>';
   document.body.appendChild(el);
-  const els = [...el.querySelectorAll('.dd')], ROLL = 620, STAG = 70;
+  const q = quickRolls(), els = [...el.querySelectorAll('.dd')], ROLL = q ? 450 : 620, STAG = q ? 40 : 70;
   els.forEach((e, i) => {
     const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row*perRow), col = i % perRow;
     const x = (col - (inRow-1)/2) * gap, y = (row - (Math.ceil(n/perRow)-1)/2) * gap;
@@ -124,12 +145,13 @@ function diceFx(dice, done){
       {opacity:1, offset:.12},
       {transform:'translate('+(x+14)+'px,'+(y-10)+'px) rotate(18deg) scale(1.12)', offset:.78},
       {transform:'translate('+x+'px,'+y+'px) rotate(0) scale(1)'}
-    ], {duration:ROLL, delay:i*STAG, easing:'cubic-bezier(.2,.7,.3,1)', fill:'both'});
+    ], {duration:ROLL, delay:i*STAG, easing:EASE.out, fill:'both'});
     const face = e.querySelector('i'), d = dice[i];
     const flick = setInterval(() => { face.textContent = 1 + Math.floor(Math.random()*d.s); }, 55);
     // a d100 lands as two d10s (asDice, §6): the tens die reads 00–90, the ones die 0–9
     setTimeout(() => { clearInterval(flick); face.textContent = d.pct === 't' ? String(d.v % 10 * 10).padStart(2, '0') : d.pct === 'u' ? d.v % 10 : d.v; e.classList.add('land'); if (d.off) e.classList.add('off'); if (d.s===20 && d.v===20) e.classList.add('nat20'); if (d.s===20 && d.v===1) e.classList.add('nat1'); }, ROLL*.8 + i*STAG);
   });
-  const total = ROLL + (n-1)*STAG + 700;
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 160); done(); }, total);
+  const total = ROLL + (n-1)*STAG + (q ? 150 : 700);
+  let fin = false; const finish = () => { if (fin) return; fin = true; clearTimeout(tm); stop(); el.classList.add('out'); setTimeout(() => el.remove(), 160); done(); };
+  const tm = setTimeout(finish, total), stop = tapToSkip(finish);
 }

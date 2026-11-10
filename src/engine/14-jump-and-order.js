@@ -52,6 +52,13 @@ function moveSec(i, d){
 // Show the ↕ Sections button only when the open tab has two or more sections; closes the menu.
 // (During render() it waits for render's frame, §4 batchLayout: jumpSecs measures the page.)
 function paintJump(){ if (measureLater(paintJump)) return; const b = $('#jumpbtn'); if (!b) return; b.hidden = jumpSecs().length < 2; closeJump(); }
+// While you scroll down the button steps aside (body.jumpaway: it would cover what you're reading); scrolling up, a
+// pause in scrolling (600 ms) or the top of the page brings it back (break-ui review, 10 Nov). Not while its menu is open.
+(() => { let lastY = window.scrollY, idle = 0;
+  window.addEventListener('scroll', () => { const y = window.scrollY, d = y - lastY; if (Math.abs(d) < 6) return; lastY = y;
+    const m = $('#jumpmenu'); document.body.classList.toggle('jumpaway', d > 0 && y > 80 && !(m && !m.hidden));
+    clearTimeout(idle); idle = setTimeout(() => document.body.classList.remove('jumpaway'), 600); }, { passive: true });
+})();
 // Close the jump menu (and leave Reorder). Animated: the menu is emptied once it has shrunk, unless it reopened
 // in the meantime.
 function closeJump(){
@@ -72,7 +79,7 @@ function jumpAnim(m, open){
   const shut = {transform:'scale(.12)', opacity:0, borderRadius:'999px'}, full = {transform:'none', opacity:1};
   jumpA = m.animate(open ? [shut, full] : [full, shut], open
     ? {duration:260, easing:'cubic-bezier(.2,.9,.25,1.08)'}
-    : {duration:170, easing:'cubic-bezier(.5,0,.75,.4)', fill:'forwards'});
+    : {duration:170, easing:EASE.out, fill:'forwards'});
   if (b && b.animate) b.animate([{transform:'scale(1)'},{transform:'scale(.92)'},{transform:'scale(1)'}], {duration:200, easing:'ease-out'});
   return jumpA;
 }

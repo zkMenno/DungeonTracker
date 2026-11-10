@@ -20,7 +20,8 @@
 *{box-sizing:border-box}
 html{font-size:18px}
 /* sea chart behind everything: faint latitude lines and a compass rose */
-body{color:var(--ink);font-family:var(--f-body);font-size:1rem;line-height:1.45;-webkit-text-size-adjust:100%;
+body{overflow-wrap:break-word;   /* a word too long for its row breaks rather than widening the page (DESIGN.md §2) */
+  color:var(--ink);font-family:var(--f-body);font-size:1rem;line-height:1.45;-webkit-text-size-adjust:100%;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cg fill='none' stroke='%23C9A55A' stroke-opacity='.10' stroke-width='1'%3E%3Ccircle cx='100' cy='100' r='92'/%3E%3Ccircle cx='100' cy='100' r='70'/%3E%3Cpath d='M100 2v196M2 100h196M31 31l138 138M169 31L31 169'/%3E%3C/g%3E%3Cg fill='%23C9A55A' fill-opacity='.10'%3E%3Cpath d='M100 8l9 92-9 92-9-92z'/%3E%3Cpath d='M8 100l92-9 92 9-92 9z'/%3E%3C/g%3E%3C/svg%3E") no-repeat right -90px bottom -60px/340px 340px fixed,
     repeating-linear-gradient(0deg,transparent 0 119px,color-mix(in srgb,var(--rope) 10%,transparent) 119px 120px) fixed,
@@ -63,10 +64,14 @@ body.typing .top{position:relative;top:auto}
    top of a two-line name. Four columns, so each row's buttons only take their own width: the name reaches as far as
    ☰'s buttons allow, however wide Conditions and Rest are under it. */
 .idrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"crest name name tbtns" "crest . btns btns";column-gap:12px;row-gap:8px;min-width:0}
+.whodesk{display:none}   /* desktop only: the class line under the name (Menno 10 Nov); phones have it on the Stats tab */
 /* desktop (isDesk, §15): one row, the name then ⚠ Conditions, Rest, full screen and ☰ (Menno, 10 Nov; phones keep two) */
 @media (min-width:1040px){
-  .idrow{grid-template-areas:"crest name btns tbtns";align-items:center}
-  .idrow > .tbtns,.who h1{align-self:center}
+  .idrow{grid-template-areas:"crest name btns tbtns" "crest who btns tbtns";align-items:center;row-gap:0}
+  .idrow > .tbtns,.idrow > .sync{align-self:center}
+  .who h1{align-self:end}
+  .whodesk{display:block;grid-area:who;align-self:start;margin:2px 0 0;text-wrap:pretty;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:1rem;line-height:1.3}
+  .col-stats .wholine{display:none}
 }
 .idrow > .crest{grid-area:crest}
 /* the species-and-class line, top of the Stats tab (§10 whoLine; it left the header 10 Nov) */
@@ -78,7 +83,7 @@ body.typing .top{position:relative;top:auto}
 .sync{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .btn{border:1px solid var(--line);background:var(--raised);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:700;font-size:.9rem;
   min-height:36px;border-color:var(--rope)}
-.btn:hover{border-color:var(--sea)}
+@media (hover:hover) and (pointer:fine){ .btn:hover{border-color:var(--sea)} }
 .btn.primary{background:var(--sea);color:var(--sea-ink);border-color:var(--sea)}
 .btn.small{padding:4px 10px;min-height:30px;font-size:.82rem}
 .btn[disabled]{opacity:.65;cursor:default}   /* faded, but still readable (WCAG exempts disabled controls) */
@@ -87,7 +92,7 @@ body.typing .top{position:relative;top:auto}
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .vt .k{text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:clamp(.47rem,2.35vw,.62rem);letter-spacing:.02em}
+  font-size:clamp(.47rem,2.35vw,.66rem);letter-spacing:.03em}   /* 7.5 px at 320 px is all "INITIATIVE" fits; larger from ~400 px */
 .vt .v{font-family:var(--f-num);font-size:1.25rem;font-weight:500;line-height:1.2}
 .vt .v small{font-size:.6em;color:var(--muted)}
 /* tile icons */
@@ -102,7 +107,7 @@ body.typing .top{position:relative;top:auto}
 /* tappable header tiles; tooltip body (fmtTip markup) and footer (trackers, inventory, buttons) */
 .vt.tile{cursor:help;font:inherit;color:inherit}
 .tile .k{text-decoration:underline dotted;text-decoration-color:var(--sea);text-underline-offset:3px}
-.vt.tile:hover,.vt.tile[aria-expanded="true"]{border-color:var(--sea)}
+@media (hover:hover) and (pointer:fine){ .vt.tile:hover{border-color:var(--sea)} }
 .vt.tile[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
@@ -144,7 +149,7 @@ body.tabsbottom :is(.viewnote,.syncnudge,.tipcard){bottom:calc(16px + var(--tbh,
 .tab{flex:none;border:1px solid transparent;background:color-mix(in srgb,var(--hp) 10%,transparent);padding:7px 11px;border-radius:999px;font-weight:700;color:color-mix(in srgb,var(--muted) 70%,var(--ink));cursor:pointer;font-size:.95rem;min-height:44px}   /* 44 px tap target */
 /* the selected tab: its text is the page colour, so it stays dark on the light pink tabs of the dark looks and light
    on the dark red of the light ones */
-.tab:hover{border-color:var(--hp);color:var(--ink)}
+@media (hover:hover) and (pointer:fine){ .tab:hover{border-color:var(--hp);color:var(--ink)} }
 .tab[aria-selected="true"]{background:var(--hp);color:var(--bg);border-color:var(--hp)}
 /* the character's name is a reload button too (with the crest, see "Crest" below) */
 .namebtn{border:0;background:none;padding:0;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left;letter-spacing:inherit;max-width:100%}   /* (max-width: a long word never runs under the buttons beside it) */
@@ -175,9 +180,10 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .cardhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px;flex-wrap:wrap}
 /* ability tiles */
 .abil{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:359px){ .abil{grid-template-columns:repeat(2,minmax(0,1fr))} }   /* 3 columns cut "Constitution" at 320 px */
 .ab{background:var(--raised);border:1px solid var(--line);border-radius:var(--r);padding:8px 6px;text-align:center;cursor:pointer;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
-.ab:hover{border-color:var(--sea)}
+@media (hover:hover) and (pointer:fine){ .ab:hover{border-color:var(--sea)} }
 .ab .k{font-weight:700;color:var(--muted);text-transform:none;letter-spacing:.01em;font-size:.8rem;white-space:nowrap}
 .ab .m{font-family:var(--f-num);font-size:1.5rem;line-height:1.15;color:var(--brass);font-weight:700}
 .ab .s{font-family:var(--f-num);font-size:.8rem;display:inline-block;margin-top:5px;padding:1px 9px;border-radius:999px;
@@ -227,7 +233,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .atk .t{font-weight:700;font-size:1.05rem}
 .atk .wrange{margin:1px 0 4px}
 .atkhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.atkhead .t{min-width:0}
+.atkhead .t{min-width:0;overflow-wrap:anywhere;hyphens:auto}   /* worst-case names wrap, never under the button (DESIGN.md §2) */
 .atkhead .atkbtn{flex:none;font-size:1rem;min-height:44px;padding:8px 18px}
 .atk .stats{display:flex;gap:16px;flex-wrap:wrap;font-size:1rem}
 .atk .stats b{font-family:var(--f-num);font-weight:500;font-size:1.05rem}
@@ -295,7 +301,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
-.item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left}   /* a .term button: tap for the item's tooltip (§11) */
+.item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left;overflow-wrap:anywhere;hyphens:auto}   /* a .term button: tap for the item's tooltip (§11) */
 .item .n > .chip{margin-left:4px;vertical-align:2px}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
 .note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:1rem}
@@ -390,7 +396,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .chip .term{text-decoration-color:currentColor}
 .tag.term{cursor:help;font-family:inherit;text-decoration:none;font-size:.72rem;font-weight:700;letter-spacing:.08em;padding:3px 9px;
   border-radius:5px;border:1px solid transparent;line-height:1.3}
-.term:hover,.term[aria-expanded="true"]{color:var(--sea);text-decoration-color:var(--sea)}
+.term[aria-expanded="true"]{color:var(--sea);text-decoration-color:var(--sea)}
+@media (hover:hover) and (pointer:fine){ .term:hover{color:var(--sea);text-decoration-color:var(--sea)} }
 /* action tags: tinted, with a tinted outline, in their kind's colour (after the hover above, so a tag keeps its colour);
    the text is that colour a quarter of the way to ink, so it keeps 4.5:1 on its own tint in every look, light and dark */
 .tag.M{background:color-mix(in srgb,var(--sea) 8%,transparent);color:var(--ink)}
@@ -441,11 +448,11 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .bubble .bclose{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;font-size:1.25rem;line-height:1;cursor:pointer;
   display:flex;align-items:center;justify-content:center;padding:0}
 .bubble .bclose svg{display:block;flex:none}
-.bubble .bclose:hover,.bubble .bclose:active,.bubble .bclose.pressing{opacity:1;box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--bg) 18%,transparent)}
+.bubble .bclose:active,.bubble .bclose.pressing{opacity:1;box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--bg) 18%,transparent)}
+@media (hover:hover) and (pointer:fine){ .bubble .bclose:hover{opacity:1;box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--bg) 18%,transparent);transform:rotate(90deg)} }
 .bubble .bx p + p{margin-top:8px}
 /* ability tooltip: Save on the left, Check on the right edge */
 .bubble .ba:has([data-check]){justify-content:space-between}
-@media (hover:hover) and (pointer:fine){ .bubble .bclose:hover{transform:rotate(90deg)} }
 @media (prefers-reduced-motion:no-preference){ .bubble{animation:pop .14s ease-out} }
 
 /* ── Roll dock: the roll card at the bottom of the screen (§04) ────────────────────────────────────────── */
@@ -481,7 +488,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 @keyframes stepup{from{transform:translateY(48px);opacity:0}to{transform:none;opacity:1}}
 @keyframes reveal{from{transform:scale(.97);opacity:.6}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:no-preference){
-  .roll.stepup{animation:stepup .28s cubic-bezier(.2,.8,.2,1) backwards!important}
+  .roll.stepup{animation:stepup .28s var(--ease-out) backwards!important}
   .roll.reveal{animation:reveal .26s ease-out backwards!important}
 }
 .roll .bd.optrow{display:grid;gap:8px}
@@ -500,7 +507,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .roll .stepnote.dmgc{border-color:color-mix(in srgb,var(--roll-accent) 55%,transparent)}
 /* Done button, the pulsing ✓, the ➜ on Roll damage, damage buttons */
 .roll .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1rem;min-height:44px;padding:8px 20px}
-.roll .nextrow [data-act="rolldmg"]::after{content:"➜";display:inline-block;margin-left:7px;font-size:.9em;opacity:.85;animation:nudge 1.6s ease-in-out infinite}
+.roll .nextrow [data-act="rolldmg"]::after{content:"➜";display:inline-block;margin-left:7px;font-size:.9em;opacity:.85;animation:nudge 1.6s ease-in-out 2}
 /* the message line under the header (setMsg, §15) */
 .syncmsg{font-size:1rem;padding:8px 12px;border-radius:8px;background:var(--brass-soft);border:1px solid var(--brass)}
 
@@ -601,7 +608,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 @media (min-width:700px){ .restpick{grid-template-columns:1fr 1fr} }
 .restopt{display:grid;gap:2px;text-align:left;border:1px solid var(--line);background:var(--raised);border-radius:var(--r);padding:10px 12px;
   cursor:pointer;font:inherit;color:inherit;border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
-.restopt:hover{border-color:var(--sea)}
+@media (hover:hover) and (pointer:fine){ .restopt:hover{border-color:var(--sea)} }
 .restopt span{color:var(--muted);font-size:1rem}
 .restlog{margin:10px 0 0;padding-left:18px;font-size:1rem}
 /* the default / highlighted action always sits on the right */
@@ -623,9 +630,9 @@ button:active,button.pressing{transform:scale(.95);box-shadow:inset 0 0 0 999px 
 @media (prefers-reduced-motion:reduce){ button:active,button.pressing,.vt:active,.ab:active,.row:active{transform:none} }
 /* list rows (saves, skills, senses) don't react as a whole: only their word and their d20 pill do */
 .row:active,.row.pressing{transform:none!important;filter:none!important;box-shadow:none!important}
-button,[data-pick]{-webkit-tap-highlight-color:transparent;transition:transform .09s ease,filter .09s ease,background-color .12s,border-color .12s,box-shadow .12s}
-/* touch feedback on every button: a quick press-in and a lift in brightness */
-button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing{transform:scale(.95);filter:brightness(1.18)}
+button,[data-pick]{-webkit-tap-highlight-color:transparent;transition:transform var(--t-press) var(--ease-out),filter var(--t-press) var(--ease-out),background-color .12s,border-color .12s,box-shadow .12s}
+/* touch feedback on every button: a quick press-in and a lift in brightness (DESIGN.md §4: one press, scale .97) */
+button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing{transform:scale(.97);filter:brightness(1.18)}
 @media (prefers-reduced-motion:reduce){
   button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing{transform:none;filter:brightness(1.25)}
 }
@@ -678,8 +685,8 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
   border:1.5px solid var(--sea);color:var(--ink);font-family:var(--f-num);font-size:.95rem;cursor:pointer;line-height:1;border-color:var(--rope);
   background:var(--raised)}
 .rollpill .d20{flex:none;color:var(--hp)}
-.rollpill:hover{background:var(--hp);color:#FBF3E2;border-color:var(--hp)}
-.rollpill:hover .d20{color:#FBF3E2}
+@media (hover:hover) and (pointer:fine){ .rollpill:hover{background:var(--hp);color:#FBF3E2;border-color:var(--hp)} }
+@media (hover:hover) and (pointer:fine){ .rollpill:hover .d20{color:#FBF3E2} }
 .d20{vertical-align:-2px}
 .nt.saving{opacity:.75}
 .kv dd .term{white-space:nowrap}
@@ -785,7 +792,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .boosts summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:4px 4px;min-height:36px}
 .roll .boosts summary::-webkit-details-marker{display:none}
 .roll .boosts .chev{margin-left:auto;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--bg);
-  color:var(--ink);border:1px solid var(--brass);font-size:1.35rem;font-weight:700;line-height:1;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+  color:var(--ink);border:1px solid var(--brass);font-size:1.35rem;font-weight:700;line-height:1;transition:transform .22s var(--ease-out)}
 .roll .boosts.isopen .chev{transform:rotate(180deg)}
 .roll .boosts .chip{font-size:.72rem;padding:1px 8px}
 /* The open box (Menno, 8 Nov: "extend it to the collapsed content"): the bar and its rows are one panel, the same tint
@@ -804,7 +811,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .boostlist .od{position:relative;padding-left:14px}
 .roll .boostlist .od::before{content:'';position:absolute;left:2px;top:.55em;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.6}
 /* roll card controls: round close button, whole-bar boost toggle */
-.roll .x,.x2{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;transition:background-color .15s,transform .25s cubic-bezier(.2,.8,.2,1),opacity .15s,color .15s}
+.roll .x,.x2{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;transition:background-color .15s,transform .25s var(--ease-out),opacity .15s,color .15s}
 .boosts summary{position:relative;isolation:isolate}
 .boosts summary::before{content:'';position:absolute;inset:-5px -8px;border-radius:12px;z-index:-1;transition:background-color .15s,border-color .15s;
   background:color-mix(in srgb,var(--bg) 9%,transparent);border:1px solid color-mix(in srgb,var(--bg) 26%,transparent)}   /* a visible bar in every look, so the fold reads as tappable (Menno, 8 Nov) */
@@ -838,7 +845,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .bardseg button{font-size:.86rem;cursor:pointer;border:1px solid color-mix(in srgb,var(--bg) 45%,transparent);border-radius:999px;padding:6px 12px;min-width:46px;
   background:color-mix(in srgb,var(--bg) 10%,transparent);color:inherit;font-weight:700;transition:background .15s,border-color .15s}
 /* the chips are tinted with the card's own text colour (a white wash greyed a dark card: d6 was 3.9–4.5:1, 8 Nov) */
-.roll .bardseg button:hover{border-color:color-mix(in srgb,var(--bg) 80%,transparent)}
+@media (hover:hover) and (pointer:fine){ .roll .bardseg button:hover{border-color:color-mix(in srgb,var(--bg) 80%,transparent)} }
 .roll .bardseg button[aria-pressed="true"]{background:var(--bg);color:var(--ink);border-color:var(--bg)}
 .roll .atkpick{display:grid;gap:8px;margin-top:6px}
 .roll .slotopt span{font-size:1rem;opacity:.8}
@@ -847,7 +854,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll.kept .autobar{display:none}
 .roll.paused .autobar{animation-play-state:paused;opacity:.45}
 @keyframes autobar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
-.okmk{display:inline-block;margin-left:2px;animation:okpulse 1.6s ease-in-out infinite}
+.okmk{display:inline-block;margin-left:2px;animation:okpulse 1.6s ease-in-out 2}
 @keyframes okpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
 @media (prefers-reduced-motion:reduce){ .okmk{animation:none} }
 @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(3px)}}
@@ -898,7 +905,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .srmark:is(.dm,.own){color:color-mix(in srgb,var(--brass) 35%,var(--bg))}
 #srtoasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:390;display:grid;gap:6px;width:min(420px,calc(100vw - 24px));pointer-events:none}
 .srtoast{pointer-events:auto;cursor:pointer;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.3);
-  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;animation:srin .22s cubic-bezier(.2,.8,.2,1);transition:opacity .2s,transform .2s}
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;animation:srin .22s var(--ease-out);transition:opacity .2s,transform .2s}
 .srtoast.out{opacity:0;transform:translateY(-8px)}
 @keyframes srin{from{opacity:0;transform:translateY(-10px)}}
 @media (prefers-reduced-motion:reduce){ .srtoast{animation:none} }
@@ -918,7 +925,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @keyframes turnpulse{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 75%,transparent)}to{box-shadow:0 0 0 14px transparent}}
 @media (prefers-reduced-motion:reduce){ .turnstrip.pulse{animation:none} }
 .turnbar{min-width:0;display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:0;background:none;border:0;border-radius:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
-.turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+@media (hover:hover) and (pointer:fine){ .turnbar:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .turnbar:active{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .turnbar:focus-visible{outline:2px solid var(--sea);outline-offset:-3px}
 /* two fixed lines instead of wrapped text, so no word is ever left alone on a line: a small "Round 2" label over
@@ -955,7 +962,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
   background:color-mix(in srgb,var(--brass) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));color:var(--ink);
   transition:background-color .15s,border-color .15s,color .15s}   /* a tinted bar, so it reads as something to open (Menno, 4 Nov) */
 .qrfree > summary.frsum::-webkit-details-marker{display:none}
-.qrfree > summary.frsum:hover{background:color-mix(in srgb,var(--brass) 22%,var(--surface));border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .qrfree > summary.frsum:hover{background:color-mix(in srgb,var(--brass) 22%,var(--surface));border-color:var(--brass)} }
 .qrfree > summary.frsum:active{background:color-mix(in srgb,var(--brass) 30%,var(--surface))}
 .qrfree[open] > summary.frsum{border-bottom-left-radius:4px;border-bottom-right-radius:4px}
 .frpeek{font-family:var(--f-num);text-transform:none;letter-spacing:0;color:var(--brass);font-size:.85rem}
@@ -979,7 +986,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .dthpips{display:flex;gap:8px}
 .dthpip{width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:transparent;color:var(--bg,#fff);font-weight:800;font-size:1rem;cursor:pointer;
   display:inline-flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s,transform .1s}
-.dthpip:active{transform:scale(.94)} .dthpip:hover{border-color:var(--ink)}
+.dthpip:active{transform:scale(.94)} @media (hover:hover) and (pointer:fine){ .dthpip:hover{border-color:var(--ink)} }
 .dthpip.s.on{background:#2e8b57;border-color:#2e8b57;color:#fff} .dthpip.f.on{background:#c0392b;border-color:#c0392b;color:#fff}
 .dthnote{margin:8px 0} .dthbox .rollbtn{width:100%;min-height:44px}
 .dthres{margin:8px 0 4px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--ink) 6%,transparent);display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
@@ -998,16 +1005,16 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* the Aye (done) button of every drawer: green, a size up (its letter spacing is set after .jumprow .btn, in the
    jump menu block, so the jump menu's ✓ keeps it) */
 .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1.05rem;min-height:46px;padding:8px 26px}
-.btn.done:hover{filter:brightness(1.08)}
+@media (hover:hover) and (pointer:fine){ .btn.done:hover{filter:brightness(1.08)} }
 @media (max-width:420px){ .hpedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} .hpedit label{grid-column:1} .hpedit input{grid-column:2 / span 2} .hpedit .btn{justify-content:center;min-height:44px} }   /* phones: Amount and the box on one row, Damage / Heal / Temp HP evenly under it */
 .hpedit .btn{white-space:nowrap;padding:4px 9px}
 .hpedit label{white-space:nowrap}
 /* the skull on the HP tile at 0 HP */
 .skull{font-size:.8em;margin-right:.1em}
-/* under 10% HP: the tile breathes a slow warning */
-.hptile.low{border-width:2px}
+/* under 10% HP: the tile breathes a warning twice, then keeps a bright red border (DESIGN.md §4: no endless loops) */
+.hptile.low{border-width:2px;border-color:#FF6A55}
 .hptile.low .k{letter-spacing:.06em}
-@media (prefers-reduced-motion:no-preference){ .hptile.low{animation:lowhp 1.8s ease-in-out infinite} }
+@media (prefers-reduced-motion:no-preference){ .hptile.low{animation:lowhp 1.8s ease-in-out 2} }
 @keyframes lowhp{
   0%,100%{background-color:#4A0B0E;border-color:#6E1216;box-shadow:0 0 0 0 rgba(226,60,48,0)}
   50%{background-color:#9E1B1B;border-color:#FF6A55;box-shadow:0 0 14px 2px rgba(226,60,48,.55)}
@@ -1017,7 +1024,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* ── Confirm dialog (.modal, confirmBox §17) ───────────────────────────────────────────────────────────── */
 .btn.danger{border-color:var(--hp);color:var(--hp)}
 .modal{position:fixed;inset:0;z-index:100;background:rgba(4,8,12,.62);display:flex;align-items:center;justify-content:center;padding:16px;animation:mfade .14s ease-out;overscroll-behavior:contain}
-.mbox{background:var(--raised);color:var(--ink);border:1px solid var(--rope);border-radius:var(--r);padding:18px 18px 14px;max-width:360px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:mpop .16s cubic-bezier(.2,.8,.2,1)}
+.mbox{background:var(--raised);color:var(--ink);border:1px solid var(--rope);border-radius:var(--r);padding:18px 18px 14px;max-width:360px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.45);animation:mpop .16s var(--ease-out)}
 .mbox h3{margin:0 0 6px}
 /* §22 moving code: a small mono box that scrolls, easy to press-and-hold or paste into */
 .mbox .movecode{width:100%;box-sizing:border-box;margin:4px 0 12px;font:12px/1.35 var(--f-num,ui-monospace,monospace);padding:8px;border-radius:8px;border:1px solid var(--line,#ccc);background:var(--raised);color:inherit;resize:vertical;word-break:break-all}
@@ -1030,7 +1037,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 :is(.mbox,.restbox) :is(p,li) a:not(.btn){color:var(--ink);font-weight:700;text-decoration:underline;text-decoration-color:var(--brass);text-decoration-thickness:2px;
   text-underline-offset:3px;border-radius:4px;transition:color .15s,text-decoration-color .15s,opacity .15s}
 :is(.mbox,.restbox) :is(p,li) a:not(.btn):visited{color:var(--ink)}
-:is(.mbox,.restbox) :is(p,li) a:not(.btn):hover{color:var(--brass);text-decoration-color:currentColor}
+@media (hover:hover) and (pointer:fine){ :is(.mbox,.restbox) :is(p,li) a:not(.btn):hover{color:var(--brass);text-decoration-color:currentColor} }
 :is(.mbox,.restbox) :is(p,li) a:not(.btn):active{color:var(--brass);opacity:.7}
 :is(.mbox,.restbox) :is(p,li) a:not(.btn):focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 /* the Sync window's help line: no lone word on its own line; the link a 44 px tall target without moving the text */
@@ -1062,7 +1069,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* Colours per mode come from the --fx-* tokens (src/theme.css): on light pages a bright disc with a dark rim and
    ink-dark drawings with an edge, on dark pages the dim and the lantern gold (Menno, 8 Nov: too faint on light looks) */
 .fx{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;animation:fxin .12s ease-out;background:var(--fx-scrim)}
-.fx.out{animation:fxout .16s ease-in forwards}
+.fx.out{animation:fxout .13s var(--ease-out) forwards}
 /* someone else's dice at your table (§23): no dimming, their name near the bottom (the live card is at the top) */
 .fx.fxremote{background:none}
 .fxwho{position:absolute;bottom:calc(84px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-weight:700;box-shadow:var(--shadow);max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1073,7 +1080,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .fx .e{position:absolute;left:50%;top:50%;font-size:92px;line-height:1;transform:translate(-50%,-50%);color:var(--fx-ink);filter:var(--fx-edge)}
 .fx .e svg{display:block;color:var(--fx-ink)}
 .fx .ic{--ia:var(--fx-ink);--iao:var(--fx-iao)}
-.fx .p{position:absolute;left:50%;top:50%;font-size:26px;line-height:1;color:var(--fx-ink);filter:var(--fx-edge);opacity:0;animation:fxpart calc(var(--d)*.7) cubic-bezier(.2,.8,.2,1) var(--dl) forwards}
+.fx .p{position:absolute;left:50%;top:50%;font-size:26px;line-height:1;color:var(--fx-ink);filter:var(--fx-edge);opacity:0;animation:fxpart calc(var(--d)*.7) var(--ease-out) var(--dl) forwards}
 .fx .p.late{animation-delay:calc(var(--d)*.35 + var(--dl))}
 .fx .p.crumb{color:#C89B5A;font-size:30px}
 .fx .p.rise{--dy:-120px!important}
@@ -1085,20 +1092,20 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .fx .word.heal{color:var(--good);font-family:var(--f-num);font-weight:700;font-size:40px;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){ .fx .e.beat{animation:none} }
 /* conditions (§12b): getting one, the icon fades in with a shudder; recovering, it fades out upward as sparkles fly */
-.fx .e.condin{animation:fxcondin var(--d) cubic-bezier(.2,.8,.2,1) both}
-.fx .e.condout{animation:fxcondout var(--d) ease-in both}
+.fx .e.condin{animation:fxcondin var(--d) var(--ease-out) both}
+.fx .e.condout{animation:fxcondout var(--d) var(--ease-out) both}
 @keyframes fxcondin{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.12)}
   45%{transform:translate(calc(-50% - 5px),-50%) scale(1)}55%{transform:translate(calc(-50% + 5px),-50%)}65%,100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @keyframes fxcondout{0%,25%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:none}100%{opacity:0;transform:translate(-50%,-80%) scale(.8);filter:blur(3px)}}
 .fx .word.cond{font-size:30px;line-height:1.15;width:min(88vw,520px);text-align:center;white-space:normal;bottom:2%}
 @media (prefers-reduced-motion:reduce){ .fx .e.condin,.fx .e.condout{animation:none} }
-@keyframes fxword{0%{transform:translateX(-50%) scale(0)}30%{transform:translateX(-50%) scale(1.15)}45%,100%{transform:translateX(-50%) scale(1)}}
+@keyframes fxword{0%{transform:translateX(-50%) scale(.9);opacity:0}30%{transform:translateX(-50%) scale(1.15)}45%,100%{transform:translateX(-50%) scale(1)}}
 /* arrow */
 .fx .bow{left:22%;font-size:80px;animation:fxbow var(--d) ease-out both}
 @keyframes fxbow{0%{transform:translate(-50%,-50%) scale(.6) rotate(-20deg)}30%{transform:translate(-60%,-50%) scale(1) rotate(0)}45%,100%{transform:translate(-50%,-50%) scale(1)}}
 .fx .tgt{left:80%;font-size:76px;animation:fxtgt var(--d) ease-out both}
 @keyframes fxtgt{0%,45%{transform:translate(-50%,-50%) scale(.8)}60%{transform:translate(-50%,-50%) scale(1.3)}75%,100%{transform:translate(-50%,-50%) scale(1)}}
-.fx .streak{position:absolute;top:50%;left:30%;height:5px;width:0;border-radius:3px;background:linear-gradient(90deg,transparent,var(--fx-glow) 60%,var(--fx-hi));box-shadow:0 0 12px var(--fx-glow);animation:fxstreak var(--d) ease-in both}
+.fx .streak{position:absolute;top:50%;left:30%;height:5px;width:0;border-radius:3px;background:linear-gradient(90deg,transparent,var(--fx-glow) 60%,var(--fx-hi));box-shadow:0 0 12px var(--fx-glow);animation:fxstreak var(--d) var(--ease-in-out) both}
 @keyframes fxstreak{0%,30%{width:0;opacity:1}50%{width:42%;opacity:1}70%,100%{width:42%;opacity:0}}
 /* slash */
 .fx .blade{animation:fxblade var(--d) cubic-bezier(.3,1.4,.5,1) both}
@@ -1114,12 +1121,12 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @keyframes fxwob{0%{transform:translate(-50%,-50%) scale(.3)}25%{transform:translate(-50%,-50%) scale(1.1) rotate(0)}40%{transform:translate(-50%,-50%) rotate(-14deg)}55%{transform:translate(-50%,-50%) rotate(12deg)}70%{transform:translate(-50%,-50%) rotate(-6deg)}100%{transform:translate(-50%,-38%) rotate(0) scale(.95);filter:grayscale(1)}}
 .fx-fumble .glow{background:radial-gradient(circle,rgba(120,120,130,.45),rgba(120,120,130,0) 70%)}
 /* d20, init, rerolls */
-.fx .spin{animation:fxspin var(--d) cubic-bezier(.2,.8,.2,1) both}
+.fx .spin{animation:fxspin var(--d) var(--ease-out) both}
 @keyframes fxspin{0%{transform:translate(-50%,-50%) rotate(-540deg) scale(.3)}70%{transform:translate(-50%,-50%) rotate(10deg) scale(1.15)}100%{transform:translate(-50%,-50%) rotate(0) scale(1)}}
 .fx .flash{animation:fxflash var(--d) ease-out both}
 @keyframes fxflash{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}20%{opacity:1;transform:translate(-50%,-50%) scale(1.3)}30%{opacity:.4}40%{opacity:1}100%{transform:translate(-50%,-50%) scale(1)}}
 .fx .twirl{animation:fxtwirl var(--d) cubic-bezier(.2,1.4,.4,1) both}
-@keyframes fxtwirl{0%{transform:translate(-50%,-50%) rotate(-360deg) scale(0)}60%{transform:translate(-50%,-50%) rotate(15deg) scale(1.2)}100%{transform:translate(-50%,-50%) rotate(0) scale(1)}}
+@keyframes fxtwirl{0%{transform:translate(-50%,-50%) rotate(-360deg) scale(.9);opacity:0}60%{transform:translate(-50%,-50%) rotate(15deg) scale(1.2)}100%{transform:translate(-50%,-50%) rotate(0) scale(1)}}
 .fx .chop{animation:fxchop var(--d) cubic-bezier(.5,0,.6,1.6) both}
 @keyframes fxchop{0%{transform:translate(-50%,-90%) rotate(-70deg) scale(.8)}45%{transform:translate(-50%,-50%) rotate(20deg) scale(1.1)}55%{transform:translate(-50%,-46%) rotate(14deg)}100%{transform:translate(-50%,-50%) rotate(15deg) scale(1)}}
 .fx .zoom{animation:fxzoom var(--d) cubic-bezier(.2,1.4,.4,1) both}
@@ -1132,7 +1139,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .fx .pulse{animation:fxpulse var(--d) ease-out both}
 @keyframes fxpulse{0%{transform:translate(-50%,-50%) scale(.4)}30%{transform:translate(-50%,-50%) scale(1.2)}50%{transform:translate(-50%,-50%) scale(1)}70%{transform:translate(-50%,-50%) scale(1.12)}100%{transform:translate(-50%,-50%) scale(1)}}
 /* items */
-.fx .toss{animation:fxtoss var(--d) ease-in both}
+.fx .toss{animation:fxtoss var(--d) var(--ease-in-out) both}
 @keyframes fxtoss{0%{transform:translate(-140%,-10%) rotate(-40deg) scale(.7)}40%{transform:translate(-50%,-90%) rotate(60deg) scale(1)}55%{transform:translate(-50%,-50%) rotate(110deg) scale(.6);opacity:1}62%,100%{opacity:0;transform:translate(-50%,-50%) scale(.3)}}
 .fx .flame{opacity:0;animation:fxflame var(--d) ease-out both}
 @keyframes fxflame{0%,52%{opacity:0;transform:translate(-50%,-30%) scale(.2)}70%{opacity:1;transform:translate(-50%,-55%) scale(1.3)}85%{transform:translate(-50%,-50%) scale(1.05)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
@@ -1206,7 +1213,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
   #restbox:not([hidden]),#menubox:not([hidden]),#rollbox:not([hidden]),#hpedit:not([hidden]){position:fixed;left:50%;top:calc(var(--hdrB, 200px) + 14px);transform:translateX(-50%);width:min(780px,calc(100vw - 64px));
     max-height:calc(100dvh - var(--hdrB, 200px) - 32px);margin:0;z-index:60;border:1px solid var(--brass);border-radius:16px;
     box-shadow:0 0 0 100vmax rgba(4,7,12,.66),0 30px 80px -10px rgba(0,0,0,.75),inset 0 0 0 1px color-mix(in srgb,var(--brass) 25%,transparent);
-    animation:modalin .24s cubic-bezier(.2,.8,.2,1)}
+    animation:modalin .24s var(--ease-out)}
   #restbox .boxh,#menubox .boxh,#rollbox .boxh{font-size:1.6rem}
 }
 @media (min-width:1040px) and (pointer:fine){
@@ -1225,7 +1232,7 @@ body.paneopen .jumpbtn{opacity:0;pointer-events:none}   /* any open drawer or pa
 .bubble .bscroll::-webkit-scrollbar{width:6px}
 .bubble .bscroll::-webkit-scrollbar-track{background:transparent}
 .bubble .bscroll::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--brass) 70%,transparent);border-radius:6px}
-.bubble .bscroll::-webkit-scrollbar-thumb:hover{background:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .bubble .bscroll::-webkit-scrollbar-thumb:hover{background:var(--brass)} }
 /* tooltip buttons: no negative margin inside the scrolling part (it clipped the Roll button) */
 .bubble .bscroll .ba{margin-right:0}
 .bubble .bfoot{margin-right:-28px}
@@ -1241,16 +1248,19 @@ body.paneopen .jumpbtn{opacity:0;pointer-events:none}   /* any open drawer or pa
   font-size:.92rem;box-shadow:0 6px 20px rgba(0,0,0,.4);cursor:pointer;
   transition:opacity .15s,background .15s,color .15s,transform .15s,box-shadow .15s}
 body.tipopen .jumpbtn{opacity:0;pointer-events:none}
+/* ↕ Sections steps aside while you scroll down (it would cover what you read) and comes back on the way up (§14) */
+body.jumpaway .jumpbtn{opacity:0;transform:translateY(12px);pointer-events:none}
 .jumpbtn[aria-expanded="true"]{background:var(--brass);color:var(--bg)}
 /* wide screens: ↕ Sections sits just outside the sheet's right edge, not in the window's corner */
 @media (min-width:1560px){ .jumpbtn{right:auto;left:calc(50% + 652px)} }
 @media (hover:hover){ .jumpbtn:hover{background:var(--brass);color:var(--bg);box-shadow:0 6px 18px rgba(0,0,0,.3);transform:translateY(-2px)} }
-@media (prefers-reduced-motion:reduce){ .jumpbtn:hover{transform:none} }
-.jumpmenu{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:26;min-width:220px;max-width:calc(100vw - 28px);max-height:60vh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:6px;box-shadow:0 12px 34px rgba(0,0,0,.5);animation:jumpin .16s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){ @media (hover:hover) and (pointer:fine){ .jumpbtn:hover{transform:none} } }
+.jumpmenu{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:26;min-width:220px;max-width:calc(100vw - 28px);max-height:60vh;overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:6px;box-shadow:0 12px 34px rgba(0,0,0,.5);animation:jumpin .16s var(--ease-out)}
 @keyframes jumpin{from{transform:translateY(8px) scale(.97);opacity:0}}
 .jumph{font-size:.72rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:6px 10px 4px}
 .jumpi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
-.jumpi:hover,.jumpi:active{background:var(--raised)}
+.jumpi:active{background:var(--raised)}
+@media (hover:hover) and (pointer:fine){ .jumpi:hover{background:var(--raised)} }
 .jumprow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .dshint > span{flex:1;min-width:0}
 .dshint > .btn{flex:none;white-space:nowrap}
@@ -1281,7 +1291,7 @@ section.card.jumped{box-shadow:0 0 0 2px var(--brass);transition:box-shadow .3s}
 a.menulink.homelink{text-decoration:none;color:var(--ink);border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised));transition:background-color .15s,border-color .15s}
 a.menulink.homelink:visited{color:var(--ink)}
 a.menulink.homelink .mico{font-size:1.6rem;line-height:1;font-weight:700;color:var(--brass);width:28px;text-align:center}
-a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised));color:var(--ink)}
+@media (hover:hover) and (pointer:fine){ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised));color:var(--ink)} }
 .dsopt{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;cursor:pointer}
 .dsopt.on{border:2px solid var(--brass);box-shadow:0 0 0 1px var(--brass) inset}
 .dsrow{padding:0;gap:0;cursor:default}
@@ -1323,8 +1333,10 @@ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--ra
 .dsmine{display:flex;align-items:center;gap:4px;flex:none}
 .dsedit,.dsdel{position:relative;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink);font:inherit;font-size:1rem;line-height:1;cursor:pointer;display:grid;place-items:center}
 .dsedit::before,.dsdel::before{content:"";position:absolute;inset:4px;border-radius:50%;border:1px solid var(--line);transition:border-color .15s}
-.dsedit:hover,.dsedit:focus-visible,.dsdel:hover,.dsdel:focus-visible{color:var(--brass)}
-.dsedit:hover::before,.dsedit:focus-visible::before,.dsdel:hover::before,.dsdel:focus-visible::before{border-color:var(--brass)}
+.dsedit:focus-visible,.dsdel:focus-visible{color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .dsedit:hover,.dsdel:hover{color:var(--brass)} }
+.dsedit:focus-visible::before,.dsdel:focus-visible::before{border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .dsedit:hover::before,.dsdel:hover::before{border-color:var(--brass)} }
 .dsdel{color:var(--hp)}
 /* 🗑 after its first press: "Delete <name>?" on a red pill (the confirm box comes next) */
 .dsdel.arm{width:auto;max-width:9em;min-height:44px;height:auto;padding:6px 12px;border-radius:999px;background:var(--hp);color:var(--bg);font-weight:700;font-size:.85rem;line-height:1.2;text-align:center}
@@ -1411,7 +1423,7 @@ a.menulink.homelink:hover{background:color-mix(in srgb,var(--brass) 24%,var(--ra
 .dmpick{position:fixed;z-index:6;width:300px;max-width:calc(100vw - 16px);box-sizing:border-box;display:grid;gap:12px;padding:12px 14px 14px;border-radius:16px;
   border:1px solid var(--brass);background:var(--raised);color:var(--ink);box-shadow:0 18px 44px -10px rgba(0,0,0,.6)}
 .dmpick.sheet{left:0;right:0;bottom:0;width:auto;max-width:none;border-radius:18px 18px 0 0;border-width:1px 0 0;padding:14px 16px max(16px,env(safe-area-inset-bottom,0px))}
-@media (prefers-reduced-motion:no-preference){ .dmpick{animation:pop .14s ease-out} .dmpick.sheet{animation:dmsheet .2s cubic-bezier(.2,.8,.2,1)} }
+@media (prefers-reduced-motion:no-preference){ .dmpick{animation:pop .14s ease-out} .dmpick.sheet{animation:dmsheet .2s var(--ease-out)} }
 @keyframes dmsheet{from{transform:translateY(40px);opacity:0}}
 .dmphead{display:flex;align-items:center;gap:10px}
 .dmphead b{flex:1;min-width:0}
@@ -1476,11 +1488,15 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 .dd.nat20 i{color:#7A2A10}
 .dd.nat20{filter:drop-shadow(0 0 16px #FFD36A) drop-shadow(0 10px 14px rgba(0,0,0,.5))}
 .dd.nat1{filter:grayscale(1) drop-shadow(0 10px 14px rgba(0,0,0,.5))}
-.roll .die.flip{animation:dieflip .5s cubic-bezier(.2,1.4,.4,1) both}
+/* quick rolls (default, §5): the number shows as the dice land; ☰ → Long roll animations (body.longrolls) keeps the slower reveal */
+.roll .die.flip{animation:dieflip .28s var(--ease-out) both}
+.longrolls .roll .die.flip{animation:dieflip .5s cubic-bezier(.2,1.4,.4,1) both}
 /* written in: a freshly rolled value inks onto the sheet left to right (dice first, then the total) */
 @keyframes inkin{from{clip-path:inset(-20% 100% -20% -10%);filter:blur(3px);opacity:.3;transform:translateY(2px) rotate(-2deg)}to{clip-path:inset(-20% -10% -20% -10%);filter:none;opacity:1;transform:none}}
-.roll.inked .die.flip{animation:inkin .45s cubic-bezier(.3,.7,.3,1) both}
-.roll.inked .n:not(.still){animation:inkin .6s .22s cubic-bezier(.3,.7,.3,1) both}
+.roll.inked .die.flip{animation:inkin .22s var(--ease-out) both}
+.longrolls .roll.inked .die.flip{animation:inkin .45s cubic-bezier(.3,.7,.3,1) both}
+.roll.inked .n:not(.still){animation:inkin .22s var(--ease-out) both}
+.longrolls .roll.inked .n:not(.still){animation:inkin .6s .22s cubic-bezier(.3,.7,.3,1) both}
 @keyframes dieflip{0%{transform:rotateY(90deg) scale(.6);opacity:.2}60%{transform:rotateY(-12deg) scale(1.18);opacity:1}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){ .fx{display:none} .roll .die.flip{animation:none} }
 
@@ -1521,8 +1537,8 @@ h3 .emo{font-size:.9em}
 .dhead .dtitle{font-family:var(--f-pirate);color:var(--brass)}
 .ddiv{border:0;border-top:1px dashed color-mix(in srgb,var(--brass) 55%,transparent);margin:2px 0 12px}   /* drawers: under the title (Menno, 8 Nov) */
 .hpbarw{display:grid;gap:6px;margin:0 0 4px}
-.hpbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:color-mix(in srgb,var(--ink) 10%,transparent);border:1px solid var(--line)}
-.hpfill,.hptmp{display:block;height:100%;transition:width .45s cubic-bezier(.2,.8,.2,1),background-color .45s}
+.hpbar{display:block;position:relative;height:14px;border-radius:7px;overflow:hidden;background:color-mix(in srgb,var(--ink) 10%,transparent);border:1px solid var(--line)}
+.hpfill,.hptmp{display:block;position:absolute;inset:0;transform-origin:left;transition:transform var(--t-sheet) var(--ease-out),background-color var(--t-sheet)}
 .hptmp{background:var(--sea)}
 .hpnum{font-family:var(--f-num);font-weight:700;font-size:1.5rem;line-height:1.1;text-align:center;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){ .hpfill,.hptmp{transition:none} }
@@ -1690,11 +1706,11 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
   .slotcols.two .resrow .small.muted{display:none}
 }
 /* spell tags, icons and extra lines */
-.dtag{font-size:.82rem;color:var(--muted);white-space:nowrap}
+.dtag{display:inline-block;vertical-align:bottom;font-size:.82rem;color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .chip.ic{padding:1px 6px;font-size:.85rem;background:transparent;border:1px solid var(--line)}
 /* spell tag icons are buttons now */
 button.chip.ic{cursor:help;font:inherit;line-height:1.2;border:1px solid transparent;min-width:38px}   /* 38 + the row's 6 px gap: side by side, their 44 px tap areas meet without overlapping */
-button.chip.ic:hover{border-color:var(--sea)}
+@media (hover:hover) and (pointer:fine){ button.chip.ic:hover{border-color:var(--sea)} }
 button.chip.ic.term{text-decoration:none}
 .spels{margin-top:6px;padding-top:8px;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
 
@@ -1702,13 +1718,13 @@ button.chip.ic.term{text-decoration:none}
    After the hover block on purpose: an open menu row keeps its brass border under the mouse, and a pressed ✕ turns
    even while hovered. */
 /* ☰ menu sections fold open in place */
-.menulink .mchev{margin-left:auto;display:inline-grid;place-items:center;transition:transform .22s cubic-bezier(.2,.8,.2,1);color:var(--muted)}
+.menulink .mchev{margin-left:auto;display:inline-grid;place-items:center;transition:transform .22s var(--ease-out);color:var(--muted)}
 .menulink .mchev.open{transform:rotate(180deg);color:var(--brass)}
 .menulink.open{border-color:var(--brass);border-bottom-left-radius:4px;border-bottom-right-radius:4px}
 .msub{margin:6px 0 0;padding:10px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:12px;animation:msubin .2s ease-out}
 @keyframes msubin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 /* every close ✕ turns a quarter on hover (mouse) or press (touch) */
-.x,.x2,.bclose{transition:background-color .15s,transform .25s cubic-bezier(.2,.8,.2,1),opacity .15s,color .15s}
+.x,.x2,.bclose{transition:background-color .15s,transform .25s var(--ease-out),opacity .15s,color .15s}
 .x:active,.x2:active,.bclose:active{transform:rotate(90deg) scale(.92)}
 @media (hover:hover) and (pointer:fine){ .x:hover{opacity:1;transform:rotate(90deg)} }
 
@@ -1754,7 +1770,7 @@ button.chip.ic.term{text-decoration:none}
 .ilist{flex:1;overflow:auto;padding:6px 10px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--brass) 70%,transparent) transparent}
 .irow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);font:inherit;padding:9px 8px;border-radius:10px;cursor:pointer}
 .irow:last-child{border-bottom:0}
-.irow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+@media (hover:hover) and (pointer:fine){ .irow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .irow:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}
 .irn{display:grid;gap:1px;min-width:0}
 .irn .small{overflow-wrap:anywhere}
@@ -1819,7 +1835,7 @@ button.chip.ic.term{text-decoration:none}
 .item .addline{display:block;margin-top:3px}
 .item .addline .chip{font-size:.72rem}
 .chip.eqbtn{cursor:pointer;font:inherit;font-size:.8rem}
-.chip.eqbtn:hover{border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .chip.eqbtn:hover{border-color:var(--brass)} }
 .item .addctl{align-self:center;flex-wrap:nowrap;margin-left:auto}
 /* A gear row (§11 gearPanel; Menno, 8 Nov: "move it to the right, like other buttons"): the name, badges and text on
    the left, the buttons in a group on the right (Drop first, the main action last), so every row's group shares the
@@ -1950,7 +1966,7 @@ button.chip.ic.term{text-decoration:none}
 .coinuse > summary{cursor:pointer;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;list-style:none;padding:6px 12px;border-radius:999px;
   font-weight:700;color:var(--ink);background:color-mix(in srgb,var(--brass) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));transition:background-color .15s,border-color .15s}
 .coinuse > summary::-webkit-details-marker{display:none}
-.coinuse > summary:hover{background:color-mix(in srgb,var(--brass) 22%,var(--surface));border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .coinuse > summary:hover{background:color-mix(in srgb,var(--brass) 22%,var(--surface));border-color:var(--brass)} }
 .coinuse > summary:active{background:color-mix(in srgb,var(--brass) 30%,var(--surface))}
 .coinuse > summary::after{content:'▾';color:var(--brass);transition:transform .15s}
 .coinuse[open] > summary::after{transform:rotate(180deg)}
@@ -2007,7 +2023,7 @@ button.chip.ic.term{text-decoration:none}
 .concnow{display:flex;gap:12px;align-items:center}
 .cbrain{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:1.5rem;background:color-mix(in srgb,var(--sea) 22%,transparent);box-shadow:inset 0 0 0 2px var(--sea)}
 .concnow.off .cbrain{background:transparent;box-shadow:inset 0 0 0 2px var(--line);filter:grayscale(.6);opacity:.8}
-.concbox.on .cbrain{animation:cpulse 2.4s ease-in-out infinite}
+.concbox.on .cbrain{animation:cpulse 2.4s ease-in-out 2}
 @keyframes cpulse{50%{box-shadow:inset 0 0 0 2px var(--sea),0 0 0 6px color-mix(in srgb,var(--sea) 18%,transparent)}}
 @media (prefers-reduced-motion:reduce){ .concbox.on .cbrain{animation:none} }
 .concnow .ctx{display:grid;gap:1px;min-width:0}
@@ -2017,7 +2033,7 @@ button.chip.ic.term{text-decoration:none}
 .concr{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .concopts{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .concopt{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid color-mix(in srgb,var(--rope) 70%,var(--line));background:var(--surface);border-radius:var(--r);padding:9px 12px;cursor:pointer;font:inherit;color:inherit;min-height:52px}
-.concopt:hover{border-color:var(--sea)}
+@media (hover:hover) and (pointer:fine){ .concopt:hover{border-color:var(--sea)} }
 .concopt.on{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 14%,var(--surface));}
 .concopt[disabled]{opacity:.5;cursor:default}
 .concopt .cic{flex:none;font-size:1.25rem}
@@ -2095,13 +2111,13 @@ button.chip.ic.term{text-decoration:none}
 .mbox p.pkintro{margin:0 0 10px;color:var(--ink);line-height:1.45}
 .pkall{align-self:flex-start;margin:0 0 6px}
 .pkall button{min-height:44px;min-width:64px;padding:0 18px;font-size:1rem}
-.pkall button:hover:not([aria-pressed="true"]){color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+@media (hover:hover) and (pointer:fine){ .pkall button:hover:not([aria-pressed="true"]){color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)} }
 .pkall button:active{transform:scale(.97)}
 .pkh{margin:12px 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .pklist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pklist li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .pkrow{display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:10px 12px;cursor:pointer}
-.pkrow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+@media (hover:hover) and (pointer:fine){ .pkrow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .pkrow:active{background:color-mix(in srgb,var(--ink) 11%,transparent)}
 .pkrow input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--brass);cursor:pointer}
 .pkt{min-width:0;font-size:1rem;line-height:1.35;text-wrap:pretty}
@@ -2134,7 +2150,7 @@ button.chip.ic.term{text-decoration:none}
 /* magic ammunition picker on the attack setup */
 .roll .ammopick{display:grid;gap:6px;margin:4px 0 2px}
 .roll .ammopick .chip.toggle{background:rgba(0,0,0,.06);color:inherit;border:1px solid var(--brass)}
-.roll .ammopick .chip.toggle:hover{background:rgba(0,0,0,.12)}
+@media (hover:hover) and (pointer:fine){ .roll .ammopick .chip.toggle:hover{background:rgba(0,0,0,.12)} }
 .roll .ammopick .chip.toggle.on{background:var(--roll-hit);border-color:var(--roll-hit);color:var(--roll-on)}
 .roll .ammopick .cost{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;border-radius:999px;font-size:.72rem;background:color-mix(in srgb,currentColor 16%,transparent);margin-left:3px}
 .roll .ammopick .chip[disabled]{opacity:.45}
@@ -2154,7 +2170,7 @@ body:has(#menubox:not([hidden])) #dock,body:has(#restbox:not([hidden])) #dock{vi
 /* theme picker: rows of four on wider screens (8 looks = two even rows), two on phones */
 @media (min-width:640px){ .skingrid{grid-template-columns:repeat(4,minmax(0,1fr))} }
 .skinopt{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;text-align:left;transition:border-color .15s,background .15s}
-.skinopt:hover{border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .skinopt:hover{border-color:var(--brass)} }
 .skinopt.on{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))}
 .skinsw{position:relative;flex:none;border:1px solid var(--line);overflow:hidden;width:40px;height:34px;border-radius:9px;
   background:linear-gradient(135deg,var(--sd) 0 64%,var(--sl) 64%)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:grid;
@@ -2164,8 +2180,8 @@ body:has(#menubox:not([hidden])) #dock,body:has(#restbox:not([hidden])) #dock{vi
 .skinmode{display:flex;gap:6px;margin-top:10px}
 .skinmode button{flex:1;padding:8px 10px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.9rem;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
 .skinmode button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
-.skinmode button:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))}
-.skinmode button[aria-pressed="true"]:hover{background:color-mix(in srgb,var(--brass) 88%,#fff)}
+@media (hover:hover) and (pointer:fine){ .skinmode button:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))} }
+@media (hover:hover) and (pointer:fine){ .skinmode button[aria-pressed="true"]:hover{background:color-mix(in srgb,var(--brass) 88%,#fff)} }
 .skinmode button:active{transform:scale(.97)}
 .skinsw .skini{position:absolute;left:5px;top:5px;right:auto;bottom:auto;width:auto;height:auto;border-radius:0;box-shadow:none;background:none!important;color:var(--sa);font-size:17px;line-height:1;--ia:var(--sa);--iao:.28}
 .skinsw > i{position:absolute;width:7px;height:7px;border-radius:50%;right:4px;bottom:11px;background:var(--ss);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
@@ -2178,7 +2194,8 @@ body:has(#menubox:not([hidden])) #dock,body:has(#restbox:not([hidden])) #dock{vi
    --on-ink-link is the link colour pulled most of the way towards the surface's own text colour. */
 .roll,.bubble{--on-ink-link:color-mix(in srgb,var(--sea) 34%,var(--bg))}
 .roll .term,.bubble .term{text-decoration-color:color-mix(in srgb,var(--on-ink-link) 75%,transparent)}
-.roll .term:hover,.roll .term[aria-expanded="true"],.bubble .term:hover,.bubble .term[aria-expanded="true"]{color:var(--on-ink-link);text-decoration-color:var(--on-ink-link)}
+.roll .term[aria-expanded="true"],.bubble .term[aria-expanded="true"]{color:var(--on-ink-link);text-decoration-color:var(--on-ink-link)}
+@media (hover:hover) and (pointer:fine){ .roll .term:hover,.bubble .term:hover{color:var(--on-ink-link);text-decoration-color:var(--on-ink-link)} }
 .roll :focus-visible,.bubble :focus-visible{outline-color:var(--on-ink-link)!important}
 
 /* ── Press beats hover ──────────────────────────────────────────────────────────────────────────────────────
@@ -2207,7 +2224,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .carrycard h2{margin-bottom:6px}
 .carryt{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:1rem}
 .carrybar{height:8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
-.carrybar i{display:block;height:100%;border-radius:inherit;background:var(--good);transition:width .25s ease}
+.carrybar i{display:block;height:100%;border-radius:inherit;background:var(--good)}
 .carry.over .carrybar i{background:var(--hp)}
 .carry.over p{margin:0;color:var(--hp)}
 
@@ -2219,8 +2236,8 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .qrsearch::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;cursor:pointer;margin-left:6px;
   background:color-mix(in srgb,var(--ink) 12%,transparent) no-repeat center/12px 12px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 2.5l7 7M9.5 2.5l-7 7' stroke='%23C9A24A' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
-  transition:background-color .15s,transform .2s cubic-bezier(.2,.8,.2,1)}
-.qrsearch::-webkit-search-cancel-button:hover{background-color:color-mix(in srgb,var(--brass) 28%,transparent);transform:rotate(90deg)}
+  transition:background-color .15s,transform .2s var(--ease-out)}
+@media (hover:hover) and (pointer:fine){ .qrsearch::-webkit-search-cancel-button:hover{background-color:color-mix(in srgb,var(--brass) 28%,transparent);transform:rotate(90deg)} }
 .qrsearch::-webkit-search-cancel-button:active{background-color:color-mix(in srgb,var(--brass) 45%,transparent);transform:rotate(90deg) scale(.85)}
 .qrsearch:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 @media (hover:hover) and (pointer:fine){ .qrsearch:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
@@ -2247,7 +2264,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .throwhint{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1;
   display:flex;align-items:center;gap:12px;width:min(calc(100vw - 32px),480px);padding:10px 10px 10px 16px;border-radius:16px;
   background:color-mix(in srgb,var(--surface) 92%,transparent);border:1px solid color-mix(in srgb,var(--brass) 45%,var(--line));
-  color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity .2s,transform .2s;animation:throwhint 1.8s ease-in-out infinite}
+  color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.35);transition:opacity .2s,transform .2s;animation:throwhint 1.8s ease-in-out 2}
 .throwtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .throwtop{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px}
 .throwtop b{font-size:1rem}
@@ -2290,7 +2307,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
    gone after 2 seconds. No timer bar and no pause: it only confirms. */
 .setsaved{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:10px;
   padding:10px 16px 10px 12px;border-radius:14px;background:var(--raised);color:var(--ink);border:1.5px solid var(--good);box-shadow:0 14px 34px -12px rgba(0,0,0,.55);
-  max-width:calc(100vw - 32px);font-size:1rem;animation:setin .22s cubic-bezier(.2,.8,.2,1)}
+  max-width:calc(100vw - 32px);font-size:1rem;animation:setin .22s var(--ease-out)}
 .setsaved.out{opacity:0;transform:translate(-50%,8px);transition:opacity .25s,transform .25s}
 .setsaved b{color:var(--good);margin-right:4px}
 .setcheck{width:26px;height:26px;flex:none;fill:none;stroke:var(--good);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -2314,7 +2331,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .condgrid .condopt{display:flex;align-items:center;gap:8px;min-width:0;min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:12px;
   background:var(--raised);color:var(--ink);font:inherit;font-size:.92rem;text-align:left;text-decoration:none;cursor:pointer;
   transition:border-color var(--t-fade) var(--ease),background var(--t-fade) var(--ease)}
-.condgrid .condopt:hover{border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .condgrid .condopt:hover{border-color:var(--brass)} }
 .condgrid .condopt:active{transform:translateY(1px)}
 .condgrid .condopt.on{border-color:var(--hp,#c0392b);background:color-mix(in srgb,var(--hp,#c0392b) 18%,var(--raised))}
 .condopt .condi{flex:none}
@@ -2351,7 +2368,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .srfield{display:flex;gap:8px}
 .srfield input{flex:1;min-width:0;font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box}
 .srmake summary{cursor:pointer;font-weight:700;padding:4px 0}
-.srmake summary:hover{color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .srmake summary:hover{color:var(--brass)} }
 .srmake p{margin:0}
 .srtmsg{margin:0} .srtmsg.bad{color:var(--hp,#c0392b)}
 /* The update card at the bottom (§21 syncCard): D&D Beyond has a newer version, or what changed after a sync */
@@ -2385,7 +2402,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .petchks{display:flex;flex-wrap:wrap;gap:6px}
 .petchk b{font-family:var(--f-num)}
 .petsense{margin:0}
-.petfold summary{cursor:pointer;font-weight:700;padding:2px 0} .petfold summary:hover{color:var(--brass)}
+.petfold summary{cursor:pointer;font-weight:700;padding:2px 0} @media (hover:hover) and (pointer:fine){ .petfold summary:hover{color:var(--brass)} }
 .pettext{white-space:pre-line;font-size:1rem;margin-top:4px}
 /* A hint that must stay on one line (the bug-report row): shrinks a little on narrow phones instead of wrapping. */
 .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
@@ -2428,7 +2445,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .ownbox{display:flex;flex-direction:column;align-items:center;gap:4px}
 .ownbox .dc{font-weight:700;color:var(--brass);font-size:.95rem}
 .ownbox input{width:64px;height:52px;box-sizing:border-box;text-align:center;font:inherit;font-family:var(--f-num,inherit);font-size:1.4rem;font-weight:700;border-radius:10px;border:2px solid var(--line);background:var(--raised);color:var(--ink);transition:border-color .15s}
-.ownbox input:hover{border-color:color-mix(in srgb,var(--brass) 60%,var(--line))}
+@media (hover:hover) and (pointer:fine){ .ownbox input:hover{border-color:color-mix(in srgb,var(--brass) 60%,var(--line))} }
 .ownbox input:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
 .ownbox input[aria-invalid="true"]{border-color:var(--hp,#c0392b)}
 .ownerr{margin:8px 0 0;min-height:1.2em;color:var(--hp,#c0392b);font-weight:700;font-size:1rem}
@@ -2454,7 +2471,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .sndsw{flex:none;width:64px;min-height:44px;padding:7px;border:0;background:none;cursor:pointer;display:grid;place-items:center;position:relative}
 .sndsw::before{content:'';width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);box-sizing:border-box;transition:background .15s,border-color .15s}
 .sndsw span{position:absolute;top:11px;left:11px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s,width .1s}
-.sndsw:hover::before{border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .sndsw:hover::before{border-color:var(--brass)} }
 .sndsw:active span{width:26px}
 .sndsw[aria-checked="true"]::before{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
 .sndsw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
@@ -2466,7 +2483,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .sndgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}
 .sndplay{min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:.95rem;text-align:left;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
 .sndplay span{color:var(--brass);font-size:.8rem;margin-right:2px}
-.sndplay:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))}
+@media (hover:hover) and (pointer:fine){ .sndplay:hover{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 12%,var(--raised))} }
 .sndplay:active{transform:scale(.97)}
 .menuh.sndh{margin:8px 2px 0}
 .sndslot{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised)}
@@ -2476,7 +2493,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .sndmsg{margin:0;color:var(--brass);font-weight:700}
 .dmsnd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .dmsnd select{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;min-width:0;width:100%;box-sizing:border-box;cursor:pointer}
-.dmsnd select:hover{border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .dmsnd select:hover{border-color:var(--brass)} }
 .dmsnd .btn{min-height:44px;padding:6px 16px}
 
 /* ── Tap areas: 44 px for small controls that should keep their small look ──────────────────────────────────

@@ -28,7 +28,7 @@ function paintPager(){
     + '<span class="small muted pagedots" aria-hidden="true">'+v.map(k=>'<i class="'+(k===ui.tab?'on':'')+'"></i>').join('')+'</span>'
     + (next ? '<button class="btn" data-act="tabnext">'+esc(tabLabel(next))+' ›</button>' : '<span></span>');
 }
-let animating = false;   // a slide is running: tab changes wait for it
+let animating = false;   // a slide is running: a new tab tap lands it at once first (goTab)
 // After a switch: if the page is scrolled past the top of the panels, scroll back up so the tab strip and the top of
 // the new panel show. Never scrolls down.
 function keepPanesInView(){
@@ -58,15 +58,17 @@ function clearPeek(el){ if (!el) return; el.classList.remove('peek'); el.style.t
 // Slide both panels to the end: cur from fromDx to -dir·(w+gap) (off screen), next from dir·(w+gap)+fromDx to 0.
 // dir 1 = forward (next comes from the right). fromDx is where a swipe left them. The duration scales with the
 // distance still to go (140–320 ms); done runs just after.
+// The running slide's end, so a tap during it can finish it at once and go on (DESIGN.md §4: never drop input).
+let slideT = 0, slideFin = null;
 function slideTo(cur, next, dir, fromDx, w, done){
   const dist = w + SLIDE_GAP, left = Math.abs(-dir*dist - fromDx) / dist;
   const ms = Math.round(140 + 180 * Math.min(1, left));
-  const ease = 'cubic-bezier(.22,.8,.25,1)';
+  const ease = EASE.out;
   [cur, next].forEach(el => { el.style.transition = 'transform '+ms+'ms '+ease; });
   cur.getBoundingClientRect();
   cur.style.transform = 'translateX('+(-dir*dist)+'px)';
   next.style.transform = 'translateX(0px)';
-  setTimeout(done, ms + 20);
+  slideFin = done; slideT = setTimeout(() => { slideFin = null; done(); }, ms + 20);
 }
 // After a slide: clear the inline styles, make k the open tab, and scroll so the new panel stays where it was on
 // screen (off = its peek offset) or, without an offset, so the panel top is visible.
@@ -81,6 +83,7 @@ function finishSlide(cur, next, k, off){
 // Go to tab k with a slide. dir (1 forward, -1 back) defaults to the tab's position relative to the open one.
 // Closes any tooltip first. With reduced motion (or a missing panel) it just switches.
 function goTab(k, dir){
+  if (animating && slideFin) { clearTimeout(slideT); const f = slideFin; slideFin = null; f(); }   // a tap mid-slide: land it now, then go on
   if (animating || k === ui.tab) return;
   const v = visTabs(); if (dir == null) dir = v.indexOf(k) > v.indexOf(ui.tab) ? 1 : -1;
   const cur = document.querySelector('.panel.on'), next = panelOf(k);
@@ -95,7 +98,10 @@ function goTab(k, dir){
 // The neighbouring tab key in direction dir (-1 / 1), wrapping round at the ends.
 const wrapTab = (dir) => { const v = visTabs(), i = v.indexOf(ui.tab); return v[(i + dir + v.length) % v.length]; };
 // Step one tab back or forward (‹ › buttons, arrow keys); bumps instead when there is nowhere to go (one tab only).
-function stepTab(dir){ const k = wrapTab(dir); if (k && k !== ui.tab) goTab(k, dir); else bump(dir); }
+// instant (the arrow keys): switch with no slide or bump, since key presses never animate (DESIGN.md §3).
+function stepTab(dir, instant){ const k = wrapTab(dir);
+  if (instant) { if (k && k !== ui.tab && !animating) { closeTip(); showTab(k); keepPanesInView(); } return; }
+  if (k && k !== ui.tab) goTab(k, dir); else bump(dir); }
 // A small rubber-band nudge of the open panel, for a step that can't go anywhere.
 function bump(dir){
   const cur = document.querySelector('.panel.on'); if (!cur || reduceMotion()) return;
@@ -107,13 +113,13 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
   const t = e.target; if (t && (t.closest('input,textarea,select,[contenteditable]') )) return;
-  e.preventDefault(); stepTab(e.key === 'ArrowRight' ? 1 : -1);
+  e.preventDefault(); stepTab(e.key === 'ArrowRight' ? 1 : -1, true);
 });
 // Touch: the open panel and both neighbours follow the finger. A swipe is taken once it moves LOCK px and is mostly
-// sideways; it commits at COMMIT of the width or a quick flick (FLICK px/ms over 40 px), else springs back.
+// sideways; it commits at COMMIT of the width or a quick flick (FLICK px/ms over 24 px), else springs back.
 // Ignored near the screen edges (the phone's back gesture), on fields, the tab strip, bubbles and [data-noswipe].
 (() => {
-  const EDGE = 20, COMMIT = 0.25, FLICK = 0.5, LOCK = 10;
+  const EDGE = 20, COMMIT = 0.25, FLICK = 0.25, LOCK = 10;   // FLICK 0.5 → 0.25 px/ms (10 Nov): a quick flick is enough
   // mode: null (no swipe) → 'pending' (finger down) → 'h' (a sideways swipe); prev/next are the peeking panels
   let sx = 0, sy = 0, st = 0, dx = 0, mode = null, cur = null, w = 1, prev = null, next = null, offP = 0, offN = 0;
   document.addEventListener('touchstart', e => {
@@ -150,10 +156,10 @@ document.addEventListener('keydown', e => {
     mode = null;
     const dt = Math.max(1, Date.now() - st), dir = dx < 0 ? 1 : -1;
     const target = dir === 1 ? next : prev, other = dir === 1 ? prev : next, k = wrapTab(dir), off = dir === 1 ? offN : offP;
-    const commit = target && (Math.abs(dx) >= w * COMMIT || (Math.abs(dx) / dt > FLICK && Math.abs(dx) > 40));
+    const commit = target && (Math.abs(dx) >= w * COMMIT || (Math.abs(dx) / dt > FLICK && Math.abs(dx) > 24));
     const c = cur; cur = null;
     if (!commit) {
-      const ease = 'transform .22s cubic-bezier(.2,.8,.2,1)';
+      const ease = 'transform .22s '+EASE.out;
       [c, prev, next].forEach(el => { if (el) el.style.transition = ease; });
       c.style.transform = 'translateX(0px)';
       if (prev) prev.style.transform = 'translateX('+(-w - SLIDE_GAP)+'px)';

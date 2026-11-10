@@ -698,7 +698,7 @@ async function openItemPicker(){
   const paint = () => {
     if (!pick) {
       box.innerHTML = '<div class="itop"><div class="cardhead"><h3>{{gear.add.addItem}}</h3><button class="x2" data-i="close" aria-label="{{attr:gear.add.close2}}">×</button></div>'
-        + '<input id="itq" class="qrsearch" type="search" placeholder="{{attr:gear.add.searchRopeLongswordHealing}}" autocomplete="off" value="'+esc(q)+'">'
+        + '<input id="itq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.add.searchRopeLongswordHealing}}" autocomplete="off" value="'+esc(q)+'">'
         + '<div class="spfilters">'+IT_CATS.map(([k,t]) => '<button class="chip toggle'+(cat===k?' on':'')+'" data-i="cat" data-k="'+k+'" aria-pressed="'+(cat===k)+'">'+t+'</button>').join('')+'</div>'+carryHTML()+'</div>'
         + '<div class="ilist"></div><p class="small muted isrc">{{gear.add.itemsFromTheDnd}}</p>';
       paintList(); box.querySelector('.ilist').scrollTop = scroll;
@@ -937,7 +937,7 @@ function traitsPanel(){
   const f = ui.trF || [], so = ui.trS || [];
   const chips = (act, list, sel) => '<div class="spfilters">'+[['all','{{gear.traits.all2}}']].concat(list).map(([k,t]) => { const on = k==='all' ? !sel.length : sel.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="'+act+'" data-f="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>';
   const finder = '<section class="card spfind trfind"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🔎</span>{{gear.traits.findATrait}}</h2><button class="btn small" data-act="trall">'+(ui.trOpen ? '{{gear.traits.foldAll}}' : '{{gear.traits.openAll}}')+'</button></div>'
-    + '<input id="trq" class="qrsearch" type="search" placeholder="{{attr:gear.traits.searchFlightRestAdvantage}}" autocomplete="off" value="'+esc(ui.trQ||'')+'">'
+    + '<input id="trq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.traits.searchFlightRestAdvantage}}" autocomplete="off" value="'+esc(ui.trQ||'')+'">'
     + chips('trf', [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']], f)
     + chips('trs', srcs, so)
     + '<p class="small muted trnone" hidden>{{gear.traits.noTraitMatchesClear}}</p></section>';

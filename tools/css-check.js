@@ -90,17 +90,40 @@ function duplicates(file, text) {
   return out;
 }
 
+// The motion and phone rules of DESIGN.md (§4, §6), one problem per finding: [{ line, what }].
+//   - :hover outside @media (hover:hover) and (pointer:fine): it sticks after a tap on phones;
+//   - ease-in (not ease-in-out): it delays the moment the eye is on;
+//   - transition: all: it animates whatever changes, layout included;
+//   - scale(0): nothing appears from nothing (start at .9 or more with opacity 0).
+function motionRules(file, text) {
+  const out = [];
+  const walk = (nodes, ctx) => {
+    for (const n of nodes) {
+      // (fine: rules for touch only, @media (hover:none); scrollbar thumbs and <option>s, which touch never hovers)
+      if (n.type === 'rule' && /:hover/.test(n.sel) && !/::-webkit-scrollbar|option:hover/.test(n.sel) && !ctx.some(c => /hover:(hover|none)/.test(c.replace(/\s/g, ''))))
+        out.push({ line: lineOf(text, n.start), what: '"' + norm(n.sel).slice(0, 60) + '" uses :hover outside @media (hover:hover) and (pointer:fine)' });
+      else if (n.children) walk(n.children, ctx.concat(normPre(n.prelude)));
+    }
+  };
+  walk(parse(text), []);
+  const plain = text.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '));
+  for (const [re, what] of [[/\bease-in\b(?!-)/g, 'ease-in'], [/transition\s*:\s*all\b/g, 'transition: all'], [/scale\(\s*0\s*\)/g, 'scale(0)']])
+    for (const m of plain.matchAll(re)) out.push({ line: lineOf(text, m.index), what });
+  return out;
+}
+
 if (require.main === module) {
   const root = path.join(__dirname, '..');
-  const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/app.css', 'web/home.css', 'src/theme.css', 'web/sheet.css', 'web/feedback.css'];
+  const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/app.css', 'web/home.css', 'src/theme.css', 'web/sheet.css', 'web/feedback.css', 'web/admin.css'];
   let bad = 0;
   for (const f of files) {
     let d;
     try { d = duplicates(f, fs.readFileSync(path.join(root, f), 'utf8')); }
     catch (e) { console.log('FAIL ' + f + ': ' + e.message); bad++; continue; }
     for (const x of d) { bad++; console.log('FAIL ' + f + ': "' + x.sel + '"' + (x.ctx ? ' in ' + x.ctx.replace(/ \/ /g, ' › ') : '') + ' is written in ' + x.lines.length + ' rules (lines ' + x.lines.join(', ') + '): merge them into one'); }
+    for (const x of motionRules(f, fs.readFileSync(path.join(root, f), 'utf8'))) { bad++; console.log('FAIL ' + f + ':' + x.line + ': ' + x.what + ' (DESIGN.md §4 / §6)'); }
   }
   if (bad) { console.log(bad + ' CSS problem' + (bad > 1 ? 's' : '')); process.exit(1); }
-  console.log('PASS css-check: no selector written twice (' + files.join(', ') + ')');
+  console.log('PASS css-check: no selector written twice, no ungated :hover, ease-in, transition: all or scale(0) (' + files.join(', ') + ')');
 }
-module.exports = { parse, norm, normPre, lineOf, duplicates };
+module.exports = { parse, norm, normPre, lineOf, duplicates, motionRules };

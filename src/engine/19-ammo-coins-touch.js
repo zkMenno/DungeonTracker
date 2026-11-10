@@ -69,7 +69,7 @@ function paintCoins(msg){
     + '<details class="coinuse"><summary class="small">'+coinSvg('gp', 16)+'{{sheet.coins.inUse}}</summary><div class="coinpop"><div class="chips">'+COINS.map(([k,n]) => { const held = (S.coins[k]||0) > 0, on = use.includes(k) || held;
         return '<button type="button" class="chip toggle'+(on?' on':'')+'" data-act="coinuse" data-c="'+k+'" aria-pressed="'+on+'"'+(held?' disabled title="{{attr:sheet.coins.inUseHeld}}"':'')+'>'+coinSvg(k, 16)+' '+esc(n)+'</button>'; }).join('')
       + '</div><p class="small muted">{{sheet.coins.inUseNote}}</p></div></details>'
-    + '<p class="small muted cointotal">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins))+'}}</p></div>'
+    + '<p class="small muted cointotal">{{sheet.coins.worthInTotal coins='+fmtGp(coinValue(S.coins)).replace(' ', '\u00a0')+'}}</p></div>'
     + '<div class="purse">'+shown.map(([k,n]) => '<div class="coin c-'+k+(coinKind===k?' sel':'')+'" data-pick="'+k+'">'
       + '<div class="chead">'+coinSvg(k, 22)+'<button type="button" class="cn term" data-term="'+n+'">'+n+'</button></div>'
       // the amount is the coin's own pick button (a tap anywhere on the card picks it too); not the card itself, which

@@ -26,6 +26,9 @@ function d20(mode){
 }
 // true when the OS asks for less animation
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The motion curves of src/theme.css (--ease-out, --ease-in-out, --ease-drawer; DESIGN.md §4) for element.animate()
+// and inline transitions. Never ease-in: it delays the moment the eye is on.
+const EASE = { out:'cubic-bezier(.23,1,.32,1)', inOut:'cubic-bezier(.77,0,.175,1)', drawer:'cubic-bezier(.32,.72,0,1)' };
 // a small d20 outline (also blown up for the d20 burst, §5)
 const DIE_SVG = '<svg class="rolldie" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 let rollSwipeDX = 0;   // how far a swipe had dragged the sheet when it let go (the slide continues from there)
@@ -159,15 +162,15 @@ function showRoll(html, again, trans){
     // sideways: the two sheets move together like the tab carousel, no fading; down: drop away
     // desktop: 'next' slides the new sheet up over the old one (which waits underneath); 'prev' drops the current sheet down to reveal the previous
     const a = vert ? (trans==='next' ? ghost.animate([{opacity:1},{opacity:1}],{duration:360,fill:'forwards'})
-                                     : ghost.animate([{transform:'none'},{transform:'translateY(calc(100% + 40px))'}],{duration:340,easing:'cubic-bezier(.4,0,.6,1)',fill:'forwards'}))
-            : side ? ghost.animate([{transform:'none'},{transform:'translateX('+(-s*W - dx0)+'px)'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'})
-                   : ghost.animate([{transform:'none',opacity:1},{transform:'translateY(110%)',opacity:0}],{duration:260,easing:'cubic-bezier(.4,0,.8,.6)',fill:'forwards'});
+                                     : ghost.animate([{transform:'none'},{transform:'translateY(calc(100% + 40px))'}],{duration:340,easing:EASE.inOut,fill:'forwards'}))
+            : side ? ghost.animate([{transform:'none'},{transform:'translateX('+(-s*W - dx0)+'px)'}],{duration:300,easing:EASE.out,fill:'forwards'})
+                   : ghost.animate([{transform:'none',opacity:1},{transform:'translateY(110%)',opacity:0}],{duration:260,easing:EASE.out,fill:'forwards'});
     a.onfinish = () => ghost.remove();
   }
   const roll = dk.querySelector('.roll'); bindRollSwipe(roll);
   if ((fkb || fin) && !typing) rollFocus(fkey, again);
-  if (vert && moving && trans==='next') { roll.style.position = 'relative'; roll.style.zIndex = '32'; roll.animate([{transform:'translateY(calc(100% + 40px))'},{transform:'none'}],{duration:360,easing:'cubic-bezier(.2,.8,.2,1)'}); }
-  else if (side && moving && !vert) roll.animate([{transform: W ? 'translateX('+(s*W + dx0)+'px)' : 'translateX('+(s*100)+'%)'},{transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
+  if (vert && moving && trans==='next') { roll.style.position = 'relative'; roll.style.zIndex = '32'; roll.animate([{transform:'translateY(calc(100% + 40px))'},{transform:'none'}],{duration:360,easing:EASE.out}); }
+  else if (side && moving && !vert) roll.animate([{transform: W ? 'translateX('+(s*W + dx0)+'px)' : 'translateX('+(s*100)+'%)'},{transform:'none'}],{duration:300,easing:EASE.out});
   if (reduceMotion()) { roll.classList.add('landed'); return; }
   // freshly rolled values are written into the sheet (CSS: .roll.inked); no number tumble any more
   if (roll.querySelector('.n:not(.still), .die.flip')) { roll.classList.add('inked','landed'); return; }
@@ -190,7 +193,7 @@ function closeRoll(dir){
   if (!roll || reduceMotion()) { dk.hidden = true; return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';
   roll.classList.remove('stepup','reveal','rolling'); roll.style.animation = 'none';
-  roll.style.transition = 'transform .2s ease-in, opacity .2s ease-in'; roll.style.transform = to; roll.style.opacity = '0';
+  roll.style.transition = 'transform .2s '+EASE.out+', opacity .2s '+EASE.out; roll.style.transform = to; roll.style.opacity = '0';
   clearTimeout(closeTimer); closeTimer = setTimeout(() => { closeTimer = null; dk.hidden = true; }, 200);
 }
 // ── Swipe gestures ─────────────────────────────────────────────────────────────────────────────────────────
@@ -208,7 +211,7 @@ function bindSwipeAway(roll, close, opts){
   let peekEl = null, peekDir = null, home = null;
   const dropPeek = animate => { const el = peekEl; peekEl = null; peekDir = null; if (!el) return;
     if (!animate) return el.remove();
-    el.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; el.style.transform = 'translateX('+(el._side*(home.width+16))+'px)'; setTimeout(() => el.remove(), 220); };
+    el.style.transition = 'transform .2s '+EASE.out; el.style.transform = 'translateX('+(el._side*(home.width+16))+'px)'; setTimeout(() => el.remove(), 220); };
   const makePeek = (html, dir) => {
     const el = document.createElement('div'); el.className = 'roll again peek'; el.setAttribute('aria-hidden','true'); el.innerHTML = html;
     el._side = dir === 'left' ? 1 : -1;
@@ -244,11 +247,11 @@ function bindSwipeAway(roll, close, opts){
     if (peekEl) dropPeek(true);
     const far = d > 70 || (d > 30 && d / dt > 0.5);
     if (far && !(opts && opts.noClose) && !(horiz && dx > 0 && opts && opts.keepRight)) return close(horiz ? (dx < 0 ? 'left' : 'right') : (UP ? 'up' : 'down'));
-    roll.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1), opacity .2s'; roll.style.transform = ''; roll.style.opacity = '';
+    roll.style.transition = 'transform .2s '+EASE.out+', opacity .2s'; roll.style.transform = ''; roll.style.opacity = '';
   };
   roll.addEventListener('pointerup', up);
   // the browser took over (e.g. scrolling a tall card): just settle back, never close
-  roll.addEventListener('pointercancel', () => { if (!active) return; active = false; dropPeek(true); roll.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1), opacity .2s'; roll.style.transform = ''; roll.style.opacity = ''; });
+  roll.addEventListener('pointercancel', () => { if (!active) return; active = false; dropPeek(true); roll.style.transition = 'transform .2s '+EASE.out+', opacity .2s'; roll.style.transform = ''; roll.style.opacity = ''; });
 }
 
 

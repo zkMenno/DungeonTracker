@@ -585,7 +585,7 @@ function dice3d(dice, done, opt){
 }
 function dice3dRun(dice, done, opt){
   if (!d3Ready()) return opt && opt.remote ? done() : diceFx(dice, done);
-  const SET = (opt && opt.set) || diceSet(), remote = !!(opt && opt.remote);
+  const SET = (opt && opt.set) || diceSet(), remote = !!(opt && opt.remote), quick = !remote && quickRolls();   // §5: quick rolls (10 Nov)
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight;
   D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
@@ -608,11 +608,13 @@ function dice3dRun(dice, done, opt){
     const dir = new T.Vector3(tx - sx, ty - sy, 0).normalize();
     const axis = new T.Vector3(-dir.y, dir.x, 0).add(new T.Vector3(Math.random()-.5, Math.random()-.5, Math.random()-.5).multiplyScalar(.45)).normalize();
     die.scale.setScalar(size); D3.scene.add(die);
-    return { die, mat, d, fin, tx, ty, sx, sy, axis, spin: -Math.PI*(5 + Math.random()*5), delay: i*110 + Math.random()*60,
-      dur: 1250 * (.85 + Math.random()*.3), landed: 0,
+    return { die, mat, d, fin, tx, ty, sx, sy, axis, spin: -Math.PI*(5 + Math.random()*5), delay: i*(quick ? 60 : 110) + Math.random()*(quick ? 30 : 60),
+      dur: (quick ? 800 : 1250) * (.85 + Math.random()*.3), landed: 0,
       ox: 0, oy: 0, vx: 0, vy: 0, px: null, py: null, kick: 0, kaxis: new T.Vector3(0, 0, 1) };
   });
-  const t0 = performance.now(), end = Math.max(...objs.map(o => o.dur + o.delay)) + 1400;   // landed dice stay on screen a while before the sheet
+  // landed dice stay on screen a while before the sheet (quick rolls: briefly; a tap ends the throw at once)
+  let t0 = performance.now(), end = Math.max(...objs.map(o => o.dur + o.delay)) + (quick ? 300 : 1400);
+  const stopTap = remote ? () => {} : tapToSkip(() => { end = 0; });
   const minD = size * 1.9, maxX = W/2*px - size, maxY = Hh/2*px - size, kickQ = new T.Quaternion();
   const spinQ = new T.Quaternion();
   // Each frame runs inside a guard, like the thrown dice (§6b): on any error the dice come off the screen and the
@@ -628,7 +630,7 @@ function dice3dRun(dice, done, opt){
   const frame = now => {
     if (over) return;
     try { step(now); } catch (e) {
-      if (!over) { over = true;
+      if (!over) { over = true; stopTap();
         try { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); } catch(_){}
         wrap.remove(); done(); }
       setTimeout(() => { throw e; });   // still reported in the console, without breaking whoever started the roll
@@ -674,7 +676,7 @@ function dice3dRun(dice, done, opt){
     objs.forEach(o => { o.px = o.die.position.x; o.py = o.die.position.y; });
     D3.r.render(D3.scene, D3.cam);
     if (el < end) return requestAnimationFrame(frame);
-    over = true;
+    over = true; stopTap();
     wrap.classList.add('out');
     setTimeout(() => { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); wrap.remove(); }, 160);
     done();

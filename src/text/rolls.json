@@ -29,7 +29,11 @@
     "askAdv": "Ask about advantage every time",
     "askAdvSub": "Off: Attack rolls at once, and the card offers to roll again.",
     "askAdvOn": "Attacks ask about advantage first",
-    "askAdvOff": "Attacks roll at once"
+    "askAdvOff": "Attacks roll at once",
+    "longRolls": "Long roll animations",
+    "longRollsSub": "Off: everyday rolls show the number in under a second. Crits, fumbles and rests stay long either way.",
+    "longRollsOn": "Rolls play their long animations",
+    "longRollsOff": "Rolls go quickly"
   },
   "throw": {
     "dialogLabel": "Throw the dice ({dice}): drag and let go, tap, or press Enter",

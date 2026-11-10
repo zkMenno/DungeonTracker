@@ -81,10 +81,11 @@ function profsHtml(){
 }
 // Who the character is, in a sentence, at the top of the Stats tab (it used to sit under the name in the header:
 // Menno, 10 Nov, "just to clean it up"): "Halfling Rogue 3 (Swashbuckler), proficiency bonus +2"; with more than one
-// class "Fighter 2 and Wizard 3" plus the total level.
-function whoLine(){
+// class "Fighter 2 and Wizard 3" plus the total level. On desktop it sits under the name instead (cls 'whodesk',
+// §13; Menno 10 Nov), and the Stats copy hides there.
+function whoLine(cls){
   const cl = D.line.split(' / ');
-  return '<p class="wholine">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}'
+  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}'
     : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
 }
 // Stats tab left column (also the desktop sidebar)
