@@ -132,6 +132,38 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#foedel'); await d.click('#foedelyes');
   ok('Delete asks, then removes it from the list', await d.evaluate(() => !/Goblin\b/.test(document.querySelector('#dmlib').textContent.replace(/Benachrichtigungs\S+/, ''))));
 
+  // ── the monster book ──
+  await d.click('#foebook'); await d.waitForSelector('[data-foebadd]');
+  ok('the book opens with the 2024 monsters, the license line and no page wider than the screen', await d.evaluate(() => document.querySelectorAll('[data-foebadd]').length === 40 && /CC-BY-4\.0/.test(document.querySelector('.foebook').textContent) && document.querySelector('[data-foeed="2024"]').getAttribute('aria-pressed') === 'true') && await overflow());
+  await d.fill('#foebq', 'goblin');
+  ok('searching by name narrows the list', await d.evaluate(() => { const n = document.querySelectorAll('[data-foebadd]').length; return n > 0 && n < 8 && [...document.querySelectorAll('#foebres .foetn b')].every(b => /goblin/i.test(b.textContent)); }));
+  ok('typing keeps the cursor in the search box', await d.evaluate(() => document.activeElement && document.activeElement.id === 'foebq'));
+  await d.fill('#foebq', ''); await d.selectOption('#foebcr', 'e');
+  ok('the challenge filter keeps only 17 and up', await d.evaluate(() => { const l = [...document.querySelectorAll('#foebres .foetn .muted')].map(e => e.textContent); return l.length > 3 && l.every(t => { const m = /Challenge (\d+)/.exec(t); return m && +m[1] >= 17; }); }));
+  await d.selectOption('#foebcr', ''); await d.fill('#foebq', 'goblin warrior');
+  await d.click('[data-foebn="1"]'); await d.click('[data-foebadd]');
+  await d.waitForSelector('.foerow');
+  ok('Add to fight puts the chosen number of copies in, numbered, with a message', await d.evaluate(() => { const r = [...document.querySelectorAll('.foename')].map(e => e.textContent); return r.length === 2 && /Goblin Warrior 1/.test(r[0]) && /Goblin Warrior 2/.test(r[1]) && /2 Goblin Warrior added/.test(document.querySelector('.foebook').textContent); }));
+  await d.click('.foehead'); await d.waitForSelector('[data-foeatk]');
+  ok('a book monster brings its attacks with their bonus', await d.evaluate(() => /Scimitar \+4/.test(document.querySelector('.foeatks').textContent)));
+  await d.click('[data-foestat]');
+  ok('Stat block shows the rest of it (traits, actions), and hides again', await d.evaluate(() => /ACTIONS/.test(document.querySelector('.foestat').textContent)));
+  await d.click('[data-foestat]'); ok('…hidden again', await d.evaluate(() => !document.querySelector('.foestat')));
+  await d.click('[data-foebsave]');
+  ok('Save to my list keeps it in My enemies, once', await d.evaluate(() => /saved to your list/.test(document.querySelector('.foebook').textContent) && document.querySelectorAll('#dmlib > .foelist > .foetype, #dmlib > ul > li').length >= 1));
+  await d.click('[data-foebsave]');
+  ok('…a second time says it is already there', await d.evaluate(() => /already on your list/.test(document.querySelector('.foebook').textContent)));
+  await d.fill('#foebq', ''); await d.click('[data-foeed="2014"]'); await d.waitForSelector('[data-foebadd]');
+  ok('the 2014 rules list loads and the edition button follows', await d.evaluate(() => document.querySelector('[data-foeed="2014"]').getAttribute('aria-pressed') === 'true' && /5\.1/.test(document.querySelector('.foebook').textContent)));
+  await d.screenshot({ path: watch.shot('dm-monster-book-390.png'), fullPage: true });
+  await d.reload(); await d.waitForSelector('.foerow');
+  ok('after a reload the book monsters are still in the fight with their stat block', await d.evaluate(() => document.querySelectorAll('.foerow').length === 2));
+  await d.click('.foehead'); ok('…the stat block button is still there', await d.evaluate(() => !!document.querySelector('[data-foestat]')));
+  await d.click('#foebook'); await d.fill('#foebq', 'zzzz');
+  ok('a search with no match says so', await d.evaluate(() => /No monster matches/.test(document.querySelector('#foebres').textContent)));
+  await d.click('#foebclose');
+  ok('Close puts the book away', await d.evaluate(() => !document.querySelector('.foebook') && !!document.querySelector('#foebook')));
+
   ok('no page errors or CSP blocks', !d.errs.length, d.errs);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });
