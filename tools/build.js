@@ -233,7 +233,7 @@ fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { 
 fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '/dm.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
