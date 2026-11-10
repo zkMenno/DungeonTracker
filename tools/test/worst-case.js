@@ -17,7 +17,7 @@ const server = http.createServer((q, s) => {
   s.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
 });
 server.listen(0, '127.0.0.1', async () => {
-  const base = 'http://127.0.0.1:' + server.address().port, b = await chromium.launch();
+  const base = 'http://127.0.0.1:' + server.address().port, b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' });
   try {
     const ctx = await b.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
@@ -38,6 +38,13 @@ server.listen(0, '127.0.0.1', async () => {
           const b = e.getBoundingClientRect(); if (b.width && b.right > vw + 1 && getComputedStyle(e).position !== 'fixed') out.push([e.className || e.tagName, (e.textContent || '').trim().slice(0, 30), Math.round(b.right)]); });
         return { page: document.documentElement.scrollWidth, vw, out: out.slice(0, 8) }; }, tab);
       check('320 px, worst-case names, ' + tab + ' tab: nothing runs past the right edge and the page doesn\'t scroll sideways', r.page <= r.vw && !r.out.length, r);
+    }
+    // the tile labels (HIT POINTS, ARMOUR, SPEED, INITIATIVE, ROLL): never cut and never under 10 px, from 320 px up (short words HP, AC, Init when the tile is too narrow)
+    for (const w of [320, 360, 390, 412]) {
+      await p.setViewportSize({ width: w, height: 700 }); await p.waitForTimeout(400);
+      const r = await p.evaluate(() => [...document.querySelectorAll('#vitals .vt .k')].map(k => { const cs = getComputedStyle(k), swapped = parseFloat(cs.fontSize) === 0, pe = swapped ? getComputedStyle(k, '::before') : cs;
+        return { shown: swapped ? k.dataset.s : k.textContent.trim(), px: parseFloat(pe.fontSize), cut: k.scrollWidth > k.clientWidth + 1 }; }));
+      check(w + ' px: every tile label shows whole at 10 px or more (' + r.map(x => x.shown).join(', ') + ')', r.length === 5 && r.every(x => !x.cut && x.px >= 10 && x.shown), r);
     }
     check('…no page errors', !errs.length, errs);
   } catch (e) { check('worst-case run finished', false, String(e && e.message || e)); }

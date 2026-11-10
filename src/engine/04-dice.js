@@ -29,6 +29,45 @@ const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)')
 // The motion curves of src/theme.css (--ease-out, --ease-in-out, --ease-drawer; DESIGN.md §4) for element.animate()
 // and inline transitions. Never ease-in: it delays the moment the eye is on.
 const EASE = { out:'cubic-bezier(.23,1,.32,1)', inOut:'cubic-bezier(.77,0,.175,1)', drawer:'cubic-bezier(.32,.72,0,1)' };
+// ── Folds (DESIGN.md §4) ───────────────────────────────────────────────────────────────────────────────────
+// A phone drawer (the header drawer #hpedit, ☰ menu, Quick roll, rests) sits in .fold > .foldin (§13) and folds open
+// and shut by a transition of the wrapper's grid-template-rows (px to px), not by height keyframes: a transition
+// retargets from wherever it is when the drawer is toggled again mid-way, and the box itself never changes size
+// (the wrapper clips it while it moves), so only the sheet below shifts. At rest the wrapper is a plain 1fr row.
+// Callers: foldH(box) before changing a drawer's content, then foldOpen(box, from) once the content is in and the box
+// is unhidden (from 0 = opening from shut; from > 0 = the same drawer changing height); foldShut(box, done) to close
+// (done() runs when it has folded, not if something newer started meanwhile). Reduced motion: a 150 ms fade, no movement.
+const foldOf = box => box && box.closest && box.closest('.fold');
+const foldH = box => { const f = foldOf(box); return f && !box.hidden ? f.firstElementChild.offsetHeight : 0; };
+// stop whatever fold the wrapper is running: its end callback (done) will not fire
+function foldStop(f){ f._ft = (f._ft || 0) + 1; clearTimeout(f._fto); if (f._fe) f.removeEventListener('transitionend', f._fe); }
+function foldRun(f, from, to, ms, end){
+  foldStop(f); const tok = f._ft;
+  f.classList.remove('foldgo'); f.classList.add('folding'); f.style.setProperty('--fold-t', ms + 'ms');
+  f.style.gridTemplateRows = from + 'px'; void f.offsetHeight;   // start here, then let the transition run to the target
+  f.classList.add('foldgo'); f.style.gridTemplateRows = to + 'px';
+  const fin = () => { if (f._ft !== tok) return; clearTimeout(f._fto); f.removeEventListener('transitionend', f._fe);
+    f.classList.remove('foldgo', 'folding'); f.style.gridTemplateRows = ''; if (end) end(); };
+  f._fe = e => { if (e.target === f && e.propertyName === 'grid-template-rows') fin(); };
+  f.addEventListener('transitionend', f._fe); f._fto = setTimeout(fin, ms + 60);
+}
+function foldOpen(box, from){
+  const f = foldOf(box); if (!f || !box.animate) return;
+  box.getAnimations().forEach(a => a.cancel()); foldStop(f);
+  if (reduceMotion()) { f.classList.remove('foldgo', 'folding'); f.style.gridTemplateRows = ''; box.animate([{opacity:0}, {opacity:1}], {duration:150, easing:EASE.out}); return; }
+  f.classList.remove('foldgo', 'folding'); f.style.gridTemplateRows = '';   // measure the natural height
+  const to = f.firstElementChild.offsetHeight; if (!to || Math.abs(to - from) < 2) return;
+  foldRun(f, from, to, from ? 200 : 220, null);
+  box.animate(from ? [{opacity:.4}, {opacity:1}] : [{opacity:0, transform:'translateY(-8px)'}, {opacity:1, transform:'none'}], {duration:from ? 160 : 220, easing:EASE.out});
+}
+function foldShut(box, done, ms){
+  const f = foldOf(box); if (!f || !box.animate || reduceMotion()) {
+    if (!f || !box.animate) return done();
+    const an = box.animate([{opacity:1}, {opacity:0}], {duration:150, easing:EASE.out, fill:'forwards'}); an.onfinish = () => { done(); an.cancel(); }; return; }
+  const h = f.firstElementChild.offsetHeight; if (!h) return done();
+  foldRun(f, h, 0, ms || 180, done);
+  box.animate([{opacity:+(box.style.opacity || 1), transform:box.style.transform || 'translateY(0)'}, {opacity:0, transform:'translateY(-12px)'}], {duration:ms || 180, easing:EASE.out, fill:'forwards'});
+}
 // a small d20 outline (also blown up for the d20 burst, §5)
 const DIE_SVG = '<svg class="rolldie" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2.2l8.5 4.9v9.8L12 21.8l-8.5-4.9V7.1z" fill="currentColor" fill-opacity=".18" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 7.5l4.3 7.6H7.7zM12 2.2v5.3M3.5 7.1l4.2 8M20.5 7.1l-4.2 8M3.5 16.9h4.2M20.5 16.9h-4.2M12 21.8v-6.7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 let rollSwipeDX = 0;   // how far a swipe had dragged the sheet when it let go (the slide continues from there)
