@@ -14,6 +14,8 @@
 //     size and count by Rogue level and edition, Psi-Bolstered Knack (spent, ↩ given back; proficient skill and tool
 //     checks only), Homing Strikes on the hit step (spent, removed = given back);
 //   • giving Bardic Inspiration: a use spent, the die by Bard level, rolled for the ally; D&D Beyond's counter too;
+//   • the combos for these (9 Nov): Rage recklessly only from Barbarian 2 (+ Wild Surge step), Soulknife's two blades,
+//     the Bard's Inspire + a cantrip;
 //   • the Traits tab's "tracking is coming" note: none for a Swashbuckler (Master Duelist counted at Rogue 17), still
 //     there for a subclass the sheet doesn't cover.
 // Dice are made predictable where the rule depends on the number (Math.random pinned in the page); animations are
@@ -83,6 +85,9 @@ withBrowser(async browser => {
   p = await openCalm(browser, fixtureSheet('paladin-barb', d => { d.classes[1].level = 1; }, 'paladin-barb1'));
   await p.evaluate(() => attackSetup('Longsword')); await p.waitForTimeout(150);
   check('Reckless Attack: not before Barbarian 2', await p.evaluate(() => !document.querySelector('#dock [data-reck]') && !D.reckless));
+  // the Rage combo follows: no "recklessly", no advantage before Barbarian 2 (Menno's go for class-extra combos, 9 Nov)
+  check('Rage combo before Barbarian 2: normal rolls, no "recklessly"', await p.evaluate(() => { const c = combos().find(x => x.id === 'auto-rage');
+    return !!c && c.mode === 'norm' && c.roll.every(r => r.mode === 'norm') && !/reckless/i.test(JSON.stringify(c.steps)) && /From Barbarian 2/.test(c.when); }));
   await p.close2();
 
   // ── Wild Magic Surge (2024 Wild Magic Sorcerer 5) ──────────────────────────────────────────────────────────
@@ -210,6 +215,35 @@ withBrowser(async browser => {
   await p.evaluate(() => { closeRoll(); S.bi = 4; save(); paintRes(); });
   check('Inspire: greyed out with no uses left', await p.evaluate(() => document.querySelector('[data-act="resbtn"][data-k="bi"][data-i="0"]').disabled));
   check('Bard: no page errors', !p.errs.length, p.errs); await p.close2();
+
+  // ── Class-extra combos (Menno's go, 9 Nov): Rage recklessly from Barbarian 2 (+ the Wild Surge step on a Path of
+  // Wild Magic), Soulknife's two blades (1d6 then 1d4, both rolled), the Bard's Inspire + a cantrip (its button opens
+  // the give flow) ──
+  p = await openCalm(browser, 'paladin-barb');
+  check('Rage combo from Barbarian 2: advantage, "recklessly", no Wild Surge step', await p.evaluate(() => { const c = combos().find(x => x.id === 'auto-rage');
+    return !!c && c.mode === 'adv' && /recklessly/.test(JSON.stringify(c.steps)) && !/Wild Surge/.test(JSON.stringify(c.steps)); }));
+  await p.close2();
+  p = await openCalm(browser, 'wild-barb');
+  check('Rage combo, Path of Wild Magic: the Wild Surge step', await p.evaluate(() => { const c = combos().find(x => x.id === 'auto-rage');
+    return !!c && c.steps.some(st => st[0] === 'F' && /Wild Surge: starting the rage rolls a d8/.test(st[1])); }));
+  await p.close2();
+  p = await openCalm(browser, 'soulknife');
+  check('Soulknife combo: two blades, 1d6 then 1d4, Sneak Attack step', await p.evaluate(() => { const c = combos().find(x => x.id === 'auto-blades');
+    return !!c && c.roll.length === 2 && c.roll[0].w.dice === '1d6' && c.roll[1].w.dice === '1d4' && c.roll.every(r => r.w.psiBlade)
+      && c.steps.some(st => st[0] === 'F' && new RegExp('Sneak Attack on one hit: \\+' + D.sneakDice + 'd6').test(st[1])) && /^1d6[+-]\d+ \+ 1d4[+-]\d+$/.test(c.formula); }));
+  await p.evaluate(() => { document.querySelector('[data-tab="combos"]').click(); }); await p.waitForTimeout(200);
+  await p.evaluate(() => rollCombo('auto-blades')); await p.waitForTimeout(300);
+  check('Soulknife combo: 🎲 Roll starts with the 1d6 Psychic Blade, the 1d4 blade queued next', await p.evaluate(() => !!cur && cur.w.psiBlade && cur.w.dice === '1d6'
+    && (cur.o.queue || []).length === 1 && cur.o.queue[0].w.dice === '1d4' && !document.querySelector('#dock').hidden));
+  check('Soulknife combo: no page errors', !p.errs.length, p.errs); await p.close2();
+  p = await openCalm(browser, 'bard-lore');
+  check('Bard combo: Inspire, then a cantrip, with the 🎵 Inspire and Cast buttons', await p.evaluate(() => { const c = combos().find(x => x.id === 'auto-inspire');
+    return !!c && /^Inspire, then /.test(c.title) && /data-act="resbtn"/.test(c.steps[0][2] || '') && new RegExp('Bardic Inspiration \\(' + D.biDie + '\\)').test(c.steps[0][1]) && /data-act="cast"/.test(c.steps[1][2] || ''); }));
+  await p.evaluate(() => { document.querySelector('[data-tab="combos"]').click(); }); await p.waitForTimeout(200);
+  const biBefore = await p.evaluate(() => { const r = RES.find(x => (x.buttons||[]).some(b => b.flow === 'giveBI')); return S[r.key]; });
+  await click(p, '[data-panel="combos"] [data-act="resbtn"]'); await p.waitForTimeout(300);
+  check('Bard combo: 🎵 Inspire spends a use and opens the give flow', await p.evaluate(b => { const r = RES.find(x => (x.buttons||[]).some(bb => bb.flow === 'giveBI')); return S[r.key] === b + 1 && /Bardic Inspiration/.test((document.querySelector('#dock') || document.body).innerText); }, biBefore));
+  check('Bard combo: no page errors', !p.errs.length, p.errs); await p.close2();
 
   // ── Wild Magic: only for characters that have it ───────────────────────────────────────────────────────────
   // a plain Barbarian (Berserker) and a plain Sorcerer (Draconic) see none of it: no Wild Surge, no surge check, no

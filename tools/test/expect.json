@@ -211,7 +211,8 @@
    "auto-quick",
    "auto-b-heal",
    "auto-b-other",
-   "auto-breath"
+   "auto-breath",
+   "auto-inspire"
   ],
   "afterShort": {
    "x_draconic-flight": 1,
@@ -472,7 +473,9 @@
    "psi 0/8"
   ],
   "spells": 0,
-  "combos": [],
+  "combos": [
+   "auto-blades"
+  ],
   "afterShort": {
    "psi": 7
   },
@@ -504,7 +507,8 @@
   ],
   "spells": 2,
   "combos": [
-   "auto-b-heal"
+   "auto-b-heal",
+   "auto-inspire"
   ],
   "afterShort": {
    "bi": 0,

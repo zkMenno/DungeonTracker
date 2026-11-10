@@ -12,8 +12,9 @@ const SIG_W = (PACK.signatureWeapon && PACK.signatureWeapon()) || D.weapons.find
 const combos = () => PACK.combos ? PACK.combos() : autoCombos();
 // Automatic combos for characters without hand-written ones, built from simple rules over the sheet:
 // a rider spell (Hex) + an attack cantrip, Quickened Spell + a spell and a cantrip, a bonus-action spell + a cantrip,
-// Breath Weapon + Misty Step, Rage, Flurry of Blows, Hunter's Mark, Divine Smite, and plain Extra Attack when none
-// of those four apply. At most six.
+// Breath Weapon + Misty Step, Rage (recklessly from Barbarian 2; the Wild Surge on a Path of Wild Magic), Soulknife's two
+// Psychic Blades, the Bard's Inspire + a cantrip, Flurry of Blows, Hunter's Mark, Divine Smite, and plain Extra Attack
+// when none of the martial ones apply. At most six. (Class-extra combos: Menno's go, 9 Nov.)
 let AUTO_COMBOS = null;
 // Automatic combos (see above). Worked out on the first call and kept for the page, so they follow the sheet as it
 // was then (a reload picks up new spells or favourites). Anything that throws just ends the list early.
@@ -69,11 +70,29 @@ function autoCombos(){
     const fist = D.weapons.filter(x => x.equipped && x.monkWeapon).sort((a,b) => avg(b)-avg(a))[0];
     const two = D.attacksPerAction >= 2, atkN = D.attacksPerAction, atkSteps = (w, extra) => Array.from({length:atkN}, (_, i) => ({w, label: i ? 'Extra Attack' : '{{plain:rolls.combos.firstAttack}}', ...(extra||{})}));
     const spend = (k, n, t) => '<button class="btn small rollbtn" data-act="spendres" data-k="'+k+'" data-n="'+n+'">'+t+'</button>';
-    if (resBy('rage') && melee) out.push({ id:'auto-rage', title:'{{plain:rolls.combos.rageAndSwing}}', when:'{{plain:rolls.combos.yourBigMeleeTurn}}', mode:'adv',
+    // Rage: recklessly (advantage) only from Barbarian 2, where Reckless Attack comes in; a Path of Wild Magic barbarian's
+    // rage also starts a Wild Surge (the Rage card offers the d8 when it switches on)
+    const rk = !!D.reckless, rMode = rk ? 'adv' : 'norm';
+    if (resBy('rage') && melee) out.push({ id:'auto-rage', title:'{{plain:rolls.combos.rageAndSwing}}', when: rk ? '{{plain:rolls.combos.yourBigMeleeTurn}}' : '{{plain:rolls.combos.yourBigMeleeTurnPlain}}', mode:rMode,
       steps:[['B','{{plain:rolls.combos.rageBonusActionDamage damage='+D.rageDmg+'}}', '<button class="btn small rollbtn" data-act="reson" data-k="rage">{{rolls.combos.rage2}}</button>'],
-             ['A','{{plain:rolls.combos.rageAttack weapon='+melee.name+' twice='+(two ? ' {{plain:rolls.combos.twiceExtra}}' : '')+'}}'],
+             D.wildBarb && ['F','{{plain:rolls.combos.rageWildSurge}}'],
+             ['A', rk ? '{{plain:rolls.combos.rageAttack weapon='+melee.name+' twice='+(two ? ' {{plain:rolls.combos.twiceExtra}}' : '')+'}}'
+                      : '{{plain:rolls.combos.rageAttackPlain weapon='+melee.name+' twice='+(two ? ' {{plain:rolls.combos.twiceExtra}}' : '')+'}}'],
              D.berserker && !D.frenzy14 && ['F','{{plain:rolls.combos.frenzyYourFirstHit dice='+D.rageDmg+'}}']].filter(Boolean),
-      formula: Array(atkN).fill(melee.dice+sgn(melee.dmgMod+D.rageDmg)).join(' + '), roll: atkSteps(melee, {mode:'adv'}) });
+      formula: Array(atkN).fill(melee.dice+sgn(melee.dmgMod+D.rageDmg)).join(' + '), roll: atkSteps(melee, {mode:rMode}) });
+    // Soulknife: the Attack action with one Psychic Blade (1d6), then the bonus-action blade (1d4); Sneak Attack once
+    const blade = D.soulknife && findW('Psychic Blade'), blade2 = D.soulknife && findW('Psychic Blade (bonus action)');
+    if (blade && blade2) out.push({ id:'auto-blades', title:'{{plain:rolls.combos.bladesTitle}}', when:'{{plain:rolls.combos.bladesWhen}}', mode:'norm',
+      steps:[['A','{{plain:rolls.combos.bladesFirst hit='+sgn(blade.hit)+'}}'], ['B','{{plain:rolls.combos.bladesSecond}}'],
+             D.sneakDice && ['F','{{plain:rolls.combos.bladesSneak dice='+D.sneakDice+'}}']].filter(Boolean),
+      formula: blade.dice+sgn(blade.dmgMod)+' + '+blade2.dice+sgn(blade2.dmgMod),
+      roll:[{w:blade, label:'{{plain:rolls.combos.firstAttack}}', mode:'norm'}, {w:blade2, label:'{{plain:rolls.combos.bladesBonusLabel}}', mode:'norm'}] });
+    // Bard: give an ally Bardic Inspiration (bonus action, the tracker's 🎵 Inspire), then the best damage cantrip
+    const biR = RES.find(r => (r.buttons||[]).some(b => b.flow === 'giveBI')), biI = biR ? biR.buttons.findIndex(b => b.flow === 'giveBI') : -1;
+    if (biR && best) out.push({ id:'auto-inspire', title:'{{plain:rolls.combos.inspireTitle name='+best.name+'}}', when:'{{plain:rolls.combos.inspireWhen}}',
+      steps:[['B','{{plain:rolls.combos.inspireStep die='+(D.biDie||'d6')+'}}', '<button class="btn small rollbtn" data-act="resbtn" data-k="'+biR.key+'" data-i="'+biI+'">{{rolls.combos.inspireBtn}}</button>'],
+             ['A','{{plain:rolls.combos.cast3 name='+best.name+' how='+how(best)+'}}', castBtn(best.name)]],
+      formula: dmgOf(best, 0) });
     if (resBy('focus') && fist) out.push({ id:'auto-flurry', title:'{{plain:rolls.combos.attackAndFlurry}}', when:'{{plain:rolls.combos.theMostHitsIn n='+(atkN+2)+'}}', mode:'norm',
       steps:[['A','{{plain:rolls.combos.flurryAttack weapon='+fist.name+' twice='+(two ? ' {{plain:rolls.combos.twice}}' : '')+'}}'], ['B','{{plain:rolls.combos.flurryOfBlowsTwo}}', spend('focus', 1, '{{rolls.combos.spend1}}')]],
       formula: Array(atkN).fill(fist.dice+sgn(fist.dmgMod)).concat(['1d'+parseDice(findW('Unarmed Strike').dice).d+sgn(findW('Unarmed Strike').dmgMod), '1d'+parseDice(findW('Unarmed Strike').dice).d+sgn(findW('Unarmed Strike').dmgMod)]).join(' + '),
@@ -86,7 +105,7 @@ function autoCombos(){
       steps:[['A','{{plain:rolls.combos.attackWithYour weapon='+melee.name+'}}'], ['B','{{plain:rolls.combos.itHitDivineSmite}}']],
       formula: melee.dice+sgn(melee.dmgMod)+' + 2d8', roll: atkSteps(melee, {mode:'norm'}) });
     // plain Extra Attack (level 5+ martial class) with the signature weapon, when no martial combo above covers it
-    const ea = !out.some(c => /^auto-(rage|flurry|mark|smite)$/.test(c.id)) && (DATA.classes||[]).some(c => /Fighter|Barbarian|Monk|Paladin|Ranger/.test(c.name) && c.level >= 5), w = SIG_W;
+    const ea = !out.some(c => /^auto-(rage|blades|flurry|mark|smite)$/.test(c.id)) && (DATA.classes||[]).some(c => /Fighter|Barbarian|Monk|Paladin|Ranger/.test(c.name) && c.level >= 5), w = SIG_W;
     if (ea && w) out.push({ id:'auto-ea', title:'Extra Attack', when:'{{plain:rolls.combos.twoAttacksWithOne}}', mode:'norm',
       steps:[['A','{{plain:rolls.combos.attackWithYourTo weapon='+w.name.toLowerCase()+' hit='+sgn(w.hit)+'}}'], ['A','{{plain:rolls.combos.extraAttackASecond}}']], formula: w.dice+sgn(w.dmgMod)+' + '+w.dice+sgn(w.dmgMod),
       roll:[{label:'{{plain:rolls.combos.firstAttack}}'},{label:'Extra Attack'}] });
