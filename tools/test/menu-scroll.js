@@ -162,6 +162,7 @@ withBrowser(async browser => {
         await p.click('#menubox [data-act="snd"][data-do="on"]'); await p.waitForTimeout(250); }
       // Tabs: Bottom (§15): applies at once, and the open menu then ends 10 px above the bottom tab bar, not under it
       await openMenu(p); const tabsWas = await p.evaluate(() => ui.tabBar || 'top');
+      await p.click('#menubox [data-v="tabs"]'); await p.waitForTimeout(250);   // the Tabs row folds open first (10 Nov)
       await p.click('#menubox [data-act="tabbar"][data-p="bottom"]'); await p.waitForTimeout(400);
       const tb = await p.evaluate(() => ({ bottom: Math.round(document.querySelector('#menubox').getBoundingClientRect().bottom), bar: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top), ih: innerHeight }));
       check('390: Tabs → Bottom: the menu now ends 10 px above the bottom tab bar', tabsWas === 'top' && tb.bar < tb.ih && Math.abs(tb.bar - 10 - tb.bottom) <= 2, { tabsWas, tb });

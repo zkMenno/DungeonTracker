@@ -80,7 +80,7 @@ function condRow(){
   const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0;
   if (!on.length && !x) return '';
   return on.map(c => '<button type="button" class="chip condchip" data-act="condmenu">'+c[2]+' '+esc(c[0])+'</button>').join('')
-    + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ' · {{sheet.cond.dead}}' : '')+'</button>' : '')
+    + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ', {{sheet.cond.dead}}' : '')+'</button>' : '')
     ;
 }
 // The drawer: every condition as a row that opens its rules bubble (with Activate / Recover in it, condBlock), the

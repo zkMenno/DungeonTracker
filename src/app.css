@@ -56,16 +56,23 @@ body.typing .top{position:relative;top:auto}
 .namebtn .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .who h1.n3 .nm{-webkit-line-clamp:3;line-clamp:3}   /* still cut at the smallest size (fitHdr, §12): a third line */
 /* Two rows beside the crest, at every width: the name with the full-screen button and ☰ on its right, then the line
-   under it ("Halfling · Rogue 3 · …") with ⚠ Conditions and ⛺ Rest (Menno, 8 Nov: ☰ moved up so that line has room).
+   under it with ⚠ Conditions and ⛺ Rest (Menno, 8 Nov: ☰ moved up; 10 Nov: the species-and-class line left that row
+   for the Stats tab, so the row holds just the two buttons).
    Before (UX review, 8 Nov 2026) all the buttons sat beside the name and left it 34 px at 320 px ("Torg"); the name
    still wraps to two lines rather than being cut (fitHdr, §12, steps it down where it must). The top buttons sit at the
    top of a two-line name. Four columns, so each row's buttons only take their own width: the name reaches as far as
    ☰'s buttons allow, however wide Conditions and Rest are under it. */
-.idrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"crest name name tbtns" "crest sub btns btns";column-gap:12px;row-gap:2px;min-width:0}
+.idrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"crest name name tbtns" "crest . btns btns";column-gap:12px;row-gap:8px;min-width:0}
+/* desktop (isDesk, §15): one row, the name then ⚠ Conditions, Rest, full screen and ☰ (Menno, 10 Nov; phones keep two) */
+@media (min-width:1040px){
+  .idrow{grid-template-areas:"crest name btns tbtns";align-items:center}
+  .idrow > .tbtns,.who h1{align-self:center}
+}
 .idrow > .crest{grid-area:crest}
+/* the species-and-class line, top of the Stats tab (§10 whoLine; it left the header 10 Nov) */
+.wholine{margin:2px 4px 10px;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:1rem;text-wrap:balance}
 .who{display:contents}
 .who h1{grid-area:name;align-self:end;line-height:1.05;font-size:clamp(1.35rem,6.4vw,1.9rem);overflow-wrap:break-word}
-.who .sub{grid-area:sub;align-self:center;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .idrow > .tbtns{grid-area:tbtns;align-self:start;justify-content:flex-end}
 .idrow > .sync{grid-area:btns}
 .sync{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
@@ -982,8 +989,6 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .hpq .btn.primary{font-family:var(--f-body)}
 @media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:8px} }
 /* the line under the name; header fit on narrow phones */
-.subbtn{display:block;width:100%;border:0;background:none;padding:0;margin:0;font:inherit;font-size:.9rem;color:color-mix(in srgb,var(--muted) 80%,var(--ink));text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.subbtn:active,.subbtn.pressing{transform:none;box-shadow:none;opacity:.6}
 @media (max-width:380px){ .vitals{grid-template-columns:minmax(0,1.2fr) repeat(4,minmax(0,1fr));gap:5px} .vt{padding:6px 2px} }
 .hpmenu .winx{display:none}
 /* drawer footer: Done and the buttons */
@@ -2386,12 +2391,9 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .dst span.fit1{text-wrap:balance}   /* reading size like the rest (it used to shrink to fit one line) */
 /* ☰ → Customise → Units (§3b): the Metric · Imperial switch in the open fold, no wider than the Theme one */
 .unitspick .skinmode{max-width:320px}
-/* ☰ → Tabs: Top | Bottom on the row itself (§18 tabBarRow), 44 px targets; on a narrow phone the two buttons go
-   under the title, side by side */
-.tabpos{flex-wrap:wrap}
-.tabpos .dst{flex:1 1 140px;min-width:0}
-.tabpos .skinmode{margin-top:0;flex:0 1 auto;margin-left:auto}
-.tabpos .skinmode button{min-height:44px;min-width:76px}
+/* ☰ → Customise → Tabs (§18 tabBarRow): Top | Bottom in the open fold, like Units; 44 px targets */
+.tabpos .skinmode{max-width:320px}
+.tabpos .skinmode button{min-height:44px}
 /* Conditions next to Rest in the header (§12b): ⚠️ + "Conditions" (the word goes on narrow phones), a count when
    some are on; the row under the tiles then only lists the ones that are on */
 .condbtn{display:inline-flex;align-items:center;gap:6px}

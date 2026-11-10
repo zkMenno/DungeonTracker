@@ -107,7 +107,7 @@ function dsApply(k){
 function dsResult(k){
   const o = dsApply(k), end = S.dsF >= 3 ? ' {{sheet.death.threeFails}}' : S.dsS >= 3 ? ' {{sheet.death.threeOk}}' : '';
   const t = { nat20: '{{sheet.death.nat20}}', nat1: '{{sheet.death.nat1}}', ok: '{{sheet.death.success}}', fail: '{{sheet.death.failure}}' }[o];
-  return '<div class="dthres '+o+'">'+t+(o === 'nat20' ? '' : end)+'<span class="dthtally">✓ '+S.dsS+' · ✕ '+S.dsF+'</span></div>';
+  return '<div class="dthres '+o+'">'+t+(o === 'nat20' ? '' : end)+'<span class="dthtally">✓ '+S.dsS+'&ensp;✕ '+S.dsF+'</span></div>';
 }
 
 // ── Header drawers ─────────────────────────────────────────────────────────────────────────────────────────
@@ -308,7 +308,9 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 function fsOk(){
   try {
     if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) return false;
-    if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)) return false;
+    // an installed app has no use for it; but while this button's own full screen is on, display-mode reads
+    // "fullscreen" too, and the button must stay to leave it (Menno, 10 Nov: it disappeared)
+    if (navigator.standalone || (!fsEl() && window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches)) return false;
     return !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   } catch (_) { return false; }
 }
@@ -337,14 +339,14 @@ document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 //   - the name is never cut: where two lines at its size aren't enough beside the buttons (a long name on a 320–390 px
 //     phone), it steps down 1 px at a time, to NAME_MIN px at the least, until it shows whole (like the tiles,
 //     fitTiles); a name still cut at that size hides the full-screen button (.idrow.nofs), then gets a third line (h1.n3);
-//   - the ⚠ Conditions button shows its word next to the icon where there's room: the line under the name
-//     ("Halfling · Rogue 3 · …"), which shares that row, keeps at least SUB_MIN px, and the word shows whole.
+//   - the ⚠ Conditions button shows its word next to the icon where the word shows whole (the species-and-class
+//     line that shared that row moved to the Stats tab, Menno 10 Nov: whoLine, §10).
 //     Otherwise just the icon, with the count of active conditions, which always shows (a short "Cond." read worse
 //     than the icon alone, and the word is never cut mid-way).
 // Measured after render (§4 batchLayout), when the header changes width (watchTiles), when the count changes
 // (paintVitals), in or out of full screen and when the fonts load (force: true). Skipped when nothing it depends on
 // changed (paintVitals runs on every HP change).
-const SUB_MIN = 140, NAME_MIN = 15;
+const NAME_MIN = 15;
 // true when the name shows only part of itself (the two-line limit hides some, or a word runs past its box)
 // (measured with the limit lifted: both the -webkit- and the standard line-clamp, which newer Chromium applies on its
 // own and which leaves the hidden lines out of scrollHeight; and with words kept whole, so a word too wide for the
@@ -358,14 +360,16 @@ function nameCut(nm){
 }
 function fitHdr(force){
   if (measureLater(fitHdr)) return;
-  const row = $('.idrow'), sub = $('.who .sub'), lab = $('#condbtn .cblab'), nm = $('.namebtn .nm'), h1 = nm && nm.closest('h1');
-  if (!row || !sub || !row.offsetWidth) return;
+  const row = $('.idrow'), lab = $('#condbtn .cblab'), nm = $('.namebtn .nm'), h1 = nm && nm.closest('h1');
+  if (!row || !row.offsetWidth) return;
   const key = row.offsetWidth + '|' + ($('#condbtn') || {}).textContent + '|' + !!$('#fsbtn'), last = fitHdr.last;
   if (force !== true && last && last.row === row && last.key === key) return;
   fitHdr.last = { row, key };
   // the word first (the name's row doesn't depend on it: app.css gives each row's buttons their own column)
   row.classList.remove('nolab');
-  if (lab && (sub.clientWidth < SUB_MIN || lab.scrollWidth > lab.clientWidth + 1)) row.classList.add('nolab');
+  // icon only when the word would be cut, or when it squeezes Rest onto two lines (the row grows taller than ☰)
+  const tall = ['#condbtn', '#restbtn'].some(s => $(s) && $('#menubtn') && $(s).offsetHeight > $('#menubtn').offsetHeight + 4);
+  if (lab && (lab.scrollWidth > lab.clientWidth + 1 || tall)) row.classList.add('nolab');
   if (!h1) return;
   const shrink = () => { h1.style.fontSize = '';
     for (let i = 0; i < 16 && nameCut(nm); i++) { const fs = parseFloat(getComputedStyle(h1).fontSize); if (fs <= NAME_MIN) break; h1.style.fontSize = Math.max(NAME_MIN, fs - 1) + 'px'; } };

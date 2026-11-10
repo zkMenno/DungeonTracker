@@ -150,7 +150,7 @@ function surgeD100Html(veil){
   const g = surgeRoll, nums = g.d100s || [];
   return '<div class="head"><span class="title">🌀 {{rolls.flows.surgeTitle}}</span><button class="x" data-act="close" aria-label="{{attr:rolls.flows.close}}">×</button></div>'
     + (g.auto ? '<div class="stepnote">{{rolls.flows.surgeAuto}}</div>' : g.dm ? '<div class="stepnote">{{rolls.flows.surgeDm}}</div>' : '')
-    + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : nums.join(' · '))+'<small>d100</small></span></div>'
+    + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : nums.join(', '))+'<small>d100</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{rolls.flows.surgeTable}}</span><span class="dc">d100</span> '+(veil ? '<b class="die q">?</b>' : nums.map(v => dieF(v, 'sg')).join(' '))+'</div>'
     + (veil ? '' : surgeLookHtml(nums, 'sorc')+(g.back ? '<p><b>{{rolls.flows.tidesBack}}</b></p>' : '')+srMark(g.srv2)) + '</div>'
     + (veil ? '' : '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
@@ -192,7 +192,7 @@ function wildHtml(veil){
   const g = wildRoll, w = D.wildBarb, nums = g.vals || [];
   return '<div class="head"><span class="title">'+wildTitle(g.why)+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.flows.close}}">×</button></div>'
     + '<div class="stepnote">'+wildRule(g.why)+'</div>'
-    + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : nums.join(' · '))+'<small>d8</small></span></div>'
+    + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : nums.join(', '))+'<small>d8</small></span></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{rolls.flows.wildTable}}</span><span class="dc">d8</span> '+(veil ? '<b class="die q">?</b>' : nums.map(v => dieF(v, 'sg')).join(' '))+'</div>'
     + (veil ? '' : surgeLookHtml(nums, 'barb')+'<p class="small">{{rolls.flows.wildDc dc='+w.dc+'}}</p>'+srMark(g.srv)) + '</div>'
     + (veil ? '' : '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>');

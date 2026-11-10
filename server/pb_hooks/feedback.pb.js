@@ -26,7 +26,7 @@ onRecordCreateRequest((e) => {
     // an account's own address is checked only once it signed in with an emailed code (verified): a password sign-up
     // can use any address
     const own = acct && acct.email() ? (acct.verified() ? acct.email() : unchecked(acct.email())) : "";
-    const from = acct ? "@" + acct.getString("username") + (own ? " · " + own : "") + (typed && typed !== acct.email() ? " · " + unchecked(typed) : "")
+    const from = acct ? "@" + acct.getString("username") + (own ? ", " + own : "") + (typed && typed !== acct.email() ? ", " + unchecked(typed) : "")
       : (typed ? unchecked(typed) : "{{plain:emails.feedback.anonymous}}");
     const m = require(`${__hooks}/mail_utils.js`).feedbackMail({ kind: r.getString("kind"), text: r.getString("text"), from,
       page: r.getString("page"), device: r.getString("device"), replyTo });

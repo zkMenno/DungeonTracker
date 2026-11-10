@@ -236,7 +236,7 @@ withBrowser(async browser => {
     });
     const [b1, b2] = sent.bodies;
     check(at+'at a table: the attack and its second d20 go to the server, the second linked to the first', sent.bodies.length === 2 && b1.kind === 'attack' && !b1.mode && !b1.of
-      && b2.of === 'roll1' && b2.kind === 'attack' && JSON.stringify(b2.dice) === '[{"n":1,"s":20}]' && b2.mod === b1.mod && /^Advantage · Shortsword$/.test(b2.label) && b2.table === 't1', sent);
+      && b2.of === 'roll1' && b2.kind === 'attack' && JSON.stringify(b2.dice) === '[{"n":1,"s":20}]' && b2.mod === b1.mod && /^Advantage: Shortsword$/.test(b2.label) && b2.table === 't1', sent);
     check(at+'…and the card uses the server\'s dice', JSON.stringify(sent.dice) === '[9,9]' && sent.pick === 9, sent);
     // a Barbarian who could still go reckless: the question stays (Reckless Attack is chosen before the roll); once
     // reckless, Attack rolls with advantage at once and says why

@@ -37,13 +37,13 @@
     "expertise": "{mod} + expertise {bonus}",
     "proficiency": "{mod} + proficiency {bonus}",
     "notProficient": "{mod}, not proficient",
-    "skill": "Skill · {ability}",
+    "skill": "Skill ({ability})",
     "yourBonus": "{info}\n## 🎲 Your bonus: {bonus}\n• {parts}",
     "roll": "🎲 Roll {bonus}",
     "expertise2": "(expertise)",
     "proficient": "(proficient)",
-    "abilityScore": "Ability · score {score}",
-    "modifierSave": "**Modifier {mod} · Save {save}**",
+    "abilityScore": "Ability score {score}",
+    "modifierSave": "**Modifier {mod}, save {save}**",
     "save": "🛡️ Save {bonus}",
     "check": "🎲 Check {mod}"
   },
@@ -181,7 +181,7 @@
       "text": "**Become a beast you know for hours at a time.** You can’t cast spells while in beast form.\n• 2024 rules: a bonus action; you keep your Hit Points and gain Temporary HP; one use back on a short rest\n• 2014 rules: an action; you take the beast’s Hit Points; all uses back on a short rest"
     },
     "channelDivinity": {
-      "label": "Cleric · Paladin",
+      "label": "Cleric and Paladin",
       "text": "**Divine power for your class’s Channel Divinity options** (Turn Undead, Divine Spark, Sacred Weapon…).\n• 2024 rules: one use back on a short rest, all on a long rest\n• 2014 rules: all back on a short or long rest"
     },
     "halflingLuck": {

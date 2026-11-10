@@ -7,7 +7,7 @@
      veiled cards (checks, attacks, damage, spell damage, free roll): afterShared(spec, apply, go) runs instead of
        afterSheet(go): it asks the server while the card shows "?", writes the server's values in (apply), then plays
        the dice (go). Without an answer in 4 s, or offline, the device's own roll stands and the card says
-       "📴 Rolled on this device · not shared".
+       "📴 Rolled on this device, not shared".
      immediate rolls (rerolls, boosts, potions, hit dice, Second Wind): withRoll(spec, local, go) hands go() the
        server's numbers (or the local ones).
    Without a table (claude.ai sheets, try-out sheets, shared or copied sheets, not verified yet) both run exactly as
@@ -207,7 +207,7 @@ function srRepaint(feedOnly){
 function srDice(e){
   const parts = (e.g || []).map((g, i) => (i === 0 && e.d20 ? e.d20.dice.map(Number).map(v => v === +e.d20.pick ? '<b>'+v+'</b>' : '<s>'+v+'</s>').join(' ') : (g.v || []).map(Number).join(' + ')));
   const dn = (e.g || []).map(g => g.n+'d'+g.s).join(' + ');
-  return '<span class="srdn">'+esc(dn)+'</span> '+parts.join(' · ')+(e.mod ? ' <span class="srmod">'+(e.mod > 0 ? '+' : '−')+' '+Math.abs(e.mod)+'</span>' : '');
+  return '<span class="srdn">'+esc(dn)+'</span> '+parts.join(', ')+(e.mod ? ' <span class="srmod">'+(e.mod > 0 ? '+' : '−')+' '+Math.abs(e.mod)+'</span>' : '');
 }
 // a natural 20 or 1 on the d20 that counts
 const srNat = e => { const p = e.d20 ? e.d20.pick : (e.g && e.g[0] && e.g[0].s === 20 && e.g[0].n === 1 ? e.g[0].v[0] : 0); return p === 20 ? 20 : p === 1 ? 1 : 0; };
@@ -259,7 +259,7 @@ function srTablesCard(){
     const manage = code && t.manage && srTab.open === t.id ? '<div class="srmanage">'
         + (others.length ? '<p class="small muted">{{sheet.shared.removeWho}}</p><div class="srkick">'+others.map(m => '<button type="button" class="btn small" data-act="srtkick" data-t="'+esc(t.id)+'" data-c="'+esc(m.character)+'">✕ '+esc(m.name)+'</button>').join('')+'</div>' : '')
         + '<div class="saverow"><button type="button" class="btn small" data-act="srtdel" data-t="'+esc(t.id)+'">{{sheet.shared.deleteTable}}</button><button type="button" class="btn small" data-act="srtcode" data-t="'+esc(t.id)+'">{{sheet.shared.newCode}}</button></div></div>' : '';
-    return '<div class="srtrow"><div class="srtname"><b>'+esc(t.name || '{{plain:sheet.shared.yourTable}}')+'</b><span class="small muted">'+(code ? '{{sheet.shared.kindCode}}' : '{{sheet.shared.kindCampaign}}')+(t.dm ? ' · {{sheet.shared.youRun}}' : '')+'</span></div>'
+    return '<div class="srtrow"><div class="srtname"><b>'+esc(t.name || '{{plain:sheet.shared.yourTable}}')+'</b><span class="small muted">'+(code ? '{{sheet.shared.kindCode}}' : '{{sheet.shared.kindCampaign}}')+(t.dm ? ', {{sheet.shared.youRun}}' : '')+'</span></div>'
       + (code ? '<div class="srtcode"><code>'+esc(t.code)+'</code><button type="button" class="btn small" data-act="srtcopy" data-code="'+esc(t.code)+'">{{sheet.shared.copyCode}}</button>'
           + (t.manage ? '<button type="button" class="btn small" data-act="srtmanage" data-t="'+esc(t.id)+'" aria-expanded="'+(srTab.open === t.id)+'">{{sheet.shared.manage}}</button>' : '')
           + '<button type="button" class="btn small" data-act="srtleave" data-t="'+esc(t.id)+'">{{sheet.shared.leave}}</button></div>' : '')

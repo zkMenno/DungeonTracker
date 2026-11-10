@@ -172,7 +172,7 @@ withBrowser(async browser => {
   await lrDone();
   const lrcTxt = await txt(p, '#dock .roll'), lrcLog = await p.evaluate(() => restLog.slice());
   check('long rest: 8 used, rolled 1d6 + 4 = 3 + 4 = 7 back: 1 used, 9 of 10 (Rage still all back)', lrc.used === 1 && lrc.rage === 0, lrc);
-  check('…the summary shows the dice and the charges now', /Staff of Healing\s*1d6 \+ 4\s*3\s*\+4\s*=\s*\+7 · 9 of 10 charges/.test(lrcTxt || '') && !/all Staff of Healing charges/.test(lrcTxt || ''), lrcTxt);
+  check('…the summary shows the dice and the charges now', /Staff of Healing\s*1d6 \+ 4\s*3\s*\+4\s*=\s*\+7, 9 of 10 charges/.test(lrcTxt || '') && !/all Staff of Healing charges/.test(lrcTxt || ''), lrcTxt);
   check('…and the rest notes say what was rolled', lrcLog.some(t => t === 'Staff of Healing: rolled 1d6 + 4 → +7 charges'), lrcLog);
   await p.waitForTimeout(700); await shot(p, 'rest-long-staff-390-dark');
   const lrc2 = await p.evaluate(() => { closeRoll(); const rnd = Math.random; Math.random = () => 0.99; S['i_staff-of-healing'] = 3; save();
@@ -180,7 +180,7 @@ withBrowser(async browser => {
   await lrDone(/10 of 10/);
   check('long rest: 3 used, rolled 6 + 4 = 10: full, never more than the 10 charges', lrc2 === 0 && /10 of 10 charges/.test(await txt(p, '#dock .roll') || ''), lrc2);
   await p.evaluate(() => { closeRoll(); finishLongRest(); }); await lrDone(/already full/);
-  check('long rest with the staff full: nothing rolled, "already full"', await p.evaluate(() => S['i_staff-of-healing']) === 0 && /already full · 10 of 10 charges/.test(await txt(p, '#dock .roll') || ''));
+  check('long rest with the staff full: nothing rolled, "already full"', await p.evaluate(() => S['i_staff-of-healing']) === 0 && /already full, 10 of 10 charges/.test(await txt(p, '#dock .roll') || ''));
   await p.evaluate(() => { closeRoll(); S['i_staff-of-healing'] = 8; openRest('long'); }); await p.waitForTimeout(500);
   check('the long rest window shows the staff\'s chip as +1d6 + 4', /Staff of Healing\s*\+1d6 \+ 4/.test(await txt(p, '#restbox') || ''), await txt(p, '#restbox'));
   await p.evaluate(() => { closeRest(); S['i_staff-of-healing'] = 0; save(); }); await p.waitForTimeout(300);

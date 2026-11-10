@@ -380,7 +380,7 @@ withBrowser(async browser => {
     const hb = await tip(BOXN);
     if (scheme === 'dark') {
       check('every item\'s name is a tappable term on the Gear tab', await t.evaluate(() => [...document.querySelectorAll('[data-panel="gear"] .item.gr .iname')].every(b => b.matches('button.term[data-term]'))));
-      check('homebrew item: tap its name → its kind, rarity and attunement, then its facts and D&D Beyond\'s text', !!hb && hb.k === 'Wondrous item · Rare · Needs attunement' && hb.title === BOXN
+      check('homebrew item: tap its name → its kind, rarity and attunement, then its facts and D&D Beyond\'s text', !!hb && hb.k === 'Wondrous item, Rare, Needs attunement' && hb.title === BOXN
         && /^0\.9 kg/.test(hb.x) && /box’s lid opens with a “click”\./.test(hb.x) && /<li>Snack one<\/li>/.test(hb.html) && /The rest of the text is on D&D Beyond\./.test(hb.x), hb);
       check('…shown as text, not markup (the escaped tag stays text)', !!hb && !/<b>no tags/.test(hb.html) && /no tags/.test(hb.x), hb && hb.html.slice(0, 400));
     }
@@ -388,7 +388,7 @@ withBrowser(async browser => {
     if (scheme === 'light') { check('light: no page errors', !t.errs.length, t.errs); await t.close2(); continue; }
     const dg = await tip('Dagger');
     check('a weapon: damage, range in metres, properties, weight in kg, then its text; the footer says how many you have',
-      !!dg && dg.k === 'Simple weapon' && /^1d4 piercing · 6\/18 m · Finesse, Light, Thrown, Nick · 0\.5 kg/.test(dg.x) && /Invented test text for the Dagger\./.test(dg.x) && /×2/.test(dg.foot), dg);
+      !!dg && dg.k === 'Simple weapon' && /^1d4 piercing, 6\/18 m, Finesse, Light, Thrown, Nick, 0\.5 kg/.test(dg.x) && /Invented test text for the Dagger\./.test(dg.x) && /×2/.test(dg.foot), dg);
     const sh = await tip('Shield');
     check('a shield: +2 AC', !!sh && sh.k === 'Shield' && /^\+2 AC/.test(sh.x), sh);
     const wd = await tip('Wand of Magic Missiles');
@@ -418,7 +418,7 @@ withBrowser(async browser => {
     const o = await openSheet(browser, fixtureSheet('rogue-fighter', d => { d.v = 4; }, 'gear-tips-old'), 390, 'dark'); await gearTab(o);
     await o.evaluate(() => document.querySelector('.iname.term[data-term="Dagger"]').scrollIntoView({ block: 'center' })); await o.click('.iname.term[data-term="Dagger"]'); await o.waitForTimeout(300);
     const x = await o.evaluate(() => ({ old: DATA_OLD, t: (document.querySelector('#bubble .bx') || {}).innerText || '' }));
-    check('an older saved sheet: the bubble shows the facts and "sync to read its description", no description yet', x.old && /^1d4 piercing · 6\/18 m/.test(x.t) && /Sync with D&D Beyond to read this item’s own description here\./.test(x.t) && !/Proficiency with a Dagger/.test(x.t), x);
+    check('an older saved sheet: the bubble shows the facts and "sync to read its description", no description yet', x.old && /^1d4 piercing, 6\/18 m/.test(x.t) && /Sync with D&D Beyond to read this item’s own description here\./.test(x.t) && !/Proficiency with a Dagger/.test(x.t), x);
     check('older sheet: no page errors', !o.errs.length, o.errs); await o.close2();
     // a term the sheet already explains keeps its entry: the try-out mage's Thieves' Tools (its tool proficiency)
     const m = await openSheet(browser, 'trial-mage.html', 390, 'dark'); await gearTab(m);

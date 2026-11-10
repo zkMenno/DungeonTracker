@@ -49,7 +49,7 @@ module.exports.layout = function layout(o) {
     + "</td></tr>"
     // the footer
     + '<tr><td style="padding:16px 4px 0;font:13px/1.5 ' + SERIF + ';color:' + C.muted + '">'
-    + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a> · ' + (o.foot || "{{emails.layout.footer}}")
+    + '<a href="' + SITE + '" style="color:' + C.muted + '">DungeonTracker.com</a><br>' + (o.foot || "{{emails.layout.footer}}")
     // the help line on its own, with some room above it (Menno, 31 Oct)
     + '<p style="margin:12px 0 0">{{emails.layout.help}}</p></td></tr>'
     + "</table></td></tr></table></body></html>").replace(/(^|[^:">\w.-])(support|privacy)@dungeontracker\.com/g,

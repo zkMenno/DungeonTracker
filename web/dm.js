@@ -180,8 +180,8 @@
   function trayCard(){
     const t = st.tray, f = formula(), one20 = single20(), L = st.last;
     const modes = [['', '{{plain:home.dm.normal}}'], ['adv', '{{plain:home.dm.adv}}'], ['dis', '{{plain:home.dm.dis}}']];
-    const res = L ? '<div class="dmres' + (L.hid ? ' hid' : '') + '" role="status"><span class="dmrl">' + esc(L.label) + (L.hid ? ' · {{home.dm.yourHidden}}' : '') + '</span>'
-      + '<span class="dmrd">' + L.dice.map((g, i) => i === 0 && L.d20 ? L.d20.dice.map(v => v === L.d20.pick ? '<b>' + (+v) + '</b>' : '<s>' + (+v) + '</s>').join(' ') : (L.vals[i] || []).map(Number).join(' + ')).join(' · ')
+    const res = L ? '<div class="dmres' + (L.hid ? ' hid' : '') + '" role="status"><span class="dmrl">' + esc(L.label) + (L.hid ? ' ({{home.dm.yourHidden}})' : '') + '</span>'
+      + '<span class="dmrd">' + L.dice.map((g, i) => i === 0 && L.d20 ? L.d20.dice.map(v => v === L.d20.pick ? '<b>' + (+v) + '</b>' : '<s>' + (+v) + '</s>').join(' ') : (L.vals[i] || []).map(Number).join(' + ')).join(', ')
       + (L.mod ? ' ' + sgn(L.mod) : '') + '</span><b class="dmrt">' + (+L.total) + '<small>{{home.dm.total}}</small></b></div>' : '';
     return '<section class="card dmtray" id="dmtray">' + secH('🎲', '{{home.dm.trayTitle}}')
       + '<div class="frdice">' + SIDES.map(s => '<button type="button" class="btn frdie' + (t.d[s] ? ' on' : '') + '" data-die="' + s + '" aria-label="{{attr:home.dm.addDie}} d' + s + '">d' + s + (t.d[s] ? '<span class="frn">×' + t.d[s] + '</span>' : '') + '</button>').join('') + '</div>'
@@ -206,7 +206,7 @@
     const time = hhmm(e.at), mine = !e.c;
     if (e.h) return '<div class="rlrow hid"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + '</span><span class="srwhat">{{plain:sheet.shared.rolledToDm}}</span></div>';
     const g0 = (e.g || [])[0], pickv = e.d20 ? +e.d20.pick : g0 && g0.n === 1 && g0.s === 20 ? +g0.v[0] : 0;
-    const dice = (e.g || []).map((g, i) => i === 0 && e.d20 ? e.d20.dice.map(Number).map(v => v === +e.d20.pick ? '<b>' + v + '</b>' : '<s>' + v + '</s>').join(' ') : (g.v || []).map(Number).join(' + ')).join(' · ');
+    const dice = (e.g || []).map((g, i) => i === 0 && e.d20 ? e.d20.dice.map(Number).map(v => v === +e.d20.pick ? '<b>' + v + '</b>' : '<s>' + v + '</s>').join(' ') : (g.v || []).map(Number).join(' + ')).join(', ');
     const dn = (e.g || []).map(g => (+g.n) + 'd' + (+g.s)).join(' + ');
     const tag = e._dm ? (mine ? ' <span class="dmtag">{{home.dm.yourHidden}}</span>' : ' <span class="dmtag">{{home.dm.toYou}}</span>') : '';
     return '<div class="rlrow' + (pickv === 20 ? ' nat20' : pickv === 1 ? ' nat1' : '') + (e._dm ? ' dmonly' : '') + '"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + (mine ? ' <span class="small muted">{{home.dm.you}}</span>' : '') + tag + '</span>'

@@ -132,6 +132,8 @@
     "tapAnyProficiencyFor": "Text: Tap any proficiency for what it lets you do.",
     "abilities": "Text: Abilities",
     "tapForDetails": "Text: tap for details",
+    "who": "Top of the Stats tab: species and class (one class), proficiency bonus",
+    "whoMulti": "Top of the Stats tab, more than one class: species, classes (comma-separated) and the last one, total level, proficiency bonus",
     "savingThrows": "Text: Saving throws",
     "senses": "Text: Senses",
     "proficiencies": "Text: Proficiencies",
@@ -427,7 +429,6 @@
     "previousAndNextSection": "Screen-reader label: Previous and next section",
     "jumpToASection": "Screen-reader label: Jump to a section",
     "sections": "Button: ↕ Sections",
-    "subtitle": "Under the character name: species, classes, level, proficiency bonus",
     "playACopy": [
       "Link: 🎭 Play a copy",
       "In the banner of a sheet shared with you: opens a private copy on this device that you can play."

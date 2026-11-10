@@ -223,7 +223,7 @@ function itemTip(i){
     : ar ? ARMOR_TXT[i.armorType][0]
     // (an item added here has the picker's own kind in type, "gear" or "tool": its filter reads better)
     : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : i.custom ? '{{plain:gear.tip.customItem}}' : (i.type || i.filter || '{{plain:gear.tip.item}}');
-  const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(' · ');
+  const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(', ');
   const m = ft => Math.round(ft / 5 * 1.5 * 10) / 10, props = (i.props || []).filter(Boolean);
   const facts = [
     i.damage && (i.damage + (i.bonus ? ' +' + i.bonus : '') + (i.dmgType ? ' ' + String(i.dmgType).toLowerCase() : '') + (i.xdmg || []).map(x => ' + ' + x.dice + (x.type ? ' ' + String(x.type).toLowerCase() : '')).join('')),
@@ -238,12 +238,12 @@ function itemTip(i){
   ].filter(Boolean);
   // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at ADD_MAX.text when stored, §2)
   const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= ADD_MAX.text ? t + ' …' : t;
-  const lines = facts.length ? [facts.join(' · ')] : [];
+  const lines = facts.length ? [facts.join(', ')] : [];
   // (table cells " ¦ " read as " · " here; a line that would read as a heading in fmtTip stays plain text)
   // "the rest is on D&D Beyond" only for a text compact() cut: ending in " …" at or near one of its caps (§1 ITEM_DESC;
   // a cut ends at a sentence past half the cap), never for one that just ends that way
   const cut = !i.added && /\s…$/.test(desc) && (desc.length >= ITEM_DESC.max * .5 || (desc.length >= ITEM_DESC.short * .5 && desc.length <= ITEM_DESC.short + 2));
-  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ' · ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
+  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ', ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
   // a sheet saved before v5: its owner is told a sync brings the text; someone viewing a shared sheet can't sync, so
   // they just see the facts (independent review L3, 4 Nov)
   else if (!i.added && !('desc' in i)) { if (!VIEW) lines.push('{{plain:gear.tip.syncForText}}'); }
@@ -597,7 +597,7 @@ function itemFacts(it, base){
   return [w && (w.dmg+(it.b?' +'+it.b:'')+' '+(w.dt||'').toLowerCase()), w && w.at===2 && ft(w.r)+'/'+ft(w.lr)+' m',
     ar && (ar.arm===4 ? '{{plain:gear.explain.ac bonus='+(ar.ac+(it.b||0))+'}}' : '{{plain:gear.explain.ac2}} '+(ar.ac+(it.b||0))+(ar.arm===1?' {{plain:gear.explain.dex}}':ar.arm===2?' {{plain:gear.explain.dexMax2}}':'')),
     ar && ar.sd && '{{plain:gear.explain.stealthDisadvantage}}', it.rar, it.mk && it.mk !== '{{plain:gear.explain.wondrousItem}}' && it.mk, it.c, it.w ? '{{plain:gear.explain.kg kg='+lbToKg(it.w)+'}}' : '']
-    .filter(Boolean).join(' · ');
+    .filter(Boolean).join(', ');
 }
 // The inventory entry for a picked item (same shape compact() makes from D&D Beyond), named the way D&D Beyond
 // would: "Longsword +1", "Flame Tongue Longsword". Weapons and armour go on your person, the rest in the pack.
@@ -925,12 +925,12 @@ function supportNote(){
 // A feature's or feat's picked options (compact opts: Divine Order → Thaumaturge, Metamagic → Quickened Spell): their
 // names after the level on the folded row (" · Thaumaturge", escaped), and each one's text as its own paragraph
 // under the feature's ("Thaumaturge. You know one extra cantrip…", traitBody makes the name bold).
-const optNames = f => f && Array.isArray(f.opts) && f.opts.length ? ' · '+esc(f.opts.map(o => o.n).join(', ')) : '';
+const optNames = f => f && Array.isArray(f.opts) && f.opts.length ? ': '+esc(f.opts.map(o => o.n).join(', ')) : '';
 const withOpts = f => String(f.text || '') + (Array.isArray(f.opts) ? f.opts.map(o => '\n' + o.n + (o.t ? '. ' + o.t : '')).join('') : '');
 function traitsPanel(){
   const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
   const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, k.name])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
-  const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' · '+esc(k.sub.replace(/\s*\(.*\)/,'')):''), k.name,
+  const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' ('+esc(k.sub.replace(/\s*\(.*\)/,''))+')':''), k.name,
       k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+f.level+'}}'+optNames(f)))
       .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
@@ -944,7 +944,7 @@ function traitsPanel(){
   return supportNote() + finder
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
-    + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^ · /, '') : undefined))
+    + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^: /, '') : undefined))
         .concat(Object.keys(D.masteries||{}).length ? [traitRow('{{gear.traits.weaponMasteries}}', Object.entries(D.masteries).map(([w,m]) => w+' ('+m+')').join(', '), 'feats')] : []))
     + '<section class="card trsec" data-src="background"><h2><span class="emo" aria-hidden="true">🎖️</span>{{gear.traits.background3}} '+esc(DATA.background?DATA.background.name:'—')+'</h2>'+(PACK.backgroundBlurb ? '<p class="muted" style="margin:0">'+PACK.backgroundBlurb()+'</p>'
       // a 2014 background: skills and languages or tools, and its own feature (no Origin feat), with D&D Beyond's text

@@ -166,14 +166,14 @@ withBrowser(async browser => {
   p = await openCalm(browser, 'soulknife');
   const bl = await p.evaluate(() => D.weapons.filter(w => w.psiBlade).map(w => [w.name, w.dice, w.dmgType, w.hit, w.dmgMod, w.range, w.finesse, w.mastery]));
   check('Psychic Blades: 1d6 and the 1d4 bonus-action blade, psychic, DEX, Finesse, thrown 18/36 m, Vex', JSON.stringify(bl) === JSON.stringify([
-    ['Psychic Blade', '1d6', 'Psychic', 8, 4, '1.5 m · throw 18/36 m', true, 'Vex'], ['Psychic Blade (bonus action)', '1d4', 'Psychic', 8, 4, '1.5 m · throw 18/36 m', true, 'Vex']]), bl);
+    ['Psychic Blade', '1d6', 'Psychic', 8, 4, '1.5 m, thrown 18/36 m', true, 'Vex'], ['Psychic Blade (bonus action)', '1d4', 'Psychic', 8, 4, '1.5 m, thrown 18/36 m', true, 'Vex']]), bl);
   check('Psychic Blades: on the Combat tab', await p.evaluate(() => [...document.querySelectorAll('[data-panel="combat"] .atk .t')].map(x => x.innerText).filter(t => /Psychic Blade/.test(t)).length === 2));
   // die size and count by level and edition (derive on edited copies of the data)
   const lv = await p.evaluate(() => [3, 5, 9, 11, 13, 17].map(l => { const c = JSON.parse(JSON.stringify(DATA)); c.classes[0].level = l; const d = derive(c); return l+':'+d.psi.max+d.psi.die; })
     .concat((() => { const c = JSON.parse(JSON.stringify(DATA)); c.classes[0].ed = 2014; const d = derive(c); return ['2014@9:'+d.psi.max+d.psi.die+' '+d.weapons.find(w => w.name === 'Psychic Blade').range+' '+d.weapons.find(w => w.name === 'Psychic Blade').mastery]; })())
     .concat((() => { const c = JSON.parse(JSON.stringify(DATA)); c.classes[0].level = 2; const d = derive(c); return ['2:'+!!d.psi+' '+d.weapons.some(w => w.psiBlade)]; })()));
   check('Psionic Energy by level (2024: 4d6 · 6d8 · 8d8 · 8d10 · 10d10 · 12d12; 2014 at 9: 2 × PB = 8d8, 18 m, no mastery; none before 3)',
-    JSON.stringify(lv) === JSON.stringify(['3:4d6', '5:6d8', '9:8d8', '11:8d10', '13:10d10', '17:12d12', '2014@9:8d8 1.5 m · throw 18 m null', '2:false false']), lv);
+    JSON.stringify(lv) === JSON.stringify(['3:4d6', '5:6d8', '9:8d8', '11:8d10', '13:10d10', '17:12d12', '2014@9:8d8 1.5 m, thrown 18 m null', '2:false false']), lv);
   // Psi-Bolstered Knack on a proficient skill check
   await p.evaluate(() => { const s = D.skills.find(x => x.name === 'Stealth'); rollCheck('Stealth', s.bonus); }); await p.waitForTimeout(150);
   await click(p, '#dock .atkopt.norm'); await p.waitForTimeout(600);

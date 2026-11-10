@@ -250,12 +250,12 @@
   sw.querySelectorAll('.sw').forEach(b => { const c = D.sets[b.dataset.k].css;
     b.style.setProperty('--a', c[0]); b.style.setProperty('--b', c[1]); b.style.setProperty('--ink', c[2]); });
   // where a set comes from, for its name line: "Theme: Underdark · Gems" (just "Theme: Pirate" for the pirate look's own)
-  const origin = s => [...new Set([s.look, s.style].filter(Boolean))].map((x, i) => i === 0 && x === s.look ? '{{plain:landing.dice.theme}} ' + x : x).join(' · ');
+  const origin = s => [...new Set([s.look, s.style].filter(Boolean))].map((x, i) => i === 0 && x === s.look ? '{{plain:landing.dice.theme}} ' + x : x).join(', ');
   // choose set k: use it for the next throw, remember it, mark its swatch and show its name
   const pick = k => {
     cur = k; D.use(k); store.set('dt-front-dice', k);
     sw.querySelectorAll('.sw').forEach(b => { const on = b.dataset.k === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); b.tabIndex = on ? 0 : -1; });
-    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + s.name + ':</b> <span>' + s.desc + (origin(s) ? ' · ' + origin(s) : '') + '</span>';
+    const s = D.sets[k]; $('#setname').innerHTML = '<b>' + s.name + ':</b> <span>' + s.desc + (origin(s) ? ' (' + origin(s) + ')' : '') + '</span>';
   };
   pick(cur); tray.hidden = false;
 

@@ -86,7 +86,7 @@ function surgeRows(html, max){
   const trs = src.match(/<tr[\s>][\s\S]*?<\/tr>/gi);
   if (trs) trs.forEach(tr => {
     const cells = tr.split(/<\/t[dh]>/i).map(c => richText(c.slice(0, SURGE_MAX.cell * 4)).replace(/\n/g, ' ')).filter(c => c.trim());
-    if (cells.length >= 2) add(cells[0], cells.slice(1).join(' · '));
+    if (cells.length >= 2) add(cells[0], cells.slice(1).join(', '));
   });
   else richText(src).split('\n').forEach(line => {
     const m = line.slice(0, SURGE_MAX.cell).match(/^\s*(\d{2}\s*[–—-]\s*\d{2})\s+(\S.{2,})$/);
@@ -625,7 +625,7 @@ function derive(c){
   const initiative = mod.dex + initJack + initMods.reduce((a,m)=>a + (m.statId ? statById(m.statId) : m.pbBonus ? pb : (m.fixed||m.value||0)),0);
   const initNote = [initMods.some(m=>m.statId===6) && 'Rakish Audacity adds your CHA ('+sgn(mod.cha)+')',
     initMods.some(m=>m.pbBonus) && (c.feats.some(f=>f.name==='Alert') ? 'Alert' : 'A feature')+' adds your proficiency bonus ('+sgn(pb)+')',
-    initJack && '{{plain:sheet.stats.jackInit bonus='+sgn(initJack)+'}}'].filter(Boolean).join(' · ');
+    initJack && '{{plain:sheet.stats.jackInit bonus='+sgn(initJack)+'}}'].filter(Boolean).join('; ');
   // walking speed in feet; Unarmored Movement only counts with no armour and no shield
   const speedFt = (c.race.walk||30) + bonusSum('speed') + (!armor && !shield ? bonusSum('unarmored-movement') : 0);
   const ftToM = ft => Math.round(ft/5*1.5*10)/10;   // feet → metres, 1.5 m per 5 ft, one decimal
@@ -663,7 +663,7 @@ function derive(c){
     weapons.push({
       name:w.name, ranged, finesse, light: w.props.some(p=>p==='Light'), a, hit, dice, monkWeapon: mw, dmgMod: mod[a] + mb, dmgType:w.dmgType, added: !!w.added,
       versatile: vers ? vers[1] : null, equipped: w.equipped,
-      range: ranged ? rangeM(w) : (thrown ? '1.5 m · throw '+rangeM(w) : w.props.includes('Reach') ? '3 m (reach)' : '1.5 m'),
+      range: ranged ? rangeM(w) : (thrown ? '1.5 m, thrown '+rangeM(w) : w.props.includes('Reach') ? '3 m (reach)' : '1.5 m'),
       thrownHit: thrown ? mod[a] + (profWith(w)?pb:0) + mb : null,
       mastery: masteries[w.base || w.name] || masteries[w.name] || null, base: w.base || w.name, xdmg: w.xdmg || [], twoHanded: w.props.some(p => /^Two-Handed/.test(p)),
       ammoKind: ranged && w.props.some(p => /^Ammunition/.test(p)) ? (/crossbow/i.test(w.base||w.name) ? 'Bolt' : /sling/i.test(w.base||w.name) ? 'Bullet' : /blowgun/i.test(w.base||w.name) ? 'Needle' : 'Arrow') : null,
