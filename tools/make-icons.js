@@ -22,7 +22,7 @@ const tile = (size, frac, sw, r) => `<div style="width:${size}px;height:${size}p
 const fontsCss = fs.readFileSync(path.join(W, 'fonts/fonts.css'), 'utf8').replace(/url\(\/fonts\//g, 'url(file://' + W + '/fonts/');
 // the email logo: the horizontal lockup with the doubloon foil (Menno, 10 Nov: the horizontal logo gets it too)
 const mailLogo = () => `<div style="display:inline-flex;align-items:center;gap:14px;background:${SEA};border-radius:16px;padding:14px 22px">${d20f(60, 5)}
-  <span style="font-size:42px;line-height:1;white-space:nowrap;font-family:'Alegreya SC',Georgia,serif"><span style="font-weight:700;color:${PARCH}">Dungeon</span> <span style="font-weight:500;font-style:italic;color:${GOLD};background:linear-gradient(165deg,#F8DE98 0,${GOLD} 42%,#A9781F 55%,${GOLD} 72%,#F8DE98 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.06em">Tracker</span></span></div>`;
+  <span style="font-size:42px;line-height:1;white-space:nowrap;font-family:'Alegreya SC',Georgia,serif"><span style="font-weight:700;color:${PARCH}">Dungeon</span> <span style="font-weight:500;font-style:italic;color:${GOLD};background:linear-gradient(165deg,#F8DE98 0,${GOLD} 42%,#CC9A36 55%,${GOLD} 72%,#F8DE98 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.06em">Tracker</span></span></div>`;
 
 // an .ico holding PNG images (every browser since 2008 reads these)
 function ico(pngs) {
