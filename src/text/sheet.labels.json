@@ -375,6 +375,7 @@
     ],
     "down": "Text: Down",
     "hitPoints": "Text: Hit points",
+    "hitPointsShort": "Text: Hit points, short form (tile label on phones under 410 px wide)",
     "full": "Button: Full",
     "amount": "Field label: Amount",
     "damage": "Button: Damage",
@@ -388,6 +389,7 @@
     "speed": "Text: Speed",
     "initiativeExplain": "Screen-reader label: Initiative {bonus}, explain",
     "initiative": "Text: Initiative",
+    "initiativeShort": "Text: Initiative, short form (tile label on phones under 410 px wide)",
     "quickRollAnyCheck": "Screen-reader label: Quick roll: any check, save or skill",
     "roll": "Text: Roll",
     "hpLabel": [

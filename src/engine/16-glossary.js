@@ -292,10 +292,11 @@ function closeTip(dir){
   if (tipFor) tipFor.setAttribute('aria-expanded','false'); tipFor = null; document.body.classList.remove('tipopen');
   if (!b) return;
   b.id = ''; // a new bubble can open while this one leaves
-  if (dir === 'now' || reduceMotion()) { b.remove(); return; }
-  if (!dir || dir === 'fade') {          // fade out right where it is, pinned to its word
-    b.style.transition = 'opacity .16s '+EASE.out+', transform .16s '+EASE.out; b.style.opacity = '0'; b.style.transform = 'scale(.97)';
-    setTimeout(() => b.remove(), 170); return;
+  if (dir === 'now') { b.remove(); return; }
+  if (!dir || dir === 'fade' || reduceMotion()) {          // fade out right where it is, pinned to its word (it shrinks back toward it; reduced motion: a 150 ms fade, no scale)
+    const rm = reduceMotion();
+    b.style.transition = rm ? 'opacity .15s linear' : 'opacity .13s '+EASE.out+', transform .13s '+EASE.out; b.style.opacity = '0'; if (!rm) b.style.transform = 'scale(.95)';
+    setTimeout(() => b.remove(), rm ? 160 : 140); return;
   }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(60px)';
   b.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; b.style.transform = to; b.style.opacity = '0';
@@ -318,7 +319,7 @@ function toggleTip(el){
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
     + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);
-  document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside
+  enterPre(b); document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside
   // long tooltips: shrink the scrolling part so the whole bubble fits in the bigger gap above or below its word
   { const r0 = el.getBoundingClientRect(), top0 = el.closest('.top') ? 0 : (($('.top') || {getBoundingClientRect:()=>({bottom:0})}).getBoundingClientRect().bottom);
     // (the screen ends at the bottom tab bar when the tabs sit there, §15 tabBarH)
@@ -343,6 +344,7 @@ function toggleTip(el){
   b._anchorTop = rc.top; b._top0 = parseFloat(b.style.top);   // lets a tip inside a scrolling panel follow its word
   b.classList.add(below ? 'down' : 'up');
   b.style.setProperty('--tx', Math.min(Math.max(14, rc.left + rc.width/2 - left), w - 14) + 'px');
+  enterGo(b);   // (it grows from its word: transform-origin follows --tx and .up / .down, app.css)
   el.setAttribute('aria-expanded','true'); el.setAttribute('aria-controls','bubble'); tipFor = el; document.body.classList.add('tipopen');
   // opened from the keyboard: focus moves into the bubble (its first button: Activate, Use…, else ✕), so its buttons
   // aren't a hundred Tabs away at the end of the page (accessibility check, 3 Nov 2026)

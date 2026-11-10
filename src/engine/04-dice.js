@@ -36,6 +36,41 @@ let rollSwipeDX = 0;   // how far a swipe had dragged the sheet when it let go (
 // ── Layout helpers and desktop windows ─────────────────────────────────────────────────────────────────────
 // desktop layout (wide screen + mouse): the roll card fills the right-hand column and steps move vertically
 const deskFine = () => window.innerWidth >= 1040 && matchMedia('(pointer:fine)').matches;
+// ── Folds (DESIGN.md §4) ────────────────────────────────────────────────────────────────────────────────────
+// On phones the header drawers (#restbox, #menubox, #rollbox, #hpedit) sit in <div class="fold"><div class="foldin">box</div></div>.
+// Opening and closing move the grid row 0fr ↔ 1fr and fade the content (app.css "Folds"): a transition, so a tap
+// mid-way turns it round instead of restarting, and no height keyframe relayouts the sheet every frame. Without
+// .shut the fold is simply open, so anything that shows a box without going through here still shows it whole.
+// Desktop windows (>= 1040 px, fine pointer) have their own animation (modalin, winOut).
+const FOLD_MS = 170;
+const foldOf = box => { const f = box && box.parentElement && box.parentElement.parentElement; return f && f.classList.contains('fold') ? f : null; };
+// fresh: the box was just shown, so start shut and then let go (the reflow makes the shut state the start of the
+// transition). Not fresh (already open): only turns a fold that is closing round again.
+function foldOpen(box, fresh){
+  const f = foldOf(box); if (!f || deskFine()) return;
+  if (fresh) {   // (the paint just before may already have measured the box open: jump to shut without a transition first)
+    clearTimeout(f._t); const fi = f.firstElementChild; f.classList.add('folding', 'shut'); f.style.transition = fi.style.transition = 'none'; void f.offsetHeight;
+    f.style.transition = fi.style.transition = ''; }
+  if (!f.classList.contains('shut')) return;
+  clearTimeout(f._t); f.classList.remove('shut'); f._t = setTimeout(() => f.classList.remove('folding'), 260);
+}
+const foldShutting = box => { const f = foldOf(box); return !!(f && f.classList.contains('shut')); };
+// fold the box shut, then done() (which hides it and clears it). Reopening before it ends cancels done().
+function foldShut(box, done){
+  const f = foldOf(box); if (!f || deskFine()) return done();
+  clearTimeout(f._t); f.classList.add('folding', 'shut');
+  f._t = setTimeout(() => { f.classList.remove('folding', 'shut'); done(); }, FOLD_MS);
+}
+// ── Arrivals by transition (DESIGN.md §4) ──────────────────────────────────────────────────────────────────
+// Toasts, the saved sheet, bubbles and the tips card come in by a CSS transition from @starting-style, not a keyframe
+// animation (a transition turns round when it is interrupted). A browser without @starting-style gets the same
+// start from a .pre class that is taken off one reflow after the element is in the page: enterPre(el) before
+// appending it, enterGo(el) after (and after its position is set).
+const STARTING = typeof CSSStartingStyleRule !== 'undefined';
+const enterPre = el => { if (!STARTING) el.classList.add('pre'); };
+const enterGo = el => { if (STARTING) return; void el.offsetHeight; el.classList.remove('pre'); };
+// a drawer that changes its content while open: the new content fades in (reduced motion: the fade only)
+const softIn = el => el && el.animate && el.animate(reduceMotion() ? [{opacity:0}, {opacity:1}] : [{opacity:0, transform:'translateY(-4px)'}, {opacity:1, transform:'none'}], {duration: reduceMotion() ? 150 : 180, easing: EASE.out});
 // ── Measuring after a whole-page render ────────────────────────────────────────────────────────────────────
 // render() (§13) writes the whole page; the parts that measure it (the tiles' fit, the tab strip's scroll and edge
 // arrows, the header's bottom, the ↕ Sections button) then run once, together, in the next animation frame (before
