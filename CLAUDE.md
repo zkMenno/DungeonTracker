@@ -47,4 +47,7 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
 - D&D voice: "Roll in", "Leave the table", "Inscribe"; keep plain: Delete, Cancel, Close, legal and privacy text,
   security messages, "Sync". Texts live in `src/text/*.json` (the text editor edits them).
 - Primary button on the right; no lone word on a line; hover and press states on everything clickable; no thick
-  rounded left borders. Metric first.
+  rounded left borders. Metric first. Never "A · B · C" lists: write a phrase or sentence.
+- **`DESIGN.md` is the design rulebook** (layout, motion, gestures, phones, accessibility; from Menno's calls and the
+  ui-craft skills). Read it before any UI change; motion uses its tokens, never ease-in, stays under 300 ms, and
+  nothing seen often or triggered by a key animates.

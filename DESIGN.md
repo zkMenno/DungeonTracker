@@ -1,0 +1,110 @@
+# Dungeon Tracker: design principles
+
+How we build interfaces here, for every page: the front page, sign-in and account, the character sheet, the DM screen,
+staff pages, help, legal and the emails. The brand (logo, colours, type) is in the README's Brand section; the voice is
+in `CLAUDE.md`. These rules come from Menno's own calls and from Emil Kowalski's design-engineering skills (ui-craft,
+added 10 Nov 2026; aiforui.dev/skills). When a rule here and a habit in the code disagree, the rule wins and the code
+gets a fix.
+
+## 1. What we're making
+
+- **A tool used at the table, mid-game, on a phone.** Speed to the answer beats spectacle. The common path (roll,
+  change HP, cast) shows first; the rest sits one level deeper.
+- **Details compound.** Nobody notices a single right easing, a 44 px tap target or a string that never breaks the
+  row. Together they decide whether the app feels made with care. Every spacing, timing and colour value is a choice
+  we can defend; nothing is random.
+- **Familiar beats clever.** Things that look the same behave the same and live in the same place. Break a familiar
+  pattern only when it's clearly better, then test it.
+- **Simplicity, not minimalism.** Hierarchy (order, spacing, contrast) makes the main thing obvious. Adding a word of
+  context ("3 of 4 left") can make a screen simpler.
+
+## 2. Layout and copy (Menno's standing rules)
+
+- Primary button on the right. No lone word on a line (`text-wrap: balance` / `pretty`). No thick rounded left
+  borders. Metric first. Hover and press states on everything clickable.
+- **No "A · B · C" lists** (Menno, 10 Nov: "very AI coded"). Write it as a sentence or a phrase: commas, a colon,
+  brackets, "and", or separate lines. Not swapped for another symbol (|, /, •).
+- Every text lives in `src/text/*.json`; D&D voice for actions ("Roll in", "Inscribe"), plain words for Delete,
+  Cancel, Close, Sync, legal, privacy and security text.
+- **Worst-case data never breaks a row** (break-ui): every name, item, spell, campaign, email and username is tested
+  long, unbreakable (`Benachrichtigungseinstellungen`), one letter, with emoji, accents and missing. Text that can grow
+  gets `min-width: 0` on its flex/grid parent and `overflow-wrap: anywhere`; a name is never cut mid-word without a
+  way to read it whole. Numbers that change live use `font-variant-numeric: tabular-nums`.
+
+## 3. Motion: should it move at all?
+
+Ask in this order, every time:
+
+1. **How often is it seen?** 100+ times a session: never animates. Tens of times (rolls, tab steps, HP taps, hovers):
+   remove or cut to the bone. Occasional (menus, drawers, modals, toasts): a standard, short animation. Rare
+   (first sign-in, a natural 20, a long rest, levelling up): may take its time and delight.
+2. **What's it for?** Feedback (the press), state (it changed), space (where it came from and goes back to),
+   explanation (the front page), or avoiding a jarring jump. "It looks nice" on something seen often is not a reason.
+3. **Never on the keyboard.** A key press (← →, Esc, Enter) acts at once with no slide or bump.
+4. **Never in the way.** Nothing waits for an animation before the user can act or read the result; a tap during a
+   flourish skips to the end.
+
+## 4. Motion: how it moves
+
+**Tokens** (one set, in `src/theme.css`, used by the app, the public pages and the DM screen; no hand-typed curves):
+
+```css
+--ease-out: cubic-bezier(.23, 1, .32, 1);      /* entering, leaving, responding: starts fast */
+--ease-in-out: cubic-bezier(.77, 0, .175, 1);  /* something moving across the screen */
+--ease-drawer: cubic-bezier(.32, .72, 0, 1);   /* sheets and drawers (iOS-like) */
+--t-press: 120ms;  --t-small: 160ms;  --t-menu: 200ms;  --t-sheet: 280ms;
+```
+
+- **Easing:** entering or leaving → `--ease-out`; moving on screen → `--ease-in-out`; colour or hover → `ease`;
+  constant motion → `linear`. **Never `ease-in`** on interface motion, exits included: it delays the moment the eye is
+  on. Springy overshoot only on rare, playful moments.
+- **Duration:** press 100–160 ms, tooltips and small popovers 125–200 ms, menus 150–250 ms, drawers and modals
+  200–300 ms. Interface motion stays under 300 ms. Exits are faster than entrances.
+- **Physical:** nothing appears from `scale(0)`: start at `scale(.95)` with `opacity: 0`. Popovers and tips grow from
+  what opened them (`transform-origin` at the trigger); modals stay centred.
+- **Press:** every pressable thing answers on press, not on release: `transform: scale(.97)` on `:active`,
+  `--t-press` with `--ease-out`. One press style across the app and the public pages.
+- **Interruptible:** use transitions (they retarget) for anything that can be triggered again mid-way (toasts, toggles,
+  tabs, drawers); keyframes only for one-shot flourishes. Never block input with an `animating` flag.
+- **Groups:** stagger 30–80 ms per item, 300 ms at most in total; stagger never blocks a tap.
+- **Loops:** no endless pulse, glow or shimmer on something that stays on screen (low HP, concentration, a hint).
+  Run it once or twice to catch the eye, then rest on the end state.
+- **Only `transform` and `opacity`** animate. Width, height, top/left, padding, margin, box-shadow and filters don't:
+  bars grow with `scaleX`, glows fade a pseudo-element's `opacity`, folds use `grid-template-rows` or a clip, not
+  `height` keyframes. Blur stays under 20 px. Never `transition: all`.
+
+## 5. Gestures
+
+- The thing follows the finger 1:1 from the first pixel, can be caught mid-flight, and keeps its speed on release.
+- A quick flick commits (velocity over ~0.11 px/ms), not only a long drag. Past an edge it slows with rising
+  friction (rubber band) instead of hitting a wall.
+- Only one finger drives a drag; pointer capture once it starts.
+
+## 6. Phones (mobile-native)
+
+- Hover styles only inside `@media (hover: hover) and (pointer: fine)`; touch gets `:active` feedback instead.
+- `-webkit-tap-highlight-color: transparent` and `touch-action: manipulation` on every page, with our own press state.
+- `100dvh` for app shells and bottom-pinned parts, `100svh` for heroes, never bare `100vh`.
+- Inputs at 16 px or more (no zoom on focus); the right keyboard (`inputmode`, `autocomplete`, `enterkeyhint`,
+  `autocapitalize="none"` on codes and usernames). Never disable zoom.
+- `viewport-fit=cover` and `env(safe-area-inset-*)` on fixed bars, sheets and toasts.
+- Controls aren't text: `user-select: none` and no long-press callout on buttons, chips and tabs; content stays
+  selectable.
+- Inner scroll areas `overscroll-behavior: contain`.
+- `theme-color` matches the top of the page in light and dark (and the sheet's look), set again when the look changes.
+- 44 px tap targets at the least.
+- "Fixed" means checked on a real phone, not only in Chrome's device mode.
+
+## 7. Accessibility
+
+- Reduced motion means fewer and gentler, not none: keep fades and colour changes that explain a change, drop
+  movement, spins and bursts.
+- Visible `:focus-visible` rings on everything focusable; never `outline: none` without a replacement.
+- Contrast: text 4.5:1, large text and the logo 3:1 (the copper/gold rule in the README).
+- Colour never carries meaning alone (a word or icon with it).
+
+## 8. Checking the work
+
+- Look at it the next day, and at slow speed (DevTools Animations at 10 %).
+- Every visual change: the worst-case data run, phone and laptop width, light and dark.
+- Screenshots go to Menno only for big visual changes (10 Nov); the rest is proven by tests.
