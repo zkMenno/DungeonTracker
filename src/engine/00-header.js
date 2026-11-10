@@ -22,7 +22,9 @@
           play/<PACK.id> (the artifact's db, or PocketBase in the web app), so phone and laptop stay in step.
           Resets to D&D Beyond's numbers after each sync. A sync can bring in only some parts (the player unticks the
           rest, §21 syncPart): DATA keeps its syncedAt (DATA.partAt marks it) and S only takes the parts brought in.
-          S.added = items added in the app; they join DATA.inventory until D&D Beyond has them.
+          S.addm = items added in the app, one entry each (removed ones leave a tombstone), merged item by item across
+          devices and kept through a sync; they join DATA.inventory (ADDED) until D&D Beyond has them. S.added is
+          their mirror (a list, without descriptions) for older pages, party viewers and the change list (§2 addSettle).
           DATA also keeps the player's custom items (in DATA.inventory, custom: true, id "custom-<id>", a container's
           contents by cont) and custom actions (DATA.customActions); derive() turns those and damage-dealing D&D Beyond
           actions (Breath Weapon) into D.featActs, the Combat tab's "Other actions" (§10).
@@ -30,7 +32,7 @@
           its items in DATA.inventory (DDB_INV keeps them as D&D Beyond has them); kept through a sync until D&D
           Beyond changes that item too.
           S.plan = the player's plan on the Grow tab (§11b, §3 keepPlan): the ★ pathway and per-level picks, plain
-          text, merged entry by entry across devices and kept through a sync (like S.added).
+          text, merged entry by entry across devices and kept through a sync (like S.addm).
      ui = this device's view prefs (tab, roll mode, dice set, card and section order).
      The Notes tab lists every difference between S and the synced numbers, to type into D&D Beyond.
      Wild Magic surge-table rows from the owner's own D&D Beyond sheet: this device only, key <PACK.id>-surge-<id>

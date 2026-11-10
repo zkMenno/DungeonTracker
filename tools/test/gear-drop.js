@@ -407,7 +407,8 @@ withBrowser(async browser => {
     check('Lost or left behind: the dropped cloak\'s name opens its bubble', await t.evaluate(() => /Invented test text for the Cloak of Protection/.test((document.querySelector('#bubble .bx') || {}).textContent || '')));
     await t.evaluate(() => { closeTip('now'); gearBack('900100021'); });
     // an item added here (➕ Add item): its SRD text from the item list (invented here)
-    await t.evaluate(() => setAdded(ADDED.concat([{ inv: invFrom({ n: 'Grappling Hook', k: 'gear', w: 4, d: 'An invented hook text for this test.' }, null, 1, false), had: 0, at: Date.now() }])));
+    // (as ➕ Add item stores it, §11 addSet: the description stays in S.addm, the mirror S.added leaves it out)
+    await t.evaluate(() => { const inv = invFrom({ n: 'Grappling Hook', k: 'gear', w: 4, d: 'An invented hook text for this test.' }, null, 1, false); addSet({ [inv.id]: { inv, had: 0, at: Date.now() } }); save(); addedChanged(); });
     const ad = await tip('Grappling Hook');
     check('an item added here: its tooltip shows its text from the item list', !!ad && /^1\.8 kg/.test(ad.x) && /An invented hook text for this test\./.test(ad.x) && !/Sync with D&D Beyond/.test(ad.x), ad);
     check('tooltips: no page errors', !t.errs.length, t.errs); await t.close2();
