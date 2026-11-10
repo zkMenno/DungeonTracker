@@ -7,8 +7,10 @@
 <section id="landing" class="landing" role="main" hidden>
   <div class="hero">
     <div class="hero-text">
-      <!-- the primary (stacked) logo, then the tagline in Alegreya italic (Menno, 9 Nov); the eyebrow under them -->
-      <p class="hero-logo"><svg class="hero-d20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><!--WORDMARK--></p>
+      <!-- the primary (stacked) logo, then the tagline in Alegreya italic (Menno, 9 Nov); the eyebrow under them. The big
+           logo wears the "doubloon foil" (Menno, 10 Nov: option A): a coin-like sheen on the d20 and "Tracker", from the
+           --logo-hi / --logo / --logo-lo colours in web/home.css; small logos (header, favicon, email) stay flat -->
+      <p class="hero-logo"><svg class="hero-d20" aria-hidden="true" viewBox="0 0 100 100"><defs><linearGradient id="foil" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" class="f-hi"/><stop offset=".42" class="f-mid"/><stop offset=".55" class="f-lo"/><stop offset=".72" class="f-mid"/><stop offset="1" class="f-hi"/></linearGradient></defs><g fill="none" stroke="url(#foil)" stroke-width="3.2" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg><!--WORDMARK--></p>
       <h1 class="hero-title">{{landing.hero.title}}</h1>
       <p class="eyebrow">{{landing.hero.eyebrow}}</p>
       <p class="lede">{{landing.hero.lede}}</p>

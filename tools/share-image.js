@@ -15,6 +15,8 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 // the d20 outline of src/landing.html (#d20)
 const D20 = '<svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/>'
   + '<polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg>';
+// the logo's d20 with the doubloon foil (Menno, 10 Nov: option A), for the big logo only (the faint background d20 stays flat)
+const D20F = D20.replace('<svg viewBox="0 0 100 100">', '<svg viewBox="0 0 100 100"><defs><linearGradient id="foil" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#F8DE98"/><stop offset=".42" stop-color="#E2B04A"/><stop offset=".55" stop-color="#A9781F"/><stop offset=".72" stop-color="#E2B04A"/><stop offset="1" stop-color="#F8DE98"/></linearGradient></defs>').replace('stroke="currentColor"', 'stroke="url(#foil)"');
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"><style>
   html,body{margin:0;width:1200px;height:630px;overflow:hidden}
   body{position:relative;font-family:"Alegreya",serif;color:#EDE3CC;background:
@@ -25,14 +27,14 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="styles
   .brand{display:flex;align-items:center;gap:22px;font-family:"Alegreya SC",serif;font-size:64px}
   .brand svg{width:118px;height:118px;color:#E2B04A;transform:rotate(-18deg)}
   .wm{display:flex;flex-direction:column;align-items:flex-end;line-height:.92;white-space:nowrap}
-  .wm b{font-weight:700;color:#EDE3CC} .wm i{font-weight:500;color:#E2B04A}
+  .wm b{font-weight:700;color:#EDE3CC} .wm i{font-weight:500;color:#E2B04A;background:linear-gradient(165deg,#F8DE98 0,#E2B04A 42%,#A9781F 55%,#E2B04A 72%,#F8DE98 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.08em}
   h1{margin:0;width:1000px;font-family:"Alegreya",serif;font-style:italic;font-weight:500;font-size:44px;line-height:1.15;color:#CFC0A2;text-wrap:balance}
   .party{position:absolute;left:0;right:0;bottom:-4px;height:330px;display:flex;justify-content:center;align-items:flex-end}
   .party img{display:block;margin:0 -30px;-webkit-mask-image:linear-gradient(#000 70%,transparent 100%)}
   .party .b{height:330px;position:relative;z-index:3} .party .p,.party .d{height:300px;position:relative;z-index:2} .party .w{height:286px} .party .r{height:272px}
 </style></head><body>
   <div class="big">${D20}</div>
-  <div class="top"><div class="brand">${D20}<span class="wm"><b>${esc(common.pages.brand.split(' ')[0])}</b><i>${esc(common.pages.brand.split(' ').slice(1).join(' '))}</i></span></div><h1>${esc(text.hero.title)}</h1></div>
+  <div class="top"><div class="brand">${D20F}<span class="wm"><b>${esc(common.pages.brand.split(' ')[0])}</b><i>${esc(common.pages.brand.split(' ').slice(1).join(' '))}</i></span></div><h1>${esc(text.hero.title)}</h1></div>
   <div class="party"><img class="w" src="/media/party/wizard.webp"><img class="d" src="/media/party/bard.webp"><img class="b" src="/media/party/barbarian.webp"><img class="p" src="/media/party/pirate.webp"><img class="r" src="/media/party/ranger.webp"></div>
 </body></html>`;
 (async () => {
