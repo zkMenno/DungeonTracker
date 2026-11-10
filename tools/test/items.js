@@ -227,6 +227,54 @@ withBrowser(async browser => {
   check('sync: Rope (now in D&D Beyond) dropped, Crowbar kept', await p.evaluate(() => ADDED.map(a => a.inv.name).join() === 'Crowbar'));
   await p.close2();
 
+  // ── Used at the table before it's in D&D Beyond, then a sync (todo: "added consumable comes back after a sync") ──
+  // A Candle added here and lit (used up), an Oil ×3 with one used, neither entered in D&D Beyond (the fixture lists
+  // neither). The sync resets S.spent, but the added entries stay until D&D Beyond lists them: the used-up Candle must
+  // not come back as a new "Add Candle" line with a full count, and the Oil must stay at 2, not return to 3.
+  { const F2 = path.join(OUT, 'synctest-used.html'); fs.writeFileSync(F2, src);
+    const q = await openSheet(browser, F2);
+    const pre = await q.evaluate(() => { const L = (n, qty) => { const inv = invFrom({ n, k: 'gear', d: '' }, null, qty, false); return [inv.id, { inv, had: ddbQty(n), at: Date.now() }]; };
+      const [ci, c] = L('Candle', 1), [oi, o] = L('Oil', 3); addSet({ [ci]: c, [oi]: o }); save(); addedChanged();
+      const listed = ddbQty('Candle') + ddbQty('Oil'); useItem('Candle'); useItem('Oil');
+      return { listed, candle: itemLeft('Candle'), oil: itemLeft('Oil'), ch: changes().map(x => x.t) }; });
+    check('used before sync: not in D&D Beyond; Candle used up (0 left), Oil 2 left', pre.listed === 0 && pre.candle === 0 && pre.oil === 2, pre);
+    check('…used-up Candle is off the change list, Oil is told as 2', !pre.ch.some(t => /Candle/.test(t)) && pre.ch.some(t => /2/.test(t) && /Oil/.test(t)), pre.ch);
+    const m2 = src.match(/(<script id="trial-brute-data" type="application\/json">)([\s\S]*?)(<\/script>)/), d2 = JSON.parse(m2[2]);
+    d2.syncedAt = new Date(Date.now() + 60000).toISOString();   // a newer sync; D&D Beyond still lists neither
+    fs.writeFileSync(F2, src.replace(m2[0], m2[1] + JSON.stringify(d2) + m2[3]));
+    await q.reload(); await q.waitForTimeout(900);
+    const post = await q.evaluate(() => ({ synced: S.stamp === DATA.syncedAt, spent: S.spent, candle: itemLeft('Candle'), oil: itemLeft('Oil'), ch: changes().map(x => x.t), added: ADDED.map(a => a.inv.name + '×' + a.inv.qty) }));
+    check('after the sync: it really was a fresh sync (spent reset)', post.synced && !Object.keys(post.spent).length, post);
+    check('after the sync: the used-up Candle stays used up (not back as ×1)', post.candle === 0 && !post.ch.some(t => /Candle/.test(t)), post);
+    check('after the sync: the Oil stays at 2 (not back to 3)', post.oil === 2, post);
+    check('after the sync: no page errors', !q.errs.length, q.errs); await q.close2();
+  }
+  // …and the other ways uses reach S.spent (independent review, 10 Nov): a top-up (a find counted below zero), two entries
+  // of one name, more used than there were, and an item D&D Beyond does list (unchanged: its count follows D&D Beyond).
+  { const F3 = path.join(OUT, 'synctest-used2.html'); fs.writeFileSync(F3, src);
+    const q = await openSheet(browser, F3);
+    const pre = await q.evaluate(() => { const L = (n, qty) => { const inv = invFrom({ n, k: 'gear', d: '' }, null, qty, false); return [inv.id, { inv, had: ddbQty(n), at: Date.now() + (qty === 3 ? 5 : 0) }]; };
+      const [ci, c] = L('Candle', 1), [o2, a] = L('Oil', 2), [o3, b] = L('Oil', 3), [ri, r] = L('Rations', 1); addSet({ [ci]: c, [o2]: a, [o3]: b, [ri]: r }); save(); addedChanged();   // (as ➕ Add item does, so the inventory counts them)
+      const topped = stowItem({ n: 'Candle', k: 'gear', d: '' }, null, 1, false);   // true: counted into S.spent, no new entry
+      S.spent = Object.assign({}, S.spent, { Oil: 3, Rations: 1, Rope: 4 }); save(); addedChanged();
+      return { listed: ddbQty('Candle') + ddbQty('Oil'), rations: ddbQty('Rations'), topped, candle: itemLeft('Candle'), oil: itemLeft('Oil'), spent: S.spent }; });
+    check('used before sync (more ways): top-up counts 2 Candles, 5 Oil less 3 used = 2', pre.listed === 0 && pre.rations > 0 && pre.topped === true && pre.candle === 2 && pre.oil === 2, pre);
+    const m3 = src.match(/(<script id="trial-brute-data" type="application\/json">)([\s\S]*?)(<\/script>)/), d3 = JSON.parse(m3[2]);
+    d3.syncedAt = new Date(Date.now() + 120000).toISOString();
+    fs.writeFileSync(F3, src.replace(m3[0], m3[1] + JSON.stringify(d3) + m3[3]));
+    await q.reload(); await q.waitForTimeout(900);
+    const post = await q.evaluate(() => ({ synced: S.stamp === DATA.syncedAt, spent: S.spent, candle: itemLeft('Candle'), oil: itemLeft('Oil'), rations: ADDED.filter(a => a.inv.name === 'Rations').map(a => a.inv.qty),
+      oilEntries: ADDED.filter(a => a.inv.name === 'Oil').map(a => a.inv.qty), bad: ADDED.filter(a => !(a.inv.qty >= 1)).length, gone: Object.values(S.addm).filter(v => 'gone' in v).length }));
+    check('after the sync: the top-up stays (2 Candles)', post.synced && post.candle === 2, post);
+    check('after the sync: two Oil entries, 3 used: the first (×2) is gone and the second is ×2', post.oilEntries.join() === '2' && post.oil === 2 && post.gone === 1, post);
+    check('after the sync: an item D&D Beyond lists is left as it was, and no entry with less than one', post.rations.join() === '1' && post.bad === 0, post);
+    // reloading the same sync again changes nothing (the fold ran once, when the stamp changed)
+    await q.reload(); await q.waitForTimeout(900);
+    const again = await q.evaluate(() => ({ candle: itemLeft('Candle'), oil: itemLeft('Oil'), added: ADDED.map(a => a.inv.name + '×' + a.inv.qty).sort().join() }));
+    check('reloading the same sync does not fold again', again.candle === 2 && again.oil === 2, again);
+    check('no page errors (more ways)', !q.errs.length, q.errs); await q.close2();
+  }
+
   // ── Added items one by one (§2 S.addm) ───────────────────────────────────────────────────────────────────
   { const q = await openSheet(browser, 'trial-mage', 390);
     await q.evaluate(() => showTab('gear')); await q.waitForTimeout(200);
