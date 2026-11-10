@@ -11,11 +11,21 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
   one-line comment. Requests for another chat: an issue labelled `handoff` in its repo (`zkMenno/AppInfra`,
   `zkMenno/GardenLayer`), body starting `From: Dungeon Tracker chat`. Use `gh api` (REST; GraphQL is blocked here).
   Never ask Menno to carry messages between chats. (`claude/handoffs.md` is retired since 10 Nov.)
-- Read `claude/todo.md` fresh right before writing it (several chats edit it); change only your own parts.
+- Builder chats don't edit `claude/todo.md` or the shipped logs; the merge chat writes them once per batch (see "How
+  changes ship"). The merge chat reads `claude/todo.md` fresh right before writing it and changes only what the batch touched.
 
 ## How changes ship
-- Work on `staging`; full suite (`bash tools/test.sh all`) green locally before every push; push in batches (GitHub
-  minutes are shared with GardenLayer); fetch and merge first, never force (the text editor commits to `staging` too).
+- **Builders park, one merge chat merges** (Menno, 10 Nov; GitHub minutes are one pool for the whole account, and only a
+  push to `staging` or `main` starts CI here, never a branch push or a PR). A builder chat works on a branch
+  `<topic>-<date>` from the latest `staging` and pushes it. It does NOT push to `staging` or `main`, open a PR, merge, or
+  rebase onto other builders' work. It runs `npm run check` and only the tests for its area, not the full suite. It files
+  one issue `Ready: <topic>` (label `ready-to-merge`) with branch, start commit, tier, what changed, what was tested and
+  how, what is not verified, 5-minute phone checks, and for sensitive work the reviewer's result, then tells Menno it is
+  parked. Full flow, issue template and the merge chat's steps: README, "Deploy › Shipping".
+- Merge chat (`⚔️📱 Merge chat`): builds one branch from the latest `staging`, runs the full suite
+  (`bash tools/test.sh all`) once, opens ONE PR into `staging`, squash-merges on Menno's "merge" pinned to the tested
+  head, waits for the one CI run, then "ship it" below. Fetch and merge first, never force (the text editor commits to
+  `staging` too).
 - Live only after Menno's "ship it" (fast-forward `main` to the tested staging commit), except low-risk batches
   Claude may ship itself (Menno, 3 Nov): full suite green locally, GitHub run on staging green, `tools/check-pages.js`
   on staging clean and looked at, and the batch touches no accounts, sign-in, permissions, data-writing hooks,
