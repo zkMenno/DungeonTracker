@@ -65,7 +65,12 @@ Ask in this order, every time:
 - **Press:** every pressable thing answers on press, not on release: `transform: scale(.97)` on `:active`,
   `--t-press` with `--ease-out`. One press style across the app and the public pages.
 - **Interruptible:** use transitions (they retarget) for anything that can be triggered again mid-way (toasts, toggles,
-  tabs, drawers); keyframes only for one-shot flourishes. Never block input with an `animating` flag.
+  tabs, drawers); keyframes only for one-shot flourishes. Never block input with an `animating` flag. Things that
+  arrive (toasts, the saved sheet, bubbles, the tips card) come in by a transition from `@starting-style`, with the
+  `.pre` class one reflow earlier as the fallback (`enterPre` / `enterGo`, §4 of the engine).
+- **Folds:** a drawer that opens under the header (menu, Quick roll, rests, the HP drawer) sits in `.fold > .foldin`
+  and moves its grid row `0fr ↔ 1fr` with a content fade (`foldOpen` / `foldShut`); no `height` keyframes. Without
+  the `.shut` class a fold is open, so a box shown some other way still shows whole.
 - **Groups:** stagger 30–80 ms per item, 300 ms at most in total; stagger never blocks a tap.
 - **Loops:** no endless pulse, glow or shimmer on something that stays on screen (low HP, concentration, a hint).
   Run it once or twice to catch the eye, then rest on the end state.
@@ -98,8 +103,9 @@ Ask in this order, every time:
 ## 7. Accessibility
 
 - Reduced motion means fewer and gentler, not none: keep fades and colour changes that explain a change, drop
-  movement, spins and bursts.
-- Visible `:focus-visible` rings on everything focusable; never `outline: none` without a replacement.
+  movement, spins and bursts. Overlays (toasts, bubbles, cards, windows, folds) keep a 150 ms opacity fade.
+- Visible `:focus-visible` rings on everything focusable; never `outline: none` without a replacement (a box-shadow ring
+  in the same rule; `tools/css-check.js` fails otherwise, with a short list of script-only focus targets).
 - Contrast: text 4.5:1, large text and the logo 3:1 (the copper/gold rule in the README).
 - Colour never carries meaning alone (a word or icon with it).
 

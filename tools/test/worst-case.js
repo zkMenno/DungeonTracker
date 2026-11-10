@@ -17,7 +17,7 @@ const server = http.createServer((q, s) => {
   s.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s);
 });
 server.listen(0, '127.0.0.1', async () => {
-  const base = 'http://127.0.0.1:' + server.address().port, b = await chromium.launch();
+  const base = 'http://127.0.0.1:' + server.address().port, b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' });
   try {
     const ctx = await b.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
@@ -40,6 +40,44 @@ server.listen(0, '127.0.0.1', async () => {
       check('320 px, worst-case names, ' + tab + ' tab: nothing runs past the right edge and the page doesn\'t scroll sideways', r.page <= r.vw && !r.out.length, r);
     }
     check('…no page errors', !errs.length, errs);
+    await p.close();
+    // UX review of 8 Nov, P2 and P3 (checked again 10 Nov): at 320 and 390 px the tile values never clip (Speed "13.5 m", HP
+    // "111/111"), the tile labels are 10 px or more and show whole, and the sheet's small controls have 44 px tap areas
+    // (save and skill roll pills, hit-die and use pips, rule chips on spells): a tap 21 px above, below, left and right of the
+    // centre still lands on the control.
+    const tap44 = sel => document.querySelectorAll(sel).length === 0 ? { n: 0, bad: [] } : [...document.querySelectorAll(sel)].reduce((out, e) => {
+      if (!e.offsetParent) return out; if (!e.closest('header')) e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; out.n++;
+      if ([[0, -21], [0, 21], [-21, 0], [21, 0]].some(([dx, dy]) => { const h = document.elementFromPoint(cx + dx, cy + dy); return !(h && (h === e || e.contains(h))); })) out.bad.push(((e.getAttribute('aria-label') || e.textContent) + '').trim().slice(0, 24) + ' ' + Math.round(r.width) + '×' + Math.round(r.height));
+      return out; }, { n: 0, bad: [] });
+    for (const w of [320, 390, 410, 440]) {
+      const c2 = await b.newContext({ viewport: { width: w, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+      await c2.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+      await c2.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
+      const q = await c2.newPage(), qe = []; q.on('pageerror', e => qe.push(e.message));
+      await q.goto(base + '/try.html?c=brute'); await q.waitForFunction(() => !!document.querySelector('#menubtn') && typeof showTab === 'function');
+      await q.evaluate(() => document.fonts.ready); await q.waitForTimeout(400);
+      const t = await q.evaluate(() => { const v = [...document.querySelectorAll('#vitals .vt')].map(e => { const k = e.querySelector('.k'), val = e.querySelector('.v'), lab = [...k.children].find(c => c.offsetParent && getComputedStyle(c).position !== 'absolute') || k;
+        return { label: lab.textContent.trim(), size: parseFloat(getComputedStyle(k).fontSize), kcut: k.scrollWidth > k.clientWidth + 1, value: val.textContent.replace(/\s+/g, ' ').trim(), vcut: val.scrollWidth > val.clientWidth + 1 }; });
+        return v; });
+      check(w + ' px: the tile values show whole (Speed ' + (t.find(x => /13\.5/.test(x.value)) || {}).value + ', HP ' + (t[0] || {}).value + ')', t.length === 5 && /13\.5/.test(t.map(x => x.value).join(' ')) && /111\/111/.test(t[0].value.replace(/\s/g, '')) && !t.some(x => x.vcut), t);
+      check(w + ' px: the tile labels are 10 px or more and show whole (' + t.map(x => x.label).join(', ') + ')', t.length === 5 && t.every(x => x.size >= 10 && !x.kcut), t);
+      const hit = [];
+      for (const [tab, what, sel] of [['stats', 'save and skill roll pills', '[data-panel="stats"] .rollpill'], ['combat', 'hit-die and use pips', '.res .pip, .hdgrp .pip']]) {
+        await q.evaluate(t => { showTab(t); scrollTo(0, 0); }, tab); await q.waitForTimeout(250);
+        const r = await q.evaluate(tap44, sel); hit.push([what, r]);
+        check(w + ' px: 44 px tap areas on ' + what + ' (' + r.n + ')', r.n > 0 && !r.bad.length, r);
+      }
+      await q.close(); await c2.close();
+      check(w + ' px: tile and tap checks, no page errors', !qe.length, qe);
+    }
+    { const c3 = await b.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+      await c3.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+      await c3.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
+      const q = await c3.newPage(); await q.goto(base + '/try.html?c=mage'); await q.waitForFunction(() => !!document.querySelector('#menubtn') && typeof showTab === 'function');
+      await q.evaluate(() => document.fonts.ready); await q.waitForTimeout(400); await q.evaluate(() => { showTab('spells'); scrollTo(0, 0); }); await q.waitForTimeout(250);
+      const r = await q.evaluate(tap44, '[data-panel="spells"] .chip.term');
+      check('390 px: 44 px tap areas on the rule chips on spells (' + r.n + ')', r.n > 0 && !r.bad.length, r); await c3.close(); }
   } catch (e) { check('worst-case run finished', false, String(e && e.message || e)); }
   await b.close(); server.close();
   console.log(failed ? failed + ' failed' : 'all worst-case checks passed'); process.exit(failed ? 1 : 0);
