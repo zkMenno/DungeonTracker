@@ -7,10 +7,10 @@
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
    gearAskAt with its 3-item picker), USE_ALIAS / useKey (older item names), the ➕ Add item picker (CAN_ADD, ITEMS,
-   openItemPicker, addedChanged, stowItem, itemUses: an item's charges from the list), 💰 Found something? (openLoot:
+   openItemPicker, addedChanged, addSet (every change to the added items), addFull, bumps, stowItem, itemUses: an item's charges from the list), 💰 Found something? (openLoot:
    quick loot at the table, list items and names of your own, coins into the purse), traitBody (also the picker's item details), traitsPanel / filterTraits / bindTraits.
    Relies on: DATA, D, RES, ADDED, GEAR, DDB_INV, keepGear, gearView, gearEff, itemCharges, USE_RES, ctlKey / refocus, mergeAdded, ddbQty,
-   fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion
+   ADD_MAX, ADD_ID, addClean, addRows (§2 S.addm), fillTpl, esc, $ (§2), S, ui, save, saveUi, VIEW, ARROW_N, healPotion, tick
    (§3), derive (§1), §4–§5 dice and fx, deskFine, HAS_ARROWS / paintRes / classEmo (§10). At run time: render (§13),
    G / G_OWN / G_PACK / PROF_KEYS / profKey (§16, which calls itemTips() once G is built), confirmBox (§17), coinUse / coinLog (§19).
    oilDC, USES and CONSUMABLE are built as this file loads; addPotionUses() runs again when added items change.
@@ -629,30 +629,42 @@ function addedCtl(i){
 // the added list or the dropped / unequipped gear changed (here or on another device): rebuild the inventory, D and
 // the item charge counters, then render the whole page again at the same scroll position
 function addedChanged(){
-  ADDED = S.added || []; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA));
+  ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA));
   addPotionUses(); refreshCharges(); itemTips();
   HAS_ARROWS = HAS_ARROWS || DATA.inventory.some(i => /Arrow/.test(i.name)) || D.weapons.some(w => /bow\b/i.test(w.name) && !/crossbow/i.test(w.name));
   const y = window.scrollY; render(); window.scrollTo(0, y);
 }
-// save a new added-items list and rebuild
-function setAdded(list){ S.added = list; save(); addedChanged(); }
+// The one way the added items change (➕ Add item and Found something? through stowItem, the equip toggle, ×, Clear
+// and Move: spec of 10 Nov, §2 S.addm): ch maps an id to its new entry, or to null for × (a tombstone, so another
+// device can't bring it back). Each gets its own change time t (save() then stamps it again with the same time it
+// gives S.at, §3 stampChanges); the mirror S.added is rebuilt. The caller saves and rebuilds (addedChanged).
+function addSet(ch){
+  const m = Object.assign({}, S.addm);
+  Object.keys(ch).forEach(id => { if (!ADD_ID.test(id)) return; const t = tick(), b = ch[id];
+    if (b) { const v = Object.assign({}, b, { t }); m[id] = v; } else m[id] = { gone: t }; });
+  S.addm = addClean(m); S.added = addRows(S.addm, true);
+}
+// has the tracker as many added items as it keeps (ADD_MAX, §2)? Then new ones wait until some are in D&D Beyond
+const addFull = () => addRows(S.addm).length >= ADD_MAX.live;
 // Counters this sheet already tracks (consumables and potions D&D Beyond lists): adding more just lowers S.spent,
-// which can go negative. Returns true if it did; the caller saves.
+// which can go negative. Returns true if it did; the caller saves. (bumps: would it?)
+const bumps = name => !!((name in CONSUMABLE || healPotion(name)) && name !== 'Ball Bearings' && invQty(name));
 function bumpCounter(name, qty){
-  if ((name in CONSUMABLE || healPotion(name)) && name !== 'Ball Bearings' && invQty(name)) { S.spent = Object.assign({}, S.spent, {[name]: ((S.spent||{})[name]||0) - qty}); return true; }
+  if (bumps(name)) { S.spent = Object.assign({}, S.spent, {[name]: ((S.spent||{})[name]||0) - qty}); return true; }
   return false;
 }
 // Puts a picked item on the sheet (➕ Add item, and 💰 Found something? below): a counter this sheet already tracks
-// goes up (bumpCounter: returns true, the caller saves), else a new entry joins S.added with what to search for in
+// goes up (bumpCounter: returns true, the caller saves), else a new entry joins S.addm (addSet) with what to search for in
 // D&D Beyond (find / pick for a magic weapon on a base). Returns false then: the caller saves and rebuilds
-// (setAdded / addedChanged). Nothing is saved here.
+// (addedChanged). null: the tracker is full (addFull), nothing done. Nothing is saved here.
 function stowItem(it, base, qty, eq){
   const inv = invFrom(it, base, qty, eq);
   if (!base && bumpCounter(inv.name, qty)) return true;
+  if (addFull()) return null;
   const entry = { inv, had: ddbQty(inv.name), at: Date.now() };
   if (base && it.b) { entry.find = base.n; entry.pick = '{{plain:gear.add.theVersion bonus='+it.b+'}}'; }
   else if (base) { entry.find = it.n; entry.pick = base.n; }
-  S.added = ADDED.concat([entry]); return false;
+  addSet({ [inv.id]: entry }); return false;
 }
 let itemBox = null;   // the open picker window, if any
 // The picker window: search + category chips, then one item's details with base weapon / armour, quantity and
@@ -669,6 +681,10 @@ async function openItemPicker(){
   let cat = 'all', q = '', pick = null, qty = 1, eq = true, base = null, scroll = 0;
   const key = e => { if (e.key === 'Escape') { e.stopPropagation(); if (pick) { pick = null; paint(); } else close(); } };
   document.addEventListener('keydown', key, true);
+  // the tracker holds as many added items as it keeps (ADD_MAX, §2: the server's size limit): enter some in D&D Beyond
+  // and sync first (Menno, 10 Nov)
+  if (addFull()) { wrap.querySelector('.ibox').innerHTML = '<p class="addfull">{{gear.add.full n='+ADD_MAX.live+'}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>';
+    wrap.addEventListener('click', ev => { if (ev.target.closest('[data-i="close"]') || ev.target === wrap) close(); }); return; }
   let list;
   try { list = (await loadItems()).items; }
   catch (e) { wrap.querySelector('.ibox').innerHTML = '<p>{{gear.add.couldnTLoadThe}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>'; wrap.addEventListener('click', ev => { if (ev.target.closest('[data-i="close"]') || ev.target === wrap) close(); }); return; }
@@ -721,8 +737,10 @@ async function openItemPicker(){
       case 'qty': qty = Math.max(1, Math.min(999, qty + +b.dataset.d)); return paint();
       case 'add': {
         close();
-        if (stowItem(pick, base, qty, eq)) { save(); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
-        return setAdded(S.added);
+        const r = stowItem(pick, base, qty, eq);
+        if (r === null) return;   // (full: the picker said so when it opened)
+        save(); if (!r) return addedChanged();
+        const y = window.scrollY; render(); window.scrollTo(0, y); return;
       }
     }
   });
@@ -781,11 +799,12 @@ async function openLoot(){
     const rank = x => { const l = x.n.toLowerCase(); return (l.startsWith(t) ? 0 : l.includes(' ' + t) ? 2 : 4) + (x.k === 'magic' || x.rar ? 1 : 0); };
     const m = t.length < 2 || it ? [] : list.filter(x => x.n.toLowerCase().includes(t)).sort((a, b) => rank(a) - rank(b) || a.n.length - b.n.length).slice(0, 6);
     box.querySelector('#lootsugs').innerHTML = m.map(x => '<button class="chip toggle lootsug" data-l="sug" data-n="'+esc(x.n)+'">'+esc(x.n)+'</button>').join('');
-    const blocked = it && needsBase(it);
-    box.querySelector('#lootwhat').innerHTML = it === undefined ? '' : blocked ? '{{gear.loot.needsBase}}'
+    // (full: an item that isn't a counter this sheet already tracks has no room; coins still go in)
+    const full = it !== undefined && !(it && needsBase(it)) && !bumps(it ? it.n : lootName(inp.value)) && addFull(), blocked = it && needsBase(it) || full;
+    box.querySelector('#lootwhat').innerHTML = it === undefined ? '' : full ? '{{gear.add.full n='+ADD_MAX.live+'}}' : blocked ? '{{gear.loot.needsBase}}'
       : it ? '{{gear.loot.fromList}} '+esc(itemFacts(it)) : '{{gear.loot.ownItem}}';
     box.querySelector('#lootqty').textContent = qty;
-    stowBtn.disabled = blocked || (it === undefined && !coinN());
+    stowBtn.disabled = full ? !coinN() : blocked || (it === undefined && !coinN());
   };
   inp.addEventListener('input', paint); coins.addEventListener('input', paint);
   // Enter in either field stows, when there's something to stow
@@ -797,8 +816,9 @@ async function openLoot(){
     let rebuild = false;
     if (it !== undefined) {
       // (an item of your own: the same entry ➕ Add item makes, with only a name; it goes in the backpack)
-      rebuild = !stowItem(it || { n: name, k: 'gear' }, null, qty, false);
-      said.push(qty > 1 ? qty+'× '+(it ? it.n : name) : it ? it.n : name);
+      const r = stowItem(it || { n: name, k: 'gear' }, null, qty, false);   // (null: full, only the coins go in)
+      rebuild = r === false;
+      if (r !== null) said.push(qty > 1 ? qty+'× '+(it ? it.n : name) : it ? it.n : name);
     }
     if (n) { S.coins = Object.assign({}, S.coins, { [coinK]: (S.coins[coinK] || 0) + n }); coinLog('+'+n+' '+coinK); said.push(n+' '+coinK); }
     save();

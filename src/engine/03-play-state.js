@@ -6,8 +6,8 @@
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planRoom, planTake, PLAN0, freshState, normalizeState,
-//   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below).
-// Uses: DATA, D, RES, ADDED, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10) and takeRemote (§17), called lazily
+//   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
+// Uses: DATA, D, RES, ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
@@ -97,7 +97,22 @@ function planTake(r){
     if (Math.max(tm, tr)) S.at[f] = Math.max(tm, tr);
     if (theirs && tr) { seeTimes({ at: { [f]: tr } }); if (r.by && typeof r.by[f] === 'string') S.by[f] = r.by[f]; }
   });
-  S.plan = keepPlan(out, S.at); PREV = JSON.parse(JSON.stringify(S));
+  S.plan = keepPlan(out, S.at); addTake(r); PREV = JSON.parse(JSON.stringify(S));
+}
+// The same for the added items (§2 S.addm), which a sync keeps too: the stored copy's entries (settled on their own
+// first: their times put back, an older page's change taken, what D&D Beyond now lists dropped) merged in entry by
+// entry, the newer of the two by change time; an entry only one side has is kept. r: the stored tracker; changes S.
+function addTake(r){
+  const num = v => (Number.isFinite(+v) ? +v : 0), c = { addm: r.addm, added: r.added, at: {}, by: r.by && typeof r.by === 'object' ? Object.assign({}, r.by) : {} };
+  Object.keys(r.at && typeof r.at === 'object' ? r.at : {}).forEach(k => { c.at[k] = num(r.at[k]); });
+  if (!(c.addm && typeof c.addm === 'object')) delete c.addm;
+  addSettle(c);
+  const out = Object.assign({}, S.addm);
+  Object.keys(c.addm).forEach(id => { const f = 'addm.' + id, tr = num(c.at[f]) || addTime(c.addm[id]);
+    if (id in out && tr <= (num(S.at[f]) || addTime(out[id]))) return;
+    out[id] = c.addm[id]; if (tr) { S.at[f] = tr; seeTimes({ at: { [f]: tr } }); }
+    if (typeof c.by[f] === 'string') S.by[f] = c.by[f]; });
+  S.addm = out; S.added = addRows(addClean(out), true); addSettle(S);
 }
 // this device's saved plan and its change times, read before the play state like the added items (none for a shared
 // sheet: the owner's comes with their tracker)
@@ -116,7 +131,8 @@ function freshState(){
     spent: {},
     hd: Object.fromEntries(D.hitDice.map(h => [h.cls, h.used])),
     hdl: Object.fromEntries(D.hitDice.map(h => [h.cls + '|@', { e: 0, n: h.used }])),   // the hit dice ledger (below)
-    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: ADDED, gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan), at: Object.assign({}, PLAN0.at) };
+    coins: Object.fromEntries(COINS.map(([k]) => [k, (DATA.currency||{})[k]||0])), coinLog: [], added: addRows(ADDM0.addm, true), addm: JSON.parse(JSON.stringify(ADDM0.addm)), gear: gearFlat(GEAR), active: {}, pet: {}, plan: Object.assign({}, PLAN0.plan),
+    at: Object.assign({}, PLAN0.at, ADDM0.at) };   // (addm: this device's added items, with their change times: a sync keeps them, §2 ADDM0)
 }
 // this device's saved state, unless D&D Beyond was synced since (then start fresh). A shared sheet keeps nothing
 // here: it starts from D&D Beyond's numbers and shows the owner's tracker as soon as it arrives (§17); a copy an
@@ -221,7 +237,9 @@ function normalizeState(s){
   migrateCounters(s); if (s && s.base) migrateCounters(s.base);
   // part only from the copy itself: one without it (an older version's) was played on no sync of some parts we know
   const part = s && typeof s.part === 'string' && s.part.length <= 40 ? s.part : '';
-  const f = freshState(); s = Object.assign({}, f, s || {}); s.part = part;
+  // (a copy without addm, from an older page or before 10 Nov, gets it from its own S.added, not this device's: §2 addSettle)
+  const addOwn = !!(s && s.addm && typeof s.addm === 'object');
+  const f = freshState(); s = Object.assign({}, f, s || {}); s.part = part; if (!addOwn) delete s.addm;
   s.hd = Object.assign({}, f.hd, s.hd || {});
   s.coins = Object.assign({}, f.coins, s.coins || {});
   if (!Array.isArray(s.coinLog)) s.coinLog = [];
@@ -241,7 +259,7 @@ function normalizeState(s){
   hdlSettle(s, f);   // the hit dice ledger: clean, and S.hd made to agree with it (above)
   // which device made each field's last change (short random ids, merging below)
   s.by = Object.fromEntries(Object.entries(s.by && typeof s.by === 'object' ? s.by : {}).filter(([k, v]) => typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v)));
-  s.added = keepAdded(s.added);
+  addSettle(s);   // the added items (§2): S.addm cleaned, an older page's change to S.added taken over, the mirror rebuilt
   s.plan = keepPlan(s.plan, s.at);   // the Grow tab's plan (above): clean, capped, plain text
   // (and no change times kept for marks of levels already reached: those are gone for good on every device)
   Object.keys(s.at).forEach(f => { const m = f.slice(0, 5) === 'plan.' && f.slice(5).match(PLAN_KEY); if (m && planReached(m)) delete s.at[f]; });
@@ -289,7 +307,7 @@ S.part = partCap(S.part);
 window.partSettle = () => { const held = PART_HOLD; partJudge(); if (held && !PART_HOLD) { S.part = partCap(S.part); save(); } };
 // the saved state's added items differ from §2's list: use these and derive again
 // (and the same for the dropped / unequipped gear)
-if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) { ADDED = S.added; GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
+if (addedMoved() || gearMoved()) { ADDED = addRows(S.addm); GEAR = gearEff(S.gear); mergeAdded(); Object.assign(D, derive(DATA)); }
 // DB: the page db (claude.ai) or its PocketBase stand-in (web/sheet-boot.js); null until bootStore() connects
 let remoteTimer = null, DB = null;
 const PLAY_DOC = 'play/' + PACK.id;   // shared play state in the page's db (collection 'play' is in the db access rules)
@@ -310,7 +328,7 @@ const dirtyAt = () => Math.max(+ls.get(DIRTY) || 0, DIRTY_MEM);
 // copies that crossed in the post settle on one result. Two phones changing the very same field: the later change wins.
 // The times come from tick(): the clock, but always later than any time seen from another device, so a change made
 // here after seeing another phone's beats it even when that phone's clock runs ahead.
-const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'pet', 'gear', 'plan'];   // hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
+const MAP_KEYS = ['spent', 'hd', 'hdl', 'coins', 'active', 'cond', 'pet', 'gear', 'plan', 'addm'];   // addm: the added items, per item (§2); hdl: the hit dice ledger, per entry (above); plan: the Grow tab's plan, per entry (above); pet: companions' HP by creature id (§12c); gear: dropped / unequipped items by D&D Beyond id (§2)
 // JSON with sorted keys, so two copies of the same state compare equal whichever order their keys came back in
 const canon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 const sameState = (a, b) => canon(a) === canon(b);
@@ -393,6 +411,12 @@ function mergeState(mine, theirs, base){
     const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
     if (dot > 0 && MAP_KEYS.includes(k)) out[k][f.slice(dot + 1)] = v; else out[f] = v;
   });
+  // The added items' mirror (§2 S.added) is rebuilt from the merged entries, so addSettle never takes a merged result
+  // for an older page's change. A mirror that matches neither copy's is a new change of its own (a fresh time, like a
+  // joined value): an older page then takes this mirror rather than its own older one (its merge picks by that time).
+  const mir = addRows(addClean(out.addm), true);
+  if (canon(mir) !== canon(mine.added) && canon(mir) !== canon(theirs.added)) { out.at.added = tick(); out.by.added = DEVICE; }
+  out.added = mir;
   return normalizeState(out);
 }
 // S as of the last save or merge: what save() compares against to see which fields just changed
@@ -406,9 +430,12 @@ function stampChanges(){
   const now = fieldsOf(S), was = fieldsOf(PREV);
   if (!S.by || typeof S.by !== 'object') S.by = {};
   // (the hit dice ledger's entries last, so they are always newer than the S.hd change made with them: hdlSettle tells
-  // an older page's S.hd change, which has no ledger change after it, by that)
-  [...new Set([...Object.keys(now), ...Object.keys(was)])].sort((a, b) => (a.slice(0, 4) === 'hdl.') - (b.slice(0, 4) === 'hdl.'))
-    .forEach(f => { if (canon(now[f]) !== canon(was[f])) { S.at[f] = tick(); S.by[f] = DEVICE; } });
+  // an older page's S.hd change, which has no ledger change after it, by that; the same for the added items' entries
+  // after their mirror S.added, §2 addSettle, whose own times t / gone take the stamp too)
+  const late = f => f.slice(0, 4) === 'hdl.' || f.slice(0, 5) === 'addm.';
+  [...new Set([...Object.keys(now), ...Object.keys(was)])].sort((a, b) => late(a) - late(b))
+    .forEach(f => { if (canon(now[f]) !== canon(was[f])) { const t = S.at[f] = tick(); S.by[f] = DEVICE;
+      const v = f.slice(0, 5) === 'addm.' && S.addm[f.slice(5)]; if (v) { if ('gone' in v) v.gone = t; else v.t = t; } } });
   PREV = JSON.parse(JSON.stringify(S));
 }
 // Persists S locally now, and to the page db shortly after (debounced, pushPlay). Repaints the change list.
@@ -454,7 +481,7 @@ function pushPlay(){
     if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
     if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
-    else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); }   // an older sync's copy: keep its newer plan entries (planTake)
+    else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
     const sent = JSON.parse(JSON.stringify(S));
     await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
     if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }

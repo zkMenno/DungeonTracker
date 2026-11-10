@@ -1,6 +1,9 @@
 // ➕ Add item: the picker, gear, AC and attack cards, the change list, remove / equip, reload, and the sync drop-off.
 // Also the shared item counters (arrows, potions), old trackers carrying over, drinking potions and self-heals, and a
 // wand's charges back at dawn by its dice (1d6 + 1) on a long rest, charges on items added here, and 💰 Found something?.
+// And the added items stored one by one (§2 S.addm, 10 Nov): the mirror S.added without descriptions, two Ropes added
+// separately and one entered in D&D Beyond (only one goes), and the cap of 50 (Add item and Found something? say to
+// enter some in D&D Beyond; counters and coins still work), with the tracker's size at the cap.
 // Run: node tools/test/items.js (after node tools/build.js), or as part of bash tools/test.sh sheets. Uses the built
 // claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
@@ -222,4 +225,41 @@ withBrowser(async browser => {
   await p.reload(); await p.waitForTimeout(900);
   check('sync: Rope (now in D&D Beyond) dropped, Crowbar kept', await p.evaluate(() => ADDED.map(a => a.inv.name).join() === 'Crowbar'));
   await p.close2();
+
+  // ── Added items one by one (§2 S.addm) ───────────────────────────────────────────────────────────────────
+  { const q = await openSheet(browser, 'trial-mage', 390);
+    await q.evaluate(() => showTab('gear')); await q.waitForTimeout(200);
+    const m = await q.evaluate(() => { const inv = invFrom({ n: 'Odd Bell', k: 'gear', d: 'An invented bell text.' }, null, 1, false); addSet({ [inv.id]: { inv, had: 0, at: Date.now() } }); save(); addedChanged();
+      const id = inv.id; return { mirror: (S.added.find(a => a.inv.id === id) || { inv: {} }).inv, live: (ADDED.find(a => a.inv.id === id) || { inv: {} }).inv.text, stored: S.addm[id] && S.addm[id].inv.text, t: S.addm[id] && S.addm[id].t, at: S.at['addm.' + id], atAdded: S.at.added }; });
+    check('added items: S.addm keeps the description, the mirror S.added leaves it out, ADDED (this page) has it', m.mirror.name === 'Odd Bell' && !('text' in m.mirror) && m.live === 'An invented bell text.' && m.stored === m.live, m);
+    check('…the entry carries its change time, the same as S.at\'s, and newer than the mirror\'s (an older page\'s change is told apart by that)', m.t > 0 && m.t === m.at && m.at > m.atAdded, m);
+    // two Ropes added separately (had 0 each), then D&D Beyond lists one: only the first goes, the second counts from there
+    const g = await q.evaluate(() => { const R = (id, at) => ({ inv: { id, name: 'Invented Rope', qty: 1, props: [] }, had: 0, at });
+      const ddb = DDB_INV.slice(); DDB_INV.push({ id: 991, name: 'Invented Rope', qty: 1 });
+      try { const once = keepAdded([R('add-r2', 20), R('add-r1', 10)]), twice = keepAdded(once); return { once: once.map(a => a.inv.id + ':' + a.had).join(), twice: twice.map(a => a.inv.id + ':' + a.had).join() }; }
+      finally { DDB_INV.length = 0; ddb.forEach(i => DDB_INV.push(i)); } });
+    check('two Ropes added separately, one entered in D&D Beyond: only the first added goes, the other stays (and stays on the next load)', g.once === 'add-r2:1' && g.twice === 'add-r2:1', g);
+    // the cap: 50 live added items (with full descriptions) and 200 tombstones; the tracker's size there
+    const cap = await q.evaluate(() => { const ch = {}, now = Date.now();
+      for (let i = ADDED.length; i < ADD_MAX.live; i++) { const inv = invFrom({ n: 'Invented Trinket ' + i, k: 'gear', w: 1, d: 'An invented description that is as long as the item list keeps them. '.repeat(5) }, null, 1, false); inv.id = 'add-cap' + i; ch[inv.id] = { inv, had: 0, at: now + i, find: 'Invented Trinket ' + i }; }
+      addSet(ch); const m2 = Object.assign({}, S.addm); for (let i = 0; i < ADD_MAX.gone; i++) m2['add-gone' + i] = { gone: now - i };
+      S.addm = addClean(m2); S.added = addRows(S.addm, true); save(); addedChanged();
+      return { live: ADDED.length, full: addFull(), bytes: JSON.stringify(S).length, addm: JSON.stringify(S.addm).length, mirror: JSON.stringify(S.added).length }; });
+    console.log('   tracker size at the cap (50 added items with 260-character descriptions, 200 tombstones): ' + cap.bytes + ' bytes (addm ' + cap.addm + ', mirror ' + cap.mirror + '); the server keeps up to 100 KB');
+    check('cap: 50 added items and 200 tombstones fit well under the play record\'s 100 KB limit (< 90 KB)', cap.live === 50 && cap.full && cap.bytes < 90000, cap);
+    await q.click('[data-act="additem"]'); await q.waitForSelector('.addfull');
+    const pick = await q.evaluate(() => ({ t: document.querySelector('.addfull').textContent, list: !!document.querySelector('#itq') }));
+    await shot(q, 'addm-cap-additem-390');
+    check('cap: ➕ Add item says to enter some in D&D Beyond and sync, no item list', /50 items added here/.test(pick.t) && /Enter some of them in D&D Beyond and sync/.test(pick.t) && !pick.list, pick);
+    await q.click('.ibox [data-i="close"]'); await q.waitForTimeout(200);
+    await q.click('[data-act="foundloot"]'); await q.waitForSelector('#lootname'); await q.waitForTimeout(300);
+    await q.fill('#lootname', 'Rope');
+    const l1 = await q.evaluate(() => ({ t: document.querySelector('#lootwhat').textContent, off: document.querySelector('[data-l="stow"]').disabled }));
+    await q.fill('#lootcoins', '7');
+    const l2 = await q.evaluate(() => !document.querySelector('[data-l="stow"]').disabled), gp0 = await q.evaluate(() => S.coins.gp);
+    await q.click('[data-l="stow"]'); await q.waitForTimeout(300);
+    const l3 = await q.evaluate(() => ({ n: ADDED.length, rope: ADDED.some(a => a.inv.name === 'Rope'), gp: S.coins.gp }));
+    check('cap: Found something? says so for a new item and won\'t stow it; with coins found the coins still go in', /50 items added here/.test(l1.t) && l1.off && l2 && l3.n === 50 && !l3.rope && l3.gp === gp0 + 7, { l1, l2, l3 });
+    check('…no page errors', !q.errs.length, q.errs);
+    await q.close2(); }
 });

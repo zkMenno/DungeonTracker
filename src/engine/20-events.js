@@ -315,15 +315,19 @@ document.addEventListener('click', e => {
     case 'geareq': return gearAsk('eq', ds.k);
     // Attune / End attunement (asks first; with 3 attuned, which one to end: §11 gearAskAt). Not for viewers (VIEW_OK).
     case 'gearat': return gearAskAt(ds.k);
-    case 'itemeq': setAdded(ADDED.map(x => x.inv.id === ds.id ? Object.assign({}, x, {inv: Object.assign({}, x.inv, {equipped: !x.inv.equipped})}) : x)); return;
+    // (added items change only through addSet, §11: one entry each, merged item by item across devices)
+    case 'itemeq': { const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;
+      addSet({ [x.inv.id]: Object.assign({}, x, {inv: Object.assign({}, x.inv, {equipped: !x.inv.equipped})}) }); save(); addedChanged(); return; }
     case 'itemdel': {
       const x = ADDED.find(a => a.inv.id === ds.id); if (!x) return;
-      confirmBox('{{sheet.messages.remove name='+esc(x.inv.name)+'}}', '{{sheet.messages.itComesOffThis}}', '{{sheet.messages.remove2}}').then(ok => { if (ok) { setAdded(ADDED.filter(a => a !== x)); } });
+      confirmBox('{{sheet.messages.remove name='+esc(x.inv.name)+'}}', '{{sheet.messages.itComesOffThis}}', '{{sheet.messages.remove2}}').then(ok => { if (ok) { addSet({ [x.inv.id]: null }); save(); addedChanged(); } });
       return;
     }
     case 'clearchanges': {
       const n = changes().length;
-      confirmBox('{{sheet.messages.clearTheChangeList}}', (n===1 ? '{{sheet.messages.clearOne n='+n+'}}' : '{{sheet.messages.clearMany n='+n+'}}'), '{{sheet.messages.clearList}}').then(ok => { if (ok) { S.base = snapshotBase(); S.baseAt = Date.now(); ADDED.forEach(x => { x.entered = true; }); S.added = ADDED; save(); paintRes(); } });
+      confirmBox('{{sheet.messages.clearTheChangeList}}', (n===1 ? '{{sheet.messages.clearOne n='+n+'}}' : '{{sheet.messages.clearMany n='+n+'}}'), '{{sheet.messages.clearList}}').then(ok => { if (ok) { S.base = snapshotBase(); S.baseAt = Date.now();
+        // (only the entries this device has: one another device added offline stays on the list)
+        const ch = {}; ADDED.forEach(x => { if (!x.entered) ch[x.inv.id] = Object.assign({}, x, { entered: true }); }); addSet(ch); ADDED = addRows(S.addm); save(); paintRes(); } });
       return;
     }
     case 'copychanges': {
