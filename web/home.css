@@ -1269,3 +1269,50 @@ details.dmbecome:not([open]){gap:0}
 .onb label input:placeholder-shown,.htab:has(#mine .noch) .addrow input:placeholder-shown{border-color:var(--brass);animation:addpulse 1.8s ease-in-out 2}
 @keyframes addpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brass) 60%,transparent)}60%{box-shadow:0 0 0 7px color-mix(in srgb,var(--brass) 0%,transparent)}}
 @media (prefers-reduced-motion:reduce){ .onb label input:placeholder-shown,.htab:has(#mine .noch) .addrow input:placeholder-shown{animation:none} }
+
+/* DM screen: enemies (web/dm-foes.js) — the fight list, a row's HP bar, the attack buttons, My enemies and its form */
+.foelist{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
+.foerow.open{border-color:var(--brass)}
+.foerow.down .foename{text-decoration:line-through;opacity:.7}
+.foehead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n ac hp" "bar bar bar";gap:4px 12px;align-items:center;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;cursor:pointer;transition:background .12s}
+@media (hover:hover) and (pointer:fine){ .foehead:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
+.foehead:active{transform:scale(.99)}
+.foename{grid-area:n;min-width:0;overflow-wrap:anywhere;font-weight:700}
+.foeac{grid-area:ac;color:var(--muted);font-size:.9rem;white-space:nowrap}
+.foehp{grid-area:hp;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}
+.foehp b{font-size:1.2rem}
+.foerow.down .foehp b{color:var(--hp,#c0392b);font-size:1rem}
+.foebar{grid-area:bar;display:block;height:6px;border-radius:999px;background:var(--surface);overflow:hidden}
+.foebar>span{display:block;height:100%;background:var(--hp,#c0392b);transform-origin:left center;transition:transform .2s var(--ease-out,ease)}
+.foebody{display:grid;gap:10px;padding:4px 12px 12px}
+.foehpedit{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 8px;align-items:center}
+.foehpedit label{grid-column:1/-1}
+.foehpedit input{min-width:0;min-height:44px;font-variant-numeric:tabular-nums}
+.foeatks{display:flex;flex-wrap:wrap;gap:6px}
+.foeres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line)}
+.foeres.nat20 .foetot{color:var(--brass)}
+.foeres.nat1 .foetot{color:var(--hp,#c0392b)}
+.foeresn{font-weight:700;overflow-wrap:anywhere}
+.foeresd{grid-column:1}
+.foeresd s{opacity:.6}
+.foetot{grid-column:2;grid-row:1/span 2;font-size:1.8rem;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;line-height:1}
+.foeres>.btn{grid-column:1/-1;justify-self:end}
+.foedmg{grid-column:1/-1;justify-self:end;font-variant-numeric:tabular-nums}
+.foenotes{margin:0;text-wrap:pretty}
+.foetype{display:grid;gap:8px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.foetn{display:grid;gap:2px;min-width:0}
+.foetn b{overflow-wrap:anywhere}
+.foetctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.foetctl .frmod b{font-variant-numeric:tabular-nums}
+.foeform{display:grid;gap:10px;margin-top:8px}
+.foeform .dmfield{display:grid;gap:4px;min-width:0}
+.foeform input{min-width:0;min-height:44px}
+.foerow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.foeatkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-areas:"n h" "d d";gap:8px;padding:10px;border-radius:12px;border:1px solid var(--line)}
+.foeatkrow .dmfield:nth-child(1){grid-area:n}
+.foeatkrow .dmfield:nth-child(2){grid-area:h}
+.foeatkrow .dmfield:nth-child(3){grid-area:d}
+.foeatkh{margin:0}
+.dmfoes .dmhid{margin-top:8px}
+@media (prefers-reduced-motion:reduce){ .foebar>span{transition:none} }
