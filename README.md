@@ -140,9 +140,68 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 ### GitHub Actions minutes (private repo since 29 Oct 2026)
 The free plan has 2,000 minutes a month, shared with Menno's other private repos. The rules:
 - The full suite (`bash tools/test.sh all`) runs locally before every push; CI never runs "just to check".
-- Work goes to `staging` in batches, not commit by commit: one push is one test + build (~9 billed minutes).
+- Work goes to `staging` in batches, not commit by commit: one push is one test + build (~9 billed minutes). Builder
+  chats park branches and one merge chat lands them (see "Shipping" below).
 - "Ship it" fast-forwards `main` to the tested staging commit: CI finds that commit's image and only deploys (~2 minutes).
 - Docs-only pushes (`*.md`, `docs/`) don't start CI at all.
+
+### Shipping: builder chats park, the merge chat merges (10 Nov 2026)
+Why: the 2,000 minutes are one pool for the whole zkMenno account (GardenLayer included). `deploy.yml` runs on a push to
+`main` or `staging`, on the Wed/Sun schedule and by hand. It has **no `pull_request` trigger**, so here a branch push, a
+PR and a draft PR cost nothing. What costs is landing on `staging` (~9 billed minutes: fast tests, image build, staging
+deploy; every text-editor save counts too) and, much less, on `main` (~2: the tested image is only deployed). So builder
+chats must not each push to `staging`: they park a branch, and one chat lands one batch. Never add a `pull_request`
+trigger to `deploy.yml` without telling Menno; it would make every PR push cost minutes.
+
+**A builder chat**
+1. Works on its own branch from the latest `staging`, named `<topic>-<date>` (e.g. `consumable-sync-2026-11-10`), and
+   pushes it. It does not push to `staging` or `main`, does not open a PR, does not merge and does not rebase onto other
+   builders' work.
+2. Checks locally, cheap: `npm run check` (build + lint) and only the tests for the area it touched. The full suite is the
+   merge chat's job, once per batch.
+3. Does not edit `claude/todo.md` or `_archive/shipped-log-*.md` (project docs every chat touches). The merge chat
+   writes them once per batch. Docs that belong to the change (README, `DESIGN.md`, its own spec) stay on its branch.
+4. Files one issue `Ready: <topic>`, label `ready-to-merge`, with: branch; the `staging` commit it started from; tier
+   (0/1/2 from the job card) and whether it is sensitive; what changed (1 to 3 sentences); what was tested and how; what
+   is not verified; docs touched (or "none"); hand checks for a phone (5 minutes, only what needs a person, see
+   CLAUDE.md rule 4); for sensitive work, the independent reviewer's result. It then tells Menno the work is parked and
+   the issue number.
+   `gh api repos/zkMenno/DungeonTracker/issues -f title='Ready: <topic>' -f 'labels[]=ready-to-merge' -F body=@ready.md`
+5. A change that only touches repo docs may be merged by the chat itself (standing rule 1), as a PR into `main`. Afterwards
+   it brings `staging` up to date with `main` (a fast-forward when `staging` has nothing new, else merge `main` into
+   `staging`; both pushes are docs-only, so no CI), so "ship it" stays a fast-forward. Urgent security fixes are landed
+   right away and Menno is told.
+
+*Sensitive* means anything that touches accounts, sign-in, permissions, data-writing hooks, migrations, the data model,
+email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Dockerfile`), or anything a reviewer flagged
+(the list in CLAUDE.md, "How changes ship"). When unsure, treat it as sensitive.
+
+**The merge chat** (name: `⚔️📱 Merge chat`)
+1. Lists the open issues: `gh api "repos/zkMenno/DungeonTracker/issues?labels=ready-to-merge&state=open"`. Tells Menno
+   how many wait and what each touches.
+2. Groups them: sensitive work alone with its review attached, everything else together when the files don't overlap.
+3. Fetches, then builds one branch `batch-<date>` from the latest `staging`, brings in each parked branch and settles
+   conflicts there. Never a force-push: a changed branch gets a new name. If `staging` moves later (the text editor
+   commits there), it merges `staging` in again and re-runs the suite.
+4. Runs the full suite once on the batch (`bash tools/test.sh all`, in the background, polled about every 10 minutes,
+   no `dist` rebuild while it runs) and opens ONE PR into `staging`. No CI starts.
+5. On Menno's "merge": squash-merges pinned to the tested head
+   (`gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>`). That push to
+   `staging` starts the one CI run. It waits for it to go green (`gh run list -R zkMenno/DungeonTracker --branch staging`),
+   then runs `tools/check-pages.js` on staging.
+6. Live follows CLAUDE.md: on Menno's "ship it", or as a low-risk batch Claude may ship itself, `main` is fast-forwarded
+   to that staging commit (`gh api -X PATCH repos/zkMenno/DungeonTracker/git/refs/heads/main -f sha=<commit> -F force=false`).
+   Never merge a PR into `main` for code: a new commit has no built image and costs the full ~9 minutes.
+7. After the merge, once: writes `claude/todo.md` (every issue's hand checks into "Menno: to do", the "Not verified"
+   lines, open work, and for a self-shipped batch "Shipped by Claude" with the rollback), moves shipped entries to the
+   shipped log, and if repo docs changed makes one docs-only PR (starts no CI). Then it closes each issue with a
+   comment and deletes the parked branches
+   (`gh api -X DELETE repos/zkMenno/DungeonTracker/git/refs/heads/<branch>`).
+
+**Merging on a schedule** is described, not switched on. When it is, a scheduled run lands only issues Menno has labelled
+`merge-ok` (create that label then; it is his "merge", one tap on his phone) plus docs-only items, only between 08:00 and
+22:00 Paris time, and ends after one list call when nothing waits. It starts fresh and can't ask questions, so a conflict
+it can't settle cleanly is skipped with a comment on the issue.
 
 ## Data model (server)
 - `users.username`: in every sheet link (`site/<username>/<D&D Beyond id>`). New accounts get `player-xxxxx`; changeable on the home page (links change with it).
