@@ -150,6 +150,48 @@ withBrowser(async browser => {
     await A.close2(); await B.close2();
   }
 
+  // ── a consumable added here, used up, then a D&D Beyond sync that still lists the old count (10 Nov, "Consumable sync check") ──
+  // Reported while writing spec-added-merge.md, never tested: an added consumable (➕ Add item / 💰 Found something?) that is
+  // used up before it is entered in D&D Beyond drops off the change list (§10 changes(): left 0), but keepAdded keeps its
+  // entry (D&D Beyond doesn't list it yet) and S.spent resets at the sync, so the sheet may show it again.
+  // Candle: not in D&D Beyond's list for this character, so it becomes an added entry (had 0). Potion of Healing: D&D Beyond
+  // lists 2, so adding one only lowers S.spent (a counter, no entry): the second case checks that nothing ghostly is left.
+  for (const [what, name, qty, use] of [['a new consumable (not in D&D Beyond yet)', 'Candle', 2, 2], ['a potion D&D Beyond lists 2 of', 'Potion of Healing', 1, 3]]) {
+    const F = fixtureSheet('rogue-fighter', null, 'sync-consumable-' + name.replace(/\W+/g, '-'));
+    const p = await openSheet(browser, F, 390);
+    const before = await p.evaluate(n => ({ ddb: ddbQty(n), left: itemLeft(n) }), name);
+    await p.evaluate(([n, q]) => { stowItem({ n, k: 'gear' }, null, q, false); save(); addedChanged(); }, [name, qty]);
+    const added = await p.evaluate(n => ({ left: itemLeft(n), entries: ADDED.filter(a => a.inv.name === n).length }), name);
+    // used up at the table (the use button spends one; healing potions roll, so spend through S.spent as the button does)
+    await p.evaluate(([n, k]) => { S.spent = Object.assign({}, S.spent, { [n]: ((S.spent || {})[n] || 0) + k }); save(); paintInv(n); }, [name, use]);
+    const used = await p.evaluate(n => ({ left: itemLeft(n), spent: S.spent[n], listed: changes().some(c => c.t.includes(n) && /^(\+|Add)/.test(c.t)) }), name);
+    // D&D Beyond is synced, still listing the old count (nothing entered): the page is rewritten and reloaded
+    const data = await p.evaluate(() => { const d = syncStored(); d.syncedAt = new Date().toISOString(); return d; });
+    writeData(F, data); await p.reload(); await p.waitForTimeout(900);
+    const after = await p.evaluate(n => ({ left: itemLeft(n), spent: (S.spent || {})[n] || 0, entries: ADDED.filter(a => a.inv.name === n).length,
+      row: [...document.querySelectorAll('.item')].some(e => e.textContent.includes(n) && /×\s*[1-9]/.test(e.textContent)), ch: changes().map(c => c.t).filter(t => t.includes(n)) }), name);
+    check('consumable sync check, ' + what + ': added, then used up (' + used.left + ' left)', added.left === before.left + qty && used.left === Math.max(0, before.left + qty - use), { before, added, used });
+    // what the sheet shows after the sync must be what D&D Beyond lists (a used-up thing that was never entered must not come back)
+    check('…after a sync that still lists ' + before.ddb + ': the sheet shows ' + before.left + ', not the used-up item again; no entry kept, nothing on the change list',
+      after.left === before.left && after.entries === 0 && !after.ch.length, { before, after });
+    check('…no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+
+  // …and the other way: found again (a second Candle bumps S.spent below 0, since the first is on the sheet), then a sync: the
+  // count keeps the extra one; and half used up keeps the rest. Both come back at D&D Beyond's 0 + what is still here.
+  for (const [what, ops, want] of [['2 added, 1 more found, 1 used', 'add2 add1 use1', 2], ['half used (3 − 1)', 'add3 use1', 2], ['all used, then found again (2 − 2 + 1)', 'add2 use2 add1', 1]]) {
+    const F = fixtureSheet('rogue-fighter', null, 'sync-consumable-n-' + want + ops.length);
+    const p = await openSheet(browser, F, 390);
+    for (const op of ops.split(' ')) await p.evaluate(([o, n]) => { if (o === 'add') stowItem({ n: 'Candle', k: 'gear' }, null, n, false); else S.spent = Object.assign({}, S.spent, { Candle: ((S.spent || {}).Candle || 0) + n });
+      save(); addedChanged(); paintInv('Candle'); }, [op.slice(0, -1), +op.slice(-1)]);
+    const here = await p.evaluate(() => itemLeft('Candle'));
+    const data = await p.evaluate(() => { const d = syncStored(); d.syncedAt = new Date().toISOString(); return d; });
+    writeData(F, data); await p.reload(); await p.waitForTimeout(900);
+    const after = await p.evaluate(() => ({ left: itemLeft('Candle'), ch: changes().map(c => c.t).filter(t => t.includes('Candle')) }));
+    check('consumable sync check, ' + what + ': ' + here + ' before the sync, ' + want + ' after it (the sheet keeps what is here)', here === want && after.left === want, { here, after });
+    check('…no page errors', !p.errs.length, p.errs);
+    await p.close2(); }
+
   // ── a page behind a full sync keeps trying (§3 syncedElsewhere; review low of 5 Nov) ──
   // The db holds a tracker from a newer sync (another device synced D&D Beyond), so pushPlay writes nothing and the page
   // reloads for the new character, at most every 30 s. A save made within 30 s of the last such reload used to be

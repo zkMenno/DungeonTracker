@@ -4,7 +4,7 @@
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
 //   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, ADD_MAX, ADD_ID, addPlain, addBody, addTime, addIdTime, addList, addClean, addRows,
-//   addSettle, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
+//   addSettle, addSpend, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
 //   spellItem, itemSpellOn, spellReady, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
@@ -188,11 +188,35 @@ const STORE_SFX = window.SHEET && window.SHEET.mine === false ? '-view-'+window.
 // This device's saved added items (addm) and their change times, read before the play state, so a sync keeps them
 // (§3 freshState starts from these, like the Grow plan's PLAN0); none for a shared sheet: the owner's list comes with
 // their tracker. ADDED: the live ones, in the order they were added, with their descriptions.
+// Uses at the table of added items that D&D Beyond doesn't list at all (a candle lit, an oil flask poured before it was
+// entered there), taken into the entries when a sync starts the play state over: S.spent resets then, but the entries
+// stay until D&D Beyond lists them, so without this a used-up candle came back at its full count after the sync (found
+// 10 Nov while writing the added-items spec). m: the clean addm, changed in place; spent: the old tracker's S.spent
+// (keyed by item name, as the change list reads it); at: the change times, set for each entry changed. Takes from the
+// entries of that name in the order they were added. An entry used up becomes a tombstone (so another phone can't bring
+// it back), the others lose that many from their count. An item D&D Beyond does list stays as before: spent resets and
+// its count follows D&D Beyond's (the spec's "counters stay as today").
+function addSpend(m, spent, at){
+  if (!spent || typeof spent !== 'object' || Array.isArray(spent)) return;
+  const now = Date.now();
+  Object.keys(spent).forEach(name => { let left = Math.trunc(+spent[name]); if (!left || !Number.isFinite(left) || ddbQty(name) || name.toLowerCase() === 'ball bearings') return;   // (a bag counts as one, itemLeft)
+    const rows = addRows(m).filter(b => b.inv.name === name);
+    if (left < 0) {   // topped up at the table (bumpCounter counts a find into S.spent below zero while an added entry counts): the first entry gets them
+      if (rows.length) { const id = rows[0].inv.id, q = Math.max(1, Math.floor(+rows[0].inv.qty) || 1);
+        m[id] = Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: Math.min(q - left, 999) }), t: now }); at['addm.' + id] = now; }
+      return; }
+    rows.forEach(b => { if (left < 1) return;
+      const id = b.inv.id, q = Math.max(1, Math.floor(+b.inv.qty) || 1), take = Math.min(q, left); left -= take;
+      m[id] = q > take ? Object.assign({}, m[id], { inv: Object.assign({}, m[id].inv, { qty: q - take }), t: now }) : { gone: now };
+      at['addm.' + id] = now; }); });
+}
 const ADDM0 = (() => { const none = { addm: {}, at: {} }; if (window.SHEET && window.SHEET.mine === false) return none;
   try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); if (!s || typeof s !== 'object') return none;
     const c = { addm: s.addm, added: s.added, at: {} };
     Object.keys(s.at && typeof s.at === 'object' ? s.at : {}).forEach(k => { const t = +s.at[k]; if ((k === 'added' || k.slice(0, 5) === 'addm.') && Number.isFinite(t) && t > 0) c.at[k] = t; });
-    addSettle(c); delete c.at.added; return { addm: c.addm, at: c.at };
+    addSettle(c);
+    if (s.stamp !== DATA.syncedAt) { addSpend(c.addm, s.spent, c.at); c.addm = addClean(c.addm); }   // a sync is starting S over (§3): take the uses along
+    delete c.at.added; return { addm: c.addm, at: c.at };
   } catch(_) { return none; } })();
 let ADDED = addRows(ADDM0.addm);
 // Dropped and unequipped gear (Gear tab, Menno 3 Nov: "my spare dagger got thrown in a lava river"). Dungeon Tracker
