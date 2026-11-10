@@ -64,21 +64,27 @@ const keepAdded = list => {
 //   {gone: time} once it was removed with ×, so another phone can't bring it back. Each value carries its own time
 //   because an older page (a tab open across the update) merges addm as one plain field and drops the per-entry
 //   change times in S.at: addSettle puts them back from these.
-// S.added stays, as a mirror of addm for older pages, party viewers and the change list: the live entries in the order
-// they were added, without their description (inv.text, to save room: the play record's server limit is 100 KB).
-// It's rebuilt after every change and merge. ADDED (below) is the same list with the descriptions, which this page uses.
-// Tombstones go 30 days after their time, on every device alike (the time is in the value). Caps: 50 live entries (➕ Add
-// item and Found something? then ask to enter some in D&D Beyond and sync), 200 tombstones (the oldest go first).
-const ADD_MAX = { live: 50, gone: 200 }, ADD_KEEP = 30 * 864e5, ADD_ID = /^add-[a-z0-9]{1,24}$/;
+// S.added stays, as a slim mirror of addm for older pages (tabs open across the update): the live entries in the order
+// they were added, with only what an older page needs to list them and put them on its change list (ADD_SLIM: id, name,
+// count, equipped, kind; had, at, find, pick, entered). Slim to save room: the play record's server limit is 256 KB
+// (UTF-8 bytes, 1763500000_bigger_play.js; independent review of 10 Nov: with full copies, 50 magic weapons and a busy
+// tracker came to 109 KB, over the 100 KB limit of then).
+// It's rebuilt after every change and merge. ADDED (below) is the full list from addm, which this page uses.
+// Tombstones go 30 days after their time, on every device alike (the time is in the value). Caps: ➕ Add item and Found
+// something? stop at 50 live entries (ui: then they ask to enter some in D&D Beyond and sync); the stored map keeps up
+// to 60, so two phones that both added offline near the limit merge without losing any (live); 100 tombstones (gone,
+// the oldest go first). An item's description: 260 characters at most (text, as invFrom §11 cuts it).
+const ADD_MAX = { ui: 50, live: 60, gone: 100, text: 260 }, ADD_KEEP = 30 * 864e5, ADD_ID = /^add-[a-z0-9]{1,24}$/;
+const ADD_SLIM = ['id', 'name', 'qty', 'equipped', 'filter', 'added'];
 // JSON with sorted keys (§3 canon isn't defined yet when this runs at load)
 const addCanon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
 // A clean copy of a stored value: plain JSON only (strings, finite numbers, true / false / null, short lists, small
 // objects with plain keys, three levels at most), strings without markup ("<" → "‹": the tracker is shown to the
-// party) and short (an item's description 260 characters, as invFrom keeps it, anything else 120). undefined: dropped.
+// party) and short (an item's description ADD_MAX.text characters, anything else 120). undefined: dropped.
 function addPlain(v, d, k){
   if (v === null || typeof v === 'boolean') return v;
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
-  if (typeof v === 'string') return v.replace(/</g, '‹').slice(0, k === 'text' ? 260 : 120);
+  if (typeof v === 'string') return v.replace(/</g, '‹').slice(0, k === 'text' ? ADD_MAX.text : 120);
   if (d >= 3 || typeof v !== 'object') return undefined;
   if (Array.isArray(v)) return v.slice(0, 20).map(x => addPlain(x, d + 1)).filter(x => x !== undefined);
   const o = {}; Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j)) return; const x = addPlain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
@@ -114,7 +120,7 @@ function addList(list){
   return out;
 }
 // A clean addm map (no change times involved, so the same on every device): good ids only, clean entries, tombstones
-// with a time and younger than 30 days; at most 50 live entries (the first added) and 200 tombstones (the newest); the
+// with a time and younger than 30 days; at most 60 live entries (the first added) and 100 tombstones (the newest); the
 // live ones that D&D Beyond lists now dropped (keepAdded, no tombstone needed: every device drops them alike).
 function addClean(src){
   const live = [], gone = [], cut = Date.now() - ADD_KEEP;
@@ -127,10 +133,12 @@ function addClean(src){
   gone.sort((a, b) => b[1].gone - a[1].gone || (a[0] < b[0] ? -1 : 1)).slice(0, ADD_MAX.gone).forEach(([id, v]) => { if (!out[id]) out[id] = v; });
   return out;
 }
-// the live entries of a clean map, in the order they were added, without t; mirror: without descriptions (S.added)
+// an entry as the mirror has it: only ADD_SLIM of its item, no t
+const addSlim = b => { const o = Object.assign({}, b, { inv: {} }); delete o.t; ADD_SLIM.forEach(k => { if (k in b.inv) o.inv[k] = b.inv[k]; }); return o; };
+// the live entries of a clean map, in the order they were added, without t; mirror: slim (S.added)
 const addRows = (m, mirror) => Object.keys(m || {}).filter(id => m[id] && m[id].inv).map(id => m[id])
   .sort((a, b) => a.at - b.at || (a.inv.id < b.inv.id ? -1 : a.inv.id > b.inv.id ? 1 : 0))
-  .map(b => { const o = Object.assign({}, b, { inv: Object.assign({}, b.inv) }); delete o.t; if (mirror) delete o.inv.text; return o; });
+  .map(b => { if (mirror) return addSlim(b); const o = Object.assign({}, b, { inv: Object.assign({}, b.inv) }); delete o.t; return o; });
 // Settles a tracker s (its at: clean numbers): s.addm cleaned and s.added rebuilt from it, after
 //   • a tracker from before addm (or one whose addm is broken): each S.added entry becomes an entry with t = its own at;
 //   • per-entry change times an older page's merge dropped are put back from the values' own (t, gone);
@@ -138,8 +146,10 @@ const addRows = (m, mirror) => Object.keys(m || {}).filter(id => m[id] && m[id].
 //     than every addm time (this page stamps addm entries after added, §3 stampChanges, so its own copies never look
 //     like that; and a merged copy's mirror is rebuilt before this runs, §3 mergeState). Then its change is taken at its
 //     time: an entry not in addm is added (unless its id's time is older than the 30-day cutoff: then it was removed
-//     and its tombstone has gone, so it stays removed), a live entry missing from the mirror gets a tombstone, a
-//     changed one is taken (keeping the description, which the mirror leaves out).
+//     and its tombstone has gone, so it stays removed), a changed one is taken (its slim facts over the full entry).
+//     A live entry missing from the mirror is NOT removed: the older page may simply have an older list, and a find
+//     lost for good is worse than an item removed there coming back (fixable with ×; independent review, 10 Nov).
+//     That older page shows it removed until the list changes elsewhere.
 // Changes s in place. Runs inside normalizeState (§3) and on this device's stored tracker at load (ADDM0 below).
 function addSettle(s){
   const at = s.at, by = s.by && typeof s.by === 'object' && !Array.isArray(s.by) ? s.by : {}, cut = Date.now() - ADD_KEEP;
@@ -151,17 +161,14 @@ function addSettle(s){
   Object.keys(m).forEach(id => { const f = 'addm.' + id, e = addTime(m[id]); if (!(at[f] > 0) && e > 0) at[f] = e; });
   const ta = +at.added || 0;
   if (own && ta > 0 && ta > Math.max(0, ...Object.keys(at).filter(k => k.slice(0, 5) === 'addm.').map(k => at[k]), ...Object.values(m).map(addTime))) {
-    const bare = b => { const o = Object.assign({}, b, { inv: Object.assign({}, b.inv) }); delete o.t; delete o.inv.text; return addCanon(o); };
+    const bare = b => addCanon(addSlim(b));
     const cur = addClean(m), was = Object.fromEntries(addRows(cur, true).map(b => [b.inv.id, bare(b)])), mir = Object.fromEntries(list.map(([id, b]) => [id, bare(b)]));
-    if (addCanon(was) !== addCanon(mir)) {
-      const put = (id, v) => { m[id] = v; at['addm.' + id] = ta; };
-      list.forEach(([id, b]) => { const old = cur[id];
-        if (old && old.gone || old && was[id] === mir[id] || !old && id in m && !(m[id] && m[id].inv)) return;
-        if (!old && addIdTime(id) && addIdTime(id) < cut) return;
-        if (old && old.inv && typeof old.inv.text === 'string' && !('text' in b.inv)) b.inv.text = old.inv.text;
-        put(id, Object.assign(b, { t: ta })); });
-      Object.keys(was).forEach(id => { if (!(id in mir)) put(id, { gone: ta }); });
-    }
+    if (addCanon(was) !== addCanon(mir)) list.forEach(([id, b]) => { const old = cur[id];
+      if (old && old.gone || old && was[id] === mir[id] || !old && id in m && !(m[id] && m[id].inv)) return;
+      if (!old && addIdTime(id) && addIdTime(id) < cut) return;
+      // (a changed one: the mirror's slim facts over the full entry, so the item keeps its damage, description…)
+      const v = old ? Object.assign({}, old, addSlim(b), { inv: Object.assign({}, old.inv, addSlim(b).inv) }) : b;
+      m[id] = Object.assign(v, { t: ta }); at['addm.' + id] = ta; });
   }
   s.addm = addClean(m);
   Object.keys(at).forEach(k => { if (k.slice(0, 5) === 'addm.' && !(k.slice(5) in s.addm)) delete at[k]; });

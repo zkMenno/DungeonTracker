@@ -236,8 +236,8 @@ function itemTip(i){
     i.custom && +i.cost > 0 && '{{plain:gear.tip.cost cost='+(+i.cost)+'}}',
     i.isContainer && +i.cap > 0 && '{{plain:gear.tip.holds kg='+lbToKg(+i.cap)+'}}'
   ].filter(Boolean);
-  // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at 260 when it was added)
-  const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= 260 ? t + ' …' : t;
+  // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at ADD_MAX.text when stored, §2)
+  const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= ADD_MAX.text ? t + ' …' : t;
   const lines = facts.length ? [facts.join(' · ')] : [];
   // (table cells " ¦ " read as " · " here; a line that would read as a heading in fmtTip stays plain text)
   // "the rest is on D&D Beyond" only for a text compact() cut: ending in " …" at or near one of its caps (§1 ITEM_DESC;
@@ -609,7 +609,7 @@ function invFrom(it, base, qty, eq){
     weight: (base ? base.w : it.w) || null, bundle: !base && it.q > 1 ? it.q : 1, damage: w ? w.dmg : null, dmgType: w ? w.dt : null, props: w ? (w.p||[]).slice() : [],
     range: w ? w.r : null, longRange: w ? w.lr : null, attackType: w ? w.at : null, category: w ? w.cat : null,
     ac: ar ? ar.ac : null, armorType: ar ? ar.arm : null, stealthDis: !!(ar && ar.sd), uses: itemUses(it),
-    text: String(it.d || (base && base.d) || '').slice(0, 260), bonus: it.b || 0, added:true };
+    text: String(it.d || (base && base.d) || '').slice(0, ADD_MAX.text), bonus: it.b || 0, added:true };
 }
 // An item from the list with charges that come back at dawn (ch, and chb: '1d6+4', none when all do; tools/items.py)
 // → the same uses D&D Beyond's items carry ({max, used, back}, §1 compact), so itemCharges (§2) gives it its 🪄 counter
@@ -645,7 +645,7 @@ function addSet(ch){
   S.addm = addClean(m); S.added = addRows(S.addm, true);
 }
 // has the tracker as many added items as it keeps (ADD_MAX, §2)? Then new ones wait until some are in D&D Beyond
-const addFull = () => addRows(S.addm).length >= ADD_MAX.live;
+const addFull = () => addRows(S.addm).length >= ADD_MAX.ui;
 // Counters this sheet already tracks (consumables and potions D&D Beyond lists): adding more just lowers S.spent,
 // which can go negative. Returns true if it did; the caller saves. (bumps: would it?)
 const bumps = name => !!((name in CONSUMABLE || healPotion(name)) && name !== 'Ball Bearings' && invQty(name));
@@ -683,7 +683,7 @@ async function openItemPicker(){
   document.addEventListener('keydown', key, true);
   // the tracker holds as many added items as it keeps (ADD_MAX, §2: the server's size limit): enter some in D&D Beyond
   // and sync first (Menno, 10 Nov)
-  if (addFull()) { wrap.querySelector('.ibox').innerHTML = '<p class="addfull">{{gear.add.full n='+ADD_MAX.live+'}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>';
+  if (addFull()) { wrap.querySelector('.ibox').innerHTML = '<p class="addfull">{{gear.add.full n='+ADD_MAX.ui+'}}</p><div class="mbtns"><button class="btn" data-i="close">{{gear.add.close}}</button></div>';
     wrap.addEventListener('click', ev => { if (ev.target.closest('[data-i="close"]') || ev.target === wrap) close(); }); return; }
   let list;
   try { list = (await loadItems()).items; }
@@ -801,7 +801,7 @@ async function openLoot(){
     box.querySelector('#lootsugs').innerHTML = m.map(x => '<button class="chip toggle lootsug" data-l="sug" data-n="'+esc(x.n)+'">'+esc(x.n)+'</button>').join('');
     // (full: an item that isn't a counter this sheet already tracks has no room; coins still go in)
     const full = it !== undefined && !(it && needsBase(it)) && !bumps(it ? it.n : lootName(inp.value)) && addFull(), blocked = it && needsBase(it) || full;
-    box.querySelector('#lootwhat').innerHTML = it === undefined ? '' : full ? '{{gear.add.full n='+ADD_MAX.live+'}}' : blocked ? '{{gear.loot.needsBase}}'
+    box.querySelector('#lootwhat').innerHTML = it === undefined ? '' : full ? '{{gear.add.full n='+ADD_MAX.ui+'}}' : blocked ? '{{gear.loot.needsBase}}'
       : it ? '{{gear.loot.fromList}} '+esc(itemFacts(it)) : '{{gear.loot.ownItem}}';
     box.querySelector('#lootqty').textContent = qty;
     stowBtn.disabled = full ? !coinN() : blocked || (it === undefined && !coinN());

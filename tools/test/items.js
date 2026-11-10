@@ -8,6 +8,7 @@
 // claude.ai sheets in dist/claude through lib.js; prints PASS/FAIL per check and exits non-zero on a failure.
 const fs = require('fs'), path = require('path');
 const { check, withBrowser, openSheet, shot, fixtureSheet, wait, DIST, OUT } = require('./lib');
+const ADD_MAX_LIVE = 60;   // (§2 ADD_MAX.live: what a merge may hold)
 withBrowser(async browser => {
   // ── Add item ─────────────────────────────────────────────────────────────────────────────────────────────
   // Adding gear, a weapon, a +1 weapon on a chosen base, two potions and a shield: AC, attack cards, counts and the
@@ -239,14 +240,27 @@ withBrowser(async browser => {
       try { const once = keepAdded([R('add-r2', 20), R('add-r1', 10)]), twice = keepAdded(once); return { once: once.map(a => a.inv.id + ':' + a.had).join(), twice: twice.map(a => a.inv.id + ':' + a.had).join() }; }
       finally { DDB_INV.length = 0; ddb.forEach(i => DDB_INV.push(i)); } });
     check('two Ropes added separately, one entered in D&D Beyond: only the first added goes, the other stays (and stays on the next load)', g.once === 'add-r2:1' && g.twice === 'add-r2:1', g);
-    // the cap: 50 live added items (with full descriptions) and 200 tombstones; the tracker's size there
-    const cap = await q.evaluate(() => { const ch = {}, now = Date.now();
-      for (let i = ADDED.length; i < ADD_MAX.live; i++) { const inv = invFrom({ n: 'Invented Trinket ' + i, k: 'gear', w: 1, d: 'An invented description that is as long as the item list keeps them. '.repeat(5) }, null, 1, false); inv.id = 'add-cap' + i; ch[inv.id] = { inv, had: 0, at: now + i, find: 'Invented Trinket ' + i }; }
-      addSet(ch); const m2 = Object.assign({}, S.addm); for (let i = 0; i < ADD_MAX.gone; i++) m2['add-gone' + i] = { gone: now - i };
-      S.addm = addClean(m2); S.added = addRows(S.addm, true); save(); addedChanged();
-      return { live: ADDED.length, full: addFull(), bytes: JSON.stringify(S).length, addm: JSON.stringify(S.addm).length, mirror: JSON.stringify(S.added).length }; });
-    console.log('   tracker size at the cap (50 added items with 260-character descriptions, 200 tombstones): ' + cap.bytes + ' bytes (addm ' + cap.addm + ', mirror ' + cap.mirror + '); the server keeps up to 100 KB');
-    check('cap: 50 added items and 200 tombstones fit well under the play record\'s 100 KB limit (< 90 KB)', cap.live === 50 && cap.full && cap.bytes < 90000, cap);
+    // The cap and the tracker's size there, in UTF-8 bytes as the server counts them (its limit: 256 KB), worst case
+    // (independent review, 10 Nov): +1 magic weapons on a base, with find / pick and descriptions full of ’ “ —, the
+    // most tombstones kept, and a busy rest of tracker (a full plan, 20 coin log lines, 40 dropped items, 40 used
+    // counts, a Clear snapshot). At 50 (what ➕ Add item allows) and 60 (what a merge of two phones may hold).
+    const fill = n => q.evaluate(n => { const now = Date.now(), B = s => new TextEncoder().encode(JSON.stringify(s)).length;
+      const txt = 'You have a +1 bonus to attack and damage rolls made with this magic weapon. It’s light, and it’s “finesse”; while you hold it you can’t be surprised — '.repeat(3);
+      const base = { n: 'Longsword', k: 'weapon', w: 3, dmg: '1d8', dt: 'Slashing', p: ['Versatile', 'Sap', 'Heavy', 'Two-Handed'], r: 5, lr: null, at: 'Melee', cat: 'Martial' };
+      S.addm = {}; S.added = []; save(); const ch = {};
+      for (let i = 0; i < n; i++) { const inv = invFrom({ n: 'Weapon, +1 variant ' + i, k: 'magic', b: 1, rar: 'Uncommon', d: txt, ch: 3, chb: '1d3' }, base, 1, true);
+        inv.id = 'add-' + (now + i * 1000).toString(36) + 'ab' + String(i).padStart(2, '0'); ch[inv.id] = { inv, had: 0, at: now + i, find: base.n, pick: '{{plain:gear.add.theVersion bonus=1}}' }; }
+      addSet(ch); save();
+      const m2 = Object.assign({}, S.addm); for (let i = 0; i < ADD_MAX.gone; i++) m2['add-' + (now - i * 1000).toString(36) + 'zz' + String(i % 100).padStart(2, '0')] = { gone: now - i };
+      S.addm = addClean(m2); S.added = addRows(S.addm, true); save();
+      S.plan = {}; for (let i = 0; i < 60; i++) S.plan['l' + i] = 'x'.repeat(60);
+      S.coinLog = Array.from({ length: 20 }, (_, i) => '+' + i + '00 gp from the dragon hoard');
+      for (let i = 0; i < 40; i++) { S.spent['Some consumable ' + i] = i; S.gear = S.gear || {}; S.gear[1000000 + i + ':lost'] = 1; }
+      S.base = snapshotBase(); save(); addedChanged();
+      return { live: ADDED.length, full: addFull(), bytes: B(S), addm: B(S.addm), mirror: B(S.added), at: B(S.at) }; }, n);
+    const cap60 = await fill(ADD_MAX_LIVE), cap = await fill(50);
+    console.log('   tracker size, worst case (bytes): 50 added weapons ' + cap.bytes + ' (addm ' + cap.addm + ', mirror ' + cap.mirror + ', change times ' + cap.at + '); 60 after a merge ' + cap60.bytes + '; the server keeps up to 256 KB');
+    check('cap: 50 added magic weapons (60 after a merge), the most tombstones and a busy tracker stay under 150 KB (UTF-8 bytes; the server keeps 256 KB)', cap.live === 50 && cap.full && cap60.live === 60 && cap.bytes <= 150000 && cap60.bytes <= 150000, { cap, cap60 });
     await q.click('[data-act="additem"]'); await q.waitForSelector('.addfull');
     const pick = await q.evaluate(() => ({ t: document.querySelector('.addfull').textContent, list: !!document.querySelector('#itq') }));
     await shot(q, 'addm-cap-additem-390');
@@ -260,6 +274,18 @@ withBrowser(async browser => {
     await q.click('[data-l="stow"]'); await q.waitForTimeout(300);
     const l3 = await q.evaluate(() => ({ n: ADDED.length, rope: ADDED.some(a => a.inv.name === 'Rope'), gp: S.coins.gp }));
     check('cap: Found something? says so for a new item and won\'t stow it; with coins found the coins still go in', /50 items added here/.test(l1.t) && l1.off && l2 && l3.n === 50 && !l3.rope && l3.gp === gp0 + 7, { l1, l2, l3 });
+    // too big for the server: the oldest tombstones go first; still too big, nothing is sent and a toast says why
+    const guard = await q.evaluate(async () => { let sets = 0; const keepDb = DB;
+      DB = { doc: () => ({ get: async () => ({ exists: false }), set: async () => { sets++; } }) };
+      const m = Object.assign({}, S.addm), now = Date.now(); for (let i = 0; i < 100; i++) m['add-g' + i] = { gone: now - 1000 - i }; S.addm = addClean(m); S.added = addRows(S.addm, true);
+      S.coinLog = []; while (playBytes(S) <= PLAY_BYTES + 1500) S.coinLog.push('+' + S.coinLog.length + ' gp ' + 'y'.repeat(60)); save(); const before = playBytes(S);
+      await pushPlay(); const one = { sets, gone: Object.values(S.addm).filter(v => v.gone).length, bytes: playBytes(S) };
+      S.coinLog = Array.from({ length: 4000 }, (_, i) => '+' + i + ' gp ' + 'y'.repeat(60)); save(); await pushPlay();
+      const toast = [...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ');
+      DB = keepDb; S.coinLog = []; save();
+      return { before, one, sets, toast }; });
+    check('too big for the server (> 250,000 bytes): the oldest tombstones go first and it\'s sent; still too big, nothing is sent and a toast says why',
+      guard.before > 250000 && guard.one.sets === 1 && guard.one.bytes <= 250000 && guard.one.gone < 100 && guard.sets === 1 && /too full to sync/.test(guard.toast), guard);
     check('…no page errors', !q.errs.length, q.errs);
     await q.close2(); }
 });
