@@ -216,6 +216,16 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 22:00 Paris time, and ends after one list call when nothing waits. It starts fresh and can't ask questions, so a conflict
 it can't settle cleanly is skipped with a comment on the issue.
 
+**Start prompts** (name the chat `⚔️📱 <job>`):
+```
+Merge chat:
+Dungeon Tracker: new session, ⚔️📱 Merge chat. Read CLAUDE.md in zkMenno/DungeonTracker, then README "Deploy › Shipping" and follow the merge chat steps.
+Today's work: merge the open ready-to-merge issues in one batch.
+
+Builder chat:
+Continue Dungeon Tracker from claude/todo.md. Job: <the job>. You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file a Ready issue, never push to staging or main).
+```
+
 ## Data model (server)
 - `users.username`: in every sheet link (`site/<username>/<D&D Beyond id>`). New accounts get `player-xxxxx`; changeable on the home page (links change with it).
 - `characters`: one per account per D&D Beyond character (anyone can add any public sheet; each gets their own tracker). `handle` = the owner's username, server-set.
