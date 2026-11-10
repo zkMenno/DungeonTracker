@@ -108,7 +108,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('New fight: the enemies stay and Roll initiative is ready again', await d.evaluate(() => document.querySelectorAll('.foerow').length === 3 && !document.querySelector('#foeinit').disabled));
   await d.evaluate(() => { document.querySelector('#dmtray'); });
   await d.click('#foenew'); await d.fill('#foename', 'constructor'); await d.fill('#foehp', '5'); await d.click('#foesave'); await d.waitForSelector('[data-foeadd]');
-  await d.locator('[data-foeadd]').last().click(); await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length >= 1, null, { timeout: 15000 });
+  await d.locator('[data-foeadd]').last().click(); await d.click('#foeinit'); await d.waitForFunction(() => /constructor/i.test(document.querySelector('#dmturns').textContent), null, { timeout: 15000 }).catch(() => {});
   ok('a monster called "constructor" doesn\'t break the turn order', await d.evaluate(() => /constructor/i.test(document.querySelector('#dmturns').textContent)));
 
   // ── survives a reload; worst-case names; clear asks ──
