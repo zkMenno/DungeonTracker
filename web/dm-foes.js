@@ -182,9 +182,11 @@
     try {
       const r = await fetch(withV('/monsters-' + ed + '.json')); if (!r.ok) throw new Error('status');
       const j = await r.json();
-      B.data[ed] = { lic: txt(j && j.lic, 300), m: (Array.isArray(j && j.m) ? j.m : []).slice(0, 800).filter(e => e && typeof e.n === 'string' && typeof e.i === 'string' && Array.isArray(e.a)) };
+      B.data[ed] = { lic: txt(j && j.lic, 300), m: (Array.isArray(j && j.m) ? j.m : []).slice(0, 800).filter(e => e && typeof e.n === 'string' && typeof e.i === 'string' && Array.isArray(e.a) && e.a.every(Array.isArray)) };
     } catch (_) { B.err = '{{plain:home.dm.foes.bookFailed}}'; }
-    B.load = ''; H.repaint();
+    B.load = '';
+    const el = document.querySelector('#foebres');   // only the results: a full repaint would drop focus from the search box
+    if (el && S.book.ed === ed) el.innerHTML = B.data[ed] ? bookRows() : '<p class="small dmmsg bad" role="alert">' + esc(B.err) + '</p>'; else H.repaint();
   }
   const found = () => {
     const B = S.book, D = B.data[B.ed]; if (!D) return [];
@@ -308,12 +310,12 @@
       + '</div>';
   }
   const bookRows = () => {
-    const B = S.book, all = found(), list = all.slice(0, B.shown);
-    if (!list.length) return '<p class="muted">{{home.dm.foes.bookNone}}</p>';
+    const B = S.book, all = found(), list = all.slice(0, B.shown), lic = B.data[B.ed] && B.data[B.ed].lic ? '<p class="small muted">' + esc(B.data[B.ed].lic) + '</p>' : '';
+    if (!list.length) return '<p class="muted">{{home.dm.foes.bookNone}}</p>' + lic;
     return '<ul class="foelist">' + list.map(m => '<li class="foetype"><div class="foetn"><b>' + esc(m.n) + '</b><span class="small muted">{{home.dm.foes.bookMeta cr=' + esc(m.cr) + ' kind=' + esc([m.s, m.t].filter(Boolean).join(' ')) + ' ac=' + (+m.ac) + ' hp=' + (+m.hp) + '}}</span></div>'
       + '<div class="foetctl"><button type="button" class="btn small" data-foebsave="' + esc(B.ed + ':' + m.i) + '">{{home.dm.foes.bookSave}}</button>'
       + '<button type="button" class="btn primary" data-foebadd="' + esc(B.ed + ':' + m.i) + '">{{home.dm.foes.bookAdd}}</button></div></li>').join('') + '</ul>'
-      + (all.length > list.length ? '<div class="row saverow"><button type="button" class="btn" id="foebmore">{{home.dm.foes.bookMore left=' + (all.length - list.length) + '}}</button></div>' : '');
+      + (all.length > list.length ? '<div class="row saverow"><button type="button" class="btn" id="foebmore">{{home.dm.foes.bookMore left=' + (all.length - list.length) + '}}</button></div>' : '') + lic;
   };
   function bookHtml(){
     const B = S.book, D = B.data[B.ed];
@@ -325,8 +327,7 @@
       ].map(o => '<option value="' + o[0] + '"' + (B.cr === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>'
       + '<div class="foebn"><span class="small muted">{{home.dm.foes.bookCount}}</span><span class="frmod"><button type="button" class="btn small" data-foebn="-1" aria-label="{{attr:home.dm.foes.fewer}}">−</button><b>' + B.n + '</b><button type="button" class="btn small" data-foebn="1" aria-label="{{attr:home.dm.foes.more}}">+</button></span></div>'
       + (B.msg ? '<p class="small dmmsg" role="status">' + esc(B.msg) + '</p>' : '')
-      + '<div id="foebres">' + (B.err ? '<p class="small dmmsg bad" role="alert">' + esc(B.err) + '</p>' : D ? bookRows() : '<p class="muted" role="status">{{home.dm.foes.bookLoading}}</p>') + '</div>'
-      + (D && D.lic ? '<p class="small muted">' + esc(D.lic) + '</p>' : '')
+      + '<div id="foebres">' + (D ? bookRows() : B.err ? '<p class="small dmmsg bad" role="alert">' + esc(B.err) + '</p>' : '<p class="muted" role="status">{{home.dm.foes.bookLoading}}</p>') + '</div>'
       + '<div class="row saverow"><button type="button" class="btn" id="foebclose">{{home.dm.foes.bookClose}}</button></div></div>';
   }
   function libCard(){

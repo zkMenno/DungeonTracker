@@ -13,7 +13,7 @@ import json, re, sys, urllib.request
 
 RAW = 'https://raw.githubusercontent.com/5e-bits/5e-database/main/src/%s/en/5e-SRD-Monsters.json'
 LIC = ('System Reference Document %s by Wizards of the Coast LLC, licensed CC-BY-4.0 '
-       '(creativecommons.org/licenses/by/4.0). Compiled from github.com/5e-bits/5e-database.')
+       '(creativecommons.org/licenses/by/4.0). Compiled, reformatted and shortened from github.com/5e-bits/5e-database.')
 SIDES = (4, 6, 8, 10, 12, 20, 100)
 XMAX = 2400
 
