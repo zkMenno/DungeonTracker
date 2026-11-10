@@ -44,6 +44,8 @@ if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web 
 else echo "(skipped: run npm install once to get eslint)"; fi
 # CSS: one rule per selector, so a component's styles stay in one place (tools/css-check.js)
 node tools/css-check.js || fail=1
+# the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
+node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
