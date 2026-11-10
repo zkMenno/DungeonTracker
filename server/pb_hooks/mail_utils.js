@@ -2,7 +2,8 @@
 // (account.pb.js), the admin code (admin.pb.js) and notices. One layout in the brand's dark look (brand board
 // "Dungeon Tracker brand", Menno 9 Nov: dark and lantern gold by default): the night-sea page, a card with a thin gold
 // edge, the logo, the code in a gold-framed box, and the small print at the bottom. The logo is web/mail-logo.png
-// (tools/make-icons.js): the horizontal lockup, "Dungeon" in parchment and "Tracker" in gold italic, on its own
+// (tools/make-icons.js): the horizontal lockup, "Dungeon" in parchment and "Tracker" in gold italic with the d20 in
+// the doubloon foil (10 Nov), on its own
 // night-sea panel, so it stays readable even when a mail app lightens the rest of the mail. It is a PNG because most
 // mail apps show neither SVG nor web fonts; web/logo-mail.png (the old gold d20) stays for mails already sent.
 // Email clients ignore most CSS: the layout is tables with inline styles; text asks for Alegreya and falls back to
@@ -33,7 +34,7 @@ module.exports.layout = function layout(o) {
     + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">'
     // the logo row
     // (the alt text, in gold small capitals, stands in when a mail app blocks pictures)
-    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + PIC + '/mail-logo.png?v=1" width="225" height="44" alt="{{attr:emails.layout.brand}}"'
+    + '<tr><td style="padding:0 4px 16px"><a href="' + SITE + '" style="text-decoration:none"><img src="' + PIC + '/mail-logo.png?v=2" width="225" height="44" alt="{{attr:emails.layout.brand}}"'
     + ' style="display:block;border:0;font:700 20px/44px ' + SC + ';font-variant:small-caps;color:' + C.gold + '"></a></td></tr>'
     // the card
     + '<tr><td style="background:' + C.card + ';border:1px solid ' + C.edge + ';border-radius:16px;padding:26px 24px">'
