@@ -214,7 +214,7 @@ function syncItemLine(o, n){
   if (!!o.attuned !== !!n.attuned) out.push(n.attuned ? '{{plain:menu.sync.iAttuned}}' : '{{plain:menu.sync.iUnattuned}}');
   if (u(o) !== u(n)) out.push('{{plain:menu.sync.iCharges}} ' + u(o) + ' → ' + u(n));
   if ((o.cont || null) !== (n.cont || null) || !!o.inPack !== !!n.inPack) out.push('{{plain:menu.sync.iMoved}}');
-  return out.length ? out.join(' · ') : '{{plain:menu.sync.iDetails}}';
+  return out.length ? out.join(', ') : '{{plain:menu.sync.iDetails}}';
 }
 // a group's line: what changed in group k between a (stored) and b (D&D Beyond); da / db their derive() (or null);
 // played: HP or hit dice were played here (then the level line says picking it starts them over)
@@ -243,7 +243,7 @@ function syncGroupLine(k, a, b, da, db, played){
   } catch (_) { /* a line is a description only: never in the way of a sync */ }
   if (!out.length) out.push('{{plain:menu.sync.gOther}}');
   if (k === 'level' && played) out.push('{{plain:menu.sync.gLevelReset}}');   // picking it resets the HP played here (syncReset)
-  return out.join(' · ');
+  return out.join(', ');
 }
 // The differences between the stored character a and D&D Beyond's b (both compact): [{k, t, d, item?}], items first
 // (k 'i:<inventory id>'), then the groups (k from SYNC_GROUPS). t: the line's name, d: what changed.

@@ -48,7 +48,7 @@ const rollPill = (attr, label, bonus) => '<button class="rollpill" '+attr+' aria
 // saving throw rows (dot = proficient), with any save notes (Brave) under them
 function savesHtml(){
   return '<div class="list">' + D.saves.map(s => '<div class="row"><span class="dot '+(s.prof?'p':'')+'"></span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-save="'+s.a+'"', s.name+' save', s.bonus)+'</div>').join('') + '</div>'
-    + '<p class="small muted" style="margin:8px 0 0">'+D20+' {{sheet.stats.rollBonusTapTo}}'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join(' · ')):'')+'</p>';
+    + '<p class="small muted" style="margin:8px 0 0">'+D20+' {{sheet.stats.rollBonusTapTo}}'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join('; ')):'')+'</p>';
 }
 // skill rows (dot = proficient or expertise, then the ability) and the legend
 function skillsHtml(){
@@ -79,8 +79,16 @@ function profsHtml(){
     + '</dl>'
     + '<p class="small muted" style="margin:8px 0 0">{{sheet.stats.tapAnyProficiencyFor}}</p>';
 }
+// Who the character is, in a sentence, at the top of the Stats tab (it used to sit under the name in the header:
+// Menno, 10 Nov, "just to clean it up"): "Halfling Rogue 3 (Swashbuckler), proficiency bonus +2"; with more than one
+// class "Fighter 2 and Wizard 3" plus the total level.
+function whoLine(){
+  const cl = D.line.split(' / ');
+  return '<p class="wholine">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}'
+    : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
+}
 // Stats tab left column (also the desktop sidebar)
-const statsCards = () =>
+const statsCards = () => whoLine() +
   '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">👁️</span>{{sheet.stats.senses}}</h2>'+sensesHtml()+'</section>'
@@ -209,7 +217,7 @@ function featActsCard(){
         + (roll ? '<button class="btn primary go atkbtn" data-act="featroll" data-k="'+esc(fa.key)+'"'+(left === 0 ? ' disabled' : '')+'>'+(fa.hit != null ? '{{sheet.combat.attack}}' : '{{sheet.combat.featRoll}}')+'</button>' : '')+'</div>'
         // (when it's used, Action / Bonus action / Reaction, opens its glossary bubble; then the range and the uses left)
         + (FEAT_ACT_TERM[fa.act] || fa.range || left != null ? '<div class="small muted wrange">'+[FEAT_ACT_TERM[fa.act] && '<button type="button" class="term" data-term="'+FEAT_ACT_TERM[fa.act]+'">'+FEAT_ACT_TERM[fa.act]+'</button>',
-            fa.range && '{{sheet.combat.range range='+(fa.range+' m')+'}}', left != null && '<span class="featleft">{{sheet.combat.featLeft n='+left+' max='+r.max+'}}</span>'].filter(Boolean).join(' · ')+'</div>' : '')
+            fa.range && '{{sheet.combat.range range='+(fa.range+' m')+'}}', left != null && '<span class="featleft">{{sheet.combat.featLeft n='+left+' max='+r.max+'}}</span>'].filter(Boolean).join(', ')+'</div>' : '')
         + (roll || fa.save ? '<div class="wgrid">'
           + (fa.hit != null ? row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(fa.hit)), '') : '')
           + (fa.save ? row('{{sheet.combat.saveRow}}', '<span class="throw"><span class="tbon">'+(fa.save.dc ? '{{sheet.combat.saveDc dc='+fa.save.dc+' ability='+fa.save.ab.toUpperCase()+'}}' : '{{sheet.combat.saveNoDc ability='+fa.save.ab.toUpperCase()+'}}')+'</span></span>', '') : '')

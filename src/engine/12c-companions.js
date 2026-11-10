@@ -70,7 +70,7 @@ function petCard(c){
       + (dn ? '<span class="petdown">☠️ {{sheet.pets.down}}</span>' : '') + '</div>'
     + '<div class="petmode" role="radiogroup" aria-label="{{attr:sheet.pets.nextRoll}}">'+[['', '{{plain:sheet.pets.normal}}'], ['adv', '{{plain:sheet.pets.adv}}'], ['dis', '{{plain:sheet.pets.dis}}']]
         .map(([k, l]) => '<button type="button" class="btn small tobtn'+(mode === k ? ' on' : '')+'" role="radio" aria-checked="'+(mode === k)+'" data-act="petmode" data-id="'+esc(c.id)+'" data-m="'+k+'">'+l+'</button>').join('')+'</div>'
-    + (atk.length ? '<div class="petatk">'+atk.map((a, i) => '<button type="button" class="btn petatkb" data-act="petatk" data-id="'+esc(c.id)+'" data-i="'+i+'"><b>'+esc(a.name)+'</b><span>'+sgn(a.hit)+' · '
+    + (atk.length ? '<div class="petatk">'+atk.map((a, i) => '<button type="button" class="btn petatkb" data-act="petatk" data-id="'+esc(c.id)+'" data-i="'+i+'"><b>'+esc(a.name)+'</b><span>'+sgn(a.hit)+', '
         + esc(a.dmg.map(d => d.n+'d'+d.s+(d.flat ? (d.flat > 0 ? '+' : '−')+Math.abs(d.flat) : '')+(d.type ? ' '+d.type : '')).join(' + ') || a.fixed || '—')+'</span></button>').join('')+'</div>' : '')
     + '<div class="petchks">'+abil.join('')+'</div>'
     + (saves.length || skills.length ? '<div class="petchks">'+saves.concat(skills).join('')+'</div>' : '')
@@ -115,7 +115,7 @@ function petRoll(id, label, bonus, atkIndex){
   closeTip(); cur = null; checkRoll = null;
   const t = { dice: [r(20)].concat(mode ? [r(20)] : []) }; t.pick = mode === 'adv' ? Math.max(...t.dice) : mode === 'dis' ? Math.min(...t.dice) : t.dice[0];
   const me = {}; petRoll.me = me;
-  const title = c.name+' · '+(a ? a.name : label);
+  const title = c.name+': '+(a ? a.name : label);
   const card = veil => { const tot = t.pick + bonus;
     return '<div class="head"><span class="title">'+esc(title)+'</span><button class="x" data-act="close" aria-label="{{attr:menu.free.close}}">×</button></div>'
       + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : tot)+'<small>'+(a ? '{{sheet.pets.toHit}}' : 'total')+'</small></span></div>'
@@ -134,8 +134,8 @@ function petDamage(id, i, crit){
   const c = petBy(id), a = c && petAttacks(c.actions)[i]; if (!a) return;
   const mult = crit ? 2 : 1, groups = a.dmg.map(d => ({ s: d.s, flat: d.flat, type: d.type, vals: rollDice(d.n * mult, d.s) }));
   const flat = groups.reduce((t, g) => t + g.flat, 0), me = {}; petRoll.me = me;
-  const total = () => Math.max(0, groups.reduce((t, g) => t + sum(g.vals), 0) + flat), title = c.name+' · '+a.name;   // never below 0
-  const card = veil => '<div class="head"><span class="title">'+esc(title)+(crit ? ' · {{sheet.pets.crit}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:menu.free.close}}">×</button></div>'
+  const total = () => Math.max(0, groups.reduce((t, g) => t + sum(g.vals), 0) + flat), title = c.name+': '+a.name;   // never below 0
+  const card = veil => '<div class="head"><span class="title">'+esc(title)+(crit ? ', {{sheet.pets.crit}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:menu.free.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : total())+'<small>{{sheet.pets.damage}}</small></span></div>'
     + '<div class="bd">'+groups.map(g => '<div class="ln"><span class="dc">'+g.vals.length+'d'+g.s+'</span> '+(veil ? g.vals.map(() => '<b class="die">?</b>').join(' + ') : g.vals.map(v => dieF(v, 'petd')).join(' + '))
       + (g.flat ? ' <span class="mod">'+sgn(g.flat)+'</span>' : '')+(g.type ? ' <span class="small muted">'+esc(g.type)+'</span>' : '')+'</div>').join('') + (veil ? '' : srMark(me.srv)) + '</div>'

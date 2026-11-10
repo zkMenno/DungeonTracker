@@ -6,7 +6,7 @@
   },
   "staging": {
     "staging": "🧪 Staging",
-    "testCopyDataMay": "Test copy · data may be wiped"
+    "testCopyDataMay": "Test copy: data may be wiped"
   },
   "tryout": {
     "dungeonTracker": "← Dungeon Tracker",

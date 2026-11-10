@@ -105,7 +105,7 @@ withBrowser(async browser => {
   await p.evaluate(() => closeRoll()); await p.waitForTimeout(300);
   check('a shared sheet can\'t roll them (read-only)', await p.evaluate(() => !VIEW_OK.has('featroll')));
   const pet = await txt(p, '.petatkb');
-  check('companion: a fixed-damage attack shows its damage', /Peck\s*\+3 · 1 piercing/.test(pet || ''), pet);
+  check('companion: a fixed-damage attack shows its damage', /Peck\s*\+3, 1 piercing/.test(pet || ''), pet);
   await p.screenshot({ path: path.join(OUT, 'at03-combat-390.png') });
 
   // ── Gear tab: containers, custom items ──
@@ -142,7 +142,7 @@ withBrowser(async browser => {
   const tr = await p.evaluate(() => document.querySelector('[data-panel="traits"]').textContent.replace(/\s+/g, ' '));
   check('Traits: empty disguised feats hidden', !/Hero's Journey Boon|Dark Bargain/.test(tr), tr.match(/Hero's Journey Boon|Dark Bargain/));
   check('Traits: a granted disguised feat shows with what it grants', /Faction Renown\s*Harbour Guild: Trusted/.test(tr) && /Free passage on the guild's ships/.test(tr), tr.match(/Faction Renown.{0,120}/));
-  check('Traits: Divine Order says which order', /Divine Orderlevel 1 · Thaumaturge/.test(tr) && /Thaumaturge\. An extra cantrip/.test(tr), tr.match(/Divine Order.{0,160}/));
+  check('Traits: Divine Order says which order', /Divine Orderlevel 1: Thaumaturge/.test(tr) && /Thaumaturge\. An extra cantrip/.test(tr), tr.match(/Divine Order.{0,160}/));
   check('Traits: Bardic Inspiration and Innate Sorcery once each', (tr.match(/Bardic Inspirationlevel/g) || []).length === 1 && (tr.match(/Innate Sorcerylevel/g) || []).length === 1);
   await p.screenshot({ path: path.join(OUT, 'at03-traits-390.png') });
 

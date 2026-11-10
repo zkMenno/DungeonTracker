@@ -37,7 +37,7 @@
     "barbarianSub": "Path of the Berserker",
     "pirateSpecies": "Tiefling",
     "pirateClass": "Rogue 6 / Fighter 3",
-    "pirateSub": "Swashbuckler · Battle Master",
+    "pirateSub": "Swashbuckler and Battle Master",
     "rangerSpecies": "Wood Elf",
     "rangerClass": "Ranger 11",
     "rangerSub": "Gloom Stalker",
@@ -148,10 +148,10 @@
     "title": "Try a sample character",
     "text": "No account needed. Roll attacks, cast spells, take damage and rest: what you change stays on this device. The sheet opens in a new tab.",
     "bruteClass": "Barbarian 7 / Paladin 4",
-    "bruteKind": "Goliath · level 11",
+    "bruteKind": "Goliath, level 11",
     "bruteText": "Rages, cleaves with a greataxe and adds a smite or a blessing.",
-    "mageClass": "Warlock 4 · Fiend Patron",
-    "mageKind": "Dragonborn · level 4",
+    "mageClass": "Warlock 4 (Fiend Patron)",
+    "mageKind": "Dragonborn, level 4",
     "mageText": "Eldritch Blast and Hex first, a pact blade when foes get close."
   }
 }

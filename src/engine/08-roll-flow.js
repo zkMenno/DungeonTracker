@@ -25,7 +25,7 @@ function d20Line(t, bonus, mode, label, again){
   if (mode==='dis') notes.push(again ? '{{rolls.d20.againDisKept}}' : '{{rolls.d20.disadvantageKeptTheLower}}');
   if (t.luck.length) notes.push('{{rolls.d20.halflingLuck rolls='+esc(t.luck.join(', '))+'}}');
   if (t.insp) notes.push('{{rolls.d20.inspiration roll='+esc(t.insp)+'}}');
-  return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+dice+' <span class="mod">'+sgn(bonus)+'</span> = <b>'+(t.pick+bonus)+'</b>'+(notes.length?'<span class="rn">'+notes.join(' · ')+'</span>':'')+'</div>';
+  return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+dice+' <span class="mod">'+sgn(bonus)+'</span> = <b>'+(t.pick+bonus)+'</b>'+(notes.length?'<span class="rn">'+notes.join(', ')+'</span>':'')+'</div>';
 }
 // the d20 line before the roll lands: one "?" per die
 function d20Veil(n, bonus, label){
@@ -129,7 +129,7 @@ function startAttack(w, o){
   if (am) {   // magic ammunition: its bonus joins the shot, its extra damage becomes a rider, and one is used up
     S.spent = Object.assign({}, S.spent, {[am.name]: ((S.spent||{})[am.name]||0) + 1}); save(); paintRes();
     w = Object.assign({}, w, { hit: w.hit + am.bonus, dmgMod: w.dmgMod + am.bonus, xdmg: (w.xdmg||[]).concat(am.xdmg.map(x => Object.assign({src: am.name}, x))), ammoName: am.name });
-    o = Object.assign({}, o, { label: (o.label ? o.label+' · ' : '')+am.name });
+    o = Object.assign({}, o, { label: (o.label ? o.label+', ' : '')+am.name });
   } else if (w.ranged && !w.spell && w.ammoKind) {   // plain ammunition of this weapon's kind (arrows, bolts, sling bullets, needles)
     const n = plainAmmo(w.ammoKind);
     if (n && itemLeft(n) > 0) { S.spent = Object.assign({}, S.spent, {[n]: ((S.spent||{})[n]||0) + 1}); if (n === ARROW_N) S.fired = (S.fired||0) + 1; save(); paintRes(); }
@@ -142,7 +142,7 @@ function startAttack(w, o){
   // one shared roll: the d20 and the automatic hit riders' dice (a Bless-like d4), so the table's total is the server's
   const hk = Object.keys(me.hrid).filter(k => me.hrid[k].vals.length);
   afterShared({ dice: [{n:1, s:20}].concat(hk.map(k => ({n: me.hrid[k].vals.length, s: me.hrid[k].die}))), mode: o.mode === 'norm' ? '' : o.mode,
-      mod: w.hit + Object.values(me.hrid).reduce((t, x) => t + (x.flat || 0), 0) + me.exh, label: o.title && o.title !== w.name ? o.title+' · '+w.name : (o.label || w.name), kind: 'attack' },
+      mod: w.hit + Object.values(me.hrid).reduce((t, x) => t + (x.flat || 0), 0) + me.exh, label: o.title && o.title !== w.name ? o.title+': '+w.name : (o.label || w.name), kind: 'attack' },
     (res, srv) => { if (cur !== me) return; if (res) { me.t = srvD20(res); hk.forEach((k, i) => { me.hrid[k].vals = res.vals[i + 1]; }); } me.srv = res ? res.srv : srv; },
     () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
@@ -157,7 +157,7 @@ function rollAgain(m){
   const c = cur, t = c && c.t;
   if (!t || c.dmg || c.veil || c.mode !== 'norm' || t.dice.length !== 1 || t.busy || (m !== 'adv' && m !== 'dis')) return;
   t.busy = true;   // a second tap while the server answers does nothing
-  withRoll({ dice: [{n:1, s:20}], mod: curHit() - t.pick, label: (m === 'adv' ? '{{plain:rolls.attack.againAdvLabel}}' : '{{plain:rolls.attack.againDisLabel}}')+' · '+c.w.name, kind: 'attack', of: c.srv && c.srv.id }, null, res => {
+  withRoll({ dice: [{n:1, s:20}], mod: curHit() - t.pick, label: (m === 'adv' ? '{{plain:rolls.attack.againAdvLabel}}' : '{{plain:rolls.attack.againDisLabel}}')+': '+c.w.name, kind: 'attack', of: c.srv && c.srv.id }, null, res => {
     t.busy = false; if (cur !== c) return;
     const v = res.vals[0][0];
     t.dice.push(v); t.pick = pickOf(t.dice, m); c.mode = m; c.again = true; c.view = 'hit'; flipKeys.add('d20');
@@ -187,7 +187,7 @@ function rollDamage(variant){
   // one shared roll: the weapon dice (Great Weapon Fighting counts 1s and 2s as 3) and the automatic riders' dice
   const rk = Object.keys(d.rid).filter(k => d.rid[k].vals.length);
   afterShared({ dice: [Object.assign({n: d.wd.length, s: p.d}, d.gwf && p.d > 3 ? {min: 3} : {})].concat(rk.map(k => ({n: d.rid[k].vals.length, s: d.rid[k].die}))),
-      mod: d.flat + Object.values(d.rid).reduce((t, x) => t + (x.flat || 0), 0), label: w.name+(variant === 'two' ? ' · {{plain:rolls.attack.twoHanded2}}' : ''), kind: 'damage', of: me.srv && me.srv.id },
+      mod: d.flat + Object.values(d.rid).reduce((t, x) => t + (x.flat || 0), 0), label: w.name+(variant === 'two' ? ' ({{plain:rolls.attack.twoHanded2}})' : ''), kind: 'damage', of: me.srv && me.srv.id },
     (res, srv) => { if (cur !== me) return; d.srv = res ? res.srv : srv; if (!res) return;
       const raw = res.vals[0]; if (d.gwf) { d.raw = raw.slice(); d.wd = raw.map(v => Math.max(3, v)); } else d.wd = raw;
       rk.forEach((k, i) => { d.rid[k].vals = res.vals[i + 1]; }); },
@@ -211,7 +211,7 @@ function curSheetHtml(anim){
   const veil = c.veil === view;   // veil: the sheet is up, the dice aren't rolled yet
   if (view==='hit') {
     h += '<div class="stepnote hitc">{{rolls.attack.step1DidIt}}'+(veil?'':curCrit()?'<br>'+(c.t.pick===20 ? '{{rolls.attack.aNatural20Always}}' : '{{rolls.attack.critRangeHits n='+c.t.pick+'}}'):c.t.pick===1?'<br>{{rolls.attack.aNatural1Always}}':'')+'</div>';
-    if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?' · '+o.step:'')+'</div>';
+    if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     if (o.why) h += o.why;   // rolled with advantage / disadvantage by itself (attackGo): the conditions or feature that say so
     h += '<div class="nums"><span class="n hitn'+(anim.includes('hit')?'':' still')+'">'+(veil?'?':curHit())+'<small>{{rolls.attack.toHitVsAc}}</small></span>'
       + (veil ? '' : curCrit() ? '<span class="flag">'+(c.t.pick===20 ? '{{rolls.attack.natural20ACrit}}' : '{{rolls.attack.critRange n='+c.t.pick+'}}')+'</span>' : c.t.pick===1 ? '<span class="flag">{{rolls.attack.natural1AMiss}}</span>' : '') + '</div>';
@@ -234,7 +234,7 @@ function curSheetHtml(anim){
     }
   } else {
     h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> {{rolls.attack.onlyIfItHit}}</div>';
-    if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?' · '+o.step:'')+'</div>';
+    if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     h += '<div class="nums"><span class="n dmgn'+(anim.includes('dmg')?'':' still')+'">'+(veil?'?':curDmg())+'<small>'+(dmgIcon(w.dmgType) ? dmgIcon(w.dmgType)+' ' : '')+'<button type="button" class="term dt" data-term="'+esc(dmgTerm(w.dmgType))+'">'+esc((w.dmgType||'{{plain:rolls.attack.unknownType}}').toLowerCase())+'</button>'+(Object.values(d.rid||{}).some(x => x.type && x.type.toLowerCase() !== String(w.dmgType||'').toLowerCase() && (x.vals.length || x.flat)) ? ' {{rolls.attack.more}}' : ' {{rolls.attack.afterType}}')+'</small></span>'
       + (curCrit() ? '<span class="flag">{{rolls.attack.critDiceDoubled}}</span>' : '') + '</div>';
     if (veil) {
@@ -374,7 +374,7 @@ const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'
 function pickMode(m, name, why){
   const w = findW(name); if (!w) return;
   // spells with several beams / rays (Eldritch Blast, Scorching Ray) queue one attack per beam
-  if (w.spell) { const n = w.beams || 1, s1 = {w, mode:m, why, sneak:false, savage:false, label:w.name+(n > 1 ? ' · '+w.beamWord : '')};
+  if (w.spell) { const n = w.beams || 1, s1 = {w, mode:m, why, sneak:false, savage:false, label:w.name+(n > 1 ? ', '+w.beamWord : '')};
     return startAttack(w, n > 1 ? {...s1, title:w.name, queue: Array.from({length:n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+n+'}}', n} : s1); }
   startAttack(w, {mode:m, why, sneak:true, savage:true});
 }

@@ -148,7 +148,7 @@ withBrowser(async browser => {
     check('Own dice ('+m+'): a normal hit offers to roll again', await p.evaluate(() => document.querySelectorAll('#dock [data-act="atkagain"]').length === 2));
     await click(p, '#dock [data-act="atkagain"][data-m="'+m+'"]'); await p.waitForTimeout(300);
     const ask = await p.evaluate(() => ({ boxes: [...document.querySelectorAll('.ownask .ownbox .dc')].map(x => x.textContent), what: (document.querySelector('.ownask .ownwhat') || {}).textContent }));
-    check('Own dice ('+m+'): rolling again asks for one d20, named for the attack', JSON.stringify(ask.boxes) === '["d20"]' && new RegExp((m === 'adv' ? 'Advantage' : 'Disadvantage')+' · Greatsword').test(ask.what), ask);
+    check('Own dice ('+m+'): rolling again asks for one d20, named for the attack', JSON.stringify(ask.boxes) === '["d20"]' && new RegExp((m === 'adv' ? 'Advantage' : 'Disadvantage')+': Greatsword').test(ask.what), ask);
     await type(p, [second]);
     const a2 = await p.evaluate(() => ({ dice: cur.t.dice, pick: cur.t.pick, mode: cur.mode, hit: curHit(), w: cur.w.hit, again: document.querySelectorAll('#dock [data-act="atkagain"]').length, txt: document.querySelector('#dock .roll').innerText }));
     check('Own dice ('+m+'): '+first+' then '+second+' → the '+keep+' counts, the card says it rolled again', JSON.stringify(a2.dice) === JSON.stringify([first, second]) && a2.pick === keep && a2.mode === m && a2.hit === keep + a2.w && !a2.again

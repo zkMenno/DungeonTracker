@@ -38,7 +38,7 @@ const spellWord = sp => ((sp.extra||[])[0]||[])[2] || 'beam';
 function spellMeta(sp){
   const rng = sp.origin==='Touch' ? 'Touch' : sp.origin==='Self' && !sp.range ? 'Self' : sp.range ? ftM(sp.range)+' m' : sp.origin||'';
   const aoe = sp.aoe ? sp.aoe[0]+' '+ftM(sp.aoe[1])+' m' : '';
-  return [sp.castTime, rng, aoe, sp.duration && !/^Instant/.test(sp.duration) ? sp.duration.replace(/Minute/,'min').replace(/Hour/,'h') : ''].filter(Boolean).join(' · ');
+  return [sp.castTime, rng, aoe, sp.duration && !/^Instant/.test(sp.duration) ? sp.duration.replace(/Minute/,'min').replace(/Hour/,'h') : ''].filter(Boolean).join(', ');
 }
 // a spell's roll line for the spell list: to hit (× beams), save DC, and damage or healing at its base level (HTML)
 function spellRollLine(sp){
@@ -47,7 +47,7 @@ function spellRollLine(sp){
   if (sp.save) out.push('{{spells.tab.dcSave dc='+st.dc+' ability='+ABIL[sp.save-1].toUpperCase()+'}}');
   const groups = spellGroups(sp, sp.level);
   if (groups.length) out.push(groups.map(g => diceTxt(g.x)+(g.mod ? sgn(g.mod) : '')+' '+(g.heal ? '💚' : g.type.split(' / ').map(t => dmgIcon(t)).join(''))+' '+(g.type||'')).join(' + ')+(groups[0].heal ? ' healing' : ''));
-  return out.join(' · ');
+  return out.join(', ');
 }
 // The dice groups a spell rolls at slot level lvl: [{x: {n, d, flat}, mod, type, heal}]. Damage types are one
 // group when the options share a die (Chromatic Orb: "Acid / Cold / …"); healing adds the casting modifier if the
@@ -75,14 +75,14 @@ function concBox(sp){
   const cur = S.conc ? spellBy(S.conc) : null, con = D.saves.find(x => x.a === 'con');
   const dur = x => x && x.duration && !/^Instant/.test(x.duration) ? '{{spells.concentration.upTo}} '+x.duration.toLowerCase().replace(/^(\d+) (minute|hour|day|round)s?$/, (_, n, u) => n+' '+u+(+n > 1 ? 's' : '')) : '';
   const opt = x => '<button class="concopt'+(S.conc === x.name ? ' on' : '')+'" data-act="concset" data-k="'+esc(x.name)+'" aria-pressed="'+(S.conc === x.name)+'"'+(lock ? ' disabled' : '')+'>'
-    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? '{{spells.concentration.level level='+ORD(x.level)+'}}' : '{{spells.concentration.cantrip}}', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? x.from : ''].filter(Boolean).join(' · ')+'</span></span>'
+    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? '{{spells.concentration.level level='+ORD(x.level)+'}}' : '{{spells.concentration.cantrip}}', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? x.from : ''].filter(Boolean).join(', ')+'</span></span>'
     + (S.conc === x.name ? '<span class="cchk" aria-hidden="true">✓</span>' : '')+'</button>';
   const picker = '<div class="concopts">'+list.map(opt).join('')+'</div>';
   // the list folds away; this button opens and closes it (▾ / ▴)
   const toggle = label => list.length ? '<button class="btn small concopen'+(concOpen ? ' open' : '')+'" data-act="concopen" aria-expanded="'+concOpen+'">'+(concOpen ? '{{spells.concentration.close}}' : label)+' <span class="cchev" aria-hidden="true">▾</span></button>' : '';
   if (S.conc) return '<div class="concbox on">'
     + '<div class="concnow"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><span class="eyebrow">{{spells.concentration.concentratingOn}}</span><b class="cname">'+esc(S.conc)+'</b>'
-    + '<span class="small muted">'+[dur(cur), '{{spells.concentration.aConSaveWhen}}'].filter(Boolean).join(' · ')+'</span></div></div>'
+    + '<span class="small muted">'+[dur(cur), '{{spells.concentration.aConSaveWhen}}'].filter(Boolean).join(', ')+'</span></div></div>'
     + '<div class="concact">'+toggle('{{spells.concentration.change}}')+'<span class="concr">'
     + '<button class="btn small primary" data-save="con">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
     + (concOpen ? picker : '')+'</div>';
@@ -111,7 +111,7 @@ function spellsPanel(){
   const sp = (DATA.spells||[]).filter(spellReady);   // (an item's spells only while it's in use, §2)
   if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spells}}</h2><p class="small muted">{{spells.tab.noSpellsOnThe}}</p></section>';
   const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2><button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button></div>' + concBox(sp)
-    + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(' · ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
+    + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(', ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
   const slotCard = slotCardHtml();
   const levels = [...new Set(sp.map(x => x.level))].sort((a,b) => a-b);
   // one spell: star, name (a glossary term), tags, meta line, roll line, free-cast pips and 🪄 Cast
@@ -122,7 +122,7 @@ function spellsPanel(){
       + (/bonus action/.test(x.castTime||'') ? ic('{{spells.tab.bonusAction}}', '⚡') : /reaction/.test(x.castTime||'') ? ic('{{spells.tab.reaction}}', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
-      + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ' · '+esc([x.from].concat(x.alsoFrom||[]).join(' / ')) : '')+'</div>'
+      + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', from '+esc([x.from].concat(x.alsoFrom||[]).join(' / ')) : '')+'</div>'
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
       + (free ? '<div class="spfree" data-free="'+esc(free.key)+'">'+freePips(free)+'</div>' : '')
       + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' {{spells.tab.cast}}</button></div>'; };
@@ -314,7 +314,7 @@ function castSpell(name){
     opts.push([r.key, r.slotLevel, (r.key==='pact' ? '{{spells.cast.pactSlot}} ' : '🪄 ')+ORD(r.slotLevel)+' level', '{{spells.cast.left2 left='+left+'}}'+(r.slotLevel > sp.level && sp.higher ? ' {{spells.cast.stronger}}' : '')]); });
   // (from the item: its charges, one option per level it can pay for; Menno, 8 Nov)
   const it = spellItem(sp), ic = itemCharge(sp);
-  itemCasts(sp).forEach(([l, c]) => opts.push(['item:'+c, l, '🪄 '+esc(it.name)+(l > sp.level ? ' · '+ORD(l)+' level' : ''), (c === 1 ? '{{spells.cast.chargeOne}}' : '{{spells.cast.charges n='+c+'}}')+' · {{spells.cast.chargesLeft n='+(ic.max - S[ic.key])+'}}']));
+  itemCasts(sp).forEach(([l, c]) => opts.push(['item:'+c, l, '🪄 '+esc(it.name)+(l > sp.level ? ' at '+ORD(l)+' level' : ''), (c === 1 ? '{{spells.cast.chargeOne}}' : '{{spells.cast.charges n='+c+'}}')+', {{spells.cast.chargesLeft n='+(ic.max - S[ic.key])+'}}']));
   if (sp.ritual) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);
   // (an item's spell that costs charges is cast with them, never for free; one D&D Beyond gives no cost for still is)
   if (!sp.slot && !free && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);

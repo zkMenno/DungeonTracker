@@ -11,7 +11,7 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'rolling' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'rolling' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
 //   restSpent, freeOpen, restGen.
 
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -99,7 +99,7 @@ function paintMenu(){
     + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupCustomise}}</h3>' : '')
     + skinRow(skinOpen, chev)
-    + (diceEdit ? '' : tabBarRow())   // tabs at the top or the bottom of the screen (§15), phones and tablets only
+    + (diceEdit ? '' : tabBarRow(menuView === 'tabs', chev))   // tabs at the top or the bottom of the screen (§15), phones and tablets only
     + '<div style="height:8px"></div>'
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
@@ -120,19 +120,21 @@ function paintMenu(){
 function skinRow(open, chev){
   const K = window.Skin; if (!K || !window.SHEET) return '';
   const cur = K.skin(), mode = K.mode(), it = K.list.find(x => x[0] === cur) || K.list[0], ML = {auto:'{{menu.theme.auto}}', light:'{{menu.theme.light}}', dark:'{{menu.theme.dark}}'};
-  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="skin" aria-expanded="'+open+'"><span class="mico" aria-hidden="true">🎨</span><span class="dst"><b>{{menu.theme.theme}}</b><span>'+esc(it[1])+' · '+ML[mode]+'</span></span>'+chev(open)+'</button>'
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="skin" aria-expanded="'+open+'"><span class="mico" aria-hidden="true">🎨</span><span class="dst"><b>{{menu.theme.theme}}</b><span>'+esc(it[1])+', '+ML[mode].toLowerCase()+'</span></span>'+chev(open)+'</button>'
     + (open ? '<div class="msub skinpick"><div class="skingrid">'+K.list.map(([k, n, e, dk, ac, lt, sea, hp]) => '<button class="skinopt'+(k===cur?' on':'')+'" data-act="skinpick" data-k="'+k+'" aria-pressed="'+(k===cur)+'">'
           + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
         + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
         + '<p class="small muted" style="margin:6px 2px 0">{{menu.theme.savedForOnThis name='+esc(DATA.name || '{{menu.theme.thisCharacter}}')+'}}</p></div>' : '');
 }
-// ☰ → Customise → Tabs: Top | Bottom, where the tab strip sits on this device (setTabBar, §15). Applies at once, like
-// light / dark. Not on desktop widths, whose tab bar always stays in the header (isDesk, §15).
-function tabBarRow(){
+// ☰ → Customise → Tabs: Top | Bottom, where the tab strip sits on this device (setTabBar, §15). Folds open like the
+// other ☰ rows (Menno, 10 Nov: it was the only one showing its buttons all the time); a pick applies at once, like
+// light / dark, and the fold stays open. Not on desktop widths, whose tab bar always stays in the header (isDesk, §15).
+function tabBarRow(open, chev){
   if (isDesk()) return '';
   const bot = ui.tabBar === 'bottom', b = (p, t, on) => '<button type="button" data-act="tabbar" data-p="'+p+'" aria-pressed="'+on+'">'+t+'</button>';
-  return '<div style="height:8px"></div><div class="menulink srmenu static tabpos"><span class="mico" aria-hidden="true">🧭</span><span class="dst"><b id="tabposl">{{menu.tabs.title}}</b><span>'+(bot ? '{{menu.tabs.subBottom}}' : '{{menu.tabs.subTop}}')+'</span></span>'
-    + '<div class="skinmode" role="group" aria-label="{{attr:menu.tabs.group}}">'+b('top', '{{menu.tabs.top}}', !bot)+b('bottom', '{{menu.tabs.bottom}}', bot)+'</div></div>';
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="tabs" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">🧭</span>'
+    + '<span class="dst"><b id="tabposl">{{menu.tabs.title}}</b><span>'+(bot ? '{{menu.tabs.subBottom}}' : '{{menu.tabs.subTop}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub tabpos"><div class="skinmode" role="group" aria-label="{{attr:menu.tabs.group}}">'+b('top', '{{menu.tabs.top}}', !bot)+b('bottom', '{{menu.tabs.bottom}}', bot)+'</div></div>' : '');
 }
 // picks a look; a different look reloads the page (theme words and dice sets are read at load)
 function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(); K.set(k, K.mode());
@@ -361,14 +363,14 @@ function qrRows(){
   const tag = (s) => s.exp ? 'expertise' : s.prof ? 'proficient' : '';
   const row = (term, label, bonus, sub, q) => ({term, label, bonus, sub, q:(label+' '+sub+' '+(q||'')).toLowerCase()});
   const init = row('Initiative','Initiative',D.initiative,'DEX'+(/Rakish/.test(D.initNote)?' + CHA':'')+(/proficiency/.test(D.initNote)?' + PB':''),'init start fight combat');
-  const skills = D.skills.map(s => row(s.name, s.name, s.bonus, abbr(s.a)+(tag(s)?' · '+tag(s):''), 'skill'));
-  const saves = D.saves.map(s => row(ABIL_NAME[s.a], s.name+' save', s.bonus, abbr(s.a)+(s.prof?' · proficient':''), 'save saving throw'));
+  const skills = D.skills.map(s => row(s.name, s.name, s.bonus, abbr(s.a)+(tag(s)?', '+tag(s):''), 'skill'));
+  const saves = D.saves.map(s => row(ABIL_NAME[s.a], s.name+' save', s.bonus, abbr(s.a)+(s.prof?', proficient':''), 'save saving throw'));
   const checks = [init].concat(['str','dex','con','int','wis','cha'].map(a => row(ABIL_NAME[a], ABIL_NAME[a]+' check', (D.checkBonus || D.mod)[a], abbr(a)+' raw', 'ability check')));
   // tools: the ones this character is proficient with, plus thieves' tools if they carry them
   const owned = n => (DATA.inventory||[]).some(i => i.name.toLowerCase().startsWith(n.toLowerCase()));
   const toolList = [...new Set(D.profs.tools.map(t => profKey(t)).concat(owned("Thieves' Tools") ? ["Thieves' Tools"] : []))];
   const tools = toolList.map(t => { const ab = toolAbility(t), base = t.split(/\s/)[0].replace(/[’']s?$/,'');
-    return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolExpert(base)?' · expertise':toolProf(base)?' · proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
+    return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolExpert(base)?', expertise':toolProf(base)?', proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
   // ⭐ Favourites: starred rolls, in the order they were starred
   const all = [].concat(skills, saves, checks, tools), fav = qrFavs().map(l => all.find(r => r.label === l)).filter(Boolean);
   // the sort next to the search (Menno, 3 Nov): sheet order (favourites in the order the player dragged them), or by
@@ -545,7 +547,7 @@ function diePips(h, label){
   const left = hdLeft(h);
   return '<div class="pipwrap"><div class="pips">'+pipMask('hd:'+h.cls, h.total, h.total - left).map((u,i)=>{ const ready = !u;
       return '<button class="pip '+(ready?'ready':'used')+'" data-act="hdpip" data-cls="'+esc(h.cls)+'" data-i="'+i+'" data-r="'+(ready?1:0)+'" aria-label="'+esc(h.cls)+' '+h.die+' '+(i+1)+(ready?' {{attr:menu.rest.readyTapWhenRolled}}':' {{attr:menu.rest.rolledTapToUndo}}')+'">'+(ready?'✓':'✕')+'</button>'; }).join('')+'</div>'
-    + '<span class="piplbl'+(left?'':' none')+'">'+(label?label+' · ':'')+(left?'{{menu.rest.ofLeft left='+left+' total='+h.total+'}}':'{{menu.rest.allUsed}}')+'</span></div>';
+    + '<span class="piplbl'+(left?'':' none')+'">'+(label?label+': ':'')+(left?'{{menu.rest.ofLeft left='+left+' total='+h.total+'}}':'{{menu.rest.allUsed}}')+'</span></div>';
 }
 // hit dice spent during this short rest, per class (for the summary)
 let restSpent = {};
@@ -712,7 +714,7 @@ function finishLongRest(){
     (all.length || RES.some(r => r.spell)) && ['{{menu.rest.abilities}}', '{{menu.rest.featuresBack list='+esc(all.map(r => r.max === 1 ? r.name : '{{menu.rest.allOf what='+r.unit[1]+'}}').concat(RES.some(r => r.spell) ? ['{{menu.rest.allSpellSlots}}'] : []).join(', '))+'}}'],
     // (the item's dice: 1d6 + 4 → [3] + 4 = 7, then what it has now)
     ...rolled.map(({ r, x, left }) => ['🪄 '+esc(r.name), '<span class="lrcharge" data-charge="'+esc(r.key)+'">'+(x ? '<span class="dc">'+dn(r.back)+'</span> '+x.dice.map(v => dieF(v, 'ch')).join(' ')
-      + (x.dice.length && x.mod ? ' <span class="mod">'+sgn(x.mod)+'</span>' : '')+' = <b>+'+x.got+'</b> · ' : '{{menu.rest.chargesFull}} · ')+'{{menu.rest.chargesLeft left='+left+' total='+r.max+'}}</span>'])
+      + (x.dice.length && x.mod ? ' <span class="mod">'+sgn(x.mod)+'</span>' : '')+' = <b>+'+x.got+'</b>, ' : '{{menu.rest.chargesFull}}, ')+'{{menu.rest.chargesLeft left='+left+' total='+r.max+'}}</span>'])
   ].filter(Boolean)));
 }
 // Short rest: roll one hit die in the app. Sheet first, then the animation and dice, then the result is written in;

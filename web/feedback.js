@@ -56,7 +56,7 @@
       if (mail && mail.value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail.value.trim())) { mail.focus(); return err('{{plain:common.feedback.thatEmailDoesnT}}'); }
       const body = { kind: (p.querySelector('[data-kind][aria-checked="true"]') || {}).dataset.kind || 'other', text,
         contact: mail ? mail.value.trim() : '', page: dev ? location.pathname.slice(0, 300) : '',
-        device: dev ? (navigator.userAgent.slice(0, 220) + ' · ' + innerWidth + '×' + innerHeight + ' · ' + (document.documentElement.getAttribute('data-skin') || 'pirate')).slice(0, 300) : '',
+        device: dev ? (navigator.userAgent.slice(0, 220) + ', ' + innerWidth + '×' + innerHeight + ', ' + (document.documentElement.getAttribute('data-skin') || 'pirate')).slice(0, 300) : '',
         author: me ? me.record.id : '' };
       const send = p.querySelector('.fbsend'); send.disabled = true; err('');
       try {

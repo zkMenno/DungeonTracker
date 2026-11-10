@@ -137,22 +137,29 @@ withBrowser(async browser => {
 
     // ── the header's rows: ☰ and full screen on the name's row, Conditions and Rest under it ──
     const rows = p => p.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetParent) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
-      return { menu: r('#menubtn'), fs: r('#fsbtn'), cond: r('#condbtn'), rest: r('#restbtn'), name: r('.who h1'), sub: r('.who .sub'), word: !!r('#condbtn .cblab'), count: r('#condbtn .cbn'),
+      return { menu: r('#menubtn'), fs: r('#fsbtn'), cond: r('#condbtn'), rest: r('#restbtn'), name: r('.who h1'), who: (document.querySelector('.wholine') || {}).textContent || null, word: !!r('#condbtn .cblab'), count: r('#condbtn .cbn'),
         label: (document.querySelector('#fsbtn') || {}).ariaLabel || null, pressed: (document.querySelector('#fsbtn') || { getAttribute: () => null }).getAttribute('aria-pressed') }; });
     for (const w of [320, 390, 1100]) {
       const p = await sheet(browser, base, 'brute', w, 'pirate', 'dark', 'Seraphina Thistlewood-Vane');
       await p.evaluate(() => { S.cond = Object.assign({}, S.cond, { Poisoned: true, Prone: true }); save(); paintVitals(); }); await p.waitForTimeout(100);
       const h = await rows(p), m = await measure(p);
-      check(w + ' px: ☰ is on the name\'s row (right), ⚠ Conditions and Rest on the row under it, the name still whole', h.menu && h.cond && h.rest && h.menu.bottom <= h.cond.top + 2 && h.menu.top < h.sub.top
+      if (w === 1100) check('1100 px: one row: the name, then ⚠ Conditions, Rest, full screen and ☰ side by side', h.menu && h.cond && h.rest && Math.abs(h.cond.top - h.menu.top) <= 2
+        && h.cond.right <= h.rest.left && h.rest.right <= h.fs.left && h.name.right <= h.cond.left, h);
+      else check(w + ' px: ☰ is on the name\'s row (right), ⚠ Conditions and Rest on the row under it, 6 px or more apart, the name still whole', h.menu && h.cond && h.rest && h.menu.bottom + 6 <= h.cond.top && h.menu.top < h.cond.top
         && h.menu.right >= h.rest.right - 2 && h.menu.top <= h.name.top + 6 && !m.cut && m.lines <= 2 && !m.wide, { h, m });
       check(w + ' px: the full-screen button is just left of ☰, as big', h.fs && h.fs.w === h.menu.w && h.fs.h === h.menu.h && Math.abs(h.fs.top - h.menu.top) <= 1 && h.fs.right <= h.menu.left && h.menu.left - h.fs.right <= 12 && h.label === 'Full screen', h);
       if (w === 320) check('320 px: Conditions shows its icon and the count (2), not its word', !h.word && h.count && h.count.w > 0, h);
       if (w === 1100) check('1100 px: Conditions shows its word and the count', h.word && h.count, h);
+      if (w === 390) check('390 px: no species/class line in the header; the Stats tab says it in a sentence (no " · ")', !(await p.evaluate(() => document.querySelector('.who .sub')))
+        && /^\S.* \d+.*, proficiency bonus \+\d$/.test(h.who || '') && !/·/.test(h.who), h.who);
+      if (w === 390) check('390 px: with the line gone, Conditions shows its word', h.word && h.count, h);
       if (w === 390) {
         // a tap asks for full screen (stubbed: headless Chromium can't show it), and a change swaps the icon and the label
         const t = await p.evaluate(() => { let n = 0; document.documentElement.requestFullscreen = () => { n++; return Promise.resolve(); };
           const before = document.querySelector('#fsbtn').innerHTML; document.querySelector('#fsbtn').click();
           Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => document.documentElement });
+          // a real browser in full screen also answers display-mode: fullscreen; the button must stay (10 Nov: it vanished)
+          const mm = window.matchMedia; window.matchMedia = q => /display-mode/.test(q) ? { matches: true, addEventListener(){}, removeEventListener(){} } : mm.call(window, q);
           document.dispatchEvent(new Event('fullscreenchange'));
           const b = document.querySelector('#fsbtn'); let x = 0; document.exitFullscreen = () => { x++; return Promise.resolve(); }; b.click();
           return { n, x, label: b.getAttribute('aria-label'), pressed: b.getAttribute('aria-pressed'), swapped: b.innerHTML !== before }; });
@@ -273,8 +280,11 @@ withBrowser(async browser => {
       const d = await where();
       check(w + ' px: by default the tabs sit at the top, in the header (nothing saved)', !d.on && !d.saved && d.tabsBottom <= d.hdr && d.tabsTop < 400 && !d.tbh, d);
       await p.click('#menubtn'); await p.waitForTimeout(450);
-      const row = await p.evaluate(() => { const r = document.querySelector('#menubox .tabpos'); if (!r) return null; const bs = [...r.querySelectorAll('[data-act="tabbar"]')];
-        return { title: r.querySelector('b').textContent, pressed: bs.map(b => b.dataset.p + ':' + b.getAttribute('aria-pressed')).join(), h: Math.min(...bs.map(b => b.getBoundingClientRect().height)) }; });
+      const shut = await p.evaluate(() => { const h = document.querySelector('#menubox [data-v="tabs"]'); return { row: !!h, exp: h && h.getAttribute('aria-expanded'), btns: document.querySelectorAll('#menubox [data-act="tabbar"]').length }; });
+      check(w + ' px: ☰ → Tabs starts folded like the other rows (no Top | Bottom until tapped)', shut.row && shut.exp === 'false' && !shut.btns, shut);
+      await p.click('#menubox [data-v="tabs"]'); await p.waitForTimeout(300);
+      const row = await p.evaluate(() => { const r = document.querySelector('#menubox .tabpos'); const hd = document.querySelector('#menubox [data-v="tabs"]'); if (!r) return null; const bs = [...r.querySelectorAll('[data-act="tabbar"]')];
+        return { title: hd.querySelector('b').textContent, pressed: bs.map(b => b.dataset.p + ':' + b.getAttribute('aria-pressed')).join(), h: Math.min(...bs.map(b => b.getBoundingClientRect().height)) }; });
       check(w + ' px: ☰ has the Tabs row, Top | Bottom with Top on, 44 px buttons', row && row.title === 'Tabs' && row.pressed === 'top:true,bottom:false' && row.h >= 44, row);
       await p.click('#menubox [data-act="tabbar"][data-p="bottom"]'); await p.waitForTimeout(400);
       const b = await where();
@@ -341,7 +351,7 @@ withBrowser(async browser => {
       await p.reload(); await p.waitForFunction(() => !!document.querySelector('#menubtn') && typeof ui !== 'undefined', null, { timeout: 15000 }); await p.waitForTimeout(500);
       const r = await where();
       check(w + ' px: after a reload the tabs are still at the bottom', r.on && r.saved === 'bottom' && r.barBottom === r.ih && r.tabsTop >= r.ih - 90, r);
-      await p.click('#menubtn'); await p.waitForTimeout(450); await p.click('#menubox [data-act="tabbar"][data-p="top"]'); await p.waitForTimeout(400);
+      await p.click('#menubtn'); await p.waitForTimeout(450); await p.click('#menubox [data-v="tabs"]'); await p.waitForTimeout(250); await p.click('#menubox [data-act="tabbar"][data-p="top"]'); await p.waitForTimeout(400);
       const back = await where();
       check(w + ' px: Top puts them back under the tiles (nothing saved, no --tbh)', !back.on && !back.saved && back.tabsBottom <= back.hdr && !back.tbh, back);
       check(w + ' px, tabs at the bottom: no page errors, no sideways scroll', !p.errs.length && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), p.errs);

@@ -111,7 +111,7 @@ const CLASS_MODULES = {
     checkRows: k => {
       const sd = sdLeft(), isSave = / save$/.test(k.label), rows = [];
       if (D.superiorityDice && /^(Intimidation|Performance|Persuasion)$/.test(k.label))
-        rows.push(optRow(sd ? 'Superiority · '+sd+' '+D.superiorityDice.die+' left' : '', [sd && !k.cmd && [ob('maneuver','🗣️ Commanding Presence',' data-man="commanding"'), 'Add a '+D.superiorityDice.die+' to this check.']]));
+        rows.push(optRow(sd ? 'Superiority: '+sd+' '+D.superiorityDice.die+' left' : '', [sd && !k.cmd && [ob('maneuver','🗣️ Commanding Presence',' data-man="commanding"'), 'Add a '+D.superiorityDice.die+' to this check.']]));
       if (!isSave && D.secondWind && S.sw < D.secondWind.max)
         rows.push(optRow('Fighter', [!hasBoost(k,'tactical') && [ob('boost','🧠 Tactical Mind',' data-k="tactical" data-s="10"'), 'Failed? Spend a Second Wind use to add a d10 ('+(D.secondWind.max-S.sw)+' left).']]));
       return rows;
@@ -168,7 +168,7 @@ const CLASS_MODULES = {
     // blade right after. The ability modifier is added to both (the bonus blade isn't two-weapon fighting).
     weapons: x => { const r = x.lvl('Rogue'), ed = x.ed('Rogue'), k = x.c.classes.find(c => c.name === 'Rogue');
       if (r < 3 || !(/Soulknife/i.test(k && k.sub || '') || ((k && k.features) || []).some(f => /^Psychic Blades$/i.test(f.name)))) return [];
-      const a = x.mod.dex >= x.mod.str ? 'dex' : 'str', hit = x.mod[a] + x.pb, range = '1.5 m · throw '+x.ftToM(60)+(ed === 2014 ? '' : '/'+x.ftToM(120))+' m';
+      const a = x.mod.dex >= x.mod.str ? 'dex' : 'str', hit = x.mod[a] + x.pb, range = '1.5 m, thrown '+x.ftToM(60)+(ed === 2014 ? '' : '/'+x.ftToM(120))+' m';
       const blade = (name, dice) => ({ name, ranged:false, finesse:true, light:false, a, hit, dice, dmgMod: x.mod[a], dmgType:'Psychic', equipped:true, added:false,
         versatile:null, range, thrownHit: hit, mastery: ed === 2014 ? null : 'Vex', base:'Psychic Blade', xdmg:[], twoHanded:false, ammoKind:null, masteryOnItem:null,
         props:['Finesse','Thrown'], psiBlade:true });
@@ -460,7 +460,7 @@ const CLASS_MODULES = {
           desc:'Fuel for Metamagic, and Flexible Casting: turn points into a spell slot or a slot into points (bonus action). All back on a long rest.',
           buttons:[
             { label:'🪄 Create slot', title:'Create a spell slot', note:'Bonus action: spend Sorcery Points for a spell slot (gone at the end of a long rest).',
-              choices:[1, 2, 3, 4, 5].map(l => ({ label: ord(l)+'-level slot · '+cost[l]+' points', make:{ from:key, cost:cost[l], to:'sl'+l } })) },
+              choices:[1, 2, 3, 4, 5].map(l => ({ label: ord(l)+'-level slot for '+cost[l]+' points', make:{ from:key, cost:cost[l], to:'sl'+l } })) },
             { label:'🔁 Slot → points', title:'Convert a spell slot', note:'Spend a spell slot for as many Sorcery Points as its level.',
               choices:[1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => ({ label: ord(l)+'-level slot → '+l+' points', make:{ from:'sl'+l, cost:1, to:key, n:l } }))
                 .concat(D.pactLvl ? [{ label:'Pact Magic slot → '+D.pactLvl+' points', make:{ from:'pact', cost:1, to:key, n:D.pactLvl } }] : []) }] };

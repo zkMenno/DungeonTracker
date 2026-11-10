@@ -90,7 +90,7 @@ const G = Object.assign({}, ruleTips(), PACK_G, abilityTips(), skillTips(), PROF
 // the pack's own terms (an item's entry there, like Henry's Oil, stays that item's tooltip on the Gear tab, §11 itemTips)
 const G_PACK = new Set(Object.keys(PACK_G));
 // every spell on the sheet: "3rd-level Evocation · Sorcerer" and its spell text
-(DATA.spells||[]).forEach(sp => { if (!G[sp.name]) G[sp.name] = [(sp.level ? ORD(sp.level)+'-level ' : '')+(sp.school||'')+(sp.level ? '' : ' cantrip')+(sp.from && !/^(class|race|feat|item|background)$/.test(sp.from) ? ' · '+[sp.from].concat(sp.alsoFrom||[]).join(' / ') : ''), spellTip(sp)]; });
+(DATA.spells||[]).forEach(sp => { if (!G[sp.name]) G[sp.name] = [(sp.level ? ORD(sp.level)+'-level ' : '')+(sp.school||'')+(sp.level ? '' : ' cantrip')+(sp.from && !/^(class|race|feat|item|background)$/.test(sp.from) ? ', from '+[sp.from].concat(sp.alsoFrom||[]).join(' / ') : ''), spellTip(sp)]; });
 // the header tiles (Armour, Speed, Initiative) open these in their drawers; a pack may write richer ones
 if (!G['Armour Class']) { const ua = !D.armor && D.c.mods.some(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) ? D.c.mods.find(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId) : null;
   G['Armour Class'] = ['{{plain:glossary.core.armourClass.label}}', '{{plain:glossary.core.armourClass.text ac='+D.ac+'}}'
@@ -99,7 +99,7 @@ if (!G['Armour Class']) { const ua = !D.armor && D.c.mods.some(m => m.type==='se
     + (D.shield ? '\n{{plain:glossary.core.shield ac='+(D.shield.ac||2)+'}}' : '')]; }
 if (!G['Speed']) G['Speed'] = ['{{plain:glossary.core.speed.label}}', '{{plain:glossary.core.speed.text m='+D.speedM+' ft='+D.speedFt+' squares='+(D.speedFt/5)+'}}'];
 if (!G['Initiative']) G['Initiative'] = ['{{plain:glossary.core.initiative.label}}', '{{plain:glossary.core.initiative.text initiative='+sgn(D.initiative)+'}} '+sgn(D.mod.dex)
-  + (D.initNote ? D.initNote.split(' · ').map(t => '\n• '+t).join('') : ''), null, '<button class="btn primary rollbtn" data-act="rollinit">{{glossary.core.roll}}</button>'];
+  + (D.initNote ? D.initNote.split('; ').map(t => '\n• '+t).join('') : ''), null, '<button class="btn primary rollbtn" data-act="rollinit">{{glossary.core.roll}}</button>'];
 // Proficiencies and senses: a plain explanation for any the pack doesn't describe, so every character's taps work.
 const CORE_PROF = new Set();   // proficiency terms added here: tappable in the Proficiencies card, never auto-linked in prose
 (() => {

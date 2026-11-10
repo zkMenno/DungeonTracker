@@ -85,7 +85,7 @@ function unitsRow(open, chev){
   if (VIEW) return '';
   const own = unitsOwn(), cur = unitsOf(), acct = unitsAccount(), hasAcct = !!(window.SHEET && window.SHEET.pb && window.SHEET.setUnits);
   const b = (u, t) => '<button type="button" data-act="units" data-u="'+u+'" aria-pressed="'+(cur === u)+'">'+t+'</button>';
-  const sub = (cur === 'imperial' ? '{{menu.units.imperial}}' : '{{menu.units.metric}}') + ' · ' + (!hasAcct ? '{{menu.units.onThisDevice}}' : own ? '{{menu.units.thisCharacter}}' : '{{menu.units.fromAccount}}');
+  const sub = (cur === 'imperial' ? '{{menu.units.imperial}}' : '{{menu.units.metric}}') + ', ' + (!hasAcct ? '{{menu.units.onThisDevice}}' : own ? '{{menu.units.thisCharacter}}' : '{{menu.units.fromAccount}}');
   const note = !hasAcct ? '{{menu.units.thisDevice}}' : '{{menu.units.overrides}}' + (own ? ' <button type="button" class="linkbtn" data-act="units" data-u="">{{menu.units.useAccount}}</button>'
     : ' ' + (acct === 'imperial' ? '{{menu.units.accountIsImperial}}' : '{{menu.units.accountIsMetric}}'));
   return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="units" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">📏</span>'

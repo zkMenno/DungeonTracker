@@ -235,7 +235,7 @@ function growPathHtml(p, mine){
   const title = p.kind === 'mix' ? '{{sheet.grow.mix}}' : '{{sheet.grow.allIn cls='+esc(p.cls)+'}}';
   const line = st => { const bits = [].concat(st.asi ? [st.asi === 'boon' ? '{{sheet.grow.boonShort}}' : '{{sheet.grow.asiShort}}'] : [], st.pick ? ['{{sheet.grow.pickShort}}'] : [],
       (st.feats || []).map(f => esc(growName(f.n))), st.slots.length ? ['{{sheet.grow.slotsShort}}'] : []);
-    return '<li><span class="growlv">{{sheet.grow.level level='+st.L+'}}</span> '+classEmo(st.name)+' '+esc(st.name)+' '+st.to+(bits.length ? ': '+bits.join(' · ') : '')+growChips(st)+'</li>'; };
+    return '<li><span class="growlv">{{sheet.grow.level level='+st.L+'}}</span> '+classEmo(st.name)+' '+esc(st.name)+' '+st.to+(bits.length ? ': '+bits.join(', ') : '')+growChips(st)+'</li>'; };
   const end = p.steps.length ? p.steps[p.steps.length - 1] : null;
   const star = VIEW ? '' : '<button type="button" class="favbtn growstar'+(mine ? ' on' : '')+'" data-act="gstar" data-p="'+esc(p.id)+'" aria-pressed="'+mine+'" aria-label="'+(mine ? '{{attr:sheet.grow.unstar}}' : '{{attr:sheet.grow.star}}')+'">'+(mine ? '★' : '☆')+'</button>';
   return '<div class="growpath'+(mine ? ' mine' : '')+'" data-path="'+esc(p.id)+'"><div class="growpathhead"><h3>'+title+'</h3>'+(mine ? '<span class="chip brass">{{sheet.grow.myPlan}}</span>' : '')+star+'</div>'
@@ -281,7 +281,7 @@ function growHtml(){
   let next = '';
   if (plan && plan.steps.length) { const st = plan.steps[0], m = growMarks(st), bits = [m.asi === 'asi' ? '{{sheet.grow.markAsi}}' : '', m.feat ? esc(m.feat) : m.asi === 'feat' ? '{{sheet.grow.markFeatOpen}}' : '', m.sub ? esc(m.sub) : '', m.aim ? esc(m.aim) : ''].filter(Boolean);
     if (!bits.length) bits.push(...(st.asi ? ['{{sheet.grow.asiShort}}'] : []), ...(st.feats || []).slice(0, 2).map(f => esc(growName(f.n))));
-    next = '<p class="grownext"><b>{{sheet.grow.next cls='+esc(st.name)+' level='+st.to+'}}</b>'+(bits.length ? ' '+bits.join(' · ') : '')+'</p>'; }
+    next = '<p class="grownext"><b>{{sheet.grow.next cls='+esc(st.name)+' level='+st.to+'}}</b>'+(bits.length ? ' '+bits.join(', ') : '')+'</p>'; }
   const top = '<section class="card growcard growtop"><h2><span class="emo" aria-hidden="true">📈</span>{{sheet.grow.title}}</h2>'
     + '<p>{{sheet.grow.now level='+L+' classes='+esc(D.line)+'}}</p>' + next
     // a shared sheet's viewer can't ★ (growPathHtml leaves the stars out), so their intro doesn't invite it

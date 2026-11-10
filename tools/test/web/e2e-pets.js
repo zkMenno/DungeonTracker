@@ -35,7 +35,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.click('#pet-'+id+' [data-act=petatk]');
   await p.waitForFunction(() => { const n = document.querySelector('#dock .roll .nums .n'); return n && !/\?/.test(n.textContent); }, null, { timeout: 15000 });
   const hit = await p.evaluate(() => ({ title: document.querySelector('#dock .roll .title').textContent, n: +document.querySelector('#dock .roll .nums .n').firstChild.textContent, d: +document.querySelector('#dock .roll .bd .die').textContent }));
-  ok('Rend to hit: d20 + 5, titled with the companion', /Sphinx of Wonder · Rend/.test(hit.title) && hit.n === hit.d + 5, hit);
+  ok('Rend to hit: d20 + 5, titled with the companion', /Sphinx of Wonder: Rend/.test(hit.title) && hit.n === hit.d + 5, hit);
   await p.click('#dock [data-act=petdmg]');
   await p.waitForFunction(() => { const n = document.querySelector('#dock .roll .nums .n'); return n && !/\?/.test(n.textContent) && /damage/.test(n.textContent); }, null, { timeout: 15000 });
   const dmg = await p.evaluate(() => { const ln = [...document.querySelectorAll('#dock .roll .bd .ln')]; return { n: +document.querySelector('#dock .roll .nums .n').firstChild.textContent, lines: ln.map(l => l.textContent), dice: ln.map(l => [...l.querySelectorAll('.die')].map(x => +x.textContent)) }; });

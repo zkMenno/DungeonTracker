@@ -242,7 +242,7 @@
       const box = el.querySelector('#admfb'); if (!box) return;
       const KIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}' };
       box.innerHTML = list.length ? list.map(f => '<article class="admfbi" data-id="' + esc(f.id) + '"><div class="admfbh"><span class="chip">' + (KIND[f.kind] || esc(f.kind)) + '</span>'
-          + '<span class="small muted">' + esc(when(f.created)) + (f.by ? ' · ' + esc(f.by) : '') + (f.page ? ' · ' + esc(f.page) : '') + '</span>'
+          + '<span class="small muted">' + esc(when(f.created)) + (f.by ? ', ' + esc(f.by) : '') + (f.page ? ', ' + esc(f.page) : '') + '</span>'
           + '<button class="btn small" type="button" data-done="' + esc(f.id) + '">{{admin.panel.done}}</button></div>'
           + '<p class="admfbt">' + esc(f.text) + '</p>'
           + (f.contact ? '<p class="small">{{admin.panel.replyTo}} <a href="mailto:' + esc(f.contact) + '">' + esc(f.contact) + '</a></p>' : '')
@@ -303,9 +303,9 @@
           + '<span class="admun"><b>' + esc(u.username || '–') + '</b>' + (u.role ? '<span class="chip">' + ROLE[u.role] + '</span>' : '') + '</span>'
           + '<span class="small muted">' + esc(u.email) + '</span>'
           + '<span class="small muted admmeta">' + (u.characters === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters + '}}')
-          + ' · <span>{{admin.players.joinedOn when=' + esc(day(u.created)) + '}}</span>'
-          + ' · <span class="admactive">' + (day(u.active) ? '{{admin.players.activeOn when=' + esc(ago(u.active)) + '}}' : '{{admin.players.neverActive}}') + '</span>'
-          + (u.verified ? '' : ' · {{admin.players.unverified}}') + '</span></button></li>').join('') + '</ul>'
+          + ', <span>{{admin.players.joinedOn when=' + esc(day(u.created)) + '}}</span>'
+          + ', <span class="admactive">' + (day(u.active) ? '{{admin.players.activeOn when=' + esc(ago(u.active)) + '}}' : '{{admin.players.neverActive}}') + '</span>'
+          + (u.verified ? '' : ', {{admin.players.unverified}}') + '</span></button></li>').join('') + '</ul>'
         : (q || show !== 'all' ? '<div class="admnone"><p class="muted">{{admin.players.noMatch}}</p><button class="btn small" type="button" data-clear>{{admin.players.clearSearch}}</button></div>' : '<p class="muted">{{admin.players.noPlayersYet}}</p>'))
         + (page || d.more ? '<div class="row admpage">' + (page ? '<button class="btn small" type="button" data-pg="-1">{{admin.players.newer}}</button>' : '')
           + (d.more ? '<button class="btn small" type="button" data-pg="1">{{admin.players.older}}</button>' : '') + '</div>' : '');
@@ -333,7 +333,7 @@
           + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + '</dl>')
         + sec('🎲', u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}',
           u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + SHARE[c.visibility || 'private']
-            + (c.verified ? ' · {{admin.players.verifiedOwner}}' : '') + ' · ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '<p class="small muted">{{admin.players.noCharacters}}</p>')
+            + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '<p class="small muted">{{admin.players.noCharacters}}</p>')
         + sec('🛟', '{{admin.players.secAssist}}', '<p class="small muted">{{admin.players.helpTip}}</p>'
           + act('limits', '{{admin.players.letANewCode}}', '{{admin.players.letANewCodeWhy}}')
           + act('logout', '{{admin.players.signOutEverywhere}}', '{{admin.players.signOutEverywhereWhy}}'))
