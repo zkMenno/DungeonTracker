@@ -108,6 +108,9 @@ explored options are in "Dungeon Tracker brand · backup options".
   `tools/build.js`, `.wm*` in `web/home.css`).
 - **Logo colour:** lantern gold `#E2B04A`, unless it falls below 3:1 against the background; then copper `#9A4F22`
   (light pages). `--logo` in `web/home.css`.
+- **Doubloon foil** (Menno, 10 Nov): the big logo (front-page hero, link preview, home-screen and install icons) wears
+  a coin-like sheen on the d20 and "Tracker" (`--logo-hi` / `--logo` / `--logo-lo`, `#foil`); small logos (top bar,
+  favicon, email) stay flat, where a sheen turns to mush.
 - **Dark first:** the front page, account and other public pages are dark unless the device chose Light or Auto
   (`modeNow` in `web/sw-register.js`); character sheets follow the device or the character's own choice.
 - **Type:** headings Alegreya SC 700; tagline "Your character, ready at the table." in Alegreya italic 500, upper and
