@@ -216,6 +216,18 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 22:00 Paris time, and ends after one list call when nothing waits. It starts fresh and can't ask questions, so a conflict
 it can't settle cleanly is skipped with a comment on the issue.
 
+**The two hub chats** (Menno, 10 Nov). Two chats live longer than a job and are started again ("redeployed" with their
+start prompt) every week or two, or when they compact:
+- *Merge hub* (the merge chat above): lands batches. Manual merges: Menno says "merge" or "ship it" in it. Scheduled
+  merges (when switched on, see above) use the same rules, so the hub and a scheduled run never need different steps.
+  It writes only what a batch produced: that batch's hand checks and "Not verified" lines in `claude/todo.md`, the
+  shipped log, "Shipped by Claude" entries.
+- *Planning hub*: owns the rest of `claude/todo.md` (open work, priorities, what Menno should do) and
+  `claude/roadmap.md`, and writes the start prompt for each new builder chat (job, what's decided with doc paths,
+  commits, first step; template below). Builders never talk to it directly: they file `Ready:` issues and the
+  planning hub reads the closed ones when it refreshes the to-do list.
+Both hubs read `claude/todo.md` fresh right before writing and change only their own parts.
+
 **Start prompts** (name the chat `⚔️📱 <job>`):
 ```
 Merge chat:

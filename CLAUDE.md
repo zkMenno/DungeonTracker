@@ -58,7 +58,8 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
 - Name Menno in the app's UI (exception, Menno 8 Nov: the footer's "a fellow player" links to his GitHub; naming him there is fine). Write "Dungeon Tracker" (two words) or "DungeonTracker.com".
 
 ## Working efficiently (Menno, 10 Nov: usage tokens matter; quality first, waste second)
-- **One chat per job.** A batch, a bug, a review: each in a fresh chat. Close a chat once its job is shipped and
+- **One chat per job.** A batch, a bug, a review: each in a fresh chat. Exception: the merge hub and the planning hub
+  live a week or two (README, "Shipping"); the planning hub writes the builders' start prompts. Close a chat once its job is shipped and
   logged; don't let one chat grow until it compacts.
 - **Tell Menno when to open a new chat, with a ready-to-paste handoff prompt** (Menno, 10 Nov): when a job is shipped
   and checked, a new work stream or batch starts, the chat has been compacted or is getting long, or the next job is
