@@ -200,9 +200,13 @@ function winOut(box, done){
 function toggleMenu(){
   const mb = $('#menubox');
   if (menuOpen && deskFine() && mb && !mb.hidden && !reduceMotion() && mb.animate) { menuOpen = false; return winOut(mb, () => { mb.hidden = true; paintMenu(); }); }
+  // phones: the menu folds shut (it is repainted empty when the fold ends); folding open is below
+  if (menuOpen && !deskFine() && mb && !mb.hidden && mb.animate) { menuOpen = false; const btn = $('#menubtn'); if (btn) btn.setAttribute('aria-expanded', 'false'); return foldShut(mb, () => { if (!menuOpen) paintMenu(); }, 160); }
   menuOpen = !menuOpen;
   if (menuOpen) { if (restMode) closeRest(); if (rollBoxOpen) closeRollBox(); if (drawerKind && !$('#hpedit').hidden) closeDrawer(); }
+  const from = mb ? foldH(mb) : 0;   // 0 when it was shut; the current height when it was still folding shut
   paintMenu();
+  if (menuOpen && mb && mb.animate && !deskFine()) foldOpen(mb, from);
 }
 // ── Dice sets in the menu ──────────────────────────────────────────────────────────────────────────────────
 // diceEdit: the dice list shows ↑ ↓ arrows to reorder instead of picking
@@ -294,33 +298,28 @@ function openRest(mode){
   if (menuOpen) { menuOpen = false; paintMenu(); }
   if (rollBoxOpen) closeRollBox();
   const box = $('#restbox'); if (!box) return;
-  const wasOpen = !box.hidden, from = wasOpen ? box.offsetHeight : 0;
+  const wasOpen = !box.hidden, from = wasOpen ? foldH(box) : 0;
   restMode = mode; if (mode !== 'short') restLog = mode === 'long' ? [] : restLog;
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
   paintRest();
-  if (reduceMotion() || !box.animate) return;
-  const h = box.offsetHeight;
-  if (wasOpen) { box.animate([{height:from+'px'},{height:h+'px'}], {duration:200, easing:EASE.out}); if (box.firstElementChild) box.querySelectorAll(':scope > *').forEach(c => c.animate([{opacity:0},{opacity:1}], {duration:160})); return; }
-  if (deskFine()) return;   // desktop: it opens as a window with its own CSS animation, in place
-  box.animate([{height:'0px', opacity:0, transform:'translateY(-8px)', paddingTop:'0px', paddingBottom:'0px', marginTop:'0px'},
-               {height:h+'px', opacity:1, transform:'translateY(0)'}], {duration:240, easing:EASE.out});
+  if (!box.animate || deskFine()) return;   // desktop: it opens as a window with its own CSS animation, in place
+  if (wasOpen && !reduceMotion()) box.querySelectorAll(':scope > *').forEach(c => c.animate([{opacity:0},{opacity:1}], {duration:160, easing:EASE.out}));
+  foldOpen(box, from);
 }
 // Closes the rest window. dir 'left' / 'right' slides it out that way (a swipe); otherwise it folds up.
 function closeRest(dir){
   const box = $('#restbox'); if (!box || box.hidden) { restMode = null; restLog = []; return paintRest(); }
   const done = () => { restMode = null; restLog = []; box.style.transform = box.style.opacity = box.style.transition = ''; paintRest(); };
-  if (reduceMotion() || !box.animate) return done();
-  if (deskFine()) return winOut(box, done);   // desktop window: fade and lift out, the reverse of how it came in
-  const h = box.offsetHeight;
+  if (!box.animate) return done();
+  if (deskFine()) return reduceMotion() ? done() : winOut(box, done);   // desktop window: fade and lift out, the reverse of how it came in
   if (dir === 'left' || dir === 'right') {
+    if (reduceMotion()) return done();
     box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';
-    setTimeout(() => { box.style.transition = 'none'; const an = box.animate([{height:h+'px'},{height:'0px', paddingTop:'0px', paddingBottom:'0px', marginTop:'0px'}], {duration:160, easing:EASE.out}); an.onfinish = done; }, 170);
+    setTimeout(() => { box.style.transition = 'none'; foldShut(box, done, 160); }, 170);
     return;
   }
-  const an = box.animate([{height:h+'px', opacity:+(box.style.opacity||1), transform:box.style.transform || 'translateY(0)'},
-                          {height:'0px', opacity:0, transform:'translateY(-12px)', paddingTop:'0px', paddingBottom:'0px', marginTop:'0px'}], {duration:200, easing:EASE.out});
-  an.onfinish = done;
+  foldShut(box, done, 160);
 }
 // ── Quick roll drawer ──────────────────────────────────────────────────────────────────────────────────────
 let rollBoxOpen = false;
@@ -335,27 +334,22 @@ function openRollBox(){
   box.getAnimations && box.getAnimations().forEach(x => x.cancel());
   box.style.transform = box.style.opacity = box.style.transition = '';
   paintRollBox();
-  if (reduceMotion() || !box.animate) return;
-  const h = box.offsetHeight;
-  if (deskFine()) return;
-  box.animate([{height:'0px', opacity:0, transform:'translateY(-8px)', paddingTop:'0px', paddingBottom:'0px', marginTop:'0px'},
-               {height:h+'px', opacity:1, transform:'translateY(0)'}], {duration:240, easing:EASE.out});
+  if (!box.animate || deskFine()) return;
+  foldOpen(box, 0);
 }
 // Closes Quick roll; dir 'left' / 'right' slides it out that way (a swipe).
 function closeRollBox(dir){
   const box = $('#rollbox'); if (!box || box.hidden) { rollBoxOpen = false; return paintRollBox(); }
   const done = () => { rollBoxOpen = false; box.style.transform = box.style.opacity = box.style.transition = ''; paintRollBox(); };
-  if (reduceMotion() || !box.animate) return done();
-  if (deskFine()) return winOut(box, done);
-  const h = box.offsetHeight;
+  if (!box.animate) return done();
+  if (deskFine()) return reduceMotion() ? done() : winOut(box, done);
   if (dir === 'left' || dir === 'right') {
+    if (reduceMotion()) return done();
     box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';
-    setTimeout(() => { box.style.transition = 'none'; const an = box.animate([{height:h+'px'},{height:'0px', paddingTop:'0px', paddingBottom:'0px', marginTop:'0px'}], {duration:160, easing:EASE.out}); an.onfinish = done; }, 170);
+    setTimeout(() => { box.style.transition = 'none'; foldShut(box, done, 160); }, 170);
     return;
   }
-  const an = box.animate([{height:h+'px', opacity:+(box.style.opacity||1), transform:box.style.transform || 'translateY(0)'},
-                          {height:'0px', opacity:0, transform:'translateY(-12px)', paddingTop:'0px', paddingBottom:'0px', marginTop:'0px'}], {duration:200, easing:EASE.out});
-  an.onfinish = done;
+  foldShut(box, done, 160);
 }
 // The Quick roll rows by section: [[title, rows, kind], …] with Favourites first. Each row is
 // {term, label, bonus, sub, q}; q is the lower-case text the search box matches against.

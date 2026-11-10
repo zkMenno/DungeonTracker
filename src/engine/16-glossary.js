@@ -292,9 +292,9 @@ function closeTip(dir){
   if (tipFor) tipFor.setAttribute('aria-expanded','false'); tipFor = null; document.body.classList.remove('tipopen');
   if (!b) return;
   b.id = ''; // a new bubble can open while this one leaves
-  if (dir === 'now' || reduceMotion()) { b.remove(); return; }
-  if (!dir || dir === 'fade') {          // fade out right where it is, pinned to its word
-    b.style.transition = 'opacity .16s '+EASE.out+', transform .16s '+EASE.out; b.style.opacity = '0'; b.style.transform = 'scale(.97)';
+  if (dir === 'now') { b.remove(); return; }
+  if (!dir || dir === 'fade' || reduceMotion()) {          // fade out right where it is, pinned to its word (reduced motion: a fade, no scale)
+    b.style.transition = 'opacity '+(reduceMotion() ? '.15s' : '.16s')+' '+EASE.out+', transform .16s '+EASE.out; b.style.opacity = '0'; if (!reduceMotion()) b.style.transform = 'scale(.97)';
     setTimeout(() => b.remove(), 170); return;
   }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(60px)';

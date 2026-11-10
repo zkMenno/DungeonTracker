@@ -1173,9 +1173,9 @@ a.tmlink{text-decoration:none;color:var(--ink)}
    The cards reuse the sheet's free-roll and Rolls-list shapes (copied here: home.css doesn't load the engine's CSS). */
 .dmmain{display:grid;gap:14px}
 /* the cards inside #dm are spaced like the page's (the intro touched the first card, the cards each other) */
-#dm{display:grid;gap:14px}
+#dm{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 .dmintro{margin:0}
-.dmmain .card{display:grid;gap:10px}
+.dmmain .card{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .dmmain .sech{margin:0}
 .dmmain p{margin:0}
 .dmfield{display:grid;gap:4px}
@@ -1198,6 +1198,7 @@ details.dmbecome:not([open]){gap:0}
 .dmmain .btn.quiet{background:transparent;border-color:transparent;color:var(--muted)}
 @media (hover:hover) and (pointer:fine){ .dmmain .btn.quiet:hover{color:var(--ink);text-decoration:underline} }
 .dmmain .frdice{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+@media (max-width:380px){ .dmmain .frdice{grid-template-columns:repeat(4,minmax(0,1fr))} }
 .dmmain .frdie{min-height:44px;padding:4px 0;font-weight:700;position:relative}
 .dmmain .frdie.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 .dmmain .frn{position:absolute;top:-7px;right:-4px;min-width:22px;padding:1px 5px;border-radius:999px;background:var(--brass);color:var(--bg);font-size:.75rem;line-height:1.3}
@@ -1217,12 +1218,12 @@ details.dmbecome:not([open]){gap:0}
 .dmhid[aria-checked="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,var(--raised))}
 .dmhid[aria-checked="true"] .dmsw{background:var(--brass)}
 .dmhid[aria-checked="true"] .dmsw span{transform:translateX(18px);background:var(--bg)}
-.dmres{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.dmres{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
 .dmres.hid{border-style:dashed;border-color:var(--brass)}
-.dmrl{font-weight:700}
-.dmrd{grid-column:1;color:var(--muted);font-size:.9rem}
+.dmrl{font-weight:700;overflow-wrap:anywhere}
+.dmrd{grid-column:1;color:var(--muted);font-size:.9rem;overflow-wrap:anywhere}
 .dmrd s{opacity:.6}
-.dmrt{grid-column:2;grid-row:1/span 2;font-size:2rem;font-family:var(--f-num,inherit);display:grid;justify-items:center;line-height:1}
+.dmrt{grid-column:2;grid-row:1/span 2;font-size:2rem;font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums;display:grid;justify-items:center;line-height:1}
 .dmrt small{font-size:.7rem;font-weight:400;color:var(--muted)}
 .dmfeed .srlist{display:grid;gap:2px}
 .dmfeed .rlrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"t who tot" "t what tot";gap:0 10px;padding:8px 4px;border-top:1px solid var(--line);align-items:center}

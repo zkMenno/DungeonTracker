@@ -34,7 +34,7 @@ function hpTile(){
   const c = hpColour();
   const low = S.hp < D.hpMax * 0.1;
   return '<button class="vt hptile'+(low?' low':'')+'" data-act="hpmenu" aria-expanded="'+(drawerKind==='hp')+'" aria-label="{{attr:sheet.header.hpLabel hp='+S.hp+' max='+D.hpMax+' temp='+(S.temp?'{{attr:sheet.header.hpTemp n='+S.temp+'}}':'')+'}}" style="background:'+c.bg+';color:'+c.fg+';border-color:'+c.bg+'">'
-    + '<div class="k">'+(S.hp<=0 ? (S.dsF>=3 ? '{{sheet.death.dead}}' : S.dsS>=3 ? '{{sheet.death.stable}}' : '{{sheet.header.down}}') : '{{sheet.header.hitPoints}}')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
+    + '<div class="k ks-a"'+(S.hp<=0 ? '' : ' data-s="{{attr:sheet.header.hitPointsShort}}"')+'>'+(S.hp<=0 ? (S.dsF>=3 ? '{{sheet.death.dead}}' : S.dsS>=3 ? '{{sheet.death.stable}}' : '{{sheet.header.down}}') : '{{sheet.header.hitPoints}}')+'</div><div class="v'+(D.hpMax >= 100 || S.temp ? ' big' : '')+'">'+(S.hp<=0?'<span class="skull" aria-hidden="true">☠️</span>':ICON.hp)+'<span class="num">'+S.hp+'</span><small>/'+D.hpMax+'</small>'+(S.temp?'<small class="tmp">+'+S.temp+'</small>':'')+'</div></button>';
 }
 // HP drawer (restyled, Menno 8 Nov): the title, a health bar with "39/81" under it, a divider, then −5 / −1 / +1 / +5 /
 // Full and an amount box for Damage, Heal or Temp HP, with the last amounts used under it (hpRecentHtml)
@@ -166,7 +166,7 @@ function openDrawer(kind){
   closeTip();
   // one header panel at a time: stat drawers, Quick roll, Rest and the menu
   if (rollBoxOpen) closeRollBox(); if (restMode) closeRest(); if (menuOpen) { menuOpen = false; paintMenu(); }
-  const wasOpen = !box.hidden, from = wasOpen ? box.offsetHeight : 0;
+  const wasOpen = !box.hidden, from = wasOpen ? foldH(box) : 0;
   // keyboard: remember the opener (focus goes back to it on close) and move focus into the drawer (accessibility check)
   const a = document.activeElement, kb = !!(a && a.matches && a.matches(':focus-visible'));
   if (!wasOpen) drawerFrom = ctlKey(a);
@@ -178,27 +178,18 @@ function openDrawer(kind){
   // drawer ran past the bottom of his phone and its end couldn't be reached). §18 markScroll / fitBox.
   markScroll(box);
   if (kb) { const f = [...box.querySelectorAll('button, input')].find(x => !x.disabled && !x.classList.contains('winx') && x.offsetParent !== null); if (f) f.focus({ preventScroll: true }); }
-  if (reduceMotion() || !box.animate) return;
-  if (deskFine()) { if (wasOpen) box.lastElementChild.animate([{opacity:0},{opacity:1}], {duration:160, easing:'ease-out'}); return; }   // desktop window: its CSS animation brings it in
-  const h = box.offsetHeight;
-  if (wasOpen) {
-    box.animate([{height:from+'px'},{height:h+'px'}], {duration:200, easing:EASE.out});
-    box.firstElementChild && box.firstElementChild.animate([{opacity:0, transform:'translateY(-4px)'},{opacity:1, transform:'none'}], {duration:180, easing:'ease-out'});
-    return;
-  }
-  box.animate([{height:'0px', opacity:0, transform:'translateY(-8px)', paddingTop:'0px', paddingBottom:'0px'},
-               {height:h+'px', opacity:1, transform:'translateY(0)'}], {duration:220, easing:EASE.out});
+  if (!box.animate) return;
+  if (deskFine()) { if (!reduceMotion() && wasOpen) box.lastElementChild.animate([{opacity:0},{opacity:1}], {duration:160, easing:EASE.out}); return; }   // desktop window: its CSS animation brings it in
+  foldOpen(box, from);
 }
 // close the open header drawer (animated shut on phones, winOut on desktop), then repaint the tiles
 function closeDrawer(){
   const box = $('#hpedit'); if (!box || box.hidden) return;
   const done = () => { box.hidden = true; box.innerHTML = ''; drawerKind = null; paintVitals(); refocus(drawerFrom); drawerFrom = ''; };
-  if (reduceMotion() || !box.animate) return done();
-  if (deskFine()) return winOut(box, done);
-  const h = box.offsetHeight;
-  const an = box.animate([{height:h+'px', opacity:1, transform:'translateY(0)'},
-                          {height:'0px', opacity:0, transform:'translateY(-8px)', paddingTop:'0px', paddingBottom:'0px'}], {duration:180, easing:EASE.out});
-  an.onfinish = done;
+  if (!box.animate) return done();
+  if (deskFine() && !reduceMotion()) return winOut(box, done);
+  if (deskFine()) return done();
+  foldShut(box, done, 160);
 }
 // older name for closeDrawer, used by the hpclose action (§20)
 const closeHpMenu = closeDrawer;
@@ -226,9 +217,9 @@ function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; 
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
 function vitalsHtml(){
   return hpTile()
-    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k">{{sheet.header.armour}}</div><div class="v">'+ICON.ac+D.ac+'</div></button>'
+    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k ks-b" data-s="{{attr:sheet.header.armourShort}}">{{sheet.header.armour}}</div><div class="v">'+ICON.ac+D.ac+'</div></button>'
     + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div></button>'
-    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k">{{sheet.header.initiative}}</div><div class="v">'+ICON.init+sgn(D.initiative)+'</div></button>'
+    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k ks-a" data-s="{{attr:sheet.header.initiativeShort}}">{{sheet.header.initiative}}</div><div class="v">'+ICON.init+sgn(D.initiative)+'</div></button>'
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer
