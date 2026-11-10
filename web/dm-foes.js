@@ -47,7 +47,9 @@
       else mod += neg ? -m[4] : +m[4];
     }
     const dice = SIDES.filter(x => by[x]).map(x => ({ n: by[x], s: x }));
-    return dice.length || mod ? { dice, mod: Math.max(-999, Math.min(999, mod)) } : null;
+    // the server takes 1 to 6 groups of dice and a modifier of -50 to 50 (table_utils.js)
+    if (dice.length > 6 || Math.abs(mod) > 50) return null;
+    return dice.length || mod ? { dice, mod } : null;
   }
 
   // ── Saved state ────────────────────────────────────────────────────────────────────────
@@ -58,7 +60,7 @@
       hpf: parseDmg(o.hpf) ? txt(o.hpf, 20) : '', ib: num(o.ib, -10, 30, 0), atk, notes: txt(o.notes, 400) };
   }
   function cleanFight(o){
-    const f = { types: {}, copies: [], num: {}, init: {} };
+    const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null) };   // no inherited keys: a monster named "constructor" must not find one
     if (!o || typeof o !== 'object') return f;
     for (const k of Object.keys(o.types || {}).slice(0, MAX_LIB)) { const t = cleanType(Object.assign({}, o.types[k], { id: k })); if (t && goodId(k)) f.types[k] = t; }
     for (const c of (Array.isArray(o.copies) ? o.copies : []).slice(0, MAX_COPIES)) {
@@ -75,7 +77,7 @@
   function ensure(){
     const tid = H.table() || '';
     if (S.fight && S.tid === tid) return;
-    S.tid = tid; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
+    S.tid = tid; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
     if (!S.libRead) { S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB).map(cleanType).filter(Boolean); }
     S.fight = cleanFight(tid ? getJ(fightKey()) : null);
   }
@@ -84,7 +86,7 @@
 
   // ── Rolling ────────────────────────────────────────────────────────────────────────────
   // one roll through the server; returns {vals, d20, total} (or throws). Labels are cut like the DM tray's.
-  const roll = (dice, mod, label, kind, hide, mode) => H.api('/api/roll', { table: H.table(), dice, mode: mode || '', mod, label: txt(label, 80), kind, to: hide ? 'dm' : 'table' });
+  const roll = (tid, dice, mod, label, kind, hide, mode) => H.api('/api/roll', { table: tid, dice, mode: mode || '', mod, label: txt(label, 80), kind, to: hide ? 'dm' : 'table' });
   const d20Pick = r => r.d20 ? +r.d20.pick : +((r.vals || [])[0] || [])[0];
   const alive = c => c.hp > 0;
   const copyOf = id => S.fight.copies.find(c => c.id === id);
@@ -99,10 +101,11 @@
       if (S.each && todo.length <= MAX_DEPLOY) list.forEach(c => jobs.push({ name: c.name, ids: [c.id], ib: ty.ib }));
       else jobs.push({ name: list.length > 1 ? ty.name + ' ×' + list.length : list[0].name, ids: list.map(c => c.id), ib: ty.ib });
     }
-    S.busy = true; S.msg = ''; H.repaint();
+    const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
       for (const j of jobs) {
-        await roll([{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', false);
+        if (S.tid !== tid || S.fight !== f) break;   // the DM moved to another table, or cleared the fight
+        await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', false);
         const key = txt('Initiative ' + j.name, 80).replace(/^initiative\b[\s:·-]*/i, '').toLowerCase();
         f.init[key] = Array.from(new Set((f.init[key] || []).concat(j.ids)));
         saveFight();
@@ -112,10 +115,11 @@
   }
   async function attack(c, i){
     const ty = S.fight.types[c.t], a = ty && ty.atk[i]; if (!a || S.busy) return;
-    S.busy = true; S.msg = ''; H.repaint();
+    const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
       const m = S.mode[c.id] || '';
-      const r = await roll([{ n: 1, s: 20 }], a.hit, c.name + ': ' + a.n, 'other', S.hid, m);
+      const r = await roll(tid, [{ n: 1, s: 20 }], a.hit, c.name + ': ' + a.n, 'other', S.hid, m);
+      if (S.tid !== tid) return;
       const p = d20Pick(r);
       S.last[c.id] = { i, name: a.n, hit: { total: +r.total, pick: p, mode: m, vals: r.d20 ? r.d20.dice.map(Number) : [p] }, dmg: null };
       S.mode[c.id] = '';
@@ -126,9 +130,10 @@
     const L = S.last[c.id], ty = S.fight.types[c.t], a = ty && L && ty.atk[L.i], p = a && parseDmg(a.dmg); if (!p || S.busy) return;
     const crit = L.hit.pick === 20;   // a natural 20 doubles the damage dice (not the modifier)
     const dice = p.dice.map(d => ({ n: crit ? Math.min(20, d.n * 2) : d.n, s: d.s }));
-    S.busy = true; S.msg = ''; H.repaint();
+    const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
-      const r = await roll(dice, p.mod, c.name + ': ' + a.n + ' ' + '{{plain:home.dm.foes.dmgWord}}' + (crit ? ' (' + '{{plain:home.dm.foes.crit}}' + ')' : ''), 'other', S.hid);
+      const r = await roll(tid, dice, p.mod, c.name + ': ' + a.n + ' ' + '{{plain:home.dm.foes.dmgWord}}' + (crit ? ' (' + '{{plain:home.dm.foes.crit}}' + ')' : ''), 'other', S.hid);
+      if (S.tid !== tid) return;
       L.dmg = { total: +r.total, crit };
     } catch (e) { S.msg = navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
     S.busy = false; H.repaint();
@@ -262,7 +267,7 @@
   }
   const card = () => { ensure(); return '<div id="dmfoes">' + fightCard() + libCard() + '</div>'; };
   // dm.js asks for each monster row of the turn order (key = its name, lower case): false when everything it stands for is down or gone
-  const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !ids || ids.map(copyOf).filter(Boolean).some(alive); };
+  const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !Array.isArray(ids) || ids.map(copyOf).filter(Boolean).some(alive); };
 
   // ── Taps ───────────────────────────────────────────────────────────────────────────────
   function bind(box){
@@ -279,7 +284,7 @@
       if (d.foeatk) { const [id, i] = d.foeatk.split(':'), c = copyOf(id); if (c) attack(c, +i); return; }
       if (d.foedmg) { const c = copyOf(d.foedmg); if (c) damage(c); return; }
       if (d.foemode) { const m = S.mode[d.foemode] || ''; S.mode[d.foemode] = m === '' ? 'adv' : m === 'adv' ? 'dis' : ''; return H.repaint(); }
-      if (d.foeremove) { S.ask = d.foeremove; H.repaint(); return focus('#foeaskno'); }
+      if (d.foeremove) { if (S.busy) return; S.ask = d.foeremove; H.repaint(); return focus('#foeaskno'); }
       if (d.foeaskyes) return removeCopy(d.foeaskyes);
       if (d.foeedit) { const t = S.lib.find(x => x.id === d.foeedit); if (t) { S.form = formFrom(t); S.ask = ''; H.repaint(); focus('#foename'); } return; }
       if (d.foedn || d.foeup) { const id = d.foedn || d.foeup; S.deploy[id] = num((S.deploy[id] || 1) + (d.foeup ? 1 : -1), 1, MAX_DEPLOY, 1); return H.repaint(); }
@@ -289,7 +294,7 @@
         case 'foeeach': S.each = !S.each; return H.repaint();
         case 'foerollhp': S.rollHp = !S.rollHp; return H.repaint();
         case 'foeinit': return rollInitiative();
-        case 'foeclear': S.ask = 'clear'; H.repaint(); return focus('#foeaskno');
+        case 'foeclear': if (S.busy) return; S.ask = 'clear'; H.repaint(); return focus('#foeaskno');
         case 'foeclearyes': S.fight = cleanFight(null); S.open = ''; S.ask = ''; S.last = {}; saveFight(); H.repaint(); return H.order();
         case 'foeaskno': S.ask = ''; return H.repaint();
         case 'foenew': S.form = blank(); H.repaint(); return focus('#foename');
@@ -302,5 +307,7 @@
     });
   }
 
-  window.DMFoes = { init: hooks => { H = hooks; bind(H.root); return { card, alive: aliveRow }; } };
+  // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
+  const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
+  window.DMFoes = { init: hooks => { H = hooks; bind(H.root); return { card, alive: aliveRow, newFight }; } };
 })();

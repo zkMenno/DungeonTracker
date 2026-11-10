@@ -339,7 +339,7 @@
       // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
       case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       // falls through: nothing to lose
-      case 'dmfightyes': st.ask = null; turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
+      case 'dmfightyes': st.ask = null; foes.newFight(); turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
       // the fight is over: the players' strip goes away; the list starts empty (only rolls after now would count)
       case 'dmend': turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); paintTurns(); return turnsSend();
       case 'dmleave': st.leaving = true; return paint();

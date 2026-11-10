@@ -103,15 +103,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.fill('#foeamt', '4'); await d.click('[data-foeheal]');
   ok('healing one back up puts the group back in the order', await d.evaluate(() => document.querySelectorAll('.foerow.down').length === 2 && document.querySelectorAll('#dmturns .dmturnl li').length === 1));
 
+  // ── a second fight, and a monster called "constructor" ──
+  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  ok('New fight: the enemies stay and Roll initiative is ready again', await d.evaluate(() => document.querySelectorAll('.foerow').length === 3 && !document.querySelector('#foeinit').disabled));
+  await d.evaluate(() => { document.querySelector('#dmtray'); });
+  await d.click('#foenew'); await d.fill('#foename', 'constructor'); await d.fill('#foehp', '5'); await d.click('#foesave'); await d.waitForSelector('[data-foeadd]');
+  await d.locator('[data-foeadd]').last().click(); await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length >= 1, null, { timeout: 15000 });
+  ok('a monster called "constructor" doesn\'t break the turn order', await d.evaluate(() => /constructor/i.test(document.querySelector('#dmturns').textContent)));
+
   // ── survives a reload; worst-case names; clear asks ──
   await d.reload(); await d.waitForSelector('.foerow');
-  ok('after a reload the fight is as it was (3 goblins, 1 standing)', await d.evaluate(() => document.querySelectorAll('.foerow').length === 3 && document.querySelectorAll('.foerow.down').length === 2));
+  ok('after a reload the fight is as it was (3 goblins and the constructor, 1 goblin standing)', await d.evaluate(() => document.querySelectorAll('.foerow').length === 4 && document.querySelectorAll('.foerow.down').length === 2));
   await d.click('#foenew'); await d.fill('#foename', 'Benachrichtigungseinstellungen 🐉 <b>x</b>'); await d.fill('#foehp', '30'); await d.fill('#foead0', ''); await d.fill('#foean0', 'Tail');
   await d.click('#foesave'); await d.waitForSelector('[data-foeadd]'); await d.locator('[data-foeadd]').last().click();
   ok('a very long name with emoji and a tag: shown as text, nothing wider than the screen', await overflow() && await d.evaluate(() => !document.querySelector('.foename b') && /‹b>x‹\/b>|‹b>x/.test([...document.querySelectorAll('.foename')].pop().textContent)));
   await d.click('#foeclear'); await d.waitForSelector('#foeaskno');
   ok('Clear enemies asks first', await d.evaluate(() => /every enemy/.test(document.querySelector('#foeaskc').textContent)));
-  await d.click('#foeaskno'); ok('…Cancel keeps them', await d.evaluate(() => document.querySelectorAll('.foerow').length === 4));
+  await d.click('#foeaskno'); ok('…Cancel keeps them', await d.evaluate(() => document.querySelectorAll('.foerow').length === 5));
   await d.click('#foeclear'); await d.click('#foeclearyes');
   ok('…Clear empties the fight but keeps My enemies', await d.evaluate(() => !document.querySelector('.foerow') && /Goblin/.test(document.querySelector('#dmlib').textContent)));
   await d.screenshot({ path: watch.shot('dm-enemies-390.png'), fullPage: true });
