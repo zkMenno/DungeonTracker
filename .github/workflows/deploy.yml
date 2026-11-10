@@ -31,6 +31,7 @@ on:
   schedule:
     - cron: "17 3 * * 0,3"                 # Sunday and Wednesday 03:17 UTC: the browser tests on main (test only)
 env:
+  DOCKER_BUILD_RECORD_UPLOAD: false        # no build-record artifacts (Actions storage is shared; AppInfra handoff, 10 Nov)
   APP: dnd                                 # service name in infra/compose.yml
   # Where this push goes: `main` deploys the live service, the `staging` branch its staging copy (AppInfra PR #11).
   # Same image either way; APP stays `dnd` so both share one build cache.

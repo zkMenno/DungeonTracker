@@ -68,7 +68,7 @@ body.typing .top{position:relative;top:auto}
 /* desktop (isDesk, §15): one row, the name then ⚠ Conditions, Rest, full screen and ☰ (Menno, 10 Nov; phones keep two) */
 @media (min-width:1040px){
   .idrow{grid-template-areas:"crest name btns tbtns" "crest who btns tbtns";align-items:center;row-gap:0}
-  .idrow > .tbtns,.idrow > .sync{align-self:center}
+  .top .idrow > .tbtns,.top .idrow > .sync{align-self:center}   /* (.top: beats the base align-self:start below) */
   .who h1{align-self:end}
   .whodesk{display:block;grid-area:who;align-self:start;margin:2px 0 0;text-wrap:pretty;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:1rem;line-height:1.3}
   .col-stats .wholine{display:none}
