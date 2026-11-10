@@ -14,6 +14,8 @@
 //      screen" (to: 'dm': the players see "the DM rolled", only you see the dice). The server makes every roll.
 //   4. Rolls: the table feed and the DM feed together, newest first, live (PocketBase realtime; read again after a
 //      reconnect). A player's roll "to the DM only" shows in full here and as a stub to everyone else.
+//   5. Enemies (web/dm-foes.js): enemy types saved on this device, copies in the fight with their HP, attacks and damage
+//      rolled through /api/roll, initiative into the turn order above; an enemy at 0 HP leaves the order.
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
 (() => {
@@ -116,6 +118,10 @@
     } catch (e) { st.trayMsg = navigator.onLine ? (errText(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
     st.rolling = false; paintTray();
   }
+
+  // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
+  const foes = window.DMFoes.init({ api, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
+    repaint: () => swap('dmfoes', foes.card()), order: () => { paintTurns(); return turnsSend(); } });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
   const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
@@ -231,7 +237,7 @@
       // the name, never the number
       if (!best.has(key)) best.set(key, { name, t: +e.t, pc: !!e.c, c: e.c || '', hid: !!e._dm, at: e.at });   // merged() is newest first: the latest roll counts
     });
-    return [...best.values()].sort((a, b) => b.t - a.t || (b.pc - a.pc) || a.name.localeCompare(b.name));
+    return [...best.values()].filter(x => x.pc || foes.alive(x.name.toLowerCase())).sort((a, b) => b.t - a.t || (b.pc - a.pc) || a.name.localeCompare(b.name));
   }
   // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight.
   // A row rolled behind the screen goes without its number; the DM's own such row also without its label ("Initiative
@@ -297,7 +303,7 @@
   }
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
-    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + trayCard() + feedCard() : '') + becomeCard() + makeCard();
+    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + foes.card() + trayCard() + feedCard() : '') + becomeCard() + makeCard();
   }
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
@@ -333,7 +339,7 @@
       // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
       case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       // falls through: nothing to lose
-      case 'dmfightyes': st.ask = null; turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
+      case 'dmfightyes': st.ask = null; foes.newFight(); turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
       // the fight is over: the players' strip goes away; the list starts empty (only rolls after now would count)
       case 'dmend': turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); paintTurns(); return turnsSend();
       case 'dmleave': st.leaving = true; return paint();

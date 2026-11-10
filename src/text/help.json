@@ -236,6 +236,10 @@
     "p09": "Tap dice (d4 to d100), set a modifier and a label, and tap <b>🎲 Roll</b>. With <b>🤫 Behind the screen</b> on, players only see \"the DM rolled\". <b>Rolls</b> shows the last 24 hours, including rolls sent only to you.",
     "h10": "⚔️ Turn order",
     "p11": "Players who roll Initiative line up highest first. For monsters, roll with a label starting \"Initiative\", like \"Initiative goblins\". <b>New fight</b> starts over; <b>Next turn</b> moves on and counts rounds.",
+    "h12": "👹 Enemies",
+    "p13": "<b>My enemies</b> is your list of monsters, saved on this device: name, armour class, hit points, up to six attacks. Tap <b>Add to fight</b> for one or more copies. The <b>Monster book</b> holds the official SRD monsters (2024 or 2014 rules): search by name or challenge, then add them to the fight or save them to your list. Each brings its attacks and a <b>Stat block</b> to read.",
+    "p14": "Tap an enemy in the fight to change its hit points, roll an attack and then its damage (a natural 20 doubles the damage dice). Rolls stay behind the screen unless you switch that off. At 0 hit points an enemy is <b>Down</b> and leaves the turn order.",
+    "p15": "<b>Roll initiative</b> rolls once for each kind of enemy and puts them in the turn order. Press <b>New fight</b> first so your players see it.",
     "shotDmAlt": "The DM screen: paste your campaign link to become its DM, or run a table without a D&D Beyond campaign.",
     "shotDmCap": "The DM screen, before you run a table."
   },

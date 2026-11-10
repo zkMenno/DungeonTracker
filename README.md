@@ -11,7 +11,7 @@ One engine, two ways to run it:
 - `src/legal.html` + `src/site.json`: the web app's Privacy & terms page (operator, contact, email provider filled in from site.json)
 - `src/text/` every user-facing text, one JSON file per screen, each with a `.labels.json` for the text editor (see Texts below)
 - `packs/` per-character packs (`henry.js` is the full pirate pack; `bare.js` for everyone else, with the list of pack fields in its header)
-- `data/` synced D&D Beyond data for the claude.ai sheets, and `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`)
+- `data/` synced D&D Beyond data for the claude.ai sheets, `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`), and `monsters-2024.json` / `monsters-2014.json` (the DM's monster book: SRD 5.2 and 5.1, built by `tools/monsters.py` from the 5e-bits database, checked by `tools/test/monsters-check.js`)
 - `web/` web app pages: `index.html` (built), `index.js` (sign in, characters, add by link, verify, sharing), `sheet-boot.js` (loads a sheet; db on PocketBase), `home.css`,
   `sw.template.js` + `sw-register.js` (offline: the app shell of the pages this device uses, home page and/or sheet, is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
 - `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (D&D Beyond proxy with a 60 s cache, plus a subclass's always-prepared spells, kept 6 hours, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks; the security and caching headers and the sign-in code tries as Go middlewares, never JS ones: a JS `routerUse` holds a JS engine for each open sheet's realtime connection; the build's brotli copies (`<file>.br`) for browsers that take them; and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; any other address that isn't a file gets `404.html` (from `src/404.html`) with status 404, except under `/api/` and `/_/`; after a Google/Apple/Discord sign-in the provider's tab lands on `signed-in.html` (from `src/signed-in.html` + `web/signed-in.js`: closes itself or goes home) instead of PocketBase's dashboard page behind the password prompt; build with `go build`)
@@ -280,7 +280,7 @@ shared without permission. Until 29 October 2026 it was public under the AGPL v3
 
 Third-party parts and other rights:
 - the name and logo "Dungeon Tracker", and the character artwork in `web/media/` (all rights reserved);
-- rules text: `data/items.json`, and the Grow tab's class data (`GROW_SRD`, `GROW_SPELLS` in `src/engine/11b-grow.js`:
+- rules text: `data/items.json`, `data/monsters-*.json` (credit: SRD 5.1 and 5.2, CC-BY-4.0, in the legal page's credits), and the Grow tab's class data (`GROW_SRD`, `GROW_SPELLS` in `src/engine/11b-grow.js`:
   other classes' level 1 summarised, hit dice, multiclass prerequisites and proficiencies, the 2024 cantrip and
   prepared-spell counts) come from the System Reference Document 5.2 by Wizards of the Coast LLC, used under
   CC-BY-4.0. Dungeon Tracker is an unofficial fan project, not affiliated with Wizards of the Coast or D&D Beyond.
