@@ -13,15 +13,16 @@ const GOLD = '#E2B04A', SEA = '#0C141C', PARCH = '#EDE3CC';
 const INNER = 'M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66';
 // the d20 at px pixels with stroke sw (on its 100-unit grid), tilted −18°
 const d20 = (px, sw) => `<svg width="${px}" height="${px}" viewBox="-4 -4 108 108" style="display:block;transform:rotate(-18deg)"><g fill="none" stroke="${GOLD}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="${INNER}"/></g></svg>`;
-// the same with the doubloon foil (Menno, 10 Nov: option A) for the big icons (home screen, install); the favicon and the
-// email logo stay flat, where a sheen turns to mush
+// the same with the doubloon foil (Menno, 10 Nov: option A), on every icon: home screen, install,
+// favicon and email logo too (Menno, 10 Nov: every logo gets the foil)
 const d20f = (px, sw) => d20(px, sw).replace('<g fill="none" stroke="' + GOLD + '"', '<defs><linearGradient id="foil" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#F8DE98"/><stop offset=".42" stop-color="#E2B04A"/><stop offset=".55" stop-color="#A9781F"/><stop offset=".72" stop-color="#E2B04A"/><stop offset="1" stop-color="#F8DE98"/></linearGradient></defs><g fill="none" stroke="url(#foil)"');
 const tilef = (size, frac, sw, r) => tile(size, frac, sw, r).replace(d20(Math.round(size * frac), sw), d20f(Math.round(size * frac), sw));
 // a square tile: size px, the d20 at frac of it, radius r (0 = full square)
 const tile = (size, frac, sw, r) => `<div style="width:${size}px;height:${size}px;background:${SEA};border-radius:${r}px;display:flex;align-items:center;justify-content:center">${d20(Math.round(size * frac), sw)}</div>`;
 const fontsCss = fs.readFileSync(path.join(W, 'fonts/fonts.css'), 'utf8').replace(/url\(\/fonts\//g, 'url(file://' + W + '/fonts/');
-const mailLogo = `<div style="display:inline-flex;align-items:center;gap:14px;background:${SEA};border-radius:16px;padding:14px 22px">${d20(60, 5)}
-  <span style="font-size:42px;line-height:1;white-space:nowrap;font-family:'Alegreya SC',Georgia,serif"><span style="font-weight:700;color:${PARCH}">Dungeon</span> <span style="font-weight:500;font-style:italic;color:${GOLD}">Tracker</span></span></div>`;
+// the email logo: the horizontal lockup with the doubloon foil (Menno, 10 Nov: the horizontal logo gets it too)
+const mailLogo = () => `<div style="display:inline-flex;align-items:center;gap:14px;background:${SEA};border-radius:16px;padding:14px 22px">${d20f(60, 5)}
+  <span style="font-size:42px;line-height:1;white-space:nowrap;font-family:'Alegreya SC',Georgia,serif"><span style="font-weight:700;color:${PARCH}">Dungeon</span> <span style="font-weight:500;font-style:italic;color:${GOLD};background:linear-gradient(165deg,#F8DE98 0,${GOLD} 42%,#A9781F 55%,${GOLD} 72%,#F8DE98 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.06em">Tracker</span></span></div>`;
 
 // an .ico holding PNG images (every browser since 2008 reads these)
 function ico(pngs) {
@@ -44,16 +45,16 @@ function ico(pngs) {
   const shot = async html => { await p.setViewportSize({ width: 1200, height: 400 }); await load(p, html);
     return p.locator('#t > *').screenshot({ omitBackground: true }); };
   const out = (f, buf) => { fs.writeFileSync(path.join(W, f), buf); console.log('wrote web/' + f, buf.length, 'bytes'); };
-  out('favicon.png', await shot(tile(96, 0.8, 6, 20)));
+  out('favicon.png', await shot(tilef(96, 0.8, 6, 20)));
   const small = [[16, 0.98, 8, 3], [32, 0.9, 7, 6], [48, 0.86, 6.5, 10]];
-  const icoPngs = []; for (const [s, f, sw, rad] of small) icoPngs.push([s, await shot(tile(s, f, sw, rad))]);
+  const icoPngs = []; for (const [s, f, sw, rad] of small) icoPngs.push([s, await shot(tilef(s, f, sw, rad))]);
   out('favicon.ico', ico(icoPngs));
   out('apple-touch-icon.png', await shot(tilef(180, 0.66, 4.6, 0)));
   out('icon-192.png', await shot(tilef(192, 0.6, 4.6, 0)));
   out('icon-512.png', await shot(tilef(512, 0.6, 3.6, 0)));
   // the email logo at 2× (shown at half size in mails)
   const ctx = await b.newContext({ deviceScaleFactor: 2 }); const p2 = await ctx.newPage();
-  await load(p2, mailLogo);
+  await load(p2, mailLogo());
   out('mail-logo.png', await p2.locator('#t > *').screenshot({ omitBackground: true }));
   console.log('mail-logo size (css px):', await p2.locator('#t > *').evaluate(e => [e.offsetWidth, e.offsetHeight]));
   await b.close();
