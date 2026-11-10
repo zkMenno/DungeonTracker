@@ -54,8 +54,15 @@ function tipSpot(el){
   const place = (glide) => { const r = el.getBoundingClientRect(), pad = 6, x1 = r.left - pad, y1 = r.top - pad, x2 = r.right + pad, y2 = r.bottom + pad, prev = s._box;
     s._box = { x1, y1, x2, y2 };
     Object.assign(s.style, { left: x1 + 'px', top: y1 + 'px', width: (x2 - x1) + 'px', height: (y2 - y1) + 'px' });
-    if (glide === true && prev && s.animate && !reduceMotion() && !keyNow) s.animate([{ transformOrigin: '0 0', transform: 'translate(' + (prev.x1 - x1) + 'px,' + (prev.y1 - y1) + 'px) scale(' + ((prev.x2 - prev.x1) / (x2 - x1)) + ',' + ((prev.y2 - prev.y1) / (y2 - y1)) + ')' }, { transformOrigin: '0 0', transform: 'none' }], { duration: 240, easing: EASE.inOut });   // (moving across the screen: ease-in-out, DESIGN.md §4)
-    d.style.clipPath = 'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' + x1 + 'px ' + y1 + 'px, ' + x1 + 'px ' + y2 + 'px, ' + x2 + 'px ' + y2 + 'px, ' + x2 + 'px ' + y1 + 'px, ' + x1 + 'px ' + y1 + 'px)'; };
+    // the dim layer's hole: the same box as a polygon (same points, so it can be animated from the old one)
+    const hole = b => 'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ' + b.x1 + 'px ' + b.y1 + 'px, ' + b.x1 + 'px ' + b.y2 + 'px, ' + b.x2 + 'px ' + b.y2 + 'px, ' + b.x2 + 'px ' + b.y1 + 'px, ' + b.x1 + 'px ' + b.y1 + 'px)';
+    d.style.clipPath = hole(s._box);
+    if (glide === true && prev && s.animate && !reduceMotion() && !keyNow) {   // (moving across the screen: ease-in-out, DESIGN.md §4)
+      const t = { duration: 240, easing: EASE.inOut };
+      s.animate([{ transformOrigin: '0 0', transform: 'translate(' + (prev.x1 - x1) + 'px,' + (prev.y1 - y1) + 'px) scale(' + ((prev.x2 - prev.x1) / (x2 - x1)) + ',' + ((prev.y2 - prev.y1) / (y2 - y1)) + ')' }, { transformOrigin: '0 0', transform: 'none' }], t);
+      // the hole travels with the ring (review-animations on the port, 11 Nov: it used to jump ahead while the ring glided)
+      d.animate([{ clipPath: hole(prev) }, { clipPath: hole(s._box) }], t);
+    } };
   place(true); let raf = 0; const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => place()); };
   addEventListener('scroll', later, { passive: true, capture: true }); addEventListener('resize', later);
   tipSpot.stop = () => { removeEventListener('scroll', later, { capture: true }); removeEventListener('resize', later); cancelAnimationFrame(raf); };
