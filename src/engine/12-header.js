@@ -126,12 +126,16 @@ const dhead = (emo, title, val, id) => '<div class="dhead"><span class="emo" ari
 // The HP drawer's health bar: filled to HP / max in the tile's colour (hpColour), temp HP as a blue piece after it
 // (never past the end), and the number under it (#hpval). paintHpBar() updates it in place, so the width slides.
 const hpPct = () => { const m = D.hpMax || 1, h = Math.max(0, Math.min(1, S.hp / m)); return { h: h * 100, t: Math.min(1 - h, (S.temp || 0) / m) * 100 }; };
+// The bar's parts are full width and scaled (transform only: DESIGN.md §4, no width animation); temp HP sits right
+// after the fill.
+const hpFillCss = h => 'transform:scaleX('+(h/100)+')';
+const hpTmpCss = p => 'transform:translateX('+p.h+'%) scaleX('+(p.t/100)+')';
 function hpBar(){ const p = hpPct(), c = hpColour();
   return '<div class="hpbarw"><div class="hpbar" role="meter" aria-valuemin="0" aria-valuemax="'+D.hpMax+'" aria-valuenow="'+Math.max(0, S.hp)+'" aria-label="{{attr:sheet.header.hitPoints}}">'
-    + '<span class="hpfill" style="width:'+p.h+'%;background:'+c.bg+'"></span><span class="hptmp" style="width:'+p.t+'%"></span></div>'
+    + '<span class="hpfill" style="'+hpFillCss(p.h)+';background:'+c.bg+'"></span><span class="hptmp" style="'+hpTmpCss(p)+'"></span></div>'
     + '<div class="hpnum" id="hpval">'+esc(hpVal())+'</div></div>'; }
 function paintHpBar(){ const w = $('#hpedit .hpbarw'); if (!w) return; const p = hpPct(), f = w.querySelector('.hpfill'), t = w.querySelector('.hptmp'), b = w.querySelector('.hpbar');
-  f.style.width = p.h + '%'; f.style.background = hpColour().bg; t.style.width = p.t + '%'; b.setAttribute('aria-valuenow', Math.max(0, S.hp)); }
+  f.style.transform = 'scaleX('+(p.h/100)+')'; f.style.background = hpColour().bg; t.style.transform = 'translateX('+p.h+'%) scaleX('+(p.t/100)+')'; b.setAttribute('aria-valuenow', Math.max(0, S.hp)); }
 // The drawer version of a glossary bubble for a term (G[term] = [category, body, unused, button HTML, subtitle], §16),
 // with its usage tracker and inventory row; '' if the term has no entry.
 function termDrawer(term){
@@ -178,12 +182,12 @@ function openDrawer(kind){
   if (deskFine()) { if (wasOpen) box.lastElementChild.animate([{opacity:0},{opacity:1}], {duration:160, easing:'ease-out'}); return; }   // desktop window: its CSS animation brings it in
   const h = box.offsetHeight;
   if (wasOpen) {
-    box.animate([{height:from+'px'},{height:h+'px'}], {duration:200, easing:'cubic-bezier(.2,.8,.2,1)'});
+    box.animate([{height:from+'px'},{height:h+'px'}], {duration:200, easing:EASE.out});
     box.firstElementChild && box.firstElementChild.animate([{opacity:0, transform:'translateY(-4px)'},{opacity:1, transform:'none'}], {duration:180, easing:'ease-out'});
     return;
   }
   box.animate([{height:'0px', opacity:0, transform:'translateY(-8px)', paddingTop:'0px', paddingBottom:'0px'},
-               {height:h+'px', opacity:1, transform:'translateY(0)'}], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
+               {height:h+'px', opacity:1, transform:'translateY(0)'}], {duration:220, easing:EASE.out});
 }
 // close the open header drawer (animated shut on phones, winOut on desktop), then repaint the tiles
 function closeDrawer(){
@@ -193,7 +197,7 @@ function closeDrawer(){
   if (deskFine()) return winOut(box, done);
   const h = box.offsetHeight;
   const an = box.animate([{height:h+'px', opacity:1, transform:'translateY(0)'},
-                          {height:'0px', opacity:0, transform:'translateY(-8px)', paddingTop:'0px', paddingBottom:'0px'}], {duration:180, easing:'ease-in'});
+                          {height:'0px', opacity:0, transform:'translateY(-8px)', paddingTop:'0px', paddingBottom:'0px'}], {duration:180, easing:EASE.out});
   an.onfinish = done;
 }
 // older name for closeDrawer, used by the hpclose action (§20)
@@ -222,9 +226,9 @@ function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; 
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
 function vitalsHtml(){
   return hpTile()
-    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k">{{sheet.header.armour}}</div><div class="v">'+ICON.ac+''+D.ac+'</div></button>'
-    + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+''+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div></button>'
-    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k">{{sheet.header.initiative}}</div><div class="v">'+ICON.init+''+sgn(D.initiative)+'</div></button>'
+    + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k">{{sheet.header.armour}}</div><div class="v">'+ICON.ac+D.ac+'</div></button>'
+    + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div></button>'
+    + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k">{{sheet.header.initiative}}</div><div class="v">'+ICON.init+sgn(D.initiative)+'</div></button>'
     + '<button type="button" class="vt tile" data-act="rollflow" id="rollbtn" aria-expanded="'+rollBoxOpen+'" aria-label="{{attr:sheet.header.quickRollAnyCheck}}"><div class="k">{{sheet.header.roll}}</div><div class="v">🎲</div></button>';
 }
 // repaint the vitals row, and the HP value in an open HP drawer

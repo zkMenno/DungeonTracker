@@ -134,7 +134,8 @@ withBrowser(async browser => {
   // Here: 5 damage and a Potion of Healing drunk at the table; D&D Beyond has 3 rations (not 4) and 10 more gold.
   const F4 = fixtureSheet('rogue-fighter', null, 'partial-sync-play');
   const r4 = await openSheet(browser, F4, 390, 'dark');
-  await r4.evaluate(() => { S.hp -= 5; save(); useItem('Potion of Healing'); });
+  await r4.evaluate(() => { S.hp -= 20; save(); useItem('Potion of Healing'); });   // 20: the potion (2d4+2) can't fill it back up
+  await r4.waitForFunction(() => !fxBusy, null, { timeout: 8000 }).catch(() => {});   // the potion's roll has landed (quick rolls, 10 Nov)
   const RATIONS = '900100011';
   const B4 = await r4.evaluate(id => { const b = syncStored(); b.inventory.find(i => String(i.id) === id).qty = 3; b.currency.gp += 10; return b; }, RATIONS);
   const p4 = await r4.evaluate(() => ({ hp: S.hp, potion: (S.spent || {})['Potion of Healing'] || 0, n: changes().length, gp: S.coins.gp }));

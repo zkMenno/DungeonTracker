@@ -44,7 +44,19 @@
     if (s && s !== 'pirate' && !front) d.setAttribute('data-skin', s); else d.removeAttribute('data-skin');
     d.classList.toggle('pub', front);   // public pages: a symbol of every look among the background dice
     if (m === 'light' || m === 'dark') d.setAttribute('data-theme', m); else d.removeAttribute('data-theme');
+    bar();
   };
+  // The phone's status bar and browser chrome take the page's own background (theme-color), so a parchment sheet or
+  // a light front page doesn't get a dark bar (DESIGN.md §6). Read from --bg once the styles have applied; again when
+  // the device switches light/dark while the page follows it.
+  const bar = () => requestAnimationFrame(() => { try {
+    const c = getComputedStyle(d).getPropertyValue('--bg').trim(); if (!c) return;
+    let m = document.querySelector('meta[name="theme-color"]');
+    if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
+    if (m.content !== c) m.content = c;
+  } catch (_) {} });
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', bar); } catch (_) {}
+  addEventListener('load', bar);
   // light/dark for this page: the character's own, else this device's choice (☰ → Light / Dark / Auto); with no choice
   // yet, public pages are dark, the brand's default look (Menno, 9 Nov), and character pages follow the device
   const modeNow = () => own().mode || get('dt-mode') || (front ? 'dark' : '');

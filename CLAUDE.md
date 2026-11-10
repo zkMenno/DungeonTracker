@@ -43,6 +43,28 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
   without a go; anything but read-only probes on live.
 - Name Menno in the app's UI (exception, Menno 8 Nov: the footer's "a fellow player" links to his GitHub; naming him there is fine). Write "Dungeon Tracker" (two words) or "DungeonTracker.com".
 
+## Working efficiently (Menno, 10 Nov: usage tokens matter; quality first, waste second)
+- **One chat per job.** A batch, a bug, a review: each in a fresh chat started with "Continue Dungeon Tracker from
+  claude/todo.md" (+ the job). Close a chat once its batch is shipped and logged; don't let one chat grow until it
+  compacts.
+- **Keep the shared docs small.** `claude/todo.md` holds open work only (under ~8 KB); shipped entries move to
+  `_archive/shipped-log-YYYY-MM.md` when logged. Plans and specs are written once and edited, not rewritten.
+- **Read narrowly.** `project_search` or a known section before a whole doc; grep with tight patterns, `head` and
+  `cut -c1-200`; read a file's relevant lines, not the file. Don't reload skill files: their rules live in
+  `DESIGN.md`.
+- **Ask everything up front, once.** Collect the open questions before starting and ask them in one go
+  (AskUserQuestion), so a batch runs without stops.
+- **Test in two steps.** While building: build + lint + only the tests for the area touched. Once per batch: the
+  full suite (in the background, polled every ~10 min, not every minute), then one push. Never rebuild `dist` while
+  a full run is going (it mixes builds).
+- **Screenshots only for big visual changes**, for Menno or for a check of my own: one combined contact sheet at
+  1× scale, not one image per screen.
+- **Mechanical edits by script**, checked by the diff and the tests, not by reading every changed line back.
+- **Subagents only where they pay:** the independent review of security or data changes (required), or truly
+  parallel, separate work. Not for searches or small tasks.
+- **GitHub minutes:** one push to `staging` per batch and one fast-forward of `main`; docs-only (`*.md`) pushes cost
+  nothing.
+
 ## Voice and design (Menno)
 - D&D voice: "Roll in", "Leave the table", "Inscribe"; keep plain: Delete, Cancel, Close, legal and privacy text,
   security messages, "Sync". Texts live in `src/text/*.json` (the text editor edits them).

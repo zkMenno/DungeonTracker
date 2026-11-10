@@ -3,6 +3,8 @@
 // table, which is async), so here the sheet is drawn and the stores connected, with every section's constants in place.
 // (Before 29 Oct this lived at the end of §21, before §22/§23 had run: it only worked because SR was a var.)
 // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
+// ☰ → Dice rolling → Long roll animations (§6b): the CSS keeps the old number reveal under body.longrolls
+document.body.classList.toggle('longrolls', !!ui.longRolls);
 // Every drawer repaint re-checks whether it needs the "scroll for more" strip: the three paint functions are
 // replaced on window with wrappers that call markScroll (§18) after them; done before render() so the first paint
 // is wrapped too.

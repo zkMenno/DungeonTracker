@@ -221,8 +221,8 @@ withBrowser(async browser => {
       await p.waitForTimeout(1100); check('…and the floating number is gone afterwards', await p.evaluate(() => !document.querySelector('.hpfloat')));
       // the restyle (Menno, 8 Nov): a health bar with the number under it and a divider; the quick buttons confirm too
       const q = await p.evaluate(() => { S.hp = Math.round(D.hpMax / 2); save(); paintVitals();
-        const w0 = document.querySelector('#hpedit .hpfill').style.width; document.querySelector('#hpedit [data-act="hpadj"][data-n="5"]').click();
-        const r = { w0, w1: document.querySelector('#hpedit .hpfill').style.width, div: !!document.querySelector('#hpedit .hpbarw + hr.ddiv'),
+        const sx = () => +((document.querySelector('#hpedit .hpfill').style.transform.match(/scaleX\(([\d.]+)\)/) || [])[1]), w0 = sx(); document.querySelector('#hpedit [data-act="hpadj"][data-n="5"]').click();
+        const r = { w0, w1: sx(), div: !!document.querySelector('#hpedit .hpbarw + hr.ddiv'),
           num: document.querySelector('#hpedit .hpbarw #hpval').textContent, float: [...document.querySelectorAll('.hpfloat.fx-heal')].map(f => f.textContent),
           pop: document.querySelector('#hpedit [data-n="5"]').classList.contains('hpdone') };
         document.querySelector('#hpedit [data-act="hpadj"][data-n="-1"]').click(); r.dmg = [...document.querySelectorAll('.hpfloat.fx-dmg')].map(f => f.textContent); return r; });
@@ -303,7 +303,7 @@ withBrowser(async browser => {
           if (Math.max(last, ...pg) > top - 4) out.push({ k, last: Math.round(last), pager: pg.map(Math.round), top: Math.round(top) }); }
         showTab('combat'); scrollTo(0, 0); return out; });
       check(w + ' px, bottom: scrolled to the end, every tab\'s last card and the ‹ › pager show above the bar', !ends.length, ends);
-      await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(300);
+      await p.evaluate(() => scrollTo(0, 300)); await p.waitForTimeout(800);   // (it steps aside while scrolling down, back after a pause)
       const jb = await p.evaluate(() => { const j = document.querySelector('#jumpbtn'), r = j.getBoundingClientRect(); return { shown: !j.hidden && getComputedStyle(j).opacity !== '0', bottom: Math.round(r.bottom), top: Math.round(document.querySelector('#tabbar').getBoundingClientRect().top) }; });
       check(w + ' px, bottom: the ↕ Sections button sits above the bar, not on it', jb.shown && jb.bottom <= jb.top - 8, jb);
       await p.click('#jumpbtn'); await p.waitForTimeout(350);

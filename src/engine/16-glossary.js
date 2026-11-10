@@ -294,11 +294,11 @@ function closeTip(dir){
   b.id = ''; // a new bubble can open while this one leaves
   if (dir === 'now' || reduceMotion()) { b.remove(); return; }
   if (!dir || dir === 'fade') {          // fade out right where it is, pinned to its word
-    b.style.transition = 'opacity .16s ease-in, transform .16s ease-in'; b.style.opacity = '0'; b.style.transform = 'scale(.97)';
+    b.style.transition = 'opacity .16s '+EASE.out+', transform .16s '+EASE.out; b.style.opacity = '0'; b.style.transform = 'scale(.97)';
     setTimeout(() => b.remove(), 170); return;
   }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(60px)';
-  b.style.transition = 'transform .18s ease-in, opacity .18s ease-in'; b.style.transform = to; b.style.opacity = '0';
+  b.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; b.style.transform = to; b.style.opacity = '0';
   setTimeout(() => b.remove(), 180);
 }
 // Open the bubble for el's data-term, pinned to el (or close it if it's already open). The bubble has a ✕, the

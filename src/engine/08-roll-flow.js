@@ -106,7 +106,7 @@ document.addEventListener('click', e => {
   // the list is a padded panel (app.css): its height, top margin and padding all go to 0 and back, from the CSS's own values
   const cs = getComputedStyle(list), full = list.offsetHeight, shut = {height:'0px', opacity:0, marginTop:'0px', paddingTop:'0px', paddingBottom:'0px'};
   const shown = {height:full+'px', opacity:1, marginTop:cs.marginTop, paddingTop:cs.paddingTop, paddingBottom:cs.paddingBottom};
-  const a = list.animate(opening ? [shut, shown] : [shown, shut], {duration:220, easing:'cubic-bezier(.2,.8,.2,1)'});
+  const a = list.animate(opening ? [shut, shown] : [shown, shut], {duration:220, easing:EASE.out});
   list.style.overflow = 'hidden';
   a.onfinish = () => { list.style.overflow = ''; if (!opening) d.open = false; };
 });
@@ -492,8 +492,8 @@ function rollCheckMode(label, bonus, mode, opts){
     (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
     () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
-// let the incoming sheet settle (340 ms) before the action animation covers it
-const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : 340);
+// let the incoming sheet settle before the action animation covers it (quick rolls: 120 ms, long ones 340 ms, §5)
+const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : quickRolls() ? 120 : 340);
 // Redraw the check card (veiled: "?" until the dice land). animate = the total was just written in; class modules
 // can add rows (checkRows, e.g. Commanding Presence); saves offer Bless, other checks Guidance.
 function paintCheck(animate, fresh, trans){

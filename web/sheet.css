@@ -23,7 +23,7 @@
 .offline.stale span{flex:1 1 200px;text-wrap:pretty}
 .offre{margin-left:auto;min-height:44px;min-width:44px;padding:0 18px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:#fff;color:#4a2208;
   font:600 1rem/1 system-ui,sans-serif;cursor:pointer;transition:background .15s,transform .15s,box-shadow .15s}
-.offre:hover{background:#ffe9d2;box-shadow:0 3px 10px rgba(0,0,0,.3);transform:translateY(-1px)}
+@media (hover:hover) and (pointer:fine){ .offre:hover{background:#ffe9d2;box-shadow:0 3px 10px rgba(0,0,0,.3);transform:translateY(-1px)} }
 .offre:active{background:#f5d2ad;transform:translateY(1px);box-shadow:none}
 .offre:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* ── Try-out bar ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -36,7 +36,7 @@
   color:var(--bg);font-size:1rem;line-height:1.35;background:color-mix(in srgb,var(--brass) 80%,var(--ink))!important}
 .trialin .btn{background:var(--ink);color:var(--bg);border-color:var(--ink);padding:6px 12px;font-size:.85rem;text-decoration:none;white-space:nowrap;
   transition:background .15s,color .15s,transform .15s,box-shadow .15s;margin-left:auto}
-.trialin .btn:hover{background:var(--bg);color:var(--ink);border-color:var(--bg);transform:translateY(-1px);box-shadow:0 4px 14px rgba(42,26,4,.35)}
+@media (hover:hover) and (pointer:fine){ .trialin .btn:hover{background:var(--bg);color:var(--ink);border-color:var(--bg);transform:translateY(-1px);box-shadow:0 4px 14px rgba(42,26,4,.35)} }
 .trialshort{display:none}
 @media (max-width:600px){
   .trialtxt{display:none}
@@ -44,6 +44,8 @@
   .trialin{flex-wrap:nowrap;padding:6px 6px 6px 12px}
   .trialin .btn{padding:6px 10px;font-size:.8rem}
 }
+/* the narrowest phones: the short message stays whole and the button drops under it (no "Try-ou…") */
+@media (max-width:359px){ .trialin{flex-wrap:wrap} .trialshort{overflow:visible;white-space:normal} }
 
 /* ── Background dice ───────────────────────────────────────────────────────────────────────────────────── */
 /* background dice on sheet pages (src/bgdice.html; home-anim.js lets you throw them): fixed behind the sheet */
