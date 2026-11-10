@@ -6,8 +6,11 @@ outcomes, prove with tests and screenshots). Code map: `claude/sheet-architectur
 deploy: `README.md`. Every code file opens with a header saying what it does and why.
 
 ## Start and end of every session
-- Read `claude/handoffs.md` (project doc) at the start and before finishing: act on the "Dungeon Tracker" inbox, write
-  requests for the AppInfra or GardenLayer chats into theirs. Never ask Menno to carry messages between chats.
+- At the start and before finishing, check this repo's open issues labelled `handoff` (the inbox:
+  `gh api "repos/zkMenno/DungeonTracker/issues?labels=handoff&state=open"`): act on them, close what's done with a
+  one-line comment. Requests for another chat: an issue labelled `handoff` in its repo (`zkMenno/AppInfra`,
+  `zkMenno/GardenLayer`), body starting `From: Dungeon Tracker chat`. Use `gh api` (REST; GraphQL is blocked here).
+  Never ask Menno to carry messages between chats. (`claude/handoffs.md` is retired since 10 Nov.)
 - Read `claude/todo.md` fresh right before writing it (several chats edit it); change only your own parts.
 
 ## How changes ship
@@ -29,7 +32,7 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
    go with the recommendation and tell him what was chosen. Never for: the data model or stored data, URLs, accounts
    and sign-in, payments and prices, deleting anything, anything public that's hard to take back, or things he said he
    wants to decide himself.
-3. **Handoffs:** `claude/handoffs.md` is the one shared inbox (see above).
+3. **Handoffs:** GitHub issues labelled `handoff`, one inbox per repo (see above; since 10 Nov).
 4. **Phone checks:** "does it show / look right" checks become automated screenshot runs (phone and laptop width,
    light and dark where it matters), sent to Menno in one go (`tools/check-pages.js` for staging and live, read-only;
    signed-in screens from a local server with invented characters). Hand checks only for what needs a person: real
@@ -44,9 +47,15 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
 - Name Menno in the app's UI (exception, Menno 8 Nov: the footer's "a fellow player" links to his GitHub; naming him there is fine). Write "Dungeon Tracker" (two words) or "DungeonTracker.com".
 
 ## Working efficiently (Menno, 10 Nov: usage tokens matter; quality first, waste second)
-- **One chat per job.** A batch, a bug, a review: each in a fresh chat started with "Continue Dungeon Tracker from
-  claude/todo.md" (+ the job). Close a chat once its batch is shipped and logged; don't let one chat grow until it
-  compacts.
+- **One chat per job.** A batch, a bug, a review: each in a fresh chat. Close a chat once its job is shipped and
+  logged; don't let one chat grow until it compacts.
+- **Tell Menno when to open a new chat, with a ready-to-paste handoff prompt** (Menno, 10 Nov): when a job is shipped
+  and checked, a new work stream or batch starts, the chat has been compacted or is getting long, or the next job is
+  unrelated. The prompt, in a code block, says: "Continue Dungeon Tracker from claude/todo.md", the job in one or two
+  lines, what's decided (with doc paths), what's live and on staging (commits), and the first step. Before giving it,
+  make sure `claude/todo.md` holds everything the new chat needs.
+- **Chat names** (Menno, 10 Nov): every Dungeon Tracker chat is named `⚔️📱 <short job name>` (e.g. `⚔️📱 Consumable
+  sync bug`); the handoff prompt suggests the name.
 - **Keep the shared docs small.** `claude/todo.md` holds open work only (under ~8 KB); shipped entries move to
   `_archive/shipped-log-YYYY-MM.md` when logged. Plans and specs are written once and edited, not rewritten.
 - **Read narrowly.** `project_search` or a known section before a whole doc; grep with tight patterns, `head` and
