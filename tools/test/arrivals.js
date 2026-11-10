@@ -46,6 +46,11 @@ withBrowser(async browser => {
       await p.evaluate(() => { srToast({ by: 'Bo', l: 'Dagger', t: 9, d: [{ s: 20, v: 5 }] }); srToast({ by: 'Cy', l: 'Bow', t: 21, d: [{ s: 20, v: 18 }] }); });
       await p.waitForTimeout(40);
       check(tag + 'rapid toasts stack (3 at most) and none restarts', (await p.evaluate(() => document.querySelectorAll('.srtoast').length)) === 3 && !p.errs.length, p.errs);
+      // a fourth: the oldest leaves the way every toast leaves (.out, a fade), it doesn't vanish (review-animations, 11 Nov)
+      await p.evaluate(() => { srToast({ by: 'Di', l: 'Mace', t: 11, d: [{ s: 20, v: 8 }] }); }); await p.waitForTimeout(40);
+      const cap = await p.evaluate(() => [...document.querySelectorAll('.srtoast')].map(x => x.classList.contains('out')));
+      await p.waitForTimeout(320); const capAfter = await p.evaluate(() => document.querySelectorAll('.srtoast').length);
+      check(tag + 'a fourth toast: the oldest fades out (still there, leaving), then 3 are left', JSON.stringify(cap) === '[true,false,false,false]' && capAfter === 3, { cap, capAfter });
       // the saved sheet
       await p.evaluate(() => settingSaved('Theme: Icebreaker')); await p.waitForTimeout(40);
       t = await probe(p, '.setsaved');
