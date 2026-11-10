@@ -434,8 +434,11 @@ function stampChanges(){
   // after their mirror S.added, §2 addSettle, whose own times t / gone take the stamp too)
   const late = f => f.slice(0, 4) === 'hdl.' || f.slice(0, 5) === 'addm.';
   [...new Set([...Object.keys(now), ...Object.keys(was)])].sort((a, b) => late(a) - late(b))
-    .forEach(f => { if (canon(now[f]) !== canon(was[f])) { const t = S.at[f] = tick(); S.by[f] = DEVICE;
-      const v = f.slice(0, 5) === 'addm.' && S.addm[f.slice(5)]; if (v) { if ('gone' in v) v.gone = t; else v.t = t; } } });
+    .forEach(f => { if (canon(now[f]) !== canon(was[f])) { const t = S.at[f] = tick();
+      // (an added item's entry keeps no maker in S.by: nothing adds up there, and an older page drops it with the times,
+      // so a copy that passed through one would always differ and be sent back and forth, §2 addSettle)
+      if (f.slice(0, 5) !== 'addm.') { S.by[f] = DEVICE; return; }
+      const v = S.addm[f.slice(5)]; if (v) { if ('gone' in v) v.gone = t; else v.t = t; S.at.addm = t; } } });   // (S.at.addm: §2 addSettle)
   PREV = JSON.parse(JSON.stringify(S));
 }
 // Persists S locally now, and to the page db shortly after (debounced, pushPlay). Repaints the change list.

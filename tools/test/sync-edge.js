@@ -9,6 +9,9 @@
 //     ghost in "Lost or left behind", no stale facts in the tracker, the other items' changes kept
 //   • the tracker changing under an open roll sheet (another device's save arrives: HP, an item added there): the
 //     roll goes on to damage and closes, no page errors
+//   • added items on two phones across a sync (§2 S.addm, spec case 4): A syncs D&D Beyond (the Rope entered there),
+//     B is offline with a new Lantern and a Bell removed: after B reloads and the two merge, both have the Lantern,
+//     not the Rope or the Bell; and the same when A's new page meets B's stored copy from the older sync (addTake)
 //   • a page behind a full sync elsewhere keeps trying: a save within 30 s of its last reload reloads when the 30 s are
 //     up (not skipped), the change kept on the device; no automatic reload with changes only in memory
 // The new versions are made here from the stored character (as partial-sync.js does); the page file is rewritten and
@@ -104,6 +107,48 @@ withBrowser(async browser => {
     check('another device\'s save arrives while a roll sheet is open: the roll goes on to damage, the added item shows, no page errors',
       mid.dock && mid.torch && dmg && await p.evaluate(() => document.querySelector('#dock').hidden) && !p.errs.length, { mid, dmg, errs: p.errs });
     await p.close2(); }
+
+  // ── added items on two phones across a sync (§2 S.addm; spec case 4) ──
+  for (const how of ['merge', 'older copy']) {
+    const F = fixtureSheet('rogue-fighter', null, 'sync-addm-' + how.replace(' ', '-'));
+    const A = await openSheet(browser, F, 390), B = await openSheet(browser, F, 390);
+    const add = (pg, n) => pg.evaluate(n => { stowItem({ n, k: 'gear' }, null, 1, false); save(); addedChanged(); }, n);
+    const names = pg => pg.evaluate(() => ADDED.map(a => a.inv.name).sort().join());
+    // both phones have the Rope and the Bell (A added them, B got them from the db)
+    await add(A, 'Invented Rope'); await A.waitForTimeout(5); await add(A, 'Invented Bell');
+    let server = await A.evaluate(() => JSON.parse(JSON.stringify(S)));
+    await B.evaluate(r => { takeRemote(r); }, server);
+    // B, offline: a Lantern added, the Bell removed (×)
+    await add(B, 'Invented Lantern');
+    await B.evaluate(() => { const x = ADDED.find(a => a.inv.name === 'Invented Bell'); addSet({ [x.inv.id]: null }); save(); addedChanged(); });
+    const oldB = await B.evaluate(() => JSON.parse(JSON.stringify(S)));
+    // A syncs: D&D Beyond now lists the Rope (entered there); the page is rewritten and A reloads
+    const data = await A.evaluate(() => { const d = syncStored(); d.inventory.push(Object.assign({}, d.inventory[0], { id: 999001, name: 'Invented Rope', qty: 1, equipped: false, filter: 'Other Gear', inPack: true }));
+      d.syncedAt = new Date().toISOString(); return d; });
+    writeData(F, data); await A.reload(); await A.waitForTimeout(900);
+    const a0 = await names(A);
+    let a1, b1;
+    if (how === 'merge') {
+      server = await A.evaluate(() => JSON.parse(JSON.stringify(S)));
+      // B comes back online and reloads (the new character), then the two merge through the db
+      await B.reload(); await B.waitForTimeout(900);
+      const b0 = await names(B);
+      check('case 4: after the sync B reloads with its own added items and their times: the Lantern stays, the Rope (in D&D Beyond now) goes', b0 === 'Invented Lantern', b0);
+      server = await B.evaluate(r => { takeRemote(r); return JSON.parse(JSON.stringify(S)); }, server);
+      await A.evaluate(r => { takeRemote(r); }, server);
+      [a1, b1] = [await names(A), await names(B)];
+      check('case 4: after the merge both phones have the Lantern; not the Rope (entered in D&D Beyond), not the Bell (removed on B); before 10 Nov the Lantern was lost',
+        a0 === 'Invented Bell' && a1 === 'Invented Lantern' && b1 === 'Invented Lantern', { a0, a1, b1 });
+    } else {
+      // A's new page meets B's stored copy from the older sync (B never reloaded): its added items are merged in
+      await A.evaluate(r => { planTake(r); growRemote(); save(); if (addedMoved()) addedChanged(); }, oldB);
+      a1 = await names(A);
+      const tomb = await A.evaluate(() => Object.values(S.addm).filter(v => v.gone).length);
+      check('an older sync\'s stored copy: A takes its Lantern and its removal of the Bell (a tombstone), the Rope stays gone (entered in D&D Beyond)', a0 === 'Invented Bell' && a1 === 'Invented Lantern' && tomb === 1, { a0, a1, tomb });
+    }
+    check('…no page errors', !A.errs.length && !B.errs.length, A.errs.concat(B.errs));
+    await A.close2(); await B.close2();
+  }
 
   // ── a page behind a full sync keeps trying (§3 syncedElsewhere; review low of 5 Nov) ──
   // The db holds a tracker from a newer sync (another device synced D&D Beyond), so pushPlay writes nothing and the page

@@ -142,7 +142,7 @@ const addRows = (m, mirror) => Object.keys(m || {}).filter(id => m[id] && m[id].
 //     changed one is taken (keeping the description, which the mirror leaves out).
 // Changes s in place. Runs inside normalizeState (§3) and on this device's stored tracker at load (ADDM0 below).
 function addSettle(s){
-  const at = s.at, by = s.by && typeof s.by === 'object' ? s.by : {}, cut = Date.now() - ADD_KEEP;
+  const at = s.at, by = s.by && typeof s.by === 'object' && !Array.isArray(s.by) ? s.by : {}, cut = Date.now() - ADD_KEEP;
   const own = !!s.addm && typeof s.addm === 'object' && !Array.isArray(s.addm), m = {};
   if (own) Object.keys(s.addm).slice(0, 600).forEach(id => { const v = s.addm[id];
     if (ADD_ID.test(id) && v && typeof v === 'object' && !Array.isArray(v)) m[id] = 'gone' in v ? { gone: +v.gone || 0 } : v; });
@@ -154,7 +154,7 @@ function addSettle(s){
     const bare = b => { const o = Object.assign({}, b, { inv: Object.assign({}, b.inv) }); delete o.t; delete o.inv.text; return addCanon(o); };
     const cur = addClean(m), was = Object.fromEntries(addRows(cur, true).map(b => [b.inv.id, bare(b)])), mir = Object.fromEntries(list.map(([id, b]) => [id, bare(b)]));
     if (addCanon(was) !== addCanon(mir)) {
-      const put = (id, v) => { m[id] = v; at['addm.' + id] = ta; if (typeof by.added === 'string') by['addm.' + id] = by.added; };
+      const put = (id, v) => { m[id] = v; at['addm.' + id] = ta; };
       list.forEach(([id, b]) => { const old = cur[id];
         if (old && old.gone || old && was[id] === mir[id] || !old && id in m && !(m[id] && m[id].inv)) return;
         if (!old && addIdTime(id) && addIdTime(id) < cut) return;
@@ -165,7 +165,11 @@ function addSettle(s){
   }
   s.addm = addClean(m);
   Object.keys(at).forEach(k => { if (k.slice(0, 5) === 'addm.' && !(k.slice(5) in s.addm)) delete at[k]; });
-  Object.keys(by).forEach(k => { if (k.slice(0, 5) === 'addm.' && !(k.slice(5) in s.addm)) delete by[k]; });
+  Object.keys(by).forEach(k => { if (k.slice(0, 5) === 'addm.') delete by[k]; });   // (no makers kept for entries: §3 stampChanges)
+  // addm as one field has a change time too, the newest of its entries': an older page merges it as one plain field,
+  // and without a time it keeps whichever copy is larger as JSON, its own older one included, for ever (a write loop
+  // with this page, which puts the newer entries back each time: two-device fuzz test, 10 Nov). With it, the newer wins.
+  const newest = Math.max(0, ...Object.values(s.addm).map(addTime)); if (newest) at.addm = newest; else delete at.addm;
   s.added = addRows(s.addm, true);
 }
 // What this page adds to its localStorage keys (tracker §3, notes §17), so three sheets of the same character on one
@@ -177,12 +181,11 @@ const STORE_SFX = window.SHEET && window.SHEET.mine === false ? '-view-'+window.
 // This device's saved added items (addm) and their change times, read before the play state, so a sync keeps them
 // (§3 freshState starts from these, like the Grow plan's PLAN0); none for a shared sheet: the owner's list comes with
 // their tracker. ADDED: the live ones, in the order they were added, with their descriptions.
-const ADDM0 = (() => { const none = { addm: {}, at: {}, by: {} }; if (window.SHEET && window.SHEET.mine === false) return none;
+const ADDM0 = (() => { const none = { addm: {}, at: {} }; if (window.SHEET && window.SHEET.mine === false) return none;
   try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); if (!s || typeof s !== 'object') return none;
-    const c = { addm: s.addm, added: s.added, at: {}, by: {} };
+    const c = { addm: s.addm, added: s.added, at: {} };
     Object.keys(s.at && typeof s.at === 'object' ? s.at : {}).forEach(k => { const t = +s.at[k]; if ((k === 'added' || k.slice(0, 5) === 'addm.') && Number.isFinite(t) && t > 0) c.at[k] = t; });
-    Object.keys(s.by && typeof s.by === 'object' ? s.by : {}).forEach(k => { if ((k === 'added' || k.slice(0, 5) === 'addm.') && typeof s.by[k] === 'string' && /^[a-z0-9]{1,16}$/.test(s.by[k])) c.by[k] = s.by[k]; });
-    addSettle(c); delete c.at.added; delete c.by.added; return { addm: c.addm, at: c.at, by: c.by };
+    addSettle(c); delete c.at.added; return { addm: c.addm, at: c.at };
   } catch(_) { return none; } })();
 let ADDED = addRows(ADDM0.addm);
 // Dropped and unequipped gear (Gear tab, Menno 3 Nov: "my spare dagger got thrown in a lava river"). Dungeon Tracker
