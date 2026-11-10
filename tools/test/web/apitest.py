@@ -199,7 +199,8 @@ s,_ = req('POST','/api/collections/users/request-otp',{'email':'Bob+again@exampl
 s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':'x'*5000,'password':'000000'}); check('a made-up code id is refused before anything is stored', s==400)
 # Size limits that fit real sheets: a sheet over 512 KB (524,288 bytes, migration 1763400000) is refused.
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'pad':'x'*530000}},ta); check('a sheet over 512 KB is refused', s==400)
-s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'pad':'x'*150000}},ta); check('a tracker over 100 KB is refused', s==400)
+s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'pad':'x'*300000}},ta); check('a tracker over 256 KB is refused', s==400)
+s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'pad':'x'*150000}},ta); check('a tracker of 150 KB is kept (limit 256 KB since 10 Nov: added items one by one, 1763500000_bigger_play.js)', s==200)
 # Party logs need a real campaign: a verified character without one can't post a party note.
 verify(tc_['id'])
 s,_ = req('POST','/api/collections/notes/records',{'character':tc_['id'],'author':ic,'scope':'party','campaign':'','text':'hi','at':5},tc); check('no party notes without a campaign', s>=400)

@@ -3,7 +3,8 @@
 // compacts it into DATA, merges items added in the app, and derives D (read-only sheet numbers).
 // Defines: DATA, DATA_V, DATA_OLD, STORE_SFX, D, MODS, RES (every tracked resource: module ones, automatic counters, spell
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
-//   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
+//   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, ADD_MAX, ADD_ID, addPlain, addBody, addTime, addIdTime, addList, addClean, addRows,
+//   addSettle, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
 //   spellItem, itemSpellOn, spellReady, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
@@ -40,17 +41,160 @@ const itemKey = n => String(n||'').toLowerCase().replace(/[’']/g,'').replace(/
 const ddbQty = n => { const k = itemKey(n); return DDB_INV.filter(i => itemKey(i.name) === k).reduce((a,i) => a+(i.qty||1), 0); };
 // Added items that D&D Beyond doesn't have yet (the rest were entered there and synced in): those are dropped.
 // (an item missing its props list, from an old or hand-edited tracker, gets an empty one: it blanked the sheet before)
-const keepAdded = list => (Array.isArray(list) ? list : []).filter(a => a && a.inv && typeof a.inv.name === 'string' && ddbQty(a.inv.name) < (a.had||0) + (a.inv.qty||1))
-  .map(a => Array.isArray(a.inv.props) ? a : Object.assign({}, a, { inv: Object.assign({}, a.inv, { props: [] }) }));
+// Entries of the same name and had count together, in the order they were added (at, then id): entry k drops once
+// D&D Beyond lists had + the qty of entries 1..k, so of two Ropes added separately only the first goes when one is
+// entered (spec of 10 Nov: before, both went). The ones left then count from there: their had goes up by what dropped,
+// so running this again drops nothing more (it runs on every load and merge, §3 normalizeState).
+const keepAdded = list => {
+  const ok = (Array.isArray(list) ? list : []).filter(a => a && a.inv && typeof a.inv.name === 'string')
+    .map(a => Array.isArray(a.inv.props) ? a : Object.assign({}, a, { inv: Object.assign({}, a.inv, { props: [] }) }));
+  const id = i => String(ok[i].inv.id);
+  const ord = ok.map((a, i) => i).sort((i, j) => (+ok[i].at || 0) - (+ok[j].at || 0) || (id(i) < id(j) ? -1 : id(i) > id(j) ? 1 : i - j));
+  const grp = {}, drop = new Set();
+  ord.forEach(i => { const a = ok[i], had = +a.had || 0, g = grp[a.inv.name + '|' + had] || (grp[a.inv.name + '|' + had] = { n: 0, gone: 0 }), q = +a.inv.qty || 1;
+    g.n += q;
+    if (ddbQty(a.inv.name) >= had + g.n) { g.gone += q; drop.add(i); } else if (g.gone) ok[i] = Object.assign({}, a, { had: had + g.gone }); });
+  return ok.filter((a, i) => !drop.has(i));
+};
+// ── Added items on two devices: S.addm (Menno's go, 10 Nov 2026; spec claude/spec-added-merge.md v2) ──
+// Why: S.added (a list) merged as one field, so when two phones changed it, one phone's whole list replaced the
+// other's and its added items were gone (also after a D&D Beyond sync). Now each added item is its own entry of the map
+// S.addm, merged entry by entry like the other maps (§3 MAP_KEYS: the newest change wins):
+//   addm[id] = the entry ({inv, had, at, find?, pick?, entered?}) plus t, its last change time; or a tombstone
+//   {gone: time} once it was removed with ×, so another phone can't bring it back. Each value carries its own time
+//   because an older page (a tab open across the update) merges addm as one plain field and drops the per-entry
+//   change times in S.at: addSettle puts them back from these.
+// S.added stays, as a slim mirror of addm for older pages (tabs open across the update): the live entries in the order
+// they were added, with only what an older page needs to list them and put them on its change list (ADD_SLIM: id, name,
+// count, equipped, kind; had, at, find, pick, entered). Slim to save room: the play record's server limit is 256 KB
+// (UTF-8 bytes, 1763500000_bigger_play.js; independent review of 10 Nov: with full copies, 50 magic weapons and a busy
+// tracker came to 109 KB, over the 100 KB limit of then).
+// It's rebuilt after every change and merge. ADDED (below) is the full list from addm, which this page uses.
+// Tombstones go 30 days after their time, on every device alike (the time is in the value). Caps: ➕ Add item and Found
+// something? stop at 50 live entries (ui: then they ask to enter some in D&D Beyond and sync); the stored map keeps up
+// to 60, so two phones that both added offline near the limit merge without losing any (live); 100 tombstones (gone,
+// the oldest go first). An item's description: 260 characters at most (text, as invFrom §11 cuts it).
+const ADD_MAX = { ui: 50, live: 60, gone: 100, text: 260 }, ADD_KEEP = 30 * 864e5, ADD_ID = /^add-[a-z0-9]{1,24}$/;
+const ADD_SLIM = ['id', 'name', 'qty', 'equipped', 'filter', 'added'];
+// JSON with sorted keys (§3 canon isn't defined yet when this runs at load)
+const addCanon = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x));
+// A clean copy of a stored value: plain JSON only (strings, finite numbers, true / false / null, short lists, small
+// objects with plain keys, three levels at most), strings without markup ("<" → "‹": the tracker is shown to the
+// party) and short (an item's description ADD_MAX.text characters, anything else 120). undefined: dropped.
+function addPlain(v, d, k){
+  if (v === null || typeof v === 'boolean') return v;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+  if (typeof v === 'string') return v.replace(/</g, '‹').slice(0, k === 'text' ? ADD_MAX.text : 120);
+  if (d >= 3 || typeof v !== 'object') return undefined;
+  if (Array.isArray(v)) return v.slice(0, 20).map(x => addPlain(x, d + 1)).filter(x => x !== undefined);
+  const o = {}; Object.keys(v).slice(0, 40).forEach(j => { if (!/^[A-Za-z][A-Za-z0-9]{0,23}$/.test(j)) return; const x = addPlain(v[j], d + 1, j); if (x !== undefined) o[j] = x; });
+  return o;
+}
+// an entry as stored (from storage, the db, another device or an older page) → a clean one with id, or null
+function addBody(v, id){
+  if (!v || typeof v !== 'object' || Array.isArray(v) || !v.inv || typeof v.inv !== 'object' || Array.isArray(v.inv)) return null;
+  const inv = addPlain(v.inv, 1); if (typeof inv.name !== 'string' || !inv.name.trim()) return null;
+  inv.id = id; inv.added = true; if (!Array.isArray(inv.props)) inv.props = [];
+  const n = x => (Number.isFinite(+x) && +x > 0 ? Math.round(+x) : 0);
+  const b = { inv, had: n(v.had), at: n(v.at) };
+  ['find', 'pick'].forEach(k => { if (typeof v[k] === 'string') b[k] = addPlain(v[k], 1); });
+  if (v.entered === true) b.entered = true;
+  if (n(v.t)) b.t = n(v.t);
+  return JSON.stringify(b).length <= 1500 ? b : null;
+}
+// a value's own change time: t of an entry, gone of a tombstone
+const addTime = v => (v ? +(v.gone || v.t) || 0 : 0);
+// the time in an id this app made ('add-' + Date.now() in base 36 + 4 random characters, invFrom §11); 0 for others
+const addIdTime = id => { const m = /^add-([a-z0-9]{8})[a-z0-9]{4}$/.exec(id); return m ? parseInt(m[1], 36) : 0; };
+// a short stable hash (FNV-1a) for ids that have to be made up
+const addHash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+// S.added (a list, from an older page or a tracker from before addm) → [[id, clean entry]]. An entry without a good id,
+// or with one already used above it (a hand-made tracker), gets 'add-h' + a hash of the entry and its place in the list,
+// the same on every device.
+function addList(list){
+  const out = [], seen = new Set();
+  (Array.isArray(list) ? list : []).slice(0, 400).forEach((a, i) => {
+    let id = a && a.inv && typeof a.inv.id === 'string' && ADD_ID.test(a.inv.id) && !seen.has(a.inv.id) ? a.inv.id : '';
+    if (!id) { id = 'add-h' + addHash(addCanon(a) + '|' + i); while (seen.has(id)) id += 'x'; }
+    const b = addBody(a, id); if (b) { seen.add(id); out.push([id, b]); } });
+  return out;
+}
+// A clean addm map (no change times involved, so the same on every device): good ids only, clean entries, tombstones
+// with a time and younger than 30 days; at most 60 live entries (the first added) and 100 tombstones (the newest); the
+// live ones that D&D Beyond lists now dropped (keepAdded, no tombstone needed: every device drops them alike).
+function addClean(src){
+  const live = [], gone = [], cut = Date.now() - ADD_KEEP;
+  if (src && typeof src === 'object' && !Array.isArray(src)) Object.keys(src).slice(0, 600).forEach(id => { const v = src[id];
+    if (!ADD_ID.test(id) || !v || typeof v !== 'object') return;
+    if ('gone' in v) { const g = +v.gone; if (Number.isFinite(g) && g > cut) gone.push([id, { gone: Math.round(g) }]); return; }
+    const b = addBody(v, id); if (b) live.push(b); });
+  const ord = (a, b) => a.at - b.at || (a.inv.id < b.inv.id ? -1 : a.inv.id > b.inv.id ? 1 : 0);
+  const out = {}; keepAdded(live.sort(ord).slice(0, ADD_MAX.live)).forEach(b => { out[b.inv.id] = b; });
+  gone.sort((a, b) => b[1].gone - a[1].gone || (a[0] < b[0] ? -1 : 1)).slice(0, ADD_MAX.gone).forEach(([id, v]) => { if (!out[id]) out[id] = v; });
+  return out;
+}
+// an entry as the mirror has it: only ADD_SLIM of its item, no t
+const addSlim = b => { const o = Object.assign({}, b, { inv: {} }); delete o.t; ADD_SLIM.forEach(k => { if (k in b.inv) o.inv[k] = b.inv[k]; }); return o; };
+// the live entries of a clean map, in the order they were added, without t; mirror: slim (S.added)
+const addRows = (m, mirror) => Object.keys(m || {}).filter(id => m[id] && m[id].inv).map(id => m[id])
+  .sort((a, b) => a.at - b.at || (a.inv.id < b.inv.id ? -1 : a.inv.id > b.inv.id ? 1 : 0))
+  .map(b => { if (mirror) return addSlim(b); const o = Object.assign({}, b, { inv: Object.assign({}, b.inv) }); delete o.t; return o; });
+// Settles a tracker s (its at: clean numbers): s.addm cleaned and s.added rebuilt from it, after
+//   • a tracker from before addm (or one whose addm is broken): each S.added entry becomes an entry with t = its own at;
+//   • per-entry change times an older page's merge dropped are put back from the values' own (t, gone);
+//   • an older page's change: it changed only the mirror. Seen when the mirror differs from addm and s.at.added is newer
+//     than every addm time (this page stamps addm entries after added, §3 stampChanges, so its own copies never look
+//     like that; and a merged copy's mirror is rebuilt before this runs, §3 mergeState). Then its change is taken at its
+//     time: an entry not in addm is added (unless its id's time is older than the 30-day cutoff: then it was removed
+//     and its tombstone has gone, so it stays removed), a changed one is taken (its slim facts over the full entry).
+//     A live entry missing from the mirror is NOT removed: the older page may simply have an older list, and a find
+//     lost for good is worse than an item removed there coming back (fixable with ×; independent review, 10 Nov).
+//     That older page shows it removed until the list changes elsewhere.
+// Changes s in place. Runs inside normalizeState (§3) and on this device's stored tracker at load (ADDM0 below).
+function addSettle(s){
+  const at = s.at, by = s.by && typeof s.by === 'object' && !Array.isArray(s.by) ? s.by : {}, cut = Date.now() - ADD_KEEP;
+  const own = !!s.addm && typeof s.addm === 'object' && !Array.isArray(s.addm), m = {};
+  if (own) Object.keys(s.addm).slice(0, 600).forEach(id => { const v = s.addm[id];
+    if (ADD_ID.test(id) && v && typeof v === 'object' && !Array.isArray(v)) m[id] = 'gone' in v ? { gone: +v.gone || 0 } : v; });
+  const list = addList(s.added);
+  if (!own) list.forEach(([id, b]) => { m[id] = Object.assign(b, { t: b.at || at.added || 0 }); });
+  Object.keys(m).forEach(id => { const f = 'addm.' + id, e = addTime(m[id]); if (!(at[f] > 0) && e > 0) at[f] = e; });
+  const ta = +at.added || 0;
+  if (own && ta > 0 && ta > Math.max(0, ...Object.keys(at).filter(k => k.slice(0, 5) === 'addm.').map(k => at[k]), ...Object.values(m).map(addTime))) {
+    const bare = b => addCanon(addSlim(b));
+    const cur = addClean(m), was = Object.fromEntries(addRows(cur, true).map(b => [b.inv.id, bare(b)])), mir = Object.fromEntries(list.map(([id, b]) => [id, bare(b)]));
+    if (addCanon(was) !== addCanon(mir)) list.forEach(([id, b]) => { const old = cur[id];
+      if (old && old.gone || old && was[id] === mir[id] || !old && id in m && !(m[id] && m[id].inv)) return;
+      if (!old && addIdTime(id) && addIdTime(id) < cut) return;
+      // (a changed one: the mirror's slim facts over the full entry, so the item keeps its damage, description…)
+      const v = old ? Object.assign({}, old, addSlim(b), { inv: Object.assign({}, old.inv, addSlim(b).inv) }) : b;
+      m[id] = Object.assign(v, { t: ta }); at['addm.' + id] = ta; });
+  }
+  s.addm = addClean(m);
+  Object.keys(at).forEach(k => { if (k.slice(0, 5) === 'addm.' && !(k.slice(5) in s.addm)) delete at[k]; });
+  Object.keys(by).forEach(k => { if (k.slice(0, 5) === 'addm.') delete by[k]; });   // (no makers kept for entries: §3 stampChanges)
+  // addm as one field has a change time too, the newest of its entries': an older page merges it as one plain field,
+  // and without a time it keeps whichever copy is larger as JSON, its own older one included, for ever (a write loop
+  // with this page, which puts the newer entries back each time: two-device fuzz test, 10 Nov). With it, the newer wins.
+  const newest = Math.max(0, ...Object.values(s.addm).map(addTime)); if (newest) at.addm = newest; else delete at.addm;
+  s.added = addRows(s.addm, true);
+}
 // What this page adds to its localStorage keys (tracker §3, notes §17), so three sheets of the same character on one
 // device never share a key: your own sheet (''), someone's sheet shared with you ('-view-<record id>') and your
 // private copy of one (web/sheet-boot.js, ?copy=1: '-copy-<original's record id>'). All three have the same PACK.id
 // and DATA.id. The copy's "Delete copy" removes every key containing its suffix. UI_KEY (§3) stays shared on purpose.
 const STORE_SFX = window.SHEET && window.SHEET.mine === false ? '-view-'+window.SHEET.character.id
   : window.SHEET && window.SHEET.copy ? '-copy-'+window.SHEET.copy : '';
-// This device's saved list of added items (empty for a shared sheet: the owner's list comes with their tracker).
-let ADDED = keepAdded((() => { if (window.SHEET && window.SHEET.mine === false) return null;   // a shared sheet: its owner's list arrives with their tracker
-  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.added; } catch(_) { return null; } })());
+// This device's saved added items (addm) and their change times, read before the play state, so a sync keeps them
+// (§3 freshState starts from these, like the Grow plan's PLAN0); none for a shared sheet: the owner's list comes with
+// their tracker. ADDED: the live ones, in the order they were added, with their descriptions.
+const ADDM0 = (() => { const none = { addm: {}, at: {} }; if (window.SHEET && window.SHEET.mine === false) return none;
+  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); if (!s || typeof s !== 'object') return none;
+    const c = { addm: s.addm, added: s.added, at: {} };
+    Object.keys(s.at && typeof s.at === 'object' ? s.at : {}).forEach(k => { const t = +s.at[k]; if ((k === 'added' || k.slice(0, 5) === 'addm.') && Number.isFinite(t) && t > 0) c.at[k] = t; });
+    addSettle(c); delete c.at.added; return { addm: c.addm, at: c.at };
+  } catch(_) { return none; } })();
+let ADDED = addRows(ADDM0.addm);
 // Dropped and unequipped gear (Gear tab, Menno 3 Nov: "my spare dagger got thrown in a lava river"). Dungeon Tracker
 // never writes to D&D Beyond, so these are play state laid over D&D Beyond's items, never an edit of them. Not S.spent:
 // spent means "used up" for consumables (eaten, drunk, fired), and lost things can come back (Gear → Lost or left
@@ -106,6 +250,8 @@ let GEAR = gearEff((() => { if (window.SHEET && window.SHEET.mine === false) ret
   try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.gear; } catch(_) { return null; } })());
 // does the play state's gear (S.gear, flat) differ from GEAR, the layer the inventory was built with?
 const gearMoved = () => JSON.stringify(gearEff(S.gear)) !== JSON.stringify(GEAR);
+// do the play state's added items (S.addm) differ from ADDED, the list the inventory was built with?
+const addedMoved = () => JSON.stringify(addRows(S.addm)) !== JSON.stringify(ADDED);
 // D&D Beyond's items with the layer applied: fewer of a stack, equipped or not, attuned or not; an entry with all of it dropped is out
 // (it shows under Lost or left behind). Copies, so DDB_INV stays as D&D Beyond has it. (An entry D&D Beyond itself
 // lists with none, only unequipped here, stays.)
@@ -122,7 +268,7 @@ const MODS = activeModules(DATA);
 // ── Resources ──────────────────────────────────────────────────────────────────────────────────────────────
 // Limited-use resources, from the modules (#classes). Keys live flat in S, so they must not clash with core keys.
 // RES grows below: automatic counters, spell slots, Pact Magic, free casts.
-const CORE_KEYS = ['stamp','part','hp','temp','insp','dsS','dsF','cond','exh','arrows','potions','spent','hd','hdl','coins','coinLog','fired','base','conc','active','added','gear','at','pet','by'];
+const CORE_KEYS = ['stamp','part','hp','temp','insp','dsS','dsF','cond','exh','arrows','potions','spent','hd','hdl','coins','coinLog','fired','base','conc','active','added','addm','gear','at','pet','by'];
 const RES = MODS.flatMap(m => m.resources ? m.resources(D) : []).filter(Boolean).filter(r => {
   if (CORE_KEYS.includes(r.key)) { console.warn('resource key clashes with play state:', r.key); return false; } return true; });
 // Fill D&D Beyond {{template}} snippets in feature text, e.g. {{modifier:wis@min:1#unsigned}}, {{5*classlevel}},

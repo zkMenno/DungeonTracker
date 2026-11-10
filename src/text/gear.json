@@ -126,6 +126,7 @@
     "addAnItem": "Add an item",
     "openingTheItemList": "Opening the item list…",
     "couldnTLoadThe": "Couldn’t load the item list. Check your connection and try again.",
+    "full": "Your sheet already holds {n} items added here, the most it keeps. Enter some of them in D&D Beyond and sync, then add more.",
     "close": "Close",
     "nothingCalledThatIn": "Nothing called that in the free rules list. Homebrew or book items: add them in D&D Beyond, then sync.",
     "addItem": "➕ Add item",

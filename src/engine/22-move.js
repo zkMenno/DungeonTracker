@@ -3,9 +3,9 @@
    claude.ai sheet: ☰ → Sync → 📦 Move to the web app gives a code (plain JSON with a marker in front).
    Web app, own sheet of the same character: ☰ → Sync → 📥 Bring over from claude.ai takes it. Nothing is sent
    anywhere in between: the player copies and pastes. The server checks what's saved like any other save.
-   Defines: MOVE_TAG, MOVE_MAX, NOTE_FIELDS, noteOnly, moveCode, readMoveCode, moveOut, copyText, moveIn.
-   Uses: S, save, normalizeState, VIEW, DB (§03), NOTES, noteScope, pendingIds, NCACHE, confirmBox (§17),
-   setMsg (§15), addedChanged (§11), render (§13), ADDED, gearMoved, DATA, ls, esc (§02).
+   Defines: MOVE_TAG, MOVE_MAX, NOTE_FIELDS, noteOnly, moveCode, readMoveCode, moveOut, copyText, moveIn, moveReplace.
+   Uses: S, save, normalizeState, takeRemote, PLAY_DOC, VIEW, DB (§03), addSet (§11), NOTES, noteScope, pendingIds, NCACHE, confirmBox (§17),
+   setMsg (§15), addedChanged (§11), render (§13), ADDED, addedMoved, gearMoved, DATA, ls, esc (§02).
    Only called from taps (§20), after start-up (§99).
    ============================================================================ */
 const MOVE_TAG = 'SHEETMOVE1 ', MOVE_MAX = 2000000;   // marker + version; the biggest code accepted (characters)
@@ -52,6 +52,15 @@ async function copyText(t){
     const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (_) { return false; }
 }
 
+// The tracker st replaces this one. The added items merge item by item (§2 S.addm), so an item this tracker has
+// and st doesn't would come back from another device in the next merge: each gets a tombstone, so "replace" stays
+// replace. (Tombstones this tracker already has stay too.) The caller saves.
+function moveReplace(st){
+  const was = S.addm || {};
+  S = normalizeState(st);
+  const ch = {}; Object.keys(was).forEach(id => { if (!(id in S.addm)) { if (was[id] && was[id].inv) ch[id] = null; else S.addm[id] = was[id]; } });
+  addSet(ch);
+}
 // ── Web app side: bringing it in ───────────────────────────────────────────────────────────────────────────
 // 📥 Bring over: paste, check, confirm, then the tracker is replaced and the notes are added (skipping ones already
 // here, matched on time + text). The tracker takes this copy's sync stamp, so it isn't reset as out of date.
@@ -73,8 +82,11 @@ async function moveIn(){
   // this copy's sync is the reset point now; and its sync of some parts (§21 partAt): the other sheet's means nothing
   // here and would make every device reload for a version this server never has (review, 4 Nov)
   const st = JSON.parse(JSON.stringify(d.state)); st.stamp = DATA.syncedAt; st.part = DATA.partAt || '';
-  S = normalizeState(st); save();
+  // (the stored tracker first, so the added items other devices saved are known here and replaced too: moveReplace)
+  try { const snap = DB.doc(PLAY_DOC).get ? await DB.doc(PLAY_DOC).get() : null, r = snap && snap.exists ? snap.data() : null;
+    if (r && r.stamp === DATA.syncedAt) takeRemote(r); } catch (_) { /* offline: this device's own list is replaced */ }
+  moveReplace(st); save();
   for (const n of add) { try { await DB.collection('notes').doc().set(n); } catch (_) {} }
-  if (JSON.stringify(S.added) !== JSON.stringify(ADDED) || gearMoved()) addedChanged(); else render();
+  if (addedMoved() || gearMoved()) addedChanged(); else render();
   setMsg((add.length === 1 ? '{{menu.move.broughtOne n=' + add.length + '}}' : add.length ? '{{menu.move.broughtMany n=' + add.length + '}}' : '{{menu.move.broughtNone}}'));
 }

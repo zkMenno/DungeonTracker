@@ -9,6 +9,9 @@
 //   • coins: 2.5 gp is refused with a message (not "spent 2 gp"); 1 gp can be paid with 3 electrum
 //   • HP: "1e3" damage is 1,000 (not 1); damage totals never go below 0
 //   • temp HP on a 3-digit HP tile is visible on a phone (a badge on the tile's corner)
+//   • added items stored one by one (§2 S.addm, 10 Nov): a tracker from before addm migrates with real times, ids
+//     missing or used twice get stable made-up ones, junk in addm is dropped or cleaned (no markup), the caps hold,
+//     tombstones go after 30 days, and an older page can't bring back an item whose tombstone has gone
 // Run: node tools/test/edge-cases.js (after the build), or via bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, fixtureSheet, shot } = require('./lib');
 
@@ -38,6 +41,52 @@ withBrowser(async browser => {
     check('a saved tracker is put back within the rules: HP 0 (not −50), death saves 0–3, exhaustion ≤ 6, temp ≥ 0', r.hp === 0 && r.dsF === 3 && r.dsS === 0 && r.exh === 6 && r.temp === 0, r);
     check('…an unreadable HP means full health (not 0, which is death saves)', r.hpBad === r.max, r);
     check('…and an added item without its props list gets an empty one (it blanked the sheet)', r.added.length === 1 && r.added[0] === true, r);
+    await p.close2(); }
+
+  // ── 3b. added items stored one by one (§2 S.addm): odd stored trackers ──
+  { const p = await openSheet(browser, 'rogue-fighter', 390);
+    const r = await p.evaluate(() => {
+      const L = (id, n, at) => ({ inv: Object.assign({ name: n, qty: 1, filter: 'Other Gear', inPack: true, props: [], added: true, text: n + ' text' }, id ? { id } : {}), had: 0, at });
+      // migration: a tracker from before addm (S.added only), one entry without an id and one whose id is used twice
+      const old = JSON.parse(JSON.stringify(S)); delete old.addm; Object.keys(old.at).forEach(k => { if (/^addm\./.test(k)) delete old.at[k]; });
+      old.added = [L('add-mig0001abcd', 'Odd Lamp', 1000), L(null, 'Odd Cup', 2000), L('add-mig0001abcd', 'Odd Spoon', 3000)];
+      const m1 = normalizeState(JSON.parse(JSON.stringify(old))), m2 = normalizeState(JSON.parse(JSON.stringify(old)));
+      const ids = Object.keys(m1.addm), lamp = m1.addm['add-mig0001abcd'];
+      const mig = { n: ids.length, lampT: lamp && lamp.t, lampAt: m1.at['addm.add-mig0001abcd'], made: ids.filter(i => /^add-h/.test(i)).length,
+        same: JSON.stringify(Object.keys(m2.addm).sort()) === JSON.stringify(ids.sort()), mirror: m1.added.map(a => a.inv.name).join(), mirrorText: m1.added.some(a => 'text' in a.inv),
+        times: ids.map(i => m1.at['addm.' + i]).sort().join() };
+      // junk in addm
+      const j = JSON.parse(JSON.stringify(S)); j.added = []; j.addm = { 'bad id': L('bad id', 'Bad'), 'add-j1': 'text', 'add-j2': { inv: { name: '<b>Bold</b> thing', props: 'no' }, had: 'a', at: 5 },
+        'add-j3': { gone: 'abc' }, 'add-j4': { gone: -5 }, 'add-j5': [1, 2], 'add-j6': { inv: { name: '  ' } },
+        'add-j7': { inv: { name: 'Long', text: 'x'.repeat(1000), deep: { a: { b: { c: { d: 1 } } } }, 'on<b>': 1 }, find: '<i>it</i>', pick: 7, entered: 'yes' } };
+      let jn = null, err = ''; try { jn = normalizeState(j); } catch (e) { err = e.message; }
+      const junk = jn && { keys: Object.keys(jn.addm).sort().join(), name: (jn.addm['add-j2'] || { inv: {} }).inv.name, props: Array.isArray((jn.addm['add-j2'] || { inv: {} }).inv.props),
+        text: ((jn.addm['add-j7'] || { inv: {} }).inv.text || '').length, deep: JSON.stringify((jn.addm['add-j7'] || { inv: {} }).inv.deep), find: (jn.addm['add-j7'] || {}).find,
+        entered: 'entered' in (jn.addm['add-j7'] || {}), markup: /</.test(JSON.stringify(jn.addm) + JSON.stringify(jn.added)) };
+      // caps: 70 live entries, 250 tombstones
+      const c = JSON.parse(JSON.stringify(S)); c.added = []; c.addm = {}; const now = Date.now();
+      for (let i = 0; i < 70; i++) c.addm['add-cap' + String(i).padStart(3, '0')] = L(null, 'Cap ' + i, 1000 + i);
+      for (let i = 0; i < 250; i++) c.addm['add-gone' + String(i).padStart(3, '0')] = { gone: now - 1000 * i };
+      const cn = normalizeState(c), live = Object.keys(cn.addm).filter(k => cn.addm[k].inv), gone = Object.keys(cn.addm).filter(k => !cn.addm[k].inv);
+      const caps = { live: live.length, first: live.includes('add-cap000') && live.includes('add-cap059') && !live.includes('add-cap060'), gone: gone.length, newest: gone.includes('add-gone000') && !gone.includes('add-gone100') };
+      // tombstones go after 30 days; an older page's mirror can't bring back an item whose tombstone has gone (the
+      // time in its id is older than the cutoff), while a new item it added (a recent id) comes in
+      const day = 864e5, oldId = 'add-' + (now - 40 * day).toString(36) + 'abcd', newId = 'add-' + (now - 1000).toString(36) + 'wxyz';
+      const t = JSON.parse(JSON.stringify(S)); t.addm = { 'add-old31': { gone: now - 31 * day }, 'add-old29': { gone: now - 29 * day } }; t.added = [];
+      const tn = normalizeState(t);
+      t.added = [L(oldId, 'Revived Rope', now - 40 * day), L(newId, 'New Lantern', now - 1000)]; t.at = Object.assign({}, t.at, { added: now });
+      const tm = normalizeState(t);
+      const purge = { old31: 'add-old31' in tn.addm, old29: 'add-old29' in tn.addm, revived: oldId in tm.addm, fresh: !!(tm.addm[newId] && tm.addm[newId].inv), freshT: (tm.addm[newId] || {}).t === now };
+      return { mig, junk, err, caps, purge };
+    });
+    check('added items: a tracker from before addm migrates, each entry with its own time (not 0), ids missing or used twice made up the same way twice, the mirror without descriptions',
+      r.mig.n === 3 && r.mig.lampT === 1000 && r.mig.lampAt === 1000 && r.mig.made === 2 && r.mig.same && r.mig.mirror === 'Odd Lamp,Odd Cup,Odd Spoon' && !r.mig.mirrorText && r.mig.times === '1000,2000,3000', r.mig);
+    check('…junk in addm: bad ids, non-entries, nameless items and bad tombstones dropped; markup cleaned, text cut to 260, nesting cut, no "<" anywhere',
+      !r.err && r.junk && r.junk.keys === 'add-j2,add-j7' && r.junk.name === '‹b>Bold‹/b> thing' && r.junk.props && r.junk.text === 260 && r.junk.deep === '{}' && r.junk.find === '‹i>it‹/i>' && !r.junk.entered && !r.junk.markup, r);
+    check('…caps: 60 live entries stored (the first added; ➕ Add item stops at 50), 100 tombstones (the newest)', r.caps.live === 60 && r.caps.first && r.caps.gone === 100 && r.caps.newest, r.caps);
+    check('…a tombstone goes after 30 days (31 days: gone, 29: kept); an older page can\'t bring back an item whose id is older than that, but its new item comes in at its time',
+      !r.purge.old31 && r.purge.old29 && !r.purge.revived && r.purge.fresh && r.purge.freshT, r.purge);
+    check('…no page errors', !p.errs.length, p.errs);
     await p.close2(); }
 
   // ── 4. no name; a ranged weapon without a range ──
