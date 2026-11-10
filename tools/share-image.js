@@ -27,7 +27,7 @@ const PAGE = `<!doctype html><html><head><meta charset="utf-8"><link rel="styles
   .brand{display:flex;align-items:center;gap:22px;font-family:"Alegreya SC",serif;font-size:64px}
   .brand svg{width:118px;height:118px;color:#E2B04A;transform:rotate(-18deg)}
   .wm{display:flex;flex-direction:column;align-items:flex-end;line-height:.92;white-space:nowrap}
-  .wm b{font-weight:700;color:#EDE3CC} .wm i{font-weight:500;color:#E2B04A;background:linear-gradient(165deg,#F8DE98 0,#E2B04A 42%,#CC9A36 55%,#E2B04A 72%,#F8DE98 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.08em}
+  .wm b{font-weight:700;color:#EDE3CC} .wm i{font-weight:500;color:#E2B04A;background:linear-gradient(165deg,#F8DE98 0,#EFC96F 30%,#D9A643 52%,#EFC96F 74%,#F8DE98 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;padding-right:.08em}
   h1{margin:0;width:1000px;font-family:"Alegreya",serif;font-style:italic;font-weight:500;font-size:44px;line-height:1.15;color:#CFC0A2;text-wrap:balance}
   .party{position:absolute;left:0;right:0;bottom:-4px;height:330px;display:flex;justify-content:center;align-items:flex-end}
   .party img{display:block;margin:0 -30px;-webkit-mask-image:linear-gradient(#000 70%,transparent 100%)}
