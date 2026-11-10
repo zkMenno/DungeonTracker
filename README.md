@@ -190,13 +190,14 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
    `staging` starts the one CI run. It waits for it to go green (`gh run list -R zkMenno/DungeonTracker --branch staging`),
    then runs `tools/check-pages.js` on staging.
 6. Live follows CLAUDE.md: on Menno's "ship it", or as a low-risk batch Claude may ship itself, `main` is fast-forwarded
-   to that staging commit (`gh api -X PATCH repos/zkMenno/DungeonTracker/git/refs/heads/main -f sha=<commit> -F force=false`).
+   to that staging commit (`git fetch origin staging main && git push origin <commit>:refs/heads/main`, never `--force`;
+   the `gh api .../git/refs` write routes are blocked in Claude sessions).
    Never merge a PR into `main` for code: a new commit has no built image and costs the full ~9 minutes.
 7. After the merge, once: writes `claude/todo.md` (every issue's hand checks into "Menno: to do", the "Not verified"
    lines, open work, and for a self-shipped batch "Shipped by Claude" with the rollback), moves shipped entries to the
    shipped log, and if repo docs changed makes one docs-only PR (starts no CI). Then it closes each issue with a
    comment and deletes the parked branches
-   (`gh api -X DELETE repos/zkMenno/DungeonTracker/git/refs/heads/<branch>`).
+   (`git push origin --delete <branch>`; the batch branch goes by itself when its PR merges).
 
 **Merging on a schedule** is described, not switched on. When it is, a scheduled run lands only issues Menno has labelled
 `merge-ok` (create that label then; it is his "merge", one tap on his phone) plus docs-only items, only between 08:00 and
