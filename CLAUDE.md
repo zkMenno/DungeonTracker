@@ -58,16 +58,27 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
 - Name Menno in the app's UI (exception, Menno 8 Nov: the footer's "a fellow player" links to his GitHub; naming him there is fine). Write "Dungeon Tracker" (two words) or "DungeonTracker.com".
 
 ## Working efficiently (Menno, 10 Nov: usage tokens matter; quality first, waste second)
-- **One chat per job.** A batch, a bug, a review: each in a fresh chat. Exception: the merge hub and the planning hub
-  live a week or two (README, "Shipping"); the planning hub writes the builders' start prompts. Close a chat once its job is shipped and
-  logged; don't let one chat grow until it compacts.
+### Sizing chats for token efficiency
+Every new chat pays a fixed startup cost (rules, docs, the repo), and every turn re-sends the whole history. So:
+- **One chat per coherent unit of work:** a feature, a bug, a batch, a review, a design decision. Not one per
+  question, not one for the whole project. Exception: the merge hub and the planning hub live a week or two (README,
+  "Shipping"); the planning hub writes the builders' start prompts. Close a chat once its job is shipped and logged;
+  don't let one chat grow until it compacts.
+- **Don't resume a stale long chat.** After a long break the cache has expired and the whole history is paid for
+  again: hand off and start fresh instead.
 - **Tell Menno when to open a new chat, with a ready-to-paste handoff prompt** (Menno, 10 Nov): when a job is shipped
-  and checked, a new work stream or batch starts, the chat has been compacted or is getting long, or the next job is
-  unrelated. The prompt, in a code block, says: "Continue Dungeon Tracker from claude/todo.md", the job in one or two
-  lines, what's decided (with doc paths), what's live and on staging (commits), and the first step. Before giving it,
-  make sure `claude/todo.md` holds everything the new chat needs.
+  and checked, a new work stream or batch starts, the chat has been compacted, is getting long or has sat for hours,
+  or the next job is unrelated. Before giving it, make sure `claude/todo.md` holds everything the new chat needs.
+- **Lean handoffs, readable in under a minute.** The prompt, in a code block, says: "Continue Dungeon Tracker from
+  claude/todo.md", the job in one or two lines, the current state (what's live and on staging, commits), what's
+  decided with a one-line reason each, the next step, and "Relevant files:" with the exact paths. No history, no
+  narration.
+- **Point at specific files.** Start prompts and handoffs name exact paths (repo files and project docs), never
+  "explore the repo".
 - **Chat names** (Menno, 10 Nov): every Dungeon Tracker chat is named `⚔️📱 <short job name>` (e.g. `⚔️📱 Consumable
   sync bug`); the handoff prompt suggests the name.
+
+### Reading, testing and shipping lean
 - **Keep the shared docs small.** `claude/todo.md` holds open work only (under ~8 KB); shipped entries move to
   `_archive/shipped-log-YYYY-MM.md` when logged. Plans and specs are written once and edited, not rewritten.
 - **Read narrowly.** `project_search` or a known section before a whole doc; grep with tight patterns, `head` and

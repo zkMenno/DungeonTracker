@@ -233,9 +233,12 @@ Both hubs read `claude/todo.md` fresh right before writing and change only their
 Merge chat:
 Dungeon Tracker: new session, ⚔️📱 Merge chat. Read CLAUDE.md in zkMenno/DungeonTracker, then README "Deploy › Shipping" and follow the merge chat steps.
 Today's work: merge the open ready-to-merge issues in one batch.
+Relevant files: claude/todo.md (project doc), the open ready-to-merge issues, tools/test.sh.
 
 Builder chat:
-Continue Dungeon Tracker from claude/todo.md. Job: <the job>. You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file a Ready issue, never push to staging or main).
+Continue Dungeon Tracker from claude/todo.md. Job: <the job>.
+Relevant files: <exact repo paths and project docs for this job>.
+You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file a Ready issue, never push to staging or main).
 ```
 
 ## Data model (server)
