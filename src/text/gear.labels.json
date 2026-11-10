@@ -212,6 +212,7 @@
     "addAnItem": "Text: Add an item",
     "openingTheItemList": "Text: Opening the item list…",
     "couldnTLoadThe": "Text: Couldn’t load the item list. Check your connection and…",
+    "full": "Text when {n} items added here are still waiting to be entered in D&D Beyond (Add item and Found something?)",
     "close": "Button: Close",
     "nothingCalledThatIn": "Text: Nothing called that in the SRD list. Homebrew or book…",
     "addItem": "Heading: ➕ Add item",
