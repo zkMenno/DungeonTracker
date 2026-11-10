@@ -19,7 +19,7 @@
    colour and opacity. */
 
 /* ── Base: page, top bar, cards, form fields, buttons, character rows ──────────────────────────────────── */
-:root{--ease:cubic-bezier(.22,1,.36,1);--t-move:.5s;--t-fade:.3s;--read:1.125rem;--logo:#9A4F22;--logo-hi:#C2793F;--logo-lo:#6E3714}   /* --logo*: see the wordmark below */
+:root{--ease:cubic-bezier(.22,1,.36,1);--t-move:.5s;--t-fade:.3s;--read:1.125rem;--logo:#9A4F22;--logo-hi:#C2793F;--logo-lo:#6E3714;--logo-tlo:#6E3714}   /* --logo*: see the wordmark below */
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:var(--read);margin:0;position:relative;min-height:100vh}   /* head.html's shell says 14 px */
 /* line breaks: headings share their words out evenly over the lines, body text never ends on one lonely word */
 h1,h2,h3,.pagetitle,.tagline-text{text-wrap:balance}
@@ -145,15 +145,16 @@ footer.foot a{white-space:nowrap}
 /* The wordmark (Menno, 9 Nov): "Dungeon" Alegreya SC 700 in ink, "Tracker" Alegreya SC 500 italic in the logo colour.
    --logo is lantern gold on dark; on light it is copper, because gold there falls under 3:1 (the rule: gold unless it
    can't be read). .wm-stack is the primary, stacked logo (front page): "Tracker" right-aligned under "Dungeon". */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--logo:#E2B04A;--logo-hi:#F8DE98;--logo-lo:#A9781F}}
-:root[data-theme="dark"]{--logo:#E2B04A;--logo-hi:#F8DE98;--logo-lo:#A9781F}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--logo:#E2B04A;--logo-hi:#F8DE98;--logo-lo:#A9781F;--logo-tlo:#CC9A36}}
+:root[data-theme="dark"]{--logo:#E2B04A;--logo-hi:#F8DE98;--logo-lo:#A9781F;--logo-tlo:#CC9A36}
 /* the doubloon foil on every logo (Menno, 10 Nov): the sheen runs light → logo colour → deep → logo colour →
-   light, like a coin catching the light; the darkest stop still reads at 5:1 on night sea and on chart paper */
+   light, like a coin catching the light; the darkest stop still reads at 5:1 on night sea and on chart paper.
+   "Tracker" uses a lighter deep stop on dark (--logo-tlo; Menno, 10 Nov: the text looked too dark) */
 #foil .f-hi,#foil-h .f-hi{stop-color:var(--logo-hi)}
 #foil .f-mid,#foil-h .f-mid{stop-color:var(--logo)}
 #foil .f-lo,#foil-h .f-lo{stop-color:var(--logo-lo)}
 @supports ((-webkit-background-clip:text) or (background-clip:text)){
-  .hero-logo .wm-b,.brand .wm-b{background:linear-gradient(165deg,var(--logo-hi) 0,var(--logo) 42%,var(--logo-lo) 55%,var(--logo) 72%,var(--logo-hi) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero-logo .wm-b,.brand .wm-b{background:linear-gradient(165deg,var(--logo-hi) 0,var(--logo) 42%,var(--logo-tlo) 55%,var(--logo) 72%,var(--logo-hi) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
 }
 .wm{font-family:"Alegreya SC",Georgia,"Times New Roman",serif;letter-spacing:normal;white-space:nowrap}
 .wm .wm-a{font-weight:700;color:var(--ink)}
