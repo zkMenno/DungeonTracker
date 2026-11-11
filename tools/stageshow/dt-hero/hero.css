@@ -1,0 +1,21 @@
+/* Hero demo: the Attacks card (.atk / .atk.hero in src/app.css) and the Armour Class panel. */
+.dth .dth-atk { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; background: var(--raised); margin-bottom: 10px; }
+.dth .dth-atk--hero { border-color: var(--brass); background: linear-gradient(90deg, #3A2E16, var(--raised) 60%); }
+.dth .dth-atkhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dth .dth-atkhead b { font-size: 18px; }
+.dth .dth-line { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; color: var(--ink); }
+.dth .dth-k { width: 72px; color: var(--muted); }
+.dth .dth-term { text-decoration: underline dotted; text-underline-offset: 3px; }
+.dth .dth-dice { display: inline-flex; align-items: center; gap: 4px; font-family: var(--f-num); font-weight: 700; font-size: 23px; color: var(--brass); }
+.dth .dth-dice .dts-ic { width: 18px; height: 18px; color: var(--brass); }
+.dth .dth-mod { font-family: var(--f-num); font-weight: 700; font-size: 18px; }
+.dth .dth-type { color: var(--muted); font-size: 14px; margin-left: 6px; }
+.dth .dth-tags { display: flex; gap: 6px; margin-top: 10px; }
+.dth .dth-tag { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.dth .dth-tag--on { background: rgba(114, 180, 207, .14); border-color: rgba(114, 180, 207, .4); color: #91C0CE; }
+.dth .dth-ac { margin-bottom: 2px; }
+.dth .dth-actitle { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; font-family: var(--f-pirate); font-size: 24px; }
+.dth .dth-actitle .dts-ic { --ia: var(--ink); color: var(--ink); }
+.dth .dth-actitle b { margin-left: auto; font-family: var(--f-num); font-size: 22px; }
+.dth .dth-p { margin: 0 0 8px; }
+.dth .dth-okrow { display: flex; justify-content: flex-end; }
