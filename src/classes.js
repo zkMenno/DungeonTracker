@@ -111,9 +111,9 @@ const CLASS_MODULES = {
     checkRows: k => {
       const sd = sdLeft(), isSave = / save$/.test(k.label), rows = [];
       if (D.superiorityDice && /^(Intimidation|Performance|Persuasion)$/.test(k.label))
-        rows.push(optRow(sd ? 'Superiority: '+sd+' '+D.superiorityDice.die+' left' : '', [sd && !k.cmd && [ob('maneuver','🗣️ Commanding Presence',' data-man="commanding"'), 'Add a '+D.superiorityDice.die+' to this check.']]));
+        rows.push(optRow('', [sd && !k.cmd && { key: 'commanding', name: 'Commanding Presence', tip: 'Spend a superiority die and add a '+D.superiorityDice.die+' to this check.', status: sd+' '+D.superiorityDice.die+' left', b: ob('maneuver','🗣️ +'+D.superiorityDice.die,' data-man="commanding"') }]));
       if (!isSave && D.secondWind && S.sw < D.secondWind.max)
-        rows.push(optRow('Fighter', [!hasBoost(k,'tactical') && [ob('boost','🧠 Tactical Mind',' data-k="tactical" data-s="10"'), 'Failed? Spend a Second Wind use to add a d10 ('+(D.secondWind.max-S.sw)+' left).']]));
+        rows.push(optRow('', [!hasBoost(k,'tactical') && { name: 'Tactical Mind', status: (D.secondWind.max-S.sw)+' Second Wind left', b: ob('boost','🧠 +d10',' data-k="tactical" data-s="10"') }]));
       return rows;
     },
     // Precision Attack (Battle Master): a superiority die on the attack roll, after you see it. One maneuver per attack.
@@ -127,7 +127,7 @@ const CLASS_MODULES = {
     riders: (w, c) => {
       if (!D.superiorityDice || w.spell || (c.hrid && c.hrid.precision)) return [];
       const die = D.superiorityDice.die;
-      return [{ key:'menacing', label:'Menacing Attack', short:'Menacing', emoji:'👹', dice:'1'+die, cost:{ key:'sd', n:1 }, fx:'menacing', after:'DC '+D.maneuverDC+' WIS save or Frightened',
+      return [{ key:'menacing', label:'Menacing Attack', short:'Menacing', emoji:'👹', dice:'1'+die, cost:{ key:'sd', n:1 }, fx:'menacing', after:'DC '+D.maneuverDC+' WIS save or Frightened', tag:'DC '+D.maneuverDC+' WIS',
         note:'Spend a superiority die: add a '+die+' to damage. The target makes a <b>DC '+D.maneuverDC+' WIS save</b> or is Frightened until the end of your next turn.' }];
     },
     longRestNote: 'you can swap one Fighter weapon mastery'
@@ -188,7 +188,7 @@ const CLASS_MODULES = {
       if (!prof) return [];
       const left = D.psi.max - S.psi, on = (k.boosts || []).find(b => b.k === 'knack'), die = +D.psi.die.slice(1);
       return [optRow('🔮 Soulknife', [
-        !on && left > 0 && [ob('boost','🔮 Knack +'+D.psi.die,' data-k="knack" data-s="'+die+'"'), 'Failed? <b>Psi-Bolstered Knack</b>: add a Psionic Energy die ('+left+' left). It’s only spent if you now succeed.'],
+        !on && left > 0 && { key: 'knack', name: 'Psi-Bolstered Knack', tip: 'Failed? Add a Psionic Energy die. It’s only spent if you now succeed.', status: left+' '+(left === 1 ? 'die' : 'dice')+' left', b: ob('boost','🔮 +'+D.psi.die,' data-k="knack" data-s="'+die+'"') },
         on && !on.back && [ob('knackback','↩ Still failed'), 'Still a fail? The Psionic Energy die comes back.'],
         on && on.back && ['', '↩ The die came back: the check still failed.']])];
     },
@@ -196,7 +196,8 @@ const CLASS_MODULES = {
     riders: (w, c) => {
       if (!saOK(w) || c.o.sneak === false || (c.t && c.mode === 'dis')) return [];
       return [{ key:'sneak', pri:-1, label:'Sneak Attack', emoji:'🗡️', dice: D.sneakDice+'d6', once:'turn',
-        note: c.mode === 'adv' && c.t ? '✓ You had advantage, so it counts.' : 'Only with advantage, an ally within 1.5 m of the target, or one-on-one in melee.' }];
+        tag: c.mode === 'adv' && c.t ? '✓ advantage, it counts' : '',
+        note: (c.mode === 'adv' && c.t ? 'You had advantage, so it counts. ' : '')+'It needs advantage, an ally within 1.5 m of the target, or one-on-one in melee.' }];
     }
   },
   // ---- Martial classes (built around AppTester-02: Barbarian / Paladin / Monk / Ranger) ----

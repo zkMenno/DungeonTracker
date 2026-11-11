@@ -59,13 +59,24 @@ const FX = {
 // one burst per damage type (el_fire 🔥, el_cold ❄️…), for spells and spell attacks
 Object.entries(DMG_ICON).forEach(([k, e]) => { FX['el_'+k] = { d:800, html:() => '<span class="e twirl">'+e+'</span>'+fxParts('✦',8,'spark') }; });
 
-// Quick rolls (Menno, 10 Nov: "Faster + a setting"; DESIGN.md §3): unless ☰ → Dice rolling → Long roll animations is
-// on, everyday bursts last QUICK_MS (conditions COND_MS) and play alongside the dice instead of before them, the dice
-// settle sooner and a tap skips to the result. These rare moments keep their full length either way.
+// Roll speed (☰ → Roll animations, this device; Menno 11 Nov, #51): 'slow' (the long animations from before 10 Nov),
+// 'normal' (the default: the burst plays on its own, long enough to see, then a shorter tumble) or 'quick' (10 Nov:
+// the burst plays alongside the dice, the number shows in about a second). Rare moments (LONG_FX) keep their full
+// length at every speed; reduced motion skips them all (fx). A device that had the 10 Nov switch keeps its choice:
+// "Long roll animations" on → slow, switched back off (it was off by default, so that was deliberate) → quick; never
+// touched → normal.
 const LONG_FX = new Set(['crit','fumble','hearts','rest','restore','shortrest','longrest','potion','oil','rations','candle','bearings','wind','surge']);
-const QUICK_MS = 350, COND_MS = 400;
-const quickRolls = () => !(typeof ui !== 'undefined' && ui.longRolls);
-const quickFx = kind => quickRolls() && !LONG_FX.has(kind);
+// burst: an everyday burst's longest length (ms; 0 = its own, FX[kind].d); cond: a condition's; along: the burst
+// plays over the dice instead of before them; flat / stag: the flat dice's roll and stagger (diceFx); d3: the 3D dice's
+// stagger, jitter, roll and how long they rest before the card (dice3dRun, §6); sheet: the card's settle (§8 afterSheet)
+const SPEEDS = {
+  quick:  { burst: 350, cond: 400, along: true,  flat: 450, stag: 40, d3: [60, 30, 800, 300],   sheet: 120 },
+  normal: { burst: 650, cond: 900, along: false, flat: 540, stag: 55, d3: [85, 45, 1000, 600],  sheet: 230 },
+  slow:   { burst: 0,   cond: 0,   along: false, flat: 620, stag: 70, d3: [110, 60, 1250, 1400], sheet: 340 }
+};
+const rollSpeed = () => { const u = typeof ui !== 'undefined' ? ui : {};
+  return SPEEDS[u.rollSpeed] ? u.rollSpeed : u.longRolls === true ? 'slow' : u.longRolls === false ? 'quick' : 'normal'; };
+const SPD = () => SPEEDS[rollSpeed()];
 // A tap during an animation finishes it at once (it never stands between the player and the number). skip runs
 // once, before the tap's own action, which then goes ahead as usual (a tap on a button both skips and presses it).
 // Returns a function that stops listening.
@@ -74,13 +85,14 @@ function tapToSkip(skip){
   const off = () => document.removeEventListener('click', on, true);
   document.addEventListener('click', on, true); return off;
 }
-// Play one FX burst, then call cb. short = dice follow, so the burst is cut to 80% and cb runs a little later.
-// quick (quickFx): the burst lasts QUICK_MS and cb runs straight away when dice follow (they play together), else
-// once it has played. An unknown kind calls cb at once.
+// Play one FX burst, then call cb. short = dice follow. Everyday bursts follow the roll speed (SPD above): quick, the
+// burst plays over the dice (cb runs straight away); normal, it plays on its own, up to its cap, then the dice; slow,
+// its full length cut to 80% when dice follow. Rare ones (LONG_FX) always play in full. An unknown kind calls cb at once.
 function emojiFx(kind, short, cb){
   const spec = FX[kind]; if (!spec) return cb();
-  const q = quickFx(kind), full = q ? Math.min(spec.d, /^cond/.test(kind) ? COND_MS : QUICK_MS) : spec.d;
-  const dur = q ? full : short ? Math.round(spec.d * .8) : spec.d;
+  const sp = SPD(), rare = LONG_FX.has(kind), cap = /^cond/.test(kind) ? sp.cond : sp.burst;
+  const full = !rare && cap ? Math.min(spec.d, cap) : spec.d, q = !rare && sp.along;
+  const dur = q || (!rare && cap) ? full : short ? Math.round(spec.d * .8) : spec.d;
   const el = document.createElement('div'); el.className = 'fx fx-'+kind; el.style.setProperty('--d', full+'ms'); el.setAttribute('aria-hidden','true');
   el.innerHTML = '<div class="stage"><div class="glow"></div>'+spec.html()+'</div>';
   document.body.appendChild(el);
@@ -135,7 +147,7 @@ function diceFx(dice, done){
   const n = dice.length, perRow = Math.min(n, 4), gap = n > 4 ? 70 : 84;
   el.innerHTML = '<div class="stage">'+dice.map(d => '<span class="dd '+DIE_SHAPE(d.s)+'"><i>?</i><small>d'+d.s+'</small></span>').join('')+'</div>';
   document.body.appendChild(el);
-  const q = quickRolls(), els = [...el.querySelectorAll('.dd')], ROLL = q ? 450 : 620, STAG = q ? 40 : 70;
+  const sp = SPD(), els = [...el.querySelectorAll('.dd')], ROLL = sp.flat, STAG = sp.stag;   // (roll speed, above)
   els.forEach((e, i) => {
     const row = Math.floor(i / perRow), inRow = Math.min(perRow, n - row*perRow), col = i % perRow;
     const x = (col - (inRow-1)/2) * gap, y = (row - (Math.ceil(n/perRow)-1)/2) * gap;
@@ -151,7 +163,7 @@ function diceFx(dice, done){
     // a d100 lands as two d10s (asDice, §6): the tens die reads 00–90, the ones die 0–9
     setTimeout(() => { clearInterval(flick); face.textContent = d.pct === 't' ? String(d.v % 10 * 10).padStart(2, '0') : d.pct === 'u' ? d.v % 10 : d.v; e.classList.add('land'); if (d.off) e.classList.add('off'); if (d.s===20 && d.v===20) e.classList.add('nat20'); if (d.s===20 && d.v===1) e.classList.add('nat1'); }, ROLL*.8 + i*STAG);
   });
-  const total = ROLL + (n-1)*STAG + (q ? 150 : 700);
+  const total = ROLL + (n-1)*STAG + (sp.along ? 150 : sp.burst ? 400 : 700);   // how long they rest before the card (quick / normal / slow)
   let fin = false; const finish = () => { if (fin) return; fin = true; clearTimeout(tm); stop(); el.classList.add('out'); setTimeout(() => el.remove(), 160); done(); };
   const tm = setTimeout(finish, total), stop = tapToSkip(finish);
 }

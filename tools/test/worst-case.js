@@ -41,6 +41,24 @@ server.listen(0, '127.0.0.1', async () => {
     }
     check('…no page errors', !errs.length, errs);
     await p.close();
+    // A 40-character name in the header (#51, 11 Nov): on phones the name has its row to itself and shows whole (at most
+    // two lines, a third only at the smallest size); ⚠ Conditions, Rest, ☰ (and full screen where it fits) share the row
+    // under it; nothing runs past the edge.
+    for (const w of [320, 390]) {
+      const c4 = await b.newContext({ viewport: { width: w, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+      await c4.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+      await c4.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
+      await c4.route(/\/trial\/trial-brute\.json/, async r => { const res = await r.fetch(), d = await res.json(); d.name = 'Bartholomew Thistlewood-Ravensworth IIII';   // 40 characters
+        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); });
+      const q = await c4.newPage(), qe = []; q.on('pageerror', e => qe.push(e.message));
+      await q.goto(base + '/try.html?c=brute'); await q.waitForFunction(() => !!document.querySelector('#menubtn') && typeof showTab === 'function');
+      await q.evaluate(() => document.fonts.ready); await q.waitForTimeout(400);
+      const h = await q.evaluate(() => { const nm = document.querySelector('.namebtn .nm'), r = s => { const e = document.querySelector(s); return e && e.offsetParent ? e.getBoundingClientRect() : null; };
+        const btns = ['#condbtn', '#restbtn', '#fsbtn', '#menubtn'].map(r).filter(Boolean);
+        return { len: nm.textContent.length, cut: nameCut(nm), name: r('.who h1'), tops: btns.map(x => Math.round(x.top)), right: Math.max(...btns.map(x => x.right)), vw: innerWidth, page: document.documentElement.scrollWidth }; });
+      check(w + ' px: a ' + h.len + '-character name shows whole on its own row; the buttons share the row under it; nothing past the edge', h.len === 40 && !h.cut && h.tops.every(t => t === h.tops[0]) && h.name.bottom <= h.tops[0] && h.right <= h.vw && h.page <= h.vw, h);
+      await q.close(); await c4.close(); check(w + ' px, 40-character name: no page errors', !qe.length, qe);
+    }
     // UX review of 8 Nov, P2 and P3 (checked again 10 Nov): at 320 and 390 px the tile values never clip (Speed "13.5 m", HP
     // "111/111"), the tile labels are 10 px or more and show whole, and the sheet's small controls have 44 px tap areas
     // (save and skill roll pills, hit-die and use pips, rule chips on spells): a tap 21 px above, below, left and right of the

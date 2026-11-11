@@ -21,6 +21,22 @@
 (function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? (window.withV ? window.withV('/three.min.js') : '/three.min.js') : 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); ['pointerdown', 'keydown'].forEach(t => addEventListener(t, go, { once: true, capture: true, passive: true })); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 2500); } catch(_){} })();
 // the shared renderer, scene, camera and canvas, plus caches; failed: WebGL didn't start (don't try again)
 const D3 = { r:null, scene:null, cam:null, canvas:null, geo:{}, tex:{}, failed:false };
+// Dropping a die's materials (#51, 11 Nov): three.js throws a shader program away with the last material that uses it,
+// so every roll compiled the dice shaders again (getProgramInfoLog, ~8 ms on a slowed phone, more on a weak GPU). The
+// first material of each program is kept instead of disposed (a few small materials for the page's life), which keeps
+// its program ready for the next throw. Everything else is disposed as before.
+const D3_KEEP = new Map();   // program cache key → the one material kept for it
+// Size the shared canvas to the screen. Setting a canvas's size, even to the size it has, throws its buffer away and
+// makes a new one (#51: on every throw); unchanged, it is only cleared, so the last throw's dice never show.
+function d3Size(W, Hh){
+  if (D3.sz !== W+'x'+Hh) { D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px'; D3.sz = W+'x'+Hh; }
+  else D3.r.clear();
+}
+function d3Drop(m){
+  try { const mp = D3.r && D3.r.properties.get(m), pr = mp && (mp.currentProgram || mp.program), k = pr && pr.cacheKey;
+    if (k && !D3_KEEP.has(k) && D3_KEEP.size < 16) { D3_KEEP.set(k, m); return; } } catch (_) {}
+  m.dispose();
+}
 // True once three.js and the WebGL renderer are up; sets them up on the first call after three.js has loaded.
 function d3Ready(){
   if (D3.r) return true;
@@ -585,9 +601,9 @@ function dice3d(dice, done, opt){
 }
 function dice3dRun(dice, done, opt){
   if (!d3Ready()) return opt && opt.remote ? done() : diceFx(dice, done);
-  const SET = (opt && opt.set) || diceSet(), remote = !!(opt && opt.remote), quick = !remote && quickRolls();   // §5: quick rolls (10 Nov)
+  const SET = (opt && opt.set) || diceSet(), remote = !!(opt && opt.remote), sp = remote ? SPEEDS.slow.d3 : SPD().d3;   // §5: roll speed (others' dice: as always)
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight;
-  D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
+  d3Size(W, Hh);
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
   const wrap = document.createElement('div'); wrap.className = 'fx fxdice' + (remote ? ' fxremote' : ''); wrap.setAttribute('aria-hidden','true'); wrap.appendChild(D3.canvas);
   if (opt && opt.who) { const w = document.createElement('div'); w.className = 'fxwho'; w.textContent = '🎲 ' + String(opt.who).slice(0, 40); wrap.appendChild(w); }
@@ -608,12 +624,12 @@ function dice3dRun(dice, done, opt){
     const dir = new T.Vector3(tx - sx, ty - sy, 0).normalize();
     const axis = new T.Vector3(-dir.y, dir.x, 0).add(new T.Vector3(Math.random()-.5, Math.random()-.5, Math.random()-.5).multiplyScalar(.45)).normalize();
     die.scale.setScalar(size); D3.scene.add(die);
-    return { die, mat, d, fin, tx, ty, sx, sy, axis, spin: -Math.PI*(5 + Math.random()*5), delay: i*(quick ? 60 : 110) + Math.random()*(quick ? 30 : 60),
-      dur: (quick ? 800 : 1250) * (.85 + Math.random()*.3), landed: 0,
+    return { die, mat, d, fin, tx, ty, sx, sy, axis, spin: -Math.PI*(5 + Math.random()*5), delay: i*sp[0] + Math.random()*sp[1],
+      dur: sp[2] * (.85 + Math.random()*.3), landed: 0,
       ox: 0, oy: 0, vx: 0, vy: 0, px: null, py: null, kick: 0, kaxis: new T.Vector3(0, 0, 1) };
   });
-  // landed dice stay on screen a while before the sheet (quick rolls: briefly; a tap ends the throw at once)
-  let t0 = performance.now(), end = Math.max(...objs.map(o => o.dur + o.delay)) + (quick ? 300 : 1400);
+  // landed dice stay on screen a while before the sheet (sp[3]: by the roll speed; a tap ends the throw at once)
+  let t0 = performance.now(), end = Math.max(...objs.map(o => o.dur + o.delay)) + sp[3];
   const stopTap = remote ? () => {} : tapToSkip(() => { end = 0; });
   const minD = size * 1.9, maxX = W/2*px - size, maxY = Hh/2*px - size, kickQ = new T.Quaternion();
   const spinQ = new T.Quaternion();
@@ -622,7 +638,7 @@ function dice3dRun(dice, done, opt){
   // and every later animation skipped. over: the throw has ended (cleaned up, done called).
   let over = false;
   // someone else's dice: busy like your own (so nothing else uses the canvas), and stoppable when you roll
-  const clean = () => { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); };
+  const clean = () => { objs.forEach(o => { D3.scene.remove(o.die); d3Drop(o.mat); o.die.children.forEach(c => { c.geometry.dispose(); d3Drop(c.material); }); }); };
   if (remote) { fxBusy = true;
     const fin = done; done = () => { fxBusy = false; if (D3.stopRemote === stop) D3.stopRemote = null; fin(); };
     const stop = () => { if (over) return; over = true; try { clean(); } catch (_) {} wrap.remove(); done(); };
@@ -631,7 +647,7 @@ function dice3dRun(dice, done, opt){
     if (over) return;
     try { step(now); } catch (e) {
       if (!over) { over = true; stopTap();
-        try { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); } catch(_){}
+        try { objs.forEach(o => { D3.scene.remove(o.die); d3Drop(o.mat); o.die.children.forEach(c => { c.geometry.dispose(); d3Drop(c.material); }); }); } catch(_){}
         wrap.remove(); done(); }
       setTimeout(() => { throw e; });   // still reported in the console, without breaking whoever started the roll
     }
@@ -678,14 +694,16 @@ function dice3dRun(dice, done, opt){
     if (el < end) return requestAnimationFrame(frame);
     over = true; stopTap();
     wrap.classList.add('out');
-    setTimeout(() => { objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); }); wrap.remove(); }, 160);
+    setTimeout(() => { objs.forEach(o => { D3.scene.remove(o.die); d3Drop(o.mat); o.die.children.forEach(c => { c.geometry.dispose(); d3Drop(c.material); }); }); wrap.remove(); }, 160);
     done();
     // first throw with a random set: offer another set, but not mid-roll — once the roll sheet has closed (§04
     // closeRoll); a throw without an open roll sheet asks straight away
     if (!remote && typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
       if (dk && !dk.hidden && dk.querySelector('.roll')) dicePromptAfterRoll = true; else dicePromptMaybe(); }
   };
-  frame(t0);
+  // the first frame in the next animation frame, not inside the tap that started the roll: the tap's own feedback (the
+  // pressed button, the burst) paints first (#51: the first render held the tap's paint back)
+  requestAnimationFrame(frame);
 }
 // ── Roll-card helpers ──────────────────────────────────────────────────────────────────────────────────────
 // a d20 roll as 3D dice (the dropped die of advantage/disadvantage shown dimmed)
