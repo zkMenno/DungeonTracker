@@ -150,15 +150,16 @@ for a,b in [('remove-password',{}),('email',{'email':'x@example.test'})]:
 for path in ['/api/admin/log','/api/admin/staff']:
     s,_ = req('GET',path,tok=TM); check('a moderator can’t open '+path, s==404)
 s,_ = req('POST','/api/admin/staff',{'email':'x@example.test','role':'admin'},TM); check('a moderator can’t add staff', s==404)
-# someone else's copy (#30): mallory adds a character that isn't hers and shares it with everyone signed in; staff find
+# someone else's copy (#30; other tests add 900000003 too, so the checks look for this copy among the results): mallory adds a character that isn't hers and shares it with everyone signed in; staff find
 # it by its D&D Beyond number and make it private. Nothing is deleted, and only staff get these routes.
 s,mc = req('POST','/api/collections/characters/records',{'ddb_id':900000003,'owner':ix,'data':{'id':900000003},'visibility':'public'},tx)
 mcid = mc.get('id','')
 s,_ = req('GET','/api/collections/characters/records/'+mcid,tok=to); check('copies: a public copy is open to anyone signed in (before)', s==200)
 s,d = req('GET','/api/admin/characters?ddb=900000003',tok=TM); it = d.get('items',[]) if isinstance(d,dict) else []
-check('copies: a moderator finds the copies by D&D Beyond number', s==200 and len(it)==1 and it[0]['id']==mcid and it[0]['visibility']=='public' and it[0]['ownerId']==ix and it[0]['verified'] is False)
-s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003',tok=TM); check('copies: …or by the whole link', s==200 and len(d.get('items',[]))==1)
-s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003%2FkLuX1j',tok=TM); check('copies: …or by a share link ending in a code', s==200 and len(d.get('items',[]))==1)
+it = [x for x in it if x['id']==mcid]
+check('copies: a moderator finds the copies by D&D Beyond number', s==200 and len(it)==1 and it[0]['visibility']=='public' and it[0]['ownerId']==ix and it[0]['verified'] is False)
+s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003',tok=TM); check('copies: …or by the whole link', s==200 and len([x for x in d.get('items',[]) if x['id']==mcid])==1)
+s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003%2FkLuX1j',tok=TM); check('copies: …or by a share link ending in a code', s==200 and len([x for x in d.get('items',[]) if x['id']==mcid])==1)
 s,_ = req('GET','/api/admin/characters?ddb=abc',tok=TM); check('copies: no number is refused', s==400)
 s,d = req('GET','/api/admin/characters?ddb=123456789012',tok=TM); check('copies: a number nobody added finds nothing', s==200 and d.get('items')==[])
 s,_ = req('GET','/api/admin/characters?ddb=900000003',tok=tx); check('copies: a player can’t look copies up', s in (401,403,404))
