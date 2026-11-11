@@ -167,6 +167,9 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    CLAUDE.md rule 4); for sensitive work, the independent reviewer's result. It then tells Menno the work is parked and
    the issue number.
    `gh api repos/zkMenno/DungeonTracker/issues -f title='Ready: <topic>' -f 'labels[]=ready-to-merge' -F body=@ready.md`
+   If the chat was started for a `Job: <topic>` issue (its number is in the chat name), it reuses that issue instead:
+   `gh api -X PATCH repos/zkMenno/DungeonTracker/issues/<n> -f title='Ready: <topic>' -F body=@ready.md` and
+   `gh api repos/zkMenno/DungeonTracker/issues/<n>/labels -f 'labels[]=ready-to-merge'`.
    Body template (`ready.md`):
    ```
    Branch: <topic>-<date>
@@ -235,8 +238,8 @@ Dungeon Tracker: new session, ⚔️📱 Merge chat. Read CLAUDE.md in zkMenno/D
 Today's work: merge the open ready-to-merge issues in one batch.
 Relevant files: claude/todo.md (project doc), the open ready-to-merge issues, tools/test.sh.
 
-Builder chat:
-Continue Dungeon Tracker from claude/todo.md. Job: <the job>.
+Builder chat (named ⚔️📱 #<issue> <job>):
+Continue Dungeon Tracker from claude/todo.md. Job: #<issue> <the job>.
 Relevant files: <exact repo paths and project docs for this job>.
 You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file a Ready issue, never push to staging or main).
 ```

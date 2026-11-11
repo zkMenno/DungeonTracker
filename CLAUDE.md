@@ -76,7 +76,9 @@ Every new chat pays a fixed startup cost (rules, docs, the repo), and every turn
 - **Point at specific files.** Start prompts and handoffs name exact paths (repo files and project docs), never
   "explore the repo".
 - **Chat names** (Menno, 10 Nov): every Dungeon Tracker chat is named `⚔️📱 <short job name>` (e.g. `⚔️📱 Consumable
-  sync bug`); the handoff prompt suggests the name.
+  sync bug`); the handoff prompt suggests the name. **Builder chats carry the issue or PR number they tackle**
+  (Menno, 11 Nov): `⚔️📱 #17 DM tools phase 4`. New work without one gets a `Job: <topic>` issue from the Planner
+  first; the builder turns that same issue into its Ready issue (README, "Shipping").
 
 ### Reading, testing and shipping lean
 - **Keep the shared docs small.** `claude/todo.md` holds open work only (under ~8 KB); shipped entries move to
