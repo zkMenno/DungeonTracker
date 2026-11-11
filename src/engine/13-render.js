@@ -72,9 +72,9 @@ function panelSafe(k){
     return '<section class="card"><p class="small muted" style="margin:0">{{sheet.page.panelFailed}}</p></section>'; }
 }
 // (The name never gets cut to a few letters: it may take two lines, h1.long is a step smaller on phones, and on phones
-// shares the header's first row only with ☰ and the full-screen button; app.css "Header".)
-// Build the whole page into #app: header (name with full screen and ☰ on its row, the line under it with Conditions
-// and Rest, vitals, drawers, tabs), the desktop sidebars, every panel,
+// it has the header's first row beside the portrait to itself; app.css "Header", Menno 11 Nov, #49.)
+// Build the whole page into #app: header (the portrait and the name, the row under it with Conditions and Rest on the
+// left and full screen and ☰ on the right, vitals, drawers, tabs), the desktop sidebars, every panel,
 // the ↕ Sections button and the roll dock; then bind and paint the live parts. msg = an optional line under the
 // header (#syncmsg). Later updates repaint parts in place; this runs again only when the whole page changes.
 function render(msg){ batchLayout(() => renderPage(msg)); }

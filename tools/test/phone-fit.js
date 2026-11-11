@@ -17,12 +17,13 @@
 //   - the roll animations stand out (Menno, 8 Nov: a pale gold owl on cream): in every look's light mode, a check burst
 //     paused at its peak shows its drawing fully opaque, at 4.5:1 or more against the bright disc behind it, and no
 //     dark dim; in dark mode the dim and the lantern gold stay
-//   - the header's two rows (Menno, 8 Nov): ☰ sits on the name's row at 320 and 390 px (and 1100), with ⚠ Conditions
-//     and ⛺ Rest on the row under it; the full-screen button left of ☰, as big, where the browser has full screen
+//   - the header's two rows (Menno, 11 Nov, #49): the name has the first row beside the portrait to itself; on the row
+//     under it (also under the portrait) ⚠ Conditions and ⛺ Rest on the left, full screen and ☰ on the right, at 320
+//     and 390 px (one row at 1100); the header no taller than 298 px at 390 px; the full-screen button left of ☰, as big, where the browser has full screen
 //     (Chromium), not where document.fullscreenEnabled is false (iPhone browsers) or the sheet runs as an installed
 //     app (display-mode: standalone); a tap asks for full screen (requestFullscreen, stubbed and counted) and the
-//     icon and label swap on fullscreenchange; the Conditions word shows where there's room (768 px), only the icon
-//     and the count at 320 px
+//     icon and label swap on fullscreenchange; the Conditions word shows where there's room (390 px), "Cond." at 360
+//     px, only the icon and the count at 320 px with full screen, "Cond." at 320 px without it (iPhone)
 //   - a drawer under the tiles never runs past the screen (Menno, 8 Nov: the Conditions drawer's end was out of reach
 //     on his phone): at 390 × 640 px Conditions, HP and Armour end above the bottom edge, and Conditions scrolls inside
 //     itself to its last button (Aye), which can then be tapped
@@ -135,20 +136,23 @@ withBrowser(async browser => {
       await p.screenshot({ path: path.join(OUT, 'phone-fit-notes-390.png') });
       await p.close2(); }
 
-    // ── the header's rows: ☰ and full screen on the name's row, Conditions and Rest under it ──
+    // ── the header's rows: the name alone beside the portrait; Conditions, Rest, full screen and ☰ on the row under it ──
     const rows = p => p.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetParent) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
-      return { menu: r('#menubtn'), fs: r('#fsbtn'), cond: r('#condbtn'), rest: r('#restbtn'), name: r('.who h1'), who: (document.querySelector('.wholine') || {}).textContent || null, word: !!r('#condbtn .cblab'), count: r('#condbtn .cbn'),
+      return { top: Math.round(document.querySelector('.top').getBoundingClientRect().height), crest: r('.idrow > .crest'), short: r('#condbtn .cbshort'), menu: r('#menubtn'), fs: r('#fsbtn'), cond: r('#condbtn'), rest: r('#restbtn'), name: r('.who h1'), who: (document.querySelector('.wholine') || {}).textContent || null, word: !!r('#condbtn .cblab'), count: r('#condbtn .cbn'),
         label: (document.querySelector('#fsbtn') || {}).ariaLabel || null, pressed: (document.querySelector('#fsbtn') || { getAttribute: () => null }).getAttribute('aria-pressed') }; });
-    for (const w of [320, 390, 1100]) {
+    for (const w of [320, 360, 390, 1100]) {
       const p = await sheet(browser, base, 'brute', w, 'pirate', 'dark', 'Seraphina Thistlewood-Vane');
       await p.evaluate(() => { S.cond = Object.assign({}, S.cond, { Poisoned: true, Prone: true }); save(); paintVitals(); }); await p.waitForTimeout(100);
       const h = await rows(p), m = await measure(p);
       if (w === 1100) check('1100 px: one row: the name, then ⚠ Conditions, Rest, full screen and ☰ side by side', h.menu && h.cond && h.rest && Math.abs(h.cond.top - h.menu.top) <= 2
         && h.cond.right <= h.rest.left && h.rest.right <= h.fs.left && h.name.right <= h.cond.left, h);
-      else check(w + ' px: ☰ is on the name\'s row (right), ⚠ Conditions and Rest on the row under it, 6 px or more apart, the name still whole', h.menu && h.cond && h.rest && h.menu.bottom + 6 <= h.cond.top && h.menu.top < h.cond.top
-        && h.menu.right >= h.rest.right - 2 && h.menu.top <= h.name.top + 6 && !m.cut && m.lines <= 2 && !m.wide, { h, m });
+      else check(w + ' px: the name alone beside the portrait; ⚠ Conditions, Rest, full screen and ☰ on one row under it (also under the portrait), Conditions and Rest on the left, ☰ on the right, the groups 6 px or more apart, the name whole',
+        h.menu && h.cond && h.rest && [h.rest, h.fs, h.menu].every(b => Math.abs(b.top - h.cond.top) <= 1) && h.cond.top >= h.name.bottom && h.cond.top >= h.crest.bottom
+        && h.cond.left <= h.crest.left + 1 && h.cond.right <= h.rest.left && h.rest.right + 6 <= h.fs.left && h.menu.right >= w - 20 && h.name.right > h.menu.left && !m.cut && m.lines <= 2 && !m.wide, { h, m });
+      if (w === 390) check('390 px: the header is no taller than before the move (298 px)', h.top <= 298, h.top);
       check(w + ' px: the full-screen button is just left of ☰, as big', h.fs && h.fs.w === h.menu.w && h.fs.h === h.menu.h && Math.abs(h.fs.top - h.menu.top) <= 1 && h.fs.right <= h.menu.left && h.menu.left - h.fs.right <= 12 && h.label === 'Full screen', h);
-      if (w === 320) check('320 px: Conditions shows its icon and the count (2), not its word', !h.word && h.count && h.count.w > 0, h);
+      if (w === 320) check('320 px: Conditions shows its icon and the count (2), not its word nor "Cond."', !h.word && !h.short && h.count && h.count.w > 0, h);
+      if (w === 360) check('360 px: Conditions shows "Cond." and the count', !h.word && h.short && h.count, h);
       if (w === 1100) check('1100 px: Conditions shows its word and the count', h.word && h.count, h);
       if (w === 390) check('390 px: no species/class line in the header; the Stats tab says it in a sentence (no " · ")', !(await p.evaluate(() => document.querySelector('.who .sub')))
         && /^\S.* \d+.*, proficiency bonus \+\d$/.test(h.who || '') && !/·/.test(h.who), h.who);
@@ -173,8 +177,15 @@ withBrowser(async browser => {
     for (const [what, init] of [['document.fullscreenEnabled is false (iPhone browsers)', () => { Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); Object.defineProperty(Document.prototype, 'webkitFullscreenEnabled', { get: () => false }); }],
       ['the sheet runs as an installed app (display-mode: standalone)', () => { const mm = window.matchMedia.bind(window); window.matchMedia = q => /display-mode/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q); }]]) {
       const p = await sheet(browser, base, 'brute', 390, 'pirate', 'light', null, init), h = await rows(p);
-      check('390 px, ' + what + ': no full-screen button, ☰ still on the name\'s row', !h.fs && !(await p.$('#fsbtn')) && h.menu && h.menu.bottom <= h.cond.top + 2 && !p.errs.length, { h, errs: p.errs });
+      check('390 px, ' + what + ': no full-screen button; ☰ alone at the right of the button row, Conditions and Rest at its left', !h.fs && !(await p.$('#fsbtn')) && h.menu && Math.abs(h.menu.top - h.cond.top) <= 1
+        && h.menu.right >= 370 && h.cond.left <= h.crest.left + 1 && h.rest.right + 6 <= h.menu.left && !p.errs.length, { h, errs: p.errs });
       await p.close2();
+      // without the full-screen button a 320 px phone has room for "Cond." (Menno, 11 Nov)
+      const q = await sheet(browser, base, 'brute', 320, 'pirate', 'light', null, init);
+      await q.evaluate(() => { S.cond = Object.assign({}, S.cond, { Poisoned: true }); save(); paintVitals(); }); await q.waitForTimeout(100);
+      const k = await rows(q);
+      check('320 px, ' + what + ': Conditions shows "Cond." and the count, Rest clear of ☰', !k.word && k.short && k.count && k.rest.right + 6 <= k.menu.left && !q.errs.length, { k, errs: q.errs });
+      await q.close2();
     }
 
     // ── drawers under the tiles stay on the screen; Conditions scrolls to its end (390 × 640) ──
