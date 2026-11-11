@@ -203,7 +203,7 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
 // (src/engine/06-3d-dice.js) with the theme's dice sets, each in one closure so its names don't meet the page's. three.js
 // is loaded by the page when it's needed, so the line that loads it in the sheet is left out (the build stops if that
 // line changes, rather than shipping two loaders). The few sheet names §6 and §6b read get small stand-ins from
-// src/dice-standalone.js (ui, diceFx, reduceMotion, quickRolls, tapToSkip, fxBusy).
+// src/dice-standalone.js (ui, diceFx, reduceMotion, SPEEDS, SPD, tapToSkip, fxBusy).
 // Front page: "Throw it yourself" (src/engine/06b-throw-dice.js) comes along for the tray's test rolls (it calls only
 // throwDice()), then src/home-dice-api.js. DM screen (#52): only the automatic throw, then src/dm-dice-api.js; loaded
 // by web/dm-3d.js at the first tap, so it isn't in any page's tags.
