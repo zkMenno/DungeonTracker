@@ -1,0 +1,140 @@
+// Every sign-out wipes this device (#47, security audit Nov 2026, finding 5): the app's own sign-outs (a login the
+// server refuses on the home page, the sheet or the DM screen; a login this browser knows has expired) wipe the
+// character list, sheets, trackers and notes like the Sign out button, keeping only changes not sent yet (Menno,
+// 11 Nov) until the same account is back; a different account signing in on the same browser never sees the last
+// one's data, not even before the server answers; the same account offline still opens its sheet.
+// Two invented accounts on one browser (one Playwright context = one device): A plays Pip, B plays Corwin.
+// Run: node tools/test/web/e2e-signout.js [server URL], or as part of bash tools/test.sh web. Default server:
+// http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const t = Date.now(), PW = 'Passw0rd-x1', emA = 'wa' + t + '@example.test', emB = 'wb' + t + '@example.test';
+  // Signs up with a password and adds the character with this D&D Beyond id; ends on its sheet.
+  const signUp = async (p, em, ddb) => {
+    await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
+    await p.fill('input[name=password]', PW); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    await p.click('#pwgo'); await p.waitForSelector('#add');
+    await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/' + ddb); await p.click('#add button'); await watch.onboard(p);
+    await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
+  };
+  // Signs in with the password (an existing account); doesn't wait for what comes next.
+  const signIn = async (p, em) => {
+    await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
+    await p.fill('input[name=password]', PW); await p.click('#pwgo');
+  };
+  // This device's player data, as the wipe sees it (settings and the app's own keys left out)
+  const data = p => p.evaluate(() => Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|dm-foes-)/.test(k)
+    || /^copy-/.test(k) || /-play-|-notes-/.test(k)).sort());
+  const login = p => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('pocketbase_auth')); } catch (_) { return null; } });
+  // A login that looks fine to this browser but the server refuses (signature wrong), or one already expired
+  const forge = (p, expired) => p.evaluate(exp => {
+    const a = JSON.parse(localStorage.getItem('pocketbase_auth')), b64 = o => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+    const pay = JSON.parse(atob(a.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    pay.exp = exp ? Math.floor(Date.now() / 1000) - 3600 : Math.floor(Date.now() / 1000) + 86400;
+    a.token = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64(pay) + '.' + 'x'.repeat(43); localStorage.setItem('pocketbase_auth', JSON.stringify(a));
+  }, expired);
+
+  // Account B first, on another device: it has Corwin.
+  const other = await b.newContext({ viewport: { width: 390, height: 844 } }), po = await other.newPage(); po.setDefaultTimeout(30000);
+  await signUp(po, emB, 900000001); await other.close();
+
+  // The shared device: A signs up, adds Pip, sees the home list and opens the sheet (the offline copy is kept).
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await ctx.newPage(); p.setDefaultTimeout(30000);
+  p.errs = []; watch(p, p.errs);
+  await signUp(p, emA, 900000002);
+  const sheetUrl = p.url(), cid = await p.evaluate(() => window.SHEET.character.id), meA = (await login(p)).record.id;
+  await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals');
+  await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1200);
+  const had = await data(p);
+  ok('A\'s device holds the list, the last sheet and the offline copy of Pip', had.includes('sheet-list') && had.includes('last-sheet') && had.includes('sheet-cache-' + cid), had);
+  ok('…and is marked as A\'s', await p.evaluate(() => localStorage.getItem('dt-account')) === meA);
+
+  // 1. The server refuses A's login on the home page (a login that looks valid here): signed out, everything wiped
+  // but a note A wrote offline and hasn't sent yet.
+  await p.evaluate(c => localStorage.setItem('note-queue-' + c, JSON.stringify([{ op: 'create', body: 'unsent note of A' }])), cid);
+  await forge(p, false); await p.goto(B + '/');
+  await p.waitForFunction(() => !!document.querySelector('#login'), null, { timeout: 15000 }).catch(() => {});
+  let left = await data(p);
+  ok('a refused login on the home page signs out', !(await login(p)) || !(await login(p)).token);
+  ok('…and wipes the list, the sheet copy, the tracker and notes', left.length === 1 && left[0] === 'note-queue-' + cid, left);
+  ok('…keeping only the unsent note, still marked as A\'s', await p.evaluate(() => localStorage.getItem('dt-account')) === meA);
+
+  // 2. A signs back in: the same account, so the unsent note is still there to send.
+  await signIn(p, emA); await p.waitForSelector('#mine .ch a.open');
+  ok('the same account back: its unsent note is still waiting', (await data(p)).includes('note-queue-' + cid));
+  await p.evaluate(c => localStorage.removeItem('note-queue-' + c), cid);
+
+  // 3. A login this browser knows has expired, on the sheet: off to sign in, and the home page wipes.
+  await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+  await forge(p, true); await p.goto(sheetUrl);
+  await p.waitForFunction(() => location.pathname === '/' && !!document.querySelector('#login'), null, { timeout: 15000 }).catch(() => {});
+  left = await data(p);
+  ok('an expired session on the sheet goes to sign in and leaves nothing cached', left.length === 0, left);
+  ok('…not even the account mark (nothing unsent)', await p.evaluate(() => localStorage.getItem('dt-account')) === null);
+
+  // 4. A refused login on the sheet itself (the sheet page's own sign-out) wipes too.
+  await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+  await forge(p, false); await p.goto(sheetUrl);
+  await p.waitForFunction(() => !!document.querySelector('#login'), null, { timeout: 15000 }).catch(() => {});
+  left = await data(p);
+  ok('a refused login on the sheet signs out and leaves nothing cached', left.length === 0 && !((await login(p)) || {}).token, left);
+
+  // 5. The DM screen's sign-out wipes too.
+  await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.waitForTimeout(500);
+  await forge(p, false); await p.goto(B + '/dm.html');
+  await p.waitForFunction(() => location.pathname === '/', null, { timeout: 15000 }).catch(() => {});
+  left = await data(p);
+  ok('a refused login on the DM screen signs out and leaves nothing cached', left.length === 0, left);
+
+  // 6. The same account offline still opens its sheet and its list (nothing wiped for being offline).
+  await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals');
+  await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1200);
+  await ctx.setOffline(true);
+  await p.reload(); await p.waitForSelector('#vitals', { timeout: 15000 }).catch(() => {});
+  ok('offline, the same account still opens its sheet', await p.evaluate(() => typeof D === 'object' && !!document.querySelector('#vitals')));
+  await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open', { timeout: 10000 }).catch(() => {});
+  ok('…and its list', await p.evaluate(() => !!document.querySelector('#mine .ch a.open')));
+  ok('…with nothing wiped', (await data(p)).includes('sheet-cache-' + cid));
+  await ctx.setOffline(false);
+
+  // 7. A's login goes without a wipe (as an older version or another tab could leave it), then B signs in on this
+  // browser while the server is slow to send the lists: B never sees Pip, not even before the server answers.
+  await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open');
+  await p.evaluate(() => localStorage.removeItem('pocketbase_auth'));
+  let slow = true;
+  await p.route(/\/api\/collections\/characters\/records/, async r => { if (slow) await new Promise(res => setTimeout(res, 3000)); r.continue().catch(() => {}); });
+  const seen = [];
+  await signIn(p, emB);
+  for (let i = 0; i < 40; i++) {   // ~4 s of looking, every 100 ms, from the click on
+    const s = await p.evaluate(() => (document.querySelector('#mine') || {}).textContent || '').catch(() => ''); seen.push(s);
+    await p.waitForTimeout(100);
+  }
+  slow = false;
+  await p.waitForFunction(() => /Corwin/.test((document.querySelector('#mine') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  ok('B signing in on A\'s browser never sees Pip, not even before the server answers', !seen.some(s => /Pip/.test(s)), seen.filter(s => /Pip/.test(s)).slice(0, 1));
+  ok('…B\'s own Corwin shows once the server answers', await p.evaluate(() => /Corwin/.test(document.querySelector('#mine').textContent) && !/Pip/.test(document.body.textContent)));
+  left = await data(p);
+  ok('…and nothing of A\'s is left on the device (no copy of Pip, no tracker or notes of it)', !left.some(k => k.includes(cid)) && !left.some(k => /-play-|-notes-/.test(k) && k.includes('900000002')), left);
+  const meB = (await login(p)).record.id;
+  ok('…the device is now marked as B\'s', await p.evaluate(() => localStorage.getItem('dt-account')) === meB);
+  await p.unroute(/\/api\/collections\/characters\/records/);
+
+  // 8. A's unsent changes don't survive a different account: A's queue is wiped when B signs in.
+  await p.evaluate(m => { localStorage.setItem('dt-account', m); localStorage.setItem('note-queue-zzz', JSON.stringify([{ op: 'create', body: 'A' }])); }, meA);
+  await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open');
+  ok('another account\'s unsent notes are wiped when B is the one signed in', !(await data(p)).includes('note-queue-zzz'));
+
+  // 9. A device from before the mark (no dt-account): A's list stays only if it shows A's own characters.
+  ok('a device without the mark: another owner\'s list is wiped, the own list kept', await p.evaluate(m => {
+    localStorage.removeItem('dt-account'); localStorage.setItem('sheet-list', JSON.stringify([{ id: 'x', owner: 'someoneelse' }])); window.claimLocal(m);
+    const gone = localStorage.getItem('sheet-list') === null;
+    localStorage.removeItem('dt-account'); localStorage.setItem('sheet-list', JSON.stringify([{ id: 'y', owner: m }])); window.claimLocal(m);
+    return gone && localStorage.getItem('sheet-list') !== null; }, meB));
+
+  ok('no page errors', p.errs.length === 0, p.errs.slice(0, 3));
+  await b.close();
+})().catch(e => { console.log('FAIL crashed: ' + (e && e.stack || e)); process.exitCode = 1; });

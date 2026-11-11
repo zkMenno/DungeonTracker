@@ -235,6 +235,7 @@ async function renderLogin(mode) {
 // Just signed in: back to where you came from (?next=, same site only), or add the character pasted on the front
 // page, or onboarding (no characters yet), or home.
 async function signedIn() {
+  window.claimLocal(pb.authStore.record && pb.authStore.record.id);   // another account's data on this device: gone first (#47)
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   const next = new URLSearchParams(location.search).get('next');
   // only somewhere on this site (no "//other.site", no tricks with tabs or backslashes). The whole address (u.href)
@@ -349,13 +350,9 @@ function renderUsernameStep(c) {
   });
 }
 
-// Sign out: forget the login and everything this device kept for offline use, so the next person on a shared phone or
-// laptop can't read them: the offline copies of your sheets (sheet-cache-, sheet-at-), the list, the last sheet,
-// trackers and notes kept here (…-play-…, …-notes-…, also those of shared sheets and try-out sheets), unsent notes and
-// failed ones, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id> snapshots; their trackers and
-// notes are -play- / -notes- keys too): they're another account's view, not yours. Nothing on the server changes: the
-// characters stay in the account. Kept on the device: its settings (looks, light or dark, dice sets made here) and the
-// app files. force: skip the unsent-changes question (after deleting the account).
+// Sign out: forget the login and everything this device kept for the player (window.wipeLocal in web/sw-register.js
+// lists what goes and what stays; the app's own sign-outs use the same wipe). Nothing on the server changes: the
+// characters stay in the account. force: skip the unsent-changes question (after deleting the account).
 async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { Object.keys(localStorage).forEach(k => {
@@ -364,7 +361,7 @@ async function signOut(force) {
     else if (k === 'dm-foes-sync') { const y = JSON.parse(localStorage.getItem(k)) || {}; unsent += Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length; } }); } catch (_) {}   // the DM's enemies (web/dm-foes.js, phase 3)   // try-out sheets and played copies never send anything
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
   pb.authStore.clear();
-  try { Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k) || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-play-|-notes-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  window.wipeLocal(false);
   msg(''); history.replaceState(null, '', '/'); showLanding();
 }
 
@@ -419,6 +416,7 @@ function bindCoffee() {
 // (Menno, 8 Nov: returning players reach their sheet first. A player with no characters yet sees a one-line empty
 // list, so Add a character is still the first thing they meet.)
 async function renderHome() {
+  window.claimLocal(pb.authStore.record && pb.authStore.record.id);   // nothing of another account is drawn (#47)
   header();
   const me = pb.authStore.record, auto = isAuto(me.username);
   // tabs keep the page short: Characters · Party · Account · Your data (the last one opened is remembered)
@@ -776,6 +774,7 @@ function avatarSrc(u) {
 // your own. The list is saved on this device, so it still shows offline.
 async function loadLists() {
   const me = pb.authStore.record.id;
+  window.claimLocal(me);   // only this account's saved list is drawn (#47)
   let list = [];
   // first the list this device saw last (instantly, also on a weak signal), then the server's, drawn again
   if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
@@ -789,7 +788,8 @@ async function loadLists() {
     const inMine = camps.map((c, i) => 'campaign = {:c' + i + '}').join(' || ');
     const others = inMine ? await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner != {:m} && visibility != "private" && (' + inMine + ')', p) }) : [];
     list = own.concat(others);
-    try { localStorage.setItem('sheet-list', JSON.stringify(list)); } catch (_) {} }
+    // saved only while the same login holds: a sign-out meanwhile (the login check failing) has wiped this device (#47)
+    if (pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me) try { localStorage.setItem('sheet-list', JSON.stringify(list)); } catch (_) {} }
   catch (e) {   // offline: the last list this device saw (sheets opened before open offline too)
     try { list = JSON.parse(localStorage.getItem('sheet-list')) || []; } catch (_) { list = []; }
     msg(navigator.onLine ? '{{plain:home.list.couldnTLoadYour}}' : '{{plain:home.list.offlineShowingTheSheets}}', navigator.onLine); }
@@ -962,6 +962,9 @@ window.addEventListener('hashchange', () => {
 // First paint: refresh a saved login and go home (or to ?next=); signed out, the sign-in card for #signin or ?next=,
 // else the front page.
 (async () => {
+  // a saved login this browser knows has expired, while online: the app's own sign-out, with its wipe (#47). Offline
+  // it stays: the sheet page keeps going on it with this device's copy (web/sheet-boot.js).
+  if (!pb.authStore.isValid && pb.authStore.token && navigator.onLine) window.forcedOut(pb);
   // signed in (offline too: keep the saved login; the list comes from this device's last copy)
   if (pb.authStore.isValid) {
     // Going somewhere (?next=) or to the front page: wait for the login check first. Otherwise draw the home page
@@ -970,11 +973,11 @@ window.addEventListener('hashchange', () => {
     const goes = location.hash === '#front' || new URLSearchParams(location.search).get('next');
     const check = pb.collection('users').authRefresh();
     if (!goes) {
-      check.catch(e => { if (window.loginGone(e)) { pb.authStore.clear(); renderLogin('signin'); } });   // offline, busy or restarting: keep it
+      check.catch(e => { if (window.loginGone(e)) { window.forcedOut(pb); renderLogin('signin'); } });   // offline, busy or restarting: keep it
       return signedIn();
     }
     try { await check; if (location.hash === '#front') return showLanding(); return signedIn(); }
-    catch (e) { if (!window.loginGone(e)) return renderHome(); pb.authStore.clear(); }   // offline, busy or restarting: keep the login (sw-register.js)
+    catch (e) { if (!window.loginGone(e)) return renderHome(); window.forcedOut(pb); }   // offline, busy or restarting: keep the login (sw-register.js)
   }
   if (location.hash === '#signin' || new URLSearchParams(location.search).get('next')) return renderLogin('signin');
   showLanding();

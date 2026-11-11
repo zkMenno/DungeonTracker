@@ -115,7 +115,7 @@ window.busyRetry = async (fn, onWait) => {
 // sheet-at-<address> → record id for the addresses it was opened at. A phone's localStorage holds about 5 MB for the
 // whole site, and the tracker and notes need room too, so only the MAX most recently opened copies are kept (the
 // times are in sheet-cache-lru, {record id: last opened}; a copy without a time counts as oldest). Shared sheets are
-// never kept (web/sheet-boot.js), Remove on the home page drops that character's copy, sign out drops all (web/index.js).
+// never kept (web/sheet-boot.js), Remove on the home page drops that character's copy, every sign-out drops all (wipeLocal, below).
 //   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
 //   get(id): the saved record (null if none) · drop(id): forget it and its addresses · prune(keep): keep the newest `keep`
 window.sheetCache = (() => {
@@ -194,6 +194,62 @@ if (/^staging\./.test(location.hostname)) addEventListener('DOMContentLoaded', (
 // or the account is gone: 404). Anything else (offline, a timeout, 429 too many requests, 5xx while a deploy restarts
 // the server) keeps it: the page goes on with what it has and tries again later.
 window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.status === 404));
+
+// ── This device's copies of a player's data, and whose they are (#47, security audit Nov 2026, finding 5) ─────────
+// One wipe for every way out: the Sign out button (web/index.js), and every sign-out the app does by itself (a login
+// the server refuses on the home page, a sheet or the DM screen; a login this browser already knows has expired). So
+// the next person on a shared phone or laptop can't read the last player's data, signed out or signed in as someone
+// else. Wiped: the offline copies of sheets (sheet-cache-, sheet-at-), the list, the last sheet, trackers and notes
+// kept here (…-play-…, …-notes-…, also those of shared and try-out sheets), unsent and failed notes, the DM's saved
+// foes, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>). Kept: the device's settings (looks,
+// light or dark, dice sets) and the app files. Nothing on the server changes.
+//   wipeLocal(keepUnsent): the wipe. keepUnsent (a forced sign-out, Menno 11 Nov): changes this device hasn't sent yet
+//     stay (notes waiting to go, a tracker marked -dirty with its tracker, the DM's foes still to send), and so does
+//     the account mark, so they're sent when the same account signs back in and wiped if a different one does.
+//   forcedOut(pb): drop the login and wipe, keeping the unsent changes.
+//   claimLocal(me): call with the signed-in account's id before anything stored is drawn. Data of another account is
+//     wiped first, unsent changes included; then the device is marked as this account's (localStorage dt-account).
+//     A device from before the mark (no dt-account): its data counts as this account's only if a stored copy shows it
+//     (an offline sheet or a list entry of this owner); otherwise it's wiped.
+(function () {
+  const MARK = 'dt-account';
+  const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
+  const getJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
+  const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k)
+    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-play-|-notes-/.test(k);
+  // the keys holding changes not sent yet (the same ones Sign out counts before asking)
+  function unsentKeys() {
+    const out = new Set();
+    keys().forEach(k => {
+      if (/^note-queue-/.test(k)) { const q = getJ(k); if (Array.isArray(q) && q.length) out.add(k); }
+      else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) { out.add(k); out.add(k.slice(0, -'-dirty'.length)); }
+      else if (k === 'dm-foes-sync') { const y = getJ(k) || {};
+        if (Object.keys(y.pend || {}).length || (y.del || []).length || Object.values(y.f || {}).some(x => x && x.dirty)) out.add(k); }
+    });
+    return out;
+  }
+  window.wipeLocal = keepUnsent => {
+    const keep = keepUnsent ? unsentKeys() : new Set();
+    try {
+      keys().filter(k => isData(k) && !keep.has(k)).forEach(k => localStorage.removeItem(k));
+      if (!keep.size) localStorage.removeItem(MARK);
+    } catch (_) {}
+  };
+  window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.wipeLocal(true); };
+  window.claimLocal = me => {
+    if (!me) return;
+    let was = null; try { was = localStorage.getItem(MARK); } catch (_) {}
+    if (was !== me) {
+      const ks = keys().filter(isData);
+      const proves = !was && ks.some(k => {
+        if (/^sheet-cache-/.test(k) && k !== 'sheet-cache-lru') { const c = getJ(k); return !!c && c.owner === me; }
+        if (k === 'sheet-list') { const l = getJ(k); return Array.isArray(l) && l.some(c => c && c.owner === me); }
+        return false; });
+      if (ks.length && !proves) window.wipeLocal(false);
+    }
+    try { localStorage.setItem(MARK, me); } catch (_) {}
+  };
+})();
 
 // ── Dialogs keep the keyboard inside (accessibility, pre-launch review) ─────────────────────────────────────────
 // trapFocus(dialog) → release(): remembers what had the focus, keeps Tab and Shift+Tab inside the dialog while it's
