@@ -143,6 +143,19 @@
     "secAccountWhy": "Player page: under the Account changes title",
     "noCharacters": "Player page: when they have no characters"
   },
+  "copies": {
+    "_": ["Someone else’s copy", "Players tab: the card for taking down a copy of a character that another account added or shared (#30)."],
+    "title": "Text: Someone else’s copy (card heading)",
+    "why": "Text: what the card is for. Keep it true: staff can only make a copy private, not delete it.",
+    "number": "Text: placeholder of the lookup box",
+    "find": "Button: look up the copies",
+    "addedBy": "Text: which account added this copy. {name} is their username.",
+    "makePrivate": "Button: make this copy private",
+    "none": "Text: no account has this character",
+    "ask": "Question before making a copy private",
+    "askText": "Text under that question. {name} is the account’s username.",
+    "done": "Text: after a copy was made private"
+  },
   "log": {
     "_": [
       "Admin log card",
@@ -158,6 +171,7 @@
     "removePassword": "Text: removed the password of",
     "email": "Text: moved",
     "feedback": "Text: cleared feedback",
+    "unshare": "Text: made a copy private",
     "signin": "Text: signed in",
     "appOn": "Text: set up the authenticator app",
     "recoveryNew": "Text: made new recovery codes",
@@ -273,6 +287,7 @@
     "signOut": "Table row: both roles can",
     "newCode": "Table row: both roles can",
     "feedback": "Table row: both roles can",
+    "unshare": "Table row: both roles can",
     "email": "Table row: admins only",
     "password": "Table row: admins only",
     "staff": "Table row: admins only",

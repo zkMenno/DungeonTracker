@@ -105,6 +105,8 @@
     "download": "Your rights: download and delete",
     "emailBefore": "Your rights: before the contact email",
     "emailAfter": "Your rights: after the contact email",
+    "copyBefore": "Your rights: someone else shared your character (before the contact address)",
+    "copyAfter": "Your rights: someone else shared your character (after the contact address). Keep it true to what staff can do in Site admin.",
     "complain": "Your rights: complaints",
     "age": "Your rights: age"
   },
