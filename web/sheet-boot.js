@@ -129,7 +129,7 @@ window.withV = withV;
     try { payload = await withExtras(pb, await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}'))); firstSync = true; }
     // our server unreachable or failing (5xx: the SDK's bare "Something went wrong."): say which, plainly (#68);
     // otherwise the server's own D&D Beyond message
-    catch (e) { return fail(e && !e.status && !e.isAbort ? '{{common.feedback.cantReach}}' : e && e.status >= 500 ? '{{common.feedback.serverHiccup}}'
+    catch (e) { return fail(e && !e.status && !e.isAbort ? (navigator.onLine ? '{{common.feedback.cantReach}}' : '{{common.feedback.youReOfflineTry}}') : e && e.status >= 500 ? '{{common.feedback.serverHiccup}}'
       : (e && safe(e.message)) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
   }
   putData(pid, payload);
