@@ -184,7 +184,7 @@ routerAdd("POST", "/api/dm/check", (e) => {
   // before (and is cleared) or after (and sees the new DM; see /api/roll)
   $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
     if (T.getString("dm") !== me) { u.clearDmFeed(t.id, tx); u.dropFoes(t.id, tx); T.set("turns", null); }   // the last DM's fight isn't the new one's
-    T.set("dm", me); T.set("dm_ddb_user", dmUser); tx.save(T); });
+    T.set("dm", me); T.set("dm_ddb_user", dmUser); T.set("dm_checked", new DateTime()); tx.save(T); });
   for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
 }, $apis.requireAuth("users"));
@@ -338,6 +338,14 @@ routerAdd("GET", "/api/tables", (e) => {
   }
   return e.json(200, { tables: out });
 }, $apis.requireAuth("users"));
+
+// ── Access re-check, nightly at 02:41 UTC (03:41 Paris in winter, 04:41 in summer: a quiet hour) ─────────────
+// Characters and DMs not proven on D&D Beyond for 14 days are read again (table_utils.js recheckAccess, #43). A
+// superuser can run it now: POST /api/crons/access-recheck.
+cronAdd("access-recheck", "41 2 * * *", () => {
+  try { const r = require(`${__hooks}/table_utils.js`).recheckAccess(); $app.logger().info("access re-check", "result", JSON.stringify(r)); }
+  catch (err) { $app.logger().warn("access re-check failed", "error", String(err)); }
+});
 
 // ── Clean-up, every 15 minutes ─────────────────────────────────────────────────────────────────────────────
 // 1. Feeds: entries older than 24 h go (a quiet table's last rolls would otherwise stay until its next roll).
