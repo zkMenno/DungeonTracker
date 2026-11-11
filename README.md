@@ -225,7 +225,9 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
   last review (`tools/perf.js`). **Efficient:** work repeated in loops or repaints, extra network calls, storage that
   only grows, server queries per request. **Hardened:** input checks on new endpoints and hooks, API rules and what
   players can read, rate limits, secrets or tokens in logs, offline and error paths. If hooks, migrations or API rules
-  changed, an independent reviewer subagent checks those parts.
+  changed, an independent reviewer subagent checks those parts. **Docs drift:** the project docs `claude/roadmap.md`
+  and `claude/sheet-architecture.md` and this README checked against the code in the diff (an idea from google's
+  elephant-goldfish-model "drift-report"); stale lines are listed as findings, not rewritten in the review.
 - *Output:* one comment on the Job issue with findings ranked fix now, later or fine (file and line each). Small safe
   fixes go on a branch `review-<date>` and the Job issue becomes its Ready issue (tier 1); anything bigger becomes a new
   `Job:` issue for the Planner. The issue records the staging commit it covered, so the next review starts there.
