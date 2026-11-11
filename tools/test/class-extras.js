@@ -1,5 +1,6 @@
 // The class extras of 3 Nov (src/classes.js, src/engine/08c-class-flows.js), on the invented fixture sheets:
-//   • to-hit riders: Precision Attack exactly as before (Battle Master), Sacred Weapon (+CHA, spends Channel Divinity,
+//   • to-hit riders: Precision Attack exactly as before (Battle Master; its die spent once, also after Roll again; not
+//     offered with none left), none of them for a character without the feature (a state left on adds nothing), Sacred Weapon (+CHA, spends Channel Divinity,
 //     melee only), Reckless Attack (advantage on Strength melee only, the price shown, ends on End and a short rest);
 //   • Wild Magic Surge: the check after a Sorcerer spell with a slot (not a cantrip), 2024 (a 20) and 2014 (a 1),
 //     the d100 shown with "look it up" (never the table), Tides of Chaos back on a surge, a 2024 cast surging by itself
@@ -47,6 +48,19 @@ withBrowser(async browser => {
   check('Precision Attack: one superiority d8, added to the roll, one die spent', h1.v.length === 1 && h1.die === 8 && h1.hit === h0.hit + h1.v[0] && h1.sd === h0.sd + 1, { h0, h1 });
   await click(p, '#dock [data-act="rider"][data-k="precision"]'); await p.waitForTimeout(200);
   check('Precision Attack: removing it gives the die back and the roll drops back', await p.evaluate(h => S.sd === h.sd && curHit() === h.hit && !cur.hrid.precision, h0));
+  // the die is spent once (#23): Precision on, then "Roll again with advantage" spends no second die and counts it once
+  await click(p, '#dock [data-act="rider"][data-k="precision"]'); await p.waitForTimeout(300);
+  const pa = await p.evaluate(() => ({ sd: S.sd, die: cur.hrid.precision.vals[0] }));
+  await click(p, '#dock [data-act="atkagain"][data-m="adv"]'); await wait(p, 1200);
+  const pb = await p.evaluate(() => ({ sd: S.sd, mode: cur.mode, n: cur.hrid.precision.vals.length,
+    ok: curHit() === cur.t.pick + cur.w.hit + cur.hrid.precision.vals[0] + (cur.exh || 0) }));
+  check('Precision Attack: one die spent; Roll again with advantage spends no second one and adds the die once', pa.sd === h0.sd + 1 && pb.sd === pa.sd && pb.mode === 'adv' && pb.n === 1 && pb.ok, { h0, pa, pb });
+  await p.evaluate(() => closeRoll()); await p.waitForTimeout(200);
+  check('Precision Attack: closing the card keeps the one die spent', await p.evaluate(s => S.sd === s, pa.sd));
+  // no superiority dice left: Precision isn't offered
+  await p.evaluate(() => { S.sd = D.superiorityDice.max; save(); });
+  await hit(p, 'Shortbow');
+  check('Precision Attack: not offered with no superiority dice left', !(await hitRiders(p)).includes('precision'));
   check('Precision Attack: no page errors', !p.errs.length, p.errs); await p.close2();
 
   // ── Sacred Weapon and Reckless Attack (Devotion Paladin 5 / Berserker Barbarian 3, CHA 14) ──────────────────
@@ -89,6 +103,20 @@ withBrowser(async browser => {
   check('Rage combo before Barbarian 2: normal rolls, no "recklessly"', await p.evaluate(() => { const c = combos().find(x => x.id === 'auto-rage');
     return !!c && c.mode === 'norm' && c.roll.every(r => r.mode === 'norm') && !/reckless/i.test(JSON.stringify(c.steps)) && /From Barbarian 2/.test(c.when); }));
   await p.close2();
+
+  // ── To-hit riders without their feature (#23, 11 Nov): nothing changes for a character that hasn't got it ───────
+  // A Paladin of another oath with Barbarian 1, both states left on (as after a re-sync that changed the subclass or
+  // lost a level), and a Cleric / Wizard with a Mace: Attack rolls normal at once, d20 + weapon only, nothing to add.
+  for (const [sheet, wpn, who] of [[fixtureSheet('paladin-barb', d => { d.classes[0].sub = 'Oath of Vengeance'; d.classes[1].level = 1; }, 'paladin-vengeance'), 'Longsword', 'Vengeance Paladin / Barbarian 1'],
+                                   ['cleric-wizard', 'Mace', 'Cleric / Wizard']]) {
+    p = await openCalm(browser, sheet);
+    await p.evaluate(() => { S.active = Object.assign({}, S.active, { sacred: true, reckless: true }); save(); });
+    await p.evaluate(w => { if (cur || checkRoll) closeRoll(); attackGo(w); }, wpn); await wait(p, 1200);
+    const r = await p.evaluate(() => ({ step: !!document.querySelector('#dock .atkopt'), mode: cur && cur.mode, keys: cur ? Object.keys(cur.hrid) : null,
+      opts: document.querySelectorAll('#dock [data-act="rider"][data-kind="hit"]').length, ok: !!cur && curHit() === cur.t.pick + cur.w.hit + (cur.exh || 0) }));
+    check('No to-hit riders for a '+who+': a normal roll at once, d20 + weapon, nothing to add', !r.step && r.mode === 'norm' && r.keys && !r.keys.length && !r.opts && r.ok, r);
+    check('No to-hit riders for a '+who+': no page errors', !p.errs.length, p.errs); await p.close2();
+  }
 
   // ── Wild Magic Surge (2024 Wild Magic Sorcerer 5) ──────────────────────────────────────────────────────────
   p = await openCalm(browser, 'wild-sorc');

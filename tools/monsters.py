@@ -1,6 +1,6 @@
 # Builds data/monsters-2024.json and data/monsters-2014.json: the monster book on the DM screen (web/dm-foes.js), compact.
 # Source: the SRD monster lists of 5e-bits (github.com/5e-bits/5e-database, src/<year>/en/5e-SRD-Monsters.json, MIT for
-# the files), holding material from the System Reference Document 5.2 (2024 rules) and 5.1 (2014 rules) by Wizards of
+# the files; their copyright notice is served as web/licences/5e-database.txt), holding material from the System Reference Document 5.2 (2024 rules) and 5.1 (2014 rules) by Wizards of
 # the Coast LLC, both licensed CC-BY-4.0 (the licence line is written into each file; Privacy & terms credits both).
 # usage: python3 tools/monsters.py [monsters-2024.json monsters-2014.json]   (fetched from GitHub when not given)
 # Run it from the repo root: it writes into data/. Then node tools/build.js copies them to dist/web. Checked by
@@ -18,7 +18,8 @@ import json, re, sys, urllib.request
 
 RAW = 'https://raw.githubusercontent.com/5e-bits/5e-database/main/src/%s/en/5e-SRD-Monsters.json'
 LIC = ('System Reference Document %s by Wizards of the Coast LLC, licensed CC-BY-4.0 '
-       '(creativecommons.org/licenses/by/4.0). Compiled, reformatted and shortened from github.com/5e-bits/5e-database.')
+       '(creativecommons.org/licenses/by/4.0). Compiled, reformatted and shortened from github.com/5e-bits/5e-database, '
+       'copyright 2018-2020 Adrian Padua and Christopher Ward, MIT licence (notice: /licences/5e-database.txt).')
 SIDES = (4, 6, 8, 10, 12, 20, 100)
 XMAX = 2400
 

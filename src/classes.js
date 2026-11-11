@@ -254,7 +254,7 @@ const CLASS_MODULES = {
     // both editions. An on/off state (S.active.reckless, no uses): switched on from the attack setup, shown as a strip
     // on the Combat tab with its End button, and cleared by a rest. Applies to Strength melee attacks only.
     advNote: w => D.reckless && !S.active.reckless && recklessOK(w) ? 'Reckless Attack (enemies get advantage on you until your next turn)' : '',
-    advNow: w => S.active.reckless && recklessOK(w) ? '💢 Reckless Attack' : '',
+    advNow: w => D.reckless && S.active.reckless && recklessOK(w) ? '💢 Reckless Attack' : '',
     setupRows: w => D.reckless && !S.active.reckless && recklessOK(w) ? [[ob('activeon','💢 Go reckless',' data-k="reckless" data-w="'+esc(w.name)+'"'),
       '<b>Reckless Attack</b>: advantage on your Strength melee attacks this turn, but attacks against you have advantage until your next turn.']] : [],
     actives: D => [D.reckless && { key:'reckless', chip:'💢 Reckless', off:'End',
@@ -262,8 +262,9 @@ const CLASS_MODULES = {
       // (no off button: a frenzy lasts the rage and ends with it, End rage, which adds its exhaustion; review #1)
       D.frenzy14 && { key:'frenzy', chip:'😤 Frenzy',
         desc:'Each turn: <b>one melee weapon attack as a bonus action</b>. When the rage ends: <b>one level of exhaustion</b> (added when you tap End rage).' }],
-    // on the hit step: a reminder that the price is paid (no number: the advantage was the roll's mode)
-    hitRiders: (w, c) => S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'💢', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
+    // on the hit step: a reminder that the price is paid (no number: the advantage was the roll's mode); only from
+    // Barbarian 2, so a state left on after a lost level gives nothing
+    hitRiders: (w, c) => D.reckless && S.active.reckless && recklessOK(w) ? [{ key:'reckless', label:'Reckless Attack', emoji:'💢', auto:true, info:true, after:'Attacks against you have advantage until your next turn.',
       note:'You went reckless: this attack is rolled with advantage.' }] : [],
     // Path of Wild Magic's own uses, counted by D&D Beyond (their maximum and uses stay D&D Beyond's): the module only
     // adds the icon and a short note in its own words. Names matched loosely (not yet seen in real data).
@@ -337,8 +338,9 @@ const CLASS_MODULES = {
           D.palEd !== 2014 && { label:'👁️ Divine Sense', n:1, title:'Divine Sense', note:'Bonus action: for 10 minutes you know the location of any Celestial, Fiend or Undead within 18 m, and of any consecrated or desecrated place.' }].filter(Boolean) }],
     // on/off states this class can have (shown as a strip on the Combat tab while on)
     actives: D => [D.devotion && { key:'sacred', chip:'⚔️ Sacred Weapon', off:'End', desc:'<b>+'+D.sacredBonus+'</b> to hit with your melee weapon (added for you). 10 minutes; ends if you drop the weapon.' }],
-    // Sacred Weapon: +CHA to hit with melee weapons while it is on
-    hitRiders: (w, c) => S.active.sacred && !w.spell && !w.ranged ? [{ key:'sacred', label:'Sacred Weapon', emoji:'⚔️', flat:D.sacredBonus, auto:true, note:'+'+D.sacredBonus+' (your CHA) while your weapon shines.' }] : [],
+    // Sacred Weapon: +CHA to hit with melee weapons while it is on (only for a Devotion paladin: a state left on after a
+    // re-sync that changed the subclass adds nothing)
+    hitRiders: (w, c) => D.devotion && S.active.sacred && !w.spell && !w.ranged ? [{ key:'sacred', label:'Sacred Weapon', emoji:'⚔️', flat:D.sacredBonus, auto:true, note:'+'+D.sacredBonus+' (your CHA) while your weapon shines.' }] : [],
     // Divine Smite on a melee weapon hit: one option per slot level with a slot left (2d8 + 1d8 per level above 1st)
     riders: (w, c) => {
       if (w.spell || w.ranged || !(DATA.spells||[]).some(s => s.name === 'Divine Smite')) return [];
