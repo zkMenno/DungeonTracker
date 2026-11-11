@@ -12,7 +12,7 @@
 #   • each DM saves the fight every 5–11 s (an enemy's HP, POST /api/foes/fight), posts the turn order every 25–35 s
 #     (POST /api/tables/turns) and stays connected live (both feeds, the fight, the bestiary)
 # The tables come in a ramp (default 10, then 25, then 50 at once: the earlier ones keep playing), then everyone at
-# every table rolls initiative in the same second. Per step it reports: answer times (half within, 95 % within) per
+# every table rolls initiative: once in the same instant, once within 3 s (INIT_SPREAD). Per step it reports: answer times (half within, 95 % within) per
 # kind of request, "busy" answers (503 rolls the sheet then rolls on the device; 429 sync tickets), errors, how long
 # a shared roll takes to reach the others at the table live, the server's peak memory (RSS) and CPU used.
 #
@@ -29,7 +29,8 @@
 #      off in this throwaway database only, then restart without reset (same command as step 1, without "reset"):
 #        python3 tools/test/load-night.py nomfa /home/claude/pbtest/pb_data      (PB_WORK's pb_data)
 #   3. python3 tools/test/load-night.py setup 50        (50 tables: 300 invented accounts on 127.0.0.1, ~2 minutes)
-#   4. python3 tools/test/load-night.py run 10,25,50    (STEP=180 s per step; about 10 minutes plus the initiative)
+#   4. python3 tools/test/load-night.py run 10,25,50    (STEP=180 s per step; about 10 minutes plus the initiative;
+#      the busy rows in an initiative step count the rolls the server didn't share: the sheet rolls those on the device)
 # The script switches PocketBase's per-IP rate limits off (one test IP); the per-account limits stay on, and the
 # pace above keeps under them. Accounts are made only on the local server named by B / PB_PORT.
 import ast, json, os, sys, time, random, threading, collections, subprocess, re, socket
@@ -208,13 +209,16 @@ for n in steps:
     with lock: done.append(cur[0]); cur[0] = st
     while running < n: start(running); running += 1
     print(f'{n} tables ({n * 6} screens) for {STEP:.0f} s …', flush=True); time.sleep(STEP); st.cpu1, st.t1 = cpu(), time.time()
-# everyone rolls initiative in the same second (the players keep their evening going after it)
-st = Stage(f'initiative: {running * 5} rolls at once'); st.cpu0, st.t0 = cpu(), time.time(); st.peak = rss()
-with lock: done.append(cur[0]); cur[0] = st
-ini = [threading.Thread(target=roll, args=(t, p, k, 'Initiative')) for t in tables[:running] for k, p in enumerate(t['players'])]
-for x in ini: x.start()
-for x in ini: x.join()
-time.sleep(10); st.cpu1, st.t1 = cpu(), time.time()
+# everyone rolls initiative: all in the same instant, then (INIT_SPREAD="0,3") started over 3 s, as a table really does
+def initroll(t, p, k, over):
+    time.sleep(random.uniform(0, over)); roll(t, p, k, 'Initiative')
+for over in [float(x) for x in os.environ.get('INIT_SPREAD', '0,3').split(',')]:
+    st = Stage(f'initiative: {running * 5} rolls ' + ('in the same instant' if not over else f'within {over:.0f} s')); st.cpu0, st.t0 = cpu(), time.time(); st.peak = rss()
+    with lock: done.append(cur[0]); cur[0] = st
+    ini = [threading.Thread(target=initroll, args=(t, p, k, over)) for t in tables[:running] for k, p in enumerate(t['players'])]
+    for x in ini: x.start()
+    for x in ini: x.join()
+    time.sleep(10); st.cpu1, st.t1 = cpu(), time.time()
 with lock: done.append(cur[0]); cur[0] = Stage('end')
 stop[0] = True
 for s in sockets:
@@ -224,10 +228,20 @@ for s in sockets:
 q = lambda a, f: sorted(a)[min(len(a) - 1, int(len(a) * f))] if a else 0
 print(f'\n{running} tables, PocketBase pid {PID}, stand-in D&D Beyond {DELAY:.0f} s, {time.time() - began:.0f} s in all')
 for st in done[1:]:
-    print(f'\n## {st.name}: peak memory {st.peak} MB, CPU {(st.cpu1 - st.cpu0) / (st.t1 - st.t0):.2f} cores on average, {st.live} live connections opened')
+    print(f'\n## {st.name}: peak memory {st.peak} MB, CPU {(st.cpu1 - st.cpu0) / (st.t1 - st.t0):.2f} cores on average, {st.live} new live connections')
     print('| request | answered | half within | 95 % within | slowest | busy |')
     print('|---|---|---|---|---|---|')
     for k in sorted(set(st.t) | set(st.busy)):
         a = st.t.get(k, [])
         print(f'| {k} | {len(a)} | {q(a, .5):.2f} s | {q(a, .95):.2f} s | {max(a or [0]):.2f} s | {st.busy.get(k, 0)} |')
     print('errors:', dict(st.err) or 'none')
+
+# RESULTS (11 Nov 2026, staging 46d593e; 50 tables = 300 screens; stand-in D&D Beyond 1 s; a 2-core machine, 8 GB):
+# A. PocketBase on both cores (GOMAXPROCS=2, GOMEMLIMIT=768MiB) like live, the load generator sharing them:
+#   10 tables: 0.03 cores, peak 73 MB · 25: 0.08 cores, 85 MB · 50: 0.17 cores, 98 MB. Every kind of request: 95 %
+#   within 0.02 s (fight saves 0.01 s, a shared roll reaches the others live within 0.01 s); no busy, no errors.
+#   Initiative, 250 rolls in the same instant: 218–230 answered "busy" (ROLL_AT_ONCE 24; the sheet rolls them on the
+#   device, not shared); peak 186–262 MB. Within 3 s: all shared, 95 % within 0.07 s. Within 10 s: 0.02 s.
+# B. PocketBase on 1 core (GOMAXPROCS=1), the generator on the other (worst case):
+#   50 tables: 0.18 cores, peak 94 MB, 95 % within 0.02 s. Initiative in the same instant: all 250 shared, but 95 %
+#   within 1.8 s; within 3 s: 95 % within 0.19 s. No errors anywhere.
