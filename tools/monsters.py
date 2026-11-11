@@ -7,8 +7,13 @@
 # tools/test/monsters-check.js (shapes, limits, every attack formula rollable by the DM screen).
 # Short keys: i id, n name, s size, t type, cr challenge rating ('1/4'), ac, hp (average), hf hit point dice
 # ('2d6+2', left out when the DM screen can't roll them), ib initiative bonus (the Dexterity modifier), a attacks
-# [name, to-hit, damage] (damage '' when it can't be rolled as dice), x the rest of the stat block as plain text
-# (lines separated by \n; cut at about 2,400 characters), src is added by the DM screen when it takes one in.
+# [name, to-hit, damage] (damage '' when it can't be rolled as dice) and, for an action that recharges on a d6,
+# [name, to-hit or null, damage, lowest roll that recharges it (4, 5 or 6)] (null: no attack roll, like a breath
+# weapon the players save against), ab the six ability scores [STR, DEX, CON, INT, WIS, CHA], sv the saving throws it
+# is proficient in ({'dex': 6}; the others use the score's modifier), la legendary actions a round (3, the SRD rule
+# for every monster that has them; the source has no count, the DM can change it on their copy; left out when none),
+# x the rest of the stat block as plain text (lines separated by \n; cut at about 2,400 characters), src is added by
+# the DM screen when it takes one in. (Phase 4, 11 Nov: ab, sv, la and the recharge entries.)
 import json, re, sys, urllib.request
 
 RAW = 'https://raw.githubusercontent.com/5e-bits/5e-database/main/src/%s/en/5e-SRD-Monsters.json'
@@ -103,24 +108,46 @@ def hit_damage(desc):
             out.append(t.group(1))
     return rollable('+'.join(re.sub(r'\s+', '', x) for x in out))
 
+def first_dice(a):   # the first listed damage, if it can be rolled
+    dice = [d.get('damage_dice') for d in (a.get('damage') or []) if d.get('damage_dice')]
+    return rollable(re.sub(r'\s+', '', dice[0])) if dice else ''
+
+def recharge(a):   # 'recharge on roll' with a d6: the lowest roll that brings it back (4, 5 or 6), else 0
+    u = a.get('usage') or {}
+    return u.get('min_value') if u.get('type') == 'recharge on roll' and u.get('dice') == '1d6' and u.get('min_value') in (4, 5, 6) else 0
+
+# The attacks first (as before), then the actions without an attack roll that recharge (breath weapons and the like),
+# at most 6 in all: the DM screen marks a recharging one "spent" once used and rolls a d6 at the start of its turn.
 def attacks(m):
-    out = []
-    for a in m.get('actions') or []:
-        if a.get('attack_bonus') is None: continue
-        dmg = hit_damage(a.get('desc'))
-        if not dmg:   # no dice in the text: the first listed damage, if it can be rolled
-            dice = [d.get('damage_dice') for d in (a.get('damage') or []) if d.get('damage_dice')]
-            dmg = rollable(re.sub(r'\s+', '', dice[0])) if dice else ''
-        out.append([a['name'][:40], int(a['attack_bonus']), dmg])
-    return out[:6]
+    out, extra = [], []
+    for a in (m.get('actions') or []) + (m.get('bonus_actions') or []):
+        rc = recharge(a)
+        if a.get('attack_bonus') is None:
+            if rc: extra.append([a['name'][:40], None, first_dice(a), rc])
+            continue
+        if a not in (m.get('actions') or []) and not rc: continue   # bonus actions only when they recharge
+        dmg = hit_damage(a.get('desc')) or first_dice(a)
+        out.append([a['name'][:40], int(a['attack_bonus']), dmg] + ([rc] if rc else []))
+    return (out + extra)[:6]
+
+ABS = ('strength', 'dexterity', 'constitution', 'intelligence', 'wisdom', 'charisma')
+def saves(m):   # the proficient saving throws, {'dex': 6}
+    out = {}
+    for p in m.get('proficiencies', []):
+        n = p['proficiency']['name']
+        if n.startswith('Saving Throw: '): out[n.split(': ')[1][:3].lower()] = int(p['value'])
+    return out
 
 def one(m):
     ac = (m.get('armor_class') or [{}])[0].get('value', 10)
     t = m['type'] + (' (' + m['subtype'] + ')' if m.get('subtype') else '')
     hf = rollable(m.get('hit_points_roll') or m.get('hit_dice'), True)
     e = {'i': m.get('index') or re.sub(r'[^a-z0-9]+', '-', m['name'].lower()).strip('-'), 'n': m['name'], 's': m['size'], 't': t,
-         'cr': cr(m['challenge_rating']), 'ac': ac, 'hp': m['hit_points'], 'ib': (m['dexterity'] - 10) // 2, 'a': attacks(m), 'x': statblock(m)}
+         'cr': cr(m['challenge_rating']), 'ac': ac, 'hp': m['hit_points'], 'ib': (m['dexterity'] - 10) // 2, 'a': attacks(m),
+         'ab': [int(m[k]) for k in ABS], 'x': statblock(m)}
     if hf: e['hf'] = hf
+    if saves(m): e['sv'] = saves(m)
+    if m.get('legendary_actions'): e['la'] = 3
     return e
 
 def build(year, path):
