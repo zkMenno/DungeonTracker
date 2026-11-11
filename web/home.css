@@ -1247,6 +1247,7 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
 .dmturnl li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);min-height:44px}
 .dmturnl li.npc .dmtn{font-style:italic}
+.dmturnl li.lair .dmtn{font-style:normal;color:var(--muted)}   /* the Lair row (dm-foes.js): not a creature */
 .dmturnl li.on{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent);font-weight:700}
 .dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass)}
 .dmtn{min-width:0;overflow-wrap:anywhere}
@@ -1322,10 +1323,44 @@ details.dmbecome:not([open]){gap:0}
 .foeform .dmfield{display:grid;gap:4px;min-width:0}
 .foeform input{min-width:0;min-height:44px}
 .foerow3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.foeatkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-areas:"n h" "d d";gap:8px;padding:10px;border-radius:12px;border:1px solid var(--line)}
+.foeatkrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-areas:"n h" "d r";gap:8px;padding:10px;border-radius:12px;border:1px solid var(--line)}
 .foeatkrow .dmfield:nth-child(1){grid-area:n}
 .foeatkrow .dmfield:nth-child(2){grid-area:h}
 .foeatkrow .dmfield:nth-child(3){grid-area:d}
+.foeatkrow .dmfield:nth-child(4){grid-area:r}
 .foeatkh{margin:0}
 .dmfoes .dmhid{margin-top:8px}
+/* ── Phase 4 (11 Nov): conditions, legendary actions, recharge, group saves, ability scores. Nothing here moves. ── */
+.foehead.hastags{grid-template-areas:"n ac hp" "t t t" "bar bar bar"}   /* a line of conditions, legendary actions left, the last save */
+.foetags{grid-area:t;min-width:0;overflow-wrap:anywhere;color:var(--muted);text-wrap:pretty}
+.foecondfx{margin:0;color:var(--brass);text-wrap:pretty}
+.foerc{font-weight:400;opacity:.8}
+.foeatks .btn.spent{border-style:dashed;opacity:.6}   /* used up until it recharges: the word "spent" says it too */
+.foeleg{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"l l l" "n r u";gap:4px 8px;align-items:center}
+.foeleg>span{grid-area:l}
+.foeleg>b{grid-area:n;font-variant-numeric:tabular-nums}
+.foeleg>[data-foelegr]{grid-area:r}
+.foeleg>[data-foeleg]{grid-area:u}
+.foeconds,.foepick{display:flex;flex-wrap:wrap;gap:6px}
+.foecond{min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:left}
+.foecond.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+@media (hover:hover) and (pointer:fine){ .foecond.on:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised))} }   /* on already has the brass border: a hover deepens it */
+.foegs{display:grid;gap:10px;margin-top:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);grid-template-columns:minmax(0,1fr)}
+.foegs .dmfield{display:grid;gap:4px;min-width:0}
+.foegs input,.foegs select{min-width:0;min-height:44px}
+.foegs .foerow3{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.foegs>p{margin:0}
+.foesvr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n t w" "d t w";gap:2px 12px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.foesvr>.foename{grid-area:n}
+.foesvr>.small{grid-area:d;font-variant-numeric:tabular-nums}
+.foesvr>.small s{opacity:.6}
+.foesvr>.foetot{grid-area:t;grid-row:auto;font-size:1.4rem}
+.foesvw{grid-area:w;white-space:nowrap}
+.foesvr.ok .foesvw{color:var(--sea)}
+.foesvr.no .foesvw{color:var(--hp,#c0392b)}
+.foeabs{display:grid;gap:6px}
+.foeabs>p{margin:0;text-wrap:pretty}
+.foeabg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.foeabc{display:grid;gap:4px;justify-items:stretch;text-align:center;min-width:0}
+.foeabc input{min-width:0;min-height:44px;padding:8px 2px;text-align:center;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){ .foebar>span{transition:none} }
