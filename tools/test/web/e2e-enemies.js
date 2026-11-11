@@ -181,8 +181,17 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // conditions: Poisoned gives the dragon's attack disadvantage
   await d.click('.foerow.open [data-foecond]'); await d.click('.foerow.open [data-foect][data-n="Poisoned"]');
   ok('a condition shows on the row, and says what it does to attacks', await d.evaluate(() => { const r = document.querySelector('.foerow.open'); const tg = r.querySelector('.foetags'); return /Poisoned/.test(tg.textContent) && !!tg.querySelector('.ic-c-poisoned, svg') && /disadvantage/.test(r.querySelector('.foecondfx').textContent) && r.querySelector('[data-n="Poisoned"]').getAttribute('aria-pressed') === 'true'; }));
+  // 3D dice (#52, web/dm-3d.js): with motion on, the enemies' rolls throw the sheet's dice too (more below)
+  await d.emulateMedia({ reducedMotion: 'no-preference' }); await d.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));   // a tap: the dice start downloading
+  await d.waitForFunction(() => window.DMDice && window.DMDice.ready(), null, { timeout: 20000 }).catch(() => {});
+  await d.evaluate(() => { window.__throws = []; new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+    if (!n.classList || !n.classList.contains('fxdice')) return; const t = { dice: 0, gone: false }; window.__throws.push(t);
+    requestAnimationFrame(() => { t.dice = window.DMDice.d3.scene.children.filter(c => c.type === 'Group' || c.type === 'Mesh').length; });
+    new MutationObserver((_, o) => { if (!n.isConnected) { t.gone = true; o.disconnect(); } }).observe(document.body, { childList: true }); }))).observe(document.body, { childList: true }); });
   rolls.length = 0; await d.click('.foerow.open [data-foeatk$=":0"]'); await d.waitForSelector('.foerow.open .foeres');
   ok('…its Rend +14 goes out with disadvantage (two d20s, one struck)', rolls.length === 1 && rolls[0].mode === 'dis' && /Rend$/.test(rolls[0].label) && await d.evaluate(() => document.querySelectorAll('.foerow.open .foeresd s').length === 1), rolls);
+  await d.waitForFunction(() => window.__throws.length && window.__throws[0].gone, null, { timeout: 8000 }).catch(() => {});
+  ok('3D dice: an enemy attack with disadvantage throws its two d20s, which land and go', await d.evaluate(() => window.__throws.length === 1 && window.__throws[0].dice === 2 && window.__throws[0].gone), await d.evaluate(() => window.__throws));
   await d.click('.foerow.open [data-foemode]');   // the DM's own Advantage: with Poisoned they cancel out
   rolls.length = 0; await d.click('.foerow.open [data-foeatk$=":0"]'); await d.waitForFunction(() => !document.querySelector('.foerow.open [data-foeatk$=":0"]').disabled);
   ok('…Advantage picked as well: they cancel out, a normal roll', rolls.length === 1 && rolls[0].mode === '', rolls);
@@ -192,9 +201,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Use one twice: 1 of 3 legendary actions left, also on the closed row', await d.evaluate(() => /1 of 3 left/.test(document.querySelector('.foerow.open .foeleg').textContent) && /1 of 3 left/.test(document.querySelector('.foerow.open .foetags').textContent)));
 
   // recharge: Fire Breath is used (its 17d6 rolls at once) and is spent
+  await d.waitForFunction(() => window.__throws.every(t => t.gone), null, { timeout: 8000 }).catch(() => {}); const nThrows = await d.evaluate(() => window.__throws.length);
   rolls.length = 0; await d.click('.foerow.open [data-foeatk$=":1"]'); await d.waitForSelector('.foerow.open .foedmg');
   ok('Fire Breath: no attack roll, the 17d6 damage rolls straight away behind the screen', rolls.length === 1 && rolls[0].dice[0].n === 17 && rolls[0].dice[0].s === 6 && rolls[0].to === 'dm' && await d.evaluate(() => /No attack roll/.test(document.querySelector('.foerow.open .foeres').textContent)), rolls);
   ok('…and it is spent: the button is off and says so, and Roll to recharge is there', await d.evaluate(() => { const b = document.querySelector('.foerow.open [data-foeatk$=":1"]'); return b.disabled && /spent/.test(b.textContent) && !!document.querySelector('.foerow.open [data-foerch]'); }));
+  ok('3D dice: Fire Breath\'s 17d6 is more than 12 dice: only the number, no throw', await d.evaluate(n => n > 0 && window.__throws.length === n && !document.querySelector('.fx.fxdice'), nThrows), await d.evaluate(() => window.__throws));
+  await d.emulateMedia({ reducedMotion: 'reduce' });
 
   // the turn order: the dragon rolls initiative, the Lair row sits at 20 and loses ties
   await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');

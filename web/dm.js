@@ -45,7 +45,9 @@
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
-  const api = (path, body) => pb.send(path, body ? { method: 'POST', body, requestKey: null } : { requestKey: null });
+  // every POST /api/roll answer (Your dice, and the enemies' through dm-foes.js) also throws the 3D dice (web/dm-3d.js)
+  const api = (path, body) => pb.send(path, body ? { method: 'POST', body, requestKey: null } : { requestKey: null })
+    .then(r => { if (path === '/api/roll' && window.DMThrow) window.DMThrow(body, r); return r; });
   const errText = e => (e && e.response && e.response.message) || (e && e.message) || '';
 
   async function loadTables(){
