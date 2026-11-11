@@ -2,7 +2,7 @@
 // three.js loads in the background; until it's there (or without WebGL) the flat dice play instead (diceFx, §5).
 // dice3d() throws dice that land on given values; fx() (§5) calls it. Surfaces and numerals are drawn on canvases
 // once and cached in D3.tex; shapes are cached in D3.geo.
-// Defines: D3, d3Ready, d3Lights, d3Die, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
+// Defines: D3, d3Ready, d3Fit, d3Lights, d3Die, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
 //   d3Legible and d3Contrast (numerals readable on the built-in sets),
 //   the player's own sets (CD_*, cdClean, cdEntry, cdLoad, cdSave, cdSet, cdSets, cdFont, DICE_CUSTOM; editor in §18b),
 //   and small roll-card helpers (d20Dice, asDice, flipKeys, dieF).
@@ -583,11 +583,18 @@ function dice3d(dice, done, opt){
   catch (e) { console.warn('3D dice skipped', e); document.querySelectorAll('.fx.fxdice').forEach(w => w.remove());
     if (opt && opt.remote) { fxBusy = false; D3.stopRemote = null; return done(); } return diceFx(dice, done); }
 }
+// Size the shared canvas to the screen, only when the screen changed: setting a canvas's size, even to the same
+// numbers, throws its drawing buffer away and makes a new one, which cost a phone a few hundred ms at the start of every
+// roll (job #54, 11 Nov). Used by dice3dRun and throwDice (§6b).
+function d3Fit(W, Hh){
+  if (D3.fit !== W + 'x' + Hh) { D3.r.setSize(W, Hh, false); D3.fit = W + 'x' + Hh; }
+  D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
+}
 function dice3dRun(dice, done, opt){
   if (!d3Ready()) return opt && opt.remote ? done() : diceFx(dice, done);
   const SET = (opt && opt.set) || diceSet(), remote = !!(opt && opt.remote), quick = !remote && quickRolls();   // §5: quick rolls (10 Nov)
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight;
-  D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
+  d3Fit(W, Hh);
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
   const wrap = document.createElement('div'); wrap.className = 'fx fxdice' + (remote ? ' fxremote' : ''); wrap.setAttribute('aria-hidden','true'); wrap.appendChild(D3.canvas);
   if (opt && opt.who) { const w = document.createElement('div'); w.className = 'fxwho'; w.textContent = '🎲 ' + String(opt.who).slice(0, 40); wrap.appendChild(w); }

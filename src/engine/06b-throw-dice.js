@@ -11,7 +11,7 @@
 // Feature switch: FEATURES.throwDice (below). Off, nothing here runs: the menu row is empty, throwWanted() is false
 // and fx() (§5) plays dice3d() as it always did.
 // Defines: FEATURES, previewHost, throwOn, throwWanted, rollStyleRow, askAdvRow, longRollsRow, setRollStyle, throwDice.
-// Uses: THREE, D3, d3Ready, d3Die, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); ui, saveUi (§3); reduceMotion (§4);
+// Uses: THREE, D3, d3Ready, d3Fit, d3Die, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); ui, saveUi (§3); reduceMotion (§4);
 //   paintMenu, dicePromptMaybe (§18); dicePromptAfterRoll (§4). Styles: the "Throw it yourself" block at the end of
 //   src/app.css.
 // Also built into the front page's dice (tools/build.js → web/home-dice.js, after §6), where only throwDice() is
@@ -176,7 +176,7 @@ function thSimulate(objs, v, box){
 function throwDice(dice, done, opt){
   if (!d3Ready()) return dice3d(dice, done);
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight, fine = matchMedia('(pointer:fine)').matches;
-  D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
+  d3Fit(W, Hh);
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
   // the overlay: the canvas, and the hint with its "Roll for me" button. It takes every touch while the dice wait.
   const wrap = document.createElement('div'); wrap.className = 'fx fxdice throwfx'; wrap.tabIndex = -1;

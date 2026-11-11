@@ -1,7 +1,7 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
-   (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
+   (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
    fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
@@ -238,9 +238,27 @@ function hpFx(kind, n, from){
     const f = document.createElement('span'); f.className = 'hpfloat fx-'+kind; f.setAttribute('aria-hidden', 'true'); f.textContent = txt;
     f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 1000); });
 }
-function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtml(); fitTiles(); } const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
-  const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
-  const cb = $('#condbtn'); if (cb) { cb.outerHTML = condBtn(); fitHdr(); }   // and the header button's count (and whether its word fits)
+// Puts html into el (outer: replaces el itself) only when it changed. Opening or closing a drawer repaints the tiles
+// just to mark which one is open: rewriting the whole row for that rebuilt every tile, restyled the header three
+// times and restarted the low-HP warning (job #54, 11 Nov). So: the same markup as last time → nothing; only
+// aria-expanded different → those attributes set in place; anything else → written as before. el._html is what this
+// wrote last into this very element (a full render() makes new elements, which start without it). Returns true when
+// it wrote the markup.
+const EXPANDED = / aria-expanded="(?:true|false)"/g;
+function putHtml(el, html, outer){
+  const last = el._html;
+  if (last === html) return false;
+  if (last != null && last.replace(EXPANDED, '') === html.replace(EXPANDED, '')) {
+    const want = html.match(EXPANDED) || [], have = outer ? [el].concat([...el.querySelectorAll('[aria-expanded]')]) : [...el.querySelectorAll('[aria-expanded]')];
+    if (have.length === want.length) { have.forEach((e, i) => e.setAttribute('aria-expanded', /true/.test(want[i]) ? 'true' : 'false')); el._html = html; return false; }
+  }
+  if (outer) { const n = document.createElement('template'); n.innerHTML = html; const ne = n.content.firstElementChild; el.replaceWith(n.content); if (ne) ne._html = html; }
+  else { el.innerHTML = html; el._html = html; }
+  return true;
+}
+function paintVitals(){ const v = $('#vitals'); if (v && putHtml(v, vitalsHtml())) fitTiles(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
+  const cr = $('#condrow'); if (cr) putHtml(cr, condRow());   // the conditions row under the tiles (§12b)
+  const cb = $('#condbtn'); if (cb && putHtml(cb, condBtn(), true)) fitHdr();   // and the header button's count (and whether its word fits)
   const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }
 
 // ── Tile values that always fit ────────────────────────────────────────────────────────────────────────────
