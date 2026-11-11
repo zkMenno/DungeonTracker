@@ -114,6 +114,8 @@ elif [ -x "$PB_BIN" ]; then
   step "shared rolls (server)"; python3 tools/test/web/rolltest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "turn order (server: only the DM writes, only the table reads)"; python3 tools/test/web/turntest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)"; python3 tools/test/web/foestest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)"; python3 tools/test/web/foeshardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)"; python3 tools/test/web/expandtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
   # listening there is reused: it must write to the same $MAILSINK file.
   mp=${MAILSINK_PORT:-2525}
