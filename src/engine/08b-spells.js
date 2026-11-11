@@ -73,9 +73,9 @@ function concBox(sp){
   const list = sp.filter(x => x.conc), lock = RES.find(r => r.toggle && r.toggle.noSpells && S.active[r.key]);
   if (!list.length && !S.conc) return '';
   const cur = S.conc ? spellBy(S.conc) : null, con = D.saves.find(x => x.a === 'con');
-  const dur = x => x && x.duration && !/^Instant/.test(x.duration) ? '{{spells.concentration.upTo}} '+x.duration.toLowerCase().replace(/^(\d+) (minute|hour|day|round)s?$/, (_, n, u) => n+' '+u+(+n > 1 ? 's' : '')) : '';
+  const dur = x => x && x.duration && !/^Instant/.test(x.duration) ? '{{spells.concentration.upTo}} '+esc(x.duration.toLowerCase().replace(/^(\d+) (minute|hour|day|round)s?$/, (_, n, u) => n+' '+u+(+n > 1 ? 's' : ''))) : '';
   const opt = x => '<button class="concopt'+(S.conc === x.name ? ' on' : '')+'" data-act="concset" data-k="'+esc(x.name)+'" aria-pressed="'+(S.conc === x.name)+'"'+(lock ? ' disabled' : '')+'>'
-    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? '{{spells.concentration.level level='+ORD(x.level)+'}}' : '{{spells.concentration.cantrip}}', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? x.from : ''].filter(Boolean).join(', ')+'</span></span>'
+    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? '{{spells.concentration.level level='+ORD(x.level)+'}}' : '{{spells.concentration.cantrip}}', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? esc(x.from) : ''].filter(Boolean).join(', ')+'</span></span>'
     + (S.conc === x.name ? '<span class="cchk" aria-hidden="true">✓</span>' : '')+'</button>';
   const picker = '<div class="concopts">'+list.map(opt).join('')+'</div>';
   // the list folds away; this button opens and closes it (▾ / ▴)

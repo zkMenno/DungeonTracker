@@ -432,7 +432,7 @@ async function pull(){
     if (code === 'no_host' || code === 'server_not_connected') {   // no app browser here: hand it to the cloud (it brings in everything)
       if (c.length && !await pullAsk(c)) return done(null);
       try {
-        await mcp.callTool(REMOTE, 'fire_trigger', { trigger_id: PACK.sync.pullTask, text: '{{menu.sync.requestedFromTheApp app='+DATA.name+'}}' }, { cache:false });
+        await mcp.callTool(REMOTE, 'fire_trigger', { trigger_id: PACK.sync.pullTask, text: '{{plain:menu.sync.requestedFromTheApp app='+DATA.name+'}}' }, { cache:false });
         return done('{{menu.sync.claudeIsPullingFrom}}');
       } catch (e2) { return done(remoteMsg(e2 && e2.code, 'Pull')); }
     }
