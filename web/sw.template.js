@@ -2,24 +2,30 @@
 // tools/build.js (stamp) fills in FILES: [path, content hash] for every file this build may cache, with a third
 // element for the app shell (a group mask, SHELL in tools/build.js), and VERSION, a hash of that list (each build has
 // its own cache, "sheets-<VERSION>"). The shell groups: 3 every page needs (the <head> files, the default look's
-// fonts, sheet.html and its boot script, so any sheet address opens offline and at least says so), 1 the home page
-// (index.html, its script, styles and dice tray), 2 a sheet (the engine and the bare pack).
-//   install:  saves the groups this device uses: 3 always, 1 / 2 when a page of that kind is open (the visit that
-//             installs) or the previous build's cache holds that kind's page ("/" or the engine), so a phone that
-//             only ever opens shared sheet links never downloads the front page's dice, and a front-page visitor
-//             not the ~670 KB engine (main.js, app.css, classes, themes, skins). Each must be saved, or the install fails and the previous version stays.
-//             Anything an older cache already holds with the same hash is copied over (shell or not); only what
-//             changed or is new comes from the network. Nothing optional is fetched, so a missing optional file
-//             can't break it.
+// fonts, sheet.html and its boot script), 1 the home page (index.html, its script, styles and dice tray), 2 a sheet
+// (the engine and the bare pack).
+// A first visit saves only what that page used (#24, 11 Nov 2026: a lighter first load on a phone):
+//   install:  on a device with no older "sheets-" cache, nothing is downloaded here: the page is still loading its own
+//             files, and fetching them again in parallel cost a phone the shell twice (the fonts above all, which the
+//             page asks for without ?v=, so the browser's cache couldn't help) plus fonts and pages it never used.
+//             On a new build (an older cache exists): anything an older cache holds with the same hash is copied over
+//             (shell or not); a shell file that changed is downloaded only if an older cache held it (this device
+//             uses it), so the update is ready offline. Each such download must succeed, or the install fails and the
+//             previous version stays. Nothing optional is fetched, so a missing optional file can't break it.
+//   report:   sw-register.js tells the worker which of this site's files a page loaded before the worker controlled
+//             it (message {page: its address, used: [addresses]}); each one in FILES that isn't saved yet is
+//             fetched at the very address the page used, so it comes from the browser's cache, not the network, and
+//             saved. With them, the every-page group's files other than fonts (Menno, 11 Nov: so a shared sheet link
+//             opened later with no signal still says it's offline; about 12 KB more on a front-page visit).
 //   activate: older builds' caches are deleted.
 //   fetch:    pages: network first (fresh when online), but no slower than PAGE_WAIT: on a weak signal, or when the
 //             server answers 5xx (a deploy restarting it), the saved copy is shown instead and the fresh page is still
 //             saved for next time when it arrives; offline, the saved copy; every sheet address is sheet.html.
 //             Files in FILES: the saved copy if it has the content asked for (?v=<hash> on the address, else this
 //             build's hash), otherwise the network, saved for next time (three.js, the other packs and looks' fonts,
-//             items.json, icons, artwork, and the shell groups this device didn't need yet are saved like this the
-//             first time they're used). Offline: any saved copy. Not cached here: the API (/api/), the dashboard
-//             (/_/), the videos and anything not in FILES.
+//             items.json, icons, artwork and the rest of the engine are saved like this the first time they're used).
+//             Offline: any saved copy. Not cached here: the API (/api/), the dashboard (/_/), the videos and anything
+//             not in FILES.
 // Each saved copy carries its own content hash (header x-sw-hash, computed from what was saved, so it never lies).
 // sheet-boot.js keeps its own copy of the last character data (localStorage); that's separate.
 // The two placeholders on the next line are replaced by exact text (first match in the file): never repeat them in
@@ -64,39 +70,51 @@ async function anyCopy(key) {
 }
 
 // ── Install, activate ──────────────────────────────────────────────────────────────────────────────────────
-// install: copy what older caches hold unchanged, fetch the rest of the shell this device uses, and take over
+// install: copy what older caches hold unchanged, fetch the changed shell files this device used, and take over
 // without waiting for old tabs to close.
 self.addEventListener('install', e => { e.waitUntil(install().then(() => self.skipWaiting())); });
-// The shell groups to save now (a mask): every page's, plus the home page's and a sheet's when such a page is open
-// or an older cache holds one (it was used on this device before, so it stays offline-ready after this deploy).
-async function groups(olds) {
-  let g = 0;
-  for (const w of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
-    const p = new URL(w.url).pathname;
-    if (p === '/' || p === '/index.html') g |= HOME;
-    else if (SHEET_PATH.test(p) || p === '/sheet.html' || p === '/try.html') g |= SHEET;
-  }
-  for (const o of olds) { if (await o.match('/')) g |= HOME; if (await o.match('/engine/main.js')) g |= SHEET; }
-  return g;
-}
 // Fill this build's cache: every file of FILES an older "sheets-" cache holds with the same hash is copied (a failed
-// copy is just skipped), then each shell file still missing (of the groups in use, see groups()) is fetched at its
-// content-hash address. One failed shell file fails the install.
+// copy is just skipped), then each shell file an older cache held with other content is fetched at its content-hash
+// address. One failed fetch fails the install. With no older cache (a first visit), nothing is fetched: see report().
 async function install() {
   const c = await caches.open(CACHE), olds = await Promise.all((await caches.keys()).filter(k => k.startsWith('sheets-') && k !== CACHE).map(k => caches.open(k)));
-  const have = new Set(), use = await groups(olds).catch(() => HOME | SHEET);
+  const have = new Set(), held = new Set();
   await Promise.all(FILES.map(async ([key, hash]) => {
     try {
       if ((await c.match(key) || { headers: new Headers() }).headers.get('x-sw-hash') === hash) return have.add(key);   // an earlier try of this install
-      for (const o of olds) { const hit = await o.match(key); if (hit && hit.headers.get('x-sw-hash') === hash) { await c.put(key, hit); return have.add(key); } }
+      for (const o of olds) { const hit = await o.match(key); if (!hit) continue; held.add(key); if (hit.headers.get('x-sw-hash') === hash) { await c.put(key, hit); return have.add(key); } }
     } catch (_) {}
   }));
-  // a file of the every-page group (mask 3) or of a group in use
-  const needed = m => m === (HOME | SHEET) || (m & use);
-  await Promise.all(FILES.filter(f => f[2] && needed(f[2]) && !have.has(f[0])).map(async ([key, hash]) => {
+  await Promise.all(FILES.filter(f => f[2] && held.has(f[0]) && !have.has(f[0])).map(async ([key, hash]) => {
     const res = await fetch(key + '?v=' + hash);
     if (!res.ok) throw new Error('offline copy: ' + key + ' answered ' + res.status);
     await keep(c, key, res);
+  }));
+}
+// The key a page's address is saved under: one copy per page, whatever the ?query; every sheet address is sheet.html.
+const pageKey = p => SHEET_PATH.test(p) ? '/sheet.html' : p === '/index.html' ? '/' : p;
+// A page's report (sw-register.js): its own address and the addresses of this site it loaded before the worker
+// controlled it. Saves each one this build lists and hasn't saved yet, fetched at that same address (the browser's cache
+// answers), plus the every-page group's files other than fonts. Failures are skipped: a file missed here is saved
+// the next time it's used.
+self.addEventListener('message', e => {
+  const d = e.data, used = d && Array.isArray(d.used) ? d.used.slice(0, 400) : null;
+  if (used && typeof d.page === 'string') e.waitUntil(report(d.page, used).catch(() => {}));
+});
+async function report(page, used) {
+  const c = await caches.open(CACHE), want = new Map();   // key → the address to fetch it at
+  [page].concat(used).forEach((a, i) => {
+    let u; try { u = new URL(String(a), location.origin); } catch (_) { return; }
+    if (u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/_/')) return;
+    const key = i === 0 ? pageKey(u.pathname) : u.pathname;
+    if (HASH.has(key) && !want.has(key)) want.set(key, u.href);
+  });
+  for (const [key, hash, m] of FILES) if (m === (HOME | SHEET) && !/^\/fonts\/.*\.woff2$/.test(key) && !want.has(key)) want.set(key, key + '?v=' + hash);
+  await Promise.all([...want].map(async ([key, at]) => {
+    try {
+      if ((await c.match(key) || { headers: new Headers() }).headers.get('x-sw-hash') === HASH.get(key)) return;   // saved already
+      await keep(c, key, await fetch(at));
+    } catch (_) {}
   }));
 }
 // activate: delete older builds' caches and control the open pages
@@ -110,8 +128,7 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') || u.pathname.startsWith('/_/')) return;
   // pages: network first, saved for next time; slow, failing or offline, the saved page (or else the home page)
   if (r.mode === 'navigate') {
-    const key = SHEET_PATH.test(u.pathname) ? '/sheet.html' : u.pathname === '/index.html' ? '/' : u.pathname;   // one copy per page, whatever the ?query
-    e.respondWith(page(e, r, key));
+    e.respondWith(page(e, r, pageKey(u.pathname)));
     return;
   }
   // files of this build: the saved copy when it's the content asked for, else the network (saved for next time)

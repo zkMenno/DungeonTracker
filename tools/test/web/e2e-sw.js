@@ -1,6 +1,7 @@
-// The offline copy across deploys (service worker, web/sw.template.js): a front-page visit saves only the home page's
-// part of the app shell (no engine, no three.js, no item list, no other looks' fonts), a sheet visit only the sheet's
-// (no front-page dice); the next build, with one changed file, downloads only that file (and the page that links it),
+// The offline copy across deploys (service worker, web/sw.template.js): a front-page visit saves only what the page
+// used plus the small every-page files (no engine, no three.js, no item list, no font it didn't draw with: #24), a
+// sheet visit only the sheet's (no front-page dice), and a sheet opened once on a fresh device still works in
+// aeroplane mode; the next build, with one changed file, downloads only that file (and the page that links it),
 // copying the rest from the previous cache; afterwards nothing is downloaded again but the page itself. A page that
 // is slow (weak signal) or answers 5xx is shown from the saved copy within a few seconds; offline the home page and a
 // sheet address (/<username>/<id> → sheet.html) still open.
@@ -55,14 +56,17 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   p.errs = []; watch(p, p.errs);
   try {
-    // Build A, first visit to the front page: the shell is saved, nothing else.
+    // Build A, first visit to the front page: what the page used is saved (reported by sw-register.js), nothing else.
     await p.goto(base + '/'); await p.evaluate(() => navigator.serviceWorker.ready);
-    await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.waitForTimeout(1500);
-    // the shell groups (FILES' third element, tools/build.js): 3 every page, 1 the home page, 2 a sheet
-    const group = (sw, g) => sw.files.filter(f => f[2] === 3 || f[2] === g).map(f => f[0]).sort();
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller); await p.waitForTimeout(2500);
+    // the shell groups (FILES' third element, tools/build.js): 3 every page, 1 the home page, 2 a sheet; fonts of
+    // group 3 are saved only when the page drew with them
+    const FONT = /^\/fonts\/.*\.woff2$/, group = (sw, g) => sw.files.filter(f => (f[2] === 3 && !FONT.test(f[0])) || f[2] === g).map(f => f[0]).sort();
     const c1 = await cached(p), shellA = group(swA, 1), first = took(), inA = c1['sheets-' + swA.version] || [];
+    const usedFonts = (await p.evaluate(() => performance.getEntriesByType('resource').map(e => new URL(e.name).pathname))).filter(f => FONT.test(f));
     ok('build A: one cache, named after its version', JSON.stringify(Object.keys(c1)) === JSON.stringify(['sheets-' + swA.version]), Object.keys(c1));
     ok('…holding the home page\'s app shell (' + shellA.length + ' files)', shellA.every(f => inA.includes(f)), shellA.filter(f => !inA.includes(f)));
+    ok('…and exactly the fonts the page drew with (' + usedFonts.length + ')', usedFonts.length > 0 && JSON.stringify(inA.filter(f => FONT.test(f))) === JSON.stringify([...new Set(usedFonts)].sort()), { saved: inA.filter(f => FONT.test(f)), used: usedFonts });
     ok('…and sheet.html with its boot script, so a sheet address opens offline', ['/sheet.html', '/sheet-boot.js', '/pocketbase.umd.js'].every(f => inA.includes(f)), inA);
     const extra = first.filter(f => /three\.min\.js|items\.json|\/engine\/main\.js|\/packs\/|\/fonts\/(?:cinzel|orbitron|exo-2|uncial|grenze)/.test(f));
     ok('a front-page visit downloads no engine, pack, three.js, item list or other looks\' fonts', !extra.length, extra);
@@ -113,10 +117,21 @@ const swOf = dir => { const s = fs.readFileSync(path.join(dir, 'sw.js'), 'utf8')
     const ctx2 = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await ctx2.newPage(); q.setDefaultTimeout(30000);
     await q.goto(base + '/try.html?c=brute'); await q.evaluate(() => navigator.serviceWorker.ready);
     await q.waitForFunction(() => !!navigator.serviceWorker.controller); await q.waitForTimeout(1500);
-    const c3 = (await cached(q))['sheets-' + swB.version] || [], shellS = group(swB, 2);
-    ok('sheet visit: the sheet\'s app shell is saved (' + shellS.length + ' files)', shellS.every(f => c3.includes(f)), shellS.filter(f => !c3.includes(f)));
+    // (the sheet's group as far as this page used it: a try-out sheet loads its own pack, not bare.js)
+    const usedS = new Set(await q.evaluate(() => performance.getEntriesByType('resource').map(e => new URL(e.name).pathname)));
+    const c3 = (await cached(q))['sheets-' + swB.version] || [], shellS = group(swB, 2).filter(f => swB.files.find(x => x[0] === f)[2] === 3 || usedS.has(f));
+    ok('sheet visit: the sheet\'s app shell is saved (' + shellS.length + ' files, the engine among them)', shellS.includes('/engine/main.js') && shellS.every(f => c3.includes(f)), shellS.filter(f => !c3.includes(f)));
     { const home = ['/home-dice.js', '/index.js', '/home.css'].filter(f => c3.includes(f)); ok('…and not the front page\'s dice tray, script or styles', !home.length, home); }
     ok('…nor packs other than bare (henry, the try-outs\' own are saved on use)', !c3.some(f => /^\/packs\/(?!bare\.js|trial-brute\.js)/.test(f)), c3.filter(f => /^\/packs\//.test(f)));
+    // Opened once, then aeroplane mode: the same sheet opens again from the saved copies and still plays (#24).
+    q.errs = []; watch(q, q.errs);
+    await ctx2.setOffline(true);
+    await q.reload().catch(() => {}); await q.waitForSelector('#vitals .tile, #vitals > *', { timeout: 15000 }).catch(() => {});
+    ok('aeroplane mode after one visit: the sheet opens again', await q.evaluate(() => !!document.querySelector('#vitals .tile, #vitals > *') && typeof render === 'function'));
+    { /* global S */ const coins = () => q.evaluate(() => JSON.stringify(S.coins || {})), btn = '[data-act="coinstep"][data-c="gp"][data-d="1"]';
+      const before = await coins(); await q.evaluate(b => { const e = document.querySelector(b) || document.querySelector('[data-act="coinstep"][data-d="1"]'); if (e) e.click(); }, btn); await q.waitForTimeout(300);
+      ok('…and still plays (Coins +1 adds a gold piece)', (await coins()) !== before, { before, after: await coins() }); }
+    { const bad = q.errs.filter(e => !/Failed to fetch|NetworkError|ClientResponseError|net::/.test(e)); ok('…with no page errors' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); }
     await ctx2.close();
   } finally {
     await b.close(); server.close(); fs.rmSync(tmp, { recursive: true, force: true });
