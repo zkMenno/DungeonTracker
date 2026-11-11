@@ -508,7 +508,7 @@ function pushPlay(){
       if (!playFits()) return;   // too big for the server: nothing sent, the change stays marked unsent (playFits)
       const sent = JSON.parse(JSON.stringify(S));
       try { await doc.set(sent); }
-      catch (e) { if (e && e.stale) continue; throw e; }
+      catch (e) { if (e && e.stale) { await new Promise(r => setTimeout(r, 100 + Math.random() * 300)); continue; } throw e; }   // (a short random wait: several devices at once don't all cross again)
       setBase(sent);   // what the db now holds: the base of the next merge
       if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
       return;
