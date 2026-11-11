@@ -393,8 +393,10 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
 // GET /api/admin/characters?ddb=<D&D Beyond number> → {items} — every account's copy of that character, verified first
 routerAdd("GET", "/api/admin/characters", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
-  // a number, or a whole link (dndbeyond.com/characters/12345678/…): the last run of digits, as the page takes it
-  const m = String(e.request.url.query().get("ddb") || "").slice(0, 200).match(/(\d{1,12})\D*$/), ddb = m ? parseInt(m[1], 10) : 0;
+  // a number, or a whole link: the number after /characters/ (share links end in a code: …/characters/12345678/kLuX1j),
+  // else the last run of digits, as the page takes it (review 11 Nov)
+  const v = String(e.request.url.query().get("ddb") || "").slice(0, 200), m = v.match(/characters\/(\d{1,12})/) || v.match(/(\d{1,12})\D*$/);
+  const ddb = m ? parseInt(m[1], 10) : 0;
   if (!ddb) throw new BadRequestError("{{plain:server.admin.badDdb}}");
   const items = $app.findRecordsByFilter("characters", "ddb_id = {:d}", "-verified,-updated", 100, 0, { d: ddb }).map(c => {
     let owner = ""; try { owner = $app.findRecordById("users", c.getString("owner")).getString("username"); } catch (_) {}

@@ -158,6 +158,7 @@ s,_ = req('GET','/api/collections/characters/records/'+mcid,tok=to); check('copi
 s,d = req('GET','/api/admin/characters?ddb=900000003',tok=TM); it = d.get('items',[]) if isinstance(d,dict) else []
 check('copies: a moderator finds the copies by D&D Beyond number', s==200 and len(it)==1 and it[0]['id']==mcid and it[0]['visibility']=='public' and it[0]['ownerId']==ix and it[0]['verified'] is False)
 s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003',tok=TM); check('copies: …or by the whole link', s==200 and len(d.get('items',[]))==1)
+s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003%2FkLuX1j',tok=TM); check('copies: …or by a share link ending in a code', s==200 and len(d.get('items',[]))==1)
 s,_ = req('GET','/api/admin/characters?ddb=abc',tok=TM); check('copies: no number is refused', s==400)
 s,d = req('GET','/api/admin/characters?ddb=123456789012',tok=TM); check('copies: a number nobody added finds nothing', s==200 and d.get('items')==[])
 s,_ = req('GET','/api/admin/characters?ddb=900000003',tok=tx); check('copies: a player can’t look copies up', s in (401,403,404))

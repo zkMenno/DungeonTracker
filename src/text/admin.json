@@ -137,14 +137,14 @@
   },
   "copies": {
     "title": "Someone else’s copy",
-    "why": "When a player emails that their character was added or shared by another account, look it up by its D&D Beyond number and make the other copies private. Nothing is deleted, and the account that added it can share it again.",
+    "why": "When a player emails that their character was added or shared by another account, look it up by its D&D Beyond number and make the other copies private. The proven owner’s own copy has no button. Nothing is deleted, and the account that added it can share it again.",
     "number": "D&D Beyond number or link",
     "find": "Find copies",
     "addedBy": "added by {name}",
     "makePrivate": "Make private",
     "none": "No account has added this character.",
     "ask": "Make this copy private?",
-    "askText": "The party and everyone signed in stop seeing {name}’s copy. Copies saved on a device with Play a copy stay there.",
+    "askText": "The party and everyone signed in stop seeing the sheet of {name}’s copy. Tables it already sits at still show its name and rolls, and copies saved on a device with Play a copy stay there.",
     "done": "Made private. It’s in the admin log."
   },
   "log": {

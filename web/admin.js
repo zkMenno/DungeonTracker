@@ -375,7 +375,8 @@
     function bindCopies(){
       const f = el.querySelector('.admcopyfind'); if (!f) return;
       // the number is the digits at the end of the link (dndbeyond.com/characters/12345678): take the last run of digits
-      const num = v => (String(v).match(/(\d{1,12})\D*$/) || [])[1] || '';
+      // (share links end in a code, …/characters/12345678/kLuX1j: the number after /characters/ comes first)
+      const num = v => (String(v).match(/characters\/(\d{1,12})/) || String(v).match(/(\d{1,12})\D*$/) || [])[1] || '';
       f.onsubmit = ev => { ev.preventDefault(); copies(num(f.ddb.value)); };
     }
     async function copies(ddb){
@@ -385,7 +386,7 @@
       let d; try { d = await api('/api/admin/characters?ddb=' + encodeURIComponent(ddb)); } catch (e) { err((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
       box.innerHTML = d.items.length ? '<ul class="admchars admcopies">' + d.items.map(c => '<li class="admact"><div><b>' + esc(c.name || '–') + '</b><span class="small muted">'
           + '{{admin.copies.addedBy name=' + esc(c.owner || '–') + '}}, ' + SHARE[c.visibility] + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></div>'
-          + (c.visibility !== 'private' ? '<div class="row"><button class="btn" type="button" data-unshare="' + esc(c.id) + '" data-nm="' + esc(c.owner || '') + '">{{admin.copies.makePrivate}}</button></div>' : '') + '</li>').join('') + '</ul>'
+          + (c.visibility !== 'private' && !c.verified ? '<div class="row"><button class="btn" type="button" data-unshare="' + esc(c.id) + '" data-nm="' + esc(c.owner || '') + '">{{admin.copies.makePrivate}}</button></div>' : '') + '</li>').join('') + '</ul>'
         : '<p class="muted">{{admin.copies.none}}</p>';
       box.querySelectorAll('[data-unshare]').forEach(b => b.onclick = async () => {
         if (!await askYes('{{plain:admin.copies.ask}}', '{{plain:admin.copies.askText name=' + (b.dataset.nm || '–') + '}}', '{{plain:admin.copies.makePrivate}}')) return;
