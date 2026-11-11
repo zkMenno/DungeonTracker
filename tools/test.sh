@@ -89,7 +89,7 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll folds arrivals conditions units review-fixes edge-cases edge-screens phone-fit worst-case sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll folds focus-rings arrivals conditions units review-fixes edge-cases edge-screens phone-fit worst-case sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
@@ -121,7 +121,7 @@ elif [ -x "$PB_BIN" ]; then
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-pets e2e-install e2e-admin e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 

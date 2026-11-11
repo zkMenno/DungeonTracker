@@ -88,6 +88,22 @@ withBrowser(async browser => {
       check('1280 px' + (reduced ? ', reduced motion' : '') + ': the window closes and no page errors', await p.evaluate(() => document.getElementById('menubox').hidden) && !p.errs.length, p.errs);
       await p.close2();
     }
+    // keys act at once (DESIGN.md §3.3; review-animations on #10, 11 Nov): Enter on a button opens its drawer with no fold or
+    // window entrance, Escape closes it with no fold or exit, at 390 px and on a computer
+    for (const w of [390, 1280]) {
+      const p = await sheet(browser, base, w, 'dark');
+      for (const [id, btn] of [['menubox', '#menubtn'], ['hpedit', '#vitals .hptile'], ['rollbox', '#rollbtn']]) {
+        await p.focus(btn); await p.keyboard.press('Enter'); await p.waitForTimeout(20);
+        const o = await p.evaluate(id => { const b = document.getElementById(id), f = b.parentElement.parentElement;
+          return { hidden: b.hidden, shut: f.classList.contains('shut'), folding: f.classList.contains('folding'), anim: getComputedStyle(b).animationName,
+            moving: document.getAnimations().filter(a => a.playState === 'running' && a.effect && a.effect.target && f.contains(a.effect.target) && a.animationName !== 'okpulse').map(a => a.transitionProperty || a.animationName || 'waapi') }; }, id);   // (only the drawer and its fold, not the HP drawer's saved tick inside it: the button's own focus colour may change)
+        check(w + ' px, ' + id + ' opened with Enter: there at once (no fold, no window entrance)', !o.hidden && !o.shut && !o.folding && o.anim === 'none' && !o.moving.length, o);
+        await p.keyboard.press('Escape'); await p.waitForTimeout(20);
+        const c = await p.evaluate(id => document.getElementById(id).hidden, id);
+        check(w + ' px, ' + id + ': Escape closes it at once', c, c);
+      }
+      check(w + ' px, keys: no page errors', !p.errs.length, p.errs); await p.close2();
+    }
     // the screenshot sheet for Menno: each drawer half-way open at 390 px, dark and light
     for (const scheme of ['dark', 'light']) {
       const shots = [];
