@@ -348,10 +348,11 @@ module.exports.turnsOf = function turnsOf(t) {
 // ── The DM (phase 1c, table.pb.js /api/dm/*) ──────────────────────────────────────────────────────────────
 // The campaign as D&D Beyond has it right now, read fresh from one of the verified members' public sheets:
 // { id, name, description, dmUserId, … } (null if no member's sheet can be read). ddbGet always fetches, so the DM's
-// latest edit to the description counts. At most two members are tried: each fetch can take up to 8 s.
-module.exports.dmCampaign = function dmCampaign(table){
+// latest edit to the description counts. At most two members are tried (tries: more, for the nightly re-check): each
+// fetch can take up to 8 s.
+module.exports.dmCampaign = function dmCampaign(table, tries){
   const u = require(`${__hooks}/ddb_utils.js`);
-  const ms = $app.findRecordsByFilter("memberships", "table = {:t}", "-last", 2, 0, { t: table.id });
+  const ms = $app.findRecordsByFilter("memberships", "table = {:t}", "-last", tries || 2, 0, { t: table.id });
   for (const m of ms) {
     try {
       const ch = $app.findRecordById("characters", m.getString("character"));
@@ -409,7 +410,13 @@ module.exports.recheckAccess = function recheckAccess(opts) {
   const cut = new Date(t0 - RECHECK_MS).toISOString().replace("T", " ");
   const out = { checked: 0, changed: 0, cleared: 0, failed: 0, dm_ok: 0, dm_ended: 0, stopped: "" };
   const busy = err => err && (err.status === 429 || /429|Your turn in/.test(String(err && (err.message || err))));
-  const endDm = id => $app.runInTransaction(tx => { const T = tx.findRecordById("tables", id);
+  // D&D Beyond itself said 429/503: ddbFetch paused everyone (ddb-pause), though ddbGet reports it as "didn't answer"
+  const paused = () => Number($app.store().get("ddb-pause") || 0) > Date.now();
+  // only these two mean the sheet is gone for us (made private, deleted); any other failure is D&D Beyond's or the
+  // network's, and is just tried again another night (review of #43)
+  const gone = err => { const m = String(err && (err.message || err)); return m.indexOf("{{plain:server.ddb.thisCharacterSheetIsn}}") >= 0 || m.indexOf("{{plain:server.ddb.dndBeyondCanT}}") >= 0; };
+  // ends the DM that was checked, not one proven since (the reads before can take seconds)
+  const endDm = (id, dm) => $app.runInTransaction(tx => { const T = tx.findRecordById("tables", id); if (T.getString("dm") !== dm) return;
     T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(id, tx); self.dropFoes(id, tx); });
   const unreadable = [];
   let first = true;
@@ -420,7 +427,7 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     if (!step()) { out.stopped = "time"; break; }
     let json;
     try { json = u.ddbGet(c.getInt("ddb_id")).json; }
-    catch (err) { if (busy(err)) { out.stopped = "busy"; break; } out.failed++; unreadable.push(c.id); continue; }
+    catch (err) { if (busy(err) || paused()) { out.stopped = "busy"; break; } out.failed++; if (gone(err)) unreadable.push(c.id); continue; }
     try {
       const r = $app.findRecordById("characters", c.id), f = u.factsOf(json);
       if (f.campaign !== r.getString("campaign") || (f.name && f.name !== r.getString("name"))) out.changed++;
@@ -440,12 +447,13 @@ module.exports.recheckAccess = function recheckAccess(opts) {
     const tables = $app.findRecordsByFilter("tables", "kind = 'campaign' && dm != '' && (dm_checked = '' || dm_checked < {:cut})", "dm_checked", 30, 0, { cut });
     for (const t of tables) {
       if (!step()) { out.stopped = "time"; break; }
-      const c = self.dmCampaign(t);
+      const c = self.dmCampaign(t, 5);   // up to 5 members tried (some sheets may be private)
       try {
         if (c) {
           if ((Number(c.dmUserId) || 0) === t.getInt("dm_ddb_user")) { const T = $app.findRecordById("tables", t.id); T.set("dm_checked", new DateTime()); $app.save(T); out.dm_ok++; }
-          else { endDm(t.id); out.dm_ended++; }
-        } else if (!trouble && self.recheckState(ms(t), Date.now()) === "drop") { endDm(t.id); out.dm_ended++; }
+          else { endDm(t.id, t.getString("dm")); out.dm_ended++; }
+        } else if (paused()) { out.stopped = "busy"; break; }
+        else if (!trouble && self.recheckState(ms(t), Date.now()) === "drop") { endDm(t.id, t.getString("dm")); out.dm_ended++; }
       } catch (err) { $app.logger().warn("access re-check: DM check failed", "table", t.id, "error", String(err)); }
     }
   }
