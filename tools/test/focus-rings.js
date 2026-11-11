@@ -55,6 +55,22 @@ if (require.main === module) withBrowser(async browser => {
         await p.evaluate(t => showTab(t), tab); await p.waitForTimeout(300);
         const r = await auditFocus(p, 70); check('sheet, ' + tab + ' tab: every control the Tab key reaches shows a focus ring (' + r.count + ' checked)', r.count > 8 && !r.bad.length, r.bad);
       }
+      // Gear tab (#51, 11 Nov): no browser tap flash on anything you can press (Android painted a light-blue box on
+      // "Coins in use", a <summary>), and "Coins in use" has the buttons' press state (scale and brightness)
+      { await p.evaluate(() => showTab('gear')); await p.waitForTimeout(250);
+        const fl = await p.evaluate(() => [...document.querySelectorAll('.panel.on :is(button, summary, label, a, [data-act], [role="button"])')].filter(e => e.offsetParent)
+          .map(e => [e.tagName.toLowerCase() + '.' + String(e.className).split(' ')[0], getComputedStyle(e).webkitTapHighlightColor]).filter(x => x[1] !== 'rgba(0, 0, 0, 0)'));
+        check('sheet, gear tab: no browser tap flash on any control (summary, label, button…)', !fl.length, fl.slice(0, 6));
+        const cdp = await p.context().newCDPSession(p), { root } = await cdp.send('DOM.getDocument'), { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.coinuse > summary' });
+        await cdp.send('CSS.enable'); await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['active'] }); await p.waitForTimeout(200);
+        const pr = await p.evaluate(() => { const c = getComputedStyle(document.querySelector('.coinuse > summary')); return { t: c.transform, f: c.filter }; });
+        await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] });
+        check('sheet, gear tab: "Coins in use" has the press state (pressed in, a little brighter)', pr.t !== 'none' && /brightness/.test(pr.f), pr);
+        for (const sch of ['light', 'dark']) { await p.emulateMedia({ colorScheme: sch }); await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['active'] });
+          await p.evaluate(() => document.querySelector('.coinuse').scrollIntoView({ block: 'center' })); await p.waitForTimeout(250);
+          await p.screenshot({ path: require('path').join(require('./lib').OUT, 'coinuse-pressed-390-' + sch + '.png') });
+          await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: [] }); }
+        await p.emulateMedia({ colorScheme: 'light' }); }
       await p.evaluate(() => { toggleMenu(); }); await p.waitForTimeout(400);
       const r = await auditFocus(p, 60); check('sheet, ☰ menu: every control the Tab key reaches shows a focus ring (' + r.count + ' checked)', r.count > 5 && !r.bad.length, r.bad);
       check('focus: no page errors', !p.errs.length, p.errs); await p.context().close(); }

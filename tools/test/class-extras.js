@@ -203,8 +203,7 @@ withBrowser(async browser => {
   check('Psionic Energy by level (2024: 4d6 · 6d8 · 8d8 · 8d10 · 10d10 · 12d12; 2014 at 9: 2 × PB = 8d8, 18 m, no mastery; none before 3)',
     JSON.stringify(lv) === JSON.stringify(['3:4d6', '5:6d8', '9:8d8', '11:8d10', '13:10d10', '17:12d12', '2014@9:8d8 1.5 m, thrown 18 m null', '2:false false']), lv);
   // Psi-Bolstered Knack on a proficient skill check
-  await p.evaluate(() => { const s = D.skills.find(x => x.name === 'Stealth'); rollCheck('Stealth', s.bonus); }); await p.waitForTimeout(150);
-  await click(p, '#dock .atkopt.norm'); await p.waitForTimeout(600);
+  await p.evaluate(() => { const s = D.skills.find(x => x.name === 'Stealth'); rollCheck('Stealth', s.bonus); }); await p.waitForTimeout(750);   // (rolls at once since #51)
   check('Knack: offered on a proficient skill check', await p.evaluate(() => !!document.querySelector('#dock [data-act="boost"][data-k="knack"]')));
   await click(p, '#dock [data-act="boost"][data-k="knack"]'); await p.waitForTimeout(300);
   const kn = await p.evaluate(() => ({ psi: S.psi, b: (checkRoll.boosts || []).find(x => x.k === 'knack'), back: !!document.querySelector('#dock [data-act="knackback"]') }));

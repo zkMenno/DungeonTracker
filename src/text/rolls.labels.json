@@ -54,10 +54,17 @@
     "askAdvSub": "Text: what the switch does when it is off",
     "askAdvOn": "Text: the “saved” message after switching it on",
     "askAdvOff": "Text: the “saved” message after switching it off",
-    "longRolls": "Title: the switch that brings back the long roll animations (off by default)",
-    "longRollsSub": "Text: what the switch does when it is off",
-    "longRollsOn": "Text: the “saved” message after switching it on",
-    "longRollsOff": "Text: the “saved” message after switching it off"
+    "speed": "Menu row and group title: how long the animation before each roll takes",
+    "speedSlow": "Choice: the long animations",
+    "speedNormal": "Choice: the default speed",
+    "speedQuick": "Choice: the quick animations",
+    "speedSlowSub": "Menu row subtitle when Slow is picked",
+    "speedNormalSub": "Menu row subtitle when Normal is picked (the default)",
+    "speedQuickSub": "Menu row subtitle when Quick is picked",
+    "speedNote": "Note under the three speeds",
+    "speedSavedSlow": "The “saved” message after picking Slow",
+    "speedSavedNormal": "The “saved” message after picking Normal",
+    "speedSavedQuick": "The “saved” message after picking Quick"
   },
   "throw": {
     "_": [
@@ -117,7 +124,13 @@
     "inspiration": "Text: Inspiration: {roll}",
     "toHit": "Text: To hit",
     "againAdvKept": "Text: the d20 line’s note after “Roll again with advantage”",
-    "againDisKept": "Text: the d20 line’s note after “Roll again with disadvantage”"
+    "againDisKept": "Text: the d20 line’s note after “Roll again with disadvantage”",
+    "tipAdv": "Tooltip title on the two d20s, rolled with advantage",
+    "tipDis": "Tooltip title on the two d20s, rolled with disadvantage",
+    "tipAgainAdv": "Tooltip title on the two d20s after “roll again with advantage”",
+    "tipAgainDis": "Tooltip title on the two d20s after “roll again with disadvantage”",
+    "tipHigh": "Tooltip text: which die counts with advantage. {kept} and {other} are the two numbers",
+    "tipLow": "Tooltip text: which die counts with disadvantage. {kept} and {other} are the two numbers"
   },
   "attack": {
     "_": [
@@ -134,7 +147,6 @@
     "natural20ACrit": "Text: ⚓ Natural 20: a crit!",
     "natural1AMiss": "Text: ☠️ Natural 1: a miss",
     "rerolls": "Text: Rerolls",
-    "halflingLuck": "Text: 🍀 Halfling Luck",
     "rolledA1Reroll": "Text: Rolled a 1? Reroll it once and take the new roll.",
     "missedNext": "Button: Missed · next →",
     "missed": "Button: ✕ Missed",
@@ -156,7 +168,6 @@
     "greatWeaponFightingRolled": "Text: Great Weapon Fighting: rolled {rolls}, the 1s and 2s…",
     "inspiration": "Text: Inspiration",
     "rerolledADie": "Text: rerolled a die: {roll}",
-    "savageAttacker": "Text: 🪓 Savage Attacker",
     "rerollTheWeaponDice": "Text: Reroll the weapon dice and keep the better. Once per turn.",
     "damageDie": "Text: damage die",
     "next": "Text: Next: {label} →",
@@ -175,8 +186,15 @@
       "Button: roll one more d20 and keep the lower",
       "Keep it short: it sits on a button."
     ],
+    "againAdvShort": "Button: the shorter “roll again with advantage”, on narrow phones (about 320 px)",
+    "againDisShort": "Button: the shorter “roll again with disadvantage”, on narrow phones",
+    "againAdvAria": "Screen readers: the full name of the advantage re-roll button",
+    "againDisAria": "Screen readers: the full name of the disadvantage re-roll button",
     "againAdvLabel": "Text: what the table’s roll list calls that extra d20 (before the weapon’s name)",
-    "againDisLabel": "Text: what the table’s roll list calls that extra d20 (before the weapon’s name)"
+    "againDisLabel": "Text: what the table’s roll list calls that extra d20 (before the weapon’s name)",
+    "savageReroll": "Button on the Savage Attacker row: reroll the weapon dice",
+    "luckReroll": "Button on the Halfling Luck row: reroll the 1",
+    "luckStatus": "Halfling Luck row status line, under the name"
   },
   "mode": {
     "_": [
@@ -203,7 +221,10 @@
     "beyondNormalRangeOr": "Text: Beyond normal range, or an enemy within 1.5 m of you",
     "goReckless": "Button: on a Barbarian's attack question (level 2+), instead of Advantage (Menno, 8 Nov)",
     "recklessTitle": "Hover text on Go reckless (desktop): what Reckless Attack does",
-    "recklessNote": ["Note under the attack question for a Barbarian", "{term} is a tappable \"Reckless Attack\" that opens the rule."],
+    "recklessNote": [
+      "Note under the attack question for a Barbarian",
+      "{term} is a tappable \"Reckless Attack\" that opens the rule."
+    ],
     "close": "Screen-reader label: Close",
     "ammunition": "Text: 🏹 Ammunition",
     "plainS": "Text: Plain {ammo}s",
@@ -226,13 +247,16 @@
       "Extra damage and features added to a hit (riders)."
     ],
     "remove": "Text: ✕ Remove",
-    "oncePer": "Text: · once per {once}",
     "addToTheRoll": "Text: Add to the roll",
     "extraDamage": "Text: Extra damage",
     "fromItemIf": "Extra damage from an item that only counts against some targets",
     "fromItemMagic": "Extra damage from an item whose magic must be on",
     "slotOne": "Rider: spell slots left, one",
-    "slotMany": "Rider: spell slots left, several"
+    "slotMany": "Rider: spell slots left, several",
+    "tipKind": "Small heading above a roll card tooltip (a rider’s or the dice’s explanation)",
+    "leftOf": "Rider row status line: what is left of its resource, e.g. “4 superiority dice left”",
+    "oncePerStatus": "Rider row status line: how often it can be used, e.g. “once per turn”",
+    "removeName": "Screen readers: the ✕ Remove button on a rider row, with the rider’s name"
   },
   "check": {
     "_": [
@@ -259,8 +283,6 @@
     "commanding": "Text: Commanding",
     "commandingAdded": "Text: {die} added →",
     "rerolls": "Text: Rerolls",
-    "halflingLuck": "Text: 🍀 Halfling Luck",
-    "rolledA1Reroll": "Text: Rolled a 1? Reroll it once and take the new roll.",
     "exhaustion": "Roll card: the exhaustion line"
   },
   "combos": {

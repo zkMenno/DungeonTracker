@@ -135,7 +135,7 @@ withBrowser(async browser => {
       await p.screenshot({ path: path.join(OUT, 'phone-fit-notes-390.png') });
       await p.close2(); }
 
-    // ── the header's rows: ☰ and full screen on the name's row, Conditions and Rest under it ──
+    // ── the header's rows (#51, 11 Nov): the name alone on its row; ⚠ Conditions, Rest, full screen and ☰ on the row under it ──
     const rows = p => p.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e || !e.offsetParent) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right), w: Math.round(b.width), h: Math.round(b.height) }; };
       return { menu: r('#menubtn'), fs: r('#fsbtn'), cond: r('#condbtn'), rest: r('#restbtn'), name: r('.who h1'), who: (document.querySelector('.wholine') || {}).textContent || null, word: !!r('#condbtn .cblab'), count: r('#condbtn .cbn'),
         label: (document.querySelector('#fsbtn') || {}).ariaLabel || null, pressed: (document.querySelector('#fsbtn') || { getAttribute: () => null }).getAttribute('aria-pressed') }; });
@@ -145,14 +145,16 @@ withBrowser(async browser => {
       const h = await rows(p), m = await measure(p);
       if (w === 1100) check('1100 px: one row: the name, then ⚠ Conditions, Rest, full screen and ☰ side by side', h.menu && h.cond && h.rest && Math.abs(h.cond.top - h.menu.top) <= 2
         && h.cond.right <= h.rest.left && h.rest.right <= h.fs.left && h.name.right <= h.cond.left, h);
-      else check(w + ' px: ☰ is on the name\'s row (right), ⚠ Conditions and Rest on the row under it, 6 px or more apart, the name still whole', h.menu && h.cond && h.rest && h.menu.bottom + 6 <= h.cond.top && h.menu.top < h.cond.top
-        && h.menu.right >= h.rest.right - 2 && h.menu.top <= h.name.top + 6 && !m.cut && m.lines <= 2 && !m.wide, { h, m });
-      check(w + ' px: the full-screen button is just left of ☰, as big', h.fs && h.fs.w === h.menu.w && h.fs.h === h.menu.h && Math.abs(h.fs.top - h.menu.top) <= 1 && h.fs.right <= h.menu.left && h.menu.left - h.fs.right <= 12 && h.label === 'Full screen', h);
+      else check(w + ' px: the name alone on its row, whole; ⚠ Conditions, Rest' + (h.fs ? ', full screen' : '') + ' and ☰ on one row under it, in that order, ☰ on the right', h.menu && h.cond && h.rest
+        && [h.rest, h.fs, h.menu].filter(Boolean).every(x => Math.abs(x.top - h.cond.top) <= 1) && h.name.bottom <= h.cond.top && h.cond.right <= h.rest.left && h.rest.right <= (h.fs || h.menu).left && (!h.fs || h.fs.right <= h.menu.left)
+        && h.menu.right <= w && !m.cut && m.lines <= 2 && !m.wide, { h, m });
+      if (w === 390 || w === 1100) check(w + ' px: the full-screen button is just left of ☰, as big', h.fs && h.fs.w === h.menu.w && h.fs.h === h.menu.h && Math.abs(h.fs.top - h.menu.top) <= 1 && h.fs.right <= h.menu.left && h.menu.left - h.fs.right <= 12 && h.label === 'Full screen', h);
+      if (w === 320) check('320 px: the four don\'t fit, so the full-screen button makes way (☰ stays) and nothing runs past the edge', !h.fs && h.menu && await p.evaluate(() => document.querySelector('.idrow').classList.contains('nofs') && document.documentElement.scrollWidth <= innerWidth), h);
       if (w === 320) check('320 px: Conditions shows its icon and the count (2), not its word', !h.word && h.count && h.count.w > 0, h);
       if (w === 1100) check('1100 px: Conditions shows its word and the count', h.word && h.count, h);
       if (w === 390) check('390 px: no species/class line in the header; the Stats tab says it in a sentence (no " · ")', !(await p.evaluate(() => document.querySelector('.who .sub')))
         && /^\S.* \d+.*, proficiency bonus \+\d$/.test(h.who || '') && !/·/.test(h.who), h.who);
-      if (w === 390) check('390 px: with the line gone, Conditions shows its word', h.word && h.count, h);
+      if (w === 390) check('390 px: Conditions shows its icon and the count (its word needs more room than four buttons leave; desktop shows it)', !h.word && h.count && h.count.w > 0, h);
       if (w === 390) {
         // a tap asks for full screen (stubbed: headless Chromium can't show it), and a change swaps the icon and the label
         const t = await p.evaluate(() => { let n = 0; document.documentElement.requestFullscreen = () => { n++; return Promise.resolve(); };
@@ -173,7 +175,7 @@ withBrowser(async browser => {
     for (const [what, init] of [['document.fullscreenEnabled is false (iPhone browsers)', () => { Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false }); Object.defineProperty(Document.prototype, 'webkitFullscreenEnabled', { get: () => false }); }],
       ['the sheet runs as an installed app (display-mode: standalone)', () => { const mm = window.matchMedia.bind(window); window.matchMedia = q => /display-mode/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q); }]]) {
       const p = await sheet(browser, base, 'brute', 390, 'pirate', 'light', null, init), h = await rows(p);
-      check('390 px, ' + what + ': no full-screen button, ☰ still on the name\'s row', !h.fs && !(await p.$('#fsbtn')) && h.menu && h.menu.bottom <= h.cond.top + 2 && !p.errs.length, { h, errs: p.errs });
+      check('390 px, ' + what + ': no full-screen button, ☰ on the row with ⚠ Conditions and Rest', !h.fs && !(await p.$('#fsbtn')) && h.menu && Math.abs(h.menu.top - h.cond.top) <= 1 && !p.errs.length, { h, errs: p.errs });
       await p.close2();
     }
 
@@ -313,7 +315,8 @@ withBrowser(async browser => {
       await p.click('#jumpbtn'); await p.waitForTimeout(300);
       // an open roll card stands on the bar
       await p.evaluate(() => { showTab('stats'); scrollTo(0, 0); }); await p.waitForTimeout(250);
-      await p.click('[data-panel="stats"] .rollpill'); await p.waitForTimeout(1500);
+      await p.evaluate(() => { ui.rolling = 'auto'; });   // (a check rolls at once since #51; the dice roll by themselves here)
+      await p.click('[data-panel="stats"] .rollpill'); await p.waitForTimeout(3000);
       const rc = await p.evaluate(() => { const r = document.querySelector('#dock .roll'), b = document.querySelector('#tabbar').getBoundingClientRect(); if (!r) return null; const x = r.getBoundingClientRect();
         return { top: Math.round(x.top), bottom: Math.round(x.bottom), bar: Math.round(b.top), close: !!r.querySelector('[data-act="close"]') }; });
       check(w + ' px, bottom: an open roll card stands on the bar, whole on screen, not under it', rc && rc.bottom <= rc.bar + 1 && rc.top >= 0 && rc.close, rc);

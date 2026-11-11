@@ -183,11 +183,11 @@ withBrowser(async browser => {
     const go = async () => { await p.evaluate(() => { if (cur) closeRoll(); }); await p.waitForTimeout(250); await p.evaluate(() => document.querySelector('[data-hit="Shortsword"]').click()); await wait(p); };
     // the hit card's state
     const hc = () => p.evaluate(() => ({ step: !!document.querySelector('#dock .atkopt'), mode: cur && cur.mode, dice: cur && cur.t.dice.slice(), pick: cur && cur.t.pick, hit: cur && curHit(),
-      again: document.querySelectorAll('#dock [data-act="atkagain"]').length, title: (document.querySelector('#dock .roll .title') || {}).textContent || '', txt: (document.querySelector('#dock .roll') || {}).innerText || '' }));
+      again: document.querySelectorAll('#dock [data-act="atkagain"]').length, labels: [...document.querySelectorAll('#dock [data-act="atkagain"]')].map(b => b.getAttribute('aria-label')).join('|'), title: (document.querySelector('#dock .roll .title') || {}).textContent || '', txt: (document.querySelector('#dock .roll') || {}).innerText || '' }));
     await go();
     h = await hc();
     check(at+'Attack rolls at once: no question, one d20, normal', !h.step && h.mode === 'norm' && h.dice.length === 1, h);
-    check(at+'…and the hit card offers Roll again with advantage / disadvantage', h.again === 2 && /Roll again with advantage/.test(h.txt) && /Roll again with disadvantage/.test(h.txt), h);
+    check(at+'…and the hit card offers Roll again with advantage / disadvantage', h.again === 2 && h.labels === 'Roll again with advantage|Roll again with disadvantage' && /Advantage or disadvantage\?/.test(h.txt), h);
     await shot(p, 'again-offer-'+width);
     // advantage: the second die is a 20 (Math.random held high for it): kept, a crit, and the damage dice double
     const hit1 = h.hit - h.pick;

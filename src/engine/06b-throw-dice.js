@@ -10,7 +10,7 @@
 // along its own path and comes to rest showing the value the roll already uses.
 // Feature switch: FEATURES.throwDice (below). Off, nothing here runs: the menu row is empty, throwWanted() is false
 // and fx() (§5) plays dice3d() as it always did.
-// Defines: FEATURES, previewHost, throwOn, throwWanted, rollStyleRow, askAdvRow, longRollsRow, setRollStyle, throwDice.
+// Defines: FEATURES, previewHost, throwOn, throwWanted, rollStyleRow, askAdvRow, rollSpeedRow, setRollSpeed, setRollStyle, throwDice.
 // Uses: THREE, D3, d3Ready, d3Die, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); ui, saveUi (§3); reduceMotion (§4);
 //   paintMenu, dicePromptMaybe (§18); dicePromptAfterRoll (§4). Styles: the "Throw it yourself" block at the end of
 //   src/app.css.
@@ -57,18 +57,31 @@ function rollStyleRow(open, chev){
     + '<span class="dst"><b>{{rolls.rolling.diceRolling}}</b><span>'+(own ? '{{rolls.rolling.ownDiceType}}' : on ? '{{rolls.rolling.throwItYourselfFlick}}' : '{{rolls.rolling.automaticTheDiceRoll}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
     + (open ? '<div class="msub rollstyle"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.diceRollingGroup}}">'+b('throw', '{{rolls.rolling.throwItYourself}}', on)+b('auto', '{{rolls.rolling.automatic}}', !on && !own)+b('own', '{{rolls.rolling.ownDice}}', own)+'</div>'
       + '<p class="small muted" style="margin:6px 2px 0">'+(own ? '{{rolls.rolling.ownDiceNote}}' : on ? '{{rolls.rolling.theDiceWaitFor}}' : '{{rolls.rolling.everyRollThrowsIts}}')+' {{rolls.rolling.savedOnThisDevice}}</p>'
-      + askAdvRow() + longRollsRow() + '</div>' : '');
+      + askAdvRow() + '</div>' : '');
 }
 // "Ask about advantage every time" (Menno, 8 Nov; off by default, this device): on, Attack first asks Advantage /
 // Normal / Disadvantage as before; off, it rolls at once and the hit card offers to roll again (§8 attackGo, rollAgain).
+// Since 11 Nov (#51) checks, saves and initiative follow it too (rollCheck, checkAgain); before, they always asked.
 // The same switch as the Shared rolls rows (.srmenu .sw).
 const askAdvRow = () => '<div class="menulink srmenu static askadv"><span class="dst"><b id="askadvl">{{rolls.rolling.askAdv}}</b><span>{{rolls.rolling.askAdvSub}}</span></span>'
   + '<button class="sw" role="switch" data-act="askadv" aria-checked="'+!!ui.askAdv+'" aria-labelledby="askadvl"><span></span></button></div>';
-// "Long roll animations" (Menno, 10 Nov; off by default, this device): off, everyday bursts and dice are quick and the
-// number shows in under a second (§5 quickFx); on, every roll plays its long animation as before.
-const longRollsRow = () => '<div class="menulink srmenu static longrolls"><span class="dst"><b id="longrollsl">{{rolls.rolling.longRolls}}</b><span>{{rolls.rolling.longRollsSub}}</span></span>'
-  + '<button class="sw" role="switch" data-act="longrolls" aria-checked="'+!!ui.longRolls+'" aria-labelledby="longrollsl"><span></span></button></div>';
-// Picks the rolling style ('auto', 'throw' or 'own') for this device and redraws the menu.
+// The ☰ menu row "Roll animations" (Menno, 11 Nov, #51; replaces the 10 Nov "Long roll animations" switch), under
+// Dice rolling and styled like it: closed, the speed this device uses and what it means; open, Slow, Normal and Quick
+// (§5 SPEEDS; normal by default). open: this row is the open one (menuView 'speed'); chev: the open/closed chevron.
+function rollSpeedRow(open, chev){
+  const now = rollSpeed(), b = (m, t) => '<button data-act="rollspeed" data-m="'+m+'" aria-pressed="'+(now === m)+'">'+t+'</button>';
+  const sub = now === 'slow' ? '{{rolls.rolling.speedSlowSub}}' : now === 'quick' ? '{{rolls.rolling.speedQuickSub}}' : '{{rolls.rolling.speedNormalSub}}';
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="speed" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">⏱️</span>'
+    + '<span class="dst"><b>{{rolls.rolling.speed}}</b><span>'+sub+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub rollspeed"><div class="skinmode" role="group" aria-label="{{attr:rolls.rolling.speed}}">'+b('slow', '{{rolls.rolling.speedSlow}}')+b('normal', '{{rolls.rolling.speedNormal}}')+b('quick', '{{rolls.rolling.speedQuick}}')+'</div>'
+      + '<p class="small muted" style="margin:6px 2px 0">{{rolls.rolling.speedNote}} {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
+}
+// pick the speed (the old switch's value goes: this choice replaces it), saved on this device
+function setRollSpeed(m){
+  if (!SPEEDS[m]) return;
+  ui.rollSpeed = m; delete ui.longRolls; saveUi(); paintMenu(); document.body.classList.toggle('longrolls', m === 'slow');
+  if (typeof settingSaved === 'function') settingSaved(m === 'slow' ? '{{plain:rolls.rolling.speedSavedSlow}}' : m === 'quick' ? '{{plain:rolls.rolling.speedSavedQuick}}' : '{{plain:rolls.rolling.speedSavedNormal}}');
+}
 function setRollStyle(m){
   if (!FEATURES.throwDice) return;
   ui.rolling = m === 'throw' || m === 'own' ? m : 'auto'; saveUi(); paintMenu();
@@ -176,7 +189,7 @@ function thSimulate(objs, v, box){
 function throwDice(dice, done, opt){
   if (!d3Ready()) return dice3d(dice, done);
   const T = THREE, W = window.innerWidth, Hh = window.innerHeight, fine = matchMedia('(pointer:fine)').matches;
-  D3.r.setSize(W, Hh, false); D3.canvas.style.width = W+'px'; D3.canvas.style.height = Hh+'px';
+  d3Size(W, Hh);   // (§6: only when the screen size changed)
   D3.cam.aspect = W / Hh; D3.cam.updateProjectionMatrix();
   // the overlay: the canvas, and the hint with its "Roll for me" button. It takes every touch while the dice wait.
   const wrap = document.createElement('div'); wrap.className = 'fx fxdice throwfx'; wrap.tabIndex = -1;
@@ -228,7 +241,7 @@ function throwDice(dice, done, opt){
   // leaves the overlay: stop listening, take the dice off the scene, remove the overlay
   const teardown = () => {
     mode = 'gone'; cancelAnimationFrame(raf); document.removeEventListener('keydown', onKey, true);
-    objs.forEach(o => { D3.scene.remove(o.die); o.mat.dispose(); o.die.children.forEach(c => { c.geometry.dispose(); c.material.dispose(); }); });
+    objs.forEach(o => { D3.scene.remove(o.die); d3Drop(o.mat); o.die.children.forEach(c => { c.geometry.dispose(); d3Drop(c.material); }); });   // (d3Drop, §6: keeps shader programs warm)
   };
   // throws the dice from where they are with a velocity in screen px/ms ({x, y}, y down). Too slow (a tap, Enter) =
   // a gentle toss up the table; lively ("Roll for me", Escape) = a firmer one, a little to either side.

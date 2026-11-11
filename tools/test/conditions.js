@@ -31,8 +31,14 @@ withBrowser(async browser => {
   check('2024 exhaustion 2: speed 3 m less on the tile', await p.evaluate(() => effSpeed() === Math.round((D.speedM - 3) * 10) / 10 && document.querySelectorAll('#vitals .vt.tile.cut').length === 1));
   await p.evaluate(() => closeDrawer()); await p.waitForTimeout(300);
 
-  // a check: the mode step says what the conditions do and suggests disadvantage; the total includes −4
+  // a check rolls at once (#51, 11 Nov), with the disadvantage Poisoned gives, and the card says why; no re-roll row
   await p.evaluate(() => rollCheck('Stealth', 2)); await p.waitForSelector('#dock .condnote');
+  await p.waitForFunction(() => checkRoll && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
+  const now = await p.evaluate(() => ({ step: !!document.querySelector('#dock .atkopt'), mode: checkRoll.mode, dice: checkRoll.t.dice.length, note: document.querySelector('#dock .condnote').textContent, again: !!document.querySelector('#dock [data-act="chkagain"]') }));
+  check('check: rolls at once with disadvantage (Poisoned), two dice, the card says why, no re-roll row', !now.step && now.mode === 'dis' && now.dice === 2 && /Poisoned: disadvantage/.test(now.note) && !now.again, now);
+  await p.evaluate(() => closeRoll()); await p.waitForTimeout(300);
+  // the question first (☰ → Dice rolling → Ask about advantage every time): it says what the conditions do and suggests disadvantage
+  await p.evaluate(() => checkSetup('Stealth', 2)); await p.waitForSelector('#dock .condnote');
   const step = await p.evaluate(() => ({ note: document.querySelector('#dock .condnote').textContent, sug: (document.querySelector('#dock .restopt.suggest') || {}).dataset }));
   check('check step: "Poisoned: disadvantage" and the −4, Disadvantage suggested', /Poisoned: disadvantage/.test(step.note) && /−4|-4/.test(step.note) && step.sug && step.sug.m === 'dis', step);
   await shot(p, 'conditions-check-step-390-dark');
@@ -56,7 +62,7 @@ withBrowser(async browser => {
   await p.evaluate(() => { condToggle('Paralyzed'); condToggle('Grappled'); });
   const dex = await p.evaluate(() => D.saves.find(s => s.a === 'dex').name + ' save');
   await p.evaluate(l => rollCheck(l, 1), dex); await p.waitForSelector('#dock .condnote');
-  check('Paralyzed: the Dexterity save step says it fails automatically', await p.evaluate(() => /fail automatically/.test(document.querySelector('#dock .condnote').textContent)));
+  check('Paralyzed: the Dexterity save card says it fails automatically', await p.evaluate(() => /fail automatically/.test(document.querySelector('#dock .condnote').textContent)));
   await p.evaluate(() => closeRoll());
   check('Grappled: speed 0', await p.evaluate(() => effSpeed() === 0));
   await p.evaluate(() => { finishLongRest(); closeRoll(); }); await p.waitForTimeout(300);

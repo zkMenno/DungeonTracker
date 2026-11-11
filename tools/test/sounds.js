@@ -387,8 +387,8 @@ withBrowser(async browser => {
     check('web app: an attack plays the swish and the crypt\'s dice', is(h, 'slash/action dice/set', 'crypt'), h);
     u = await upload(t, 'fumble', { name: 'womp.wav', mimeType: 'audio/wav', buffer: toneWav(.4, 8000, 220) });
     check('web app: an upload is kept (IndexedDB on this device)', u.up, u);
-    check('web app: the Sounds row sits under Customise, after Dice rolling', await t.evaluate(() => { const rows = [...document.querySelectorAll('#menubox .menulink')].map(b => b.dataset.v || '');
-      const i = rows.indexOf('sounds'); return i > 0 && rows[i - 1] === 'rolling'; }));
+    check('web app: the Sounds row sits under Customise, after Dice rolling and Roll animations (#51)', await t.evaluate(() => { const rows = [...document.querySelectorAll('#menubox .menulink')].map(b => b.dataset.v || '');
+      const i = rows.indexOf('sounds'); return i > 1 && rows[i - 1] === 'speed' && rows[i - 2] === 'rolling'; }));
     await shot(t, 'sounds-menu-web-ravenloft-390-dark');
     check('web app: no page errors', !t.errs.length, t.errs); await ctx.close();
   } finally { server.close(); }

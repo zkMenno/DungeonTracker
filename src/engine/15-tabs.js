@@ -118,6 +118,10 @@ document.addEventListener('keydown', e => {
 // Touch: the open panel and both neighbours follow the finger. A swipe is taken once it moves LOCK px and is mostly
 // sideways; it commits at COMMIT of the width or a quick flick (FLICK px/ms over 24 px), else springs back.
 // Ignored near the screen edges (the phone's back gesture), on fields, the tab strip, bubbles and [data-noswipe].
+// The touchmove listener that drags the panels has to be able to stop the page scrolling (passive: false), so it sits on
+// #panes only (bindTabs adds it after every render), never on the document: a blocking listener on the document made
+// every finger move anywhere wait for the main thread, so the roll card's own scrolling stuttered while dice rolled (#51).
+let TAB_MOVE = null;
 (() => {
   const EDGE = 20, COMMIT = 0.25, FLICK = 0.25, LOCK = 10;   // FLICK 0.5 → 0.25 px/ms (10 Nov): a quick flick is enough
   // mode: null (no swipe) → 'pending' (finger down) → 'h' (a sideways swipe); prev/next are the peeking panels
@@ -132,7 +136,7 @@ document.addEventListener('keydown', e => {
     sx = t.clientX; sy = t.clientY; st = Date.now(); dx = 0; mode = 'pending';
     cur = document.querySelector('.panel.on'); w = (cur && cur.offsetWidth) || window.innerWidth;
   }, {passive:true});
-  document.addEventListener('touchmove', e => {
+  TAB_MOVE = e => {
     if (!mode || !cur) return;
     const t = e.touches[0], mx = t.clientX - sx, my = t.clientY - sy;
     if (mode === 'pending') {
@@ -149,7 +153,7 @@ document.addEventListener('keydown', e => {
     cur.style.transform = 'translateX('+dx+'px)';
     if (prev) prev.style.transform = 'translateX('+(dx - w - SLIDE_GAP)+'px)';
     if (next) next.style.transform = 'translateX('+(dx + w + SLIDE_GAP)+'px)';
-  }, {passive:false});
+  };
   // Finger up: commit to the neighbour (slide the rest of the way) or spring all panels back.
   const end = () => {
     if (mode !== 'h' || !cur) { mode = null; return; }
@@ -196,6 +200,7 @@ function tabEdges(){
 // Wire up the tab strip after a render: re-check its edges on scroll and on resize of the strip or any tab (web fonts
 // arriving resize the tabs; §12 FONTS_DONE re-checks too). (The keys and swipes are bound once at load, above.)
 function bindTabs(){
+  const pn = $('#panes'); if (pn && TAB_MOVE) pn.addEventListener('touchmove', TAB_MOVE, {passive:false});   // the swipe (above)
   const nav = $('#tabs'); if (!nav) return;
   nav.addEventListener('scroll', tabEdges, {passive:true});
   // the strip and its tabs change size when desktop lines it up with the column, or when the fonts arrive

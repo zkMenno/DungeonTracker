@@ -282,6 +282,11 @@ function fmtTip(s){
   });
   return out + (list ? '</ul>' : '');
 }
+// Tooltips written for one roll card (#51, 11 Nov): the explanation of a rider or a reroll row and the advantage /
+// disadvantage note on the d20 line moved off the card into these. Keyed by the button's data-tip (cardTip, §8),
+// [category, body] like G; the title is the button's data-term. Kept apart from G so a rider's "Sneak Attack" never
+// replaces the glossary's own entry, and with no trackers in the footer (the card has the buttons).
+const CARD_G = new Map();
 let tipFor = null;   // the .term element whose bubble is open
 // Close the open bubble. dir: 'now' (remove at once), 'fade' or nothing (fade where it is), 'left' / 'right' / other
 // (slide out that way). The old bubble loses its id at once, so a new one can open while it leaves.
@@ -311,13 +316,14 @@ function toggleTip(el){
   closeTip();
   // an item's name on the Gear tab or in Lost or left behind (data-item, §11 itemName) opens the item's own entry, even
   // when the glossary explains that name as something else (the Shield spell, the Light cantrip)
-  const item = el.dataset.item ? ITEM_G.get(el.dataset.term) : null, g = item || G[el.dataset.term]; if (!g) return;
+  // a tip written for one roll card (data-tip: the advantage dice, a rider row; CARD_G above) opens its own entry
+  const item = el.dataset.item ? ITEM_G.get(el.dataset.term) : null, card = el.dataset.tip ? CARD_G.get(el.dataset.tip) : null, g = card || item || G[el.dataset.term]; if (!g) return;
   // a dialog (not a tooltip: it holds buttons), named by its term
   const b = document.createElement('div'); b.id = 'bubble'; b.className = 'bubble'; b.setAttribute('role','dialog'); b.setAttribute('aria-label', el.dataset.term);
   const kb = !!(el.matches && el.matches(':focus-visible'));
-  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc((!item && srcTag(el.dataset.term)) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
+  b.innerHTML = '<button type="button" class="bclose" data-act="tipclose" aria-label="{{attr:glossary.bubble.close}}"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button><div class="bscroll"><div class="bk">'+esc((!item && !card && srcTag(el.dataset.term)) || g[0])+'</div><div class="bt'+(g[4]?' hassub':'')+'"><span>'+esc(el.dataset.term)+'</span>'+(g[4]?'<span class="bsub">'+esc(g[4])+'</span>':'')+'</div><div class="bx">'+fmtTip(g[1])+'</div></div>'
     // trackers and buttons sit in a footer under the scrolling text, so they stay in reach on long tooltips
-    + (() => { const f = useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term)+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
+    + (() => { const f = (card ? '' : useBlock(el.dataset.term)+invBlock(el.dataset.term)+condBlock(el.dataset.term))+(g[3]?'<div class="ba">'+g[3]+'</div>':''); return f ? '<div class="bfoot">'+f+'</div>' : ''; })();
   b.querySelectorAll('.bx,.bw > span').forEach(decorate);
   if (keyNow) b.style.transition = 'none';   // opened from the keyboard: no grow-in (it gets its transition back for closing)
   enterPre(b); document.body.appendChild(b);   // no swipe-to-close: tooltips can scroll now; close with ✕ or a tap outside

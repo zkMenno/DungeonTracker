@@ -27,13 +27,20 @@
     "ownDiceNote": "Every roll asks for the numbers on your real dice, and the app adds them up. At a table, typed rolls stay on your sheet.",
     "diceRollingOwn": "Dice rolling: my own dice",
     "askAdv": "Ask about advantage every time",
-    "askAdvSub": "Off: Attack rolls at once, and the card offers to roll again.",
-    "askAdvOn": "Attacks ask about advantage first",
-    "askAdvOff": "Attacks roll at once",
-    "longRolls": "Long roll animations",
-    "longRollsSub": "Off: everyday rolls show the number in under a second. Crits, fumbles and rests stay long either way.",
-    "longRollsOn": "Rolls play their long animations",
-    "longRollsOff": "Rolls go quickly"
+    "askAdvSub": "Off: attacks, checks and saves roll at once, and the card offers to roll again.",
+    "askAdvOn": "Rolls ask about advantage first",
+    "askAdvOff": "Rolls go at once",
+    "speed": "Roll animations",
+    "speedSlow": "🐢 Slow",
+    "speedNormal": "🎲 Normal",
+    "speedQuick": "⚡ Quick",
+    "speedSlowSub": "Slow: every roll takes its time",
+    "speedNormalSub": "Normal: the burst, then the dice",
+    "speedQuickSub": "Quick: the number in about a second",
+    "speedNote": "Crits, fumbles and rests always play in full, and nothing moves with reduced motion.",
+    "speedSavedSlow": "Roll animations: slow",
+    "speedSavedNormal": "Roll animations: normal",
+    "speedSavedQuick": "Roll animations: quick"
   },
   "throw": {
     "dialogLabel": "Throw the dice ({dice}): drag and let go, tap, or press Enter",
@@ -69,7 +76,13 @@
     "inspiration": "Inspiration: {roll}",
     "toHit": "To hit",
     "againAdvKept": "Rolled again with advantage: kept the higher die",
-    "againDisKept": "Rolled again with disadvantage: kept the lower die"
+    "againDisKept": "Rolled again with disadvantage: kept the lower die",
+    "tipAdv": "Advantage",
+    "tipDis": "Disadvantage",
+    "tipAgainAdv": "Rolled again with advantage",
+    "tipAgainDis": "Rolled again with disadvantage",
+    "tipHigh": "Two d20s, and the higher one counts: {kept}. The {other} is crossed out.",
+    "tipLow": "Two d20s, and the lower one counts: {kept}. The {other} is crossed out."
   },
   "attack": {
     "advantage": "with advantage",
@@ -82,7 +95,6 @@
     "natural20ACrit": "⚓ Natural 20: a crit!",
     "natural1AMiss": "☠️ Natural 1: a miss",
     "rerolls": "Rerolls",
-    "halflingLuck": "🍀 Halfling Luck",
     "rolledA1Reroll": "Rolled a 1? Reroll it once and take the new roll.",
     "missedNext": "Missed, next →",
     "missed": "✕ Missed",
@@ -101,7 +113,6 @@
     "greatWeaponFightingRolled": "Great Weapon Fighting: rolled {rolls}, the 1s and 2s count as 3",
     "inspiration": "Inspiration",
     "rerolledADie": "rerolled a die: {roll}",
-    "savageAttacker": "🪓 Savage Attacker",
     "rerollTheWeaponDice": "Reroll the weapon dice and keep the better. Once per turn.",
     "damageDie": "damage die",
     "next": "Next: {label} →",
@@ -112,10 +123,17 @@
     "critRangeHits": "A {n} is a critical hit for you (Improved Critical): it hits.",
     "critRange": "⚓ {n}: a crit (Improved Critical)!",
     "againTitle": "Advantage or disadvantage?",
-    "againAdv": "Roll again with advantage",
-    "againDis": "Roll again with disadvantage",
+    "againAdv": "With advantage",
+    "againDis": "With disadvantage",
+    "againAdvShort": "Advantage",
+    "againDisShort": "Disadvantage",
+    "againAdvAria": "Roll again with advantage",
+    "againDisAria": "Roll again with disadvantage",
     "againAdvLabel": "Advantage",
-    "againDisLabel": "Disadvantage"
+    "againDisLabel": "Disadvantage",
+    "savageReroll": "🪓 Reroll",
+    "luckReroll": "🍀 Reroll",
+    "luckStatus": "You rolled a 1"
   },
   "mode": {
     "rollTwoD20sKeep": "Roll two d20s, keep the higher one.",
@@ -150,13 +168,16 @@
   },
   "riders": {
     "remove": "✕ Remove",
-    "oncePer": "(once per {once})",
     "addToTheRoll": "Add to the roll",
     "extraDamage": "Extra damage",
     "fromItemIf": "+{dice} {type} from {src}, if it counts against this target (see the item).",
     "fromItemMagic": "+{dice} {type} from {src}, when its magic is on (see the item).",
     "slotOne": "lvl {level} slot",
-    "slotMany": "lvl {level} slots"
+    "slotMany": "lvl {level} slots",
+    "tipKind": "On this roll",
+    "leftOf": "{n} {what} left",
+    "oncePerStatus": "once per {once}",
+    "removeName": "Remove {name}"
   },
   "check": {
     "invisibleOrAFeature": "Invisible, or a feature says so",
@@ -179,8 +200,6 @@
     "commanding": "Commanding",
     "commandingAdded": "{die} added →",
     "rerolls": "Rerolls",
-    "halflingLuck": "🍀 Halfling Luck",
-    "rolledA1Reroll": "Rolled a 1? Reroll it once and take the new roll.",
     "exhaustion": "Exhaustion {n}"
   },
   "combos": {

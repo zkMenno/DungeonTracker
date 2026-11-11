@@ -178,6 +178,27 @@ function rollBack(){
 // Show a result card in #dock. again = repaint the card in place (no entrance); trans = 'next' / 'prev' to slide
 // between sheets (sideways on phones, up/down on desktop), or 'up' / 'down' for the older vertical step changes.
 // The old card is kept as a fixed "ghost" while it animates away. Adds .landed (and .inked when fresh values show).
+// Repaint in place (#51, 11 Nov: the card felt laggy on a phone). A tap that changes the card where it stands (a rider,
+// a boost, "Roll again with advantage") used to rebuild all of it: the button just tapped was thrown away, so focus had
+// to be put back (rollFocus lays the whole card out to find a button), the card's own listeners were bound again and
+// its scroll and entry fades started over. morphInto patches the card instead: elements that stay the same are kept
+// (attributes and text updated), only what changed is replaced. Freshly written numbers and flipping dice
+// (.n:not(.still), .die.flip) are always new elements, so their ink-in animation plays as before.
+function morphInto(a, b){
+  // attributes: b's set wins, extras go (except the classes showRoll adds after a paint: landed, inked)
+  for (const at of [...a.attributes]) if (!b.hasAttribute(at.name) && at.name !== 'style') a.removeAttribute(at.name);
+  for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  bn.forEach((n, i) => {
+    const o = an[i];
+    if (!o) return a.appendChild(n);
+    if (o.nodeType === 3 && n.nodeType === 3) { if (o.data !== n.data) o.data = n.data; return; }
+    const same = o.nodeType === 1 && n.nodeType === 1 && o.tagName === n.tagName && !n.matches('.n:not(.still), .die.flip')
+      && !(o.tagName === 'DETAILS' && o.open !== n.hasAttribute('open'));   // (an open box that closed comes in new, and the reverse)
+    if (same) morphInto(o, n); else a.replaceChild(n, o);
+  });
+  for (let i = bn.length; i < an.length; i++) an[i].remove();
+}
 function showRoll(html, again, trans){
   clearTimeout(closeTimer); closeTimer = null;   // a card closing just now must not hide this one (closeRoll)
   // keyboard focus (see rollFocus above): fkb = a keyboard player's control has focus, fin = focus is in the card
@@ -202,7 +223,14 @@ function showRoll(html, again, trans){
     const rc = prev.getBoundingClientRect(), z = parseFloat(getComputedStyle(prev).zoom) || 1; ghost = prev; W = rc.width + 16;
     ghost.style.cssText += ';position:fixed;left:'+(rc.left/z)+'px;top:'+(rc.top/z)+'px;width:'+(rc.width/z)+'px;margin:0;z-index:'+(vert && trans==='next' ? 30 : 31)+';pointer-events:none;transition:none;transform:none;opacity:1';
   }
-  dk.innerHTML = '<div class="wrap"><div class="roll'+cls+'" role="status" aria-live="polite">'+html+'</div></div>'; dk.hidden = false;
+  // the same card painted again where it stands (no slide, no ghost): patch it (morphInto above)
+  const inPlace = !!(again && !ghost && !side && trans !== 'up' && trans !== 'down' && prev && prev.parentElement && prev.parentElement.parentElement === dk);
+  if (inPlace) {
+    const t = document.createElement('div'); t.innerHTML = '<div class="roll'+cls+'" role="status" aria-live="polite">'+html+'</div>';
+    const keep = ['landed', 'inked'].filter(c => prev.classList.contains(c));
+    morphInto(prev, t.firstChild); keep.forEach(c => prev.classList.add(c));
+  } else dk.innerHTML = '<div class="wrap"><div class="roll'+cls+'" role="status" aria-live="polite">'+html+'</div></div>';
+  dk.hidden = false;
   if (ghost) {
     dk.appendChild(ghost);
     // sideways: the two sheets move together like the tab carousel, no fading; down: drop away
@@ -213,8 +241,10 @@ function showRoll(html, again, trans){
                    : ghost.animate([{transform:'none',opacity:1},{transform:'translateY(110%)',opacity:0}],{duration:260,easing:EASE.out,fill:'forwards'});
     a.onfinish = () => ghost.remove();
   }
-  const roll = dk.querySelector('.roll'); bindRollSwipe(roll);
-  if ((fkb || fin) && !typing) rollFocus(fkey, again);
+  const roll = dk.querySelector('.roll'); if (!inPlace) bindRollSwipe(roll);
+  // focus: a patched card still has the focused control (nothing to do); a new one gets it back (rollFocus)
+  // (focus on the card itself, while the dice rolled, moves on to its primary button as before)
+  if ((fkb || fin) && !typing && !(inPlace && fa && fa !== roll && roll.contains(fa))) rollFocus(fkey, again);
   if (vert && moving && trans==='next') { roll.style.position = 'relative'; roll.style.zIndex = '32'; roll.animate([{transform:'translateY(calc(100% + 40px))'},{transform:'none'}],{duration:360,easing:EASE.out}); }
   else if (side && moving && !vert) roll.animate([{transform: W ? 'translateX('+(s*W + dx0)+'px)' : 'translateX('+(s*100)+'%)'},{transform:'none'}],{duration:300,easing:EASE.out});
   if (reduceMotion()) { roll.classList.add('landed'); return; }
