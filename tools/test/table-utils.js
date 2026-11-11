@@ -26,6 +26,14 @@ check('the campaign name comes with the facts, its id as a string', facts({ data
 check('cleaned: control characters become spaces, cut to 60 characters (an emoji stays whole)', fc('A\nB') === 'A B' && Array.from(fc('🐉'.repeat(70))).length === 60 && fc('🐉'.repeat(70)).endsWith('🐉'));
 check('a name that looks like markup is left out; no campaign means no name', fc('<img src=x>') === '' && facts({ data: { name: 'x' } }).campaignName === '' && facts(null).campaignName === '');
 
+// ── access re-check timing (#43): due after 14 days, dropped when unreadable 28 days after the last good read ──
+const D0 = 100 * u.DAY;
+check('re-check: fresh under 14 days, due from 14, drop from 28; no date is due but never dropped',
+  u.recheckState(D0 - 13 * u.DAY, D0) === 'fresh' && u.recheckState(D0 - 14 * u.DAY, D0) === 'due' && u.recheckState(D0 - 27 * u.DAY, D0) === 'due'
+  && u.recheckState(D0 - 28 * u.DAY, D0) === 'drop' && u.recheckState(0, D0) === 'due' && u.recheckState(NaN, D0) === 'due');
+check('re-check: 3+ failed reads and none good looks like D&D Beyond trouble; one good read or under 3 failures doesn\'t',
+  u.recheckTrouble(0, 3) && !u.recheckTrouble(1, 10) && !u.recheckTrouble(0, 2));
+
 // ── fair dice ──
 const counts = Array(7).fill(0);
 for (let i = 0; i < 60000; i++) counts[u.rollGroups(u.checkRoll({ dice: [{ n: 1, s: 6 }] }), rnd).vals[0][0]]++;

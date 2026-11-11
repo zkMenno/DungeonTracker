@@ -374,3 +374,80 @@ module.exports.dmTable = function dmTable(b){
   try { return $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: m[1] }); }
   catch (_) { throw new NotFoundError("{{plain:server.table.noPlayersYet}}"); }
 };
+
+// ── Re-checking access over time (security audit #40 finding 1, job #43; Menno's choices 11 Nov) ───────────────────
+// Party and table access rest on each character's stored campaign, and DM status on the proof given once. Leaving a
+// campaign on D&D Beyond (or a campaign changing hands) used to take nothing away until the player pulled again.
+// Each night (table.pb.js "access-recheck", a quiet hour) the server reads again, from its own D&D Beyond fetch:
+//   • characters: every verified character with a campaign whose last read (characters.checked) is 14 days old.
+//     A good read stores D&D Beyond's campaign and name; a changed campaign moves or ends the character's party and
+//     table access (the save runs syncMembership). An unreadable sheet (made private, deleted) is tried again every
+//     night; once 28 days have passed since the last good read (14 nightly tries after it came due), its campaign is
+//     cleared, so it leaves the party and table. Pulling it again later puts it back.
+//   • DMs: every campaign table whose DM was last proven (tables.dm_checked) 14 days ago. D&D Beyond still naming the
+//     same DM account (dm_ddb_user) proves it again with nothing for the DM to do; another account ends DM status;
+//     a campaign that can't be read is tried nightly and ends DM status after 28 days.
+// Gentle on D&D Beyond: one fetch at a time with a pause between, at most `max` characters and 30 tables a run, a
+// time budget, and a stop at the first busy answer (the shared fetch slots in ddb_utils.js pause everyone on a 429).
+// A run where every read failed (3 or more, none good) looks like D&D Beyond trouble, not players leaving: nothing is
+// cleared or ended for unreadable sheets then.
+const RECHECK_MS = 14 * DAY, RECHECK_DROP_MS = 28 * DAY;
+module.exports.RECHECK_MS = RECHECK_MS; module.exports.RECHECK_DROP_MS = RECHECK_DROP_MS;
+// pure: how a record last checked at `ms` stands at `now`: "fresh" (not due), "due", or "drop" (due, and unreadable
+// now would end access). No date (0, NaN) counts as due but never as drop: its clock starts at the first good read.
+module.exports.recheckState = function recheckState(ms, now) {
+  if (!(ms > 0)) return "due";
+  return now - ms >= RECHECK_DROP_MS ? "drop" : now - ms >= RECHECK_MS ? "due" : "fresh";
+};
+// pure: true when a run's failures look like D&D Beyond trouble rather than sheets gone private
+module.exports.recheckTrouble = (good, bad) => good === 0 && bad >= 3;
+
+module.exports.recheckAccess = function recheckAccess(opts) {
+  const u = require(`${__hooks}/ddb_utils.js`), t0 = Date.now(), o = opts || {};
+  const max = o.max || 100, budget = o.budgetMs || 10 * 60000, pause = o.pauseMs === undefined ? 1000 : o.pauseMs;
+  const self = module.exports, ms = r => new Date(String(r.get(r.collection().name === "tables" ? "dm_checked" : "checked")).replace(" ", "T")).getTime();
+  const cut = new Date(t0 - RECHECK_MS).toISOString().replace("T", " ");
+  const out = { checked: 0, changed: 0, cleared: 0, failed: 0, dm_ok: 0, dm_ended: 0, stopped: "" };
+  const busy = err => err && (err.status === 429 || /429|Your turn in/.test(String(err && (err.message || err))));
+  const endDm = id => $app.runInTransaction(tx => { const T = tx.findRecordById("tables", id);
+    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(id, tx); self.dropFoes(id, tx); });
+  const unreadable = [];
+  let first = true;
+  const step = () => { if (!first && pause) sleep(pause); first = false; return Date.now() - t0 < budget; };
+  // 1. characters
+  const due = $app.findRecordsByFilter("characters", "verified = true && campaign != '' && (checked = '' || checked < {:cut})", "checked", max, 0, { cut });
+  for (const c of due) {
+    if (!step()) { out.stopped = "time"; break; }
+    let json;
+    try { json = u.ddbGet(c.getInt("ddb_id")).json; }
+    catch (err) { if (busy(err)) { out.stopped = "busy"; break; } out.failed++; unreadable.push(c.id); continue; }
+    try {
+      const r = $app.findRecordById("characters", c.id), f = u.factsOf(json);
+      if (f.campaign !== r.getString("campaign") || (f.name && f.name !== r.getString("name"))) out.changed++;
+      r.set("campaign", f.campaign); if (f.name) r.set("name", f.name); r.set("checked", new DateTime());
+      $app.save(r); out.checked++;   // the save runs syncMembership (table.pb.js): a new campaign moves the seat
+    } catch (err) { $app.logger().warn("access re-check: save failed", "character", c.id, "error", String(err)); }
+  }
+  const trouble = self.recheckTrouble(out.checked, out.failed);
+  if (trouble) out.stopped = out.stopped || "ddb-trouble";
+  if (!trouble) for (const id of unreadable) {
+    try { const r = $app.findRecordById("characters", id);
+      if (r.getBool("verified") && r.getString("campaign") && self.recheckState(ms(r), Date.now()) === "drop") { r.set("campaign", ""); $app.save(r); out.cleared++; }
+    } catch (err) { $app.logger().warn("access re-check: clearing failed", "character", id, "error", String(err)); }
+  }
+  // 2. DMs (dmCampaign reads at most two members' sheets and returns null when none can be read)
+  if (out.stopped !== "busy" && out.stopped !== "time") {
+    const tables = $app.findRecordsByFilter("tables", "kind = 'campaign' && dm != '' && (dm_checked = '' || dm_checked < {:cut})", "dm_checked", 30, 0, { cut });
+    for (const t of tables) {
+      if (!step()) { out.stopped = "time"; break; }
+      const c = self.dmCampaign(t);
+      try {
+        if (c) {
+          if ((Number(c.dmUserId) || 0) === t.getInt("dm_ddb_user")) { const T = $app.findRecordById("tables", t.id); T.set("dm_checked", new DateTime()); $app.save(T); out.dm_ok++; }
+          else { endDm(t.id); out.dm_ended++; }
+        } else if (!trouble && self.recheckState(ms(t), Date.now()) === "drop") { endDm(t.id); out.dm_ended++; }
+      } catch (err) { $app.logger().warn("access re-check: DM check failed", "table", t.id, "error", String(err)); }
+    }
+  }
+  return out;
+};
