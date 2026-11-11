@@ -86,6 +86,7 @@ onRecordCreateRequest((e) => {
     if (!ok) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 10 minutes."); }
   const f = u.ddbFacts(id, e.auth && e.auth.id);
   e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("pack", u.packFor(id));
+  e.record.set("checked", new DateTime());   // when the campaign was last read from D&D Beyond (the re-check, #43)
   e.record.set("handle", u.ownerHandle(e.record));
   if (!e.record.getString("visibility")) e.record.set("visibility", "private");
   u.assertNoMarkup(e.record.getString("data"), "{{plain:server.ddb.whatCharacterData}}");
@@ -101,11 +102,12 @@ onRecordUpdateRequest((e) => {
   // name and campaign are the server's, never the browser's: the campaign decides who counts as your party, so a
   // player must not be able to write someone else's campaign id into their own (verified) character
   e.record.set("name", o.getString("name")); e.record.set("campaign", o.getString("campaign"));
+  if (!e.hasSuperuserAuth()) e.record.set("checked", o.get("checked"));   // the re-check's clock is the server's (#43)
   // a new copy of the sheet (☰ Pull): check it, and refresh name + campaign. A sharing change alone costs no fetch.
   if (e.record.getString("data") !== o.getString("data")) {
     u.assertNoMarkup(e.record.getString("data"), "{{plain:server.ddb.whatCharacterData}}");
     const f = u.ddbFacts(id, e.auth && e.auth.collection().name === "users" ? e.auth.id : "");
-    e.record.set("name", f.name); e.record.set("campaign", f.campaign);
+    e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("checked", new DateTime());
     // the fetch can take a while: if another account's proof un-verified this copy meanwhile, keep it un-verified
     // (the record was read before the fetch). The superuser's own edits are left as they are.
     if (!e.hasSuperuserAuth()) e.record.set("verified", $app.findRecordById("characters", e.record.id).getBool("verified"));
@@ -163,6 +165,8 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   for (const o of others) { o.set("verified", false); $app.save(o); }
   // ddb_user: the D&D Beyond account that owns the sheet, now proven to be this player (shared rolling matches it
   // against a campaign's DM). The save also puts the character at its campaign's table (table.pb.js).
+  // the fresh read also refreshes name and campaign, and restarts the re-check's clock (#43)
+  const f = u.factsOf(json); rec.set("name", f.name); rec.set("campaign", f.campaign); rec.set("checked", new DateTime());
   rec.set("verified", true); rec.set("claim_code", ""); rec.set("ddb_user", Number(((json || {}).data || {}).userId) || 0); $app.save(rec);
   return e.json(200, { verified: true });
 }, $apis.requireAuth());

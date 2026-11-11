@@ -88,12 +88,13 @@ function renderPage(msg){
   // an open roll card stays through a redraw (another device's save that adds or drops an item redraws the page:
   // the attack under way vanished between hit and damage; sync-edge test, 8 Nov). Its clicks are delegated (§20).
   const openDock = $('#dock') && !$('#dock').hidden ? $('#dock') : null;
+  const vh = vitalsHtml(), crh = condRow(), cbh = condBtn();   // (kept on their elements below: putHtml, §12)
   $('#app').innerHTML =
     '<header class="top"><div class="wrap"><div class="idrow"><button class="crest'+(AVATAR?' pic':'')+'" data-act="reload" aria-label="{{attr:sheet.page.reloadTheSheet}}" title="{{attr:sheet.page.reload}}">'+crestHtml()+'</button><div class="who"><h1'+(String(DATA.name||'').length > 16 ? ' class="long"' : '')+'><button class="namebtn" data-act="reload" title="{{attr:sheet.page.tapToReload}}"><span class="nm">'+esc(DATA.name)+'</span></button></h1>'+whoLine('whodesk')+'</div>'
     + '<div class="hbtns tbtns">'+fsBtn()+'<button class="btn menubtn" id="menubtn" data-act="menu" aria-label="{{attr:sheet.page.menu}}" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>'
-    + '<div class="sync"><div class="hbtns">'+condBtn()+'<button class="btn" data-act="rest" aria-expanded="false" id="restbtn">{{sheet.page.rest}}</button></div></div></div>'
+    + '<div class="sync"><div class="hbtns">'+cbh+'<button class="btn" data-act="rest" aria-expanded="false" id="restbtn">{{sheet.page.rest}}</button></div></div></div>'
     + '<div class="fold"><div class="foldin"><div id="restbox" class="restbox" hidden></div></div></div><div class="fold"><div class="foldin"><div id="menubox" class="restbox" hidden></div></div></div><div id="syncmsg" '+(msg?'':'hidden')+' class="syncmsg">'+(msg||'')+'</div>'
-    + '<div class="vitals" id="vitals">'+vitalsHtml()+'</div><div class="condrow" id="condrow">'+condRow()+'</div><div id="turnstrip" class="turnwrap">'+trStrip()+'</div><div class="fold"><div class="foldin"><div id="hpedit" class="hpmenu" hidden></div></div></div><div class="fold"><div class="foldin"><div id="rollbox" class="restbox" hidden></div></div></div>'
+    + '<div class="vitals" id="vitals">'+vh+'</div><div class="condrow" id="condrow">'+crh+'</div><div id="turnstrip" class="turnwrap">'+trStrip()+'</div><div class="fold"><div class="foldin"><div id="hpedit" class="hpmenu" hidden></div></div></div><div class="fold"><div class="foldin"><div id="rollbox" class="restbox" hidden></div></div></div>'
     // the tab strip sits in .tabbar: display:contents at the top (no box of its own, so the header's grid is unchanged);
     // fixed to the bottom of the screen when the player picks Tabs: Bottom in ☰ (§15 applyTabBar, app.css "Tabs at the bottom")
     + '<div class="tabbar" id="tabbar"><div class="tabwrap" id="tabwrap"><button class="iconbtn tabstep tsl" data-act="tabprev" aria-label="{{attr:sheet.page.previousSectionLeftArrow}}" title="{{attr:sheet.page.previousSection}}">‹</button><button class="tabarrow l" data-act="tabl" aria-label="{{attr:sheet.page.showEarlierTabs}}" tabindex="-1">‹</button>'
@@ -107,6 +108,7 @@ function renderPage(msg){
     + '<nav class="pager" id="pager" aria-label="{{attr:sheet.page.previousAndNextSection}}"></nav>'
     + '</div></div></div></main><button id="jumpbtn" class="jumpbtn" data-act="jump" aria-expanded="false" aria-label="{{attr:sheet.page.jumpToASection}}" hidden>{{sheet.page.sections}}</button><div id="jumpmenu" class="jumpmenu" hidden></div><div id="dock" class="dock" hidden></div>';
   if (openDock) $('#dock').replaceWith(openDock);
+  [['#vitals', vh], ['#condrow', crh], ['#condbtn', cbh]].forEach(([q, h]) => { const e = $(q); if (e) e._html = h; });   // paintVitals skips what didn't change (§12 putHtml)
   bindCrest(); watchTiles(); fitHdr(); applyTabBar(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
   document.querySelectorAll('main .panel, main aside').forEach(r => { linkify(r); decorate(r); });
   applyAllSecOrder();

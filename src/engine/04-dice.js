@@ -35,7 +35,10 @@ let rollSwipeDX = 0;   // how far a swipe had dragged the sheet when it let go (
 
 // ── Layout helpers and desktop windows ─────────────────────────────────────────────────────────────────────
 // desktop layout (wide screen + mouse): the roll card fills the right-hand column and steps move vertically
-const deskFine = () => window.innerWidth >= 1040 && matchMedia('(pointer:fine)').matches;
+// (one media query, kept: reading window.innerWidth on a phone makes the browser lay out the page there and then, in the
+// middle of a tap's work; a media query's answer needs no layout. Job #54, 11 Nov.)
+const DESK_FINE = matchMedia('(min-width:1040px) and (pointer:fine)');
+const deskFine = () => DESK_FINE.matches;
 // ── Folds (DESIGN.md §4) ────────────────────────────────────────────────────────────────────────────────────
 // On phones the header drawers (#restbox, #menubox, #rollbox, #hpedit) sit in <div class="fold"><div class="foldin">box</div></div>.
 // Opening and closing move the grid row 0fr ↔ 1fr and fade the content (app.css "Folds"): a transition, so a tap

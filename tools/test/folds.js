@@ -5,7 +5,7 @@
 // closing fold round ends open (interruptible); with reduced motion the height jumps and the content still fades
 // for 150 ms; on a computer (1280 px) the fold steps aside (display: contents) and the window fades in 150 ms with
 // reduced motion. Serves dist/web itself (no PocketBase). Screenshot sheet for Menno: folds-sheet-dark/light.png
-// (each drawer half-way open, 390 px). Run: node tools/test/folds.js (after node tools/build.js).
+// (each drawer half-way open, 390 px). Also the speed fixes of job #54 (11 Nov), see the block before the screenshots. Run: node tools/test/folds.js (after node tools/build.js).
 const http = require('http'), fs = require('fs'), path = require('path');
 const { check, withBrowser, OUT } = require('./lib');
 const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
@@ -103,6 +103,36 @@ withBrowser(async browser => {
         check(w + ' px, ' + id + ': Escape closes it at once', c, c);
       }
       check(w + ' px, keys: no page errors', !p.errs.length, p.errs); await p.close2();
+    }
+    // speed (job #54, 11 Nov): opening and closing a tile drawer marks the open tile in place (the tiles row isn't
+    // rebuilt, putHtml §12); the roll card still steps aside under an open menu or rest window (the rule moved from
+    // body:has() to .top:has() ~ #dock, so a hidden-attribute change no longer restyles the whole page); the background
+    // dice pause while the page scrolls and tumble on after
+    {
+      const p = await sheet(browser, base, 390, 'dark');
+      const same = await p.evaluate(async () => { const before = [...document.querySelectorAll('#vitals > *')];
+        const t = document.querySelector('#vitals [data-term="Armour Class"]'); t.click(); await new Promise(r => setTimeout(r, 400));
+        const open = before.every((e, i) => e === document.querySelectorAll('#vitals > *')[i] && e.isConnected), ex = t.getAttribute('aria-expanded'),
+          others = [...document.querySelectorAll('#vitals [aria-expanded]')].filter(e => e !== t).every(e => e.getAttribute('aria-expanded') === 'false');
+        t.click(); await new Promise(r => setTimeout(r, 400));
+        return { open, ex, others, after: before.every(e => e.isConnected), shut: t.getAttribute('aria-expanded'), hidden: document.getElementById('hpedit').hidden }; });
+      check('speed: the Armour drawer opens and closes without rebuilding the tiles, and marks only its own tile open', same.open && same.ex === 'true' && same.others && same.after && same.shut === 'false' && same.hidden, same);
+      const hp = await p.evaluate(async () => { const h = document.querySelector('#vitals .hptile'), v = S.hp; openDrawer('hp'); await new Promise(r => setTimeout(r, 300));
+        hurt(1); save(); paintVitals(); await new Promise(r => setTimeout(r, 300)); const now = document.querySelector('#vitals .hptile'); const out = { rebuilt: now !== h, shows: now.textContent.includes(String(S.hp)), changed: S.hp !== v };
+        closeDrawer(); await new Promise(r => setTimeout(r, 400)); return out; });
+      check('speed: a change of HP still redraws the HP tile with the new number', hp.changed && hp.rebuilt && hp.shows, hp);
+      const dock = await p.evaluate(async () => { showRoll('<div class="head"><span class="title">Test</span><button class="x" data-act="close">×</button></div>'); await new Promise(r => setTimeout(r, 300));
+        const vis = () => getComputedStyle(document.getElementById('dock')).visibility, a = vis();
+        toggleMenu(); await new Promise(r => setTimeout(r, 400)); const b = vis(); toggleMenu(); await new Promise(r => setTimeout(r, 400)); const c = vis();
+        openRest('choose'); await new Promise(r => setTimeout(r, 400)); const d = vis(); closeRest(); await new Promise(r => setTimeout(r, 400));
+        return { a, b, c, d, e: vis() }; });
+      check('speed: the roll card steps aside while the menu or the rest window is open, and comes back', dock.a === 'visible' && dock.b === 'hidden' && dock.c === 'visible' && dock.d === 'hidden' && dock.e === 'visible', dock);
+      await p.evaluate(() => closeRoll && closeRoll()); await p.waitForTimeout(300);
+      const dice = await p.evaluate(async () => { const bg = document.querySelector('.bgdice.sheetdice'), d = bg.querySelector('.bd');
+        window.scrollBy(0, 300); await new Promise(r => setTimeout(r, 80)); const during = [bg.classList.contains('still'), getComputedStyle(d).animationPlayState];
+        await new Promise(r => setTimeout(r, 700)); return { during, after: [bg.classList.contains('still'), getComputedStyle(d).animationPlayState] }; });
+      check('speed: the background dice pause while the page scrolls and tumble on after it stops', dice.during[0] && dice.during[1] === 'paused' && !dice.after[0] && dice.after[1] === 'running', dice);
+      check('speed: no page errors', !p.errs.length, p.errs); await p.close2();
     }
     // the screenshot sheet for Menno: each drawer half-way open at 390 px, dark and light
     for (const scheme of ['dark', 'light']) {

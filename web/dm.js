@@ -45,7 +45,9 @@
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
-  const api = (path, body) => pb.send(path, body ? { method: 'POST', body, requestKey: null } : { requestKey: null });
+  // every POST /api/roll answer (Your dice, and the enemies' through dm-foes.js) also throws the 3D dice (web/dm-3d.js)
+  const api = (path, body) => pb.send(path, body ? { method: 'POST', body, requestKey: null } : { requestKey: null })
+    .then(r => { if (path === '/api/roll' && window.DMThrow) window.DMThrow(body, r); return r; });
   const errText = e => (e && e.response && e.response.message) || (e && e.message) || '';
 
   async function loadTables(){
@@ -362,8 +364,9 @@
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
   (async () => {
     if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent('/dm.html'); return; }
+    window.claimLocal(pb.authStore.record && pb.authStore.record.id);   // another account's saved foes: gone first (#47)
     try { await pb.collection('users').authRefresh({ requestKey: null }); }
-    catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { pb.authStore.clear(); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
+    catch (e) { if (window.loginGone ? window.loginGone(e) : e && (e.status === 401 || e.status === 403 || e.status === 404)) { window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent('/dm.html'); return; } }
     await loadTables();
   })();
 })();

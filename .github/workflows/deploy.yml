@@ -6,8 +6,10 @@
 # up on 10 Nov). GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
 #   staging push: test (build + lint + `tools/test.sh server`, ~2.5 min) → build-deploy (image + deploy) ≈ 4 billed min.
 #   main push ("ship it" fast-forwards main to a tested staging commit): `prebuilt` finds that commit's image on GHCR
-#     and deploys it in the same job ≈ 1 billed min. A build only exists after its tests passed. No image (a commit
-#     that never went through staging): test → build-deploy as on staging.
+#     and deploys it in the same job ≈ 1 billed min, but only if that commit's staging push run fully succeeded
+#     (tests, build, staging deploy, health check; deploy guard, #59): an image exists as soon as the build pushed it,
+#     even when the staging deploy or health check failed after. Not green on staging: stops, nothing deploys. No
+#     image (a commit that never went through staging): test → build-deploy as on staging.
 #   Sunday 03:17 UTC: the browser tests (`tools/test.sh web`, ~15 min), test only, never deploys; `browser-due` skips
 #     them (≈1 min) when main's commit already passed a scheduled browser run. Also by hand: Run workflow → browser.
 #   Docs-only pushes (*.md, docs/) don't run at all.
@@ -53,7 +55,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     environment: production
-    permissions: { packages: read }
+    permissions: { packages: read, actions: read }   # actions: the staging-run check below
     outputs:
       exists: ${{ steps.look.outputs.exists }}
     steps:
@@ -66,16 +68,44 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
           docker manifest inspect "ghcr.io/$img:$GITHUB_SHA" >/dev/null 2>&1 && exists=true
           echo "exists=$exists" >> "$GITHUB_OUTPUT"; echo "image for $GITHUB_SHA already built: $exists"
-      # same three steps as at the end of build-deploy: keep them in step
+      # Deploy guard (#59): the newest staging push run for this exact commit must have finished with success. Still
+      # running, failed, cancelled, none at all, or GitHub can't be asked: stop here (fail closed). The job then fails,
+      # so `test` and `build-deploy` are skipped too and live keeps what it runs. Same REST pattern as browser-due.
+      - name: Staging run passed for this commit
+        id: guard
+        if: steps.look.outputs.exists == 'true'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=staging&event=push&head_sha=$GITHUB_SHA&per_page=1"
+          answer=$(curl -fsS --max-time 20 --retry 2 -H "Authorization: Bearer $TOKEN" "$url") || answer='{}'
+          # the run's own fields are checked too, in case GitHub ever ignores a filter in the URL
+          state=$(jq -r --arg sha "$GITHUB_SHA" '.workflow_runs[0] // {}
+            | if .head_sha == $sha and .head_branch == "staging" and .event == "push"
+              then "\(.status // "none") \(.conclusion // "none")" else "none none" end' <<<"$answer" 2>/dev/null) || state="unreadable answer"
+          link=$(jq -r '.workflow_runs[0].html_url // "no staging run found"' <<<"$answer" 2>/dev/null) || link="no staging run found"
+          if [ "$state" = "completed success" ]; then
+            echo "staging run for $GITHUB_SHA passed: $link"; exit 0
+          fi
+          msg="Not deploying $GITHUB_SHA to live: its staging run is not green (status and result: $state; $link). Ship only a commit whose staging run passed: fix it on staging first, or re-run that staging run."
+          echo "::error::$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"; exit 1
+      # same three steps as at the end of build-deploy: keep them in step. The key goes in through env, never pasted
+      # into the script text (#59); the newline keeps OpenSSH happy when the secret was saved without one.
       - name: Set up SSH
         if: steps.look.outputs.exists == 'true'
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Deploy on the server
         if: steps.look.outputs.exists == 'true'
-        run: ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "deploy ${{ env.SERVICE }} ${{ github.sha }}"   # forced command: scripts/ci-entry.sh
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"   # forced command: scripts/ci-entry.sh
       - name: Check it's up
         if: steps.look.outputs.exists == 'true'
         run: |
@@ -103,7 +133,7 @@ jobs:
   test:
     needs: [prebuilt, browser-due]
     # skipped when prebuilt found (and deployed) the image, or the browser tests aren't due; a failed prebuilt
-    # (deploy or health check) stops here too rather than building again
+    # (deploy guard, deploy or health check) stops here too rather than building again
     if: >-
       !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
       needs.browser-due.outputs.due != 'false'
@@ -186,14 +216,20 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ github.sha }}
           cache-from: type=gha,scope=${{ env.APP }}
           cache-to: type=gha,mode=max,scope=${{ env.APP }}   # mode=max keeps the pb stage too (the tests read it)
-      # same three steps as in prebuilt: keep them in step
+      # same three steps as in prebuilt: keep them in step (key through env, #59)
       - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
-          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Deploy on the server
-        run: ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "deploy ${{ env.SERVICE }} ${{ github.sha }}"   # forced command: scripts/ci-entry.sh
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"   # forced command: scripts/ci-entry.sh
       - name: Check it's up
         run: |
           for _ in $(seq 1 20); do

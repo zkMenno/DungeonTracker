@@ -15,3 +15,6 @@ pb_data/
 .vscode/
 .idea/
 __pycache__/
+
+# Saved D&D Beyond answers tools/test/web/recheck.py writes and removes while it runs
+tools/test/fixtures/ddb/90000009[1-3].json

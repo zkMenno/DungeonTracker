@@ -150,6 +150,48 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('…Next turn twice: back to the top, round 2', await d.evaluate(() => document.querySelector('#dmturns li').classList.contains('on') && /Round 2/.test(document.querySelector('#dmturns').textContent)));
   await d.screenshot({ path: watch.shot('dm-turns-1024.png') });
 
+  // ── 3D dice (#52, web/dm-3d.js): the DM's rolls throw the sheet's dice. This browser has had reduced motion on all
+  // along: nothing was thrown and the dice weren't even downloaded. Then motion on: a tap loads them, a roll in the
+  // open and one behind the screen (on the DM's own screen only) each throw as many dice as were rolled, and go.
+  ok('3D dice, reduced motion: no throw, and three.js and the dice never downloaded', await d.evaluate(() => !window.THREE && !window.DMDice
+    && !performance.getEntriesByType('resource').some(e => /three\.min|dm-dice/.test(e.name))));
+  await d.emulateMedia({ reducedMotion: 'no-preference' });
+  await d.click('#dmlabel');   // a tap: the dice start downloading
+  await d.waitForFunction(() => window.DMDice && window.DMDice.ready(), null, { timeout: 20000 }).catch(() => {});
+  // every throw: how many dice were on the table, and whether the overlay went again
+  await d.evaluate(() => { window.__throws = []; new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+    if (!n.classList || !n.classList.contains('fxdice')) return; const t = { dice: 0, gone: false }; window.__throws.push(t);
+    requestAnimationFrame(() => { t.dice = window.DMDice.d3.scene.children.filter(c => c.type === 'Group' || c.type === 'Mesh').length; });
+    new MutationObserver((_, o) => { if (!n.isConnected) { t.gone = true; o.disconnect(); } }).observe(document.body, { childList: true }); }))).observe(document.body, { childList: true }); });
+  const throwRoll = async hid => {
+    await d.evaluate(() => { const b = document.querySelector('#dmclear'); if (b && !b.disabled) b.click(); }); await d.click('[data-die="6"]'); await d.click('[data-die="6"]'); await d.click('[data-die="20"]');
+    const on = await d.evaluate(() => document.querySelector('#dmhid').getAttribute('aria-checked') === 'true'); if (on !== hid) await d.click('#dmhid');
+    const n0 = await d.evaluate(() => window.__throws.length);
+    await d.click('#dmroll'); await d.waitForSelector('.dmres', { timeout: 15000 });
+    await d.waitForFunction(n => window.__throws.length > n && window.__throws[n].gone, n0, { timeout: 8000 }).catch(() => {});
+    return d.evaluate(n => window.__throws[n] || null, n0);
+  };
+  const t1 = await throwRoll(false);
+  ok('3D dice: a roll in the open (2d6 + 1d20) throws three dice, which land and go', t1 && t1.dice === 3 && t1.gone, t1);
+  const t2 = await throwRoll(true);
+  ok('3D dice: a roll behind the screen throws on the DM\'s own screen too', t2 && t2.dice === 3 && t2.gone, t2);
+  // the biggest throw (12 dice, the most that throw) on the narrowest phone: mid-throw, then the result
+  await d.setViewportSize({ width: 320, height: 640 });
+  await d.evaluate(() => { const b = document.querySelector('#dmclear'); if (b && !b.disabled) b.click(); const h = document.querySelector('#dmhid'); if (h.getAttribute('aria-checked') === 'true') h.click(); });
+  for (let i = 0; i < 12; i++) await d.click('[data-die="6"]');
+  { const n = await d.evaluate(() => window.__throws.length); await d.click('#dmroll');
+    await d.waitForFunction(k => window.__throws.length > k, n, { timeout: 8000 }).catch(() => {}); await d.waitForTimeout(450);
+    await d.screenshot({ path: watch.shot('dm-dice-320-throw.png') });
+    await d.waitForFunction(k => window.__throws[k] && window.__throws[k].gone, n, { timeout: 8000 }).catch(() => {});
+    const t = await d.evaluate(k => window.__throws[k] || null, n);
+    ok('3D dice: 12d6 on a 320 px phone throws all twelve, which land and go', t && t.dice === 12 && t.gone, t);
+    await d.screenshot({ path: watch.shot('dm-dice-320-after.png') }); }
+  await d.setViewportSize({ width: 1024, height: 844 });
+  await d.emulateMedia({ reducedMotion: 'reduce' });
+  const n3 =await d.evaluate(() => window.__throws.length);
+  await d.click('#dmroll'); await d.waitForTimeout(600);
+  ok('3D dice: reduced motion turned on again: the number shows, no throw', await d.evaluate(n => window.__throws.length === n && !!document.querySelector('.dmres'), n3));
+
   // stepping down
   await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForFunction(() => !document.querySelector('#dmtray'), null, { timeout: 10000 }).catch(() => {});
   ok('Stop being the DM: back to the Become card', await d.evaluate(() => !document.querySelector('#dmtray') && !!document.querySelector('#dmlink')));
