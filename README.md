@@ -127,6 +127,9 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
   tests, `tools/test.sh web`, run on Sunday when `main` changed since the last browser run, and by hand, test only, to save
   Actions minutes), builds the arm64
   image `ghcr.io/zkmenno/dnd-tracker:<sha>` from `Dockerfile`, pushes it to GHCR, and runs `deploy dnd <sha>` on the server.
+- Deploy guard (#59): a push to `main` deploys an existing image only if the staging push run for that same commit fully
+  succeeded (tests, build, staging deploy, health check); otherwise it stops with a message saying why, and live keeps
+  what it runs.
 - The image: PocketBase + hooks + migrations + the built web app. Port 3000, `GET /health` → 200, data in the volume at
   `/pb/pb_data` (also PocketBase's daily backups: 10:00 UTC, 3 kept; the server copies the newest at 10:30 and keeps 14 days), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.
 - Settings that need the dashboard (SMTP for login codes, etc.): `https://dungeontracker.com/_/`, behind the Caddy password prompt.
