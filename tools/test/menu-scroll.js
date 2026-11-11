@@ -4,7 +4,7 @@
 //   - the menu has no Aye / confirm button at the bottom any more: every row saves as it changes (Theme, Dice sets,
 //     Dice rolling, Units… each checked here: the setting is stored before the menu closes), and the menu closes with
 //     ×, ☰ again and Escape. The dice-set reorder mode keeps its own Aye.
-//   - "▾ scroll for more" sits at the very bottom edge of the menu's scrolling area while there's more below, and is
+//   - the "scroll for more" fade sits at the very bottom edge of the menu's scrolling area while there's more below, and is
 //     gone at the end (so the last row is never covered).
 //   - on a phone the menu reaches as far down the screen as Quick roll: both end 10 px above the bottom edge (Quick
 //     roll used to run past it, its last row cut off).
@@ -83,8 +83,8 @@ withBrowser(async browser => {
       await p.evaluate(() => { const b = document.querySelector('#menubox'); b.scrollTop = (b.scrollHeight - b.clientHeight) / 2; }); await p.waitForTimeout(300);
       const half = await p.evaluate(() => { const b = document.querySelector('#menubox'), s = getComputedStyle(b, '::after');
         return { more: b.classList.contains('more'), content: s.content, pos: s.position, bottom: s.bottom, pe: s.pointerEvents }; });
-      check('390: half-way down, "▾ scroll for more" shows, pinned to the bottom edge of the scrolling area and letting taps through',
-        half.more && /scroll for more/.test(half.content) && half.pos === 'sticky' && half.bottom === '-12px' && half.pe === 'none', half);
+      check('390: half-way down, the "scroll for more" fade shows, pinned to the bottom edge of the scrolling area and letting taps through',
+        half.more && /scroll for more/i.test(half.content) && half.pos === 'sticky' && half.bottom === '-12px' && half.pe === 'none', half);
       await scrollEnd(p, '#menubox'); await p.waitForTimeout(300);
       const end = await p.evaluate(() => { const b = document.querySelector('#menubox'), last = [...b.querySelectorAll('.menulink')].pop().getBoundingClientRect(), r = b.getBoundingClientRect();
         return { more: b.classList.contains('more'), content: getComputedStyle(b, '::after').content, lastIn: last.bottom <= r.bottom - 8 }; });
@@ -186,7 +186,7 @@ withBrowser(async browser => {
       check('1280: the menu window has no Aye footer, only its ×', !m.foot && m.closers === 1, m);
       if (m.scrolls) {
         await p.evaluate(() => { const b = document.querySelector('#menubox'); b.scrollTop = (b.scrollHeight - b.clientHeight) / 2; }); await p.waitForTimeout(300);
-        check('1280: half-way down, "▾ scroll for more" shows at the bottom edge', await p.evaluate(() => { const b = document.querySelector('#menubox'), s = getComputedStyle(b, '::after'); return b.classList.contains('more') && /scroll for more/.test(s.content) && s.position === 'sticky'; }));
+        check('1280: half-way down, the "scroll for more" fade shows at the bottom edge', await p.evaluate(() => { const b = document.querySelector('#menubox'), s = getComputedStyle(b, '::after'); return b.classList.contains('more') && /scroll for more/i.test(s.content) && s.position === 'sticky'; }));
         await scrollEnd(p, '#menubox'); await p.waitForTimeout(300);
         check('1280: at the end it\'s gone', await p.evaluate(() => !document.querySelector('#menubox').classList.contains('more')));
       }
