@@ -87,6 +87,8 @@ let otpId = null, otpEmail = '', providers = null, otpAt = 0;   // otpAt: when t
 // A request that never reached the server (offline, or the network dropped) comes back from the PocketBase SDK as
 // status 0 with "Something went wrong."; say what happened instead (27 Oct review: no raw network errors on screen).
 const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}') : '';
+// The server's own error (5xx, e.g. a restart during a deploy): it isn't the player's mistake, so say so plainly (#68)
+const srvErr = e => e && e.status >= 500 ? '{{plain:common.feedback.serverHiccup}}' : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
 // Draws the sign-in card. mode: 'signin', 'signup' (the password box offers "new account") or 'signup-pw' (opens
 // the password box). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
@@ -930,7 +932,8 @@ async function addById(id, first) {
     const t = (err && err.response && (err.response.message || JSON.stringify(err.response.data || ''))) || '';
     if (/ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
     if (!document.querySelector('#add')) renderOnboarding();
-    addErr(t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}');
+    // our server unreachable or failing: say that, not "is the character public?" (#68)
+    addErr(netErr(err) || srvErr(err) || (t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}'));
   }
 }
 // A problem adding a character, shown right under the box you pasted the link in (not as a pop-up at the bottom, where

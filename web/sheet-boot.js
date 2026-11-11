@@ -35,6 +35,9 @@ window.withV = withV;
   // deploy restarts it). Keep going on the saved login and the last saved copy of the sheet. A 5xx must never count
   // as "signed out": that would throw a player's login away whenever the server hiccups.
   const offline = e => !navigator.onLine || !e || !e.status || e.status >= 500;
+  // Too busy (429: the server's rate limit, e.g. lots of players at once) isn't "offline" (it mustn't turn into the
+  // offline texts) but isn't "not found" either: a saved copy is shown as when offline, else "very busy" (#68).
+  const busy = e => !!(e && e.status === 429);
   // Boot requests give up after a few seconds: on one bar of signal a request can hang for a minute, and a sheet
   // this device has a copy of is better shown now (with the "weak connection" pill) than after a minute of
   // "Opening your sheet…". requestKey null: the SDK's auto-cancel would replace our signal with its own.
@@ -66,8 +69,8 @@ window.withV = withV;
   let stuckCheck = null, engineOn = false;   // the stale bar's check, once the engine runs (stuck below)
   try { const f = await found; if (f.e) throw f.e; ch = f.c; keepCopy(ch); }
   catch (e) {
-    try { const id = localStorage.getItem(ALIAS); ch = offline(e) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
-    if (!ch) return fail(offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
+    try { const id = localStorage.getItem(ALIAS); ch = (offline(e) || busy(e)) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
+    if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
     fromCopy = true;
   }
   const mine = ch.owner === me;
@@ -326,7 +329,7 @@ async function playCopy(pb, me, route, app, fail, offline, quick) {
   if (!copy) {
     let ch;
     try { ch = await findSheet(pb, me, route, quick(8000)); }
-    catch (e) { return fail(offline(e) ? '{{common.copy.offlineNoCopy}}' : '{{common.sheetLoad.thatCharacterIsnT}}'); }
+    catch (e) { return fail(e && e.status === 429 ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.copy.offlineNoCopy}}' : '{{common.sheetLoad.thatCharacterIsnT}}'); }
     if (ch.owner === me) { location.replace(original); return; }   // your own sheet: just play it
     if (!ch.data || !ch.data.id) return fail('{{common.sheetLoad.thisCharacterHasnT}}');
     const all = copies();
