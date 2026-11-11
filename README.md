@@ -167,6 +167,9 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    CLAUDE.md rule 4); for sensitive work, the independent reviewer's result. It then tells Menno the work is parked and
    the issue number.
    `gh api repos/zkMenno/DungeonTracker/issues -f title='Ready: <topic>' -f 'labels[]=ready-to-merge' -F body=@ready.md`
+   If the chat was started for a `Job: <topic>` issue (its number is in the chat name), it reuses that issue instead:
+   `gh api -X PATCH repos/zkMenno/DungeonTracker/issues/<n> -f title='Ready: <topic>' -F body=@ready.md` and
+   `gh api repos/zkMenno/DungeonTracker/issues/<n>/labels -f 'labels[]=ready-to-merge'`.
    Body template (`ready.md`):
    ```
    Branch: <topic>-<date>
@@ -211,6 +214,22 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
    comment and deletes the parked branches
    (`git push origin --delete <branch>`; the batch branch goes by itself when its PR merges).
 
+**Post-batch review** (Menno, 11 Nov): a quick leanness, efficiency and hardening check after bigger work lands.
+- *When:* a batch with feature work reached `staging` (a new file, a migration, hook or API-rule change, or more than
+  ~400 changed lines since the last review). Fixes-only and docs-only batches skip it. At most one a day: batches of the
+  same day share one review.
+- *Who:* the Planner opens `Job: Post-batch review <date>` (its body names the staging commit the last review covered)
+  and gives Menno the prompt; a builder chat `⚔️📱 #<n> Post-batch review` runs it, about an hour, on
+  `git diff <last reviewed commit>..origin/staging` only.
+- *What:* **lean:** dead or duplicated code, files grown past ~800 lines, new dependencies, the bundle size against the
+  last review (`tools/perf.js`). **Efficient:** work repeated in loops or repaints, extra network calls, storage that
+  only grows, server queries per request. **Hardened:** input checks on new endpoints and hooks, API rules and what
+  players can read, rate limits, secrets or tokens in logs, offline and error paths. If hooks, migrations or API rules
+  changed, an independent reviewer subagent checks those parts.
+- *Output:* one comment on the Job issue with findings ranked fix now, later or fine (file and line each). Small safe
+  fixes go on a branch `review-<date>` and the Job issue becomes its Ready issue (tier 1); anything bigger becomes a new
+  `Job:` issue for the Planner. The issue records the staging commit it covered, so the next review starts there.
+
 **Merging on a schedule** is described, not switched on. When it is, a scheduled run lands only issues Menno has labelled
 `merge-ok` (create that label then; it is his "merge", one tap on his phone) plus docs-only items, only between 08:00 and
 22:00 Paris time, and ends after one list call when nothing waits. It starts fresh and can't ask questions, so a conflict
@@ -233,9 +252,12 @@ Both hubs read `claude/todo.md` fresh right before writing and change only their
 Merge chat:
 Dungeon Tracker: new session, ⚔️📱 Merge chat. Read CLAUDE.md in zkMenno/DungeonTracker, then README "Deploy › Shipping" and follow the merge chat steps.
 Today's work: merge the open ready-to-merge issues in one batch.
+Relevant files: claude/todo.md (project doc), the open ready-to-merge issues, tools/test.sh.
 
-Builder chat:
-Continue Dungeon Tracker from claude/todo.md. Job: <the job>. You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file a Ready issue, never push to staging or main).
+Builder chat (named ⚔️📱 #<issue> <job>):
+Continue Dungeon Tracker from claude/todo.md. Job: #<issue> <the job>.
+Relevant files: <exact repo paths and project docs for this job>.
+You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file a Ready issue, never push to staging or main).
 ```
 
 ## Data model (server)
