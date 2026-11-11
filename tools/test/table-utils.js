@@ -19,6 +19,13 @@ check('refused: an HTML tag or 81 characters in the label, an unknown kind, to o
   && throws({ dice: [{ n: 1, s: 6 }], label: '<img/src=x onerror=alert(1)>' }) && throws({ dice: [{ n: 1, s: 6 }], label: 'a</b>' }) && throws({ dice: [{ n: 1, s: 6 }], kind: 'evil' }) && throws({ dice: [{ n: 1, s: 6 }], to: 'everyone' }) && throws({ dice: [{ n: 1, s: 6 }], look: 'BAD KEY' }) && throws({ dice: [{ n: 1, s: 6 }], table: '../x' }));
 check('a plain "<" in a label is fine', !throws({ dice: [{ n: 1, s: 6 }], label: 'HP < 10' }));
 
+// ── campaign table names (audit 11 Nov, #46): from the server's D&D Beyond facts, cleaned ──
+const facts = require('../../server/pb_hooks/ddb_utils.js').factsOf;
+const fc = n => facts({ data: { name: 'Pip', campaign: { id: 9, name: n } } }).campaignName;
+check('the campaign name comes with the facts, its id as a string', facts({ data: { campaign: { id: 9, name: 'Saltreach Crossing' } } }).campaign === '9' && fc('Saltreach Crossing') === 'Saltreach Crossing');
+check('cleaned: control characters become spaces, cut to 60 characters (an emoji stays whole)', fc('A\nB') === 'A B' && Array.from(fc('🐉'.repeat(70))).length === 60 && fc('🐉'.repeat(70)).endsWith('🐉'));
+check('a name that looks like markup is left out; no campaign means no name', fc('<img src=x>') === '' && facts({ data: { name: 'x' } }).campaignName === '' && facts(null).campaignName === '');
+
 // ── fair dice ──
 const counts = Array(7).fill(0);
 for (let i = 0; i < 60000; i++) counts[u.rollGroups(u.checkRoll({ dice: [{ n: 1, s: 6 }] }), rnd).vals[0][0]]++;

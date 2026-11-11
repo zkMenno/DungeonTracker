@@ -169,7 +169,7 @@ module.exports.checkTurns = function checkTurns(b, now) {
 // ── Server-side parts (PocketBase globals) ─────────────────────────────────────────────────────────────────
 // The campaign table for a D&D Beyond campaign id, made (with its two feeds) if it doesn't exist yet. Two characters
 // verified at the same moment could both try: the unique index stops the second, which then finds the first one's.
-// name() gives the campaign's name, asked only when the table is new (it may parse a whole stored sheet).
+// name() gives the campaign's name (from the server's D&D Beyond facts), asked only while the table has none.
 function campaignTable(campaign, name) {
   const find = () => { try { return $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: campaign }); } catch (_) { return null; } };
   let t = find();
@@ -198,7 +198,9 @@ module.exports.syncMembership = function syncMembership(ch) {
     const mine = $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: ch.id });
     let t = null;
     if (want) {
-      t = campaignTable(want, () => { try { return String(JSON.parse(ch.getString("data") || "{}").campaign || ""); } catch (_) { return ""; } });   // its name, from the stored sheet
+      // its name: the campaign name from the server's own D&D Beyond fetch, never the player's stored sheet (audit 11 Nov,
+      // #46); with no fetch remembered for this campaign the table stays nameless until one is
+      t = campaignTable(want, () => { const f = require(`${__hooks}/ddb_utils.js`).cachedFacts(ch.getInt("ddb_id")); return f && f.campaign === want ? f.campaignName || "" : ""; });
     }
     for (const m of mine) if (!t || m.getString("table") !== t.id) $app.delete(m);
     // code tables: the character stays where it joined, but only for its owner (a newer proof that moves the

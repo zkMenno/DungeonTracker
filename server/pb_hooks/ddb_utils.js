@@ -81,10 +81,14 @@ function ddbFixture(dir, id) {
   try { const body = $os.readFile(dir + "/" + id + ".json"); return { statusCode: 200, body, json: JSON.parse(toString(body)) }; }
   catch (_) { return { statusCode: 404, body: [], json: null }; }
 }
-// The name and campaign id from a D&D Beyond answer.
+// The name, campaign id and campaign name from a D&D Beyond answer. The campaign name (its DM's, on D&D Beyond) names
+// a new campaign table (table_utils.js syncMembership), never the name in a player's stored sheet (audit 11 Nov, #46):
+// control characters become spaces, it's cut to 60 characters, and one that looks like markup is left out.
 function factsOf(json) {
-  const d = (json || {}).data || {};
-  return { name: String(d.name || "").slice(0, 120), campaign: d.campaign && d.campaign.id ? String(d.campaign.id) : "" };
+  const d = (json || {}).data || {}, c = d.campaign && d.campaign.id ? d.campaign : null;
+  let cn = c ? Array.from(String(c.name || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim()).slice(0, 60).join("").trim() : "";
+  if (TAG.test(cn) || /\\u003c/i.test(cn)) cn = "";
+  return { name: String(d.name || "").slice(0, 120), campaign: c ? String(c.id) : "", campaignName: cn };
 }
 // A busy answer: 429 whose message ends "Your turn in <n> s.", the request's place in the queue of tickets handed out
 // at RATE a second ("ddb-next" is when the last ticket handed out comes due). The seconds are in the message because
@@ -217,6 +221,16 @@ module.exports.ddbFacts = function ddbFacts(id, userId) {
   if (cut > 0 && Date.now() - Number(hit.slice(0, cut)) < FACTS_MS) { try { return JSON.parse(hit.slice(cut + 1)); } catch (_) {} }
   if (userId) module.exports.allowFetch(userId);
   return factsOf(module.exports.ddbGet(id).json);
+};
+
+// The facts the last good fetch of this character remembered (kept until the hourly clean-up; no fetch of its own), or null. Used where a fetch
+// would cost D&D Beyond allowance for something minor, like a table's name (the facts carry the campaign id they
+// belong to, so a caller checks that it's the campaign it means).
+module.exports.factsOf = factsOf;   // for tools/test/table-utils.js
+module.exports.cachedFacts = function cachedFacts(id) {
+  const hit = String($app.store().get("ddbf:" + id) || ""), cut = hit.indexOf("|");
+  if (cut <= 0) return null;
+  try { return JSON.parse(hit.slice(cut + 1)); } catch (_) { return null; }
 };
 
 // The text fields a player can write in on D&D Beyond (Notes, Backstory and traits), joined into one string.
