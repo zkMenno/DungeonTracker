@@ -487,6 +487,7 @@
   },
   "cond": {
     "title": "Conditions",
+    "short": "Cond.",
     "none": "none",
     "exhDown": "One exhaustion level less",
     "exhUp": "One exhaustion level more",

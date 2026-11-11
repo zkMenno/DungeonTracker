@@ -714,6 +714,7 @@
       "The conditions row under the stat tiles, its drawer, and what conditions say on the roll steps."
     ],
     "title": "Drawer heading",
+    "short": "Header button: the short word for Conditions, on a phone too narrow for the whole word",
     "none": "Drawer: count when there are none",
     "exhDown": "Drawer: exhaustion − (screen readers)",
     "exhUp": "Drawer: exhaustion + (screen readers)",

@@ -1,5 +1,5 @@
 // Worst-case data on a try-out sheet at 320 px (DESIGN.md §2, ui-craft break-ui review, 10 Nov 2026): a long
-// hyphenated name, a long species and subclass, unbreakable and very long item names, huge HP and maxed abilities.
+// hyphenated name, a 40-letter name in the header at 320 to 440 px in every look (#49), a long species and subclass, unbreakable and very long item names, huge HP and maxed abilities.
 // Checks that no part of the sheet runs past the screen's right edge (a sideways-scrolling page), on the Combat,
 // Stats and Gear tabs, and that the page has no errors. Serves dist/web itself (no PocketBase).
 // Run: node tools/test/worst-case.js (after node tools/build.js), or via bash tools/test.sh sheets.
@@ -70,6 +70,35 @@ server.listen(0, '127.0.0.1', async () => {
       }
       await q.close(); await c2.close();
       check(w + ' px: tile and tap checks, no page errors', !qe.length, qe);
+    }
+    // a 40-letter name in the header (#49, Menno 11 Nov): the name has the first row beside the portrait to itself and
+    // shows whole (two lines at most, three in the wide looks at 320 px; never under a button); Conditions, Rest, full screen and ☰ stay on one row under it,
+    // none running into another, and nothing scrolls sideways, at 320 to 440 px in every look
+    for (const look of ['pirate', 'fantasy', 'space']) for (const w of [320, 390, 410, 440]) {
+      const c4 = await b.newContext({ viewport: { width: w, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+      await c4.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+      await c4.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
+      await c4.route(/\/trial\/trial-brute\.json/, async r => { const res = await r.fetch(), d = await res.json(); d.name = 'Bartholomew Quillfeather-Ravenscroft III';
+        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); });
+      const q = await c4.newPage(), qe = []; q.on('pageerror', e => qe.push(e.message));
+      const ready = () => q.waitForFunction(() => !!window.Skin && !!document.querySelector('#menubtn') && typeof ui !== 'undefined');
+      await q.goto(base + '/try.html?c=brute'); await ready();
+      await q.evaluate(k => { window.Skin.set(k, 'dark'); ui.dicePrompted = true; saveUi(); }, look); await q.reload(); await ready();
+      await q.evaluate(() => document.fonts.ready); await q.evaluate(() => { S.cond = Object.assign({}, S.cond, { Poisoned: true, Prone: true }); save(); paintVitals(); }); await q.waitForTimeout(400);
+      const h = await q.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const r = s => { const e = document.querySelector(s); if (!e || !e.offsetParent) return null; const x = e.getBoundingClientRect(); return { l: x.left, t: x.top, r: x.right, b: x.bottom }; };
+        const nm = document.querySelector('.namebtn .nm'), st = nm.style, shown = nm.clientHeight;
+        st.setProperty('-webkit-line-clamp', 'none'); st.setProperty('line-clamp', 'none'); st.display = 'block'; const full = nm.scrollHeight;
+        st.removeProperty('-webkit-line-clamp'); st.removeProperty('line-clamp'); st.display = '';
+        const lh = parseFloat(getComputedStyle(nm).lineHeight) || parseFloat(getComputedStyle(nm).fontSize) * 1.05;
+        const bs = ['#condbtn', '#restbtn', '#fsbtn', '#menubtn'].map(r).filter(Boolean);
+        done({ cut: full > shown + 4 || nm.scrollWidth > nm.clientWidth + 2, lines: Math.round(nm.clientHeight / lh), name: r('.who h1'), bs,
+          oneRow: bs.every(x => Math.abs(x.t - bs[0].t) <= 1), apart: bs.every((x, i) => !i || bs[i - 1].r <= x.l), under: bs.every(x => x.t >= r('.who h1').b - 1),
+          wide: document.documentElement.scrollWidth > innerWidth + 1 }); }))));
+      // (the wide looks' 40 letters need a third line at 320 px even at the smallest size, fitHdr's last resort, §12)
+      check(look + ' ' + w + ' px, a 40-letter name: it shows whole on two lines at most (three in a wide look at 320 px), the four buttons on one row under it without touching, no sideways scroll',
+        !h.cut && h.lines <= (w === 320 && look !== 'pirate' ? 3 : 2) && h.bs.length >= 3 && h.oneRow && h.apart && h.under && !h.wide && !qe.length, { h, qe });
+      await q.close(); await c4.close();
     }
     { const c3 = await b.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
       await c3.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });

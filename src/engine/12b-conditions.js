@@ -68,11 +68,12 @@ function effSpeed(){
   return Math.max(0, Math.round((base - 1.5 * x) * 10) / 10);
 }
 // The Conditions button sits next to Rest in the header (Menno, 30 Oct): one tap at the table, with a count when
-// some are on. The row under the tiles only shows the ones that are on (empty otherwise).
+// some are on; its word, the short "Cond." or just the icon, whichever fits (fitHdr, §12). The row under the tiles
+// only shows the ones that are on (empty otherwise).
 function condBtn(){
   const n = CONDS.filter(c => condOn(c[0])).length + ((S.exh || 0) ? 1 : 0);
   return '<button type="button" class="btn condbtn" id="condbtn" data-act="condmenu" aria-expanded="'+(drawerKind==='cond')+'" aria-label="{{attr:sheet.cond.title}}'+(n ? ' ('+n+')' : '')+'">'
-    + '<span aria-hidden="true">⚠️</span><span class="cblab">{{sheet.cond.title}}</span>'+(n ? '<span class="cbn">'+n+'</span>' : '')+'</button>';
+    + '<span aria-hidden="true">⚠️</span><span class="cblab">{{sheet.cond.title}}</span><span class="cbshort" aria-hidden="true">{{sheet.cond.short}}</span>'+(n ? '<span class="cbn">'+n+'</span>' : '')+'</button>';
 }
 // The row under the stat tiles: the conditions that are on, as chips (exhaustion with its level); empty when none
 // (the header's Conditions button opens the drawer then). Any chip opens the drawer.
