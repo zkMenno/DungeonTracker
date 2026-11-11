@@ -109,7 +109,9 @@ function paintMenu(){
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
-    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '');
+    + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
+    // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
+    + (window.SHEET && !diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}} {{common.footer.fan}}</p>' : '');
   // (no Aye at the bottom since 4 Nov, Menno: every row saves the moment it changes; ×, ☰ again or Escape close it)
   // where the "more above" strip sits: just under the sticky header
   const hd = box.querySelector('.cardhead');

@@ -1209,6 +1209,11 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 #menubox{margin-top:8px}
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+/* the ☰ menu's small print (#31): the Fan Content Policy notice, like the site footer's; centred, reading line height */
+#menubox .mfine{margin:24px 4px 8px;line-height:1.5;text-align:center;text-wrap:pretty}
+#menubox .mfine a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+@media (hover:hover) and (pointer:fine){ #menubox .mfine a:hover{color:var(--brass)} }
+#menubox .mfine a:active{color:var(--brass)}
 /* more above / below: the same "scroll for more" strips as Quick roll. Above: a zero-height sticky row just under the
    sticky header. Below: the drawers' own strip (.restbox.more::after), at the very bottom edge of the scrolling area; it
    lets taps through and goes once the end is reached, so the last row is never covered (4 Nov: the menu has no Aye
