@@ -203,26 +203,35 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
 // kept here (…-play-…, …-notes-…, also those of shared and try-out sheets), unsent and failed notes, the DM's saved
 // foes, and the "Play a copy" copies of other players' sheets (copy-<handle>-<id>). Kept: the device's settings (looks,
 // light or dark, dice sets) and the app files. Nothing on the server changes.
+// The account mark (localStorage dt-account: the record id of the account whose data this is) stays after every
+// sign-out, so whatever lands here afterwards (unsent changes kept, a save from another tab still open) is wiped as
+// soon as a different account signs in. It's only an id, never shown.
 //   wipeLocal(keepUnsent): the wipe. keepUnsent (a forced sign-out, Menno 11 Nov): changes this device hasn't sent yet
-//     stay (notes waiting to go, a tracker marked -dirty with its tracker, the DM's foes still to send), and so does
-//     the account mark, so they're sent when the same account signs back in and wiped if a different one does.
+//     stay (notes waiting to go, a tracker marked -dirty with its tracker, the DM's foes still to send), sent when the
+//     same account signs back in, wiped if a different one does. Try-out sheets' trackers never count as unsent.
 //   forcedOut(pb): drop the login and wipe, keeping the unsent changes.
 //   claimLocal(me): call with the signed-in account's id before anything stored is drawn. Data of another account is
-//     wiped first, unsent changes included; then the device is marked as this account's (localStorage dt-account).
-//     A device from before the mark (no dt-account): its data counts as this account's only if a stored copy shows it
-//     (an offline sheet or a list entry of this owner); otherwise it's wiped.
+//     wiped first, unsent changes included; then the device is marked as this account's.
+//     A device from before the mark (no dt-account, review 11 Nov): wiped whole only on positive evidence of another
+//     account (an offline sheet copy, which is only ever the owner's own, of another owner; a list with none of this
+//     account's characters, or someone else's private one). Otherwise only the list goes (the server sends it again):
+//     it can hold campaign-mates' sheets, so it can't prove whose device this was. Unsent changes are kept then.
+//   A tab still open when the account changes in another tab (signed out, or someone else signed in) goes to the home
+//   page, so it stops showing and saving the last player's sheet.
 (function () {
   const MARK = 'dt-account';
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const getJ = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
   const isData = k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k)
-    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-play-|-notes-/.test(k);
+    || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k);
+  // the try-out sheets' D&D Beyond ids (data/trial-*.json): their trackers live on this device only, so "-dirty" never clears
+  const TRY = /-play-(900000011|900000004)(-|$)/;
   // the keys holding changes not sent yet (the same ones Sign out counts before asking)
   function unsentKeys() {
     const out = new Set();
     keys().forEach(k => {
       if (/^note-queue-/.test(k)) { const q = getJ(k); if (Array.isArray(q) && q.length) out.add(k); }
-      else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) { out.add(k); out.add(k.slice(0, -'-dirty'.length)); }
+      else if (/-play-.*-dirty$/.test(k) && !TRY.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) { out.add(k); out.add(k.slice(0, -'-dirty'.length)); }
       else if (k === 'dm-foes-sync') { const y = getJ(k) || {};
         if (Object.keys(y.pend || {}).length || (y.del || []).length || Object.values(y.f || {}).some(x => x && x.dirty)) out.add(k); }
     });
@@ -232,20 +241,28 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
     const keep = keepUnsent ? unsentKeys() : new Set();
     try {
       keys().filter(k => isData(k) && !keep.has(k)).forEach(k => localStorage.removeItem(k));
-      if (!keep.size) localStorage.removeItem(MARK);
     } catch (_) {}
   };
+  const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
+  // another tab changed the login: an account signed out, or another one in (a token refresh keeps the same id)
+  addEventListener('storage', e => {
+    if (e.key !== 'pocketbase_auth' && e.key !== null) return;
+    const was = e.key === null ? 'cleared' : authId(e.oldValue), now = e.key === null ? null : authId(e.newValue);
+    if (was && now !== was && location.pathname !== '/signed-in.html') location.replace('/');
+  });
   window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.wipeLocal(true); };
   window.claimLocal = me => {
     if (!me) return;
     let was = null; try { was = localStorage.getItem(MARK); } catch (_) {}
     if (was !== me) {
-      const ks = keys().filter(isData);
-      const proves = !was && ks.some(k => {
-        if (/^sheet-cache-/.test(k) && k !== 'sheet-cache-lru') { const c = getJ(k); return !!c && c.owner === me; }
-        if (k === 'sheet-list') { const l = getJ(k); return Array.isArray(l) && l.some(c => c && c.owner === me); }
-        return false; });
-      if (ks.length && !proves) window.wipeLocal(false);
+      let other = !!was;
+      if (!was) {
+        other = keys().some(k => { if (!/^sheet-cache-/.test(k) || k === 'sheet-cache-lru') return false; const c = getJ(k); return !!c && !!c.owner && c.owner !== me; });
+        const l = getJ('sheet-list');
+        if (Array.isArray(l) && l.length && (!l.some(c => c && c.owner === me) || l.some(c => c && c.owner !== me && c.visibility === 'private'))) other = true;
+        if (!other) try { localStorage.removeItem('sheet-list'); } catch (_) {}
+      }
+      if (other) window.wipeLocal(false);
     }
     try { localStorage.setItem(MARK, me); } catch (_) {}
   };

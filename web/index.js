@@ -357,7 +357,7 @@ async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { Object.keys(localStorage).forEach(k => {
     if (/^note-queue-/.test(k)) unsent += (JSON.parse(localStorage.getItem(k)) || []).length;
-    else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) unsent += 1;
+    else if (/-play-.*-dirty$/.test(k) && !/-play-(900000011|900000004)(-|$)/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) unsent += 1;   // not the try-out sheets (data/trial-*.json)
     else if (k === 'dm-foes-sync') { const y = JSON.parse(localStorage.getItem(k)) || {}; unsent += Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length; } }); } catch (_) {}   // the DM's enemies (web/dm-foes.js, phase 3)   // try-out sheets and played copies never send anything
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
   pb.authStore.clear();

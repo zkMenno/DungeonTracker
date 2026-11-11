@@ -74,7 +74,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.waitForFunction(() => location.pathname === '/' && !!document.querySelector('#login'), null, { timeout: 15000 }).catch(() => {});
   left = await data(p);
   ok('an expired session on the sheet goes to sign in and leaves nothing cached', left.length === 0, left);
-  ok('…not even the account mark (nothing unsent)', await p.evaluate(() => localStorage.getItem('dt-account')) === null);
+  ok('…only the account mark stays (an id, so a different account signing in later still wipes)', await p.evaluate(() => localStorage.getItem('dt-account')) === meA);
 
   // 4. A refused login on the sheet itself (the sheet page's own sign-out) wipes too.
   await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
@@ -99,12 +99,18 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open', { timeout: 10000 }).catch(() => {});
   ok('…and its list', await p.evaluate(() => !!document.querySelector('#mine .ch a.open')));
   ok('…with nothing wiped', (await data(p)).includes('sheet-cache-' + cid));
+  const pipCopy = await p.evaluate(c => localStorage.getItem('sheet-cache-' + c), cid);
   await ctx.setOffline(false);
 
   // 7. A's login goes without a wipe (as an older version or another tab could leave it), then B signs in on this
   // browser while the server is slow to send the lists: B never sees Pip, not even before the server answers.
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open');
+  // (a second tab on A's sheet meanwhile: it leaves the sheet as soon as the login goes)
+  const p2 = await ctx.newPage(); p2.errs = []; watch(p2, p2.errs); await p2.goto(sheetUrl); await p2.waitForSelector('#vitals'); await p2.waitForTimeout(800);
   await p.evaluate(() => localStorage.removeItem('pocketbase_auth'));
+  await p2.waitForFunction(() => location.pathname === '/', null, { timeout: 10000 }).catch(() => {});
+  ok('a second tab on A\'s sheet leaves it when the login goes in the other tab', new URL(p2.url()).pathname === '/');
+  await p2.close();
   let slow = true;
   await p.route(/\/api\/collections\/characters\/records/, async r => { if (slow) await new Promise(res => setTimeout(res, 3000)); r.continue().catch(() => {}); });
   const seen = [];
@@ -128,12 +134,33 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open');
   ok('another account\'s unsent notes are wiped when B is the one signed in', !(await data(p)).includes('note-queue-zzz'));
 
-  // 9. A device from before the mark (no dt-account): A's list stays only if it shows A's own characters.
-  ok('a device without the mark: another owner\'s list is wiped, the own list kept', await p.evaluate(m => {
-    localStorage.removeItem('dt-account'); localStorage.setItem('sheet-list', JSON.stringify([{ id: 'x', owner: 'someoneelse' }])); window.claimLocal(m);
-    const gone = localStorage.getItem('sheet-list') === null;
-    localStorage.removeItem('dt-account'); localStorage.setItem('sheet-list', JSON.stringify([{ id: 'y', owner: m }])); window.claimLocal(m);
-    return gone && localStorage.getItem('sheet-list') !== null; }, meB));
+  // 9. A device from before the mark (no dt-account), as left by the old forced sign-outs.
+  const legacy = await p.evaluate(([m, a]) => {
+    const auth = localStorage.getItem('pocketbase_auth');   // B stays signed in (the test's own clear() would drop it)
+    const put = (list, cacheOwner) => { localStorage.clear(); localStorage.setItem('pocketbase_auth', auth); localStorage.setItem('sheet-list', JSON.stringify(list)); localStorage.setItem('x-play-1', '{}');
+      if (cacheOwner) localStorage.setItem('sheet-cache-r1', JSON.stringify({ id: 'r1', owner: cacheOwner })); window.claimLocal(m);
+      return { list: localStorage.getItem('sheet-list') !== null, play: localStorage.getItem('x-play-1') !== null, mark: localStorage.getItem('dt-account') === m }; };
+    return {
+      // A's list holding B's party sheet (a campaign-mate) and A's private one: A's, so all gone
+      mate: put([{ id: 'a', owner: a, visibility: 'private' }, { id: 'b', owner: m, visibility: 'party' }]),
+      // an offline copy of another owner's sheet (those are only ever the owner's own): all gone
+      cache: put([{ id: 'b', owner: m, visibility: 'party' }], a),
+      // nothing pointing elsewhere: only the list goes (the server sends it again), the rest stays
+      own: put([{ id: 'b', owner: m, visibility: 'private' }, { id: 'c', owner: a, visibility: 'party' }], m),
+    }; }, [meB, meA]);
+  ok('a device without the mark: a list with another account\'s private sheet wipes everything', !legacy.mate.list && !legacy.mate.play && legacy.mate.mark, legacy.mate);
+  ok('…so does an offline copy of another owner\'s sheet', !legacy.cache.list && !legacy.cache.play, legacy.cache);
+  ok('…otherwise only the list goes and the rest stays', !legacy.own.list && legacy.own.play, legacy.own);
+
+  // 10. The sheet page itself, offline: B signed in, A's offline copy of Pip still on the device (marked as A's):
+  // the sheet doesn't open it.
+  await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open');
+  await p.evaluate(([m, c, copy, path]) => { localStorage.setItem('dt-account', m); localStorage.setItem('sheet-cache-' + c, copy); localStorage.setItem('sheet-at-' + path, c); },
+    [meA, cid, pipCopy, new URL(sheetUrl).pathname]);
+  await ctx.setOffline(true); await p.goto(sheetUrl).catch(() => {}); await p.waitForTimeout(2500);
+  ok('offline, B opening Pip\'s address doesn\'t get A\'s saved copy', await p.evaluate(() => !/Pip/.test(document.body.textContent) && typeof D !== 'object'));
+  ok('…and the copy is wiped', !(await data(p)).includes('sheet-cache-' + cid));
+  await ctx.setOffline(false);
 
   ok('no page errors', p.errs.length === 0, p.errs.slice(0, 3));
   await b.close();
