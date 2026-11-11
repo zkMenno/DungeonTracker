@@ -280,6 +280,8 @@
     "p13": "Enemies: text: My enemies is your list of monsters…",
     "p14": "Enemies: text: Tap an enemy in the fight to change its hit points…",
     "p15": "Enemies: text: Roll initiative rolls once for each kind…",
+    "p16": "Enemies: text: In a fight, open an enemy for its ⚠️ Conditions (t…",
+    "p17": "Enemies: text: An action that recharges (like a dragon's breath)…",
     "shotDmAlt": "Screenshot “dm”: description for screen readers",
     "shotDmCap": "Screenshot “dm”: caption"
   },

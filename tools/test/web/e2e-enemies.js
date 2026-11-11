@@ -164,6 +164,80 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#foebclose');
   ok('Close puts the book away', await d.evaluate(() => !document.querySelector('.foebook') && !!document.querySelector('#foebook')));
 
+  // ── phase 4: richer fights (conditions, legendary actions, recharge, the lair, group saves, the remembered switch) ──
+  const rolls = []; d.on('request', r => { if (r.url().endsWith('/api/roll') && r.method() === 'POST') { try { rolls.push(JSON.parse(r.postData() || '{}')); } catch (_) {} } });
+  const openRow = async name => { const i = (await names()).findIndex(n => n === name); if (!(await d.evaluate(i => document.querySelectorAll('.foerow')[i].classList.contains('open'), i))) await d.evaluate(i => document.querySelectorAll('.foerow .foehead')[i].click(), i); return i; };
+  await d.click('#foeclear'); await d.click('#foeclearyes');
+  await d.click('#foebook'); await d.waitForSelector('[data-foeed]'); await d.fill('#foebq', 'goblin warrior'); await d.click('[data-foeed="2024"]'); await d.waitForSelector('[data-foebadd]'); const setN = async n => { for (let k = 0; k < 12; k++) { const v = +(await d.textContent('.foebn b')); if (v === n) return; await d.click('[data-foebn="' + (v < n ? 1 : -1) + '"]'); } };
+  await setN(3);
+  await d.click('[data-foebadd]'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3);
+  await d.fill('#foebq', 'adult red dragon'); await d.waitForFunction(() => document.querySelectorAll('[data-foebadd]').length === 1);
+  await setN(1); await d.click('[data-foebadd]'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 4);
+  await d.click('#foebclose');
+  await openRow('Adult Red Dragon 1');
+  ok('a dragon from the book: 3 legendary actions, and Fire Breath recharging on 5–6 with no attack roll', await d.evaluate(() => { const r = document.querySelector('.foerow.open'); return /3 of 3 left/.test(r.querySelector('.foeleg').textContent) && [...r.querySelectorAll('[data-foeatk]')].some(b => /^Fire Breath \(recharge 5–6\)$/.test(b.textContent.trim())); }));
+
+  // conditions: Poisoned gives the dragon's attack disadvantage
+  await d.click('.foerow.open [data-foecond]'); await d.click('.foerow.open [data-foect][data-n="Poisoned"]');
+  ok('a condition shows on the row, and says what it does to attacks', await d.evaluate(() => { const r = document.querySelector('.foerow.open'); const tg = r.querySelector('.foetags'); return /Poisoned/.test(tg.textContent) && !!tg.querySelector('.ic-c-poisoned, svg') && /disadvantage/.test(r.querySelector('.foecondfx').textContent) && r.querySelector('[data-n="Poisoned"]').getAttribute('aria-pressed') === 'true'; }));
+  rolls.length = 0; await d.click('.foerow.open [data-foeatk$=":0"]'); await d.waitForSelector('.foerow.open .foeres');
+  ok('…its Rend +14 goes out with disadvantage (two d20s, one struck)', rolls.length === 1 && rolls[0].mode === 'dis' && /Rend$/.test(rolls[0].label) && await d.evaluate(() => document.querySelectorAll('.foerow.open .foeresd s').length === 1), rolls);
+  await d.click('.foerow.open [data-foemode]');   // the DM's own Advantage: with Poisoned they cancel out
+  rolls.length = 0; await d.click('.foerow.open [data-foeatk$=":0"]'); await d.waitForFunction(() => !document.querySelector('.foerow.open [data-foeatk$=":0"]').disabled);
+  ok('…Advantage picked as well: they cancel out, a normal roll', rolls.length === 1 && rolls[0].mode === '', rolls);
+
+  // legendary actions
+  await d.click('.foerow.open [data-foeleg]'); await d.click('.foerow.open [data-foeleg]');
+  ok('Use one twice: 1 of 3 legendary actions left, also on the closed row', await d.evaluate(() => /1 of 3 left/.test(document.querySelector('.foerow.open .foeleg').textContent) && /1 of 3 left/.test(document.querySelector('.foerow.open .foetags').textContent)));
+
+  // recharge: Fire Breath is used (its 17d6 rolls at once) and is spent
+  rolls.length = 0; await d.click('.foerow.open [data-foeatk$=":1"]'); await d.waitForSelector('.foerow.open .foedmg');
+  ok('Fire Breath: no attack roll, the 17d6 damage rolls straight away behind the screen', rolls.length === 1 && rolls[0].dice[0].n === 17 && rolls[0].dice[0].s === 6 && rolls[0].to === 'dm' && await d.evaluate(() => /No attack roll/.test(document.querySelector('.foerow.open .foeres').textContent)), rolls);
+  ok('…and it is spent: the button is off and says so, and Roll to recharge is there', await d.evaluate(() => { const b = document.querySelector('.foerow.open [data-foeatk$=":1"]'); return b.disabled && /spent/.test(b.textContent) && !!document.querySelector('.foerow.open [data-foerch]'); }));
+
+  // the turn order: the dragon rolls initiative, the Lair row sits at 20 and loses ties
+  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  await d.click('#foeinit'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2, null, { timeout: 15000 });
+  await d.click('#foelair'); await d.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3);
+  const order = await d.evaluate(() => [...document.querySelectorAll('#dmturns .dmturnl li')].map(li => ({ n: li.querySelector('.dmtn').textContent, t: +li.querySelector('.dmtt').textContent.replace(/\D/g, ''), lair: li.classList.contains('lair') })));
+  const li = order.findIndex(x => x.lair);
+  ok('Lair actions on: a Lair row at 20, after every row on 20 or more and before the rest', li >= 0 && order[li].t === 20 && order.every((x, i) => i === li || (i < li ? x.t >= 20 : x.t < 20)), order);
+
+  // Next turn until the dragon's turn starts: its legendary actions come back and Fire Breath rolls to recharge (a 6)
+  await d.route('**/api/roll', async r => { const body = JSON.parse(r.request().postData() || '{}'); if (/recharge$/.test(body.label || '')) await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'x', vals: [[6]], d20: null, total: 6, shared: false, to: 'dm' }) }); else await r.continue(); });
+  const onDragon = () => d.evaluate(() => /Adult Red Dragon/.test((document.querySelector('#dmturns li.on .dmtn') || {}).textContent || ''));
+  for (let k = 0; k < 3 && !(k && await onDragon()); k++) { rolls.length = 0; await d.click('#dmnext'); }
+  await d.waitForFunction(() => /Fire Breath is back \(rolled 6\)/.test(document.querySelector('#dmfight2').textContent), null, { timeout: 8000 }).catch(() => {});
+  ok('Next turn to the dragon: a d6 recharge roll goes out, a 6 brings Fire Breath back', await onDragon() && rolls.some(x => /recharge$/.test(x.label) && x.dice[0].n === 1 && x.dice[0].s === 6) && await d.evaluate(() => /Fire Breath is back \(rolled 6\)/.test(document.querySelector('#dmfight2').textContent)), rolls);
+  await d.unroute('**/api/roll');
+  ok('…and its legendary actions are back to 3 of 3', await d.evaluate(() => [...document.querySelectorAll('.foetags')].some(t => /3 of 3 left/.test(t.textContent)) && ![...document.querySelectorAll('.foetags')].some(t => /1 of 3 left/.test(t.textContent))));
+
+  // a group save of 3 goblins, one Restrained (disadvantage on Dex saves)
+  await openRow('Goblin Warrior 1'); await d.click('.foerow.open [data-foecond]'); await d.click('.foerow.open [data-foect][data-n="Restrained"]');
+  await d.click('#foegs'); await d.waitForSelector('#foegsdc');
+  await d.click('[data-foegp]:last-child');   // leave the dragon out
+  await d.selectOption('#foegsab', 'dex'); await d.fill('#foegsdc', '13');
+  rolls.length = 0; await d.click('#foegsgo'); await d.waitForFunction(() => document.querySelectorAll('.foesvr').length === 3, null, { timeout: 15000 });
+  const sv = await d.evaluate(() => [...document.querySelectorAll('.foesvr')].map(r => ({ n: r.querySelector('.foename').textContent, kept: +(r.querySelector('.small b') || {}).textContent, struck: r.querySelectorAll('.small s').length, t: +r.querySelector('.foetot').textContent, ok: r.classList.contains('ok'), w: r.querySelector('.foesvw').textContent })));
+  ok('Group save, Dex DC 13 for 3 goblins: two rolls (the two alike together, the Restrained one with two dice)', rolls.length === 2 && rolls.some(x => x.dice[0].n === 2 && /Goblin Warrior ×2$/.test(x.label)) && rolls.some(x => x.dice[0].n === 2 && /Goblin Warrior 1$/.test(x.label)) && rolls.every(x => /^Dex save DC 13:/.test(x.label) && x.to === 'dm'), rolls);
+  ok('…each goblin: its d20 + 2 (Dex 15), pass at 13 or more, fail below, said in words', sv.length === 3 && sv.every(r => r.t === r.kept + 2 && r.ok === (r.t >= 13) && (r.ok ? /pass/ : /fail/).test(r.w)) && sv.find(r => r.n === 'Goblin Warrior 1').struck === 1, sv);
+  ok('…the result shows on each row too, and the dragon has none', await d.evaluate(() => [...document.querySelectorAll('.foerow')].filter(r => /Dex save \d+, (pass|fail)/.test(r.textContent)).length === 3 && !/Dex save/.test(document.querySelectorAll('.foerow')[3].querySelector('.foehead').textContent)));
+  await d.screenshot({ path: watch.shot('dm-phase4-390.png'), fullPage: true });
+
+  // the Behind the screen switch is remembered on this device; so is the lair (it's part of the fight)
+  await d.click('#foehid'); await d.reload(); await d.waitForSelector('#foehid');
+  ok('Behind the screen switched off survives a reload, the lair row and the conditions too', await d.evaluate(() => document.querySelector('#foehid').getAttribute('aria-checked') === 'false' && document.querySelector('#foelair').getAttribute('aria-checked') === 'true' && /Restrained/.test(document.querySelector('.foerow .foetags').textContent)));
+  await d.click('#foehid'); await d.reload(); await d.waitForSelector('#foehid');
+  ok('…and switched back on, it stays on', await d.evaluate(() => document.querySelector('#foehid').getAttribute('aria-checked') === 'true'));
+
+  // the form: ability scores and saves are optional; a blank To hit is an action with no attack roll
+  await d.click('#foenew'); await d.fill('#foename', 'Cultist'); await d.fill('#foehp', '9'); await d.fill('#foean0', 'Dark Breath'); await d.fill('#foead0', '2d6'); await d.selectOption('#foear0', '6');
+  await d.fill('#foela', '1'); await d.click('#foeabopen'); await d.fill('#foeab1', '14'); await d.fill('#foesv4', '5'); await d.click('#foesave'); await d.waitForSelector('[data-foeadd]');
+  await d.locator('#dmlib .foetype', { hasText: 'Cultist' }).locator('[data-foeedit]').click(); await d.waitForSelector('#foeab1');
+  ok('Edit: the scores and saves come back as typed, the others empty, and the recharge and legendary count too', await d.evaluate(() => document.querySelector('#foeab1').value === '14' && document.querySelector('#foesv4').value === '5' && document.querySelector('#foeab0').value === '' && document.querySelector('#foeah0').value === '' && document.querySelector('#foear0').value === '6' && document.querySelector('#foela').value === '1'));
+  await d.click('#foecancel');
+  ok('nothing wider than the screen with all of it open', await overflow());
+
   ok('no page errors or CSP blocks', !d.errs.length, d.errs);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

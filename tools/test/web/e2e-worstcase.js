@@ -1,7 +1,8 @@
 // Worst-case data on the staff pages and the DM screen (UI craft rework, worst-case item): long names, long emails
 // that never break, long feedback, 80-character roll labels and 3-digit totals, at 320 px (the narrowest phone).
 // The enemy tracker (web/dm-foes.js; UI craft port, 11 Nov): 12 enemies with long and unbreakable names and 3-digit HP,
-// an open row with a rolled attack and damage, the form, the monster book and a stat block, the turn order; then every
+// an open row with a rolled attack and damage, the form, the monster book and a stat block, the turn order, and (phase 4)
+// conditions on a row, a group save of every copy and the form's ability scores; then every
 // control the Tab key reaches shows a focus ring, and the tracker's buttons answer a hover and a press.
 // Every admin tab and the DM screen must not scroll sideways, and no element may run past the right edge of the
 // screen. The admin Players list pages 25 at a time, so this tests the layout with long names, not 1,000+ rows.
@@ -136,6 +137,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await d.evaluate(() => [...document.querySelectorAll('.foerow .foehead')].pop().click());
   await d.click('.foerow.open [data-foestat]'); await d.waitForSelector('.foestat');
   await fits('a monster\'s stat block');
+  // phase 4 (11 Nov): the conditions on a long-named row, a group save of every copy (stubbed dice: many d20s), the
+  // form with its ability scores and saves
+  await d.evaluate(() => document.querySelectorAll('.foerow .foehead')[0].click());
+  await d.click('.foerow.open [data-foecond]'); for (const n of ['Poisoned', 'Restrained', 'Incapacitated', 'Unconscious']) await d.click('.foerow.open [data-foect][data-n="' + n + '"]');
+  await fits('an open row with four conditions on');
+  await d.route('**/api/roll', r => { const body = JSON.parse(r.request().postData() || '{}'), n = body.dice && body.dice[0] ? body.dice[0].n : 1;
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'z', vals: [Array.from({ length: n }, (_, k) => 1 + (k * 7) % 20)], d20: null, total: 0, shared: false, to: 'dm' }) }); });
+  await d.click('#foegs'); await d.fill('#foegsdc', '25'); await d.click('#foegsgo'); await d.waitForSelector('.foesvr').catch(() => {});
+  await d.unroute('**/api/roll');
+  await fits('a group save of every long-named copy, with results');
+  await d.click('#foenew'); await d.click('#foeabopen'); await d.waitForSelector('#foeab5');
+  await fits('the enemy form with ability scores and saves');
+  await d.click('#foecancel');
   await d.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await d.waitForTimeout(200);
   await fits('the whole page, scrolled to the bottom');
   // for the contact sheet: the enemy tracker (an open row with a rolled attack) at 320 px, dark and light

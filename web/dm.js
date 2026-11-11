@@ -15,7 +15,9 @@
 //   4. Rolls: the table feed and the DM feed together, newest first, live (PocketBase realtime; read again after a
 //      reconnect). A player's roll "to the DM only" shows in full here and as a stub to everyone else.
 //   5. Enemies (web/dm-foes.js): enemy types saved on this device, copies in the fight with their HP, attacks and damage
-//      rolled through /api/roll, initiative into the turn order above; an enemy at 0 HP leaves the order.
+//      rolled through /api/roll, initiative into the turn order above; an enemy at 0 HP leaves the order. Its Lair switch
+//      adds a "Lair" row at initiative 20 (losing ties), and Next turn tells it whose turn starts (legendary actions back,
+//      recharge rolls).
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
 (() => {
@@ -237,7 +239,9 @@
       // the name, never the number
       if (!best.has(key)) best.set(key, { name, t: +e.t, pc: !!e.c, c: e.c || '', hid: !!e._dm, at: e.at });   // merged() is newest first: the latest roll counts
     });
-    return [...best.values()].filter(x => x.pc || foes.alive(x.name.toLowerCase())).sort((a, b) => b.t - a.t || (b.pc - a.pc) || a.name.localeCompare(b.name));
+    // the Lair row (dm-foes.js, when its switch is on, and only beside other rows) acts on 20 and loses ties (the rule)
+    const rows = [...best.values()].filter(x => x.pc || foes.alive(x.name.toLowerCase()));
+    return rows.concat(rows.length ? foes.lair() : []).sort((a, b) => b.t - a.t || (!!a.lair - !!b.lair) || (b.pc - a.pc) || a.name.localeCompare(b.name));
   }
   // What the players may see (the server checks the shape again, table_utils checkTurns): null without a fight.
   // A row rolled behind the screen goes without its number; the DM's own such row also without its label ("Initiative
@@ -287,7 +291,7 @@
   function turnsCard(){
     const list = turnOrder(), T = turnsGet(), cur = list.length ? T.cur % list.length : 0;
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
-      + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + '"'
+      + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
         : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
       + (T.on || st.refused ? '<p class="small muted dmturnsays" role="status">' + (st.refused ? '{{home.dm.turnsFailed}}' : st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
@@ -335,7 +339,9 @@
       case 'dminit': { t.init = !t.init; if (t.init && !count()) t.d = { 20: 1 }; paintTray(); const n = $('#dminit'); if (n) n.focus(); return; }
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
       case 'dmroll': return roll();
-      case 'dmnext': { const T = turnsGet(), n = turnOrder().length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns(); return turnsSend(); }
+      // the row whose turn starts: an enemy's gets its legendary actions back and rolls to recharge (dm-foes.js)
+      case 'dmnext': { const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns();
+        const now = list[T.cur]; if (now && !now.pc && !now.lair) foes.turnStart(now.name.toLowerCase()); return turnsSend(); }
       // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
       case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       // falls through: nothing to lose

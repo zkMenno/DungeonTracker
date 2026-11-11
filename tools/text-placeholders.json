@@ -114,5 +114,8 @@
   "names": "character names, separated by commas",
   "day": "a short date, like 31 Oct",
   "rules": "a rules edition, 2014 or 2024",
-  "scores": "ability scores, like DEX 14, WIS 12"
+  "scores": "ability scores, like DEX 14, WIS 12",
+  "ab": "a short ability name, like Dex",
+  "lo": "the lowest d6 roll that recharges it, like 5",
+  "of": "the total, like 3"
 }
