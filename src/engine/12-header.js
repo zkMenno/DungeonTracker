@@ -238,9 +238,14 @@ function hpFx(kind, n, from){
     const f = document.createElement('span'); f.className = 'hpfloat fx-'+kind; f.setAttribute('aria-hidden', 'true'); f.textContent = txt;
     f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = r.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 1000); });
 }
-function paintVitals(){ const v = $('#vitals'); if (v) { v.innerHTML = vitalsHtml(); fitTiles(); } const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
-  const cr = $('#condrow'); if (cr) cr.innerHTML = condRow();   // the conditions row under the tiles (§12b)
-  const cb = $('#condbtn'); if (cb) { cb.outerHTML = condBtn(); fitHdr(); }   // and the header button's count (and whether its word fits)
+// Each part is only written when its markup changed (#51: spending a superiority die from the roll card rebuilt the
+// tiles and the Conditions button, and fitTiles / fitHdr then measured the header again: 37 ms on a slowed phone).
+const PAINTED = new WeakMap();   // element → the markup last written into it here
+const paintIf = (el, html, outer) => { if (!el || PAINTED.get(el) === html) return false;
+  if (outer) { el.outerHTML = html; const n = el.id && document.getElementById(el.id); if (n) PAINTED.set(n, html); } else { el.innerHTML = html; PAINTED.set(el, html); } return true; };
+function paintVitals(){ const v = $('#vitals'); if (paintIf(v, vitalsHtml())) fitTiles(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
+  paintIf($('#condrow'), condRow());   // the conditions row under the tiles (§12b)
+  if (paintIf($('#condbtn'), condBtn(), true)) fitHdr();   // and the header button's count (and whether its word fits)
   const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }
 
 // ── Tile values that always fit ────────────────────────────────────────────────────────────────────────────
@@ -329,10 +334,12 @@ document.addEventListener('fullscreenchange', FS_CHANGE);
 document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 
 // ── The header's fit: the name, the Conditions button's word ───────────────────────────────────────────────
-// With ☰ (and full screen) up on the name's row (Menno, 8 Nov):
+// The name and the header's buttons (Menno, 8 Nov; rows rearranged 11 Nov, #51):
 //   - the name is never cut: where two lines at its size aren't enough beside the buttons (a long name on a 320–390 px
 //     phone), it steps down 1 px at a time, to NAME_MIN px at the least, until it shows whole (like the tiles,
-//     fitTiles); a name still cut at that size hides the full-screen button (.idrow.nofs), then gets a third line (h1.n3);
+//     fitTiles); a name still cut at that size gets a third line (h1.n3). Since 11 Nov (#51) the name has its row to
+//     itself on phones, and the buttons share the row under it: where they don't fit, ⚠ drops its word, then the
+//     full-screen button hides (.idrow.nofs);
 //   - the ⚠ Conditions button shows its word next to the icon where the word shows whole (the species-and-class
 //     line that shared that row moved to the Stats tab, Menno 10 Nov: whoLine, §10).
 //     Otherwise just the icon, with the count of active conditions, which always shows (a short "Cond." read worse
@@ -363,14 +370,17 @@ function fitHdr(force){
   row.classList.remove('nolab');
   // icon only when the word would be cut, or when it squeezes Rest onto two lines (the row grows taller than ☰)
   const tall = ['#condbtn', '#restbtn'].some(s => $(s) && $('#menubtn') && $(s).offsetHeight > $('#menubtn').offsetHeight + 4);
-  if (lab && (lab.scrollWidth > lab.clientWidth + 1 || tall)) row.classList.add('nolab');
+  // the button row (phones, #51: ⚠ Conditions, Rest, full screen and ☰ on one row under the name) must fit: ⚠ goes
+  // icon-only first, then the full-screen button makes way
+  row.classList.remove('nofs');
+  const tb = row.querySelector(':scope > .tbtns'), over = () => !!tb && tb.getBoundingClientRect().right > row.getBoundingClientRect().right + 1;
+  if (lab && (lab.scrollWidth > lab.clientWidth + 1 || tall || over())) row.classList.add('nolab');
+  if ($('#fsbtn') && over()) row.classList.add('nofs');
   if (!h1) return;
   const shrink = () => { h1.style.fontSize = '';
     for (let i = 0; i < 16 && nameCut(nm); i++) { const fs = parseFloat(getComputedStyle(h1).fontSize); if (fs <= NAME_MIN) break; h1.style.fontSize = Math.max(NAME_MIN, fs - 1) + 'px'; } };
-  h1.classList.remove('n3'); row.classList.remove('nofs'); shrink();
-  // still cut at the smallest size (a long name in a wide look on a 320 px phone): the full-screen button makes way
-  // first (the name matters more), and only then a third line rather than "Thistlewoo…"
-  if (nameCut(nm) && $('#fsbtn')) { row.classList.add('nofs'); shrink(); }
+  h1.classList.remove('n3'); shrink();
+  // still cut at the smallest size: a third line rather than "Thistlewoo…"
   if (nameCut(nm)) h1.classList.add('n3');
 }
 

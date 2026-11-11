@@ -11,7 +11,7 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'rolling' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'rolling' | 'speed' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
 //   restSpent, freeOpen, restGen.
 
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -104,6 +104,7 @@ function paintMenu(){
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))   // (each row below brings its own 8px gap above it)
+    + (diceEdit ? '' : rollSpeedRow(menuView === 'speed', chev))   // slow / normal / quick (§6b, #51)
     + (diceEdit ? '' : sndRow(menuView === 'sounds', chev))   // sounds on rolls, and your own (§6d)
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
@@ -582,17 +583,39 @@ function restoreShort(quiet){
 }
 // Drawers that don't fit get a "scroll for more" strip until you reach the bottom (and a top one once scrolled).
 // Binds its scroll and resize listeners once per box. On phones it also fits the box to the screen first (fitBox).
+// The check waits until the box stands still (#51, Menno 11 Nov: the HP, Armour, Speed and Initiative windows showed a
+// scroll bar and the strip for a moment although nothing overflowed). While the box or the fold around it is still
+// animating open (grid row, fade, a desktop window's arrival), it is .settling: no scroll bar (app.css), no strip.
+// Then it is measured, and again whenever it or its content changes size (ResizeObserver) and once the fonts are in.
+// (a box that is hidden again is marked closed, so its next opening settles first)
+const SCROLL_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.restbox,.hpmenu'); if (!b) return;
+  if (b.hidden) { b._open = false; return; } if (b._upd) b._upd(); })) : null;
 function markScroll(box){
   if (!box) return;
   fitBox(box);
-  const upd = () => { fitBox(box);
+  const upd = () => { if (box.hidden) return; fitBox(box);
+    if (box.classList.contains('settling')) { box.classList.remove('more', 'moreup'); return; }
     // a few pixels of overflow (rounding, margins) shouldn't make a scroll bar: hide it then
     box.classList.remove('noscroll'); const over = box.scrollHeight - box.clientHeight;
     if (over > 0 && over <= 24) { box.classList.add('noscroll'); box.scrollTop = 0; }
     box.classList.toggle('more', !box.classList.contains('noscroll') && box.scrollHeight - box.scrollTop - box.clientHeight > 10); box.classList.toggle('moreup', box.scrollTop > 10); };
+  box._upd = upd;
   if (!box.dataset.scrollhint) { box.dataset.scrollhint = '1'; box.addEventListener('scroll', upd, {passive:true}); window.addEventListener('resize', upd);
-    window.addEventListener('scroll', () => { if (!box.hidden) fitBox(box); }, {passive:true}); }
-  requestAnimationFrame(upd);
+    window.addEventListener('scroll', () => { if (!box.hidden) fitBox(box); }, {passive:true});
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => upd()); }
+  // watch the box and its content for size changes (re-observing the same element is a no-op)
+  if (SCROLL_RO) { SCROLL_RO.observe(box); [...box.children].forEach(c => SCROLL_RO.observe(c)); }
+  // settle: wait (at most 1 s) until nothing that can change the box's size or place still moves: an animation or
+  // transition on the box or around it (the fold's grid row, a window's arrival). A pulse inside it doesn't count.
+  const t0 = performance.now(), moving = () => document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target
+    && a.effect.target.nodeType === 1 && a.effect.target.contains(box));
+  const settle = () => { if (moving() && performance.now() - t0 < 1000) { box._settle = setTimeout(settle, 50); return; }
+    box.classList.remove('settling'); upd(); };
+  const settleLater = () => { clearTimeout(box._settle); requestAnimationFrame(() => requestAnimationFrame(settle)); };
+  // only a box that has just opened (or is still moving) settles; a repaint of an open, still box measures at once
+  const fresh = !box._open || box.hidden; box._open = !box.hidden;
+  if (!fresh && !box.classList.contains('settling')) { requestAnimationFrame(() => { if (moving()) { box.classList.add('settling'); settleLater(); } else upd(); }); return; }
+  box.classList.add('settling'); settleLater();
 }
 // Phones: an open drawer (☰ menu, Quick roll, rests) reaches down to 10 px above the bottom of the screen, whatever
 // sits above it in the header, so all three end at the same place and as much as possible fits in the scrolling part
@@ -625,23 +648,35 @@ function canScrollY(el, dy, root){
   }
   return false;
 }
-document.addEventListener('wheel', e => {
+// The wheel and touchmove listeners must be able to cancel (passive: false), so they sit on the boxes themselves, added
+// as each box appears (trapWatch), never on the document: a blocking listener on the document made every finger move
+// and wheel turn anywhere on the page wait for the main thread, and the roll card's scrolling stuttered while dice
+// rolled (#51, 11 Nov). Each acts only for the innermost box under the pointer (a dialog inside a drawer).
+const trapWheel = e => {
   if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
   const root = e.target.closest && e.target.closest(SCROLL_TRAP);
-  if (root && e.cancelable && !canScrollY(e.target, e.deltaY, root)) e.preventDefault();
-}, { passive: false });
+  if (root === e.currentTarget && e.cancelable && !canScrollY(e.target, e.deltaY, root)) e.preventDefault();
+};
 let trapTouch = null;   // the finger's last place while a touch that started in a box moves: { x, y, root }
 document.addEventListener('touchstart', e => {
   const root = e.touches.length === 1 && e.target.closest && e.target.closest(SCROLL_TRAP);
   trapTouch = root ? { x: e.touches[0].clientX, y: e.touches[0].clientY, root } : null;
 }, { passive: true });
-document.addEventListener('touchmove', e => {
-  if (!trapTouch || e.touches.length !== 1) return;
+const trapMove = e => {
+  if (!trapTouch || trapTouch.root !== e.currentTarget || e.touches.length !== 1) return;
   const t = e.touches[0], dx = trapTouch.x - t.clientX, dy = trapTouch.y - t.clientY;
   if (Math.abs(dx) > Math.abs(dy) || !dy) return;
   trapTouch.x = t.clientX; trapTouch.y = t.clientY;
   if (e.cancelable && !canScrollY(e.target, dy, trapTouch.root)) e.preventDefault();
-}, { passive: false });
+};
+// put both listeners on every box in node (and node itself); adding the same listener twice is a no-op
+const trapBind = node => { if (!node || node.nodeType !== 1) return;
+  (node.matches(SCROLL_TRAP) ? [node] : []).concat([...node.querySelectorAll(SCROLL_TRAP)]).forEach(b => {
+    b.addEventListener('wheel', trapWheel, { passive: false }); b.addEventListener('touchmove', trapMove, { passive: false }); }); };
+// boxes come and go (render() rebuilds the header's drawers, dialogs are added to <body>): bind each new one
+trapBind(document.documentElement);
+if (window.MutationObserver) new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(trapBind)))
+  .observe(document.documentElement, { childList: true, subtree: true });
 // The summary sheet at the end of a rest: lines of [label, html]; closes itself after 5 s.
 function restSummary(title, lines){
   const ln = (lb, t) => '<div class="ln"><span class="lb">'+lb+'</span>'+t+'</div>';

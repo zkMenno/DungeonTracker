@@ -44,6 +44,12 @@ Ask in this order, every time:
 4. **Never in the way.** Nothing waits for an animation before the user can act or read the result; a tap during a
    flourish skips to the end.
 
+**The roll animation is the player's choice** (Menno, 11 Nov, #51): ☰ → Roll animations offers Slow, Normal and Quick
+(`SPEEDS`, `src/engine/05-action-animations.js`). **Normal is the default**: the emoji burst before a roll plays on its
+own, long enough to see (up to 650 ms), then a shorter dice tumble; Quick (10 Nov) plays the burst over the dice and
+shows the number in about a second; Slow is the full length from before 10 Nov. Crits, fumbles and rests play in full at
+every speed, a tap still skips to the result, and reduced motion plays none of them.
+
 ## 4. Motion: how it moves
 
 **Tokens** (one set, in `src/theme.css`, used by the app, the public pages and the DM screen; no hand-typed curves):
@@ -89,6 +95,7 @@ Ask in this order, every time:
 
 - Hover styles only inside `@media (hover: hover) and (pointer: fine)`; touch gets `:active` feedback instead.
 - `-webkit-tap-highlight-color: transparent` and `touch-action: manipulation` on every page, with our own press state.
+  The sheet sets it on `html` (#51: Android painted a light-blue box on a `<summary>`); `summary` gets the buttons' press state.
 - `100dvh` for app shells and bottom-pinned parts, `100svh` for heroes, never bare `100vh`.
 - Inputs at 16 px or more (no zoom on focus); the right keyboard (`inputmode`, `autocomplete`, `enterkeyhint`,
   `autocapitalize="none"` on codes and usernames). Never disable zoom.

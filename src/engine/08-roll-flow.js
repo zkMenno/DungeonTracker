@@ -14,15 +14,31 @@ let cur = null, checkRoll = null;
 // ── Hit and check cards: d20 lines and rerolls ─────────────────────────────────────────────────────────────
 // a plain die value
 const dieB = v => '<b class="die">'+v+'</b>';
+// A tooltip written for this card (CARD_G, §16): a tappable name whose bubble holds the explanation that used to sit on
+// the card (#51, Menno 11 Nov: rider rows read like a rulebook). key: unique on the card; title: the bubble's title
+// and the button's text unless label (html) is given; html: the body, card markup (<b>…</b>) turned into the bubble's
+// own (**…**). extra: more attributes (aria-label).
+function cardTip(key, title, html, label, extra){
+  const t = document.createElement('div'); t.innerHTML = String(html || '').replace(/<b>(.*?)<\/b>/g, '**$1**').replace(/<br\s*\/?>/g, '\n');
+  CARD_G.set(key, ['{{plain:rolls.riders.tipKind}}', t.textContent.replace(/\s*\n\s*/g, '\n').trim()]);
+  return '<button type="button" class="term" data-term="'+esc(title)+'" data-tip="'+esc(key)+'"'+(extra||'')+'>'+(label == null ? esc(title) : label)+'</button>';
+}
 // The "d20 [a, b] + bonus = total" line of a hit or check card. The die that counts is plain, the other is struck
-// through; notes for advantage, disadvantage, Halfling Luck and Inspiration rerolls follow.
-// again: the second die came from "Roll again with advantage / disadvantage" (rollAgain), so the note says so.
+// through. With advantage or disadvantage the two dice are one button whose tooltip says which counts and why (#51:
+// "Rolled again with advantage: kept the higher die" left the card); screen readers still get that line (.vh).
+// Halfling Luck and Inspiration rerolls keep their notes after the total.
+// again: the second die came from "Roll again with advantage / disadvantage" (rollAgain), so the tooltip says so.
 function d20Line(t, bonus, mode, label, again){
   const pickI = t.dice.length>1 && t.dice[0]===t.dice[1] ? 0 : t.dice.indexOf(t.pick);
-  const dice = t.dice.map((v,i) => i===pickI ? dieF(v,'d20') : '<s class="die off'+(flipKeys.has('d20')?' flip':'')+'">'+v+'</s>').join(' ');
+  let dice = t.dice.map((v,i) => i===pickI ? dieF(v,'d20') : '<s class="die off'+(flipKeys.has('d20')?' flip':'')+'">'+v+'</s>').join(' ');
+  const two = t.dice.length > 1 && (mode === 'adv' || mode === 'dis');
+  if (two) {
+    const title = mode === 'adv' ? (again ? '{{plain:rolls.d20.tipAgainAdv}}' : '{{plain:rolls.d20.tipAdv}}') : (again ? '{{plain:rolls.d20.tipAgainDis}}' : '{{plain:rolls.d20.tipDis}}');
+    const other = t.dice[pickI === 0 ? 1 : 0], body = mode === 'adv' ? '{{plain:rolls.d20.tipHigh kept='+t.pick+' other='+other+'}}' : '{{plain:rolls.d20.tipLow kept='+t.pick+' other='+other+'}}';
+    const sr = mode === 'adv' ? (again ? '{{rolls.d20.againAdvKept}}' : '{{rolls.d20.advantageKeptTheHigher}}') : (again ? '{{rolls.d20.againDisKept}}' : '{{rolls.d20.disadvantageKeptTheLower}}');
+    dice = '<span class="dicetipw">'+cardTip('d20', title, body, dice).replace('class="term"', 'class="term dicetip"')+'</span><span class="vh">'+sr+'</span>';
+  }
   const notes = [];
-  if (mode==='adv') notes.push(again ? '{{rolls.d20.againAdvKept}}' : '{{rolls.d20.advantageKeptTheHigher}}');
-  if (mode==='dis') notes.push(again ? '{{rolls.d20.againDisKept}}' : '{{rolls.d20.disadvantageKeptTheLower}}');
   if (t.luck.length) notes.push('{{rolls.d20.halflingLuck rolls='+esc(t.luck.join(', '))+'}}');
   if (t.insp) notes.push('{{rolls.d20.inspiration roll='+esc(t.insp)+'}}');
   return '<div class="ln"><span class="lb">'+esc(label||'{{plain:rolls.d20.toHit}}')+'</span><span class="dc">d20</span> '+dice+' <span class="mod">'+sgn(bonus)+'</span> = <b>'+(t.pick+bonus)+'</b>'+(notes.length?'<span class="rn">'+notes.join(', ')+'</span>':'')+'</div>';
@@ -112,8 +128,16 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('boosts')) { const t = boostTgt(); if (t) t.boostOpen = e.target.open; } }, true);
 // ── Option buttons ─────────────────────────────────────────────────────────────────────────────────────────
-// a labelled row of options on a result card: items are [button, text] pairs, falsy ones dropped ('' if none left)
-function optRow(label, items){ items = items.filter(Boolean); return items.length ? '<div class="bd optrow">'+(label?'<span class="optlb">'+label+'</span>':'')+items.map(([b,t])=>'<div class="opt"><span class="od">'+t+'</span>'+b+'</div>').join('')+'</div>' : ''; }
+// a labelled row of options on a result card: items are [button, text] pairs, falsy ones dropped ('' if none left), or
+// (#51, Menno 11 Nov) { b: button, name, tip, status, key } like the actions under Inspiration & Blessings: the name as
+// a tappable term whose tooltip holds the explanation (cardTip; a glossary term when there's no tip), one short status
+// line at most ("✓ advantage, it counts", "4 dice left") and the button on the right
+const optName = x => x.tip ? cardTip(x.key || 'opt:'+x.name, x.name, x.tip) : bterm(x.name).slice(3, -4);
+function optRow(label, items){ items = items.filter(Boolean); return items.length ? '<div class="bd optrow">'+(label?'<span class="optlb">'+label+'</span>':'')+items.map(x => Array.isArray(x)
+  ? '<div class="opt"><span class="od">'+x[1]+'</span>'+x[0]+'</div>'
+  : '<div class="opt orow"><span class="od"><b class="onm">'+optName(x)+'</b>'+(x.status ? '<span class="ost">'+x.status+'</span>' : '')+'</span>'+x.b+'</div>').join('')+'</div>' : ''; }
+// Halfling Luck's row on a hit or check card: the name with its rule in a tooltip, and Reroll
+const luckItem = () => ({ key: 'luck', name: 'Halfling Luck', tip: '{{rolls.attack.rolledA1Reroll}}', status: '{{rolls.attack.luckStatus}}', b: ob('luck','{{rolls.attack.luckReroll}}') });
 // small option button (extra = more attributes, e.g. ' data-k="bless"')
 const ob = (act, txt, extra) => '<button class="btn small" data-act="'+act+'"'+(extra||'')+'>'+txt+'</button>';
 // primary "next step" button
@@ -162,6 +186,18 @@ function rollAgain(m){
     const v = res.vals[0][0];
     t.dice.push(v); t.pick = pickOf(t.dice, m); c.mode = m; c.again = true; c.view = 'hit'; flipKeys.add('d20');
     fx(null, () => { if (cur === c) paintCur(['hit']); }, [{s:20, v}], curCrit() ? 'crit' : t.pick === 1 ? 'fumble' : null); });
+}
+// The same for a check or save (#51): one more d20 on the open check card, rolled normal with one die. Not on a death
+// save (its outcome is applied as it lands).
+function checkAgain(m){
+  const k = checkRoll, t = k && k.t;
+  if (!t || k.veil || k.ds || k.mode !== 'norm' || t.dice.length !== 1 || t.busy || (m !== 'adv' && m !== 'dis')) return;
+  t.busy = true;
+  withRoll({ dice: [{n:1, s:20}], mod: k.bonus + (k.exh || 0), label: (m === 'adv' ? '{{plain:rolls.attack.againAdvLabel}}' : '{{plain:rolls.attack.againDisLabel}}')+': '+k.label, kind: checkKind(k.label), of: k.srv && k.srv.id }, null, res => {
+    t.busy = false; if (checkRoll !== k) return;
+    const v = res.vals[0][0];
+    t.dice.push(v); t.pick = pickOf(t.dice, m); k.mode = m; k.again = true; flipKeys.add('d20');
+    fx(null, () => { if (checkRoll === k) { paintCheck(true); flipKeys.clear(); } }, [{s:20, v}], t.pick === 20 ? 'crit' : t.pick === 1 ? 'fumble' : null); });
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
@@ -222,7 +258,7 @@ function curSheetHtml(anim){
     h += '<div class="bd hitl">'+bd+'</div>';
     if (veil) { /* options appear once the roll is in */ }
     else if (!d) {
-      h += optRow('{{rolls.attack.rerolls}}', [canLuck(c.t) && [ob('luck','{{rolls.attack.halflingLuck}}'), '{{rolls.attack.rolledA1Reroll}}']]);
+      h += optRow('{{rolls.attack.rerolls}}', [canLuck(c.t) && luckItem()]);
       h += againRow(c);
       h += riderRows(w, c, 'hit');
       h += castOfferRow(w);   // a spell attack just cast: its class's after-cast offer (Wild Magic Surge, §8c)
@@ -249,18 +285,22 @@ function curSheetHtml(anim){
     h += '<div class="bd dmgl">'+bd+'</div>';
     h += riderRows(w, c, 'dmg');
     h += castOfferRow(w);
-    h += optRow('{{rolls.attack.rerolls}}', [D.savage && o.savage!==false && !d.alt && [ob('savage','{{rolls.attack.savageAttacker}}'), '{{rolls.attack.rerollTheWeaponDice}}']]);
+    h += optRow('{{rolls.attack.rerolls}}', [D.savage && o.savage!==false && !d.alt && { key: 'savage', name: 'Savage Attacker', tip: '{{rolls.attack.rerollTheWeaponDice}}', status: '{{rolls.riders.oncePerStatus once='+'turn'+'}}', b: ob('savage','{{rolls.attack.savageReroll}}') }]);
     h += boostBox([inspItem('inspdmg','{{rolls.attack.damageDie}}', d.insp)]);
     const next = o.queue && o.queue.length ? nb('nextatk','{{rolls.attack.next label='+esc(o.queue[0].label)+'}}') : '<button class="btn done" data-act="close">'+WORD.ok+'</button>';
     h += '<div class="nextrow navrow">'+(c.t ? '<button class="btn" data-act="rollview" data-v="hit">'+navLabel('back','{{rolls.attack.hitRoll}}')+'</button>' : '<span></span>')+next+'</div>';
   }
   return h;
 }
-// The "Roll again with advantage / disadvantage" buttons (rollAgain) on a hit rolled normal with one d20, until damage
-// is rolled; '' otherwise (already two dice, or advantage / disadvantage known before the roll).
-const againRow = c => c.mode !== 'norm' || c.t.dice.length !== 1 ? '' : '<div class="bd againrow"><span class="optlb">{{rolls.attack.againTitle}}</span>'
-  + '<div class="againbtns"><button class="btn" data-act="atkagain" data-m="adv"><span aria-hidden="true">⬆️</span> {{rolls.attack.againAdv}}</button>'
-  + '<button class="btn" data-act="atkagain" data-m="dis"><span aria-hidden="true">⬇️</span> {{rolls.attack.againDis}}</button></div></div>';
+// The "Roll again with advantage / disadvantage" buttons on a card rolled normal with one d20 (attacks: rollAgain;
+// checks and saves: checkAgain, #51), until damage is rolled; '' otherwise (already two dice, or advantage /
+// disadvantage known before the roll). Side by side under "Advantage or disadvantage?" (Menno, 11 Nov): "With
+// advantage" / "With disadvantage", and "Advantage" / "Disadvantage" where those don't fit (app.css, a container query
+// on the row); screen readers hear the whole "Roll again with advantage". act: the buttons' data-act.
+const againBtns = (act, t) => !t || t.dice.length !== 1 ? '' : '<div class="bd againrow"><span class="optlb">{{rolls.attack.againTitle}}</span>'
+  + '<div class="againbtns"><button class="btn" data-act="'+act+'" data-m="adv" aria-label="{{attr:rolls.attack.againAdvAria}}"><span aria-hidden="true">⬆️</span> <span class="aglong">{{rolls.attack.againAdv}}</span><span class="agshort">{{rolls.attack.againAdvShort}}</span></button>'
+  + '<button class="btn" data-act="'+act+'" data-m="dis" aria-label="{{attr:rolls.attack.againDisAria}}"><span aria-hidden="true">⬇️</span> <span class="aglong">{{rolls.attack.againDis}}</span><span class="agshort">{{rolls.attack.againDisShort}}</span></button></div></div>';
+const againRow = c => c.mode !== 'norm' ? '' : againBtns('atkagain', c.t);
 // redraw the attack card for its current step; fresh = a new sheet rather than a repaint, trans = how it slides in
 function paintCur(anim, fresh, trans){ const h = curSheetHtml(anim); showRoll(h, !fresh, trans); flipKeys.clear(); }
 // The sheet beside this one in the flow (left swipe = next, right = previous), for the swipe peek; null if none.
@@ -385,7 +425,8 @@ const findW = name => D.weapons.find(x=>x.name===name) || SPELL_W[name];
    Two kinds, same shape and the same buttons:
      'hit'  hitRiders(w, c) → added to the attack roll (Precision Attack, Sacred Weapon); shown on the hit step
      'dmg'  riders(w, c)    → extra damage on a hit (Sneak Attack, Rage, Divine Smite…); shown on the damage step
-   A rider: { key, label, short, emoji, dice:'1d8', flat, type, note, after, once:'turn', cost:{key, n}, group, auto, info, pri, fx }
+   A rider: { key, label, short, emoji, dice:'1d8', flat, type, note, tag, after, once:'turn', cost:{key, n}, group, auto, info, pri, fx }
+   note: the rule, in the row's tooltip (#51); tag: a short status for the row ("DC 14 WIS"), else what's left or how often
    info (with auto): a line on the roll with no number and no button (Reckless Attack's reminder of its price);
    auto: added by itself as the roll is made (Rage, Sacred Weapon); cost: spent from a resource when added, given back
    when removed; group: only one of the group at a time (Divine Smite at different slot levels). Damage dice double on a crit. */
@@ -444,8 +485,19 @@ function riderRows(w, c, kind){
   const rows = list.map(x => { const on = !!box[x.key], rr = x.cost && resBy(x.cost.key), left = rr ? rr.max - S[rr.key] : null;
     if (!on && rr && left < x.cost.n) return null;
     const dice = x.dice ? (mult > 1 ? x.dice.replace(/^(\d+)/, n => n*mult) : x.dice) : '';
-    return [on ? ob('rider','{{rolls.riders.remove}}',' data-k="'+esc(x.key)+'" data-kind="'+kind+'"') : ob('rider', (x.emoji||'➕')+' '+esc(x.short||x.label)+(dice ? ' +'+dice : x.flat ? ' '+sgn(x.flat) : ''), ' data-k="'+esc(x.key)+'" data-kind="'+kind+'"'),
-      '<b>'+esc(x.label)+'</b>'+(x.once ? ' <span class="sa1">{{rolls.riders.oncePer once='+x.once+'}}</span>' : '')+'<br>'+x.note+(rr ? ' <span class="rleft">('+left+' '+(rr.spell ? (left===1 ? '{{rolls.riders.slotOne level='+rr.slotLevel+'}}' : '{{rolls.riders.slotMany level='+rr.slotLevel+'}}') : esc(rr.unit[left===1?0:1]))+' left)</span>' : '')]; });
+    // what's left of its resource ("4 dice left", "2 lvl 1 slots left") and how often, for the status line and the tooltip
+    const unit = rr && !rr.spell ? rr.unit[left===1?0:1] : '', what = rr ? (rr.spell ? (left===1 ? '{{rolls.riders.slotOne level='+rr.slotLevel+'}}' : '{{rolls.riders.slotMany level='+rr.slotLevel+'}}') : esc(unit)) : '';
+    const leftTxt = rr ? '{{rolls.riders.leftOf n='+left+' what='+what+'}}' : '';
+    // (the status line names just the kind, "4 dice left"; the tooltip the whole "4 Superiority Dice left")
+    const leftShort = rr ? (rr.spell ? leftTxt : '{{rolls.riders.leftOf n='+left+' what='+esc(unit.split(' ').pop().toLowerCase())+'}}') : '';
+    const once = x.once ? '{{rolls.riders.oncePerStatus once='+x.once+'}}' : '';
+    // the status line says one thing (Menno, 11 Nov): the rider's own tag, else what's left, else how often
+    const status = x.tag ? esc(x.tag) : leftShort || once;
+    const tip = x.note + [once, leftTxt].filter(t => t && t !== status).map(t => '<br>'+t.charAt(0).toUpperCase()+t.slice(1)+'.').join('');
+    return { key: 'rider:'+kind+':'+x.key, name: x.label, tip, status,
+      // the button: its emoji and what it adds ("🗡️ +2d6"; the name is on the row now, #51); screen readers hear the name too
+      b: on ? ob('rider','{{rolls.riders.remove}}',' data-k="'+esc(x.key)+'" data-kind="'+kind+'" aria-label="{{attr:rolls.riders.removeName name='+esc(x.label)+'}}"')
+        : ob('rider', (x.emoji||'➕')+' '+(dice ? '+'+dice : x.flat ? sgn(x.flat) : esc(x.short||x.label)), ' data-k="'+esc(x.key)+'" data-kind="'+kind+'" aria-label="'+esc(x.label)+(dice ? ' +'+dice : x.flat ? ' '+sgn(x.flat) : '')+'"') }; });
   return optRow(kind === 'hit' ? '{{rolls.riders.addToTheRoll}}' : '{{rolls.riders.extraDamage}}', rows);
 }
 // can this weapon deliver Sneak Attack?
@@ -465,9 +517,18 @@ function useManeuver(kind){
   if (kind==='commanding'){ if (!k || k.cmd || k.cmdBusy) return; S.sd++; save(); paintRes(); k.cmdBusy = true;   // one die while the server answers
     withRoll({ dice: [{n:1, s}], label: 'Commanding Presence', kind: checkKind(k.label), of: k.srv && k.srv.id }, null, res => { k.cmdBusy = false; k.cmd = res.vals[0][0]; if (checkRoll !== k) return; fx('commanding', () => paintCheck(true), [{s, v:k.cmd}]); }); }
 }
-// Step 0 for an ability check, save, skill or tool (label, bonus): pick how you roll, with reasons that fit a check,
-// a save or initiative. One tap picks the mode and rolls (rollCheckMode). Normal is highlighted.
+// An ability check, save, skill, tool or initiative (label, bonus) rolls at once (#51, Menno 11 Nov: like attacks since
+// 8 Nov): normal, or with the advantage or disadvantage the character's conditions already give (condHint, §12b; the
+// card says which), and the card then offers "Roll again with advantage / disadvantage" (checkAgain). The question
+// (checkSetup) still comes first when this device asks for it (☰ → Dice rolling, ui.askAdv: it covers checks too now).
 function rollCheck(label, bonus){
+  if (ui.askAdv) return checkSetup(label, bonus);
+  const ch = condHint(...condKindOf(label));
+  rollCheckMode(label, bonus, ch.mode || 'norm', { why: ch.html });   // (the note also says what fails by itself, Paralyzed…)
+}
+// Step 0 for a check when this device asks first: pick how you roll, with reasons that fit a check, a save or
+// initiative. One tap picks the mode and rolls (rollCheckMode). Normal is highlighted.
+function checkSetup(label, bonus){
   cur = null; checkRoll = null;
   const save = / save$/.test(label), init = label==='Initiative';
   const why = init ? ['{{plain:rolls.check.invisibleOrAFeature}}','{{plain:rolls.check.noEdgeEitherWay}}','{{plain:rolls.check.surprised}}']
@@ -483,7 +544,7 @@ function rollCheck(label, bonus){
 // opts.ds: a death save (§12 dsRoll): the card also shows and applies the outcome (dsApply)
 function rollCheckMode(label, bonus, mode, opts){
   cur = null;
-  const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true };
+  const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true, why: (opts && opts.why) || '' };
   if (opts && opts.ds) { me.ds = true; me.dsBefore = { s: S.dsS, f: S.dsF, hp: S.hp }; }
   me.exh = me.ds ? condPen('save') : condPen(...condKindOf(label));   // 2024 exhaustion: −2 a level on every d20 test (§12b)
   chkEmoji = checkEmoji(label);
@@ -492,8 +553,8 @@ function rollCheckMode(label, bonus, mode, opts){
     (res, srv) => { if (checkRoll !== me) return; if (res) me.t = srvD20(res); me.srv = res ? res.srv : srv; },
     () => fx(label==='Initiative' ? 'init' : 'chk', () => { if (checkRoll !== me) return; me.veil = false; flipKeys.add('d20'); if (!$('#dock').hidden) paintCheck(true, false); flipKeys.clear(); }, d20Dice(me.t), me.t.pick===20 ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
-// let the incoming sheet settle before the action animation covers it (quick rolls: 120 ms, long ones 340 ms, §5)
-const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : quickRolls() ? 120 : 340);
+// let the incoming sheet settle before the action animation covers it (by the roll speed: 120 / 230 / 340 ms, §5)
+const afterSheet = go => setTimeout(go, reduceMotion() ? 0 : SPD().sheet);
 // Redraw the check card (veiled: "?" until the dice land). animate = the total was just written in; class modules
 // can add rows (checkRows, e.g. Commanding Presence); saves offer Bless, other checks Guidance.
 function paintCheck(animate, fresh, trans){
@@ -501,11 +562,12 @@ function paintCheck(animate, fresh, trans){
   const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0), isSave = / save$/.test(k.label);
   showRoll('<div class="head"><span class="title">'+esc(k.label)+(k.mode==='adv'?' {{rolls.check.advantage2}}':k.mode==='dis'?' {{rolls.check.disadvantage2}}':'')+'</span><button class="x" data-act="close" aria-label="{{attr:rolls.check.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(animate?'':' still')+'">'+(k.veil?'?':total)+'<small>total</small></span>'+(k.veil?'':k.t.pick===20?'<span class="flag">{{rolls.check.natural20}}</span>':k.t.pick===1?'<span class="flag">{{rolls.check.natural1}}</span>':'')+'</div>'
-    + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, '{{plain:rolls.check.roll}}') : d20Line(k.t, k.bonus, k.mode, '{{plain:rolls.check.roll}}'))
+    + (k.why || '')   // what the conditions do to this roll (rollCheck): advantage, disadvantage, an automatic fail
+    + '<div class="bd">'+(k.veil ? d20Veil(k.t.dice.length, k.bonus, '{{plain:rolls.check.roll}}') : d20Line(k.t, k.bonus, k.mode, '{{plain:rolls.check.roll}}', k.again))
       + (k.ds && !k.veil ? dsResult(k) : '') + (k.veil ? '' : srMark(k.srv))
       + exhLine(k.exh)
       + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
-    + (k.veil ? '' : optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && [ob('luck','{{rolls.check.halflingLuck}}'), '{{rolls.check.rolledA1Reroll}}']])
+    + (k.veil ? '' : (k.ds || k.mode !== 'norm' ? '' : againBtns('chkagain', k.t)) + optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && luckItem()])
     + MODS.flatMap(m => m.checkRows ? m.checkRows(k) : []).join('')
     + boostBox([inspItem('inspre','d20'), isSave ? !hasBoost(k,'bless') && blessItem(true) : !hasBoost(k,'guidance') && guidanceItem(), !hasBoost(k,'bardic') && bardItem()])
     + '<div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'), !fresh, trans);

@@ -18,7 +18,7 @@
 
 /* ── Base: reset, type scale, utility classes ──────────────────────────────────────────────────────────── */
 *{box-sizing:border-box}
-html{font-size:18px}
+html{font-size:18px;-webkit-tap-highlight-color:transparent}   /* no browser tap flash anywhere (DESIGN.md §6, #51) */
 /* sea chart behind everything: faint latitude lines and a compass rose */
 body{overflow-wrap:break-word;   /* a word too long for its row breaks rather than widening the page (DESIGN.md §2) */
   color:var(--ink);font-family:var(--f-body);font-size:1rem;line-height:1.45;-webkit-text-size-adjust:100%;
@@ -56,14 +56,13 @@ body.typing .top{position:relative;top:auto}
 .who h1.long{font-size:clamp(1.1rem,5.4vw,1.5rem)}   /* a long name (over 16 letters, §13 render): a step smaller */
 .namebtn .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .who h1.n3 .nm{-webkit-line-clamp:3;line-clamp:3}   /* still cut at the smallest size (fitHdr, §12): a third line */
-/* Two rows beside the crest, at every width: the name with the full-screen button and ☰ on its right, then the line
-   under it with ⚠ Conditions and ⛺ Rest (Menno, 8 Nov: ☰ moved up; 10 Nov: the species-and-class line left that row
-   for the Stats tab, so the row holds just the two buttons).
-   Before (UX review, 8 Nov 2026) all the buttons sat beside the name and left it 34 px at 320 px ("Torg"); the name
-   still wraps to two lines rather than being cut (fitHdr, §12, steps it down where it must). The top buttons sit at the
-   top of a two-line name. Four columns, so each row's buttons only take their own width: the name reaches as far as
-   ☰'s buttons allow, however wide Conditions and Rest are under it. */
-.idrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"crest name name tbtns" "crest . btns btns";column-gap:12px;row-gap:8px;min-width:0}
+/* Two rows beside the crest on phones and tablets: the name alone on the first, so a long name has the whole width
+   (Menno, 11 Nov, #51), then ⚠ Conditions, Rest, full screen and ☰ together on the second, on the right.
+   Before (8 Nov) ☰ and full screen sat beside the name and squeezed it; before that (UX review, 8 Nov) every button
+   did and left the name 34 px at 320 px ("Torg"). The name still wraps to two lines rather than being cut (fitHdr, §12,
+   steps it down where it must). Where the four buttons don't fit (320 px), ⚠ Conditions drops its word, then the
+   full-screen button goes (fitHdr). Desktop keeps one row (below). */
+.idrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"crest name name name" "crest . btns tbtns";column-gap:12px;row-gap:4px;min-width:0}
 .whodesk{display:none}   /* desktop only: the class line under the name (Menno 10 Nov); phones have it on the Stats tab */
 /* desktop (isDesk, §15): one row, the name then ⚠ Conditions, Rest, full screen and ☰ (Menno, 10 Nov; phones keep two) */
 @media (min-width:1040px){
@@ -78,8 +77,8 @@ body.typing .top{position:relative;top:auto}
 .wholine{margin:2px 4px 10px;color:color-mix(in srgb,var(--muted) 80%,var(--ink));font-size:1rem;text-wrap:balance}
 .who{display:contents}
 .who h1{grid-area:name;align-self:end;line-height:1.05;font-size:clamp(1.35rem,6.4vw,1.9rem);overflow-wrap:break-word}
-.idrow > .tbtns{grid-area:tbtns;align-self:start;justify-content:flex-end}
-.idrow > .sync{grid-area:btns}
+.idrow > .tbtns{grid-area:tbtns;align-self:end;justify-content:flex-end}
+.idrow > .sync{grid-area:btns;align-self:end}
 .sync{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 .btn{border:1px solid var(--line);background:var(--raised);border-radius:999px;padding:7px 14px;cursor:pointer;font-weight:700;font-size:.9rem;
   min-height:36px;border-color:var(--rope)}
@@ -514,6 +513,11 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .roll .opt{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .roll .od{font-family:var(--f-body);font-size:1rem;line-height:1.3;text-wrap:pretty}
 .roll .opt .btn{flex:none}
+/* a rider or reroll row (#51, like the boost rows): the name as a tappable term, one short status line under it */
+.roll .opt.orow{min-height:44px}
+.roll .opt.orow .od{min-width:0;display:grid;gap:1px}
+.roll .opt.orow .onm{overflow-wrap:anywhere}
+.roll .opt.orow .ost{font-size:.85rem;opacity:.8;text-wrap:pretty}
 .roll .nextrow{align-items:center;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .roll .nextrow .od{margin-right:auto;font-weight:700}
 .roll .stepnote{font-size:1rem;line-height:1.35;padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.06);border:1px solid color-mix(in srgb,var(--brass) 55%,transparent);
@@ -670,11 +674,14 @@ button:active,button.pressing{transform:scale(.95);box-shadow:inset 0 0 0 999px 
 @media (prefers-reduced-motion:reduce){ button:active,button.pressing,.vt:active,.ab:active,.row:active{transform:none} }
 /* list rows (saves, skills, senses) don't react as a whole: only their word and their d20 pill do */
 .row:active,.row.pressing{transform:none!important;filter:none!important;box-shadow:none!important}
-button,[data-pick]{-webkit-tap-highlight-color:transparent;transition:transform var(--t-press) var(--ease-out),filter var(--t-press) var(--ease-out),background-color .12s,border-color .12s,box-shadow .12s}
+/* no browser tap flash anywhere (DESIGN.md §6; #51: Android's light-blue rectangle on Gear → "Coins in use", a <summary>);
+   our own press state below instead. summary is pressed like a button; list-row summaries (.tr) and the roll card's
+   Inspiration bar keep their own feedback. (The page-wide rule is on html, at the top.) */
+button,[data-pick],summary{-webkit-tap-highlight-color:transparent;transition:transform var(--t-press) var(--ease-out),filter var(--t-press) var(--ease-out),background-color .12s,border-color .12s,box-shadow .12s}
 /* touch feedback on every button: a quick press-in and a lift in brightness (DESIGN.md §4: one press, scale .97) */
-button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing{transform:scale(.97);filter:brightness(1.18)}
+button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing,summary:not(.tr > summary,.boosts summary):active{transform:scale(.97);filter:brightness(1.18)}
 @media (prefers-reduced-motion:reduce){
-  button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing{transform:none;filter:brightness(1.25)}
+  button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing,summary:not(.tr > summary,.boosts summary):active{transform:none;filter:brightness(1.25)}
 }
 
 /* ── Crest: the doubloon in the header with the character's initials or portrait ─────────────────────────────
@@ -1205,7 +1212,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* the full-screen button left of ☰ (§12): the same round button (hover and press from .btn and button:active);
    outlined in the sea colour while the sheet is full screen */
 .fsbtn[aria-pressed="true"]{border-color:var(--sea)}
-.idrow.nofs .fsbtn{display:none}   /* a long name that can't fit beside it on a narrow phone comes first (fitHdr, §12) */
+.idrow.nofs .fsbtn{display:none}   /* the button row doesn't fit on a narrow phone even with ⚠ as an icon: full screen makes way (fitHdr, §12) */
 #menubox{margin-top:8px}
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
@@ -1537,7 +1544,7 @@ div.dsgh{margin:14px 0 6px;padding:6px 8px;border-radius:10px;background:color-m
 .dd.nat20 i{color:#7A2A10}
 .dd.nat20{filter:drop-shadow(0 0 16px #FFD36A) drop-shadow(0 10px 14px rgba(0,0,0,.5))}
 .dd.nat1{filter:grayscale(1) drop-shadow(0 10px 14px rgba(0,0,0,.5))}
-/* quick rolls (default, §5): the number shows as the dice land; ☰ → Long roll animations (body.longrolls) keeps the slower reveal */
+/* normal and quick roll speeds (§5): the number shows as the dice land; ☰ → Roll animations → Slow (body.longrolls) keeps the slower reveal */
 .roll .die.flip{animation:dieflip .28s var(--ease-out) both}
 .longrolls .roll .die.flip{animation:dieflip .5s cubic-bezier(.2,1.4,.4,1) both}
 /* written in: a freshly rolled value inks onto the sheet left to right (dice first, then the total) */
@@ -1799,7 +1806,7 @@ button.chip.ic.term{text-decoration:none}
 /* rests: Back / Cancel / done stay pinned to the bottom; only the content above scrolls */
 #restbox .restnav{position:sticky;bottom:-12px;z-index:4;margin:12px -14px -12px!important;padding:10px 14px 12px;background:var(--surface);border-top:1px solid color-mix(in srgb,var(--brass) 25%,transparent)}
 #restbox.more::after{display:none}
-.restbox.noscroll,.hpmenu.noscroll{overflow:hidden!important}
+.restbox.noscroll,.hpmenu.noscroll,.restbox.settling,.hpmenu.settling{overflow:hidden!important}   /* settling: still opening, no scroll bar yet (markScroll, §18, #51) */
 
 /* ── Notes sub-tabs (web app): My notes / Party log ────────────────────────────────────────────────────── */
 .seg.notescope{display:flex;width:100%;margin-bottom:12px}
@@ -1989,8 +1996,22 @@ button.chip.ic.term{text-decoration:none}
 /* hit card: "Roll again with advantage / disadvantage" (§8 againRow): side by side when they fit, else one per line,
    each label on one line */
 .roll .bd.againrow{display:grid;gap:8px;border-top:1px solid rgba(0,0,0,.18);padding-top:10px;margin-top:8px}
-.againbtns{display:flex;flex-wrap:wrap;gap:8px}
-.againbtns .btn{flex:1 1 15em;min-height:44px;white-space:nowrap;font-size:.95rem}
+/* side by side (Menno, 11 Nov, #51): two equal columns; the shorter words where the longer ones don't fit */
+.againbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;container-type:inline-size}
+.againbtns .btn{min-height:44px;min-width:0;white-space:nowrap;font-size:.95rem;padding-inline:10px}
+.againbtns .agshort{display:none}
+/* visually hidden, still read by screen readers (the advantage line, #51) */
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* the two d20s of an advantage / disadvantage roll: one button, its tooltip says which counts (#51). A dotted line
+   under the pair says it can be tapped; the tap area reaches 44 px without making the line taller. */
+.roll .dicetip{position:relative;display:inline-flex;gap:4px;align-items:baseline;text-decoration:none;border-bottom:1px dotted currentColor;
+  border-radius:2px;cursor:help;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.roll .dicetip::before{content:"";position:absolute;inset:-12px -8px}
+@media (hover:hover) and (pointer:fine){ .roll .dicetip:hover{border-bottom-color:var(--brass)} }
+.roll .dicetip:active{filter:brightness(1.1)}
+.roll .dicetip:focus-visible{outline:2px solid var(--brass);outline-offset:3px;box-shadow:0 0 0 2px var(--brass)}
+@container (max-width:369px){ .againbtns .aglong{display:none} .againbtns .agshort{display:inline} }
+@container (max-width:300px){ .againbtns .btn{font-size:.88rem;padding-inline:6px} }   /* 320 px phones: "⬇️ Disadvantage" whole */   /* phones: "With disadvantage" needs ~175 px a button */
 /* ☰ → Dice rolling: the "Ask about advantage every time" switch row, under the three choices */
 .askadv{margin-top:10px}
 .askadv .sw::after{content:"";position:absolute;inset:-7px -4px}   /* a 44 px tap area round the 30 px switch */

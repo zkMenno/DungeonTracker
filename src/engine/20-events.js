@@ -10,7 +10,7 @@
 const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
-VIEW_OK.add('grown'); VIEW_OK.add('longrolls');   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
+VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
 // May a viewer press this button? Terms, tabs, VIEW_OK actions, and plain buttons inside a tooltip bubble.
 const viewAllowed = el => !!(el.dataset.term || el.dataset.tab || VIEW_OK.has(el.dataset.act) || el.closest('.bubble') && !el.dataset.act && !el.dataset.pip);
 let viewNoteT = null;
@@ -147,7 +147,8 @@ document.addEventListener('click', e => {
     case 'atkmode': if (ds.reck === '1') { S.active = Object.assign({}, S.active, { reckless: true }); save(); paintCombat(); }
       return pickMode(ds.m, ds.w);
     case 'atkagain': return rollAgain(ds.m);   // "Roll again with advantage / disadvantage" on a hit card (§8)
-    case 'longrolls': ui.longRolls = !ui.longRolls; saveUi(); paintMenu(); document.body.classList.toggle('longrolls', !!ui.longRolls); if (typeof settingSaved === 'function') settingSaved(ui.longRolls ? '{{plain:rolls.rolling.longRollsOn}}' : '{{plain:rolls.rolling.longRollsOff}}'); return;   // ☰ → Dice rolling (§6b)
+    case 'chkagain': return checkAgain(ds.m);   // the same on a check or save card (§8, #51)
+    case 'rollspeed': return setRollSpeed(ds.m);   // ☰ → Roll animations: slow / normal / quick (§6b, #51)
     case 'askadv': ui.askAdv = !ui.askAdv; saveUi(); paintMenu(); if (typeof settingSaved === 'function') settingSaved(ui.askAdv ? '{{plain:rolls.rolling.askAdvOn}}' : '{{plain:rolls.rolling.askAdvOff}}'); return;   // ☰ → Dice rolling
     case 'cast': return castSpell(ds.spell);
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);

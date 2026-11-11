@@ -51,6 +51,9 @@ soulknife (Psychic Blades, Psionic Energy), bard-lore (giving Bardic Inspiration
 Reckless Attack) and wild-barb (a 2014 Path of Wild Magic Barbarian: Wild Surge, Magic Awareness, Bolstering Magic);
 their D&D Beyond action names are guesses in D&D Beyond's style, see the note at the top of `src/classes.js`). The
 Wild Magic surge tables are the publisher's text: no file here holds them, tests use invented placeholder rows.
+`tools/test/roll-card.js` checks the roll card after the 11 Nov phone feedback (#51): the re-roll pair, the dice and
+rider tooltips, checks that roll at once, the card patched in place, no scroll-blocking listener over it, the roll speed
+setting and the tile windows' scroll strip.
 `tools/test/own-dice.js` checks ☰ → Dice rolling → My own dice (typed-in real dice, `src/engine/06c-own-dice.js`).
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
 `expect.json`; `UPDATE=1` rewrites them, like smoke.js).
