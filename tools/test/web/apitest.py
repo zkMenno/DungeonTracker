@@ -209,6 +209,19 @@ verify(wa['id']); req('PATCH','/api/collections/characters/records/'+wa['id'],{'
 s,l = req('GET','/api/collections/characters/records?filter='+urllib.parse.quote("campaign='"+C1+"'"),tok=tb)
 others = [i for i in l.get('items',[]) if i['owner']!=ib]
 check('a party list shows the party\'s sheets without their data', s==200 and others and all('data' not in i for i in others) and any('data' in i for i in l['items'] if i['owner']==ib))
+# …and neither do lists of other collections that pull the character in with ?expand=character (audit 11 Nov, #44).
+xc = lambda i: (i.get('expand') or {}).get('character') or {}
+F = lambda col, f: '/api/collections/'+col+'/records?expand=character&filter='+urllib.parse.quote(f)
+s,l = req('GET',F('play',"character='"+wa['id']+"'"),tok=tb)
+check('an expanded tracker list shows a party sheet without its data', s==200 and l['items'] and all(xc(i).get('id')==wa['id'] and 'data' not in xc(i) for i in l['items']))
+s,l = req('GET',F('notes',"character='"+wa['id']+"' && scope='own'"),tok=tb)
+check('…and an expanded notes list too', s==200 and l['items'] and all(xc(i).get('id')==wa['id'] and 'data' not in xc(i) for i in l['items']))
+s,x = req('GET','/api/collections/notes/records/'+l['items'][0]['id']+'?expand=character',tok=tb) if l.get('items') else (0,{})
+check('…and one note opened with its character expanded', s==200 and xc(x).get('id')==wa['id'] and 'data' not in xc(x))
+s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=tb); check('opening that one shared sheet still gets its data', s==200 and 'data' in x)
+s,l = req('GET',F('play',"character='"+wa['id']+"'"),tok=ta); check('the owner\'s own expanded list keeps the data', s==200 and l['items'] and all('data' in xc(i) for i in l['items']))
+s,l = req('GET',F('play',"character='"+wb['id']+"'"),tok=tb); check('…for bob\'s own character as well', s==200 and l['items'] and all('data' in xc(i) for i in l['items']))
+s,l = req('GET',F('play',"character='"+wa['id']+"'"),tok=SU); check('the superuser still sees everything', s==200 and l['items'] and all('data' in xc(i) for i in l['items']))
 # The hourly clean-up (run now, as the superuser) keeps password accounts, even unverified ones without characters.
 s,_ = req('POST','/api/crons/hourly-cleanup',{},SU); check('the hourly clean-up runs', s==204)
 s,x = req('GET','/api/collections/users/records/'+ib,tok=tb); check('…and keeps password accounts', s==200)

@@ -29,6 +29,7 @@
     "thatCodeIsnT": "Text: That code isn’t right.",
     "noPassword": "Text: This account has no password.",
     "notYourOwn": "Text: Not on your own account.",
+    "badDdb": "Text: Site admin, character lookup without a D&D Beyond number.",
     "badEmail": "Text: That doesn’t look like an email address.",
     "emailTaken": "Text: Another account already uses that address.",
     "badRole": "Text: Pick moderator or admin.",

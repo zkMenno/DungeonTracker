@@ -156,11 +156,13 @@ fs.mkdirSync(out+'/web/trial', {recursive:true});
 for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirname,'..','data',t+'.json'), out+'/web/trial/'+t+'.json');
 fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.trySheet')), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'), 'try.html'));
 // The site's footer, shared by the home page and Privacy & terms.
-// Four blocks, spaced apart: the coffee (a gold button with why), the links, the beta line, then the small print.
+// Five blocks, spaced apart: the coffee (a gold button with why), made with, the small print (Fan Content Policy notice), the beta line, then the links.
 const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p>'
   // order (Menno, 31 Oct): support, made with, the beta line, then the links (report a bug, privacy); "made with"
   // links to Menno's GitHub (Menno, 8 Nov)
-  + '<p class="small foot-fine"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a>. {{common.footer.fan}}</p>'
+  + '<p class="small foot-fine"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a>.</p>'
+  // the small print on its own (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
+  + '<p class="small foot-fine">{{common.footer.fcp}} {{common.footer.fan}}</p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
   + '<p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
@@ -350,14 +352,16 @@ function minifyWeb(W) {
 // Hash = the first 10 hex digits of the file's sha1; the service worker checks the same of what it saves.
 // Every step re-runs cleanly on its own output (the map and the tags are replaced, not added).
 function stamp(W) {
-  // The app shell: what the service worker saves on install, so the home page and a sheet open with no connection
+  // The app shell: what the service worker keeps ready, so the home page and a sheet open with no connection. Since #24
+  // (11 Nov 2026) a first visit saves only the files its page used (fonts included only when drawn with) plus the
+  // every-page group's other files; a deploy re-downloads a changed shell file only when this device held it
   // (pattern per group, paths relative to dist/web), in three groups (the mask in FILES, see web/sw.template.js):
   //   3 every page: the <head> files, the default look's fonts, and sheet.html with its boot script and styles, so
   //     any sheet address opens offline (and says so when this device has no copy of that sheet)
-  //   1 the home page: its page, script, styles and the front page's dice tray. Saved when the home page is open or
-  //     was used before on this device (a phone that only opens shared sheet links never downloads it)
-  //   2 a sheet: the engine and the bare pack (550 KB of engine a front-page visitor doesn't need). Saved when a
-  //     sheet is open or was used before; the other packs are saved the first time they're used.
+  //   1 the home page: its page, script, styles and the front page's dice tray (a phone that only opens shared sheet
+  //     links never downloads it)
+  //   2 a sheet: the engine and the bare pack (550 KB of engine a front-page visitor doesn't need); the other packs
+  //     are saved the first time they're used.
   // Everything else is saved the first time it's used (three.js, the other looks' fonts, latin-ext fonts, items.json,
   // try-out data, icons, artwork) and kept across builds while unchanged.
   // Every script and stylesheet the home page and sheet.html load by tag must be in its page's groups: stamp() stops

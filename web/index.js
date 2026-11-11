@@ -360,10 +360,11 @@ async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
   let unsent = 0; try { Object.keys(localStorage).forEach(k => {
     if (/^note-queue-/.test(k)) unsent += (JSON.parse(localStorage.getItem(k)) || []).length;
-    else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) unsent += 1; }); } catch (_) {}   // try-out sheets and played copies never send anything
+    else if (/-play-.*-dirty$/.test(k) && !/^trial-/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) unsent += 1;
+    else if (k === 'dm-foes-sync') { const y = JSON.parse(localStorage.getItem(k)) || {}; unsent += Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length; } }); } catch (_) {}   // the DM's enemies (web/dm-foes.js, phase 3)   // try-out sheets and played copies never send anything
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
   pb.authStore.clear();
-  try { Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$)/.test(k) || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-play-|-notes-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+  try { Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|pw-later-|dt-pw-emails$|dm-foes-(lib|sync|fight-))/.test(k) || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-play-|-notes-/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
   msg(''); history.replaceState(null, '', '/'); showLanding();
 }
 

@@ -2,7 +2,8 @@
 //   theme:   sets <html data-skin> and <html data-theme> from the choice saved for this page's character (or this
 //            device's), so the first paint already has the right colours, and exposes window.Skin for ☰ → Theme
 //            (engine) and the account pages' light/dark (web/index.js)
-//   offline: registers the service worker (/sw.js, built from web/sw.template.js)
+//   offline: registers the service worker (/sw.js, built from web/sw.template.js) and, on a first visit, tells it
+//            which files the page loaded so it saves them without downloading them again
 //   staging: a Staging bar on top of every page of staging.dungeontracker.com
 //   plus small helpers every page uses: pageTitle()/possessive(), busyRetry() (D&D Beyond rush hour), sheetCache
 //   (this device's offline copies of sheets: sheet-boot.js saves them, index.js drops them), trapFocus() (dialogs
@@ -149,7 +150,25 @@ window.sheetCache = (() => {
 // ── Offline ────────────────────────────────────────────────────────────────────────────────────────────────
 // Register the service worker (dist/web/sw.js, built from web/sw.template.js). Failing is fine: the site just has no
 // offline copy.
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+// A page the worker didn't control when it opened (a first visit, or the first after clearing the site's data)
+// loaded its files past the worker, so it tells the worker which (#24): the page's address and every file of this
+// site it loaded, now and as more arrive (the engine, fonts, artwork), and the worker saves them from the browser's
+// cache rather than downloading the shell a second time (web/sw.template.js, report). A page the worker already
+// controls has nothing to say: its files went through the worker.
+if ('serviceWorker' in navigator) {
+  const sw = navigator.serviceWorker, uncontrolled = !sw.controller;
+  sw.register('/sw.js').catch(() => {});
+  if (uncontrolled && typeof PerformanceObserver === 'function') sw.ready.then(reg => {
+    const sent = new Set(), page = location.href; let queue = [], first = true, timer = 0;
+    // sends what's queued (after a short pause, so a burst of files goes as one message)
+    const flush = () => { timer = 0; const used = queue; queue = []; if (!used.length && !first) return; first = false; try { if (reg.active) reg.active.postMessage({ page, used }); } catch (_) {} };
+    const add = list => { for (const e of list) { const n = e.name; if (n.startsWith(location.origin + '/') && !n.startsWith(location.origin + '/api/') && !sent.has(n)) { sent.add(n); queue.push(n); } }
+      if (queue.length && !timer) timer = setTimeout(flush, 400); };
+    add(performance.getEntriesByType('resource'));
+    try { new PerformanceObserver(l => add(l.getEntries())).observe({ type: 'resource', buffered: false }); } catch (_) {}
+    if (!timer) timer = setTimeout(flush, 0);
+  }).catch(() => {});
+}
 // ── Staging bar ────────────────────────────────────────────────────────────────────────────────────────────
 // On staging.dungeontracker.com (the test copy), a bar at the very top of every page, so it's never mistaken for
 // live. It lines up with the page header's content (same left and right edges as the logo row), measured from the

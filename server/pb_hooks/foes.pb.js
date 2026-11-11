@@ -1,0 +1,88 @@
+/// <reference path="../pb_data/types.d.ts" />
+// The DM's enemies on the account (DM tools phase 3; spec: the project doc claude/spec-dm-enemies.md; data model:
+// pb_migrations/1763600000_dm_foes.js; shape checks: foes_utils.js). The DM screen (web/dm-foes.js) keeps working on
+// its device copy and sends changes here, so the list and the running fight follow the DM between devices.
+//   • GET  /api/foes/types                → {types: [...]}: my bestiary
+//   • POST /api/foes/types {put?, del?}   → {types: [...], full: [ids not stored, the list is full], bad: [ids refused:
+//       too big or broken, each on its own so the rest still go]}
+//       put: types to store (each the newer by its u wins over what's stored; never a blind overwrite), del: ids.
+//   • GET  /api/foes/fight?table=<id>     → {id, v, fight} or {id: "", v: 0, fight: null}: the fight at a table I'm DM of
+//   • POST /api/foes/fight {table, fight} → {id, v, fight}: store it (the last save wins; v counts saves)
+// Who: signed in. Types: only your own (the owner is always you, from the sign-in, never the body). Fights: only the
+// table's DM; anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM is checked
+// again inside the transaction, so a handover at the same moment can't leave the old DM's fight on the table.
+// Players never get anything from here, and these records' read rules don't let them in either.
+// Rate: 120 calls a minute per account (table_utils allowFoes), plus the per-IP limit on /api/.
+// Each handler runs in its own VM and require()s its helpers itself.
+
+routerAdd("GET", "/api/foes/types", (e) => {
+  const me = e.auth.id;
+  const rows = $app.findRecordsByFilter("foe_types", "owner = {:me}", "eid", 100, 0, { me });
+  return e.json(200, { types: rows.map(r => r.get("data")).filter(Boolean) });
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/foes/types", (e) => {
+  const f = require(`${__hooks}/foes_utils.js`), u = require(`${__hooks}/table_utils.js`);
+  const me = e.auth.id, b = e.requestInfo().body || {};
+  if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  const put = Array.isArray(b.put) ? b.put : [], del = Array.isArray(b.del) ? b.del : [];
+  if (put.length > f.MAX_LIB || del.length > 200) throw new BadRequestError("foes: at most 60 types and 200 deletions at once");
+  // each type on its own: one that's too big (or broken) comes back in "bad" and doesn't stop the others
+  const clean = [], bad = [];
+  for (const o of put) { try { clean.push(f.checkType(o)); } catch (_) { bad.push(o && f.goodId(o.id) ? o.id : ""); } }
+  const full = [];
+  $app.runInTransaction(tx => {
+    const col = tx.findCollectionByNameOrId("foe_types");
+    for (const id of del) {
+      if (!f.goodId(id)) continue;
+      try { tx.delete(tx.findFirstRecordByFilter("foe_types", "owner = {:me} && eid = {:id}", { me, id })); } catch (_) {}
+    }
+    let count = tx.findRecordsByFilter("foe_types", "owner = {:me}", "", 100, 0, { me }).length;
+    for (const t of clean) {
+      let r = null;
+      try { r = tx.findFirstRecordByFilter("foe_types", "owner = {:me} && eid = {:id}", { me, id: t.id }); } catch (_) {}
+      if (r) {
+        let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // the stored JSON comes back as raw bytes
+        const hadU = had && +had.u || 0;
+        if (hadU > t.u) continue;   // the stored one is newer (another device changed it later): it stays
+      } else {
+        if (count >= f.MAX_LIB) { full.push(t.id); continue; }
+        r = new Record(col); r.set("owner", me); r.set("eid", t.id); count++;
+      }
+      r.set("data", t); tx.save(r);
+    }
+  });
+  const rows = $app.findRecordsByFilter("foe_types", "owner = {:me}", "eid", 100, 0, { me });
+  return e.json(200, { types: rows.map(r => r.get("data")).filter(Boolean), full, bad });
+}, $apis.requireAuth("users"));
+
+routerAdd("GET", "/api/foes/fight", (e) => {
+  const me = e.auth.id, tid = String(e.request.url.query().get("table") || "");
+  const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+  let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
+  if (t.getString("dm") !== me) throw nope();
+  let r = null; try { r = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: tid, me }); } catch (_) {}
+  return e.json(200, r ? { id: r.id, v: r.getInt("v"), fight: r.get("data") } : { id: "", v: 0, fight: null });
+}, $apis.requireAuth("users"));
+
+routerAdd("POST", "/api/foes/fight", (e) => {
+  const f = require(`${__hooks}/foes_utils.js`), u = require(`${__hooks}/table_utils.js`);
+  const me = e.auth.id, b = e.requestInfo().body || {}, tid = String(b.table || "");
+  const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+  let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
+  if (t.getString("dm") !== me) throw nope();
+  let fight; try { fight = f.checkFight(b.fight); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  let gone = false, out = null;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", tid);
+    if (T.getString("dm") !== me) { gone = true; return; }
+    let r = null; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }); } catch (_) {}
+    if (r && r.getString("dm") !== me) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
+    if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", me); r.set("v", 0); }
+    r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
+    out = { id: r.id, v: r.getInt("v"), fight };
+  });
+  if (gone) throw nope();
+  return e.json(200, out);
+}, $apis.requireAuth("users"));

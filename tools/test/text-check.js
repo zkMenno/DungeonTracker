@@ -52,6 +52,16 @@ check('texts are strings in groups, without spaces at either end', Object.values
 check('no text names Menno outside Privacy & terms', Object.values(texts).filter(f => !['legal', 'site'].includes(f.name))
   .flatMap(f => TEXT.walk(f.data).filter(([k, v]) => typeof v === 'string' && !k.startsWith('_') && /\bMenno\b/i.test(v)).map(([k]) => f.path + ': ' + k)));
 
+// Wizards' Fan Content Policy asks for its notice word for word (#31; claude/ddb-terms.md): the footer, the sheet's ☰ menu
+// and Privacy & terms → Credits all show common.footer.fcp, and "Fan Content Policy" links to the policy.
+{ const fcp = (texts.common && texts.common.data.footer || {}).fcp || '';
+  check('the Fan Content Policy notice is word for word, with its link', [
+    fcp.replace(/<[^>]+>/g, '') === 'Dungeon Tracker is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.' ? '' : 'common.footer.fcp is not the notice word for word',
+    fcp.includes('<a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener">Fan Content Policy</a>') ? '' : 'common.footer.fcp: "Fan Content Policy" does not link to the policy',
+    /\{\{common\.footer\.fcp\}\}/.test(fs.readFileSync(path.join(ROOT, 'src/legal.html'), 'utf8')) ? '' : 'src/legal.html (Credits) does not show common.footer.fcp',
+    /\{\{common\.footer\.fcp\}\}/.test(fs.readFileSync(path.join(ROOT, 'src/engine/18-menu-rests-quickroll.js'), 'utf8')) ? '' : 'the sheet\'s ☰ menu does not show common.footer.fcp',
+  ].filter(Boolean)); }
+
 // ── Labels ─────────────────────────────────────────────────────────────────────────────────────────────────
 check('every key has a label, every label a key', Object.values(texts).flatMap(f => {
   const lp = TEXT.labelsPath(f.path), out = [];

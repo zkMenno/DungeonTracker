@@ -183,7 +183,7 @@ routerAdd("POST", "/api/dm/check", (e) => {
   // the handover in one step: the DM feed is cleared and the new DM set together, so a roll "to the DM" lands either
   // before (and is cleared) or after (and sees the new DM; see /api/roll)
   $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
-    if (T.getString("dm") !== me) { u.clearDmFeed(t.id, tx); T.set("turns", null); }   // the last DM's fight isn't the new one's
+    if (T.getString("dm") !== me) { u.clearDmFeed(t.id, tx); u.dropFoes(t.id, tx); T.set("turns", null); }   // the last DM's fight isn't the new one's
     T.set("dm", me); T.set("dm_ddb_user", dmUser); tx.save(T); });
   for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
@@ -195,7 +195,7 @@ routerAdd("POST", "/api/dm/leave", (e) => {
   if (t.getString("dm") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
   // a code table you made: delete it instead (stepping down would leave it with nobody to run it)
   if (t.getString("kind") === "code" && t.getString("creator") === e.auth.id) throw new BadRequestError("{{plain:server.table.deleteInstead}}");
-  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); T.set("dm", ""); T.set("turns", null); tx.save(T); u.clearDmFeed(t.id, tx); u.dropIfEmpty(T, tx); });
+  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); T.set("dm", ""); T.set("turns", null); tx.save(T); u.clearDmFeed(t.id, tx); u.dropFoes(t.id, tx); u.dropIfEmpty(T, tx); });
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
@@ -371,7 +371,7 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   catch (err) { console.log("roll cleanup dm codes: " + err); }
   const st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl):/.test(k)) continue;
+    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl|foes-rl):/.test(k)) continue;
     const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
     if (now - last > (k.indexOf("make-rl:") === 0 ? 86400000 : 3600000)) st.remove(k);   // the make limit counts a day
   }

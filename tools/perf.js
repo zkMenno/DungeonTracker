@@ -10,7 +10,8 @@
 //   • the phone: Chromium at 390 × 844, CPU slowed 4× (a mid-range Android), 1.6 Mb/s down, 750 kb/s up, 150 ms round
 //     trips (Lighthouse's "slow 4G" / fast 3G)
 //   • each page twice in one browser profile: cold (first visit: empty cache, no service worker) and warm (the next
-//     visit: browser cache and service worker in place)
+//     visit: browser cache and service worker in place), plus "first": the warm profile's first open counted at the
+//     edge, the service worker's background downloads included (kb and requests only)
 //   • pages: the front page signed out, the try-out sheet (try.html?c=brute), a signed-in sheet (Kestra Galeborn,
 //     the 3-class level 20 test character, D&D Beyond id 900000003, on a fresh account made here) and the DM screen
 //   • per page: KB over the wire, requests, first paint (FCP), largest paint (LCP), "ready" (the sheet's tiles or the
@@ -39,6 +40,14 @@ const BUDGET = {
   'sheet warm': { kb: 60, ready: 3200, tbt: 2200 },
   'dm cold':    { kb: 220, ready: 3000, tbt: 600 },
   'dm warm':    { kb: 30, ready: 1800, tbt: 400 },
+  // first visit with the service worker on, set from the 11 Nov 2026 numbers after #24 (the worker saves what the page
+  // used instead of downloading the shell again): home 699, try 493, DM 311, sheet 663 KB (before: 808, 708, 448, 893).
+  // About 145 KB of the home page's is its fonts coming down twice: the server's Vary: Origin keeps the worker's fetch
+  // from matching the page's font request in the browser's cache.
+  'home first':  { kb: 770 },
+  'try first':   { kb: 545 },
+  'dm first':    { kb: 345 },
+  'sheet first': { kb: 730 },
   engine:       { derive: 80, render: 1500, tap: 400 },
 };
 
@@ -46,14 +55,20 @@ const BUDGET = {
 // Passes every request on to PocketBase and the answer back, gzip-compressed when the browser takes it, the type is
 // text, and PocketBase didn't compress it itself (an answer with Content-Encoding passes as it is, as in Caddy).
 const TEXT = /^(?:text\/|application\/(?:json|javascript|manifest\+json|xml)|image\/svg\+xml)/;
+// WIRE: every byte the edge sends and every answer, page's and service worker's alike (the "first" rows read it).
+// Left out: the videos (media/*.mp4|webm), streamed by the page while it plays them and never cached by the worker,
+// so their bytes say how long the page was open, not what the visit costs.
+const WIRE = { bytes: 0, requests: 0 }, STREAM = /^\/media\/[^?]*\.(?:mp4|webm)(?:\?|$)/;
 function edge() {
   const up = new URL(PB);
   const srv = http.createServer((req, res) => {
+    const counted = !STREAM.test(req.url); if (counted) WIRE.requests++;
+    const tally = s => counted && s.on('data', b => { WIRE.bytes += b.length; });
     const p = http.request({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: Object.assign({}, req.headers, { host: up.host }) }, r => {
       const h = Object.assign({}, r.headers), gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '') && !h['content-encoding'] && TEXT.test(h['content-type'] || '') && r.statusCode === 200;
-      if (!gz) { res.writeHead(r.statusCode, h); return r.pipe(res); }
+      if (!gz) { res.writeHead(r.statusCode, h); tally(r); return r.pipe(res); }
       delete h['content-length']; h['content-encoding'] = 'gzip'; h.vary = (h.vary ? h.vary + ', ' : '') + 'Accept-Encoding';
-      res.writeHead(r.statusCode, h); r.pipe(zlib.createGzip()).pipe(res);
+      res.writeHead(r.statusCode, h); const z = zlib.createGzip(); tally(z); r.pipe(z).pipe(res);
     });
     p.on('error', () => { res.writeHead(502); res.end(); });
     req.pipe(p);
@@ -100,6 +115,9 @@ async function context(browser, init, sw) {
 // Cold: a fresh context with the service worker blocked, so everything comes over the throttled connection. (With it,
 // the worker's install downloads the app shell at full speed: Chromium's throttling doesn't reach the worker, so a
 // "first visit" would look faster than any phone sees it.)
+// First: the warm context's untimed first open, with the service worker on, counted at the edge until the worker
+// has finished saving (the page's own files plus everything the worker's install downloads in the background, which
+// the cold row can't see): what a phone's first visit really costs in data. Only kb and requests (no timings).
 // Warm: another fresh context, the page opened once untimed, a pause for the service worker to save the app shell
 // (as a phone left on the page would), then the timed visit: browser cache and service worker in place.
 async function coldWarm(browser, name, url, ready, init) {
@@ -107,8 +125,11 @@ async function coldWarm(browser, name, url, ready, init) {
   { const ctx = await context(browser, init, false), { p, cdp } = await phone(ctx);
     out[name + ' cold'] = await visit(p, cdp, url, ready); await ctx.close(); }
   const ctx = await context(browser, init, true), { p, cdp } = await phone(ctx);
+  WIRE.bytes = 0; WIRE.requests = 0;
   await p.goto(url, { waitUntil: 'load', timeout: 90000 }); if (ready) await p.waitForFunction(ready, null, { timeout: 90000, polling: 100 });
   await p.evaluate(() => navigator.serviceWorker && navigator.serviceWorker.ready.then(() => new Promise(r => setTimeout(r, 3000)))).catch(() => {});
+  for (let last = -1, t = 0; WIRE.bytes !== last && t < 20; t++) { last = WIRE.bytes; await p.waitForTimeout(1000); }   // until the worker's downloads stop
+  out[name + ' first'] = { kb: Math.round(WIRE.bytes / 1024), requests: WIRE.requests };
   out[name + ' warm'] = await visit(p, cdp, url, ready);
   return { out, ctx, p, cdp };
 }
@@ -175,7 +196,7 @@ const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[(s.l
     if (k === 'engine') continue;
     const b = BUDGET[k] || {}, bad = cols.filter(c => b[c] != null && v[c] > b[c]);
     over += bad.length;
-    console.log(k.padEnd(12) + cols.map(c => String(v[c]).padStart(9)).join('') + (bad.length ? '   over budget: ' + bad.map(c => c + ' ' + v[c] + ' > ' + b[c]).join(', ') : ''));
+    console.log(k.padEnd(12) + cols.map(c => String(v[c] ?? '').padStart(9)).join('') + (bad.length ? '   over budget: ' + bad.map(c => c + ' ' + v[c] + ' > ' + b[c]).join(', ') : ''));
   }
   const eb = BUDGET.engine, ebad = Object.keys(eb).filter(c => R.engine[c] != null && R.engine[c] > eb[c]); over += ebad.length;
   console.log('engine      derive ' + R.engine.derive + ' ms · render ' + R.engine.render + ' ms · tap (Coins +1) ' + R.engine.tap + ' ms' + (ebad.length ? '   over budget: ' + ebad.join(', ') : ''));

@@ -13,7 +13,7 @@ One engine, two ways to run it:
 - `packs/` per-character packs (`henry.js` is the full pirate pack; `bare.js` for everyone else, with the list of pack fields in its header)
 - `data/` synced D&D Beyond data for the claude.ai sheets, `items.json` (SRD 5.2 items for ➕ Add item, built by `tools/items.py`), and `monsters-2024.json` / `monsters-2014.json` (the DM's monster book: SRD 5.2 and 5.1, built by `tools/monsters.py` from the 5e-bits database, checked by `tools/test/monsters-check.js`)
 - `web/` web app pages: `index.html` (built), `index.js` (sign in, characters, add by link, verify, sharing), `sheet-boot.js` (loads a sheet; db on PocketBase), `home.css`,
-  `sw.template.js` + `sw-register.js` (offline: the app shell of the pages this device uses, home page and/or sheet, is saved on install, the rest on first use; files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
+  `sw.template.js` + `sw-register.js` (offline: a first visit saves only what the page used, taken from the browser's cache as the page reports it, plus the small every-page files so a sheet link opened later offline says so; the rest is saved on first use; a deploy downloads only the changed files this device had saved, and files that didn't change are kept across deploys, see `stamp()` in `tools/build.js`; a page slower than 3.5 s or answering 5xx shows its saved copy), `three.min.js` (r128) and `fonts/` (self-hosted: the app loads nothing from other sites but the characters' D&D Beyond portraits, see Privacy & terms)
 - `server/` PocketBase: `pb_migrations/` (`1761000000_schema.js`: the whole schema, access rules and settings; later changes go in new files), `pb_hooks/` (D&D Beyond proxy with a 60 s cache, plus a subclass's always-prepared spells, kept 6 hours, campaign + pack from the server, no-markup check on stored data, verify, email codes), `pocketbase-main.go` (PocketBase with JS hooks; the security and caching headers and the sign-in code tries as Go middlewares, never JS ones: a JS `routerUse` holds a JS engine for each open sheet's realtime connection; the build's brotli copies (`<file>.br`) for browsers that take them; and the sheet-link route: `/<username>/<id>` and `/<id>` get `sheet.html`; any other address that isn't a file gets `404.html` (from `src/404.html`) with status 404, except under `/api/` and `/_/`; after a Google/Apple/Discord sign-in the provider's tab lands on `signed-in.html` (from `src/signed-in.html` + `web/signed-in.js`: closes itself or goes home) instead of PocketBase's dashboard page behind the password prompt; build with `go build`)
 - `Dockerfile`: the app image (see Deploy)
 - `tools/` `build.js`, `looks.js` (checks the looks, builds skins.css, the picker list, words and dice from them), `text.js` (the texts: markers, markup, the text editor's settings), `test.sh` (runs everything), `refresh.js` (fresh D&D Beyond data without resetting a tracker), `share-image.js` (the link-preview picture `web/media/share.png`, from the logo, the tagline and the party art), `make-icons.js` (favicon, app icons and the email logo `web/mail-logo.png`, from the brand's d20), `devserver.sh`, and the tests in `tools/test/` (sheet tests) and `tools/test/web/` (server and web app)
@@ -32,7 +32,7 @@ One engine, two ways to run it:
     # three-wrong-codes limit and the brotli copies live in its Go code, not in the hooks. devserver.sh rebuilds an
     # older one into $PB_WORK/pocketbase when Go 1.27 is here, and refuses to test against one that sends no CSP
     bash tools/devserver.sh reset fixtures   # same, but D&D Beyond answers come from tools/test/fixtures/ddb (no network)
-    DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI's Wed/Sun browser run does
+    DDB_FIXTURES=tools/test/fixtures/ddb PB_BIN=/path/to/pocketbase bash tools/test.sh web   # what CI's Sunday browser run does
 On a machine that can't reach other sites, `TEST_OFFLINE_EXTERNAL=1` makes the claude.ai sheet tests refuse Google Fonts
 and take three.js from `web/three.min.js` instead of cdnjs (see `tools/test/lib.js`), so page loads don't hang.
 Paths and ports are environment variables with this machine's values as defaults (PB_BIN, APP_DIR, PB_WORK, PB_PORT,
@@ -123,8 +123,9 @@ explored options are in "Dungeon Tracker brand · backup options".
 The live app runs at **dungeontracker.com** (www.dungeontracker.com and dnd.menno.vg redirect there) on the shared Hetzner server, managed by **github.com/zkMenno/AppInfra** (one Docker
 Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dnd`). This repo only builds the image.
 - A push to `main` runs `.github/workflows/deploy.yml` (from AppInfra's `templates/app-deploy.yml`): tests (build + lint, then
-  `tools/test.sh server` on a PocketBase built from `server/`, with the saved D&D Beyond answers; the browser tests,
-  `tools/test.sh web`, run on Wednesday and Sunday and by hand, test only, to save Actions minutes), builds the arm64
+  `tools/test.sh server` on the PocketBase binary the Dockerfile builds, with the saved D&D Beyond answers; the browser
+  tests, `tools/test.sh web`, run on Sunday when `main` changed since the last browser run, and by hand, test only, to save
+  Actions minutes), builds the arm64
   image `ghcr.io/zkmenno/dnd-tracker:<sha>` from `Dockerfile`, pushes it to GHCR, and runs `deploy dnd <sha>` on the server.
 - The image: PocketBase + hooks + migrations + the built web app. Port 3000, `GET /health` → 200, data in the volume at
   `/pb/pb_data` (also PocketBase's daily backups: 10:00 UTC, 3 kept; the server copies the newest at 10:30 and keeps 14 days), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.
@@ -140,16 +141,19 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 ### GitHub Actions minutes (private repo since 29 Oct 2026)
 The free plan has 2,000 minutes a month, shared with Menno's other private repos. The rules:
 - The full suite (`bash tools/test.sh all`) runs locally before every push; CI never runs "just to check".
-- Work goes to `staging` in batches, not commit by commit: one push is one test + build (~9 billed minutes). Builder
+- Work goes to `staging` in batches, not commit by commit: one push is one test + build + deploy (~4 billed minutes;
+  GitHub rounds each job up to a whole minute). Builder
   chats park branches and one merge chat lands them (see "Shipping" below).
-- "Ship it" fast-forwards `main` to the tested staging commit: CI finds that commit's image and only deploys (~2 minutes).
+- "Ship it" fast-forwards `main` to the tested staging commit: CI finds that commit's image and only deploys (~1 minute).
+- The Sunday browser run costs ~15 minutes, or ~1 when `main` hasn't changed since the last one passed. Measured
+  before and after: issue #34.
 - Docs-only pushes (`*.md`, `docs/`) don't start CI at all.
 
 ### Shipping: builder chats park, the merge chat merges (10 Nov 2026)
 Why: the 2,000 minutes are one pool for the whole zkMenno account (GardenLayer included). `deploy.yml` runs on a push to
-`main` or `staging`, on the Wed/Sun schedule and by hand. It has **no `pull_request` trigger**, so here a branch push, a
-PR and a draft PR cost nothing. What costs is landing on `staging` (~9 billed minutes: fast tests, image build, staging
-deploy; every text-editor save counts too) and, much less, on `main` (~2: the tested image is only deployed). So builder
+`main` or `staging`, on the Sunday schedule and by hand. It has **no `pull_request` trigger**, so here a branch push, a
+PR and a draft PR cost nothing. What costs is landing on `staging` (~4 billed minutes: fast tests, image build, staging
+deploy; every text-editor save counts too) and, much less, on `main` (~1: the tested image is only deployed). So builder
 chats must not each push to `staging`: they park a branch, and one chat lands one batch. Never add a `pull_request`
 trigger to `deploy.yml` without telling Menno; it would make every PR push cost minutes.
 
@@ -207,7 +211,7 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 6. Live follows CLAUDE.md: on Menno's "ship it", or as a low-risk batch Claude may ship itself, `main` is fast-forwarded
    to that staging commit (`git fetch origin staging main && git push origin <commit>:refs/heads/main`, never `--force`;
    the `gh api .../git/refs` write routes are blocked in Claude sessions).
-   Never merge a PR into `main` for code: a new commit has no built image and costs the full ~9 minutes.
+   Never merge a PR into `main` for code: a new commit has no built image and costs the full ~4 minutes.
 7. After the merge, once: writes `claude/todo.md` (every issue's hand checks into "Menno: to do", the "Not verified"
    lines, open work, and for a self-shipped batch "Shipped by Claude" with the rollback), moves shipped entries to the
    shipped log, and if repo docs changed makes one docs-only PR (starts no CI). Then it closes each issue with a
@@ -267,10 +271,16 @@ You are a builder chat: follow CLAUDE.md "How changes ship" (park a branch, file
   `campaign` and `name` are set by the server from D&D Beyond. `verified` is set only by the verify flow.
 - `play`: live tracker state; `notes`: scope `own` (character log) or `party` (campaign log, Notes → Party log sub-tab, `by` = posting character, server-set).
 - Visibility: private · party (verified characters in the same campaign) · public (anyone signed in). Read-only for others.
-- `tables.turns`: the DM's turn order during a fight, as the players see it (`{since, round, cur, at, list: [{n, t, c?}]}`,
+- `tables.turns`: the DM's turn order during a fight, as the players see it (`{since, round, cur, at, list: [{n, t, c?, b?}]}`,
   4,000 bytes at most; `t` is null for a roll made behind the screen). Written only by the table's DM through
   `POST /api/tables/turns` (shape checked in `table_utils.js` checkTurns), read by the DM and the players seated there;
   the sheets show it as a strip under the tiles (engine §23b). Tests: `tools/test/web/turntest.py`, `e2e-turns.js`.
+  `b: true` marks an enemy row "bloodied" (a standing copy at half its HP or below): a yes/no only, never a number.
+- `foe_types` and `foe_fights` (migration `1763600000_dm_foes.js`, routes `foes.pb.js`, checks `foes_utils.js`): the
+  DM's bestiary (one record per enemy type, 12 KB and 60 per account at most, read only by its owner) and the running
+  fight (one per table, 40 copies and 200 KB at most, read only by its DM while they hold the seat; deleted when the seat
+  changes hands or the table goes). Written only through the routes. The DM screen keeps a device copy (offline, and
+  as the fallback). Tests: `tools/test/web/foestest.py`, `e2e-enemies.js`.
 - 🎭 Play a copy (`?copy=1` on a shared sheet): a private copy on the viewer's device only, never on the server and never
   synced (snapshot `copy-<handle>-<id>`, tracker and notes under keys ending `-copy-<record id>`; at most 10 per device;
   removed when opened online after the original stopped being shared). See `playCopy` in `web/sheet-boot.js`.

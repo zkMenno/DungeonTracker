@@ -5,6 +5,7 @@
 //   • GET /api/ddb/{id}: D&D Beyond proxy (browsers can't fetch it: CORS); GET /api/ddb/spells/{classId}/{level}: a
 //     subclass's always-prepared spells, which the character answer leaves out
 //   • characters: name, campaign, pack and handle come from the server; stored data and trackers may not hold markup
+//   • lists of characters, and characters expanded into other answers, never carry other players' full sheets
 //   • verify-by-code (optional, unlocks party features)
 //   • notes: party-log author name and campaign set by the server
 //   • email codes double as sign-up, and prove the address
@@ -118,6 +119,16 @@ onRecordUpdateRequest((e) => {
 onRecordsListRequest((e) => {
   const me = e.auth ? e.auth.id : "";
   if (e.records.length > 1) for (const r of e.records) if (r.getString("owner") !== me) r.hide("data");
+  e.next();
+}, "characters");
+// The same for characters pulled into another answer by `?expand=` (notes, play or memberships → character): an
+// expanded character never carries the full sheet of someone else's character, in a list or a single record. PocketBase
+// marks those with the "expand" request context (security audit, 11 Nov 2026, #44). Opening a sheet itself (context
+// "default") and live updates ("realtime", one record at a time) are left as the access rules allow. The app itself
+// never asks for an expand, so nothing on the pages changes.
+onRecordEnrich((e) => {
+  const info = e.requestInfo, me = info && info.auth ? info.auth.id : "";
+  if (info && info.context === "expand" && !(info.auth && info.auth.isSuperuser()) && e.record.getString("owner") !== me) e.record.hide("data");
   e.next();
 }, "characters");
 

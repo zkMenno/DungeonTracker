@@ -27,7 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the questions include one for DMs, linking to the DM help', await f.evaluate(() => [...document.querySelectorAll('.faqlist summary')].some(s => /DM/.test(s.textContent)) && !!document.querySelector('.faqlist a[href="/help.html#dm"]')));
   ok('…and the FAQ structured data has it too', await f.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /I’m the DM/.test(s.textContent))));
   // (8 Nov, Menno: the DM card replaced "Your sheet", still six cards; and a question saying you need a D&D Beyond character)
-  const feats = await f.evaluate(() => [...document.querySelectorAll('.features li h3')].map(h => h.textContent.trim()));
+  const feats = await f.evaluate(() => [...document.querySelectorAll('.features li h3')].filter(h => !h.closest('.dmtools')).map(h => h.textContent.trim()));
   ok('six feature cards, one for the DM (rolls and turn order), none called “Your sheet”', feats.length === 6 && feats.some(x => /Run the table/.test(x)) && !feats.some(x => /Your sheet/.test(x)), feats);
   ok('a question says you need a D&D Beyond character, with the sample characters as the way to look first', await f.evaluate(() => [...document.querySelectorAll('.faqlist details')].some(d => /need a D&D\sBeyond\scharacter/.test(d.querySelector('summary').textContent) && !!d.querySelector('a[href="#try"]'))));
   ok('…and the FAQ structured data has it too', await f.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].some(s => /need a D&D\sBeyond\scharacter/.test(s.textContent))));

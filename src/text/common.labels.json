@@ -211,6 +211,10 @@
     "coffee": [
       "Footer: the coffee button (links to the support address set under Support link)"
     ],
+    "fcp": [
+      "Footer and the sheet’s ☰ menu: Fan Content Policy notice",
+      "Wizards of the Coast asks for this exact wording (Fan Content Policy): don’t change it. Also shown on Privacy & terms, under Credits."
+    ],
     "fan": [
       "Footer: not affiliated"
     ],

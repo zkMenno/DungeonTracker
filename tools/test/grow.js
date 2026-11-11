@@ -11,7 +11,7 @@
 //     18 (capped at 20) and 20 (the top), multiclass prerequisites met / not met (and the current classes' own), an
 //     older saved sheet without the next levels (says ☰ → Sync, still counts HP and ASI levels);
 //   • Henry's pack: no Brew or Grow of its own, the universal Grow tab once, after Traits (on invented data);
-//   • the plan: ★ / un-★ a pathway, marks per level (ASI or feat, feat, subclass, aims), kept over a reload and over a
+//   • the plan: ★ / un-★ a pathway, marks per level (ASI or feat, the ASI's abilities (#22), feat, subclass, aims), kept over a reload and over a
 //     D&D Beyond sync (a new syncedAt resets the tracker but not the plan), two devices' plans merged entry by entry,
 //     junk and oversized input cleaned, escaping, a shared sheet (VIEW) shows the plan but can't change it
 //     (and its intro doesn't invite a ★);
@@ -127,6 +127,44 @@ withBrowser(async browser => {
     check('2014 (Wizard): "Spells prepared … with your Intelligence modifier of today (' + (m >= 0 ? '+' : '') + m + '). Raising Intelligence adds more."',
       new RegExp('Spells prepared ' + want(8) + ' → ' + want(9) + ', with your Intelligence modifier of today \\(' + (m >= 0 ? '\\+' : '') + m + '\\)\\. Raising Intelligence adds more').test(wt), wt.slice(0, 900));
     check('2014 (Wizard): no page errors', !q.errs.length, q.errs); await q.close2();
+    // ── #22: My plan records which abilities an ASI raises; the 2014 prepared counts follow it ──
+    // a 2014 Cleric 3 with Wisdom 14 (+2): +2 Wisdom at Cleric 4 makes it 16 (+3) from level 4 on
+    const c = await openSheet(browser, raw('900000003', 'cle3-2014', d => { only(d, 'Sorcerer'); to2014(d); d.classes[0].definition.name = 'Cleric'; d.classes[0].level = 3; stat(d, 5, 14); }));
+    await openGrow(c);
+    const cw = await c.evaluate(() => D.mod.wis), [cl0] = await paths(c, 3), base = l => Math.max(1, cw + l);
+    check('#22: before any pick, Cleric 5 prepares today’s WIS ' + (cw >= 0 ? '+' : '') + cw + ' + 5 = ' + base(5) + ', with the "of today" note',
+      JSON.stringify(cl0.steps[1].prep) === JSON.stringify([base(4), base(5)]) && /with your Wisdom modifier of today/.test(await growText(c)), cl0.steps);
+    // ★ the pathway and pick "Ability scores", then "+2 Wisdom" from the list, as a player would
+    await c.evaluate(() => growStar('all:Cleric')); await c.waitForTimeout(200);
+    await c.evaluate(() => { document.querySelector('details.growedit[data-gk="Cleric|4|"]').open = true; document.querySelector('[data-act="gmark"][data-k="Cleric|4|asi"][data-v="asi"]').click(); });
+    await c.waitForTimeout(200);
+    await c.evaluate(() => { const s = document.querySelector('select[data-gmark="Cleric|4|ab"]'); s.value = 'wis'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await c.waitForTimeout(300);
+    const [cl1] = await paths(c, 3), ct = await growText(c), up = cw + 1;
+    check('#22: the plan stores the pick as "Cleric|4|ab" = "wis", next to the ASI mark', await c.evaluate(() => S.plan['Cleric|4|asi'] === 'asi' && S.plan['Cleric|4|ab'] === 'wis'));
+    check('#22: +2 WIS at Cleric 4 → level 4 counts ' + base(3) + ' → ' + Math.max(1, up + 4) + ', level 5 follows it (' + Math.max(1, up + 4) + ' → ' + Math.max(1, up + 5) + ')',
+      JSON.stringify(cl1.steps[0].prep) === JSON.stringify([base(3), Math.max(1, up + 4)]) && JSON.stringify(cl1.steps[1].prep) === JSON.stringify([Math.max(1, up + 4), Math.max(1, up + 5)]), cl1.steps);
+    check('#22: the level says "+2 Wisdom" in plain words, and the count says the plan’s modifier without the "of today" note',
+      /💪 \+2 Wisdom/.test(ct) && new RegExp('Spells prepared ' + Math.max(1, up + 4) + ' → ' + Math.max(1, up + 5) + ', with the Wisdom modifier your plan gives \\(\\+' + up + '\\)').test(ct) && !/modifier of today/.test(ct), ct.slice(0, 1400));
+    // +1/+1 and the cap: +1 Wisdom and +1 Charisma leaves 15 (+2), so the counts are today's again; a score at 20 stays at 20
+    const more = await c.evaluate(() => { growSet('Cleric|4|ab', 'cha+wis'); const a = growPaths(3)[0].steps[1].prep;
+      const cap = growModAt('wis', { wis: 2 }), was = D.score.wis; D.score.wis = 20; const c20 = growModAt('wis', { wis: 2 }) === D.mod.wis; D.score.wis = 19; const c19 = growModAt('wis', { wis: 2 }) - D.mod.wis; D.score.wis = was;
+      return { a, cap, c20, c19, txt: document.querySelector('[data-panel="grow"]').innerText }; });
+    check('#22: +1 Wisdom and +1 Charisma: WIS 15 keeps today’s modifier for the count; shown as "+1 Wisdom and +1 Charisma"',
+      JSON.stringify(more.a) === JSON.stringify([base(4), base(5)]) && /\+1 Wisdom and \+1 Charisma/.test(more.txt), more.a);
+    check('#22: an ASI raises a score to 20 at most (14 → 16 is +1; 19 → 20 is +1 on today; 20 stays)', more.cap === cw + 1 && more.c20 && more.c19 === 1, more);
+    // a feat at that level raises nothing here, even with an ability still stored
+    const feat = await c.evaluate(() => { growSet('Cleric|4|ab', 'wis'); growSet('Cleric|4|asi', 'feat'); return growPaths(3)[0].steps[1].prep; });
+    check('#22: a feat at Cleric 4 raises nothing (the stored ability is ignored)', JSON.stringify(feat) === JSON.stringify([base(4), base(5)]), feat);
+    // old plans and bad values: a plan without the pick loads as before; anything not one or two abilities is dropped
+    const old = await c.evaluate(() => {
+      const plan = { path: 'all:Cleric', 'Cleric|4|asi': 'asi', 'Cleric|8|asi': 'asi', 'Cleric|8|ab': 'luck', 'Cleric|12|asi': 'asi', 'Cleric|12|ab': 'wis+wis', 'Cleric|16|asi': 'asi', 'Cleric|16|ab': 'str+dex+con',
+        'Cleric|5|ab': 42, 'Cleric|6|ab': '<b>', 'Cleric|9|ab': 'CHA+WIS', 'Cleric|10|ab': '', 'Cleric|11|ab': 'Int' };
+      const s = normalizeState(Object.assign(JSON.parse(JSON.stringify(S)), { plan })); return s.plan; });
+    check('#22: an old plan without the pick still loads (path and ASI marks kept)', old.path === 'all:Cleric' && old['Cleric|4|asi'] === 'asi' && old['Cleric|8|asi'] === 'asi' && !('Cleric|4|ab' in old), old);
+    check('#22: bad picks are dropped (unknown, the same ability twice, three, not text, markup); a mixed-case pair is stored in one form; a cleared pick stays',
+      !['Cleric|8|ab', 'Cleric|12|ab', 'Cleric|16|ab', 'Cleric|5|ab', 'Cleric|6|ab'].some(k => k in old) && old['Cleric|9|ab'] === 'wis+cha' && old['Cleric|10|ab'] === '' && old['Cleric|11|ab'] === 'int', old);
+    check('#22: no page errors', !c.errs.length, c.errs); await c.close2();
   }
 
   // ── a martial: Corwin as a Fighter 3 ─────────────────────────────────────────────────────────────────────
