@@ -323,7 +323,14 @@
     // one player: facts, characters and what can be done for them
     async function detail(id){
       uerr(''); const box = el.querySelector('#admusers'); if (!box) return;
-      let u; try { u = await api('/api/admin/users/' + encodeURIComponent(id)); } catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      let u, sins = null;
+      // the player and their last 20 sign-ins (server/pb_hooks/signins.pb.js) together; the sign-ins may fail alone
+      try { [u, sins] = await Promise.all([api('/api/admin/users/' + encodeURIComponent(id)),
+        api('/api/admin/users/' + encodeURIComponent(id) + '/signins').catch(() => null)]); }
+      catch (e) { uerr((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      const WAY = { password: '{{plain:admin.players.signinPassword}}', code: '{{plain:admin.players.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', other: '{{plain:admin.players.signinOther}}' };
+      const signins = !sins ? '<span class="muted">{{admin.players.signinsCouldnt}}</span>' : !sins.items.length ? '<span class="muted">{{admin.players.signinsNone}}</span>'
+        : '<ul class="admsins">' + sins.items.map(x => '<li><span class="when">' + esc(when(x.created)) + '</span> <span class="muted">(' + esc(WAY[x.method] || WAY.other) + ')</span></li>').join('') + '</ul>';
       const ways = [u.pw ? '{{admin.players.password}}' : '', '{{admin.players.emailedCodes}}'].concat(u.social.map(esc)).filter(Boolean).join(', ');
       const fact = (k, v) => '<div><dt>' + k + '</dt><dd>' + v + '</dd></div>';
       // in sections (Menno, 31 Oct): who they are, their characters, helping them in, and (admins) account changes
@@ -331,7 +338,7 @@
       box.innerHTML = '<div class="admud"><div class="row admback"><button class="btn small" type="button" data-back>{{admin.players.backToTheList}}</button></div>'
         + '<h3 class="admuname">' + esc(u.username || '–') + (u.verified ? '' : ' <span class="chip">{{admin.players.unverified}}</span>') + '</h3>'
         + sec('🪪', '{{admin.players.secInfo}}', '<dl class="admfacts">' + fact('{{admin.players.email}}', esc(u.email))
-          + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + '</dl>')
+          + fact('{{admin.players.joined}}', esc(day(u.created))) + fact('{{admin.players.signsInWith}}', ways) + fact('{{admin.players.recentSignins}}', signins) + '</dl>')
         + sec('🎲', u.characters.length === 1 ? '{{admin.players.oneCharacter}}' : '{{admin.players.characters n=' + u.characters.length + '}}',
           u.characters.length ? '<ul class="admchars">' + u.characters.map(c => '<li><b>' + esc(c.name || '–') + '</b><span class="small muted">' + SHARE[c.visibility || 'private']
             + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></li>').join('') + '</ul>' : '<p class="small muted">{{admin.players.noCharacters}}</p>')

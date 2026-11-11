@@ -575,6 +575,9 @@ function pwPrompt(me) {
   };
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
+// How a sign-in happened (signins.method), and when: "11 Nov 2026, 16:20" in this device's time zone.
+const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', other: '{{plain:home.account.signinOther}}' };
+const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 // Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord
 // logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
 // borrowed phone could not be seen or removed before) · sign out on other devices
@@ -585,6 +588,8 @@ const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.accou
     <div class="secbox" id="secpwbox" hidden></div>
     <div class="secrow"><div><b>{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
     <div id="seclinks"></div>
+    <div class="secrow"><div><b>{{home.account.signinsTitle}}</b><span class="muted" id="secsintxt">{{home.account.signinsWhat}}</span></div></div>
+    <ul class="secsins" id="secsins" aria-labelledby="secsintxt"></ul>
     <div class="secrow"><div><b>{{home.account.otherDevices}}</b><span class="muted">{{home.account.lostAPhoneOr}}</span></div><button class="btn" type="button" id="secout">{{home.account.signOutEverywhereElse}}</button></div></section>`;
 // Binds the security card. Email and password each fold open a box (one at a time): ask for code(s) first, then
 // confirm. Remove password and Sign out elsewhere ask yes/no first. Every change keeps this device signed in.
@@ -668,6 +673,17 @@ function bindSec() {
     });
   };
   paintLinks();
+  // the last 10 sign-ins to this account (time and method only, kept 90 days: server/pb_hooks/signins.pb.js), so a
+  // player can spot one that wasn't them and then sign out everywhere else, just below
+  const paintSignins = async () => {
+    const box = $('#secsins'); if (!box) return;
+    let list = [];
+    try { list = (await pb.collection('signins').getList(1, 10, { sort: '-created', fields: 'method,created', requestKey: null })).items; }
+    catch (_) { box.innerHTML = `<li class="muted">{{home.account.signinsCouldnt}}</li>`; return; }
+    box.innerHTML = list.length ? list.map(x => `<li><span class="when">${esc(signinWhen(x.created))}</span><span class="muted">${esc(SIGNIN_WAY[x.method] || SIGNIN_WAY.other)}</span></li>`).join('')
+      : `<li class="muted">{{home.account.signinsNone}}</li>`;
+  };
+  paintSignins();
   // sign out everywhere else
   $('#secout').onclick = async () => {
     if (!await askYes('{{plain:home.account.signOutEverywhereElse2}}', '{{plain:home.account.everyOtherPhoneTablet}}', '{{plain:home.account.signThemOut}}')) return;
@@ -721,18 +737,19 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
     <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div id="delbox" hidden></div></section>`;
 // Downloads everything this app keeps about you as one JSON file: the account, your characters, their trackers and
-// the notes you wrote (own and party log).
+// the notes you wrote (own and party log), and your recent sign-ins (time and method, the last 90 days).
 async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes] = await Promise.all([
+    const [account, characters, trackers, notes, signins] = await Promise.all([
       pb.collection('users').getOne(me.id),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine) }),
       pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine) }),
+      pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created' }),
     ]);
-    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created }, characters, trackers, notes };
+    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created }, characters, trackers, notes, signins };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
