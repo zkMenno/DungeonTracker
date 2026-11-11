@@ -930,7 +930,9 @@ async function addById(id, first) {
   } catch (err) {
     importFx('off');
     const t = (err && err.response && (err.response.message || JSON.stringify(err.response.data || ''))) || '';
-    if (/ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
+    // already in your list: PocketBase says "Failed to create record." with the unique error on data.ddb_id (#68:
+    // the message alone never matched, so a second add said "is the character public?")
+    if ((err && err.response && err.response.data && err.response.data.ddb_id) || /ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
     if (!document.querySelector('#add')) renderOnboarding();
     // our server unreachable or failing: say that, not "is the character public?" (#68)
     addErr(netErr(err) || srvErr(err) || (t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}'));

@@ -127,7 +127,10 @@ window.withV = withV;
     app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.sheetLoad.readingDndBeyond}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
     const bootMsg = t => { const p = app.querySelector('.boot p'); if (p) p.textContent = t; };
     try { payload = await withExtras(pb, await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}'))); firstSync = true; }
-    catch (e) { return fail((e && safe(e.message)) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
+    // our server unreachable or failing (5xx: the SDK's bare "Something went wrong."): say which, plainly (#68);
+    // otherwise the server's own D&D Beyond message
+    catch (e) { return fail(e && !e.status && !e.isAbort ? '{{common.feedback.cantReach}}' : e && e.status >= 500 ? '{{common.feedback.serverHiccup}}'
+      : (e && safe(e.message)) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
   }
   putData(pid, payload);
   window.pageTitle(ch.name ? '{{plain:common.sheetLoad.pageTitle name='+window.possessive(ch.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
