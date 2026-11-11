@@ -4,7 +4,7 @@
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
 // Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
-//   stampChanges, pushPlay, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
+//   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
 // Uses: DATA, D, RES, ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
@@ -486,22 +486,33 @@ function deviceFull(){
 // Beyond since this page loaded: writing now would put this page's older tracker over it. So nothing is written; a
 // short note says why and the page reloads to get the new character (at most every 30 s, so a page that can't get a
 // newer version, such as an older claude.ai sheet, doesn't keep reloading).
+// Two devices saving in the same second: on web the server keeps a version number and refuses the second write (409,
+// #29, web/sheet-boot.js play.set); that device reads the first one, merges and sends again (at most PLAY_TRIES rounds).
 let pushing = null, pushAgain = false;
+const PLAY_TRIES = 3;
 function pushPlay(){
   clearTimeout(remoteTimer); remoteTimer = null;
   if (!DB || VIEW || PART_HOLD) return Promise.resolve();   // (PART_HOLD: on an old copy while the server is ahead, above)
   if (pushing) { pushAgain = true; return pushing; }
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
   pushing = (async () => {
-    let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
-    if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
-    if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
-    if (now && now.stamp === DATA.syncedAt) takeRemote(now);
-    else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
-    if (!playFits()) return;   // too big for the server: nothing sent, the change stays marked unsent (playFits)
-    const sent = JSON.parse(JSON.stringify(S));
-    await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
-    if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
+    // up to PLAY_TRIES rounds: a save refused because another device saved in the same moment (e.stale, the server's
+    // version check on web, #29) reads that save, merges it in and sends again; still refused after the last round, the
+    // change stays marked unsent, as offline, and goes with the next save or the next visit
+    for (let i = 0; i < PLAY_TRIES; i++) {
+      let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
+      if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
+      if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
+      if (now && now.stamp === DATA.syncedAt) takeRemote(now);
+      else if (now && typeof now.stamp === 'string' && typeof DATA.syncedAt === 'string' && now.stamp < DATA.syncedAt) { planTake(now); growRemote(); if (addedMoved()) addedChanged(); }   // an older sync's copy: keep its newer plan entries (planTake)
+      if (!playFits()) return;   // too big for the server: nothing sent, the change stays marked unsent (playFits)
+      const sent = JSON.parse(JSON.stringify(S));
+      try { await doc.set(sent); }
+      catch (e) { if (e && e.stale) continue; throw e; }
+      setBase(sent);   // what the db now holds: the base of the next merge
+      if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
+      return;
+    }
   })().catch(() => {}).finally(() => { pushing = null; if (pushAgain) { pushAgain = false; pushPlay(); } });
   return pushing;
 }

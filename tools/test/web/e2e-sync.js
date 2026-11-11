@@ -5,6 +5,7 @@
 // Also: a subclass's always-prepared spells (web/sheet-boot.js withExtras): a failing read leaves Pip's sheet as it is,
 // and the invented Life Domain Cleric Odessa (900000040) gets her domain spells, kept through a sync, also through one
 // whose spells read fails (review M1).
+// Two phones in the same second (#29, the tracker's version check): crossing saves, and crossing first saves, lose nothing.
 // Run: node tools/test/web/e2e-sync.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -21,7 +22,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', EMAIL); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
   await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
-  await p.waitForTimeout(3500);
+  await p.waitForTimeout(3500); const SHEET = p.url();
   ok('a freshly added sheet: no update card', await p.evaluate(() => !document.querySelector('#syncnudge')));
   // Pip's patron has no saved always-prepared answer (fixtures/ddb/always-prepared), so that read fails: the sheet
   // still opens with D&D Beyond's spells (its patron spells come in the character answer)
@@ -331,6 +332,67 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   };
   await stuck(false, 'stuck B');
   await stuck(true, 'stuck B, copy can\'t be refreshed');
+
+  // ── Two phones in the same second (#29): the server's version check (play.rev) ──
+  // Both pages read the tracker on the same version and save on it. A's save gets in first; B's (held on the way here,
+  // so they really cross) is refused (409), and B reads A's, merges and sends again: no change is lost, and HP adds up.
+  const playRec = async c => ((await api('/api/collections/play/records?filter=' + encodeURIComponent(`character='${c}'`), { headers: { Authorization: su } })).items || [])[0];
+  const PLAY_URL = /\/api\/collections\/play\/records(\/[a-z0-9]+)?(\?|$)/;
+  const second = async () => { const c = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}), pg = await c.newPage(); pg.setDefaultTimeout(30000);
+    const e = []; watch(pg, e);
+    await pg.goto(B+'/#signin'); await pg.fill('input[name=email]', EMAIL); await pg.evaluate(() => { document.querySelector('.pwbox').open = true; }); await pg.fill('input[name=password]', 'Passw0rd-x1'); await pg.click('button[value=in]');
+    await pg.waitForSelector('#mine .ch'); return { c, pg, e }; };
+  // hold the first request of one kind (PATCH or POST on play) until release(); every answer's status is kept
+  const holdFirst = async (pg, method) => { let release, n = 0; const held = new Promise(r => { release = r; }), answers = [];
+    pg.on('response', r => { if (r.request().method() === method && PLAY_URL.test(r.url())) answers.push(r.status()); });
+    await pg.route(u => PLAY_URL.test(u.href), async rt => { if (rt.request().method() === method && n++ === 0) await held; await rt.continue(); });
+    return { release: () => release(), answers }; };
+  await p.goto(SHEET); await p.waitForSelector('#vitals'); await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
+  const two = await second(); await two.pg.goto(SHEET); await two.pg.waitForSelector('#vitals'); await two.pg.waitForTimeout(2500);
+  await p.waitForTimeout(1500);
+  const before = await playRec(cid), hp0 = before.state.hp;
+  const bHold = await holdFirst(two.pg, 'PATCH');
+  await two.pg.evaluate(() => { S.hp -= 2; save(); }); await two.pg.waitForTimeout(1500);   // B: read on rev N, its save waits on the way
+  await p.evaluate(() => { S.hp -= 3; save(); }); await p.waitForTimeout(2000);              // A: read on rev N too, saved first
+  const mid = await playRec(cid);
+  ok('A saved first on the same version: stored, rev + 1', mid.rev === before.rev + 1 && mid.state.hp === hp0 - 3, { before: before.rev, mid: mid.rev, hp0, hp: mid.state.hp });
+  bHold.release();
+  await two.pg.waitForFunction(() => dirtyAt() === 0, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(2500);
+  const end = await playRec(cid), hpA = await p.evaluate(() => S.hp), hpB = await two.pg.evaluate(() => S.hp);
+  ok('B\'s save on the old version was refused (409), then sent again and stored', bHold.answers[0] === 409 && bHold.answers.includes(200), bHold.answers);
+  ok('…and no change is lost: 3 + 2 damage on the server and both phones', end.state.hp === hp0 - 5 && hpA === hp0 - 5 && hpB === hp0 - 5, { hp0, server: end.state.hp, hpA, hpB });
+  ok('…B has nothing left unsent', await two.pg.evaluate(() => dirtyAt() === 0));
+  ok('two phones: no page errors or CSP blocks', !two.e.length, two.e); await two.c.close();
+
+  // Refused every time (a busy table, or a stale page that can't catch up): 3 tries, then the change stays unsent, as
+  // offline, and goes with the next save
+  let refusals = 0; const always = async rt => { if (rt.request().method() !== 'PATCH') return rt.continue(); refusals++; await rt.fulfill({ status: 409, contentType: 'application/json', body: '{"status":409,"message":"Play_stale.","data":{}}' }); };
+  const onPlay = u => PLAY_URL.test(u.href); await p.route(onPlay, always);
+  const hp2 = await p.evaluate(() => { S.hp -= 1; save(); return S.hp; }); await p.waitForTimeout(4000);
+  ok('refused every time: 3 tries, then the change stays on the phone, marked unsent', refusals === 3 && await p.evaluate(() => dirtyAt() > 0) && (await playRec(cid)).state.hp === hp2 + 1, { refusals, server: (await playRec(cid)).state.hp, hp2 });
+  await p.unroute(onPlay, always);
+  await p.evaluate(() => save()); await p.waitForFunction(() => dirtyAt() === 0, null, { timeout: 15000 }).catch(() => {});
+  ok('…and the next save sends it', (await playRec(cid)).state.hp === hp2 && await p.evaluate(() => dirtyAt() === 0), (await playRec(cid)).state.hp);
+
+  // Two first-ever saves (#29): a new character opened on two phones at once; both create its tracker, the server keeps
+  // one (one per character). The other finds it and goes on as an update: A's HP change and B's temp HP both stay.
+  await p.goto(B + '/'); await p.waitForSelector('#add');
+  const aHold = await holdFirst(p, 'POST');
+  await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await p.click('#add button'); await watch.onboard(p);
+  await p.waitForURL(/\/[a-z0-9-]+\/900000001$/); await p.waitForSelector('#vitals'); await p.waitForTimeout(1500);   // A's first save waits on the way
+  const cid2 = await p.evaluate(() => window.SHEET.character.id);
+  const three = await second(); await three.pg.goto(p.url()); await three.pg.waitForSelector('#vitals'); await three.pg.waitForTimeout(2500);   // B creates it
+  const made = await playRec(cid2);
+  await three.pg.evaluate(() => { S.temp = 7; save(); }); await three.pg.waitForTimeout(2000);
+  const hp1 = await p.evaluate(() => { S.hp -= 2; save(); return S.hp; });
+  aHold.release();
+  await p.waitForFunction(() => dirtyAt() === 0, null, { timeout: 15000 }).catch(() => {}); await three.pg.waitForTimeout(2500);
+  const fin = await playRec(cid2);
+  ok('B created the tracker first; A\'s create was refused', !!made && aHold.answers[0] === 400, { made: !!made, answers: aHold.answers });
+  ok('…A found it and saved as an update: A\'s HP change and B\'s temp HP are both on the server', fin && fin.state.hp === hp1 && fin.state.temp === 7 && fin.rev >= 2, fin && { hp: fin.state.hp, hp1, temp: fin.state.temp, rev: fin.rev });
+  ok('…and on both phones', await three.pg.evaluate(h => S.hp === h && S.temp === 7, hp1) && await p.evaluate(() => S.temp === 7 && dirtyAt() === 0));
+  ok('first saves: no page errors or CSP blocks', !three.e.length, three.e); await three.c.close();
+  await p.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
 
   // ── The try-out sheet (review M1): Sync says it's a sample character, no code error ──
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');

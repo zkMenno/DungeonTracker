@@ -471,6 +471,13 @@ function sheetDb(pb, ch, me, mine) {
   // while one of ours is on its way (the engine merges them field by field, see save() and takeRemote()).
   let playId = null;
   const sent = [];
+  // The record's version (rev, #29): the one the last read or save saw. A save sends it, and the server refuses it
+  // (409) when another device saved since; the engine then reads again, merges and sends again (§3 pushPlay). Only sent
+  // when the record read had one, so an older server (without the field) gets saves as before.
+  let rev = null;
+  const seen = r => { rev = r && typeof r.rev === 'number' ? r.rev : null; };
+  // a refused save: thrown to the engine with .stale, so pushPlay knows to read, merge and try again
+  const stale = () => Object.assign(new Error('play_stale'), { stale: true });
   // Realtime on the one play record (topic play/<id>), not play/*: with a wildcard the server checks every page
   // subscribed to play/* against every save anyone makes, which grows with players × saves. The record id is known
   // once the first read finds it, or once the owner's first save creates it (the engine saves at once when there is
@@ -490,9 +497,17 @@ function sheetDb(pb, ch, me, mine) {
     async set(state) {
       if (!mine) return;                                    // shared sheets are read-only
       sent.push(JSON.stringify(state)); if (sent.length > 5) sent.shift();
-      if (!playId) { try { playId = (await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() })).id; } catch (_) {} }
-      if (playId) await pb.collection('play').update(playId, { state }, { requestKey: null });
-      else playId = (await pb.collection('play').create({ character: ch.id, state }, { requestKey: null })).id;
+      const find = async () => { try { const r = await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() }); playId = r.id; seen(r); } catch (_) {} };
+      if (!playId) await find();
+      if (playId) {
+        try { seen(await pb.collection('play').update(playId, rev === null ? { state } : { state, rev }, { requestKey: null })); }
+        catch (e) { if (e && e.status === 409) throw stale(); throw e; }
+      } else {
+        // the first save creates the record; if another device created it in the same moment (one per character), this
+        // one is refused: find that record and let the engine merge and save again as an update
+        try { const r = await pb.collection('play').create({ character: ch.id, state }, { requestKey: null }); playId = r.id; seen(r); }
+        catch (e) { if (e && e.status === 400) { await find(); if (playId) throw stale(); } throw e; }
+      }
       watch(playId);
     },
     // the stored tracker right now, as a snapshot (exists: false when there is none). The engine reads it just before
@@ -501,7 +516,7 @@ function sheetDb(pb, ch, me, mine) {
       let r = null;
       try { r = playId ? await pb.collection('play').getOne(playId, { requestKey: null, query: Q() }) : await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() }); }
       catch (e) { if (!e || e.status !== 404) throw e; }
-      if (r) { playId = r.id; watch(playId); }
+      if (r) { playId = r.id; seen(r); watch(playId); }
       return { exists: !!r, data: () => (r ? r.state : null), metadata: { hasPendingWrites: false } };
     },
     // send the stored tracker now (exists: false when there is none) and again whenever another device saves one;
