@@ -78,8 +78,11 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=staging&event=push&head_sha=$GITHUB_SHA&per_page=1"
-          answer=$(curl -fsS -H "Authorization: Bearer $TOKEN" "$url") || answer='{}'
-          state=$(jq -r '.workflow_runs[0] // {} | "\(.status // "none") \(.conclusion // "none")"' <<<"$answer" 2>/dev/null) || state="unreadable answer"
+          answer=$(curl -fsS --max-time 20 --retry 2 -H "Authorization: Bearer $TOKEN" "$url") || answer='{}'
+          # the run's own fields are checked too, in case GitHub ever ignores a filter in the URL
+          state=$(jq -r --arg sha "$GITHUB_SHA" '.workflow_runs[0] // {}
+            | if .head_sha == $sha and .head_branch == "staging" and .event == "push"
+              then "\(.status // "none") \(.conclusion // "none")" else "none none" end' <<<"$answer" 2>/dev/null) || state="unreadable answer"
           link=$(jq -r '.workflow_runs[0].html_url // "no staging run found"' <<<"$answer" 2>/dev/null) || link="no staging run found"
           if [ "$state" = "completed success" ]; then
             echo "staging run for $GITHUB_SHA passed: $link"; exit 0
@@ -99,7 +102,10 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Deploy on the server
         if: steps.look.outputs.exists == 'true'
-        run: ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "deploy ${{ env.SERVICE }} ${{ github.sha }}"   # forced command: scripts/ci-entry.sh
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"   # forced command: scripts/ci-entry.sh
       - name: Check it's up
         if: steps.look.outputs.exists == 'true'
         run: |
@@ -220,7 +226,10 @@ jobs:
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Deploy on the server
-        run: ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "deploy ${{ env.SERVICE }} ${{ github.sha }}"   # forced command: scripts/ci-entry.sh
+        env:
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+        run: ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"   # forced command: scripts/ci-entry.sh
       - name: Check it's up
         run: |
           for _ in $(seq 1 20); do
