@@ -1,25 +1,28 @@
-# From AppInfra's templates/app-deploy.yml, set up for the D&D app (service dnd, image dnd-tracker).
-# On every push to main (live) or staging (staging copy), or when run by hand (other branches: tests only): test natively on GitHub's Arm runner
-# (dnd: build + lint, then the fast server tests on a push, or the browser tests too on the Wed/Sun schedule or by
-# hand, against a fresh PocketBase built from server/; see "Fewer minutes, part 2"),
-# build an Arm image there too, push it to GHCR, then tell the server to pull and restart just this app, and wait
-# for its /health to answer. Jobs run in order: test → build → deploy; one deploy at a time (concurrency group).
-# Shipping without paying twice (29 Oct 2026, ahead of the repo going private, where Actions minutes count): "ship
-# it" fast-forwards main to the commit staging already tested and built. The `prebuilt` job looks for that commit's
-# image on GHCR; a build only ever exists after its tests passed, so when it's there a push skips test and build and
-# just deploys the same image to live (about 2 billed minutes instead of 9). Pushes that only touch docs (*.md,
-# docs/) don't run at all. This part differs from AppInfra's templates/app-deploy.yml.
-# Fewer minutes, part 2 (1 Nov 2026; the account's 2,000 a month are shared with GardenLayer): a push runs only the
-# fast tests (`tools/test.sh server`: build, lint, server rules, shared rolls, site admin, outside logins, limits, ~2 min). The browser
-# tests (`tools/test.sh web`, ~8 min) run on a schedule, Wednesday and Sunday, and by hand (Run workflow → browser),
-# testing only: a browser run never builds or deploys (a hand run without the box still deploys, as before). Claude runs the full suite locally before every push anyway.
-# The garden/PostGIS/worker parts come from the shared template and are switched off for dnd (see env).
-# Repository secrets needed: SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS (same values as the infra repo).
+# Deploys the D&D app (service dnd, image dnd-tracker); started from AppInfra's templates/app-deploy.yml.
+# On a push to staging (staging.dungeontracker.com) or main (live), on Sunday's schedule, or when run by hand (other
+# branches: tests only). Everything runs natively on GitHub's Arm runners, like the CAX31 server.
+#
+# Minutes (CI minutes diet, #34, 11 Nov 2026; private repo, one pool of 2,000 a month for the whole zkMenno account, used
+# up on 10 Nov). GitHub bills every job rounded UP to a whole minute, so fewer jobs matter as much as faster ones.
+#   staging push: test (build + lint + `tools/test.sh server`, ~2.5 min) → build-deploy (image + deploy) ≈ 4 billed min.
+#   main push ("ship it" fast-forwards main to a tested staging commit): `prebuilt` finds that commit's image on GHCR
+#     and deploys it in the same job ≈ 1 billed min. A build only exists after its tests passed. No image (a commit
+#     that never went through staging): test → build-deploy as on staging.
+#   Sunday 03:17 UTC: the browser tests (`tools/test.sh web`, ~15 min), test only, never deploys; `browser-due` skips
+#     them (≈1 min) when main's commit already passed a scheduled browser run. Also by hand: Run workflow → browser.
+#   Docs-only pushes (*.md, docs/) don't run at all.
+# Before #34: staging 7, main 2, browser runs 16 (Wed + Sun). Never add a pull_request trigger (README, Shipping).
+#
+# PocketBase for the tests comes from the Dockerfile's own `pb` stage through the image build's layer cache (the cache
+# and setup-go actions aren't allowed), so the tests run the exact binary that ships and skip the Go compile when
+# server/ is unchanged. The garden template's PostGIS and worker parts are gone (dnd is PocketBase only).
+# Repository secrets: SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS (same values as the infra repo).
 #
 # Images are tagged with the commit sha only (no `latest`): the server's .env names the exact build it runs.
-# Token scope: the workflow's GITHUB_TOKEN gets nothing by default; each job asks for what it needs, and only
-# `build` may push packages. Actions are pinned to commit shas (the comment says which release); to update,
-# take the sha a release tag points at from the action's GitHub releases page, never just the tag.
+# Token scope: GITHUB_TOKEN gets nothing by default; each job asks for what it needs. Only build-deploy may push
+# packages; it also holds the deploy key, a forced command that can only run `deploy <service> <sha>` (Menno chose one
+# job over two to save a minute per staging push, #34). Actions are pinned to commit shas (the comment says which
+# release); to update, take the sha a release tag points at from the action's GitHub releases page, never just the tag.
 name: Deploy
 on:
   push:
@@ -29,41 +32,27 @@ on:
     inputs:
       browser: { description: "Also run the browser tests", type: boolean, default: false }
   schedule:
-    - cron: "17 3 * * 0,3"                 # Sunday and Wednesday 03:17 UTC: the browser tests on main (test only)
+    - cron: "17 3 * * 0"                    # Sunday 03:17 UTC: the browser tests on main (test only)
 env:
   DOCKER_BUILD_RECORD_UPLOAD: false        # no build-record artifacts (Actions storage is shared; AppInfra handoff, 10 Nov)
-  APP: dnd                                 # service name in infra/compose.yml
-  # Where this push goes: `main` deploys the live service, the `staging` branch its staging copy (AppInfra PR #11).
-  # Same image either way; APP stays `dnd` so both share one build cache.
-  # Only these two branches ever deploy (the build and deploy jobs check it): a run by hand on any other branch only
-  # tests, so a half-finished branch can never reach live (security review L6, 28 Oct 2026).
+  APP: dnd                                 # service name in infra/compose.yml; also the image build's cache scope
+  # Only main and staging ever deploy (the jobs check it): a run by hand on any other branch only tests, so a
+  # half-finished branch can never reach live (security review L6, 28 Oct 2026).
   SERVICE: ${{ github.ref_name == 'staging' && 'dnd-staging' || 'dnd' }}
-  IMAGE_NAME: dnd-tracker                   # image name compose.yml expects (garden-app / dnd-tracker / french-app); independent of the repo's name
-  # Optional second image: the folder with the app's worker Dockerfile (garden: worker → image
-  # <app>-worker, service <app>-worker in compose.yml). Leave empty for apps without one.
-  WORKER_CONTEXT: ""
-  # Tests. Empty TEST_CMD runs `npm run check` and `npm test` if the package has them (garden).
-  # dnd: TEST_CMD "npm run check" (build + lint) and TEST_POSTGIS "false" (it's PocketBase, no Postgres). WEB_TESTS
-  # "true" then runs `bash tools/test.sh "$WEB_PART"` ("server" on a push; "web", with the browser e2e, on the schedule
-  # or when ticked) on a PocketBase built from
-  # server/ and Playwright's Chromium, with saved D&D Beyond answers (tools/test/fixtures/ddb): never dndbeyond.com.
-  # The claude.ai sheet tests (tools/test.sh sheets) still run before each push, not here.
-  TEST_CMD: "npm run check"
-  WEB_TESTS: "true"
+  IMAGE_NAME: dnd-tracker                   # image name compose.yml expects
   # which part of tools/test.sh: the browser tests ("web") on the schedule or when asked, else the fast "server" part
   WEB_PART: ${{ (github.event_name == 'schedule' || inputs.browser) && 'web' || 'server' }}
-  # The app's public address for the health check after deploying. Empty: https://<APP>.<DOMAIN variable>.
-  # dnd: "https://dungeontracker.com".
   PUBLIC_URL: ${{ github.ref_name == 'staging' && 'https://staging.dungeontracker.com' || 'https://dungeontracker.com' }}
-  TEST_POSTGIS: "false"                    # start a throwaway PostGIS for the tests
 # the scheduled browser runs get their own group, so a deploy never waits behind one
 concurrency: { group: "${{ github.event_name == 'schedule' && 'browser' || 'deploy' }}", cancel-in-progress: false }
 permissions: {}                            # per job below
 jobs:
-  # Was this exact commit already tested and built (on staging)? Only for pushes: a run by hand or on the schedule always tests.
+  # main push: was this exact commit already tested and built on staging? Then deploy that image right here.
   prebuilt:
-    runs-on: ubuntu-24.04
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
+    environment: production
     permissions: { packages: read }
     outputs:
       exists: ${{ steps.look.outputs.exists }}
@@ -73,85 +62,90 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           exists=false
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            img="${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
-            echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
-            docker manifest inspect "ghcr.io/$img:$GITHUB_SHA" >/dev/null 2>&1 && exists=true
-          fi
+          img="${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
+          docker manifest inspect "ghcr.io/$img:$GITHUB_SHA" >/dev/null 2>&1 && exists=true
           echo "exists=$exists" >> "$GITHUB_OUTPUT"; echo "image for $GITHUB_SHA already built: $exists"
-  test:
-    needs: prebuilt
-    if: needs.prebuilt.outputs.exists != 'true'
-    # Natively on Arm, like the server: the tests exercise the same arm64 builds of Node, esbuild/rolldown,
-    # numpy/scipy/rasterio/GDAL and PostGIS that production runs, not their x86 twins. For dnd: `npm run check`
-    # (build + lint), then the web tests (WEB_TESTS); the DATABASE_URL values below are the template's and unused here.
+      # same three steps as at the end of build-deploy: keep them in step
+      - name: Set up SSH
+        if: steps.look.outputs.exists == 'true'
+        run: |
+          install -m 700 -d ~/.ssh
+          echo "${{ secrets.SSH_KEY }}" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+      - name: Deploy on the server
+        if: steps.look.outputs.exists == 'true'
+        run: ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "deploy ${{ env.SERVICE }} ${{ github.sha }}"   # forced command: scripts/ci-entry.sh
+      - name: Check it's up
+        if: steps.look.outputs.exists == 'true'
+        run: |
+          for _ in $(seq 1 20); do
+            curl -fsS "$PUBLIC_URL/health" && exit 0; sleep 6
+          done; echo "health check failed: $PUBLIC_URL/health"; exit 1
+  # Sunday: skip the browser tests when main's commit already passed a scheduled browser run.
+  browser-due:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 3
+    permissions: { actions: read }
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - id: check
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          n=$(curl -fsS -H "Authorization: Bearer $TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?event=schedule&status=success&head_sha=$GITHUB_SHA&per_page=1" \
+            | jq .total_count) || n=0          # can't tell: run the tests
+          due=true; [ "${n:-0}" -gt 0 ] && due=false
+          echo "due=$due" >> "$GITHUB_OUTPUT"; echo "browser tests due for $GITHUB_SHA: $due"
+  test:
+    needs: [prebuilt, browser-due]
+    # skipped when prebuilt found (and deployed) the image, or the browser tests aren't due; a failed prebuilt
+    # (deploy or health check) stops here too rather than building again
+    if: >-
+      !cancelled() && needs.prebuilt.result != 'failure' && needs.prebuilt.outputs.exists != 'true' &&
+      needs.browser-due.outputs.due != 'false'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: ${{ github.event_name == 'push' && 10 || 25 }}
     permissions:
       contents: read
-    env:
-      DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
-      TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/garden_test
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # Throwaway PostGIS for the test suite. The postgis/postgis image is amd64-only, so (like the
-      # server, infra/postgres/Dockerfile) add PostGIS from the PGDG apt repo to the multi-arch postgres
-      # image. A step rather than a `services:` container, because services can't be built first.
-      - name: PostGIS (arm64)
-        if: env.TEST_POSTGIS == 'true'
-        run: |
-          docker build -t test-postgis - <<'EOF'
-          FROM postgres:17-bookworm
-          RUN apt-get update \
-           && apt-get install -y --no-install-recommends postgresql-17-postgis-3 postgresql-17-postgis-3-scripts \
-           && rm -rf /var/lib/apt/lists/*
-          EOF
-          # health over TCP: during first-boot init only the Unix socket answers
-          docker run -d --name db -e POSTGRES_PASSWORD=test -p 5432:5432 \
-            --health-cmd "pg_isready -U postgres -h 127.0.0.1" --health-interval 2s test-postgis
-          for _ in $(seq 1 60); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' db)" = healthy ] && exit 0; sleep 2
-          done
-          docker logs db; exit 1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - name: Architecture
         run: uname -m && node -p 'process.version + " " + process.arch'
       - run: npm ci
-      - name: Tests
-        run: |
-          if [ -n "$TEST_CMD" ]; then
-            bash -euo pipefail -c "$TEST_CMD"
-          else
-            npm run check --if-present
-            npm test --if-present
-          fi
-      # ── dnd web tests (WEB_TESTS): PocketBase from source, Chromium (browser runs only), the fake mail server, then tools/test.sh $WEB_PART ──
-      # Go version from server/go.mod (as the Dockerfile's golang image); module + build cache keyed on go.sum.
-      - name: PocketBase (from server/, like the Dockerfile)
-        if: env.WEB_TESTS == 'true'
-        working-directory: server
-        # the runner's own Go (only actions from the AppInfra template are allowed); GOTOOLCHAIN=auto fetches the
-        # version server/go.mod asks for if the runner's is older
-        run: GOTOOLCHAIN=auto CGO_ENABLED=0 GOFLAGS=-mod=mod go build -trimpath -o "$RUNNER_TEMP/pocketbase" . && "$RUNNER_TEMP/pocketbase" --version
-      # Playwright's Chromium; --with-deps adds its system libraries.
+      # PocketBase: the Dockerfile's `pb` stage, exported through `pb-bin` (just the binary), read from the image build's
+      # layer cache (scope dnd) when server/ is unchanged; only read from, so it never evicts the image build's layers.
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - name: PocketBase (the Dockerfile's pb stage)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          target: pb-bin
+          platforms: linux/arm64
+          outputs: type=local,dest=${{ runner.temp }}/pbout
+          cache-from: type=gha,scope=${{ env.APP }}
+      - run: '"$RUNNER_TEMP/pbout/pocketbase" --version'
+      # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
-        if: env.WEB_TESTS == 'true' && env.WEB_PART == 'web'
+        if: env.WEB_PART == 'web'
         run: |
           npx playwright install --with-deps chromium
           echo "CHROMIUM=$(node -p "require('playwright').chromium.executablePath()")" >> "$GITHUB_ENV"
       # the fake mail server (tools/mailsink.py) for the sign-in code tests needs aiosmtpd
-      - if: env.WEB_TESTS == 'true'
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
-      - if: env.WEB_TESTS == 'true'
-        run: pip install aiosmtpd
-      # HTTPS_PROXY points nowhere, so a fetch from the server that skipped the fixtures fails the tests instead of
-      # calling dndbeyond.com (the tests themselves only talk plain http to 127.0.0.1).
-      - name: Web tests (server rules, headers + limits; browser e2e when WEB_PART is web)
-        if: env.WEB_TESTS == 'true'
+      - run: pip install aiosmtpd
+      # tools/test.sh starts with build + lint (what `npm run check` runs), then the server tests; browser e2e too when
+      # WEB_PART is web. HTTPS_PROXY points nowhere, so a fetch from the server that skipped the saved D&D Beyond
+      # answers fails the tests instead of calling dndbeyond.com (the tests only talk plain http to 127.0.0.1).
+      - name: Tests (build + lint, server rules, headers + limits; browser e2e when WEB_PART is web)
         env:
-          PB_BIN: ${{ runner.temp }}/pocketbase
+          PB_BIN: ${{ runner.temp }}/pbout/pocketbase
           PB_WORK: ${{ runner.temp }}/pb
           PB_PID: ${{ runner.temp }}/pb.pid
           PB_LOG: ${{ runner.temp }}/pb.log
@@ -162,39 +156,23 @@ jobs:
         # the lower-case twin is set in the command: Actions treats env names case-insensitively (duplicate key)
         run: https_proxy=http://127.0.0.1:9 bash tools/test.sh "$WEB_PART"
       - name: Server log (on failure)
-        if: failure() && env.WEB_TESTS == 'true'
+        if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pb.log" || true
-      # the worker's queue and job tests against the same PostGIS (WhiteboxTools tests run in the image's test stage)
-      - if: env.WORKER_CONTEXT != ''
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: ${{ env.WORKER_CONTEXT }}/requirements*.txt
-      - if: env.WORKER_CONTEXT != ''
-        working-directory: ${{ env.WORKER_CONTEXT }}
-        env:
-          WORKER_TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/garden_worker_test
-        # --only-binary: a dependency without an aarch64 wheel fails here instead of compiling for minutes
-        run: |
-          pip install --only-binary=:all: -r requirements-dev.txt
-          python -c 'import platform, numpy, rasterio; print(platform.machine(), "numpy", numpy.__version__, "GDAL", rasterio.__gdal_version__)'
-          python -m pytest -q
-  build:
-    needs: [prebuilt, test]
-    # other branches and browser runs (scheduled, or by hand with "browser" ticked): tests only
-    if: github.event_name != 'schedule' && !inputs.browser && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') && needs.prebuilt.outputs.exists != 'true'
+  # Build the image, push it to GHCR, deploy it, check /health. One job (one rounded-up minute instead of two).
+  build-deploy:
+    needs: test
+    # never from another branch, never on browser runs (scheduled, or by hand with "browser" ticked)
+    if: >-
+      !cancelled() && needs.test.result == 'success' && github.event_name != 'schedule' && !inputs.browser &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
-    # A cold garden worker build compiles WhiteboxTools with LTO and one codegen unit (~15 min on the
-    # runner); the GHA layer cache skips it while its build script is unchanged.
-    timeout-minutes: 60
+    timeout-minutes: 15
+    environment: production
     permissions: { contents: read, packages: write }   # the only job that can push to GHCR
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - name: Image names (GHCR needs lower case)
-        run: |
-          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
-          echo "WORKER_IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${APP}-worker" >> "$GITHUB_ENV"
+      - name: Image name (GHCR needs lower case)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
@@ -204,40 +182,9 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
-          # one cache scope per image, so the app's and the worker's layers never evict each other
           cache-from: type=gha,scope=${{ env.APP }}
-          cache-to: type=gha,mode=max,scope=${{ env.APP }}
-      - name: Worker tests (the image's test stage, with WhiteboxTools)
-        if: env.WORKER_CONTEXT != ''
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
-        with:
-          context: ${{ env.WORKER_CONTEXT }}
-          target: test
-          platforms: linux/arm64
-          push: false
-          # mode=max also stores the builder stages (the garden worker's WhiteboxTools compile)
-          cache-from: type=gha,scope=${{ env.APP }}-worker
-          cache-to: type=gha,mode=max,scope=${{ env.APP }}-worker
-      - name: Worker image
-        if: env.WORKER_CONTEXT != ''
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
-        with:
-          context: ${{ env.WORKER_CONTEXT }}
-          target: runtime
-          platforms: linux/arm64
-          push: true
-          tags: ${{ env.WORKER_IMAGE }}:${{ github.sha }}
-          cache-from: type=gha,scope=${{ env.APP }}-worker
-  deploy:
-    needs: [prebuilt, build]
-    # never live from another branch; after a fresh build, or straight away when the image was already built
-    if: >-
-      always() && github.event_name != 'schedule' && !inputs.browser && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging') &&
-      (needs.build.result == 'success' || (needs.prebuilt.result == 'success' && needs.prebuilt.outputs.exists == 'true' && needs.build.result == 'skipped'))
-    runs-on: ubuntu-24.04
-    environment: production
-    permissions: {}                        # only talks to the server over SSH
-    steps:
+          cache-to: type=gha,mode=max,scope=${{ env.APP }}   # mode=max keeps the pb stage too (the tests read it)
+      # same three steps as in prebuilt: keep them in step
       - name: Set up SSH
         run: |
           install -m 700 -d ~/.ssh
@@ -246,10 +193,7 @@ jobs:
       - name: Deploy on the server
         run: ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "deploy ${{ env.SERVICE }} ${{ github.sha }}"   # forced command: scripts/ci-entry.sh
       - name: Check it's up
-        env:
-          DOMAIN: ${{ vars.DOMAIN }}
         run: |
-          url="${PUBLIC_URL:-https://$APP.$DOMAIN}"
           for _ in $(seq 1 20); do
-            curl -fsS "$url/health" && exit 0; sleep 6
-          done; echo "health check failed: $url/health"; exit 1
+            curl -fsS "$PUBLIC_URL/health" && exit 0; sleep 6
+          done; echo "health check failed: $PUBLIC_URL/health"; exit 1
