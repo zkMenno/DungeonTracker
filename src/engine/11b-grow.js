@@ -16,9 +16,9 @@
    spells or actions to aim for). In the tracker, so it follows the player to other devices, survives a sync and shows
    read-only to party viewers. Built lazily: only when the tab is opened (growDirty, like the Spells tab's spellsDirty).
    Defines: GROW_SRD, GROW_L1_2014, growL1, GROW_SPELLS, GROW_SPELLS_2014, GROW_SPELLS_SUB, growTable, GROW_PICK, growDirty, growOpen, growBase, growStep, growPath, growPaths, growPlanPath,
-     growSpellTxt, growHtml, growPanel, paintGrow, growRemote, growSet, growNote, growMark, growStar; a 'change' listener for the plan's text fields.
+     growModAt, growAbTxt, growAsiChip, growAbPick, growSpellTxt, growHtml, growPanel, paintGrow, growRemote, growSet, growNote, growMark, growStar; a 'change' listener for the plan's text fields and the ASI's abilities list.
    Relies on: DATA, D, S, save, VIEW, ui, saveUi, esc, sgn, ORD, slotsFor (§2–§3), fillTpl (§2), classEmo (§10), linkify,
-     decorate (§16), ABIL, ABIL_NAME (§1), PLAN_MAX, keepPlan, planRoom (§3). Events: data-act grown, gstar, gmark (§20).
+     decorate (§16), ABIL, ABIL_NAME (§1), PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom (§3). Events: data-act grown, gstar, gmark (§20).
    ============================================================================ */
 // ── Rules data (SRD 5.2, CC-BY-4.0; summaries in our own words) ──────────────────────────────────────────────
 // Per class: hit die, multiclass prerequisite (every group needs a 13 in one of its abilities), what level 1 gives, the
@@ -99,16 +99,23 @@ const growPrep = (t, lv) => (lv >= 1 ? t.p[Math.min(20, lv) - 1] : 0);
 const growByLv = (arr, lv) => (lv >= 1 ? arr[Math.min(20, lv) - 1] : 0);
 // The spell table for class k (a growBase entry: its name, rules edition and subclass), or null for a class that
 // casts nothing: { c: cantrips as above, n(level) → spells known or prepared, kind: 'known' | 'prep' }
-function growTable(k){
+function growTable(k, add){
   const sub = GROW_SPELLS_SUB[k.sub];
   if (sub && sub.cls === k.name) return { c: sub.c, n: lv => growByLv(sub.k, lv), kind: k.ed === 2014 ? 'known' : 'prep' };
   if (k.ed !== 2014) { const t = GROW_SPELLS[k.name]; return t ? { c: t.c, n: lv => growPrep(t, lv), kind: 'prep' } : null; }
   const t = GROW_SPELLS_2014[k.name]; if (!t) return null;
   if (t.k) return { c: t.c, n: lv => growByLv(t.k, lv), kind: 'known' };
-  const p = t.prep, m = (D.mod || {})[p.ab] || 0;
-  // the modifier is today's: a later Ability Score Improvement in that ability adds to it (growFacts says so, with
-  // the ability and today's modifier, since the plan doesn't record which ability an ASI goes to)
+  const p = t.prep, m = growModAt(p.ab, add);
+  // the modifier is today's plus what the plan's ASIs so far add to that ability (#22). growFacts keeps the "of today"
+  // note while it is today's and an ASI is undecided; once the plan changes it, it says the plan's modifier instead
   return { c: t.c, n: lv => (lv < p.from ? 0 : Math.max(1, m + (p.half ? Math.floor(lv / 2) : lv))), kind: 'prep', ab: p.ab, mod: m };
+}
+// an ability's modifier with planned additions (add: {wis: 2}): today's, changed by what the higher score gives; an
+// ASI raises a score to 20 at most (a score already over 20 stays as it is)
+function growModAt(ab, add){
+  const m = (D.mod || {})[ab] || 0, s = +((D.score || {})[ab]) || 10, b = (add && add[ab]) || 0;
+  if (!b || s >= 20) return m;
+  const to = Math.min(20, s + b); return m + Math.floor((to - 10) / 2) - Math.floor((s - 10) / 2);
 }
 // the subclass level when D&D Beyond's list doesn't say: 3 on the 2024 rules; on the 2014 rules some classes earlier
 const growSubAt = k => (k.ed === 2014 ? ({ Cleric: 1, Sorcerer: 1, Warlock: 1, Druid: 2, Wizard: 2 })[k.name] || 3 : 3);
@@ -129,7 +136,9 @@ const growPb = L => 2 + Math.floor((Math.max(1, L) - 1) / 4);
 // extra hit points per level from feats and species (Tough, Dwarven Toughness)
 const growHpPer = () => (DATA.mods || []).filter(m => m.type === 'bonus' && m.sub === 'hit-points-per-level' && !m.dice).reduce((a, m) => a + (+(m.fixed != null ? m.fixed : m.value) || 0), 0);
 // One level more in class name, starting from cls (a list as growBase gives): what that level brings, and the list after it.
-function growStep(cls, name){
+// pl: the plan so far on this pathway ({add: the abilities its earlier ASIs raise, open: an earlier ASI with no ability
+// picked, chose: one with}), carried on in the step's own pl (#22)
+function growStep(cls, name, pl){
   const after = cls.map(k => Object.assign({}, k));
   let k = after.find(x => x.name === name); const dip = !k;
   if (!k) { k = { name, level: 0, sub: null, ed: D.ed, hitDie: (GROW_SRD[name] || {}).hd || 8, next: null }; after.push(k); }
@@ -146,17 +155,25 @@ function growStep(cls, name){
   for (let i = 0; i < 9; i++) { const a = s0.slots[i] || 0, b = s1.slots[i] || 0; if (a !== b) slots.push([i + 1, a, b]); }
   const pk = p => (p ? p.n + '×' + p.lvl : ''), pact = pk(s0.pact) !== pk(s1.pact) ? [s0.pact, s1.pact] : null;
   // cantrips and spells known or prepared: the class table of its rules edition, or its third-caster subclass's
-  const t = growTable(k);
+  // this level's ASI as planned: which abilities it raises (a feat raises none here), or still open
+  const p0 = pl || { add: {}, open: false, chose: false }, p1 = { add: Object.assign({}, p0.add), open: p0.open, chose: p0.chose };
+  if (asi === 'asi') { const mk = (S && S.plan) || {}, kk = name + '|' + to + '|', ad = mk[kk + 'asi'] === 'asi' ? planAbAdd(mk[kk + 'ab']) : {};
+    if (mk[kk + 'asi'] === 'feat') p1.chose = true;
+    else if (Object.keys(ad).length) { p1.chose = true; Object.keys(ad).forEach(a => { p1.add[a] = (p1.add[a] || 0) + ad[a]; }); }
+    else p1.open = true; }
+  // the level before counts with the plan so far, this level with this level's ASI too
+  const t0 = growTable(k, p0.add), t = growTable(k, p1.add);
   const cant = t && growCant(t, to - 1) !== growCant(t, to) ? [growCant(t, to - 1), growCant(t, to)] : null;
-  const prep = t && t.n(to - 1) !== t.n(to) ? [t.n(to - 1), t.n(to)] : null, spellKind = t ? t.kind : null, prepAb = t && t.ab ? { ab: t.ab, mod: t.mod } : null;
+  const prep = t && t0.n(to - 1) !== t.n(to) ? [t0.n(to - 1), t.n(to)] : null, spellKind = t ? t.kind : null;
+  const prepAb = t && t.ab ? { ab: t.ab, mod: t.mod, plan: (p1.chose && !p1.open) || t.mod !== growModAt(t.ab, {}) } : null;
   const key = !!(asi || pick || (feats || []).some(f => GROW_KEYF.test(f.n)) || slots.some(([lv, a]) => !a) || (pact && (!pact[0] || pact[1].lvl > pact[0].lvl)) || dip);
   return { name, to, L, dip, known, feats, asi, pick, hp: avg, die: k.hitDie, pb: growPb(L) !== growPb(L - 1) ? [growPb(L - 1), growPb(L)] : null,
-    slots, pact, cant, prep, spellKind, prepAb, key, ed: k.ed, after };
+    slots, pact, cant, prep, spellKind, prepAb, key, ed: k.ed, after, pl: p1 };
 }
 // n levels following chooser(list) → the class name for the next level; stops at character level 20
 function growPath(n, chooser){
-  let cls = growBase(); const steps = [];
-  for (let i = 0; i < n && growTotal(cls) < 20; i++) { const st = growStep(cls, chooser(cls)); steps.push(st); cls = st.after; }
+  let cls = growBase(), pl = null; const steps = [];
+  for (let i = 0; i < n && growTotal(cls) < 20; i++) { const st = growStep(cls, chooser(cls), pl); steps.push(st); cls = st.after; pl = st.pl; }
   return steps;
 }
 // The pathways: "all in" on each class the character has, and for a multiclass character the mix (each new level to
@@ -174,11 +191,16 @@ const growN = () => ([3, 4, 5].includes(ui.growN) ? ui.growN : 3);
 // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
 // the plan's marks for one level: {asi, feat, sub, aim} (strings, '' for none)
 const growMarks = st => { const p = (S && S.plan) || {}, k = st.name + '|' + st.to + '|';
-  return { asi: p[k + 'asi'] || '', feat: p[k + 'feat'] || '', sub: p[k + 'sub'] || '', aim: p[k + 'aim'] || '' }; };
+  return { asi: p[k + 'asi'] || '', ab: p[k + 'ab'] || '', feat: p[k + 'feat'] || '', sub: p[k + 'sub'] || '', aim: p[k + 'aim'] || '' }; };
+// an ASI's planned abilities in words ("+2 Wisdom", "+1 Wisdom and +1 Charisma"); '' for none
+const growAbTxt = v => { const a = planAb(v || ''); if (!a) return ''; const p = a.split('+');
+  return p.length === 1 ? '{{sheet.grow.abTwo ability='+ABIL_NAME[p[0]]+'}}' : '{{sheet.grow.abOneOne ability='+ABIL_NAME[p[0]]+' ability2='+ABIL_NAME[p[1]]+'}}'; };
+// the ASI chip: with its abilities when picked
+const growAsiChip = m => (growAbTxt(m.ab) ? '{{sheet.grow.markAsiTo list='+growAbTxt(m.ab)+'}}' : '{{sheet.grow.markAsi}}');
 // the marks as highlighted chips
 function growChips(st){
   const m = growMarks(st), c = [];
-  if (m.asi === 'asi') c.push('{{sheet.grow.markAsi}}');
+  if (m.asi === 'asi') c.push(growAsiChip(m));
   if (m.asi === 'feat' || m.feat) c.push(m.feat ? '{{sheet.grow.markFeat name='+esc(m.feat)+'}}' : '{{sheet.grow.markFeatOpen}}');
   if (m.sub) c.push('{{sheet.grow.markSub name='+esc(m.sub)+'}}');
   if (m.aim) c.push('{{sheet.grow.markAim name='+esc(m.aim)+'}}');
@@ -195,8 +217,10 @@ function growFacts(st){
   if (st.pb) li.push('{{sheet.grow.pb from='+sgn(st.pb[0])+' to='+sgn(st.pb[1])+'}}');
   li.push(...growSpellTxt(st));
   if (st.cant) li.push('{{sheet.grow.cantrips from='+st.cant[0]+' to='+st.cant[1]+'}}');
-  // 2014 prepared casters: the count uses today's modifier, so say which and that raising it adds more (Menno's go, 9 Nov)
+  // 2014 prepared casters: the count uses today's modifier, so say which and that raising it adds more (Menno's go, 9 Nov);
+  // once the plan's ASIs say their abilities (#22), the planned modifier, without the note
   if (st.prep) li.push(st.spellKind === 'known' ? '{{sheet.grow.known from='+st.prep[0]+' to='+st.prep[1]+'}}'
+    : st.prepAb && st.prepAb.plan ? '{{sheet.grow.preparedPlan from='+st.prep[0]+' to='+st.prep[1]+' ability='+ABIL_NAME[st.prepAb.ab]+' mod='+sgn(st.prepAb.mod)+'}}'
     : st.prepAb ? '{{sheet.grow.preparedMod from='+st.prep[0]+' to='+st.prep[1]+' ability='+ABIL_NAME[st.prepAb.ab]+' mod='+sgn(st.prepAb.mod)+'}}'
     : '{{sheet.grow.prepared from='+st.prep[0]+' to='+st.prep[1]+'}}');
   return '<ul class="growfacts">'+li.map(x => '<li>'+x+'</li>').join('')+'</ul>';
@@ -225,10 +249,20 @@ function growEdit(st){
   return '<details class="growedit"'+(open ? ' open' : '')+' data-gk="'+esc(k)+'"><summary>{{sheet.grow.editPicks}}</summary><div class="growform">'
     + (st.asi ? '<div class="seg growseg" role="group" aria-label="{{attr:sheet.grow.asiOrFeat}}">'
       + [['asi', '{{sheet.grow.optAsi}}'], ['feat', '{{sheet.grow.optFeat}}']].map(([v, t]) => '<button type="button" data-act="gmark" data-k="'+esc(k + 'asi')+'" data-v="'+v+'" aria-pressed="'+(m.asi === v)+'">'+t+'</button>').join('') + '</div>'
+      + (m.asi === 'asi' ? growAbPick(k, m.ab) : '')
       + field('feat', '{{sheet.grow.whichFeat}}', PLAN_MAX.t, m.feat) : '')
     + (st.pick ? field('sub', '{{sheet.grow.whichSub}}', PLAN_MAX.t, m.sub) : '')
     + field('aim', '{{sheet.grow.aimFor}}', PLAN_MAX.aim, m.aim, true)
     + '</div></details>';
+}
+// which abilities an ASI raises: one list, +2 to one first, then +1 to two (no half-picked state); saved on change
+function growAbPick(k, v){
+  const cur = planAb(v || '') || '', o = (val, t) => '<option value="'+val+'"'+(cur === val ? ' selected' : '')+'>'+t+'</option>';
+  const pairs = []; ABIL.forEach((a, i) => ABIL.slice(i + 1).forEach(b => pairs.push(a + '+' + b)));
+  return '<label class="growfield"><span class="small muted">{{sheet.grow.whichAbility}}</span><select data-gmark="'+esc(k + 'ab')+'">'
+    + o('', '{{sheet.grow.abOpen}}')
+    + '<optgroup label="{{attr:sheet.grow.abTwoGroup}}">'+ABIL.map(a => o(a, growAbTxt(a))).join('')+'</optgroup>'
+    + '<optgroup label="{{attr:sheet.grow.abOneOneGroup}}">'+pairs.map(p => o(p, growAbTxt(p))).join('')+'</optgroup></select></label>';
 }
 // one pathway as a short list (one line per level), with its ★
 function growPathHtml(p, mine){
@@ -279,7 +313,7 @@ function growHtml(){
   const paths = left ? growPaths(n) : [], plan = growPlanPath(paths);
   // the plan's next level, in one line
   let next = '';
-  if (plan && plan.steps.length) { const st = plan.steps[0], m = growMarks(st), bits = [m.asi === 'asi' ? '{{sheet.grow.markAsi}}' : '', m.feat ? esc(m.feat) : m.asi === 'feat' ? '{{sheet.grow.markFeatOpen}}' : '', m.sub ? esc(m.sub) : '', m.aim ? esc(m.aim) : ''].filter(Boolean);
+  if (plan && plan.steps.length) { const st = plan.steps[0], m = growMarks(st), bits = [m.asi === 'asi' ? growAsiChip(m) : '', m.feat ? esc(m.feat) : m.asi === 'feat' ? '{{sheet.grow.markFeatOpen}}' : '', m.sub ? esc(m.sub) : '', m.aim ? esc(m.aim) : ''].filter(Boolean);
     if (!bits.length) bits.push(...(st.asi ? ['{{sheet.grow.asiShort}}'] : []), ...(st.feats || []).slice(0, 2).map(f => esc(growName(f.n))));
     next = '<p class="grownext"><b>{{sheet.grow.next cls='+esc(st.name)+' level='+st.to+'}}</b>'+(bits.length ? ' '+bits.join(', ') : '')+'</p>'; }
   const top = '<section class="card growcard growtop"><h2><span class="emo" aria-hidden="true">📈</span>{{sheet.grow.title}}</h2>'
