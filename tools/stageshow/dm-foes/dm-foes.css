@@ -1,0 +1,88 @@
+/* Fonts: copy web/fonts/alegreya-{500,700}-latin.woff2 and ibm-plex-mono-{500,700}-latin.woff2 next to this file. */
+/* Dungeon Tracker's DM screen, dark look: tokens and sizes from src/theme.css and web/home.css
+   (.card, .sech .emo, .foerow / .foehead / .foebar, .dmturnl, .btn / .btn.primary). */
+@font-face { font-family: 'DT Alegreya'; font-weight: 500; src: url('./alegreya-500-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DT Alegreya'; font-weight: 700; src: url('./alegreya-700-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DT Plex'; font-weight: 500; src: url('./ibm-plex-mono-500-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DT Plex'; font-weight: 700; src: url('./ibm-plex-mono-700-latin.woff2') format('woff2'); }
+
+.dt {
+  --bg: #0C141C; --surface: #122030; --raised: #18293A; --ink: #EDE3CC; --muted: #CFC0A2; --line: #2A3B4C;
+  --rope: #6E5734; --sea: #72B4CF; --sea-ink: #0C141C; --brass: #E2B04A; --hp: #E26A5C;
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --f-body: 'DT Alegreya', Georgia, serif; --f-num: 'DT Plex', ui-monospace, monospace;
+}
+.dt .ss-stage {
+  background: var(--bg)
+    repeating-linear-gradient(0deg, transparent 0 119px, rgba(110, 87, 52, .09) 119px 120px);
+  color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.35;
+}
+.dt .ss-stage { overflow: hidden; }
+.dt .dt-screen { mask-image: linear-gradient(to bottom, #000 calc(100% - 96px), transparent); position: absolute; inset: 0; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+
+/* cards */
+.dt .dt-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; flex: none; will-change: transform; }
+.dt .dt-h { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; line-height: 1.2; margin-bottom: 12px; }
+.dt .dt-emo { flex: none; display: inline-grid; place-items: center; width: 29px; height: 29px; border-radius: 10px;
+  color: var(--brass); background: color-mix(in srgb, var(--brass) 14%, transparent); }
+.dt .dt-ic { width: 20px; height: 20px; --ia: var(--brass); --iao: .3; }
+.dt .dt-empty { margin: 0; color: var(--muted); }
+
+/* turn order */
+.dt .dt-turns { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dt .dt-turns li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px;
+  border-radius: 12px; background: var(--raised); border: 1px solid var(--line); min-height: 44px; box-sizing: border-box; }
+.dt .dt-turns .ss-collapse > div { padding-bottom: 0; }
+.dt .dt-turn-foe { font-style: italic; }
+.dt .dt-tt { font-family: var(--f-num); font-size: 19px; font-weight: 500; }
+
+/* enemies */
+.dt .dt-foes { display: grid; }
+.dt .dt-foe { border-radius: 12px; background: var(--raised); border: 1px solid var(--line); overflow: hidden;
+  margin-bottom: 6px; transition: border-color 160ms ease; }
+.dt .dt-foe[data-open] { border-color: var(--brass); }
+.dt .dt-foehead { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "n ac hp" "bar bar bar";
+  gap: 4px 12px; align-items: center; min-height: 44px; padding: 11px 12px 12px; box-sizing: border-box; }
+.dt .dt-foename { grid-area: n; font-weight: 700; transition: opacity 200ms ease; }
+.dt .dt-foe[data-down] .dt-foename { text-decoration: line-through; opacity: .7; }
+.dt .dt-ac { grid-area: ac; color: var(--muted); font-size: 14px; }
+.dt .dt-hp { grid-area: hp; font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 66px; }
+.dt .dt-hp b { font-size: 19px; }
+.dt .dt-down { color: var(--hp); font-family: var(--f-body); font-weight: 700; }
+.dt .dt-bar { grid-area: bar; display: block; height: 6px; border-radius: 999px; background: var(--surface); overflow: hidden; }
+.dt .dt-bar > span { display: block; height: 100%; background: var(--hp); transform-origin: left center;
+  transition: transform 260ms var(--ease-out); }
+.dt .dt-edit { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px 8px; align-items: center; padding: 4px 12px 12px; }
+.dt .dt-label { grid-column: 1 / -1; color: var(--muted); }
+.dt .dt-input { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 10px; box-sizing: border-box;
+  background: var(--bg); border: 1px solid var(--line); font-family: var(--f-num); font-size: 18px; }
+.dt .dt-input[data-focus] { border-color: var(--brass); }
+.dt .dt-ph { color: var(--muted); opacity: .6; }
+
+/* buttons: .btn and .btn.primary, the app's press */
+.dt .dt-row { display: flex; justify-content: flex-end; gap: 8px; padding-top: 6px; }
+.dt .dt-btn { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 44px; padding: 0 16px; box-sizing: border-box;
+  border-radius: 999px; border: 1px solid var(--rope); background: var(--raised); color: var(--ink); font-weight: 700;
+  transition: transform 120ms var(--ease-out), opacity 200ms ease; }
+.dt .dt-btn[data-pressed] { transform: scale(.97); }
+.dt .dt-btn--pri { background: var(--sea); border-color: var(--sea); color: var(--sea-ink); --ia: var(--sea-ink); }
+.dt .dt-btn--pri .dt-ic { --ia: var(--sea-ink); --iao: .25; }
+.dt .dt-btn--hurt { background: var(--hp); border-color: var(--hp); color: var(--sea-ink); }
+.dt .dt-btn--danger { border-color: var(--hp); color: var(--hp); }
+.dt .dt-btn[data-off] { opacity: .45; }
+.dt .dt-btn { will-change: transform; }
+.dt .dt-ask { display: grid; gap: 4px; padding-top: 6px; }
+.dt .dt-asktext { text-align: right; }
+
+/* my enemies */
+.dt .dt-lib { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px;
+  border-radius: 12px; background: var(--raised); border: 1px solid var(--line); }
+.dt .dt-stats { color: var(--muted); font-size: 15px; margin-top: 2px; }
+.dt .dt-stepper { display: flex; align-items: center; gap: 4px; }
+.dt .dt-step { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.dt .dt-count { width: 28px; text-align: center; font-family: var(--f-num); }
+
+/* your dice (filler) */
+.dt .dt-dierow { display: flex; gap: 8px; }
+.dt .dt-die { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--raised); font-family: var(--f-num); font-size: 15px; color: var(--muted); }
