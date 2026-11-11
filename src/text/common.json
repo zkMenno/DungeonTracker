@@ -63,6 +63,7 @@
     "couldnTOpenThe": "Couldn’t open the sheet. <a href=\"\">Try again</a>",
     "offlineChangesAreKept": "📴 You’ve wandered off the map. Changes stay on this device until you’re back.",
     "slowShowingSaved": "📶 Weak connection: showing the copy saved on this device",
+    "serverNotSaving": "📶 The server isn’t answering, so this sheet isn’t saving yet. Changes stay on this device and are sent once it’s back.",
     "staleNotSaving": "This sheet is out of date and isn’t saving. Reload to keep saving.",
     "staleReload": "Reload"
   },

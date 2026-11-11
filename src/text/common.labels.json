@@ -102,6 +102,10 @@
       "Text: 📶 Weak connection: showing the copy saved on this device",
       "The pill at the top of a sheet when the server took too long to answer and the sheet opened from this device’s copy. It goes once the server answers."
     ],
+    "serverNotSaving": [
+      "Text: 📶 The server isn’t answering, so this sheet isn’t saving yet…",
+      "The bar at the top of a sheet while the device is online but the server keeps failing (down, overloaded or not answering), so a tracker change or a note hasn’t been saved yet. The sheet tries again by itself after 10 s, 30 s, 60 s and then every minute; the bar goes once everything is sent. Plain words."
+    ],
     "staleNotSaving": [
       "Text: This sheet is out of date and isn’t saving…",
       "The bar at the top of a sheet that opened from this device’s copy, found the server has a newer version, and already reloaded 3 times without getting it. Nothing is saved until it reloads. Changes stay on the device: after the reload they are kept when the other device brought in only some parts, but not after a full sync there (the sheet starts over from the new version). Plain words."
