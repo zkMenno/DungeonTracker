@@ -846,7 +846,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    and border as the bar (summary::before below, which bleeds 5 px up and down and 8 px to the sides; the list bleeds
    the same 8 px so the edges line up). Open, the bar's bottom corners go square and its bottom border is the thin line
    between bar and rows; the rows are split by the same thin lines, each button on the right, centred on its text.
-   (§8 boostBox; the slide open / shut in §8 animates the list's height, margin and padding from these values.) */
+   (§8 boostBox; the slide open / shut in §8 moves the card with transforms and clips the list; nothing here is animated.) */
 .roll .boostlist{display:grid;gap:0;box-sizing:border-box;margin:5px -8px 0;padding:2px 12px 4px;border-radius:0 0 12px 12px;
   background:color-mix(in srgb,var(--bg) 9%,transparent);border:1px solid color-mix(in srgb,var(--bg) 26%,transparent);border-top:0}
 .roll details.boosts[open] > summary::before{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:color-mix(in srgb,var(--bg) 20%,transparent)}

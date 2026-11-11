@@ -701,9 +701,11 @@ function dice3dRun(dice, done, opt){
     if (!remote && typeof dicePromptMaybe === 'function') { const dk = document.getElementById('dock');
       if (dk && !dk.hidden && dk.querySelector('.roll')) dicePromptAfterRoll = true; else dicePromptMaybe(); }
   };
-  // the first frame in the next animation frame, not inside the tap that started the roll: the tap's own feedback (the
-  // pressed button, the burst) paints first (#51: the first render held the tap's paint back)
-  requestAnimationFrame(frame);
+  // the first frame one animation frame later, not inside the tap that started the roll: the tap's own feedback (the
+  // pressed button, the burst, the card) paints first (#51: the first render held the tap's paint back). One
+  // requestAnimationFrame wasn't enough (#76): its callback runs before that same frame's paint, so the tap's paint still
+  // waited for the first WebGL render; two put the render in the frame after. The clock starts at the first render.
+  requestAnimationFrame(() => requestAnimationFrame(now => { t0 = now; frame(now); }));
 }
 // ── Roll-card helpers ──────────────────────────────────────────────────────────────────────────────────────
 // a d20 roll as 3D dice (the dropped die of advantage/disadvantage shown dimmed)

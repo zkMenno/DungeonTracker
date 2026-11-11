@@ -69,9 +69,12 @@ function inspReroll(t, mode, n){
   if (!S.insp) return;
   const i = t.dice.indexOf(Math.min(...t.dice)), old = t.dice[i]; n = n || r(20);
   t.dice[i] = n; t.insp = old+'→'+n; t.pick = pickOf(t.dice, mode);
-  S.insp = false; save(); paintRes();
+  S.insp = false; save(); afterPaint(paintRes);
   const c = $('#inspchip'); if (c) { c.className = 'chip ghost'; c.textContent = '{{plain:rolls.boosts.noneYet}}'; }
 }
+// Runs fn once the next frame has painted (#76): the sheet's own lists under the card (paintRes, paintUse) catch up
+// after the card has answered the tap, instead of in the same frame.
+const afterPaint = fn => requestAnimationFrame(() => setTimeout(fn, 0));
 // ── Inspiration & Blessings box ────────────────────────────────────────────────────────────────────────────
 // The roll the box belongs to: the open check, else the open attack. The box is closed on every new roll and
 // stays open (t.boostOpen) while you use it on this roll.
@@ -105,26 +108,46 @@ function bardItem(){
 function bardSel(s){ ui.bardDie = s; saveUi(); const t = boostTgt(); if (t) t.boostOpen = true; if (checkRoll) paintCheck(false); else if (cur) paintCur([]); }
 // mark Heroic Inspiration gained (from the DM, a nat 20 house rule, etc.): saved, and the open card repaints
 function inspGain(){
-  S.insp = true; save(); paintRes(); paintUse();
+  S.insp = true; save(); afterPaint(() => { paintRes(); paintUse(); });
   const c = $('#inspchip'); if (c) { c.className = 'chip brass'; c.textContent = '{{plain:rolls.boosts.haveIt}}'; }
   const t = boostTgt(); if (t) t.boostOpen = true;
   if (checkRoll) return paintCheck(false); if (cur) paintCur([]);
 }
-// Animated expand / collapse for the boost box: the arrow turns while the list slides open or shut. The toggle
-// listener after it records the open state on the roll, so a repaint keeps it.
+// Animated expand / collapse for the boost box (#76, 11 Nov: rebuilt to stay off layout and paint). The card sits on
+// the bottom edge, so opening the box grows it upward. Before #76 the list's height, margin and padding were animated:
+// every frame laid out and repainted the whole textured card, and the tap itself forced two layouts. Now the box
+// opens (or, on closing, shuts) in one step, measured once, and the eye sees the same motion done with transforms:
+// the whole card starts lowered by the height it gains (its top edge where it was) and rises to rest; whatever sits
+// below the box (the next-step row) is held where it was by the opposite shift; the list is clipped to the gap that
+// opens between them and fades in. Closing is the reverse, and the box shuts for real when it ends. A tap mid-way turns
+// it round from where it is (DESIGN.md §4: interruptible). The toggle listener after it records the open state on the
+// roll, so a repaint keeps it.
+const boostFold = new WeakMap();   // details.boosts → { gain, f, anims } while it moves (f: 1 = shut, 0 = open)
 document.addEventListener('click', e => {
   const sum = e.target.closest('details.boosts > summary'); if (!sum) return;
   e.preventDefault();
-  const d = sum.parentElement, list = d.querySelector('.boostlist'), opening = !d.open;
+  const d = sum.parentElement, list = d.querySelector('.boostlist'), roll = d.closest('.roll'), st = boostFold.get(d);
+  const opening = st ? st.to === 1 : !d.open;   // mid-way: turn round
+  const h0 = roll && !st ? roll.offsetHeight : 0;   // read before any write, so this costs no layout
   d.classList.toggle('isopen', opening);
-  if (reduceMotion() || !list.animate) { d.open = opening; return; }
-  if (opening) d.open = true;
-  // the list is a padded panel (app.css): its height, top margin and padding all go to 0 and back, from the CSS's own values
-  const cs = getComputedStyle(list), full = list.offsetHeight, shut = {height:'0px', opacity:0, marginTop:'0px', paddingTop:'0px', paddingBottom:'0px'};
-  const shown = {height:full+'px', opacity:1, marginTop:cs.marginTop, paddingTop:cs.paddingTop, paddingBottom:cs.paddingBottom};
-  const a = list.animate(opening ? [shut, shown] : [shown, shut], {duration:220, easing:EASE.out});
-  list.style.overflow = 'hidden';
-  a.onfinish = () => { list.style.overflow = ''; if (!opening) d.open = false; };
+  const t = boostTgt(); if (t) t.boostOpen = opening;
+  if (reduceMotion() || !list || !roll || !roll.animate) { if (st) st.anims.forEach(a => a.cancel()); boostFold.delete(d); d.open = opening; return; }
+  // where it is now (mid-way: the eased progress so far), and how far the card's height changes
+  let f = opening ? 1 : 0, gain;
+  if (st) { const a = st.anims[0], p = a.effect.getComputedTiming().progress; f = p == null ? st.to : st.from + (st.to - st.from) * p; gain = st.gain; st.anims.forEach(x => x.cancel()); }
+  else { d.open = !d.open; gain = Math.abs(roll.offsetHeight - h0); if (!opening) d.open = true; }   // one layout; a closing box stays open until it ends
+  const to = opening ? 0 : 1, dur = Math.max(60, Math.round(220 * Math.abs(to - f)));
+  // what moves: the card; what holds still: everything after the box (on the card, and after the box's ancestors in it)
+  const after = []; for (let n = d; n && n !== roll; n = n.parentElement) for (let s = n.nextElementSibling; s; s = s.nextElementSibling) after.push(s);
+  const L = list.offsetHeight, opt = { duration: dur, easing: EASE.out, fill: 'both' };
+  const at = (k, g) => [k(f * g), k(to * g)];
+  const anims = [roll.animate(at(v => ({ transform: 'translateY(' + v + 'px)' }), gain), opt),
+    list.animate([{ opacity: 1 - f, clipPath: 'inset(0 0 ' + Math.min(L, f * gain) + 'px 0)' }, { opacity: 1 - to, clipPath: 'inset(0 0 ' + Math.min(L, to * gain) + 'px 0)' }], opt)]
+    .concat(after.map(n => n.animate(at(v => ({ transform: 'translateY(' + (-v) + 'px)' }), gain), opt)));
+  const me = { gain, from: f, to, anims }; boostFold.set(d, me);
+  anims[0].onfinish = () => { if (boostFold.get(d) !== me) return; boostFold.delete(d);
+    if (!opening) d.open = false;   // the card shrinks by exactly the shift it was showing, in the same frame
+    anims.forEach(a => a.cancel()); };
 });
 document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('boosts')) { const t = boostTgt(); if (t) t.boostOpen = e.target.open; } }, true);
 // ── Option buttons ─────────────────────────────────────────────────────────────────────────────────────────
