@@ -482,6 +482,8 @@
     "rollInit": "Roll Initiative!",
     "you": "(you)",
     "hiddenNum": "Rolled behind the screen: only the DM knows",
+    "bloodied": "Bloodied",
+    "bloodiedHelp": "At half its hit points or below",
     "note": "The DM keeps the order. A roll behind the screen shows without its number.",
     "sayYourTurn": "Your turn! Round {n}."
   },

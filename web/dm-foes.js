@@ -28,8 +28,9 @@
 //   disadvantage, at most 20 dice a roll as the server takes) and each copy's bonus added here; pass or fail per row.
 //   Ability scores (ab) and saves (sv) are optional on a type; a save without its own bonus uses the score's modifier.
 //   The switches Behind the screen, Roll each and Roll their hit points are remembered on this device (dm-foes-prefs).
-// Nothing here goes to the server except the dice: attacks, damage and initiative use the existing POST /api/roll
-// (the server makes every roll, hidden behind the screen by default). Enemy HP is never sent to anyone. HP rolled
+// The dice: attacks, damage and initiative use the existing POST /api/roll
+// (the server makes every roll, hidden behind the screen by default). Enemy HP goes only to this DM's own records
+// (readable by nobody else); the players get a bare "bloodied" yes/no on the turn order. HP rolled
 // for a copy is the one roll made on this device (crypto random): it is private bookkeeping, not a roll at the table.
 // Rate limit to keep in mind: the server shares 15 rolls a minute per player at a table; initiative is therefore one
 // roll per type by default, and "Each" is limited to 12 copies at a time (more falls back to one per type).
@@ -39,7 +40,9 @@
 //                        nothing), copies (40 at most; each with its conditions, legendary actions used and spent
 //                        actions), numbering, which copies each initiative row stands for, and the lair switch
 //   dm-foes-prefs        {hid, each, rollHp}: the three switches
-// dm.js hands over what this needs in init({api, err, esc, store, secH, table, repaint, order}); every value that is
+// On the account too (phase 3): the list and each table's fight are sent to the server and follow the DM between
+// devices (see "On the account" below; dm-foes-sync keeps what is still to send).
+// dm.js hands over what this needs in init({api, pb, err, esc, store, secH, table, repaint, order}); every value that is
 // drawn goes through esc(). No inline script, no outside source.
 (() => {
   const SIDES = [4, 6, 8, 10, 12, 20, 100];
@@ -99,7 +102,7 @@
     return { id: goodId(o.id) ? o.id : newId(), name: txt(o.name, 60) || '?', ac: num(o.ac, 0, 40, 10), hp: num(o.hp, 1, 9999, 1),
       hpf: parseDmg(o.hpf, true) ? txt(o.hpf, 20) : '', ib: num(o.ib, -10, 30, 0), atk, notes: txt(o.notes, 400),
       la: num(o.la, 0, 5, 0), ab: six(o.ab, 1, 30), sv: six(o.sv, -10, 20),
-      x: longTxt(o.x, 2600), src: txt(o.src, 50), cr: txt(o.cr, 6), kind: txt(o.kind, 60) };
+      x: longTxt(o.x, 2600), src: txt(o.src, 50), cr: txt(o.cr, 6), kind: txt(o.kind, 60), u: num(o.u, 0, 9e15, 0) };   // u: when it was last changed (ms), so the newer copy wins between devices
   }
   // a save's bonus: its own, else the score's modifier, else +0
   const saveBonus = (ty, i) => ty.sv[i] !== null ? ty.sv[i] : ty.ab[i] !== null ? Math.floor((ty.ab[i] - 10) / 2) : 0;
@@ -127,15 +130,175 @@
     S.tid = tid; S.busy = false; S.open = ''; S.form = null; S.last = {}; S.mode = {}; S.ask = ''; S.msg = '';
     S.gs = { open: false, pick: {}, ab: S.gs.ab, dc: S.gs.dc, res: {}, err: '' }; S.cond = ''; S.info = '';
     if (!S.libRead) {
-      S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB).map(cleanType).filter(Boolean);
+      S.libRead = true; const l = getJ('dm-foes-lib'); S.lib = (Array.isArray(l) ? l : []).slice(0, MAX_LIB * 2).map(cleanType).filter(Boolean);   // up to 120: types that didn't fit on a full account list stay here
       const p = getJ('dm-foes-prefs') || {};   // the switches, as the DM left them (Behind the screen on unless switched off)
       S.hid = p.hid !== false; S.each = p.each === true; S.rollHp = p.rollHp === true;
     }
     S.fight = cleanFight(tid ? getJ(fightKey()) : null);
+    if (tid) SY.fightOpen(tid);
   }
   const savePrefs = () => H.store.set('dm-foes-prefs', JSON.stringify({ hid: S.hid, each: S.each, rollHp: S.rollHp }));
-  const saveLib = () => H.store.set('dm-foes-lib', JSON.stringify(S.lib));
-  const saveFight = () => { if (S.tid) H.store.set(fightKey(), JSON.stringify(S.fight)); };
+  const saveLib = () => { SY.stamp(); H.store.set('dm-foes-lib', JSON.stringify(S.lib)); SY.libSoon(); };
+  const saveFight = () => { if (!S.tid) return; H.store.set(fightKey(), JSON.stringify(S.fight)); SY.fightChanged(S.tid); };
+
+  // ── On the account (phase 3, 11 Nov; server: server/pb_hooks/foes.pb.js) ──────────────────────────────────────
+  // The device copy stays the one the screen works on (it still works offline, and nothing is lost if the server is
+  // away). Each change is also sent: a changed type alone (POST /api/foes/types), the whole fight (POST
+  // /api/foes/fight). The DM's other devices hear of it live (they listen to the two collections, which only this DM
+  // may read) and take the change unless they have unsent changes of their own. A send that fails (offline, the
+  // server busy) is tried again after 5, 10, 20… s, at most a minute apart, and as soon as the connection is back.
+  // Saved on this device as dm-foes-sync:
+  //   moved  the device list has been sent to the account once (the first load merges it: nothing is overwritten,
+  //          the newer copy of a type wins by u, and a type only here is added)
+  //   h      id → a short hash of each type as last saved here (to see which changed); on: ids the server has
+  //   pend   ids changed here and not yet confirmed; del: ids deleted here, not yet confirmed
+  //   f      table id → {v: the server's save count we have, dirty: unsent changes, on: sent at least once}
+  // Who wins: a type, the newer by u (the device clocks; a minute off doesn't matter for one DM); the fight, the last
+  // save that reaches the server (one DM at one table: two devices tapping in the same second is the rare case).
+  let SY = null;   // made in init (it reads this device's storage, which dm.js hands over)
+  const makeSync = () => {
+    const st = Object.assign({ moved: false, h: {}, on: {}, pend: {}, del: [], f: {} }, (() => { const o = getJ('dm-foes-sync'); return o && typeof o === 'object' ? o : {}; })());
+    for (const k of ['h', 'on', 'pend', 'f']) if (!st[k] || typeof st[k] !== 'object' || Array.isArray(st[k])) st[k] = {};
+    if (!Array.isArray(st.del)) st.del = [];
+    const keep = () => H.store.set('dm-foes-sync', JSON.stringify(st));
+    // whose copies these are: another account signed in on this device (a shared laptop) starts from nothing here,
+    // and the last account's list and fights are wiped from the device (theirs are on their own account; unsent
+    // changes were warned about at sign-out). Copies from before phase 3 (no account noted) are moved by whoever opens
+    // the DM screen first, which is the DM whose device it is.
+    const me = H.pb && H.pb.authStore && H.pb.authStore.record ? H.pb.authStore.record.id : '';
+    if (me && st.acct && st.acct !== me) {
+      try { for (const k of Object.keys(localStorage)) if (/^dm-foes-(lib$|fight-)/.test(k)) H.store.set(k, ''); } catch (_) {}
+      for (const k of Object.keys(st)) delete st[k];
+      Object.assign(st, { moved: false, h: {}, on: {}, pend: {}, del: [], f: {} });
+    }
+    if (me) st.acct = me;
+    const hash = t => { const j = JSON.stringify(Object.assign({}, t, { u: 0 })); let x = 2166136261; for (let i = 0; i < j.length; i++) { x ^= j.charCodeAt(i); x = Math.imul(x, 16777619); } return (x >>> 0).toString(36); };
+    const T = { lib: null, fight: {} }, wait = { lib: 0, fight: {} }, busy = { lib: false, fight: {} };
+    let started = false, subLib = false; const subFight = {};
+    const later = (k, tid, fn) => {
+      const w = tid ? (wait.fight[tid] = Math.min(60000, (wait.fight[tid] || 2500) * 2)) : (wait.lib = Math.min(60000, (wait.lib || 2500) * 2));
+      clearTimeout(tid ? T.fight[tid] : T.lib); const t = setTimeout(fn, w); if (tid) T.fight[tid] = t; else T.lib = t;
+    };
+    const gone = e => e && (e.status === 400 || e.status === 403 || e.status === 404);   // refused: trying again won't help
+    // stamps every type that changed since it was last saved here (u = now), and notes deletions
+    function stamp(){
+      const now = Date.now(), ids = new Set();
+      for (const t of S.lib) { ids.add(t.id); const h = hash(t); if (st.h[t.id] !== h) { if (st.h[t.id] !== undefined || !t.u) t.u = now; st.h[t.id] = h; st.pend[t.id] = 1; } }
+      for (const id of Object.keys(st.h)) if (!ids.has(id)) { delete st.h[id]; delete st.pend[id]; if (st.on[id] && !st.del.includes(id)) st.del.push(id); }
+      keep();
+    }
+    // the account's list, laid over this device's: a type only there is added, a newer one replaces ours unless ours
+    // has unsent changes, and one the account no longer has (deleted on another device) goes here too, once we know
+    // the account had it
+    function takeLib(list){
+      const got = new Map(list.map(cleanType).filter(Boolean).map(t => [t.id, t])); let changed = false;
+      for (const [id, t] of got) {
+        if (st.del.includes(id)) continue;
+        const i = S.lib.findIndex(x => x.id === id);
+        if (i < 0) { S.lib.push(t); changed = true; }
+        else if (!st.pend[id] && t.u > S.lib[i].u) { S.lib[i] = t; changed = true; }
+        st.on[id] = 1;
+      }
+      const before = S.lib.length;
+      S.lib = S.lib.filter(t => got.has(t.id) || !st.on[t.id] || st.pend[t.id]);
+      for (const id of Object.keys(st.on)) if (!got.has(id)) delete st.on[id];
+      if (S.lib.length !== before) changed = true;
+      for (const t of S.lib) st.h[t.id] = hash(t);
+      H.store.set('dm-foes-lib', JSON.stringify(S.lib)); keep();
+      if (changed) H.repaint();
+    }
+    async function libSend(){
+      if (busy.lib || !started) return;
+      if (!st.moved) for (const t of S.lib) st.pend[t.id] = 1;   // the first time: the whole device list goes (merged, never overwriting)
+      const put = S.lib.filter(t => st.pend[t.id]).slice(0, MAX_LIB), del = st.del.slice(0, 200);
+      if (!put.length && !del.length && st.moved) return;
+      busy.lib = true; const sent = new Map(put.map(t => [t.id, t.u]));
+      try {
+        const r = await H.api('/api/foes/types', { put, del });
+        wait.lib = 0; st.moved = true;
+        for (const t of S.lib) if (sent.has(t.id) && sent.get(t.id) === t.u) delete st.pend[t.id];   // changed again while sending: still pending
+        st.del = st.del.filter(id => !del.includes(id));
+        const full = Array.isArray(r.full) ? r.full : [];
+        for (const id of full) delete st.pend[id];   // stays on this device only: the account's list is full
+        const refused = (Array.isArray(r.bad) ? r.bad : []).filter(Boolean);
+        for (const id of refused) delete st.pend[id];   // too big for the account (12 KB): stays on this device until changed
+        if (full.length) S.info = '{{plain:home.dm.foes.syncFull n=' + full.length + '}}';
+        else if (refused.length) S.info = '{{plain:home.dm.foes.syncBig n=' + refused.length + '}}';
+        sends++; takeLib(r.types || []);
+      } catch (e) { if (!gone(e)) later('lib', '', libSend); }
+      busy.lib = false;
+      if (Object.keys(st.pend).some(id => S.lib.some(t => t.id === id && t.u !== sent.get(id))) || st.del.length) libSoon();
+    }
+    function libSoon(){ if (!started) return; clearTimeout(T.lib); T.lib = setTimeout(libSend, 600); }
+    let sends = 0;   // counts finished sends: a list fetched before one finished is older than what it answered
+    async function libPull(){ const n = sends; try { const r = await H.api('/api/foes/types'); if (n === sends && !busy.lib) takeLib(r.types || []); } catch (_) {} }
+
+    // ── the fight ──
+    const F = tid => st.f[tid] || (st.f[tid] = { v: 0, dirty: false, on: false });
+    // the fight from the account becomes this device's (and the screen's, if this table is open)
+    function takeFight(tid, fight, v){
+      const f = cleanFight(fight); H.store.set('dm-foes-fight-' + tid, JSON.stringify(f));
+      const x = F(tid); x.v = v; x.dirty = false; x.on = true; keep();
+      if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(); }
+    }
+    // the first time a table's fight meets the account: both lists of copies (and their types) together, nothing lost
+    function mergeFights(a, b){
+      const A = cleanFight(a), B = cleanFight(b);
+      for (const k of Object.keys(B.types)) if (!A.types[k]) A.types[k] = B.types[k];
+      for (const c of B.copies) if (A.copies.length < MAX_COPIES && !A.copies.some(x => x.id === c.id)) A.copies.push(c);
+      for (const k of Object.keys(B.num)) A.num[k] = Math.max(A.num[k] || 0, B.num[k]);
+      for (const k of Object.keys(B.init)) if (!A.init[k]) A.init[k] = B.init[k];
+      A.lair = A.lair || B.lair;
+      return A;
+    }
+    function listen(tid, id){
+      if (!id || subFight[tid] === id || !H.pb) return;
+      subFight[tid] = id;
+      H.pb.collection('foe_fights').subscribe(id, e => {
+        if (!e.record || e.action === 'delete') return;
+        const x = F(tid); if (x.dirty || busy.fight[tid] || +e.record.v <= x.v) return;
+        takeFight(tid, e.record.data, +e.record.v);
+      }).catch(() => { subFight[tid] = ''; });
+    }
+    async function fightOpen(tid){
+      if (!started) return;
+      let r; try { r = await H.api('/api/foes/fight?table=' + encodeURIComponent(tid)); } catch (e) { if (!gone(e)) later('fight', tid, () => fightOpen(tid)); return; }
+      const x = F(tid), mine = getJ('dm-foes-fight-' + tid);
+      if (r.id) listen(tid, r.id);
+      if (!x.on && mine && r.fight) { const m = mergeFights(r.fight, mine); H.store.set('dm-foes-fight-' + tid, JSON.stringify(m)); if (S.tid === tid) { S.fight = m; H.repaint(); H.order(); } x.dirty = true; keep(); return fightSend(tid); }
+      if (x.dirty || (!r.fight && mine && cleanFight(mine).copies.length)) { x.dirty = true; keep(); return fightSend(tid); }
+      if (r.fight && r.v !== x.v) takeFight(tid, r.fight, r.v);
+    }
+    function fightChanged(tid){ const x = F(tid); x.dirty = true; x.gen = (x.gen || 0) + 1; keep(); if (!started) return; clearTimeout(T.fight[tid]); T.fight[tid] = setTimeout(() => fightSend(tid), 400); }
+    async function fightSend(tid){
+      if (!started || busy.fight[tid]) return;
+      const x = F(tid); if (!x.dirty) return;
+      const gen = x.gen || 0, fight = cleanFight(getJ('dm-foes-fight-' + tid));
+      for (const k of Object.keys(fight.types)) if (!fight.copies.some(c => c.t === k)) { delete fight.types[k]; delete fight.num[k]; }   // types no copy uses don't travel (keeps the fight small)
+      busy.fight[tid] = true;
+      try {
+        const r = await H.api('/api/foes/fight', { table: tid, fight: fight || {} });
+        wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id);
+      } catch (e) {
+        if (!gone(e)) later('fight', tid, () => fightSend(tid));
+        // refused (too big, or not your table any more): it stays unsent here, so no other device's save replaces it;
+        // tried again on the next change
+        else { x.stuck = true; keep(); if (e.status === 400 && S.tid === tid) { S.info = '{{plain:home.dm.foes.syncFightBig}}'; H.repaint(); } busy.fight[tid] = false; return; }
+      }
+      busy.fight[tid] = false;
+      if (x.dirty) fightChanged(tid);
+    }
+    function start(){
+      if (started) return;
+      ensure();   // this device's list is read first: an answer from the server is laid over it, never in its place
+      started = true;
+      libSend(); libPull();
+      if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.collection('foe_types').subscribe('*', () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
+      if (S.tid) fightOpen(S.tid);
+      addEventListener('online', () => { wait.lib = 0; libSend(); for (const tid of Object.keys(st.f)) if (st.f[tid].dirty) { wait.fight[tid] = 0; fightSend(tid); } });
+    }
+    return { stamp, libSoon, fightOpen, fightChanged, start, st };
+  };
 
   // ── Rolling ────────────────────────────────────────────────────────────────────────────
   // one roll through the server; returns {vals, d20, total} (or throws). Labels are cut like the DM tray's.
@@ -328,8 +491,8 @@
     if (n) B.msg = '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}';
   }
   function setHp(c, delta){
-    const was = alive(c); c.hp = num(c.hp + delta, 0, c.max, c.hp); saveFight();
-    if (was !== alive(c)) { H.repaint(); H.order(); } else H.repaint();
+    c.hp = num(c.hp + delta, 0, c.max, c.hp); saveFight();
+    H.repaint(); H.order();   // the turn order may change: Down leaves it, and "bloodied" goes to the players' strip (dm.js sends only on a change)
   }
   function removeCopy(id){
     const f = S.fight, c = copyOf(id), was = c && alive(c);
@@ -530,6 +693,9 @@
   const card = () => { ensure(); return '<div id="dmfoes">' + fightCard() + libCard() + '</div>'; };
   // dm.js asks for each monster row of the turn order (key = its name, lower case): false when everything it stands for is down or gone
   const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !Array.isArray(ids) || ids.map(copyOf).filter(Boolean).some(alive); };
+  // "Bloodied" for a turn-order row (phase 3; Menno, 11 Nov: a group row shows it as soon as any standing copy is at
+  // half its HP or below). The players' strip gets only this yes/no, never HP or AC (dm.js turnsPublic).
+  const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max); };
   // the Lair row for the turn order (dm.js turnOrder): initiative 20, losing ties; none when the switch is off
   const lairRows = () => { ensure(); return S.fight.lair ? [{ name: '{{plain:home.dm.foes.lairRow}}', t: 20, pc: false, c: '', hid: false, lair: true }] : []; };
 
@@ -598,5 +764,5 @@
 
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
-  window.DMFoes = { init: hooks => { H = hooks; bind(H.root); return { card, alive: aliveRow, newFight, lair: lairRows, turnStart }; } };
+  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, bloodied: bloodRow, newFight, lair: lairRows, turnStart }; } };
 })();

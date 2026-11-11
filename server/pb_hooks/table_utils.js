@@ -153,6 +153,9 @@ module.exports.checkTurns = function checkTurns(b, now) {
     if (x.t !== null && x.t !== undefined) { t = Number(x.t); if (!Number.isInteger(t) || t < -50 || t > 99) bad("turns: t is a whole number from −50 to 99, or null"); }
     const out = { n, t };
     if (x.c !== undefined && x.c !== null && x.c !== "") { if (!ID.test(String(x.c))) bad("turns: c is a record id"); out.c = String(x.c); }
+    // b: an enemy at half its hit points or below (DM tools phase 3). Only true or false: the players' sheets get
+    // this yes/no and never a number, so anything else (HP, AC, a count) is refused, not stored.
+    if (x.b !== undefined && x.b !== null) { if (typeof x.b !== "boolean") bad("turns: b is true or false"); if (x.b) out.b = true; }
     return out;
   });
   const cur = Number(b.cur);
@@ -303,6 +306,13 @@ module.exports.allowDm = userId => recent("dm-rl:" + userId, 6, 600000);
 // changes (Next turn, a new Initiative roll), so a fight stays far below; the cap keeps a script from making every
 // player's sheet redraw many times a second (each save goes to everyone at the table, live).
 module.exports.allowTurns = userId => recent("turns-rl:" + userId, 60, 60000);
+// The DM's enemies on the account (foes.pb.js): 120 saves a minute per account (a busy fight saves on every tap)
+module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
+// Deletes the stored fight at a table (DM tools phase 3): a new DM, or none, never gets the last one's enemies
+module.exports.dropFoes = function dropFoes(tableId, app) {
+  app = app || $app;
+  try { app.delete(app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId })); } catch (_) {}
+};
 // Empties a table's DM feed (a new DM, or none, never sees rolls meant for the one before)
 module.exports.clearDmFeed = function clearDmFeed(tableId, app) {
   app = app || $app;
