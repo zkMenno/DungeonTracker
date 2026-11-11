@@ -7,7 +7,8 @@
 // player added on this device, named with the payload. Then every tab is shown and many buttons tapped. Every HTML
 // string the page writes (innerHTML, outerHTML, insertAdjacentHTML) is parsed as it is written and checked, and a
 // MutationObserver checks what lands on the page. Pass: no element or attribute the payload made, no HTML that came
-// out cut short (an unclosed quote eating the rest of the page), the payload shown as text, no page errors.
+// out cut short (an unclosed quote eating the rest of the page), the payload shown as text and
+// not escaped twice ("&amp;amp;"), no page errors.
 // ESC_ONLY=<fixture>[,…] runs only those sheets.
 // Run: node tools/test/escape-text.js (after node tools/build.js), or via bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, fixtureSheet } = require('./lib');
@@ -60,10 +61,12 @@ const RECORDER = () => {
 const walk = (page, max) => page.evaluate(async max => {
   const pause = ms => new Promise(r => setTimeout(r, ms)), esc = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   const tabs = typeof PACK === 'object' ? PACK.tabs.map(t => t[0]) : [];
-  let n = 0, added = false;
+  let n = 0, added = false, twice = '';
   for (const t of tabs) {
     try { showTab(t); } catch (_) {} await pause(60);
     if (/Pwn pack/.test(document.body.innerText)) added = true;
+    // escaped twice: the payload's own "&amp;" shown as "&amp;amp;", or a quote or "<" shown as its entity
+    const dbl = document.body.innerText.match(/.{0,40}(&amp;amp;|&quot;|&#39;|&lt;i).{0,20}/); if (dbl && !twice) twice = t + ': ' + dbl[0];
     document.querySelectorAll('details:not([open])').forEach(d => { d.open = true; });
     const btns = [...document.querySelectorAll('#app [data-act], #app button')].filter(b => b.offsetParent && !/reset|wipe|delete|signout|logout|leave|reload|unlink|sync/i.test((b.dataset.act || '') + ' ' + (b.className || '')));
     for (const b of btns.slice(0, max)) {
@@ -73,7 +76,7 @@ const walk = (page, max) => page.evaluate(async max => {
       try { showTab(t); } catch (_) {}
     }
   }
-  return { n, added };
+  return { n, added, twice };
 }, max);
 
 withBrowser(async browser => {
@@ -89,8 +92,8 @@ withBrowser(async browser => {
     await p.reload(); await p.waitForTimeout(900);
     const w = await walk(p, mode === 'all' ? 15 : 40);
     const r = await p.evaluate(() => ({ hits: window.__hits, pwned: window.__pwned, shown: /Q"/.test(document.body.innerText) }));
-    check(name + ' (' + mode + '): sheet and player text with quotes, "<", on…= and style= stays text (' + w.n + ' taps), shown as written, no page errors',
-      !r.hits.length && !r.pwned && r.shown && w.added && !p.errs.length, { hits: r.hits, pwned: r.pwned, shown: r.shown, added: w.added, errs: p.errs.slice(0, 3) });
+    check(name + ' (' + mode + '): sheet and player text with quotes, "<", on…= and style= stays text (' + w.n + ' taps), shown as written once, no page errors',
+      !r.hits.length && !r.pwned && r.shown && w.added && !w.twice && !p.errs.length, { hits: r.hits, pwned: r.pwned, shown: r.shown, added: w.added, twice: w.twice, errs: p.errs.slice(0, 3) });
     await p.close2();
   }
 });

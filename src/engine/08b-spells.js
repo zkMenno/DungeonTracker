@@ -354,7 +354,7 @@ function castAt(name, lvl, key){
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{spells.cast.cast}}</span>'+(fromItem || (key==='ritual' ? '{{spells.cast.asARitual2}}' : r ? (key==='free' ? '{{spells.cast.freeCast2}}' : '{{spells.cast.level3 slotLevel='+ORD(r.slotLevel)+'}} '+(r.key==='pact'?'{{spells.cast.pactSlot2}}':'slot')) : '{{spells.cast.noSlot}}'))+'</div>'
     + (sp.save ? '<div class="ln"><span class="lb">{{spells.cast.save}}</span>{{spells.cast.dc dc='+st.dc+'}} '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
-    + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+g.type).join(' + ')+'</div>' : '')
+    + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+esc(g.type)).join(' + ')+'</div>' : '')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'
     + castOfferRow(sp)
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next');

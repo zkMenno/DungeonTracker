@@ -563,7 +563,7 @@ function restNote(bare){
   const parts = RES.filter(r => r.short && S[r.key] > 0).map(r => { const n = shortBack(r);
     return r.max === 1 ? t(r.name, r.name) : n+' '+t(r.name, resWord(r, n)); });
   if (restRestored) return '{{menu.rest.restored}}';
-  const shorts = RES.filter(r => r.short).map(r => r.name);
+  const shorts = RES.filter(r => r.short).map(r => esc(r.name));   // names from D&D Beyond: escaped once here, joined into HTML below
   if (!shorts.length) return '{{menu.rest.nothingComesBackOn}}';
   return parts.length ? (bare ? parts.join(', ') : '{{menu.rest.restore list='+parts.join(', ')+'}}') : '{{menu.rest.nothingToRestore}} '+(shorts.length > 1 ? '{{menu.rest.listAnd list='+shorts.slice(0,-1).join(', ')+' last='+shorts.slice(-1)+'}}' : shorts[0])+(shorts.length > 1 ? ' {{menu.rest.areAllFull}}' : ' {{menu.rest.isFull}}');
 }

@@ -14,7 +14,7 @@ const FILES = fs.readdirSync(DIR).filter(f => f.endsWith('.js')).sort().map(f =>
   .concat([path.join(ROOT, 'src', 'classes.js')], fs.readdirSync(path.join(ROOT, 'packs')).filter(f => f.endsWith('.js')).sort().map(f => path.join(ROOT, 'packs', f)));
 // fields that carry text from the sheet or the player
 const TEXTY = new Set(['name', 'text', 'desc', 'description', 'label', 'notes', 'note', 'sub', 'title', 'from', 'school', 'duration',
-  'castTime', 'base', 'dmgType', 'rarity', 'feat', 'origin', 'hair', 'campaign', 'snippet', 'who', 'msg', 'detail', 'summary']);
+  'castTime', 'base', 'dmgType', 'rarity', 'feat', 'origin', 'hair', 'campaign', 'snippet', 'who', 'msg', 'detail', 'summary', 'chip', 'onChip']);
 // calls that make text safe for HTML (or return numbers or HTML the engine built itself from safe parts)
 const SAFE_CALL = /^(esc|htmlEsc|escAttr|encodeURIComponent|Number|parseInt|parseFloat|Math\.\w+|sgn|fmt\w*|String\(\w+\)\.length)$/;
 // markup: a tag, an attribute's =", or a text marker for HTML ({{key}} or {{attr:key}}, tools/text.js: its
