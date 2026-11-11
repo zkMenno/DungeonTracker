@@ -4,7 +4,8 @@
 // group down (its row leaves the turn order, on the DM's screen), rolls an attack and the damage behind the screen
 // (the table feed shows a stub, no label), a natural 20 (a stubbed server answer) doubles the damage dice, a bad dice
 // formula is refused in the form, worst-case names stay inside the screen, remove and clear ask first, and the fight
-// survives a reload. Run: node tools/test/web/e2e-enemies.js [server URL], or as part of bash tools/test.sh web.
+// survives a reload. Phase 3: a device list moves onto the account, two browsers as one DM share the fight live, and
+// a seated player sees "Bloodied" and no numbers. Run: node tools/test/web/e2e-enemies.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
@@ -237,6 +238,60 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('Edit: the scores and saves come back as typed, the others empty, and the recharge and legendary count too', await d.evaluate(() => document.querySelector('#foeab1').value === '14' && document.querySelector('#foesv4').value === '5' && document.querySelector('#foeab0').value === '' && document.querySelector('#foeah0').value === '' && document.querySelector('#foear0').value === '6' && document.querySelector('#foela').value === '1'));
   await d.click('#foecancel');
   ok('nothing wider than the screen with all of it open', await overflow());
+
+  // ── phase 3: on the account ──────────────────────────────────────────────────────────────
+  // A new DM whose phone already has an enemy list from before (device only), a laptop signed in to the same account,
+  // and a player seated at the table (Pip, from the saved D&D Beyond answers).
+  const page = async (w) => { const c = await b.newContext({ viewport: { width: w, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce', locale: 'en-US' }); const p = await c.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); return p; };
+  const signIn = async (p, email, up) => {
+    await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
+    if (up) await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    await p.click('#pwgo'); await p.waitForSelector('#add');
+  };
+  const mEmail = 'foem' + t + '@example.test';
+  const m = await page(390); await signIn(m, mEmail, true);
+  await m.evaluate(() => localStorage.setItem('dm-foes-lib', JSON.stringify([{ id: 'oldrat1', name: 'Old Rat', ac: 12, hp: 10, ib: 1, atk: [{ n: 'Bite', hit: 3, dmg: '1d4+1' }] }])));
+  await m.goto(B + '/dm.html'); await m.waitForSelector('#dmmake');
+  await m.evaluate(() => { document.querySelector('#dmmake').open = true; }); await m.fill('#dmname', 'Sewer run'); await m.click('#dmmakego'); await m.waitForSelector('#dmfoes');
+  ok('phase 3: the list from before (on this device only) is still there after the move', await m.evaluate(() => /Old Rat/.test(document.querySelector('#dmlib').textContent)));
+  const code = await m.evaluate(() => (document.querySelector('.dmtable code') || {}).textContent);
+  const pl = await page(390); await signIn(pl, 'foep' + t + '@example.test', true);
+  await pl.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await pl.click('#add button'); await watch.onboard(pl); await pl.waitForURL(/\/[a-z0-9-]+\/\d+$/); await pl.waitForSelector('#vitals'); await pl.waitForTimeout(800);
+  await pl.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await pl.waitForSelector('#srcode'); await pl.fill('#srcode', code); await pl.press('#srcode', 'Enter');
+  await pl.waitForFunction(() => SR.table && SR.table.kind === 'code' && SR.unsub, null, { timeout: 10000 }).catch(() => {}); await pl.evaluate(() => goTab(TABS[0][0]));
+  await m.reload(); await m.waitForSelector('[data-foeadd]'); await m.waitForTimeout(800);
+  await m.click('[data-foeup]'); await m.click('[data-foeadd]');
+  await m.click('#dmfight'); await m.waitForSelector('#dmturns');
+  await m.click('#foeinit'); await m.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 1, null, { timeout: 15000 });
+  const strip = () => pl.evaluate(() => { const s = document.querySelector('#turnstrip .turnstrip'); return s ? s.textContent.replace(/\s+/g, ' ') : ''; });
+  await pl.waitForSelector('#turnstrip .turnbar', { timeout: 15000 }); await pl.click('#turnstrip .turnbar'); await pl.waitForSelector('#turnlist');
+  ok('phase 3: the player sees the rats in the order, not bloodied yet', /Old Rat/.test(await strip()) && !/Bloodied/.test(await strip()), await strip());
+  await m.evaluate(() => document.querySelector('.foerow .foehead').click()); await m.fill('#foeamt', '5'); await m.click('[data-foehurt]');   // Old Rat 1: 5 / 10, half
+  const bled = await pl.waitForFunction(() => /Bloodied/.test(document.querySelector('#turnlist').textContent), null, { timeout: 10000 }).then(() => true, () => false);
+  ok('phase 3: one rat at half its HP: the player sees "Bloodied" on the group\'s row (any standing one)', bled, await strip());
+  const seen = await pl.evaluate(async () => { const r = await window.SHEET.pb.collection('tables').getOne(SR.table.id); return JSON.stringify(r.turns); }).catch(() => pl.evaluate(() => JSON.stringify(SR.table.turns || null)));
+  ok('…and no numbers: the row on the player\'s side is a name, no initiative (rolled behind the screen) and the yes/no', /"b":true/.test(seen) && !/"(hp|max|ac)"/.test(seen) && !/\b(5|10)\s*\/\s*10\b/.test(await strip()), seen);
+  const leak = await pl.evaluate(async () => { const pb = window.SHEET.pb, out = []; for (const c of ['foe_types', 'foe_fights']) { try { out.push((await pb.collection(c).getList(1, 50)).items.length); } catch (e) { out.push('err' + e.status); } } return out; });
+  ok('…and the player can\'t list the DM\'s enemies or fight (nothing comes back)', leak.every(x => x === 0 || /^err(403|404)$/.test(x)), leak);
+
+  const m2 = await page(1280); await signIn(m2, mEmail, false);
+  await m2.goto(B + '/dm.html'); await m2.waitForSelector('.foerow'); await m2.waitForTimeout(800);
+  ok('phase 3: the DM\'s laptop has the list (moved from the phone) and the same fight', await m2.evaluate(() => /Old Rat/.test(document.querySelector('#dmlib').textContent)
+    && [...document.querySelectorAll('.foerow .foename')].map(x => x.textContent).join() === 'Old Rat 1,Old Rat 2' && /5\s*\/\s*10/.test(document.querySelector('.foerow .foehp').textContent)));
+  await m2.evaluate(() => document.querySelectorAll('.foerow .foehead')[1].click()); await m2.fill('#foeamt', '3'); await m2.click('[data-foehurt]');   // Old Rat 2: 7 / 10
+  const live = await m.waitForFunction(() => /7\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[1].textContent), null, { timeout: 10000 }).then(() => true, () => false);
+  ok('…a hit on the laptop shows on the phone straight away', live);
+  await m2.context().setOffline(true);
+  await m2.evaluate(() => document.querySelectorAll('.foerow .foehead')[0].click()); await m2.fill('#foeamt', '1'); await m2.click('[data-foehurt]');   // Old Rat 1: 4 / 10, offline
+  ok('phase 3 offline: the laptop keeps working on its own copy', await m2.evaluate(() => /4\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[0].textContent)));
+  await m.waitForTimeout(1500);
+  ok('…the phone doesn\'t have that change yet', await m.evaluate(() => /5\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[0].textContent)));
+  await m2.context().setOffline(false);
+  const back = await m.waitForFunction(() => /4\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[0].textContent), null, { timeout: 15000 }).then(() => true, () => false);
+  ok('…back online, the laptop sends it and the phone shows it', back);
+  await m.reload(); await m.waitForSelector('.foerow');
+  ok('…and after a reload the phone still has all the changes', await m.evaluate(() => /4\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[0].textContent) && /7\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[1].textContent)));
+  for (const p of [m, m2, pl]) ok('phase 3: no page errors (' + (p === m ? 'phone' : p === m2 ? 'laptop' : 'player') + ')', !p.errs.length, p.errs);
 
   ok('no page errors or CSP blocks', !d.errs.length, d.errs);
   await b.close();

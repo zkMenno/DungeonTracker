@@ -90,5 +90,25 @@ check('the DM-only stub has who and kind, no label, no numbers', s.h === true &&
   check('…a refused try isn\'t counted (the per-player list stays at 15)', String(mem.get('roll-tbl:t1:p1')).split(',').length === 15);
   delete global.$app; }
 
+// ── the DM's enemies on the account (foes_utils.js; DM tools phase 3) ──
+{ const f = require('../../server/pb_hooks/foes_utils.js'), NOW = Date.UTC(2026, 10, 11);
+  const ref = b => { try { f.checkType(b); return false; } catch (_) { return true; } };
+  const t = f.checkType({ id: 'gob1', name: 'Gob<lin\ud800', ac: 99, hp: -3, hpf: '2d6', ib: 2, atk: [{ n: 'Bite', hit: '+4', dmg: '1d6+2', rc: 5 }, { n: 'Bad', dmg: '1d7' }], la: 9, ab: [8, 50], u: 7, evil: 1 });
+  check('foes: a type is cleaned like the DM screen does it ("<" replaced, half emoji gone, numbers clamped, unknown keys dropped)',
+    t.name === 'Gob‹lin' && t.ac === 40 && t.hp === 1 && t.la === 5 && t.ab[1] === 30 && t.ab[2] === null && !('evil' in t) && t.u === 7, t);
+  check('foes: attacks keep the phase 4 fields; a damage the dice can\'t roll is emptied', t.atk[0].hit === 4 && t.atk[0].rc === 5 && t.atk[1].dmg === '' && t.atk[1].hit === null, t.atk);
+  check('foes: refused: no object, a bad id, over 12 KB', ref(null) && ref([]) && ref({ id: 'X y' }) && ref({ id: 'big1', x: '🐉'.repeat(2600), notes: '🐉'.repeat(400), kind: '🐉'.repeat(60), src: '🐉'.repeat(50) }));
+  const F = f.checkFight({ types: { gob1: t, 'bad id': t, constructor: t }, lair: 'yes',
+    copies: [{ id: 'cp01', t: 'gob1', max: 7, hp: 99, cond: ['Prone', 'Prone', 'Hacked'], lu: 9, sp: [0, 1] }, { id: 'cp01', t: 'gob1' }, { id: 'cp02', t: 'nope' }].concat(Array.from({ length: 50 }, (_, i) => ({ id: 'cq' + String(i).padStart(2, '0'), t: 'gob1' }))),
+    init: { Goblins: ['cp01', 'zzzz'] }, num: { gob1: 3, nope: 4 } });
+  check('foes: a fight keeps only its own types\' copies, each once, at most 40 (a type named "constructor" is just a name)', Object.keys(F.types).sort().join() === 'constructor,gob1' && F.copies.length <= 40 && F.copies[0].hp === 7 && F.copies.filter(c => c.id === 'cp01').length === 1, F.copies.length);
+  check('foes: conditions known and once, legendary actions within the type\'s count, spent only recharging actions', F.copies[0].cond.join() === 'Prone' && F.copies[0].lu === 5 && F.copies[0].sp.join() === '0', F.copies[0]);
+  check('foes: initiative rows point only at copies in the fight; the lair switch is true or false', F.init.goblins.join() === 'cp01' && F.lair === false && !F.num.nope, F.init);
+  let big = false; try { f.checkFight({ types: Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['ty' + String(i).padStart(2, '0'), Object.assign({}, t, { x: '🐉'.repeat(2600) })])) }); } catch (_) { big = true; }
+  check('foes: a fight over 200 KB is refused', big);
+  const T = b => { try { return u.checkTurns({ since: NOW - 1000, round: 1, cur: 0, list: [{ n: 'Goblins', t: null, b }] }, NOW).list[0]; } catch (_) { return 'refused'; } };
+  check('turns: "bloodied" (b) is only true or false; false leaves it out; a number, text or object is refused',
+    JSON.stringify(T(true)) === '{"n":"Goblins","t":null,"b":true}' && JSON.stringify(T(false)) === '{"n":"Goblins","t":null}' && T(3) === 'refused' && T('12/18') === 'refused' && T({ hp: 3 }) === 'refused'); }
+
 console.log(failed ? failed + ' failed' : 'all table-utils checks passed');
 process.exit(failed ? 1 : 0);

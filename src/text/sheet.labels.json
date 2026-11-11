@@ -702,6 +702,8 @@
     "rollInit": "Strip: a fight has started but nobody has rolled Initiative yet",
     "you": "In the order: after your own name",
     "hiddenNum": "In the order: the “?” of a roll made behind the screen (read out, and on hover)",
+    "bloodied": "In the order: beside an enemy at half its hit points or below (the DM sends only this, never the number)",
+    "bloodiedHelp": "In the order: what “Bloodied” means (on hover)",
     "note": "Under the order",
     "sayYourTurn": [
       "Read out by screen readers when it becomes your turn",

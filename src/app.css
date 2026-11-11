@@ -982,6 +982,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .turnlist li.on{background:color-mix(in srgb,var(--brass) 16%,transparent);font-weight:700}
 .turnlist li.on .turnn::before{content:"▶ ";color:var(--brass)}
 .turnt{font-family:var(--f-num);font-size:1.1rem} .turnt.hid{color:var(--muted)}
+.turnb{color:var(--muted);white-space:nowrap}
 .turnnote{margin:4px 12px 10px}
 .srlist{display:grid;gap:2px}
 .rlrow{display:grid;grid-template-columns:3.2em minmax(4em,7em) 1fr auto;gap:4px 10px;align-items:baseline;padding:8px 4px;border-bottom:1px solid var(--line)}
