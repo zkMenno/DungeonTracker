@@ -1,0 +1,102 @@
+/* Dungeon Tracker sheet, pirate look, dark (src/theme.css, src/app.css; computed on try.html?c=brute, 11 Nov 2026).
+   Fonts: copy web/fonts/{pirata-one-400,alegreya-500,alegreya-700,alegreya-sc-700,ibm-plex-mono-500,ibm-plex-mono-700}-latin.woff2 here. */
+@font-face { font-family: 'DTS Pirata'; src: url('./pirata-one-400-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DTS Alegreya'; font-weight: 500; src: url('./alegreya-500-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DTS Alegreya'; font-weight: 700; src: url('./alegreya-700-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DTS SC'; font-weight: 700; src: url('./alegreya-sc-700-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DTS Plex'; font-weight: 500; src: url('./ibm-plex-mono-500-latin.woff2') format('woff2'); }
+@font-face { font-family: 'DTS Plex'; font-weight: 700; src: url('./ibm-plex-mono-700-latin.woff2') format('woff2'); }
+
+.dts {
+  --bg: #0C141C; --surface: #122030; --raised: #18293A; --ink: #EDE3CC; --muted: #CFC0A2; --line: #2A3B4C;
+  --rope: #6E5734; --sea: #72B4CF; --sea-ink: #0C141C; --brass: #E2B04A; --hp: #E26A5C; --good: #2F7D3A;
+  --parch: #EADBB8; --parch-2: #DCC79C; --parch-ink: #2A2119; --parch-muted: #6A5843; --oxblood: #9E2F22;
+  --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --f-body: 'DTS Alegreya', Georgia, serif; --f-pirate: 'DTS Pirata', 'DTS SC', Georgia, serif; --f-sc: 'DTS SC', Georgia, serif;
+  --f-num: 'DTS Plex', ui-monospace, monospace;
+}
+.dts .ss-stage {
+  overflow: hidden; color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.35;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(226, 176, 74, .08), transparent 70%),
+    repeating-linear-gradient(0deg, transparent 0 119px, rgba(110, 87, 52, .09) 119px 120px),
+    repeating-linear-gradient(90deg, transparent 0 119px, rgba(110, 87, 52, .06) 119px 120px),
+    var(--bg);
+}
+.dts .dts-ic { width: 20px; height: 20px; flex: none; --ia: var(--brass); --iao: .3; }
+.dts .dts-screen { mask-image: linear-gradient(to bottom, #000 calc(100% - 90px), transparent); position: absolute; inset: 0; padding: 10px 16px 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* header */
+.dts .dts-head { display: flex; align-items: center; gap: 12px; height: 52px; }
+.dts .dts-crest { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; flex: none; color: var(--bg);
+  font-family: var(--f-pirate); font-size: 23px; border: 2px solid var(--bg); box-shadow: 0 0 0 2px var(--brass);
+  background: radial-gradient(circle at 27% 20%, #EAC574 0, #EAC574 4%, var(--brass) 16%, var(--brass) 55%, #A98437 100%); }
+.dts .dts-name { flex: 1; min-width: 0; font-family: var(--f-pirate); font-size: 25px; white-space: nowrap; }
+.dts .dts-round { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--rope); flex: none; }
+.dts .dts-round .dts-ic { --ia: var(--ink); color: var(--ink); }
+.dts .dts-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.dts .dts-btn { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 14px; border-radius: 999px; box-sizing: border-box;
+  border: 1px solid var(--rope); background: var(--raised); font-weight: 700; flex: none; transition: transform 120ms var(--ease-out); will-change: transform; }
+.dts .dts-btn .dts-ic { --ia: var(--ink); color: var(--ink); width: 18px; height: 18px; }
+.dts [data-pressed].dts-btn, .dts [data-pressed].dts-vt, .dts [data-pressed].dts-tab, .dts [data-pressed].dts-go { transform: scale(.97); }
+
+/* vitals */
+.dts .dts-vitals { display: grid; grid-template-columns: 84px repeat(4, minmax(0, 1fr)); gap: 6px; }
+.dts .dts-vt { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 56px; border-radius: 8px; box-sizing: border-box;
+  background: var(--raised); border: 1px solid #5A4F3B; transition: transform 120ms var(--ease-out), box-shadow 160ms ease, background-color 200ms ease; will-change: transform; }
+.dts .dts-vt[data-on] { box-shadow: 0 0 0 2px var(--brass); }
+.dts .dts-vl { font-family: var(--f-sc); font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.dts .dts-vv { font-family: var(--f-num); font-size: 20px; font-weight: 500; line-height: 1.2; display: flex; align-items: baseline; }
+.dts .dts-vv small { font-size: 12px; }
+.dts .dts-vv .dts-ic { --ia: var(--ink); color: var(--ink); width: 22px; height: 22px; }
+.dts .dts-hp { background: var(--good); border-color: var(--good); color: #FFF6E6; }
+.dts .dts-hp .dts-vl { color: #FFF6E6; }
+.dts .dts-hp[data-low] { background: #B5652A; border-color: #B5652A; }
+
+/* tabs */
+.dts .dts-tabs { overflow: hidden; margin: 0 -16px; padding: 0 16px; }
+.dts .dts-tabrail { display: flex; gap: 6px; transition: transform 300ms var(--ease-out); will-change: transform; }
+.dts .dts-tab { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border-radius: 999px; flex: none; box-sizing: border-box;
+  background: rgba(226, 106, 92, .1); color: #D8CAAE; transition: background-color 200ms ease, color 200ms ease, transform 120ms var(--ease-out); }
+.dts .dts-tab .dts-ic { --ia: currentColor; color: currentColor; width: 18px; height: 18px; }
+.dts .dts-tab[data-on] { background: var(--hp); color: var(--bg); }
+.dts .dts-rope { height: 10px; margin: 0 -16px; flex: none;
+  background: radial-gradient(circle at 10px -4px, transparent 9px, var(--rope) 9px 10.5px, transparent 11px) 0 0 / 20px 10px repeat-x; opacity: .9; }
+
+/* cards */
+.dts .dts-card { background: var(--surface); border: 1px solid var(--rope); border-radius: 8px; padding: 14px; flex: none; }
+.dts .dts-h2 { display: flex; align-items: center; gap: 8px; font-family: var(--f-pirate); font-size: 25px; line-height: 1.15; margin-bottom: 12px; }
+.dts .dts-h2 .dts-ic { --ia: var(--ink); color: var(--ink); width: 22px; height: 22px; }
+.dts .dts-label { font-family: var(--f-sc); font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.dts .dts-go { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 999px; box-sizing: border-box; flex: none;
+  background: var(--sea); color: var(--sea-ink); font-weight: 700; transition: transform 120ms var(--ease-out); will-change: transform; }
+.dts .dts-go .dts-ic { --ia: var(--sea-ink); --iao: .25; color: var(--sea-ink); width: 18px; height: 18px; }
+
+/* the dice throw's scrim (app.css .fx: --fx-scrim, dark) */
+.dts .dts-scrim { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 120ms ease-out;
+  background: radial-gradient(circle at 50% 50%, rgba(8, 12, 18, .6) 0, rgba(8, 12, 18, .35) 32%, rgba(8, 12, 18, 0) 62%); }
+.dts .dts-scrim[data-on] { opacity: 1; }
+
+/* the roll card: the parchment sheet from the bottom */
+.dts .dts-roll { position: absolute; left: 8px; right: 8px; bottom: 0; border-radius: 14px 14px 0 0; padding: 14px 16px 18px; color: var(--parch-ink);
+  background: linear-gradient(180deg, var(--parch), var(--parch-2)); box-shadow: 0 -10px 30px rgba(0, 0, 0, .45);
+  transform: translateY(105%); transition: transform 280ms var(--ease-drawer); will-change: transform; }
+.dts .dts-roll[data-open] { transform: translateY(0); }
+.dts .dts-rtitle { display: flex; align-items: center; justify-content: space-between; font-family: var(--f-pirate); font-size: 24px; }
+.dts .dts-x { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: rgba(42, 33, 25, .1); font-family: var(--f-body); font-size: 16px; }
+.dts .dts-step { margin-top: 10px; padding: 8px 12px; border: 1px solid rgba(106, 88, 67, .45); border-radius: 8px; line-height: 1.3; }
+.dts .dts-step b { color: #2F5E86; }
+.dts .dts-big { display: flex; align-items: baseline; gap: 8px; margin-top: 10px; }
+.dts .dts-big .dts-n { font-family: var(--f-num); font-weight: 700; font-size: 38px; line-height: 1; }
+.dts .dts-big .dts-what { font-family: var(--f-sc); font-size: 13px; letter-spacing: .04em; text-transform: uppercase; }
+.dts .dts-sum { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-family: var(--f-num); font-size: 17px; }
+.dts .dts-sum .dts-sl { font-family: var(--f-body); font-weight: 700; flex: 1; }
+.dts .dts-die { padding: 0 6px; border: 1px solid rgba(106, 88, 67, .6); border-radius: 4px; font-size: 13px; }
+.dts .dts-face { padding: 0 6px; border-radius: 4px; background: rgba(42, 33, 25, .12); font-weight: 700; }
+.dts .dts-rrow { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 8px; }
+.dts .dts-pbtn { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 16px; border-radius: 999px; box-sizing: border-box; flex: none;
+  background: rgba(255, 250, 238, .7); border: 1px solid rgba(106, 88, 67, .35); font-weight: 700; transition: transform 120ms var(--ease-out); will-change: transform; }
+.dts .dts-pbtn--red { background: var(--oxblood); border-color: var(--oxblood); color: #FFF6E6; }
+.dts .dts-pbtn--ok { background: #2F7D3A; border-color: #2F7D3A; color: #FFF6E6; }
+.dts [data-pressed].dts-pbtn { transform: scale(.97); }
+.dts .dts-screen > * { flex: none; }

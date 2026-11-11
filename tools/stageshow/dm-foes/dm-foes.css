@@ -1,4 +1,3 @@
-/* Fonts: copy web/fonts/alegreya-{500,700}-latin.woff2 and ibm-plex-mono-{500,700}-latin.woff2 next to this file. */
 /* Dungeon Tracker's DM screen, dark look: tokens and sizes from src/theme.css and web/home.css
    (.card, .sech .emo, .foerow / .foehead / .foebar, .dmturnl, .btn / .btn.primary). */
 @font-face { font-family: 'DT Alegreya'; font-weight: 500; src: url('./alegreya-500-latin.woff2') format('woff2'); }
@@ -86,3 +85,8 @@
 .dt .dt-dierow { display: flex; gap: 8px; }
 .dt .dt-die { display: grid; place-items: center; width: 48px; height: 48px; flex: none; border-radius: 12px; border: 1px solid var(--line);
   background: var(--raised); font-family: var(--f-num); font-size: 15px; color: var(--muted); }
+
+/* the dice throw's scrim (app.css .fx, dark) */
+.dt .dt-scrim { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 120ms ease-out;
+  background: radial-gradient(circle at 50% 50%, rgba(8, 12, 18, .6) 0, rgba(8, 12, 18, .35) 32%, rgba(8, 12, 18, 0) 62%); }
+.dt .dt-scrim[data-on] { opacity: 1; }

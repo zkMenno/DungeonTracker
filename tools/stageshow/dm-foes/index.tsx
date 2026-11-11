@@ -21,20 +21,24 @@ type S = {
   amt: string        // what's typed in Amount
   hp2: number        // Goblin 2's hit points
   ask: boolean       // Clear enemies asks first
+  scrim: boolean     // the 3D throw is on (the dice are laid over the film at the "throw" mark)
 }
 
-const START: S = { n: 0, init: false, open: false, amt: '', hp2: 7, ask: false }
-const POSTER: S = { n: 3, init: true, open: false, amt: '', hp2: 0, ask: false }
+const START: S = { n: 0, init: false, open: false, amt: '', hp2: 7, ask: false, scrim: false }
+const POSTER: S = { n: 3, init: true, open: false, amt: '', hp2: 0, ask: false, scrim: false }
 
 const script = async (a: Act<S>) => {
-  await a.wait(1200)
+  await a.wait(900)
   a.mark('add')
   await a.click('add')
   await a.stagger([1, 2, 3], async (n) => a.put({ n }), 90)
-  await a.wait(1300)
+  await a.wait(1000)
   a.mark('init')
   await a.click('init')
-  a.put({ init: true })
+  a.put({ scrim: true })
+  a.mark('throw')
+  await a.wait(1500)
+  a.put({ scrim: false, init: true })
   await a.wait(1500)
   a.mark('open')
   await a.click('g2')
@@ -50,11 +54,11 @@ const script = async (a: Act<S>) => {
   await a.click('g2')
   a.put({ open: false, amt: '' })
   a.mark('payoff')
-  await a.wait(2200)
+  await a.wait(1800)
   a.mark('clear')
   await a.click('clear')
   a.put({ ask: true })
-  await a.wait(900)
+  await a.wait(700)
   await a.click('clearyes')
   a.put({ ask: false, init: false })
   await a.stagger([2, 1, 0], async (n) => a.put({ n }), 70)
@@ -203,6 +207,7 @@ export default function DmFoesDemo() {
                 </div>
               </section>
             </div>
+            <div className="dt-scrim" data-on={s.scrim || undefined} />
           </>
         )
       }}

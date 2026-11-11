@@ -63,10 +63,15 @@ function edge() {
 
 // ── Measuring one visit ────────────────────────────────────────────────────────────────────────────────────
 // Opens url in page p (already throttled) and waits for ready (a function run in the page that turns true), or the
-// load event when there's none. Returns {kb, requests, fcp, lcp, ready, tbt}.
+// load event when there's none. Returns {kb, requests, fcp, lcp, ready, tbt}; kb and requests leave out the clips.
 async function visit(p, cdp, url, ready) {
-  let bytes = 0, requests = 0; const count = e => { bytes += e.encodedDataLength; requests++; };
-  cdp.on('Network.loadingFinished', count);
+  // The front page's clips (media/*.mp4) load after the page by design (web/home-anim.js) and are streamed, so
+  // whether one finishes inside this window depends on its size, not on the page: they are counted apart (video), not
+  // in kb (#41: a smaller hero clip that finished in time read as +228 KB while the bigger old one didn't count).
+  let bytes = 0, requests = 0, video = 0; const vids = new Set();
+  const sent = e => { if (/\/media\/[^?]*\.mp4(\?|$)/.test(e.request.url)) vids.add(e.requestId); };
+  const count = e => { if (vids.has(e.requestId)) { video += e.encodedDataLength; return; } bytes += e.encodedDataLength; requests++; };
+  cdp.on('Network.requestWillBeSent', sent); cdp.on('Network.loadingFinished', count);
   const t0 = Date.now();
   await p.goto(url, { waitUntil: 'load', timeout: 90000 });
   if (ready) await p.waitForFunction(ready, null, { timeout: 90000, polling: 50 });
@@ -79,7 +84,8 @@ async function visit(p, cdp, url, ready) {
     new PerformanceObserver(l => { for (const e of l.getEntries()) out.tbt += Math.max(0, e.duration - 50); }).observe({ type: 'longtask', buffered: true });
     setTimeout(() => { out.tbt = Math.round(out.tbt); done(out); }, 200);
   }));
-  cdp.off('Network.loadingFinished', count);
+  cdp.off('Network.loadingFinished', count); cdp.off('Network.requestWillBeSent', sent);
+  if (video) console.log('  (' + url.replace(/^https?:\/\/[^/]+/, '') + ': front-page clips ' + Math.round(video / 1024) + ' KB, not counted in kb)');
   return Object.assign({ kb: Math.round(bytes / 1024), requests, ready: ready ? readyMs : 0 }, m);
 }
 // A throttled page in a browser context; the CDP session is the page's.
