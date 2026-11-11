@@ -43,7 +43,7 @@ const condStart = () => Object.fromEntries(CONDS.filter(c => (DATA.conditions ||
 // ── The Grow tab's plan (§11b): S.plan ──
 // A per-character plan the player makes on the Grow tab (Menno, 4 Nov): the ★ pathway ("path": "all:<class>" or "mix")
 // and per-level marks, keyed "<class>|<class level>|<kind>": asi ("asi" or "feat"), ab (the ability an ASI raises:
-// "wis" for +2, or two abilities "cha+wis" for +1 each, in ABIL order; #22, Menno 11 Nov), feat, sub (the subclass to
+// "wis" for +2, or two abilities "wis+cha" for +1 each, in ABIL order; #22, Menno 11 Nov), feat, sub (the subclass to
 // pick), aim (spells or actions to go for). Plain text only. It lives in the tracker, so it reaches the owner's other devices
 // through the db (merged entry by entry like the other maps, MAP_KEYS below) and a party viewer sees it read-only. It
 // isn't D&D Beyond's data and isn't play to reset, so like the added items (§2 ADDED) a sync keeps it: freshState()
@@ -57,12 +57,12 @@ const PLAN_KEY = new RegExp('^(' + PLAN_CLS + ')\\|(\\d{1,2})\\|(asi|ab|feat|sub
 // is a mark for a class level the character already has (or passed)? Those are done: dropped (review of 4 Nov)
 const planReached = m => { const k = (DATA.classes || []).find(c => c.name === m[1]); return !!k && +m[2] <= (+k.level || 0); };
 // an ASI's abilities (the "ab" mark) in its one stored form: '' (cleared), "wis" (+2), or two different abilities in
-// ABIL order joined by "+" (+1 each; "wis+cha" comes back as "cha+wis"); null for anything else (dropped)
+// ABIL order joined by "+" (+1 each; "cha+wis" comes back as "wis+cha"); null for anything else (dropped)
 const planAb = v => { if (v === '') return ''; const a = String(v).toLowerCase().split('+');
   if (a.length === 1) return ABIL.includes(a[0]) ? a[0] : null;
   if (a.length !== 2 || a[0] === a[1] || !a.every(x => ABIL.includes(x))) return null;
   return a.sort((x, y) => ABIL.indexOf(x) - ABIL.indexOf(y)).join('+'); };
-// what a stored "ab" mark adds to each ability: {wis: 2} or {cha: 1, wis: 1}; {} for none
+// what a stored "ab" mark adds to each ability: {wis: 2} or {wis: 1, cha: 1}; {} for none
 const planAbAdd = v => { const a = planAb(v || ''), out = {}; if (!a) return out; const p = a.split('+'); p.forEach(x => { out[x] = p.length === 1 ? 2 : 1; }); return out; };
 // A clean plan from anything (storage, the db, another device): known keys, short single-line text with no "<",
 // levels 1–20 not reached yet, at most PLAN_MAX.n entries. '' stays (an entry cleared on purpose, so the clearing merges

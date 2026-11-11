@@ -106,8 +106,8 @@ function growTable(k, add){
   const t = GROW_SPELLS_2014[k.name]; if (!t) return null;
   if (t.k) return { c: t.c, n: lv => growByLv(t.k, lv), kind: 'known' };
   const p = t.prep, m = growModAt(p.ab, add);
-  // the modifier is today's plus what the plan's earlier ASIs add to that ability (#22): an ASI with no ability picked
-  // yet may still add more (growFacts says so, with the ability and the modifier)
+  // the modifier is today's plus what the plan's ASIs so far add to that ability (#22). growFacts keeps the "of today"
+  // note while it is today's and an ASI is undecided; once the plan changes it, it says the plan's modifier instead
   return { c: t.c, n: lv => (lv < p.from ? 0 : Math.max(1, m + (p.half ? Math.floor(lv / 2) : lv))), kind: 'prep', ab: p.ab, mod: m };
 }
 // an ability's modifier with planned additions (add: {wis: 2}): today's, changed by what the higher score gives; an
@@ -192,7 +192,7 @@ const growN = () => ([3, 4, 5].includes(ui.growN) ? ui.growN : 3);
 // the plan's marks for one level: {asi, feat, sub, aim} (strings, '' for none)
 const growMarks = st => { const p = (S && S.plan) || {}, k = st.name + '|' + st.to + '|';
   return { asi: p[k + 'asi'] || '', ab: p[k + 'ab'] || '', feat: p[k + 'feat'] || '', sub: p[k + 'sub'] || '', aim: p[k + 'aim'] || '' }; };
-// an ASI's planned abilities in words ("+2 Wisdom", "+1 Charisma and +1 Wisdom"); '' for none
+// an ASI's planned abilities in words ("+2 Wisdom", "+1 Wisdom and +1 Charisma"); '' for none
 const growAbTxt = v => { const a = planAb(v || ''); if (!a) return ''; const p = a.split('+');
   return p.length === 1 ? '{{sheet.grow.abTwo ability='+ABIL_NAME[p[0]]+'}}' : '{{sheet.grow.abOneOne ability='+ABIL_NAME[p[0]]+' ability2='+ABIL_NAME[p[1]]+'}}'; };
 // the ASI chip: with its abilities when picked

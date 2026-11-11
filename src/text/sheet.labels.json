@@ -897,7 +897,7 @@
     "whichSub": "Grow tab: plan field",
     "aimFor": "Grow tab: plan field",
     "markAsi": "Grow tab: plan chip",
-    "markAsiTo": "Grow tab: plan chip once the abilities are picked ({list} = +2 Wisdom, or +1 Charisma and +1 Wisdom)",
+    "markAsiTo": "Grow tab: plan chip once the abilities are picked ({list} = +2 Wisdom, or +1 Wisdom and +1 Charisma)",
     "markFeat": "Grow tab: plan chip: the feat",
     "markFeatOpen": "Grow tab: plan chip: a feat, not named yet",
     "markSub": "Grow tab: plan chip: the subclass",
