@@ -64,6 +64,10 @@ Every new chat pays a fixed startup cost (rules, docs, the repo), and every turn
   question, not one for the whole project. Exception: the merge hub and the planning hub live a week or two (README,
   "Shipping"); the planning hub writes the builders' start prompts. Close a chat once its job is shipped and logged;
   don't let one chat grow until it compacts.
+- **Builders take 1 to 3 related jobs per chat** (Menno, 11 Nov). Group jobs that touch the same files or one
+  feature, done in order; each keeps its own branch and `Ready:` issue, so the merge chat can still order or drop one.
+  Unrelated areas, and tier 2 sensitive work, get a chat of their own. Hand off at the first compaction or after a
+  break of hours, even mid-list.
 - **Don't resume a stale long chat.** After a long break the cache has expired and the whole history is paid for
   again: hand off and start fresh instead.
 - **Tell Menno when to open a new chat, with a ready-to-paste handoff prompt** (Menno, 10 Nov): when a job is shipped
