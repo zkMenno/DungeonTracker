@@ -29,7 +29,7 @@ const TIPS = [['{{plain:sheet.tips.t1title}}', '{{sheet.tips.t1}}', '#vitals'], 
 function showTips(i){
   let box = $('#tips'); const off = () => { document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null); };
   if (i >= TIPS.length) { off(); if (box) box.remove(); try { localStorage.setItem('dt-tips', '1'); } catch (_) {} return; }
-  if (!box) { box = document.createElement('section'); box.id = 'tips'; box.className = 'tipcard'; box.setAttribute('aria-label', '{{attr:sheet.tips.label}}'); document.body.appendChild(box); }
+  if (!box) { box = document.createElement('section'); box.id = 'tips'; box.className = 'tipcard'; box.setAttribute('aria-label', '{{attr:sheet.tips.label}}'); enterPre(box); document.body.appendChild(box); enterGo(box); }
   const [t, body, target] = TIPS[i], last = i === TIPS.length - 1;
   box.innerHTML = '<div class="tiphead"><b>' + esc(t) + '</b><span class="small muted">' + (i + 1) + ' {{sheet.tips.of}} ' + TIPS.length + '</span></div><p>' + body + '</p>'
     + '<div class="tipfoot"><button type="button" class="linkbtn small" data-tip="end">{{sheet.tips.skip}}</button><button type="button" class="btn primary" data-tip="' + (i + 1) + '">' + (last ? '{{sheet.tips.done}}' : '{{sheet.tips.next}} →') + '</button></div>';

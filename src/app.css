@@ -92,7 +92,10 @@ body.typing .top{position:relative;top:auto}
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line))}
 .vt .k{text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:clamp(.47rem,2.35vw,.66rem);letter-spacing:.03em}   /* 7.5 px at 320 px is all "INITIATIVE" fits; larger from ~400 px */
+  font-size:.556rem;letter-spacing:.03em}   /* 10 px (11 px from 440 px wide); where "INITIATIVE" and "HIT POINTS" don't fit at that size (under 410 px) the tile says "INIT" and "HP" (.ks) */
+.vt .ks{display:none}
+@media (min-width:440px){ .vt .k{font-size:.611rem} }
+@media (max-width:409px){ .vt .ks{display:inline} .vt .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 .vt .v{font-family:var(--f-num);font-size:1.25rem;font-weight:500;line-height:1.2}
 .vt .v small{font-size:.6em;color:var(--muted)}
 /* tile icons */
@@ -412,7 +415,13 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* tooltips: the bubble itself never scrolls (its pointer arrow made a stray scroll bar); long content scrolls inside, with a slim brass bar */
 .bubble{position:fixed;z-index:50;width:max-content;max-width:min(440px,calc(100vw - 24px));background:var(--ink);color:var(--bg);
   padding:10px 13px 11px;box-shadow:0 10px 30px rgba(0,0,0,.28);font-size:1rem;line-height:1.4;border:1px solid var(--brass);border-radius:6px;
-  padding-right:40px;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-height:none;overflow:visible}
+  padding-right:40px;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-height:none;overflow:visible;
+  transform-origin:var(--tx,20px) 0;transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}   /* grows from the tapped word: the arrow's x, the edge that faces it */
+.bubble.up{transform-origin:var(--tx,20px) 100%}
+/* it arrives by a transition from @starting-style (no @starting-style: .pre for one frame, enterPre / enterGo §4); reduced motion: a 150 ms fade, no scale */
+@starting-style{ .bubble{opacity:0;transform:scale(.95)} }
+.bubble.pre{opacity:0;transform:scale(.95)}
+@media (prefers-reduced-motion:reduce){ .bubble{transition-property:opacity;transition-duration:150ms;transition-timing-function:linear} .bubble.pre{transform:none} @starting-style{ .bubble{opacity:0;transform:none} } }
 .bubble::after{content:"";position:absolute;left:var(--tx,20px);width:12px;height:12px;background:var(--ink);transform:translateX(-50%) rotate(45deg);
   border-radius:2px;border:1px solid var(--brass);border-width:inherit}
 .bubble.down::after{top:-5px}
@@ -453,7 +462,6 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .bubble .bx p + p{margin-top:8px}
 /* ability tooltip: Save on the left, Check on the right edge */
 .bubble .ba:has([data-check]){justify-content:space-between}
-@media (prefers-reduced-motion:no-preference){ .bubble{animation:pop .14s ease-out} }
 
 /* ── Roll dock: the roll card at the bottom of the screen (§04) ────────────────────────────────────────── */
 .dock{position:fixed;left:0;right:0;bottom:0;z-index:30;pointer-events:none}
@@ -554,6 +562,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   .roll{animation:pop .18s ease-out}
   @keyframes pop{from{transform:translateY(8px);opacity:.4}to{transform:none;opacity:1}}
 }
+@media (prefers-reduced-motion:reduce){ .roll{animation:mfade .15s var(--ease-out)} }   /* reduced motion: the card still fades in, it just doesn't rise */
 /* tip lines under cards */
 .tip{margin:8px 0 0;font-size:1rem;color:var(--muted);border:1px solid color-mix(in srgb,var(--brass) 45%,transparent);border-radius:8px;padding:6px 10px}
 
@@ -597,8 +606,28 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   max-height:max(260px,calc(100dvh - 170px));overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 /* (phones: fitBox, §18, sets max-height so an open drawer ends 10 px above the screen's bottom edge; the value above is
    the fallback. overscroll-behavior: the page behind never scrolls on once the list ends; SCROLL_TRAP, §18, does the rest) */
-/* more below: a fading strip with an arrow, pinned to the bottom of a drawer that scrolls */
-.restbox.more::after{content:'▾ scroll for more';position:sticky;bottom:-12px;display:block;margin:0 -14px -12px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
+/* Folds (phones): the drawers sit in .fold > .foldin. Opening and closing move the grid row 0fr ↔ 1fr and fade the
+   content; a transition, so a tap mid-way turns it round (§4 foldOpen / foldShut). No .shut = open, so a box shown
+   some other way still shows whole. .folding clips the content only while it moves (the box's shadow shows at rest).
+   Exits are shorter than entrances. Reduced motion: the height jumps, the content still fades for 150 ms (a closing
+   fold waits for the fade before it collapses). Desktop windows have their own animation: the fold steps aside. */
+.fold{display:grid;grid-template-rows:1fr;min-width:0;transition:grid-template-rows var(--t-menu) var(--ease-out)}
+.fold:has(> .foldin > [hidden]){display:none}
+.fold.shut{grid-template-rows:0fr;transition-duration:var(--t-small)}
+.foldin{min-height:0;opacity:1;transition:opacity var(--t-menu) var(--ease-out)}
+.fold.folding > .foldin{overflow:hidden}
+.fold.shut > .foldin{opacity:0;transition-duration:var(--t-small)}
+@media (prefers-reduced-motion:reduce){
+  .fold{transition:none}
+  .fold.shut{transition:grid-template-rows 0s linear 150ms}
+  .foldin,.fold.shut > .foldin{transition-duration:150ms}
+}
+@media (min-width:1040px) and (pointer:fine){ .fold{display:contents} }
+/* more below: the drawer's content fades out into its own background along the bottom edge, pinned there while it scrolls
+   (no label: the fade says it; the pseudo-element's text alternative says it to screen readers; Menno's plan, 10 Nov).
+   It is a fade drawn over the content in the surface colour rather than a mask-image on the box, because a mask on
+   the scrolling box would also clip its border and shadow. It lets taps through and goes at the end of the list. */
+.restbox.more::after{content:'' / 'Scroll for more';position:sticky;bottom:-12px;display:block;height:36px;margin:0 -14px -12px;background:linear-gradient(transparent,var(--surface) 85%);pointer-events:none}
 .restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;color:var(--brass)}   /* brass like the drawers' titles (.dhead .dtitle; Menno, 4 Nov) */
 .restbox .btnrow .btn{min-height:44px;padding:8px 18px}
 /* every close ✕ clearly visible in every theme: full-strength colour on a faint round backing, stronger on hover */
@@ -889,7 +918,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    instead, ending 10 px above the screen's bottom (fitBox sets max-height, §18; openDrawer, §12), with the same "scroll
    for more" strip as the ☰ menu (Menno, 8 Nov: the Conditions drawer's end was out of reach on his phone). */
 #hpedit:not([hidden]){overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
-.hpmenu.more::after{content:'▾ scroll for more';position:sticky;bottom:-10px;display:block;margin:0 -12px -10px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
+.hpmenu.more::after{content:'' / 'Scroll for more';position:sticky;bottom:-10px;display:block;height:36px;margin:0 -12px -10px;background:linear-gradient(transparent,var(--surface) 85%);pointer-events:none}
 /* one column that never grows past the drawer (a row wider than a phone wraps instead of pushing the edge out) */
 .hpm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -905,10 +934,12 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .roll .srmark:is(.dm,.own){color:color-mix(in srgb,var(--brass) 35%,var(--bg))}
 #srtoasts{position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top,0px));z-index:390;display:grid;gap:6px;width:min(420px,calc(100vw - 24px));pointer-events:none}
 .srtoast{pointer-events:auto;cursor:pointer;padding:10px 14px;border-radius:14px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.3);
-  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;animation:srin .22s var(--ease-out);transition:opacity .2s,transform .2s}
-.srtoast.out{opacity:0;transform:translateY(-8px)}
-@keyframes srin{from{opacity:0;transform:translateY(-10px)}}
-@media (prefers-reduced-motion:reduce){ .srtoast{animation:none} }
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
+/* in by a transition from @starting-style (a toast can arrive while another leaves: transitions turn round, keyframes would restart); no @starting-style: .pre for one frame (enterPre / enterGo §4) */
+@starting-style{ .srtoast{opacity:0;transform:translateY(-10px)} }
+.srtoast.pre{opacity:0;transform:translateY(-10px)}
+.srtoast.out{opacity:0;transform:translateY(-8px);transition-duration:var(--t-small)}
+@media (prefers-reduced-motion:reduce){ .srtoast{transition:opacity 150ms linear} .srtoast.pre,.srtoast.out{transform:none} @starting-style{ .srtoast{opacity:0;transform:none} } }
 .srtoast .srwho{font-weight:700} .srtoast .srtot{margin-left:auto;font-family:var(--f-num);font-size:1.35rem}
 .srtoast .srline{flex-basis:100%;font-size:1rem;opacity:.8}
 .srtoast.nat20{box-shadow:0 0 0 2px var(--brass),0 10px 30px rgba(0,0,0,.3)} .srtoast.nat1{box-shadow:0 0 0 2px var(--hp,#c0392b),0 10px 30px rgba(0,0,0,.3)}
@@ -1048,7 +1079,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .btn.danger.solid{background:#B8301C;border-color:#B8301C;color:#fff}
 @keyframes mfade{from{opacity:0}}
 @keyframes mpop{from{transform:translateY(8px) scale(.97);opacity:0}}
-@media (prefers-reduced-motion:reduce){ .modal,.mbox{animation:none} }
+@media (prefers-reduced-motion:reduce){ .mbox{animation:mfade .15s var(--ease-out)} }   /* (the dim .modal keeps its own fade) */
 
 /* ── Tile drawers: AC, speed, initiative (termDrawer, §12) ─────────────────────────────────────────────── */
 .tdr .bk{font-size:.7rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700;color:var(--muted)}
@@ -1173,16 +1204,15 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    footer any more for it to hang on). Shown while there is more to scroll that way (.moreup / .more, markScroll, §18) */
 #menubox .mscroll{position:sticky;height:0;z-index:4;pointer-events:none}
 #menubox .mup{top:var(--mhead,48px)}
-#menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);opacity:0;transition:opacity .2s ease}
-#menubox .mup span{top:0;padding:6px 0 18px;background:linear-gradient(var(--surface) 45%,transparent)}
-#menubox .mup span::after{content:'▴ scroll for more'}
+#menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;opacity:0;transition:opacity var(--t-menu) var(--ease-out)}
+#menubox .mup span{top:0;height:30px;background:linear-gradient(var(--surface) 25%,transparent)}
 #menubox.moreup .mup span{opacity:1}
 #menubox.moreup > .cardhead:first-child::after{display:none}   /* the strip above replaces this here */
 /* a group heading straight above a row: the row's own 8 px spacer isn't needed */
 #menubox .mgroup + div[style*="height:8px"]{display:none}
 .qrtop{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px;padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 /* scrolled down: a matching "more above" strip hangs under the pinned top */
-.restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'▴ scroll for more';position:absolute;left:0;right:0;top:100%;padding:6px 0 18px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
+.restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'' / 'More above';position:absolute;left:0;right:0;top:100%;height:30px;background:linear-gradient(var(--surface) 25%,transparent);pointer-events:none}
 /* the top row (‹ Menu · ×) stays put while a long menu view scrolls */
 #menubox > .cardhead:first-child{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px!important;padding:12px 14px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .menuh{margin:12px 0 4px;font-family:inherit;font-weight:700;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -1215,6 +1245,11 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
     box-shadow:0 0 0 100vmax rgba(4,7,12,.66),0 30px 80px -10px rgba(0,0,0,.75),inset 0 0 0 1px color-mix(in srgb,var(--brass) 25%,transparent);
     animation:modalin .24s var(--ease-out)}
   #restbox .boxh,#menubox .boxh,#rollbox .boxh{font-size:1.6rem}
+}
+/* reduced motion: the window still fades in (150 ms), without the lift and the scale */
+@keyframes modalfade{from{opacity:0}to{opacity:1}}
+@media (min-width:1040px) and (pointer:fine) and (prefers-reduced-motion:reduce){
+  #restbox:not([hidden]),#menubox:not([hidden]),#rollbox:not([hidden]),#hpedit:not([hidden]){animation:modalfade 150ms var(--ease-out)}
 }
 @media (min-width:1040px) and (pointer:fine){
   /* the HP / Armour / Speed / Initiative / Inspiration drawers open in the same centred window */
@@ -2307,15 +2342,17 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
    gone after 2 seconds. No timer bar and no pause: it only confirms. */
 .setsaved{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:120;display:flex;align-items:center;gap:10px;
   padding:10px 16px 10px 12px;border-radius:14px;background:var(--raised);color:var(--ink);border:1.5px solid var(--good);box-shadow:0 14px 34px -12px rgba(0,0,0,.55);
-  max-width:calc(100vw - 32px);font-size:1rem;animation:setin .22s var(--ease-out)}
-.setsaved.out{opacity:0;transform:translate(-50%,8px);transition:opacity .25s,transform .25s}
+  max-width:calc(100vw - 32px);font-size:1rem;transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
+/* in by a transition from @starting-style (a second save while it shows reuses it, §18 settingSaved); no @starting-style: .pre for one frame */
+@starting-style{ .setsaved{opacity:0;transform:translate(-50%,10px)} }
+.setsaved.pre{opacity:0;transform:translate(-50%,10px)}
+.setsaved.out{opacity:0;transform:translate(-50%,8px);transition-duration:var(--t-small)}
 .setsaved b{color:var(--good);margin-right:4px}
 .setcheck{width:26px;height:26px;flex:none;fill:none;stroke:var(--good);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .setcheck circle{stroke-dasharray:66;stroke-dashoffset:66;animation:setdraw .4s ease-out forwards}
 .setcheck path{stroke-dasharray:16;stroke-dashoffset:16;animation:setdraw .25s .3s ease-out forwards}
 @keyframes setdraw{to{stroke-dashoffset:0}}
-@keyframes setin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
-@media (prefers-reduced-motion:reduce){ .setsaved,.setcheck circle,.setcheck path{animation:none;stroke-dashoffset:0} }
+@media (prefers-reduced-motion:reduce){ .setsaved{transition:opacity 150ms linear} .setsaved.pre,.setsaved.out{transform:translateX(-50%)} @starting-style{ .setsaved{opacity:0;transform:translateX(-50%)} } .setcheck circle,.setcheck path{animation:none;stroke-dashoffset:0} }
 /* the ☰ menu's support row is a link (new tab), drawn like the button rows */
 a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 /* conditions (§12b): the chips under the stat tiles (only the ones that are on), the drawer's grid of rows that open
@@ -2375,7 +2412,7 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .syncnudge{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(460px,calc(100vw - 32px));box-sizing:border-box;
   background:var(--surface);border:1px solid var(--brass);border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);display:grid;gap:10px;animation:snin .25s ease-out}
 @keyframes snin{from{transform:translate(-50%,16px);opacity:0}}
-@media (prefers-reduced-motion:reduce){.syncnudge{animation:none}}
+@media (prefers-reduced-motion:reduce){.syncnudge{animation:mfade .15s var(--ease-out)}}
 .snbody{display:grid;gap:6px;text-wrap:pretty} .snbody p{margin:0}
 .snlist{margin:0;padding-left:18px;display:grid;gap:3px;max-height:40vh;overflow:auto;overscroll-behavior:contain}
 .snwarn{color:var(--hp,#c0392b)}
@@ -2423,7 +2460,11 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 
 /* first-time tips (§99): a card at the bottom over the sheet, and an outline on what the tip talks about */
 .tipcard{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;width:min(420px,calc(100vw - 32px));box-sizing:border-box;
-  background:var(--surface);border:1px solid var(--brass);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  background:var(--surface);border:1px solid var(--brass);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35);
+  transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
+@starting-style{ .tipcard{opacity:0;transform:translate(-50%,12px)} }
+.tipcard.pre{opacity:0;transform:translate(-50%,12px)}
+@media (prefers-reduced-motion:reduce){ .tipcard{transition:opacity 150ms linear} .tipcard.pre{transform:translateX(-50%)} @starting-style{ .tipcard{opacity:0;transform:translateX(-50%)} } }
 .tipcard p{margin:6px 0 10px;line-height:1.5} .tipcard a{color:var(--brass)}
 .tiphead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -2432,7 +2473,6 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 #tipspot{position:fixed;z-index:89;pointer-events:none;border-radius:10px;box-shadow:0 0 0 2px var(--brass);
   transition:left .25s ease,top .25s ease,width .25s ease,height .25s ease}
 @media (prefers-reduced-motion:reduce){ #tipspot{transition:none} }
-@media (prefers-reduced-motion:no-preference){ .tipcard{animation:tipin .25s ease-out} @keyframes tipin{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}} }
 
 /* ── My own dice (§6c): the box where the player types what real dice show ── */
 /* over everything (the roll card stays visible behind it), at the bottom on a phone like the roll dock */

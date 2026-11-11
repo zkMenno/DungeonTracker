@@ -217,6 +217,7 @@
   "header": {
     "down": "Down",
     "hitPoints": "Hit points",
+    "hitPointsShort": "HP",
     "full": "Full",
     "amount": "Amount",
     "damage": "Damage",
@@ -230,6 +231,7 @@
     "speed": "Speed",
     "initiativeExplain": "Initiative {bonus}, explain",
     "initiative": "Initiative",
+    "initiativeShort": "Init",
     "quickRollAnyCheck": "Quick roll: any check, save or skill",
     "roll": "Roll",
     "hpLabel": "Hit points {hp} of {max}{temp}. Tap to change.",
