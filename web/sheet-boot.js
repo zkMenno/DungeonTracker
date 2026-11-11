@@ -546,11 +546,16 @@ function sheetDb(pb, ch, me, mine) {
   // While older writes still wait in the queue (back online, but flush() hasn't sent them yet), this one joins the end
   // of the queue instead: sent straight away it could overtake them (an edit reaching the server before the note it
   // edits was created, or a delete before an earlier edit), and the server would refuse or undo it.
-  let flushing = false;
+  // One write at a time (independent review, 11 Nov): a write made while one sent straight away still waits for its
+  // answer joins the queue too, and a failed one goes to the front of the queue, before any made after it. Otherwise a
+  // slow 5xx could let a delete overtake its create (and the create would bring the note back).
+  let flushing = false, sending = false;
   const tryOrQueue = async op => {
     if (!navigator.onLine) return enqueue(op);
-    if (queue().length || flushing) { enqueue(op); return flush(); }
-    try { await run(op); } catch (e) { if (net(e)) { enqueue(op); if (navigator.onLine) retryLater(); } else throw e; }
+    if (queue().length || flushing || sending) { enqueue(op); return flush(); }
+    sending = true; let failed = false;
+    try { await run(op); } catch (e) { if (!net(e)) throw e; localStorage.setItem(QKEY, JSON.stringify([op].concat(queue()))); failed = true; }
+    finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
   // A write the server refuses (not a network problem) is kept aside in note-failed-<id> (the last 50) instead of
@@ -571,15 +576,16 @@ function sheetDb(pb, ch, me, mine) {
       try { await pb.collection('notes').create(Object.assign({ id: op.id, character: ch.id, author: me, scope: 'own', kind: 'story', at: Date.now() }, op.data), { requestKey: null }); return 'done'; }
       catch (e2) { return net(e2) ? 'retry' : ''; } }
     return ''; };
-  const flush = async () => { if (flushing || !navigator.onLine) return; flushing = true;
-    try { await flushQueue(); } finally { flushing = false; }
-    if (!queue().length) retryDone(); else if (navigator.onLine) retryLater(); };
+  // (a device too full to take the sent write off the queue: no retrying, it would resend that write every minute)
+  const flush = async () => { if (flushing || sending || !navigator.onLine) return; flushing = true; let how;
+    try { how = await flushQueue(); } finally { flushing = false; }
+    if (!queue().length || how === 'full') retryDone(); else if (navigator.onLine) retryLater(); };
   const flushQueue = async () => {
     for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
         const how = await settled(q[0], e, q.slice(1)); if (how === 'retry') break;
         if (!how)
         try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, q[0])); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
-      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { break; } } };
+      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { return 'full'; } } };
   window.addEventListener('online', () => flush()); flush();
 
   // A live note list (oldest first) for one filter, as an onSnapshot(cb, err) function: loaded once, then kept up to

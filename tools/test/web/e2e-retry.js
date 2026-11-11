@@ -19,10 +19,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const api = async q => (await (await fetch(B+'/api/collections/'+q+'/records?perPage=200&filter='+encodeURIComponent('character="'+cid+'"'), { headers:{ Authorization: tok } })).json()).items || [];
   const hp = async () => { const r = await api('play'); return r[0] && r[0].state.hp; };
   const bar = () => p.evaluate(() => { const o = document.querySelector('.offline'); return o && !o.hidden ? o.textContent : ''; });
-  // the fault: every play and notes request gets answer `how` (a status, or 'abort' for no answer); writes are counted
+  // the fault: every play and notes request gets answer `how` (a status, or 'abort' for no answer); requests are counted
   let writes = [];
   const fault = how => p.route(/\/api\/collections\/(play|notes)\/records/, r => {
-    if (r.request().method() !== 'GET') writes.push({ t: Date.now(), m: r.request().method(), u: r.request().url() });
+    writes.push({ t: Date.now(), m: r.request().method(), u: r.request().url() });
     return how === 'abort' ? r.abort('connectionrefused') : r.fulfill({ status: how, contentType: how === 502 ? 'text/html' : 'application/json',
       body: how === 502 ? '<html><body>502 Bad Gateway</body></html>' : JSON.stringify({ status: how, message: 'fault', data: {} }) }); });
   const clear = () => p.unroute(/\/api\/collections\/(play|notes)\/records/);
@@ -44,13 +44,26 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and the note too', (await api('notes')).some(n => /bridge is out/.test(n.text)));
   ok('…the bar goes', !(await bar()), await bar());
 
+  // 1b. One write at a time (review, 11 Nov): the first note's 502 comes back slowly; a second note written meanwhile
+  // waits behind it, so the queue keeps their order and both arrive in that order.
+  await p.route(/\/api\/collections\/notes\/records/, async r => { await new Promise(z => setTimeout(z, 1500));
+    r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>' }); });
+  await p.fill('#note-text', 'Slow order: first'); await p.click('[data-act="addnote"]'); await p.waitForTimeout(200);
+  await p.fill('#note-text', 'Slow order: second'); await p.click('[data-act="addnote"]'); await p.waitForTimeout(2500);
+  const queued = await p.evaluate(c => (JSON.parse(localStorage.getItem('note-queue-' + c)) || []).map(o => o.data && o.data.text), cid);
+  ok('slow 502: a note written while another waits for its answer queues behind it', JSON.stringify(queued) === JSON.stringify(['Slow order: first', 'Slow order: second']), queued);
+  await p.unroute(/\/api\/collections\/notes\/records/); await p.waitForTimeout(12000);
+  { const got = (await api('notes')).sort((a, b) => a.created < b.created ? -1 : 1).map(n => n.text).filter(t => /^Slow order/.test(t));
+    ok('…both arrive, in order', JSON.stringify(got) === JSON.stringify(['Slow order: first', 'Slow order: second']), got); }
+
   // 2. No answer, then 429: tried again after about 10 s and then 30 s more; stops once sent.
   writes = []; await fault('abort');
   await p.evaluate(() => { S.hp = 11; save(); }); await p.waitForTimeout(13000);
   ok('no answer: the bar shows', /isn’t saving/.test(await bar()), await bar());
   await clear(); await fault(429);
   await p.waitForTimeout(30000);
-  const plays = writes.filter(w => /\/play\//.test(w.u)), gaps = plays.slice(1).map((w, i) => Math.round((w.t - plays[i].t) / 1000));
+  const plays = writes.filter(w => /\/play\//.test(w.u) && w.m === 'GET'),   // each try reads first, and stops there on a failed read
+    gaps = plays.slice(1).map((w, i) => Math.round((w.t - plays[i].t) / 1000));
   ok('…tried again after ~10 s, then ~30 s (backoff)', gaps.length === 2 && Math.abs(gaps[0] - 10) <= 2 && Math.abs(gaps[1] - 30) <= 2, gaps);
   ok('…still not on the server during the 429', (await hp()) === 9);
   await clear(); await p.waitForTimeout(62000);   // the next try is 60 s after the last
@@ -60,7 +73,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // 3. A refusal (400) isn't tried again, and shows no "isn't saving" bar.
   writes = []; await fault(400);
   await p.evaluate(() => { S.hp = 12; save(); }); await p.waitForTimeout(13000);
-  ok('400: sent once, not tried again', writes.filter(w => /\/play\//.test(w.u)).length === 1, writes.length);
+  ok('400: sent once, not tried again', writes.filter(w => /\/play\//.test(w.u) && w.m !== 'GET').length === 1, writes);
   ok('…no "isn\'t saving" bar', !(await bar()), await bar());
   await clear();
   // (offline: the existing wording still wins over this one, and `online` sends it: tools/test/web/e2e-offline.js)

@@ -490,10 +490,13 @@ function deviceFull(){
 // #68 report) is tried again by itself after 10 s, 30 s, 60 s and then every 60 s, until it goes through; the browser's
 // `online` event never fires for these, so without it the change waited for the next one. While it lasts the page
 // hears 'dt-unsent' (detail { what: 'play', on: true }; on false once sent), and web/sheet-boot.js shows its "isn't saving" bar. A refusal
-// (another 4xx) isn't tried again: sending the same thing gets the same answer. Offline, `online` sends it (below).
+// (another 4xx) isn't tried again: sending the same thing gets the same answer; nor is an error without a status (a
+// bug, not the server). Offline, `online` sends it (below). A read of the db's copy that fails this way stops the write
+// too (it's tried again later): sent without that read, it would skip the merge and could put this page's older
+// tracker over another device's changes (independent review, 11 Nov).
 const RETRY_MS = [10000, 30000, 60000];
 let retryTimer = null, retryStep = 0, unsentSaid = false;
-const retryable = e => !e || typeof e.status !== 'number' || !e.status || e.status === 429 || e.status >= 500;
+const retryable = e => !!e && typeof e.status === 'number' && (e.status === 0 || e.status === 429 || e.status >= 500);
 function unsentShown(on){
   if (unsentSaid === on) return; unsentSaid = on;
   try { dispatchEvent(new CustomEvent('dt-unsent', { detail: { what: 'play', on } })); } catch(_){}
@@ -501,7 +504,7 @@ function unsentShown(on){
 function retryLater(){
   clearTimeout(retryTimer);
   const ms = RETRY_MS[Math.min(retryStep, RETRY_MS.length - 1)]; retryStep++;
-  retryTimer = setTimeout(() => { retryTimer = null; if (dirtyAt() && navigator.onLine !== false) pushPlay(); }, ms);
+  retryTimer = setTimeout(() => { retryTimer = null; if (dirtyAt() && navigator.onLine !== false) pushPlay(); else retryDone(); }, ms);
   unsentShown(true);
 }
 function retryDone(){ clearTimeout(retryTimer); retryTimer = null; retryStep = 0; unsentShown(false); }
@@ -513,7 +516,7 @@ function pushPlay(){
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
   let failed = null;
   pushing = (async () => {
-    let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
+    let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(e){ if (retryable(e)) throw e; }
     if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
     if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
