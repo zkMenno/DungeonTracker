@@ -234,10 +234,20 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
   fixes go on a branch `review-<date>` and the Job issue becomes its Ready issue (tier 1); anything bigger becomes a new
   `Job:` issue for the Planner. The issue records the staging commit it covered, so the next review starts there.
 
-**Merging on a schedule** is described, not switched on. When it is, a scheduled run lands only issues Menno has labelled
-`merge-ok` (create that label then; it is his "merge", one tap on his phone) plus docs-only items, only between 08:00 and
-22:00 Paris time, and ends after one list call when nothing waits. It starts fresh and can't ask questions, so a conflict
-it can't settle cleanly is skipped with a comment on the issue.
+**Merging on a schedule** is switched on (Menno, 10 Nov 2026). Two scheduled tasks work in turn, four times a day:
+- *Merge prep* (07:53, 11:53, 15:53, 18:53 Paris) does the merge chat's steps 1 to 4 for the open `ready-to-merge`
+  issues: one branch per group (sensitive work alone, and only with its independent review in the issue), the full
+  suite, then ONE PR titled `Scheduled batch <date time>: #n, #m` with the tested head in its body. It never merges.
+- *Merge run* (08:38, 12:38, 16:38, 19:38) lands at most one `Scheduled batch` PR (still mergeable, head equal to the
+  tested head, `staging` not moved since), waits for the CI run and `tools/check-pages.js` on staging, then
+  fast-forwards `main`. Until the end of Tue 17 Nov every open `ready-to-merge` issue counts as approved and the run
+  also ships to live (08:00 to 22:00 only); from Wed 18 Nov only issues that also carry the label `merge-ok` (Menno's
+  "merge", one tap on his phone) count, and the run stops at staging with "waiting for Menno's ship it". Legal and
+  privacy text still needs his ship it in the merge chat.
+- With no batch PR the run stops after one list call, so shipping `staging` as it stands (no batch) goes through the
+  merge chat: a `handoff` issue for it, and Menno's go in that chat (its deploy guard asks for one).
+Both start fresh and can't ask questions: a conflict they can't settle cleanly, or a failing test, is skipped with a
+comment on the issue. The prompts live in the scheduled tasks themselves; change them there and here together.
 
 **The two hub chats** (Menno, 10 Nov). Two chats live longer than a job and are started again ("redeployed" with their
 start prompt) every week or two, or when they compact:
