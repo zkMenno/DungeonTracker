@@ -150,6 +150,25 @@ for a,b in [('remove-password',{}),('email',{'email':'x@example.test'})]:
 for path in ['/api/admin/log','/api/admin/staff']:
     s,_ = req('GET',path,tok=TM); check('a moderator can’t open '+path, s==404)
 s,_ = req('POST','/api/admin/staff',{'email':'x@example.test','role':'admin'},TM); check('a moderator can’t add staff', s==404)
+# someone else's copy (#30; other tests add 900000003 too, so the checks look for this copy among the results): mallory adds a character that isn't hers and shares it with everyone signed in; staff find
+# it by its D&D Beyond number and make it private. Nothing is deleted, and only staff get these routes.
+s,mc = req('POST','/api/collections/characters/records',{'ddb_id':900000003,'owner':ix,'data':{'id':900000003},'visibility':'public'},tx)
+mcid = mc.get('id','')
+s,_ = req('GET','/api/collections/characters/records/'+mcid,tok=to); check('copies: a public copy is open to anyone signed in (before)', s==200)
+s,d = req('GET','/api/admin/characters?ddb=900000003',tok=TM); it = d.get('items',[]) if isinstance(d,dict) else []
+it = [x for x in it if x['id']==mcid]
+check('copies: a moderator finds the copies by D&D Beyond number', s==200 and len(it)==1 and it[0]['visibility']=='public' and it[0]['ownerId']==ix and it[0]['verified'] is False)
+s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003',tok=TM); check('copies: …or by the whole link', s==200 and len([x for x in d.get('items',[]) if x['id']==mcid])==1)
+s,d = req('GET','/api/admin/characters?ddb=https%3A%2F%2Fwww.dndbeyond.com%2Fcharacters%2F900000003%2FkLuX1j',tok=TM); check('copies: …or by a share link ending in a code', s==200 and len([x for x in d.get('items',[]) if x['id']==mcid])==1)
+s,_ = req('GET','/api/admin/characters?ddb=abc',tok=TM); check('copies: no number is refused', s==400)
+s,d = req('GET','/api/admin/characters?ddb=123456789012',tok=TM); check('copies: a number nobody added finds nothing', s==200 and d.get('items')==[])
+s,_ = req('GET','/api/admin/characters?ddb=900000003',tok=tx); check('copies: a player can’t look copies up', s in (401,403,404))
+s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=tx); check('copies: a player can’t unshare', s in (401,403,404))
+s,_ = req('POST','/api/admin/characters/nosuchrecord00/unshare',tok=TM); check('copies: an unknown copy is a 404', s==404)
+s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); check('copies: a moderator makes it private', s==200)
+s,_ = req('GET','/api/collections/characters/records/'+mcid,tok=to); check('copies: …others no longer see it', s==404)
+s,c = req('GET','/api/collections/characters/records/'+mcid,tok=tx); check('copies: …it is kept for the account that added it, now private', s==200 and c.get('visibility')=='private' and str(c.get('data',{}).get('id'))=='900000003')
+s,_ = req('POST','/api/admin/characters/'+mcid+'/unshare',tok=TM); check('copies: making it private twice is harmless', s==200)
 s,ls = req('GET','/api/admin/staff',tok=TO); mid = next(x['id'] for x in ls['items'] if x['email']=='mod@example.test'); oid = next(x['id'] for x in ls['items'] if x['self'])
 check('the staff list: both, with app state', s==200 and len(ls['items'])==2 and all(x['app'] for x in ls['items']))
 s,_ = req('POST','/api/admin/staff/'+oid+'/role',{'role':'moderator','code':totp(SEC)},TO); check('nobody changes their own role', s==400)
@@ -228,6 +247,8 @@ s,_ = req('POST','/api/collections/users/auth-with-otp',{'otpId':o.get('otpId','
 time.sleep(0.5); t = open(SINK, encoding='utf8', errors='replace').read()
 check('…and the old address gets a notice', any(p.startswith('bobby@example.test') and 'moved to a new email' in p for p in t.split('=== TO ')))
 s,d = req('GET','/api/admin/users/'+ib,tok=TO); check('…unconfirmed until they sign in there', d['email']=='bobby2@example.test' and d['verified'] is False)
+s,d = req('GET','/api/admin/log',tok=TO); un = [x for x in d.get('items',[]) if x.get('action')=='unshare']
+check('copies: unsharing is in the admin log, with the character and what it was', len(un)>=1 and 'was public' in str(un[-1]))
 req('POST','/api/collections/feedback/records',{'kind':'idea','text':'A test idea for the inbox','page':'/'})
 s,o = req('GET','/api/admin/overview',tok=TO); check('numbers and feedback, with today’s code emails against the budget', s==200 and re.match(r'^\d+ / \d+$', o['counts'].get('mailToday','')) and o['counts']['users']>=3 and any(f['text']=='A test idea for the inbox' for f in o['feedback']))
 fid = next(f['id'] for f in o['feedback'] if f['text']=='A test idea for the inbox')

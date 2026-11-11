@@ -105,6 +105,8 @@
     "download": "Your rights: download and delete",
     "emailBefore": "Your rights: before the contact email",
     "emailAfter": "Your rights: after the contact email",
+    "copyBefore": "Your rights: someone else shared your character (before the contact address)",
+    "copyAfter": "Your rights: someone else shared your character (after the contact address). Keep it true to what staff can do in Site admin.",
     "complain": "Your rights: complaints",
     "age": "Your rights: age"
   },
@@ -124,7 +126,7 @@
       "Credits and licences"
     ],
     "title": "Credits: fold-out title",
-    "fan": "Credits: fan content",
+    "fan": "Credits: not affiliated (follows the Fan Content Policy notice, which lives under Footer in the common texts)",
     "srd": [
       "Credits: SRD licence",
       "Wizards of the Coast asks for this exact wording (SRD 5.2 and SRD 5.1): don’t change it."

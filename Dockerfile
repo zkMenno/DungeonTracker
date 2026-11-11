@@ -24,6 +24,10 @@ RUN go mod download
 COPY server/pocketbase-main.go ./main.go
 RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /pocketbase .
 
+# 1b. just that binary, for CI's tests (deploy.yml: --target pb-bin, exported to a folder; #34). Not in the image.
+FROM scratch AS pb-bin
+COPY --from=pb /pocketbase /pocketbase
+
 # 2. the web app (engine + packs + pages) and the server hooks, with their texts (src/text/*.json, tools/text.js)
 #    filled in: the build writes dist/web and dist/pb_hooks. npm ci first: the build minifies the web app's
 #    JavaScript with esbuild (a devDependency; --ignore-scripts: nothing here needs an install script, esbuild's

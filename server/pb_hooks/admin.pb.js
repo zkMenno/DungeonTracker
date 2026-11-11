@@ -383,6 +383,40 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
+// ── Copies of a character ─────────────────────────────────────────────────────
+// Anyone can add a character whose D&D Beyond sheet is public, so a player may find their character shared here by
+// someone else. They ask by email (privacy page, "Your rights"); staff look the character up by its D&D Beyond number
+// and make the other accounts' copies private (#30, Menno 11 Nov: unshare only, no deleting). The owner of that copy
+// can share it again; someone who keeps doing it falls under the terms ("Accounts that do can be removed").
+// "Play a copy" copies live on the copier's device only: nothing here can reach them.
+
+// GET /api/admin/characters?ddb=<D&D Beyond number> → {items} — every account's copy of that character, verified first
+routerAdd("GET", "/api/admin/characters", (e) => {
+  require(`${__hooks}/admin_utils.js`).requireStaff(e);
+  // a number, or a whole link: the number after /characters/ (share links end in a code: …/characters/12345678/kLuX1j),
+  // else the last run of digits, as the page takes it (review 11 Nov)
+  const v = String(e.request.url.query().get("ddb") || "").slice(0, 200), m = v.match(/characters\/(\d{1,12})/) || v.match(/(\d{1,12})\D*$/);
+  const ddb = m ? parseInt(m[1], 10) : 0;
+  if (!ddb) throw new BadRequestError("{{plain:server.admin.badDdb}}");
+  const items = $app.findRecordsByFilter("characters", "ddb_id = {:d}", "-verified,-updated", 100, 0, { d: ddb }).map(c => {
+    let owner = ""; try { owner = $app.findRecordById("users", c.getString("owner")).getString("username"); } catch (_) {}
+    return { id: c.id, name: c.getString("name"), owner, ownerId: c.getString("owner"), verified: c.getBool("verified"),
+      visibility: c.getString("visibility") || "private", updated: c.getString("updated") };
+  });
+  return e.json(200, { items });
+}, $apis.requireAuth("staff"));
+
+// POST /api/admin/characters/{id}/unshare → {ok} — (moderator+) that copy becomes private: party and everyone signed in
+// lose it at their next load. Nothing is deleted; logged in admin_log.
+routerAdd("POST", "/api/admin/characters/{id}/unshare", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
+  const c = $app.findRecordById("characters", e.request.pathValue("id")), was = c.getString("visibility") || "private";
+  if (was !== "private") { c.set("visibility", "private"); $app.save(c); }
+  let owner = ""; try { owner = $app.findRecordById("users", c.getString("owner")).getString("username"); } catch (_) {}
+  u.log(u.who(me), "unshare", owner, c.getString("name") + " (D&D Beyond " + c.getInt("ddb_id") + "), was " + was);
+  return e.json(200, { ok: true });
+}, $apis.requireAuth("staff"));
+
 // GET /api/admin/log → {items} — the newest 200 staff actions (admins only)
 routerAdd("GET", "/api/admin/log", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e, "admin");

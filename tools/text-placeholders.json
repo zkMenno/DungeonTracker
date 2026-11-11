@@ -2,6 +2,7 @@
   "old": "the name of the item before",
   "OTP": "the sign-in code",
   "ability": "an ability, like Strength or DEX",
+  "ability2": "a second ability, like Wisdom",
   "ac": "an Armour Class or AC bonus",
   "ammo": "the kind of ammunition, like arrow",
   "app": "the character's name",

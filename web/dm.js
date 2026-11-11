@@ -122,7 +122,7 @@
   }
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
-  const foes = window.DMFoes.init({ api, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
+  const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
     repaint: () => swap('dmfoes', foes.card()), order: () => { paintTurns(); return turnsSend(); } });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -255,7 +255,8 @@
     const T = turnsGet(); if (!T.on || !T.since) return null;
     const list = turnOrder().slice(0, 30);
     return { since: T.since, round: Math.min(999, T.round), cur: list.length ? T.cur % list.length : 0,
-      list: list.map(x => Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {})) };
+      list: list.map(x => Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {},
+        !x.pc && !x.lair && !x.hid && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {})) };   // b: "bloodied", a yes/no only (phase 3); never for a row behind the screen (review 11 Nov)
   }
   // Sends the order when it changed since the last send (both feeds read first, so a fresh page never sends an empty
   // list over a full one). One at a time. A failure that may pass (offline, too many requests, the server busy: no
