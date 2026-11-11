@@ -74,7 +74,7 @@ s,r = req('GET','/api/foes/fight?table='+CT,tok=ta); check('…A can\'t read it 
 s,r = req('GET','/api/foes/fight?table='+CT,tok=tb); check('…and B starts with no fight', s==200 and r['fight'] is None and r['v']==0, r)
 s,r = req('POST','/api/foes/fight',{'table':CT,'fight':FIGHT},tb)
 check('B stores a fight of their own', s==200 and [x['dm'] for x in fights(CT)]==[ib], [s, r])
-s,r = req('POST','/api/dm/leave',{'table':CT},tb); check('B steps down (/api/dm/leave): the table stays, without a DM', s==200 and camp() and camp()[0]['dm']=='', [s, r])
+s,r = dm('leave',{'table':CT},tb); check('B steps down (/api/dm/leave): the table stays, without a DM', s==200 and camp() and camp()[0]['dm']=='', [s, r])
 check('…and B\'s stored fight is deleted with it', fights(CT)==[], fights(CT))
 
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
