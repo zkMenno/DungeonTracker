@@ -2,7 +2,7 @@
 // the web app's JavaScript is minified with it (minifyWeb, below).
 //   dist/claude/  one self-contained HTML per character: the claude.ai artifacts (the layout buildDoc() writes)
 //   dist/web/     the web app PocketBase serves: engine files, packs, items.json, and the built pages index.html,
-//                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, sw.js and cms-config.yml (the rest is copied
+//                 sheet.html, try.html, legal.html, help.html, dm.html, admin.html, 404.html, signed-in.html, home-dice.js, dm-dice.js, sw.js and cms-config.yml (the rest is copied
 //                 from web/), and a brotli copy (<file>.br) of each text file of 1 KB or more (precompress, below)
 //   dist/pb_hooks/ the server hooks PocketBase runs (server/pb_hooks with their texts filled in), plus go-texts.json
 //                 (the texts server/pocketbase-main.go shows)
@@ -199,18 +199,22 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
   + SITE_FOOT + faqData()
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/index.js"></script>\n<script src="/home-dice.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'index.html (src/landing.html, tools/build.js)'));
 // ── Web app: front-page dice ───────────────────────────────────────────────────────────────────────────────
-// Front page dice (web/home-anim.js): the sheet's own 3D dice (src/engine/06-3d-dice.js) with the theme's dice sets,
-// in one closure so its names don't meet web/index.js. three.js is loaded by home-anim.js when it's needed, so the
-// line that loads it in the sheet is left out (the build stops if that line changes, rather than shipping two loaders).
-// "Throw it yourself" (src/engine/06b-throw-dice.js) comes along for the tray's test rolls: the front page calls only
-// its throwDice(). The few sheet names §6 and §6b read get small stand-ins here: ui (the chosen set), diceFx (no
-// WebGL: the result just shows) and reduceMotion (the visitor's own setting).
+// Front page dice (web/home-anim.js) and the DM screen's dice (web/dm-3d.js): the sheet's own 3D dice
+// (src/engine/06-3d-dice.js) with the theme's dice sets, each in one closure so its names don't meet the page's. three.js
+// is loaded by the page when it's needed, so the line that loads it in the sheet is left out (the build stops if that
+// line changes, rather than shipping two loaders). The few sheet names §6 and §6b read get small stand-ins from
+// src/dice-standalone.js (ui, diceFx, reduceMotion, quickRolls, tapToSkip, fxBusy).
+// Front page: "Throw it yourself" (src/engine/06b-throw-dice.js) comes along for the tray's test rolls (it calls only
+// throwDice()), then src/home-dice-api.js. DM screen (#52): only the automatic throw, then src/dm-dice-api.js; loaded
+// by web/dm-3d.js at the first tap, so it isn't in any page's tags.
 { const d3 = RJ('src/engine/06-3d-dice.js'), loader = /^\(function\(\)\{ try \{ const s = document\.createElement\('script'\);.*\n/m;
-  if (!loader.test(d3)) throw new Error('home-dice: the three.js loader line in src/engine/06-3d-dice.js changed; update tools/build.js');
-  fs.writeFileSync(out+'/web/home-dice.js', '// Built by tools/build.js from src/themes.js + src/engine/06-3d-dice.js + src/engine/06b-throw-dice.js + src/home-dice-api.js. Do not edit.\n(function(){\n' + inject(R('src/themes.js'), 'SKIN_DICE', LOOKS.dice, 'src/themes.js')
-    + '\nconst THEME = THEMES.pirate || THEMES[Object.keys(THEMES)[0]];\nconst ui = { dice: null };\nconst diceFx = (dice, done) => done();   // no WebGL: the result just shows\n'
-    + 'const reduceMotion = () => matchMedia(\'(prefers-reduced-motion: reduce)\').matches;\n'
-    + d3.replace(loader, '') + '\n' + RJ('src/engine/06b-throw-dice.js') + '\n' + RJ('src/home-dice-api.js') + '})();\n'); }
+  if (!loader.test(d3)) throw new Error('3D dice bundles: the three.js loader line in src/engine/06-3d-dice.js changed; update tools/build.js');
+  const bundle = (file, parts) => fs.writeFileSync(out+'/web/'+file, '// Built by tools/build.js from src/themes.js + src/dice-standalone.js + ' + parts.join(' + ') + '. Do not edit.\n(function(){\n'
+    + inject(R('src/themes.js'), 'SKIN_DICE', LOOKS.dice, 'src/themes.js')
+    + '\nconst THEME = THEMES.pirate || THEMES[Object.keys(THEMES)[0]];\n' + RJ('src/dice-standalone.js') + '\n'
+    + parts.map(f => f === 'src/engine/06-3d-dice.js' ? d3.replace(loader, '') : RJ(f)).join('\n') + '})();\n');
+  bundle('home-dice.js', ['src/engine/06-3d-dice.js', 'src/engine/06b-throw-dice.js', 'src/home-dice-api.js']);
+  bundle('dm-dice.js', ['src/engine/06-3d-dice.js', 'src/dm-dice-api.js']); }
 // ── Web app: Privacy & terms ───────────────────────────────────────────────────────────────────────────────
 // Privacy & terms: src/legal.html, its texts from src/text/legal.json and the operator details from src/site.json
 // ({{site.operator}}…). Values still in [brackets] are placeholders: the build warns but carries on.
@@ -236,7 +240,7 @@ fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { 
 fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '/dm.html' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
@@ -382,9 +386,9 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|feedback\.css|icons\.svg|three\.min\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
-  for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
+  for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
