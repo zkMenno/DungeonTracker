@@ -137,7 +137,7 @@
     "offlineQ": "Does it work offline?",
     "offlineA": "Yes, once you’ve opened your sheet on that device while online. What you change offline is kept on the device and saved when you’re back. For a sheet someone shared with you, tap <b>🎭 Play a copy</b> to keep your own private copy on the device.",
     "partyQ": "Can my party see my sheet?",
-    "partyA": "Only if you want them to. Every character starts as <b>Only me</b>. Pick <b>My party can see</b> to share it with verified players in the same D&D Beyond campaign, or <b>Anyone signed in</b> for everyone with the link. Others can look, but never change anything.",
+    "partyA": "Only if you want them to. Every character starts as <b>Only me</b>. Pick <b>My party and DM can see</b> to share it with verified players in the same D&D Beyond campaign and its DM, or <b>Anyone signed in</b> for everyone with the link. Others can look, but never change anything.",
     "dmQ": "I’m the DM. Is there anything for me?",
     "dmA": "Yes: the <b>DM screen</b>. See your players’ rolls live, including the ones they send only to you, roll your own dice in the open or behind the screen, and run the turn order: your players’ Initiative rolls line up by themselves and everyone sees whose turn it is. Bring the monsters too: build your own or pick them from the SRD monster book, then track their hit points, attacks and conditions as the fight goes. It works with a D&D Beyond campaign, or with a table code for any group. <a href=\"/help.html#dm\">How the DM screen works</a>",
     "dataQ": "What happens to my data?",

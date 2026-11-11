@@ -26,6 +26,8 @@ One engine, two ways to run it:
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
     bash tools/test.sh perf              # page speed on a slowed-down phone, with budgets (tools/perf.js; opt-in, not in `all`, ~7 min)
+    node tools/perf-mobile.js <url>      # how quick an open sheet feels on a slowed phone: scrolls, drawers, tabs, rolls (no budgets; a
+                                         # running tools/devserver.sh reset fixtures; PERF_RUNS=3 PERF_JSON=… for a before/after; ~3 min a run)
     node tools/refresh.js tester2 apptester2.html <ddb id>   # pull fresh D&D Beyond data into data/tester2.json
     bash tools/devserver.sh reset        # needs the pocketbase binary at /home/claude/pbbin/pocketbase
     # the binary must be ours, built from server/ (cd server && go build): the security headers (CSP), the
@@ -130,6 +132,9 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
   tests, `tools/test.sh web`, run on Sunday when `main` changed since the last browser run, and by hand, test only, to save
   Actions minutes), builds the arm64
   image `ghcr.io/zkmenno/dnd-tracker:<sha>` from `Dockerfile`, pushes it to GHCR, and runs `deploy dnd <sha>` on the server.
+- Deploy guard (#59): a push to `main` deploys an existing image only if the staging push run for that same commit fully
+  succeeded (tests, build, staging deploy, health check); otherwise it stops with a message saying why, and live keeps
+  what it runs.
 - The image: PocketBase + hooks + migrations + the built web app. Port 3000, `GET /health` → 200, data in the volume at
   `/pb/pb_data` (also PocketBase's daily backups: 10:00 UTC, 3 kept; the server copies the newest at 10:30 and keeps 14 days), read-only filesystem except `/tmp`, `APP_URL` or `ORIGIN`.
 - Settings that need the dashboard (SMTP for login codes, etc.): `https://dungeontracker.com/_/`, behind the Caddy password prompt.

@@ -631,7 +631,10 @@ function fitBox(box){
   const tf = getComputedStyle(box).transform, m = /^matrix\(([^)]+)\)/.exec(tf), ty = m ? +m[1].split(',')[5] || 0 : 0;
   const top = Math.max(0, box.getBoundingClientRect().top - ty);
   // (with the tabs at the bottom, §15, it ends 10 px above that bar instead of the screen's edge)
-  box.style.maxHeight = Math.max(260, Math.floor(window.innerHeight - tabBarH() - top - 10)) + 'px';
+  // (written only when it changes: a write makes the next read lay the page out again, and this runs on every scroll
+  // while a drawer is open; job #54, 11 Nov)
+  const mh = Math.max(260, Math.floor(window.innerHeight - tabBarH() - top - 10)) + 'px';
+  if (box.style.maxHeight !== mh) box.style.maxHeight = mh;
 }
 // ── Scrolling stays in the box ───────────────────────────────────────────────────────────────────────────────
 // A swipe or mouse wheel on an open drawer (☰ menu, Quick roll, rests, the HP drawer, ↕ Sections) or a dialog never scrolls the

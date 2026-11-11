@@ -54,6 +54,7 @@
 .sheetdice .bd.hot,.sheetdice .bd.held{color:#F2C14E;opacity:.75;filter:drop-shadow(0 0 1.5px rgba(242,193,78,.6))}
 @media (prefers-reduced-motion:no-preference){
   .sheetdice .bd{animation:tumble var(--t,40s) ease-in-out var(--d,0s) infinite}
+  .sheetdice.still .bd{animation-play-state:paused}   /* while the page scrolls (§20 of the engine; job #54) */
   @keyframes tumble{0%{transform:translate(0,0) rotate(0)}50%{transform:translate(var(--dx,12px),var(--dy,-16px)) rotate(180deg)}100%{transform:translate(0,0) rotate(360deg)}}
 }
 /* the sheet stays above the dice; grab cursors while a die is under the mouse or held */

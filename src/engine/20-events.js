@@ -358,3 +358,13 @@ document.addEventListener('click', e => {
   });
   document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.hovertip')) { clearTimeout(timer); hoverEl = null; } }, true);   // a click pins the bubble
 })();
+
+// ── Background dice: still while the page scrolls ─────────────────────────────────────────────────────────
+// The faint dice behind a web sheet (.sheetdice, web/sheet.css) tumble in CSS. While they run, every frame the page
+// draws costs the browser a restyle of all 32 of them, and while scrolling that was most of the work (job #54, 11
+// Nov: about 2 ms a frame on a 4× slowed phone). Menno's call: they pause while a finger (or wheel) scrolls the page or
+// a drawer, and carry on 400 ms after it stops. The class is set on the dice layer itself, so nothing else restyles.
+(() => { const bg = document.querySelector('.bgdice.sheetdice'); if (!bg) return; let t = 0;
+  const go = () => { bg.classList.remove('still'); t = 0; };
+  addEventListener('scroll', () => { if (!t) bg.classList.add('still'); else clearTimeout(t); t = setTimeout(go, 400); }, { passive: true, capture: true });
+})();

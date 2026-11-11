@@ -2235,7 +2235,9 @@ button.chip.ic.term{text-decoration:none}
    On phones they sit in the page under the header, where the fixed roll sheet (#dock, z-index 30) would cover them:
    while one is open the roll sheet steps out of the way (it's still there, unchanged, when the menu closes). On
    desktop they're fixed windows: lift them over the dock. */
-body:has(#menubox:not([hidden])) #dock,body:has(#restbox:not([hidden])) #dock{visibility:hidden}
+/* (from .top, the header both live in, not body: a body:has() rule made every hidden-attribute change anywhere restyle
+   the whole page, about 1,100 elements, several times per tap; job #54, 11 Nov) */
+.top:has(#menubox:not([hidden]),#restbox:not([hidden])) ~ #dock{visibility:hidden}
 #restbox:not([hidden]),#menubox:not([hidden]){z-index:40}
 
 /* ── Theme picker tiles (☰ → Theme and "Pick a theme" on a sheet) ───────────────────────────────────────────────────────────
