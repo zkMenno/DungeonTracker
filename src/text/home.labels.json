@@ -157,6 +157,10 @@
     "theCodeIs6": "Text: The code is 6 digits.",
     "signingIn": "Text: Signing in…",
     "tooManyTriesFor": "Text: Too many tries for this email. Wait a few minutes, or…",
+    "tooManyPwTries": [
+      "Text: Too many tries for now. Wait a few minutes, then try…",
+      "Password sign-in or account creation when the server's limit on tries is reached (429). Not about the password being wrong."
+    ],
     "threeWrongTriesThat": "Text: Three wrong tries: that code has stopped working. Send a…",
     "thatCodeDidnT": "Text: That code didn’t work. Check it, or send a new one (3…",
     "passwordsAreAtLeast": "Text: Passwords are at least 8 characters.",
