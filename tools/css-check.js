@@ -112,6 +112,24 @@ function motionRules(file, text) {
   return out;
 }
 
+// Focus rings (DESIGN.md §7): an `outline: none` needs a visible replacement in the same rule (a box-shadow ring) or must be
+// on something that is never a tab stop. [{ line, what }].
+//   fine without a ring: the skip-link target #content and the roll card, the throw surface and the result card, which are only
+//   focused by script (tabindex -1); .pc (decorative party cards, pointer-events none); <option>s (their focus is a background).
+const NO_RING_OK = /^(#content|\.throwfx|\.roll\[tabindex="-1"\]:focus|\.pc|\.diceresult)$|option:(hover|focus-visible)$/;
+function focusRules(file, text) {
+  const out = [];
+  const walk = nodes => { for (const n of nodes) {
+    if (n.type === 'rule' && /outline\s*:\s*(none|0)\b/.test(n.body)) {
+      const sels = norm(n.sel).split(',');
+      if (!/box-shadow\s*:/.test(n.body) && !sels.every(x => NO_RING_OK.test(x)))
+        out.push({ line: lineOf(text, n.start), what: '"' + norm(n.sel).slice(0, 60) + '" has outline: none and no ring (box-shadow) in the same rule' });
+    } else if (n.children) walk(n.children);
+  } };
+  walk(parse(text));
+  return out;
+}
+
 if (require.main === module) {
   const root = path.join(__dirname, '..');
   const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/app.css', 'web/home.css', 'src/theme.css', 'web/sheet.css', 'web/feedback.css', 'web/admin.css'];
@@ -122,8 +140,9 @@ if (require.main === module) {
     catch (e) { console.log('FAIL ' + f + ': ' + e.message); bad++; continue; }
     for (const x of d) { bad++; console.log('FAIL ' + f + ': "' + x.sel + '"' + (x.ctx ? ' in ' + x.ctx.replace(/ \/ /g, ' › ') : '') + ' is written in ' + x.lines.length + ' rules (lines ' + x.lines.join(', ') + '): merge them into one'); }
     for (const x of motionRules(f, fs.readFileSync(path.join(root, f), 'utf8'))) { bad++; console.log('FAIL ' + f + ':' + x.line + ': ' + x.what + ' (DESIGN.md §4 / §6)'); }
+    for (const x of focusRules(f, fs.readFileSync(path.join(root, f), 'utf8'))) { bad++; console.log('FAIL ' + f + ':' + x.line + ': ' + x.what + ' (DESIGN.md §7)'); }
   }
   if (bad) { console.log(bad + ' CSS problem' + (bad > 1 ? 's' : '')); process.exit(1); }
-  console.log('PASS css-check: no selector written twice, no ungated :hover, ease-in, transition: all or scale(0) (' + files.join(', ') + ')');
+  console.log('PASS css-check: no selector written twice, no ungated :hover, ease-in, transition: all or scale(0), no outline: none without a ring (' + files.join(', ') + ')');
 }
-module.exports = { parse, norm, normPre, lineOf, duplicates, motionRules };
+module.exports = { parse, norm, normPre, lineOf, duplicates, motionRules, focusRules };

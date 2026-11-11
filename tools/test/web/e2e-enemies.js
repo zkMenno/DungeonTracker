@@ -160,7 +160,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('after a reload the book monsters are still in the fight with their stat block', await d.evaluate(() => document.querySelectorAll('.foerow').length === 2));
   await d.click('.foehead'); ok('…the stat block button is still there', await d.evaluate(() => !!document.querySelector('[data-foestat]')));
   await d.click('#foebook'); await d.fill('#foebq', 'zzzz');
-  ok('a search with no match says so', await d.evaluate(() => /No monster matches/.test(document.querySelector('#foebres').textContent)));
+  ok('a search with no match says so', await d.waitForFunction(() => /No monster matches/.test(document.querySelector('#foebres').textContent), null, { timeout: 10000 }).then(() => true, () => false));   // (waits: the book may still be loading; flaky before, 11 Nov)
   await d.click('#foebclose');
   ok('Close puts the book away', await d.evaluate(() => !document.querySelector('.foebook') && !!document.querySelector('#foebook')));
 
