@@ -47,11 +47,12 @@ window.withV = withV;
   // restart keeps it (window.loginGone, sw-register.js).
   const refreshed = pb.collection('users').authRefresh(quick(4000)).then(() => null, e => e);
   const signedOut = async () => { const e = await refreshed; if (!e || !window.loginGone(e)) return false;
-    pb.authStore.clear(); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
+    window.forcedOut(pb); location.href = '/?next=' + encodeURIComponent(location.pathname + location.search); return true; };
 
   // find the character (and keep a copy of your own for offline use, window.sheetCache in web/sw-register.js);
   // offline or slow, fall back to the copy this address showed last
   const me = pb.authStore.record && pb.authStore.record.id;
+  window.claimLocal(me);   // another account's copies on this device are wiped before any is used (#47)
   const route = location.pathname.match(/^\/(?:([a-z0-9_-]{3,20})\/)?(\d{4,12})\/?$/);   // [, username?, D&D Beyond id]
   // ?copy=1: a private copy of someone's sheet (playCopy). Only on /<username>/<id>: /<id> is your own sheet.
   if (route && route[1] && new URLSearchParams(location.search).get('copy') === '1') { if (await signedOut()) return; return playCopy(pb, me, route, app, fail, offline, quick); }
