@@ -21,6 +21,7 @@
     "thatCodeIsnT": "That code isn’t right. Check it and type it again.",
     "noPassword": "This account has no password.",
     "notYourOwn": "Not on your own account.",
+    "badDdb": "Type the character’s D&D Beyond number (the digits at the end of its link).",
     "badEmail": "That doesn’t look like an email address.",
     "emailTaken": "Another account already uses that address.",
     "badRole": "Pick moderator or admin.",

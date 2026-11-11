@@ -135,6 +135,18 @@
     "secAccountWhy": "These change how they sign in. Only when you’re sure it’s them.",
     "noCharacters": "No characters yet."
   },
+  "copies": {
+    "title": "Someone else’s copy",
+    "why": "When a player emails that their character was added or shared by another account, look it up by its D&D Beyond number and make the other copies private. Nothing is deleted, and the account that added it can share it again.",
+    "number": "D&D Beyond number or link",
+    "find": "Find copies",
+    "addedBy": "added by {name}",
+    "makePrivate": "Make private",
+    "none": "No account has added this character.",
+    "ask": "Make this copy private?",
+    "askText": "The party and everyone signed in stop seeing {name}’s copy. Copies saved on a device with Play a copy stay there.",
+    "done": "Made private. It’s in the admin log."
+  },
   "log": {
     "adminLog": "Admin log",
     "whatIsKept": "Every sign-in and every change made here: who, what and to whom. Kept for a year.",
@@ -146,6 +158,7 @@
     "removePassword": "removed the password of",
     "email": "moved",
     "feedback": "cleared feedback",
+    "unshare": "made a copy private",
     "signin": "signed in",
     "appOn": "set up the authenticator app",
     "recoveryNew": "made new recovery codes",
@@ -249,6 +262,7 @@
     "signOut": "Sign a player out everywhere",
     "newCode": "Let a new sign-in code through",
     "feedback": "Read and delete feedback",
+    "unshare": "Make someone else’s copy of a character private",
     "email": "Change a player’s email address",
     "password": "Remove a player’s password",
     "staff": "Add, remove and change staff",

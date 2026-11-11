@@ -150,7 +150,7 @@
         + '<div class="htab" data-tab="overview"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
         + '<div class="admcharts" id="admcharts"></div></div>'
         + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
-        + '<div class="htab" data-tab="players">' + playersCard() + '</div>'
+        + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
         + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div>' : '');
       bindTabs(); bindPlayers(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
@@ -291,6 +291,7 @@
       f.onsubmit = ev => { ev.preventDefault(); list(f.q.value.trim(), 0, f.show.value, f.sort.value); };
       f.show.onchange = f.sort.onchange = () => list(f.q.value.trim(), 0, f.show.value, f.sort.value);   // a new filter or order shows at once
       list('', 0, 'all', 'joined');
+      bindCopies();
     }
     const uerr = m => { const p = el.querySelector('#admuerr'); if (p) p.textContent = m || ''; };
     // one page of players (25), in the chosen order. Each row: name, email, then characters · joined · last active
@@ -363,11 +364,41 @@
       if (fe) fe.onsubmit = ev => { ev.preventDefault(); const to = fe.email.value.trim();
         run('email', { email: to }, '{{plain:admin.players.askEmail}}', '{{plain:admin.players.askEmailText email=' + to + '}}', '{{plain:admin.players.move}}', '{{plain:admin.players.doneEmail}}', true); };
     }
+    // ── Copies of a character (#30): someone asks by email to take down a copy of their character that another
+    // account added or shared. Find it by the D&D Beyond number (or the whole link) and make the shared copies
+    // private. Nothing is deleted (Menno, 11 Nov); server side: admin.pb.js, "Copies of a character".
+    const copiesCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🪞</span>{{admin.copies.title}}</h2>'
+      + '<p class="small muted">{{admin.copies.why}}</p>'
+      + '<form class="admfind admcopyfind" role="search"><input type="search" name="ddb" maxlength="120" autocomplete="off" aria-label="{{attr:admin.copies.number}}" placeholder="{{attr:admin.copies.number}}">'
+      + '<button class="btn primary" type="submit">{{admin.copies.find}}</button></form>'
+      + '<div id="admcopies" aria-live="polite"></div><p class="small admerr" id="admcerr" role="alert"></p></section>';
+    function bindCopies(){
+      const f = el.querySelector('.admcopyfind'); if (!f) return;
+      // the number is the digits at the end of the link (dndbeyond.com/characters/12345678): take the last run of digits
+      const num = v => (String(v).match(/(\d{1,12})\D*$/) || [])[1] || '';
+      f.onsubmit = ev => { ev.preventDefault(); copies(num(f.ddb.value)); };
+    }
+    async function copies(ddb){
+      const box = el.querySelector('#admcopies'), err = m => { const p = el.querySelector('#admcerr'); if (p) p.textContent = m || ''; };
+      if (!box) return; err('');
+      if (!ddb) { box.innerHTML = ''; err('{{plain:server.admin.badDdb}}'); return; }
+      let d; try { d = await api('/api/admin/characters?ddb=' + encodeURIComponent(ddb)); } catch (e) { err((e && e.message) || '{{admin.players.couldnTLoad}}'); return; }
+      box.innerHTML = d.items.length ? '<ul class="admchars admcopies">' + d.items.map(c => '<li class="admact"><div><b>' + esc(c.name || '–') + '</b><span class="small muted">'
+          + '{{admin.copies.addedBy name=' + esc(c.owner || '–') + '}}, ' + SHARE[c.visibility] + (c.verified ? ', {{admin.players.verifiedOwner}}' : '') + ', ' + esc(day(c.updated)) + '</span></div>'
+          + (c.visibility !== 'private' ? '<div class="row"><button class="btn" type="button" data-unshare="' + esc(c.id) + '" data-nm="' + esc(c.owner || '') + '">{{admin.copies.makePrivate}}</button></div>' : '') + '</li>').join('') + '</ul>'
+        : '<p class="muted">{{admin.copies.none}}</p>';
+      box.querySelectorAll('[data-unshare]').forEach(b => b.onclick = async () => {
+        if (!await askYes('{{plain:admin.copies.ask}}', '{{plain:admin.copies.askText name=' + (b.dataset.nm || '–') + '}}', '{{plain:admin.copies.makePrivate}}')) return;
+        try { await api('/api/admin/characters/' + encodeURIComponent(b.dataset.unshare) + '/unshare', { method: 'POST', body: {} }); }
+        catch (e) { err((e && e.message) || '{{admin.players.thatDidnTWork}}'); return; }
+        await copies(ddb); const p = el.querySelector('#admcerr'); if (p) { p.setAttribute('role', 'status'); p.textContent = '{{plain:admin.copies.done}}'; p.setAttribute('role', 'alert'); }
+      });
+    }
     // one action row: what it is, why you'd use it, and its button (on the right)
     const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
 
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
-    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', feedback: '{{admin.log.feedback}}',
+    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', feedback: '{{admin.log.feedback}}', unshare: '{{admin.log.unshare}}',
       signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
       'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
@@ -396,7 +427,7 @@
     // What each role may do, folded away under the explanation (Menno, 3 Nov). Keep it in step with the server's checks
     // in server/pb_hooks/admin.pb.js: requireStaff(e) = both roles; requireStaff(e, "admin") and ADMIN_ONLY = admins only.
     const ROLE_ROWS = [['{{admin.roles.overview}}', 1], ['{{admin.roles.findPlayers}}', 1], ['{{admin.roles.signOut}}', 1], ['{{admin.roles.newCode}}', 1],
-      ['{{admin.roles.feedback}}', 1], ['{{admin.roles.email}}', 0], ['{{admin.roles.password}}', 0], ['{{admin.roles.staff}}', 0], ['{{admin.roles.log}}', 0], ['{{admin.roles.tools}}', 0]];
+      ['{{admin.roles.feedback}}', 1], ['{{admin.roles.unshare}}', 1], ['{{admin.roles.email}}', 0], ['{{admin.roles.password}}', 0], ['{{admin.roles.staff}}', 0], ['{{admin.roles.log}}', 0], ['{{admin.roles.tools}}', 0]];
     const YES = '<span class="admyes" role="img" aria-label="{{attr:admin.roles.yes}}">✓</span>', NO = '<span class="admno" role="img" aria-label="{{attr:admin.roles.no}}">–</span>';
     const rolesTable = () => '<details class="admroles"><summary>{{admin.roles.title}}</summary><table><thead><tr><th scope="col">{{admin.roles.can}}</th>'
       + '<th scope="col">{{admin.players.roleModerator}}</th><th scope="col">{{admin.players.roleAdmin}}</th></tr></thead><tbody>'
