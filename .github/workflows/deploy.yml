@@ -129,7 +129,9 @@ jobs:
           platforms: linux/arm64
           outputs: type=local,dest=${{ runner.temp }}/pbout
           cache-from: type=gha,scope=${{ env.APP }}
-      - run: '"$RUNNER_TEMP/pbout/pocketbase" --version'
+      # The image was built from this checkout's server/, so the binary is current by construction. Docker keeps old file
+      # times though, and tools/devserver.sh rebuilds a binary that looks older than server/ (it has no Go or network here).
+      - run: touch "$RUNNER_TEMP/pbout/pocketbase" && "$RUNNER_TEMP/pbout/pocketbase" --version
       # Playwright's Chromium (browser runs only); --with-deps adds its system libraries.
       - name: Chromium for Playwright
         if: env.WEB_PART == 'web'
