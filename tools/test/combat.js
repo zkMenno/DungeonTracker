@@ -1,4 +1,5 @@
-// The hit → damage flow and its extras: Sneak Attack / Menacing / Precision (the Rogue / Fighter fixture), Rage /
+// The hit → damage flow and its extras: Sneak Attack / Menacing / Precision (the Rogue / Fighter fixture), no to-hit
+// riders for a character without them (Cleric / Wizard), Rage /
 // Smite / Colossus Slayer / Frenzy, Flurry, Lay on Hands, no spells while raging, magic arrows (AppTester-02),
 // damage-type tooltip over the roll sheet (the Sorcerer / Warlock / Bard fixture). Attack rolls at once (8 Nov): normal,
 // or with the advantage / disadvantage the conditions or Reckless Attack already give, "Roll again with advantage /
@@ -251,6 +252,14 @@ withBrowser(async browser => {
     check(at+'Reckless Attack on: the Longsword rolls with advantage at once and says why', !h.step && h.mode === 'adv' && h.dice.length === 2 && /Reckless Attack/.test(h.txt) && !h.again, h);
     await shot(p, 'again-reckless-'+width);
     check(at+'no page errors (roll again)', !p.errs.length, p.errs);
+    await p.close2();
+    // a character with none of the to-hit riders (Cleric / Wizard, #23): the Mace's hit step has nothing to add
+    p = await openSheet(browser, 'cleric-wizard', width);
+    await p.emulateMedia({ reducedMotion: 'reduce' });
+    await p.evaluate(() => document.querySelector('[data-hit="Mace"]').click()); await wait(p);
+    check(at+'Cleric / Wizard: no "Add to the roll" options on the Mace, the total is d20 + weapon', await p.evaluate(() => !!cur && !Object.keys(cur.hrid).length
+      && !document.querySelector('#dock [data-act="rider"][data-kind="hit"]') && curHit() === cur.t.pick + cur.w.hit + (cur.exh || 0)));
+    check(at+'Cleric / Wizard: no page errors', !p.errs.length, p.errs);
     await p.close2();
   }
 });

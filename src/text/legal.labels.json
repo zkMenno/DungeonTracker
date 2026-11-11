@@ -127,7 +127,11 @@
     "fan": "Credits: fan content",
     "srd": [
       "Credits: SRD licence",
-      "The licence asks for this wording: keep its meaning."
+      "Wizards of the Coast asks for this exact wording (SRD 5.2 and SRD 5.1): don’t change it."
+    ],
+    "data": [
+      "Credits: monster data (5e-bits)",
+      "Their MIT licence asks for the copyright notice: keep the names, the years and the link."
     ],
     "built": "Credits: software and fonts"
   }
