@@ -54,7 +54,10 @@ withBrowser(async browser => {
     check('…hit dice spent stay within the levels there are now, HP within the new maximum', w.hdOk && w.hp[0] >= 0 && w.hp[0] <= w.hp[1], w);
     // the hit dice ledger (§3 S.hdl) follows: D&D Beyond's 0 for Rogue, and a spend after it counts from there
     const led = await p.evaluate(() => { const was = { hd: S.hd.Rogue, count: hdlCount(S, 'Rogue') }; spendHitDie('Rogue'); return Object.assign(was, { after: S.hd.Rogue, countAfter: hdlCount(S, 'Rogue') }); });
-    check('…the hit dice ledger agrees (Rogue 0 spent), and a spend after the sync makes 1', led.hd === 0 && led.count === 0 && led.after === 1 && led.countAfter === 1, led);
+    // (#95: hit dice used are Usage, so Level brought in on its own keeps the 1 Rogue die spent at the table)
+    const was = how === 'some' ? 1 : 0;
+    check('…the hit dice ledger agrees (Rogue ' + was + ' spent: ' + (how === 'some' ? 'the table\'s, Usage not picked' : 'D&D Beyond\'s') + '), and a spend after the sync adds 1',
+      led.hd === was && led.count === was && led.after === was + 1 && led.countAfter === was + 1, led);
     const rest = await p.evaluate(async () => { try { S.hp = 1; save(); finishLongRest(); } catch (e) { return 'threw ' + e.message; }
       await new Promise(r => setTimeout(r, 1500)); return { hp: S.hp, max: D.hpMax, hd: S.hd, sd: 'sd' in S ? S.sd : null, res: RES.map(r => r.key) }; }).catch(e => 'threw ' + e.message);
     check('…a long rest works: full HP, the old class\'s resources gone (no superiority dice tracker)', rest && typeof rest === 'object' && rest.hp === rest.max && !rest.res.includes('sd'), rest);

@@ -7,7 +7,7 @@
 // whose spells read fails (review M1).
 // Two phones in the same second (#29, the tracker's version check): crossing saves, and crossing first saves, lose nothing.
 // Run: node tools/test/web/e2e-sync.js [server URL], or as part of bash tools/test.sh web (fresh email addresses).
-const { chromium } = require('playwright'), watch = require('./watch');
+const { chromium } = require('playwright'), watch = require('./watch'), { pkNone, pkAll, pkTick } = require('../pick');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
 (async () => {
@@ -124,10 +124,10 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]');   // ⬇️ Sync now
   await p.waitForSelector('.pkbox');
   const rows = await p.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
-  ok('the pick window: the bottle and the map on their own lines, then level/HP, spells, coins', rows.join() === ['i:' + MAP, 'i:' + BOTTLE, 'level', 'spells', 'coins'].join(), rows);
-  await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="i:' + BOTTLE + '"]'); await p.waitForTimeout(400);
+  ok('the pick window, by section (#95): level/HP and spells, then the map and the bottle on their own lines, then coins', rows.join() === ['level', 'spells', 'i:' + MAP, 'i:' + BOTTLE, 'coins'].join(), rows);
+  await pkNone(p); await pkTick(p, 'i:' + BOTTLE + ''); await p.waitForTimeout(400);
   ok('only the bottle ticked: "Bring in 1 of 5" on the right, and what\'s left out', await p.evaluate(() => document.querySelector('.pkbox [data-m="1"]').textContent.trim() === 'Bring in 1 of 5'
-    && /^Left out: Old Map, Level, classes and hit points, Spells and spell slots, Coins/.test(document.querySelector('.pknote').textContent)));
+    && /^Left out: Skills, features and actions, Old Map, Usage and counters/.test(document.querySelector('.pknote').textContent)));
   await p.screenshot({ path: watch.shot('sync-pick-web-390-dark.png') });
   if (process.env.PSYNC_SHOTS) await p.screenshot({ path: require('path').join(process.env.PSYNC_SHOTS, 'sync-pick-web-390-dark.png') });
   await p.emulateMedia({ colorScheme: 'light' }); await p.waitForTimeout(400);
@@ -142,7 +142,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('after: the bottle is in, nothing else changed (HP max, spells, coins), the removed-there map is still here', got.bottle && got.map && got.hpMax === was.hpMax && got.gp === was.gp && got.cur === d2.currency.gp && got.spells === was.spells, { got, was });
   ok('after: same sync time (the tracker carried on), marked as a sync of some parts', got.at === d2.syncedAt && got.part, got);
   ok('after: the 3 damage played here stayed (no "will be lost" question on the way)', got.hp === was.hp, { got, was });
-  ok('after: the card names the new item and what was left out', /Eversmoking Bottle/.test(got.card) && /Left out: Old Map, Level, classes and hit points, Spells and spell slots, Coins/.test(got.card), got.card);
+  ok('after: the card names the new item and what was left out', /Eversmoking Bottle/.test(got.card) && /Left out: Old Map, Level, classes and hit points, Spells, Coins/.test(got.card), got.card);
   await p.screenshot({ path: watch.shot('sync-part-changed-390.png') });
   const srv = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
   ok('the server holds it: the bottle, the map, 5 HP fewer, the spell still missing', srv.inventory.some(i => String(i.id) === BOTTLE) && srv.inventory.some(i => String(i.id) === MAP) && srv.hp.base === d2.hp.base && !srv.spells.some(s => s.name === gone2.name) && !!srv.partAt);
@@ -153,8 +153,9 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('the update card still asks (D&D Beyond is still different there)', await p.evaluate(() => !!document.querySelector('#syncnudge [data-sn=go]')));
   await p.click('#syncnudge [data-sn=go]'); await p.waitForSelector('.pkbox');
   const rows2 = await p.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
-  ok('…its pick window lists only what was left out', rows2.join() === ['i:' + MAP, 'level', 'spells', 'coins'].join(), rows2);
-  await p.click('.pkbox [data-m="1"]');   // Bring in all
+  ok('…its pick window lists only what was left out', rows2.join() === ['level', 'spells', 'i:' + MAP, 'coins'].join(), rows2);
+  ok('…as it opens: Skills off (switched off and confirmed last time, remembered for this character), Usage off: "Bring in 1 of 4"', (await p.textContent('.pkbox [data-m="1"]')).trim() === 'Bring in 1 of 4');
+  await pkAll(p); await p.click('.pkbox [data-m="1"]');   // Bring in all
   await p.waitForSelector('.modal h3'); await p.waitForTimeout(200);
   ok('Bring in all with the damage played here: "Replace 1 value?" first, as before', /Replace 1 value/.test(await p.textContent('.modal h3')));
   await p.click('.modal [data-m="1"]');
@@ -179,7 +180,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await q.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
   const qb = await q.evaluate(() => ({ max: D.hpMax, part: DATA.partAt || '' }));
   await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.pkbox');
-  await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="level"]'); await p.click('.pkbox [data-m="1"]');
+  await pkNone(p); await pkTick(p, 'level'); await p.click('.pkbox [data-m="1"]');
   await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
   const pa = await p.evaluate(() => ({ max: D.hpMax, hp: S.hp, cur: D.hpCur, part: DATA.partAt }));
   ok('device A: the level group came in (HP max +10, HP as D&D Beyond has it)', pa.max === qb.max + 10 && pa.hp === pa.cur && !!pa.part, { pa, qb });
@@ -195,7 +196,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   d4.partAt = new Date(Date.now() + 1000).toISOString();
   await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d4 }) });
   await q.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); syncWindow(); }); await q.waitForSelector('.syncwin'); await q.click('.mbtns [data-m="1"]'); await q.waitForSelector('.pkbox');
-  await q.click('.pkbox [data-pa="0"]'); await q.click('.pkbox [data-pk="coins"]'); await q.click('.pkbox [data-m="1"]');
+  await pkNone(q); await pkTick(q, 'coins'); await q.click('.pkbox [data-m="1"]');
   await q.waitForSelector('.modal h3'); await q.waitForTimeout(300);
   const refused = await q.evaluate(() => document.querySelector('.modal').textContent);
   ok('a page older than the stored copy: its save is refused ("changed on another device: reload, then sync again")', /Couldn.t sync/.test(refused) && /changed on another device\. Reload it, then sync again/.test(refused), refused);
@@ -244,7 +245,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
     await cx.setOffline(true); await r.evaluate(() => { S.hp -= 3; save(); }); await r.waitForTimeout(500);
     await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.pkbox');
-    await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="level"]'); await p.click('.pkbox [data-m="1"]');
+    await pkNone(p); await pkTick(p, 'level'); await p.click('.pkbox [data-m="1"]');
     await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals'); await p.waitForTimeout(2500);
     const A = await p.evaluate(() => ({ hp: S.hp, max: D.hpMax, part: DATA.partAt }));
     // the next `fails` reads of the character list fail, as on a connection that drops as the page opens
@@ -288,7 +289,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     const rev = async (f, a) => { try { return await r.evaluate(f, a); } catch (_) { await r.waitForTimeout(1500); await r.waitForSelector('#vitals'); return r.evaluate(f, a); } };
     await cx.setOffline(true); await rev(() => { S.hp -= 3; save(); }); await r.waitForTimeout(500);
     await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.pkbox');
-    await p.click('.pkbox [data-pa="0"]'); await p.click('.pkbox [data-pk="level"]'); await p.click('.pkbox [data-m="1"]');
+    await pkNone(p); await pkTick(p, 'level'); await p.click('.pkbox [data-m="1"]');
     await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals'); await p.waitForTimeout(2500);
     const A = await p.evaluate(() => ({ hp: S.hp, max: D.hpMax, part: DATA.partAt }));
     const sv = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data, v = sv.syncedAt + '|' + (sv.partAt || '');
