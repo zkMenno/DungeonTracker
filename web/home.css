@@ -1216,7 +1216,7 @@ select option:disabled{color:var(--muted)}
 /* text fields (sign-in, the link box, account forms); focused: a solid brass ring (a faint halo was under the 3:1 a focus
    ring needs) */
 input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease)}
-input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass);transition:none}   /* the ring shows at once: a key press never animates (DESIGN.md), and a fading-in ring read as none (focus-rings, 12 Nov) */
 @media (hover:hover) and (pointer:fine){ input:not([type=checkbox]):not([type=radio]):not([type=range]):hover:not(:focus),textarea:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 /* the password box's last row: Forgot your password? on the left, Roll in / Create account on the right */
 .pwpanel .pwgorow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
