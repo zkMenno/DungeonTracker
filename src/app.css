@@ -45,7 +45,7 @@ h3{font-size:1.05rem}
 input,textarea,select{font-size:max(16px,1em)}
 
 /* ── Header: sticky top bar, name and crest, buttons ───────────────────────────────────────────────────── */
-.top{position:sticky;top:env(safe-area-inset-top,0px);padding-top:var(--offbar,0px);z-index:20;background:var(--grain),var(--chart);border-bottom:0;padding-bottom:10px}
+.top{position:sticky;top:calc(env(safe-area-inset-top,0px) - var(--hdrup,0px));padding-top:var(--offbar,0px);z-index:20;background:var(--grain),var(--chart);border-bottom:0;padding-bottom:10px}
 .top .wrap{padding-block:12px 10px;display:grid;gap:10px}
 .top::after,body.tabsbottom .tabbar::before{content:"";position:absolute;left:0;right:0;bottom:2px;height:8px;background:var(--rope);
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3 V5 Q18 8 12 5 T0 5Z' fill='black'/%3E%3C/svg%3E") repeat-x 0 0/24px 8px;
@@ -702,6 +702,26 @@ button:not(:disabled):active,button:not(:disabled).pressing,[data-pick].pressing
 button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .crest.spin{animation:crestspin .6s linear infinite}
 @keyframes crestspin{to{transform:rotate(360deg)}}
+/* #78: the name's row scrolls away (.top's top is pulled up by --hdrup) and the avatar moves down and shrinks to the
+   buttons' size beside it, in step with the scroll (§12 fitScrollHdr sets the variables). translate and scale only, so
+   they add to the sync spin's rotate. Scroll-driven where the browser has it; elsewhere §12 crestStep sets the same two
+   properties. Reduced motion: no in-between sizes, the .mini switch at halfway. */
+@keyframes crestmini{to{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}}
+@keyframes namegone{to{opacity:0}}   /* the name fades as it leaves (its last line's tail would peek above the buttons) */
+@supports (animation-timeline:scroll()){
+  .top .idrow > .crest{animation:crestmini linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
+  .top .idrow .who h1{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
+  .top .idrow > .crest.spin{animation:crestspin .6s linear infinite,crestmini linear both;animation-timeline:auto,scroll(root block);
+    animation-range:normal,var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
+}
+@media (prefers-reduced-motion:reduce){
+  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1{animation:none}
+  .top .idrow.mini > .crest{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}
+  .top .idrow.mini .who h1{opacity:0}
+}
+/* a field outside the header has the keyboard: the header isn't pinned (§19), so the avatar stays as it is */
+body.typing:not(.typinghdr) .top .idrow > .crest{animation:none;translate:none;scale:none}
+body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 @media (prefers-reduced-motion:reduce){ .crest.spin{animation:none;opacity:.6} }
 /* the D&D Beyond portrait in the crest (web app): portraits there are square, so the crest becomes a rounded square
    (a circle cut off too much of the face), framed by a thin accent line (::after); the initials stay under it.

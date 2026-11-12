@@ -33,7 +33,7 @@ let animating = false;   // a slide is running: a new tab tap lands it at once f
 // the new panel show. Never scrolls down.
 function keepPanesInView(){
   const panes = $('#panes'), top = $('.top'); if (!panes || !top) return;
-  const y = panes.getBoundingClientRect().top + window.scrollY - top.offsetHeight - 10;
+  const y = panes.getBoundingClientRect().top + window.scrollY - (top.offsetHeight - hdrUpNow()) - 10;   // (the name's row is scrolled away then, #78)
   if (window.scrollY > y) window.scrollTo({top: Math.max(0, y)});
 }
 // ── Carousel ───────────────────────────────────────────────────────────────────────────────────────────────

@@ -2,7 +2,7 @@
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
-   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits).
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -324,7 +324,7 @@ function watchTiles(){
 // the tiles, the tab strip's edges and the header's bottom (--hdrB, fitDock), in the next frame. Listened to once,
 // here: reading document.fonts.ready on every render() laid the fresh page out on the spot (8 Nov, the boot render's
 // speed; §4 batchLayout).
-const FONTS_DONE = () => requestAnimationFrame(() => { fitTiles(true); fitHdr(true); tabEdges(); fitDock(); });
+const FONTS_DONE = () => requestAnimationFrame(() => { fitTiles(true); fitHdr(true); tabEdges(); fitDock(); fitScrollHdr(); });
 try { document.fonts.addEventListener('loadingdone', FONTS_DONE); } catch (_) { /* no font loading API */ }
 
 // ── Full screen ────────────────────────────────────────────────────────────────────────────────────────────
@@ -420,5 +420,54 @@ function fitHdr(force){
   h1.classList.remove('n3'); shrink();
   // still cut at the smallest size: a third line rather than "Thistlewoo…"
   if (nameCut(nm)) h1.classList.add('n3');
+  fitScrollHdr();   // the name's height may have changed (#78)
 }
 
+
+// ── The name scrolls away, the avatar stays (#78, Menno 12 Nov) ─────────────────────────────────────────────
+// On phones and tablets the name's row scrolls off the top with the page, so actions, spells and items get more room;
+// the buttons, tiles and tabs stay pinned. How: the sticky header's top is pulled up by the name row's height
+// (--hdrup on .top, app.css), so the browser itself slides it up as the page scrolls: no layout change, nothing jumps.
+// The avatar (crest) stays: while the header slides it moves down and shrinks to the size of the buttons beside it
+// (Conditions and Rest on the left of that row, full screen and ☰ on the right), and grows back on the way up. Only
+// translate and scale move (--cdx, --cdy, --cs), in step with the scroll: a CSS scroll-driven animation where the
+// browser has one (app.css, crestmini), else a passive scroll listener sets the same two properties once a frame.
+// The name fades out as it leaves (opacity, same timeline). Reduced motion: no sizes in between, it switches at halfway (.mini). Off on desktop (one header row) and while a
+// field outside the header has the keyboard (§19 unpins the header then).
+const SCROLL_TL = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
+let hdrUp = 0, hdrFrom = 0, crestS = 1, crestFrame = 0;
+// the header's hidden part (px) right now: what the name row takes off the pinned header's visible height
+const hdrUpNow = () => document.body.classList.contains('typing') && !document.body.classList.contains('typinghdr') ? 0 : hdrUp;
+// Measures the header (untransformed boxes only) and sets --hdrup, --hs0 (the scroll offset where sliding starts),
+// --cdx / --cdy / --cs (the avatar's end place and size). Called with the header's other fits.
+function fitScrollHdr(){
+  if (measureLater(fitScrollHdr)) return;
+  const top = $('.top'), app = $('#app'), row = $('.idrow'), crest = row && row.querySelector(':scope > .crest'), rb = $('#restbtn') || $('#menubtn');
+  if (!top || !app || !crest || !rb || !row.offsetWidth) return;
+  let up = 0, dx = 0, dy = 0, s = 1;
+  if (!matchMedia('(min-width:1040px)').matches) {
+    const rr = row.getBoundingClientRect(), bt = rb.getBoundingClientRect().top - rr.top, bh = rb.offsetHeight;
+    const ct = crest.offsetTop - row.offsetTop, ch = crest.offsetHeight, cw = crest.offsetWidth;
+    if (bt >= 8 && ch && bh) { up = Math.round(bt); s = Math.min(1, bh / ch); dy = Math.round((bt + bh / 2) - (ct + ch / 2)); dx = -Math.round(cw * (1 - s) / 2); }
+  }
+  const from = Math.max(0, Math.round(app.getBoundingClientRect().top + scrollY)), key = [up, from, dx, dy, s].join('|');
+  if (fitScrollHdr.key === key) return; fitScrollHdr.key = key;
+  hdrUp = up; hdrFrom = from; crestS = s;
+  const st = top.style; st.setProperty('--hdrup', up + 'px'); st.setProperty('--hs0', from + 'px');
+  st.setProperty('--cdx', dx + 'px'); st.setProperty('--cdy', dy + 'px'); st.setProperty('--cs', String(Math.round(s * 1000) / 1000));
+  crestStep();
+}
+// One frame of the avatar for the current scroll: reduced motion switches .mini at halfway; without scroll-driven
+// animations it sets translate and scale itself (the same end values as the CSS animation).
+function crestStep(){
+  crestFrame = 0;
+  const row = $('.idrow'), c = row && row.querySelector(':scope > .crest'), h1 = row && row.querySelector('.who h1'); if (!c) return;
+  const up = hdrUpNow(), p = up ? Math.min(1, Math.max(0, (scrollY - hdrFrom) / up)) : 0, calm = reduceMotion();
+  row.classList.toggle('mini', calm && p >= .5);
+  if (SCROLL_TL || calm) { c.style.translate = c.style.scale = ''; if (h1) h1.style.opacity = ''; return; }
+  if (h1) h1.style.opacity = p ? String((1 - p).toFixed(3)) : '';   // the name fades as it leaves
+  c.style.translate = p ? 'calc(var(--cdx) * ' + p.toFixed(3) + ') calc(var(--cdy) * ' + p.toFixed(3) + ')' : '';
+  c.style.scale = p ? String((1 - (1 - crestS) * p).toFixed(3)) : '';
+}
+addEventListener('scroll', () => { if (crestFrame || (SCROLL_TL && !reduceMotion())) return; crestFrame = requestAnimationFrame(crestStep); }, { passive: true });
+addEventListener('resize', () => fitScrollHdr());
