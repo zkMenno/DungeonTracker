@@ -198,10 +198,16 @@ const closeHpMenu = closeDrawer;
 // a dialog, typed dice, a throw), and not the end of a drag or scroll: a pointer that moved more than 10 px since
 // it went down. On desktop the drawer is a window and §4 closes it (modalBox). Capture phase: the tap's own handler
 // may redraw what was tapped, and a detached target would look like "outside".
+// A tap that went down inside the drawer is never "outside" (#75, 12 Nov: on Android, tapping the Amount box with the
+// page scrolled focused it, body.typing (§19) unpinned the header, the header jumped up the page before the click, so
+// the click landed on the sheet behind and the drawer shut, keyboard and all).
 let drawerDown = null;
-document.addEventListener('pointerdown', e => { drawerDown = { x: e.clientX, y: e.clientY }; }, true);
+document.addEventListener('pointerdown', e => { const box = $('#hpedit');
+  drawerDown = { x: e.clientX, y: e.clientY, inBox: !!(box && !box.hidden && e.target.closest && box.contains(e.target)) }; }, true);
 document.addEventListener('click', e => {
   const box = $('#hpedit'); if (!box || box.hidden || !drawerKind || modalBox()) return;
+  // (that stray click, on whatever moved under the finger, the HP tile included, does nothing either)
+  if (e.detail && drawerDown && drawerDown.inBox) { drawerDown = null; if (e.target.isConnected && !box.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } return; }
   if (box.contains(e.target) || !e.target.isConnected || e.target.closest('#vitals,#condrow,#condbtn,[data-act="condmenu"],[data-act="hpedit"],[data-act="hpmenu"],#dock,#bubble,.bubble,.modal,.cfm,.confirm,.ownask,.throwfx,.dmaker,.fbpop')) return;
   const d = drawerDown; drawerDown = null;
   if (d && e.detail && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;   // (e.detail 0: a key press, no pointer)
