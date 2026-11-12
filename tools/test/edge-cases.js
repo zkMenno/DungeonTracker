@@ -158,6 +158,11 @@ withBrowser(async browser => {
       const snapA = prefSnapshot();
       ui.secOrder = keep; return { tab, title, top: snapA['top_' + tab], units: snapA.units, race: DATA.race && DATA.race.name }; });
     check('settings stats: the top card is a fixed key ("species"), not its title with the species name', t && t.top === 'species' && !String(t.top).includes(t.race), t);
+    const cl = await p.evaluate(() => { const card = [...document.querySelectorAll('main .panel section.card.trsec')].find(c => !['species', 'feats', 'background'].includes(c.dataset.src)); if (!card) return null;
+      const panel = card.closest('.panel'), tab = panel.dataset.panel, title = secBlocks(panel).find(b => b.els.includes(card) || b.els.some(e => e.contains(card))).t;
+      const keep = ui.secOrder; ui.secOrder = Object.assign({}, ui.secOrder, { [tab]: [title] }); const top = prefSnapshot()['top_' + tab]; ui.secOrder = keep;
+      return { top, src: card.dataset.src }; });
+    check('settings stats: a class card on top goes as just "class", never the class name (homebrew possible)', cl && cl.top === 'class' && cl.top !== cl.src, cl);
     check('settings stats: units are "metric" or "imperial", what the sheet uses', t && ['metric', 'imperial'].includes(t.units), t);
     check('settings stats: no page errors', !p.errs.length, p.errs);
     await p.close2(); }

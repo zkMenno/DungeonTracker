@@ -741,23 +741,25 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
     <div id="delbox" hidden></div></section>`;
 // Downloads everything this app keeps about you as one JSON file: the account (with its units choice), your
 // characters (with their own pictures, if any), their trackers, the notes you wrote (own and party log), your seats
-// at tables, your DM enemies and fights, the outside sign-ins linked to the account (service and its account number),
+// at tables and the tables you run or made, your DM enemies and fights, the feedback you sent, the outside sign-ins linked to the account (service and its account number),
 // and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
 // "everything" (#84): tools/test/web/e2e-export.js holds this list to it.
 async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes, signins, tableSeats, enemyTypes, fights, linked] = await Promise.all([
+    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback] = await Promise.all([
       pb.collection('users').getOne(me.id),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine) }),
       pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine) }),
       pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created' }),
       pb.collection('memberships').getFullList({ filter: pb.filter('user = {:m}', mine) }),
+      pb.collection('tables').getFullList({ filter: pb.filter('dm = {:m} || creator = {:m}', mine) }),
       pb.collection('foe_types').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
       pb.collection('foe_fights').getFullList({ filter: pb.filter('dm = {:m}', mine) }),
       pb.collection('users').listExternalAuths(me.id).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
+      pb.send('/api/account/feedback', {}).then(r => r.items),   // players can't list feedback, so it has its own route
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) ? await pb.files.getToken() : '';
@@ -770,7 +772,7 @@ async function exportData() {
       } catch (_) { c.portraitPicture = ''; }   // one picture that won't come doesn't stop the rest of the export
     }
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
-      linkedSignIns: linked, characters, trackers, notes, tableSeats, enemyTypes, fights, signins };
+      linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, fights, feedback, signins };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();

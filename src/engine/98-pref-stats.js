@@ -47,9 +47,12 @@ function topCardKey(tab, title){
     const b = panel && typeof secBlocks === 'function' ? secBlocks(panel).find(x => x.t === title) : null;
     const card = b && (b.els[0].matches('section.card') ? b.els[0] : b.els[0].querySelector('section.card'));
     if (!card) return 'other';
+    // Traits cards: data-src is "species", "feats", "background" or, for each class, the D&D Beyond class name
+    // (homebrew text possible, independent review 12 Nov): any class card is sent as just "class"
+    if (card.classList.contains('trsec')) return ['species', 'feats', 'background'].includes(card.dataset.src) ? card.dataset.src : 'class';
     const emo = card.querySelector('h2 .emo, .cardhead .emo');
-    const key = card.dataset.src || card.id || (emo ? emo.textContent.trim() : '');
-    return /^[a-z0-9_-]{1,40}$/i.test(key) || (emo && key === emo.textContent.trim() && key.length <= 8) ? key : 'other';
+    const key = card.id || (emo ? emo.textContent.trim() : '');
+    return /^[a-z][a-z0-9_-]{0,39}$/.test(key) || (emo && key === emo.textContent.trim() && key.length <= 8) ? key : 'other';
   } catch (_) { return 'other'; }
 }
 // Send it if a week has passed (and remember when). Called once, a while after the sheet opened (§99).

@@ -46,3 +46,12 @@ cronAdd("feedback-cleanup", "29 3 * * *", () => {
   const today = "fbmail:" + new Date().toISOString().slice(0, 10), st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) if (k.indexOf("fbmail:") === 0 && k !== today) st.remove(k);
 });
+
+// GET /api/account/feedback → {items} — the signed-in player's own feedback, for "Download my data" (web/index.js
+// exportData; #84). Players can't list the feedback collection itself (its rules are superuser-only).
+routerAdd("GET", "/api/account/feedback", (e) => {
+  const items = $app.findRecordsByFilter("feedback", "author = {:a}", "-created", 500, 0, { a: e.auth.id }).map(r => ({
+    kind: r.getString("kind"), text: r.getString("text"), page: r.getString("page"), device: r.getString("device"),
+    contact: r.getString("contact"), created: r.getString("created") }));
+  return e.json(200, { items });
+}, $apis.requireAuth("users"));
