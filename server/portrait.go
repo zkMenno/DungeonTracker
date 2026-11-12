@@ -8,8 +8,9 @@
 //
 // What happens to an upload, built to stay small in a 512 MB container (independent review, 12 Nov: the first version
 // could take ~380 MB for one 200 KB file):
-//   - Only one upload is worked on at a time, and at most portraitQueue more wait for it (more: "busy" at once). A
-//     waiting upload hasn't been read yet, so it holds no memory; the body is read only once its turn comes.
+//   - At most 1+portraitQueue uploads are in the line (more: "busy" at once), one per account and one per address.
+//     Each reads its body first, with 20 s for it to arrive (at most ~10 MB each), then waits for the single working
+//     slot: only one picture is decoded at a time, and a sender that stalls never holds that slot.
 //   - The pixel size is read from the header first: an image that would take more than portraitMaxMem once decoded
 //     (12 MP at 8 bits per channel, 6 MP at 16) is refused before decoding, so a tiny file that unpacks into a huge
 //     picture can't run the server out of memory.
@@ -49,6 +50,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/disintegration/imaging"
@@ -66,7 +68,7 @@ const (
 	portraitMaxMem   = 48 << 20 // largest decoded picture in memory: 12 MP at 4 bytes a pixel, 6 MP at 8
 	portraitMaxEdge  = 12000    // and no side longer than this
 	portraitQuality  = 82
-	portraitQueue    = 3 // uploads that may wait for the one being worked on
+	portraitQueue    = 5 // uploads that may wait for the one being worked on
 )
 
 // parchment: what transparent parts of a picture are laid on (JPEG has no transparency)
@@ -75,6 +77,7 @@ var parchment = color.NRGBA{0xEE, 0xE4, 0xCF, 0xFF}
 var (
 	portraitSlot    = make(chan struct{}, 1)               // the upload being worked on
 	portraitLine    = make(chan struct{}, 1+portraitQueue) // it and the ones waiting
+	portraitInLine  sync.Map                               // "u:<user id>" and "ip:<address>" with an upload in the line
 	errPortraitType = errors.New("type")
 	errPortraitBig  = errors.New("big")
 )
@@ -265,6 +268,21 @@ func uploadPortrait(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
+	// one upload at a time per account and per address, so one sender can't fill the line
+	keys := []string{"u:" + e.Auth.Id, "ip:" + e.RealIP()}
+	for i, k := range keys {
+		if _, taken := portraitInLine.LoadOrStore(k, true); taken {
+			for _, prev := range keys[:i] {
+				portraitInLine.Delete(prev)
+			}
+			return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
+		}
+	}
+	defer func() {
+		for _, k := range keys {
+			portraitInLine.Delete(k)
+		}
+	}()
 	// a place in the line, or "busy" at once
 	select {
 	case portraitLine <- struct{}{}:
@@ -272,25 +290,35 @@ func uploadPortrait(e *core.RequestEvent) error {
 	default:
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
-	ctx, cancel := context.WithTimeout(e.Request.Context(), 20*time.Second)
-	defer cancel()
-	select {
-	case portraitSlot <- struct{}{}:
-	case <-ctx.Done():
-		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
+	// the body is read now, before the line's single working slot, with 20 s to arrive: a sender that stalls only holds
+	// its own place in the line, never the slot, and only one place (re-review, 12 Nov: four stalled uploads from one
+	// address blocked everyone's)
+	rc := http.NewResponseController(e.Response)
+	_ = rc.SetReadDeadline(time.Now().Add(20 * time.Second))
+	src, err := readUpload(e.Request)
+	_ = rc.SetReadDeadline(time.Time{})
+	var tooBig *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooBig) || len(src) > portraitMaxBytes:
+		err = errUploadTooBig
+	case err != nil || len(src) == 0:
+		err = errNoUpload
 	}
-	out, err := func() ([]byte, error) {
-		defer func() { <-portraitSlot }() // freed even if a decoder panics (PocketBase recovers the panic)
-		src, err := readUpload(e.Request)
-		var tooBig *http.MaxBytesError
-		switch {
-		case errors.As(err, &tooBig) || len(src) > portraitMaxBytes:
-			return nil, errUploadTooBig
-		case err != nil || len(src) == 0:
-			return nil, errNoUpload
+	var out []byte
+	if err == nil {
+		ctx, cancel := context.WithTimeout(e.Request.Context(), 20*time.Second)
+		defer cancel()
+		select {
+		case portraitSlot <- struct{}{}:
+		case <-ctx.Done():
+			return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 		}
-		return makePortrait(src)
-	}()
+		out, err = func() ([]byte, error) {
+			defer func() { <-portraitSlot }() // freed even if a decoder panics (PocketBase recovers the panic)
+			return makePortrait(src)
+		}()
+		src = nil
+	}
 	switch {
 	case errors.Is(err, errUploadTooBig):
 		return e.Error(http.StatusRequestEntityTooLarge, serverTexts["portraitTooBig"], nil)
