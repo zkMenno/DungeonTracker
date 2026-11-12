@@ -203,12 +203,14 @@ module.exports.syncMembership = function syncMembership(ch) {
       t = campaignTable(want, () => { const f = require(`${__hooks}/ddb_utils.js`).cachedFacts(ch.getInt("ddb_id")); return f && f.campaign === want ? f.campaignName || "" : ""; });
     }
     for (const m of mine) if (!t || m.getString("table") !== t.id) $app.delete(m);
-    // code tables: the character stays where it joined, but only for its owner (a newer proof that moves the
-    // character to another account takes it off them: the new owner joins again with the code)
-    for (const m of $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'code' && user != {:o}", "", 0, 0, { c: ch.id, o: ch.getString("owner") })) $app.delete(m);
+    // code tables: nothing to do. A seat there is made with the character's owner, and a character record never changes
+    // owner (the update rule refuses `owner`): a newer proof by another account un-verifies this record, it doesn't move
+    // it, and that player has a record of their own. (A query here looked for such moved seats on every save and could
+    // never find one: dropped, sweep #70 / #87.)
     if (!t) return null;
     const keep = mine.find(m => m.getString("table") === t.id);
     if (keep) {
+      // (user: only a superuser's dashboard edit can change a character's owner; checking costs no query)
       if (keep.getString("name") !== ch.getString("name") || keep.getString("user") !== ch.getString("owner")) {
         keep.set("name", ch.getString("name")); keep.set("user", ch.getString("owner")); $app.save(keep);
       }
@@ -308,6 +310,9 @@ module.exports.allowDm = userId => recent("dm-rl:" + userId, 6, 600000);
 // changes (Next turn, a new Initiative roll), so a fight stays far below; the cap keeps a script from making every
 // player's sheet redraw many times a second (each save goes to everyone at the table, live).
 module.exports.allowTurns = userId => recent("turns-rl:" + userId, 60, 60000);
+// Saves per account (limits.pb.js, #87): play 150 a minute, characters and notes 120 (why those numbers: limits.pb.js)
+const SAVES = { play: 150, characters: 120, notes: 120 };
+module.exports.allowSave = (collection, userId) => recent("save-rl:" + collection + ":" + userId, SAVES[collection] || 120, 60000);
 // The DM's enemies on the account (foes.pb.js): 120 saves a minute per account (a busy fight saves on every tap)
 module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
 // Deletes the stored fight at a table (DM tools phase 3): a new DM, or none, never gets the last one's enemies
@@ -387,6 +392,9 @@ module.exports.dmTable = function dmTable(b){
 //     cleared, so it leaves the party and table. Pulling it again later puts it back.
 //   • DMs: every campaign table whose DM was last proven (tables.dm_checked) 14 days ago. D&D Beyond still naming the
 //     same DM account (dm_ddb_user) proves it again with nothing for the DM to do; another account ends DM status;
+//     a DM proven "by account" (tables.dm_how, #87) must also still own a verified character on that D&D Beyond
+//     account: a newer proof of that character by someone else un-verifies theirs, and then the seat goes too (a code
+//     proof stands on the code in the campaign's description, read once);
 //     a campaign that can't be read is tried nightly and ends DM status after 28 days.
 // Gentle on D&D Beyond: one fetch at a time with a pause between, at most `max` characters and 30 tables a run, a
 // time budget, and a stop at the first busy answer (the shared fetch slots in ddb_utils.js pause everyone on a 429).
@@ -403,6 +411,18 @@ module.exports.recheckState = function recheckState(ms, now) {
 // pure: true when a run's failures look like D&D Beyond trouble rather than sheets gone private
 module.exports.recheckTrouble = (good, bad) => good === 0 && bad >= 3;
 
+// Does the table's DM still hold the proof they gave (#87)? Returns how it stands ("account" or "code"; "" for a DM proven
+// before dm_how was stored, by code or by an account that's no longer theirs), or false when the proof is gone: a DM
+// proven "by account" who no longer owns a verified character with that D&D Beyond account (dm_ddb_user). Owning one
+// is a proof in itself, so an older DM who has one is stored as "account" from then on.
+module.exports.dmProofHolds = function dmProofHolds(t) {
+  const how = t.getString("dm_how");
+  if (how === "code") return "code";
+  const owns = t.getInt("dm_ddb_user") > 0 && $app.findRecordsByFilter("characters", "owner = {:o} && verified = true && ddb_user = {:d}", "", 1, 0,
+    { o: t.getString("dm"), d: t.getInt("dm_ddb_user") }).length > 0;
+  if (owns) return "account";
+  return how === "account" ? false : "";
+};
 module.exports.recheckAccess = function recheckAccess(opts) {
   const u = require(`${__hooks}/ddb_utils.js`), t0 = Date.now(), o = opts || {};
   const max = o.max || 100, budget = o.budgetMs || 10 * 60000, pause = o.pauseMs === undefined ? 1000 : o.pauseMs;
@@ -417,7 +437,7 @@ module.exports.recheckAccess = function recheckAccess(opts) {
   const gone = err => { const m = String(err && (err.message || err)); return m.indexOf("{{plain:server.ddb.thisCharacterSheetIsn}}") >= 0 || m.indexOf("{{plain:server.ddb.dndBeyondCanT}}") >= 0; };
   // ends the DM that was checked, not one proven since (the reads before can take seconds)
   const endDm = (id, dm) => $app.runInTransaction(tx => { const T = tx.findRecordById("tables", id); if (T.getString("dm") !== dm) return;
-    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(id, tx); self.dropFoes(id, tx); });
+    T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); self.clearDmFeed(id, tx); self.dropFoes(id, tx); });
   const unreadable = [];
   let first = true;
   const step = () => { if (!first && pause) sleep(pause); first = false; return Date.now() - t0 < budget; };
@@ -450,7 +470,8 @@ module.exports.recheckAccess = function recheckAccess(opts) {
       const c = self.dmCampaign(t, 5);   // up to 5 members tried (some sheets may be private)
       try {
         if (c) {
-          if ((Number(c.dmUserId) || 0) === t.getInt("dm_ddb_user")) { const T = $app.findRecordById("tables", t.id); T.set("dm_checked", new DateTime()); $app.save(T); out.dm_ok++; }
+          const how = (Number(c.dmUserId) || 0) === t.getInt("dm_ddb_user") ? self.dmProofHolds(t) : false;
+          if (how !== false) { const T = $app.findRecordById("tables", t.id); T.set("dm_checked", new DateTime()); T.set("dm_how", how); $app.save(T); out.dm_ok++; }
           else { endDm(t.id, t.getString("dm")); out.dm_ended++; }
         } else if (paused()) { out.stopped = "busy"; break; }
         else if (!trouble && self.recheckState(ms(t), Date.now()) === "drop") { endDm(t.id, t.getString("dm")); out.dm_ended++; }
