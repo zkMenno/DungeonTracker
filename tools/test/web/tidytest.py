@@ -33,9 +33,9 @@ req('PATCH', '/api/settings', {'meta': {'senderName': 'Dungeon Tracker', 'sender
 # ── Notes: unclosed tags with an attribute are refused, a plain "<" isn't ────────────────────────────────────
 c = req('POST','/api/collections/characters/records',{'ddb_id':900000002,'owner':ia,'data':{'id':900000002},'visibility':'private'},ta)[1]
 note = lambda text: req('POST','/api/collections/notes/records',{'character':c['id'],'author':ia,'scope':'own','text':text,'at':1},ta)
-for bad in ['an unclosed <img src=x onerror=alert(1) tag', 'see <svg/onload=alert(1)', 'a <a href="javascript:x" link', 'closed <b>bold</b>', '<IMG\tSRC=x ONERROR=y']:
+for bad in ['an unclosed <img src=x onerror=alert(1) tag', 'see <svg/onload=alert(1)', 'a <a href="javascript:x" link', 'closed <b>bold</b>', '<IMG\tSRC=x ONERROR=y', '<x.y onmouseover=alert(1)>hi', '<a:b onclick=1']:
     s,v = note(bad); check('a new note is refused: '+bad, s==400, v)
-for fine in ['goblins<orcs, and <3', 'a<b and HP < 10', '<- back to camp', 'x<y=z? no tag']:
+for fine in ['goblins<orcs, and <3', 'a<b and HP < 10', '<- back to camp', 'x<y=z? no tag', 'if a < b > c']:
     s,v = note(fine); check('a plain "<" is fine: '+fine, s==200, v)
 s,n = note('a clean note'); nid = (n or {}).get('id','x')
 s,v = req('PATCH','/api/collections/notes/records/'+nid,{'text':'edited to <img src=x onerror=alert(1)'},ta); check('…an edit to an unclosed tag is refused too', s==400, v)

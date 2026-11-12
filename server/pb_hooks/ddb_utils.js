@@ -245,15 +245,16 @@ const { TAG, NOTE_TAG, recent } = require((typeof __hooks === "undefined" ? "." 
 // Checking the text instead of walking every parsed value is the same check (a tag can only sit inside a string or a
 // key, and both are in the text) at a fraction of the cost (walking a 100 KB sheet value by value in the JS engine was a
 // large part of the CPU cost of a sync in the load test). JSON can also spell "<" as \u003c: no part of the app ever writes that, so it's refused too.
-// Notes (plain text): the looser NOTE_TAG test (guard_utils.js), shared by a new and an edited note (#88).
-module.exports.assertPlainNote = function assertPlainNote(text) {
-  if (NOTE_TAG.test(String(text || ""))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
-};
-module.exports.recent = recent;
 module.exports.assertNoMarkup = function assertNoMarkup(text, what) {
   const t = String(text || "");
   if (TAG.test(t) || /\\u003c/i.test(t)) throw new BadRequestError("{{plain:server.ddb.canTContainHtml what="+what + "}}");
 };
+// Notes (plain text): the looser NOTE_TAG test (guard_utils.js), shared by a new and an edited note (#88).
+module.exports.assertPlainNote = function assertPlainNote(text) {
+  if (NOTE_TAG.test(String(text || ""))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
+};
+// the shared rate limiter, for hook files that already require this one (guard_utils.js)
+module.exports.recent = recent;
 
 // ── Tracker versions (#29) ────────────────────────────────────────────────────────────────────────────────
 // A play update. The page sends the rev it read; another save that got in since makes it stale: refused with 409

@@ -11,8 +11,11 @@ const TAG = /<\s*[a-zA-Z!/?]/;
 // Notes are plain text a player types, so they get a looser test than stored JSON: "goblins<orcs" stays possible
 // (apitest.py), but anything a browser would read as a tag is refused: a closed tag (<b>, </i>, <img …>) and an
 // unclosed one that carries an attribute (<img src=x onerror=…, <svg/onload=…), which turns into a live tag as soon
-// as other markup follows it (sweep #70, sweeptest.py). The sheet escapes notes anyway; this is the second lock.
-const NOTE_TAG = /<\s*\/?\s*[a-zA-Z][\w-]*(?:[\s/][^<>]*)?(?:>|[\s/][\w:-]+\s*=)/;
+// as other markup follows it (sweep #70, sweeptest.py). A tag name runs up to a space, "/" or ">", as a
+// browser reads it, so <x.y onmouseover=…> counts too; "< b" isn't a tag to a browser, so "if a < b > c" is fine
+// (independent review of #88). Linear time in PocketBase (goja runs this pattern on Go's RE2 engine).
+// The sheet escapes notes anyway; this is the second lock.
+const NOTE_TAG = /<\/?[a-zA-Z][^\s/>]*(?:>|[\s/][^<>]*?(?:>|[^\s/>=]\s*=))/;
 
 // The one rate limiter (code review 1 Nov 2026, #88): the times of the requests in the last `windowMs` under `key` in
 // the server's memory ($app.store(), read and written in one atomic setFunc, so requests sent all at once can't slip
