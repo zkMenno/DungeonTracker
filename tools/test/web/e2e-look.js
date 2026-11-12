@@ -17,7 +17,7 @@ let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); i
   const p = await ctx.newPage(); const errs = []; watch(p, errs); p.setDefaultTimeout(20000);
   const email = 'look' + Date.now() + '@example.test';
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
-  await p.evaluate(() => { document.querySelector('[data-pwmode=up]').click(); }); await p.fill('input[name=password]', 'Passw0rd-look'); await p.fill('input[name=password2]', 'Passw0rd-look');
+  await p.fill('input[name=password]', 'Passw0rd-look'); await p.evaluate(watch.makeAccount);
   await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForSelector('#vitals', { timeout: 30000 });

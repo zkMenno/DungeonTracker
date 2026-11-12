@@ -17,8 +17,12 @@
 // in that "sign out everywhere", a password change or removal don't end (security audit 1 Nov 2026). The app's
 // buttons only show to signed-out visitors (web/index.js clears any stale session first), so a signed-in OAuth2
 // request is always refused. Linking by email (an existing account with the provider's confirmed address) still works.
+// A new account from an outside login takes its fields from the provider only: the request's own createData (an email,
+// a password) is dropped. With it, a script could ask for a taken address and get "Value must be unique" back, or make
+// an account with a password for any address (#45 review, 12 Nov 2026). The app never sends createData.
 onRecordAuthWithOAuth2Request((e) => {
   if (e.auth) throw new BadRequestError("{{plain:server.account.signOutFirst}}");
+  e.createData = {};
   return e.next();
 }, "users");
 

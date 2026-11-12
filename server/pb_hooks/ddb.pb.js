@@ -275,9 +275,18 @@ onRecordCreate((e) => {
   e.next();
 }, "users");
 // Sign-up by request: a chosen username must be valid and free; pw_set records whether a password was chosen.
+// No password sign-up (#45, security audit finding 3): PocketBase would answer "Value must be unique" for an address
+// that already has an account, and the rest of the app never shows who has one. So a create request is refused
+// before anything about the address is looked at, with the same answer for every address. New accounts come from the
+// emailed code (onRecordRequestOTPRequest above saves them, not a request) or from Google/Apple/Discord (PocketBase's
+// internal create request, context "oauth2"); the superuser (dashboard, tests) can still create one.
 onRecordCreateRequest((e) => {
+  const info = e.requestInfo();
+  if (!e.hasSuperuserAuth() && info.context !== "oauth2") throw new BadRequestError("{{plain:server.account.signUpWithCode}}");
   if (e.record.getString("username")) e.record.set("username", require(`${__hooks}/ddb_utils.js`).checkUsername(e.record.getString("username"), ""));
-  e.record.set("pw_set", !!String((e.requestInfo().body || {}).password || ""));   // a password sign-up chose one
+  // only the superuser makes accounts with a chosen password now; an outside login's create carries a random one
+  // PocketBase made up (in the request body), which is not a password the player knows
+  e.record.set("pw_set", e.hasSuperuserAuth() && !!String((info.body || {}).password || ""));
   e.next();
 }, "users");
 // Account update: pw_set and otp_at are server-set only (kept as they were); a new username must be valid and free.
