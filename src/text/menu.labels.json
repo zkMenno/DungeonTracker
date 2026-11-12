@@ -50,7 +50,8 @@
     "groupCustomise": "☰ menu heading: theme, dice sets, dice rolling, roll with your party",
     "groupHelp": "☰ menu heading: report a bug",
     "help": "Sheet ☰ menu → Help: the link to the Help page (title)",
-    "helpSub": "Sheet ☰ menu → Help: the link to the Help page (line under it)"
+    "helpSub": "Sheet ☰ menu → Help: the link to the Help page (line under it)",
+    "helpHere": "The small ? beside HP, Conditions, Rest, Attacks and Share my rolls: read aloud and shown on hover (it opens Help at that topic)"
   },
   "theme": {
     "_": [

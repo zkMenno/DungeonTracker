@@ -3,8 +3,8 @@
 // it) and also emailed to the support address (src/site.json "support"), through the app's own mail settings (Scaleway).
 // Replying to that email answers the sender: their address goes in Reply-To (the address they typed, or their account's).
 //
-// Why a daily cap: the site's mail allowance (Scaleway: 10,000 a month) is shared with the sign-in codes. The
-// box is limited per IP (5 per 10 minutes), but many IPs could still flood it. So at most MAX_A_DAY feedback mails go
+// Why a daily cap: the site's mail allowance (Scaleway: 50,000 a month since 11 Nov, shared with GardenLayer) is
+// also what the sign-in codes use. The box is limited per IP (5 per 10 minutes), but many IPs could still flood it. So at most MAX_A_DAY feedback mails go
 // out per day (UTC); after that, notes are only saved (Site admin still shows them). The count lives in the server's
 // memory, so a restart resets it: fine, since a restart is rare and the IP limit still holds.
 // A mail that fails to send never fails the feedback itself.
@@ -35,3 +35,23 @@ onRecordCreateRequest((e) => {
       subject: m.subject, html: m.html, headers: replyTo ? { "Reply-To": replyTo } : {} }));
   } catch (err) { $app.logger().warn("feedback mail not sent", "error", String(err)); }
 }, "feedback");
+
+// Feedback keeps at most 12 months (the Privacy page promises it, src/text/legal.json stored.feedbackHowLong): older
+// notes go once a day. The day counters of the mail cap above (fbmail:<date>) go with them: only today's is needed.
+// The copy already emailed to the support mailbox is Proton's, not the app's: the Privacy page says so (where.mailbox).
+cronAdd("feedback-cleanup", "29 3 * * *", () => {
+  const cut = new Date(Date.now() - 365 * 864e5).toISOString().replace("T", " ");
+  try { $app.db().newQuery("DELETE FROM feedback WHERE created < {:c}").bind({ c: cut }).execute(); }
+  catch (err) { $app.logger().warn("feedback cleanup failed", "error", String(err)); }
+  const today = "fbmail:" + new Date().toISOString().slice(0, 10), st = $app.store();
+  for (const k of Object.keys(st.getAll() || {})) if (k.indexOf("fbmail:") === 0 && k !== today) st.remove(k);
+});
+
+// GET /api/account/feedback → {items} — the signed-in player's own feedback, for "Download my data" (web/index.js
+// exportData; #84). Players can't list the feedback collection itself (its rules are superuser-only).
+routerAdd("GET", "/api/account/feedback", (e) => {
+  const items = $app.findRecordsByFilter("feedback", "author = {:a}", "-created", 500, 0, { a: e.auth.id }).map(r => ({
+    kind: r.getString("kind"), text: r.getString("text"), page: r.getString("page"), device: r.getString("device"),
+    contact: r.getString("contact"), created: r.getString("created") }));
+  return e.json(200, { items });
+}, $apis.requireAuth("users"));

@@ -26,12 +26,10 @@
       "Site admin messages",
       "Answers the server gives on the Site admin tab."
     ],
-    "aCodeIsOn": "Text: A code is on its way. Wait a minute before asking for…",
     "thatCodeIsnT": "Text: That code isn’t right.",
     "noPassword": "Text: This account has no password.",
     "notYourOwn": "Text: Not on your own account.",
     "badDdb": "Text: Site admin, character lookup without a D&D Beyond number.",
-    "badEmail": "Text: That doesn’t look like an email address.",
     "emailTaken": "Text: Another account already uses that address.",
     "badRole": "Text: Pick moderator or admin.",
     "setUpTheApp": "Text: Set up your authenticator app first.",
@@ -50,7 +48,8 @@
     "tooManyEmailCodes": "Staff sign-in, second step by email: after 10 wrong codes in an hour",
     "useTheApp": "Staff sign-in: an emailed code was asked for, but the app is set up",
     "needAppCode": "Text: Type a current code from your authenticato…",
-    "tooManyAppCodes": "Staff: after 10 wrong app codes while signed in (they are signed out)"
+    "tooManyAppCodes": "Staff: after 10 wrong app codes while signed in (they are signed out)",
+    "deletedAccount": "Text: in the staff log, in place of the name of a player who deleted their account (Privacy page, Menno 12 Nov)."
   },
   "ddb": {
     "_": [

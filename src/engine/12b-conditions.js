@@ -88,7 +88,7 @@ function condRow(){
 // act, with an animation for getting a condition and for recovering from it.)
 function condDrawer(){
   const x = S.exh || 0, n = CONDS.filter(c => condOn(c[0])).length + (x ? 1 : 0);
-  return '<div class="condm">'+dhead('⚠️', '{{plain:sheet.cond.title}}', n ? String(n) : '{{plain:sheet.cond.none}}', 'condval')
+  return '<div class="condm">'+dhead('⚠️', '{{plain:sheet.cond.title}}', n ? String(n) : '{{plain:sheet.cond.none}}', 'condval', 'conditions')
     + '<div class="condgrid">'+CONDS.map(([name, , emo]) => { const on = condOn(name);
         // a tap opens the condition's rules bubble, like a skill; its button there turns it on or off (condBlock)
         return '<button type="button" class="condopt term'+(on ? ' on' : '')+'" data-term="'+esc(name)+'" aria-label="'+esc(name)+(on ? ' {{attr:sheet.cond.isOn}}' : '')+'">'

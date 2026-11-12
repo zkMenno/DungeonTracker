@@ -199,7 +199,7 @@ function paintRest(){
   fitDock();
   box.hidden = !restMode; if (btn) btn.setAttribute('aria-expanded', String(!!restMode));
   if (!restMode) { box.innerHTML = ''; return; }
-  const head = (t) => '<div class="cardhead" style="margin-bottom:6px"><h2 class="boxh">'+t+'</h2><button class="x2" data-act="restclose" aria-label="{{attr:menu.rest.close}}">×</button></div>';
+  const head = (t) => '<div class="cardhead" style="margin-bottom:6px"><h2 class="boxh">'+t+'</h2>'+helpQ('rests')+'<button class="x2" data-act="restclose" aria-label="{{attr:menu.rest.close}}">×</button></div>';
   const log = restLog.length ? '<ul class="restlog">'+restLog.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>' : '';
   if (restMode === 'choose') {
     box.innerHTML = head('{{menu.rest.takeARest}}') + '<div class="restpick">'

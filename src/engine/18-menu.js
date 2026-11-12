@@ -8,7 +8,7 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17); closeRollBox, rollBoxOpen (§18d);
 //   closeRest, restMode (§18e); foldOpen, foldShut (§4);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
-//   window.SHEET (web app).
+//   window.SHEET (web app). Defines helpQ (the "?" links to Help, used by §12, §12b, §18e, §10, §23) and helpWarm.
 // State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'tips' | 'rolling' | 'speed' | 'sounds' | 'units' | 'portrait'), diceEdit, diceDel.
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
 let menuOpen = false;
@@ -106,7 +106,7 @@ function paintMenu(){
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
-    + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
+    + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
     + (window.SHEET && !diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
@@ -150,6 +150,25 @@ function tabBarRow(open, chev){
 function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(); K.set(k, K.mode());
   const n = (K.list.find(x => x[0] === k) || [k, k])[1];
   if (k !== was) { try { sessionStorage.setItem('dt-saved', '{{plain:menu.theme.savedTheme n='+n+'}}'); } catch (_) {} location.reload(); } else settingSaved('{{plain:menu.theme.savedTheme n='+n+'}}'); }
+// ── Help links (#115) ─────────────────────────────────────────────────────────────────────────────────────────
+// Every link to Help opens it in a new tab (its Back closes that tab, so you're back on this sheet). helpQ: the small
+// "?" on the busiest panels (HP, Conditions, Rest, Attacks, Share my rolls), opening Help at that topic (#hp,
+// #conditions, #rests, #attacks, #table: ids kept stable in src/help.html). Web app only: '' on the claude.ai sheets.
+function helpQ(id){
+  return window.SHEET ? '<a class="helpq" href="/help.html#'+id+'" target="_blank" rel="noopener" aria-label="{{attr:menu.menu.helpHere}}" title="{{attr:menu.menu.helpHere}}">?</a>' : '';
+}
+// Help works offline at the table: the first time the ☰ menu opens while online (once per visit), the Help page and the
+// files it loads are fetched through the service worker, which keeps a copy of every file it knows (web/sw.template.js).
+let helpWarmed = false;
+function helpWarm(){
+  if (helpWarmed || !window.SHEET || !navigator.serviceWorker || !navigator.serviceWorker.controller || !navigator.onLine) return;
+  const c = navigator.connection; if (c && c.saveData) return;
+  helpWarmed = true;
+  fetch('/help.html', { credentials: 'same-origin' }).then(r => r.ok ? r.text() : '').then(html => {
+    const urls = [...html.matchAll(/(?:src|href)="(\/[^"/][^"]*\.(?:js|css)(?:\?[^"]*)?)"/g)].map(m => m[1]);
+    return Promise.all([...new Set(urls)].map(u => fetch(u, { credentials: 'same-origin' }).catch(() => {})));
+  }).catch(() => { helpWarmed = false; });
+}
 // ── Setting saved ────────────────────────────────────────────────────────────────────────────────────────
 // After any ☰ setting changes (theme, light/dark, dice set, dice rolling): a small sheet with a check that draws
 // itself and what changed ("Theme: Icebreaker"), gone after 2 seconds. A look change reloads the page, so its
@@ -217,6 +236,7 @@ function winOut(box, done){
 // Opens or closes the ☰ menu. Opening closes the rest window, Quick roll and the HP drawer. Phones: it folds open
 // and shut (§4 foldOpen / foldShut); desktop: a window.
 function toggleMenu(){
+  if (!menuOpen) helpWarm();   // (Help offline, above)
   const mb = $('#menubox');
   if (menuOpen && deskFine() && mb && !mb.hidden && mb.animate) { menuOpen = false; return winOut(mb, () => { mb.hidden = true; paintMenu(); }); }
   if (menuOpen && mb && !mb.hidden && !deskFine()) {
