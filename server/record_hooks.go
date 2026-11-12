@@ -1,0 +1,79 @@
+// Record hooks in Go that run on hot paths (#88, from the overnight sweep #70 and the #69 review, 12 Nov 2026).
+// A JS hook takes one of the 15 pooled JS engines for every call. These two ran often enough for that to matter:
+//   - enrichCharacter runs for every character record PocketBase sends: N engines for a list of N, and once per
+//     subscriber for a live update. It was the onRecordEnrich guard in pb_hooks/ddb.pb.js (#44).
+//   - logSignIn runs for every auth answer, including the token refresh on every sheet, home and DM page load. It was
+//     the onRecordAuthRequest hook in pb_hooks/signins.pb.js (#63).
+//
+// Same behaviour as the JS versions, pinned by tools/test/web/expandtest.py (enrich) and signintest.py (sign-in log).
+package main
+
+import (
+	"strings"
+
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/spf13/cast"
+)
+
+func registerRecordHooks(app core.App) {
+	app.OnRecordEnrich("characters").BindFunc(enrichCharacter)
+	app.OnRecordAuthRequest("users").BindFunc(logSignIn)
+}
+
+// enrichCharacter: a character pulled into another answer by ?expand= (notes, play or memberships → character) never
+// carries the full sheet of someone else's character, in a list or a single record (security audit 11 Nov 2026, #44).
+// Opening a sheet itself (context "default") and live updates ("realtime", one record at a time) are left as the
+// access rules allow. The app itself never asks for an expand, so nothing on the pages changes.
+func enrichCharacter(e *core.RecordEnrichEvent) error {
+	info := e.RequestInfo
+	if info != nil && info.Context == core.RequestInfoContextExpand && !info.HasSuperuserAuth() {
+		me := ""
+		if info.Auth != nil {
+			me = info.Auth.Id
+		}
+		if e.Record.GetString("owner") != me {
+			e.Record.Hide("data")
+		}
+	}
+	return e.Next()
+}
+
+// signInMethods maps PocketBase's auth methods to the log's methods. A token refresh ("still signed in") and a
+// superuser's impersonation both come as "" and aren't sign-ins.
+var signInMethods = map[string]string{"password": "password", "otp": "code", "oauth2": "oauth2"}
+
+// logSignIn writes one row (time and method only, Menno 11 Nov: no IP, no device; kept 90 days by the clean-up in
+// pb_hooks/signins.pb.js) per player sign-in that works. The row is written after e.Next(), so a sign-in that fails
+// or still needs a second step (MFA) leaves no row. A failed write never undoes the sign-in; it's only logged.
+func logSignIn(e *core.RecordAuthRequestEvent) error {
+	if err := e.Next(); err != nil {
+		return err
+	}
+	method, ok := signInMethods[e.AuthMethod]
+	if !ok || e.Record == nil {
+		return nil
+	}
+	if method == "oauth2" {
+		p := ""
+		if info, err := e.RequestInfo(); err == nil && info.Body != nil {
+			p = strings.ToLower(cast.ToString(info.Body["provider"]))
+		}
+		switch p {
+		case "google", "apple", "discord":
+			method = p
+		default:
+			method = "other"
+		}
+	}
+	col, err := e.App.FindCachedCollectionByNameOrId("signins")
+	if err == nil {
+		r := core.NewRecord(col)
+		r.Set("user", e.Record.Id)
+		r.Set("method", method)
+		err = e.App.Save(r)
+	}
+	if err != nil {
+		e.App.Logger().Warn("signin log write failed", "error", err.Error())
+	}
+	return nil
+}

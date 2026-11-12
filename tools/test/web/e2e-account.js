@@ -21,7 +21,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const errs = []; p.on('pageerror', e => errs.push(e.message));
   const email = 'acct'+Date.now()+'@example.test', email2 = 'new'+Date.now()+'@example.test';
   // Sign up with a password and add Corwin, then open Account on the home page.
-  await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'First-pass-123'); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo');
+  await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'First-pass-123'); await p.evaluate(watch.makeAccount); await p.click('#pwgo');
   // a problem adding shows right under the Add button (not a pop-up at the bottom): a link that isn't one, then a
   // character D&D Beyond doesn't give (no saved answer for 900000099); the next try clears it
   await p.waitForSelector('#add'); await p.fill('#add input[name=url]', 'not a link'); await p.click('#add button.primary');
@@ -96,10 +96,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await q.unroute('**/auth-with-password*');
   await q.fill('input[name=password]', 'Third-pass-789'); await q.click('#pwgo'); await q.waitForSelector('#mine, #add');
   ok('the right one signs in', await q.evaluate(() => pb.authStore.isValid));
-  // someone signs up with a password for an email that isn't theirs; the real owner then signs in with a code:
+  // an account someone made with a password for an email that isn't theirs (no longer possible by request since #45,
+  // but older accounts like it exist, so the superuser makes one); the real owner then signs in with a code:
   // that password stops working
   const email4 = 'squat'+Date.now()+'@example.test';
-  await fetch(B + '/api/collections/users/records', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ email: email4, password:'Squatter-123', passwordConfirm:'Squatter-123' }) });
+  await fetch(B + '/api/collections/users/records', { method:'POST', headers:{'content-type':'application/json', Authorization: su.token}, body: JSON.stringify({ email: email4, password:'Squatter-123', passwordConfirm:'Squatter-123' }) });
   const z = await (await b.newContext()).newPage(); z.on('pageerror', e => errs.push(e.message));
   await z.goto(B + '/#signin'); await z.fill('input[name=email]', email4); await z.click('button[value=code]'); await z.waitForSelector('input[name=code]');
   const c4 = await (async () => { for (let i = 0; i < 40; i++) { const t = fs.readFileSync(MAIL, 'utf8'); const parts = t.split('=== TO ').filter(x => x.startsWith(email4)); const m = parts.length && parts[parts.length-1].replace(/=\r?\n/g, '').match(/Subject: (\d{6}) is your/); if (m) return m[1]; await new Promise(r => setTimeout(r, 250)); } return null; })();
