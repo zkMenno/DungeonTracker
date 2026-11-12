@@ -209,7 +209,7 @@ async function renderLogin(mode) {
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(netErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
+        msg(netErr(err) || srvErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
           : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}'), true); }
       return;
     }
@@ -228,8 +228,9 @@ async function renderLogin(mode) {
       const taken = up && err && err.response && err.response.data && err.response.data.email;
       if (taken) return perr('{{plain:home.login.thatEmailAlreadyHas}}', true);
       // offline or unreachable: say so, never "wrong password" (27 Oct review)
-      perr(netErr(err) || (up ? '{{plain:home.login.couldnTCreateThat}}'
-        : '{{plain:home.login.emailOrPasswordNot}}'), true);
+      // the server busy (429) or failing (5xx): say that too, never "wrong password" (#68)
+      perr(netErr(err) || srvErr(err) || (err && err.status === 429 ? '{{plain:home.login.tooManyPwTries}}'
+        : up ? '{{plain:home.login.couldnTCreateThat}}' : '{{plain:home.login.emailOrPasswordNot}}'), true);
     }
   });
 }
