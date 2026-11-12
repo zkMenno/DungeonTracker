@@ -1,6 +1,6 @@
 /* ============================================================================
    §10 PANELS — the Combos, Stats and Combat tabs, the Notes tab's change list, and Action Resources (pips, pools)
-   Defines: classEmo(), combosPanel / paintCombos, statsCards / skillsCard (also the desktop sidebars), throwHtml(),
+   Defines: classEmo(), combosPanel / paintCombos, statsCards / statsTab / skillsCard (also the desktop sidebars; skills sort and drag: skSort, skRepaint), throwHtml(),
    weaponCard / combatPanel / paintCombat, favourite attacks, autoEconomy(), tracked / baseline / changes() (the
    change list), pipsHtml(), useBlock / paintUse (trackers in bubbles), HAS_ARROWS, resHtml / paintRes, comboCard().
    Relies on: DATA, D, RES, resBy, itemSpellOn, MODS, USE_RES, WORD, ADDED, DDB_INV, ddbQty, FIRST_NAME, esc, $ (§2), S, ui, saveUi, VIEW,
@@ -50,9 +50,13 @@ function savesHtml(){
   return '<div class="list">' + D.saves.map(s => '<div class="row"><span class="dot '+(s.prof?'p':'')+'"></span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-save="'+s.a+'"', s.name+' save', s.bonus)+'</div>').join('') + '</div>'
     + '<p class="small muted" style="margin:8px 0 0">'+D20+' {{sheet.stats.rollBonusTapTo}}'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join('; ')):'')+'</p>';
 }
-// skill rows (dot = proficient or expertise, then the ability) and the legend
+// skill rows (dot = proficient or expertise, then the ability) and the legend, in the player's sort (skSort; Menno,
+// 12 Nov, #79: the same choice as Quick roll's, remembered per character). In Custom order the rows drag (skDrag).
+const skSort = () => sortKind(ui.skSort);
+const skOrder = () => Array.isArray(ui.skOrder) ? ui.skOrder : [];
 function skillsHtml(){
-  return '<div class="list">' + D.skills.map(s => '<div class="row"><span class="dot '+(s.exp?'e':s.prof?'p':'')+'"></span><span class="ab3">'+abbr(s.a)+'</span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-skill="'+esc(s.name)+'"', s.name, s.bonus)+'</div>').join('') + '</div>'
+  const drag = skSort() === 'custom';
+  return '<div class="list'+(drag ? ' skdrag' : '')+'">' + sortRows(D.skills, skSort(), skOrder(), s => s.name, s => s.name, s => s.bonus).map(s => '<div class="row skrow" data-k="'+esc(s.name)+'"><span class="dot '+(s.exp?'e':s.prof?'p':'')+'"></span><span class="ab3">'+abbr(s.a)+'</span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-skill="'+esc(s.name)+'"', s.name, s.bonus)+'</div>').join('') + '</div>'
    + '<p class="small muted" style="margin:8px 0 0"><span class="dot p" style="display:inline-block"></span> <button type="button" class="term" data-term="Proficient">proficient</button> &nbsp; <span class="dot e" style="display:inline-block"></span> <button type="button" class="term" data-term="Expertise">expertise</button><br>'+D20+' {{sheet.stats.rollBonusTapTo}}'
    // Jack of All Trades: which rows it's in (every skill without a dot), so a +2 on an untrained skill reads right
    + (D.skills.some(s => s.jack) ? '<br>{{sheet.stats.jackSkills bonus='+sgn(D.jack)+'}}' : '')+'</p>';
@@ -88,14 +92,28 @@ function whoLine(cls){
   return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}'
     : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
 }
-// Stats tab left column (also the desktop sidebar)
-const statsCards = () => whoLine() +
-  '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>'
-  + '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'
+// Stats tab left column (also the desktop sidebar). The Stats tab puts the skills second, right after the abilities
+// (statsTab; Menno, 12 Nov, #79); the desktop sidebars keep them in their own column.
+const abilCard = () => '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>';
+const statsCards = () => whoLine() + abilCard() + statsRest();
+const statsTab = () => whoLine() + abilCard() + skillsCard() + statsRest();
+const statsRest = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">👁️</span>{{sheet.stats.senses}}</h2>'+sensesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">🎓</span>{{sheet.stats.proficiencies}}</h2>'+profsHtml()+'</section>';
 // Stats tab skills card (also the desktop sidebar)
-const skillsCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+skillsHtml()+'</section>';
+// (the sort sits in the card's head; skDrag binds the drag once, on the page body, since the card is redrawn)
+const skillsCard = () => { skDrag();
+  return '<section class="card skcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+sortSelect('class="qrsort sksort"', skSort())+'</div>'
+    + (skSort() === 'custom' ? '<p class="small muted skhint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</p>' : '')
+    + skillsHtml()+'</section>'; };
+// redraws every skills card in place (the Stats tab and, on desktop, the sidebar)
+function skRepaint(){ document.querySelectorAll('.skcard').forEach(c => { c.outerHTML = skillsCard(); }); }
+function skDrag(){
+  if (document.body) bindDragList(document.body, 'sk', '.skdrag > .skrow', r => r.dataset.k, order => { ui.skOrder = dragOrder(order, skOrder()); saveUi(); skRepaint(); });
+}
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches || !t.matches('select.sksort')) return;
+  ui.skSort = sortKind(t.value); saveUi(); const inDesk = !!t.closest('.col-skills'); skRepaint();
+  const again = document.querySelector((inDesk ? '.col-skills' : '.panel') + ' select.sksort'); if (again) again.focus(); });
 
 // ── Combat tab: attacks ────────────────────────────────────────────────────────────────────────────────────
 // What to throw at the table, from "1d8+3 + 2d6": big dice, smaller flat bonus, "+" between the parts. A part that
