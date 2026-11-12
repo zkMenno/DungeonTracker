@@ -174,24 +174,34 @@ function paintSpells(force){ const el = document.querySelector('.panel[data-pane
 // Review of 8 Nov (M1, M2): a range converts both numbers ("80/320 ft." → "24/96 m."), decimals are part of the number
 // ("2.5 ft." → "0.8 m"), "5 ft. 10 in." is one length (1.8 m), and a number glued to letters, a dot, a comma or a slash
 // before it ("a5ft.html", the "5" of "2.5") is never a distance.
+// #129: D&D Beyond's other imperial units turn too: pounds → kg (lbToKg, §1: "30 pounds" → "13.5 kg"), miles → km at
+// 1.5 km a mile ("1 mile" → "1.5 km") and inches → cm at 2.5 cm an inch ("3 inches" → "7.5 cm"), the rules' round
+// figures, so the imperial pass (§3b unitText) gives the same number back. Feet also match when the source glued them
+// to a word ("40foot radius", "30feet", "10-footsquare", "a10-foot": markup stripped in the item list). "1d3 feet" stays: a roll.
 function ftText(t){
   // (made here, not at the top level: §2 calls ftText while the trackers are built, before this file's constants exist)
   const FT_NUM = '(?<![\\w.,/])(\\d[\\d,]*(?:\\.\\d+)?)';
   const FT_RX = {
     inch: new RegExp(FT_NUM + '[- ]?(?:ft\\.?|feet|foot)\\s+(\\d{1,2})\\s?(?:in\\b\\.?|inch(?:es)?\\b)', 'g'),
     range: new RegExp(FT_NUM + '\\/(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:ft\\b(\\.)?|feet\\b|foot\\b)(?=([ \\t]*)(.?))', 'g'),
-    foot: new RegExp(FT_NUM + '-foot-(\\w)', 'g'),
-    feet: new RegExp(FT_NUM + '[- ](?:foot|feet)\\b', 'g'),
+    foot: new RegExp(FT_NUM + '-foot-?(?=[A-Za-z])', 'g'),
+    feet: new RegExp(FT_NUM + '[- ]?(?:foot|feet)\\b', 'g'),
     // (a hyphenated "15-ft. Cone" is mid-sentence: no dot)
-    ft: new RegExp(FT_NUM + '([- ]?)ft\\b(\\.)?(?![a-z])(?=([ \\t]*)(.?))', 'g') };
+    ft: new RegExp(FT_NUM + '([- ]?)ft\\b(\\.)?(?![a-z])(?=([ \\t]*)(.?))', 'g'),
+    lb: new RegExp(FT_NUM + '[- ]?(?:pounds?\\b|lbs?\\b(\\.)?)(?![a-z])(?=([ \\t]*)(.?))', 'g'),
+    mile: new RegExp(FT_NUM + '[- ]?miles?\\b', 'g'),
+    inches: new RegExp(FT_NUM + '[- ]?inch(?:es)?\\b', 'g') };
   const m = n => String(ftToM(n)), num = s => +String(s).replace(/,/g, '');
   // the abbreviation's dot kept where it also ends the sentence: end of text or line, or a capital after a space
   const end = (dot, sp, next) => dot && (!next || next === '\n' || (sp && /[A-Z“"(]/.test(next))) ? '.' : '';
-  return String(t||'')
+  return String(t||'').replace(/(^|[^\w])a(\d+-foot)/g, '$1a $2')   // "a10-foot Emanation" (glued in the source) → "a 3 m"
     .replace(FT_RX.inch, (_, a, b) => m(num(a) + num(b) / 12) + ' m')
     .replace(FT_RX.range, (_, a, b, dot, sp, next) => m(num(a)) + '/' + m(num(b)) + ' m' + end(dot, sp, next))
-    .replace(FT_RX.foot, (_, n, c) => m(num(n))+' m '+c).replace(FT_RX.feet, (_, n) => m(num(n))+' m')
-    .replace(FT_RX.ft, (_, n, hy, dot, sp, next) => m(num(n))+' m'+(hy !== '-' ? end(dot, sp, next) : ''));
+    .replace(FT_RX.foot, (_, n) => m(num(n))+' m ').replace(FT_RX.feet, (_, n) => m(num(n))+' m')
+    .replace(FT_RX.ft, (_, n, hy, dot, sp, next) => m(num(n))+' m'+(hy !== '-' ? end(dot, sp, next) : ''))
+    .replace(FT_RX.mile, (_, n) => String(Math.round(num(n) * 1.5 * 10) / 10)+' km')
+    .replace(FT_RX.inches, (_, n) => String(Math.round(num(n) * 2.5 * 10) / 10)+' cm')
+    .replace(FT_RX.lb, (_, n, dot, sp, next) => String(lbToKg(num(n)))+' kg'+end(dot, sp, next));
 }
 // sentence openings that start a new paragraph in spell text: outcomes and follow-up actions ("On a hit…",
 // "As a Magic action on later turns…")
