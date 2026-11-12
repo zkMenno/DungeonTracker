@@ -111,7 +111,7 @@ fs.writeFileSync(out+'/web/sw-register.js', inject(RJ('web/sw-register.js'), 'LO
 const TX = (key, vars) => textErr(() => TEXT.fillOne(TEXTS, key, 'attr', vars || {}, USED));
 const TITLE = what => TX('common.titles.page', { what });
 // Link previews (chat apps, social media): share(opts) is the Open Graph + Twitter card tags every page gets, put inside
-// the real <head> (src/head.html opens <body> before its <title>, and some preview fetchers only read <head>). The
+// the real <head>, and some preview fetchers only read <head>. The
 // picture is web/media/share.png (1200 × 630, made by tools/share-image.js); previews need absolute addresses, so
 // they point at the live site (SITE) even on staging. opts.title: the preview title (default: the page's own
 // title); opts.url: the page's address on the site, for og:url and the search engines' description (only the public
@@ -126,10 +126,15 @@ const share = (title, opts) => [
   '<meta property="og:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
   '<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:image:alt" content="' + TX('common.pages.shareImageAlt') + '">',
 ].filter(Boolean).join('');
+// src/head.html closes <head> and opens <body> early (the claude.ai sheets' layout). On the web pages that pushed the
+// title, the manifest link, the icons and theme-color into <body>, where Chrome ignores a manifest: "This app cannot be
+// installed" and a generic letter icon (#98, 12 Nov). So the web pages drop that early close: everything below stays
+// in <head>, and the page's own <body> tag ends it (tools/test/install-ua.js checks every built page).
 const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
-    .replace('</head>', share(title, opts) + '</head>')
+    .replace('</head><body>', share(title, opts))   // see below
     .replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
   + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=6" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=6" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6">'
+  + '<meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '">'   // iPhone icon label (older iOS used the long page title)
   + '<meta name="theme-color" content="#0C141C"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'
   + '<link rel="stylesheet" href="/icons.css"><script src="/sw-register.js"></script><script src="/icons.js" defer></script><script src="/feedback.js" defer></script>'   // offline (web/sw.template.js) · 🐞 feedback box; no inline scripts (CSP)
   + (opts.sheet ? '' : '<script src="/hovertip.js" defer></script>');   // mouse-hover descriptions; the sheets have the engine's own (opts.sheet)

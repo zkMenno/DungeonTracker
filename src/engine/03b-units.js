@@ -1,6 +1,6 @@
 // ── §3b Units: metric (the default) or imperial ─────────────────────────────────────────────────────────────
-// The sheet is written in metres and kilograms (D&D Beyond's feet become metres at 1.5 m per 5 ft, §1; pounds become
-// kilograms at 0.45, §11; the hand-written gear, rules and glossary texts are metric too). A player can choose feet
+// The sheet is written in metres and kilograms (D&D Beyond's feet become metres at 1.5 m per 5 ft and pounds
+// kilograms at 0.45: ftToM and lbToKg, §1, the one place for both; the hand-written gear, rules and glossary texts are metric too). A player can choose feet
 // and pounds instead (Menno, 31 Oct):
 //   • for their account: users.units (home page → Account), the default on every sheet they open;
 //   • for one character: characters.units (☰ → Customise → Units, the owner only), which wins over the account's.
@@ -13,7 +13,7 @@
 // data-u="m" / data-u="kg" on the number and data-uu on the unit, so they turn too. Switching back to metric
 // redraws the page (render()), since the metric text is what the page is built from.
 // Typed-in places (inputs, textareas, the notes editor) are never touched.
-// Conversions, as the rules books do it: 1.5 m = 5 ft, 0.45 kg = 1 lb, 1.5 km = 1 mile.
+// Conversions, as the rules books do it: 1.5 m = 5 ft, 0.45 kg = 1 lb (M_PER_5FT, KG_PER_LB, §1), 1.5 km = 1 mile.
 // Defines: unitsAccount, unitsOwn, unitsOf, IMP, unitText, unitPass, unitWatch (started by §99), setUnits, unitsRow (the ☰ menu row, §18).
 const UNIT_OK = u => u === 'metric' || u === 'imperial';
 // the account's choice (the signed-in player's own record), else metric
@@ -26,8 +26,8 @@ const unitsOf = () => unitsOwn() || unitsAccount();
 const IMP = () => unitsOf() === 'imperial';
 // a number, without ".0" and with at most one decimal
 const unum = n => String(Math.round(n * 10) / 10);
-const mToFt = m => Math.round(m / 1.5 * 5);                       // 1.5 m → 5 ft, 9 m → 30 ft
-const kgToLb = kg => kg < 10 ? Math.round(kg / .45 * 2) / 2 : Math.round(kg / .45);   // 0.2 kg → 0.5 lb, 103.5 kg → 230 lb
+const mToFt = m => Math.round(m / M_PER_5FT * 5);                       // 1.5 m → 5 ft, 9 m → 30 ft
+const kgToLb = kg => kg < 10 ? Math.round(kg / KG_PER_LB * 2) / 2 : Math.round(kg / KG_PER_LB);   // 0.2 kg → 0.5 lb, 103.5 kg → 230 lb
 const kmToMi = km => Math.round(km / 1.5 * 2) / 2;                // 1.5 km → 1 mile
 const NUM = '(\\d+(?:[.,]\\d+)?)';
 const UNIT_RX = [

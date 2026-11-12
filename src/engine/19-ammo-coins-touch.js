@@ -189,9 +189,13 @@ function makeChange(k, n){
 const isField = el => !!(el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]),textarea,select'));
 // Close the on-screen keyboard by blurring the focused field, if any.
 function blurField(){ const a = document.activeElement; if (isField(a)) a.blur(); }
-// typing on a touch screen: body.typing unpins the header; it comes back once focus leaves all fields
-document.addEventListener('focusin', e => { if (isField(e.target) && matchMedia('(pointer:coarse)').matches) document.body.classList.add('typing'); });
-document.addEventListener('focusout', e => { if (isField(e.target)) setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('typing'); }, 60); });
+// typing on a touch screen: body.typing unpins the header; it comes back once focus leaves all fields. A field inside
+// the header itself (the HP drawer's Amount box, Quick roll's search) keeps the header pinned (body.typinghdr): unpinned,
+// with the page scrolled, the header and the field in it jumped up the page under the finger (#75, 12 Nov). The
+// bottom tab bar still steps aside for both.
+document.addEventListener('focusin', e => { if (isField(e.target) && matchMedia('(pointer:coarse)').matches) {
+  document.body.classList.add('typing'); document.body.classList.toggle('typinghdr', !!e.target.closest('.top')); } });
+document.addEventListener('focusout', e => { if (isField(e.target)) setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('typing', 'typinghdr'); }, 60); });
 // a tap outside the focused field (and not on a label) closes the keyboard
 document.addEventListener('touchstart', e => {
   const a = document.activeElement;
