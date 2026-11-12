@@ -289,7 +289,7 @@
     "h10": "Leave the table",
     "p11": "Your home page’s ☰ menu → <b>↩️ Leave the table</b> signs you out. Your characters stay in your account; this device’s offline copies are cleared. If changes haven’t been sent yet, you’re asked first.",
     "h12": "Your data",
-    "p13": "On <b>🗄️ Your data</b>, <b>⬇️ Download my data</b> saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies and sign-ins. <b>Delete my account</b> removes your account, characters, trackers, notes and enemies for good (type your username to confirm). Your D&D Beyond characters aren’t touched. Your data is kept in the EU; see <a href=\"/legal.html\">Privacy & Terms</a>."
+    "p13": "On <b>🗄️ Your data</b>, <b>⬇️ Download my data</b> saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies, feedback and sign-ins. <b>Delete my account</b> removes your account, characters, trackers, notes, enemies and feedback for good (type your username to confirm). Your D&D Beyond characters aren’t touched. Your data is kept in the EU; see <a href=\"/legal.html\">Privacy & Terms</a>."
   },
   "troubleshooting": {
     "title": "Troubleshooting",
