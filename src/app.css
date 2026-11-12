@@ -800,10 +800,12 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* tab carousel: neighbours ride alongside during a slide */
 .panes{overflow-x:clip;min-width:0;position:relative}
 .pager{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:16px}
-.pager .btn{max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pager .btn{max-width:calc(50% - 5px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pagedots{display:flex;gap:5px}
 .pagedots i{width:6px;height:6px;border-radius:50%;background:var(--line)}
 .pagedots i.on{background:var(--hp);width:16px;border-radius:3px}
+/* the narrowest phones: a little less padding so "‹ Combat" and "Combos ›" show whole beside the dots (#106) */
+@media (max-width:379px){ .pager .btn{padding-inline:10px} .pagedots{gap:3px} }
 .tabstep{display:none;gap:6px}
 .panel.peek{display:grid;gap:14px;position:absolute;left:0;right:0;top:0;pointer-events:none;z-index:1}
 .panel.on,.panel.peek{backface-visibility:hidden}
@@ -874,7 +876,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .roll .boosts .chev{margin-left:auto;display:inline-grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--bg);
   color:var(--ink);border:1px solid var(--brass);font-size:1.35rem;font-weight:700;line-height:1;transition:transform .22s var(--ease-out)}
 .roll .boosts.isopen .chev{transform:rotate(180deg)}
-.roll .boosts .chip{font-size:.72rem;padding:1px 8px}
+.roll .boosts .chip{font-size:.72rem;padding:1px 8px;white-space:nowrap;flex:none}   /* "⭐ ready" never splits (#106) */
 /* The open box (Menno, 8 Nov: "extend it to the collapsed content"): the bar and its rows are one panel, the same tint
    and border as the bar (summary::before below, which bleeds 5 px up and down and 8 px to the sides; the list bleeds
    the same 8 px so the edges line up). Open, the bar's bottom corners go square and its bottom border is the thin line
@@ -1806,6 +1808,11 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .slotcols.two .slotcol + .slotcol{border-left:1px dashed color-mix(in srgb,var(--rope) 55%,transparent);padding-left:22px}
 .slotcols .resrow{align-items:start}
 .slotcols .resrow > div:first-child{min-height:30px;display:flex;flex-direction:column;justify-content:center}
+/* one column on the narrowest phones: two left the level label a letter per line ("1 / s / t", #106) */
+@media (max-width:379px){
+  .slotcols.two{grid-template-columns:minmax(0,1fr);row-gap:10px}
+  .slotcols.two .slotcol + .slotcol{border-left:0;padding-left:0;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent);padding-top:10px}
+}
 @media (max-width:600px){
   .slotcols.two .slotcol + .slotcol{padding-left:14px}
   .slotcols.two .resrow > div:first-child{min-height:22px}
@@ -2384,9 +2391,10 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 @media (hover:hover) and (pointer:fine){ .qrsearch:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 /* Quick roll: the search and its sort (Sheet order / Highest first / Lowest first) side by side, the sort styled like
    the search box with a brass chevron (Menno, 3 Nov) */
-.qrfind{display:flex;gap:8px;align-items:stretch;margin-bottom:8px}
-.qrfind .qrsearch{flex:1;min-width:0;margin-bottom:0}
-.qrsort{flex:none;max-width:46%;box-sizing:border-box;border-radius:12px;font:inherit;font-size:1rem;font-weight:600;color:var(--ink);cursor:pointer;
+/* search and sort share a row while both fit whole, else the sort drops under the search ("Sheet ord" at 320 px, #106) */
+.qrfind{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-bottom:8px}
+.qrfind .qrsearch{flex:1 1 140px;min-width:0;margin-bottom:0}
+.qrsort{flex:0 1 auto;max-width:100%;field-sizing:content;box-sizing:border-box;border-radius:12px;font:inherit;font-size:1rem;font-weight:600;color:var(--ink);cursor:pointer;
   -webkit-appearance:none;appearance:none;padding:0 34px 0 12px;min-height:44px;background-color:var(--raised);
   border:1.5px solid color-mix(in srgb,var(--brass) 45%,var(--line));
   background-image:linear-gradient(45deg,transparent 50%,var(--brass) 50%),linear-gradient(135deg,var(--brass) 50%,transparent 50%);
@@ -2395,6 +2403,7 @@ div.dsrow:is(:active,.pressing){transform:none;box-shadow:none}
 .qrsort:active{border-color:var(--brass)}
 .qrsort option{background:var(--surface);color:var(--ink)}
 @media (hover:hover) and (pointer:fine){ .qrsort:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
+@media (max-width:379px){ .qrsort{flex:1 1 100%} }   /* on its own row under the search: the full width */
 
 /* ── Throw it yourself (src/engine/06b-throw-dice.js, FEATURES.throwDice; the whole web app since 23 Oct) ──────────────
    The dice overlay takes touches while the dice wait to be thrown; the hint sits at the bottom (what to do and the dice being rolled, the quick way below) with
@@ -2537,8 +2546,9 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .pethpl{font-weight:700} .pethpv{font-family:var(--f-num);font-size:1.3rem;min-width:3.2em;text-align:center} .pethpv small{font-size:.8rem;color:var(--muted)}
 .pettemp{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--muted)} .pettemp b{font-family:var(--f-num);color:var(--ink);min-width:1.4em;text-align:center}
 .petdown{color:var(--hp,#c0392b);font-weight:700}
-.petmode{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
-.petmode .tobtn{min-height:40px}
+/* three in a row while the words fit, else they wrap to a second row: a word never splits ("Advanta / ge" at 320 px, #106) */
+.petmode{display:flex;flex-wrap:wrap;gap:6px}
+.petmode .tobtn{min-height:40px;flex:1 1 0;min-width:max-content;white-space:nowrap;padding:6px 10px}
 .petatk{display:grid;gap:6px}
 .petatkb{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;text-align:left;min-height:44px}
 .petatkb span{color:var(--muted);font-weight:600;font-size:.9rem}
