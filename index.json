@@ -1,0 +1,1338 @@
+{
+ "site": "http://127.0.0.1:8290",
+ "taken": "2026-11-12T19:38:21.531Z",
+ "screens": [
+  {
+   "screen": "front",
+   "width": 320,
+   "scheme": "light",
+   "file": "front-320-light.png"
+  },
+  {
+   "screen": "signin",
+   "width": 320,
+   "scheme": "light",
+   "file": "signin-320-light.png"
+  },
+  {
+   "screen": "help",
+   "width": 320,
+   "scheme": "light",
+   "file": "help-320-light.png"
+  },
+  {
+   "screen": "legal",
+   "width": 320,
+   "scheme": "light",
+   "file": "legal-320-light.png"
+  },
+  {
+   "screen": "404",
+   "width": 320,
+   "scheme": "light",
+   "file": "404-320-light.png"
+  },
+  {
+   "screen": "signedin",
+   "width": 320,
+   "scheme": "light",
+   "file": "signedin-320-light.png"
+  },
+  {
+   "screen": "signinfailed",
+   "width": 320,
+   "scheme": "light",
+   "file": "signinfailed-320-light.png"
+  },
+  {
+   "screen": "admin",
+   "width": 320,
+   "scheme": "light",
+   "file": "admin-320-light.png"
+  },
+  {
+   "screen": "try-tab-combat",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-combat-320-light.png"
+  },
+  {
+   "screen": "try-tab-spells",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-spells-320-light.png"
+  },
+  {
+   "screen": "try-tab-combos",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-combos-320-light.png"
+  },
+  {
+   "screen": "try-tab-stats",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-stats-320-light.png"
+  },
+  {
+   "screen": "try-tab-gear",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-gear-320-light.png"
+  },
+  {
+   "screen": "try-tab-traits",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-traits-320-light.png"
+  },
+  {
+   "screen": "try-tab-grow",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-grow-320-light.png"
+  },
+  {
+   "screen": "try-tab-notes",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tab-notes-320-light.png"
+  },
+  {
+   "screen": "try-hp",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-hp-320-light.png"
+  },
+  {
+   "screen": "try-conditions",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-conditions-320-light.png"
+  },
+  {
+   "screen": "try-menu",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-menu-320-light.png"
+  },
+  {
+   "screen": "try-quickroll",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-quickroll-320-light.png"
+  },
+  {
+   "screen": "try-rest",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-rest-320-light.png"
+  },
+  {
+   "screen": "try-tips",
+   "width": 320,
+   "scheme": "light",
+   "file": "try-tips-320-light.png"
+  },
+  {
+   "screen": "home",
+   "width": 320,
+   "scheme": "light",
+   "file": "home-320-light.png"
+  },
+  {
+   "screen": "home-menu",
+   "width": 320,
+   "scheme": "light",
+   "file": "home-menu-320-light.png"
+  },
+  {
+   "screen": "home-account",
+   "width": 320,
+   "scheme": "light",
+   "file": "home-account-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-combat",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-combat-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-spells",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-spells-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-combos",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-combos-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-stats",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-stats-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-gear",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-gear-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-traits",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-traits-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-grow",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-grow-320-light.png"
+  },
+  {
+   "screen": "sheet-tab-notes",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-tab-notes-320-light.png"
+  },
+  {
+   "screen": "sheet-sync",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-sync-320-light.png"
+  },
+  {
+   "screen": "sheet-rollchoice",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-rollchoice-320-light.png"
+  },
+  {
+   "screen": "sheet-offline",
+   "width": 320,
+   "scheme": "light",
+   "file": "sheet-offline-320-light.png"
+  },
+  {
+   "screen": "dm",
+   "width": 320,
+   "scheme": "light",
+   "file": "dm-320-light.png"
+  },
+  {
+   "screen": "front",
+   "width": 390,
+   "scheme": "light",
+   "file": "front-390-light.png"
+  },
+  {
+   "screen": "signin",
+   "width": 390,
+   "scheme": "light",
+   "file": "signin-390-light.png"
+  },
+  {
+   "screen": "help",
+   "width": 390,
+   "scheme": "light",
+   "file": "help-390-light.png"
+  },
+  {
+   "screen": "legal",
+   "width": 390,
+   "scheme": "light",
+   "file": "legal-390-light.png"
+  },
+  {
+   "screen": "404",
+   "width": 390,
+   "scheme": "light",
+   "file": "404-390-light.png"
+  },
+  {
+   "screen": "signedin",
+   "width": 390,
+   "scheme": "light",
+   "file": "signedin-390-light.png"
+  },
+  {
+   "screen": "signinfailed",
+   "width": 390,
+   "scheme": "light",
+   "file": "signinfailed-390-light.png"
+  },
+  {
+   "screen": "admin",
+   "width": 390,
+   "scheme": "light",
+   "file": "admin-390-light.png"
+  },
+  {
+   "screen": "try-tab-combat",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-combat-390-light.png"
+  },
+  {
+   "screen": "try-tab-spells",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-spells-390-light.png"
+  },
+  {
+   "screen": "try-tab-combos",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-combos-390-light.png"
+  },
+  {
+   "screen": "try-tab-stats",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-stats-390-light.png"
+  },
+  {
+   "screen": "try-tab-gear",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-gear-390-light.png"
+  },
+  {
+   "screen": "try-tab-traits",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-traits-390-light.png"
+  },
+  {
+   "screen": "try-tab-grow",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-grow-390-light.png"
+  },
+  {
+   "screen": "try-tab-notes",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tab-notes-390-light.png"
+  },
+  {
+   "screen": "try-hp",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-hp-390-light.png"
+  },
+  {
+   "screen": "try-conditions",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-conditions-390-light.png"
+  },
+  {
+   "screen": "try-menu",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-menu-390-light.png"
+  },
+  {
+   "screen": "try-quickroll",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-quickroll-390-light.png"
+  },
+  {
+   "screen": "try-rest",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-rest-390-light.png"
+  },
+  {
+   "screen": "try-tips",
+   "width": 390,
+   "scheme": "light",
+   "file": "try-tips-390-light.png"
+  },
+  {
+   "screen": "home",
+   "width": 390,
+   "scheme": "light",
+   "file": "home-390-light.png"
+  },
+  {
+   "screen": "home-menu",
+   "width": 390,
+   "scheme": "light",
+   "file": "home-menu-390-light.png"
+  },
+  {
+   "screen": "home-account",
+   "width": 390,
+   "scheme": "light",
+   "file": "home-account-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-combat",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-combat-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-spells",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-spells-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-combos",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-combos-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-stats",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-stats-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-gear",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-gear-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-traits",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-traits-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-grow",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-grow-390-light.png"
+  },
+  {
+   "screen": "sheet-tab-notes",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-tab-notes-390-light.png"
+  },
+  {
+   "screen": "sheet-sync",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-sync-390-light.png"
+  },
+  {
+   "screen": "sheet-rollchoice",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-rollchoice-390-light.png"
+  },
+  {
+   "screen": "sheet-offline",
+   "width": 390,
+   "scheme": "light",
+   "file": "sheet-offline-390-light.png"
+  },
+  {
+   "screen": "dm",
+   "width": 390,
+   "scheme": "light",
+   "file": "dm-390-light.png"
+  },
+  {
+   "screen": "front",
+   "width": 1280,
+   "scheme": "light",
+   "file": "front-1280-light.png"
+  },
+  {
+   "screen": "signin",
+   "width": 1280,
+   "scheme": "light",
+   "file": "signin-1280-light.png"
+  },
+  {
+   "screen": "help",
+   "width": 1280,
+   "scheme": "light",
+   "file": "help-1280-light.png"
+  },
+  {
+   "screen": "legal",
+   "width": 1280,
+   "scheme": "light",
+   "file": "legal-1280-light.png"
+  },
+  {
+   "screen": "404",
+   "width": 1280,
+   "scheme": "light",
+   "file": "404-1280-light.png"
+  },
+  {
+   "screen": "signedin",
+   "width": 1280,
+   "scheme": "light",
+   "file": "signedin-1280-light.png"
+  },
+  {
+   "screen": "signinfailed",
+   "width": 1280,
+   "scheme": "light",
+   "file": "signinfailed-1280-light.png"
+  },
+  {
+   "screen": "admin",
+   "width": 1280,
+   "scheme": "light",
+   "file": "admin-1280-light.png"
+  },
+  {
+   "screen": "try-tab-combat",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-combat-1280-light.png"
+  },
+  {
+   "screen": "try-tab-spells",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-spells-1280-light.png"
+  },
+  {
+   "screen": "try-tab-combos",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-combos-1280-light.png"
+  },
+  {
+   "screen": "try-tab-stats",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-stats-1280-light.png"
+  },
+  {
+   "screen": "try-tab-gear",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-gear-1280-light.png"
+  },
+  {
+   "screen": "try-tab-traits",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-traits-1280-light.png"
+  },
+  {
+   "screen": "try-tab-grow",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-grow-1280-light.png"
+  },
+  {
+   "screen": "try-tab-notes",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tab-notes-1280-light.png"
+  },
+  {
+   "screen": "try-hp",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-hp-1280-light.png"
+  },
+  {
+   "screen": "try-conditions",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-conditions-1280-light.png"
+  },
+  {
+   "screen": "try-menu",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-menu-1280-light.png"
+  },
+  {
+   "screen": "try-quickroll",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-quickroll-1280-light.png"
+  },
+  {
+   "screen": "try-rest",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-rest-1280-light.png"
+  },
+  {
+   "screen": "try-tips",
+   "width": 1280,
+   "scheme": "light",
+   "file": "try-tips-1280-light.png"
+  },
+  {
+   "screen": "home",
+   "width": 1280,
+   "scheme": "light",
+   "file": "home-1280-light.png"
+  },
+  {
+   "screen": "home-menu",
+   "width": 1280,
+   "scheme": "light",
+   "file": "home-menu-1280-light.png"
+  },
+  {
+   "screen": "home-account",
+   "width": 1280,
+   "scheme": "light",
+   "file": "home-account-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-combat",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-combat-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-spells",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-spells-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-combos",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-combos-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-stats",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-stats-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-gear",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-gear-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-traits",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-traits-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-grow",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-grow-1280-light.png"
+  },
+  {
+   "screen": "sheet-tab-notes",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-tab-notes-1280-light.png"
+  },
+  {
+   "screen": "sheet-sync",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-sync-1280-light.png"
+  },
+  {
+   "screen": "sheet-rollchoice",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-rollchoice-1280-light.png"
+  },
+  {
+   "screen": "sheet-offline",
+   "width": 1280,
+   "scheme": "light",
+   "file": "sheet-offline-1280-light.png"
+  },
+  {
+   "screen": "dm",
+   "width": 1280,
+   "scheme": "light",
+   "file": "dm-1280-light.png"
+  },
+  {
+   "screen": "front",
+   "width": 320,
+   "scheme": "dark",
+   "file": "front-320-dark.png"
+  },
+  {
+   "screen": "signin",
+   "width": 320,
+   "scheme": "dark",
+   "file": "signin-320-dark.png"
+  },
+  {
+   "screen": "help",
+   "width": 320,
+   "scheme": "dark",
+   "file": "help-320-dark.png"
+  },
+  {
+   "screen": "legal",
+   "width": 320,
+   "scheme": "dark",
+   "file": "legal-320-dark.png"
+  },
+  {
+   "screen": "404",
+   "width": 320,
+   "scheme": "dark",
+   "file": "404-320-dark.png"
+  },
+  {
+   "screen": "signedin",
+   "width": 320,
+   "scheme": "dark",
+   "file": "signedin-320-dark.png"
+  },
+  {
+   "screen": "signinfailed",
+   "width": 320,
+   "scheme": "dark",
+   "file": "signinfailed-320-dark.png"
+  },
+  {
+   "screen": "admin",
+   "width": 320,
+   "scheme": "dark",
+   "file": "admin-320-dark.png"
+  },
+  {
+   "screen": "try-tab-combat",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-combat-320-dark.png"
+  },
+  {
+   "screen": "try-tab-spells",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-spells-320-dark.png"
+  },
+  {
+   "screen": "try-tab-combos",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-combos-320-dark.png"
+  },
+  {
+   "screen": "try-tab-stats",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-stats-320-dark.png"
+  },
+  {
+   "screen": "try-tab-gear",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-gear-320-dark.png"
+  },
+  {
+   "screen": "try-tab-traits",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-traits-320-dark.png"
+  },
+  {
+   "screen": "try-tab-grow",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-grow-320-dark.png"
+  },
+  {
+   "screen": "try-tab-notes",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tab-notes-320-dark.png"
+  },
+  {
+   "screen": "try-hp",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-hp-320-dark.png"
+  },
+  {
+   "screen": "try-conditions",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-conditions-320-dark.png"
+  },
+  {
+   "screen": "try-menu",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-menu-320-dark.png"
+  },
+  {
+   "screen": "try-quickroll",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-quickroll-320-dark.png"
+  },
+  {
+   "screen": "try-rest",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-rest-320-dark.png"
+  },
+  {
+   "screen": "try-tips",
+   "width": 320,
+   "scheme": "dark",
+   "file": "try-tips-320-dark.png"
+  },
+  {
+   "screen": "home",
+   "width": 320,
+   "scheme": "dark",
+   "file": "home-320-dark.png"
+  },
+  {
+   "screen": "home-menu",
+   "width": 320,
+   "scheme": "dark",
+   "file": "home-menu-320-dark.png"
+  },
+  {
+   "screen": "home-account",
+   "width": 320,
+   "scheme": "dark",
+   "file": "home-account-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-combat",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-combat-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-spells",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-spells-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-combos",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-combos-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-stats",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-stats-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-gear",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-gear-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-traits",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-traits-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-grow",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-grow-320-dark.png"
+  },
+  {
+   "screen": "sheet-tab-notes",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-tab-notes-320-dark.png"
+  },
+  {
+   "screen": "sheet-sync",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-sync-320-dark.png"
+  },
+  {
+   "screen": "sheet-rollchoice",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-rollchoice-320-dark.png"
+  },
+  {
+   "screen": "sheet-offline",
+   "width": 320,
+   "scheme": "dark",
+   "file": "sheet-offline-320-dark.png"
+  },
+  {
+   "screen": "dm",
+   "width": 320,
+   "scheme": "dark",
+   "file": "dm-320-dark.png"
+  },
+  {
+   "screen": "front",
+   "width": 390,
+   "scheme": "dark",
+   "file": "front-390-dark.png"
+  },
+  {
+   "screen": "signin",
+   "width": 390,
+   "scheme": "dark",
+   "file": "signin-390-dark.png"
+  },
+  {
+   "screen": "help",
+   "width": 390,
+   "scheme": "dark",
+   "file": "help-390-dark.png"
+  },
+  {
+   "screen": "legal",
+   "width": 390,
+   "scheme": "dark",
+   "file": "legal-390-dark.png"
+  },
+  {
+   "screen": "404",
+   "width": 390,
+   "scheme": "dark",
+   "file": "404-390-dark.png"
+  },
+  {
+   "screen": "signedin",
+   "width": 390,
+   "scheme": "dark",
+   "file": "signedin-390-dark.png"
+  },
+  {
+   "screen": "signinfailed",
+   "width": 390,
+   "scheme": "dark",
+   "file": "signinfailed-390-dark.png"
+  },
+  {
+   "screen": "admin",
+   "width": 390,
+   "scheme": "dark",
+   "file": "admin-390-dark.png"
+  },
+  {
+   "screen": "try-tab-combat",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-combat-390-dark.png"
+  },
+  {
+   "screen": "try-tab-spells",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-spells-390-dark.png"
+  },
+  {
+   "screen": "try-tab-combos",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-combos-390-dark.png"
+  },
+  {
+   "screen": "try-tab-stats",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-stats-390-dark.png"
+  },
+  {
+   "screen": "try-tab-gear",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-gear-390-dark.png"
+  },
+  {
+   "screen": "try-tab-traits",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-traits-390-dark.png"
+  },
+  {
+   "screen": "try-tab-grow",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-grow-390-dark.png"
+  },
+  {
+   "screen": "try-tab-notes",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tab-notes-390-dark.png"
+  },
+  {
+   "screen": "try-hp",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-hp-390-dark.png"
+  },
+  {
+   "screen": "try-conditions",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-conditions-390-dark.png"
+  },
+  {
+   "screen": "try-menu",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-menu-390-dark.png"
+  },
+  {
+   "screen": "try-quickroll",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-quickroll-390-dark.png"
+  },
+  {
+   "screen": "try-rest",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-rest-390-dark.png"
+  },
+  {
+   "screen": "try-tips",
+   "width": 390,
+   "scheme": "dark",
+   "file": "try-tips-390-dark.png"
+  },
+  {
+   "screen": "home",
+   "width": 390,
+   "scheme": "dark",
+   "file": "home-390-dark.png"
+  },
+  {
+   "screen": "home-menu",
+   "width": 390,
+   "scheme": "dark",
+   "file": "home-menu-390-dark.png"
+  },
+  {
+   "screen": "home-account",
+   "width": 390,
+   "scheme": "dark",
+   "file": "home-account-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-combat",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-combat-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-spells",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-spells-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-combos",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-combos-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-stats",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-stats-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-gear",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-gear-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-traits",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-traits-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-grow",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-grow-390-dark.png"
+  },
+  {
+   "screen": "sheet-tab-notes",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-tab-notes-390-dark.png"
+  },
+  {
+   "screen": "sheet-sync",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-sync-390-dark.png"
+  },
+  {
+   "screen": "sheet-rollchoice",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-rollchoice-390-dark.png"
+  },
+  {
+   "screen": "sheet-offline",
+   "width": 390,
+   "scheme": "dark",
+   "file": "sheet-offline-390-dark.png"
+  },
+  {
+   "screen": "dm",
+   "width": 390,
+   "scheme": "dark",
+   "file": "dm-390-dark.png"
+  },
+  {
+   "screen": "front",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "front-1280-dark.png"
+  },
+  {
+   "screen": "signin",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "signin-1280-dark.png"
+  },
+  {
+   "screen": "help",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "help-1280-dark.png"
+  },
+  {
+   "screen": "legal",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "legal-1280-dark.png"
+  },
+  {
+   "screen": "404",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "404-1280-dark.png"
+  },
+  {
+   "screen": "signedin",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "signedin-1280-dark.png"
+  },
+  {
+   "screen": "signinfailed",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "signinfailed-1280-dark.png"
+  },
+  {
+   "screen": "admin",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "admin-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-combat",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-combat-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-spells",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-spells-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-combos",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-combos-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-stats",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-stats-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-gear",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-gear-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-traits",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-traits-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-grow",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-grow-1280-dark.png"
+  },
+  {
+   "screen": "try-tab-notes",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tab-notes-1280-dark.png"
+  },
+  {
+   "screen": "try-hp",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-hp-1280-dark.png"
+  },
+  {
+   "screen": "try-conditions",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-conditions-1280-dark.png"
+  },
+  {
+   "screen": "try-menu",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-menu-1280-dark.png"
+  },
+  {
+   "screen": "try-quickroll",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-quickroll-1280-dark.png"
+  },
+  {
+   "screen": "try-rest",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-rest-1280-dark.png"
+  },
+  {
+   "screen": "try-tips",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "try-tips-1280-dark.png"
+  },
+  {
+   "screen": "home",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "home-1280-dark.png"
+  },
+  {
+   "screen": "home-menu",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "home-menu-1280-dark.png"
+  },
+  {
+   "screen": "home-account",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "home-account-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-combat",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-combat-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-spells",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-spells-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-combos",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-combos-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-stats",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-stats-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-gear",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-gear-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-traits",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-traits-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-grow",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-grow-1280-dark.png"
+  },
+  {
+   "screen": "sheet-tab-notes",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-tab-notes-1280-dark.png"
+  },
+  {
+   "screen": "sheet-sync",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-sync-1280-dark.png"
+  },
+  {
+   "screen": "sheet-rollchoice",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-rollchoice-1280-dark.png"
+  },
+  {
+   "screen": "sheet-offline",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "sheet-offline-1280-dark.png"
+  },
+  {
+   "screen": "dm",
+   "width": 1280,
+   "scheme": "dark",
+   "file": "dm-1280-dark.png"
+  }
+ ]
+}
