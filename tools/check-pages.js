@@ -61,7 +61,7 @@ const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(SITE);
   if (LOCAL) {
     const p = await b.newPage(); await p.goto(SITE + '/#signin'); await p.fill('input[name=email]', 'pagecheck' + Date.now() + '@example.test');
     await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-pagecheck');
-    await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    await p.evaluate(watch.makeAccount);
     await p.click('#pwgo'); await p.waitForSelector('#add'); await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002/x'); await p.click('#add button');
     await watch.onboard(p); await p.waitForSelector('#vitals', { timeout: 30000 }); await p.waitForTimeout(1500);
     SHEET = new URL(p.url()).pathname; AUTH = await p.evaluate(() => localStorage.getItem('pocketbase_auth')); await p.close();

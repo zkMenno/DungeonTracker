@@ -137,6 +137,7 @@ elif [ -x "$PB_BIN" ]; then
   step "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)"; python3 tools/test/web/sweeptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "tracker version check (server: a save on an old version is refused, one locked step, #29)"; python3 tools/test/web/playrevtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)"; python3 tools/test/web/foeshardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "live pings per character (server: only the topic's clients that may read the note or enemy type, no content; #110)"; python3 tools/test/web/livepingtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)"; python3 tools/test/web/expandtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)"; python3 tools/test/web/portraittest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
@@ -147,7 +148,9 @@ elif [ -x "$PB_BIN" ]; then
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "player sign-in log (server: own rows only, no API writes, 90 days, staff read)"; python3 tools/test/web/signintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "server tidy (notes refuse unclosed tags, account codes one a minute at once, live codes survive the clean-up; #88)"; python3 tools/test/web/tidytest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "account (first-password window, sign out everywhere, remove password; #93)"; python3 tools/test/web/accounttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "sign-up shows no one's account (a used and an unused address answer alike; #45)"; python3 tools/test/web/signuptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-retry e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

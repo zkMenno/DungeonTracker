@@ -29,9 +29,13 @@ req('PATCH','/api/settings',{'meta':{'senderName':'Dungeon Tracker','senderAddre
     'smtp':{'enabled':True,'host':'127.0.0.1','port':int(os.environ.get('MAILSINK_PORT','2525'))}},SU)
 pw = lambda n: 'Passw0rd-'+n
 signin = lambda n: req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':pw(n)})
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 # Signs up <n>@example.test and signs in with the password: (token, user id).
 def user(n):
-    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':pw(n),'passwordConfirm':pw(n)})
+    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':pw(n),'passwordConfirm':pw(n)}, _su())
     s,d = signin(n); return d['token'], d['record']['id']
 # The newest sign-in code mailed to addr that isn't old.
 def otpcode(addr, old=None, tries=25):

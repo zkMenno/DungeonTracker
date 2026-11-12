@@ -54,6 +54,10 @@ def oauth(tok=None):
     return req('POST', '/api/collections/users/auth-with-oauth2', {'provider': 'oidc', 'code': 'c', 'codeVerifier': 'v' * 43,
                                                                     'redirectURL': 'http://127.0.0.1/cb'}, tok)
 n = str(int(time.time()))
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 try:
     # 1. signed out: a new account
     WHO.update(sub='new' + n, email='oauth-new' + n + '@example.test')
@@ -70,7 +74,7 @@ try:
     check('…and each outside sign-in is in the sign-in log, as "other" for this provider', s == 200 and [x['method'] for x in sl.get('items', [])] == ['other', 'other'], sl)
     # 2. signed in as a player (password account), someone else's outside login: refused, nothing linked
     ve = 'oauth-victim' + n + '@example.test'
-    req('POST', '/api/collections/users/records', {'email': ve, 'password': 'Passw0rd-victim', 'passwordConfirm': 'Passw0rd-victim'})
+    req('POST', '/api/collections/users/records', {'email': ve, 'password': 'Passw0rd-victim', 'passwordConfirm': 'Passw0rd-victim'}, _su())
     s, v = req('POST', '/api/collections/users/auth-with-password', {'identity': ve, 'password': 'Passw0rd-victim'})
     WHO.update(sub='attacker' + n, email='oauth-attacker' + n + '@example.test')
     s, d = oauth(v['token'])

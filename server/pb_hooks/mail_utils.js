@@ -126,16 +126,21 @@ module.exports.normAddr = function normAddr(email) {
   return local + "@" + (dom === "googlemail.com" ? "gmail.com" : dom);
 };
 module.exports.allowMail = function allowMail(email, known) {
-  const st = $app.store(), now = Date.now();
-  const recent = (k, ms) => String(st.get(k) || "").split(",").map(Number).filter(t => t && now - t < ms);
-  const addrKey = "mail-to:" + module.exports.normAddr(email);
-  const addr = recent(addrKey, 3600000), day = recent("mail-day", 86400000), fresh = recent("mail-new", 3600000), freshDay = recent("mail-newday", 86400000);
-  if (addr.length >= 5) return "address";
-  if (day.length >= MAIL_DAY) return "day";
-  if (!known && (fresh.length >= MAIL_NEW || freshDay.length >= Math.floor(MAIL_DAY * .6))) return "new";
-  addr.push(now); day.push(now); st.set(addrKey, addr.join(",")); st.set("mail-day", day.join(","));
-  if (!known) { fresh.push(now); st.set("mail-new", fresh.join(",")); freshDay.push(now); st.set("mail-newday", freshDay.join(",")); }
-  if (day.length === Math.ceil(MAIL_DAY * .8)) module.exports.budgetAlert(day.length);
+  const st = $app.store(), now = Date.now(), taken = [];
+  // Each cap is read and written in one atomic step (setFunc, like every other counter here; #88): take() counts this
+  // mail under k if fewer than max are there within ms and returns the new count, else 0 and nothing counted. A cap
+  // that says no gives back the places already taken (undo), so a refused mail counts nowhere, as before.
+  const take = (k, ms, max) => { let n = 0;
+    st.setFunc(k, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < ms);
+      if (t.length < max) { t.push(now); n = t.length; } return t.join(","); });
+    if (n) taken.push(k); return n; };
+  const undo = () => { for (const k of taken) st.setFunc(k, old => { const t = String(old || "").split(","), i = t.lastIndexOf(String(now));
+    if (i >= 0) t.splice(i, 1); return t.join(","); }); };
+  if (!take("mail-to:" + module.exports.normAddr(email), 3600000, 5)) return "address";
+  const day = take("mail-day", 86400000, MAIL_DAY);
+  if (!day) { undo(); return "day"; }
+  if (!known && (!take("mail-new", 3600000, MAIL_NEW) || !take("mail-newday", 86400000, Math.floor(MAIL_DAY * .6)))) { undo(); return "new"; }
+  if (day === Math.ceil(MAIL_DAY * .8)) module.exports.budgetAlert(day);
   return "";
 };
 // How many code emails went out in the last 24 hours, and the budget (for the Site admin numbers)
