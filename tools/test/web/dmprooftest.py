@@ -90,6 +90,7 @@ try:
     x = tbl(tid)
     check('an older DM who owns the verified character keeps the seat, now stored as "account"', x.get('dm')==d2 and x.get('dm_how')=='account', [x.get('dm'), x.get('dm_how')])
     s,x = req('POST','/api/dm/leave',{'table':tid},td2)
+    if s==429: time.sleep(61); s,x = req('POST','/api/dm/leave',{'table':tid},td2)   # the per-IP limit, used up by the tests before this one in the full suite (all from 127.0.0.1)
     x2 = tbl(tid)
     check('stepping down clears the DM\'s D&D Beyond account, proof and date, as the re-check does', s==200 and x2.get('dm')=='' and not x2.get('dm_ddb_user') and x2.get('dm_how')=='' and x2.get('dm_checked')=='', [s, x2.get('dm_ddb_user'), x2.get('dm_how'), x2.get('dm_checked')])
 
