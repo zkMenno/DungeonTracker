@@ -19,7 +19,7 @@ function serve() {
 }
 async function sheet(browser, base, reduced, tips) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: reduced ? 'reduce' : 'no-preference', serviceWorkers: 'block' });
-  if (!tips) await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+  if (!tips) await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
   await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.close2 = () => ctx.close();
   await p.goto(base + '/try.html?c=brute'); await p.waitForFunction(() => !!document.querySelector('#menubtn') && typeof showTab === 'function');

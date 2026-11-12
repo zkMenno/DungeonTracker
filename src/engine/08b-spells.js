@@ -73,9 +73,9 @@ function concBox(sp){
   const list = sp.filter(x => x.conc), lock = RES.find(r => r.toggle && r.toggle.noSpells && S.active[r.key]);
   if (!list.length && !S.conc) return '';
   const cur = S.conc ? spellBy(S.conc) : null, con = D.saves.find(x => x.a === 'con');
-  const dur = x => x && x.duration && !/^Instant/.test(x.duration) ? '{{spells.concentration.upTo}} '+x.duration.toLowerCase().replace(/^(\d+) (minute|hour|day|round)s?$/, (_, n, u) => n+' '+u+(+n > 1 ? 's' : '')) : '';
+  const dur = x => x && x.duration && !/^Instant/.test(x.duration) ? '{{spells.concentration.upTo}} '+esc(x.duration.toLowerCase().replace(/^(\d+) (minute|hour|day|round)s?$/, (_, n, u) => n+' '+u+(+n > 1 ? 's' : ''))) : '';
   const opt = x => '<button class="concopt'+(S.conc === x.name ? ' on' : '')+'" data-act="concset" data-k="'+esc(x.name)+'" aria-pressed="'+(S.conc === x.name)+'"'+(lock ? ' disabled' : '')+'>'
-    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? '{{spells.concentration.level level='+ORD(x.level)+'}}' : '{{spells.concentration.cantrip}}', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? x.from : ''].filter(Boolean).join(', ')+'</span></span>'
+    + '<span class="cic" aria-hidden="true">'+spellIcon(x)+'</span><span class="ctx"><b>'+esc(x.name)+'</b><span class="small muted">'+[x.level ? '{{spells.concentration.level level='+ORD(x.level)+'}}' : '{{spells.concentration.cantrip}}', dur(x), x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? esc(x.from) : ''].filter(Boolean).join(', ')+'</span></span>'
     + (S.conc === x.name ? '<span class="cchk" aria-hidden="true">✓</span>' : '')+'</button>';
   const picker = '<div class="concopts">'+list.map(opt).join('')+'</div>';
   // the list folds away; this button opens and closes it (▾ / ▴)
@@ -354,7 +354,7 @@ function castAt(name, lvl, key){
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + '<div class="bd"><div class="ln"><span class="lb">{{spells.cast.cast}}</span>'+(fromItem || (key==='ritual' ? '{{spells.cast.asARitual2}}' : r ? (key==='free' ? '{{spells.cast.freeCast2}}' : '{{spells.cast.level3 slotLevel='+ORD(r.slotLevel)+'}} '+(r.key==='pact'?'{{spells.cast.pactSlot2}}':'slot')) : '{{spells.cast.noSlot}}'))+'</div>'
     + (sp.save ? '<div class="ln"><span class="lb">{{spells.cast.save}}</span>{{spells.cast.dc dc='+st.dc+'}} '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
-    + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+g.type).join(' + ')+'</div>' : '')
+    + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+esc(g.type)).join(' + ')+'</div>' : '')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'
     + castOfferRow(sp)
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next');

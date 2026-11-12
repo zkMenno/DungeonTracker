@@ -107,7 +107,7 @@ async function phone(ctx) {
 // A phone-sized browser context; init: {fn, arg} run in every page before its scripts (the login).
 async function context(browser, init, sw) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: sw ? 'allow' : 'block' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });   // first-time tips: seen
+  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });   // first-time tips: seen
   if (init) await ctx.addInitScript(init.fn, init.arg);
   return ctx;
 }

@@ -82,7 +82,7 @@ withBrowser(async browser => {
   for (const c of shown) {
     const f = rawSheet(fuzzMutate(raw[c.fix], c.seed, c.kind), c.kind + '-' + c.seed);
     const ctx = await browser.newContext({ viewport: { width: 390, height: 900 } });
-    await ctx.addInitScript(() => { window.__pwned = 0; window.__pwn = () => { window.__pwned++; }; try { if (location.protocol !== 'file:') localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+    await ctx.addInitScript(() => { window.__pwned = 0; window.__pwn = () => { window.__pwned++; }; try { if (location.protocol !== 'file:') localStorage.setItem('dt-tips', '123'); } catch (_) {} });
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => /three\.min\.js$/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(__dirname, '..', '..', 'web', 'three.min.js')) }) : r.abort());
     const pg = await ctx.newPage(), errs = [], cons = [];
     pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && /^panel /.test(m.text())) cons.push(m.text()); });

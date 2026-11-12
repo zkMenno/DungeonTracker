@@ -46,6 +46,9 @@ else echo "(skipped: run npm install once to get eslint)"; fi
 node tools/css-check.js || fail=1
 # the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
 node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+# sheet text joined into the engine's HTML without esc() (tools/test/esc-lint.js; job #62)
+if [ -d node_modules/espree ]; then node tools/test/esc-lint.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
 # shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
@@ -84,12 +87,14 @@ fi
 # (phone-fit: the name whole and tile values that fit at 320 / 390 / 768 px in three looks, 44 px tap areas, Enter = Damage in the HP drawer)
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
 # (fuzz-play: two devices editing one tracker offline in random orders, 80 seeded scenarios, about 1 minute)
+# (escape-text: 8 sheets, poisoned two ways, with quotes, "<", on…= and style= in their texts and an added item, every tab and many taps:
+# nothing becomes an element or attribute, about 4 minutes)
 # (fuzz-sheet: compact() and derive() on ~300 seeded odd D&D Beyond answers, and 17 of them drawn as sheets, about 1 minute)
 # (rests: what short and long rests give back on every sheet, by class and rules edition, pinned in expect.json)
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras roll-card own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll folds focus-rings arrivals conditions units review-fixes edge-cases edge-screens phone-fit worst-case sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras roll-card own-dice items gear-drop partial-sync sync-sections spells death-saves free-roll qr-sort menu-scroll folds focus-rings arrivals conditions units review-fixes edge-cases edge-screens phone-fit worst-case escape-text sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
@@ -109,6 +114,7 @@ elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   step "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)"; python3 tools/test/web/stress.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
+  if command -v go >/dev/null; then step "own portraits: picture processing (go test, server/portrait_test.go)"; (cd server && go test -count=1 . >"${OUT:-/tmp/sheet-tests}-gotest.log" 2>&1) && echo ok || { tail -20 "${OUT:-/tmp/sheet-tests}-gotest.log"; fail=1; }; fi
   step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers})"; bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   step "server rules"; python3 tools/test/web/apitest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "shared rolls (server)"; python3 tools/test/web/rolltest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
@@ -116,6 +122,12 @@ elif [ -x "$PB_BIN" ]; then
   step "access re-check (party and DM access follow D&D Beyond over time)"; python3 tools/test/web/recheck.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)"; python3 tools/test/web/foestest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)"; python3 tools/test/web/dmreadtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)"; python3 tools/test/web/deletetest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)"; python3 tools/test/web/sweeptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "tracker version check (server: a save on an old version is refused, one locked step, #29)"; python3 tools/test/web/playrevtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)"; python3 tools/test/web/foeshardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)"; python3 tools/test/web/expandtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)"; python3 tools/test/web/portraittest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
   # listening there is reused: it must write to the same $MAILSINK file.
   mp=${MAILSINK_PORT:-2525}
@@ -123,8 +135,9 @@ elif [ -x "$PB_BIN" ]; then
   for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "player sign-in log (server: own rows only, no API writes, 90 days, staff read)"; python3 tools/test/web/signintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-retry e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 

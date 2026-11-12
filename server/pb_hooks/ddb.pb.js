@@ -7,6 +7,7 @@
 //   • characters: name, campaign, pack and handle come from the server; stored data and trackers may not hold markup
 //   • lists of characters, and characters expanded into other answers, never carry other players' full sheets
 //   • verify-by-code (optional, unlocks party features)
+//   • trackers (play): a version number only the server sets; a save on an old version is refused (409, #29)
 //   • notes: party-log author name and campaign set by the server
 //   • email codes double as sign-up, and prove the address
 //   • usernames (sheet links /<username>/<D&D Beyond id>); characters carry their owner's as `handle`
@@ -135,8 +136,10 @@ onRecordEnrich((e) => {
 }, "characters");
 
 // Trackers (play.state) are shown to the party / public when shared: no markup in them either (create and update).
-onRecordCreateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "{{plain:server.ddb.whatTracker}}"); e.next(); }, "play");
-onRecordUpdateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "{{plain:server.ddb.whatTracker}}"); e.next(); }, "play");
+// Their version number (rev, #29): a new record starts at 0 whatever the request says; an update goes through
+// playRevSave (ddb_utils.js), which refuses a stale save with 409 and otherwise stores it with rev + 1, in one locked step.
+onRecordCreateRequest((e) => { require(`${__hooks}/ddb_utils.js`).assertNoMarkup(e.record.getString("state"), "{{plain:server.ddb.whatTracker}}"); e.record.set("rev", 0); e.next(); }, "play");
+onRecordUpdateRequest((e) => { const u = require(`${__hooks}/ddb_utils.js`); u.assertNoMarkup(e.record.getString("state"), "{{plain:server.ddb.whatTracker}}"); u.playRevSave(e); }, "play");
 
 // ── Verify (optional): prove this account can edit the D&D Beyond sheet ────────────────────────────────────
 // POST /api/claim/{id} → {code}: a one-time code to paste into the character's Notes or Backstory on D&D Beyond.

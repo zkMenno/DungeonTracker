@@ -71,8 +71,10 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
   if (t.getString("dm") !== me) throw nope();
-  let fight; try { fight = f.checkFight(b.fight); } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  // counted before the size and shape check, as on /api/foes/types: refused saves count too, so a script can't make
+  // the server walk 200 KB fights without limit (review #57, #58)
   if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  let fight; try { fight = f.checkFight(b.fight); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   let gone = false, out = null;
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", tid);

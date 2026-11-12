@@ -268,9 +268,8 @@
   "quickRoll": {
     "_": [
       "🎲 Quick roll",
-      "The Quick roll drawer on the top bar (any check, save or skill, with favourites)."
+      "The Quick roll drawer on the top bar (any check, save or skill; favourites on top of their section)."
     ],
-    "favourites": "Text: ⭐ Favourites",
     "skills": "Text: Skills",
     "savingThrows": "Text: Saving throws",
     "abilityChecks": "Text: Ability checks",
@@ -279,12 +278,13 @@
     "close": "Screen-reader label: Close",
     "searchPerceptionInitiativeSt": "Empty-box hint: Search: perception, initiative, stealth, lock…",
     "sortBy": "Screen-reader label of the sort choice next to the search box: Sort",
-    "sortSheet": "Sort choice: Sheet order (the order the sheet lists them in)",
+    "sortSheet": "Sort choice: Sheet order (the order the sheet lists them in). Also on the Stats tab's skills",
+    "sortName": "Sort choice: Name (A to Z)",
     "sortHigh": "Sort choice: Highest first (biggest bonus at the top)",
     "sortLow": "Sort choice: Lowest first (smallest bonus at the top)",
+    "sortCustom": "Sort choice: Custom order (the player drags rows into their own order)",
     "dragToReorder": "Text: drag to reorder",
     "holdAndDragTo": "Text: hold and drag to reorder",
-    "tapNextToA": "Text: Tap ☆ next to a roll to pin it here.",
     "nothingMatchesTryA": "Text: Nothing matches. Try a skill, save or ability name.",
     "removeFav": "Screen-reader label: the filled star on a Quick roll row",
     "addFav": "Screen-reader label: the empty star on a Quick roll row"
@@ -329,8 +329,14 @@
       "On the long rest screen, before you take it."
     ],
     "allSpellSlots": "Text: all spell slots",
-    "chargesLeft": ["Text: {left} of {total} charges", "The long rest summary, after a magic item rolled its charges back (Staff of Healing: 1d6 + 4)"],
-    "chargesFull": ["Text: already full", "The long rest summary: a magic item that had all its charges"],
+    "chargesLeft": [
+      "Text: {left} of {total} charges",
+      "The long rest summary, after a magic item rolled its charges back (Staff of Healing: 1d6 + 4)"
+    ],
+    "chargesFull": [
+      "Text: already full",
+      "The long rest summary: a magic item that had all its charges"
+    ],
     "hitDie": "Text: Hit die · {cls}",
     "classDice": [
       "Short rest: hit dice row, e.g. “Fighter dice”",
@@ -340,7 +346,10 @@
     "hitDie2": "Text: Hit die",
     "rollAnother": "Button: 🎲 Roll another",
     "rolledHp": "Text: {die}: rolled {roll} {con} → +{heal} HP",
-    "rolledCharges": ["Text: {name}: rolled {dice} → +{n} charges", "The rest notes: a magic item's charges back at dawn"],
+    "rolledCharges": [
+      "Text: {name}: rolled {dice} → +{n} charges",
+      "The rest notes: a magic item's charges back at dawn"
+    ],
     "takeARest": "Text: Take a rest",
     "shortRest": "Title: ⛺ Short rest",
     "ourSpendHit": "Text: 1 hour. Spend hit dice to heal.",
@@ -478,16 +487,11 @@
     "update": "Update card: button",
     "youPick": "Sync window, part 2: after the first sentence, says you choose what comes in",
     "pickTitle": "Pick window (after D&D Beyond is read): heading",
-    "pickIntro": "Pick window: the line above the tick boxes",
+    "pickIntro": "Pick window: the line above the three sections",
     "pickPlay": "Pick window: after the line above the tick boxes, when this sheet has play changes (HP, used items…)",
     "pickLost": "Confirm after picking some parts: those parts would reset the play changes listed below",
-    "gLevelReset": "Pick window, under the level / hit points line: picking it resets the HP played here",
-    "pickTicks": "Pick window: screen-reader name of the All / None buttons",
-    "pickAll": "Pick window: button that ticks everything",
-    "pickNone": "Pick window: button that unticks everything",
+    "gLevelReset": "Pick window, under the Hit points line (Usage): picking it resets the HP played here",
     "pickCancel": "Pick window: button that closes it without bringing anything in (keep it plain)",
-    "pickItems": "Pick window: heading above the items",
-    "pickOther": "Pick window: heading above the other parts (level, spells, coins…)",
     "bringAll": "Pick window: main button with everything ticked",
     "bringSome": "Pick window: main button with some ticked ({n} ticked of {total})",
     "pickNothing": "Pick window: note when nothing is ticked (the main button is off then)",
@@ -502,7 +506,7 @@
     "incDetails": "Pick window, under the details line: what it is",
     "gLevel": "Pick window line: levels, classes, hit points and hit dice",
     "gAbil": "Pick window line: the six ability scores",
-    "gSpells": "Pick window line: spells, slots used",
+    "gSpells": "Pick window line: spells known and prepared (slots used are under Usage)",
     "gFeats": "Pick window line: class features, feats, species traits, their uses",
     "gProfs": "Pick window line: proficiencies, languages and bonuses",
     "gCoins": "Pick window line: the coins",
@@ -524,7 +528,41 @@
     "iUnattuned": "Pick window, under an item: now not attuned there",
     "iCharges": "Pick window, under an item: before the charges used",
     "iMoved": "Pick window, under an item: put in another bag or container",
-    "iDetails": "Pick window, under an item: anything else about it changed"
+    "iDetails": "Pick window, under an item: anything else about it changed",
+    "secSkills": "Sync window: name of the section with levels, features, actions, spells and proficiencies",
+    "secItems": "Sync window: name of the section with new, removed or changed items",
+    "secUsage": "Sync window: name of the section with what's used up at the table (HP, slots, uses, coins, ammunition, conditions); off by default",
+    "secSwitch": "Sync window: screen-reader start of a section switch's name, followed by the section's name",
+    "secSome": "Sync window: added to a section's summary when only some of its rows are ticked",
+    "sAnd": "Sync window summaries: the word between the last two parts of a list",
+    "sLevel": "Sync window summary word for Level, classes and hit points",
+    "sAbil": "Sync window summary word for Ability scores",
+    "sSpells": "Sync window summary word for Spells",
+    "sFeats": "Sync window summary word for Features, feats and species traits",
+    "sProfs": "Sync window summary word for Proficiencies and bonuses",
+    "sPets": "Sync window summary word for Companions",
+    "sDetails": "Sync window summary word for Name, portrait and other details",
+    "sHp": "Sync window summary word for Hit points (damage taken, temporary HP)",
+    "sSlots": "Sync window summary word for Spell slots used",
+    "sUses": "Sync window summary word for uses of features, free casts and hit dice",
+    "sCoins": "Sync window summary word for Coins",
+    "sConds": "Sync window summary word for Conditions, exhaustion and inspiration",
+    "sNewOne": "Sync window, Items summary: one new item",
+    "sNewMany": "Sync window, Items summary: several new items",
+    "sChangedOne": "Sync window, Items summary: one item changed",
+    "sChangedMany": "Sync window, Items summary: several items changed",
+    "sGoneOne": "Sync window, Items summary: one item removed",
+    "sGoneMany": "Sync window, Items summary: several items removed",
+    "sCountOne": "Sync window, Usage summary: one item whose quantity or charges changed (arrows, a wand)",
+    "sCountMany": "Sync window, Usage summary: several items whose quantity or charges changed",
+    "gHp": "Sync window row: the damage taken and temporary HP",
+    "gSlots": "Sync window row: spell slots and Pact Magic slots used",
+    "gUses": "Sync window row: the used counts of features, free casts and hit dice",
+    "uSlot": "Sync window row line: a slot level's used count changed",
+    "uPact": "Sync window row line: Pact Magic slots used changed",
+    "uHpNow": "Sync window row line: current HP before → after",
+    "uTemp": "Sync window row line: temporary HP before → after",
+    "uHitDice": "Sync window row line: a class's hit dice used changed"
   },
   "move": {
     "_": [
@@ -700,7 +738,10 @@
     }
   },
   "tabs": {
-    "_": ["Tabs", "☰ → Customise → Tabs (phones and tablets): the tab strip (Combat, Spells, Stats…) at the top of the screen or fixed to the bottom, on this device (§15)."],
+    "_": [
+      "Tabs",
+      "☰ → Customise → Tabs (phones and tablets): the tab strip (Combat, Spells, Stats…) at the top of the screen or fixed to the bottom, on this device (§15)."
+    ],
     "title": "Row title",
     "top": "Button: tabs at the top (the default)",
     "bottom": "Button: tabs at the bottom of the screen",
@@ -709,5 +750,30 @@
     "group": "Name of the Top / Bottom switch for screen readers",
     "savedTop": "Text: the “saved” message after choosing Top",
     "savedBottom": "Text: the “saved” message after choosing Bottom"
+  },
+  "tips": {
+    "_": ["Tips", "☰ → Help → Tips: plays any part of the first-time tips again."],
+    "title": "Row title: Tips",
+    "sub": "Small line under the Tips row",
+    "group": "Name for screen readers of the row of tips parts"
+  },
+  "portrait": {
+    "_": ["☰ menu: Portrait", "A player's own picture for the character, in place of the D&D Beyond portrait (engine §18c)."],
+    "title": "Row title",
+    "subOwn": "Row (closed): an uploaded picture is in use",
+    "subDdb": "Row (closed): the D&D Beyond portrait is in use",
+    "subNone": "Row (closed): no picture at all",
+    "upload": "Button: choose a picture (none uploaded yet)",
+    "replace": "Button: choose another picture",
+    "useDdb": "Button: delete the upload, back to D&D Beyond's portrait",
+    "pickFile": "Screen readers: the hidden file picker",
+    "note": "Under the buttons: who sees it, formats, size",
+    "sending": "While the picture uploads",
+    "saved": "After it's saved, before the reload",
+    "failed": "When the upload fails without a message from the server",
+    "tooBig": "Said before sending a file over 5 MB",
+    "dropTitle": "Confirm box title: back to D&D Beyond's portrait",
+    "dropBody": "Confirm box text",
+    "dropOk": "Confirm box button"
   }
 }

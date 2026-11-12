@@ -6,12 +6,13 @@
 // nothing else changed: HP max, level, spells, coins, the rope; the tracker keeps its values); the left-out
 // differences still show afterwards; a picked dagger change clears a local drop while an unpicked item keeps its
 // unequip; Wild Magic's surge table is only read again with the features; bringing in all the rest makes it match;
-// the pick window (All / None, "Bring in N of M", the left-out line, Cancel) at 390 px dark and light; and the
+// the pick window (three sections, #95: switches, "Bring in N of M", the left-out line, Cancel) at 390 px dark and light; and the
 // claude.ai Pull path (a stand-in for the Claude app's browser and the artifact save) with a pick.
 // Run: node tools/test/partial-sync.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
 // Screenshots: $PSYNC_SHOTS, else $OUT.
 const fs = require('fs'), path = require('path');
 const { check, withBrowser, openSheet, fixtureSheet, OUT } = require('./lib');
+const { pkNone, pkAll, pkTick, pkOpen } = require('./pick');
 const SHOTS = process.env.PSYNC_SHOTS || OUT; fs.mkdirSync(SHOTS, { recursive: true });
 const shot = (p, name) => p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: false });
 const DAGGER = '900100004', SWORD = '900100003', ROPE = '900100010', BOX = '900100050';
@@ -43,6 +44,8 @@ withBrowser(async browser => {
   check('rows: the new item, the dagger and the rope each on their own line, first', keys.slice(0, 3).sort().join() === ['i:' + BOX, 'i:' + DAGGER, 'i:' + ROPE].sort().join() && r.slice(0, 3).every(x => x.item), r);
   check('rows: "New on D&D Beyond", "Quantity 2 → 1", "Removed on D&D Beyond"', row('i:' + BOX).d === 'New on D&D Beyond' && row('i:' + DAGGER).d === 'Quantity 2 → 1' && row('i:' + ROPE).d === 'Removed on D&D Beyond', r);
   check('rows: the rest grouped, one line each (level and HP together, spells, coins)', keys.slice(3).join() === 'level,spells,coins', keys);
+  check('rows: in sections (#95): the new item and the rope under Items, the dagger count and the coins under Usage, level and spells under Skills',
+    r.map(x => x.k.replace(/^i:\d+$/, m => m === 'i:' + BOX ? 'box' : m === 'i:' + ROPE ? 'rope' : 'dagger') + '=' + x.s).sort().join() === 'box=items,coins=usage,dagger=usage,level=skills,rope=items,spells=skills', r);
   check('rows: what changed under each group (level, HP max, the spell, the gold)', /^Level 6 → 7: .*Fighter 4/.test(row('level').d) && /HP max \d+ → \d+/.test(row('level').d)
     && row('spells').d === 'New: Cure Wounds' && row('coins').d === 'gp 42 → 52', r);
 
@@ -65,23 +68,28 @@ withBrowser(async browser => {
   await p.waitForSelector('.pkbox');
   const ui = () => p.evaluate(() => { const ok = document.querySelector('.pkbox [data-m="1"]'), note = document.querySelector('.pknote');
     return { n: document.querySelectorAll('.pkbox [data-pk]').length, on: document.querySelectorAll('.pkbox [data-pk]:checked').length, label: ok.textContent.trim(), off: ok.disabled,
-      note: note.hidden ? '' : note.textContent, all: document.querySelector('[data-pa="1"]').getAttribute('aria-pressed'), none: document.querySelector('[data-pa="0"]').getAttribute('aria-pressed'),
+      note: note.hidden ? '' : note.textContent, secs: [...document.querySelectorAll('.pkbox [data-sec]')].map(x => x.dataset.sec + ':' + x.querySelector('[data-ps]').getAttribute('aria-checked') + ':' + (x.querySelector('.fold.shut') ? 'shut' : 'open')).join(),
+      sums: [...document.querySelectorAll('.pkbox .pksum')].map(x => x.textContent),
       okRight: ok.getBoundingClientRect().left > document.querySelector('.pkbox [data-m="0"]').getBoundingClientRect().left, cancel: document.querySelector('.pkbox [data-m="0"]').textContent.trim() }; });
   let u = await ui();
-  check('window: 6 tick boxes, all ticked, "Bring in all" on the right, Cancel on the left, no left-out line', u.n === 6 && u.on === 6 && u.label === 'Bring in all' && u.okRight && u.cancel === 'Cancel' && !u.note && u.all === 'true', u);
-  await p.click('[data-pa="0"]'); u = await ui();
-  check('None: nothing ticked, the main button can\'t be pressed and says "Bring in 0 of 6"', u.on === 0 && u.off && u.label === 'Bring in 0 of 6' && u.none === 'true' && /Nothing is ticked/.test(u.note), u);
-  await p.click('.pkbox [data-pk="i:' + BOX + '"]'); u = await ui();
-  check('ticking the new item: "Bring in 1 of 6", and the line names what\'s left out', u.on === 1 && !u.off && u.label === 'Bring in 1 of 6'
-    && /^Left out: Dagger, Rope, Level, classes and hit points, Spells and spell slots, Coins \(you can bring them in later\)\./.test(u.note), u);
+  check('window: three sections, all shut, Skills and Items on, Usage off (#95), "Bring in 4 of 6" on the right, Cancel on the left', u.n === 6 && u.on === 4 && u.label === 'Bring in 4 of 6'
+    && u.secs === 'skills:true:shut,items:true:shut,usage:false:shut' && u.okRight && u.cancel === 'Cancel', u);
+  check('window: each shut section says what changed in one line', u.sums[0] === 'Level and spells' && u.sums[1] === '1 new item and 1 item removed' && u.sums[2] === 'Coins and 1 item count', u.sums);
+  check('window: the line under it says Usage and counters is left out', /^Left out: Usage and counters \(you can bring them in later\)\./.test(u.note), u.note);
+  await pkNone(p); u = await ui();
+  check('every switch off: nothing ticked, the main button can\'t be pressed and says "Bring in 0 of 6"', u.on === 0 && u.off && u.label === 'Bring in 0 of 6' && /Nothing is ticked/.test(u.note) && u.secs === 'skills:false:shut,items:false:shut,usage:false:shut', u);
+  await pkTick(p, 'i:' + BOX); u = await ui();
+  check('ticking the new item: "Bring in 1 of 6", Items opened and on with "(1 of 2 picked)", the line names what\'s left out (whole sections by name)', u.on === 1 && !u.off && u.label === 'Bring in 1 of 6'
+    && /^items:true:open$/.test(u.secs.split(',')[1]) && / \(1 of 2 picked\)$/.test(u.sums[1])
+    && /^Left out: Skills, features and actions, Rope, Usage and counters \(you can bring them in later\)\./.test(u.note), u);
   await p.waitForTimeout(400);   // (the window's opening animation scales it)
-  const sizes = await p.evaluate(() => { const box = document.querySelector('.pkbox').getBoundingClientRect(), rows = [...document.querySelectorAll('.pkrow, [data-pa], .pkbox .mbtns .btn')].map(x => x.offsetHeight);
+  const sizes = await p.evaluate(() => { const box = document.querySelector('.pkbox').getBoundingClientRect(), rows = [...document.querySelectorAll('.pkrow, .pkhb, .pkbox .mbtns .btn')].filter(x => !x.closest('.fold.shut')).map(x => x.offsetHeight);
     const t = getComputedStyle(document.querySelector('.pkt b')).fontSize, d = getComputedStyle(document.querySelector('.pkt .chw')).fontSize;
     return { fits: box.top >= 0 && box.bottom <= innerHeight, minH: Math.min(...rows), t, d, wide: document.documentElement.scrollWidth <= innerWidth }; });
   check('390 px: the window fits the screen, every target at least 44 px, 18 px text, no sideways scroll', sizes.fits && sizes.minH >= 44 && sizes.t === '18px' && sizes.d === '18px' && sizes.wide, sizes);
   await p.mouse.move(0, 0); await p.waitForTimeout(400); await shot(p, 'sync-pick-390-dark');
-  await p.click('[data-pa="1"]'); u = await ui();
-  check('All: everything ticked again, "Bring in all"', u.on === 6 && u.label === 'Bring in all' && !u.note, u);
+  await pkAll(p); u = await ui();
+  check('every switch on: everything ticked, "Bring in all", no left-out line', u.on === 6 && u.label === 'Bring in all' && !u.note && u.secs.split(',').every(x => /:true:/.test(x)), u);
   await p.click('.pkbox [data-m="0"]'); await p.waitForTimeout(150);
   check('Cancel: the window closes with nothing picked', await p.evaluate(() => window.__pick === null && !document.querySelector('.pkbox')));
 
@@ -92,7 +100,7 @@ withBrowser(async browser => {
   check('at the table: one dagger dropped, the shortsword unequipped, 7 damage', before.gear[DAGGER] && before.gear[DAGGER].lost === 1 && before.gear[SWORD] && before.gear[SWORD].eq === false, before);
   await p.evaluate(() => { const real = compact; window.__real = real; compact = () => JSON.parse(JSON.stringify(window.__B)); window.__res = 'open';
     syncChoose({ data: { id: DATA.id } }).then(v => { window.__res = v; }); });
-  await p.waitForSelector('.pkbox'); await p.click('[data-pa="0"]'); await p.click('.pkbox [data-pk="i:' + BOX + '"]');
+  await p.waitForSelector('.pkbox'); await pkNone(p); await pkTick(p, 'i:' + BOX);
   await shot(p, 'sync-pick-one-390-dark');
   await p.click('.pkbox [data-m="1"]'); await p.waitForFunction(() => window.__res !== 'open');
   const pick = await p.evaluate(() => { const v = window.__res; return v && { keys: [...v.keys], left: v.left, took: v.took, partAt: v.partAt, all: v.all, modal: !!document.querySelector('.modal') }; });
@@ -142,8 +150,8 @@ withBrowser(async browser => {
   const choose = (b = B4) => r4.evaluate(b => { window.__real = window.__real || compact; compact = () => JSON.parse(JSON.stringify(b)); window.__res = 'open';
     syncChoose({ data: { id: DATA.id } }).then(v => { window.__res = v; compact = window.__real; }); }, b);
   await choose(); await r4.waitForSelector('.pkbox');
-  check('play changes: the window says they stay unless picked', /Your play changes \(HP, used items, coins…\) stay unless you pick something they belong to/.test(await r4.textContent('.pkintro')));
-  await r4.click('[data-pa="0"]'); await r4.click('.pkbox [data-pk="i:' + RATIONS + '"]'); await r4.click('.pkbox [data-m="1"]');
+  check('play changes: the window says they stay unless picked', /Your play changes stay unless you pick something they belong to/.test(await r4.textContent('.pkintro')));
+  await pkNone(r4); await pkTick(r4, 'i:' + RATIONS); await r4.click('.pkbox [data-m="1"]');
   await r4.waitForFunction(() => window.__res !== 'open');
   const q4 = await r4.evaluate(() => { const v = window.__res; return { keys: v && v.keys ? [...v.keys] : null, modal: !!document.querySelector('.modal') }; });
   check('picking only the rations (4 → 3): no "will be lost" question, straight through', q4.keys && q4.keys.join() === 'i:' + RATIONS && !q4.modal, q4);
@@ -154,7 +162,7 @@ withBrowser(async browser => {
   // coins changed here too, then Coins picked: the question lists only the coin line; Go back returns to the window
   await r4.evaluate(() => { S.coins.gp -= 2; save(); });
   const B5 = Object.assign(JSON.parse(JSON.stringify(B4)), { inventory: B4.inventory.filter(i => String(i.id) !== ROPE) });   // and the rope gone there
-  await choose(B5); await r4.waitForSelector('.pkbox'); await r4.click('[data-pa="0"]'); await r4.click('.pkbox [data-pk="coins"]'); await r4.click('.pkbox [data-m="1"]');
+  await choose(B5); await r4.waitForSelector('.pkbox'); await pkNone(r4); await pkTick(r4, 'coins'); await r4.click('.pkbox [data-m="1"]');
   await r4.waitForSelector('.modal .chlist');
   const lost = await r4.evaluate(() => ({ title: document.querySelector('.modal h3').textContent, lines: [...document.querySelectorAll('.modal .chlist li')].map(l => l.firstChild.textContent) }));
   check('picking Coins with coins spent here: "Replace 1 value?" listing only the coins, not HP or the potion', /Replace 1 value/.test(lost.title) && lost.lines.length === 1 && /gp|coin|Gold/i.test(lost.lines[0]), lost);
@@ -162,7 +170,7 @@ withBrowser(async browser => {
   await r4.click('.modal [data-m="0"]'); await r4.waitForSelector('.pkbox');
   check('Go back: the pick window again, Coins still the only tick', await r4.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]:checked')].map(x => x.dataset.pk).join() === 'coins'));
   // everything: the full sync still warns about all the play changes, as before
-  await r4.click('[data-pa="1"]'); await r4.click('.pkbox [data-m="1"]'); await r4.waitForSelector('.modal h3');
+  await pkAll(r4); await r4.click('.pkbox [data-m="1"]'); await r4.waitForSelector('.modal h3');
   const full = await r4.evaluate(() => ({ title: document.querySelector('.modal h3').textContent, n: changes().length }));
   check('Bring in all: the "Replace N values?" for every play change, as before', new RegExp('Replace ' + full.n + ' values').test(full.title) && full.n >= 3, full);
   await r4.click('.modal [data-m="1"]'); await r4.waitForFunction(() => window.__res !== 'open');
@@ -176,11 +184,11 @@ withBrowser(async browser => {
   check('Clear: the change list is empty', await c6.evaluate(() => changes().length === 0));
   const B6 = await c6.evaluate(r => { const b = syncStored(); b.currency.gp += 10; b.hp.base += 5; b.inventory = b.inventory.filter(i => String(i.id) !== r); return b; }, ROPE);
   const rows6 = await c6.evaluate(b => syncRows(syncStored(), b), B6);
-  check('HP played here: the level line says picking it starts HP over; the groups say what they bring', /your HP and hit dice here start over/.test((rows6.find(r => r.k === 'level') || {}).d) && /hit dice and XP/.test((rows6.find(r => r.k === 'level') || {}).inc), rows6);
+  check('HP played here, D&D Beyond only raised the HP max: the level line doesn\'t start HP over (#95: that is Usage\'s Hit points), and says what it brings', !/start over/.test((rows6.find(r => r.k === 'level') || {}).d) && /hit dice and XP/.test((rows6.find(r => r.k === 'level') || {}).inc) && !rows6.some(r => r.k === 'hp'), rows6);
   const m6 = await c6.evaluate(b => { const real = compact; compact = () => JSON.parse(JSON.stringify(b)); const r = syncMerge({ data: { id: DATA.id } }, { keys: new Set(['coins', 'level']), partAt: new Date().toISOString() }); compact = real; return r; }, B6);
   writeData(F6, m6); await c6.reload(); await c6.waitForTimeout(900);
   const a6 = await c6.evaluate(() => ({ n: changes().map(c => c.t), gp: S.coins.gp, hp: S.hp, max: D.hpMax }));
-  check('after Clear, Coins + Level brought in: the change list stays empty (D&D Beyond\'s new gold and HP aren\'t "changes")', a6.n.length === 0 && a6.gp === 52 && a6.hp === a6.max, a6);
+  check('after Clear, Coins + Level brought in: the change list stays empty (D&D Beyond\'s new gold and HP max aren\'t "changes"); the 4 damage taken here stays (#95)', a6.n.length === 0 && a6.gp === 52 && a6.hp === a6.max - 4, a6);
   // containers (review L2): a picked item whose bag wasn't picked falls out to the main pack; so do the contents of a
   // picked removed bag
   const l2 = await c6.evaluate(() => { const a = syncStored(), BAG = 900100009, ROPE = 900100010, ROD = 900100060;
@@ -202,8 +210,8 @@ withBrowser(async browser => {
   // ── light: the window at 390 px ──
   const pl = await openSheet(browser, fixtureSheet('rogue-fighter', null, 'partial-sync-light'), 390, 'light');
   await pl.evaluate(b => { syncPickBox(syncRows(syncStored(), b)); }, ddbSide(await pl.evaluate(() => syncStored())));
-  await pl.waitForSelector('.pkbox'); await pl.click('.pkbox [data-pk="level"]'); await pl.click('.pkbox [data-pk="spells"]');
-  check('light: "Bring in 4 of 6"', (await pl.textContent('.pkbox [data-m="1"]')).trim() === 'Bring in 4 of 6');
+  await pl.waitForSelector('.pkbox'); await pkTick(pl, 'level'); await pkTick(pl, 'spells'); await pkOpen(pl, 'usage');
+  check('light: Level and Spells unticked: "Bring in 2 of 6"', (await pl.textContent('.pkbox [data-m="1"]')).trim() === 'Bring in 2 of 6');
   await pl.mouse.move(0, 0); await pl.waitForTimeout(500); await shot(pl, 'sync-pick-390-light');
   check('light: no page errors', !pl.errs.length, pl.errs); await pl.close2();
 
@@ -217,7 +225,7 @@ withBrowser(async browser => {
     window.claude = { use: async n => n === 'mcp' ? mcp : n === 'artifact' ? { publish: async html => { window.__doc = html; } } : null };
     window.__doc = null; pull();
   }, ddbSide(await q.evaluate(() => syncStored())));
-  await q.waitForSelector('.pkbox'); await q.click('[data-pa="0"]'); await q.click('.pkbox [data-pk="i:' + BOX + '"]'); await q.click('.pkbox [data-m="1"]');
+  await q.waitForSelector('.pkbox'); await pkNone(q); await pkTick(q, 'i:' + BOX); await q.click('.pkbox [data-m="1"]');
   await q.waitForFunction(() => window.__doc !== null, null, { timeout: 5000 }).catch(() => {});
   const doc = await q.evaluate(() => { const m = (window.__doc || '').match(/<script id="trial-brute-data" type="application\/json">([\s\S]*?)<\/script>/); const d = m ? JSON.parse(m[1]) : null;
     return d && { box: d.inventory.some(i => i.name.startsWith('Infernal')), rope: d.inventory.some(i => i.name === 'Rope'), gp: d.currency.gp, level: d.classes.map(c => c.level).join(), part: !!d.partAt, msg: document.querySelector('#syncmsg') && document.querySelector('#syncmsg').textContent }; });

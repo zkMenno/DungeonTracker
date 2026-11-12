@@ -6,7 +6,7 @@
 // e2e-help.js clears it to test the tips themselves.
 module.exports = (p, errs) => {
   p.on('pageerror', e => errs.push(e.message));
-  p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '1'); } catch (_) {} }).catch(() => {});
+  p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123'); } catch (_) {} }).catch(() => {});
   // the visit statistics (stats.dungeontracker.com, src/head.html) never load in tests: refused at once, so a
   // missing network can't hold the page's deferred scripts up (Umami counts only on the live site anyway)
   p.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort()).catch(() => {});

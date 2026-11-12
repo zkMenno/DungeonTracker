@@ -137,7 +137,7 @@ function scan([ref, keep]) {
     await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort());
     for (const [name, url, signed, step, o = {}] of PAGES) {
       const p = await ctx.newPage(), errs = []; watch(p, errs); p.setDefaultTimeout(15000);
-      await p.addInitScript(([a, signed, tips]) => { try { localStorage.setItem('umami.disabled', '1'); if (tips) localStorage.removeItem('dt-tips'); else localStorage.setItem('dt-tips', '1');
+      await p.addInitScript(([a, signed, tips]) => { try { localStorage.setItem('umami.disabled', '1'); if (tips) localStorage.removeItem('dt-tips'); else localStorage.setItem('dt-tips', '123');
         if (signed) localStorage.setItem('pocketbase_auth', a); else localStorage.removeItem('pocketbase_auth'); } catch (_) {} }, [AUTH, signed, !!o.tips]);
       const audit = async label => {
         const key = `${name} · ${label} · ${vn}`; report[key] = await p.evaluate(scan, [REF, KEEP]);

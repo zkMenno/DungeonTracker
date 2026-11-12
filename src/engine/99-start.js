@@ -21,24 +21,66 @@ bootStore();
 if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout(syncCheck, 2500); }
 // which display settings this device uses, anonymously, at most weekly (§98; web app only, off with "Count my visits")
 if (window.SHEET && !VIEW) setTimeout(sendPrefStats, 20000);
-// First-time tips (web app, your own sheet or a try-out sheet): three short pointers in a card at the bottom, the first
-// time this device opens a sheet. Each tip outlines what it talks about. "Got it" or "Skip tips" ends them for good on
-// this device (dt-tips). Not on a shared sheet (read-only) or the claude.ai sheets. Nothing blocks the sheet meanwhile.
-const TIPS = [['{{plain:sheet.tips.t1title}}', '{{sheet.tips.t1}}', '#vitals'], ['{{plain:sheet.tips.t2title}}', '{{sheet.tips.t2}}', '[data-hit]|[data-act="rollflow"]'],
-  ['{{plain:sheet.tips.t3title}}', '{{sheet.tips.t3}}', '[data-act="menu"]']];
-function showTips(i){
-  let box = $('#tips'); const off = () => { document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null); };
-  if (i >= TIPS.length) { off(); if (box) box.remove(); try { localStorage.setItem('dt-tips', '1'); } catch (_) {} return; }
-  if (!box) { box = document.createElement('section'); box.id = 'tips'; box.className = 'tipcard'; box.setAttribute('aria-label', '{{attr:sheet.tips.label}}'); enterPre(box); document.body.appendChild(box); enterGo(box); }
-  const [t, body, target] = TIPS[i], last = i === TIPS.length - 1;
-  box.innerHTML = '<div class="tiphead"><b>' + esc(t) + '</b><span class="small muted">' + (i + 1) + ' {{sheet.tips.of}} ' + TIPS.length + '</span></div><p>' + body + '</p>'
-    + '<div class="tipfoot"><button type="button" class="linkbtn small" data-tip="end">{{sheet.tips.skip}}</button><button type="button" class="btn primary" data-tip="' + (i + 1) + '">' + (last ? '{{sheet.tips.done}}' : '{{sheet.tips.next}} →') + '</button></div>';
-  // the first of its targets that's on the page (an Attack button; a sheet without weapons: the Roll tile)
-  // (the ring stays between steps so it can glide to the next target, tipSpot; it goes only when a step has no target)
-  document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); const el = target.split('|').map(q => document.querySelector(q)).find(Boolean);
-  if (el) { el.classList.add('tiptarget'); try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) {} tipSpot(el); } else tipSpot(null);
-  box.querySelectorAll('[data-tip]').forEach(b => b.addEventListener('click', () => showTips(b.dataset.tip === 'end' ? TIPS.length : +b.dataset.tip)));
+// First-time tips, in parts (web app, your own sheet or a try-out sheet; #82). Each part is a few short pointers in a card
+// at the bottom, shown the first time the player meets that part of the sheet:
+//   1 Your sheet: the first time this device opens a sheet (tiles, rolling, the menu);
+//   2 Arrange it: the first time the player changes tab (the tab bar, ↕ Sections, dragging attack cards);
+//   3 At the table: the first time a sheet opens at a table (§23: shared rolls, Roll to, the table's rolls).
+// Each tip outlines what it talks about (the spotlight below), or shows on its own when that isn't on screen. Next steps
+// through; the last step or "Skip tips" ends that part for good on this device. Seen parts are the digits in dt-tips
+// ("1" from before the parts existed still means part 1 was seen). ☰ → Help → Tips plays any part again (§18).
+// Not on a shared sheet (read-only) or the claude.ai sheets. Nothing blocks the sheet meanwhile.
+// Still to come once those jobs land: the Core stats drawer (#77), the skills and Quick roll sorts (#79, #80) and the
+// Sync sections (#95).
+// (var and function declarations, not const: the menu (§18) can be drawn before this section has run)
+var TIP_PARTS = {
+  1: ['{{plain:sheet.tips.p1}}', [['{{plain:sheet.tips.t1title}}', '{{sheet.tips.t1}}', '#vitals'], ['{{plain:sheet.tips.t2title}}', '{{sheet.tips.t2}}', '[data-hit]|[data-act="rollflow"]'],
+    ['{{plain:sheet.tips.t3title}}', '{{sheet.tips.t3}}', '[data-act="menu"]']]],
+  2: ['{{plain:sheet.tips.p2}}', [['{{plain:sheet.tips.a1title}}', '{{sheet.tips.a1}}', '#tabs'], ['{{plain:sheet.tips.a2title}}', '{{sheet.tips.a2}}', '#jumpbtn'],
+    ['{{plain:sheet.tips.a3title}}', '{{sheet.tips.a3}}', '.atklist > .atkdrag']]],
+  3: ['{{plain:sheet.tips.p3}}', [['{{plain:sheet.tips.b1title}}', '{{sheet.tips.b1}}', ''], ['{{plain:sheet.tips.b2title}}', '{{sheet.tips.b2}}', '#rollbtn'],
+    ['{{plain:sheet.tips.b3title}}', '{{sheet.tips.b3}}', '[data-tab="notes"]']]]
+};
+// may this sheet show tips at all; which parts this device has seen; mark one seen
+function tipsOk(){ return !!(window.SHEET && !VIEW && !window.SHEET.copy); }
+function tipsSeen(){ try { return localStorage.getItem('dt-tips') || ''; } catch (_) { return '123'; } }
+function tipsMark(n){ try { const s = tipsSeen(); if (!s.includes(n)) localStorage.setItem('dt-tips', s + n); } catch (_) {} }
+var tipPart = 0;   // the part on screen (0: none)
+var tipWaiting = new Set();   // parts met while another part or a window was showing
+// The player meets part n: show it once (after part 1, and when nothing else is up), else keep it for later.
+function tipsMeet(n){
+  if (!tipsOk() || tipsSeen().includes(String(n))) return;
+  if (tipPart || (n > 1 && !tipsSeen().includes('1')) || $('#syncnudge') || document.querySelector('.modal') || (typeof menuOpen !== 'undefined' && menuOpen)) { tipWaiting.add(n); return; }
+  tipWaiting.delete(n); showTips(n, 0);
 }
+// Part n, step i (i past the last step ends the part). replay: from ☰ → Tips (no waiting part follows it).
+function showTips(n, i, replay){
+  let box = $('#tips'); const [, steps] = TIP_PARTS[n];
+  const off = () => { document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget')); tipSpot(null); };
+  if (i >= steps.length) { off(); if (box) box.remove(); tipsMark(String(n)); tipPart = 0;
+    // a part met meanwhile comes a little later, so the two don't run together
+    if (!replay) { const next = [...tipWaiting].sort()[0]; if (next) setTimeout(() => tipsMeet(next), 900); } return; }
+  tipPart = n;
+  if (!box) { box = document.createElement('section'); box.id = 'tips'; box.className = 'tipcard'; enterPre(box); document.body.appendChild(box); enterGo(box); }
+  box.setAttribute('aria-label', TIP_PARTS[n][0]); box.dataset.part = n;
+  const [t, body, target] = steps[i], last = i === steps.length - 1;
+  box.innerHTML = '<div class="tiphead"><b>' + esc(t) + '</b><span class="small muted">' + (i + 1) + ' {{sheet.tips.of}} ' + steps.length + '</span></div><p>' + body + '</p>'
+    + '<div class="tipfoot"><button type="button" class="linkbtn small" data-tip="end">{{sheet.tips.skip}}</button><button type="button" class="btn primary" data-tip="' + (i + 1) + '">' + (last ? '{{sheet.tips.done}}' : '{{sheet.tips.next}} →') + '</button></div>';
+  // the first of its targets that's on screen now (an Attack button; a sheet without weapons: the Roll tile). A target
+  // on another tab, or hidden (↕ Sections with one section), leaves the tip on its own, without the spotlight.
+  // (the ring stays between steps so it can glide to the next target, tipSpot; it goes only when a step has no target)
+  document.querySelectorAll('.tiptarget').forEach(x => x.classList.remove('tiptarget'));
+  const el = target ? target.split('|').map(q => [...document.querySelectorAll(q)].find(x => !x.hidden && x.getClientRects().length && x.getBoundingClientRect().width)).find(Boolean) : null;
+  if (el) { el.classList.add('tiptarget'); try { el.scrollIntoView({ block: 'center', behavior: reduceMotion() ? 'auto' : 'smooth' }); } catch (_) {} tipSpot(el); } else tipSpot(null);
+  // a target low on the screen (↕ Sections floats at the bottom) would sit under the card: the card moves to the top
+  // for that step (no glide: it fades in again there, like a new card)
+  const low = !!el && getComputedStyle(el).position === 'fixed' && el.getBoundingClientRect().top > innerHeight / 2;
+  if (low !== box.classList.contains('attop')) { box.classList.toggle('attop', low); if (box.animate && !keyNow) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'linear' }); }
+  box.querySelectorAll('[data-tip]').forEach(b => b.addEventListener('click', () => showTips(n, b.dataset.tip === 'end' ? steps.length : +b.dataset.tip, replay)));
+}
+// ☰ → Help → Tips → a part: close the menu and play it from the start (even if seen)
+function tipsReplay(n){ if (!TIP_PARTS[n]) return; if (typeof menuOpen !== 'undefined' && menuOpen) toggleMenu(); const b = $('#tips'); if (b) b.remove();
+  setTimeout(() => showTips(n, 0, true), 250); }
 // The spotlight (Menno, 8 Nov: the outlined button alone wasn't clear): the rest of the screen dims and only what the
 // tip talks about stays lit, with a brass ring. Two fixed layers: #tipdim covers the screen with a hole cut out
 // (clip-path, even-odd), #tipspot is the ring around the hole. (A box with a huge shadow as the dim layer didn't paint
@@ -67,8 +109,8 @@ function tipSpot(el){
   addEventListener('scroll', later, { passive: true, capture: true }); addEventListener('resize', later);
   tipSpot.stop = () => { removeEventListener('scroll', later, { capture: true }); removeEventListener('resize', later); cancelAnimationFrame(raf); };
 }
-if (window.SHEET && !VIEW && !window.SHEET.copy) { let seen = false; try { seen = !!localStorage.getItem('dt-tips'); } catch (_) { seen = true; }
-  if (!seen) setTimeout(() => { if (!$('#syncnudge') && !document.querySelector('.modal')) showTips(0); }, 1500); }
+// part 1 on the first sheet this device opens; parts 2 and 3 come from tipsMeet calls (§15 a tab change, §23 a table)
+if (tipsOk()) setTimeout(() => tipsMeet(1), 1500);
 // Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…)
 new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => {
   if (n.nodeType === 1) decorate(n); else if (n.nodeType === 3 && n.parentElement) decorate(n.parentElement);

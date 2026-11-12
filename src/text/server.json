@@ -88,5 +88,13 @@
     "tableFull": "That table is full: 12 characters at most. Ask whoever made it to make room, or make a new table.",
     "deleteInstead": "You made this table: delete it instead (on the DM screen or under Notes → 🎲 Rolls → Manage).",
     "tooManyClaims": "You have DM codes waiting for 5 campaigns already. Use one of them, or wait a day."
+  },
+  "portrait": {
+    "tooBig": "That picture is over 5 MB. Try a smaller one.",
+    "noFile": "No picture came through. Try again.",
+    "type": "That isn’t a picture we can use. Try a JPEG, PNG or WebP.",
+    "pixels": "That picture is too large to work with. Try a smaller one.",
+    "busy": "Lots of pictures arriving at once. Try again in a moment.",
+    "onlyHere": "A character’s own picture can only be changed from its sheet."
   }
 }

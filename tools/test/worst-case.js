@@ -20,7 +20,7 @@ server.listen(0, '127.0.0.1', async () => {
   const base = 'http://127.0.0.1:' + server.address().port, b = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium' });
   try {
     const ctx = await b.newContext({ viewport: { width: 320, height: 700 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
     await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
     // the worst case: break-ui's catalogue of names that break rows
     await ctx.route(/\/trial\/trial-brute\.json/, async r => { const res = await r.fetch(), d = await res.json();
@@ -46,7 +46,7 @@ server.listen(0, '127.0.0.1', async () => {
     // under it; nothing runs past the edge.
     for (const w of [320, 390]) {
       const c4 = await b.newContext({ viewport: { width: w, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-      await c4.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+      await c4.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
       await c4.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
       await c4.route(/\/trial\/trial-brute\.json/, async r => { const res = await r.fetch(), d = await res.json(); d.name = 'Bartholomew Thistlewood-Ravensworth IIII';   // 40 characters
         r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); });
@@ -70,7 +70,7 @@ server.listen(0, '127.0.0.1', async () => {
       return out; }, { n: 0, bad: [] });
     for (const w of [320, 390, 410, 440]) {
       const c2 = await b.newContext({ viewport: { width: w, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-      await c2.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+      await c2.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
       await c2.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
       const q = await c2.newPage(), qe = []; q.on('pageerror', e => qe.push(e.message));
       await q.goto(base + '/try.html?c=brute'); await q.waitForFunction(() => !!document.querySelector('#menubtn') && typeof showTab === 'function');
@@ -90,7 +90,7 @@ server.listen(0, '127.0.0.1', async () => {
       check(w + ' px: tile and tap checks, no page errors', !qe.length, qe);
     }
     { const c3 = await b.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-      await c3.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+      await c3.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
       await c3.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
       const q = await c3.newPage(); await q.goto(base + '/try.html?c=mage'); await q.waitForFunction(() => !!document.querySelector('#menubtn') && typeof showTab === 'function');
       await q.evaluate(() => document.fonts.ready); await q.waitForTimeout(400); await q.evaluate(() => { showTab('spells'); scrollTo(0, 0); }); await q.waitForTimeout(250);
