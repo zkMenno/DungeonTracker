@@ -9,7 +9,7 @@
 //     PocketBase deletes the file with the character, and so with the account (characters.owner cascades).
 //   • A rate limit for uploads: 20 a minute per address (each one decodes a picture; a table on one wifi shares it),
 //     just above the catch-all "/api/". Switching back (DELETE) only falls under the catch-all.
-// Down: deletes the stored pictures first (a removed file field leaves its files on disk with nothing pointing at them:
+// Down: deletes the stored pictures (and any thumbnails PocketBase made on request) first (a removed file field leaves its files on disk with nothing pointing at them:
 // the 3 Nov review), then the field and the limit.
 const LIMIT = { label: "POST /api/portrait/", maxRequests: 20, duration: 60, audience: "" };
 migrate((app) => {
@@ -30,7 +30,9 @@ migrate((app) => {
     const fs = app.newFilesystem();
     try {
       for (const r of app.findRecordsByFilter("characters", "portrait != ''", "", 0, 0)) {
-        try { fs.delete(r.baseFilesPath() + "/" + r.getString("portrait")); } catch (_) {}
+        const name = r.getString("portrait");
+        try { fs.delete(r.baseFilesPath() + "/" + name); } catch (_) {}                       // the picture
+        try { fs.deletePrefix(r.baseFilesPath() + "/thumbs_" + name + "/"); } catch (_) {}    // a thumbnail, if one was asked for
       }
     } finally { fs.close(); }
     ch.fields.removeByName("portrait");

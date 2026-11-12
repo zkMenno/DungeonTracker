@@ -399,7 +399,7 @@ func main() {
 					return e.Next()
 				}
 				limit := maxBody
-				if portraitPath(e.Request.URL.Path) {
+				if portraitPath(e.Request.Method, e.Request.URL.Path) {
 					limit = portraitBody // an own portrait (server/portrait.go): up to 5 MB
 				}
 				if e.Request.ContentLength > limit {

@@ -16,6 +16,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"os"
+	"runtime"
 	"testing"
 )
 
@@ -127,14 +128,20 @@ func TestWebP(t *testing.T) {
 }
 
 func TestRefused(t *testing.T) {
-	// 6000 × 6000 = 36 MP of nothing: a few KB as a file, 144 MB once unpacked
+	// 4000 × 4000 colour = 64 MB once unpacked: a few KB as a file
 	var bomb bytes.Buffer
-	png.Encode(&bomb, image.NewGray(image.Rect(0, 0, 6000, 6000)))
+	png.Encode(&bomb, image.NewNRGBA(image.Rect(0, 0, 4000, 4000)))
 	if bomb.Len() > 1<<20 {
 		t.Fatalf("bomb is %d bytes", bomb.Len())
 	}
 	if _, err := makePortrait(bomb.Bytes()); err != errPortraitBig {
-		t.Errorf("36 MP picture: %v, want errPortraitBig", err)
+		t.Errorf("16 MP colour picture: %v, want errPortraitBig", err)
+	}
+	// 16 bits per channel take twice as much: 3000 × 3000 is 72 MB (review, 12 Nov)
+	var deep bytes.Buffer
+	png.Encode(&deep, image.NewNRGBA64(image.Rect(0, 0, 3000, 3000)))
+	if _, err := makePortrait(deep.Bytes()); err != errPortraitBig {
+		t.Errorf("9 MP 16-bit picture: %v, want errPortraitBig", err)
 	}
 	var strip bytes.Buffer
 	png.Encode(&strip, image.NewGray(image.Rect(0, 0, 20000, 1)))
@@ -150,5 +157,47 @@ func TestRefused(t *testing.T) {
 		if _, err := makePortrait([]byte(s)); err != errPortraitType {
 			t.Errorf("%q: %v, want errPortraitType", s, err)
 		}
+	}
+}
+
+// The largest pictures allowed stay small in memory (the review measured ~380 MB for one upload before the fix):
+// everything allocated while making the portrait, not just the peak, stays under 110 MB.
+func TestMemory(t *testing.T) {
+	var big bytes.Buffer
+	img := image.NewNRGBA(image.Rect(0, 0, 4000, 3000)) // 12 MP: 48 MB decoded, the limit
+	for i := range img.Pix {
+		img.Pix[i] = uint8(i * 7)
+	}
+	png.Encode(&big, img)
+	cases := map[string][]byte{"12 MP PNG": big.Bytes(), "rotated photo": exifJPEG(t, 4000, 3000)}
+	for name, src := range cases {
+		runtime.GC()
+		var a, b runtime.MemStats
+		runtime.ReadMemStats(&a)
+		if _, err := makePortrait(src); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		runtime.ReadMemStats(&b)
+		if mb := (b.TotalAlloc - a.TotalAlloc) >> 20; mb > 110 {
+			t.Errorf("%s: %d MB allocated", name, mb)
+		} else {
+			t.Logf("%s: %d MB allocated", name, mb)
+		}
+	}
+}
+
+// jpegOrientation never reads outside a broken EXIF block
+func TestOrientationBroken(t *testing.T) {
+	good := exifJPEG(t, 40, 30)
+	if o := jpegOrientation(good); o != 6 {
+		t.Fatalf("orientation %d, want 6", o)
+	}
+	for cut := 0; cut < 120 && cut < len(good); cut++ {
+		_ = jpegOrientation(good[:cut])
+	}
+	bad := append([]byte{}, good...)
+	bad[2+4+6+4] = 0xFF // IFD offset far out of range
+	if o := jpegOrientation(bad); o != 1 {
+		t.Errorf("broken offset: %d, want 1", o)
 	}
 }

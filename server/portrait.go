@@ -6,18 +6,30 @@
 //	POST   /api/portrait/{id}   multipart, one file "file" (JPEG, PNG or WebP, at most 5 MB): the owner's new picture
 //	DELETE /api/portrait/{id}   back to the D&D Beyond portrait (the uploaded picture is deleted)
 //
-// What happens to an upload: its pixel size is read from the header first, and anything over 25 megapixels (or wider
-// or taller than 12,000 px) is refused before decoding, so a small file that unpacks into a huge image can't run the
-// 512 MB container out of memory; one picture is processed at a time. Then it's decoded (phone photos turned upright
-// by their orientation tag), laid on a plain parchment colour (transparent parts), cropped to a square from the middle,
-// scaled to 512 × 512 px (smaller pictures keep their size) and saved as a brand-new JPEG. Nothing of the original file
-// survives: Go's JPEG writer writes no metadata at all, so no location, camera, date or comments (tested).
-// The browser shrinks big photos before sending them (web/sheet-boot.js), so normally the server gets well under 1 MB.
+// What happens to an upload, built to stay small in a 512 MB container (independent review, 12 Nov: the first version
+// could take ~380 MB for one 200 KB file):
+//   - Only one upload is worked on at a time, and at most portraitQueue more wait for it (more: "busy" at once). A
+//     waiting upload hasn't been read yet, so it holds no memory; the body is read only once its turn comes.
+//   - The pixel size is read from the header first: an image that would take more than portraitMaxMem once decoded
+//     (12 MP at 8 bits per channel, 6 MP at 16) is refused before decoding, so a tiny file that unpacks into a huge
+//     picture can't run the server out of memory.
+//   - Decoded once, then the middle square is cut out without copying (SubImage), scaled down to at most 512 × 512 px,
+//     turned upright by the photo's orientation tag (read here from its EXIF, on the small picture), laid on a
+//     parchment colour (transparent parts), and saved as a brand-new JPEG. Nothing of the original file survives: Go's
+//     JPEG writer writes no metadata at all, so no location, camera, date or comments (tested).
+//   - The browser shrinks big photos before sending them (web/sheet-boot.js), so normally the server gets well under 1 MB.
 //
-// Why it's safe to keep (the 3 Nov lesson, pb_migrations/1763200000_drop_user_avatar.js): only pictures a player
-// uploads on purpose; the field is protected (PocketBase only serves the file with a short-lived file token, checking
-// the character's own view rule, so exactly who can see the sheet sees the picture); and PocketBase deletes the file
-// when the character goes, which includes deleting the account (characters.owner cascades). Tested on disk.
+// Writing it: in a transaction that reads the character again and changes only the picture, so an upload can never
+// put back an older copy of the rest of the record (a visibility change made meanwhile: review, 12 Nov). The other
+// way round, keepPortrait makes every other save of a character keep the picture that's stored at that moment, so a
+// records-API save that started before an upload can't put the old file name back (and leave the new file on disk
+// with nothing pointing at it: the 3 Nov lesson, pb_migrations/1763200000_drop_user_avatar.js).
+//
+// Who sees it: the field is protected, so PocketBase only serves the file with a short-lived file token and checks the
+// character's own view rule (whoever can see the sheet sees the picture). portraitCache tells browsers to keep it at
+// most 10 minutes and shared caches not at all. PocketBase deletes the file (and any thumbnail) when the picture is
+// replaced or removed and when the character goes, which includes deleting the account (characters.owner cascades).
+// Tested on disk.
 //
 // The field (characters.portrait, pb_migrations/1763800000_own_portrait.js) can only be written here: guardPortrait
 // refuses any create or update through the records API that touches it, so nobody can put an unprocessed file there.
@@ -27,12 +39,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/jpeg"
-	_ "image/png" // decoders, registered for image.DecodeConfig and imaging.Decode
+	_ "image/png" // decoders, registered for image.DecodeConfig and image.Decode
 	"io"
 	"net/http"
 	"strings"
@@ -48,23 +61,104 @@ import (
 
 const (
 	portraitField    = "portrait"
-	portraitSide     = 512     // stored size, px (Menno, 12 Nov)
-	portraitMaxBytes = 5 << 20 // largest upload (Menno, 12 Nov)
-	portraitMaxPix   = 25e6    // largest decoded size: 25 MP is about 100 MB while decoding
-	portraitMaxEdge  = 12000   // and no side longer than this (a 1 × 25,000,000 strip)
+	portraitSide     = 512      // stored size, px (Menno, 12 Nov)
+	portraitMaxBytes = 5 << 20  // largest upload (Menno, 12 Nov)
+	portraitMaxMem   = 48 << 20 // largest decoded picture in memory: 12 MP at 4 bytes a pixel, 6 MP at 8
+	portraitMaxEdge  = 12000    // and no side longer than this
 	portraitQuality  = 82
+	portraitQueue    = 3 // uploads that may wait for the one being worked on
 )
 
 // parchment: what transparent parts of a picture are laid on (JPEG has no transparency)
 var parchment = color.NRGBA{0xEE, 0xE4, 0xCF, 0xFF}
 
-// one picture at a time: decoding is the memory-hungry part
-var portraitSlot = make(chan struct{}, 1)
-
 var (
+	portraitSlot    = make(chan struct{}, 1)               // the upload being worked on
+	portraitLine    = make(chan struct{}, 1+portraitQueue) // it and the ones waiting
 	errPortraitType = errors.New("type")
 	errPortraitBig  = errors.New("big")
 )
+
+// bytesPerPixel of a decoded picture in this colour model (16-bit ones take twice as much)
+func bytesPerPixel(m color.Model) int {
+	switch m {
+	case color.RGBA64Model, color.NRGBA64Model:
+		return 8
+	case color.Gray16Model:
+		return 2
+	case color.GrayModel, color.AlphaModel:
+		return 1
+	}
+	return 4
+}
+
+// jpegOrientation reads the EXIF orientation (1–8) of a JPEG, or 1 when there's none. Only looks at the segments
+// before the image data and checks every offset, so a broken or hostile EXIF block just gives 1.
+func jpegOrientation(b []byte) int {
+	if len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 {
+		return 1
+	}
+	for i := 2; i+4 <= len(b) && b[i] == 0xFF; {
+		m, n := b[i+1], int(binary.BigEndian.Uint16(b[i+2:]))
+		if m == 0xDA || n < 2 || i+2+n > len(b) {
+			return 1
+		}
+		seg := b[i+4 : i+2+n]
+		if m == 0xE1 && len(seg) > 14 && string(seg[:6]) == "Exif\x00\x00" {
+			t := seg[6:]
+			var bo binary.ByteOrder
+			switch string(t[:2]) {
+			case "II":
+				bo = binary.LittleEndian
+			case "MM":
+				bo = binary.BigEndian
+			default:
+				return 1
+			}
+			off := int(bo.Uint32(t[4:]))
+			if off < 8 || off+2 > len(t) {
+				return 1
+			}
+			cnt := int(bo.Uint16(t[off:]))
+			for k := 0; k < cnt; k++ {
+				e := off + 2 + 12*k
+				if e+12 > len(t) {
+					return 1
+				}
+				if bo.Uint16(t[e:]) == 0x0112 {
+					if o := int(bo.Uint16(t[e+8:])); o >= 1 && o <= 8 {
+						return o
+					}
+					return 1
+				}
+			}
+			return 1
+		}
+		i += 2 + n
+	}
+	return 1
+}
+
+// upright turns a picture by its EXIF orientation (the same mapping as imaging's own AutoOrientation)
+func upright(img image.Image, o int) image.Image {
+	switch o {
+	case 2:
+		return imaging.FlipH(img)
+	case 3:
+		return imaging.Rotate180(img)
+	case 4:
+		return imaging.FlipV(img)
+	case 5:
+		return imaging.Transpose(img)
+	case 6:
+		return imaging.Rotate270(img)
+	case 7:
+		return imaging.Transverse(img)
+	case 8:
+		return imaging.Rotate90(img)
+	}
+	return img
+}
 
 // makePortrait turns an upload into the stored JPEG. The format is read from the content, not the file name.
 func makePortrait(src []byte) ([]byte, error) {
@@ -73,61 +167,110 @@ func makePortrait(src []byte) ([]byte, error) {
 		return nil, errPortraitType
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > portraitMaxEdge || cfg.Height > portraitMaxEdge ||
-		float64(cfg.Width)*float64(cfg.Height) > portraitMaxPix {
+		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)) > portraitMaxMem {
 		return nil, errPortraitBig
 	}
-	img, err := imaging.Decode(bytes.NewReader(src), imaging.AutoOrientation(true))
+	img, _, err := image.Decode(bytes.NewReader(src))
 	if err != nil {
 		return nil, errPortraitType
 	}
+	// the middle square, without a copy (a centred square is the same whichever way the photo is turned)
 	b := img.Bounds()
-	flat := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	side := min(b.Dx(), b.Dy())
+	at := image.Pt(b.Min.X+(b.Dx()-side)/2, b.Min.Y+(b.Dy()-side)/2)
+	var sq image.Image = img
+	if s, ok := img.(interface {
+		SubImage(image.Rectangle) image.Image
+	}); ok {
+		sq = s.SubImage(image.Rectangle{Min: at, Max: at.Add(image.Pt(side, side))})
+	} else {
+		sq = imaging.Crop(img, image.Rectangle{Min: at, Max: at.Add(image.Pt(side, side))})
+	}
+	out := min(side, portraitSide)
+	small := imaging.Resize(sq, out, out, imaging.Lanczos) // a new out × out picture; the big one can go
+	img, sq = nil, nil
+	if format == "jpeg" {
+		small = imaging.Clone(upright(small, jpegOrientation(src)))
+	}
+	flat := image.NewNRGBA(small.Bounds())
 	draw.Draw(flat, flat.Bounds(), &image.Uniform{parchment}, image.Point{}, draw.Src)
-	draw.Draw(flat, flat.Bounds(), img, b.Min, draw.Over)
-	img = nil
-	side := min(flat.Bounds().Dx(), flat.Bounds().Dy(), portraitSide)
-	out := imaging.Fill(flat, side, side, imaging.Center, imaging.Lanczos)
+	draw.Draw(flat, flat.Bounds(), small, small.Bounds().Min, draw.Over)
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, out, &jpeg.Options{Quality: portraitQuality}); err != nil {
+	if err := jpeg.Encode(&buf, flat, &jpeg.Options{Quality: portraitQuality}); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil
 }
 
-// ownCharacter finds the character in the path and checks that the signed-in player owns it. Someone else's character
-// and one that doesn't exist get the same 404, so the route can't be used to find out which ids exist.
-func ownCharacter(e *core.RequestEvent) (*core.Record, error) {
+// ownCharacter checks that the signed-in player owns the character in the path. Someone else's character and one that
+// doesn't exist get the same 404, so the route can't be used to find out which ids exist. The record is read again
+// when it's written (setPortrait), so this copy is only for the check.
+func ownCharacter(e *core.RequestEvent) (string, error) {
 	if e.Auth == nil || e.Auth.Collection().Name != "users" {
-		return nil, e.UnauthorizedError("", nil)
+		return "", e.UnauthorizedError("", nil)
 	}
-	rec, err := e.App.FindRecordById("characters", e.Request.PathValue("id"))
+	id := e.Request.PathValue("id")
+	rec, err := e.App.FindRecordById("characters", id)
 	if err != nil || rec.GetString("owner") != e.Auth.Id {
-		return nil, e.NotFoundError("", nil)
+		return "", e.NotFoundError("", nil)
 	}
-	return rec, nil
+	return id, nil
+}
+
+// setPortrait writes the picture (a file, or "" to remove it) on a fresh read of the character, inside a transaction,
+// so nothing else in the record changes. PocketBase deletes the file it replaces once this is saved.
+func setPortrait(e *core.RequestEvent, id string, v any) (string, error) {
+	name := ""
+	err := e.App.RunInTransaction(func(tx core.App) error {
+		rec, err := tx.FindRecordById("characters", id)
+		if err != nil || rec.GetString("owner") != e.Auth.Id {
+			return errNotYours
+		}
+		rec.Set(portraitField, v)
+		if err := tx.Save(rec); err != nil {
+			return err
+		}
+		name = rec.GetString(portraitField)
+		return nil
+	})
+	return name, err
+}
+
+var errNotYours = errors.New("not yours")
+
+// readUpload reads the "file" part of the multipart body, at most portraitMaxBytes (+1 to tell when it's more).
+// Streamed: nothing else in the body is kept.
+func readUpload(r *http.Request) ([]byte, error) {
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return nil, err
+	}
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			return nil, err
+		}
+		if p.FormName() == "file" {
+			b, err := io.ReadAll(io.LimitReader(p, portraitMaxBytes+1))
+			p.Close()
+			return b, err
+		}
+		p.Close()
+	}
 }
 
 // uploadPortrait: POST /api/portrait/{id}
 func uploadPortrait(e *core.RequestEvent) error {
-	rec, err := ownCharacter(e)
+	id, err := ownCharacter(e)
 	if err != nil {
 		return err
 	}
-	f, _, err := e.Request.FormFile("file")
-	if err != nil {
-		var tooBig *http.MaxBytesError
-		if errors.As(err, &tooBig) {
-			return e.Error(http.StatusRequestEntityTooLarge, serverTexts["portraitTooBig"], nil)
-		}
-		return e.BadRequestError(serverTexts["portraitNoFile"], nil)
-	}
-	src, err := io.ReadAll(io.LimitReader(f, portraitMaxBytes+1))
-	f.Close()
-	if err != nil || len(src) == 0 {
-		return e.BadRequestError(serverTexts["portraitNoFile"], nil)
-	}
-	if len(src) > portraitMaxBytes {
-		return e.Error(http.StatusRequestEntityTooLarge, serverTexts["portraitTooBig"], nil)
+	// a place in the line, or "busy" at once
+	select {
+	case portraitLine <- struct{}{}:
+		defer func() { <-portraitLine }()
+	default:
+		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
 	ctx, cancel := context.WithTimeout(e.Request.Context(), 20*time.Second)
 	defer cancel()
@@ -136,10 +279,23 @@ func uploadPortrait(e *core.RequestEvent) error {
 	case <-ctx.Done():
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
-	out, err := makePortrait(src)
-	<-portraitSlot
-	src = nil
+	out, err := func() ([]byte, error) {
+		defer func() { <-portraitSlot }() // freed even if a decoder panics (PocketBase recovers the panic)
+		src, err := readUpload(e.Request)
+		var tooBig *http.MaxBytesError
+		switch {
+		case errors.As(err, &tooBig) || len(src) > portraitMaxBytes:
+			return nil, errUploadTooBig
+		case err != nil || len(src) == 0:
+			return nil, errNoUpload
+		}
+		return makePortrait(src)
+	}()
 	switch {
+	case errors.Is(err, errUploadTooBig):
+		return e.Error(http.StatusRequestEntityTooLarge, serverTexts["portraitTooBig"], nil)
+	case errors.Is(err, errNoUpload):
+		return e.BadRequestError(serverTexts["portraitNoFile"], nil)
 	case errors.Is(err, errPortraitType):
 		return e.BadRequestError(serverTexts["portraitType"], nil)
 	case errors.Is(err, errPortraitBig):
@@ -151,31 +307,37 @@ func uploadPortrait(e *core.RequestEvent) error {
 	if err != nil {
 		return e.InternalServerError("", err)
 	}
-	rec.Set(portraitField, file) // replaces the old picture; PocketBase deletes the old file once this is saved
-	if err := e.App.Save(rec); err != nil {
+	name, err := setPortrait(e, id, file)
+	if errors.Is(err, errNotYours) {
+		return e.NotFoundError("", nil) // removed or handed over while the picture was being made
+	} else if err != nil {
 		return e.InternalServerError("", err)
 	}
-	return e.JSON(http.StatusOK, map[string]any{"portrait": rec.GetString(portraitField)})
+	return e.JSON(http.StatusOK, map[string]any{"portrait": name})
 }
+
+var (
+	errUploadTooBig = errors.New("too big")
+	errNoUpload     = errors.New("no file")
+)
 
 // dropPortrait: DELETE /api/portrait/{id}. Already none: fine (200), so a second tap or a retry does no harm.
 func dropPortrait(e *core.RequestEvent) error {
-	rec, err := ownCharacter(e)
+	id, err := ownCharacter(e)
 	if err != nil {
 		return err
 	}
-	if rec.GetString(portraitField) != "" {
-		rec.Set(portraitField, "") // PocketBase deletes the file once this is saved
-		if err := e.App.Save(rec); err != nil {
-			return e.InternalServerError("", err)
-		}
+	if _, err := setPortrait(e, id, ""); errors.Is(err, errNotYours) {
+		return e.NotFoundError("", nil)
+	} else if err != nil {
+		return e.InternalServerError("", err)
 	}
 	return e.JSON(http.StatusOK, map[string]any{"portrait": ""})
 }
 
 // guardPortrait refuses a create or update through the records API that sets, replaces or removes the picture
-// (a file upload, "portrait-", or a changed name), so only the routes above write it. Sending the same name back
-// unchanged (a client that posts the whole record) is fine. Superusers may clear it.
+// (a file upload, "portrait+", "portrait-", or a changed name), so only the routes above write it. Sending the same
+// name back unchanged (a client that posts the whole record) is fine. Superusers may clear it.
 func guardPortrait(e *core.RecordRequestEvent) error {
 	touched := len(e.Record.GetUnsavedFiles(portraitField)) > 0
 	before := ""
@@ -191,20 +353,48 @@ func guardPortrait(e *core.RecordRequestEvent) error {
 	return e.Next()
 }
 
-// registerPortrait adds the guard (main, before the server starts); portraitRoutes adds the routes (main's OnServe).
+// keepPortrait: a save of a character that doesn't mean to change the picture keeps the one stored right now, read
+// just before the write (a save that loaded the record before an upload finished would otherwise put the old name
+// back). setPortrait's own saves change the picture, so they pass.
+func keepPortrait(e *core.RecordEvent) error {
+	if o := e.Record.Original(); o != nil && !e.Record.IsNew() && e.Record.GetString(portraitField) == o.GetString(portraitField) {
+		var now string
+		if err := e.App.DB().NewQuery("SELECT portrait FROM characters WHERE id = {:id}").
+			Bind(map[string]any{"id": e.Record.Id}).Row(&now); err == nil && now != o.GetString(portraitField) {
+			e.Record.Set(portraitField, now) // (the old name's file went with the upload: nothing left to delete)
+		}
+	}
+	return e.Next()
+}
+
+// portraitCache: the picture's file response may stay in the viewer's own browser 10 minutes at most, and in no
+// shared cache (PocketBase's default is a public 30 days, which would outlive a switch back or a deletion).
+func portraitCache(e *core.FileDownloadRequestEvent) error {
+	if e.FileField != nil && e.FileField.Name == portraitField {
+		e.Response.Header().Set("Cache-Control", "private, max-age=600")
+	}
+	return e.Next()
+}
+
+// registerPortrait adds the guard, keepPortrait and the cache header (main, before the server starts);
+// portraitRoutes adds the routes (main's OnServe).
 func registerPortrait(app core.App) {
 	app.OnRecordCreateRequest("characters").BindFunc(guardPortrait)
 	app.OnRecordUpdateRequest("characters").BindFunc(guardPortrait)
+	app.OnRecordUpdate("characters").BindFunc(keepPortrait)
+	app.OnFileDownloadRequest("characters").BindFunc(portraitCache)
 }
 
 func portraitRoutes(r *router.Router[*core.RequestEvent]) {
-	// main's body limit gives these portraitBody instead of 2 MB (portraitPath)
+	// main's body limit gives the upload portraitBody instead of 2 MB (portraitPath)
 	r.POST("/api/portrait/{id}", uploadPortrait).Bind(apis.RequireAuth("users"))
 	r.DELETE("/api/portrait/{id}", dropPortrait).Bind(apis.RequireAuth("users"))
 }
 
-// portraitPath: requests that get the larger body limit portraitBody (main's dtBodyLimit): the picture plus room for
-// the multipart wrapping
-func portraitPath(p string) bool { return strings.HasPrefix(p, "/api/portrait/") }
+// portraitPath: requests that get the larger body limit portraitBody (main's dtBodyLimit): an upload, the picture
+// plus room for the multipart wrapping
+func portraitPath(method, p string) bool {
+	return method == http.MethodPost && strings.HasPrefix(p, "/api/portrait/")
+}
 
 const portraitBody int64 = portraitMaxBytes + 64<<10

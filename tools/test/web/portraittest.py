@@ -6,13 +6,14 @@
 #   • who can open it follows the sheet: owner, party, the campaign's DM; a stranger only while the sheet is open to
 #     anyone signed in; signed out never; private: the owner only
 #   • too big, not a picture, or a small file that unpacks into a huge picture: refused
+#   • served with a short private cache; an upload never undoes a change made to the character meanwhile
 #   • the file really leaves the disk when replaced, when switched back, with the character and with the account
 #     (the 3 Nov lesson: pb_migrations/1763200000_drop_user_avatar.js)
 # Uses the saved D&D Beyond answers: Corwin (900000001) and Pip (900000002), campaign Saltreach Crossing. A superuser
 # stands in for "the D&D Beyond proof worked" (verified, tables.dm), as in dmreadtest.py. Own accounts (prt*).
 # Needs the server's data folder to look on disk: PB_DATA (default /home/claude/pbtest/pb_data, tools/devserver.sh).
 # Run: python3 tools/test/web/portraittest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
-import json, os, struct, sys, urllib.error, urllib.parse, urllib.request, uuid, zlib
+import json, os, struct, sys, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 DATA = os.environ.get('PB_DATA') or os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data')
 PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
@@ -36,7 +37,11 @@ def form(fields=None, name='file', data=b'', fname='p.jpg', ftype='image/jpeg'):
     if name:
         out += ('--%s\r\nContent-Disposition: form-data; name="%s"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (k, name, fname, ftype)).encode() + data + b'\r\n'
     return out + ('--%s--\r\n' % k).encode(), 'multipart/form-data; boundary=' + k
-up = lambda cid, tok, data=PHOTO, **kw: req('POST', '/api/portrait/' + cid, None, tok, *form(data=data, **kw))
+# An upload; one wait of a minute when this address hit the upload limit (20 a minute: this test sends about 17)
+def up(cid, tok, data=PHOTO, **kw):
+    r = req('POST', '/api/portrait/' + cid, None, tok, *form(data=data, **kw))
+    if r[0] == 429: time.sleep(61); r = req('POST', '/api/portrait/' + cid, None, tok, *form(data=data, **kw))
+    return r
 drop = lambda cid, tok: req('DELETE', '/api/portrait/' + cid, tok=tok)
 # Signs up <n>@example.test and signs in: (token, user id).
 def user(n):
@@ -59,6 +64,9 @@ def opens(rid, name, tok):
     q = '?token=' + ftoken(tok) if tok else ''
     s, b = req('GET', '/api/files/' + CH + '/' + rid + '/' + urllib.parse.quote(name) + q)
     return s == 200 and isinstance(b, bytes) and b[:2] == b'\xff\xd8'
+# The Cache-Control header the picture is served with
+def cache_of(rid, name, tok):
+    with urllib.request.urlopen(B + '/api/files/' + CH + '/' + rid + '/' + urllib.parse.quote(name) + '?token=' + ftoken(tok)) as f: return f.headers.get('Cache-Control', '')
 # (the local storage keeps a <file>.attrs beside each file: its content type; it goes with the file)
 # A JPEG's size from its SOF segment, and whether it has any APPn segment (metadata lives there).
 def jpeg_info(b):
@@ -69,11 +77,11 @@ def jpeg_info(b):
         if m in (0xC0, 0xC1, 0xC2): h, w = struct.unpack('>HH', b[i + 5:i + 9]); return w, h, app
         i += 2 + n
     return None, None, app
-# A tiny PNG that unpacks into w × h grey pixels (a "decompression bomb" when big).
+# A tiny PNG that unpacks into w × h colour pixels (a "decompression bomb" when big: 4 bytes a pixel once decoded).
 def png_bomb(w, h):
-    row = b'\x00' + b'\x00' * w; z = zlib.compressobj(9); body = b''.join(z.compress(row) for _ in range(h)) + z.flush()
+    row = b'\x00' + b'\x00' * (3 * w); z = zlib.compressobj(9); body = b''.join(z.compress(row) for _ in range(h)) + z.flush()
     chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
-    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 0, 0, 0, 0)) + chunk(b'IDAT', body) + chunk(b'IEND', b'')
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', body) + chunk(b'IEND', b'')
 
 (ta, ia), (tb, ib), (ts, iz), (te, ie) = [user('prt' + x) for x in 'abse']
 A = mk(ta, ia, 900000001, 'party'); Bc = mk(tb, ib, 900000002, 'party')
@@ -110,6 +118,8 @@ check('…and the picture is untouched by all that', rec(A['id']).get('portrait'
 
 # ── Who can see it ──
 check('owner sees it', opens(A['id'], name, ta))
+cc = cache_of(A['id'], name, ta)
+check('browsers keep it 10 minutes at most, shared caches not at all', 'private' in cc and 'max-age=600' in cc and '2592000' not in cc, cc)
 check('party member sees it', opens(A['id'], name, tb))
 check('the campaign\'s DM sees it', opens(A['id'], name, te))
 check('a stranger doesn\'t (party sheet)', not opens(A['id'], name, ts))
@@ -127,9 +137,19 @@ s, d = up(A['id'], ta, data=os.urandom(5 * 1024 * 1024 + 10)); check('over 5 MB:
 s, d = up(A['id'], ta, data=b'not a picture at all', fname='x.jpg'); check('not a picture: refused (400)', s == 400, (s, d))
 s, d = up(A['id'], ta, data=b'GIF89a\x01\x00\x01\x00\x00\x00\x00;', fname='x.gif', ftype='image/gif'); check('a GIF: refused (400)', s == 400, (s, d))
 bomb = png_bomb(7000, 7000); s, d = up(A['id'], ta, data=bomb, fname='x.png', ftype='image/png')
-check('a %d KB file that unpacks to 49 MP: refused (400)' % (len(bomb) >> 10), s == 400, (s, d))
+check('a %d KB file that unpacks to 49 MP (196 MB): refused (400)' % (len(bomb) >> 10), s == 400, (s, d))
 s, d = req('POST', '/api/portrait/' + A['id'], None, ta, *form(name=None)); check('no file: refused (400)', s == 400, (s, d))
 check('refused uploads left the picture alone', rec(A['id']).get('portrait') == name and files_of(A['id']) == [name, name + '.attrs'], files_of(A['id']))
+
+# ── An upload never puts back an older copy of the rest of the record (review, 12 Nov: a visibility change made
+#    while a picture was being made used to be undone, opening a private sheet again) ──
+res = []
+th = threading.Thread(target=lambda: res.append(up(A['id'], ta)[0])); th.start(); time.sleep(0.05)
+pv = patch(A['id'], {'visibility': 'private'}, ta)[0]; th.join()
+r = rec(A['id']); name = r.get('portrait')
+check('a visibility change made during an upload stays', pv == 200 and res == [200] and r.get('visibility') == 'private', (pv, res, r.get('visibility')))
+check('…and only the new picture is on disk', files_of(A['id']) == [name, name + '.attrs'], files_of(A['id']))
+patch(A['id'], {'visibility': 'party'}, ta)
 
 # ── Replace, switch back, and deletion ──
 s, d = up(A['id'], ta, fname='again.jpg'); new = (d or {}).get('portrait', '')

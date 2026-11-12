@@ -389,11 +389,16 @@ function putData(pid, payload) {
 // load (bad connection, a deploy mid-way) or an engine that stops before drawing the sheet: say so with a way out,
 // instead of leaving "Opening your sheet…" up forever.
 // ── Own portraits (#83; server: server/portrait.go) ──────────────────────────────────────────────
-// portraitUrl: the address of a character's own picture, with a file token (valid a few minutes; the browser keeps
-// the picture it loaded). opts: request options (a time limit).
+// portraitUrl: a character's own picture, fetched once with a file token and kept for the life of the page as a data:
+// address. The token lasts a few minutes and the server lets browsers keep the file only 10 minutes, so a plain
+// address would stop working when the crest is drawn again later in a long session. opts: request options (a time
+// limit).
 async function portraitUrl(pb, rec, opts) {
   const token = await pb.files.getToken(Object.assign({}, opts));
-  return pb.files.getURL(rec, rec.portrait, { token });
+  const res = await fetch(pb.files.getURL(rec, rec.portrait, { token }), { signal: opts && opts.signal });
+  if (!res.ok) throw new Error('portrait ' + res.status);
+  const blob = await res.blob();
+  return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(blob); });
 }
 // shrinkPortrait: a big photo made small before it's sent: the middle square, at most 1024 × 1024 px, as a JPEG, drawn
 // upright (browsers apply the photo's rotate tag when they decode it). Saves the upload time and data on a phone; the

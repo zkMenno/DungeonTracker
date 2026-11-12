@@ -735,7 +735,9 @@ async function exportData() {
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) ? await pb.files.getToken() : '';
     for (const c of characters) if (c.portrait) {
-      const b = await (await fetch(pb.files.getURL(c, c.portrait, { token: withPics }))).blob();
+      const res = await fetch(pb.files.getURL(c, c.portrait, { token: withPics }));
+      if (!res.ok) throw new Error('portrait ' + res.status);   // never an error page saved as a picture
+      const b = await res.blob();
       c.portraitPicture = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
     }
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created }, characters, trackers, notes };

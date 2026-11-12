@@ -501,8 +501,8 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<
 // subdomains, else ''. So the privacy page's promise holds: the only outside site a browser fetches pictures from is
 // D&D Beyond.
 const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch(_) { return ''; } };
-// The picture for the crest (§13): the player's own one when there is one (window.SHEET.portrait, #83: our own server,
-// with a short-lived file token; §18c), else the D&D Beyond portrait, checked by ddbImg. Web app only (window.SHEET):
+// The picture for the crest (§13): the player's own one when there is one (window.SHEET.portrait, #83: fetched from
+// our own server by web/sheet-boot.js and kept as a data: address; §18c), else the D&D Beyond portrait, checked by ddbImg. Web app only (window.SHEET):
 // a claude.ai artifact's CSP may not allow images from other sites, so those sheets keep the initials. A picture
 // that fails to load shows the initials too (bindCrest, §13).
 const AVATAR = window.SHEET && window.SHEET.portrait ? String(window.SHEET.portrait) : window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
