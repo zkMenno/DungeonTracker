@@ -33,6 +33,8 @@ const kmToMi = km => Math.round(km / 1.5 * 2) / 2;                // 1.5 km → 
 const cmToIn = cm => Math.round(cm / 2.5 * 2) / 2;                 // 7.5 cm → 3 inches
 const NUM = '(\\d+(?:[.,]\\d+)?)';
 const UNIT_RX = [
+  // a dice amount of feet ("1d3 feet", an Ioun stone's orbit) is "1d3 × 30 cm" in metric (ftText §8b): back to feet whole
+  [/\b(\d+d\d+) × 30 cm\b/g, (_, d) => d + ' feet'],
   // ranges: "6/18 m" → "20/60 ft"
   [new RegExp(NUM + '\\/' + NUM + '\\s?m\\b(?![²³])', 'g'), (_, a, b) => mToFt(+a.replace(',', '.')) + '/' + mToFt(+b.replace(',', '.')) + ' ft'],
   [new RegExp(NUM + '(\\s|-)?(?:metres?|meters?)\\b', 'g'), (_, a, sp) => mToFt(+a.replace(',', '.')) + (sp === '-' ? '-foot' : ' feet')],

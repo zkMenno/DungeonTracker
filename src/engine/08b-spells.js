@@ -195,6 +195,7 @@ function ftText(t){
   // the abbreviation's dot kept where it also ends the sentence: end of text or line, or a capital after a space
   const end = (dot, sp, next) => dot && (!next || next === '\n' || (sp && /[A-Z“"(]/.test(next))) ? '.' : '';
   return String(t||'').replace(/(^|[^\w])a(\d+-foot)/g, '$1a $2')   // "a10-foot Emanation" (glued in the source) → "a 3 m"
+    .replace(/\b(\d+d\d+)[- ]?(?:feet|foot|ft\b\.?)/g, '$1 × 30 cm')   // a dice amount of feet ("1d3 feet") → "1d3 × 30 cm"; unitText turns it back
     .replace(FT_RX.inch, (_, a, b) => m(num(a) + num(b) / 12) + ' m')
     .replace(FT_RX.range, (_, a, b, dot, sp, next) => m(num(a)) + '/' + m(num(b)) + ' m' + end(dot, sp, next))
     .replace(FT_RX.foot, (_, n) => m(num(n))+' m ').replace(FT_RX.feet, (_, n) => m(num(n))+' m')
