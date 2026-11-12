@@ -302,17 +302,18 @@ document.addEventListener('click', e => { const box = $('#tmbox'), who = $('#who
   if (box && !box.hidden && !who.contains(e.target)) { box.hidden = true; $('#tmbtn').setAttribute('aria-expanded', 'false'); } });
 
 // ── New player: ① add your character ───────────────────────────────────────────────────────────────────────
-// Step 1 of 2: paste your D&D Beyond link, with how to make the character public.
+// Step 1 of 2: paste your D&D Beyond link, with how to make the character public. The page's only heading is its h1
+// ("Add your character"; the account page's h1 is hidden), the how-to box an h2 (#105: axe, heading order).
 function renderOnboarding() {
   header();
   $('#main').innerHTML = `
     <form id="add" class="card onb">
       <p class="stepno">{{home.onboarding.step1Of2}}</p>
-      <h2>{{home.onboarding.addYourCharacter}}</h2>
+      <h1>{{home.onboarding.addYourCharacter}}</h1>
       <label>{{home.onboarding.yourDndBeyondCharacter}} <input name="url" placeholder="https://www.dndbeyond.com/characters/12345678" required autocomplete="off" inputmode="url"></label>
       <button class="btn primary">{{home.onboarding.addMyCharacter}} <span aria-hidden="true">→</span></button>
       <div class="howto">
-        <h3>{{home.onboarding.firstMakeItPublic}}</h3>
+        <h2>{{home.onboarding.firstMakeItPublic}}</h2>
         <ol><li>{{home.onboarding.openYourCharacterOn}}</li>
           <li>{{home.onboarding.goToCharacterSettings}}</li>
           <li>{{home.onboarding.copyTheAddressFrom}}</li></ol>
