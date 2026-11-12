@@ -1,0 +1,63 @@
+// ── DM enemies: 📖 the monster book (part of web/dm-foes.js, see its header; joined by tools/build.js) ───────────────
+// The SRD 5.2 (2024 rules) and 5.1 (2014 rules) monsters, fetched when the book opens (data/monsters-<year>.json, built
+// by tools/monsters.py), searched by name and challenge rating; a monster goes into the fight or into My enemies.
+  // ── The monster book ───────────────────────────────────────────────────────────────────
+  const crNum = c => { const m = /^(\d+)\/(\d+)$/.exec(c); return m ? +m[1] / +m[2] : +c || 0; };
+  const BANDS = { a: [0, 0.5], b: [1, 4], c: [5, 10], d: [11, 16], e: [17, 99] };
+  async function loadBook(ed){
+    const B = S.book; if (B.data[ed] || B.load === ed) return;
+    B.load = ed; B.err = ''; H.repaint();
+    try {
+      const r = await fetch(withV('/monsters-' + ed + '.json')); if (!r.ok) throw new Error('status');
+      const j = await r.json();
+      B.data[ed] = { lic: txt(j && j.lic, 300), m: (Array.isArray(j && j.m) ? j.m : []).slice(0, 800).filter(e => e && typeof e.n === 'string' && typeof e.i === 'string' && Array.isArray(e.a) && e.a.every(Array.isArray)) };
+    } catch (_) { B.err = '{{plain:home.dm.foes.bookFailed}}'; }
+    B.load = '';
+    const el = document.querySelector('#foebres');   // only the results: a full repaint would drop focus from the search box
+    if (el && S.book.ed === ed) el.innerHTML = B.data[ed] ? bookRows() : '<p class="small dmmsg bad" role="alert">' + esc(B.err) + '</p>'; else H.repaint();
+  }
+  const found = () => {
+    const B = S.book, D = B.data[B.ed]; if (!D) return [];
+    const q = B.q.trim().toLowerCase(), band = BANDS[B.cr];
+    return D.m.filter(m => (!q || m.n.toLowerCase().includes(q)) && (!band || (crNum(m.cr) >= band[0] && crNum(m.cr) <= band[1])));
+  };
+  // a book entry as a type: attacks [name, to-hit (null: no attack roll), damage, recharge], the six scores, the
+  // proficient saves ({dex: 6}; the rest use the scores) and the legendary actions a round
+  const typeFromBook = (m, ed) => cleanType({ name: m.n, ac: m.ac, hp: m.hp, hpf: m.hf || '', ib: m.ib, atk: m.a.map(a => ({ n: a[0], hit: a[1], dmg: a[2], rc: a[3] })),
+    la: m.la, ab: m.ab, sv: ABS.map(k => m.sv && typeof m.sv === 'object' && Object.prototype.hasOwnProperty.call(m.sv, k) ? m.sv[k] : null),
+    x: m.x, src: ed + ':' + m.i, cr: m.cr, kind: [m.s, m.t].filter(Boolean).join(' ') });
+  function fromBook(key, toFight){
+    const B = S.book, k = key.indexOf(':'), ed = key.slice(0, k), m = (B.data[ed] ? B.data[ed].m : []).find(e => e.i === key.slice(k + 1)); if (!m) return;
+    const ty = typeFromBook(m, ed);
+    if (!toFight) {
+      if (S.lib.some(t => t.src === ty.src)) B.msg = '{{plain:home.dm.foes.bookHave name=' + ty.name + '}}';
+      else if (S.lib.length >= MAX_LIB) B.msg = '{{plain:home.dm.foes.libFull}}';
+      else { S.lib.push(ty); saveLib(); B.msg = '{{plain:home.dm.foes.bookSaved name=' + ty.name + '}}'; }
+      return;
+    }
+    const f = S.fight; let tid = Object.keys(f.types).find(t => f.types[t].src === ty.src);
+    if (!tid) { if (Object.keys(f.types).length >= MAX_LIB) { B.msg = '{{plain:home.dm.foes.full}}'; return; } tid = ty.id; f.types[tid] = ty; }
+    const n = deployType(tid, B.n);
+    if (n) B.msg = '{{plain:home.dm.foes.bookAdded n=' + n + ' name=' + ty.name + '}}';
+  }
+  const bookRows = () => {
+    const B = S.book, all = found(), list = all.slice(0, B.shown), lic = B.data[B.ed] && B.data[B.ed].lic ? '<p class="small muted">' + esc(B.data[B.ed].lic) + '</p>' : '';
+    if (!list.length) return '<p class="muted">{{home.dm.foes.bookNone}}</p>' + lic;
+    return '<ul class="foelist">' + list.map(m => '<li class="foetype"><div class="foetn"><b>' + esc(m.n) + '</b><span class="small muted">{{home.dm.foes.bookMeta cr=' + esc(m.cr) + ' kind=' + esc([m.s, m.t].filter(Boolean).join(' ')) + ' ac=' + (+m.ac) + ' hp=' + (+m.hp) + '}}</span></div>'
+      + '<div class="foetctl"><button type="button" class="btn small" data-foebsave="' + esc(B.ed + ':' + m.i) + '">{{home.dm.foes.bookSave}}</button>'
+      + '<button type="button" class="btn primary" data-foebadd="' + esc(B.ed + ':' + m.i) + '">{{home.dm.foes.bookAdd}}</button></div></li>').join('') + '</ul>'
+      + (all.length > list.length ? '<div class="row saverow"><button type="button" class="btn" id="foebmore">{{home.dm.foes.bookMore left=' + (all.length - list.length) + '}}</button></div>' : '') + lic;
+  };
+  function bookHtml(){
+    const B = S.book, D = B.data[B.ed];
+    return '<div class="foebook" role="group" aria-label="{{attr:home.dm.foes.bookTitle}}">'
+      + '<div class="foeeds" role="group" aria-label="{{attr:home.dm.foes.bookEd}}">' + ['2024', '2014'].map(ed => '<button type="button" class="btn small' + (B.ed === ed ? ' primary' : '') + '" data-foeed="' + ed + '" aria-pressed="' + (B.ed === ed) + '">' + (ed === '2024' ? '{{home.dm.foes.ed2024}}' : '{{home.dm.foes.ed2014}}') + '</button>').join('') + '</div>'
+      + '<div class="foerow3">' + fld('foebq', '{{home.dm.foes.bookSearch}}', B.q, 'type="search" maxlength="40" placeholder="{{attr:home.dm.foes.bookSearchPh}}"')
+      + '<label class="dmfield"><span class="small muted">{{home.dm.foes.bookCr}}</span><select id="foebcr">' + [
+        ['', '{{home.dm.foes.crAll}}'], ['a', '{{home.dm.foes.crA}}'], ['b', '{{home.dm.foes.crB}}'], ['c', '{{home.dm.foes.crC}}'], ['d', '{{home.dm.foes.crD}}'], ['e', '{{home.dm.foes.crE}}']
+      ].map(o => '<option value="' + o[0] + '"' + (B.cr === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>'
+      + '<div class="foebn"><span class="small muted">{{home.dm.foes.bookCount}}</span><span class="frmod"><button type="button" class="btn small" data-foebn="-1" aria-label="{{attr:home.dm.foes.fewer}}">−</button><b>' + B.n + '</b><button type="button" class="btn small" data-foebn="1" aria-label="{{attr:home.dm.foes.more}}">+</button></span></div>'
+      + (B.msg ? '<p class="small dmmsg" role="status">' + esc(B.msg) + '</p>' : '')
+      + '<div id="foebres">' + (D ? bookRows() : B.err ? '<p class="small dmmsg bad" role="alert">' + esc(B.err) + '</p>' : '<p class="muted" role="status">{{home.dm.foes.bookLoading}}</p>') + '</div>'
+      + '<div class="row saverow"><button type="button" class="btn" id="foebclose">{{home.dm.foes.bookClose}}</button></div></div>';
+  }

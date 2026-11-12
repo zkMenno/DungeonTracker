@@ -58,6 +58,8 @@
 
   <div class="rule" aria-hidden="true"><span></span></div>
 
+  <!-- the six cards' h3s sit under this hidden h2, so the headings go h1 → h2 → h3 (#105, axe) -->
+  <h2 class="sr-only">{{landing.features.title}}</h2>
   <ul class="features">
     <li class="reveal"><h3><span class="ficon">🎲</span>{{landing.features.rollTitle}}</h3><p>{{landing.features.rollText}}</p></li>
     <li class="reveal"><h3><span class="ficon">💡</span>{{landing.features.rulesTitle}}</h3><p>{{landing.features.rulesText}}</p></li>

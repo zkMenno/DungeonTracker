@@ -95,6 +95,57 @@ func bytesPerPixel(m color.Model) int {
 	return 4
 }
 
+// jpegWorkPerPixel: the bytes a pixel costs while Go decodes a JPEG, on top of the picture itself. A progressive JPEG
+// (SOF2, SOF6, SOF10, SOF14) keeps every block's coefficients until the last scan: 64 int32s per 8×8 block, so 4 bytes
+// a pixel for each colour channel (image/jpeg/scan.go). Counted at full size for every channel, so a 4-channel
+// (CMYK) progressive picture costs 4×4 more (#69 review, 12 Nov: a 188 KB progressive CMYK JPEG at the 12 MP cap
+// peaked at 331 MB, beside 45 MB for a baseline one). Baseline JPEGs, PNG and WebP: 0. Reads only the segment
+// headers before the image data, stepping over what Go's decoder steps over (stray bytes, FF 00, fill bytes, RSTn:
+// image/jpeg/reader.go), and checks every length. Fails closed: a JPEG whose frame header it can't find or read
+// counts as the worst case, 16 (a progressive CMYK picture), so a header trick can't hide a progressive one.
+func jpegWorkPerPixel(b []byte, format string) int {
+	const worst = 16
+	if format != "jpeg" {
+		return 0
+	}
+	if len(b) < 4 || b[0] != 0xFF || b[1] != 0xD8 {
+		return worst
+	}
+	for i := 2; i+1 < len(b); {
+		if b[i] != 0xFF { // a stray byte between segments: Go skips it
+			i++
+			continue
+		}
+		m := b[i+1]
+		if m == 0xFF { // fill byte
+			i++
+			continue
+		}
+		if m == 0x00 || (m >= 0xD0 && m <= 0xD7) { // FF 00 and RST0–7 carry no length: Go skips them
+			i += 2
+			continue
+		}
+		if m == 0xD9 || m == 0xDA || i+4 > len(b) { // end of image or image data before any frame header, or cut off
+			return worst
+		}
+		n := int(b[i+2])<<8 | int(b[i+3])
+		if n < 2 || i+2+n > len(b) {
+			return worst
+		}
+		if m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC { // a frame header (SOFn)
+			if n < 8 {
+				return worst
+			}
+			if m&0x03 != 0x02 { // not progressive (SOF2, 6, 10, 14)
+				return 0
+			}
+			return 4 * int(b[i+9]) // 4 bytes a pixel for each colour channel
+		}
+		i += 2 + n
+	}
+	return worst
+}
+
 // jpegOrientation reads the EXIF orientation (1–8) of a JPEG, or 1 when there's none. Only looks at the segments
 // before the image data and checks every offset, so a broken or hostile EXIF block just gives 1.
 func jpegOrientation(b []byte) int {
@@ -170,7 +221,7 @@ func makePortrait(src []byte) ([]byte, error) {
 		return nil, errPortraitType
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > portraitMaxEdge || cfg.Height > portraitMaxEdge ||
-		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)) > portraitMaxMem {
+		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)+jpegWorkPerPixel(src, format)) > portraitMaxMem {
 		return nil, errPortraitBig
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
@@ -228,6 +279,9 @@ func setPortrait(e *core.RequestEvent, id string, v any) (string, error) {
 		rec, err := tx.FindRecordById("characters", id)
 		if err != nil || rec.GetString("owner") != e.Auth.Id {
 			return errNotYours
+		}
+		if v == "" && rec.GetString(portraitField) == "" {
+			return nil // nothing to remove: no save, so no realtime event or enrich run for the sheet's viewers (#69 review)
 		}
 		rec.Set(portraitField, v)
 		if err := tx.Save(rec); err != nil {

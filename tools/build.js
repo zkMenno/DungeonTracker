@@ -95,6 +95,18 @@ fs.cpSync(path.join(__dirname,'..','web'), out+'/web', { recursive: true, filter
 // web/*.js and the manifest with their texts filled in (the two vendored libraries have none)
 for (const f of fs.readdirSync(path.join(__dirname,'..','web'))) if (/\.js$|\.webmanifest$/.test(f) && !/^(?:pocketbase\.umd|three\.min|sw\.template)\.js$/.test(f))
   fs.writeFileSync(out+'/web/'+f, RJ('web/'+f));
+// The DM screen's enemy tracker is written in five files (web/dm-foes.js and its parts, split along its sections, #64)
+// and served as one: the parts go in at dm-foes.js's /*__PARTS__*/ mark, inside its function, so they share its names
+// and the page makes one request as before. The joined file, before minifying, is also dist/lint/dm-foes.js: eslint
+// checks that (tools/test.sh), since a part alone uses names it doesn't define.
+{ const PARTS = ['dm-foes-fight.js', 'dm-foes-book.js', 'dm-foes-bestiary.js', 'dm-foes-taps.js'], MARK = '  /*__PARTS__*/';
+  const core = fs.readFileSync(out+'/web/dm-foes.js', 'utf8');
+  if (core.split(MARK).length !== 2) throw new Error('web/dm-foes.js: the /*__PARTS__*/ mark must be there once');
+  const joined = core.replace(MARK, () => PARTS.map(f => fs.readFileSync(out+'/web/'+f, 'utf8')).join('\n') + MARK);
+  fs.writeFileSync(out+'/web/dm-foes.js', joined); for (const f of PARTS) fs.rmSync(out+'/web/'+f);
+  fs.mkdirSync(out+'/lint', { recursive: true }); fs.writeFileSync(out+'/lint/dm-foes.js', joined);
+  const left = fs.readdirSync(path.join(__dirname,'..','web')).filter(f => /^dm-foes-.*\.js$/.test(f) && !PARTS.includes(f));
+  if (left.length) throw new Error('web/' + left.join(', ') + ': a dm-foes part tools/build.js doesn\'t join (add it to PARTS)'); }
 // Icons (tools/gen-icons.py): the sprite next to the pages, and the emoji → icon map stamped into icons.js
 fs.copyFileSync(path.join(__dirname,'..','src','icons.svg'), out+'/web/icons.svg');
 fs.writeFileSync(out+'/web/icons.js', fs.readFileSync(out+'/web/icons.js','utf8').replace('/*__ICON_MAP__*/{}', fs.readFileSync(path.join(__dirname,'..','src','icons.json'),'utf8').trim()));

@@ -47,6 +47,7 @@
     "rangerAlt": "A wood elf ranger drawing his bow"
   },
   "features": {
+    "title": "What it does",
     "rollTitle": "Every roll, one tap",
     "rollText": "Bonuses added up for every attack, save and spell. Roll 3D dice or use your own.",
     "rulesTitle": "Every rule explained",
