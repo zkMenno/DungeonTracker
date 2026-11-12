@@ -10,7 +10,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), errs = [];
   const ctxAt = async w => { const ctx = await b.newContext({ viewport: { width: w, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('umami.disabled', '1'); localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('umami.disabled', '1'); localStorage.setItem('dt-tips', '123'); } catch (_) {} });
     await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort()); const p = await ctx.newPage(); p.setDefaultTimeout(30000); watch(p, errs); return p; };
   const noSideways = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 

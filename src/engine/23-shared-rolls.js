@@ -134,6 +134,8 @@ async function srBoot(pick){
     srRepaint(); return; }
   SR.to = 'table'; SR.toUsed = false;   // another table: a "DM only" choice doesn't come along
   SR.feed = []; srListen(); srRepaint();
+  // the first sheet at a table brings the "At the table" tips (§99, #82)
+  if (srActive() && typeof tipsMeet === 'function') setTimeout(() => tipsMeet(3), 1200);
 }
 // Switches the table rolls go to (the "Rolling to" picker), remembered on this device
 function srSetTable(id){

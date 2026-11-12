@@ -191,7 +191,8 @@ document.addEventListener('click', e => {
     case 'qroll': return quickRoll(ds.l, +ds.b);
     case 'frdie': return freeDie(+ds.s);
     case 'units': return setUnits(ds.u);       // ☰ → Customise → Units (§3b)
-    case 'tabbar': return setTabBar(ds.p);     // ☰ → Customise → Tabs: Top | Bottom (§15)
+    case 'tabbar': return setTabBar(ds.p);
+    case 'tipsreplay': return tipsReplay(+ds.n);   // ☰ → Help → Tips → a part (§99)     // ☰ → Customise → Tabs: Top | Bottom (§15)
     case 'snd': return sndAct(ds);              // ☰ → Customise → Sounds (§6d)
     case 'coinuse': return toggleCoinUse(ds.c);   // the coins in use, this device's view of the purse (§19)
     case 'coinpick': return pickCoin(ds.c);   // the coin amount's own pick button (§19)

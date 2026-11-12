@@ -55,7 +55,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.click('[data-act="menu"]'); await p.waitForTimeout(300);
   ok('the sheet\'s ☰ → Help links to the page', await p.evaluate(() => !!document.querySelector('#menubox a[href="/help.html"]')));
-  // first-time tips on a sheet (§99): shown once on a fresh device, three steps, each outlining its subject; Got it ends them
+  // first-time tips on a sheet (§99): part 1 shown once on a fresh device, three steps, each outlining its subject; Got it ends them
   { const q = await ctx.newPage(); watch(q, errs);
     await q.addInitScript(() => { try { sessionStorage.setItem('tips-test', '1'); if (!sessionStorage.getItem('tips-cleared')) { localStorage.removeItem('dt-tips'); sessionStorage.setItem('tips-cleared', '1'); } } catch (_) {} });
     await q.goto(B + '/try.html?c=brute'); await q.waitForSelector('#tips', { timeout: 8000 }).catch(() => {});
@@ -76,7 +76,45 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     ok('…which closes them for good on this device', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '1' && !document.querySelector('.tiptarget') && !document.getElementById('tipspot') && !document.getElementById('tipdim')));
     await q.reload(); await q.waitForTimeout(2200);
     ok('…and they don\'t come back', await q.evaluate(() => !document.getElementById('tips')));
+    // part 2 (#82): the first change of tab brings "Arrange your sheet", three steps, the first lighting the tab bar
+    const shot = async n => { if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/' + n + '.png' }); };
+    await q.click('.tab[data-tab="stats"]'); await q.waitForSelector('#tips[data-part="2"]', { timeout: 4000 }).catch(() => {});
+    const t2 = await q.evaluate(() => ({ card: !!document.querySelector('#tips[data-part="2"]'), n: (document.querySelector('#tips .tiphead .muted') || {}).textContent, lit: !!document.querySelector('#tabs.tiptarget') }));
+    ok('part 2: the first change of tab shows "Arrange your sheet", 1 of 3, with the tab bar lit', t2.card && t2.n === '1 of 3' && t2.lit, t2); await shot('tips-p2-1');
+    await q.click('#tips [data-tip="1"]'); await q.waitForTimeout(400); await shot('tips-p2-2');
+    ok('…↕ Sections floats at the bottom, so for that step the card moves to the top, clear of it', await q.evaluate(() => { const j = document.getElementById('jumpbtn'), c = document.getElementById('tips');
+      if (!j || j.hidden) return true; const a = j.getBoundingClientRect(), r = c.getBoundingClientRect(); return c.classList.contains('attop') && r.bottom < a.top; }));
+    await q.click('#tips [data-tip="2"]'); await q.waitForTimeout(400); await shot('tips-p2-3');
+    ok('…its drag step, with the attack cards on another tab, shows on its own without a spotlight', await q.evaluate(() => /hold an attack card/.test(document.querySelector('#tips p').textContent) && !document.getElementById('tipspot')));
+    await q.click('#tips [data-tip="end"]'); await q.waitForTimeout(200);
+    ok('…Skip tips ends part 2 for good (seen: parts 1 and 2)', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '12'));
+    await q.click('.tab[data-tab="combat"]'); await q.waitForTimeout(1200);
+    ok('…another change of tab brings nothing', await q.evaluate(() => !document.getElementById('tips')));
+    // ☰ → Help → Tips: any part again, seen or not
+    await q.click('[data-act="menu"]'); await q.waitForTimeout(300); await q.click('#menubox [data-v="tips"]'); await q.waitForTimeout(200);
+    ok('☰ → Help → Tips lists the three parts', await q.evaluate(() => [...document.querySelectorAll('#menubox [data-act="tipsreplay"]')].map(b => b.textContent).join('|') === 'Your sheet|Arrange your sheet|At the table'));
+    await shot('tips-menu');
+    await q.click('#menubox [data-act="tipsreplay"][data-n="3"]'); await q.waitForSelector('#tips[data-part="3"]', { timeout: 3000 }).catch(() => {});
+    ok('…a part closes the menu and plays from its first step', await q.evaluate(() => !!document.querySelector('#tips[data-part="3"]') && !menuOpen && /Rolling with your table/.test(document.querySelector('#tips b').textContent)));
+    await shot('tips-p3-1'); await q.click('#tips [data-tip="1"]'); await q.waitForTimeout(400); await shot('tips-p3-2'); await q.click('#tips [data-tip="2"]'); await q.waitForTimeout(400); await shot('tips-p3-3');
+    await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(200);
+    ok('…and Got it closes it', await q.evaluate(() => !document.getElementById('tips') && !document.getElementById('tipspot')));
     await q.close(); }
+  // reduced motion and a 320 px phone: part 2 for a player who saw only the old tips ("1"); the ring jumps, no glide
+  { const rc = await b.newContext({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' }); await rc.route('https://stats.dungeontracker.com/**', r => r.abort());
+    const q = await rc.newPage(); watch(q, errs);
+    await q.addInitScript(() => { try { sessionStorage.setItem('tips-test', '1'); if (!sessionStorage.getItem('tips-set')) { localStorage.setItem('dt-tips', '1'); sessionStorage.setItem('tips-set', '1'); } } catch (_) {} });
+    await q.goto(B + '/try.html?c=brute'); await q.waitForSelector('#vitals'); await q.waitForTimeout(1800);
+    ok('seen the old tips ("1"): part 1 doesn\'t show again', await q.evaluate(() => !document.getElementById('tips')));
+    await q.evaluate(() => goTab('stats')); await q.waitForSelector('#tips[data-part="2"]', { timeout: 4000 }).catch(() => {});
+    await q.evaluate(() => goTab('combat')); await q.waitForTimeout(600);
+    await q.click('#tips [data-tip="1"]'); await q.waitForTimeout(50);
+    const rm = await q.evaluate(() => { const s = document.getElementById('tipspot'), c = document.getElementById('tips').getBoundingClientRect();
+      return { anim: s ? s.getAnimations().length : -1, inside: c.left >= 0 && c.right <= innerWidth, wide: document.documentElement.scrollWidth <= innerWidth }; });
+    ok('…but part 2 does; with reduced motion the ring jumps to the next target (no glide)', rm.anim <= 0, rm);
+    ok('…and at 320 px the card fits the screen', rm.inside && rm.wide, rm);
+    if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/tips-320.png' });
+    await rc.close(); }
   // a computer: pictures beside the text
   await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(B + '/help.html#sheet'); await p.waitForTimeout(300);
   ok('on a computer the pictures sit beside the text', await p.evaluate(() => { const f = document.querySelector('.helpshot'); return !!f && getComputedStyle(f).float === 'right'; }));

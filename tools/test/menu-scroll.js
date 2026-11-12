@@ -35,7 +35,7 @@ function serve(){
 // A fresh try-out sheet (Brute) at width × height; phone: touch and a phone's screen. look / mode: the theme to wear.
 async function sheet(browser, base, width, height, phone, look, mode){
   const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, colorScheme: mode === 'light' ? 'light' : 'dark', serviceWorkers: 'block' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
   await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
   const ready = () => p.waitForFunction(() => !!window.Skin && !!document.querySelector('#menubtn') && typeof ui !== 'undefined', null, { timeout: 15000 });

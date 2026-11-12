@@ -11,7 +11,7 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'rolling' | 'speed' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'tips' | 'rolling' | 'speed' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
 //   restSpent, freeOpen, restGen.
 
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -110,6 +110,7 @@ function paintMenu(){
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupHelp}}</h3>' : '')
     + (window.SHEET && !diceEdit ? '<a class="menulink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{menu.menu.help}}</b><span>{{menu.menu.helpSub}}</span></span></a>' : '')
+    + (window.SHEET && !diceEdit ? tipsRow(menuView === 'tips', chev) : '')   // play a part of the first-time tips again (§99)
     + (window.SHEET && window.openFeedback && !diceEdit ? '<div style="height:8px"></div><button class="menulink" data-act="feedback"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{menu.menu.goesStraightToThe}}</span></span></button>' : '')
     // the small print, as in the site footer (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
     + (window.SHEET && !diceEdit ? '<p class="small muted mfine">{{common.footer.fcp}} {{common.footer.fan}}</p>' : '');
@@ -128,6 +129,15 @@ function skinRow(open, chev){
           + '<span class="skinsw" style="--sd:'+dk+';--sa:'+ac+';--sl:'+lt+';--ss:'+(sea||ac)+';--sh:'+(hp||ac)+'"><span class="skini" aria-hidden="true">'+e+'</span><i></i><i></i></span><span class="skinn">'+esc(n)+'</span></button>').join('')+'</div>'
         + '<div class="skinmode" role="group" aria-label="{{attr:menu.theme.lightOrDark}}">'+['auto','light','dark'].map(m => '<button data-act="skinmode" data-m="'+m+'" aria-pressed="'+(m===mode)+'">'+(m==='auto'?'🖥️ ':m==='light'?'☀️ ':'🌙 ')+ML[m]+'</button>').join('')+'</div>'
         + '<p class="small muted" style="margin:6px 2px 0">{{menu.theme.savedForOnThis name='+esc(DATA.name || '{{menu.theme.thisCharacter}}')+'}}</p></div>' : '');
+}
+// ☰ → Help → Tips: folds open to the three parts of the first-time tips (§99, #82); a part closes the menu and plays
+// from its first step, seen or not. Only where tips show at all (not on a shared or copied sheet).
+function tipsRow(open, chev){
+  if (!tipsOk() || !TIP_PARTS) return '';
+  return '<div style="height:8px"></div><button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="tips" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">💡</span>'
+    + '<span class="dst"><b>{{menu.tips.title}}</b><span>{{menu.tips.sub}}</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub tipparts"><div class="skinmode" role="group" aria-label="{{attr:menu.tips.group}}">'
+      + [1, 2, 3].map(n => '<button type="button" data-act="tipsreplay" data-n="'+n+'">'+TIP_PARTS[n][0]+'</button>').join('')+'</div></div>' : '');
 }
 // ☰ → Customise → Tabs: Top | Bottom, where the tab strip sits on this device (setTabBar, §15). Folds open like the
 // other ☰ rows (Menno, 10 Nov: it was the only one showing its buttons all the time); a pick applies at once, like

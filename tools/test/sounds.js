@@ -376,7 +376,7 @@ withBrowser(async browser => {
   const { server, base } = await serve();
   try {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', serviceWorkers: 'block' });
-    await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });   // no first-time tips over the menu
+    await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });   // no first-time tips over the menu
     const t = await ctx.newPage(); t.errs = []; t.on('pageerror', e => t.errs.push(e.message));
     await t.goto(base + '/try.html?c=brute'); await t.waitForFunction(() => !!window.Skin && !!document.querySelector('#menubtn'), null, { timeout: 15000 });
     await t.evaluate(() => { window.Skin.set('gothic', 'dark'); ui.dicePrompted = true; saveUi(); sndSave({ on: true }); }); await t.reload();
