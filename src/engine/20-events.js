@@ -364,7 +364,13 @@ document.addEventListener('click', e => {
 // draws costs the browser a restyle of all 32 of them, and while scrolling that was most of the work (job #54, 11
 // Nov: about 2 ms a frame on a 4× slowed phone). Menno's call: they pause while a finger (or wheel) scrolls the page or
 // a drawer, and carry on 400 ms after it stops. The class is set on the dice layer itself, so nothing else restyles.
+// They also stay still while a roll card is open (#76, 11 Nov): the card covers the lower half of the screen, and
+// with them running every frame of its own motion (the Inspiration & Blessings box, a reroll) restyled them too;
+// showRoll and closeRoll (§4) call window.bgStill() whenever they show or hide the dock.
 (() => { const bg = document.querySelector('.bgdice.sheetdice'); if (!bg) return; let t = 0;
-  const go = () => { bg.classList.remove('still'); t = 0; };
-  addEventListener('scroll', () => { if (!t) bg.classList.add('still'); else clearTimeout(t); t = setTimeout(go, 400); }, { passive: true, capture: true });
+  const card = () => { const dk = document.getElementById('dock'); return !!(dk && !dk.hidden); };
+  const set = () => bg.classList.toggle('still', !!t || card());
+  const go = () => { t = 0; set(); };
+  addEventListener('scroll', () => { if (t) clearTimeout(t); t = setTimeout(go, 400); set(); }, { passive: true, capture: true });
+  window.bgStill = set;
 })();

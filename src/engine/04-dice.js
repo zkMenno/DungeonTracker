@@ -208,7 +208,9 @@ function showRoll(html, again, trans){
   const fa = document.activeElement, fkb = !!(fa && fa !== document.body && fa.matches && fa.matches(':focus-visible')),
     fin = !!(fa && fa.closest && fa.closest('#dock')) || (rollHeld && (!fa || fa === document.body) && !$('#dock').hidden), fkey = fin ? ctlKey(fa) : '', typing = fin && fa.matches('input,textarea,select');
   if (!fin && (fkb || $('#dock').hidden)) rollFrom = fkb ? ctlKey(fa) : '';
-  fitDock();
+  // the header's measures (fitDock) place the desktop windows, not this card: refreshed a frame later when a card
+  // opens, never on a card painted again (#76: it forced a whole-page layout inside every tap on the card)
+  if ($('#dock').hidden) requestAnimationFrame(fitDock);
   // desktop: a roll made from inside the rest / menu window sits centred under it, at the window's width
   const dkw = $('#dock'); if (dkw) dkw.classList.toggle('inwin', !!(typeof modalBox === 'function' && modalBox()));
   const dk = $('#dock');
@@ -233,7 +235,7 @@ function showRoll(html, again, trans){
     const keep = ['landed', 'inked'].filter(c => prev.classList.contains(c));
     morphInto(prev, t.firstChild); keep.forEach(c => prev.classList.add(c));
   } else dk.innerHTML = '<div class="wrap"><div class="roll'+cls+'" role="status" aria-live="polite">'+html+'</div></div>';
-  dk.hidden = false;
+  dk.hidden = false; if (window.bgStill) window.bgStill();   // the background dice rest while a card is open (§20, #76)
   if (ghost) {
     dk.appendChild(ghost);
     // sideways: the two sheets move together like the tab carousel, no fading; down: drop away
@@ -269,11 +271,11 @@ function closeRoll(dir){
   if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
   rollBack();   // opened from the keyboard: focus goes back to its opener
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }
-  if (!roll || reduceMotion()) { dk.hidden = true; return; }
+  if (!roll || reduceMotion()) { dk.hidden = true; if (window.bgStill) window.bgStill(); return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';
   roll.classList.remove('stepup','reveal','rolling'); roll.style.animation = 'none';
   roll.style.transition = 'transform .2s '+EASE.out+', opacity .2s '+EASE.out; roll.style.transform = to; roll.style.opacity = '0';
-  clearTimeout(closeTimer); closeTimer = setTimeout(() => { closeTimer = null; dk.hidden = true; }, 200);
+  clearTimeout(closeTimer); closeTimer = setTimeout(() => { closeTimer = null; dk.hidden = true; if (window.bgStill) window.bgStill(); }, 200);
 }
 // ── Swipe gestures ─────────────────────────────────────────────────────────────────────────────────────────
 // swipe gestures on a roll card: left = next sheet, right = previous sheet. Swipes never close it (× and Done do).
