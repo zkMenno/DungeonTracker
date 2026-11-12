@@ -48,12 +48,22 @@ module.exports.su = async B => {
   if (!j.token) throw new Error('superuser sign-in failed (' + r.status + '): ' + JSON.stringify(j));
   return j.token;
 };
-// signUp(p, B, email, pw) → p: signs up a new player on the page p through the front page's password form ("Sign up"
-// mode, both password fields filled) and waits for the signed-in home (#add, the add-a-character form).
+// makeAccount: run in a page with p.evaluate(watch.makeAccount) on the sign-in card, after the email and password
+// fields are filled. Creates that account as the test superuser (tools/devserver.sh), since the app no longer offers a
+// password sign-up and the API refuses one (#45); the card's password button then signs in with it.
+module.exports.makeAccount = async () => {
+  const f = document.querySelector('#login'), J = { 'content-type': 'application/json' };
+  const su = (await (await fetch('/api/collections/_superusers/auth-with-password', { method: 'POST', headers: J,
+    body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
+  await fetch('/api/collections/users/records', { method: 'POST', headers: Object.assign({ Authorization: su }, J),
+    body: JSON.stringify({ email: f.email.value.trim(), password: f.password.value, passwordConfirm: f.password.value }) });
+};
+// signUp(p, B, email, pw) → p: makes a new player with a password (makeAccount) and signs in with it through the
+// front page's password form, then waits for the signed-in home (#add, the add-a-character form).
 module.exports.signUp = async (p, B, email, pw = module.exports.PW) => {
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', email);
   await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', pw);
-  await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+  await p.evaluate(module.exports.makeAccount);
   await p.click('#pwgo'); await p.waitForSelector('#add');
   return p;
 };

@@ -16,7 +16,7 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
     const p = await (await b.newContext({ viewport: { width: 390, height: 900 } })).newPage(); watch(p, errs); p.setDefaultTimeout(30000);
     await p.goto(B + '/'); await p.click('.hero .btn.cta'); await p.fill('input[name=email]', who + Date.now() + '@example.test');
     await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-' + who);
-    await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+    await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
     return p;
   };
   const p = await signup('pic');

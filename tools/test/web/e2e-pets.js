@@ -13,7 +13,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // D&D Beyond's pictures never load here (the companion falls back to 🐾, checked below), also on a machine with internet
   await ctx.route(/dndbeyond\.com\/avatars\//, r => r.abort());
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', 'pets'+Date.now()+'@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
-  await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+  await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
   await p.evaluate(() => goTab('combat')); await p.waitForSelector('#pets');
   const card = await p.evaluate(() => { const e = document.querySelector('#pets .pet'); return e && { name: e.querySelector('.petname b').textContent, ac: e.querySelector('.petst b').textContent, speed: e.querySelectorAll('.petst b')[1].textContent, hp: e.querySelector('.pethpv').textContent, atk: [...e.querySelectorAll('.petatkb')].map(x => x.textContent) }; });

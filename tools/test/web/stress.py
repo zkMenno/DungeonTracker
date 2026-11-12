@@ -38,10 +38,14 @@ ok = True
 # Prints PASS/FAIL for one check (with what came back when it fails) and remembers a failure.
 def check(name, cond, got=None):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 # Signs up stress-<n>@example.test with a password and signs in: (token, user id).
 def user(n):
     e = 'stress-'+n+'@example.test'
-    req('POST','/api/collections/users/records',{'email':e,'password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n})
+    req('POST', '/api/collections/users/records', {'email':e,'password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
     s,d = req('POST','/api/collections/users/auth-with-password',{'identity':e,'password':'Passw0rd-'+n}); return d['token'], d['record']['id']
 mk = lambda tok, owner, ddb: req('POST','/api/collections/characters/records',{'ddb_id':ddb,'owner':owner,'data':{'id':ddb},'visibility':'private'},tok)
 # runs fn over items on n threads at once (all start together); → the results in order
