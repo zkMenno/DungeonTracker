@@ -233,10 +233,13 @@ window.withV = withV;
 
   if (!await startEngine(app, fail, packName)) return;
   engineOn = true; if (stuckCheck) stuckCheck();
-  // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it)
+  // first open: save the compact copy (window.SHEET.saved settles when it's stored; tests wait on it), then keep the
+  // device copy again with that data: the one kept at line ~70 had none yet, so the sheet wouldn't open offline until
+  // a second visit online (#163)
   /* global DATA, DDB_INV */   // the engine's compact character and D&D Beyond's own items (without drops made here), defined by engine/main.js
-  window.SHEET.saved = firstSync && typeof DATA === 'object'
-    ? saveData(pb, ch.id, Object.assign({}, DATA, { inventory: (typeof DDB_INV !== 'undefined' ? DDB_INV : DATA.inventory).filter(i => !i.added) }))
+  const firstData = firstSync && typeof DATA === 'object' ? Object.assign({}, DATA, { inventory: (typeof DDB_INV !== 'undefined' ? DDB_INV : DATA.inventory).filter(i => !i.added) }) : null;
+  window.SHEET.saved = firstData
+    ? saveData(pb, ch.id, firstData).then(() => keepCopy(Object.assign({}, ch, { data: firstData })))
       .catch(e => { if (e && e.tooBig) busyToast(e.message, 15000); })   // (other failures: the next open tries again)
     : Promise.resolve();
 })();

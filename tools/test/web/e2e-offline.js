@@ -15,6 +15,12 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B+'/#signin'); await p.fill('input[name=email]', 'off'+Date.now()+'@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
   const url = p.url(), cid = await p.evaluate(() => window.SHEET.character.id), path = new URL(url).pathname;
+  // #163: a sheet opened only once (its first open reads D&D Beyond and saves the result) already opens offline
+  await p.evaluate(() => window.SHEET.saved); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1500);
+  ok('after a first open, the device copy holds the sheet\'s data', await p.evaluate(id => { try { const c = JSON.parse(localStorage.getItem('sheet-cache-' + id)); return !!(c && c.data && c.data.id); } catch (_) { return false; } }, cid));
+  await ctx.setOffline(true); await p.reload(); await p.waitForSelector('#vitals', { timeout: 15000 }).catch(() => {});
+  ok('…and the sheet opens offline after that one visit', await p.evaluate(() => typeof D === 'object' && !!document.querySelector('#vitals')));
+  await ctx.setOffline(false);
   await p.goto(B+'/'); await p.waitForSelector('#mine .ch a.open');   // the home list, seen once online
   await p.goto(url); await p.waitForSelector('#vitals');   // opened twice online: the saved copy has the synced data
   await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1500);
