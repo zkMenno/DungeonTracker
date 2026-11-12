@@ -8,7 +8,8 @@
 //
 // What happens to an upload, built to stay small in a 512 MB container (independent review, 12 Nov: the first version
 // could take ~380 MB for one 200 KB file):
-//   - At most 1+portraitQueue uploads are in the line (more: "busy" at once), one per account and one per address.
+//   - At most 1+portraitQueue uploads are in the line (more: "busy" at once), one per account and one per address
+//     (an IPv6 address counts as its /64).
 //     Each reads its body first, with 20 s for it to arrive (at most ~10 MB each), then waits for the single working
 //     slot: only one picture is decoded at a time, and a sender that stalls never holds that slot.
 //   - The pixel size is read from the header first: an image that would take more than portraitMaxMem once decoded
@@ -49,6 +50,7 @@ import (
 	_ "image/png" // decoders, registered for image.DecodeConfig and image.Decode
 	"io"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -77,7 +79,7 @@ var parchment = color.NRGBA{0xEE, 0xE4, 0xCF, 0xFF}
 var (
 	portraitSlot    = make(chan struct{}, 1)               // the upload being worked on
 	portraitLine    = make(chan struct{}, 1+portraitQueue) // it and the ones waiting
-	portraitInLine  sync.Map                               // "u:<user id>" and "ip:<address>" with an upload in the line
+	portraitInLine  sync.Map                               // "u:<user id>" and "ip:<address or IPv6 /64>" with an upload in the line
 	errPortraitType = errors.New("type")
 	errPortraitBig  = errors.New("big")
 )
@@ -323,20 +325,11 @@ func uploadPortrait(e *core.RequestEvent) error {
 		return err
 	}
 	// one upload at a time per account and per address, so one sender can't fill the line
-	keys := []string{"u:" + e.Auth.Id, "ip:" + e.RealIP()}
-	for i, k := range keys {
-		if _, taken := portraitInLine.LoadOrStore(k, true); taken {
-			for _, prev := range keys[:i] {
-				portraitInLine.Delete(prev)
-			}
-			return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
-		}
+	leave, ok := joinLine(e.Auth.Id, e.RealIP())
+	if !ok {
+		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
-	defer func() {
-		for _, k := range keys {
-			portraitInLine.Delete(k)
-		}
-	}()
+	defer leave()
 	// a place in the line, or "busy" at once
 	select {
 	case portraitLine <- struct{}{}:
@@ -398,6 +391,42 @@ func uploadPortrait(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{"portrait": name})
 }
 
+// lineKeys: what one upload holds while it's in the line, its account and its address. An IPv6 address counts as its
+// whole /64: a home or a server gets one, so six addresses from it could otherwise hold every place (#111). IPv4,
+// also written as IPv6 (::ffff:a.b.c.d), stays per address.
+func lineKeys(user, ip string) []string {
+	addr := ip
+	if a, err := netip.ParseAddr(ip); err == nil {
+		a = a.Unmap().WithZone("")
+		if a.Is6() {
+			p, _ := a.Prefix(64)
+			addr = p.String()
+		} else {
+			addr = a.String()
+		}
+	}
+	return []string{"u:" + user, "ip:" + addr}
+}
+
+// joinLine takes the account's and the address's place in the line: false (nothing taken) if either already has an
+// upload there. leave gives them back.
+func joinLine(user, ip string) (leave func(), ok bool) {
+	keys := lineKeys(user, ip)
+	for i, k := range keys {
+		if _, taken := portraitInLine.LoadOrStore(k, true); taken {
+			for _, prev := range keys[:i] {
+				portraitInLine.Delete(prev)
+			}
+			return nil, false
+		}
+	}
+	return func() {
+		for _, k := range keys {
+			portraitInLine.Delete(k)
+		}
+	}, true
+}
+
 var (
 	errUploadTooBig = errors.New("too big")
 	errNoUpload     = errors.New("no file")
@@ -437,16 +466,25 @@ func guardPortrait(e *core.RecordRequestEvent) error {
 
 // keepPortrait: a save of a character that doesn't mean to change the picture keeps the one stored right now, read
 // just before the write (a save that loaded the record before an upload finished would otherwise put the old name
-// back). setPortrait's own saves change the picture, so they pass.
+// back). The read, PocketBase's own checks and the write run in one transaction, as playRevSave does (ddb_utils.js):
+// the records API saves without one, and an upload committing in between used to put the old name back (the record
+// pointing at a deleted file, the new one orphaned) or get the save refused ("invalid file"; #111, from the #69
+// review). Writes go one at a time (PocketBase's single writer connection), so setPortrait's transaction waits.
+// setPortrait's own saves change the picture, so they pass straight through.
 func keepPortrait(e *core.RecordEvent) error {
-	if o := e.Record.Original(); o != nil && !e.Record.IsNew() && e.Record.GetString(portraitField) == o.GetString(portraitField) {
+	o := e.Record.Original()
+	if o == nil || e.Record.IsNew() || e.Record.GetString(portraitField) != o.GetString(portraitField) {
+		return e.Next()
+	}
+	return e.App.RunInTransaction(func(tx core.App) error {
 		var now string
-		if err := e.App.DB().NewQuery("SELECT portrait FROM characters WHERE id = {:id}").
+		if err := tx.DB().NewQuery("SELECT portrait FROM characters WHERE id = {:id}").
 			Bind(map[string]any{"id": e.Record.Id}).Row(&now); err == nil && now != o.GetString(portraitField) {
 			e.Record.Set(portraitField, now) // (the old name's file went with the upload: nothing left to delete)
 		}
-	}
-	return e.Next()
+		e.App = tx // the checks and the write below (e.Next) run inside this transaction
+		return e.Next()
+	})
 }
 
 // portraitCache: the picture's file response may stay in the viewer's own browser 10 minutes at most, and in no
