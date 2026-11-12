@@ -160,12 +160,12 @@ function paintSpells(force){ const el = document.querySelector('.panel[data-pane
   spellsDirty = false;
   const shape = spellsShapeNow(), card = el.querySelector('#spslots');
   if (!force && shape === spellsShape && el.innerHTML && (card || !RES.some(r => r.spell && !r.freeOf))) {
-    if (card) { const t = document.createElement('div'); t.innerHTML = slotCardHtml(); const n = t.firstElementChild; card.replaceWith(n); linkify(n); decorate(n); }
+    if (card) { const t = document.createElement('div'); t.innerHTML = slotCardHtml(); const n = t.firstElementChild; card.replaceWith(n); markText(n); }
     el.querySelectorAll('.spfree[data-free]').forEach(b => { const fr = RES.find(r => r.key === b.dataset.free); if (fr) b.innerHTML = freePips(fr); });
     return; }
   spellsShape = shape;
   const q = document.activeElement && document.activeElement.id === 'spq';
-  el.innerHTML = spellsPanel(); linkify(el); decorate(el); filterSpells();
+  el.innerHTML = spellsPanel(); markText(el); filterSpells();
   if (q) { const i = $('#spq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
 // ── Spell tooltips ─────────────────────────────────────────────────────────────────────────────────────────
 // feet → metres in rules text: "60 feet" → "18 m", "5-foot-radius" → "1.5 m radius"

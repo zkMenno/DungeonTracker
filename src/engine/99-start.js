@@ -7,9 +7,13 @@
 document.body.classList.toggle('longrolls', rollSpeed() === 'slow');
 // Every drawer repaint re-checks whether it needs the "scroll for more" strip: the three paint functions are
 // replaced on window with wrappers that call markScroll (§18) after them; done before render() so the first paint
-// is wrapped too.
+// is wrapped too. A box the paint left hidden (each one sets its own hidden) is only marked closed, so its next
+// opening settles first: every render() paints the closed rest box, and markScroll on that brand-new box read
+// document.fonts.ready (a forced layout of the whole fresh page), polled the page's animations and added two more
+// window listeners each time (#89: ~60 ms of a 380 ms render at 4x CPU).
 [['paintMenu','#menubox'], ['paintRollBox','#rollbox'], ['paintRest','#restbox']].forEach(([fn, sel]) => {
-  const orig = window[fn]; window[fn] = function(){ const r = orig.apply(this, arguments); markScroll($(sel)); return r; };
+  const orig = window[fn]; window[fn] = function(){ const r = orig.apply(this, arguments), b = $(sel);
+    if (b && b.hidden) b._open = false; else markScroll(b); return r; };
 });
 // after a sync of some parts: the tracker takes D&D Beyond's values for what came in (§21), before the first paint
 syncPartApply();
@@ -111,7 +115,5 @@ function tipSpot(el){
 }
 // part 1 on the first sheet this device opens; parts 2 and 3 come from tipsMeet calls (§15 a tab change, §23 a table)
 if (tipsOk()) setTimeout(() => tipsMeet(1), 1500);
-// Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…)
-new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => {
-  if (n.nodeType === 1) decorate(n); else if (n.nodeType === 3 && n.parentElement) decorate(n.parentElement);
-})); }).observe(document.body, {childList:true, subtree:true});
+// Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…): §16 textObs
+if (textObs) textObs.observe(document.body, {childList:true, subtree:true});

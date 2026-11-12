@@ -214,27 +214,51 @@ const GRE = new RegExp('(^|[^A-Za-z-])(' + GKEYS.map(k=>k.replace(/[.*+?^${}()|[
 itemTips();
 // Turn glossary words in the text under root into tappable .term buttons: the first mention of each term per text
 // node. Skips buttons, links, headings, roll cards, bubbles and other places where a button would be in the way.
-// Then wraps chips whose text is a single term (weapon properties and masteries).
+// Then wraps chips whose text is a single term (weapon properties and masteries). Panels use markText() below, which
+// does this and decorate() in one walk.
+const LINK_SKIP = 'button,a,input,label,textarea,h1,nav,.tr > summary,.roll,.bubble,.kv dd,.tag,.term,.num,.notelist,.changes,script,style';
 function linkify(root){
   if (!root) return;
-  const skip = 'button,a,input,label,textarea,h1,nav,.tr > summary,.roll,.bubble,.kv dd,.tag,.term,.num,.notelist,.changes,script,style';
-  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => (!n.nodeValue.trim() || (n.parentElement && n.parentElement.closest(skip))) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-  const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
-  nodes.forEach(n => {
-    const s = n.nodeValue, used = new Set(); let out = '', last = 0, m, hit = false;
-    GRE.lastIndex = 0;
-    while ((m = GRE.exec(s))){
-      const word = m[2], key = G[word] ? word : GA[word];
-      const start = m.index + m[1].length;
-      if (!key || used.has(key)) continue;
-      used.add(key); hit = true;
-      out += esc(s.slice(last, start)) + '<button type="button" class="term" data-term="'+esc(key)+'">'+esc(word)+'</button>';
-      last = start + word.length;
+  textNodes(root, LINK_SKIP).forEach(n => { const out = linkHtml(n.nodeValue, esc); if (out != null) swapText(n, out); });
+  linkChips(root);
+}
+// The text nodes under root that aren't blank, in document order, each with which of the skip selectors it sits
+// inside: [[node, [in skips[0]?, in skips[1]?…]]…]. Each element is matched once and its children inherit that
+// (#89: a closest() per text node up its ancestors cost ~40 ms of a full render at 4x CPU); a subtree inside every
+// selector, or in skipRoots (elements already done, markText), isn't entered.
+function textWalk(root, skips, skipRoots){
+  const out = [], walk = (el, inn) => {
+    for (let c = el.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) { if (c.nodeValue.trim()) out.push([c, inn]); continue; }
+      if (c.nodeType !== 1 || (skipRoots && skipRoots.has(c))) continue;
+      const ci = inn.map((x, i) => x || c.matches(skips[i]));
+      if (!ci.every(Boolean)) walk(c, ci);
     }
-    if (!hit) return;
-    out += esc(s.slice(last));
-    const span = document.createElement('span'); span.innerHTML = out; n.replaceWith(span);
-  });
+  };
+  const inn = skips.map(q => !!root.closest(q));
+  if (!inn.every(Boolean)) walk(root, inn);
+  return out;
+}
+// the text nodes under root that aren't blank and not inside skip (decorate, linkify)
+const textNodes = (root, skip, skipRoots) => textWalk(root, [skip], skipRoots).filter(([, [x]]) => !x).map(([n]) => n);
+// a text node replaced by html (in a <span>)
+const swapText = (n, html) => { const span = document.createElement('span'); span.innerHTML = html; n.replaceWith(span); };
+// text s with its glossary terms as .term buttons (the first mention of each), the text between them through
+// between(text) (esc, or the dice styling: markText); null when s has no term
+function linkHtml(s, between){
+  const used = new Set(); let out = '', last = 0, m, hit = false;
+  GRE.lastIndex = 0;
+  while ((m = GRE.exec(s))){
+    const word = m[2], key = G[word] ? word : GA[word];
+    const start = m.index + m[1].length;
+    if (!key || used.has(key)) continue;
+    used.add(key); hit = true;
+    out += between(s.slice(last, start)) + '<button type="button" class="term" data-term="'+esc(key)+'">'+esc(word)+'</button>';
+    last = start + word.length;
+  }
+  return hit ? out + between(s.slice(last)) : null;
+}
+function linkChips(root){
   // chips that are a single property or mastery name (Light only links here, never in prose)
   root.querySelectorAll('.chip:not(.toggle)').forEach(ch => {
     if (ch.querySelector('.term')) return;
@@ -248,20 +272,62 @@ function linkify(root){
 const DEC_RE = /(\b\d*d(?:4|6|8|10|12|20|100)s?(?:\s?[+−-]\s?\d+)?\b)|(\bDC\s?\d+\b)|(\b(?:\d+(?:[.,]\d+)?\/)?\d+(?:[.,]\d+)?\s?(?:km|m|ft|miles?)\b)/g;
 // Wrap dice, DCs and distances in the text under root in .dice / .dc / .dist spans (the styles add the die icon,
 // badge and mono). Roll cards only get the dice cue: their DCs and numbers have their own layout.
-// Called on every new node by the MutationObserver set up at start-up (§99), so it must skip what it already wrapped.
-function decorate(root){
+// Called on every new node by the MutationObserver set up at start-up (textObs below, §99), so it must skip what it
+// already wrapped. skipRoots: subtrees left out (markText has done them).
+const DEC_SKIP = 'button,a,input,textarea,label,select,script,style,h1,h2,h3,.num,.dice,.dc,.dist,.qty,.k,.v,.eyebrow,.die,.mod,.roll .n,.fx,.dsw';
+function decorate(root, skipRoots){
   if (!root) return;
-  const skip = 'button,a,input,textarea,label,select,script,style,h1,h2,h3,.num,.dice,.dc,.dist,.qty,.k,.v,.eyebrow,.die,.mod,.roll .n,.fx,.dsw';
-  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => (!n.nodeValue.trim() || (n.parentElement && n.parentElement.closest(skip))) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-  const nodes = []; while (tw.nextNode()) nodes.push(tw.currentNode);
-  nodes.forEach(n => {
-    const s = n.nodeValue; DEC_RE.lastIndex = 0; if (!DEC_RE.test(s)) return; DEC_RE.lastIndex = 0;
-    const diceOnly = !!n.parentElement.closest('.roll');
-    if (diceOnly && !/\d*d(?:4|6|8|10|12|20|100)\b|d(?:4|6|8|10|12|20|100)s\b/.test(s)) return;
-    const html = esc(s).replace(DEC_RE, (m, d, dc, dist) => diceOnly && !d ? m : '<span class="'+(d?'dice':dc?'dc':'dist')+'">'+m+'</span>');
-    const span = document.createElement('span'); span.innerHTML = html; n.replaceWith(span);
+  textNodes(root, DEC_SKIP, skipRoots).forEach(n => { const html = decHtml(n.nodeValue, n.parentElement); if (html != null) swapText(n, html); });
+}
+// text s (in parent el) as escaped HTML with its dice, DCs and distances wrapped; null when there's none
+function decHtml(s, el){
+  DEC_RE.lastIndex = 0; if (!DEC_RE.test(s)) return null; DEC_RE.lastIndex = 0;
+  const diceOnly = !!(el && el.closest('.roll'));
+  if (diceOnly && !/\d*d(?:4|6|8|10|12|20|100)\b|d(?:4|6|8|10|12|20|100)s\b/.test(s)) return null;
+  return esc(s).replace(DEC_RE, (m, d, dc, dist) => diceOnly && !d ? m : '<span class="'+(d?'dice':dc?'dc':'dist')+'">'+m+'</span>');
+}
+// linkify() and decorate() on these roots in one walk of their text (#89: a full render walked every panel's text three
+// times, linkify, decorate and the observer's decorate again). A text node gets its terms first; the text around them
+// then gets the dice styling, as decorate() would have seen it after linkify(). Then the observer's waiting records are
+// taken here: what they added outside these roots gets decorate(), skipping the roots, so nothing is walked twice. Later
+// repaints go through the observer. Called while render() writes (§4 layoutQ: paintRes, the notes…), it does only its
+// roots and leaves the records to render()'s markPage(), which then leaves those roots out.
+let textDone = null;   // roots done during this render, for markPage
+function markText(...roots){
+  roots = roots.filter(Boolean); if (!roots.length) return;
+  markRoots(roots);
+  if (typeof layoutQ !== 'undefined' && layoutQ) { if (!textDone) textDone = new Set(); roots.forEach(r => textDone.add(r)); return; }
+  markRest(roots, new Set(roots));
+}
+// render()'s one walk (§13): its panels, minus what was done while it wrote, then everything else it added (the header,
+// the dock) through the observer's records
+function markPage(...roots){
+  const done = textDone || new Set(); textDone = null;
+  markRoots(roots.filter(Boolean), done); markRest(roots.concat([...done]), new Set([...roots, ...done]));
+}
+function markRoots(roots, skipRoots){
+  roots.forEach(root => {
+    textWalk(root, [LINK_SKIP, DEC_SKIP], skipRoots).forEach(([n, [noLink, noDec]]) => {
+      const p = n.parentElement, s = n.nodeValue;
+      const out = noLink ? null : linkHtml(s, t => noDec ? esc(t) : (decHtml(t, p) ?? esc(t)));
+      const html = out != null ? out : noDec ? null : decHtml(s, p);
+      if (html != null) swapText(n, html);
+    });
+    linkChips(root);
   });
 }
+// the observer's waiting records: what they added outside roots gets decorate() (done: subtrees left out)
+function markRest(roots, done){
+  if (!textObs) return;
+  const seen = new Set();
+  textObs.takeRecords().forEach(m => m.addedNodes.forEach(n => { const el = n.nodeType === 1 ? n : n.parentElement;
+    if (!el || seen.has(el) || !el.isConnected || roots.some(r => r.contains(el))) return; seen.add(el); decorate(el, done); }));
+}
+// Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…):
+// observes document.body from start-up (§99)
+const textObs = window.MutationObserver ? new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => {
+  if (n.nodeType === 1) decorate(n); else if (n.nodeType === 3 && n.parentElement) decorate(n.parentElement);
+})); }) : null;
 // ── Tooltip bubbles ────────────────────────────────────────────────────────────────────────────────────────
 // Escape a line, then turn **bold** into <b>.
 const fmtB = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');

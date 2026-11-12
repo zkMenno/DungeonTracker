@@ -40,8 +40,8 @@
 
    RENDERING AND EVENTS
      Panels are HTML strings (render() / paint*()). Text is passed through linkify() (glossary terms become
-     tappable) and decorate() (dice, DCs, distances get type styling). One delegated click handler (§20)
-     dispatches on data-act and a few other data-* attributes. Roll results show in #dock as cards.
+     tappable) and decorate() (dice, DCs, distances get type styling), both in one walk: markText(). One delegated
+     click handler (§20) dispatches on data-act and a few other data-* attributes. Roll results show in #dock as cards.
 
    EXTENDING
      New character: a pack (packs/<name>.js, see bare.js's header) + that character's data. Most characters need no

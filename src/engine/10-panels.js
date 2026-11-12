@@ -32,7 +32,7 @@ function combosPanel(){
   return favSec + (PACK.panels && PACK.panels.combos ? PACK.panels.combos() : allHead+'<div class="combos">'+all.map(comboCard).join('')+'</div>');
 }
 // repaint the Combos tab in place, keeping the scroll position
-function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY; el.innerHTML = combosPanel(); linkify(el); decorate(el); window.scrollTo(0, y); }
+function paintCombos(){ const el = document.querySelector('[data-panel="combos"]'); if (!el) return; const y = window.scrollY; el.innerHTML = combosPanel(); markText(el); window.scrollTo(0, y); }
 // ── Stats tab ──────────────────────────────────────────────────────────────────────────────────────────────
 // an emoji per ability (the same set as CHECK_ABIL_EMOJI, §7)
 const ABIL_EMO = {str:'💪', dex:'🤸', con:'❤️', int:'🧠', wis:'🦉', cha:'🎭'};
@@ -162,7 +162,7 @@ function atkItems(){
   return items.map((x,i)=>[x,i]).sort((a,b) => (pos(a[0][0]) - pos(b[0][0])) || (a[1]-b[1])).map(x=>x[0]);
 }
 // repaint the Combat tab in place (then Action Resources, the saved card order and the drag handles)
-function paintCombat(){ const el = document.querySelector('[data-panel="combat"]'); if (!el) return; el.innerHTML = combatPanel(); linkify(el); decorate(el); paintRes(); applySecOrder(el); bindListDrags(); }
+function paintCombat(){ const el = document.querySelector('[data-panel="combat"]'); if (!el) return; el.innerHTML = combatPanel(); markText(el); paintRes(); applySecOrder(el); bindListDrags(); }
 // drag to reorder: attack cards (Combat), favourite combos (Combos) and favourite
 // spells (Spells); each drop saves the new order and repaints that tab
 function bindListDrags(){
@@ -512,7 +512,7 @@ function doRecover(){ if (!effectSheet) return; const rr = resBy(effectSheet.k),
   autoCloseRoll(); }
 // The usual repaint after S changes: Action Resources, the change list, the vitals row, ammo and the Spells tab.
 // (Trackers in open bubbles repaint with paintUse().)
-function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); linkify(el); decorate(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
+function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); markText(el); } paintChanges(); paintVitals(); paintAmmo(); paintSpells(); }
 
 // ── Combo cards ────────────────────────────────────────────────────────────────────────────────────────────
 // one combo card: star, title, 🎲 Roll (when it has attacks to roll), when to use it, steps tagged A/B/F/M/R (each tag

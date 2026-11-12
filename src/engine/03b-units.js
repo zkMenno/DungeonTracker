@@ -63,8 +63,10 @@ function unitPass(root){
 // everything drawn later (repaints, drawers, the dock, tooltips) gets the same pass; changing a text node fires the
 // observer again, but the converted text has nothing metric left, so it stops there
 let unitObs = null;
+// (only once feet are chosen: in metric, the default, it would make a record of every change on the page for nothing, #89;
+// setUnits starts it on a switch)
 function unitWatch(){
-  if (unitObs || typeof MutationObserver === 'undefined') return;
+  if (unitObs || !IMP() || typeof MutationObserver === 'undefined') return;
   unitObs = new MutationObserver(list => { if (!IMP()) return;
     for (const m of list) { if (m.type === 'characterData') unitPass(m.target.parentElement || m.target); else m.addedNodes.forEach(n => unitPass(n.nodeType === 3 ? n.parentElement || n : n)); } });
   unitObs.observe(document.body, { childList: true, subtree: true, characterData: true });
