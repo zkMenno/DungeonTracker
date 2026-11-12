@@ -47,7 +47,7 @@ const results = [];
   }
   for (const E of ENGINES) {
     let serverUp = false;
-    for (const [name, file, server, grp] of TESTS) {
+    for (const [name, file, server] of TESTS) {
       if (server && !serverUp) { freshServer(); serverUp = true; }
       if (!fs.existsSync(path.join(ROOT, file))) { results.push({ E, name, pass: 0, fail: 0, note: 'not on this branch' }); continue; }
       // WebKit's e2e.js without the service worker (its stand-in portrait, see engine.js NO_SW); every other test keeps it (several wait for it)

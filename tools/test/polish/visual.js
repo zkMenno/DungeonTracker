@@ -7,9 +7,11 @@
 // home page and its ☰ menu and Account tab, the sheet's every tab, the Sync window, the roll choices, Notes, the
 // offline bar and the DM screen. Only the visible screen (no full-page shots): the same size every run, so the
 // compare is pixel for pixel, and a size the repository can carry.
-// Steady pictures: reduced motion, the first-time tips marked seen (except on their own screen), no outside images
-// (the portrait shows the initials), no visit statistics. What still changes between runs (a "synced 2 min ago")
-// shows up as a small changed area in the compare, not as a failure.
+// Steady pictures: reduced motion, seeded dice (Math.random gives the same numbers every run), one fixed invented
+// email (so the server must be fresh: tools/devserver.sh reset), the first-time tips marked seen (except on their own
+// screen), no outside images (the portrait shows the initials), no visit statistics. What still changes between runs:
+// the username the server picks (Account tab, "Your sheet links look like …") and times ("synced 2 min ago"); they
+// show up as small changed areas in the compare, not as failures.
 // Run: node tools/test/polish/visual.js [server] [out folder]   (default http://127.0.0.1:8190 and /tmp/polish/visual;
 // a server from tools/devserver.sh reset fixtures). Writes <screen>-<width>-<light|dark>.png and index.json; exits
 // non-zero if a screen couldn't be taken or a page had an error.
@@ -42,13 +44,15 @@ const SCREENS = [
 (async () => {
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [], index = [];
   // the invented player and sheet, made once (as tools/check-pages.js does on a local server)
-  const s = await b.newPage(); await watch.signUp(s, SITE, 'visual' + Date.now() + '@example.test');
+  const s = await b.newPage(); await watch.signUp(s, SITE, 'visual@example.test');
   await s.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002/x'); await s.click('#add button');
   await watch.onboard(s); await s.waitForSelector('#vitals', { timeout: 30000 }); await s.waitForTimeout(1500);
   const SHEET = new URL(s.url()).pathname, AUTH = await s.evaluate(() => localStorage.getItem('pocketbase_auth')); await s.close();
   for (const scheme of ['light', 'dark']) for (const [w, h] of WIDTHS) {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce' });
     await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort());
+    // seeded dice: the same rolls on every run (mulberry32)
+    await ctx.addInitScript(() => { let a = 119; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; });
     await ctx.addInitScript(a => { try { localStorage.setItem('umami.disabled', '1'); if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123');
       if (a && !sessionStorage.getItem('signed-out')) localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, AUTH);
     for (const [name, url, act, o = {}] of SCREENS) {
