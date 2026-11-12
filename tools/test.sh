@@ -85,6 +85,7 @@ fi
 # ── claude.ai sheet tests ───────────────────────────────────────────────────────────────────────────────────
 # (edge-screens: private mode, full storage, 320 px / 200 % zoom / landscape, keyboard-only rolling (focus, Escape), no weapons / no spells / level 1 / 20)
 # (phone-fit: the name whole and tile values that fit at 320 / 390 / 768 px in three looks, 44 px tap areas, Enter = Damage in the HP drawer)
+# (sheet-320: the sheet at 320 px, #106: Companions modes, the ready chip, spell slots, Quick roll search and sort, the pager, the Sections button)
 # (core-stats: the Core stats drawer beside HP, #77: both sections, tooltips, Escape, 320 / 390 px, worst-case numbers, keyboard, reduced motion)
 # (header-scroll: the name scrolls away and the avatar shrinks beside the buttons, #78: 320 / 390 px, long name, bottom tabs, no scroll-driven animations, reduced motion, layout shift 0, desktop)
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
@@ -96,7 +97,7 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in install-ua smoke rests combat class-extras roll-card own-dice items gear-drop partial-sync sync-live sync-sections spells death-saves free-roll qr-sort menu-scroll folds focus-rings arrivals conditions units review-fixes edge-cases edge-screens phone-fit keyboard-android core-stats header-scroll worst-case escape-text sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in install-ua smoke rests combat class-extras roll-card own-dice items gear-drop partial-sync sync-live sync-sections spells death-saves free-roll qr-sort menu-scroll folds focus-rings arrivals conditions units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll worst-case escape-text sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
