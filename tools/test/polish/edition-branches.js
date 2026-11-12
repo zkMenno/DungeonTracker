@@ -48,11 +48,9 @@ const AT = {};
       const expr = lhs + ' ' + op + ' ' + yr, n = nth[expr] = (nth[expr] || 0) + 1; AT[expr + ' #' + n] = f + ':' + (t.slice(0, off).split('\n').length); return m; }); } }
 const whereIn = site => AT[site.id] || '? (not found in src)';
 
-withBrowser(async browser => {
-  const errs = [];
-  for (const [name, src] of Object.entries(LIST)) {
-    const p = await openSheet(browser, copy(src, name), 390);
-    await p.evaluate(async () => {
+// What every sheet goes through (also used by edition-coverage.js, #134): every tab, the ☰ menu, the rest windows,
+// an attack with every weapon and up to 25 spells' setup.
+const exercise = p => p.evaluate(async () => {
       const pause = ms => new Promise(r => setTimeout(r, ms)), safe = f => { try { f(); } catch (_) {} };
       for (const [t] of (typeof TABS !== 'undefined' ? TABS : PACK.tabs)) { safe(() => showTab(t)); await pause(40); }
       safe(() => toggleMenu()); await pause(40); safe(() => toggleMenu());
@@ -60,12 +58,22 @@ withBrowser(async browser => {
       // (a pause before closing: closing a roll before its dice are in throws, see the Job filed by #120)
       for (const w of (D.weapons || [])) { safe(() => attackSetup(w.name)); await pause(250); safe(() => closeRoll()); }
       for (const sp of (DATA.spells || []).slice(0, 25)) { safe(() => castSpell(sp.name)); await pause(250); safe(() => closeRoll()); }
-    }).catch(e => errs.push(name + ': ' + e.message));
+    });
+// one sheet: an instrumented copy opened, exercise() and more (extra(p), optional), its counts added to sites
+async function count(browser, name, src, errs, extra) {
+    const p = await openSheet(browser, copy(src, name), 390);
+    await exercise(p).catch(e => errs.push(name + ': ' + e.message));
+    if (extra) await extra(p).catch(e => errs.push(name + ': ' + e.message));
     const c = await p.evaluate(() => window.__edc).catch(() => ({}));
     for (const [i, [t, f]] of Object.entries(c || {})) { if (!sites[i]) continue; sites[i].t += t; sites[i].f += f; (sites[i].by = sites[i].by || new Set()).add(name); }
     if (p.errs.length) errs.push(name + ': ' + p.errs.slice(0, 2).join(' | '));
     await p.close2();
-  }
+}
+module.exports = { instrument, copy, count, exercise, sites, whereIn, LIST };
+
+if (require.main === module) withBrowser(async browser => {
+  const errs = [];
+  for (const [name, src] of Object.entries(LIST)) await count(browser, name, src, errs);
   const all = Object.values(sites);
   check(all.length + ' edition comparisons found in the engine', all.length > 40, all.length);
   check('the instrumented sheets open and play with no page errors', !errs.length, errs.slice(0, 5));
