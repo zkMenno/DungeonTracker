@@ -211,6 +211,11 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.click('#dmroll'); await d.waitForTimeout(600);
   ok('3D dice: reduced motion turned on again: the number shows, no throw', await d.evaluate(n => window.__throws.length === n && !!document.querySelector('.dmres'), n3));
 
+  // a table action the server refuses (sweep #70 for #64): a message, and the table is still there
+  await d.route('**/api/dm/leave', r => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, message: 'Something went wrong.', data: {} }) }));
+  await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
+  ok('#64: Stop being the DM fails (500): a message says so, and the table is still there', await d.evaluate(() => !!document.querySelector('#dmtray') && /went wrong/.test((document.querySelector('.dmtable .dmmsg') || {}).textContent || '')));
+  await d.unroute('**/api/dm/leave');
   // stepping down
   await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForFunction(() => !document.querySelector('#dmtray'), null, { timeout: 10000 }).catch(() => {});
   ok('Stop being the DM: back to the Become card', await d.evaluate(() => !document.querySelector('#dmtray') && !!document.querySelector('#dmlink')));
@@ -219,6 +224,11 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.fill('#dmname', 'Side quest'); await d.click('#dmmakego');
   await d.waitForFunction(() => /Side quest/.test((document.querySelector('.dmtable .sech') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
   ok('📚 Party sheets on a code table: no sheets, "a table without a D&D Beyond campaign"', await d.evaluate(() => { const c = document.querySelector('#dmparty'); return !!c && !c.querySelector('a') && /without a D&D Beyond campaign/.test(c.textContent); }));
+  await d.route('**/api/tables/delete', r => r.abort('failed'));   // no answer at all (the connection dropped)
+  await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
+  const delMsg = await d.evaluate(() => (document.querySelector('.dmtable .dmmsg') || {}).textContent || '');
+  await d.unroute('**/api/tables/delete');
+  ok('#64: Delete the table, no answer from the server: "didn’t go through", and the table is still there', /didn’t go through/.test(delMsg) && await d.evaluate(() => /Side quest/.test(document.querySelector('.dmtable .sech').textContent)), delMsg);
 
   for (const [n, p] of [['Pip', a], ['Corwin', h], ['DM', d]]) ok(n + ': no page errors or CSP blocks', !p.errs.length, p.errs);
   await b.close();

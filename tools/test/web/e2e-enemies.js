@@ -303,7 +303,45 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…back online, the laptop sends it and the phone shows it', back);
   await m.reload(); await m.waitForSelector('.foerow');
   ok('…and after a reload the phone still has all the changes', await m.evaluate(() => /4\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[0].textContent) && /7\s*\/\s*10/.test(document.querySelectorAll('.foerow .foehp')[1].textContent)));
+  // ✕ (take a character off) refused by the server (sweep #70 for #64): a message, and Pip is still seated
+  await m.route('**/api/tables/kick', r => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, message: 'Something went wrong.', data: {} }) }));
+  await m.click('[data-kick]'); await m.click('#dmaskyes'); await m.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
+  ok('#64: ✕ fails (500): a message says so, and the player is still at the table', await m.evaluate(() => /went wrong/.test((document.querySelector('.dmtable .dmmsg') || {}).textContent || '') && !!document.querySelector('[data-kick]')));
+  await m.unroute('**/api/tables/kick');
   for (const p of [m, m2, pl]) ok('phase 3: no page errors (' + (p === m ? 'phone' : p === m2 ? 'laptop' : 'player') + ')', !p.errs.length, p.errs);
+
+  // ── DM screen tidy (#64): one fight subscription, a steady turn highlight, typed text kept ─────────────
+  // A fresh DM at two code tables, a goblin pair in each fight. Every realtime change is posted to /api/realtime with
+  // the full list of topics, so the last post says what this page still listens to.
+  const q = await page(390); await signIn(q, 'foet' + t + '@example.test', true);
+  const topics = []; q.on('request', r => { if (r.method() === 'POST' && /\/api\/realtime$/.test(r.url())) { try { topics.push(JSON.parse(r.postData()).subscriptions || []); } catch (_) {} } });
+  await q.goto(B + '/dm.html'); await q.waitForSelector('#dmmake');
+  const qTable = async n => { await q.evaluate(() => { const m = document.querySelector('#dmmake'); if (m) m.open = true; }); await q.fill('#dmname', n); await q.click('#dmmakego');
+    await q.waitForFunction(x => ((document.querySelector('.dmtable .sech') || {}).textContent || '').includes(x), n); };
+  const qFoes = async () => { if (!await q.$('[data-foeadd]')) { await q.click('#foenew'); await q.fill('#foename', 'Goblin'); await q.fill('#foehp', '7'); await q.fill('#foean0', 'Scimitar'); await q.fill('#foeah0', '4'); await q.fill('#foead0', '1d6+2'); await q.click('#foesave'); await q.waitForSelector('[data-foeadd]'); }
+    await q.click('[data-foeup]'); await q.click('[data-foeup]'); await q.click('[data-foeadd]'); await q.waitForSelector('.foerow'); await q.waitForTimeout(900); };   // 3 copies; the fight is sent
+  await qTable('Keep A'); await qFoes(); await qTable('Keep B'); await qFoes();
+  const pickT = async n => { const id = await q.evaluate(x => [...document.querySelectorAll('#dmpick option')].find(o => o.textContent === x).value, n); await q.selectOption('#dmpick', id);
+    await q.waitForFunction(x => ((document.querySelector('.dmtable .sech') || {}).textContent || '').includes(x), n); await q.waitForTimeout(1500); };
+  await pickT('Keep A'); await pickT('Keep B'); await pickT('Keep A');
+  const last = topics[topics.length - 1] || [], ff = last.filter(x => /^foe_fights\//.test(x)), rf = last.filter(x => /^roll_feeds\//.test(x));
+  ok('#64: switching tables twice leaves one fight subscription (and the two roll feeds of the table showing)', ff.length === 1 && rf.length === 2, last);
+  // the turn highlight: each goblin its own row (Roll each), Next turn once; then the one at the top goes Down
+  await q.click('#dmfight'); if (await q.getAttribute('#foeeach', 'aria-checked') !== 'true') await q.click('#foeeach');
+  await q.click('#foeinit'); await q.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 3, null, { timeout: 20000 });
+  await q.click('#dmnext');
+  const onName = () => q.evaluate(() => { const li = document.querySelector('#dmturns li.on .dmtn'); return li ? li.textContent : ''; });
+  const before = await onName(), top = await q.evaluate(() => document.querySelector('#dmturns li .dmtn').textContent);
+  await q.evaluate(n => [...document.querySelectorAll('.foerow .foehead')].find(h => h.querySelector('.foename').textContent === n).click(), top);
+  await q.fill('#foeamt', '99'); await q.click('[data-foehurt]'); await q.waitForFunction(() => document.querySelectorAll('#dmturns .dmturnl li').length === 2);
+  ok('#64: an enemy above the current turn goes Down: the highlight stays on the same one', await onName() === before && before !== '', { before, after: await onName(), top });
+  // typed text: the New enemy form open with a name half typed, then a roll redraws the cards (an attack, clicked
+  // without moving the focus, as a live update does)
+  await q.evaluate(() => document.querySelector('.foerow:not(.down) .foehead').click()); await q.click('#foenew'); await q.click('#foename'); await q.keyboard.type('Grumbleback');
+  await q.evaluate(() => document.querySelector('[data-foeatk]').click()); await q.waitForFunction(() => !!document.querySelector('.foeres'), null, { timeout: 15000 });
+  ok('#64: a roll redraws the page while the form is open: the typed name stays, and so does the focus', await q.evaluate(() => document.querySelector('#foename').value === 'Grumbleback' && document.activeElement && document.activeElement.id === 'foename'),
+    await q.evaluate(() => ({ v: document.querySelector('#foename').value, f: document.activeElement && document.activeElement.id })));
+  ok('#64: no page errors', !q.errs.length, q.errs);
 
   ok('no page errors or CSP blocks', !d.errs.length, d.errs);
   await b.close();

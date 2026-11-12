@@ -425,6 +425,7 @@
     "yourHidden": "Tag on the DM’s own hidden roll",
     "you": "After the DM’s own rolls",
     "offline": "Message: offline",
+    "actionFailed": "Table card: Delete, Stop being the DM, ✕ or New code failed",
     "rollFailed": "Message: a roll or a check failed",
     "partyLink": "Home page, Party tab: card heading",
     "partyText": "Home page, Party tab: card text",

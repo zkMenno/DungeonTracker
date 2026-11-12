@@ -54,6 +54,9 @@
   const api = (path, body) => pb.send(path, body ? { method: 'POST', body, requestKey: null } : { requestKey: null })
     .then(r => { if (path === '/api/roll' && window.DMThrow) window.DMThrow(body, r); return r; });
   const errText = e => (e && e.response && e.response.message) || (e && e.message) || '';
+  // a table action that failed (Delete, Stop being the DM, ✕, New code): the server's reason, or a plain "didn't go
+  // through" when there's none or the connection is gone (the list is read again, so the table stays; sweep #70)
+  const failText = e => (navigator.onLine && e && e.status ? errText(e) : '') || '{{plain:home.dm.actionFailed}}';
 
   async function loadTables(){
     let list = [];
@@ -149,7 +152,7 @@
 
   // ── Enemies (web/dm-foes.js, loaded before this file): the fight list and My enemies; a downed enemy leaves the turn order
   const foes = window.DMFoes.init({ api, pb, err: errText, esc, store, secH: (e, t) => secH(e, t), root: box, table: () => st.cur && st.cur.id,
-    repaint: () => swap('dmfoes', foes.card()), order: () => { paintTurns(); return turnsSend(); } });
+    repaint: () => keepFocus(() => swap('dmfoes', foes.card())), order: () => { paintTurns(); return turnsSend(); } });
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
   const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
@@ -207,7 +210,7 @@
   }
   async function tableDo(path, body, msg){
     if (st.working) return; st.working = true;   // one table action at a time (a double tap)
-    try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; }
+    try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = failText(e); }
     await loadTables();   // the same table stays (remembered as dm-table), with its new code and seats
     st.working = false;
   }
@@ -254,8 +257,20 @@
   // when offline; then, while a fight is on (New fight pressed, End fight not), the order goes to the server for the
   // players (turnsSend). The last one sent wins; a newer one from the DM's other device is taken on at load (turnsAdopt).
   const turnsKey = () => 'dm-turns-' + (st.cur && st.cur.id);
-  const turnsGet = () => { try { const o = JSON.parse(store.get(turnsKey()) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0 }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0 }; };
+  // key: whose turn it is (rowKey below), so a row above it leaving the order (an enemy Down) doesn't move the turn
+  // on to the next one (#64); cur, the place in the list, is what the players get and the fallback when the key is gone
+  const turnsGet = () => { try { const o = JSON.parse(store.get(turnsKey()) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '' }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
   const turnsSet = o => store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() })));
+  const rowKey = x => x.lair ? 'lair' : x.pc ? 'c:' + x.c : 'm:' + x.name.toLowerCase();
+  // the place of the current turn in list: the row with the saved key, else the saved place. When the key's row has
+  // moved up (a row above it left), the new place is saved too, keeping the time stamp (nothing new to send by itself)
+  function curIdx(list, T){
+    const n = list.length; if (!n) return 0;
+    const i = T.key ? list.findIndex(x => rowKey(x) === T.key) : -1;
+    if (i < 0) return T.cur % n;
+    if (i !== T.cur) store.set(turnsKey(), JSON.stringify(Object.assign({}, T, { cur: i })));
+    return i;
+  }
   function turnOrder(){
     const T = turnsGet(), best = new Map();
     merged().filter(e => !e.h && e.at > T.since && (e.k === 'init' || (!e.c && /^initiative\b/i.test(e.l || '')))).forEach(e => {
@@ -280,7 +295,7 @@
   function turnsPublic(){
     const T = turnsGet(); if (!T.on || !T.since) return null;
     const list = turnOrder().slice(0, 30);
-    return { since: T.since, round: Math.min(999, T.round), cur: list.length ? T.cur % list.length : 0,
+    return { since: T.since, round: Math.min(999, T.round), cur: curIdx(list, T),
       list: list.map(x => Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {},
         !x.pc && !x.lair && !x.hid && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {})) };   // b: "bloodied", a yes/no only (phase 3); never for a row behind the screen (review 11 Nov)
   }
@@ -313,10 +328,10 @@
   function turnsAdopt(v){
     if (!v || typeof v !== 'object' || !+v.since) return;
     const T = turnsGet(); if (+v.at <= T.at) return;
-    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur: +v.cur || 0, round: Math.max(1, +v.round || 1), on: true, at: +v.at }));
+    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur: +v.cur || 0, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '' }));
   }
   function turnsCard(){
-    const list = turnOrder(), T = turnsGet(), cur = list.length ? T.cur % list.length : 0;
+    const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
           + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
@@ -346,7 +361,17 @@
   }
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
-    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard();
+    keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard(); });
+  }
+  // A redraw replaces the elements, so the focus and the caret would drop to the page: put them back on the element
+  // with the same id (a live update or a roll mid-typing; #64). Fields that are left typed in keep their text because
+  // each card draws from state (dm-foes.js reads its open form first).
+  function keepFocus(draw){
+    const a = document.activeElement, id = a && a !== document.body && box.contains(a) && a.id;
+    let sel = null; if (id) try { sel = [a.selectionStart, a.selectionEnd]; } catch (_) {}
+    draw();
+    const n = id && document.getElementById(id); if (!n || n === a) return;
+    n.focus({ preventScroll: true }); if (sel && sel[0] !== null) try { n.setSelectionRange(sel[0], sel[1]); } catch (_) {}
   }
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
@@ -368,7 +393,7 @@
       case 'dmcheck': return check();
       case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
-      case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); } catch (_) {} return loadTables(); }
+      case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
       case 'dmnewcode': { st.ask = { k: 'code' }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
       case 'dmaskno': { const k = st.ask && st.ask.k; st.ask = null; if (k === 'fight') { paintTurns(); const f = $('#dmfight'); if (f) f.focus(); } else paint(); return; }
       case 'dmaskyes': { const a = st.ask; st.ask = null; if (!a) return paint();
@@ -381,7 +406,7 @@
       case 'dmroll': return roll();
       case 'dmpartyre': { await loadParty(); const r = $('#dmpartyre'); if (r) r.focus(); return; }
       // the row whose turn starts: an enemy's gets its legendary actions back and rolls to recharge (dm-foes.js)
-      case 'dmnext': { const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns();
+      case 'dmnext': { const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = curIdx(list, T) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } T.key = rowKey(list[T.cur]); turnsSet(T); paintTurns();
         const now = list[T.cur]; if (now && !now.pc && !now.lair) foes.turnStart(now.name.toLowerCase()); return turnsSend(); }
       // a fight with rolls in it asks first: New fight empties the order, and it sits next to Next turn
       case 'dmfight': if (turnsGet().on && turnOrder().length) { st.ask = { k: 'fight' }; paintTurns(); const n = $('#dmaskno'); if (n) n.focus(); return; }
@@ -391,7 +416,7 @@
       case 'dmend': turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); paintTurns(); return turnsSend();
       case 'dmleave': st.leaving = true; return paint();
       case 'dmleaveno': st.leaving = false; return paint();
-      case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); } catch (_) {} return loadTables(); }
+      case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
     }
   });
   box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; });

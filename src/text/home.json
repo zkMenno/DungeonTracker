@@ -373,6 +373,7 @@
     "yourHidden": "🤫 behind the screen",
     "you": "(you)",
     "offline": "You’re offline, or the server can’t be reached. Your table shows up again once you’re back.",
+    "actionFailed": "That didn’t go through. Try again in a moment.",
     "rollFailed": "That roll didn’t go through. Try again in a moment.",
     "partyLink": "DM screen",
     "partyText": "Running a campaign? See your players’ rolls live, including the ones only for you, and roll behind the screen.",
