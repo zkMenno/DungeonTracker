@@ -25,6 +25,9 @@
     "charsWhat": "Characters you add: the D&D Beyond character number and a copy of that character’s <i>public</i> D&D Beyond sheet",
     "charsWhy": "To show the sheet",
     "charsHowLong": "Until you remove it or delete your account",
+    "portraitWhat": "A picture you upload for a character, in place of its D&D Beyond portrait. We shrink it to 512 × 512 pixels and keep only the picture itself: no location, camera or date from the original file",
+    "portraitWhy": "To show it on that sheet, to the same people who can see the sheet",
+    "portraitHowLong": "Until you switch back to the D&D Beyond portrait, remove the character or delete your account",
     "trackersWhat": "Your trackers (HP, uses, slots, coins, items added in the app) and your notes",
     "trackersWhy": "That’s what the app is for",
     "trackersHowLong": "Until you delete them or your account",
@@ -63,9 +66,9 @@
     "oauthTitle": "Signing in with another account",
     "oauthText": ": if you choose it, that service tells us your email address and confirms it’s yours. We keep only that address, plus which service you used and its account number for you, so you can sign in that way again. We never see your password there, and send them nothing else, but they do know you signed in to Dungeon Tracker.",
     "ddb": "<b>D&D Beyond:</b> the server reads <i>public</i> character sheets from D&D Beyond by their character number. Nothing about you is sent to D&D Beyond, and this app never changes anything there.",
-    "portraits": "<b>Character portraits:</b> a character’s portrait, and its companions’ pictures, when they have them on D&D Beyond, are loaded by your browser straight from D&D Beyond (www.dndbeyond.com), as on their own site. D&D Beyond then sees your IP address, as with any picture on the web; this app sends them nothing else (no link to the page you’re on).",
+    "portraits": "<b>Character portraits:</b> a character’s portrait, and its companions’ pictures, when they have them on D&D Beyond, are loaded by your browser straight from D&D Beyond (www.dndbeyond.com), as on their own site. D&D Beyond then sees your IP address, as with any picture on the web; this app sends them nothing else (no link to the page you’re on). A picture you upload yourself is stored and served by our server instead, never by D&D Beyond.",
     "nothingElse": "<b>Nothing else.</b> Fonts, scripts and all other images are served from our own servers (this one, and stats.dungeontracker.com for the visit counts, also in Germany), so your browser doesn’t contact Google or any other third party while you use the app.",
-    "outsideEu": "Your account, characters, trackers and notes stay in the EU, and so do sign-in emails. Two things can leave it: email you send us (Proton, Switzerland), and portrait pictures, which D&D Beyond may serve from outside the EU."
+    "outsideEu": "Your account, characters, trackers and notes stay in the EU, and so do sign-in emails. Two things can leave it: email you send us (Proton, Switzerland), and D&D Beyond’s portrait pictures, which D&D Beyond may serve from outside the EU."
   },
   "cookies": {
     "title": "Cookies and storage on your device",

@@ -501,10 +501,11 @@ const esc = s => String(s==null?'':s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<
 // subdomains, else ''. So the privacy page's promise holds: the only outside site a browser fetches pictures from is
 // D&D Beyond.
 const ddbImg = s => { try { const u = new URL(String(s || '')); return u.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(u.hostname) ? u.href : ''; } catch(_) { return ''; } };
-// The D&D Beyond portrait for the crest (§13), checked by ddbImg. Web app only (window.SHEET): a claude.ai artifact's
-// CSP may not allow images from other sites, so those sheets keep the initials. A portrait that fails to load shows
-// the initials too (bindCrest, §13).
-const AVATAR = window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
+// The picture for the crest (§13): the player's own one when there is one (window.SHEET.portrait, #83: fetched from
+// our own server by web/sheet-boot.js and kept as a data: address; §18c), else the D&D Beyond portrait, checked by ddbImg. Web app only (window.SHEET):
+// a claude.ai artifact's CSP may not allow images from other sites, so those sheets keep the initials. A picture
+// that fails to load shows the initials too (bindCrest, §13).
+const AVATAR = window.SHEET && window.SHEET.portrait ? String(window.SHEET.portrait) : window.SHEET && DATA.avatar ? ddbImg(DATA.avatar) : '';
 // the theme's confirm tick gets a gentle pulse (same rhythm as the next-step arrows); WORD.ok is HTML from here on.
 // A no-break space before it: the ✓ never drops onto a line of its own ("Aye / ✓" in the HP drawer on a phone).
 WORD.ok = esc(WORD.ok).replace(/\s*(✓|✔)\s*$/, '&nbsp;<span class="okmk" aria-hidden="true">$1</span>');

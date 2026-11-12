@@ -33,16 +33,17 @@ APP_DIR=$(cd "$APP_DIR" && pwd) || exit 1
 if [ -n "${DDB_FIXTURES:-}" ]; then DDB_FIXTURES=$(cd "$DDB_FIXTURES" && pwd) || exit 1; export DDB_FIXTURES; fi
 mkdir -p "$PB_WORK" && cd "$PB_WORK" || exit 1
 [ -f "$PB_PID" ] && kill "$(cat "$PB_PID")" 2>/dev/null; sleep 1
-# The binary must be built from this checkout's server/ (pocketbase-main.go): the security headers (CSP), the
+# The binary must be built from this checkout's server/ (pocketbase-main.go, portrait.go): the security headers (CSP), the
 # three-wrong-codes limit, the brotli copies and the sheet links live there, not in the hooks. One older than
-# server/pocketbase-main.go or go.mod is rebuilt into $PB_WORK/pocketbase when Go is here (go.mod's version, 1.27);
+# a server/*.go file or go.mod is rebuilt into $PB_WORK/pocketbase when Go is here (go.mod's version, 1.27);
 # without Go the old one runs with a warning, and the check after start fails if it sends no CSP.
-if [ ! -x "$PB_BIN" ] || [ "$APP_DIR/server/pocketbase-main.go" -nt "$PB_BIN" ] || [ "$APP_DIR/server/go.mod" -nt "$PB_BIN" ]; then
+newer=; for f in "$APP_DIR"/server/*.go "$APP_DIR/server/go.mod"; do [ "$f" -nt "$PB_BIN" ] && newer=1; done
+if [ ! -x "$PB_BIN" ] || [ -n "$newer" ]; then
   if command -v go >/dev/null; then
     echo "building PocketBase from $APP_DIR/server (the binary was missing or older)" >&2
     (cd "$APP_DIR/server" && CGO_ENABLED=0 go build -o "$PB_WORK/pocketbase" .) || { echo "go build failed" >&2; exit 1; }
     PB_BIN=$PB_WORK/pocketbase
-  else echo "warning: $PB_BIN is older than server/pocketbase-main.go and there's no Go to rebuild it" >&2; fi
+  else echo "warning: $PB_BIN is older than server/*.go and there's no Go to rebuild it" >&2; fi
 fi
 # fresh copies: no stale files. The hooks come from the build (dist/pb_hooks: server/pb_hooks with their texts filled in)
 [ -d "$APP_DIR/dist/pb_hooks" ] || { echo "no $APP_DIR/dist/pb_hooks: run node tools/build.js first" >&2; exit 1; }
