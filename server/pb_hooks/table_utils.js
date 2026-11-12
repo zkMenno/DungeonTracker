@@ -310,8 +310,8 @@ module.exports.allowDm = userId => recent("dm-rl:" + userId, 6, 600000);
 // changes (Next turn, a new Initiative roll), so a fight stays far below; the cap keeps a script from making every
 // player's sheet redraw many times a second (each save goes to everyone at the table, live).
 module.exports.allowTurns = userId => recent("turns-rl:" + userId, 60, 60000);
-// Saves per account (limits.pb.js, #87): play 150 a minute, characters and notes 120 (why those numbers: limits.pb.js)
-const SAVES = { play: 150, characters: 120, notes: 120 };
+// Saves per account (_limits.pb.js, #87): play 150 a minute, characters 200, notes 120 (why those numbers: _limits.pb.js)
+const SAVES = { play: 150, characters: 200, notes: 120 };
 module.exports.allowSave = (collection, userId) => recent("save-rl:" + collection + ":" + userId, SAVES[collection] || 120, 60000);
 // The DM's enemies on the account (foes.pb.js): 120 saves a minute per account (a busy fight saves on every tap)
 module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
@@ -471,7 +471,11 @@ module.exports.recheckAccess = function recheckAccess(opts) {
       try {
         if (c) {
           const how = (Number(c.dmUserId) || 0) === t.getInt("dm_ddb_user") ? self.dmProofHolds(t) : false;
-          if (how !== false) { const T = $app.findRecordById("tables", t.id); T.set("dm_checked", new DateTime()); T.set("dm_how", how); $app.save(T); out.dm_ok++; }
+          // proven again: stored only for the DM that was checked (the reads before can take seconds, and a new DM
+          // proven meanwhile must not get the last one's dm_how; review of #87), as endDm does
+          if (how !== false) { $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
+            if (T.getString("dm") !== t.getString("dm") || T.getInt("dm_ddb_user") !== t.getInt("dm_ddb_user")) return;
+            T.set("dm_checked", new DateTime()); T.set("dm_how", how); tx.save(T); }); out.dm_ok++; }
           else { endDm(t.id, t.getString("dm")); out.dm_ended++; }
         } else if (paused()) { out.stopped = "busy"; break; }
         else if (!trouble && self.recheckState(ms(t), Date.now()) === "drop") { endDm(t.id, t.getString("dm")); out.dm_ended++; }

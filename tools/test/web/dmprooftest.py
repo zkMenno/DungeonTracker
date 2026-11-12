@@ -3,7 +3,7 @@
 #   1. DM proof: a DM proven "by account" loses the seat at the nightly re-check once a newer proof by another account
 #      un-verifies their character; a DM proven by code keeps it without a character; an older DM (no dm_how stored)
 #      who owns such a character is stored as "account"; /api/dm/leave clears what endDm clears.
-#   2. Save limits per account: play 150 a minute, characters and notes 120 (pb_hooks/limits.pb.js), and the per-IP
+#   2. Save limits per account: play 150 a minute, characters 200, notes 120 (pb_hooks/_limits.pb.js), and the per-IP
 #      labels play:update and notes:update are set (migration 1763900000).
 #   3. The table list: 50 code tables with 3 players each come back whole (members sorted by name, the right feeds, the
 #      DM feed only for its DM), and the time it takes is printed (TIME line: before/after number for #87).
@@ -104,10 +104,16 @@ try:
         return codes.count(200), codes.count(429)
     good, bad = burst('/api/collections/play/records/'+p['id'], lambda i: {'state':{'hp':i}}, 155)
     check('tracker saves: 150 in a minute go through, the rest of the minute gets 429', good==150 and bad==5, [good, bad])
-    good, bad = burst('/api/collections/characters/records/'+ch['id'], lambda i: {'sort':i}, 125)
-    check('character saves: 120 in a minute, then 429', good==120 and bad==5, [good, bad])
+    st_ = req('GET','/api/collections/play/records/'+p['id'],tok=ts)[1].get('state',{})
+    check('…and a refused save changes nothing (the tracker holds the 150th save)', st_.get('hp')==149, st_)
+    good, bad = burst('/api/collections/characters/records/'+ch['id'], lambda i: {'sort':i}, 205)
+    check('character saves: 200 in a minute (a few reorders of 50), then 429', good==200 and bad==5, [good, bad])
+    srt = req('GET','/api/collections/characters/records/'+ch['id'],tok=ts)[1].get('sort')
+    check('…and a refused save changes nothing', srt==199, srt)
     good, bad = burst('/api/collections/notes/records/'+(n or {}).get('id',''), lambda i: {'text':'note %d' % i}, 125)
     check('note saves: 120 in a minute, then 429', good==120 and bad==5, [good, bad])
+    tx_ = req('GET','/api/collections/notes/records/'+(n or {}).get('id',''),tok=ts)[1].get('text')
+    check('…and a refused save changes nothing', tx_=='note 119', tx_)
     (to,uo) = user('proof-other'); ch2 = mk(to,uo,900000001)
     s,_ = req('PATCH','/api/collections/characters/records/'+ch2['id'],{'sort':1},to)
     check('…counted per account: another player on the same address still saves', s==200, s)

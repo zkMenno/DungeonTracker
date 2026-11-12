@@ -7,7 +7,7 @@
 //    those who own such a character, and leaves the others as they are (they may have used a code).
 // 2. Per-IP limits on the big saves: play (the tracker, up to 256 KB) and notes, which only had the /api/ catch-all
 //    (3,000 a minute). Sized for a club night on one Wi-Fi (about 100 players share one IP; a sheet saves at most about
-//    once a second, debounced). The per-account limits sit in pb_hooks/limits.pb.js; characters:update keeps its 300.
+//    once a second, debounced). The per-account limits sit in pb_hooks/_limits.pb.js; characters:update keeps its 300.
 // Down: removes the field and the two limits.
 const LIMITS = [
   { label: "play:update",  maxRequests: 1500, duration: 60, audience: "" },
