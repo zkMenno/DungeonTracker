@@ -8,7 +8,7 @@
 // Offline: keeps going on the saved login and the last copy of the sheet saved on this device (localStorage).
 // Weak signal: the first requests have a time limit (quick()); past it, the device's copy opens with a pill saying so.
 // ?copy=1 on someone's sheet: your private copy of it, kept on this device only and never synced (playCopy below).
-// Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, timeout, loadScript, sheetDb,
+// Globals: ASSET_V, withV (also window.withV, for the engine), portraitUrl, shrinkPortrait, sendPortrait (#83), findSheet, offlineBadge, timeout, loadScript, sheetDb,
 //   loadPack, putData, startEngine, playCopy and the copy helpers (COPY_MAX, copyKey, readCopy, copies, saveCopy,
 //   dropCopy, askDropOldest, escHtml), busyToast, withExtras (a subclass's always-prepared spells), COPY_RE, SHEET_DB.
 
@@ -35,6 +35,9 @@ window.withV = withV;
   // deploy restarts it). Keep going on the saved login and the last saved copy of the sheet. A 5xx must never count
   // as "signed out": that would throw a player's login away whenever the server hiccups.
   const offline = e => !navigator.onLine || !e || !e.status || e.status >= 500;
+  // Too busy (429: the server's rate limit, e.g. lots of players at once) isn't "offline" (it mustn't turn into the
+  // offline texts) but isn't "not found" either: a saved copy is shown as when offline, else "very busy" (#68).
+  const busy = e => !!(e && e.status === 429);
   // Boot requests give up after a few seconds: on one bar of signal a request can hang for a minute, and a sheet
   // this device has a copy of is better shown now (with the "weak connection" pill) than after a minute of
   // "Opening your sheet…". requestKey null: the SDK's auto-cancel would replace our signal with its own.
@@ -66,8 +69,8 @@ window.withV = withV;
   let stuckCheck = null, engineOn = false;   // the stale bar's check, once the engine runs (stuck below)
   try { const f = await found; if (f.e) throw f.e; ch = f.c; keepCopy(ch); }
   catch (e) {
-    try { const id = localStorage.getItem(ALIAS); ch = offline(e) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
-    if (!ch) return fail(offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
+    try { const id = localStorage.getItem(ALIAS); ch = (offline(e) || busy(e)) && id ? window.sheetCache.get(id) : null; } catch (_) { ch = null; }
+    if (!ch) return fail(busy(e) ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.sheetLoad.youReOfflineAnd}}' : (e && e.status === 400 && safe(e.message)) || '{{common.sheetLoad.thatCharacterIsnT}}');
     fromCopy = true;
   }
   const mine = ch.owner === me;
@@ -124,7 +127,10 @@ window.withV = withV;
     app.innerHTML = '<div class="boot"><svg class="bootd20" aria-hidden="true" viewBox="0 0 100 100"><use href="#d20"/></svg><p>{{common.sheetLoad.readingDndBeyond}}</p><div class="bootbar" aria-hidden="true"><span></span></div></div>';
     const bootMsg = t => { const p = app.querySelector('.boot p'); if (p) p.textContent = t; };
     try { payload = await withExtras(pb, await window.busyRetry(() => pb.send('/api/ddb/' + ch.ddb_id, {}), s => bootMsg('{{common.sheetLoad.lotsOfPlayersAre s=' + s + '}}'))); firstSync = true; }
-    catch (e) { return fail((e && safe(e.message)) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
+    // our server unreachable or failing (5xx: the SDK's bare "Something went wrong."): say which, plainly (#68);
+    // otherwise the server's own D&D Beyond message
+    catch (e) { return fail(e && !e.status && !e.isAbort ? (navigator.onLine ? '{{common.feedback.cantReach}}' : '{{common.feedback.youReOfflineTry}}') : e && e.status >= 500 ? '{{common.feedback.serverHiccup}}'
+      : (e && safe(e.message)) || '{{plain:common.sheetLoad.dndBeyondDidnT}}'); }
   }
   putData(pid, payload);
   window.pageTitle(ch.name ? '{{plain:common.sheetLoad.pageTitle name='+window.possessive(ch.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
@@ -135,9 +141,19 @@ window.withV = withV;
   try { const c = JSON.parse(localStorage.getItem('dt-coffee') || '{}'), d = new Date().toLocaleDateString('sv');
     if (c.last !== d) localStorage.setItem('dt-coffee', JSON.stringify(Object.assign(c, { last: d, days: (c.days || 0) + 1 }))); } catch (_) {}
 
+  // The player's own picture for this character (#83), if any: the server only hands it out with a short-lived file
+  // token and checks the sheet's own access rule (server/portrait.go). One quick try; without it (offline, slow) the
+  // crest shows the D&D Beyond portrait or the initials.
+  let portrait = '';
+  if (ch.portrait && !fromCopy) try { portrait = await portraitUrl(pb, ch, quick(3000)); } catch (_) {}
+
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
     pb, character: ch, mine,
+    // the own picture's address, or '' (engine §2 AVATAR, §18c); setPortrait / dropPortrait change it (owner only)
+    portrait,
+    setPortrait: mine ? file => sendPortrait(pb, ch.id, file) : null,
+    dropPortrait: mine ? () => pb.send('/api/portrait/' + encodeURIComponent(ch.id), { method: 'DELETE', requestKey: null }) : null,
     // opened from this device's offline copy (the server didn't answer in time): the character may be older than the
     // server's, so the engine doesn't judge a "newer part" claim on it (§3 PART_CAP); false once the server confirms it
     fromCopy,
@@ -326,7 +342,7 @@ async function playCopy(pb, me, route, app, fail, offline, quick) {
   if (!copy) {
     let ch;
     try { ch = await findSheet(pb, me, route, quick(8000)); }
-    catch (e) { return fail(offline(e) ? '{{common.copy.offlineNoCopy}}' : '{{common.sheetLoad.thatCharacterIsnT}}'); }
+    catch (e) { return fail(e && e.status === 429 ? '{{common.sheetLoad.tooBusy}}' : offline(e) ? '{{common.copy.offlineNoCopy}}' : '{{common.sheetLoad.thatCharacterIsnT}}'); }
     if (ch.owner === me) { location.replace(original); return; }   // your own sheet: just play it
     if (!ch.data || !ch.data.id) return fail('{{common.sheetLoad.thisCharacterHasnT}}');
     const all = copies();
@@ -378,6 +394,42 @@ function putData(pid, payload) {
 // Load the engine: themes → classes → pack → main; resolves false when a script didn't load. A script that doesn't
 // load (bad connection, a deploy mid-way) or an engine that stops before drawing the sheet: say so with a way out,
 // instead of leaving "Opening your sheet…" up forever.
+// ── Own portraits (#83; server: server/portrait.go) ──────────────────────────────────────────────
+// portraitUrl: a character's own picture, fetched once with a file token and kept for the life of the page as a data:
+// address. The token lasts a few minutes and the server lets browsers keep the file only 10 minutes, so a plain
+// address would stop working when the crest is drawn again later in a long session. opts: request options (a time
+// limit).
+async function portraitUrl(pb, rec, opts) {
+  const token = await pb.files.getToken(Object.assign({}, opts));
+  const res = await fetch(pb.files.getURL(rec, rec.portrait, { token }), { signal: opts && opts.signal });
+  if (!res.ok) throw new Error('portrait ' + res.status);
+  const blob = await res.blob();
+  return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.onerror = no; r.readAsDataURL(blob); });
+}
+// shrinkPortrait: a big photo made small before it's sent: the middle square, at most 1024 × 1024 px, as a JPEG, drawn
+// upright (browsers apply the photo's rotate tag when they decode it). Saves the upload time and data on a phone; the
+// server still decodes, crops, resizes and re-encodes whatever arrives, so this is only a convenience. A file the
+// browser can't draw (an iPhone HEIC in some browsers) is sent as it is, and the server says why it's refused.
+async function shrinkPortrait(file) {
+  try {
+    const bmp = await createImageBitmap(file), side = Math.min(bmp.width, bmp.height), out = Math.min(1024, side);
+    const c = document.createElement('canvas'); c.width = c.height = out;
+    const g = c.getContext('2d'); g.fillStyle = '#eee4cf'; g.fillRect(0, 0, out, out);   // the server's parchment (transparent parts)
+    g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out); bmp.close && bmp.close();
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+    if (blob && blob.size) return blob;
+  } catch (_) {}
+  return file;
+}
+// sendPortrait: shrinks and uploads (over 5 MB even after shrinking: refused here, as the server would); throws an Error with the server's (or our) message when it doesn't work.
+async function sendPortrait(pb, id, file) {
+  const blob = await shrinkPortrait(file);
+  if (blob.size > 5 * 1024 * 1024) throw new Error('{{plain:menu.portrait.tooBig}}');
+  const body = new FormData(); body.append('file', blob, 'portrait.jpg');
+  try { return await pb.send('/api/portrait/' + encodeURIComponent(id), { method: 'POST', body, requestKey: null }); }
+  catch (e) { throw new Error((e && e.status && e.message) || '{{plain:menu.portrait.failed}}'); }
+}
+
 async function startEngine(app, fail, packName) {
   const stuck = () => { if (app.querySelector('.boot')) fail('{{common.sheetLoad.couldnTOpenThe}}'); };
   try { for (const src of ['/engine/themes.js', '/engine/classes.js', '/packs/' + packName + '.js', '/engine/main.js']) await loadScript(withV(src)); }
@@ -403,8 +455,12 @@ async function findSheet(pb, me, route, opts) {
 // An "offline" bar while there's no connection. Back online, the tracker is saved to the server again
 // (the engine's save(), if it has loaded). weak(on): the "weak connection" wording, shown even though the device
 // says it's online (the sheet came from this device's copy because the server didn't answer in time).
+// unsent: the device is online but the server keeps failing (5xx, 429 or no answer), so a tracker change or a note
+// waits on this device and is tried again by itself (#74: the engine's pushPlay and the note queue in sheetDb, which
+// say so with a 'dt-unsent' event, { what: 'play' | 'notes', on }): the "isn't saving" wording until both are sent.
 function offlineBadge() {
   const b = document.createElement('div'); b.className = 'offline'; b.setAttribute('role', 'status'); let weak = false;
+  const unsent = new Set();
   // the bar lines up with the header's content (like the staging bar), and while it shows, --offbar (its height and a
   // gap) is room at the top of the sticky header, under the bar (Menno, 1 Nov: the floating pill covered the name)
   const fit = () => {
@@ -423,11 +479,13 @@ function offlineBadge() {
       btn.onclick = () => location.reload(); b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
     if (b.classList.contains('stale')) { b.classList.remove('stale'); b.setAttribute('role', 'status'); }
-    b.textContent = navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
-    b.hidden = navigator.onLine && !weak; requestAnimationFrame(fit); };
+    const failing = navigator.onLine && unsent.size;
+    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
+    b.hidden = navigator.onLine && !weak && !failing; requestAnimationFrame(fit); };
   addEventListener('resize', () => requestAnimationFrame(fit));
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
+  window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
   return { weak(on) { weak = !!on; set(); }, stale(on) { stale = !!on; set(); } };
@@ -471,6 +529,13 @@ function sheetDb(pb, ch, me, mine) {
   // while one of ours is on its way (the engine merges them field by field, see save() and takeRemote()).
   let playId = null;
   const sent = [];
+  // The record's version (rev, #29): the one the last read or save saw. A save sends it, and the server refuses it
+  // (409) when another device saved since; the engine then reads again, merges and sends again (§3 pushPlay). Only sent
+  // when the record read had one, so an older server (without the field) gets saves as before.
+  let rev = null;
+  const seen = r => { rev = r && typeof r.rev === 'number' ? r.rev : null; };
+  // a refused save: thrown to the engine with .stale, so pushPlay knows to read, merge and try again
+  const stale = () => Object.assign(new Error('play_stale'), { stale: true });
   // Realtime on the one play record (topic play/<id>), not play/*: with a wildcard the server checks every page
   // subscribed to play/* against every save anyone makes, which grows with players × saves. The record id is known
   // once the first read finds it, or once the owner's first save creates it (the engine saves at once when there is
@@ -490,9 +555,17 @@ function sheetDb(pb, ch, me, mine) {
     async set(state) {
       if (!mine) return;                                    // shared sheets are read-only
       sent.push(JSON.stringify(state)); if (sent.length > 5) sent.shift();
-      if (!playId) { try { playId = (await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() })).id; } catch (_) {} }
-      if (playId) await pb.collection('play').update(playId, { state }, { requestKey: null });
-      else playId = (await pb.collection('play').create({ character: ch.id, state }, { requestKey: null })).id;
+      const find = async () => { try { const r = await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() }); playId = r.id; seen(r); } catch (_) {} };
+      if (!playId) await find();
+      if (playId) {
+        try { seen(await pb.collection('play').update(playId, rev === null ? { state } : { state, rev }, { requestKey: null })); }
+        catch (e) { if (e && e.status === 409) throw stale(); throw e; }
+      } else {
+        // the first save creates the record; if another device created it in the same moment (one per character), this
+        // one is refused: find that record and let the engine merge and save again as an update
+        try { const r = await pb.collection('play').create({ character: ch.id, state }, { requestKey: null }); playId = r.id; seen(r); }
+        catch (e) { if (e && e.status === 400) { await find(); if (playId) throw stale(); } throw e; }
+      }
       watch(playId);
     },
     // the stored tracker right now, as a snapshot (exists: false when there is none). The engine reads it just before
@@ -501,7 +574,7 @@ function sheetDb(pb, ch, me, mine) {
       let r = null;
       try { r = playId ? await pb.collection('play').getOne(playId, { requestKey: null, query: Q() }) : await pb.collection('play').getFirstListItem(byChar, { requestKey: null, query: Q() }); }
       catch (e) { if (!e || e.status !== 404) throw e; }
-      if (r) { playId = r.id; watch(playId); }
+      if (r) { playId = r.id; seen(r); watch(playId); }
       return { exists: !!r, data: () => (r ? r.state : null), metadata: { hasPendingWrites: false } };
     },
     // send the stored tracker now (exists: false when there is none) and again whenever another device saves one;
@@ -520,8 +593,16 @@ function sheetDb(pb, ch, me, mine) {
   };
 
   // Offline: note writes wait in a queue on this device (in order) and go out when the connection is back.
-  // net(e): the error is a network problem (no status), not a refusal from the server.
-  const QKEY = 'note-queue-' + ch.id, net = e => !navigator.onLine || !e || !e.status;
+  // net(e): the error is a network problem (no status) or the server being busy or down (429, 5xx: #74, the #68
+  // report's point 5), not a refusal: the write waits in the queue too, instead of the note going back in the box.
+  const QKEY = 'note-queue-' + ch.id, net = e => !navigator.onLine || !e || !e.status || e.status === 429 || e.status >= 500;
+  // Online but the server failing: the queue is tried again by itself after 10 s, 30 s, 60 s, then every 60 s (the
+  // `online` event never fires for this), and the "isn't saving" bar shows until it is empty ('dt-unsent', heard by offlineBadge).
+  const RETRY_MS = [10000, 30000, 60000]; let retryTimer = null, retryStep = 0;
+  const unsentBar = on => { try { dispatchEvent(new CustomEvent('dt-unsent', { detail: { what: 'notes', on } })); } catch (_) {} };
+  const retryLater = () => { clearTimeout(retryTimer); const ms = RETRY_MS[Math.min(retryStep, RETRY_MS.length - 1)]; retryStep++;
+    retryTimer = setTimeout(() => { retryTimer = null; flush(); }, ms); unsentBar(true); };
+  const retryDone = () => { clearTimeout(retryTimer); retryTimer = null; retryStep = 0; unsentBar(false); };
   // the queue in localStorage: read, add one write, run one write
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
   // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
@@ -532,11 +613,16 @@ function sheetDb(pb, ch, me, mine) {
   // While older writes still wait in the queue (back online, but flush() hasn't sent them yet), this one joins the end
   // of the queue instead: sent straight away it could overtake them (an edit reaching the server before the note it
   // edits was created, or a delete before an earlier edit), and the server would refuse or undo it.
-  let flushing = false;
+  // One write at a time (independent review, 11 Nov): a write made while one sent straight away still waits for its
+  // answer joins the queue too, and a failed one goes to the front of the queue, before any made after it. Otherwise a
+  // slow 5xx could let a delete overtake its create (and the create would bring the note back).
+  let flushing = false, sending = false;
   const tryOrQueue = async op => {
     if (!navigator.onLine) return enqueue(op);
-    if (queue().length || flushing) { enqueue(op); return flush(); }
-    try { await run(op); } catch (e) { if (net(e)) enqueue(op); else throw e; }
+    if (queue().length || flushing || sending) { enqueue(op); return flush(); }
+    sending = true; let failed = false;
+    try { await run(op); } catch (e) { if (!net(e)) throw e; localStorage.setItem(QKEY, JSON.stringify([op].concat(queue()))); failed = true; }
+    finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
   // A write the server refuses (not a network problem) is kept aside in note-failed-<id> (the last 50) instead of
@@ -557,13 +643,16 @@ function sheetDb(pb, ch, me, mine) {
       try { await pb.collection('notes').create(Object.assign({ id: op.id, character: ch.id, author: me, scope: 'own', kind: 'story', at: Date.now() }, op.data), { requestKey: null }); return 'done'; }
       catch (e2) { return net(e2) ? 'retry' : ''; } }
     return ''; };
-  const flush = async () => { if (flushing || !navigator.onLine) return; flushing = true;
-    try { for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
+  // (a device too full to take the sent write off the queue: no retrying, it would resend that write every minute)
+  const flush = async () => { if (flushing || sending || !navigator.onLine) return; flushing = true; let how;
+    try { how = await flushQueue(); } finally { flushing = false; }
+    if (!queue().length || how === 'full') retryDone(); else if (navigator.onLine) retryLater(); };
+  const flushQueue = async () => {
+    for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
         const how = await settled(q[0], e, q.slice(1)); if (how === 'retry') break;
         if (!how)
         try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, q[0])); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
-      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { break; } } }
-    finally { flushing = false; } };
+      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { return 'full'; } } };
   window.addEventListener('online', () => flush()); flush();
 
   // A live note list (oldest first) for one filter, as an onSnapshot(cb, err) function: loaded once, then kept up to

@@ -20,7 +20,7 @@ if (!PTABS.some(t => t[0]==='grow')) { const ti = PTABS.findIndex(t => t[0]==='t
 const TABS = PTABS.map(([k,l]) => [k,l]);
 const TAB_EMO = Object.fromEntries(PTABS.map(([k,,e]) => [k,e]));
 // the panel builder for each core tab
-const CORE_PANELS = { spells:spellsPanel, combat:combatPanel, combos:combosPanel, notes:notesPanel, stats:() => statsCards()+skillsCard(), gear:gearPanel, traits:traitsPanel, grow:growPanel };
+const CORE_PANELS = { spells:spellsPanel, combat:combatPanel, combos:combosPanel, notes:notesPanel, stats:statsTab, gear:gearPanel, traits:traitsPanel, grow:growPanel };
 // panel builder for a tab key: the pack's (PACK.panels) first, then core. Combos always uses combosPanel, which
 // adds the favourites and then calls the pack's own combos layout itself.
 const panelFn = k => k === 'combos' ? combosPanel : (PACK.panels && PACK.panels[k]) || CORE_PANELS[k];

@@ -79,7 +79,7 @@ document.addEventListener('click', e => {
       const msg = rr.toggle.start ? rr.toggle.start() : ''; save(); paintRes(); paintUse(); paintCombat(); paintSpells();
       // a module's offer on this card (Rage → 🌀 Wild Surge, §8c): a button, never forced
       const of = rr.toggle.offer, offer = of ? optRow('', [[ob(of.act, esc(of.label)), of.note], ownOpt(of.act)]) : '';
-      return flowShow('<div class="head"><span class="title">'+rr.toggle.onChip+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div>'+offer+'<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+      return flowShow('<div class="head"><span class="title">'+esc(rr.toggle.onChip)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+rr.toggle.onDesc+(msg ? '<p>'+msg+'</p>' : '')+'</div>'+offer+'<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
     // (a toggle's end() may change more and return a note, shown on a card: a 2014 Frenzy's exhaustion, src/classes.js)
     // (a state with no off button, a 2014 Frenzy, can't be ended on its own: it ends with its rage)
     case 'resoff': { const rr = resBy(ds.k); if (!rr && !MODS.some(m => m.actives && (m.actives(D) || []).some(x => x && x.key === ds.k && x.off))) return;
@@ -120,10 +120,10 @@ document.addEventListener('click', e => {
       if (b.healRoll) { const p = parseDice(b.healRoll), flat = +(String(b.healRoll).match(/[+-]\d+$/)||[0])[0];   // a rolled self-heal (its dice from the server, §23)
         healBusy = true;
         return withRoll({ dice: [{n: p.n, s: p.d}], mod: flat, label: b.title, kind: 'heal' }, null, res => { healBusy = false; const dice = res.vals[0], v = sum(dice) + flat;
-          fx('heal', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+p.n+'d'+p.d+' ['+dice.join(', ')+'] '+(flat ? sgn(flat) : '')+(b.note ? '<p>'+b.note+'</p>' : '')+srMark(res.srv)+'</div>') || autoCloseRoll(); }, asDice(dice, p.d)); }); }
+          fx('heal', () => { const g = healMe(v); showRoll('<span hidden data-heal></span><div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="nums"><span class="n">'+healNote(v, g)+'</span></div><div class="bd">'+p.n+'d'+p.d+' ['+dice.join(', ')+'] '+(flat ? sgn(flat) : '')+(b.note ? '<p>'+b.note+'</p>' : '')+srMark(res.srv)+'</div>') || autoCloseRoll(); }, asDice(dice, p.d)); }); }   // esc-ok: b.note is a module's HTML (src/classes.js header)
       if (b.attacks) { const w = findW(b.attacks.w); if (w) { const s1 = {w, mode:'norm', sneak:false, savage:true, label:b.title}; return startAttack(w, b.attacks.n > 1 ? {...s1, title:b.title, queue: Array.from({length:b.attacks.n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+b.attacks.n+'}}', n:b.attacks.n} : s1); } }
       if (moved) { save(); paintRes(); paintUse(); }
-      return showRoll('<div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+(b.note||'')+(healed != null ? ' <b>'+healNote(b.heal, healed)+'</b>' : '')+(moved ? '<p><b>'+moved+'</b></p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }
+      return showRoll('<div class="head"><span class="title">'+esc(b.title)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div><div class="bd">'+(b.note||'')+(healed != null ? ' <b>'+healNote(b.heal, healed)+'</b>' : '')+(moved ? '<p><b>'+moved+'</b></p>' : '')+'</div><div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'); }   // esc-ok: b.note is a module's HTML (src/classes.js header)
     // the choices sheet and the slot-recovery picker of a resource button (§10)
     case 'reschoice': return pickChoice(ds.k, +ds.i, +ds.j);
     case 'recadj': return adjRecover(ds.l, +ds.d);
@@ -191,7 +191,9 @@ document.addEventListener('click', e => {
     case 'qroll': return quickRoll(ds.l, +ds.b);
     case 'frdie': return freeDie(+ds.s);
     case 'units': return setUnits(ds.u);       // ☰ → Customise → Units (§3b)
+    case 'pic': return picAct(ds);             // ☰ → Customise → Portrait (§18c)
     case 'tabbar': return setTabBar(ds.p);     // ☰ → Customise → Tabs: Top | Bottom (§15)
+    case 'tipsreplay': return tipsReplay(+ds.n);   // ☰ → Help → Tips → a part (§99)
     case 'snd': return sndAct(ds);              // ☰ → Customise → Sounds (§6d)
     case 'coinuse': return toggleCoinUse(ds.c);   // the coins in use, this device's view of the purse (§19)
     case 'coinpick': return pickCoin(ds.c);   // the coin amount's own pick button (§19)
@@ -364,7 +366,13 @@ document.addEventListener('click', e => {
 // draws costs the browser a restyle of all 32 of them, and while scrolling that was most of the work (job #54, 11
 // Nov: about 2 ms a frame on a 4× slowed phone). Menno's call: they pause while a finger (or wheel) scrolls the page or
 // a drawer, and carry on 400 ms after it stops. The class is set on the dice layer itself, so nothing else restyles.
+// They also stay still while a roll card is open (#76, 11 Nov): the card covers the lower half of the screen, and
+// with them running every frame of its own motion (the Inspiration & Blessings box, a reroll) restyled them too;
+// showRoll and closeRoll (§4) call window.bgStill() whenever they show or hide the dock.
 (() => { const bg = document.querySelector('.bgdice.sheetdice'); if (!bg) return; let t = 0;
-  const go = () => { bg.classList.remove('still'); t = 0; };
-  addEventListener('scroll', () => { if (!t) bg.classList.add('still'); else clearTimeout(t); t = setTimeout(go, 400); }, { passive: true, capture: true });
+  const card = () => { const dk = document.getElementById('dock'); return !!(dk && !dk.hidden); };
+  const set = () => bg.classList.toggle('still', !!t || card());
+  const go = () => { t = 0; set(); };
+  addEventListener('scroll', () => { if (t) clearTimeout(t); t = setTimeout(go, 400); set(); }, { passive: true, capture: true });
+  window.bgStill = set;
 })();

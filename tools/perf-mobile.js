@@ -21,6 +21,7 @@
 // and Gear tabs (a smooth 2,400 px scroll down and back), opening and closing the HP, Armour and Initiative windows, the ☰
 // menu, Quick roll and the rest drawer, switching tabs (Combat → Stats → Gear → Combat), an attack roll and a check
 // roll on the Stats tab (the card closed again with Escape, untimed; Kestra has no weapon, so no attack roll). Each open or close is timed over 600 ms: the tap and its animation.
+// PERF_ONLY=roll measures only the roll card (rollCard below: open, the boosts box, Inspiration, rerolls; #76).
 // Numbers move ±10–15 % between runs on a shared machine: PERF_RUNS (default 1) takes the median of n runs.
 const { chromium } = require('playwright');
 const PB = (process.argv[2] || 'http://127.0.0.1:' + (process.env.PB_PORT || 8090)).replace(/\/$/, '');
@@ -47,7 +48,7 @@ async function account() {
 // ── The phone ──────────────────────────────────────────────────────────────────────────────────────────────
 async function phone(browser, auth) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-  await ctx.addInitScript(a => { try { localStorage.setItem('dt-tips', '1'); localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, auth);
+  await ctx.addInitScript(a => { try { localStorage.setItem('dt-tips', '123'); localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, auth);
   await ctx.route(u => !u.href.startsWith(PB), r => r.abort());   // nothing outside the local server (avatars, statistics)
   // in every page: input-to-paint (Event Timing), long tasks and a frame log, read and reset by mark()/read() below
   await ctx.addInitScript(() => {
@@ -79,9 +80,15 @@ async function traced(cdp, f) {
 }
 // One interaction: f() run with the page's counters on, the trace around it, and wait ms after it for the
 // animation it starts. Returns {inp, lt, ltms, drop, style, layout, paint}.
+// PERF_PROFILE=1 also prints the 12 functions with the most self time in each interaction (a JS CPU profile).
 async function measure(p, cdp, f, wait = 600) {
   await p.evaluate(() => { const M = window.__pm; M.inp = 0; M.lt = 0; M.ltms = 0; M.frames = []; M.on = true; });
+  const prof = !!process.env.PERF_PROFILE; if (prof) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 200 }); await cdp.send('Profiler.start'); }
   const t = await traced(cdp, async () => { await f(); await p.waitForTimeout(wait); });
+  if (prof) { const { profile: pr } = await cdp.send('Profiler.stop'); const self = {}, dt = {};
+    pr.samples.forEach((id, i) => { dt[id] = (dt[id] || 0) + (pr.timeDeltas[i] || 0); });
+    for (const n of pr.nodes) { const c = n.callFrame, k = (c.functionName || '(anon)') + ' ' + (c.url || '').split('/').pop() + ':' + (c.lineNumber + 1); self[k] = (self[k] || 0) + (dt[n.id] || 0) / 1000; }
+    console.log('   top: ' + Object.entries(self).filter(([k]) => !/^\((idle|program)\)/.test(k)).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => Math.round(v) + 'ms ' + k).join(' | ')); }
   const m = await p.evaluate(() => { const M = window.__pm; M.on = false;
     let drop = 0; for (let i = 1; i < M.frames.length; i++) { const g = M.frames[i] - M.frames[i - 1]; if (g > 25) drop += Math.round(g / 16.67) - 1; }
     return { inp: Math.round(M.inp), lt: M.lt, ltms: Math.round(M.ltms), drop }; });
@@ -122,6 +129,11 @@ async function tab(p, name) {
 const tiles = () => !!document.querySelector('#vitals .tile, #vitals > *');
 async function character(browser, auth, ddb) {
   const R = {};
+  if (process.env.PERF_ONLY === 'roll') {   // only the roll card (#76): the sheet opened warm, then rollCard()
+    const { ctx, p, cdp } = await phone(browser, auth);
+    await p.goto(PB + '/' + ddb, { waitUntil: 'load', timeout: 120000 }); await p.waitForFunction(tiles, null, { timeout: 120000, polling: 100 });
+    await p.waitForTimeout(3000); await rollCard(p, cdp, R); R.errors = p.errs.length; await ctx.close(); return R;
+  }
   // first load, cold: empty cache, no service worker, throttled
   { const { ctx, p } = await phone(browser, auth);
     const t0 = Date.now(); await p.goto(PB + '/' + ddb, { waitUntil: 'load', timeout: 120000 });
@@ -149,8 +161,34 @@ async function character(browser, auth, ddb) {
     await tab(p, on); const el = await tapper(p, sel); R[name] = el ? await measure(p, cdp, () => el.tap(), 1200) : null;
     await p.keyboard.press('Escape'); await p.waitForTimeout(600); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   }
+  await rollCard(p, cdp, R);
   R.errors = p.errs.length; await ctx.close();
   return R;
+}
+// The roll card itself (#76): opened by an attack (Combat) and a check (Stats), then on the open card the Inspiration
+// & Blessings box opened and closed, Heroic Inspiration added (➕ Add, "from the DM") and spent (Reroll: the ⭐ fx and
+// a die), and on the check card "Roll again with advantage". Each card is left to land (dice settled) before the
+// taps on it; every tap is timed like the windows above (the reroll over 1,500 ms: its fx and dice).
+// On a touch screen the dice wait to be flicked (§6b): skip() presses "Roll for me" as soon as it shows (part of the
+// timed interaction, like a player would), so each measured roll lands the same way.
+async function rollCard(p, cdp, R) {
+  const dock = '#dock .roll ';
+  const skip = async () => { try { const h = await p.waitForSelector('.throwskip', { state: 'visible', timeout: 6000 }); const b = await h.boundingBox(); if (b) await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); } catch (_) { /* no throw prompt */ } };
+  const landed = () => p.waitForFunction(() => !(typeof cur !== 'undefined' && cur && cur.veil) && !(typeof checkRoll !== 'undefined' && checkRoll && checkRoll.veil), null, { timeout: 15000 }).catch(() => {});
+  for (const [name, sel, on] of [['attack', '.atkbtn[data-hit]', 'combat'], ['check', '.rollpill[data-skill], .rollpill[data-save]', 'stats']]) {
+    await tab(p, on); const el = await tapper(p, sel); if (!el) continue;
+    R[name + ' card open'] = await measure(p, cdp, async () => { await el.tap(); await skip(); }, 1200); await landed(); await p.waitForTimeout(800);
+    const one = async (key, s, wait, dice) => { const b = await tapper(p, dock + s);
+      R[name + ': ' + key] = b ? await measure(p, cdp, async () => { await b.tap(); if (dice) await skip(); }, wait) : null; if (dice) await landed(); await p.waitForTimeout(400); };
+    R[name + ': idle 600 ms'] = await measure(p, cdp, async () => {}, 600);   // the card open, nothing tapped: the floor
+    await one('boosts open', 'details.boosts > summary', 600);
+    await one('boosts close', 'details.boosts > summary', 600);
+    { const b = await tapper(p, dock + 'details.boosts > summary'); if (b) { await b.tap(); await p.waitForTimeout(600); } }
+    await one('Inspiration add', '[data-act="inspgain"]', 600);
+    await one('Inspiration reroll', '[data-act="inspre"]', 1500, true); await p.waitForTimeout(800);
+    if (name === 'check') await one('roll again (adv)', '[data-act="chkagain"]', 1500, true);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(600); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  }
 }
 // The worst of several measurements, number by number.
 function worst(list) { const o = {}; for (const m of list) for (const k of Object.keys(m)) o[k] = Math.max(o[k] || 0, m[k]); return o; }

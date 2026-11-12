@@ -1,6 +1,6 @@
 /* ============================================================================
    §10 PANELS — the Combos, Stats and Combat tabs, the Notes tab's change list, and Action Resources (pips, pools)
-   Defines: classEmo(), combosPanel / paintCombos, statsCards / skillsCard (also the desktop sidebars), throwHtml(),
+   Defines: classEmo(), combosPanel / paintCombos, statsCards / statsTab / skillsCard (also the desktop sidebars; skills sort and drag: skSort, skRepaint), throwHtml(),
    weaponCard / combatPanel / paintCombat, favourite attacks, autoEconomy(), tracked / baseline / changes() (the
    change list), pipsHtml(), useBlock / paintUse (trackers in bubbles), HAS_ARROWS, resHtml / paintRes, comboCard().
    Relies on: DATA, D, RES, resBy, itemSpellOn, MODS, USE_RES, WORD, ADDED, DDB_INV, ddbQty, FIRST_NAME, esc, $ (§2), S, ui, saveUi, VIEW,
@@ -50,9 +50,13 @@ function savesHtml(){
   return '<div class="list">' + D.saves.map(s => '<div class="row"><span class="dot '+(s.prof?'p':'')+'"></span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-save="'+s.a+'"', s.name+' save', s.bonus)+'</div>').join('') + '</div>'
     + '<p class="small muted" style="margin:8px 0 0">'+D20+' {{sheet.stats.rollBonusTapTo}}'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join('; ')):'')+'</p>';
 }
-// skill rows (dot = proficient or expertise, then the ability) and the legend
+// skill rows (dot = proficient or expertise, then the ability) and the legend, in the player's sort (skSort; Menno,
+// 12 Nov, #79: the same choice as Quick roll's, remembered per character). In Custom order the rows drag (skDrag).
+const skSort = () => sortKind(ui.skSort);
+const skOrder = () => Array.isArray(ui.skOrder) ? ui.skOrder : [];
 function skillsHtml(){
-  return '<div class="list">' + D.skills.map(s => '<div class="row"><span class="dot '+(s.exp?'e':s.prof?'p':'')+'"></span><span class="ab3">'+abbr(s.a)+'</span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-skill="'+esc(s.name)+'"', s.name, s.bonus)+'</div>').join('') + '</div>'
+  const drag = skSort() === 'custom';
+  return '<div class="list'+(drag ? ' skdrag' : '')+'">' + sortRows(D.skills, skSort(), skOrder(), s => s.name, s => s.name, s => s.bonus).map(s => '<div class="row skrow" data-k="'+esc(s.name)+'"><span class="dot '+(s.exp?'e':s.prof?'p':'')+'"></span><span class="ab3">'+abbr(s.a)+'</span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-skill="'+esc(s.name)+'"', s.name, s.bonus)+'</div>').join('') + '</div>'
    + '<p class="small muted" style="margin:8px 0 0"><span class="dot p" style="display:inline-block"></span> <button type="button" class="term" data-term="Proficient">proficient</button> &nbsp; <span class="dot e" style="display:inline-block"></span> <button type="button" class="term" data-term="Expertise">expertise</button><br>'+D20+' {{sheet.stats.rollBonusTapTo}}'
    // Jack of All Trades: which rows it's in (every skill without a dot), so a +2 on an untrained skill reads right
    + (D.skills.some(s => s.jack) ? '<br>{{sheet.stats.jackSkills bonus='+sgn(D.jack)+'}}' : '')+'</p>';
@@ -88,14 +92,30 @@ function whoLine(cls){
   return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}'
     : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
 }
-// Stats tab left column (also the desktop sidebar)
-const statsCards = () => whoLine() +
-  '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>'
-  + '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'
+// Stats tab left column (also the desktop sidebar). The Stats tab puts the skills second, right after the abilities
+// (statsTab; Menno, 12 Nov, #79); the desktop sidebars keep them in their own column.
+const abilCard = () => '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>';
+const statsCards = () => whoLine() + abilCard() + statsRest();
+const statsTab = () => whoLine() + abilCard() + skillsCard() + statsRest();
+const statsRest = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">👁️</span>{{sheet.stats.senses}}</h2>'+sensesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">🎓</span>{{sheet.stats.proficiencies}}</h2>'+profsHtml()+'</section>';
 // Stats tab skills card (also the desktop sidebar)
-const skillsCard = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+skillsHtml()+'</section>';
+// (the sort sits in the card's head; skDrag binds the drag once on the sheet's grid, which holds both cards (Stats tab
+// and desktop sidebar) and outlives their redraws; bindListDrags binds it again after a full render. Not on the page
+// body: a blocking touch listener there would hold back scrolling around the roll card, tools/test/roll-card.js)
+const skillsCard = () => { skDrag();
+  return '<section class="card skcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+sortSelect('class="qrsort sksort"', skSort())+'</div>'
+    + (skSort() === 'custom' ? '<p class="small muted skhint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</p>' : '')
+    + skillsHtml()+'</section>'; };
+// redraws every skills card in place (the Stats tab and, on desktop, the sidebar)
+function skRepaint(){ document.querySelectorAll('.skcard').forEach(c => { c.outerHTML = skillsCard(); }); }
+function skDrag(){
+  const g = document.querySelector('main .grid'); if (g) bindDragList(g, 'sk', '.skdrag > .skrow', r => r.dataset.k, order => { ui.skOrder = dragOrder(order, skOrder()); saveUi(); skRepaint(); });
+}
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches || !t.matches('select.sksort')) return;
+  ui.skSort = sortKind(t.value); saveUi(); const inDesk = !!t.closest('.col-skills'); skRepaint();
+  const again = document.querySelector((inDesk ? '.col-skills' : '.panel') + ' select.sksort'); if (again) again.focus(); });
 
 // ── Combat tab: attacks ────────────────────────────────────────────────────────────────────────────────────
 // What to throw at the table, from "1d8+3 + 2d6": big dice, smaller flat bonus, "+" between the parts. A part that
@@ -146,6 +166,7 @@ function paintCombat(){ const el = document.querySelector('[data-panel="combat"]
 // drag to reorder: attack cards (Combat), favourite combos (Combos) and favourite
 // spells (Spells); each drop saves the new order and repaints that tab
 function bindListDrags(){
+  skDrag();
   bindDragList(document.querySelector('[data-panel="combat"]'), 'atk', '.atklist > .atkdrag', r => r.dataset.key, order => { ui.wOrder = order; saveUi(); paintCombat(); });
   bindDragList(document.querySelector('[data-panel="combos"]'), 'cbfav', '.cbfavlist > .combo', r => r.dataset.cb, order => {
     ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
@@ -360,7 +381,7 @@ function useBlock(term){
   const k = USE_RES[term], r = k && resBy(k);
   if (!r) return '';
   return '<div class="binv buse" data-use="'+esc(term)+'"><span class="ulb"><b>{{sheet.resources.uses}}</b>'+(r.die?' <span class="small">('+r.die+')</span>':'')+'</span>'+pipsHtml(r.max, S[k], k)
-    + (r.button && term===r.name ? '<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+(r.button.use||r.button.label)+'</button>' : '') + '</div>';
+    + (r.button && term===r.name ? '<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+esc(r.button.use||r.button.label)+'</button>' : '') + '</div>';
 }
 // refresh every usage tracker on screen (in open bubbles and drawers)
 function paintUse(){ document.querySelectorAll('[data-use]').forEach(el => { const n = useBlock(el.dataset.use); if (n) el.outerHTML = n; }); }
@@ -375,7 +396,7 @@ function resHtml(){
   const stepper = (item, label) => '<div class="stepper"><button class="iconbtn" data-inv="'+esc(item)+'" data-d="-1" aria-label="{{attr:sheet.resources.oneLess label='+label+'}}">−</button><output class="num" data-invn="'+esc(item)+'">'+itemLeft(item)+'</output><button class="iconbtn" data-inv="'+esc(item)+'" data-d="1" aria-label="{{attr:sheet.resources.oneMore label='+label+'}}">+</button></div>';
   return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>{{sheet.resources.actionResources}}</h2><span class="small muted">'+(VIEW ? '{{sheet.resources.theirTrackerLive}}' : DB ? '{{sheet.resources.savedToYourAccount}}' : '{{sheet.resources.trackedOnThisDevice}}')+'</span></div><div class="res">'
     + RES.filter(x => !x.spell).map(x => '<div class="resrow'+(x.toggle && S.active[x.key] ? ' on' : '')+(x.buttons || x.pool ? ' wide' : '')+'"><div><b>'+esc(x.name)+'</b>'+((x.chip||x.die) ? ' <span class="chip brass">'+esc(x.chip||x.die)+'</span>' : '')
-        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+'<div class="small muted">'+(x.toggle && S.active[x.key] ? x.toggle.onDesc : x.desc)+'</div></div>'
+        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+'<div class="small muted">'+(x.toggle && S.active[x.key] ? x.toggle.onDesc : x.desc)+'</div></div>'   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
         + '<div class="rctl'+(x.button || x.buttons || x.toggle ? ' col' : '')+'">'+resButtons(x)+(x.pool ? poolCtl(x) : pips(x.max,S[x.key],x.key))+'</div></div>').join('')
     + (HAS_ARROWS ? '<div class="resrow"><div><b>{{sheet.resources.arrows}}</b><div class="small muted">{{sheet.resources.recoverHalfAfterA}}</div></div><div class="rctl">'+stepper(ARROW_N,'arrow')+'</div></div>' : '')
     + potionNames().map(n => '<div class="resrow"><div><b>'+esc(n)+'</b><div class="small muted">'+potionDice(n)+'. Bonus action: drink it yourself or give it to an ally within 1.5 m.</div></div><div class="rctl col"><button class="btn primary actbtn" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>{{sheet.resources.drink}}</button>'+stepper(n, 'potion')+'</div></div>').join('')
@@ -395,17 +416,17 @@ function activeBar(){
     .concat(MODS.flatMap(m => m.actives ? m.actives(D) : []).filter(a => a && S.active[a.key]));   // states a resource button switched on (Sacred Weapon)
   if (!on.length) return '';
   // a toggle's extra buttons (toggle.extra: Unstable Backlash on the Raging strip) sit before its off button
-  return on.map(a => '<section class="card activebar"><div class="cardhead"><h2>'+a.chip+'</h2><span class="actbtns">'+(a.extra || []).map(x => '<button class="btn small" data-act="'+x.act+'"'+(x.why ? ' data-why="'+esc(x.why)+'"' : '')+'>'+esc(x.label)+'</button>').join('')+(a.off ? '<button class="btn small" data-act="resoff" data-k="'+a.key+'">'+a.off+'</button>' : '')+'</span></div><p class="small" style="margin:0">'+a.desc+'</p></section>').join('');
+  return on.map(a => '<section class="card activebar"><div class="cardhead"><h2>'+esc(a.chip)+'</h2><span class="actbtns">'+(a.extra || []).map(x => '<button class="btn small" data-act="'+x.act+'"'+(x.why ? ' data-why="'+esc(x.why)+'"' : '')+'>'+esc(x.label)+'</button>').join('')+(a.off ? '<button class="btn small" data-act="resoff" data-k="'+esc(a.key)+'">'+esc(a.off)+'</button>' : '')+'</span></div><p class="small" style="margin:0">'+a.desc+'</p></section>').join('');   // esc-ok: desc is a module's HTML (src/classes.js header)
 }
 // A resource's quick buttons: an on/off switch (Rage), a row of spend buttons (Focus: Flurry…) with their cost, both
 // (Wild Shape: the beast-form switch and Wild Companion), or a single module button. Disabled when there's not enough
 // left, a button's when() says no, or its effect would do nothing (effectReady, below).
 function resButtons(x){
-  const tog = x.toggle && (S.active[x.key] ? '<button class="btn actbtn" data-act="resoff" data-k="'+x.key+'">'+x.toggle.off+'</button>'
-    : '<button class="btn primary actbtn" data-act="reson" data-k="'+x.key+'"'+(S[x.key]>=x.max?' disabled':'')+'>'+x.toggle.on+'</button>');
+  const tog = x.toggle && (S.active[x.key] ? '<button class="btn actbtn" data-act="resoff" data-k="'+x.key+'">'+esc(x.toggle.off)+'</button>'
+    : '<button class="btn primary actbtn" data-act="reson" data-k="'+x.key+'"'+(S[x.key]>=x.max?' disabled':'')+'>'+esc(x.toggle.on)+'</button>');
   if (tog && !x.buttons) return tog;
-  if (x.buttons) return '<div class="resbtns">'+(tog || '')+x.buttons.map((b,i) => '<button class="btn small actbtn'+(i || tog ? '' : ' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+b.label+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
-  return x.button ? '<button class="btn primary actbtn" data-act="'+x.button.act+'" '+(S[x.key]>=x.max?'disabled':'')+'>'+x.button.label+'</button>' : '';
+  if (x.buttons) return '<div class="resbtns">'+(tog || '')+x.buttons.map((b,i) => '<button class="btn small actbtn'+(i || tog ? '' : ' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+esc(b.label)+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
+  return x.button ? '<button class="btn primary actbtn" data-act="'+x.button.act+'" '+(S[x.key]>=x.max?'disabled':'')+'>'+esc(x.button.label)+'</button>' : '';
 }
 // A pool of points (Lay on Hands): spend 1 or 5, give 1 back
 function poolCtl(x){
@@ -450,7 +471,8 @@ const pickedLevels = () => Object.entries(effectSheet.pick).reduce((a, [k, n]) =
 function choicesHtml(rr, b){
   const done = effectSheet.done;
   return '<div class="head"><span class="title">'+esc(b.title || b.label)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div>'
-    + '<div class="bd">'+(b.note ? '<p>'+b.note+'</p>' : '')+'<div class="choicelist">'+b.choices.map((c, j) => effectExists(c) ? '<button class="btn" data-act="reschoice" data-k="'+rr.key+'" data-i="'+effectSheet.i+'" data-j="'+j+'"'+(effectReady(c) ? '' : ' disabled')+'>'+c.label+'</button>' : '').join('')+'</div>'
+    + '<div class="bd">'+(b.note ? '<p>'+b.note+'</p>' : '')+'<div class="choicelist">'   // esc-ok: a button's note is a module's HTML (src/classes.js header)
+      +b.choices.map((c, j) => effectExists(c) ? '<button class="btn" data-act="reschoice" data-k="'+rr.key+'" data-i="'+effectSheet.i+'" data-j="'+j+'"'+(effectReady(c) ? '' : ' disabled')+'>'+esc(c.label)+'</button>' : '').join('')+'</div>'
     + (done.length ? '<ul class="restlog">'+done.map(x => '<li>'+x+'</li>').join('')+'</ul>' : '')+'</div>'
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
 }
@@ -458,7 +480,7 @@ function choicesHtml(rr, b){
 function recoverHtml(rr, b){
   const rc = b.recover, pick = effectSheet.pick, spent = pickedLevels();
   return '<div class="head"><span class="title">'+esc(b.title || b.label)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div>'
-    + '<div class="bd recpick">'+(b.note ? '<p>'+b.note+'</p>' : '')
+    + '<div class="bd recpick">'+(b.note ? '<p>'+b.note+'</p>' : '')   // esc-ok: a module's HTML (src/classes.js header)
     + '<div class="ln"><span class="lb">{{sheet.effects.budget}}</span><b>{{sheet.effects.budgetUsed used='+spent+' total='+rc.budget+'}}</b></div>'
     + recoverSlots(rc).map(r => { const n = pick[r.key] || 0, canUp = n < S[r.key] && spent + r.slotLevel <= rc.budget;
         return '<div class="ln"><span class="lb">'+esc(r.label || r.name)+'</span><span class="small muted">{{sheet.effects.usedNow n='+S[r.key]+'}}</span><div class="stepper">'
@@ -497,7 +519,7 @@ function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); l
 // a glossary term), and the damage throw
 function comboCard(cb){
   const fav = cbFavs().includes(cb.id);
-  return '<section class="card combo'+(fav?' fav':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(cb.roll ? '<button class="btn primary" data-combo="'+cb.id+'">{{sheet.combos.roll}}</button>' : '')+'</div>'
+  return '<section class="card combo'+(fav?' fav':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(cb.roll ? '<button class="btn primary" data-combo="'+esc(cb.id)+'">{{sheet.combos.roll}}</button>' : '')+'</div>'
     + '<div class="why">'+esc(cb.when)+'</div><ol class="steps">'+cb.steps.map(([k,t,btn])=>'<li'+(btn?' class="hasbtn"':'')+'><button class="tag term '+k+'" data-term="'+({A:'Action',B:'Bonus action',F:G['Free']?'Free':'Free / once per turn',M:'Move',R:'Reaction'})[k]+'">'+({A:'Action',B:'Bonus',F:'Free',M:'Move',R:'Reaction'})[k]+'</button><span>'+esc(t)+'</span>'+(btn||'')+'</li>').join('')+'</ol>'
     + (cb.formula ? '<div class="dmg"><span class="dmgthrow">'+throwHtml(cb.formula)+'</span></div>' : '')+'</section>';
 }

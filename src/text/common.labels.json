@@ -68,6 +68,10 @@
       "Text: Couldn’t reach Dungeon Tracker. Check your connection…",
       "When the message can’t get through (weak or no signal) although the device says it is online."
     ],
+    "serverHiccup": [
+      "Text: Dungeon Tracker’s server is having a moment…",
+      "When the server answers with an error of its own (a 5xx, e.g. while it restarts), so the player knows it isn’t their mistake."
+    ],
     "thankYou": "Heading: Thank you!",
     "yourMessageIsIn": "Text: Your message is in.",
     "ifAReplyHelps": "Text: If a reply helps, you’ll get one by email.",
@@ -81,6 +85,7 @@
     "yourCharacters": "Link: ← Your characters",
     "youReOfflineAnd": "Text: You’re offline, and this sheet hasn’t been opened on…",
     "thatCharacterIsnT": "Text: That character isn’t here, or isn’t shared with you.",
+    "tooBusy": "Text: Dungeon Tracker is very busy right now. Wait a moment, then…",
     "thisCharacterHasnT": "Text: This character hasn’t been synced by its owner yet.",
     "readingDndBeyond": "Text: Reading D&D Beyond…",
     "lotsOfPlayersAre": "Text: Lots of players are syncing right now. Trying again in…",
@@ -101,6 +106,10 @@
     "slowShowingSaved": [
       "Text: 📶 Weak connection: showing the copy saved on this device",
       "The pill at the top of a sheet when the server took too long to answer and the sheet opened from this device’s copy. It goes once the server answers."
+    ],
+    "serverNotSaving": [
+      "Text: 📶 The server isn’t answering, so this sheet isn’t saving yet…",
+      "The bar at the top of a sheet while the device is online but the server keeps failing (down, overloaded or not answering), so a tracker change or a note hasn’t been saved yet. The sheet tries again by itself after 10 s, 30 s, 60 s and then every minute; the bar goes once everything is sent. Plain words."
     ],
     "staleNotSaving": [
       "Text: This sheet is out of date and isn’t saving…",

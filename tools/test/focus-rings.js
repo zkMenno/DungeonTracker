@@ -43,7 +43,7 @@ if (require.main === module) withBrowser(async browser => {
   const { server, base } = await serve();
   try {
     const open = async (url, w = 390, h = 844) => { const ctx = await browser.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block' });
-      await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} }); await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
+      await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} }); await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
       const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(base + url); await p.waitForTimeout(700); return p; };
     for (const [name, url] of [['front page', '/'], ['help', '/help.html'], ['legal', '/legal.html'], ['sign-in', '/signed-in.html']]) {
       const p = await open(url); const r = await auditFocus(p, 70);

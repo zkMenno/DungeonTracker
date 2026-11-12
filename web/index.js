@@ -87,6 +87,8 @@ let otpId = null, otpEmail = '', providers = null, otpAt = 0;   // otpAt: when t
 // A request that never reached the server (offline, or the network dropped) comes back from the PocketBase SDK as
 // status 0 with "Something went wrong."; say what happened instead (27 Oct review: no raw network errors on screen).
 const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{plain:common.feedback.cantReach}}' : '{{plain:common.feedback.youReOfflineTry}}') : '';
+// The server's own error (5xx, e.g. a restart during a deploy): it isn't the player's mistake, so say so plainly (#68)
+const srvErr = e => e && e.status >= 500 ? '{{plain:common.feedback.serverHiccup}}' : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
 // Draws the sign-in card. mode: 'signin', 'signup' (the password box offers "new account") or 'signup-pw' (opens
 // the password box). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
@@ -207,7 +209,7 @@ async function renderLogin(mode) {
       // Two different "too many": a 429 (the server's limit on tries for this email or connection, "Too many
       // attempts") means wait, while "Too many wrong codes" (400, three wrong tries) means this code is used up.
       catch (err) { const m = String((err && err.response && err.response.message) || '');
-        msg(netErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
+        msg(netErr(err) || srvErr(err) || (err && err.status === 429 || /Too many attempts|Too many requests/i.test(m) ? '{{plain:home.login.tooManyTriesFor}}'
           : /Too many/.test(m) ? '{{plain:home.login.threeWrongTriesThat}}' : '{{plain:home.login.thatCodeDidnT}}'), true); }
       return;
     }
@@ -226,8 +228,9 @@ async function renderLogin(mode) {
       const taken = up && err && err.response && err.response.data && err.response.data.email;
       if (taken) return perr('{{plain:home.login.thatEmailAlreadyHas}}', true);
       // offline or unreachable: say so, never "wrong password" (27 Oct review)
-      perr(netErr(err) || (up ? '{{plain:home.login.couldnTCreateThat}}'
-        : '{{plain:home.login.emailOrPasswordNot}}'), true);
+      // the server busy (429) or failing (5xx): say that too, never "wrong password" (#68)
+      perr(netErr(err) || srvErr(err) || (err && err.status === 429 ? '{{plain:home.login.tooManyPwTries}}'
+        : up ? '{{plain:home.login.couldnTCreateThat}}' : '{{plain:home.login.emailOrPasswordNot}}'), true);
     }
   });
 }
@@ -575,6 +578,9 @@ function pwPrompt(me) {
   };
 }
 // ── Account tab ────────────────────────────────────────────────────────────────────────────────────────────
+// How a sign-in happened (signins.method), and when: "11 Nov 2026, 16:20" in this device's time zone.
+const SIGNIN_WAY = { password: '{{plain:home.account.signinPassword}}', code: '{{plain:home.account.signinCode}}', google: 'Google', apple: 'Apple', discord: 'Discord', other: '{{plain:home.account.signinOther}}' };
+const signinWhen = iso => { const d = new Date(String(iso || '').replace(' ', 'T')); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 // Account tab → Sign-in & security: change email · set, change or remove the password · the Google / Apple / Discord
 // logins linked to this account, each with Remove (security audit 1 Nov 2026: a login someone attached from a
 // borrowed phone could not be seen or removed before) · sign out on other devices
@@ -585,6 +591,8 @@ const secCard = me => `<section class="card sec">${secH('🛡️', '{{home.accou
     <div class="secbox" id="secpwbox" hidden></div>
     <div class="secrow"><div><b>{{home.account.linkedTitle}}</b><span class="muted" id="seclinktxt">{{home.account.linkedLoading}}</span></div></div>
     <div id="seclinks"></div>
+    <div class="secrow"><div><b>{{home.account.signinsTitle}}</b><span class="muted" id="secsintxt">{{home.account.signinsWhat}}</span></div></div>
+    <ul class="secsins" id="secsins" aria-labelledby="secsintxt"></ul>
     <div class="secrow"><div><b>{{home.account.otherDevices}}</b><span class="muted">{{home.account.lostAPhoneOr}}</span></div><button class="btn" type="button" id="secout">{{home.account.signOutEverywhereElse}}</button></div></section>`;
 // Binds the security card. Email and password each fold open a box (one at a time): ask for code(s) first, then
 // confirm. Remove password and Sign out elsewhere ask yes/no first. Every change keeps this device signed in.
@@ -668,6 +676,17 @@ function bindSec() {
     });
   };
   paintLinks();
+  // the last 10 sign-ins to this account (time and method only, kept 90 days: server/pb_hooks/signins.pb.js), so a
+  // player can spot one that wasn't them and then sign out everywhere else, just below
+  const paintSignins = async () => {
+    const box = $('#secsins'); if (!box) return;
+    let list = [];
+    try { list = (await pb.collection('signins').getList(1, 10, { sort: '-created', fields: 'method,created', requestKey: null })).items; }
+    catch (_) { box.innerHTML = `<li class="muted">{{home.account.signinsCouldnt}}</li>`; return; }
+    box.innerHTML = list.length ? list.map(x => `<li><span class="when">${esc(signinWhen(x.created))}</span><span class="muted">${esc(SIGNIN_WAY[x.method] || SIGNIN_WAY.other)}</span></li>`).join('')
+      : `<li class="muted">{{home.account.signinsNone}}</li>`;
+  };
+  paintSignins();
   // sign out everywhere else
   $('#secout').onclick = async () => {
     if (!await askYes('{{plain:home.account.signOutEverywhereElse2}}', '{{plain:home.account.everyOtherPhoneTablet}}', '{{plain:home.account.signThemOut}}')) return;
@@ -720,19 +739,31 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
     <p class="small muted">{{home.data.deletingYourAccountRemoves}}</p>
     <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div id="delbox" hidden></div></section>`;
-// Downloads everything this app keeps about you as one JSON file: the account, your characters, their trackers and
-// the notes you wrote (own and party log).
+// Downloads everything this app keeps about you as one JSON file: the account, your characters (with their own
+// pictures, if any), their trackers, the notes you wrote (own and party log), and your recent sign-ins (time and
+// method, the last 90 days).
 async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes] = await Promise.all([
+    const [account, characters, trackers, notes, signins] = await Promise.all([
       pb.collection('users').getOne(me.id),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine) }),
       pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine) }),
+      pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created' }),
     ]);
-    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created }, characters, trackers, notes };
+    // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
+    const withPics = characters.some(c => c.portrait) ? await pb.files.getToken() : '';
+    for (const c of characters) if (c.portrait) {
+      try {
+        const res = await fetch(pb.files.getURL(c, c.portrait, { token: withPics }));
+        if (!res.ok) throw new Error('portrait ' + res.status);   // never an error page saved as a picture
+        const b = await res.blob();
+        c.portraitPicture = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
+      } catch (_) { c.portraitPicture = ''; }   // one picture that won't come doesn't stop the rest of the export
+    }
+    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created }, characters, trackers, notes, signins };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
@@ -766,6 +797,11 @@ function askDelete() {
 // ── Character lists ────────────────────────────────────────────────────────────────────────────────────────
 // A character's D&D Beyond portrait link (data.avatar) if it is safe to show: https on dndbeyond.com or one of its
 // subdomains. Anything else (no portrait, another site, not a link) gives '' and the row shows the initials.
+// ownPic: a character's own uploaded picture (#83, server/portrait.go), with the file token loadLists fetched; '' when
+// it has none or there's no token (offline: the saved list draws with D&D Beyond's portrait).
+function ownPic(c) {
+  return c.portrait && loadLists.token ? pb.files.getURL(c, c.portrait, { token: loadLists.token }) : '';
+}
 function avatarSrc(u) {
   if (!u) return '';
   try { const url = new URL(String(u)); return url.protocol === 'https:' && /(^|\.)dndbeyond\.com$/i.test(url.hostname) ? url.href : ''; } catch (_) { return ''; }
@@ -780,7 +816,7 @@ async function loadLists() {
   if (document.querySelector('#mine .muted') && !loadLists.drawn) { try { const old = JSON.parse(localStorage.getItem('sheet-list')); if (Array.isArray(old) && old.length) drawLists(old, me); } catch (_) {} }
   // two small queries instead of every sheet the rules let you see: your own, then the ones your party shares
   // (party-visible, or open to anyone signed in, in one of your campaigns). Other public sheets are link-only.
-  const F = 'id,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,data.race.name,data.classes,data.campaign,data.avatar';
+  const F = 'id,collectionId,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,portrait,data.race.name,data.classes,data.campaign,data.avatar';
   try { const col = pb.collection('characters');
     const own = await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner = {:m}', { m: me }) });
     const camps = [...new Set(own.map(c => c.campaign).filter(Boolean))].slice(0, 20), p = { m: me };
@@ -788,6 +824,8 @@ async function loadLists() {
     const inMine = camps.map((c, i) => 'campaign = {:c' + i + '}').join(' || ');
     const others = inMine ? await col.getFullList({ sort: 'name', fields: F, filter: pb.filter('owner != {:m} && visibility != "private" && (' + inMine + ')', p) }) : [];
     list = own.concat(others);
+    // own pictures (#83) need a file token (a few minutes; one for the whole list): without one, D&D Beyond's portrait
+    try { loadLists.token = list.some(c => c.portrait) ? await pb.files.getToken() : ''; } catch (_) { loadLists.token = ''; }
     // saved only while the same login holds: a sign-out meanwhile (the login check failing) has wiped this device (#47)
     if (pb.authStore.isValid && pb.authStore.record && pb.authStore.record.id === me) try { localStorage.setItem('sheet-list', JSON.stringify(list)); } catch (_) {} }
   catch (e) {   // offline: the last list this device saw (sheets opened before open offline too)
@@ -810,7 +848,7 @@ function drawLists(list, me) {
         ${c.archived ? '' : `<button class="btn small" data-move="${esc(c.id)}" data-d="-1">{{home.list.moveUp}}</button><button class="btn small" data-move="${esc(c.id)}" data-d="1">{{home.list.moveDown}}</button>`}
         <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '{{home.list.unarchive}}' : '{{home.list.archive}}'}</button>
         <button class="btn small danger" data-rm="${esc(c.id)}">{{home.list.remove}}</button></div></details>` : '';
-    const pic = avatarSrc(d.avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+    const pic = ownPic(c) || avatarSrc(d.avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
     const face = `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
         <span class="small muted">${esc([d.race && d.race.name, cls].filter(Boolean).join(' ') || '{{plain:home.list.notSyncedYet}}')}${camp ? ', ' + esc(camp) : ''}${!own && c.handle ? ', by @' + esc(c.handle) : ''}</span></a>
@@ -928,9 +966,12 @@ async function addById(id, first) {
   } catch (err) {
     importFx('off');
     const t = (err && err.response && (err.response.message || JSON.stringify(err.response.data || ''))) || '';
-    if (/ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
+    // already in your list: PocketBase says "Failed to create record." with the unique error on data.ddb_id (#68:
+    // the message alone never matched, so a second add said "is the character public?")
+    if ((err && err.response && err.response.data && err.response.data.ddb_id) || /ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
     if (!document.querySelector('#add')) renderOnboarding();
-    addErr(t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}');
+    // our server unreachable or failing: say that, not "is the character public?" (#68)
+    addErr(netErr(err) || srvErr(err) || (t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}'));
   }
 }
 // A problem adding a character, shown right under the box you pasted the link in (not as a pop-up at the bottom, where

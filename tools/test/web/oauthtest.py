@@ -64,6 +64,10 @@ try:
     check('…without trying to fetch or keep the profile picture the provider offered', 'avatar' not in (d.get('record') or {})
           and s == 200 and lg.get('totalItems') == 0, [d.get('record'), s, lg.get('totalItems') if isinstance(lg, dict) else lg])
     s, d2 = oauth(); check('…and the same login again signs into that same account', s == 200 and d2.get('record', {}).get('id') == (d.get('record') or {}).get('id'), d2)
+    # the sign-in log (#63, signins.pb.js): each outside login is one row; a provider other than Google, Apple or
+    # Discord (this fake "oidc" one) is logged as "other"
+    s, sl = req('GET', '/api/collections/signins/records?filter=' + urllib.parse.quote("user='" + (d.get('record') or {}).get('id', '') + "'"), tok=SU)
+    check('…and each outside sign-in is in the sign-in log, as "other" for this provider', s == 200 and [x['method'] for x in sl.get('items', [])] == ['other', 'other'], sl)
     # 2. signed in as a player (password account), someone else's outside login: refused, nothing linked
     ve = 'oauth-victim' + n + '@example.test'
     req('POST', '/api/collections/users/records', {'email': ve, 'password': 'Passw0rd-victim', 'passwordConfirm': 'Passw0rd-victim'})

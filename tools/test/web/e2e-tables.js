@@ -33,6 +33,13 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const code = await k.evaluate(() => SR.table && SR.table.code);
   ok('made: the table is the one rolled to, its code shows with Copy', /^TBL-[A-Z0-9]{8}$/.test(code || '') && await k.evaluate(c => [...document.querySelectorAll('.srtcode code')].some(e => e.textContent === c), code), code);
   await k.screenshot({ path: watch.shot('tables-made-390.png'), fullPage: true });
+  // the first sheet at a table brings the "At the table" tips (§99, #82): parts 1 and 2 seen, part 3 not yet
+  await k.evaluate(() => { sessionStorage.setItem('tips-test', '1'); localStorage.setItem('dt-tips', '12'); }); await k.reload(); await k.waitForSelector('#vitals');
+  await k.waitForSelector('#tips[data-part="3"]', { timeout: 8000 }).catch(() => {});
+  ok('at a table for the first time: the "At the table" tips show', await k.evaluate(() => !!document.querySelector('#tips[data-part="3"]') && /Rolling with your table/.test(document.querySelector('#tips b').textContent)));
+  await k.click('#tips [data-tip="end"]').catch(() => {});
+  ok('…Skip tips marks them seen', await k.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '123'));
+  await k.evaluate(() => sessionStorage.removeItem('tips-test'));
 
   // Corwin's player joins with it (lower case, no prefix: still fine)
   await rollsTab(c); await c.waitForSelector('#srcode'); await c.fill('#srcode', code.slice(4).toLowerCase()); await c.press('#srcode', 'Enter');

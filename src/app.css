@@ -846,7 +846,7 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    and border as the bar (summary::before below, which bleeds 5 px up and down and 8 px to the sides; the list bleeds
    the same 8 px so the edges line up). Open, the bar's bottom corners go square and its bottom border is the thin line
    between bar and rows; the rows are split by the same thin lines, each button on the right, centred on its text.
-   (§8 boostBox; the slide open / shut in §8 animates the list's height, margin and padding from these values.) */
+   (§8 boostBox; the slide open / shut in §8 moves the card with transforms and clips the list; nothing here is animated.) */
 .roll .boostlist{display:grid;gap:0;box-sizing:border-box;margin:5px -8px 0;padding:2px 12px 4px;border-radius:0 0 12px 12px;
   background:color-mix(in srgb,var(--bg) 9%,transparent);border:1px solid color-mix(in srgb,var(--bg) 26%,transparent);border-top:0}
 .roll details.boosts[open] > summary::before{border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:color-mix(in srgb,var(--bg) 20%,transparent)}
@@ -999,10 +999,10 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .srline s{opacity:.55} .srtot{font-family:var(--f-num);font-weight:800;font-size:1.25rem}
 .rlrow.nat20 .srtot{color:var(--brass)} .rlrow.nat1 .srtot{color:var(--hp,#c0392b)} .rlrow.hid .srwhat{color:var(--muted);grid-column:3 / -1}
 .srmenu{display:flex;align-items:center;gap:12px} .srmenu.static{cursor:default}
-.srmenu .sw{flex:none;width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
-.srmenu .sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
-.srmenu .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
-.srmenu .sw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
+.srmenu .sw,.pksec .sw{flex:none;width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+.srmenu .sw span,.pksec .sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.srmenu .sw[aria-checked="true"],.pksec .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
+.srmenu .sw[aria-checked="true"] span,.pksec .sw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
 .srmenu .sw:active span{width:26px}
 /* free roll at the top of Quick roll (§18 freeBox): a row of die buttons with counts, the formula with − / + for the
    modifier, Clear and Roll (Roll on the right) */
@@ -1252,15 +1252,21 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 /* the Quick roll button on each row */
 .qrgo{flex:none;min-width:86px}
 .qrdraghint{font-family:var(--f-body,inherit);font-size:.7rem;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);margin-left:8px}
-/* draggable rows (Quick roll favourites, favourite spells, attacks): a long press drags instead of selecting */
-.qrfav .qrrow,.spfavlist > .spell,.atklist > .atkdrag{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+/* draggable rows (Quick roll and the Stats tab's skills in Custom order, favourite spells, attacks): a long press drags instead of selecting */
+.qrdrag .qrrow,.skdrag > .skrow,.spfavlist > .spell,.atklist > .atkdrag{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 /* while a drag is on, nothing on the page gets selected */
 .dragmode,.dragmode *{user-select:none!important;-webkit-user-select:none!important}
-.qrrow.dragging{position:relative;z-index:5;background:color-mix(in srgb,var(--sea) 12%,var(--surface))!important;border-radius:12px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55),0 0 0 1px var(--sea);transition:none!important;cursor:grabbing}
+.qrrow.dragging,.skrow.dragging{position:relative;z-index:5;background:color-mix(in srgb,var(--sea) 12%,var(--surface))!important;border-radius:12px;box-shadow:0 10px 26px -8px rgba(0,0,0,.55),0 0 0 1px var(--sea);transition:none!important;cursor:grabbing}
 .dragmode{cursor:grabbing}
 .dragmode .dragging{cursor:grabbing;border-radius:10px;position:relative;z-index:6;box-shadow:0 12px 28px -8px rgba(0,0,0,.6),0 0 0 1px var(--sea)!important;transition:none!important}
-/* with a mouse, a favourite Quick roll row shows it can be dragged (.qrfav: the ⭐ Favourites section, 'qr'+kind) */
-@media (hover:hover) and (pointer:fine){ .qrfav .qrrow{cursor:grab} .qrfav .qrrow button{cursor:pointer} }
+/* with a mouse, a row in Custom order shows it can be dragged */
+@media (hover:hover) and (pointer:fine){ .qrdrag .qrrow,.skdrag > .skrow{cursor:grab} .qrdrag .qrrow button,.skdrag > .skrow button{cursor:pointer} }
+/* a starred Quick roll row: on top of its section, a brass wash (Menno, 12 Nov, #80: favourites stay yellow in the one list) */
+.qrrow.qrstar{background:color-mix(in srgb,var(--brass) 16%,transparent);border-bottom-color:color-mix(in srgb,var(--brass) 35%,var(--line))}
+/* the skills card's sort sits in its head, with the drag hint under it in Custom order */
+.skcard .cardhead{align-items:center;flex-wrap:nowrap}
+.skcard .sksort{max-width:60%}
+.skhint{margin:-4px 0 8px}
 /* desktop: rests and the ☰ menu open as a centred window over a dimmed screen, like a game's settings menu */
 @keyframes modalin{from{opacity:0;transform:translate(-50%,-10px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 @media (min-width:1040px) and (pointer:fine){
@@ -2201,6 +2207,20 @@ button.chip.ic.term{text-decoration:none}
 .pkt .chw{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
 .pkt .pkinc{display:block;margin-top:2px;color:var(--muted);font-style:italic}
 .mbox p.pknote{margin:6px 0 12px;color:var(--ink);line-height:1.45;text-wrap:pretty}
+/* the Sync window's three sections (#95, §21 syncPickBox): a header (a fold button with the name and a one-line
+   summary, and a switch for the whole section), then the section's rows in a fold, shut when the window opens */
+.pksec{border:1px solid var(--line);border-radius:12px;margin:0 0 8px;background:var(--surface)}
+.pksh{display:flex;align-items:center;gap:6px;padding-right:14px}
+.pkhb{flex:1;min-width:0;min-height:44px;display:flex;align-items:flex-start;gap:8px;padding:10px 4px 10px 8px;margin:0;border:0;border-radius:11px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;user-select:none}
+@media (hover:hover) and (pointer:fine){ .pkhb:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
+.pkhb:active{transform:scale(.99)}
+.pkhb:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.pkchev{flex:none;width:20px;height:22px;display:grid;place-items:center;color:var(--muted)}
+.pkchev::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform var(--t-small) var(--ease-out)}
+.pkhb[aria-expanded="true"] .pkchev::before{transform:rotate(45deg)}
+.pksec .sw::before{content:"";position:absolute;inset:-8px -4px}
+.pksec .sw:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.pksec .pklist{border:0;border-top:1px solid var(--line);border-radius:0 0 11px 11px}
 .snleft{margin:0}
 
 /* ── Roll sheet: the Advantage / Normal / Disadvantage (and spell slot) choices, the ammunition picker ──────────
@@ -2508,11 +2528,14 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 @starting-style{ .tipcard{opacity:0;transform:translate(-50%,12px)} }
 .tipcard.pre{opacity:0;transform:translate(-50%,12px)}
 @media (prefers-reduced-motion:reduce){ .tipcard{transition:opacity 150ms linear} .tipcard.pre{transform:translateX(-50%)} @starting-style{ .tipcard{opacity:0;transform:translateX(-50%)} } }
+.tipcard.attop{bottom:auto;top:calc(16px + env(safe-area-inset-top,0px))}   /* its target is low on the screen (§99) */
 .tipcard p{margin:6px 0 10px;line-height:1.5} .tipcard a{color:var(--brass)}
 .tiphead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tiptarget{position:relative;z-index:1}
+:where(.tiptarget){position:relative;z-index:1}   /* (no weight: a fixed target, like ↕ Sections, keeps its own position) */
 #tipdim{position:fixed;inset:0;z-index:88;pointer-events:none;background:rgba(0,0,0,.62)}   /* the spotlight's dim layer, a hole cut where the target is */
+/* ☰ → Help → Tips: one part per line (the names are too long for a row of pills on a phone) */
+.tipparts .skinmode{flex-direction:column}
 #tipspot{position:fixed;z-index:89;pointer-events:none;border-radius:10px;box-shadow:0 0 0 2px var(--brass)}   /* (it glides to the next target by transform from the old box, tipSpot in §99; no left/top/width/height transition) */
 
 /* ── My own dice (§6c): the box where the player types what real dice show ── */
@@ -2572,6 +2595,13 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .sndslh .dst span{text-wrap:pretty;overflow-wrap:anywhere}
 .sndbtns{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .sndbtns .btn.small{min-height:44px;padding:6px 16px;font-size:.95rem}
+/* Own portrait (☰ → Customise → Portrait, engine §18c): the picture as the crest shows it (rounded square, brass ring),
+   with the buttons beside it; on a narrow menu the buttons wrap under it */
+.picslot{grid-template-columns:auto minmax(0,1fr);align-items:center}
+.picslot .sndmsg{grid-column:1/-1}
+.picprev{position:relative;width:64px;height:64px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:var(--surface);color:var(--muted);font-weight:700;box-shadow:inset 0 0 0 2px var(--brass)}
+.picprev img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.picprev.pic::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--brass);pointer-events:none}
 .sndmsg{margin:0;color:var(--brass);font-weight:700}
 .dmsnd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
 .dmsnd select{font:inherit;font-size:1rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;min-height:44px;min-width:0;width:100%;box-sizing:border-box;cursor:pointer}

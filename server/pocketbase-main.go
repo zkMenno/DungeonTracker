@@ -289,6 +289,13 @@ var otpIdShape = regexp.MustCompile(`^[a-z0-9]{15}$`)
 var serverTexts = map[string]string{
 	"codeGone":          "That code has run out. Ask for a new one.",
 	"tooManyWrongCodes": "Too many wrong codes. Ask for a new one.",
+	// own portraits (server/portrait.go)
+	"portraitTooBig":   "That picture is over 5 MB. Try a smaller one.",
+	"portraitNoFile":   "No picture came through. Try again.",
+	"portraitType":     "That isn’t a picture we can use. Try a JPEG, PNG or WebP.",
+	"portraitPixels":   "That picture is too large to work with. Try a smaller one.",
+	"portraitBusy":     "Lots of pictures arriving at once. Try again in a moment.",
+	"portraitOnlyHere": "A character’s own picture can only be changed from its sheet.",
 }
 
 // loadServerTexts fills serverTexts from <hooksDir>/go-texts.json (keys it doesn't know are ignored).
@@ -377,8 +384,10 @@ func main() {
 	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: 15})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
+	registerPortrait(app) // only server/portrait.go writes characters.portrait
+
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		// Request bodies: at most 2 MB (a sheet's data is a few hundred KB). PocketBase's own limit is 32 MB, and its
+		// Request bodies: at most 2 MB (a sheet's data is a few hundred KB; own portraits 5 MB, server/portrait.go). PocketBase's own limit is 32 MB, and its
 		// record routes raise it per collection, so a few parallel 30 MB posts could run the 512 MB container out of
 		// memory (security review 29 Oct 2026). This runs before those route limits; the smaller one wins. Backup
 		// uploads (superusers, dashboard) keep PocketBase's own limit.
@@ -389,18 +398,23 @@ func main() {
 				if strings.HasPrefix(e.Request.URL.Path, "/api/backups") {
 					return e.Next()
 				}
-				if e.Request.ContentLength > maxBody {
+				limit := maxBody
+				if portraitPath(e.Request.Method, e.Request.URL.Path) {
+					limit = portraitBody // an own portrait (server/portrait.go): up to 5 MB
+				}
+				if e.Request.ContentLength > limit {
 					return apis.ErrRequestEntityTooLarge
 				}
 				if e.Request.Body != nil {
 					// rereadable again (PocketBase's hooks read a body more than once; a plain limited reader gave EOF)
-					e.Request.Body = &router.RereadableReadCloser{ReadCloser: http.MaxBytesReader(e.Response, e.Request.Body, maxBody)}
+					e.Request.Body = &router.RereadableReadCloser{ReadCloser: http.MaxBytesReader(e.Response, e.Request.Body, limit)}
 				}
 				return e.Next()
 			},
 		})
 		// Headers and the sign-in code tries, in Go so no request holds a JS engine for its whole life (above).
 		loadServerTexts(hooksDir)
+		portraitRoutes(se.Router) // own portraits (server/portrait.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})
 		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to signed-in.html (above).
