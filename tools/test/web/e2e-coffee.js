@@ -14,7 +14,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // sign up with a password, add Pip: the sheet opens (the first play day)
   await p.goto(B + '/'); await p.click('.hero .btn.cta'); await p.fill('input[name=email]', 'coffee' + Date.now() + '@example.test');
   await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-coffee');
-  await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+  await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForSelector('#vitals');
   const sheetUrl = p.url();

@@ -655,31 +655,24 @@ function sheetDb(pb, ch, me, mine) {
       try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { return 'full'; } } };
   window.addEventListener('online', () => flush()); flush();
 
-  // A live note list (oldest first) for one filter, as an onSnapshot(cb, err) function: loaded once, then kept up to
-  // date from realtime events. A list has no single record to watch, so this stays on notes/* with the filter (the
-  // server only sends matching records). Each event is applied to the list in place (no reload of the whole list),
-  // and a burst of them (another device flushing its offline queue, a busy party log) reaches the engine as one
-  // snapshot at most every 300 ms. belongs(record): the record is in this list; shape(record): what the engine sees.
-  const liveNotes = (filter, belongs, shape) => (cb, err) => {
+  // A live note list (oldest first) for one filter, as an onSnapshot(cb, err) function: loaded once, then loaded again
+  // whenever the server pings this list's own topic (server/live_pings.go, #110: dt/notes/<character> for the own
+  // log, dt/party/<campaign> for the party log). The ping carries no note: the list comes through the normal list
+  // rule, as the first load does. (Until 12 Nov this listened to all of notes/*, which made the server check every
+  // note against every open sheet: #109.) A burst of pings (another device flushing its offline queue, a busy party
+  // log) becomes one reload at most every 300 ms; a ping during a load loads once more after it.
+  // topic: '' for no live updates (a party log without a campaign). shape(record): what the engine sees.
+  const liveNotes = (filter, topic, shape) => (cb, err) => {
     let rows = null, loading = false, again = false, timer = null, unsub = null, gone = false;
-    const send = () => { timer = null; if (!gone && rows) cb({ docs: [...rows.values()].map(r => ({ id: r.id, data: () => shape(r) })) }); };
-    const soon = () => { if (!timer) timer = setTimeout(send, 300); };
-    // the full list; an event that arrives while it loads may be older or newer than what comes back, so load again after
+    const send = () => { if (!gone && rows) cb({ docs: [...rows.values()].map(r => ({ id: r.id, data: () => shape(r) })) }); };
     const load = () => { loading = true;
       pb.collection('notes').getFullList({ filter, sort: 'at', requestKey: null, query: Q() })
         .then(list => { rows = new Map(list.map(r => [r.id, r])); send(); })
         .catch(e => { if (err && !gone) err(e); })   // a closed list (the player switched tabs) reports nothing
         .finally(() => { loading = false; if (again && !gone) { again = false; load(); } }); };
+    const soon = () => { if (gone || timer) return; timer = setTimeout(() => { timer = null; if (loading) again = true; else load(); }, 300); };
     load();
-    pb.collection('notes').subscribe('*', ev => {
-      if (gone || !ev.record) return;
-      if (loading || !rows) { again = true; return; }
-      const r = ev.record;
-      if (ev.action === 'delete' || !belongs(r)) rows.delete(r.id);
-      else if (rows.has(r.id)) rows.set(r.id, r);
-      else rows = new Map([...rows.values(), r].sort((a, b) => (+a.at || 0) - (+b.at || 0)).map(x => [x.id, x]));   // a new note: in time order
-      soon();
-    }, { filter, query: Q() }).then(u => { if (gone) u(); else unsub = u; }).catch(() => {});
+    if (topic) pb.realtime.subscribe(topic, soon).then(u => { if (gone) u(); else unsub = u; }).catch(() => {});
     return () => { gone = true; clearTimeout(timer); if (unsub) unsub(); };
   };
 
@@ -692,7 +685,7 @@ function sheetDb(pb, ch, me, mine) {
       return { id, set: n => tryOrQueue({ op: 'create', data: Object.assign({ id, character: ch.id, author: me, scope: 'own' }, noteFields(n)) }) };
     },
     // send the whole list (oldest first) now and again on every change; returns an unsubscribe function
-    onSnapshot: liveNotes(notesFilter, r => r.character === ch.id && r.scope === 'own',
+    onSnapshot: liveNotes(notesFilter, 'dt/notes/' + ch.id,
       r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session })),
   };
 
@@ -704,7 +697,7 @@ function sheetDb(pb, ch, me, mine) {
       const id = id15();
       return { id, set: n => tryOrQueue({ op: 'create', data: Object.assign({ id, character: ch.id, author: me, scope: 'party', campaign: ch.campaign }, noteFields(n)) }) };
     },
-    onSnapshot: liveNotes(partyFilter, r => r.scope === 'party' && r.campaign === ch.campaign,
+    onSnapshot: liveNotes(partyFilter, ch.campaign ? 'dt/party/' + ch.campaign : '',
       r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, by: r.by, mine: r.author === me })),
   };
 

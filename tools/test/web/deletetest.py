@@ -15,8 +15,12 @@ def req(method, path, body=None, tok=None):
     try:
         with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 def user(n):
-    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n})
+    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
     s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
 ok = True
 def check(name, cond, got=None, known=None):

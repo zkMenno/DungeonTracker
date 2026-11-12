@@ -62,7 +62,11 @@ def me(tok): return (req('POST', '/api/collections/users/auth-refresh', {}, tok)
 t = str(int(time.time()))
 # ── the first-password window ──
 A = 'firstpw' + t + '@example.test'
-req('POST', '/api/collections/users/records', {'email': A, 'password': 'Typed-by-someone-1', 'passwordConfirm': 'Typed-by-someone-1'})
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
+req('POST', '/api/collections/users/records', {'email': A, 'password': 'Typed-by-someone-1', 'passwordConfirm': 'Typed-by-someone-1'}, _su())
 ta, c1 = code_signin(A)
 check('a code sign-in works (and proves the address)', bool(ta))
 ra = me(ta); uid = ra['id']

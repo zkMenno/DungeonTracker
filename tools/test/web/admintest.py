@@ -52,9 +52,13 @@ def emailSignin(email, pw):
     req('POST','/api/admin/login/email',{'ticket':t['ticket']}); c = acode(email)
     s,v = req('POST','/api/admin/login/verify',{'ticket':t['ticket'],'method':'email','code':c}); return v.get('token'), v
 
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 # players: the owner's player account (same email as the staff account below), mallory and bobby
 def user(n):
-    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n})
+    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
     s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
 (to,io),(tx,ix),(tb,ib) = user('owner'), user('mallory'), user('bobby')
 H = lambda tok: {'Authorization': tok}
@@ -309,7 +313,7 @@ try:
     check('…but at most 10 mails go out in an hour (%d went)' % sent, sent == 10)
     s,x = req('POST','/api/collections/_superusers/request-otp',{'email':'not-a-superuser@example.test'}); check('…and an unknown address still gets the same answer', s==200 and x.get('otpId'))
     # a player account with the superuser's address still gets its sign-in codes: the cap is the superuser's own
-    req('POST','/api/collections/users/records',{'email':'admin@example.test','password':'Passw0rd-su','passwordConfirm':'Passw0rd-su'})
+    req('POST', '/api/collections/users/records', {'email':'admin@example.test','password':'Passw0rd-su','passwordConfirm':'Passw0rd-su'}, _su())
     b2 = sumails(); s,_ = req('POST','/api/collections/users/request-otp',{'email':'admin@example.test'}); time.sleep(1.5)
     check('…and a player account with the same address still gets its code', s==200 and sumails() == b2 + 1)
 finally:

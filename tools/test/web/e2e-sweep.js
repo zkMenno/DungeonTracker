@@ -24,7 +24,7 @@ const ok = (n, c, d, known) => {
   // a fresh account with one character from the saved D&D Beyond answers → {tok, id, cid, auth}
   const account = async (n, ddb) => {
     const email = n + t + '@example.test', password = 'Passw0rd-' + n;
-    await api('POST', '/api/collections/users/records', { email, password, passwordConfirm: password });
+    await api('POST', '/api/collections/users/records', { email, password, passwordConfirm: password }, await watch.su(B));   // the superuser: no sign-up by request since #45
     const a = (await api('POST', '/api/collections/users/auth-with-password', { identity: email, password })).d;
     const c = (await api('POST', '/api/collections/characters/records', { ddb_id: ddb, owner: a.record.id, data: {}, visibility: 'private' }, a.token)).d;
     return { tok: a.token, id: a.record.id, cid: c.id, auth: JSON.stringify({ token: a.token, record: a.record }) };

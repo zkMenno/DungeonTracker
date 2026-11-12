@@ -36,7 +36,9 @@ async function api(method, path, body, token) {
 }
 async function account() {
   const email = 'perfm' + Date.now() + '@example.test', pw = 'Perf-pass-123';
-  await api('POST', '/api/collections/users/records', { email, password: pw, passwordConfirm: pw });
+  // made by the test superuser (tools/devserver.sh): the API refuses sign-up requests since #45
+  const su = (await api('POST', '/api/collections/_superusers/auth-with-password', { identity: 'admin@example.test', password: 'TestPass-12345' })).token;
+  await api('POST', '/api/collections/users/records', { email, password: pw, passwordConfirm: pw }, su);
   const a = await api('POST', '/api/collections/users/auth-with-password', { identity: email, password: pw });
   const h = await api('POST', '/api/collections/characters/records', { ddb_id: 900000001, owner: a.record.id, data: {}, visibility: 'private' }, a.token);
   const henry = Object.assign({}, require('../data/henry.json'), { id: 900000001, syncedAt: new Date().toISOString() });

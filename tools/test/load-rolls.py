@@ -29,6 +29,10 @@ def req(m, p, b=None, t=None):
         with urllib.request.urlopen(r, timeout=120) as f: return f.status, json.loads(f.read() or 'null'), time.time() - t0
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null'), time.time() - t0
     except Exception as e: return 0, {'message': str(e)}, time.time() - t0
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 if mode == 'setup':
     SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
     req('PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, SU)
@@ -36,7 +40,7 @@ if mode == 'setup':
     for t in range(T):
         code, table = None, None
         for k in range(P):
-            e = f'roll{t}-{k}@example.test'; req('POST', '/api/collections/users/records', {'email': e, 'password': 'Passw0rd-xx', 'passwordConfirm': 'Passw0rd-xx'})
+            e = f'roll{t}-{k}@example.test'; req('POST', '/api/collections/users/records', {'email': e, 'password': 'Passw0rd-xx', 'passwordConfirm': 'Passw0rd-xx'}, _su())
             s, d, _ = req('POST', '/api/collections/users/auth-with-password', {'identity': e, 'password': 'Passw0rd-xx'}); tok = d['token']
             s, c, _ = req('POST', '/api/collections/characters/records', {'ddb_id': 900000002, 'owner': d['record']['id'], 'data': {'id': 900000002}, 'visibility': 'private'}, tok)
             if k == 0: s, x, _ = req('POST', '/api/tables', {'name': f'Table {t}', 'character': c['id']}, tok); code, table = x['code'], x['table']['id']

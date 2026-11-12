@@ -27,7 +27,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // a player (also signed in in the admin's browser, to check the page leaves that login alone) and the first admin
   const pemail = 'kim'+t+'@example.test', pname = 'kim'+String(t).slice(-6);
-  await fetch(B+'/api/collections/users/records', { method: 'POST', headers: J, body: JSON.stringify({ email: pemail, username: pname, password: 'Passw0rd-x1', passwordConfirm: 'Passw0rd-x1' }) });
+  await fetch(B+'/api/collections/users/records', { method: 'POST', headers: S, body: JSON.stringify({ email: pemail, username: pname, password: 'Passw0rd-x1', passwordConfirm: 'Passw0rd-x1' }) });
   const boss = 'boss'+t+'@example.test';
   await fetch(B+'/api/collections/staff/records', { method: 'POST', headers: S, body: JSON.stringify({ email: boss, name: 'Boss', role: 'admin', password: 'Staff-Pass-1234', passwordConfirm: 'Staff-Pass-1234' }) });
 

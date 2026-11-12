@@ -14,7 +14,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const page = async () => { const p = await (await b.newContext({ viewport: { width: 390, height: 900 } })).newPage(); watch(p, errs); p.setDefaultTimeout(30000); return p; };
   // signs up <who>@example.test with a password, ending on the home page
   const signUp = async (p, who) => { await p.goto(B + '/#signin'); await p.fill('input[name=email]', who + '@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
-    await p.fill('input[name=password]', 'Passw0rd-' + who); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add'); };
+    await p.fill('input[name=password]', 'Passw0rd-' + who); await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add'); };
   // waits for a sheet to open and its first save, then gives its address (path)
   const sheet = async p => { await p.waitForSelector('#vitals'); await p.evaluate(() => window.SHEET.saved); return new URL(p.url()).pathname; };
   // changes the username on the home page (opening the Account tab if the form is hidden there)
@@ -43,7 +43,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // front page → paste a link → sign up → the character is added straight away
   const r = await page(); await r.goto(B + '/'); await r.fill('#ql-url', 'https://www.dndbeyond.com/characters/900000001/abc'); await r.click('#quicklink button');
   await r.waitForSelector('#login'); ok('a pasted link carries over to sign-in', /add your character straight away/.test(await r.textContent('#login')));
-  await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=email]', 'pender@example.test'); await r.fill('input[name=password]', 'Passw0rd-pender'); await r.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await r.click('#pwgo');
+  await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=email]', 'pender@example.test'); await r.fill('input[name=password]', 'Passw0rd-pender'); await r.evaluate(watch.makeAccount); await r.click('#pwgo');
   await r.waitForSelector('#ustep'); await r.click('#ustep button[value=go]');
   ok('…and the character is there after signing up', /^\/player-[a-z0-9]{5}\/900000001$/.test(await sheet(r)));
   // someone else opening a private sheet's link gets "isn't here"

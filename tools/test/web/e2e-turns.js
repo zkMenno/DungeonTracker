@@ -18,7 +18,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const ctx = await b.newContext({viewport:{width:w,height:844}, colorScheme:'dark', reducedMotion: 'reduce', locale: 'en-US'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000); p.ctx = ctx;
     p.errs = []; watch(p, p.errs);
     await p.goto(B+'/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
-    await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+    await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
     return p;
   };
   const player = async (email, link) => {

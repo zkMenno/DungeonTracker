@@ -16,7 +16,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // Signs up with a password and adds the character with this D&D Beyond id; ends on its sheet.
   const signUp = async (p, em, ddb) => {
     await p.goto(B + '/#signin'); await p.fill('input[name=email]', em); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
-    await p.fill('input[name=password]', PW); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    await p.fill('input[name=password]', PW); await p.evaluate(watch.makeAccount);
     await p.click('#pwgo'); await p.waitForSelector('#add');
     await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/' + ddb); await p.click('#add button'); await watch.onboard(p);
     await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');

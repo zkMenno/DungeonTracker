@@ -14,8 +14,8 @@ def get(path):
         with urllib.request.urlopen(B+path) as f: return f.status, f.headers
     except urllib.error.HTTPError as e: return e.code, e.headers
 # POST JSON to a path: the status, errors included.
-def post(path, body):
-    r = urllib.request.Request(B+path, method='POST', data=json.dumps(body).encode(), headers={'content-type':'application/json'})
+def post(path, body, tok=None):
+    r = urllib.request.Request(B+path, method='POST', data=json.dumps(body).encode(), headers={'content-type':'application/json', **({'Authorization': tok} if tok else {})})
     try:
         with urllib.request.urlopen(r) as f: return f.status
     except urllib.error.HTTPError as e: return e.code
@@ -72,7 +72,9 @@ check('a 3 MB request body is refused (413, or cut off while sending): got %s' %
 # Over the limit, the server answers 429. Per account first: 10 wrong passwords for one address lock it for 15 minutes,
 # whatever the IP. Then per IP, set for a whole convention on one Wi-Fi (migration 1762800000): 100 password tries a
 # minute across addresses, 150 code requests in 10 minutes.
-for n in ('lockme', 'rushme'): post('/api/collections/users/records', {'email': n+'@example.test', 'password': 'Right-pass-123', 'passwordConfirm': 'Right-pass-123'})
+# the two accounts are made by the test superuser: the API refuses sign-up requests since #45
+SU0 = json.loads(urllib.request.urlopen(urllib.request.Request(B+'/api/collections/_superusers/auth-with-password', data=json.dumps({'identity':'admin@example.test','password':'TestPass-12345'}).encode(), headers={'content-type':'application/json'})).read())['token']
+for n in ('lockme', 'rushme'): post('/api/collections/users/records', {'email': n+'@example.test', 'password': 'Right-pass-123', 'passwordConfirm': 'Right-pass-123'}, SU0)
 codes = [post('/api/collections/users/auth-with-password', {'identity':'lockme@example.test','password':'wrong-%d' % i}) for i in range(11)]
 check('ten wrong passwords for one account lock it (429 on the 11th)', codes[:10].count(429) == 0 and codes[10] == 429)
 check('…even the right password, until the 15 minutes are over', post('/api/collections/users/auth-with-password', {'identity':'lockme@example.test','password':'Right-pass-123'}) == 429)

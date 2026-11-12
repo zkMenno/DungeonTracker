@@ -180,7 +180,9 @@ const median = xs => { const s = xs.slice().sort((a, b) => a - b); return s[(s.l
     // a fresh account with Kestra (the saved D&D Beyond answer 900000003), opened once untimed: the first open reads
     // D&D Beyond and stores the compact sheet, which a returning player's visit doesn't do
     const email = 'perf' + Date.now() + '@example.test', pw = 'Perf-pass-123';
-    await api('POST', '/api/collections/users/records', { email, password: pw, passwordConfirm: pw });
+    // made by the test superuser (tools/devserver.sh): the API refuses sign-up requests since #45
+    const su = (await api('POST', '/api/collections/_superusers/auth-with-password', { identity: 'admin@example.test', password: 'TestPass-12345' })).token;
+    await api('POST', '/api/collections/users/records', { email, password: pw, passwordConfirm: pw }, su);
     const auth = await api('POST', '/api/collections/users/auth-with-password', { identity: email, password: pw });
     await api('POST', '/api/collections/characters/records', { ddb_id: 900000003, owner: auth.record.id, data: {}, visibility: 'private' }, auth.token);
     const login = { fn: a => { try { if (!localStorage.getItem('perf-in')) { localStorage.setItem('pocketbase_auth', a); localStorage.setItem('perf-in', '1'); } } catch (_) {} }, arg: JSON.stringify({ token: auth.token, record: auth.record }) };

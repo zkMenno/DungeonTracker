@@ -41,7 +41,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const EMAILPART = 'averyveryverylongemailaddresswithnobreaks'.repeat(3);
 
   // ── the staff pages ──
-  for (let i = 0; i < 30; i++) await fetch(B+'/api/collections/users/records', { method: 'POST', headers: J, body: JSON.stringify({ email: EMAILPART.slice(0, 60) + i + t + '@example.test', username: 'w' + String(t).slice(-6) + 'x'.repeat(13), password: 'Passw0rd-x1', passwordConfirm: 'Passw0rd-x1' }) }).catch(() => {});
+  for (let i = 0; i < 30; i++) await fetch(B+'/api/collections/users/records', { method: 'POST', headers: { ...J, ...S }, body: JSON.stringify({ email: EMAILPART.slice(0, 60) + i + t + '@example.test', username: 'w' + String(t).slice(-6) + 'x'.repeat(13), password: 'Passw0rd-x1', passwordConfirm: 'Passw0rd-x1' }) }).catch(() => {});
   for (let i = 0; i < 4; i++) await fetch(B+'/api/collections/feedback/records', { method: 'POST', headers: { ...J, ...S }, body: JSON.stringify({ kind: 'idea', text: ('Supercalifragilistic' + 'x'.repeat(60) + ' ').repeat(8) + i, page: '/' + 'a'.repeat(90) }) });
   const boss = 'boss' + t + '@example.test';
   await fetch(B+'/api/collections/staff/records', { method: 'POST', headers: { ...J, ...S }, body: JSON.stringify({ email: boss, name: 'N'.repeat(40), role: 'admin', password: 'Staff-Pass-1234', passwordConfirm: 'Staff-Pass-1234' }) });

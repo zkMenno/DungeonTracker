@@ -43,9 +43,13 @@ def up(cid, tok, data=PHOTO, **kw):
     if r[0] == 429: time.sleep(61); r = req('POST', '/api/portrait/' + cid, None, tok, *form(data=data, **kw))
     return r
 drop = lambda cid, tok: req('DELETE', '/api/portrait/' + cid, tok=tok)
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 # Signs up <n>@example.test and signs in: (token, user id).
 def user(n):
-    req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n})
+    req('POST', '/api/collections/users/records', {'email': n + '@example.test', 'password': 'Passw0rd-' + n, 'passwordConfirm': 'Passw0rd-' + n}, _su())
     s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n + '@example.test', 'password': 'Passw0rd-' + n}); return d['token'], d['record']['id']
 ok = True
 # Prints PASS/FAIL for one check and remembers a failure.

@@ -1,0 +1,121 @@
+// Live "something changed" pings per character, party log and DM (#110, from the architecture review #109, 12 Nov
+// 2026). Before this, every open sheet subscribed to the whole notes collection (notes/*) and every DM screen to
+// foe_types/*. PocketBase then checked each change against EVERY such subscriber's access rule, one database query
+// each: about 0.6 ms of CPU per open sheet per note, growing with the square of the players (#109 measured 184 ms per
+// note at 300 open sheets).
+//
+// Now a page subscribes to a topic of its own, and a change goes only to the few clients on that topic:
+//
+//	dt/notes/<character id>   the character's own log (notes with scope "own")
+//	dt/party/<campaign>       the campaign's party log (notes with scope "party")
+//	dt/foes/<account id>      a DM's bestiary (foe_types)
+//
+// The ping carries no content: {"ping":"<topic>"}. The page then reloads its list through the normal list rule
+// (web/sheet-boot.js liveNotes, web/dm-foes.js), so who can read which note is decided exactly where it was. A client
+// on a topic gets the ping only if the collection's list rule lets it see the changed record, the same check
+// PocketBase's own realtime does (CanAccessRecord), so a topic name alone (a campaign number is easy to guess)
+// tells an outsider nothing, not even when something changed. A delete is checked just before the row goes, against
+// the database outside the delete's transaction, the way PocketBase checks its own delete events.
+//
+// Pinned by tools/test/web/livepingtest.py (who gets a ping, who doesn't) and tools/test/load-notes.py (CPU per note).
+package main
+
+import (
+	"encoding/json"
+	"sync"
+
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/routine"
+	"github.com/pocketbase/pocketbase/tools/subscriptions"
+)
+
+// pingTarget: one client and the topic it gets a ping on.
+type pingTarget struct {
+	client subscriptions.Client
+	topic  string
+}
+
+// pendingDeletes: the targets worked out before a delete, sent once it succeeded (key: collection/record id).
+var pendingDeletes sync.Map
+
+func registerLivePings(app core.App) {
+	cols := []string{"notes", "foe_types"}
+	send := func(e *core.RecordEvent) error {
+		sendPings(pingTargets(e.App, e.Record))
+		return e.Next()
+	}
+	app.OnRecordAfterCreateSuccess(cols...).BindFunc(send)
+	app.OnRecordAfterUpdateSuccess(cols...).BindFunc(send)
+	app.OnRecordDelete(cols...).BindFunc(func(e *core.RecordEvent) error {
+		// the row still exists here; checked with the app outside the transaction (read only), as PocketBase does
+		if t := pingTargets(app, e.Record); len(t) > 0 {
+			pendingDeletes.Store(e.Record.Collection().Name+"/"+e.Record.Id, t)
+		}
+		return e.Next()
+	})
+	app.OnRecordAfterDeleteSuccess(cols...).BindFunc(func(e *core.RecordEvent) error {
+		if t, ok := pendingDeletes.LoadAndDelete(e.Record.Collection().Name + "/" + e.Record.Id); ok {
+			sendPings(t.([]pingTarget))
+		}
+		return e.Next()
+	})
+	app.OnRecordAfterDeleteError(cols...).BindFunc(func(e *core.RecordErrorEvent) error {
+		pendingDeletes.Delete(e.Record.Collection().Name + "/" + e.Record.Id)
+		return e.Next()
+	})
+}
+
+// pingTopic: the one topic a change to r goes to ("" for none).
+func pingTopic(r *core.Record) string {
+	switch r.Collection().Name {
+	case "notes":
+		if r.GetString("scope") == "party" {
+			if c := r.GetString("campaign"); c != "" {
+				return "dt/party/" + c
+			}
+			return ""
+		}
+		if c := r.GetString("character"); c != "" {
+			return "dt/notes/" + c
+		}
+	case "foe_types":
+		if o := r.GetString("owner"); o != "" {
+			return "dt/foes/" + o
+		}
+	}
+	return ""
+}
+
+// pingTargets: the clients subscribed to r's topic whose auth may list r. Every other client costs one map lookup.
+func pingTargets(app core.App, r *core.Record) []pingTarget {
+	topic := pingTopic(r)
+	if topic == "" {
+		return nil
+	}
+	var out []pingTarget
+	rule := r.Collection().ListRule
+	for _, c := range app.SubscriptionsBroker().Clients() {
+		if c.IsDiscarded() || !c.HasSubscription(topic) {
+			continue
+		}
+		auth, _ := c.Get(apis.RealtimeClientAuthKey).(*core.Record)
+		// query c: the character, as the sheet sends it with every notes read (web/sheet-boot.js Q): the rule for a
+		// public sheet's own log asks for it (pb_migrations/1762000000_review_hardening.js C_PUB_LIST). It names the
+		// note's own character, which the topic already does, so it opens nothing new.
+		info := &core.RequestInfo{Context: core.RequestInfoContextRealtime, Method: "GET", Auth: auth,
+			Query: map[string]string{"c": r.GetString("character")}}
+		if ok, _ := app.CanAccessRecord(r, info, rule); ok {
+			out = append(out, pingTarget{c, topic})
+		}
+	}
+	return out
+}
+
+func sendPings(targets []pingTarget) {
+	for _, t := range targets {
+		data, _ := json.Marshal(map[string]string{"ping": t.topic})
+		msg, c := subscriptions.Message{Name: t.topic, Data: data}, t.client
+		routine.FireAndForget(func() { c.Send(msg) }) // as PocketBase's own broadcast: a slow client never holds the write
+	}
+}

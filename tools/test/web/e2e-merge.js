@@ -15,7 +15,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // Phone A: sign up, add Pip, open the sheet.
   const ctxA = await b.newContext({ viewport:{width:390, height:844} }); const a = await ctxA.newPage(); a.setDefaultTimeout(30000);
   a.errs = []; watch(a, a.errs);
-  await a.goto(B+'/#signin'); await a.fill('input[name=email]', 'merge'+Date.now()+'@example.test'); await a.evaluate(() => { document.querySelector('.pwbox').open = true; }); await a.fill('input[name=password]', 'Passw0rd-x1'); await a.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await a.click('#pwgo'); await a.waitForSelector('#add');
+  await a.goto(B+'/#signin'); await a.fill('input[name=email]', 'merge'+Date.now()+'@example.test'); await a.evaluate(() => { document.querySelector('.pwbox').open = true; }); await a.fill('input[name=password]', 'Passw0rd-x1'); await a.evaluate(watch.makeAccount); await a.click('#pwgo'); await a.waitForSelector('#add');
   await a.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await a.click('#add button'); await watch.onboard(a); await a.waitForURL(/\/[a-z0-9-]+\/\d+$/); await a.waitForSelector('#vitals');
   await a.evaluate(() => window.SHEET.saved); await a.waitForTimeout(1500);   // the first tracker is stored
   const url = a.url(), cid = await a.evaluate(() => window.SHEET.character.id);

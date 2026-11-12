@@ -37,7 +37,8 @@ const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbr
   const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
   const signUp = async (email, w, h, scheme) => {
     const p = await ctxAt(w, h, scheme); await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
-    await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    // the account is made by the test superuser (watch.makeAccount): the app has no password sign-up since #45
+    await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(watch.makeAccount);
     await p.click('#pwgo'); await p.waitForSelector('#add'); return p;
   };
 

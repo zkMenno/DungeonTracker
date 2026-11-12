@@ -27,12 +27,16 @@ def req(m, p, b=None, t=None):
         with urllib.request.urlopen(r, timeout=180) as f: return f.status, json.loads(f.read() or 'null')
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
     except Exception as e: return 0, {'message': str(e)}
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 if mode == 'setup':
     SU = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
     req('PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, SU)   # one test IP would hit the per-IP limits at once
     users = []
     for i in range(N):
-        e = f'load{i}@example.test'; req('POST', '/api/collections/users/records', {'email': e, 'password': 'Passw0rd-xx', 'passwordConfirm': 'Passw0rd-xx'})
+        e = f'load{i}@example.test'; req('POST', '/api/collections/users/records', {'email': e, 'password': 'Passw0rd-xx', 'passwordConfirm': 'Passw0rd-xx'}, _su())
         s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': e, 'password': 'Passw0rd-xx'})
         s, c = req('POST', '/api/collections/characters/records', {'ddb_id': 900000003, 'owner': d['record']['id'], 'data': {'id': 900000003}, 'visibility': 'private'}, d['token'])
         users.append((d['token'], c['id']))
