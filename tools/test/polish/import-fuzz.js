@@ -105,7 +105,8 @@ withBrowser(async browser => {
     pg.on('pageerror', e => errs.push(e.message));
     await pg.goto('file://' + f); await pg.waitForTimeout(600);
     const r = await pg.evaluate(async () => {
-      const tabs = (typeof TABS !== 'undefined' ? TABS : typeof PACK === 'object' ? PACK.tabs : []).map(t => t[0]), texts = [];
+      let tabs; try { tabs = TABS.map(t => t[0]); } catch (_) { tabs = (typeof PACK === 'object' ? PACK.tabs : []).map(t => t[0]); }   // (TABS is unset when the engine stopped early)
+      const texts = [];
       for (const t of tabs) { try { showTab(t); } catch (e) { return { err: 'showTab ' + t + ': ' + e.message }; } await new Promise(res => setTimeout(res, 50)); texts.push(document.body.innerText); }
       const body = texts.join('\n');
       return { app: !!document.querySelector('#vitals'), bad: (body.match(/.{0,30}(\bNaN\b|\bundefined\b|couldn’t be drawn).{0,30}/) || [''])[0] };
