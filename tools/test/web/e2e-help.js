@@ -1,5 +1,5 @@
 // The Help page (/help.html): its sections and contents links, the pictures, the links to it (front page questions,
-// footer, the home ☰ and the sheet's ☰), the sticky topic menu on a phone and a computer (#81), no unfilled {{placeholders}}, nothing loaded from other sites, and that it
+// footer, the home ☰ and the sheet's ☰, each in a new tab), no unfilled {{placeholders}}, nothing loaded from other sites, and that it
 // fits a phone (no sideways scroll at 390 px), reads on a computer, and works offline once opened.
 // Run: node tools/test/web/e2e-help.js [server URL], or as part of bash tools/test.sh web. Default server:
 // http://127.0.0.1:8090 (tools/devserver.sh). Prints PASS/FAIL per check and exits non-zero on a failure.
@@ -25,6 +25,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and the contents list links to every section, in order', JSON.stringify(info.toc) === JSON.stringify(info.secs), info.toc);
   ok('the title says Help', /^Help/.test(info.title), info.title);
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
+  // #92: the sharing list says the campaign's DM sees "Anyone signed in" sheets too (as home and Privacy & terms say),
+  // and Your data says what the download holds (as the export in web/index.js does)
+  const txt = await p.evaluate(() => document.body.textContent);
+  ok('help: “Anyone signed in” names the campaign’s DM too', /Anyone signed in: anyone signed in who has the sheet’s link can look,\sand\sso\scan the DM of its D&D\sBeyond\scampaign/.test(txt));
+  ok('help: Download my data says what the file holds', /Download my data saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies, feedback and sign-ins/.test(txt));
   ok('every picture has a description, a size and a file in /media/help/', info.imgs.length >= 6 && info.imgs.every(i => i.alt.length > 10 && i.w > 0 && i.h > 0 && /^\/media\/help\/[a-z-]+\.webp$/.test(i.src)), info.imgs);
   const loaded = await p.evaluate(async () => { const imgs = [...document.querySelectorAll('.helpshot img')];
     imgs.forEach(i => { i.loading = 'eager'; });
@@ -39,47 +44,20 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await ctx.setOffline(false);
   // search: one word narrows the sections and the contents; nonsense shows the "nothing matches" line; empty shows all
   await p.fill('#helpq', 'verify'); await p.waitForTimeout(150);
-  const sr = await p.evaluate(() => ({ shown: [...document.querySelectorAll('.helpsec')].filter(s => !s.hidden).map(s => s.id), toc: [...document.querySelectorAll('.helptoc li')].filter(l => !l.hidden).length, count: document.getElementById('helpcount').textContent }));
-  ok('search "verify": only the sections that mention it, the contents narrowed too, and a count', sr.shown.length >= 1 && sr.shown.length < 13 && sr.shown.includes('sharing') && sr.toc === sr.shown.length && /^\d+ section/.test(sr.count), sr);
+  const sr = await p.evaluate(() => ({ shown: [...document.querySelectorAll('.helpsec')].filter(s => !s.hidden).map(s => s.id), toc: [...document.querySelectorAll('.helpchip')].filter(l => !l.hidden).length, count: document.getElementById('helpcount').textContent }));
+  ok('search "verify": only the sections that mention it, the section chips narrowed too, and a count', sr.shown.length >= 1 && sr.shown.length < 13 && sr.shown.includes('sharing') && sr.toc === sr.shown.length && /^\d+ section/.test(sr.count), sr);
   await p.fill('#helpq', 'zzqx'); await p.waitForTimeout(150);
   ok('…a word nothing has: no sections, and the "nothing matches" line', await p.evaluate(() => ![...document.querySelectorAll('.helpsec')].some(s => !s.hidden) && !document.getElementById('helpnone').hidden));
   await p.fill('#helpq', ''); await p.waitForTimeout(150);
   ok('…empty: every section again', await p.evaluate(() => ![...document.querySelectorAll('.helpsec')].some(s => s.hidden)));
-  // the sticky topic menu on a phone (#81): a bar that stays at the top naming the topic in view, a drop-down of every topic
-  await p.goto(B + '/help.html'); await p.waitForTimeout(300);
-  const menu = () => p.evaluate(() => { const n = document.querySelector('.helpnav'), b = n && n.querySelector('.helpnavbtn'), l = document.getElementById('helpnavlist');
-    if (!n) return null; const r = b.getBoundingClientRect(), cur = l.querySelector('[aria-current]');
-    return { barTop: Math.round(r.top), barShown: r.height > 40 && getComputedStyle(b).display !== 'none', now: n.querySelector('.helpnavnow').textContent, open: b.getAttribute('aria-expanded'),
-      listShown: getComputedStyle(l).display !== 'none', topics: [...l.querySelectorAll(':scope > ol > li')].filter(x => !x.hidden).map(x => x.querySelector('a').getAttribute('href').slice(1)),
-      current: cur && cur.getAttribute('href').slice(1), subsShown: [...l.querySelectorAll('.helpnavsub')].filter(x => getComputedStyle(x).display !== 'none').length,
-      sideways: document.documentElement.scrollWidth > innerWidth }; });
-  let m = await menu();
-  ok('phone: the topic menu is a bar, closed, listing every section in order', m && m.barShown && m.open === 'false' && !m.listShown && m.topics.join() === info.secs.join(), m);
-  await p.evaluate(() => { const h = document.getElementById('rolling'); scrollTo(0, h.getBoundingClientRect().top + scrollY - 60); }); await p.waitForTimeout(250);
-  m = await menu();
-  ok('…scrolled to Rolling: the bar stays at the top and names it, its line highlighted', m.barTop >= 0 && m.barTop <= 12 && m.now === await p.textContent('#rolling-h') && m.current === 'rolling', m);
-  await p.evaluate(() => { const h = document.querySelectorAll('#rolling h3')[1]; scrollTo(0, h.getBoundingClientRect().top + scrollY - 100); }); await p.waitForTimeout(250);
-  m = await menu();
-  ok('…further down, the subheading in view is the highlighted line, under its topic', m.current === await p.evaluate(() => document.querySelectorAll('#rolling h3')[1].id) && /^rolling-/.test(m.current), m);
-  await p.click('.helpnavbtn'); await p.waitForTimeout(300); m = await menu();
-  ok('…tapping the bar opens the drop-down, with only the current topic\'s subheadings', m.open === 'true' && m.listShown && m.subsShown === 1 && !m.sideways, m);
-  await p.click('#helpnavlist a[href="#dm"]'); await p.waitForTimeout(400); m = await menu();
-  ok('…picking a topic closes it and lands there, the bar naming it', m.open === 'false' && !m.listShown && m.now === await p.textContent('#dm-h')
-    && await p.evaluate(() => { const r = document.getElementById('dm').getBoundingClientRect(); return r.top >= 40 && r.top < 140; }), m);
-  await p.click('.helpnavbtn'); await p.keyboard.press('Escape'); await p.waitForTimeout(100); m = await menu();
-  ok('…Escape closes it again, back on the bar', m.open === 'false' && await p.evaluate(() => document.activeElement && document.activeElement.classList.contains('helpnavbtn')), m);
-  await p.click('.helpnavbtn'); await p.mouse.click(20, 820); await p.waitForTimeout(100); m = await menu();
-  ok('…and so does a tap outside it', m.open === 'false', m);
-  await p.evaluate(() => scrollTo(0, 0)); await p.fill('#helpq', 'verify'); await p.waitForTimeout(150); m = await menu();
-  ok('…a search narrows the menu like the contents', m.topics.length === sr.shown.length && m.topics.includes('sharing'), m);
-  await p.fill('#helpq', '');
+  // the sticky bar, folding sections, Back, the floating button and the extras (#115): tools/test/web/e2e-helppage.js
   // a section link from somewhere else lands on that section
   await p.goto(B + '/help.html#sharing'); await p.waitForTimeout(400);
-  ok('/help.html#sharing lands on the sharing section', await p.evaluate(() => { const r = document.getElementById('sharing').getBoundingClientRect(); return r.top >= 0 && r.top < 200; }));
+  ok('/help.html#sharing lands on the sharing section, open', await p.evaluate(() => { const r = document.getElementById('sharing').getBoundingClientRect(); return r.top >= 0 && r.top < 260 && !document.getElementById('sharing-body').hidden; }));
   // the links to the page
   await p.goto(B + '/');
-  ok('the front page questions end with a link to Help', await p.evaluate(() => !!document.querySelector('.faqmore a[href="/help.html"]')));
-  ok('the footer links to Help', await p.evaluate(() => !!document.querySelector('.foot-links a[href="/help.html"]')));
+  ok('the front page questions end with a link to Help, in a new tab', await p.evaluate(() => { const a = document.querySelector('.faqmore a[href="/help.html"]'); return !!a && a.target === '_blank'; }));
+  ok('the footer links to Help, in a new tab', await p.evaluate(() => { const a = document.querySelector('.foot-links a[href="/help.html"]'); return !!a && a.target === '_blank'; }));
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.click('[data-act="menu"]'); await p.waitForTimeout(300);
   ok('the sheet\'s ☰ → Help links to the page', await p.evaluate(() => !!document.querySelector('#menubox a[href="/help.html"]')));
@@ -152,13 +130,6 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // a computer: pictures beside the text
   await p.setViewportSize({ width: 1280, height: 900 }); await p.goto(B + '/help.html#sheet'); await p.waitForTimeout(300);
   ok('on a computer the pictures sit beside the text', await p.evaluate(() => { const f = document.querySelector('.helpshot'); return !!f && getComputedStyle(f).float === 'right'; }));
-  // the topic menu on a computer: a side list beside the sections that stays in view, the topic in view highlighted
-  const side = await p.evaluate(async () => { const n = document.querySelector('.helpnav'), l = document.getElementById('helpnavlist'), sec = document.getElementById('sync');
-    scrollTo(0, sec.getBoundingClientRect().top + scrollY - 40); await new Promise(r => setTimeout(r, 250));
-    const a = l.getBoundingClientRect(), s = sec.getBoundingClientRect(), cur = l.querySelector('[aria-current]');
-    return { bar: getComputedStyle(n.querySelector('.helpnavbtn')).display, beside: a.right <= s.left && a.width >= 200, top: Math.round(a.top), current: cur && cur.getAttribute('href').slice(1),
-      subs: [...l.querySelectorAll('.helpnavsub')].filter(x => getComputedStyle(x).display !== 'none').length, sideways: document.documentElement.scrollWidth > innerWidth }; });
-  ok('computer: the topic menu is a side list beside the sections, staying in view, Sync highlighted', side.bar === 'none' && side.beside && side.top >= 0 && side.top <= 24 && /^sync/.test(side.current) && side.subs === 1 && !side.sideways, side);
   ok('nothing loaded from other sites', !outside.size, [...outside]);
   ok('no page errors', !errs.length, errs);
   await b.close();

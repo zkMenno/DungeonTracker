@@ -265,9 +265,9 @@ function topMenu(me) {
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
       ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
-      <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{home.top.buyACoffeeOn}}</span></span></a>
-      <a class="tmlink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
-      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{home.top.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
+      <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
+      <a class="tmlink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
+      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
@@ -346,10 +346,7 @@ function renderUsernameStep(c) {
 // characters stay in the account. force: skip the unsent-changes question (after deleting the account).
 async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
-  let unsent = 0; try { Object.keys(localStorage).forEach(k => {
-    if (/^note-queue-/.test(k)) unsent += (JSON.parse(localStorage.getItem(k)) || []).length;
-    else if (/-play-.*-dirty$/.test(k) && !/-play-(900000011|900000004)(-|$)/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) unsent += 1;   // not the try-out sheets (data/trial-*.json)
-    else if (k === 'dm-foes-sync') { const y = JSON.parse(localStorage.getItem(k)) || {}; unsent += Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length; } }); } catch (_) {}   // the DM's enemies (web/dm-foes.js, phase 3)   // try-out sheets and played copies never send anything
+  let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}   // the same rule wipeLocal(true) keeps by (web/sw-register.js)
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
   pb.authStore.clear();
   window.wipeLocal(false);
@@ -558,7 +555,7 @@ function pwPrompt(me) {
       if (apiErr(e) !== 'fresh-code-needed') return fieldErr(card, apiErr(e));
       // the code sign-in was a while ago: email a code and ask for it here, then save with it
       try { const r = await account('code', { purpose: 'password' });
-        $('#firstcode').innerHTML = `<p class="pwnote">{{home.account.forSafetyWeJust}} <b>${esc(r.sent)}</b>. Type it here, then press Save password again.</p>
+        $('#firstcode').innerHTML = `<p class="pwnote">{{home.account.forSafetyWeJust}} <b>${esc(r.sent)}</b>. {{home.account.typeItHereThen}}</p>
           <input id="firstcodein" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="{{attr:home.account.codeFromTheEmail}}">`;
         $('#firstcodein').focus();
       } catch (e2) { fieldErr(card, apiErr(e2)); }
@@ -711,7 +708,7 @@ function bindUnits(me){
     const u = btn.dataset.units, msg = $('#unitsmsg'); box.querySelectorAll('[data-units]').forEach(x => { x.disabled = true; });
     try { await pb.collection('users').update(me.id, { units: u }); me.units = u;
       box.querySelectorAll('[data-units]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.units === u))); msg.textContent = '{{plain:home.units.saved}}'; }
-    catch (_) { msg.textContent = '{{plain:home.units.failed}}'; }
+    catch (_) { msg.textContent = '{{plain:menu.units.couldNotSave}}'; }
     box.querySelectorAll('[data-units]').forEach(x => { x.disabled = false; });
   });
 }
@@ -727,19 +724,27 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
     <p class="small muted">{{home.data.deletingYourAccountRemoves}}</p>
     <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div id="delbox" hidden></div></section>`;
-// Downloads everything this app keeps about you as one JSON file: the account, your characters (with their own
-// pictures, if any), their trackers, the notes you wrote (own and party log), and your recent sign-ins (time and
-// method, the last 90 days).
+// Downloads everything this app keeps about you as one JSON file: the account (with its units choice), your
+// characters (with their own pictures, if any), their trackers, the notes you wrote (own and party log), your seats
+// at tables and the tables you run or made, your DM enemies and fights, the feedback you sent, the outside sign-ins linked to the account (service and its account number),
+// and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
+// "everything" (#84): tools/test/web/e2e-export.js holds this list to it.
 async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes, signins] = await Promise.all([
+    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback] = await Promise.all([
       pb.collection('users').getOne(me.id),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine) }),
       pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine) }),
       pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created' }),
+      pb.collection('memberships').getFullList({ filter: pb.filter('user = {:m}', mine) }),
+      pb.collection('tables').getFullList({ filter: pb.filter('dm = {:m} || creator = {:m}', mine) }),
+      pb.collection('foe_types').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
+      pb.collection('foe_fights').getFullList({ filter: pb.filter('dm = {:m}', mine) }),
+      pb.collection('users').listExternalAuths(me.id).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
+      pb.send('/api/account/feedback', {}).then(r => r.items),   // players can't list feedback, so it has its own route
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) ? await pb.files.getToken() : '';
@@ -751,7 +756,8 @@ async function exportData() {
         c.portraitPicture = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
       } catch (_) { c.portraitPicture = ''; }   // one picture that won't come doesn't stop the rest of the export
     }
-    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created }, characters, trackers, notes, signins };
+    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
+      linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, fights, feedback, signins };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
@@ -835,7 +841,7 @@ function drawLists(list, me) {
     const more = own ? `<details class="chmore"><summary aria-label="{{attr:home.list.moreFor name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}">⋯</summary><div class="chmenu">
         ${c.archived ? '' : `<button class="btn small" data-move="${esc(c.id)}" data-d="-1">{{home.list.moveUp}}</button><button class="btn small" data-move="${esc(c.id)}" data-d="1">{{home.list.moveDown}}</button>`}
         <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '{{home.list.unarchive}}' : '{{home.list.archive}}'}</button>
-        <button class="btn small danger" data-rm="${esc(c.id)}">{{home.list.remove}}</button></div></details>` : '';
+        <button class="btn small danger" data-rm="${esc(c.id)}" data-ddb="${esc(String(c.ddb_id || ''))}">{{home.list.remove}}</button></div></details>` : '';
     const pic = ownPic(c) || avatarSrc(d.avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
     const face = `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
@@ -890,7 +896,7 @@ function bindListTools(active) {
     box.querySelector('[data-rmgo]').onclick = async () => {
       // removed: this device's offline copy of it goes too (window.sheetCache, web/sw-register.js), and the home
       // page's "Continue with …" if it pointed there
-      try { await pb.collection('characters').delete(b.dataset.rm); window.sheetCache.drop(b.dataset.rm);
+      try { await pb.collection('characters').delete(b.dataset.rm); window.sheetCache.drop(b.dataset.rm, b.dataset.ddb);
         if (lastSheetId() === b.dataset.rm) try { localStorage.removeItem('last-sheet'); } catch (_) {}
         msg('{{plain:home.list.isRemovedPasteIts name='+name + '}}'); loadLists(); }
       catch (e) { msg('{{plain:home.list.couldnTRemoveIt}}', true); }
@@ -918,7 +924,7 @@ async function startClaim(id) {
         else msg('{{plain:home.list.theCodeIsnT}}', true); }
       catch (e) { msg(netErr(e) || (e && e.message) || '{{plain:home.list.couldnTCheckDnd}}', true); }
     };
-  } catch (e) { box.innerHTML = '<p class="small muted">{{home.list.couldnTGetA}}</p>'; }
+  } catch (e) { box.innerHTML = '<p class="small muted">' + esc(netErr(e) || '{{plain:home.list.couldnTGetA}}') + '</p>'; }
 }
 
 // Add a character by D&D Beyond link (the server checks it is public and fills name and campaign). Submit handler

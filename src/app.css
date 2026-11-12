@@ -1645,6 +1645,16 @@ h3 .emo{font-size:.9em}
 .hptmp{background:var(--sea)}
 .hpnum{font-family:var(--f-num);font-weight:700;font-size:1.5rem;line-height:1.1;text-align:center;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){ .hpfill,.hptmp{transition:none} }
+/* the small "?" that opens Help at this topic in a new tab (#115, helpQ in §18): a 26 px brass ring, a 44 px tap area */
+.helpq{position:relative;flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--brass) 70%,var(--line));
+  color:var(--brass);font:700 .95rem/1 var(--f-body,inherit);text-decoration:none;align-self:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  transition:background-color .15s,color .15s,transform var(--t-press) var(--ease-out)}
+.helpq::before{content:"";position:absolute;inset:-9px}
+.helpq:active{transform:scale(.92);background:color-mix(in srgb,var(--brass) 25%,transparent)}
+.helpq:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .helpq:hover{background:var(--brass);color:var(--bg)} }
+.srmenu .helpq{margin:0 10px 0 4px}
+.boxh + .helpq{margin:0 auto 0 10px}   /* the Rest drawer: beside its title, the × stays right */
 .dhead .dval{margin-left:auto;font-family:var(--f-num);font-weight:700;color:var(--ink);white-space:nowrap}
 .hpm .dhead{margin-bottom:10px}
 /* −/+ : oxblood to spend, sea-green to gain (the text a step toward ink: 4.5:1 on the tinted button) */

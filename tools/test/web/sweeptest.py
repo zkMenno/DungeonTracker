@@ -47,7 +47,7 @@ check('12 code requests at once for one address: at most 5 go out (the hourly ca
 s,u = req('GET','/api/collections/users',tok=SU)
 mf = ((u or {}).get('oauth2') or {}).get('mappedFields') or {}
 check('outside logins map no picture into the account', s==200 and not mf.get('avatarURL'), mf)
-check('outside logins map no display name into the account (privacy page: address, service, account number only)', s==200 and not mf.get('name'), mf, known='#84')
+check('outside logins map no display name into the account (privacy page: address, service, account number only)', s==200 and not mf.get('name'), mf)
 
 # ── Feedback ──────────────────────────────────────────────────────────
 s,f = req('POST','/api/collections/feedback/records',{'kind':'bug','text':'signed-out note from the sweep test'}); check('feedback can be sent signed out', s==200, f)
