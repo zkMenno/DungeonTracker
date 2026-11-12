@@ -6,7 +6,7 @@
    closeRoll(), bindRollSwipe(), bindSwipeAway().
    Relies on: $ (§2). Calls functions from later files at run time: closeDrawer (§12), rollNav / rollPeek (§8).
    Registers document-level listeners as it loads: window resize (fitDock), a capturing click and Escape that close
-   the open desktop window (Escape closes an open roll card first), and a 300 ms timer that keeps body.winopen (a desktop window is open) and body.paneopen (any
+   the open desktop window (Escape closes an open roll card first), and paneSync(), which keeps body.winopen (a desktop window is open) and body.paneopen (any
    drawer is open, any width) in step.
    ============================================================================ */
 // ── Random rolls ───────────────────────────────────────────────────────────────────────────────────────────
@@ -142,9 +142,15 @@ document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; cons
     const d = ['#menubox','#rollbox','#restbox'].map(q => $(q)).find(x => x && !x.hidden); if (d) { e.preventDefault(); closeModal(d); } } });
 // winopen: a desktop window is open; paneopen: any drawer or panel is open at any width (the menu, rest, Quick roll,
 // the HP/conditions drawers), so the floating Sections button steps aside and never covers their Aye button
-// (Menno, 1 Nov: it sat on the conditions' Aye on a phone)
-setInterval(() => { document.body.classList.toggle('winopen', !!modalBox());
-  document.body.classList.toggle('paneopen', ['#restbox','#menubox','#rollbox','#hpedit'].some(q => { const b = $(q); return b && !b.hidden; })); }, 300);
+// (Menno, 1 Nov: it sat on the conditions' Aye on a phone). Set when one of the four boxes is shown or hidden (their
+// hidden attribute, watched here), after each render (§13) and when the width crosses the desktop line; until #89 a
+// 300 ms timer ran five lookups for the page's whole life.
+const PANE_BOXES = ['#restbox','#menubox','#rollbox','#hpedit'];
+function paneSync(){ document.body.classList.toggle('winopen', !!modalBox());
+  document.body.classList.toggle('paneopen', PANE_BOXES.some(q => { const b = $(q); return b && !b.hidden; })); }
+if (window.MutationObserver) new MutationObserver(ms => { if (ms.some(m => PANE_BOXES.includes('#' + m.target.id))) paneSync(); })
+  .observe(document.body, { attributes: true, attributeFilter: ['hidden'], subtree: true });
+addEventListener('resize', paneSync, { passive: true });
 // a step button label: arrow after the text, except the ← back arrow on phones, which goes before it
 const navLabel = (dir, t) => deskFine() || dir!=='back' ? t+' '+navArrow(dir) : navArrow(dir)+' '+t;
 

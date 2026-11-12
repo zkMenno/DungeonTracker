@@ -149,6 +149,9 @@ function srListen(){
   trWatch();   // the table's turn order (§23b) follows the table too
   if (!SR.table || !SR.table.feed) return;
   let first = true;
+  // at a table other players' rolls play here in 3D (D3, §6), and a remote roll without three.js shows nothing:
+  // load it now rather than at this sheet's first own roll (#89 moved that load; merge chat, 12 Nov)
+  if (window.d3Load) window.d3Load();
   SR.unsub = window.SHEET.feed(SR.table.feed, rolls => {
     const list = Array.isArray(rolls) ? rolls : [], fresh = list.filter(e => e && e.id && !SR.seen.has(e.id));
     fresh.forEach(e => SR.seen.add(e.id));
@@ -201,7 +204,7 @@ function srRepaint(feedOnly){
   if (feedOnly) return;
   if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();
   const el = document.querySelector('[data-panel="notes"]'), draft = $('#note-text');
-  if (el && (SR.table || srPossible()) && noteScope !== 'rolls' && !el.querySelector('[data-k="rolls"]') && !(draft && draft.value)) { el.innerHTML = notesPanel(); linkify(el); decorate(el); paintNotes(); }
+  if (el && (SR.table || srPossible()) && noteScope !== 'rolls' && !el.querySelector('[data-k="rolls"]') && !(draft && draft.value)) { el.innerHTML = notesPanel(); markText(el); paintNotes(); }
 }
 
 // ── How a roll reads ───────────────────────────────────────────────────────────────────────────────────────

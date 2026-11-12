@@ -83,7 +83,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.click('[data-act="menu"]'); await p.waitForTimeout(300);
   ok('the sheet\'s ☰ → Help links to the page', await p.evaluate(() => !!document.querySelector('#menubox a[href="/help.html"]')));
-  // first-time tips on a sheet (§99): part 1 shown once on a fresh device, three steps, each outlining its subject; Got it ends them
+  // first-time tips on a sheet (§99): part 1 shown once on a fresh device, four steps, each outlining its subject; Got it ends them
   { const q = await ctx.newPage(); watch(q, errs);
     await q.addInitScript(() => { try { sessionStorage.setItem('tips-test', '1'); if (!sessionStorage.getItem('tips-cleared')) { localStorage.removeItem('dt-tips'); sessionStorage.setItem('tips-cleared', '1'); } } catch (_) {} });
     await q.goto(B + '/try.html?c=brute'); await q.waitForSelector('#tips', { timeout: 8000 }).catch(() => {});
@@ -95,24 +95,30 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
       return { around: a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom, dim: /evenodd/.test(d.style.clipPath) && getComputedStyle(d).backgroundColor !== 'rgba(0, 0, 0, 0)', through: cs.pointerEvents === 'none' && getComputedStyle(d).pointerEvents === 'none' }; }, '.tiptarget');
     let sp = await spot(); ok('…the screen dims around the tiles, which stay lit, and the sheet stays usable', sp && sp.around && sp.dim && sp.through, sp);
     await q.click('#tips [data-tip="1"]'); await q.waitForTimeout(400);
-    sp = await spot(); ok('…step 2 moves the spotlight to its own target', sp && sp.around, sp);
+    sp = await spot(); ok('…step 2 (#96) lights the Core stats tile and says what its drawer holds', sp && sp.around && await q.evaluate(() => !!document.querySelector('[data-act="statsmenu"].tiptarget') && /armour, initiative, speed/.test(document.querySelector('#tips p').textContent)), sp);
+    if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/tips-step2.png' });
     await q.click('#tips [data-tip="2"]'); await q.waitForTimeout(400);
-    sp = await spot(); ok('…step 3 lights the ☰ button', sp && sp.around && await q.evaluate(() => !!document.querySelector('[data-act="menu"].tiptarget')), sp);
-    if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/tips-step3.png' });
-    ok('…three steps, the last one says Got it', /Got it/.test(await q.textContent('#tips .btn.primary')));
-    await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(200);
+    sp = await spot(); ok('…step 3 moves the spotlight to its own target', sp && sp.around, sp);
+    await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(400);
+    sp = await spot(); ok('…step 4 lights the ☰ button and tells of Sync\'s sections', sp && sp.around && await q.evaluate(() => !!document.querySelector('[data-act="menu"].tiptarget') && /section by section/.test(document.querySelector('#tips p').textContent)), sp);
+    ok('…its Help link opens in a new tab', await q.evaluate(() => { const a = document.querySelector('#tips p a[href="/help.html"]'); return !!a && a.target === '_blank' && /noopener/.test(a.rel); }));
+    if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/tips-step4.png' });
+    ok('…four steps, the last one says Got it', /Got it/.test(await q.textContent('#tips .btn.primary')));
+    await q.click('#tips [data-tip="4"]'); await q.waitForTimeout(200);
     ok('…which closes them for good on this device', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '1' && !document.querySelector('.tiptarget') && !document.getElementById('tipspot') && !document.getElementById('tipdim')));
     await q.reload(); await q.waitForTimeout(2200);
     ok('…and they don\'t come back', await q.evaluate(() => !document.getElementById('tips')));
-    // part 2 (#82): the first change of tab brings "Arrange your sheet", three steps, the first lighting the tab bar
+    // part 2 (#82, #96): the first change of tab brings "Arrange your sheet", four steps, the first lighting the tab bar
     const shot = async n => { if (process.env.TIPS_SHOTS) await q.screenshot({ path: process.env.TIPS_SHOTS + '/' + n + '.png' }); };
     await q.click('.tab[data-tab="stats"]'); await q.waitForSelector('#tips[data-part="2"]', { timeout: 4000 }).catch(() => {});
     const t2 = await q.evaluate(() => ({ card: !!document.querySelector('#tips[data-part="2"]'), n: (document.querySelector('#tips .tiphead .muted') || {}).textContent, lit: !!document.querySelector('#tabs.tiptarget') }));
-    ok('part 2: the first change of tab shows "Arrange your sheet", 1 of 3, with the tab bar lit', t2.card && t2.n === '1 of 3' && t2.lit, t2); await shot('tips-p2-1');
+    ok('part 2: the first change of tab shows "Arrange your sheet", 1 of 4, with the tab bar lit', t2.card && t2.n === '1 of 4' && t2.lit, t2); await shot('tips-p2-1');
     await q.click('#tips [data-tip="1"]'); await q.waitForTimeout(400); await shot('tips-p2-2');
     ok('…↕ Sections floats at the bottom, so for that step the card moves to the top, clear of it', await q.evaluate(() => { const j = document.getElementById('jumpbtn'), c = document.getElementById('tips');
       if (!j || j.hidden) return true; const a = j.getBoundingClientRect(), r = c.getBoundingClientRect(); return c.classList.contains('attop') && r.bottom < a.top; }));
     await q.click('#tips [data-tip="2"]'); await q.waitForTimeout(400); await shot('tips-p2-3');
+    ok('…step 3 (#96) lights the skills sort on the Stats tab and names Quick roll too', await q.evaluate(() => !!document.querySelector('.sksort.tiptarget') && /Stats tab and the lists in Roll/.test(document.querySelector('#tips p').textContent)));
+    await q.click('#tips [data-tip="3"]'); await q.waitForTimeout(400); await shot('tips-p2-4');
     ok('…its drag step, with the attack cards on another tab, shows on its own without a spotlight', await q.evaluate(() => /hold an attack card/.test(document.querySelector('#tips p').textContent) && !document.getElementById('tipspot')));
     await q.click('#tips [data-tip="end"]'); await q.waitForTimeout(200);
     ok('…Skip tips ends part 2 for good (seen: parts 1 and 2)', await q.evaluate(() => !document.getElementById('tips') && localStorage.getItem('dt-tips') === '12'));

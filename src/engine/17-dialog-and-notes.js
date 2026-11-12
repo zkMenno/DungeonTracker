@@ -93,7 +93,7 @@ const NOTE_COL = () => noteScope === 'party' ? 'partynotes' : 'notes';
 // switches between My notes and Party log: redraws the panel and subscribes to the other collection
 function setNoteScope(sc){
   if (sc === noteScope) return; noteScope = sc; NOTES = []; notesReady = false; editing = null;
-  const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); linkify(el); decorate(el); }
+  const el = document.querySelector('[data-panel="notes"]'); if (el) { el.innerHTML = notesPanel(); markText(el); }
   if (sc === 'rolls') return;   // the Rolls list (§23) has its own feed
   paintNotes(); notesRetry = 0; notesOffline = false; if (DB) subscribeNotes(DB);
 }

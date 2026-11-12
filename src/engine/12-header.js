@@ -311,13 +311,13 @@ function fitTiles(force){
     for (let i = 0; i < 6 && x.scrollWidth > x.clientWidth + 0.5 && parseFloat(x.style.fontSize) > 10; i++) x.style.fontSize = (parseFloat(x.style.fontSize) - 0.5) + 'px';
   }
 }
-let tileObs = null, tileFrame = 0;
+let tileObs = null, tileMut = null, tileFrame = 0;
 // started by render() (§13) for each new #vitals: refit on width changes, after the fonts load and a frame after paints
 function watchTiles(){
   const v = $('#vitals'); if (!v) return;
-  if (tileObs) tileObs.disconnect();
+  if (tileObs) tileObs.disconnect(); if (tileMut) tileMut.disconnect();   // the last #vitals' watchers (#89: the text one was never dropped)
   if (window.ResizeObserver) { let w = -1; tileObs = new ResizeObserver(() => { if (v.offsetWidth !== w) { w = v.offsetWidth; fitTiles(); fitHdr(); } }); tileObs.observe(v); }
-  if (window.MutationObserver) new MutationObserver(() => { if (!tileFrame) tileFrame = requestAnimationFrame(() => { tileFrame = 0; fitTiles(); }); }).observe(v, { childList: true, characterData: true, subtree: true });
+  if (window.MutationObserver) (tileMut = new MutationObserver(() => { if (!tileFrame) tileFrame = requestAnimationFrame(() => { tileFrame = 0; fitTiles(); }); })).observe(v, { childList: true, characterData: true, subtree: true });
   fitTiles();
 }
 // When web fonts finish loading (they change the tiles' and tabs' widths, and can change the header's height): refit
