@@ -2514,11 +2514,14 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 @starting-style{ .tipcard{opacity:0;transform:translate(-50%,12px)} }
 .tipcard.pre{opacity:0;transform:translate(-50%,12px)}
 @media (prefers-reduced-motion:reduce){ .tipcard{transition:opacity 150ms linear} .tipcard.pre{transform:translateX(-50%)} @starting-style{ .tipcard{opacity:0;transform:translateX(-50%)} } }
+.tipcard.attop{bottom:auto;top:calc(16px + env(safe-area-inset-top,0px))}   /* its target is low on the screen (§99) */
 .tipcard p{margin:6px 0 10px;line-height:1.5} .tipcard a{color:var(--brass)}
 .tiphead{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .tipfoot{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.tiptarget{position:relative;z-index:1}
+:where(.tiptarget){position:relative;z-index:1}   /* (no weight: a fixed target, like ↕ Sections, keeps its own position) */
 #tipdim{position:fixed;inset:0;z-index:88;pointer-events:none;background:rgba(0,0,0,.62)}   /* the spotlight's dim layer, a hole cut where the target is */
+/* ☰ → Help → Tips: one part per line (the names are too long for a row of pills on a phone) */
+.tipparts .skinmode{flex-direction:column}
 #tipspot{position:fixed;z-index:89;pointer-events:none;border-radius:10px;box-shadow:0 0 0 2px var(--brass)}   /* (it glides to the next target by transform from the old box, tipSpot in §99; no left/top/width/height transition) */
 
 /* ── My own dice (§6c): the box where the player types what real dice show ── */

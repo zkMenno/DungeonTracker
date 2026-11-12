@@ -709,5 +709,11 @@
     "group": "Name of the Top / Bottom switch for screen readers",
     "savedTop": "Text: the “saved” message after choosing Top",
     "savedBottom": "Text: the “saved” message after choosing Bottom"
+  },
+  "tips": {
+    "_": ["Tips", "☰ → Help → Tips: plays any part of the first-time tips again."],
+    "title": "Row title: Tips",
+    "sub": "Small line under the Tips row",
+    "group": "Name for screen readers of the row of tips parts"
   }
 }

@@ -48,7 +48,7 @@ async function account() {
 // ── The phone ──────────────────────────────────────────────────────────────────────────────────────────────
 async function phone(browser, auth) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
-  await ctx.addInitScript(a => { try { localStorage.setItem('dt-tips', '1'); localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, auth);
+  await ctx.addInitScript(a => { try { localStorage.setItem('dt-tips', '123'); localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, auth);
   await ctx.route(u => !u.href.startsWith(PB), r => r.abort());   // nothing outside the local server (avatars, statistics)
   // in every page: input-to-paint (Event Timing), long tasks and a frame log, read and reset by mark()/read() below
   await ctx.addInitScript(() => {

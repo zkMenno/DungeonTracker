@@ -562,5 +562,10 @@
     "group": "Where the tabs sit",
     "savedTop": "Tabs at the top",
     "savedBottom": "Tabs at the bottom"
+  },
+  "tips": {
+    "title": "Tips",
+    "sub": "Show the pointers again",
+    "group": "Which tips to show"
   }
 }

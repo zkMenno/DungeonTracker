@@ -49,7 +49,7 @@ function serve(){
 // name: another name for the character; init: a script run before the page's own (stubs).
 async function sheet(browser, base, c, width, look, mode, name, init){
   const ctx = await browser.newContext({ viewport: { width, height: 760 }, hasTouch: true, isMobile: width < 700, colorScheme: mode, serviceWorkers: 'block' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '1'); } catch (_) {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('dt-tips', '123'); } catch (_) {} });
   if (init) await ctx.addInitScript(init);
   await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
   if (name) await ctx.route(/\/trial\/trial-[a-z]+\.json/, async r => { const res = await r.fetch(), d = await res.json(); d.name = name;

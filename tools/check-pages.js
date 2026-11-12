@@ -70,7 +70,7 @@ const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(SITE);
     const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce' });
     // no visit counted; no tips card (except on the tips screen: sessionStorage 'tips-test', see watch.js); signed in
     // for the signed-in screens (the stored sign-in only exists locally)
-    await ctx.addInitScript(a => { try { localStorage.setItem('umami.disabled', '1'); if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '1'); if (a && !sessionStorage.getItem('signed-out')) localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, AUTH);
+    await ctx.addInitScript(a => { try { localStorage.setItem('umami.disabled', '1'); if (!sessionStorage.getItem('tips-test')) localStorage.setItem('dt-tips', '123'); if (a && !sessionStorage.getItem('signed-out')) localStorage.setItem('pocketbase_auth', a); } catch (_) {} }, AUTH);
     await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort());   // portraits: the initials show, no outside request
     for (const [name, url, act, o = {}] of SHOTS) {
       if (o.signed && !LOCAL) continue;
