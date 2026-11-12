@@ -118,7 +118,9 @@ window.withV = withV;
   // the stored character (compact) a sync starts from: the engine's DATA once it runs, else the record's
   const stored = () => (typeof DATA === 'object' && DATA) || ch.data || null;
   // the pack decides the data element's id
-  const { packName, pid } = await loadPack(ch.pack);
+  // the pack fetch can fail outright (offline with the pack never saved: the worker answers Response.error()): say so
+  // instead of hanging on "Opening your sheet…" (#86)
+  let packName, pid; try { ({ packName, pid } = await loadPack(ch.pack)); } catch (_) { return fail('{{common.sheetLoad.couldnTOpenThe}}'); }
 
   // first open: no compact data yet → hand the engine D&D Beyond's raw JSON, save what it makes of it
   let firstSync = false, payload = ch.data;
@@ -350,7 +352,7 @@ async function playCopy(pb, me, route, app, fail, offline, quick) {
     copy = { v: 1, of: ch.id, handle: ch.handle, ddb_id: ch.ddb_id, name: ch.name, pack: ch.pack, data: ch.data, copiedAt: Date.now() };
     if (!saveCopy(key, copy)) return fail('{{common.copy.full}}');
   }
-  const { packName, pid } = await loadPack(copy.pack);
+  let packName, pid; try { ({ packName, pid } = await loadPack(copy.pack)); } catch (_) { return fail('{{common.sheetLoad.couldnTOpenThe}}'); }   // as above (#86)
   putData(pid, copy.data);
   window.pageTitle(copy.name ? '{{plain:common.copy.pageTitle name='+window.possessive(copy.name) + '}}' : '{{plain:common.sheetLoad.pageTitleNoName}}');
   // What the engine reads (§02, §03, §13, §18): your own sheet as far as it can tell (mine), no sync and no party log

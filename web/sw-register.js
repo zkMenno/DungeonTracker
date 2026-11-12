@@ -34,6 +34,17 @@
   const own = () => { if (!KEY) return {}; try { const o = JSON.parse(get(KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   // merges fields into this character's saved choices
   const keep = patch => { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(Object.assign(own(), patch))); } catch (_) {} };
+  // Only the 50 most recently opened characters keep their choices on this device (#86: a dt-look- for every sheet ever
+  // opened, others' too, used to stay forever): opening one stamps when (at), the oldest beyond 50 go (no stamp = oldest).
+  const LOOKS_MAX = 50;
+  if (KEY && get(KEY)) try {
+    keep({ at: Date.now() });
+    const all = Object.keys(localStorage).filter(k => k.startsWith('dt-look-'));
+    if (all.length > LOOKS_MAX) {
+      const at = k => { try { return +(JSON.parse(localStorage.getItem(k)) || {}).at || 0; } catch (_) { return 0; } };
+      all.map(k => [k, at(k)]).sort((a, b) => b[1] - a[1]).slice(LOOKS_MAX).forEach(([k]) => localStorage.removeItem(k));
+    }
+  } catch (_) {}
   // Every page without a character (front page, sign-in, the account pages, Privacy & terms) wears the pirate look
   // with a symbol of every look among the background dice; only light/dark follows this device's choice.
   // index.js still calls Skin.front(true/false) when it shows or leaves a screen.
@@ -117,20 +128,35 @@ window.busyRetry = async (fn, onWait) => {
 // times are in sheet-cache-lru, {record id: last opened}; a copy without a time counts as oldest). Shared sheets are
 // never kept (web/sheet-boot.js), Remove on the home page drops that character's copy, every sign-out drops all (wipeLocal, below).
 //   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
-//   get(id): the saved record (null if none) · drop(id): forget it and its addresses · prune(keep): keep the newest `keep`
+//   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
+// Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
+// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB) and -dirty, -ui-, -notes-cache- and
+// -notes-<id>-moved. Pruned, a character with changes not sent yet keeps them (its -dirty mark is set); Remove (drop
+// with the character deleted on the server) takes everything. Shared sheets' and copies' keys (-view-, -copy-) aren't
+// touched. The old shared <pack>-ui stays: it seeds the device settings of a character opened for the first time.
 window.sheetCache = (() => {
   const MAX = 10, P = 'sheet-cache-', LRU = 'sheet-cache-lru', AT = 'sheet-at-';
   const keys = () => { try { return Object.keys(localStorage); } catch (_) { return []; } };
   const lru = () => { try { const o = JSON.parse(localStorage.getItem(LRU) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   const ids = () => keys().filter(k => k.startsWith(P) && k !== LRU).map(k => k.slice(P.length));
-  function drop(id) {
+  // the engine's keys for D&D Beyond id `ddb` (own sheet only); with keepUnsent, none if it has unsent changes
+  function forget(ddb, keepUnsent) {
+    if (!/^\d{1,12}$/.test(String(ddb || ''))) return;
+    const re = new RegExp('^[a-z0-9_-]+-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb + '|notes-' + ddb + '-moved)$');
+    const ks = keys().filter(k => re.test(k));
+    if (keepUnsent && ks.some(k => /-dirty$/.test(k) && +localStorage.getItem(k))) return;
+    ks.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });
+  }
+  // ddb: the character's D&D Beyond id when the caller knows it (else read from the saved copy, if there is one)
+  function drop(id, ddb, keepUnsent) {
     try {
+      const c = get(id); forget(ddb || (c && c.ddb_id), keepUnsent);
       localStorage.removeItem(P + id);
       keys().filter(k => k.startsWith(AT) && localStorage.getItem(k) === id).forEach(k => localStorage.removeItem(k));
       const l = lru(); if (id in l) { delete l[id]; localStorage.setItem(LRU, JSON.stringify(l)); }
     } catch (_) {}
   }
-  function prune(keep) { const l = lru(); ids().sort((a, b) => (l[b] || 0) - (l[a] || 0)).slice(Math.max(0, keep)).forEach(drop); }
+  function prune(keep) { const l = lru(); ids().sort((a, b) => (l[b] || 0) - (l[a] || 0)).slice(Math.max(0, keep)).forEach(id => drop(id, null, true)); }
   function put(ch, addresses) {
     const v = JSON.stringify(ch);
     const write = () => { localStorage.setItem(P + ch.id, v); addresses.forEach(a => localStorage.setItem(AT + a, ch.id));
@@ -139,12 +165,12 @@ window.sheetCache = (() => {
     let ok = false;
     try { write(); ok = true; } catch (_) {
       const l = lru(), others = ids().filter(i => i !== ch.id).sort((a, b) => (l[a] || 0) - (l[b] || 0));
-      while (!ok && others.length) { drop(others.shift()); try { write(); ok = true; } catch (_) {} }
+      while (!ok && others.length) { drop(others.shift(), null, true); try { write(); ok = true; } catch (_) {} }
     }
     prune(MAX);
     return ok;
   }
-  const get = id => { try { return JSON.parse(localStorage.getItem(P + id)); } catch (_) { return null; } };
+  function get(id) { try { return JSON.parse(localStorage.getItem(P + id)); } catch (_) { return null; } }
   return { put, get, drop, prune, MAX };
 })();
 // ── Offline ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -226,29 +252,36 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
     || /^copy-[a-z0-9_-]{3,20}-\d{4,12}$/.test(k) || /-(play|notes|surge|ui)-/.test(k) || /^dm-(table$|turns-)/.test(k);
   // the try-out sheets' D&D Beyond ids (data/trial-*.json): their trackers live on this device only, so "-dirty" never clears
   const TRY = /-play-(900000011|900000004)(-|$)/;
-  // the keys holding changes not sent yet (the same ones Sign out counts before asking)
-  function unsentKeys() {
-    const out = new Set();
+  // Changes not sent yet, in one pass and one rule for both uses (#86): `keys` are what wipeLocal(true) keeps, `count`
+  // is what Sign out says before asking (web/index.js): each note waiting, each tracker marked -dirty, each DM foe to send.
+  function unsent() {
+    const out = new Set(); let count = 0;
     keys().forEach(k => {
-      if (/^note-queue-/.test(k)) { const q = getJ(k); if (Array.isArray(q) && q.length) out.add(k); }
-      else if (/-play-.*-dirty$/.test(k) && !TRY.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) { out.add(k); out.add(k.slice(0, -'-dirty'.length)); }
+      if (/^note-queue-/.test(k)) { const q = getJ(k); if (Array.isArray(q) && q.length) { out.add(k); count += q.length; } }
+      else if (/-play-.*-dirty$/.test(k) && !TRY.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) { out.add(k); out.add(k.slice(0, -'-dirty'.length)); count += 1; }
       else if (k === 'dm-foes-sync') { const y = getJ(k) || {};
-        if (Object.keys(y.pend || {}).length || (y.del || []).length || Object.values(y.f || {}).some(x => x && x.dirty)) out.add(k); }
+        const n = Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length;
+        if (n) { out.add(k); count += n; } }
     });
-    return out;
+    return { keys: out, count };
   }
+  window.unsentChanges = unsent;
   window.wipeLocal = keepUnsent => {
-    const keep = keepUnsent ? unsentKeys() : new Set();
+    const keep = keepUnsent ? unsent().keys : new Set();
     try {
       keys().filter(k => isData(k) && !keep.has(k)).forEach(k => localStorage.removeItem(k));
     } catch (_) {}
   };
   const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
+  const playerPage = () => { const p = location.pathname;
+    return p === '/' || p === '/index.html' || /^\/dm(\.html)?$/.test(p) || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p); };
   // another tab changed the login: an account signed out, or another one in (a token refresh keeps the same id)
   addEventListener('storage', e => {
     if (e.key !== 'pocketbase_auth' && e.key !== null) return;
     const was = e.key === null ? 'cleared' : authId(e.oldValue), now = e.key === null ? null : authId(e.newValue);
-    if (was && now !== was && location.pathname !== '/signed-in.html') location.replace('/');
+    // only pages that show a player's data (home, a sheet, the DM screen): Help, Privacy & terms and Site admin stay,
+    // so a staff member's half-filled form isn't lost when a player tab signs out (#86)
+    if (was && now !== was && playerPage()) location.replace('/');
   });
   window.forcedOut = pb => { try { pb.authStore.clear(); } catch (_) {} window.wipeLocal(true); };
   window.claimLocal = me => {
