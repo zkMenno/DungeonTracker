@@ -472,7 +472,7 @@ const SKIN = document.documentElement.getAttribute('data-skin') || '';
 // claude.ai sheets are always pirate, so theirs stays empty).
 const SKIN_WORDS = /*__SKIN_WORDS__*/{};
 // a skin's words replace the theme's; plain English fills any gaps
-const WORD = Object.assign({ ok:'{{sheet.words.ok}}', cancel:'{{sheet.words.cancel}}', log:'{{sheet.words.log}}', turn:'{{sheet.words.turn}}', clean:'{{sheet.words.clean}}',
+const WORD = Object.assign({ ok:'{{sheet.words.ok}}', log:'{{sheet.words.log}}', turn:'{{sheet.words.turn}}', clean:'{{sheet.words.clean}}',
   notesHint: n => '{{sheet.words.notesHint name='+n+'}}', critIcon:'✦' }, SKIN && SKIN_WORDS[SKIN] ? SKIN_WORDS[SKIN] : THEME.words);
 // the character's first name and initials (for hints and the avatar)
 if (typeof DATA.name !== 'string' || !DATA.name.trim()) DATA.name = '?';   // a D&D Beyond sheet with no name

@@ -54,9 +54,9 @@ const ok = (n, c, d, known) => {
       ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })); });
     await pv.waitForTimeout(1500);
     const after = await pv.evaluate(() => NOTES.length);
-    ok('…and Ctrl+Enter in it sends nothing, even when a script fills it', posts.length === 0 && after === before, { posts: posts.length, before, after }, '#85');
+    ok('…and Ctrl+Enter in it sends nothing, even when a script fills it', posts.length === 0 && after === before, { posts: posts.length, before, after });
     ok('…and leaves no unsent note on the viewer\'s device', await pv.evaluate(() => !Object.keys(localStorage).some(k => /^note-queue-/.test(k) && localStorage.getItem(k) && localStorage.getItem(k) !== '[]')),
-      await pv.evaluate(() => Object.keys(localStorage).filter(k => /^note-queue-/.test(k))), '#85');
+      await pv.evaluate(() => Object.keys(localStorage).filter(k => /^note-queue-/.test(k))));
 
     // ── A table name built to break out of an attribute ──
     const evil = 'Sweep" onmouseover="window.__hit=1" x=\'';
