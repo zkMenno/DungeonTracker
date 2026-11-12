@@ -3,11 +3,11 @@
 // localStorage at once (key SKEY) and to the page db doc PLAY_DOC 800 ms later; bootStore() (§17) connects the db and
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
-// Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
+// Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, resClamp, coinsSettle, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
-// Uses: DATA, D, RES, invQty (§11, at run time), ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
+// Uses: DATA, D, RES, DDB_INV, useKey (§11, at run time), ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
@@ -271,8 +271,7 @@ function normalizeState(s){
   // …resources within 0..max and coins never below 0 (#85: two phones each spending the last Rage offline merged to
   // 4 of 3, shown as "−1/3", and the change list said to type 4 uses into D&D Beyond; coins went to −1 the same way.
   // Menno, 12 Nov: coins stop at 0, as D&D Beyond can't hold fewer, and spending more than you have is refused anyway)
-  RES.forEach(r => { if (Number.isFinite(r.max)) s[r.key] = Math.min(Math.max(0, num(s[r.key])), r.max); });
-  Object.keys(s.coins).forEach(k => { if (s.coins[k] < 0) s.coins[k] = 0; });
+  resClamp(s); s.coins = coinsSettle(s.coins);
   s.at = s.at && typeof s.at === 'object' ? nums(s.at) : {};   // change times per field (merging, below)
   hdlSettle(s, f);   // the hit dice ledger: clean, and S.hd made to agree with it (above)
   // which device made each field's last change (short random ids, merging below)
@@ -286,7 +285,8 @@ function normalizeState(s){
   // review, 3 Nov 2026: junk there broke the change list, and with it every repaint, until the next sync)
   if (s.base != null) { if (typeof s.base !== 'object' || Array.isArray(s.base)) delete s.base;
     else { const b = s.base = Object.assign({}, s.base); b.gear = keepGear(b.gear);
-      ['spent', 'hd', 'coins'].forEach(k => { b[k] = nums(b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? b[k] : {}); }); } }
+      ['spent', 'hd', 'coins'].forEach(k => { b[k] = nums(b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? b[k] : {}); });
+      resClamp(b); b.coins = coinsSettle(b.coins); } }   // the same limits, so an older baseline shows no stray change
   // companions' HP (§12c): only {hp, temp} numbers per creature id (a shared tracker is shown to others)
   s.pet = Object.fromEntries(Object.entries(s.pet && typeof s.pet === 'object' ? s.pet : {})
     .filter(([k, v]) => /^\d{1,15}$/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, { hp: Math.max(0, num(v.hp)), temp: Math.max(0, num(v.temp)) }]));
@@ -371,10 +371,32 @@ seeTimes(S);
 // counts, so for those the later change still wins. The coin log keeps both devices' new lines.
 const ADDS = new Set(['hp', 'arrows', 'potions', 'fired']);
 // (gear: only the drops, "gear.<id>:lost"; equipped and D&D Beyond's numbers are states)
+// Resources within 0..max (#85; see normalizeState). s: a tracker or its change-list baseline, changed in place.
+// (function declarations, as normalizeState runs on this file's load, above them)
+function resClamp(s){ RES.forEach(r => { if (Number.isFinite(r.max) && r.key in s) s[r.key] = Math.min(Math.max(0, playNum(s[r.key])), r.max); }); }
+// Coins never below 0 without making or losing money (#85; independent review, 12 Nov): a coin below 0 is paid from
+// the other kinds by value, the smallest coins first, a bigger one broken with the change given back in smaller
+// coins, as paying with change does (§19). Two phones each paying 1 sp out of a lone gold piece merge to −1 gp and
+// 18 sp: that is 8 sp. Only a total below 0 (more spent than there was) ends at nothing. Returns new coins.
+function coinsSettle(c){
+  const val = Object.fromEntries(COINS.map(([k,, v]) => [k, v])), out = Object.assign({}, c);
+  let debt = 0; Object.keys(out).forEach(k => { if (out[k] < 0 && val[k]) { debt -= out[k] * val[k]; out[k] = 0; } });
+  if (!debt) return out;
+  const up = COINS.slice().reverse().map(([k]) => k);   // cp, sp, ep, gp, pp
+  for (const k of up) { if (debt <= 0) break; const have = out[k] || 0; if (have <= 0) continue;
+    const n = Math.min(have, Math.ceil(debt / val[k])); out[k] = have - n; debt -= n * val[k]; }
+  if (debt > 0) { Object.keys(out).forEach(k => { if (val[k]) out[k] = 0; }); return out; }   // spent more than there was
+  let back = -debt;   // the change from a broken coin, in gp, sp and cp (no electrum, as §19 gives it)
+  for (const k of ['gp', 'sp', 'cp']) { const n = Math.floor(back / val[k]); if (n) { out[k] = (out[k] || 0) + n; back -= n * val[k]; } }
+  return out;
+}
 // The most of an item two phones' uses can add up to (#85, Menno 12 Nov: two phones drinking the last potion gave 2
-// used of 1): what this page's inventory holds, or more when either copy already counts more on its own (an item added
-// and used on the other phone, which this page doesn't list yet). Resources and coins are held in normalizeState.
-const spentCap = n => { try { return n === 'Ball Bearings' ? 1 : invQty(n); } catch (_) { return Infinity; } };   // invQty: §11, after load
+// used of 1): D&D Beyond's quantity (before drops, so never too low) plus the added items of the merged tracker (addm),
+// so both phones get the same cap (independent review, 12 Nov: this page's own inventory left out an item the other
+// phone had added). useKey: §11, at run time. Resources and coins are held in normalizeState.
+const spentCap = (n, addm) => { if (n === 'Ball Bearings') return 1;
+  try { return DDB_INV.concat(addRows(addm || {}).map(a => a.inv)).filter(i => useKey(i.name) === n).reduce((a, i) => a + (i.qty || 0), 0); }
+  catch (_) { return Infinity; } };
 const addsUp = f => { const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
   return dot > 0 ? ['spent', 'coins'].includes(k) || (k === 'gear' && /:lost$/.test(f)) : ADDS.has(f) || RES.some(r => r.key === f); };
 // Drops are counts the player makes one tap at a time: two devices that each dropped one dagger of a stack offline
@@ -407,6 +429,7 @@ function mergeState(mine, theirs, base){
   const pm = typeof mine.part === 'string' ? mine.part : '', pt = typeof theirs.part === 'string' ? theirs.part : '';
   const out = { stamp: mine.stamp, part: partCap(pm > pt ? pm : pt), at: {}, by: {} };   // part: the later sync of some parts (a false claim brought down, PART_CAP)
   MAP_KEYS.forEach(k => { out[k] = {}; });
+  const capped = [];   // joined item uses [name, the higher side's own count], capped once out.addm is whole (below)
   new Set([...Object.keys(fm), ...Object.keys(ft)]).forEach(f => {
     const tm = am[f] || 0, tt = at[f] || 0;
     const ours = tm !== tt ? tm > tt : (f in fm) && (!(f in ft) || canon(fm[f]) >= canon(ft[f]));
@@ -421,7 +444,7 @@ function mergeState(mine, theirs, base){
     const moved = canon(fm[f]) !== canon(fb && fb[f]) && canon(ft[f]) !== canon(fb && fb[f]);
     if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && (canon(fm[f]) !== canon(ft[f]) || sameAddsUp(f, bm[f], bt[f], bb[f])) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && (moved || (addsUp(f) && bm[f] !== bt[f]))) {
       if (addsUp(f) && isNum(fm[f]) && isNum(ft[f]) && isNum(fb[f] || 0)) { v = fm[f] + ft[f] - (fb[f] || 0); joined = true;
-        if (f.slice(0, 6) === 'spent.') v = Math.min(v, Math.max(fm[f], ft[f], spentCap(f.slice(6)))); }
+        if (f.slice(0, 6) === 'spent.') capped.push([f.slice(6), Math.max(fm[f], ft[f])]); }
       else if (moved && f === 'coinLog' && Array.isArray(fm[f]) && Array.isArray(ft[f])) { const left = (fb[f] || []).slice();
         v = fm[f].concat(ft[f].filter(x => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; })); joined = true; }
     }
@@ -434,6 +457,7 @@ function mergeState(mine, theirs, base){
     const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
     if (dot > 0 && MAP_KEYS.includes(k)) out[k][f.slice(dot + 1)] = v; else out[f] = v;
   });
+  capped.forEach(([n, own]) => { if (n in out.spent) out.spent[n] = Math.min(out.spent[n], Math.max(own, spentCap(n, out.addm))); });
   // The added items' mirror (§2 S.added) is rebuilt from the merged entries, so addSettle never takes a merged result
   // for an older page's change. A mirror that matches neither copy's is a new change of its own (a fresh time, like a
   // joined value): an older page then takes this mirror rather than its own older one (its merge picks by that time).

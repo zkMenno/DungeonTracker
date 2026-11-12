@@ -300,6 +300,28 @@ withBrowser(async browser => {
       t.spent[p.n] = p.qty + 3; t.at['spent.' + p.n] = tick(); t.by['spent.' + p.n] = 'deviceotherx9';
       return mergeState(S, t, base).spent[p.n]; }, [pick]);
     check('…while a higher count only the other phone made (its own added ones) still comes through', keep === pick.qty + 3, keep);
+    const settle = async () => { sv = await A.evaluate(pagePush, sv); sv = await B.evaluate(pagePush, sv);
+      for (let i = 0; i < 6; i++) { let sent = false; for (const pg of [A, B]) if (await pg.evaluate(pageDeliver, sv)) { sv = await pg.evaluate(pagePush, sv); sent = true; } if (!sent) break; }
+      return [await A.evaluate(pageState), await B.evaluate(pageState), sv]; };
+    const cp = c => (c.pp || 0) * 1000 + (c.gp || 0) * 100 + (c.ep || 0) * 50 + (c.sp || 0) * 10 + (c.cp || 0);
+    // paying with change (independent review, 12 Nov): 3 gp. Offline, A spends all 3; B breaks one to pay 1 sp and finds
+    // 20 sp (gp 2, sp 29). The join is −1 gp and 29 sp, which is 190 cp: the merge keeps 190 cp with no coin below 0,
+    // where a plain floor at 0 would have made a gold piece out of nothing
+    await A.evaluate(() => { S.coins = Object.assign({}, S.coins, { pp: 0, gp: 3, ep: 0, sp: 0, cp: 0 }); save(); });
+    let [ca, cb, cd] = await settle();
+    await A.evaluate(() => { S.coins = Object.assign({}, S.coins, { gp: 0 }); coinLog('−3 gp'); save(); });
+    await B.evaluate(() => { S.coins = Object.assign({}, S.coins, { gp: 2, sp: 29 }); coinLog('−1 sp'); coinLog('+20 sp'); save(); });
+    [ca, cb, cd] = await settle();
+    check('paying with change on one phone while the other spends the gold → 190 cp in all, no coin below 0, the same on both',
+      [ca, cb, cd].every(s => cp(s.coins) === 190 && Object.values(s.coins).every(v => v >= 0)) && JSON.stringify(ca.coins) === JSON.stringify(cb.coins), [ca.coins, cb.coins, cd.coins]);
+    // an item added on one phone counts for the cap on both (independent review, 12 Nov): none used; A adds one more
+    // (A holds qty + 1) and uses qty, B uses 1: qty + 1 used on both phones, where B's own inventory (qty) cut it to qty
+    await A.evaluate(([p]) => { S.spent = Object.assign({}, S.spent, { [p.n]: 0 }); save(); }, [pick]); await settle();
+    await A.evaluate(([p]) => { stowItem({ n: p.n, k: 'gear' }, null, 1, false); save(); addedChanged(); }, [pick]);
+    await A.evaluate(pageEdit, { k: 'spent', n: pick.n, d: pick.qty }); await B.evaluate(pageEdit, { k: 'spent', n: pick.n, d: 1 });
+    [ca, cb, cd] = await settle();
+    check('an item added on one phone: ' + (pick.qty + 1) + ' used of ' + (pick.qty + 1) + ' on both phones and in the db',
+      [ca, cb, cd].every(s => s.spent[pick.n] === pick.qty + 1), [ca.spent[pick.n], cb.spent[pick.n], cd.spent[pick.n]]);
   }
 
   // ── Added items: Move replaces them (§22 moveReplace) ──
