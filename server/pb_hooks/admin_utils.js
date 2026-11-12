@@ -166,7 +166,7 @@ module.exports.codeGate = function codeGate(s) {
   return n;
 };
 module.exports.stepUp = function stepUp(s, code) {
-  const n = module.exports.codeGate(s);
+  module.exports.codeGate(s);   // throws once there were too many wrong codes
   if (module.exports.totpStep(s.getString("totp_secret"), code) < 0) throw new BadRequestError("{{plain:server.admin.needAppCode}}");
   $app.store().remove("stepfail:" + s.id);
 };
