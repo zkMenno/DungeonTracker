@@ -85,7 +85,7 @@
       "The app adds “Your turn in 30 s.” after it (the sheet reads that part to wait, so it stays in the code)."
     ],
     "mailBusy": "A code mail refused because the day's (or hour's) email budget is used up",
-    "tooManySaves": "More than 150 tracker saves (or 120 character or note saves) in a minute from one account",
+    "tooManySaves": "More than 150 tracker saves (200 character or 120 note saves) in a minute from one account",
     "tooManyNotes": "More than 30 new notes in a minute",
     "notesFull": "A character with 2,000 notes",
     "noteTooLong": "Notes: saving a note longer than 10,000 characters",
