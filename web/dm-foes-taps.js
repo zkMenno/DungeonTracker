@@ -2,9 +2,19 @@
 // One listener per kind of event for both cards (they are redrawn, so nothing is bound to them). A tap acts and redraws,
 // then puts the focus back where the next tap or key press expects it.
   // ── Taps ───────────────────────────────────────────────────────────────────────────────
+  // Escape (dm.js asks, #107): closes the innermost thing open here (a question, then the Monster book, then the open
+  // row) and puts the focus back on the button that opened it; false when nothing here was open
+  let escapeKey = () => false;
   function bind(box){
     const amt = () => { const el = box.querySelector('#foeamt'); return el ? num(String(el.value).replace(/\D/g, ''), 0, 9999, 0) : 0; };
     const focus = sel => { const el = box.querySelector(sel); if (el) el.focus(); };
+    escapeKey = () => {
+      ensure();
+      if (S.ask) { const a = S.ask; S.ask = ''; H.repaint(); focus(a === 'clear' ? '#foeclear' : a === 'del' ? '#foedel' : '[data-foeremove="' + a + '"]'); return true; }
+      if (S.bookOpen) { S.bookOpen = false; S.book.msg = ''; H.repaint(); focus('#foebook'); return true; }
+      if (S.open) { const id = S.open; S.open = ''; S.amt = ''; H.repaint(); focus('[data-foe="' + id + '"]'); return true; }
+      return false;
+    };
     const redrawRes = () => { const el = box.querySelector('#foebres'); if (el && S.book.data[S.book.ed]) el.innerHTML = bookRows(); };
     box.addEventListener('input', e => {
       if (e.target.id === 'foeamt') S.amt = e.target.value;
@@ -17,7 +27,8 @@
       const b = e.target.closest('button'); if (!b || b.disabled || !b.closest('#dmfoes')) return;
       ensure(); const d = b.dataset;
       if (S.form && b.closest('#dmlib')) readForm(box);
-      if (d.foe) { S.open = S.open === d.foe ? '' : d.foe; S.amt = ''; S.ask = ''; return H.repaint(); }
+      // the row's button keeps the focus (Enter opened it and the next Tab goes into it; #107)
+      if (d.foe) { S.open = S.open === d.foe ? '' : d.foe; S.amt = ''; S.ask = ''; H.repaint(); return focus('[data-foe="' + d.foe + '"]'); }
       if (d.foehurt || d.foeheal) { const c = copyOf(d.foehurt || d.foeheal), a = amt(); if (!c || !a) return; S.amt = ''; return setHp(c, d.foehurt ? -a : a); }
       if (d.foeatk) { const [id, i] = d.foeatk.split(':'), c = copyOf(id); if (c) attack(c, +i); return; }
       if (d.foedmg) { const c = copyOf(d.foedmg); if (c) damage(c); return; }

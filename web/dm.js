@@ -421,6 +421,19 @@
   });
   box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; });
   box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) pick(t); } });
+  // Escape closes the innermost thing open (DESIGN.md §3.3; #107): a question here (✕, New code, New fight, Stop being
+  // the DM or Delete), else the enemy tracker's (a question, the Monster book, an open row), and the focus goes back to
+  // the button that opened it. Not while the focus is somewhere else on the page (the feedback box has its own).
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    const a = document.activeElement; if (a && a !== document.body && !box.contains(a)) return;
+    const back = sel => { const n = sel && box.querySelector(sel); if (n) n.focus(); };
+    if (st.ask) { const k = st.ask; st.ask = null; e.preventDefault();
+      if (k.k === 'fight') { paintTurns(); return back('#dmfight'); }
+      paint(); return back(k.k === 'kick' ? '[data-kick="' + CSS.escape(k.character || '') + '"]' : '#dmnewcode'); }
+    if (st.leaving) { st.leaving = false; e.preventDefault(); paint(); return back('#dmleave'); }
+    if (st.cur && foes.escape()) e.preventDefault();
+  });
   box.addEventListener('keydown', e => { if (e.key !== 'Enter') return;
     if (e.target.id === 'dmlink') { e.preventDefault(); check(); } else if (e.target.id === 'dmname') { e.preventDefault(); makeTable(); } });
 

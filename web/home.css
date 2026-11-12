@@ -1391,6 +1391,9 @@ details.dmbecome:not([open]){gap:0}
 .dmfoes .dmhid{margin-top:8px}
 /* ── Phase 4 (11 Nov): conditions, legendary actions, recharge, group saves, ability scores. Nothing here moves. ── */
 .foehead.hastags{grid-template-areas:"n ac hp" "t t t" "bar bar bar"}   /* a line of conditions, legendary actions left, the last save */
+/* a phone: the name gets the whole first line, AC and HP the line under it (beside them it had about 70 px at 320 and
+   broke mid-word; sweep #67 item 2, #107) */
+@media (max-width:420px){ .foehead{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "ac hp" "bar bar"} .foehead.hastags{grid-template-areas:"n n" "ac hp" "t t" "bar bar"} }
 .foetags{grid-area:t;min-width:0;overflow-wrap:anywhere;color:var(--muted);text-wrap:pretty}
 .foecondfx{margin:0;color:var(--brass);text-wrap:pretty}
 .foerc{font-weight:400;opacity:.8}

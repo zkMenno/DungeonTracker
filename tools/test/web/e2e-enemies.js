@@ -341,6 +341,28 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await q.evaluate(() => document.querySelector('[data-foeatk]').click()); await q.waitForFunction(() => !!document.querySelector('.foeres'), null, { timeout: 15000 });
   ok('#64: a roll redraws the page while the form is open: the typed name stays, and so does the focus', await q.evaluate(() => document.querySelector('#foename').value === 'Grumbleback' && document.activeElement && document.activeElement.id === 'foename'),
     await q.evaluate(() => ({ v: document.querySelector('#foename').value, f: document.activeElement && document.activeElement.id })));
+  // ── #107 (sweep #67 items 2, 8, 9): enemy rows at 320 px, Enter keeps the focus on the row, Escape closes the innermost ──
+  await q.click('#foecancel'); await q.setViewportSize({ width: 320, height: 700 });
+  await q.click('#foenew'); await q.fill('#foename', 'Encrusted Leviathan'); await q.fill('#foehp', '487'); await q.fill('#foeac', '19'); await q.click('#foesave');
+  await q.locator('#dmlib .foetype', { hasText: 'Encrusted Leviathan' }).locator('[data-foeadd]').click(); await q.waitForSelector('.foerow:last-child .foehead');
+  const lay = await q.evaluate(() => { const h = [...document.querySelectorAll('.foerow .foehead')].pop(), r = s => h.querySelector(s).getBoundingClientRect(), n = r('.foename'), ac = r('.foeac'), hp = r('.foehp');
+    return { nameAlone: n.bottom <= ac.top + 1 && n.bottom <= hp.top + 1, oneLine: (() => { const g = document.createRange(); g.selectNodeContents(h.querySelector('.foename')); return new Set([...g.getClientRects()].map(x => Math.round(x.top))).size === 1; })(), acLeft: ac.left < hp.left, fits: document.documentElement.scrollWidth <= innerWidth, n: { w: n.width, h: n.height } }; });
+  ok('#107 at 320 px: a long enemy name has the first line to itself, unbroken, with AC and HP on the line under it', lay.nameAlone && lay.oneLine && lay.acLeft && lay.fits, lay);
+  await q.screenshot({ path: watch.shot('dm-foerows-320.png') });
+  const act = () => q.evaluate(() => { const a = document.activeElement; return a ? (a.id || (a.dataset.foe ? 'row:' + a.getAttribute('aria-expanded') : a.dataset.foeremove ? 'remove' : a.tagName)) : ''; });
+  await q.evaluate(() => [...document.querySelectorAll('.foerow .foehead')].pop().focus()); await q.keyboard.press('Enter');
+  const afterEnter = await act(); await q.keyboard.press('Tab'); const afterTab = await act();
+  ok('#107: Enter on a row opens it and the focus stays on the row; the next Tab goes to its amount box', afterEnter === 'row:true' && afterTab === 'foeamt', { afterEnter, afterTab });
+  await q.click('.foerow.open [data-foeremove]'); await q.waitForSelector('#foeaskno');
+  await q.keyboard.press('Escape'); const e1 = { a: await act(), ask: !!await q.$('#foeask'), open: !!await q.$('.foerow.open') };
+  await q.keyboard.press('Escape'); const e2 = { a: await act(), open: !!await q.$('.foerow.open') };
+  ok('#107: Escape closes the Remove question (focus back on Remove), then the open row (focus back on the row)', e1.a === 'remove' && !e1.ask && e1.open && e2.a === 'row:false' && !e2.open, { e1, e2 });
+  await q.click('#foebook'); await q.waitForSelector('.foebook'); await q.keyboard.press('Escape');
+  ok('#107: Escape closes the Monster book, focus back on its button', !await q.$('.foebook') && await act() === 'foebook');
+  await q.click('#foeclear'); await q.waitForSelector('#foeclearyes'); await q.keyboard.press('Escape');
+  ok('#107: Escape answers "Clear enemies?" with no, focus back on Clear enemies', !await q.$('#foeclearyes') && await act() === 'foeclear' && (await q.$$('.foerow')).length > 0);
+  await q.click('#dmfight'); await q.waitForSelector('#dmfightyes'); await q.keyboard.press('Escape');
+  ok('#107: Escape answers "New fight?" with no (the order stays), focus back on New fight', !await q.$('#dmfightyes') && await act() === 'dmfight' && (await q.$$('#dmturns .dmturnl li')).length > 0);
   ok('#64: no page errors', !q.errs.length, q.errs);
 
   ok('no page errors or CSP blocks', !d.errs.length, d.errs);
