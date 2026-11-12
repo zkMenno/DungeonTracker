@@ -3,11 +3,11 @@
 // localStorage at once (key SKEY) and to the page db doc PLAY_DOC 800 ms later; bootStore() (§17) connects the db and
 // takes in changes from other devices. A sync (new DATA.syncedAt) starts S over from freshState().
 // Each field carries its last change time (S.at), so trackers from two devices merge field by field (mergeState).
-// Defines: VIEW, SKEY, S, save, keepLocal, deviceFull, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
+// Defines: VIEW, SKEY, playNum, S, save, keepLocal, deviceFull, playToast, spentCap, PLAY_BYTES, playBytes, playFits, DIRTY, DIRTY_MEM, dirtyAt, DB (set by bootStore), PLAY_DOC, mergeState, sameState, seeTimes, PREV,
 //   stampChanges, pushPlay, PLAY_TRIES, newerSync, syncedElsewhere, ui + saveUi + UI_KEY (this device's view prefs, per
 //   character), ARROW_N, plainAmmo, HEAL_POTION, healPotion, COINS, PLAN_MAX, keepPlan, planAb, planAbAdd, planRoom, planTake, PLAN0, freshState, normalizeState,
 //   hdTo, hdRest (spending and resting hit dice: the ledger S.hdl, spec below), addTake (an older sync's added items, §2 S.addm).
-// Uses: DATA, D, RES, ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
+// Uses: DATA, D, RES, invQty (§11, at run time), ADDED, ADDM0, addSettle, addClean, addRows, addTime, addedMoved, GEAR, STORE_SFX, keepAdded, keepGear, gearFlat, gearEff, gearMoved, mergeAdded, ls (§2); paintChanges (§10), takeRemote (§17) and addedChanged (§11), called lazily
 //   from save() / pushPlay().
 // Web app: a sheet someone shared with you opens read-only (VIEW). It shows their live tracker, keeps nothing on
 // this device (so it never mixes with your own tracker for the same character) and blocks every control that changes it.
@@ -32,6 +32,9 @@ const HEAL_POTION = { '':[2,4,2], greater:[4,4,4], superior:[8,4,8], supreme:[10
 const healPotion = n => { const m = String(n).match(/^Potion of (?:(Greater|Superior|Supreme) )?Healing(?: \((Greater|Superior|Supreme)\))?$/i); return m ? HEAL_POTION[(m[1]||m[2]||'').toLowerCase()] : null; };
 // [key, name, value in copper]
 const COINS = [['pp','Platinum',1000],['gp','Gold',100],['ep','Electrum',50],['sp','Silver',10],['cp','Copper',1]];
+// a stored count as a number: anything else (a string, NaN, missing) is 0. Trackers come from storage, other devices
+// and the server, so every counter read in this file goes through it.
+const playNum = v => (Number.isFinite(+v) ? +v : 0);
 // The conditions (§12b): [name, D&D Beyond condition id, emoji]. Exhaustion is D&D Beyond's id 4, with a level
 // (DATA.exhaustion). Here and not in §12b because freshState() needs them while this section loads.
 const CONDS = [['Blinded',1,'🙈'], ['Charmed',2,'💞'], ['Deafened',3,'🙉'], ['Frightened',5,'😱'], ['Grappled',6,'🤼'],
@@ -98,7 +101,7 @@ function planTake(r){
   if (!r || typeof r !== 'object') return;
   stampChanges();   // this device's unsaved changes get their times first
   const ra = r.at && typeof r.at === 'object' ? r.at : {}, rp = keepPlan(r.plan, ra), sp = S.plan || {}, out = {};
-  const num = v => (Number.isFinite(+v) ? +v : 0);
+  const num = playNum;
   new Set(Object.keys(rp).concat(Object.keys(sp))).forEach(k => {
     const f = 'plan.' + k, tm = num(S.at[f]), tr = num(ra[f]), theirs = tr > tm || (tr === tm && !(k in sp));
     // the newer side's value; when it has none, the entry was removed there later (unless it has no time at all)
@@ -113,7 +116,7 @@ function planTake(r){
 // first: their times put back, an older page's change taken, what D&D Beyond now lists dropped) merged in entry by
 // entry, the newer of the two by change time; an entry only one side has is kept. r: the stored tracker; changes S.
 function addTake(r){
-  const num = v => (Number.isFinite(+v) ? +v : 0), c = { addm: r.addm, added: r.added, at: {}, by: r.by && typeof r.by === 'object' ? Object.assign({}, r.by) : {} };
+  const num = playNum, c = { addm: r.addm, added: r.added, at: {}, by: r.by && typeof r.by === 'object' ? Object.assign({}, r.by) : {} };
   Object.keys(r.at && typeof r.at === 'object' ? r.at : {}).forEach(k => { c.at[k] = num(r.at[k]); });
   if (!(c.addm && typeof c.addm === 'object')) delete c.addm;
   addSettle(c);
@@ -258,13 +261,18 @@ function normalizeState(s){
   // conditions: only the known names, only true (a shared tracker is shown to others)
   s.cond = Object.fromEntries(Object.entries(s.cond && typeof s.cond === 'object' ? s.cond : {}).filter(([k, v]) => v === true && COND_EMO[k]));
   // counters are numbers, whatever came back from storage or the server (a shared tracker is shown to others)
-  const num = v => (Number.isFinite(+v) ? +v : 0), nums = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, num(v)]));
+  const num = playNum, nums = o => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, num(v)]));
   const hpOk = Number.isFinite(+s.hp);   // a broken hp ("abc") means full health, not 0 (which is death saves)
   Object.keys(f).forEach(k => { if (typeof f[k] === 'number') s[k] = num(s[k]); });
   // and within the rules (edge-case hunt, 1 Nov 2026: −50 HP, 9 failed death saves and exhaustion 99 were shown)
   s.hp = hpOk ? Math.min(Math.max(0, s.hp), D.hpMax) : D.hpMax; s.temp = Math.max(0, s.temp);
   s.dsS = Math.min(3, Math.max(0, s.dsS)); s.dsF = Math.min(3, Math.max(0, s.dsF)); s.exh = Math.min(6, Math.max(0, Math.round(s.exh)));
   s.hd = nums(s.hd); s.coins = nums(s.coins); s.spent = nums(s.spent);
+  // …resources within 0..max and coins never below 0 (#85: two phones each spending the last Rage offline merged to
+  // 4 of 3, shown as "−1/3", and the change list said to type 4 uses into D&D Beyond; coins went to −1 the same way.
+  // Menno, 12 Nov: coins stop at 0, as D&D Beyond can't hold fewer, and spending more than you have is refused anyway)
+  RES.forEach(r => { if (Number.isFinite(r.max)) s[r.key] = Math.min(Math.max(0, num(s[r.key])), r.max); });
+  Object.keys(s.coins).forEach(k => { if (s.coins[k] < 0) s.coins[k] = 0; });
   s.at = s.at && typeof s.at === 'object' ? nums(s.at) : {};   // change times per field (merging, below)
   hdlSettle(s, f);   // the hit dice ledger: clean, and S.hd made to agree with it (above)
   // which device made each field's last change (short random ids, merging below)
@@ -363,6 +371,10 @@ seeTimes(S);
 // counts, so for those the later change still wins. The coin log keeps both devices' new lines.
 const ADDS = new Set(['hp', 'arrows', 'potions', 'fired']);
 // (gear: only the drops, "gear.<id>:lost"; equipped and D&D Beyond's numbers are states)
+// The most of an item two phones' uses can add up to (#85, Menno 12 Nov: two phones drinking the last potion gave 2
+// used of 1): what this page's inventory holds, or more when either copy already counts more on its own (an item added
+// and used on the other phone, which this page doesn't list yet). Resources and coins are held in normalizeState.
+const spentCap = n => { try { return n === 'Ball Bearings' ? 1 : invQty(n); } catch (_) { return Infinity; } };   // invQty: §11, after load
 const addsUp = f => { const dot = f.indexOf('.'), k = dot > 0 ? f.slice(0, dot) : f;
   return dot > 0 ? ['spent', 'coins'].includes(k) || (k === 'gear' && /:lost$/.test(f)) : ADDS.has(f) || RES.some(r => r.key === f); };
 // Drops are counts the player makes one tap at a time: two devices that each dropped one dagger of a stack offline
@@ -408,7 +420,8 @@ function mergeState(mine, theirs, base){
     // would otherwise count twice; independent review of 8 Nov)
     const moved = canon(fm[f]) !== canon(fb && fb[f]) && canon(ft[f]) !== canon(fb && fb[f]);
     if (fb && (f in fm) && (f in ft) && bt[f] !== DEVICE && (canon(fm[f]) !== canon(ft[f]) || sameAddsUp(f, bm[f], bt[f], bb[f])) && tm > (ab[f] || 0) && tt > (ab[f] || 0) && (moved || (addsUp(f) && bm[f] !== bt[f]))) {
-      if (addsUp(f) && isNum(fm[f]) && isNum(ft[f]) && isNum(fb[f] || 0)) { v = fm[f] + ft[f] - (fb[f] || 0); joined = true; }
+      if (addsUp(f) && isNum(fm[f]) && isNum(ft[f]) && isNum(fb[f] || 0)) { v = fm[f] + ft[f] - (fb[f] || 0); joined = true;
+        if (f.slice(0, 6) === 'spent.') v = Math.min(v, Math.max(fm[f], ft[f], spentCap(f.slice(6)))); }
       else if (moved && f === 'coinLog' && Array.isArray(fm[f]) && Array.isArray(ft[f])) { const left = (fb[f] || []).slice();
         v = fm[f].concat(ft[f].filter(x => { const i = left.indexOf(x); if (i < 0) return true; left.splice(i, 1); return false; })); joined = true; }
     }
@@ -471,11 +484,15 @@ function keepLocal(){
   if (put() || (window.sheetCache && (window.sheetCache.prune(1), put()))) { DIRTY_MEM = 0; return; }
   DIRTY_MEM = at; deviceFull();
 }
+// a toast about saving (text, role 'alert' or 'status'), gone after ms (none: it stays until the page reloads)
+function playToast(text, role, ms){
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', role); t.textContent = text;
+  document.body.appendChild(t); if (ms) setTimeout(() => t.remove(), ms);
+}
 // once per visit: a toast that this device is full, so changes aren't kept on it (they still go to the db when online)
 function deviceFull(){
   if (fullSaid) return; fullSaid = true;
-  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = '{{plain:sheet.sync.deviceFull}}';
-  document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
+  playToast('{{plain:sheet.sync.deviceFull}}', 'alert', 9000);
 }
 // Sends S to the db now. First it reads the db's current copy (when the db can: doc.get) and merges it in
 // (takeRemote, §17), so the write carries what other devices saved meanwhile. If two writes still cross, each device
@@ -553,9 +570,7 @@ function playFits(){
   while (gone.length && playBytes(S) > PLAY_BYTES) gone.splice(0, 10).forEach(id => { delete S.addm[id]; delete S.at['addm.' + id]; });
   PREV = JSON.parse(JSON.stringify(S)); ls.set(SKEY, S);
   if (playBytes(S) <= PLAY_BYTES) return true;
-  if (!bigSaid) { bigSaid = true;
-    const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'alert'); t.textContent = '{{plain:sheet.sync.tooFull}}';
-    document.body.appendChild(t); setTimeout(() => t.remove(), 12000); }
+  if (!bigSaid) { bigSaid = true; playToast('{{plain:sheet.sync.tooFull}}', 'alert', 12000); }
   return false;
 }
 // back online with unsaved changes: push them
@@ -587,10 +602,9 @@ function syncedElsewhere(part, onSave){
   const wait = 30000 - (Date.now() - last);
   if (wait > 0) { if (onSave) { clearTimeout(elseTimer); elseTimer = setTimeout(() => { elseTimer = null; syncedElsewhere(part, true); }, Math.min(30000, wait) + 50); } return; }
   try { sessionStorage.setItem('synced-reload', Date.now()); if (part) sessionStorage.setItem(PART_KEY, String(part).slice(0, 40)); } catch(_){}
-  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); // unsent changes here can't go on top of the new version: say they weren't kept (two-device test, 3 Nov 2026)
+  // unsent changes here can't go on top of the new version: say they weren't kept (two-device test, 3 Nov 2026)
   const lost = !part && dirtyAt();
-  t.textContent = lost ? '{{plain:sheet.sync.reloadingLost}}' : '{{plain:sheet.sync.reloading}}';
-  document.body.appendChild(t);
+  playToast(lost ? '{{plain:sheet.sync.reloadingLost}}' : '{{plain:sheet.sync.reloading}}', 'status');
   setTimeout(() => location.reload(), lost ? 4000 : 1200);
 }
 

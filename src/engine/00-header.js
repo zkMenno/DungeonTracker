@@ -82,6 +82,7 @@
       10-panels             stats, combat, resources        22-move               📦/📥 claude.ai → web app
       12b-conditions        conditions, roll effects         23-shared-rolls       rolling with the table (web app)
       12c-companions        🐾 companion cards               23b-turns             the DM's turn order on the sheet
+                                                             98-pref-stats         which settings players pick (web app)
                                                              99-start              start-up: runs last, starts the page
      Order matters: top-level code runs as each file loads, and constants are used by later files, so new code
      goes in the section it belongs to. Functions can call ones defined in later files (they run after load).

@@ -25,7 +25,7 @@ module.exports = {
       sel + '[data-theme="light"] #dock .roll,' + sel + '[data-theme="light"] .bubble{' + soft + '}'];
   },
   // the few words this look says its own way (left out: plain English)
-  words: { cancel:'Retreat', log:'Expedition log', clean:'🍄 All quiet below.', critIcon:'🍄' },
+  words: { log:'Expedition log', clean:'🍄 All quiet below.', critIcon:'🍄' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
   dice: { font:'"Grenze Gotisch", Georgia, serif', fscale:1.2, bold:true, groups:{ metal:'The Spider City', wood:'The Old Mines', stone:'Deep Stone', glass:'The Sunless Sea', gems:'Glowing Caves', elemental:'Things That Ooze' }, sets:{
     ud_drowsilver: { from:'silver', group:'metal', name:'Drow Silver', desc:'Cold silver, violet numerals', col:['#E8E8F8','#7A7A9A','#4A1A8A'] },

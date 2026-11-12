@@ -24,7 +24,7 @@
 //                    { noise: { freq:[x, y], octaves, alpha, seed?, col? } }  a fractal-noise tile (col "r g b", 0–1;
 //                    low freq = big blotches, high = fine grain, unequal = streaks)
 //   css            optional: (sel, noise) => [CSS rules] only this look gets (sel = :root[data-skin="<key>"])
-//   words          { cancel, log, clean, critIcon } and optionally ok, turn (§2 WORD; left out = plain English)
+//   words          { log, clean, critIcon } and optionally ok, turn (§2 WORD; left out = plain English; never cancel: a confirm box's way out stays a plain "Cancel", #85)
 //   dice           { font, fscale?, bold?, groups: { 6 groups: menu label }, sets: { <key>: set } }, 4 sets per group.
 //                  Each set: from = a pirate set in src/themes.js (its texture and material), group, name, desc, then any
 //                  field to change; col: [light, deep, numerals] recolours faces, body and menu swatch in one go (§6
@@ -142,7 +142,7 @@ function skinsCss(looks){
 
 // ── Check ──────────────────────────────────────────────────────────────────────────────────────────────────
 // Words a look must say its own way, and the ones it may (§2 WORD falls back to plain English for those).
-const REQUIRED_WORDS = ['cancel', 'log', 'clean', 'critIcon'], OPTIONAL_WORDS = ['ok', 'turn'];
+const REQUIRED_WORDS = ['log', 'clean', 'critIcon'], OPTIONAL_WORDS = ['ok', 'turn'];
 // Font families every device has: allowed in a stack without a file in web/fonts.
 const SYSTEM_FONTS = ['Times New Roman', 'Segoe UI', 'Georgia', 'Arial', 'Helvetica'];
 // Dice: groups per look and sets per group (like the pirate sets).

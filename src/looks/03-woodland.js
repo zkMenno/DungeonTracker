@@ -16,7 +16,7 @@ module.exports = {
     { noise:{ freq:[.9, .9], octaves:2, alpha:.05 } },
   ],
   // the few words this look says its own way (left out: plain English)
-  words: { ok:'Done ✓', cancel:'Not now', log:'Grove journal', clean:'🍃 All is well.', critIcon:'🍃' },
+  words: { ok:'Done ✓', log:'Grove journal', clean:'🍃 All is well.', critIcon:'🍃' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
   dice: { font:'"Uncial Antiqua", Georgia, serif', fscale:1.1, groups:{ metal:'Fey Silver & Gold', wood:'The Old Grove', stone:'Standing Stones', glass:'Dewdrops & Moonpools', gems:'The Blossom Court', elemental:'Wild Magic' }, sets:{
     fw_rose: { from:'rosegold', group:'metal', name:'Briar Rose', desc:'Rose gold, dark numerals' },

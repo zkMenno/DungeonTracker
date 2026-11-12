@@ -31,10 +31,16 @@ const N = +process.env.FUZZ_N || 80, ONE = process.env.FUZZ_SEED != null ? +proc
 const rng = seed => { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 
 // ── in the page ──
-// Starts a scenario: a fresh tracker with HP in the middle, nothing stored; the clock skewed by skew ms.
-function pageStart([skew, hp]) {
+// Starts a scenario: a fresh tracker with HP in the middle, nothing stored; the clock skewed by skew ms. stock: how many
+// of every item and coin the invented sheet holds (default 1e6; null: the fixture's own). Since #85 a merged count stops
+// at what the sheet has (coins at 0, uses at the item's quantity, resources at their max), so the random scenarios,
+// whose second phone spends in hundreds to tell the two phones apart, get a stock they can't run through.
+function pageStart([skew, hp, stock = 1e6]) {
   const real = Date.__real || (Date.__real = Date.now.bind(Date)); Date.now = () => real() + skew;
   CLOCK = 0; BASE = null; try { localStorage.removeItem(BASE_KEY); } catch (_) {}
+  const st = window.__stock || (window.__stock = { inv: DDB_INV.map(i => i.qty), cur: Object.assign({}, DATA.currency || {}) });
+  DDB_INV.forEach((i, x) => { i.qty = stock == null ? st.inv[x] : Math.max(st.inv[x] || 0, stock); });
+  DATA.currency = stock == null ? Object.assign({}, st.cur) : Object.fromEntries(COINS.map(([k]) => [k, stock]));
   GEAR = gearEff({}); ADDED = []; mergeAdded(); Object.assign(D, derive(DATA));   // no drops or added items left from the last scenario
   S = freshState(); S.addm = {}; S.added = []; S.hp = hp; S = normalizeState(S); PREV = JSON.parse(JSON.stringify(S)); save();
   return { device: DEVICE, items: DATA.inventory.filter(i => !i.added && i.qty >= 4).map(i => [String(i.id), i.name, i.qty]), names: [...new Set(DATA.inventory.map(i => i.name))].slice(0, 4), cls: D.hitDice.map(h => h.cls), dice: D.hitDice.map(h => h.total), max: D.hpMax };
@@ -50,6 +56,7 @@ function pageEdit(e) {
     addSet(ch); ADDED = addRows(S.addm); save(); return Object.keys(ch); }
   if (e.k === 'hp') S.hp += e.d; else if (e.k === 'spent') S.spent[e.n] = (S.spent[e.n] || 0) + e.d;
   else if (e.k === 'coins') S.coins[e.c] = (S.coins[e.c] || 0) + e.d; else if (e.k === 'hd') hdTo(e.c, (S.hd[e.c] || 0) + e.d);   // as spendHitDie (§18)
+  else if (e.k === 'res') S[e.key] = (S[e.key] || 0) + e.d;   // a resource use (Rage, Second Wind…), as the pips do
   else if (e.k === 'rest') hdRest(hdLongBack());   // a long rest's hit dice, as finishLongRest (§18)
   else if (e.k === 'cond') { S.cond = Object.assign({}, S.cond); if (e.v) S.cond[e.n] = true; else delete S.cond[e.n]; }
   else S[e.k] = e.v;
@@ -264,6 +271,35 @@ withBrowser(async browser => {
         { shown: oa.shown, kept: oa.kept, hasAddm: oa.hasAddm, y: !!ya, yText: ya && ya.inv.text, x: sa.addm[ix], errs: O.errs });
       await ctx.close();
     } else console.log('SKIP older engine check (set OLD_DIST to a dist/claude built from an older commit)');
+  }
+
+  // ── The last one, spent on both phones (#85) ──
+  // Two left of a resource (Second Wind, Rage…), of an item and of gold pieces. Offline, phone A spends both and phone B
+  // one. Different counts add up on a merge (two-device test, 3 Nov), so until #85 this gave 3 used of 2 ("−1/2" on the
+  // pip row, and the change list said to enter 3 uses in D&D Beyond) and −1 gp. Now each stops at what the sheet has.
+  // (The same count on both phones is one change, not two: that never added up.)
+  { await A.evaluate(pageStart, [0, 20, null]); await B.evaluate(pageStart, [0, 20, null]);
+    const pick = await A.evaluate(() => { const r = RES.find(x => Number.isFinite(x.max) && x.max >= 2);
+      const n = [...new Set(DATA.inventory.filter(i => i.qty >= 2 && i.name !== 'Ball Bearings').map(i => i.name))][0];
+      return { key: r && r.key, max: r && r.max, n, qty: n ? invQty(n) : 0 }; });
+    // the common start: two uses, two of the item and two gold pieces left, stored and seen by both phones
+    await A.evaluate(([p]) => { S[p.key] = p.max - 2; S.spent = Object.assign({}, S.spent, { [p.n]: p.qty - 2 }); S.coins = Object.assign({}, S.coins, { gp: 2 }); save(); }, [pick]);
+    let sv = await A.evaluate(pagePush, null); await B.evaluate(pageDeliver, sv); sv = await B.evaluate(pagePush, sv);
+    for (const [pg, d] of [[A, 2], [B, 1]]) { await pg.evaluate(pageEdit, { k: 'res', key: pick.key, d }); await pg.evaluate(pageEdit, { k: 'spent', n: pick.n, d }); await pg.evaluate(pageEdit, { k: 'coins', c: 'gp', d: -d }); }
+    sv = await A.evaluate(pagePush, sv); sv = await B.evaluate(pagePush, sv);
+    for (let i = 0; i < 6; i++) { let sent = false; for (const pg of [A, B]) if (await pg.evaluate(pageDeliver, sv)) { sv = await pg.evaluate(pagePush, sv); sent = true; } if (!sent) break; }
+    const [sa, sb] = [await A.evaluate(pageState), await B.evaluate(pageState)];
+    const got = s => ({ res: s[pick.key], spent: s.spent[pick.n], gp: s.coins.gp });
+    check('the last uses, spent on both phones offline (2 on A, 1 on B) → ' + pick.key + ' stops at ' + pick.max + ' of ' + pick.max + ' on both phones and in the db',
+      [sa, sb, sv].every(s => s[pick.key] === pick.max), [got(sa), got(sb), got(sv)]);
+    check('the last ' + pick.n + ', used on both phones offline → ' + pick.qty + ' used of ' + pick.qty + ', not more',
+      [sa, sb, sv].every(s => s.spent[pick.n] === pick.qty), [got(sa), got(sb), got(sv)]);
+    check('the last gold pieces, spent on both phones offline → 0 gp, not −1', [sa, sb, sv].every(s => s.coins.gp === 0), [got(sa), got(sb), got(sv)]);
+    // a count one phone brings in above what this phone's inventory lists (an item it added and used there) is kept
+    const keep = await A.evaluate(([p]) => { const t = JSON.parse(JSON.stringify(S)), base = JSON.parse(JSON.stringify(S));
+      t.spent[p.n] = p.qty + 3; t.at['spent.' + p.n] = tick(); t.by['spent.' + p.n] = 'deviceotherx9';
+      return mergeState(S, t, base).spent[p.n]; }, [pick]);
+    check('…while a higher count only the other phone made (its own added ones) still comes through', keep === pick.qty + 3, keep);
   }
 
   // ── Added items: Move replaces them (§22 moveReplace) ──
