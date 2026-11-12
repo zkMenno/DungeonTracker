@@ -6,6 +6,10 @@
 # PocketBase's own nightly backups), a read-only filesystem except /tmp, APP_URL (or ORIGIN) = https://dungeontracker.com.
 
 # REG: optional registry mirror prefix, e.g. mirror.gcr.io/library/ (default: Docker Hub)
+# Base images are pinned by digest (#91): the tag says what it is, the digest makes every build use the same bytes
+# (the multi-platform index, so arm64 and amd64 alike). To update one, take the new digest of the tag, e.g.
+#   docker buildx imagetools inspect alpine:3.24 | grep -m1 Digest
+# and replace it here; the tag alone is never enough. Alpine runtime: move on before its end of support.
 ARG REG=
 
 # Runs on Arm and x86 alike: every base image here ships both, the server is pure Go (SQLite included, no C),
@@ -16,7 +20,7 @@ ARG REG=
 ARG GOARM64=v8.2
 
 # 1. PocketBase v0.40.x from source (same as the official binary, plus our flags). The Go version must match server/go.mod.
-FROM ${REG}golang:1.27-alpine AS pb
+FROM ${REG}golang:1.27-alpine@sha256:eb61c3873c97416fff0116553fff65d67a3549f72e11d9758849a689cdd8b523 AS pb
 ARG GOARM64
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
@@ -32,7 +36,7 @@ COPY --from=pb /pocketbase /pocketbase
 #    filled in: the build writes dist/web and dist/pb_hooks. npm ci first: the build minifies the web app's
 #    JavaScript with esbuild (a devDependency; --ignore-scripts: nothing here needs an install script, esbuild's
 #    binary comes as its platform package)
-FROM ${REG}node:22-alpine AS web
+FROM ${REG}node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
@@ -44,8 +48,8 @@ COPY server/pb_hooks ./server/pb_hooks
 COPY tools/build.js tools/looks.js tools/text.js tools/text-placeholders.json ./tools/
 RUN node tools/build.js
 
-# 3. runtime
-FROM ${REG}alpine:3.20
+# 3. runtime: Alpine 3.24, supported until 1 June 2028 (alpinelinux.org/releases; 3.20 ran out in April 2026, #91)
+FROM ${REG}alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # HTTPS root certificates from the Go image (no package downloads needed at this stage)
 COPY --from=pb /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 RUN adduser -D -u 10001 pb
@@ -54,7 +58,10 @@ COPY --from=pb /pocketbase /pb/pocketbase
 COPY server/pb_migrations /pb/pb_migrations
 COPY --from=web /app/dist/pb_hooks /pb/pb_hooks
 COPY --from=web /app/dist/web /pb/pb_public
-RUN mkdir -p /pb/pb_data && chown -R pb:pb /pb
+# GIT_SHA: the commit this image is built from (CI passes it), served as /version so a deploy can wait for the new build
+# to answer rather than any build (#91). No file extension: the server sends it with no-cache. Local builds: "dev".
+ARG GIT_SHA=dev
+RUN printf '%s\n' "$GIT_SHA" > /pb/pb_public/version && mkdir -p /pb/pb_data && chown -R pb:pb /pb
 USER pb
 EXPOSE 3000
 VOLUME /pb/pb_data

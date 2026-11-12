@@ -153,6 +153,10 @@ The free plan has 2,000 minutes a month, shared with Menno's other private repos
   GitHub rounds each job up to a whole minute). Builder
   chats park branches and one merge chat lands them (see "Shipping" below).
 - "Ship it" fast-forwards `main` to the tested staging commit: CI finds that commit's image and only deploys (~1 minute).
+  If that commit has no image (a docs-only staging head), CI deploys the nearest earlier commit's image when only docs
+  changed since; otherwise it refuses and live keeps what it runs. Only `staging` builds images: a push straight to
+  `main`, or a by-hand run on `main`, never builds its own way to live. Each deploy waits until the site serves the
+  deployed commit at `/version` (#91).
 - The Sunday browser run costs ~15 minutes, or ~1 when `main` hasn't changed since the last one passed. Measured
   before and after: issue #34.
 - Docs-only pushes (`*.md`, `docs/`) don't start CI at all.

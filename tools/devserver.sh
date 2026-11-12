@@ -8,14 +8,15 @@
 # Run node tools/build.js first. Every path can be changed with an environment variable (defaults: this machine):
 #   PB_BIN   the PocketBase binary            (/home/claude/pbbin/pocketbase; CI builds it from server/; rebuilt
 #                                             into $PB_WORK/pocketbase when older than server/, see below)
-#   APP_DIR  the checkout to serve            (/home/claude/sheetapp: its server/pb_migrations, dist/pb_hooks, dist/web)
+#   APP_DIR  the checkout to serve            (the repo this script is in: its server/pb_migrations, dist/pb_hooks,
+#                                             dist/web; #91)
 #   PB_WORK  where pb_data and the copies go  (/home/claude/pbtest; made if missing)
 #   PB_PORT  the port on 127.0.0.1            (8090)
 #   PB_PID, PB_LOG  pid and log files         (/tmp/pb.pid, /tmp/pb.log)
 # Stops the previous server (pid in $PB_PID), migrates, makes the test superuser admin@example.test, and starts
 # serving in the background. Prints the health answer when it is up; exits non-zero if it doesn't come up.
 PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase}
-APP_DIR=${APP_DIR:-/home/claude/sheetapp}
+APP_DIR=${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 PB_WORK=${PB_WORK:-/home/claude/pbtest}
 PB_PORT=${PB_PORT:-8090}
 PB_PID=${PB_PID:-/tmp/pb.pid}

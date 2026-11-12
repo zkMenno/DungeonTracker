@@ -40,8 +40,10 @@ step lint
 # check names across them. dist/engine.js is the engine before minifying (tools/build.js), so the names are readable.
 mkdir -p dist/lint
 for pack in packs/*.js; do n=$(basename "$pack" .js); cat src/themes.js src/classes.js "$pack" dist/engine.js > "dist/lint/$n.js"; done
-if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web tools src/looks || fail=1
-else echo "(skipped: run npm install once to get eslint)"; fi
+# server/pb_hooks too, with PocketBase's goja globals (eslint.config.mjs; #91). No eslint: the run fails, like the text
+# checks below, so a missing install can't pass as green.
+if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web tools src/looks server/pb_hooks || fail=1
+else echo "(lint FAILED: no eslint, run npm install once)"; fail=1; fi
 # CSS: one rule per selector, so a component's styles stay in one place (tools/css-check.js)
 node tools/css-check.js || fail=1
 # the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
@@ -51,7 +53,7 @@ node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || 
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 # (tools/test/text-check.js). The build above already stops on a missing text or changed placeholder.
 if [ -d node_modules/espree ] && [ -d node_modules/js-yaml ] && [ -d node_modules/ajv ]; then node tools/test/text-check.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-else echo "(text checks skipped: run npm install once)"; fail=1; fi
+else echo "(text checks FAILED: no espree, js-yaml or ajv, run npm install once)"; fail=1; fi
 
 [ "$part" = lint ] && { echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint)" || echo "SOMETHING FAILED"; exit $fail; }
 
