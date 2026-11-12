@@ -4,7 +4,7 @@
    spellGroups, diceTxt), concBox, spellsPanel / paintSpells, spellTip (the spell glossary bubble, §16), the
    filters and search, itemCharge / itemCasts (a magic item's spells cast with its charges), castSpell / castAt /
    spellEffect.
-   Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
+   Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, canRitual, bookRitual, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
    icons, §8 attackGo / afterSheet. At run time: pipsHtml, classEmo (§10), linkify, decorate, closeTip (§16),
    autoCloseRoll (§18c). Spell filter picks, the search text and favourites live in ui (this device).
    ============================================================================ */
@@ -106,7 +106,7 @@ function slotCardHtml(){
 // Spells tab: casting numbers (one box per ability and bonus, shared by classes), concentration, slots, ⭐ favourites,
 // the filter card, then the prepared spells by level. Clears saved filter picks that no longer match any spell.
 function spellsPanel(){
-  const sp = (DATA.spells||[]).filter(spellReady);   // (an item's spells only while it's in use, §2)
+  const sp = (DATA.spells||[]).filter(x => spellReady(x) || bookRitual(x));   // (an item's spells only while it's in use, §2; a Wizard's unprepared rituals too, #158)
   if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spells}}</h2><p class="small muted">{{spells.tab.noSpellsOnThe}}</p></section>';
   const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2><button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button></div>' + concBox(sp)
     + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(', ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
@@ -116,7 +116,7 @@ function spellsPanel(){
   const row = x => { const free = RES.find(r => r.freeOf === x.name);
     // tag icons are glossary terms: tap (or hover on desktop) to see what they mean
     const ic = (term, e) => '<button type="button" class="chip ic term hovertip" data-term="'+term+'" aria-label="'+term+'">'+e+'</button>';
-    const tags = (x.conc ? ic('{{spells.tab.concentration2}}', '🧠') : '') + (x.ritual ? ic('{{spells.tab.ritual}}', '📖') : '')
+    const tags = (x.conc ? ic('{{spells.tab.concentration2}}', '🧠') : '') + (x.ritual ? ic('{{spells.tab.ritual}}', '📖') : '') + (bookRitual(x) ? '<span class="chip">{{spells.tab.bookRitual}}</span>' : '')
       + (/bonus action/.test(x.castTime||'') ? ic('{{spells.tab.bonusAction}}', '⚡') : /reaction/.test(x.castTime||'') ? ic('{{spells.tab.reaction}}', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
@@ -324,9 +324,10 @@ function castSpell(name){
   // (from the item: its charges, one option per level it can pay for; Menno, 8 Nov)
   const it = spellItem(sp), ic = itemCharge(sp);
   itemCasts(sp).forEach(([l, c]) => opts.push(['item:'+c, l, '🪄 '+esc(it.name)+(l > sp.level ? ' at '+ORD(l)+' level' : ''), (c === 1 ? '{{spells.cast.chargeOne}}' : '{{spells.cast.charges n='+c+'}}')+', {{spells.cast.chargesLeft n='+(ic.max - S[ic.key])+'}}']));
-  if (sp.ritual) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);
+  if (bookRitual(sp)) opts.length = 0;   // an unprepared spellbook spell: only as a ritual (#158)
+  if (canRitual(sp)) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);   // (#157: 2014 needs Ritual Casting)
   // (an item's spell that costs charges is cast with them, never for free; one D&D Beyond gives no cost for still is)
-  if (!sp.slot && !free && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
+  if (!sp.slot && !free && !bookRitual(sp) && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
   if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">{{spells.cast.noSlotsOfLevel level='+sp.level+'}}</div>');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + '<div class="stepnote">{{spells.cast.whichSlot sp='+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'}}</div>'

@@ -18,6 +18,7 @@
     "spellSlots": "Text: Spell slots",
     "concentration2": "Text: Concentration",
     "ritual": "Text: Ritual",
+    "bookRitual": "Chip on a Wizard's spell that isn't prepared but has the Ritual tag: it can only be cast as a ritual, from the spellbook",
     "bonusAction": "Text: Bonus action",
     "reaction": "Text: Reaction",
     "freeCast": "Text: Free cast",
