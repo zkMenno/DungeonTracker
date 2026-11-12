@@ -1201,11 +1201,6 @@ select option:disabled{color:var(--muted)}
 .ql-note .qltxt{display:grid;gap:4px}
 .ql-note .qltxt > span{text-wrap:balance}
 @media (max-width:380px){ .ql-note{gap:8px} .ql-note .qlico{font-size:1.25rem} }
-/* the open password box: one frame. The summary becomes its header (no border of its own, edge to edge, a line
-   under it) instead of a second, narrower frame inside the first; and room above "Repeat the password" */
-.pwpanel #pw2box{margin-top:12px}
-.pwpanel .pwseg + .authlbl{margin-top:12px}
-
 /* ── Accent frames on the public pages ────────────────────────────────────────────────────────────────────────
    How it works boxes, the hero's paste-your-link box and every text field: a faint accent border at rest that
    turns full accent on hover, while typing in it, or when pressed. Replaces the gold stripe on the left and the

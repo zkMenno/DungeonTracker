@@ -15,7 +15,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce', locale: 'en-US' });
   const d = await ctx.newPage(); d.setDefaultTimeout(30000); d.errs = []; watch(d, d.errs);
   await d.goto(B + '/#signin'); await d.fill('input[name=email]', 'foes' + t + '@example.test'); await d.evaluate(() => { document.querySelector('.pwbox').open = true; }); await d.fill('input[name=password]', 'Passw0rd-x1');
-  await d.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await d.click('#pwgo'); await d.waitForSelector('#add');
+  await d.evaluate(watch.makeAccount); await d.click('#pwgo'); await d.waitForSelector('#add');
   await d.goto(B + '/dm.html'); await d.waitForSelector('#dmmake');
   await d.evaluate(() => { document.querySelector('#dmmake').open = true; }); await d.fill('#dmname', 'Cellar of Rats'); await d.click('#dmmakego'); await d.waitForSelector('#dmfoes');
   const overflow = () => d.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
@@ -257,7 +257,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const page = async (w) => { const c = await b.newContext({ viewport: { width: w, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce', locale: 'en-US' }); const p = await c.newPage(); p.setDefaultTimeout(30000); p.errs = []; watch(p, p.errs); return p; };
   const signIn = async (p, email, up) => {
     await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
-    if (up) await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    if (up) await p.evaluate(watch.makeAccount);
     await p.click('#pwgo'); await p.waitForSelector('#add');
   };
   const mEmail = 'foem' + t + '@example.test';

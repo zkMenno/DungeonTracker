@@ -293,7 +293,8 @@
       ensure();   // this device's list is read first: an answer from the server is laid over it, never in its place
       started = true;
       libSend(); libPull();
-      if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.collection('foe_types').subscribe('*', () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
+      // live: the server pings this account's own topic when its bestiary changes on another device (server/live_pings.go, #110)
+      if (H.pb && !subLib) { subLib = true; let t = 0; H.pb.realtime.subscribe('dt/foes/' + ((H.pb.authStore.record || {}).id || '-'), () => { clearTimeout(t); t = setTimeout(() => { if (!busy.lib && !Object.keys(st.pend).length) libPull(); }, 300); }).catch(() => { subLib = false; }); }
       if (S.tid) fightOpen(S.tid);
       addEventListener('online', () => { wait.lib = 0; libSend(); for (const tid of Object.keys(st.f)) if (st.f[tid].dirty) { wait.fight[tid] = 0; fightSend(tid); } });
     }

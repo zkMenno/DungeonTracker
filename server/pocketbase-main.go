@@ -1,6 +1,7 @@
 // The Dungeon Tracker server: PocketBase v0.40 with JS hooks and JS migrations, plus routes for sheet links and short
 // addresses (/admin), our own page after a Google/Apple/Discord sign-in (instead of PocketBase's dashboard page),
 // the security and caching headers and the sign-in code tries (Go middlewares, so no request holds a JS engine),
+// two hot record hooks (record_hooks.go), live pings per character instead of collection-wide (live_pings.go),
 // and database and JS-engine pool settings sized for a small container (see main).
 // Built by the Dockerfile (go build, CGO off), run as `pocketbase serve --hooksDir … --migrationsDir … --publicDir …`;
 // tools/devserver.sh runs the same flags locally. Relies on server/pb_hooks (routes, checks, email codes),
@@ -384,7 +385,9 @@ func main() {
 	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: 15})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
-	registerPortrait(app) // only server/portrait.go writes characters.portrait
+	registerPortrait(app)    // only server/portrait.go writes characters.portrait
+	registerRecordHooks(app) // the characters enrich guard and the sign-in log (server/record_hooks.go, #88)
+	registerLivePings(app)   // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		// Request bodies: at most 2 MB (a sheet's data is a few hundred KB; own portraits 5 MB, server/portrait.go). PocketBase's own limit is 32 MB, and its

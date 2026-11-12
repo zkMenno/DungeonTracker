@@ -469,11 +469,9 @@ onRecordRequestOTPRequest((e) => e.json(200, { otpId: $security.randomStringWith
 // `pocketbase superuser otp <email>`, which makes a code without any mail (README, Deploy).
 onRecordRequestOTPRequest((e) => {
   if (!e.record) return e.next();   // unknown address: PocketBase's own made-up answer, nothing sent
-  const key = "su-mail:" + e.record.email().toLowerCase(), now = Date.now(); let ok = true;
-  // counted in one step (setFunc), so asks sent all at once can't slip past
-  $app.store().setFunc(key, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < 86400000);
-    if (t.length >= 40 || t.filter(x => now - x < 3600000).length >= 10) { ok = false; return t.join(","); }
-    t.push(now); return t.join(","); });
+  // 40 a day and 10 an hour, counted in one step (guard_utils.js recent), so asks sent all at once can't slip past
+  const ok = require(`${__hooks}/guard_utils.js`).recent("su-mail:" + e.record.email().toLowerCase(), 40, 86400000,
+    (t, now) => t.filter(x => now - x < 3600000).length < 10);
   if (!ok) return e.json(200, { otpId: $security.randomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789") });
   return e.next();
 }, "_superusers");

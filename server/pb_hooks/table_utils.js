@@ -14,7 +14,8 @@ const KEEP = 30, DAY = 24 * 3600000;
 const KEY = /^[a-z0-9_]{1,24}$/, ID = /^[a-z0-9]{10,15}$/;
 // "<" followed by a letter, "/", "!" or "?" could start a tag (<img/src…, </b>, <!--): refused (the strict test of
 // ddb_utils.js assertNoMarkup). A plain "HP < 10" is fine. The sheet escapes every feed field anyway (1b).
-const TAG = /<\s*[a-zA-Z!/?]/;
+// TAG and the rate limiter `recent` are shared with the other hooks (guard_utils.js, #88).
+const { TAG, recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
 
 // Throws a readable error (the route turns it into a 400) unless the request body is a valid roll. Returns it cleaned:
 // { table, character, dice:[{n,s,min?}], mode, mod, label, kind, to, of, look, set, cd? }.
@@ -271,19 +272,7 @@ module.exports.manageTable = function manageTable(id, me) {
   if (t.getString("kind") !== "code" || (t.getString("creator") !== me && t.getString("dm") !== me)) throw new NotFoundError("{{plain:server.table.notThere}}");
   return t;
 };
-// The one rate limiter here (code review 1 Nov 2026: the same loop was written five times): the times of the
-// requests in the last `windowMs` under `key` in the server's memory ($app.store(), atomically with setFunc). True,
-// and this request counted, while fewer than `max` are there; false, nothing counted, once `max` are. `alsoOk(times, now)`
-// can add a second condition on the same list (allowRoll's 20 in 10 seconds). The clean-up cron drops stale keys.
-const recent = (key, max, windowMs, alsoOk) => {
-  const now = Date.now(); let ok = true;
-  $app.store().setFunc(key, old => {
-    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < windowMs);
-    if (times.length >= max || (alsoOk && !alsoOk(times, now))) { ok = false; return times.join(","); }
-    times.push(now); return times.join(",");
-  });
-  return ok;
-};
+// The rate limiter `recent` (guard_utils.js) counts per key in the server's memory; the 15-minute clean-up in table.pb.js drops stale keys.
 // new code tables per account: 10 in 24 hours, counted as they're made (deleting one doesn't give a try back)
 module.exports.allowMake = userId => recent("make-rl:" + userId, 10, 86400000);
 // tries at a code per account: 10 in 10 minutes (right ones count too)
