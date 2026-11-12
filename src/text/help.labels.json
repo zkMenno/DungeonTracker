@@ -13,6 +13,8 @@
     "foundMany": "Search: after the number when several match (\"3 sections match\")",
     "noMatch": "Search: when no section matches",
     "contents": "Contents: heading",
+    "menuLabel": "Sticky topic menu: its name (read aloud, not shown)",
+    "menuHere": "Sticky topic menu on phones: the small line above the topic you're reading",
     "backToTop": "The link at the end of every section"
   },
   "gettingStarted": {

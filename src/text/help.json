@@ -9,6 +9,8 @@
     "foundMany": "sections match",
     "noMatch": "Nothing matches. Try another word, or <a href=\"mailto:support@dungeontracker.com\">ask us</a>.",
     "contents": "Contents",
+    "menuLabel": "Help topics",
+    "menuHere": "On this page",
     "backToTop": "↑ Back to contents"
   },
   "gettingStarted": {
