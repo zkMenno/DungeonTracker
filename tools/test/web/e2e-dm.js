@@ -2,7 +2,8 @@
 // three browsers: Pip's and Corwin's players (verified in the invented campaign Saltreach Crossing) and the DM. The DM
 // becomes the DM with the code in the campaign description (the fixtures' description holds DM-FIXT01; the test
 // gives the table that code, as if the DM had pasted theirs), sees a player's roll "to the DM only" in full while the
-// other player sees "rolled to the DM", rolls in the open and behind the screen, and steps down again.
+// other player sees "rolled to the DM", rolls in the open and behind the screen, and steps down again. Party sheets
+// (#39): Party and Public sheets of the campaign listed for the DM and opening read-only; none on a code table.
 // The ⚔️ Initiative switch puts a DM roll in the turn order with a plain label ("goblins"); roll times are 24-hour
 // (HH:MM) even in an en-US browser. Also the mouse-hover descriptions (web/hovertip.js): with a mouse, the modifier − button shows "Modifier one lower";
 // a touch phone never gets one; the site's pages load the script and the sheet pages don't (they have the engine's).
@@ -51,6 +52,24 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const tbl = await d.evaluate(() => ({ name: document.querySelector('.dmtable .sech').textContent, at: document.querySelector('.dmtable p').textContent }));
   ok('code found: the DM screen shows the table and who\'s at it', /Saltreach/.test(tbl.name) && /Pip/.test(tbl.at) && /Corwin/.test(tbl.at), tbl);
   await d.waitForTimeout(800);   // the feeds are live
+
+  // 📚 Party sheets (#39): the campaign's shared sheets, Party or Public, each opening read-only in a new tab; a
+  // Private one never shows. Both start Private: the card says how to share.
+  await d.waitForFunction(() => { const c = document.querySelector('#dmparty'); return c && !/Reading/.test(c.textContent); }, null, { timeout: 10000 }).catch(() => {});
+  ok('📚 Party sheets: both sheets private, the card says how to share one', await d.evaluate(() => !document.querySelector('#dmparty a') && /My party and DM can see/.test(document.querySelector('#dmparty').textContent)));
+  await api('/api/collections/characters/records/'+a.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'party'})});
+  await d.click('#dmpartyre'); await d.waitForSelector('#dmparty a', { timeout: 10000 }).catch(() => {});
+  const pl = await d.evaluate(() => [...document.querySelectorAll('#dmparty a')].map(x => ({ t: x.textContent, href: x.getAttribute('href'), tab: x.target })));
+  ok('…Pip set to Party: listed (name, race and class, "Party"), Corwin (Private) not; a new tab', pl.length === 1 && /Pip/.test(pl[0].t) && /Party/.test(pl[0].t) && !/Corwin/.test(pl[0].t) && /^\/[a-z0-9-]+\/900000002$/.test(pl[0].href) && pl[0].tab === '_blank', pl);
+  ok('…and Refresh keeps the focus', await d.evaluate(() => document.activeElement && document.activeElement.id === 'dmpartyre'));
+  { const [pop] = await Promise.all([d.ctx.waitForEvent('page'), d.click('#dmparty a')]);
+    await pop.waitForSelector('#vitals', { timeout: 20000 }).catch(() => {}); await pop.waitForTimeout(500);
+    ok('…the link opens Pip\'s normal sheet, read-only, for the DM', await pop.evaluate(() => typeof VIEW !== 'undefined' && VIEW && /Pip/.test(DATA.name) && document.body.classList.contains('viewonly')).catch(() => false));
+    await pop.close(); }
+  await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'public'})});
+  await d.click('#dmpartyre'); await d.waitForFunction(() => document.querySelectorAll('#dmparty a').length === 2, null, { timeout: 10000 }).catch(() => {});
+  ok('…Corwin set to Anyone signed in: listed too, by name, marked so', await d.evaluate(() => { const t = [...document.querySelectorAll('#dmparty a')].map(x => x.textContent); return t.length === 2 && /Corwin/.test(t[0]) && /Anyone signed in/.test(t[0]) && /Pip/.test(t[1]); }));
+  for (const p of [a, h]) await api('/api/collections/characters/records/'+p.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'private'})});
 
   // the players reload: their table now has a DM, so "DM only" shows in Quick roll
   for (const p of [a, h]) { await p.reload(); await p.waitForSelector('#vitals'); await p.waitForFunction(() => window.SR && SR.table && SR.unsub, null, { timeout: 15000 }).catch(() => {}); }
@@ -191,9 +210,24 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await d.click('#dmroll'); await d.waitForTimeout(600);
   ok('3D dice: reduced motion turned on again: the number shows, no throw', await d.evaluate(n => window.__throws.length === n && !!document.querySelector('.dmres'), n3));
 
+  // a table action the server refuses (sweep #70 for #64): a message, and the table is still there
+  await d.route('**/api/dm/leave', r => r.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ status: 500, message: 'Something went wrong.', data: {} }) }));
+  await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
+  ok('#64: Stop being the DM fails (500): a message says so, and the table is still there', await d.evaluate(() => !!document.querySelector('#dmtray') && /went wrong/.test((document.querySelector('.dmtable .dmmsg') || {}).textContent || '')));
+  await d.unroute('**/api/dm/leave');
   // stepping down
   await d.click('#dmleave'); await d.click('#dmleaveyes'); await d.waitForFunction(() => !document.querySelector('#dmtray'), null, { timeout: 10000 }).catch(() => {});
   ok('Stop being the DM: back to the Become card', await d.evaluate(() => !document.querySelector('#dmtray') && !!document.querySelector('#dmlink')));
+  // 📚 Party sheets on a code table: none (its DM isn't proven on D&D Beyond), and the card says so
+  await d.evaluate(() => { const m = document.querySelector('#dmmake'); if (m) m.open = true; });
+  await d.fill('#dmname', 'Side quest'); await d.click('#dmmakego');
+  await d.waitForFunction(() => /Side quest/.test((document.querySelector('.dmtable .sech') || {}).textContent || ''), null, { timeout: 10000 }).catch(() => {});
+  ok('📚 Party sheets on a code table: no sheets, "a table without a D&D Beyond campaign"', await d.evaluate(() => { const c = document.querySelector('#dmparty'); return !!c && !c.querySelector('a') && /without a D&D Beyond campaign/.test(c.textContent); }));
+  await d.route('**/api/tables/delete', r => r.abort('failed'));   // no answer at all (the connection dropped)
+  await d.click('#dmleave'); await d.click('#dmdelyes'); await d.waitForSelector('.dmtable .dmmsg', { timeout: 10000 }).catch(() => {});
+  const delMsg = await d.evaluate(() => (document.querySelector('.dmtable .dmmsg') || {}).textContent || '');
+  await d.unroute('**/api/tables/delete');
+  ok('#64: Delete the table, no answer from the server: "didn’t go through", and the table is still there', /didn’t go through/.test(delMsg) && await d.evaluate(() => /Side quest/.test(document.querySelector('.dmtable .sech').textContent)), delMsg);
 
   for (const [n, p] of [['Pip', a], ['Corwin', h], ['DM', d]]) ok(n + ': no page errors or CSP blocks', !p.errs.length, p.errs);
   await b.close();
