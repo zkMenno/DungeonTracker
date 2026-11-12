@@ -43,7 +43,8 @@
     "groupCustomise": "Customise",
     "groupHelp": "Help",
     "help": "Help and how-to",
-    "helpSub": "Every part of the app explained"
+    "helpSub": "Every part of the app explained",
+    "helpHere": "Help on this (opens in a new tab)"
   },
   "theme": {
     "auto": "Auto",

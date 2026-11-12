@@ -1,111 +1,202 @@
-// The Help page's script (/help.html, src/help.html), two parts:
-// 1. Search: type a word ("sync", "verify", "d100") and only the sections that mention it stay, with the contents list
-//    and the topic menu narrowed to match; empty shows everything again. Plain text matching on what the page already
-//    shows (no index to keep up to date), accents and case ignored.
-// 2. The sticky topic menu (#81): built from the sections' own headings, so it never goes out of date. On wide screens
-//    (1120 px+) a side list that stays put; on phones a bar at the top naming the topic you're in, opening a drop-down
-//    of every topic. The topic in view is highlighted, with its subheadings listed under it.
-// Without this script the page simply shows every section and the contents card. Loaded by tools/build.js on help.html only.
+// The Help page's script (/help.html, src/help.html; reworked for #115, Menno 12 Nov 2026). Without it the page simply
+// shows every section, the contents card and a "Back to contents" link under each section. With it:
+// 1. Back (#helpback in the top bar): every link to Help opens it in a new tab, so Back closes that tab and you land on
+//    the tab you came from (your sheet). When the browser won't close it (Help opened directly, or an installed app
+//    opened it in the same window): one step back in history if there is one, else the page it came from, else home.
+//    In-page jumps replace the address instead of adding history entries, so Back is always one step.
+// 2. Folding: each section's heading becomes a button (aria-expanded) that opens and closes the rest of the section.
+//    All start closed; several can be open at once. A chip, a search hit or an address with #section or #subheading
+//    opens its section and scrolls there. A closed section's text is hidden="until-found", so the browser's own
+//    find-in-page still finds it and opens it (beforematch).
+// 3. The sticky bar: a big search field, Open all / Close all, the section names as chips (a row that scrolls sideways
+//    on phones) and, once you're reading, the section and subheading you're in.
+// 4. Search: live, on the sections' whole text (accents and case ignored, D&D shorthand like hp, ac, init, dc and short
+//    rest understood); matching sections stay and open, the rest hide, matches are highlighted (CSS Custom Highlight
+//    API, where the browser has it), with a count and a friendly "nothing found" that opens the feedback form. "/"
+//    focuses it on a keyboard, Escape clears it.
+// 5. A floating "↑ Contents" button, bottom right, once you've scrolled away from the top.
+// Motion: a section's text fades in when it opens (DESIGN.md: a fold, 200 ms, ease-out; reduced motion: a 150 ms fade);
+// nothing animates on a key press. Loaded by tools/build.js on help.html only.
 (() => {
-  const box = document.getElementById('helpq'), none = document.getElementById('helpnone'), count = document.getElementById('helpcount');
-  if (!box) return;
+  const lay = document.querySelector('.helplayout'), box = document.getElementById('helpq');
+  if (!lay || !box) return;
+  const none = document.getElementById('helpnone'), count = document.getElementById('helpcount'), find = box.closest('.helpfind');
   const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const secs = [...document.querySelectorAll('.helpsec')].map(s => ({ s, text: fold(s.textContent),
-    toc: document.querySelector('.helptoc a[href="#' + s.id + '"]') }));
-  box.closest('.helpfind').hidden = false;   // shown only when the script runs
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+  const slug = t => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'part';
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let keyNow = false;   // the last thing was a key press: nothing animates (DESIGN.md §3)
+  addEventListener('keydown', () => { keyNow = true; }, true);
+  addEventListener('pointerdown', () => { keyNow = false; }, true);
 
-  // ── The topic menu ──────────────────────────────────────────────────────────────────────────────────────────
-  const lay = document.querySelector('.helplayout'), wide = matchMedia('(min-width:1120px)');
-  let nav = null, btn = null, list = null, now = null, cur = null, curSub = null;
-  if (lay) {
-    const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
-    const slug = t => fold(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'part';
-    nav = el('nav', 'helpnav'); nav.setAttribute('aria-label', lay.dataset.label || '');
-    btn = el('button', 'helpnavbtn'); btn.type = 'button'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'helpnavlist');
-    const txt = el('span', 'helpnavtext'); now = el('span', 'helpnavnow');
-    txt.append(el('span', 'helpnavhere', lay.dataset.here || ''), now); btn.append(txt, el('span', 'helpnavchev'));
-    list = el('div', 'helpnavlist'); list.id = 'helpnavlist';
-    const ol = el('ol'); list.append(ol);
-    const used = new Set(secs.map(x => x.s.id));
-    secs.forEach(x => {
-      const h2 = x.s.querySelector('h2'), li = el('li'), a = el('a', '', h2 ? h2.textContent : x.s.id);
-      a.href = '#' + x.s.id; li.append(a); x.nav = li; x.link = a; x.subs = [];
-      const h3s = [...x.s.querySelectorAll('h3')];
-      if (h3s.length) {
-        const sub = el('ol', 'helpnavsub');
-        h3s.forEach(h => {
-          if (!h.id) { let id = x.s.id + '-' + slug(h.textContent), n = 2; while (used.has(id) || document.getElementById(id)) id = x.s.id + '-' + slug(h.textContent) + '-' + n++; h.id = id; }
-          used.add(h.id); h.tabIndex = -1;
-          const sl = el('li'), sa = el('a', '', h.textContent); sa.href = '#' + h.id; sl.append(sa); sub.append(sl); x.subs.push({ h, a: sa });
-        });
-        li.append(sub);
-      }
-      ol.append(li);
+  // ── 1. Back ───────────────────────────────────────────────────────────────────────────────────────────────────
+  const back = document.getElementById('helpback');
+  if (back) back.addEventListener('click', e => {
+    e.preventDefault();
+    window.close();   // works for a tab with one page in its history: one opened by a link with target="_blank"
+    setTimeout(() => {   // still here: the browser kept the tab open
+      let from = null; try { const r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin && r.pathname !== location.pathname) from = r.href; } catch (_) {}
+      if (history.length > 1 && from) history.back();
+      else location.href = from || '/';
+    }, 150);
+  });
+
+  // ── 2. Folding ────────────────────────────────────────────────────────────────────────────────────────────────
+  const used = new Set();
+  const secs = [...document.querySelectorAll('.helpsec')].map(s => {
+    const h2 = s.querySelector('h2'), title = h2.textContent.trim();
+    const body = el('div', 'helpbody'); body.id = s.id + '-body';
+    [...s.childNodes].filter(n => n !== h2).forEach(n => body.append(n));
+    s.append(body);
+    const btn = el('button', 'helpsech'); btn.type = 'button'; btn.setAttribute('aria-controls', body.id);
+    btn.append(el('span', 'helpsect', title), el('span', 'helpchev')); btn.querySelector('.helpchev').setAttribute('aria-hidden', 'true');
+    h2.textContent = ''; h2.append(btn);
+    const subs = [...s.querySelectorAll('h3')].map(h => {
+      if (!h.id) { let id = s.id + '-' + slug(h.textContent), n = 2; while (used.has(id) || document.getElementById(id)) id = s.id + '-' + slug(h.textContent) + '-' + n++; h.id = id; }
+      used.add(h.id); h.tabIndex = -1; return h;
     });
-    nav.append(btn, list); lay.prepend(nav); lay.classList.add('withnav');
-    now.textContent = document.getElementById('contents-h')?.textContent || '';
+    const x = { s, h2, btn, body, title, subs, text: fold(title + ' ' + body.textContent), open: false };
+    btn.addEventListener('click', () => setOpen(x, !x.open, true));
+    body.addEventListener('beforematch', () => setOpen(x, true));   // the browser's find-in-page found text in it
+    return x;
+  });
+  // opens or closes one section; fade: animate the text in (a tap, not a key, not for many at once)
+  function setOpen(x, open, fade){
+    x.open = open; x.s.classList.toggle('shut', !open); x.btn.setAttribute('aria-expanded', String(open));
+    if (open) x.body.removeAttribute('hidden'); else x.body.setAttribute('hidden', 'until-found');
+    if (open && fade && !keyNow && x.body.animate) x.body.animate(calm() ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }],
+      { duration: calm() ? 150 : 200, easing: 'cubic-bezier(.23,1,.32,1)' });
+    if (ready) { paintAll(); soon(); }
   }
-  const setOpen = (open, focusBtn) => {
-    if (!nav) return;
-    nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open));
-    if (open) keepInView(); else if (focusBtn) btn.focus();
-  };
-  // Scrolls the menu's own list (not the page) so the highlighted line is in sight.
-  const keepInView = () => {
-    const a = list && list.querySelector('[aria-current]'); if (!a || list.scrollHeight <= list.clientHeight) return;
-    const top = a.offsetTop, bot = top + a.offsetHeight;
-    if (top < list.scrollTop + 8) list.scrollTop = top - 8;
-    else if (bot > list.scrollTop + list.clientHeight - 8) list.scrollTop = bot - list.clientHeight + 8;
-  };
-  // Which topic (and subheading) is in view: the last one whose top has passed a line just under the sticky bar.
-  const spy = () => {
-    if (!nav) return;
-    const line = (wide.matches ? 0 : nav.getBoundingClientRect().bottom) + 96;
-    const shown = secs.filter(x => !x.s.hidden);
+  let ready = false;   // (the bar and the button below are built after this first pass)
+  secs.forEach(x => setOpen(x, false));
+  // opens what holds an element and brings it into view (a section or a subheading's id)
+  function reveal(id, focus){
+    const t = id && document.getElementById(id); if (!t) return false;
+    const x = secs.find(y => y.s === t || y.s.contains(t)); if (!x) return false;
+    if (x.s.hidden) clearSearch();
+    if (!x.open) setOpen(x, true);
+    requestAnimationFrame(() => { t.scrollIntoView({ block: 'start', behavior: calm() || keyNow ? 'auto' : 'smooth' }); if (focus) (t === x.s ? x.btn : t).focus({ preventScroll: true }); });
+    return true;
+  }
+
+  // ── 3. The sticky bar ─────────────────────────────────────────────────────────────────────────────────────────
+  const bar = el('div', 'helpbar'), top = el('div', 'helpbartop');
+  const all = el('button', 'btn helpall'); all.type = 'button';
+  find.hidden = false; find.classList.add('inbar');
+  top.append(find, all);
+  const nav = el('nav', 'helpchips'); nav.setAttribute('aria-label', lay.dataset.label || '');
+  secs.forEach(x => { const a = el('a', 'helpchip', x.title); a.href = '#' + x.s.id; x.chip = a; nav.append(a); });
+  const now = el('p', 'helpnow'); now.setAttribute('aria-live', 'off');
+  const nowSec = el('b'), nowSub = el('span'); now.append(el('span', 'sr-only', (lay.dataset.here || '') + ' '), nowSec, nowSub);
+  bar.append(top, nav, now);
+  lay.prepend(bar);
+  const toc = document.getElementById('contents'); if (toc) toc.hidden = true;   // the chips do its job
+  document.querySelectorAll('.helptop').forEach(a => { a.hidden = true; });   // the floating button does theirs
+  function paintAll(){
+    const shown = secs.filter(x => !x.s.hidden), openAll = shown.some(x => !x.open);
+    all.textContent = openAll ? lay.dataset.open : lay.dataset.close; all.dataset.do = openAll ? 'open' : 'close';
+    all.setAttribute('aria-pressed', String(!openAll));
+  }
+  all.addEventListener('click', () => { const o = all.dataset.do === 'open'; secs.filter(x => !x.s.hidden).forEach(x => setOpen(x, o)); });
+  // a chip, a contents link, a "see Sync" link in the text: open there without adding a history entry (Back stays one step)
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]'); if (!a || e.defaultPrevented) return;
+    const id = decodeURIComponent(a.getAttribute('href').slice(1));
+    if (id === 'feedback') { e.preventDefault(); if (window.openFeedback) window.openFeedback('idea'); return; }
+    if (!id || !document.getElementById(id)) return;
+    e.preventDefault(); history.replaceState(null, '', '#' + id); reveal(id, true);
+  });
+  // where you are: the section (and subheading) whose top has passed a line just under the bar; its chip lit and kept in view
+  let cur = null;
+  function spy(){
+    const line = bar.getBoundingClientRect().bottom + 24, shown = secs.filter(x => !x.s.hidden);
     let c = null, sub = null;
     shown.forEach(x => { if (x.s.getBoundingClientRect().top <= line) c = x; });
-    const atEnd = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
-    if (atEnd && shown.length && scrollY > 0) { c = shown[shown.length - 1]; }
-    if (c) c.subs.forEach(y => { if (y.h.getBoundingClientRect().top <= line) sub = y; });
-    if (c === cur && sub === curSub) return;
-    if (cur) { cur.nav.classList.remove('on'); cur.link.removeAttribute('aria-current'); }
-    if (curSub) curSub.a.removeAttribute('aria-current');
-    cur = c; curSub = sub;
-    if (cur) { cur.nav.classList.add('on'); (sub ? sub.a : cur.link).setAttribute('aria-current', 'location'); }
-    now.textContent = cur ? cur.link.textContent : (document.getElementById('contents-h')?.textContent || '');
-    keepInView();
-  };
-  if (nav) {
-    let queued = false;
-    const soon = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; spy(); }); };
-    addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon);
-    wide.addEventListener('change', () => { setOpen(false); soon(); });
-    btn.addEventListener('click', () => setOpen(!nav.classList.contains('open')));
-    // a topic picked on a phone: close the drop-down, and move the keyboard there too
-    list.addEventListener('click', e => {
-      const a = e.target.closest('a'); if (!a) return;
-      setOpen(false);
-      const t = document.getElementById(a.hash.slice(1));
-      if (t) requestAnimationFrame(() => t.focus({ preventScroll: true }));
-    });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && nav.classList.contains('open')) setOpen(false, true); });
-    document.addEventListener('pointerdown', e => { if (nav.classList.contains('open') && !nav.contains(e.target)) setOpen(false); });
-    nav.addEventListener('focusout', e => { if (nav.classList.contains('open') && e.relatedTarget && !nav.contains(e.relatedTarget)) setOpen(false); });
-    spy();
+    if (c && c.open) c.subs.forEach(h => { if (h.getBoundingClientRect().top <= line) sub = h; });
+    if (c && c.s.getBoundingClientRect().bottom < line) c = null;   // past its end, before the next one
+    if (bar.getBoundingClientRect().top > 1) { c = null; sub = null; }   // the bar isn't stuck yet: you're still at the top
+    bar.classList.toggle('reading', !!c);
+    nowSec.textContent = c ? c.title : ''; nowSub.textContent = sub ? sub.textContent : '';
+    if (c !== cur) {
+      if (cur) cur.chip.removeAttribute('aria-current');
+      cur = c;
+      if (cur) { cur.chip.setAttribute('aria-current', 'location');
+        const r = cur.chip.getBoundingClientRect(), n = nav.getBoundingClientRect();
+        if (r.left < n.left || r.right > n.right) nav.scrollLeft += r.left - n.left - (n.width - r.width) / 2; }
+    }
+    document.documentElement.style.setProperty('--helpbar', Math.round(bar.offsetHeight + 12) + 'px');   // headings scroll in just under the bar
+    up.classList.toggle('on', scrollY > Math.max(400, innerHeight * .8));
   }
+  let queued = false;
+  function soon(){ if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; spy(); }); }
+  addEventListener('scroll', soon, { passive: true }); addEventListener('resize', soon);
 
-  // ── Search ──────────────────────────────────────────────────────────────────────────────────────────────────
-  const run = () => {
-    const words = fold(box.value).split(/\s+/).filter(Boolean);
+  // ── 5. The floating "↑ Contents" button ────────────────────────────────────────────────────────────────────────
+  const up = el('button', 'helpup', lay.dataset.up || '↑'); up.type = 'button';
+  up.addEventListener('click', () => { scrollTo({ top: 0, behavior: calm() || keyNow ? 'auto' : 'smooth' }); history.replaceState(null, '', location.pathname + location.search);
+    const h = document.getElementById('helptitle'); if (h) h.focus({ preventScroll: true }); });
+  document.body.append(up);
+
+  // ── 4. Search ─────────────────────────────────────────────────────────────────────────────────────────────────
+  // D&D shorthand players type: each word also matches what it stands for (and the other way round)
+  const SAME = [['hp', 'hit points', 'hit point'], ['ac', 'armour class', 'armor class', 'armour'], ['init', 'initiative'], ['dc', 'difficulty class', 'save dc'],
+    ['short rest', 'rest'], ['long rest', 'rest'], ['temp', 'temporary'], ['thp', 'temporary hit points'], ['adv', 'advantage'], ['dis', 'disadvantage'],
+    ['conc', 'concentration'], ['spell slot', 'slots'], ['dm', 'dungeon master'], ['ddb', 'd&d beyond', 'dnd beyond'], ['pc', 'character'], ['npc', 'monster']]
+    .map(g => g.map(fold));
+  // the query as terms (a two-word shorthand like "short rest" stays one term), each with what may stand in for it
+  function terms(q){
+    let s = ' ' + fold(q).replace(/\s+/g, ' ').trim() + ' '; const out = [];
+    SAME.forEach(g => { if (g[0].includes(' ') && s.includes(' ' + g[0] + ' ')) { out.push(g); s = s.replace(' ' + g[0] + ' ', ' '); } });
+    s.split(' ').filter(Boolean).forEach(w => { const g = SAME.find(x => x[0] === w || x.slice(1).includes(w)); out.push(g ? [w].concat(g.filter(v => v !== w)) : [w]); });
+    return out;
+  }
+  const hl = window.CSS && CSS.highlights && window.Highlight ? new Highlight() : null;
+  if (hl) CSS.highlights.set('helpfound', hl);
+  // highlight every place a term's words appear in a section's text (text nodes, accents ignored by position-safe folding)
+  function mark(x, words){
+    if (!hl) return;
+    const w = document.createTreeWalker(x.s, NodeFilter.SHOW_TEXT);
+    for (let n; (n = w.nextNode());) {
+      const t = fold(n.data); if (t.length !== n.data.length) continue;   // (a letter that folds to two: skip, rather than mark the wrong place)
+      words.forEach(v => { let i = t.indexOf(v); while (v && i >= 0) { const r = new Range(); r.setStart(n, i); r.setEnd(n, i + v.length); hl.add(r); i = t.indexOf(v, i + v.length); } });
+    }
+  }
+  let before = null;   // which sections were open before a search began, to put back when it's cleared
+  function run(){
+    const q = box.value.trim(), ts = q ? terms(q) : [];
+    if (hl) hl.clear();
+    if (ts.length && !before) before = new Set(secs.filter(x => x.open));
     let shown = 0;
-    secs.forEach(x => { const hit = words.every(w => x.text.includes(w)); x.s.hidden = !hit; if (x.toc) x.toc.parentElement.hidden = !hit; if (x.nav) x.nav.hidden = !hit; if (hit) shown++; });
+    secs.forEach(x => {
+      const hit = ts.every(g => g.some(v => x.text.includes(v)));
+      x.s.hidden = !hit; x.chip.hidden = !hit;
+      if (hit) shown++;
+      if (ts.length && hit) { if (!x.open) setOpen(x, true); mark(x, ts.flat().filter(v => x.text.includes(v))); }
+    });
+    if (!ts.length && before) { secs.forEach(x => { if (x.open !== before.has(x)) setOpen(x, before.has(x)); }); before = null; }
     none.hidden = shown > 0;
-    count.textContent = words.length ? shown + ' ' + count.dataset[shown === 1 ? 'one' : 'many'] : '';
-    spy();
-  };
+    count.textContent = ts.length && shown ? shown + ' ' + count.dataset[shown === 1 ? 'one' : 'many'] : '';
+    paintAll(); soon();
+  }
+  function clearSearch(){ if (!box.value) return; box.value = ''; run(); }
   box.addEventListener('input', run);
-  // Enter: jump to the first section that matches
-  box.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault();
-    const first = secs.find(x => !x.s.hidden); if (first) { first.s.scrollIntoView({ block: 'start' }); first.s.focus({ preventScroll: true }); } });
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && box.value) { e.preventDefault(); clearSearch(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const first = secs.find(x => !x.s.hidden); if (first) reveal(first.s.id, true); }
+  });
+  // "/" focuses the search, from anywhere but a text field (a laptop habit from big sites)
+  document.addEventListener('keydown', e => {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault(); box.focus(); box.select();
+  });
+
+  // an address with #section or #subheading (a "?" on the sheet, a shared link) opens its section
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  ready = true;
   if (box.value) run();   // a value the browser kept after going back
+  if (location.hash) fromHash();
+  ready = true; paintAll(); spy();
 })();

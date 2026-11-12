@@ -2,6 +2,8 @@
 // build (dist/text-used.json, dist/web/cms-config.yml). Run by `bash tools/test.sh lint`, so by CI on every push:
 // an edit in the text editor that breaks something fails there, before it reaches the staging app.
 // What it checks, and why:
+//   - apostrophes are curly in every text, and the looks' own words (src/looks, src/themes.js) follow the same
+//     rules (#92);
 //   - every text file is valid JSON, listed in tools/text.js, holds only texts and groups (no lists or numbers),
 //     and no text starts or ends with a space (the editor would quietly trim it);
 //   - every key has a label for the editor and every label a key (so a new text never shows up unexplained);
@@ -51,6 +53,35 @@ check('texts are strings in groups, without spaces at either end', Object.values
 // as the law asks (legal.json and site.json). Emails' sender name is the app's too.
 check('no text names Menno outside Privacy & terms', Object.values(texts).filter(f => !['legal', 'site'].includes(f.name))
   .flatMap(f => TEXT.walk(f.data).filter(([k, v]) => typeof v === 'string' && !k.startsWith('_') && /\bMenno\b/i.test(v)).map(([k]) => f.path + ': ' + k)));
+
+// Apostrophes are curly (’) in every text, as the app writes them (#92): a straight one inside a tag (an attribute) is fine.
+const plainText = v => String(v).replace(/<[^>]*>/g, '');
+check('apostrophes are curly (’), not straight (\')', Object.values(texts).flatMap(f => TEXT.walk(f.data)
+  .filter(([k, v]) => typeof v === 'string' && !k.split('.').some(x => x.startsWith('_')) && plainText(v).includes("'")).map(([k]) => f.path + ': ' + k)));
+
+// The looks' own words (src/looks/*.js and src/themes.js: button words, theme names, dice set names and descriptions)
+// live outside src/text, so the text editor doesn't reach them: the same rules apply to them here (#92).
+{ const espree = require('espree'), words = [];
+  const files = ['src/themes.js', ...fs.readdirSync(path.join(ROOT, 'src/looks')).filter(f => f.endsWith('.js')).map(f => 'src/looks/' + f)];
+  const keyOf = n => n.key && (n.key.name || n.key.value);
+  // every string a person reads: all strings under `words`, and label / name / desc anywhere in the file
+  const visit = (n, file, inWords) => {
+    if (!n || typeof n.type !== 'string') return;
+    // (strings under `words` can be pieces of a longer text, joined with a name: their end spaces are fine)
+    if (inWords && n.type === 'Literal' && typeof n.value === 'string') words.push([file, n.value, true]);
+    if (inWords && n.type === 'TemplateElement') words.push([file, n.value.cooked, true]);
+    if (n.type === 'Property' && ['label', 'name', 'desc'].includes(keyOf(n)) && n.value.type === 'Literal' && typeof n.value.value === 'string') words.push([file, n.value.value]);
+    const w = inWords || (n.type === 'Property' && keyOf(n) === 'words');
+    for (const k of Object.keys(n)) { if (k === 'parent') continue; const c = n[k];
+      if (Array.isArray(c)) c.forEach(x => visit(x, file, w)); else if (c && typeof c === 'object' && c.type) visit(c, file, w); }
+  };
+  for (const f of files) visit(espree.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'), { ecmaVersion: 'latest', sourceType: 'script' }), f, false);
+  check('the looks\' words follow the text rules (' + words.length + ' words in ' + files.length + ' files)', words.map(([f, v, piece]) =>
+    !piece && /^\s|\s$/.test(v) && v.trim() ? f + ': "' + v + '" starts or ends with a space'
+    : plainText(v).includes("'") ? f + ': "' + v + '" has a straight apostrophe (use ’)'
+    : /\bMenno\b/i.test(v) ? f + ': "' + v + '" names Menno'
+    : / · .* · /.test(v) ? f + ': "' + v + '" is an "A · B · C" list (write a phrase)'
+    : /DungeonTracker(?!\.com)/.test(v) ? f + ': "' + v + '" (write Dungeon Tracker, two words)' : '')); }
 
 // Wizards' Fan Content Policy asks for its notice word for word (#31; claude/ddb-terms.md): the footer, the sheet's ☰ menu
 // and Privacy & terms → Credits all show common.footer.fcp, and "Fan Content Policy" links to the policy.
