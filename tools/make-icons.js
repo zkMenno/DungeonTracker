@@ -1,6 +1,6 @@
 // Makes the site's icons from the brand's d20 (brand board "Dungeon Tracker brand", Menno 9 Nov): the d20 outline,
 // tilted −18°, lantern gold #E2B04A on night sea #0C141C, all its lines at every size, a thicker stroke when small.
-// Writes into web/: favicon.png (96, rounded), favicon.ico (16/32/48, PNG-in-ICO), apple-touch-icon.png (180, full
+// Writes into web/: favicon.png (96) and favicon.ico (16/32/48, PNG-in-ICO): the d20 alone on transparent, apple-touch-icon.png (180, full
 // square: iOS rounds it), icon-192.png / icon-512.png (full square, the d20 inside the maskable safe zone) and
 // mail-logo.png (the horizontal logo for emails, drawn at 4× the 225 × 44 it is shown at, for sharp screens, on its
 // own night-sea panel so it stays readable when a mail app lightens the email). After a change: bump ?v= in
@@ -16,6 +16,8 @@ const d20 = (px, sw) => `<svg width="${px}" height="${px}" viewBox="-4 -4 108 10
 // the same with the doubloon foil (Menno, 10 Nov: option A), on every icon: home screen, install,
 // favicon and email logo too (Menno, 10 Nov: every logo gets the foil)
 const d20f = (px, sw) => d20(px, sw).replace('<g fill="none" stroke="' + GOLD + '"', '<defs><linearGradient id="foil" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#F8DE98"/><stop offset=".42" stop-color="#E2B04A"/><stop offset=".55" stop-color="#A9781F"/><stop offset=".72" stop-color="#E2B04A"/><stop offset="1" stop-color="#F8DE98"/></linearGradient></defs><g fill="none" stroke="url(#foil)"');
+// the d20 alone on a transparent square, for the browser-tab favicon (Menno, 12 Nov: the transparent logo as favicon)
+const baref = (size, frac, sw) => `<div style="width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center">${d20f(Math.round(size * frac), sw)}</div>`;
 const tilef = (size, frac, sw, r) => tile(size, frac, sw, r).replace(d20(Math.round(size * frac), sw), d20f(Math.round(size * frac), sw));
 // a square tile: size px, the d20 at frac of it, radius r (0 = full square)
 const tile = (size, frac, sw, r) => `<div style="width:${size}px;height:${size}px;background:${SEA};border-radius:${r}px;display:flex;align-items:center;justify-content:center">${d20(Math.round(size * frac), sw)}</div>`;
@@ -45,9 +47,9 @@ function ico(pngs) {
   const shot = async html => { await p.setViewportSize({ width: 1200, height: 400 }); await load(p, html);
     return p.locator('#t > *').screenshot({ omitBackground: true }); };
   const out = (f, buf) => { fs.writeFileSync(path.join(W, f), buf); console.log('wrote web/' + f, buf.length, 'bytes'); };
-  out('favicon.png', await shot(tilef(96, 0.8, 6, 20)));
-  const small = [[16, 0.98, 8, 3], [32, 0.9, 7, 6], [48, 0.86, 6.5, 10]];
-  const icoPngs = []; for (const [s, f, sw, rad] of small) icoPngs.push([s, await shot(tilef(s, f, sw, rad))]);
+  out('favicon.png', await shot(baref(96, 1, 6)));
+  const small = [[16, 1.06, 9], [32, 1.04, 7.5], [48, 1.02, 6.5]];
+  const icoPngs = []; for (const [s, f, sw] of small) icoPngs.push([s, await shot(baref(s, f, sw))]);
   out('favicon.ico', ico(icoPngs));
   out('apple-touch-icon.png', await shot(tilef(180, 0.66, 4.6, 0)));
   out('icon-192.png', await shot(tilef(192, 0.6, 4.6, 0)));

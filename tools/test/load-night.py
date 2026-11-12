@@ -9,6 +9,8 @@
 #     and stays connected live (realtime: their table's feed, the table's turn order, their own play record)
 #   • 1 player in 10 syncs once from D&D Beyond (GET /api/ddb/…, then saves a ~90 KB sheet), retrying "busy" tickets
 #     the way busyRetry in web/sw-register.js does. A stand-in D&D Beyond started by this script answers in DELAY s (1)
+#   • with NOTE_EVERY=s (default 0: off, as the 11 Nov run), each player also writes an own note about every s
+#     seconds; its sheet, listening to dt/notes/<character> (#110), loads the note list again on the ping
 #   • each DM saves the fight every 5–11 s (an enemy's HP, POST /api/foes/fight), posts the turn order every 25–35 s
 #     (POST /api/tables/turns) and stays connected live (both feeds, the fight, the bestiary)
 # The tables come in a ramp (default 10, then 25, then 50 at once: the earlier ones keep playing), then everyone at
@@ -33,12 +35,13 @@
 #      the busy rows in an initiative step count the rolls the server didn't share: the sheet rolls those on the device)
 # The script switches PocketBase's per-IP rate limits off (one test IP); the per-account limits stay on, and the
 # pace above keeps under them. Accounts are made only on the local server named by B / PB_PORT.
-import ast, json, os, sys, time, random, threading, collections, subprocess, re, socket
+import ast, json, os, sys, time, random, threading, collections, subprocess, re, socket, base64, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HERE = os.path.dirname(os.path.abspath(__file__))
 B = os.environ.get('B', 'http://127.0.0.1:' + os.environ.get('PB_PORT', '8096'))
 STATE = os.environ.get('LOAD_STATE', '/tmp/load-night.json')
 STEP, DELAY = float(os.environ.get('STEP', '180')), float(os.environ.get('DELAY', '1'))
+NOTE_EVERY = float(os.environ.get('NOTE_EVERY', '0'))
 assert re.match(r'^http://(127\.0\.0\.1|localhost):\d+$', B), 'local servers only: never staging or live'
 
 # req(method, path, body=None, token=None) → (status, answer, seconds): load-rolls.py's, taken from its source
@@ -47,6 +50,8 @@ _ns = {'B': B}; exec('import json, urllib.request, urllib.error, time', _ns)
 exec(compile(ast.Module([n for n in ast.parse(_src).body if isinstance(n, ast.FunctionDef) and n.name == 'req'], []), 'load-rolls.py', 'exec'), _ns)
 req = _ns['req']
 
+def uid_of(tok):   # the account id inside a PocketBase token (its middle part is JSON)
+    b = tok.split('.')[1]; return json.loads(base64.urlsafe_b64decode(b + '=' * (-len(b) % 4)))['id']
 def must(r, what):
     if r[0] != 200: print(what, 'failed:', r[0], r[1]); sys.exit(1)
     return r[1]
@@ -149,6 +154,9 @@ def live(tok, subs, me):
                 if ev == 'PB_CONNECT':
                     note('live connect', req('POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok))
                     with lock: cur[0].live += 1
+                elif ev.startswith('dt/notes/'):   # the #110 ping: the sheet loads its own note list again
+                    ch = ev[len('dt/notes/'):]
+                    note('notes reload (on ping)', req('GET', '/api/collections/notes/records?perPage=200&filter=' + urllib.parse.quote(f"character='{ch}'&&scope='own'"), t=tok))
                 elif ev.startswith('roll_feeds'):
                     try: rolls = json.loads(data)['record']['rolls']
                     except Exception: rolls = []
@@ -170,11 +178,15 @@ def roll(t, p, k, tag='Attack'):
 def player(t, p, k, syncs):
     rnd = random.Random(p['char']); hp = 30; time.sleep(rnd.uniform(0, 30)); nexthp = time.time() + rnd.uniform(20, 80)
     sync_at = time.time() + rnd.uniform(0, STEP) if syncs else None
+    nextnote = time.time() + rnd.uniform(0, NOTE_EVERY) if NOTE_EVERY else None
     while not stop[0]:
         if roll(t, p, k)[0] == 200: note('feed read', req('GET', '/api/tables?character=' + p['char'], t=p['tok']))
         if time.time() > nexthp:
             hp = max(0, min(30, hp + rnd.choice([-7, -4, -2, 3, 5]))); nexthp = time.time() + rnd.uniform(40, 80)
             note('HP change', req('PATCH', '/api/collections/play/records/' + p['play'], {'state': {'hp': hp, 'temp': 0}}, p['tok']))
+        if nextnote and time.time() > nextnote:
+            nextnote = time.time() + rnd.uniform(.5, 1.5) * NOTE_EVERY
+            note('note write', req('POST', '/api/collections/notes/records', {'character': p['char'], 'author': uid_of(p['tok']), 'scope': 'own', 'kind': 'story', 'text': 'Night note ' + w(40), 'at': int(time.time() * 1000)}, p['tok']))
         if sync_at and time.time() > sync_at:
             sync_at = None; t0 = time.time(); r = req('GET', '/api/ddb/900000003', t=p['tok']); n = 0
             while r[0] == 429 and n < 12:
@@ -197,10 +209,12 @@ def dm(t, i):
         time.sleep(rnd.uniform(5, 11))
 def start(i):
     t = tables[i]
-    threading.Thread(target=live, args=(t['dm'], ['roll_feeds/' + t['feed'], 'roll_feeds/' + t['dm_feed'], 'foe_fights/' + t['fight'], 'foe_types/*'], 'dm'), daemon=True).start()
+    # the subscriptions the pages make since #110 (12 Nov): the DM screen hears its bestiary on dt/foes/<user> instead of
+    # foe_types/*, and a sheet hears its own notes on dt/notes/<character> (web/dm-foes.js, web/sheet-boot.js liveNotes)
+    threading.Thread(target=live, args=(t['dm'], ['roll_feeds/' + t['feed'], 'roll_feeds/' + t['dm_feed'], 'foe_fights/' + t['fight'], 'dt/foes/' + uid_of(t['dm'])], 'dm'), daemon=True).start()
     threading.Thread(target=dm, args=(t, i), daemon=True).start()
     for k, p in enumerate(t['players']):
-        threading.Thread(target=live, args=(p['tok'], ['roll_feeds/' + t['feed'], 'tables/' + t['id'], 'play/' + p['play']], 'p' + str(k)), daemon=True).start()
+        threading.Thread(target=live, args=(p['tok'], ['roll_feeds/' + t['feed'], 'tables/' + t['id'], 'play/' + p['play'], 'dt/notes/' + p['char']], 'p' + str(k)), daemon=True).start()
         threading.Thread(target=player, args=(t, p, k, (i * 5 + k) % 10 == 3), daemon=True).start()
 
 running, began = 0, time.time()
@@ -245,3 +259,10 @@ for st in done[1:]:
 # B. PocketBase on 1 core (GOMAXPROCS=1), the generator on the other (worst case):
 #   50 tables: 0.18 cores, peak 94 MB, 95 % within 0.02 s. Initiative in the same instant: all 250 shared, but 95 %
 #   within 1.8 s; within 3 s: 95 % within 0.19 s. No errors anywhere.
+# RESULTS (12 Nov 2026, staging 8f87a21: the Go hooks of #88 and the notes topic of #110; same machine and pinning as A
+# above; the subscriptions as today's pages make them):
+#   10 tables: 0.03 cores, peak 78 MB · 25: 0.07 cores, 82 MB · 50: 0.15 cores, 99 MB. Every kind of request: 95 %
+#   within 0.01 s; no busy, no errors. Initiative in the same instant: 213 of 250 "busy" (ROLL_AT_ONCE), peak 167 MB;
+#   within 3 s: all shared, 95 % within 0.02 s.
+#   With NOTE_EVERY=120 (every player writes a note about every 2 minutes; 311 notes in 3 minutes at 50 tables):
+#   0.18 cores, peak 100 MB; each note made exactly one reload on its own sheet, 95 % within 0.02 s; no errors.
