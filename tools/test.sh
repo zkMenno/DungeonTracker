@@ -133,6 +133,7 @@ elif [ -x "$PB_BIN" ]; then
   step "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)"; python3 tools/test/web/dmreadtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)"; python3 tools/test/web/deletetest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)"; python3 tools/test/web/sweeptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "privacy page promises (server: feedback 12 months, staff log forgets a deleted account, no social names)"; python3 tools/test/web/privacytest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "tracker version check (server: a save on an old version is refused, one locked step, #29)"; python3 tools/test/web/playrevtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)"; python3 tools/test/web/foeshardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)"; python3 tools/test/web/expandtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
@@ -147,7 +148,7 @@ elif [ -x "$PB_BIN" ]; then
   step "player sign-in log (server: own rows only, no API writes, 90 days, staff read)"; python3 tools/test/web/signintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "account (first-password window, sign out everywhere, remove password; #93)"; python3 tools/test/web/accounttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-retry e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-retry e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-help e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 

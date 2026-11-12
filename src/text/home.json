@@ -83,12 +83,10 @@
     "dark": "🌙 Dark",
     "menu": "Menu",
     "lightOrDark": "Light or dark",
-    "reportABugOr": "Report a bug or share an idea",
     "goesStraightToThe": "Public beta: tell us what broke or what you’d like",
     "help": "Help and how-to",
     "helpSub": "Every part of the app explained",
     "supportDungeonTracker": "Support Dungeon Tracker",
-    "buyACoffeeOn": "Buy me a coffee: it keeps the server running",
     "signOut": "Leave the table",
     "signOutSub": "Your characters stay in your account. Offline copies and copies you played on this device are cleared.",
     "signOutWithUnsent": "Leave the table with unsent changes?",
@@ -285,7 +283,7 @@
   },
   "data": {
     "yourData": "Your data",
-    "everythingThisAppKeeps": "Everything this app keeps about you, stored in the EU.",
+    "everythingThisAppKeeps": "Download everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies, feedback and sign-ins. It’s all stored in the EU.",
     "downloadMyData": "⬇️ Download my data",
     "theDangerZone": "The danger zone",
     "deletingYourAccountRemoves": "Deleting your account removes your characters, trackers and notes for good. Download your data first if you want a copy.",
@@ -304,7 +302,7 @@
     "characterMany": "{n} characters",
     "noteOne": "{n} note",
     "noteMany": "{n} notes",
-    "deleteAsk": "<b>Delete your account?</b> Your account, all your characters, trackers and notes (party log posts too) are deleted straight away and leave the backups within 15 days. This can’t be undone. Your D&D Beyond characters aren’t touched.",
+    "deleteAsk": "<b>Delete your account?</b> Your account, all your characters, trackers and notes (party log posts too), your enemies and your feedback are deleted straight away and leave the backups within 22 days. This can’t be undone. Your D&D Beyond characters aren’t touched.",
     "deleteType": "Type your username, “<b>{name}</b>”, to confirm.",
     "deleteLast": "<b>Last check.</b> Delete <b>@{name}</b> and everything in it, for good?"
   },
@@ -472,7 +470,7 @@
       "crE": "17 and up",
       "bookCount": "How many to add",
       "bookLoading": "Opening the book…",
-      "bookFailed": "The book wouldn't open. Check your connection and try again.",
+      "bookFailed": "The book wouldn’t open. Check your connection and try again.",
       "bookNone": "No monster matches that.",
       "bookMeta": "Challenge {cr}, {kind}, AC {ac}, {hp} HP",
       "bookAdd": "Add to fight",
@@ -491,7 +489,7 @@
       "fLa": "Legendary actions a round (optional)",
       "fAbsOpen": "Add ability scores and saves",
       "fAbs": "Ability scores and saves",
-      "fAbsHelp": "Top: the score. Below: the saving throw bonus, or leave it empty to use the score's modifier.",
+      "fAbsHelp": "Top: the score. Below: the saving throw bonus, or leave it empty to use the score’s modifier.",
       "fScore": "score",
       "fSave": "saving throw",
       "abStr": "Str",
@@ -546,7 +544,6 @@
     "what": "How your sheets show distances and weights: speed, ranges, carrying and the rules texts. You can still pick other units for one character on its sheet (☰ → Customise → Units).",
     "metric": "Metric (m, kg)",
     "imperial": "Imperial (ft, lb)",
-    "saved": "Inscribed. Your sheets use this from now on.",
-    "failed": "Couldn’t save that. Check your connection and try again."
+    "saved": "Inscribed. Your sheets use this from now on."
   }
 }
