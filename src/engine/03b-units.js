@@ -13,7 +13,8 @@
 // data-u="m" / data-u="kg" on the number and data-uu on the unit, so they turn too. Switching back to metric
 // redraws the page (render()), since the metric text is what the page is built from.
 // Typed-in places (inputs, textareas, the notes editor) are never touched.
-// Conversions, as the rules books do it: 1.5 m = 5 ft, 0.45 kg = 1 lb (M_PER_5FT, KG_PER_LB, §1), 1.5 km = 1 mile.
+// Conversions, as the rules books do it: 1.5 m = 5 ft, 0.45 kg = 1 lb (M_PER_5FT, KG_PER_LB, §1), 1.5 km = 1 mile,
+// 2.5 cm = 1 inch (the cm come only from D&D Beyond's inches, ftText §8b; #129).
 // Defines: unitsAccount, unitsOwn, unitsOf, IMP, unitText, unitPass, unitWatch (started by §99), setUnits, unitsRow (the ☰ menu row, §18).
 const UNIT_OK = u => u === 'metric' || u === 'imperial';
 // the account's choice (the signed-in player's own record), else metric
@@ -29,13 +30,17 @@ const unum = n => String(Math.round(n * 10) / 10);
 const mToFt = m => Math.round(m / M_PER_5FT * 5);                       // 1.5 m → 5 ft, 9 m → 30 ft
 const kgToLb = kg => kg < 10 ? Math.round(kg / KG_PER_LB * 2) / 2 : Math.round(kg / KG_PER_LB);   // 0.2 kg → 0.5 lb, 103.5 kg → 230 lb
 const kmToMi = km => Math.round(km / 1.5 * 2) / 2;                // 1.5 km → 1 mile
+const cmToIn = cm => Math.round(cm / 2.5 * 2) / 2;                 // 7.5 cm → 3 inches
 const NUM = '(\\d+(?:[.,]\\d+)?)';
 const UNIT_RX = [
+  // a dice amount of feet ("1d3 feet", an Ioun stone's orbit) is "1d3 × 30 cm" in metric (ftText §8b): back to feet whole
+  [/\b(\d+d\d+) × 30 cm\b/g, (_, d) => d + ' feet'],
   // ranges: "6/18 m" → "20/60 ft"
   [new RegExp(NUM + '\\/' + NUM + '\\s?m\\b(?![²³])', 'g'), (_, a, b) => mToFt(+a.replace(',', '.')) + '/' + mToFt(+b.replace(',', '.')) + ' ft'],
   [new RegExp(NUM + '(\\s|-)?(?:metres?|meters?)\\b', 'g'), (_, a, sp) => mToFt(+a.replace(',', '.')) + (sp === '-' ? '-foot' : ' feet')],
   [new RegExp(NUM + '(\\s|-)?(?:kilometres?|km)\\b', 'g'), (_, a) => { const n = kmToMi(+a.replace(',', '.')); return unum(n) + (n === 1 ? ' mile' : ' miles'); }],
   [new RegExp(NUM + '(\\s|-)?(?:kilograms?|kg)\\b', 'g'), (_, a) => unum(kgToLb(+a.replace(',', '.'))) + ' lb'],
+  [new RegExp(NUM + '(\\s|-)?(?:centimetres?|cm)\\b', 'g'), (_, a) => { const n = cmToIn(+a.replace(',', '.')); return unum(n) + (n === 1 ? ' inch' : ' inches'); }],
   [new RegExp(NUM + '(\\s|-)?m\\b(?![²³\'’])', 'g'), (_, a, sp) => mToFt(+a.replace(',', '.')) + (sp === '-' ? '-ft' : ' ft')],
   [/\bevery metre\b/g, () => 'every foot'], [/\bper metre\b/g, () => 'per foot'],
 ];

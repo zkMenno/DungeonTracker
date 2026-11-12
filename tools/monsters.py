@@ -93,7 +93,9 @@ def statblock(m):
 # The damage the Hit line always deals. The structured damage list can't tell "plus 5 (2d4) poison damage" (always)
 # from "plus 2 (1d4) damage if the attack roll had Advantage" or "or 2 (1d4) if the swarm is Bloodied", so the
 # sentence after "Hit:" decides: the first (dice) always counts; each later one only when it follows a plain
-# " plus " and nothing in the rest of the sentence makes it depend on something ("if", "must", "DC", "or").
+# " plus " and nothing in its own clause (up to the next comma, semicolon or " and ") makes it depend on something
+# ("if", "must", "DC", "or"): "plus 10 (3d6) fire damage, and the target must succeed …" counts (#128; it used to
+# look at the whole rest of the sentence). Flat damage with no dice ("Hit: 1 Piercing damage.", 2024) gives "1".
 def hit_damage(desc):
     d = re.sub(r'\s+', ' ', desc or '')
     i = d.find('Hit:')
@@ -104,13 +106,23 @@ def hit_damage(desc):
     for k, t in enumerate(terms):
         if k == 0: out.append(t.group(1)); continue
         before = sent[terms[k - 1].end():t.start()]
-        after = sent[t.end():]
+        after = re.split(r'[,;]| and ', sent[t.end():], maxsplit=1)[0]   # this term's own clause
         if re.fullmatch(r'[ ,]*plus \d+ ?', before) and not re.search(r'\b(if|must|DC|or|when|while|against|unless)\b', after) and not re.search(r'\b(if|must|DC|when|while)\b', before):
             out.append(t.group(1))
+    if not terms:
+        flat = re.match(r'\s*(\d+) [A-Za-z]+ damage', sent)
+        if flat: out.append(flat.group(1))
     return rollable('+'.join(re.sub(r'\s+', '', x) for x in out))
 
-def first_dice(a):   # the first listed damage, if it can be rolled
+# The first listed damage, if it can be rolled. Without a structured damage list (the 2014 metallic dragons' "Breath
+# Weapons", Air Elemental Whirlwind, 2024 Half-Dragon Dragon's Breath; #128) and only for actions without an attack
+# roll (text=True), the first "(dice) … damage" in the text, unless that damage comes later ("at the start of each of
+# its turns", Vrock Spores): rolling it when the action is used would be wrong.
+def first_dice(a, text=False):
     dice = [d.get('damage_dice') for d in (a.get('damage') or []) if d.get('damage_dice')]
+    if not dice and text:
+        m = re.search(r'\(([0-9d+\- ]+)\) ?[A-Za-z]* damage( at the (start|end) of)?', re.sub(r'\s+', ' ', a.get('desc') or ''))
+        dice = [m.group(1)] if m and 'd' in m.group(1) and not m.group(2) else []
     return rollable(re.sub(r'\s+', '', dice[0])) if dice else ''
 
 def recharge(a):   # 'recharge on roll' with a d6: the lowest roll that brings it back (4, 5 or 6), else 0
@@ -123,8 +135,10 @@ def attacks(m):
     out, extra = [], []
     for a in (m.get('actions') or []) + (m.get('bonus_actions') or []):
         rc = recharge(a)
-        if a.get('attack_bonus') is None:
-            if rc: extra.append([a['name'][:40], None, first_dice(a), rc])
+        # attack_bonus 0 on an action whose text has no attack (2014 Octopus Ink Cloud) is no attack at all (#128)
+        no_roll = a.get('attack_bonus') is None or (a.get('attack_bonus') == 0 and 'Attack' not in (a.get('desc') or ''))
+        if no_roll:
+            if rc: extra.append([a['name'][:40], None, first_dice(a, True), rc])
             continue
         if a not in (m.get('actions') or []) and not rc: continue   # bonus actions only when they recharge
         dmg = hit_damage(a.get('desc')) or first_dice(a)
