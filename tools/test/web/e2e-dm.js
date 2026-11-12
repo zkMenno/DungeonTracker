@@ -55,6 +55,11 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
 
   // 📚 Party sheets (#39): the campaign's shared sheets, Party or Public, each opening read-only in a new tab; a
   // Private one never shows. Both start Private: the card says how to share.
+  // In the full suite earlier tests leave their own Corwins and Pips in this campaign, some shared: set every other
+  // sheet Private first, so the card lists only this test's two players (merge chat, 12 Nov).
+  { const all = await api('/api/collections/characters/records?perPage=500&fields=id', { headers:{Authorization: su} });
+    for (const r of (all.items || [])) if (r.id !== a.cid && r.id !== h.cid) await api('/api/collections/characters/records/'+r.id, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'private'})});
+    await d.click('#dmpartyre'); }
   await d.waitForFunction(() => { const c = document.querySelector('#dmparty'); return c && !/Reading/.test(c.textContent); }, null, { timeout: 10000 }).catch(() => {});
   ok('📚 Party sheets: both sheets private, the card says how to share one', await d.evaluate(() => !document.querySelector('#dmparty a') && /My party and DM can see/.test(document.querySelector('#dmparty').textContent)));
   await api('/api/collections/characters/records/'+a.cid, {method:'PATCH', headers:{Authorization: su}, body: JSON.stringify({visibility:'party'})});
