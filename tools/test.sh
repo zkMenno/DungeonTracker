@@ -133,6 +133,7 @@ elif [ -x "$PB_BIN" ]; then
   for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "player sign-in log (server: own rows only, no API writes, 90 days, staff read)"; python3 tools/test/web/signintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-retry e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux e2e-sweep; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

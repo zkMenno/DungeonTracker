@@ -863,6 +863,10 @@ body > #msg.bad::before{top:9px}
 #emstep2,#pwstep2{margin-top:8px}
 @media (max-width:520px){ .sec .secrow{flex-direction:column;align-items:stretch} }
 .sec .secrow > .secbtns{display:flex;gap:8px;flex-wrap:nowrap;align-items:center}
+/* Recent sign-ins (#63): one line each, time then method; wraps under the time on a narrow phone */
+.sec .secsins{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:6px}
+.sec .secsins li{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0;font-size:var(--read);line-height:1.5}
+.sec .secsins .when{font-variant-numeric:tabular-nums}
 @media (max-width:560px){
   .sec .secrow > .secbtns{display:flex;flex-direction:row-reverse;justify-content:flex-end;flex-wrap:nowrap;align-self:stretch;width:auto}
 }
