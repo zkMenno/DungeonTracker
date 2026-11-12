@@ -29,7 +29,7 @@ def req(method, path, body=None, tok=None, ip=None, raw=None, ctype='application
     try: return s, json.loads(t or b'null')
     except ValueError: return s, t.decode(errors='replace')
 def user(n, ip):
-    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, ip=ip)
+    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, ip=ip, tok=SU)
     s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}, ip=ip)
     return d['token'], d['record']['id']
 RUN = uuid.uuid4().hex[:6]   # fresh names per run: the server keeps day counters in memory
@@ -66,7 +66,7 @@ IP = iter('198.51.100.%d' % i for i in range(1, 250))
 # Per address: 5 code mails an hour (mail_utils.js allowMail, "address"), whatever the IP. Per IP: 150 code requests
 # in 10 minutes (migration 1762800000, "*:requestOTP"). Code guesses: 30 a minute per IP ("*:authWithOTP").
 addr = 'flood-%s@example.test' % RUN
-req('POST','/api/collections/users/records',{'email':addr,'password':'Passw0rd-x1','passwordConfirm':'Passw0rd-x1'}, ip=next(IP))
+req('POST','/api/collections/users/records',{'email':addr,'password':'Passw0rd-x1','passwordConfirm':'Passw0rd-x1'}, ip=next(IP), tok=SU)
 st, first = seq(lambda i: req('POST','/api/collections/users/request-otp',{'email':addr}, ip=next(IP)), 8)
 report('Sign-in codes for one address', 5, st, first, 'one a time, each from another address')
 ip = next(IP); n = CAP['*:requestOTP']; st, first = seq(lambda i: req('POST','/api/collections/users/request-otp',{'email':'hall-%s-%d@example.test' % (RUN, i)}, ip=ip), n + 10)
