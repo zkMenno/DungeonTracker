@@ -273,25 +273,29 @@ function snapshotBase(){ const b = {}; tracked().forEach(k => b[k] = JSON.parse(
 // Every difference between S and the baseline, as a list of changes to make in D&D Beyond: HP, temp HP,
 // inspiration, resources, items used, dropped or (un)equipped, coins, hit dice, and items added here that D&D Beyond
 // doesn't have yet.
-function changes(){
+// L (optional, syncLive §21): D&D Beyond as it is right now, from a fresh reading. Then every line compares this sheet
+// with that reading instead of with the last sync's copy, so an edit already made on D&D Beyond drops off the list and
+// the D&D Beyond column shows its real value (Menno, 12 Nov: entered there, still listed here).
+let LIVE = null;   // the latest reading of D&D Beyond on this page (syncLive §21), for the Notes change list
+function changes(L){
   // each change: t (one line), where (how to enter it on D&D Beyond), and for the sync table: what, here (this sheet), ddb
-  const f = baseline(), out = [], add = (t, where, what, here, ddb) => out.push({t, where, what, here: here == null ? '' : String(here), ddb: ddb == null ? '' : String(ddb)});
+  const f = L ? Object.assign({}, baseline(), { hp: L.hp, temp: L.temp, insp: L.insp, coins: L.coins, hd: L.hd }) : baseline(), out = [], add = (t, where, what, here, ddb) => out.push({t, where, what, here: here == null ? '' : String(here), ddb: ddb == null ? '' : String(ddb)});
   if (S.hp !== f.hp) { const d = S.hp - f.hp; add('{{plain:sheet.changes.hpOf from='+f.hp+' to='+S.hp+' max='+D.hpMax+'}}', '{{plain:sheet.changes.tapHitPointsEnter n='+Math.abs(d)+' button='+(d<0?'{{plain:sheet.changes.damage}}':'{{plain:sheet.changes.heal}}')+'}}', '{{plain:sheet.changes.hitPoints}}', S.hp, f.hp); }
   if (S.temp !== f.temp) add('{{plain:sheet.changes.temporaryHp from='+f.temp+' to='+S.temp+'}}', '{{plain:sheet.changes.hitPointsPanelTemp n='+S.temp+'}}', '{{plain:sheet.changes.temporaryHp2}}', S.temp, f.temp);
   if (S.insp !== f.insp) add(S.insp ? '{{plain:sheet.changes.inspGained}}' : '{{plain:sheet.changes.inspUsed}}', S.insp ? '{{plain:sheet.changes.inspOn}}' : '{{plain:sheet.changes.inspOff}}', 'Heroic Inspiration', S.insp?'{{plain:sheet.changes.yes}}':'{{plain:sheet.changes.no}}', f.insp?'{{plain:sheet.changes.yes}}':'{{plain:sheet.changes.no}}');
-  RES.forEach(r => { const a = f[r.key]||0, b = S[r.key]||0, where = r.ddb || ('{{plain:sheet.changes.actions name='+r.name+'}}'); if (a === b) return;
+  RES.forEach(r => { const lv = L ? L.used(r) : undefined, a = lv != null ? lv : f[r.key]||0, b = S[r.key]||0, where = r.ddb || ('{{plain:sheet.changes.actions name='+r.name+'}}'); if (a === b) return;
     if (r.pool) add('{{plain:sheet.changes.poolLine name='+r.name+' from='+(r.max-a)+' to='+(r.max-b)+' max='+r.max+'}}', '{{plain:sheet.changes.poolWhere where='+where+' left='+(r.max-b)+' used='+b+'}}', r.name, '{{plain:sheet.changes.leftOf n='+(r.max-b)+' max='+r.max+'}}', '{{plain:sheet.changes.leftOf n='+(r.max-a)+' max='+r.max+'}}');
     else if (r.max === 1) add(b>a ? '{{plain:sheet.changes.oneSpent name='+r.name+'}}' : '{{plain:sheet.changes.oneRecovered name='+r.name+'}}', b ? '{{plain:sheet.changes.tickBox where='+where+'}}' : '{{plain:sheet.changes.untickBox where='+where+'}}', r.name, b?'{{plain:sheet.changes.used}}':'{{plain:sheet.changes.ready}}', a?'{{plain:sheet.changes.used}}':'{{plain:sheet.changes.ready}}');
     else add('{{plain:sheet.changes.manySpent name='+r.name+' from='+a+' to='+b+' max='+r.max+'}}', b===1 ? '{{plain:sheet.changes.boxTicked where='+where+' n='+b+'}}' : '{{plain:sheet.changes.boxesTicked where='+where+' n='+b+'}}', r.name, '{{plain:sheet.changes.usedOf n='+b+' max='+r.max+'}}', '{{plain:sheet.changes.usedOf n='+a+' max='+r.max+'}}'); });
   const newOnly = n => !ddbQty(n) && ADDED.some(x => x.inv.name === n);   // counted here, but D&D Beyond doesn't list it yet: the Add line covers it
-  const sp0 = f.spent||{}, sp1 = S.spent||{};
+  const sp0 = L ? {} : f.spent||{}, sp1 = S.spent||{};
   const spentMoved = new Set([...Object.keys(sp0), ...Object.keys(sp1)].filter(n => (sp0[n]||0) !== (sp1[n]||0) && !newOnly(n)));
   // Dropped and unequipped gear (S.gear, §2), measured from the last Clear (else from none). An item whose count also
   // changed through use (S.spent) gets one quantity line below, with both counted in.
   // (both as the layer that counts, gearEff §2: no-op facts left out, junk from an odd tracker harmless). Two D&D Beyond entries of the same
   // name (a spare dagger and an equipped one) are told apart: "Dagger (equipped, ×1)".
   const g0 = gearEff(S.base ? S.base.gear : null), g1 = gearEff(S.gear), lostIn = (g, n) => DDB_INV.filter(i => i.name === n).reduce((a, i) => a + ((g[String(i.id)] || {}).lost || 0), 0);
-  DDB_INV.forEach(i => { const a = g0[String(i.id)] || {}, b = g1[String(i.id)] || {}, q = i.qty || 0;
+  if (L) liveGear(L, spentMoved, g1, add); else DDB_INV.forEach(i => { const a = g0[String(i.id)] || {}, b = g1[String(i.id)] || {}, q = i.qty || 0;
     const n = DDB_INV.filter(x => x.name === i.name).length > 1 ? '{{plain:sheet.changes.entryHint name='+i.name+' what='+(i.equipped ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}')+' n='+q+'}}' : i.name;
     const la = a.lost || 0, lb = b.lost || 0, ea = 'eq' in a ? a.eq : !!i.equipped, eb = 'eq' in b ? b.eq : !!i.equipped;
     if (la !== lb && !spentMoved.has(i.name)) {
@@ -304,30 +308,61 @@ function changes(){
     if (i.attune && ta !== tb && q - lb > 0) add(tb ? '{{plain:sheet.changes.gearAttune name='+n+'}}' : '{{plain:sheet.changes.gearUnattune name='+n+'}}', tb ? '{{plain:sheet.changes.gearAtTick name='+n+'}}' : '{{plain:sheet.changes.gearAtUntick name='+n+'}}', n,
       tb ? '{{plain:sheet.changes.attunedV}}' : '{{plain:sheet.changes.notAttunedV}}', ta ? '{{plain:sheet.changes.attunedV}}' : '{{plain:sheet.changes.notAttunedV}}'); });
   spentMoved.forEach(n => { const a = sp0[n]||0, b = sp1[n]||0;
+    if (L) return liveSpent(L, n, b, add);
     if (n==='Ball Bearings') add(b ? '{{plain:sheet.changes.bbSpilled}}' : '{{plain:sheet.changes.bbBack}}', b ? '{{plain:sheet.changes.bbRemove}}' : '{{plain:sheet.changes.bbKeep}}', 'Ball Bearings', b?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}', a?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}');
     // (q0: the count before, with what was dropped since the last Clear put back; q: what the sheet has now)
     else { const q = invQty(n), q0 = q + lostIn(g1, n) - lostIn(g0, n), to = Math.max(0, q-b); add(n+' '+(q0-a)+' → '+to, '{{plain:sheet.changes.inventoryQuantity name='+n+' n='+to+'}}', n, to, q0-a); } });
   COINS.forEach(([k,n]) => { const a = (f.coins||{})[k]||0, b = S.coins[k]||0; if (a !== b) add(n+' '+a+' → '+b+' ('+sgn(b-a)+' '+k+')', '{{plain:sheet.changes.inventoryCurrencySetTo coin='+n+' n='+b+'}}', n, b+' '+k, a+' '+k); });
   D.hitDice.forEach(h => { const a = (f.hd||{})[h.cls]||0, b = S.hd[h.cls]||0; if (a !== b) add('{{plain:sheet.changes.hitDiceSpentOf cls='+h.cls+' from='+a+' to='+b+' total='+h.total+' die='+h.die+'}}', '{{plain:sheet.changes.shortRestUsed cls='+h.cls+' die='+h.die+' n='+b+'}}', '{{plain:sheet.changes.hitDice cls='+h.cls+' die='+h.die+'}}', '{{plain:sheet.changes.ofUsed n='+b+' total='+h.total+'}}', '{{plain:sheet.changes.ofUsed n='+a+' total='+h.total+'}}'); });
-  ADDED.filter(x => !x.entered).forEach(x => { let i = x.inv;
+  ADDED.filter(x => !x.entered && !(L && L.qty(x.inv.name))).forEach(x => { let i = x.inv;   // (on D&D Beyond now: done)
     const q = !ddbQty(i.name) && (S.spent||{})[i.name] ? itemLeft(i.name) : i.qty;   // used or topped up at the table before it's in D&D Beyond
     if (q < 1) return;
     i = Object.assign({}, i, {qty: q});
     add(i.qty>1 ? '{{plain:sheet.changes.addMany n='+i.qty+' name='+i.name+'}}' : '{{plain:sheet.changes.addOne name='+i.name+'}}', '{{plain:sheet.changes.inventoryAddItemsSearch name='+(x.find||i.name)+'}}'+(x.pick ? '{{plain:sheet.changes.pick pick='+x.pick+'}}' : '')+(i.qty>1 ? '{{plain:sheet.changes.quantity n='+i.qty+'}}' : '')+(i.equipped ? '{{plain:sheet.changes.addItAndTick}}' : '{{plain:sheet.changes.addIt}}'), i.name, '{{plain:sheet.changes.addedHere n='+i.qty+'}}', '{{plain:sheet.changes.notThereYet}}'); });
   return out;
 }
+// changes(L), gear: each D&D Beyond entry as this sheet has it (dropped, (un)equipped, attuned here: g1, gearEff §2)
+// against the same entry in the fresh reading (by its inventory id; gone there = 0). Names counted through use are
+// left to liveSpent. Entries D&D Beyond added since the last sync come in with Sync, so they aren't listed here.
+function liveGear(L, spent, g1, add){
+  DDB_INV.forEach(i => { if (spent.has(i.name)) return;
+    const g = g1[String(i.id)] || {}, q = Math.max(0, (i.qty || 0) - (g.lost || 0)), e = 'eq' in g ? g.eq : !!i.equipped, t = i.attune && 'at' in g ? !!g.at : !!i.attuned;
+    const o = L.inv(i.id), lq = o ? o.qty || 0 : 0, le = !!(o && o.equipped), lt = !!(o && o.attuned);
+    const n = DDB_INV.filter(x => x.name === i.name).length > 1 ? '{{plain:sheet.changes.entryHint name='+i.name+' what='+(i.equipped ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}')+' n='+(i.qty || 0)+'}}' : i.name;
+    if (q !== lq) {
+      if (q <= 0) add('{{plain:sheet.changes.gearGone name='+n+'}}', '{{plain:sheet.changes.gearRemove name='+n+'}}', n, '{{plain:sheet.changes.goneHere}}', lq);
+      else add(n+' '+lq+' → '+q, '{{plain:sheet.changes.inventoryQuantity name='+n+' n='+q+'}}', n, q, lq); }
+    if (!q || !lq) return;
+    if (e !== le) add(e ? '{{plain:sheet.changes.gearEquip name='+n+'}}' : '{{plain:sheet.changes.gearUnequip name='+n+'}}', e ? '{{plain:sheet.changes.gearTick name='+n+'}}' : '{{plain:sheet.changes.gearUntick name='+n+'}}', n,
+      e ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}', le ? '{{plain:sheet.changes.equippedV}}' : '{{plain:sheet.changes.notEquippedV}}');
+    if (i.attune && t !== lt) add(t ? '{{plain:sheet.changes.gearAttune name='+n+'}}' : '{{plain:sheet.changes.gearUnattune name='+n+'}}', t ? '{{plain:sheet.changes.gearAtTick name='+n+'}}' : '{{plain:sheet.changes.gearAtUntick name='+n+'}}', n,
+      t ? '{{plain:sheet.changes.attunedV}}' : '{{plain:sheet.changes.notAttunedV}}', lt ? '{{plain:sheet.changes.attunedV}}' : '{{plain:sheet.changes.notAttunedV}}'); });
+}
+// changes(L), an item counted through use (S.spent: arrows, potions, ball bearings): what's left here against the
+// count in the fresh reading
+function liveSpent(L, n, b, add){
+  const lq = L.qty(n);
+  if (n === 'Ball Bearings') { const here = b > 0, there = !lq; if (here !== there) add(here ? '{{plain:sheet.changes.bbSpilled}}' : '{{plain:sheet.changes.bbBack}}', here ? '{{plain:sheet.changes.bbRemove}}' : '{{plain:sheet.changes.bbKeep}}', 'Ball Bearings', here?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}', there?'{{plain:sheet.changes.spilled}}':'{{plain:sheet.changes.inBag}}'); return; }
+  const to = Math.max(0, invQty(n) - b);
+  if (to !== lq) add(n+' '+lq+' → '+to, '{{plain:sheet.changes.inventoryQuantity name='+n+' n='+to+'}}', n, to, lq);
+}
 // the change list as plain text, for the Copy button
 function changesText(){
   const when = new Date(S.base ? S.baseAt : DATA.syncedAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-  return '{{plain:sheet.changes.copyHead name='+DATA.name+' since='+(S.base?'{{plain:sheet.changes.sinceCleared}}':'{{plain:sheet.changes.sinceSync}}')+' when='+when+'}}\n' + changes().map(x=>'- '+x.t+'\n    → '+x.where).join('\n');
+  return '{{plain:sheet.changes.copyHead name='+DATA.name+' since='+(S.base?'{{plain:sheet.changes.sinceCleared}}':'{{plain:sheet.changes.sinceSync}}')+' when='+when+'}}\n' + changes(LIVE || undefined).map(x=>'- '+x.t+'\n    → '+x.where).join('\n');
 }
 // the change list card on the Notes tab (Copy, Clear and the table), or a one-line "matches D&D Beyond"
+// The D&D Beyond column: from the latest reading on this page (LIVE: the Sync window, Check or the update nudge
+// read it) or else the last sync's copy, said so; Check D&D Beyond reads it now (own web sheet only).
 function changesHtml(){
-  const c = changes();
-  if (!c.length) return '<div class="changes ok"><span class="dot p"></span><span>'+WORD.clean+' {{sheet.changes.matchesDndBeyondNothing}}</span></div>';
+  const L = LIVE || undefined, c = changes(L), own = window.SHEET && window.SHEET.read && !VIEW;
+  const tm = t => new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const note = own ? '<p class="small muted chlive">'+(L ? '{{sheet.changes.checkedAt when='+esc(tm(L.at))+'}}' : '{{sheet.changes.lastSyncCopy when='+esc(tm(DATA.syncedAt))+'}}')
+    +' <button class="btn small" data-act="checkddb">{{sheet.changes.checkDndBeyond}}</button></p>' : '';
+  if (!c.length) return '<div class="changes ok"><span class="dot p"></span><span>'+WORD.clean+' {{sheet.changes.matchesDndBeyondNothing}}</span></div>' + note;
   return '<div class="changes"><div class="cardhead" style="margin-bottom:6px"><h3><span class="emo" aria-hidden="true">📝</span>{{sheet.changes.toEnterInDnd}} <span class="chip brass">'+c.length+'</span></h3><div class="chbtns"><button class="btn small" data-act="copychanges">{{sheet.changes.copy}}</button><button class="btn small" data-act="clearchanges">{{sheet.changes.clear}}</button></div></div>'
     // the same table as the Sync with D&D Beyond window (§21): what, this sheet, D&D Beyond, and where to change it
-    + syncTableHtml(c)
+    + syncTableHtml(c, !!L) + note
     + '<p class="small muted" style="margin:6px 0 0">'+(window.SHEET ? '{{sheet.changes.changeTheseOnDnd}}'
       : '{{sheet.changes.enterTheseInThe name='+esc(FIRST_NAME)+'}}')+'</p></div>';
 }
