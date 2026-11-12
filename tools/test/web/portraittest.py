@@ -58,6 +58,13 @@ patch = lambda rid, body, tok: req('PATCH', '/api/collections/characters/records
 rec = lambda rid: req('GET', '/api/collections/characters/records/' + rid, tok=SU)[1]
 on_disk = lambda rid, name: os.path.exists(os.path.join(DATA, 'storage', CH, rid, name)) if name else False
 files_of = lambda rid: sorted(os.listdir(os.path.join(DATA, 'storage', CH, rid))) if os.path.isdir(os.path.join(DATA, 'storage', CH, rid)) else []
+# PocketBase removes a deleted record's files in the background, a moment after the 204, so the deletion checks
+# wait up to 5 s for the folder to empty (a CI run on 12 Nov looked too soon)
+def gone(rid, name):
+    for _ in range(50):
+        if not on_disk(rid, name) and files_of(rid) == []: return True
+        time.sleep(0.1)
+    return False
 def ftoken(tok): return req('POST', '/api/files/token', tok=tok)[1]['token']
 # Can this account (tok, or None for signed out) open the character's picture?
 def opens(rid, name, tok):
@@ -159,10 +166,10 @@ check('switching back clears it and deletes the file', s == 200 and rec(A['id'])
 check('switching back twice is fine', drop(A['id'], ta)[0] == 200)
 s, d = up(A['id'], ta); n1 = d.get('portrait')
 req('DELETE', '/api/collections/characters/records/' + A['id'], tok=ta)
-check('removing the character deletes its picture from disk', not on_disk(A['id'], n1) and files_of(A['id']) == [])
+check('removing the character deletes its picture from disk', gone(A['id'], n1), files_of(A['id']))
 s, d = up(Bc['id'], tb); n2 = d.get('portrait')
 check('(prtb uploads one too)', s == 200 and on_disk(Bc['id'], n2))
 check('deleting the account', req('DELETE', '/api/collections/users/records/' + ib, tok=tb)[0] == 204)
-check('…deletes its characters\' pictures from disk', req('GET', '/api/collections/characters/records/' + Bc['id'], tok=SU)[0] == 404 and not on_disk(Bc['id'], n2) and files_of(Bc['id']) == [], files_of(Bc['id']))
+check('…deletes its characters\' pictures from disk', req('GET', '/api/collections/characters/records/' + Bc['id'], tok=SU)[0] == 404 and gone(Bc['id'], n2), files_of(Bc['id']))
 
 print('portraits:', 'all passed' if ok else 'FAILED'); sys.exit(0 if ok else 1)
