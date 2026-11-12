@@ -110,6 +110,6 @@ function renderPage(msg){
   if (openDock) $('#dock').replaceWith(openDock);
   [['#vitals', vh], ['#condrow', crh], ['#condbtn', cbh]].forEach(([q, h]) => { const e = $(q); if (e) e._html = h; });   // paintVitals skips what didn't change (§12 putHtml)
   bindCrest(); watchTiles(); fitHdr(); applyTabBar(); bindTabs(); paintRes(); showTab(ui.tab); paintNotes(); paintRest(); paintCoins(); bindTraits(); bindListDrags(); fitDock();
-  document.querySelectorAll('main .panel, main aside').forEach(r => { linkify(r); decorate(r); });
-  applyAllSecOrder();
+  markPage(...document.querySelectorAll('main .panel, main aside'));   // one walk of the page's text, the header's included (§16, #89)
+  applyAllSecOrder(); paneSync();   // a box drawn open by this render (§4)
 }
