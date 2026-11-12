@@ -40,8 +40,10 @@ step lint
 # check names across them. dist/engine.js is the engine before minifying (tools/build.js), so the names are readable.
 mkdir -p dist/lint
 for pack in packs/*.js; do n=$(basename "$pack" .js); cat src/themes.js src/classes.js "$pack" dist/engine.js > "dist/lint/$n.js"; done
-if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web tools src/looks || fail=1
-else echo "(skipped: run npm install once to get eslint)"; fi
+# server/pb_hooks too, with PocketBase's goja globals (eslint.config.mjs; #91). No eslint: the run fails, like the text
+# checks below, so a missing install can't pass as green.
+if [ -x node_modules/.bin/eslint ]; then node_modules/.bin/eslint dist/lint web tools src/looks server/pb_hooks || fail=1
+else echo "(lint FAILED: no eslint, run npm install once)"; fail=1; fi
 # CSS: one rule per selector, so a component's styles stay in one place (tools/css-check.js)
 node tools/css-check.js || fail=1
 # the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
@@ -54,7 +56,7 @@ node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || 
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 # (tools/test/text-check.js). The build above already stops on a missing text or changed placeholder.
 if [ -d node_modules/espree ] && [ -d node_modules/js-yaml ] && [ -d node_modules/ajv ]; then node tools/test/text-check.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-else echo "(text checks skipped: run npm install once)"; fail=1; fi
+else echo "(text checks FAILED: no espree, js-yaml or ajv, run npm install once)"; fail=1; fi
 
 [ "$part" = lint ] && { echo; [ $fail = 0 ] && echo "ALL GREEN (build + lint)" || echo "SOMETHING FAILED"; exit $fail; }
 
@@ -127,6 +129,7 @@ elif [ -x "$PB_BIN" ]; then
   step "shared rolls (server)"; python3 tools/test/web/rolltest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "turn order (server: only the DM writes, only the table reads)"; python3 tools/test/web/turntest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "access re-check (party and DM access follow D&D Beyond over time)"; python3 tools/test/web/recheck.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "DM proof, save limits, table list (server: a DM's seat follows the proof, saves per account, #87)"; python3 tools/test/web/dmprooftest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)"; python3 tools/test/web/foestest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)"; python3 tools/test/web/dmreadtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)"; python3 tools/test/web/deletetest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

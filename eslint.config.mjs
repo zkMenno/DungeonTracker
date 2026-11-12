@@ -1,15 +1,58 @@
 // Lint for the engine. The browser loads themes → classes → a pack → the engine as plain scripts sharing one global
 // scope, so tools/test.sh lints each built combination as a single file (dist/lint/<pack>.js) to catch undefined names.
 import globals from 'globals';
+// Server hooks (server/pb_hooks/*.js) run in PocketBase's goja engine, not a browser or node: only these globals exist
+// (taken from PocketBase v0.40.5's plugins/jsvm/binds.go and jsvm.go, plus every app hook, core/app.go On* with the first
+// letter lower-cased, except onServe, which jsvm leaves out; #91). Moving PocketBase to a new minor version: check this list against its plugins/jsvm again.
+const PB_GLOBALS = [
+  '$apis', '$app', '$dbx', '$filepath', '$filesystem', '$http', '$mails', '$os', '$security', '$template', '__hooks',
+  'routerAdd', 'routerUse', 'cronAdd', 'cronRemove', 'sleep', 'arrayOf', 'readerToString', 'toBytes', 'toString',
+  'unmarshal', 'nullArray', 'nullBool', 'nullFloat', 'nullInt', 'nullObject', 'nullString', 'ApiError',
+  'BadRequestError', 'ForbiddenError', 'InternalServerError', 'NotFoundError', 'TooManyRequestsError',
+  'UnauthorizedError', 'ValidationError', 'AppleClientSecretCreateForm', 'RecordUpsertForm', 'TestEmailSendForm',
+  'AutodateField', 'BoolField', 'DateField', 'EditorField', 'EmailField', 'Field', 'FieldsList', 'FileField',
+  'GeoPointField', 'JSONField', 'NumberField', 'PasswordField', 'RelationField', 'SelectField', 'TextField',
+  'URLField', 'Collection', 'Command', 'Context', 'Cookie', 'DateTime', 'DynamicModel', 'FormData', 'MailerMessage',
+  'Middleware', 'Record', 'RequestInfo', 'SubscriptionMessage', 'Timezone', 'require', 'module', 'exports',
+  'console'];
+const PB_HOOKS = [
+  'onBackupCreate', 'onBackupRestore', 'onBatchRequest', 'onBootstrap', 'onBootstrapClear',
+  'onCollectionAfterCreateError', 'onCollectionAfterCreateSuccess', 'onCollectionAfterDeleteError',
+  'onCollectionAfterDeleteSuccess', 'onCollectionAfterUpdateError', 'onCollectionAfterUpdateSuccess',
+  'onCollectionCreate', 'onCollectionCreateExecute', 'onCollectionCreateRequest', 'onCollectionDelete',
+  'onCollectionDeleteExecute', 'onCollectionDeleteRequest', 'onCollectionUpdate', 'onCollectionUpdateExecute',
+  'onCollectionUpdateRequest', 'onCollectionValidate', 'onCollectionViewRequest', 'onCollectionsImportRequest',
+  'onCollectionsListRequest', 'onFileDownloadRequest', 'onFileTokenRequest', 'onMailerRecordAuthAlertSend',
+  'onMailerRecordEmailChangeSend', 'onMailerRecordOTPSend', 'onMailerRecordPasswordResetSend',
+  'onMailerRecordVerificationSend', 'onMailerSend', 'onModelAfterCreateError', 'onModelAfterCreateSuccess',
+  'onModelAfterDeleteError', 'onModelAfterDeleteSuccess', 'onModelAfterUpdateError', 'onModelAfterUpdateSuccess',
+  'onModelCreate', 'onModelCreateExecute', 'onModelDelete', 'onModelDeleteExecute', 'onModelUpdate',
+  'onModelUpdateExecute', 'onModelValidate', 'onRealtimeConnectRequest', 'onRealtimeMessageSend',
+  'onRealtimeSubscribeRequest', 'onRecordAfterCreateError', 'onRecordAfterCreateSuccess', 'onRecordAfterDeleteError',
+  'onRecordAfterDeleteSuccess', 'onRecordAfterUpdateError', 'onRecordAfterUpdateSuccess',
+  'onRecordAuthRefreshRequest', 'onRecordAuthRequest', 'onRecordAuthWithOAuth2Request', 'onRecordAuthWithOTPRequest',
+  'onRecordAuthWithPasswordRequest', 'onRecordConfirmEmailChangeRequest', 'onRecordConfirmPasswordResetRequest',
+  'onRecordConfirmVerificationRequest', 'onRecordCreate', 'onRecordCreateExecute', 'onRecordCreateRequest',
+  'onRecordDelete', 'onRecordDeleteExecute', 'onRecordDeleteRequest', 'onRecordEnrich',
+  'onRecordRequestEmailChangeRequest', 'onRecordRequestOTPRequest', 'onRecordRequestPasswordResetRequest',
+  'onRecordRequestVerificationRequest', 'onRecordUpdate', 'onRecordUpdateExecute', 'onRecordUpdateRequest',
+  'onRecordValidate', 'onRecordViewRequest', 'onRecordsListRequest', 'onSettingsListRequest',
+  'onSettingsReload', 'onSettingsUpdateRequest', 'onTerminate'];
+const RULES = {
+  'no-undef': 'error', 'no-redeclare': 'error', 'no-dupe-keys': 'error', 'no-unreachable': 'error', 'no-duplicate-case': 'error',
+  'no-dupe-else-if': 'error', 'no-self-assign': 'error', 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' }],
+  'no-empty': ['error', { allowEmptyCatch: true }], eqeqeq: ['error', 'smart']
+};
 export default [{
   files: ['dist/lint/*.js', 'web/*.js', 'tools/**/*.js', 'src/looks/*.js'],
   ignores: ['web/pocketbase.umd.js', 'web/three.min.js', 'web/qrcode.js', 'web/dm-foes*.js'],   // the enemy tracker and its parts: linted joined, as dist/lint/dm-foes.js (tools/build.js). Vendored libraries (qrcode.js: qrcode-generator 1.4.4, MIT, Kazuhiko Arase)
   languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...globals.browser, ...globals.node, PocketBase: 'readonly', THREE: 'readonly' } },
-  rules: {
-    'no-undef': 'error', 'no-redeclare': 'error', 'no-dupe-keys': 'error', 'no-unreachable': 'error', 'no-duplicate-case': 'error',
-    'no-dupe-else-if': 'error', 'no-self-assign': 'error', 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none', varsIgnorePattern: '^_' }],
-    'no-empty': ['error', { allowEmptyCatch: true }], eqeqeq: ['error', 'smart']
-  }
+  rules: RULES
 },
 // tests: code inside page.evaluate(() => …) runs in the sheet and uses its globals (S, D, cur…)
-{ files: ['tools/**/*.js'], rules: { 'no-undef': 'off' } }];
+{ files: ['tools/**/*.js'], rules: { 'no-undef': 'off' } },
+// server hooks: the goja globals above and nothing else, so a typo in a rarely run path fails here, not live (#91)
+{ files: ['server/pb_hooks/*.js'],
+  languageOptions: { ecmaVersion: 2023, sourceType: 'script',
+    globals: Object.fromEntries([...PB_GLOBALS, ...PB_HOOKS].map(n => [n, 'readonly'])) },
+  rules: RULES }];

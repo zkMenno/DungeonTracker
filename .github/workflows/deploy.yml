@@ -9,7 +9,10 @@
 #     and deploys it in the same job ≈ 1 billed min, but only if that commit's staging push run fully succeeded
 #     (tests, build, staging deploy, health check; deploy guard, #59): an image exists as soon as the build pushed it,
 #     even when the staging deploy or health check failed after. Not green on staging: stops, nothing deploys. No
-#     image (a commit that never went through staging): test → build-deploy as on staging.
+#     image for that commit (a docs-only staging head has none: paths-ignore): the nearest earlier commit's image, if it
+#     exists and everything changed since is docs only; else refused, nothing deploys (#91). Only a staging push or a
+#     staging run by hand builds an image; on main a run by hand only tests (#91, Menno 12 Nov).
+#   Every deploy waits until the site serves the deployed commit at /version (Dockerfile, GIT_SHA), not just /health.
 #   Sunday 03:17 UTC: the browser tests (`tools/test.sh web`, ~15 min), test only, never deploys; `browser-due` skips
 #     them (≈1 min) when main's commit already passed a scheduled browser run. Also by hand: Run workflow → browser.
 #   Docs-only pushes (*.md, docs/) don't run at all.
@@ -55,20 +58,38 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     environment: production
-    permissions: { packages: read, actions: read }   # actions: the staging-run check below
+    permissions: { packages: read, actions: read, contents: read }   # actions: the staging-run check; contents: git history
     outputs:
       exists: ${{ steps.look.outputs.exists }}
     steps:
+      # history to walk back over docs-only commits (squash merges and fast-forwards: one commit per batch, so 50 is plenty)
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 50, persist-credentials: false }
+      # Which image goes live (#91): this commit's own, or else the nearest earlier commit's, but only when every file
+      # changed since it is docs (*.md, docs/: what paths-ignore skips, and nothing the image is built from). The first
+      # code change on the way back stops the search. No image found: refuse (the job fails, so test and build-deploy
+      # are skipped and live keeps what it runs); a push straight to main never builds its own way to live.
       - id: look
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          exists=false
-          img="${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
+          img="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${IMAGE_NAME}"
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin >/dev/null
-          docker manifest inspect "ghcr.io/$img:$GITHUB_SHA" >/dev/null 2>&1 && exists=true
-          echo "exists=$exists" >> "$GITHUB_OUTPUT"; echo "image for $GITHUB_SHA already built: $exists"
-      # Deploy guard (#59): the newest staging push run for this exact commit must have finished with success. Still
+          target=""
+          for c in $(git rev-list --first-parent --max-count=30 "$GITHUB_SHA"); do
+            if [ "$c" != "$GITHUB_SHA" ]; then
+              code=$(git diff --no-renames --name-only "$c" "$GITHUB_SHA" | { grep -vE '\.md$|^docs/' || true; } | head -n 3 | tr '\n' ' ')
+              if [ -n "$code" ]; then echo "searched back to $c: not docs only since then ($code)"; break; fi
+            fi
+            if docker manifest inspect "$img:$c" >/dev/null 2>&1; then target=$c; break; fi
+          done
+          if [ -z "$target" ]; then
+            msg="Not deploying $GITHUB_SHA to live: no image for it, nor for an earlier commit with only docs changed since. Push the change through staging first; live keeps what it runs."
+            echo "::error::$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"; exit 1
+          fi
+          [ "$target" = "$GITHUB_SHA" ] || echo "::notice::$GITHUB_SHA changes docs only since $target: deploying $target's image"
+          echo "TARGET=$target" >> "$GITHUB_ENV"; echo "exists=true" >> "$GITHUB_OUTPUT"; echo "image to deploy: $target"
+      # Deploy guard (#59): the newest staging push run for the commit being deployed (TARGET above) must have finished with success. Still
       # running, failed, cancelled, none at all, or GitHub can't be asked: stop here (fail closed). The job then fails,
       # so `test` and `build-deploy` are skipped too and live keeps what it runs. Same REST pattern as browser-due.
       - name: Staging run passed for this commit
@@ -77,19 +98,19 @@ jobs:
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=staging&event=push&head_sha=$GITHUB_SHA&per_page=1"
+          url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=staging&event=push&head_sha=$TARGET&per_page=1"
           answer=$(curl -fsS --max-time 20 --retry 2 -H "Authorization: Bearer $TOKEN" "$url") || answer='{}'
           # the run's own fields are checked too, in case GitHub ever ignores a filter in the URL
-          state=$(jq -r --arg sha "$GITHUB_SHA" '.workflow_runs[0] // {}
+          state=$(jq -r --arg sha "$TARGET" '.workflow_runs[0] // {}
             | if .head_sha == $sha and .head_branch == "staging" and .event == "push"
               then "\(.status // "none") \(.conclusion // "none")" else "none none" end' <<<"$answer" 2>/dev/null) || state="unreadable answer"
           link=$(jq -r '.workflow_runs[0].html_url // "no staging run found"' <<<"$answer" 2>/dev/null) || link="no staging run found"
           if [ "$state" = "completed success" ]; then
-            echo "staging run for $GITHUB_SHA passed: $link"; exit 0
+            echo "staging run for $TARGET passed: $link"; exit 0
           fi
-          msg="Not deploying $GITHUB_SHA to live: its staging run is not green (status and result: $state; $link). Ship only a commit whose staging run passed: fix it on staging first, or re-run that staging run."
+          msg="Not deploying $TARGET to live: its staging run is not green (status and result: $state; $link). Ship only a commit whose staging run passed: fix it on staging first, or re-run that staging run."
           echo "::error::$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"; exit 1
-      # same three steps as at the end of build-deploy: keep them in step. The key goes in through env, never pasted
+      # same steps as at the end of build-deploy: keep them in step. The key goes in through env, never pasted
       # into the script text (#59); the newline keeps OpenSSH happy when the secret was saved without one.
       - name: Set up SSH
         if: steps.look.outputs.exists == 'true'
@@ -105,13 +126,12 @@ jobs:
         env:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
-        run: ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"   # forced command: scripts/ci-entry.sh
-      - name: Check it's up
+        run: |   # forced command on the server: scripts/ci-entry.sh, reads "deploy <service> <sha>"
+          # shellcheck disable=SC2029 # meant to expand here, before ssh sends it
+          ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $TARGET"
+      - name: Check the new build answers
         if: steps.look.outputs.exists == 'true'
-        run: |
-          for _ in $(seq 1 20); do
-            curl -fsS "$PUBLIC_URL/health" && exit 0; sleep 6
-          done; echo "health check failed: $PUBLIC_URL/health"; exit 1
+        run: bash tools/deploy-wait.sh "$PUBLIC_URL" "$TARGET"
   # Sunday: skip the browser tests when main's commit already passed a scheduled browser run.
   browser-due:
     if: github.event_name == 'schedule'
@@ -171,7 +191,7 @@ jobs:
       # the fake mail server (tools/mailsink.py) for the sign-in code tests needs aiosmtpd
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with: { python-version: "3.12" }
-      - run: pip install aiosmtpd
+      - run: pip install --no-deps --require-hashes -r tools/test/mailsink-requirements.txt   # pinned with hashes (#91)
       # tools/test.sh starts with build + lint (what `npm run check` runs), then the server tests; browser e2e too when
       # WEB_PART is web. HTTPS_PROXY points nowhere, so a fetch from the server that skipped the saved D&D Beyond
       # answers fails the tests instead of calling dndbeyond.com (the tests only talk plain http to 127.0.0.1).
@@ -193,10 +213,11 @@ jobs:
   # Build the image, push it to GHCR, deploy it, check /health. One job (one rounded-up minute instead of two).
   build-deploy:
     needs: test
-    # never from another branch, never on browser runs (scheduled, or by hand with "browser" ticked)
+    # staging only: main deploys a staging-tested image in prebuilt, or nothing (#91; a run by hand on main only tests).
+    # Never on browser runs (scheduled, or by hand with "browser" ticked).
     if: >-
       !cancelled() && needs.test.result == 'success' && github.event_name != 'schedule' && !inputs.browser &&
-      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+      github.ref == 'refs/heads/staging'
     runs-on: ubuntu-24.04-arm             # native Arm build: matches the CAX31 server, no emulation
     timeout-minutes: 15
     environment: production
@@ -214,9 +235,10 @@ jobs:
           platforms: linux/arm64
           push: true
           tags: ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: GIT_SHA=${{ github.sha }}   # served as /version (Dockerfile): the check below waits for it
           cache-from: type=gha,scope=${{ env.APP }}
           cache-to: type=gha,mode=max,scope=${{ env.APP }}   # mode=max keeps the pb stage too (the tests read it)
-      # same three steps as in prebuilt: keep them in step (key through env, #59)
+      # same steps as in prebuilt: keep them in step (key through env, #59)
       - name: Set up SSH
         env:
           SSH_KEY: ${{ secrets.SSH_KEY }}
@@ -229,9 +251,8 @@ jobs:
         env:
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_HOST: ${{ secrets.SSH_HOST }}
-        run: ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"   # forced command: scripts/ci-entry.sh
-      - name: Check it's up
-        run: |
-          for _ in $(seq 1 20); do
-            curl -fsS "$PUBLIC_URL/health" && exit 0; sleep 6
-          done; echo "health check failed: $PUBLIC_URL/health"; exit 1
+        run: |   # forced command on the server: scripts/ci-entry.sh, reads "deploy <service> <sha>"
+          # shellcheck disable=SC2029 # meant to expand here, before ssh sends it
+          ssh "$SSH_USER@$SSH_HOST" "deploy $SERVICE $GITHUB_SHA"
+      - name: Check the new build answers
+        run: bash tools/deploy-wait.sh "$PUBLIC_URL" "$GITHUB_SHA"
