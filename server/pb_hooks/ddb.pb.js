@@ -81,10 +81,7 @@ onRecordCreateRequest((e) => {
   if (e.auth && $app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id })) >= 50)
     throw new BadRequestError("{{plain:server.ddb.youHave50Characters}}");
   // and at most 10 new ones in 10 minutes per account (the per-IP limit is set for a whole convention on one Wi-Fi)
-  if (e.auth) { let ok = true; const now = Date.now();
-    $app.store().setFunc("char-new:" + e.auth.id, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < 600000);
-      if (t.length >= 10) { ok = false; return t.join(","); } t.push(now); return t.join(","); });
-    if (!ok) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 10 minutes."); }
+  if (e.auth && !u.recent("char-new:" + e.auth.id, 10, 600000)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 10 minutes.");
   const f = u.ddbFacts(id, e.auth && e.auth.id);
   e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("pack", u.packFor(id));
   e.record.set("checked", new DateTime());   // when the campaign was last read from D&D Beyond (the re-check, #43)
@@ -124,16 +121,8 @@ onRecordsListRequest((e) => {
   if (e.records.length > 1) for (const r of e.records) if (r.getString("owner") !== me) r.hide("data");
   e.next();
 }, "characters");
-// The same for characters pulled into another answer by `?expand=` (notes, play or memberships → character): an
-// expanded character never carries the full sheet of someone else's character, in a list or a single record. PocketBase
-// marks those with the "expand" request context (security audit, 11 Nov 2026, #44). Opening a sheet itself (context
-// "default") and live updates ("realtime", one record at a time) are left as the access rules allow. The app itself
-// never asks for an expand, so nothing on the pages changes.
-onRecordEnrich((e) => {
-  const info = e.requestInfo, me = info && info.auth ? info.auth.id : "";
-  if (info && info.context === "expand" && !(info.auth && info.auth.isSuperuser()) && e.record.getString("owner") !== me) e.record.hide("data");
-  e.next();
-}, "characters");
+// The same for characters pulled into another answer by `?expand=` (an expanded character never carries someone
+// else's sheet, #44) lives in Go: server/record_hooks.go enrichCharacter (#88: a JS hook here took one engine per record).
 
 // Trackers (play.state) are shown to the party / public when shared: no markup in them either (create and update).
 // Their version number (rev, #29): a new record starts at 0 whatever the request says; an update goes through
@@ -151,7 +140,7 @@ routerAdd("POST", "/api/claim/{id}", (e) => {
   if (!code) { code = "SHEET-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); rec.set("claim_code", code); $app.save(rec); }
   return e.json(200, { code });
 }, $apis.requireAuth());
-// POST /api/claim/{id}/check → {verified}: the server reads the public sheet fresh (cache dropped). If the code is in
+// POST /api/claim/{id}/check → {verified}: the server reads the public sheet fresh from D&D Beyond (ddbGet keeps no copy). If the code is in
 // the player's own text (Notes, Backstory, traits: ownText, never text other people write), the character is verified
 // for this account and un-verified for anyone who verified it before (newest proof wins). The code is then used up.
 routerAdd("POST", "/api/claim/{id}/check", (e) => {
@@ -161,7 +150,6 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   u.allowFetch(e.auth.id);   // each check reads D&D Beyond
   const code = rec.getString("claim_code");
   if (!code) throw new BadRequestError("{{plain:server.ddb.askForACode}}");
-  $app.store().remove("ddb:" + rec.getInt("ddb_id"));   // always read the sheet fresh here
   const json = u.ddbGet(rec.getInt("ddb_id")).json;
   if (u.ownText(json).indexOf(code) < 0) return e.json(200, { verified: false });
   const others = $app.findRecordsByFilter("characters", "ddb_id = {:d} && verified = true && id != {:id}", "", 50, 0, { d: rec.getInt("ddb_id"), id: rec.id });
@@ -179,19 +167,20 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
 // Moving a note to another character, scope or campaign is blocked in the rules (pb_migrations/1761000000_schema.js).
 // New note: refuse HTML tags, then set by + campaign (empty for the character's own log).
 onRecordCreateRequest((e) => {
-  // no HTML tags in notes (they're shown to the party): a whole tag like <b> or <img …> is refused, "a<b" or "<3" is fine
-  if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
+  // no HTML tags in notes (they're shown to the party): a tag like <b>, <img …> or an unclosed <img src=… is refused,
+  // "goblins<orcs" or "<3" is fine (ddb_utils.js assertPlainNote, #88)
+  const u = require(`${__hooks}/ddb_utils.js`);
+  u.assertPlainNote(e.record.getString("text"));
   const ch = $app.findRecordById("characters", e.record.getString("character")), party = e.record.getString("scope") === "party";
   // Limits that a real table never meets, so free accounts can't fill the disk (security reviews 29 Oct and 1 Nov
   // 2026): per account 30 new notes a minute, 300 a day and 3,000 in all; 2,000 per character; 10,000 characters a
   // note (about 1,500 words; older, longer notes stay); and 3,000 new notes an hour from accounts younger than a week,
   // site-wide: a ceiling a flood of throwaway accounts hits long before the disk. Superusers (imports) are exempt.
   if (!e.hasSuperuserAuth()) {
-    const me = e.auth ? e.auth.id : "-", now = Date.now(), st = $app.store();
+    const me = e.auth ? e.auth.id : "-";
     if (e.record.getString("text").length > 10000) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
-    // counts the times within ms under key; false (and nothing counted) once max are there
-    const room = (key, ms, max) => { let ok = true; st.setFunc(key, old => { const t = String(old || "").split(",").map(Number).filter(x => x && now - x < ms);
-      if (t.length >= max) { ok = false; return t.join(","); } t.push(now); return t.join(","); }); return ok; };
+    // counts the times within ms under key; false (and nothing counted) once max are there (guard_utils.js recent)
+    const room = (key, ms, max) => u.recent(key, max, ms);
     // the "full" checks first, so a refused note uses up none of the counters below (review 1 Nov)
     if ($app.countRecords("notes", $dbx.hashExp({ character: ch.id })) >= 2000 || $app.countRecords("notes", $dbx.hashExp({ author: me })) >= 3000)
       throw new BadRequestError("{{plain:server.ddb.notesFull}}");
@@ -208,7 +197,7 @@ onRecordCreateRequest((e) => {
 }, "notes");
 // Edited note: the same tag check; the author name stays as it was.
 onRecordUpdateRequest((e) => {
-  if (/<\s*\/?\s*[a-zA-Z][\w-]*(\s[^<>]*)?\/?>/.test(e.record.getString("text"))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
+  require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("text"));
   // the same length cap as a new note, unless the text didn't change (ticking an old long to-do stays possible)
   if (!e.hasSuperuserAuth() && e.record.getString("text").length > 10000 && e.record.getString("text") !== e.record.original().getString("text")) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
   e.record.set("by", e.record.original().getString("by")); e.next(); }, "notes");
@@ -315,7 +304,7 @@ onRecordUpdate((e) => {
 //    verified (PocketBase's verification mail is off), so pw_set is what keeps them. Nothing of value is lost.
 // 2. Short-lived counters in $app.store() (memory) that would otherwise only grow: code and password tries, per-email
 //    code times, new characters, notes (minute, day, site), the email budget's new-address counts, the one-a-minute
-//    account code limit, D&D Beyond reads, remembered facts and always-prepared spells (their list of kept keys,
+//    account code limit and the pending account codes themselves (acct:, #88), D&D Beyond reads, remembered facts and always-prepared spells (their list of kept keys,
 //    ddbap-keys, only names them: a dropped one is fetched again). Each is dropped once it's older than
 //    what it guards.
 cronAdd("hourly-cleanup", "23 * * * *", () => {
@@ -346,6 +335,8 @@ cronAdd("hourly-cleanup", "23 * * * *", () => {
     else if (k.indexOf("su-mail:") === 0 && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // superuser codes: a day (admin.pb.js)
     else if (k === "mail-newday" && !v.split(",").some(t => now - Number(t) < 86400000)) st.remove(k);  // the day has passed
     else if (k.indexOf("acct-ask:") === 0 && now - Number(v) > 60000) st.remove(k);                            // one a minute
+    else if (k.indexOf("acct:") === 0) { let at = 0; try { at = JSON.parse(v).at; } catch (_) {}                // a pending account code (account.pb.js)
+      if (!(now - at <= 10 * 60000)) st.remove(k); }                                                          // lives 10 minutes
     else if (k.indexOf("ddbf:") === 0 && now - Number(v.split("|")[0]) > 5 * 60000) st.remove(k);              // D&D Beyond facts: 5 minutes
     else if (k.indexOf("ddbap:") === 0 && now > Number(v.slice(0, v.indexOf("|")))) st.remove(k);              // always-prepared spells: past their time
   }

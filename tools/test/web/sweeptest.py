@@ -64,7 +64,7 @@ req('DELETE','/api/collections/feedback/records/'+fid,tok=SU)
 c = req('POST','/api/collections/characters/records',{'ddb_id':900000002,'owner':ia,'data':{'id':900000002},'visibility':'private'},ta)[1]
 note = lambda text: req('POST','/api/collections/notes/records',{'character':c['id'],'author':ia,'scope':'own','text':text,'at':1},ta)
 s,v = note('a <b>bold</b> note'); check('a note with a whole tag is refused', s==400, v)
-s,v = note('an unclosed <img src=x onerror=alert(1) tag'); check('…and one with an unclosed tag too (as every other stored text)', s==400, v, known='#88')
+s,v = note('an unclosed <img src=x onerror=alert(1) tag'); check('…and one with an unclosed tag too (as every other stored text)', s==400, v)
 s,v = note('a plain note with 3 < 5 in it'); check('…but a plain "<" in a sentence is fine', s==200, v)
 
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

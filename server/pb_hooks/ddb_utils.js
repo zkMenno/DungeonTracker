@@ -202,14 +202,7 @@ module.exports.alwaysPrepared = function alwaysPrepared(classId, level, userId) 
 // player; it stops one account (and a stack of free ones per address, with the per-IP limits) from using our server
 // to hammer D&D Beyond, which would get us paused or blocked for everyone (security review, 29 Oct 2026).
 module.exports.allowFetch = function allowFetch(userId) {
-  const key = "ddb-rl:" + userId, now = Date.now();
-  let ok = true;
-  $app.store().setFunc(key, old => {
-    const times = String(old || "").split(",").map(Number).filter(t => t && now - t < 600000);
-    if (times.length >= 40) { ok = false; return times.join(","); }
-    times.push(now); return times.join(",");
-  });
-  if (!ok) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 60 s.");
+  if (!recent("ddb-rl:" + userId, 40, 600000)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 60 s.");
 };
 
 // The character's name and campaign id. These decide who counts as party, so they always come from D&D Beyond:
@@ -247,11 +240,16 @@ module.exports.ownText = function ownText(json) {
 // compacts D&D Beyond's data and never stores markup itself, so any tag-like string means a hand-made request:
 // refuse it. The engine escapes what it shows as well; this is the second lock.
 // A "<" that starts a tag, comment or doctype. A plain "<" in text ("HP < 10", "<3") is fine.
-const TAG = /<\s*[a-zA-Z!/?]/;
+const { TAG, NOTE_TAG, recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");   // shared with the other hooks (#88)
 // Throws a BadRequestError ("<what> can't contain HTML.") if the stored JSON, as the text that is saved, holds markup.
 // Checking the text instead of walking every parsed value is the same check (a tag can only sit inside a string or a
 // key, and both are in the text) at a fraction of the cost (walking a 100 KB sheet value by value in the JS engine was a
 // large part of the CPU cost of a sync in the load test). JSON can also spell "<" as \u003c: no part of the app ever writes that, so it's refused too.
+// Notes (plain text): the looser NOTE_TAG test (guard_utils.js), shared by a new and an edited note (#88).
+module.exports.assertPlainNote = function assertPlainNote(text) {
+  if (NOTE_TAG.test(String(text || ""))) throw new BadRequestError("{{plain:server.ddb.notesCanTContain}}");
+};
+module.exports.recent = recent;
 module.exports.assertNoMarkup = function assertNoMarkup(text, what) {
   const t = String(text || "");
   if (TAG.test(t) || /\\u003c/i.test(t)) throw new BadRequestError("{{plain:server.ddb.canTContainHtml what="+what + "}}");

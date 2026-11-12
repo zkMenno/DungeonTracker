@@ -146,6 +146,7 @@ elif [ -x "$PB_BIN" ]; then
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "player sign-in log (server: own rows only, no API writes, 90 days, staff read)"; python3 tools/test/web/signintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "server tidy (notes refuse unclosed tags, account codes one a minute at once, live codes survive the clean-up; #88)"; python3 tools/test/web/tidytest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "account (first-password window, sign out everywhere, remove password; #93)"; python3 tools/test/web/accounttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "sign-up shows no one's account (a used and an unused address answer alike; #45)"; python3 tools/test/web/signuptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
