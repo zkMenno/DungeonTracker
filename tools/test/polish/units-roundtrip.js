@@ -11,7 +11,7 @@
 //   3. every sheet, every tab, in imperial: no metric amount left on the page; back in metric: no feet or pounds left.
 // Run: node tools/test/polish/units-roundtrip.js (after node tools/build.js), or bash tools/test/polish.sh.
 const fs = require('fs'), path = require('path');
-const { check, withBrowser, openSheet, DIST } = require('../lib');
+const { check, withBrowser, openSheet } = require('../lib');
 const ROOT = path.join(__dirname, '..', '..', '..'), FIX = path.join(__dirname, '..', 'fixtures');
 
 // ── the values D&D Beyond sends, from every raw fixture and the item list ──
@@ -105,7 +105,7 @@ withBrowser(async browser => {
     const pg = await openSheet(browser, s, 390);
     const sweep = re => pg.evaluate(async src => {
       const rx = new RegExp(src), hits = [];
-      for (const [t] of PACK.tabs) { showTab(t); await new Promise(r => setTimeout(r, 80));
+      for (const [t] of (typeof TABS !== 'undefined' ? TABS : PACK.tabs)) { showTab(t); await new Promise(r => setTimeout(r, 80));
         const walker = document.createTreeWalker(document.querySelector('#app') || document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('textarea,input,[contenteditable],.nounits,code,script,style') ? 2 : 1 });
         for (let n = walker.nextNode(); n; n = walker.nextNode()) { const m = n.data.match(rx); if (m && n.parentElement.offsetParent !== null) hits.push(t + ': "' + n.data.trim().slice(0, 70) + '"'); }
         for (const el of document.querySelectorAll('#app [aria-label], #app [title]')) for (const a of ['aria-label', 'title']) { const v = el.getAttribute(a); if (v && rx.test(v)) hits.push(t + ' (' + a + '): "' + v.slice(0, 70) + '"'); }
