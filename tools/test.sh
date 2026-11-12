@@ -123,6 +123,7 @@ elif [ -x "$PB_BIN" ]; then
   step "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)"; python3 tools/test/web/dmreadtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "account delete (server: a DM and table maker leaves nothing behind; the other player's table still works)"; python3 tools/test/web/deletetest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "sweep #70 gaps (server: parallel code requests, outside-login fields, feedback rules, markup in notes)"; python3 tools/test/web/sweeptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "tracker version check (server: a save on an old version is refused, one locked step, #29)"; python3 tools/test/web/playrevtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
   # listening there is reused: it must write to the same $MAILSINK file.
   mp=${MAILSINK_PORT:-2525}

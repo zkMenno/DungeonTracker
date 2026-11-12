@@ -256,3 +256,21 @@ module.exports.assertNoMarkup = function assertNoMarkup(text, what) {
   const t = String(text || "");
   if (TAG.test(t) || /\\u003c/i.test(t)) throw new BadRequestError("{{plain:server.ddb.canTContainHtml what="+what + "}}");
 };
+
+// ── Tracker versions (#29) ────────────────────────────────────────────────────────────────────────────────
+// A play update. The page sends the rev it read; another save that got in since makes it stale: refused with 409
+// "play_stale" (the page re-reads, merges and sends again, web/sheet-boot.js). No rev (an older page, the dashboard):
+// accepted as before. Either way the stored rev becomes the current one + 1; a rev in the body never sets it. Reading
+// the current rev, the check and the write run in one transaction, which SQLite runs one at a time (PocketBase has a
+// single writer), so two saves on the same rev can't both pass.
+module.exports.playRevSave = function playRevSave(e) {
+  const b = e.requestInfo().body || {}, has = b.rev !== undefined && b.rev !== null && b.rev !== "", said = Number(b.rev);
+  if (has && !(Number.isInteger(said) && said >= 0)) throw new BadRequestError("play_rev");
+  e.app.runInTransaction(tx => {
+    const cur = tx.findRecordById("play", e.record.id).getInt("rev");
+    if (has && said !== cur) throw new ApiError(409, "play_stale");
+    e.record.set("rev", cur + 1);
+    e.app = tx;   // the save below (e.next) runs inside this transaction
+    e.next();
+  });
+};
