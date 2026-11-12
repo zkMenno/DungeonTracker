@@ -188,10 +188,12 @@ function startAttack(w, o){
   // 2. the server rolls (shared with the table, §23), 3. animations, 4. write the roll in
   // one shared roll: the d20 and the automatic hit riders' dice (a Bless-like d4), so the table's total is the server's
   const hk = Object.keys(me.hrid).filter(k => me.hrid[k].vals.length);
+  // the last step may run after the card was closed or another roll opened (cur is then null or another roll's): it
+  // reads the crit only while the card is still this one (#127: closing at once threw in curCrit)
   afterShared({ dice: [{n:1, s:20}].concat(hk.map(k => ({n: me.hrid[k].vals.length, s: me.hrid[k].die}))), mode: o.mode === 'norm' ? '' : o.mode,
       mod: w.hit + Object.values(me.hrid).reduce((t, x) => t + (x.flat || 0), 0) + me.exh, label: o.title && o.title !== w.name ? o.title+': '+w.name : (o.label || w.name), kind: 'attack' },
     (res, srv) => { if (cur !== me) return; if (res) { me.t = srvD20(res); hk.forEach((k, i) => { me.hrid[k].vals = res.vals[i + 1]; }); } me.srv = res ? res.srv : srv; },
-    () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
+    () => fx(k, () => { if (cur !== me) return; me.veil = null; flipKeys.add('d20'); if (!$('#dock').hidden) paintCur(['hit'], false); }, d20Dice(me.t), cur === me && curCrit() ? 'crit' : me.t.pick===1 ? 'fumble' : null));
 }
 // the burst an attack plays: its damage type's for a spell attack, a bow shot for ranged weapons, else a blade
 const atkFx = w => w.spell ? (FX['el_'+String(w.dmgType||'').toLowerCase()] ? 'el_'+String(w.dmgType).toLowerCase() : 'spell') : w.ranged ? 'arrow' : 'slash';
