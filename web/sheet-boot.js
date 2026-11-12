@@ -409,8 +409,12 @@ async function findSheet(pb, me, route, opts) {
 // An "offline" bar while there's no connection. Back online, the tracker is saved to the server again
 // (the engine's save(), if it has loaded). weak(on): the "weak connection" wording, shown even though the device
 // says it's online (the sheet came from this device's copy because the server didn't answer in time).
+// unsent: the device is online but the server keeps failing (5xx, 429 or no answer), so a tracker change or a note
+// waits on this device and is tried again by itself (#74: the engine's pushPlay and the note queue in sheetDb, which
+// say so with a 'dt-unsent' event, { what: 'play' | 'notes', on }): the "isn't saving" wording until both are sent.
 function offlineBadge() {
   const b = document.createElement('div'); b.className = 'offline'; b.setAttribute('role', 'status'); let weak = false;
+  const unsent = new Set();
   // the bar lines up with the header's content (like the staging bar), and while it shows, --offbar (its height and a
   // gap) is room at the top of the sticky header, under the bar (Menno, 1 Nov: the floating pill covered the name)
   const fit = () => {
@@ -429,11 +433,13 @@ function offlineBadge() {
       btn.onclick = () => location.reload(); b.append(t, btn); }
       b.hidden = false; requestAnimationFrame(fit); return; }
     if (b.classList.contains('stale')) { b.classList.remove('stale'); b.setAttribute('role', 'status'); }
-    b.textContent = navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
-    b.hidden = navigator.onLine && !weak; requestAnimationFrame(fit); };
+    const failing = navigator.onLine && unsent.size;
+    b.textContent = failing ? '{{plain:common.sheetLoad.serverNotSaving}}' : navigator.onLine && weak ? '{{plain:common.sheetLoad.slowShowingSaved}}' : '{{plain:common.sheetLoad.offlineChangesAreKept}}';
+    b.hidden = navigator.onLine && !weak && !failing; requestAnimationFrame(fit); };
   addEventListener('resize', () => requestAnimationFrame(fit));
   setTimeout(fit, 600);   // once the sheet (and its header) is drawn
   window.addEventListener('offline', set);
+  window.addEventListener('dt-unsent', e => { const d = e.detail || {}, had = unsent.size; if (d.on) unsent.add(d.what); else unsent.delete(d.what); if (!had !== !unsent.size) set(); });
   window.addEventListener('online', () => { set(); try { if (typeof save === 'function') save(); } catch (_) {} });   // eslint-disable-line no-undef
   set(); document.body.appendChild(b);
   return { weak(on) { weak = !!on; set(); }, stale(on) { stale = !!on; set(); } };
@@ -526,8 +532,16 @@ function sheetDb(pb, ch, me, mine) {
   };
 
   // Offline: note writes wait in a queue on this device (in order) and go out when the connection is back.
-  // net(e): the error is a network problem (no status), not a refusal from the server.
-  const QKEY = 'note-queue-' + ch.id, net = e => !navigator.onLine || !e || !e.status;
+  // net(e): the error is a network problem (no status) or the server being busy or down (429, 5xx: #74, the #68
+  // report's point 5), not a refusal: the write waits in the queue too, instead of the note going back in the box.
+  const QKEY = 'note-queue-' + ch.id, net = e => !navigator.onLine || !e || !e.status || e.status === 429 || e.status >= 500;
+  // Online but the server failing: the queue is tried again by itself after 10 s, 30 s, 60 s, then every 60 s (the
+  // `online` event never fires for this), and the "isn't saving" bar shows until it is empty ('dt-unsent', heard by offlineBadge).
+  const RETRY_MS = [10000, 30000, 60000]; let retryTimer = null, retryStep = 0;
+  const unsentBar = on => { try { dispatchEvent(new CustomEvent('dt-unsent', { detail: { what: 'notes', on } })); } catch (_) {} };
+  const retryLater = () => { clearTimeout(retryTimer); const ms = RETRY_MS[Math.min(retryStep, RETRY_MS.length - 1)]; retryStep++;
+    retryTimer = setTimeout(() => { retryTimer = null; flush(); }, ms); unsentBar(true); };
+  const retryDone = () => { clearTimeout(retryTimer); retryTimer = null; retryStep = 0; unsentBar(false); };
   // the queue in localStorage: read, add one write, run one write
   const queue = () => { try { return JSON.parse(localStorage.getItem(QKEY)) || []; } catch (_) { return []; } };
   // (a full device can't queue: thrown, so the engine puts the note back and says it couldn't be saved)
@@ -538,11 +552,16 @@ function sheetDb(pb, ch, me, mine) {
   // While older writes still wait in the queue (back online, but flush() hasn't sent them yet), this one joins the end
   // of the queue instead: sent straight away it could overtake them (an edit reaching the server before the note it
   // edits was created, or a delete before an earlier edit), and the server would refuse or undo it.
-  let flushing = false;
+  // One write at a time (independent review, 11 Nov): a write made while one sent straight away still waits for its
+  // answer joins the queue too, and a failed one goes to the front of the queue, before any made after it. Otherwise a
+  // slow 5xx could let a delete overtake its create (and the create would bring the note back).
+  let flushing = false, sending = false;
   const tryOrQueue = async op => {
     if (!navigator.onLine) return enqueue(op);
-    if (queue().length || flushing) { enqueue(op); return flush(); }
-    try { await run(op); } catch (e) { if (net(e)) enqueue(op); else throw e; }
+    if (queue().length || flushing || sending) { enqueue(op); return flush(); }
+    sending = true; let failed = false;
+    try { await run(op); } catch (e) { if (!net(e)) throw e; localStorage.setItem(QKEY, JSON.stringify([op].concat(queue()))); failed = true; }
+    finally { sending = false; if (failed) { if (navigator.onLine) retryLater(); } else if (queue().length) flush(); }
   };
   // Send the queued writes in order, stopping at the first network error (the rest wait for the next try).
   // A write the server refuses (not a network problem) is kept aside in note-failed-<id> (the last 50) instead of
@@ -563,13 +582,16 @@ function sheetDb(pb, ch, me, mine) {
       try { await pb.collection('notes').create(Object.assign({ id: op.id, character: ch.id, author: me, scope: 'own', kind: 'story', at: Date.now() }, op.data), { requestKey: null }); return 'done'; }
       catch (e2) { return net(e2) ? 'retry' : ''; } }
     return ''; };
-  const flush = async () => { if (flushing || !navigator.onLine) return; flushing = true;
-    try { for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
+  // (a device too full to take the sent write off the queue: no retrying, it would resend that write every minute)
+  const flush = async () => { if (flushing || sending || !navigator.onLine) return; flushing = true; let how;
+    try { how = await flushQueue(); } finally { flushing = false; }
+    if (!queue().length || how === 'full') retryDone(); else if (navigator.onLine) retryLater(); };
+  const flushQueue = async () => {
+    for (let q = queue(); q.length; q = queue()) { try { await run(q[0]); } catch (e) { if (net(e)) break;
         const how = await settled(q[0], e, q.slice(1)); if (how === 'retry') break;
         if (!how)
         try { const k = QKEY.replace('note-queue-', 'note-failed-'), f = JSON.parse(localStorage.getItem(k) || '[]'); f.push(Object.assign({ err: String((e && e.message) || e) }, q[0])); localStorage.setItem(k, JSON.stringify(f.slice(-50))); } catch (_) {} }
-      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { break; } } }
-    finally { flushing = false; } };
+      try { localStorage.setItem(QKEY, JSON.stringify(queue().slice(1))); } catch (_) { return 'full'; } } };
   window.addEventListener('online', () => flush()); flush();
 
   // A live note list (oldest first) for one filter, as an onSnapshot(cb, err) function: loaded once, then kept up to

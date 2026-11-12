@@ -486,14 +486,37 @@ function deviceFull(){
 // Beyond since this page loaded: writing now would put this page's older tracker over it. So nothing is written; a
 // short note says why and the page reloads to get the new character (at most every 30 s, so a page that can't get a
 // newer version, such as an older claude.ai sheet, doesn't keep reloading).
+// A write that fails while the device is still online (the server answers 5xx or 429, or doesn't answer: #74, from the
+// #68 report) is tried again by itself after 10 s, 30 s, 60 s and then every 60 s, until it goes through; the browser's
+// `online` event never fires for these, so without it the change waited for the next one. While it lasts the page
+// hears 'dt-unsent' (detail { what: 'play', on: true }; on false once sent), and web/sheet-boot.js shows its "isn't saving" bar. A refusal
+// (another 4xx) isn't tried again: sending the same thing gets the same answer; nor is an error without a status (a
+// bug, not the server). Offline, `online` sends it (below). A read of the db's copy that fails this way stops the write
+// too (it's tried again later): sent without that read, it would skip the merge and could put this page's older
+// tracker over another device's changes (independent review, 11 Nov).
+const RETRY_MS = [10000, 30000, 60000];
+let retryTimer = null, retryStep = 0, unsentSaid = false;
+const retryable = e => !!e && typeof e.status === 'number' && (e.status === 0 || e.status === 429 || e.status >= 500);
+function unsentShown(on){
+  if (unsentSaid === on) return; unsentSaid = on;
+  try { dispatchEvent(new CustomEvent('dt-unsent', { detail: { what: 'play', on } })); } catch(_){}
+}
+function retryLater(){
+  clearTimeout(retryTimer);
+  const ms = RETRY_MS[Math.min(retryStep, RETRY_MS.length - 1)]; retryStep++;
+  retryTimer = setTimeout(() => { retryTimer = null; if (dirtyAt() && navigator.onLine !== false) pushPlay(); else retryDone(); }, ms);
+  unsentShown(true);
+}
+function retryDone(){ clearTimeout(retryTimer); retryTimer = null; retryStep = 0; unsentShown(false); }
 let pushing = null, pushAgain = false;
 function pushPlay(){
   clearTimeout(remoteTimer); remoteTimer = null;
   if (!DB || VIEW || PART_HOLD) return Promise.resolve();   // (PART_HOLD: on an old copy while the server is ahead, above)
   if (pushing) { pushAgain = true; return pushing; }
   const doc = DB.doc(PLAY_DOC), at = dirtyAt();
+  let failed = null;
   pushing = (async () => {
-    let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(_){}
+    let now = null; try { if (doc.get) { const snap = await doc.get(); now = snap && snap.exists ? snap.data() : null; } } catch(e){ if (retryable(e)) throw e; }
     if (now && newerSync(now.stamp)) return syncedElsewhere('', true);
     if (now && now.stamp === DATA.syncedAt && newerPart(now.part)) return syncedElsewhere(now.part, true);   // a sync of some parts elsewhere
     if (now && now.stamp === DATA.syncedAt) takeRemote(now);
@@ -502,7 +525,9 @@ function pushPlay(){
     const sent = JSON.parse(JSON.stringify(S));
     await doc.set(sent); setBase(sent);   // what the db now holds: the base of the next merge
     if (dirtyAt() === at) { ls.set(DIRTY, 0); DIRTY_MEM = 0; }
-  })().catch(() => {}).finally(() => { pushing = null; if (pushAgain) { pushAgain = false; pushPlay(); } });
+  })().catch(e => { failed = e || {}; }).finally(() => { pushing = null;
+    if (pushAgain) { pushAgain = false; pushPlay(); return; }   // (a newer change: its own write decides about retrying)
+    if (failed && retryable(failed) && dirtyAt() && navigator.onLine !== false) retryLater(); else retryDone(); });
   return pushing;
 }
 // The server keeps a play record of at most 256 KB (UTF-8 bytes, 1763500000_bigger_play.js) and refuses a bigger one,
