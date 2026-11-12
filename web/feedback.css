@@ -63,3 +63,4 @@
 /* Add to home screen (feedback.js openInstall): the d20 icon next to the heading, numbered steps */
 .inhead{display:flex;align-items:center;gap:12px} .inhead img{border-radius:12px;flex:none} .inhead h2{margin:0}
 .insteps{margin:0;padding-left:22px;display:grid;gap:8px;line-height:1.45}
+.insteps + .fbsub{margin-top:12px}   /* the Brave line under Safari's steps */

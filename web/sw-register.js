@@ -289,9 +289,42 @@ window.trapFocus = dialog => {
 // ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────
 // Chrome, Edge and Samsung Internet offer their own install box once the site qualifies (web/manifest.webmanifest,
 // the d20 icons, the service worker): beforeinstallprompt is kept here so the menus' "Add to home screen" can open it.
-// Safari (iPhone/iPad) and Firefox have no such box: the dialog then shows the two taps (web/feedback.js openInstall).
+// Safari (iPhone/iPad), Firefox and Brave have no such box (Brave's says "can't be installed", so it's skipped there):
+// the dialog then shows the taps for the browser in use (installWhich below, web/feedback.js openInstall).
 // Already opened from the home screen (standalone): the menu row isn't shown at all.
 window.installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.installEvt = e; });
 addEventListener('appinstalled', () => { window.installEvt = null; });
 window.isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+// Which browser's steps the install dialog shows (#98, 12 Nov). A pure function of the user agent, so
+// tools/test/install-ua.js can feed it real strings: o.brave = navigator.brave exists (Brave copies Chrome's and
+// Safari's user agent, so this is the only tell), o.touch = navigator.maxTouchPoints (an iPad asks for the desktop
+// site and says "Macintosh"). Returns one of: ios, iosChrome, iosOther (Edge, Firefox, Opera on iOS 16.4+), iosOld
+// (those on older iOS: only Safari can), iosBrave, androidChrome, androidEdge, samsung, androidFirefox, androidBrave,
+// android (anything else on Android), macSafari (Safari 17+: Add to Dock), desktopFirefox, desktop.
+// <install-which>
+function installWhich(ua, o) {
+  o = o || {};
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && o.touch > 1)) {
+    if (o.brave) return 'iosBrave';
+    if (!/CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(ua)) return 'ios';
+    const v = (ua.match(/OS (\d+)_(\d+)/) || []).slice(1).map(Number);
+    if (v.length && (v[0] < 16 || (v[0] === 16 && v[1] < 4))) return 'iosOld';
+    return /CriOS/.test(ua) ? 'iosChrome' : 'iosOther';
+  }
+  if (/Android/.test(ua)) {
+    if (o.brave) return 'androidBrave';
+    if (/SamsungBrowser\//.test(ua)) return 'samsung';
+    if (/Firefox\//.test(ua)) return 'androidFirefox';
+    if (/EdgA\//.test(ua)) return 'androidEdge';
+    if (/Chrome\//.test(ua) && !/OPR\/|YaBrowser|UCBrowser|MiuiBrowser|HuaweiBrowser|; wv\)/.test(ua)) return 'androidChrome';
+    return 'android';
+  }
+  if (/Firefox\//.test(ua)) return 'desktopFirefox';
+  const safari = /Macintosh/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua) && (ua.match(/Version\/(\d+)[\d.]* Safari/) || [])[1];
+  if (safari && +safari >= 17) return 'macSafari';
+  return 'desktop';
+}
+// </install-which>
+window.installWhich = installWhich;
