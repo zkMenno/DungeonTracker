@@ -1300,6 +1300,15 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl li.lair .dmtn{font-style:normal;color:var(--muted)}   /* the Lair row (dm-foes.js): not a creature */
 .dmturnl li.on{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent);font-weight:700}
 .dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass)}
+/* Party sheets (#39, dm.js partyCard): one link a sheet; the name wraps whole, the race and classes under it */
+.dmpartyl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.dmpartya{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "s s";gap:2px 12px;align-items:baseline;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .12s ease,transform var(--t-press) var(--ease-out)}
+@media (hover:hover) and (pointer:fine){ .dmpartya:hover{border-color:var(--brass)} }
+.dmpartya:active{transform:scale(.98)}
+.dmpn{grid-area:n;min-width:0;overflow-wrap:anywhere;font-weight:700;text-wrap:pretty}
+.dmpsub{grid-area:s;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.dmpvis{grid-area:v;white-space:nowrap}
+@media (max-width:420px){ .dmpartya{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "s" "v"} .dmpvis{white-space:normal} }
 .dmtn{min-width:0;overflow-wrap:anywhere}
 .dmtt{font-family:var(--f-num);font-size:1.2rem;white-space:nowrap}
 .dmthid{font-family:var(--f-body,inherit);font-size:.9rem;cursor:help}

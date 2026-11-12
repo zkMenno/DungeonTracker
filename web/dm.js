@@ -18,6 +18,10 @@
 //      rolled through /api/roll, initiative into the turn order above; an enemy at 0 HP leaves the order. Its Lair switch
 //      adds a "Lair" row at initiative 20 (losing ties), and Next turn tells it whose turn starts (legendary actions back,
 //      recharge rolls).
+//   6. Party sheets (#39): on a campaign table, the campaign's sheets its players share (Party or Public, verified),
+//      each opening the normal read-only sheet in a new tab. The server's rules let the proven DM read them (#38,
+//      server/pb_migrations/1763700000_dm_read.js); this only lists them: the table's campaign from its own record,
+//      then the characters. Read when the table opens and on Refresh. A code table has none (its DM isn't proven).
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
 (() => {
@@ -42,6 +46,7 @@
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
+    party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -68,7 +73,7 @@
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
-    paint();
+    paint(); loadParty();
   }
   // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
   // A first subscribe that fails (a flaky connection) is tried again with a growing pause, up to about a minute.
@@ -82,6 +87,25 @@
     read(); sub();
     const conn = pb.realtime.subscribe('PB_CONNECT', () => read()).catch(() => null);
     st.unsub.push(() => { live = false; if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); });
+  }
+
+  // ── Party sheets ────────────────────────────────────────────────────────────────────────────────────────────
+  // The campaign's shared sheets, by name; not the DM's own (they open them from home). A failed read says so, with
+  // Refresh. Only the answer for the table still showing is kept (the DM may switch tables meanwhile).
+  const PF = 'id,name,handle,ddb_id,visibility,data.race.name,data.classes';
+  async function loadParty(){
+    const t = st.cur, P = st.party;
+    P.tid = t ? t.id : ''; P.list = []; P.err = false;
+    if (!t || t.kind !== 'campaign') return paintParty();
+    P.busy = true; paintParty();
+    try {
+      const camp = (await pb.collection('tables').getOne(t.id, { fields: 'campaign', requestKey: null })).campaign;
+      const me = pb.authStore.record && pb.authStore.record.id;
+      const list = camp ? await pb.collection('characters').getFullList({ sort: 'name', fields: PF, requestKey: null,
+        filter: pb.filter('campaign = {:c} && verified = true && (visibility = "party" || visibility = "public") && owner != {:m}', { c: camp, m: me || '' }) }) : [];
+      if (P.tid === t.id) P.list = list.slice(0, 50);
+    } catch (e) { if (P.tid === t.id) P.err = true; }
+    if (P.tid === t.id) { P.busy = false; paintParty(); }
   }
 
   // ── Become the DM ──────────────────────────────────────────────────────────────────────────────────────────
@@ -303,6 +327,18 @@
       + (T.on ? '<button type="button" class="btn" id="dmend">{{home.dm.endFight}}</button>' : '')
       + (list.length ? '<button type="button" class="btn primary" id="dmnext">{{home.dm.nextTurn}}</button>' : '') + '</div></section>';
   }
+  // Party sheets: one link per sheet (its name, then race and classes), in a new tab so the DM screen stays open
+  function partyCard(){
+    const t = st.cur, P = st.party;
+    if (t.kind !== 'campaign') return '<section class="card dmparty" id="dmparty">' + secH('📚', '{{home.dm.partyTitle}}') + '<p class="small muted">{{home.dm.partyCode}}</p></section>';
+    const rows = P.list.map(c => { const d = c.data || {}, race = d.race && d.race.name ? d.race.name : '', cls = (Array.isArray(d.classes) ? d.classes : []).map(k => (k && k.name ? k.name + ' ' + (+k.level || '') : '').trim()).filter(Boolean).join(' / ');
+      const sub = [race, cls].filter(Boolean).join(', ');
+      return '<li><a class="dmpartya" href="/' + encodeURIComponent(c.handle || '') + '/' + encodeURIComponent(c.ddb_id || '') + '" target="_blank" rel="noopener"><span class="dmpn">' + esc(c.name || '?') + '</span>'
+        + (sub ? '<span class="small muted dmpsub">' + esc(sub) + '</span>' : '') + '<span class="small muted dmpvis">' + (c.visibility === 'public' ? '{{home.dm.partyPublic}}' : '{{home.dm.partyParty}}') + ' <span aria-hidden="true">↗</span></span></a></li>'; }).join('');
+    return '<section class="card dmparty" id="dmparty">' + secH('📚', '{{home.dm.partyTitle}}') + '<p class="small muted">{{home.dm.partyText}}</p>'
+      + (P.busy && !rows ? '<p class="muted" role="status">{{home.dm.partyLoading}}</p>' : P.err ? '<p class="small dmmsg bad" role="status">{{home.dm.partyFailed}}</p>' : rows ? '<ul class="dmpartyl">' + rows + '</ul>' : '<p class="muted">{{home.dm.partyEmpty}}</p>')
+      + '<div class="row saverow"><button type="button" class="btn small" id="dmpartyre"' + (P.busy ? ' disabled' : '') + '>{{home.dm.partyRefresh}}</button></div></section>';
+  }
   function feedCard(){
     const list = merged();
     return '<section class="card dmfeed" id="dmfeed">' + secH('📜', '{{home.dm.feedTitle}}')
@@ -310,12 +346,13 @@
   }
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
-    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + foes.card() + trayCard() + feedCard() : '') + becomeCard() + makeCard();
+    box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard();
   }
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
   const paintTray = () => { const lbl = $('#dmlabel'), focus = document.activeElement === lbl; swap('dmtray', trayCard()); if (focus) { const n = $('#dmlabel'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
   const paintTurns = () => swap('dmturns', turnsCard());
+  const paintParty = () => { if (st.cur) swap('dmparty', partyCard()); };
   const paintFeed = () => { swap('dmfeed', feedCard()); paintTurns(); };
 
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
@@ -342,6 +379,7 @@
       case 'dminit': { t.init = !t.init; if (t.init && !count()) t.d = { 20: 1 }; paintTray(); const n = $('#dminit'); if (n) n.focus(); return; }
       case 'dmclear': t.d = {}; t.m = 0; t.mode = ''; st.last = null; return paintTray();
       case 'dmroll': return roll();
+      case 'dmpartyre': { await loadParty(); const r = $('#dmpartyre'); if (r) r.focus(); return; }
       // the row whose turn starts: an enemy's gets its legendary actions back and rolls to recharge (dm-foes.js)
       case 'dmnext': { const T = turnsGet(), list = turnOrder(), n = list.length; if (!n) return; T.cur = (T.cur % n) + 1; if (T.cur >= n) { T.cur = 0; T.round++; } turnsSet(T); paintTurns();
         const now = list[T.cur]; if (now && !now.pc && !now.lair) foes.turnStart(now.name.toLowerCase()); return turnsSend(); }
