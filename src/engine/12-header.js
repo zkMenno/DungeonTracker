@@ -39,7 +39,7 @@ function hpTile(){
 // HP drawer (restyled, Menno 8 Nov): the title, a health bar with "39/81" under it, a divider, then −5 / −1 / +1 / +5 /
 // Full and an amount box for Damage, Heal or Temp HP, with the last amounts used under it (hpRecentHtml)
 function hpMenu(){
-  return '<div class="hpm">'+dhead('❤️','{{sheet.header.hitPoints}}', '')+hpBar()+'<hr class="ddiv">'+'<div class="hpq">'
+  return '<div class="hpm">'+dhead('❤️','{{sheet.header.hitPoints}}', '', '', 'hp')+hpBar()+'<hr class="ddiv">'+'<div class="hpq">'
     + '<button class="btn" data-act="hpadj" data-n="-5">−5</button><button class="btn" data-act="hpadj" data-n="-1">−1</button>'
     + '<button class="btn" data-act="hpadj" data-n="1">+1</button><button class="btn" data-act="hpadj" data-n="5">+5</button>'
     + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>' + dsBox()
@@ -122,7 +122,7 @@ const DRAWER_HEAD = {
 // "23/36" (+ temp HP) for the HP drawer's header
 const hpVal = () => S.hp+'/'+D.hpMax+(S.temp?' +'+S.temp:'');
 // drawer header: emoji, title, value (id lets a repaint update the value in place)
-const dhead = (emo, title, val, id) => '<div class="dhead"><span class="emo" aria-hidden="true">'+emo+'</span><span class="dtitle">'+esc(title)+'</span><span class="dval"'+(id?' id="'+id+'"':'')+'>'+esc(val)+'</span></div>';
+const dhead = (emo, title, val, id, help) => '<div class="dhead"><span class="emo" aria-hidden="true">'+emo+'</span><span class="dtitle">'+esc(title)+'</span>'+(help ? helpQ(help) : '')+'<span class="dval"'+(id?' id="'+id+'"':'')+'>'+esc(val)+'</span></div>';
 // The HP drawer's health bar: filled to HP / max in the tile's colour (hpColour), temp HP as a blue piece after it
 // (never past the end), and the number under it (#hpval). paintHpBar() updates it in place, so the width slides.
 const hpPct = () => { const m = D.hpMax || 1, h = Math.max(0, Math.min(1, S.hp / m)); return { h: h * 100, t: Math.min(1 - h, (S.temp || 0) / m) * 100 }; };
