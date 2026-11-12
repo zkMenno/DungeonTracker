@@ -203,7 +203,6 @@
     }
   },
   "quickRoll": {
-    "favourites": "⭐ Favourites",
     "skills": "Skills",
     "savingThrows": "Saving throws",
     "abilityChecks": "Ability checks",
@@ -213,11 +212,12 @@
     "searchPerceptionInitiativeSt": "Search rolls",
     "sortBy": "Sort",
     "sortSheet": "Sheet order",
+    "sortName": "Name",
     "sortHigh": "Highest first",
     "sortLow": "Lowest first",
+    "sortCustom": "Custom order",
     "dragToReorder": "drag to reorder",
     "holdAndDragTo": "hold and drag to reorder",
-    "tapNextToA": "Tap ☆ next to a roll to pin it here.",
     "nothingMatchesTryA": "Nothing matches. Try a skill, save or ability name.",
     "removeFav": "Remove from favourites",
     "addFav": "Add to favourites"

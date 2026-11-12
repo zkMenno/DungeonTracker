@@ -268,9 +268,8 @@
   "quickRoll": {
     "_": [
       "🎲 Quick roll",
-      "The Quick roll drawer on the top bar (any check, save or skill, with favourites)."
+      "The Quick roll drawer on the top bar (any check, save or skill; favourites on top of their section)."
     ],
-    "favourites": "Text: ⭐ Favourites",
     "skills": "Text: Skills",
     "savingThrows": "Text: Saving throws",
     "abilityChecks": "Text: Ability checks",
@@ -279,12 +278,13 @@
     "close": "Screen-reader label: Close",
     "searchPerceptionInitiativeSt": "Empty-box hint: Search: perception, initiative, stealth, lock…",
     "sortBy": "Screen-reader label of the sort choice next to the search box: Sort",
-    "sortSheet": "Sort choice: Sheet order (the order the sheet lists them in)",
+    "sortSheet": "Sort choice: Sheet order (the order the sheet lists them in). Also on the Stats tab's skills",
+    "sortName": "Sort choice: Name (A to Z)",
     "sortHigh": "Sort choice: Highest first (biggest bonus at the top)",
     "sortLow": "Sort choice: Lowest first (smallest bonus at the top)",
+    "sortCustom": "Sort choice: Custom order (the player drags rows into their own order)",
     "dragToReorder": "Text: drag to reorder",
     "holdAndDragTo": "Text: hold and drag to reorder",
-    "tapNextToA": "Text: Tap ☆ next to a roll to pin it here.",
     "nothingMatchesTryA": "Text: Nothing matches. Try a skill, save or ability name.",
     "removeFav": "Screen-reader label: the filled star on a Quick roll row",
     "addFav": "Screen-reader label: the empty star on a Quick roll row"

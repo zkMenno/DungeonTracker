@@ -1,9 +1,10 @@
 // ── §18 Menu, rests and Quick roll ─────────────────────────────────────────────────────────────────────────
 // The three drawers on the top bar: ☰ menu (General: sync, support, add to home screen; Customise: theme, dice sets,
 // tabs at the top or bottom, dice rolling, sounds, others' dice, units; Help: report a bug), 🎲 Quick roll (any check, save, skill
-// or tool, with favourites) and the rest window (short rest with hit dice, long rest, which rolls a magic item's dice of
+// or tool, favourites on top of their section) and the rest window (short rest with hit dice, long rest, which rolls a magic item's dice of
 // charges back: rollCharges). Also bindDragList(), the
-// drag-to-reorder helper that §10 uses for its favourite lists too, and autoCloseRoll() for confirmation sheets.
+// drag-to-reorder helper that §10 uses for its favourite lists too, the sort helpers (sortSelect, sortRows, dragOrder)
+// that Quick roll and the Stats tab's skills share, and autoCloseRoll() for confirmation sheets.
 // Only one drawer is open at a time: each opener closes the others. On desktop (deskFine) they open as windows; on
 // phones fitBox() sizes them to the screen. Swipes and the mouse wheel on a drawer or dialog never scroll the page
 // behind it (SCROLL_TRAP).
@@ -360,7 +361,32 @@ function closeRollBox(dir){
   }
   foldShut(box, done);
 }
-// The Quick roll rows by section: [[title, rows, kind], …] with Favourites first. Each row is
+// ── Sorting: the Stats tab's skills and Quick roll (Menno, 12 Nov, #79 #80) ───────────────────────────────────
+// One control for both, remembered per character (ui is per character): Sheet order (as D&D Beyond lists them), Name,
+// Highest first, Lowest first, or Custom order (drag the rows; the order is kept as a list of keys, and rows it
+// doesn't know yet go after the known ones, in sheet order).
+const SORT_KINDS = ['sheet', 'name', 'high', 'low', 'custom'];
+function sortKind(v){ return SORT_KINDS.includes(v) ? v : 'sheet'; }
+// the <select>: attrs are its id / class / data attributes
+function sortSelect(attrs, cur){
+  const t = { sheet:'{{menu.quickRoll.sortSheet}}', name:'{{menu.quickRoll.sortName}}', high:'{{menu.quickRoll.sortHigh}}', low:'{{menu.quickRoll.sortLow}}', custom:'{{menu.quickRoll.sortCustom}}' };
+  return '<select '+attrs+' aria-label="{{attr:menu.quickRoll.sortBy}}">'+SORT_KINDS.map(v => '<option value="'+v+'"'+(cur === v ? ' selected' : '')+'>'+t[v]+'</option>').join('')+'</select>';
+}
+// rows in the chosen order (a copy; Sheet order returns them as they are). keyOf(row) → its key in the custom order,
+// labelOf(row) → its name, bonusOf(row) → its bonus. Ties go by name.
+function sortRows(rows, by, order, keyOf, labelOf, bonusOf){
+  if (by === 'sheet') return rows;
+  const name = (x, y) => labelOf(x).localeCompare(labelOf(y));
+  if (by === 'name') return rows.slice().sort(name);
+  if (by === 'high' || by === 'low') return rows.slice().sort((x, y) => (by === 'high' ? bonusOf(y) - bonusOf(x) : bonusOf(x) - bonusOf(y)) || name(x, y));
+  const at = r => { const i = (order || []).indexOf(keyOf(r)); return i < 0 ? 1e6 + rows.indexOf(r) : i; };
+  return rows.slice().sort((x, y) => at(x) - at(y));
+}
+// after a drag inside one list: the dragged keys first in their new order, then every other key as it was (other
+// sections keep their places, since each list only compares its own keys)
+const dragOrder = (order, prev) => order.concat((prev || []).filter(k => !order.includes(k)));
+
+// The Quick roll rows by section: [[title, rows, kind], …]. Each row is
 // {term, label, bonus, sub, q}; q is the lower-case text the search box matches against.
 function qrRows(){
   const tag = (s) => s.exp ? 'expertise' : s.prof ? 'proficient' : '';
@@ -374,15 +400,16 @@ function qrRows(){
   const toolList = [...new Set(D.profs.tools.map(t => profKey(t)).concat(owned("Thieves' Tools") ? ["Thieves' Tools"] : []))];
   const tools = toolList.map(t => { const ab = toolAbility(t), base = t.split(/\s/)[0].replace(/[’']s?$/,'');
     return row(t, t.replace("'",'’'), toolBonus(ab, base), abbr(ab)+(toolExpert(base)?', expertise':toolProf(base)?', proficient':''), 'tool '+(TOOL_WORDS[t]||'')); });
-  // ⭐ Favourites: starred rolls, in the order they were starred
-  const all = [].concat(skills, saves, checks, tools), fav = qrFavs().map(l => all.find(r => r.label === l)).filter(Boolean);
-  // the sort next to the search (Menno, 3 Nov): sheet order (favourites in the order the player dragged them), or by
-  // bonus within each section, favourites included (dragging pauses meanwhile: paintRollBox, bindQrDrag)
-  const by = qrSort(), sorted = rows => by === 'sheet' ? rows : rows.slice().sort((x, y) => (by === 'high' ? y.bonus - x.bonus : x.bonus - y.bonus) || x.label.localeCompare(y.label));
-  return [['{{menu.quickRoll.favourites}}', sorted(fav), 'fav'], ['{{menu.quickRoll.skills}}', sorted(skills)], ['{{menu.quickRoll.savingThrows}}', sorted(saves)], ['{{menu.quickRoll.abilityChecks}}', sorted(checks)], ['{{menu.quickRoll.tools}}', sorted(tools)]];
+  // no separate Favourites section any more (Menno, 12 Nov, #80): starred rolls stay in their own section, on top of it
+  // and marked in brass, each part in the chosen sort (dragging only in Custom order: paintRollBox, bindQrDrag)
+  const by = qrSort(), favs = qrFavs(), sorted = rows => sortRows(rows, by, qrOrder(), r => r.label, r => r.label, r => r.bonus);
+  const part = rows => sorted(rows.filter(r => favs.includes(r.label))).concat(sorted(rows.filter(r => !favs.includes(r.label))));
+  return [['{{menu.quickRoll.skills}}', part(skills)], ['{{menu.quickRoll.savingThrows}}', part(saves)], ['{{menu.quickRoll.abilityChecks}}', part(checks)], ['{{menu.quickRoll.tools}}', part(tools)]];
 }
-// Quick roll's sort, remembered on this device: 'sheet' (default), 'high' or 'low'
-const qrSort = () => ['high', 'low'].includes(ui.qrSort) ? ui.qrSort : 'sheet';
+// Quick roll's sort, remembered per character: sheet (default), name, high, low or custom
+const qrSort = () => sortKind(ui.qrSort);
+// Quick roll's custom order (labels). Until the player drags, it starts from the favourites' old dragged order.
+const qrOrder = () => Array.isArray(ui.qrOrder) ? ui.qrOrder : qrFavs();
 // Quick roll favourites (labels). Starts with the old "most used" set until the player changes it.
 const qrFavs = () => Array.isArray(ui.qrFav) ? ui.qrFav : ['Initiative','Perception','Stealth','Insight','Investigation','Athletics','Acrobatics'];
 // Stars or unstars a Quick roll row and repaints the list in place (search text and scroll positions kept).
@@ -454,13 +481,14 @@ function bindDragList(root, name, rowSel, keyOf, done){
   root.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest(rowSel) || (e.target.parentElement && e.target.parentElement.closest(rowSel))) e.preventDefault(); });
   ['pointerup','pointercancel'].forEach(t => root.addEventListener(t, e => { if (d && e.pointerId === d.pid) finish(); }));
 }
-// Makes Quick roll's favourites draggable (not while a sort by bonus is on: .qrsorted); repaints with scroll positions kept.
+// Makes Quick roll's rows draggable within their section, only in Custom order (.qrdrag) and not while a search
+// filters the list (.qrfinding); repaints with scroll positions kept.
 function bindQrDrag(box){
-  bindDragList(box, 'qr', '.qrfav:not(.qrsorted) .qrrow', r => r.querySelector('.qrgo').dataset.l, order => {
-    ui.qrFav = order.concat(qrFavs().filter(l => !order.includes(l))); saveUi();
+  bindDragList(box, 'qr', '.qrlist:not(.qrfinding) .qrdrag .qrrow', r => r.querySelector('.qrgo').dataset.l, order => {
+    ui.qrOrder = dragOrder(order, qrOrder()); saveUi();
     const top = box.scrollTop, ql = box.querySelector('.qrlist'), lt = ql ? ql.scrollTop : 0;
     paintRollBox(); box.scrollTop = top; const q2 = box.querySelector('.qrlist'); if (q2) q2.scrollTop = lt;
-  }, () => ($('#qrsearch')||{}).value);
+  });
 }
 // Draws Quick roll: pinned title and search, then the sections. The search hides rows that don't match and shows
 // each match once.
@@ -473,24 +501,21 @@ function paintRollBox(){
   // title and search stay pinned at the top while the list scrolls
   box.innerHTML = '<div class="qrtop"><div class="cardhead" style="margin-bottom:8px"><h2 class="boxh">{{menu.quickRoll.quickRoll}}</h2><button class="x2" data-act="rollboxclose" aria-label="{{attr:menu.quickRoll.close}}">×</button></div>'
     + '<div class="qrfind"><input id="qrsearch" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:menu.quickRoll.searchPerceptionInitiativeSt}}" autocomplete="off">'
-    + '<select id="qrsort" class="qrsort" aria-label="{{attr:menu.quickRoll.sortBy}}">'
-    + [['sheet', '{{menu.quickRoll.sortSheet}}'], ['high', '{{menu.quickRoll.sortHigh}}'], ['low', '{{menu.quickRoll.sortLow}}']].map(([v, t]) => '<option value="'+v+'"'+(qrSort() === v ? ' selected' : '')+'>'+t+'</option>').join('')
-    + '</select></div></div>'
-    + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows, kind]) => '<div class="qrsec'+(kind?' qr'+kind:'')+(kind === 'fav' && qrSort() !== 'sheet' ? ' qrsorted' : '')+'"><h3 class="menuh">'+title+(kind === 'fav' && rows.length > 1 && qrSort() === 'sheet' ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h3>'
-        + (kind === 'fav' && !rows.length ? '<p class="small muted qrhint">{{menu.quickRoll.tapNextToA}}</p>' : '')
+    + sortSelect('id="qrsort" class="qrsort"', qrSort()) + '</div></div>'
+    + '<div class="qrlist">'+(typeof srToBox === 'function' ? srToBox() : '')+freeBox()+qrRows().map(([title, rows]) => { const drag = qrSort() === 'custom' && rows.length > 1;
+      return '<div class="qrsec'+(drag ? ' qrdrag' : '')+'"><h3 class="menuh">'+title+(drag ? '<span class="qrdraghint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</span>' : '')+'</h3>'
         + rows.map(r => { const on = qrFavs().includes(r.label);
-          return '<div class="qrrow" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
-          + '<button class="btn rollbtn qrgo '+(/ save$/.test(r.label)?'savebtn':'primary')+'" data-act="qroll" data-l="'+esc(r.label)+'" data-b="'+r.bonus+'">'+(/ save$/.test(r.label)?'🛡️ ':'🎲 ')+sgn(r.bonus)+'</button></div>'; }).join('') + '</div>').join('')
+          return '<div class="qrrow'+(on ? ' qrstar' : '')+'" data-q="'+esc(r.q)+'"><div class="qrn"><span class="qrl"><button class="spstar'+(on?' on':'')+'" data-act="qrfav" data-l="'+esc(r.label)+'" aria-pressed="'+on+'" aria-label="'+(on?'{{attr:menu.quickRoll.removeFav}}':'{{attr:menu.quickRoll.addFav}}')+'">'+(on?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(r.term)+'">'+esc(r.label)+'</button></span><span class="small muted">'+esc(r.sub)+'</span></div>'
+          + '<button class="btn rollbtn qrgo '+(/ save$/.test(r.label)?'savebtn':'primary')+'" data-act="qroll" data-l="'+esc(r.label)+'" data-b="'+r.bonus+'">'+(/ save$/.test(r.label)?'🛡️ ':'🎲 ')+sgn(r.bonus)+'</button></div>'; }).join('') + '</div>'; }).join('')
     + '<p class="small muted qrnone" hidden>{{menu.quickRoll.nothingMatchesTryA}}</p></div>';
   $('#qrsort').addEventListener('change', e => { ui.qrSort = e.target.value; saveUi(); qrRepaint(); const s = $('#qrsort'); if (s) s.focus(); });
   const inp = $('#qrsearch');
   inp.addEventListener('input', () => {
-    const q = inp.value.trim().toLowerCase(); let any = false;
+    const q = inp.value.trim().toLowerCase(); let any = false; box.querySelector('.qrlist').classList.toggle('qrfinding', !!q);
     box.querySelectorAll('.qrsec').forEach(sec => { let n = 0; sec.querySelectorAll('.qrrow').forEach(r => { const on = !q || r.dataset.q.includes(q); r.hidden = !on; if (on) n++; }); sec.hidden = !n; if (n) any = true; });
     // with a search, show each match once (first section wins)
     if (q) { const seen = new Set(); box.querySelectorAll('.qrrow:not([hidden])').forEach(r => { const k = r.querySelector('.qrgo').dataset.l; if (seen.has(k)) r.hidden = true; seen.add(k); }); box.querySelectorAll('.qrsec').forEach(sec => { sec.hidden = !sec.querySelector('.qrrow:not([hidden])'); }); }
     box.querySelector('.qrnone').hidden = any;
-    const h = box.querySelector('.qrhint'); if (h) { h.hidden = !!q; h.closest('.qrsec').hidden = !!q; }
   });
 }
 // ── Free roll ──────────────────────────────────────────────────────────────────────────────────────────────
