@@ -39,7 +39,7 @@ onBootstrap((e) => {
 // checkRoll has the limits) → {id, vals, d20, total, at, shared, to}.
 // Who may roll to a table: with a character, its owner, and only while that character is a member there (for a
 // campaign table: still verified and still in that campaign, checked again here). Without a character: the table's
-// DM (phase 1c; nobody is a DM yet). Anyone else gets the same 404 as for a table that doesn't exist. Without a table
+// DM (phase 1c: proven by /api/dm/check, or "I'm running this" on a code table). Anyone else gets the same 404 as for a table that doesn't exist. Without a table
 // it's simply a fair roll for yourself, never shared. "by" is the character's name from the server, never the body's.
 // Shared when: a table, to is not "self", the character's Share switch is on, and the table is under 60 a minute.
 // A roll "to the DM" goes in full to the DM feed; the table feed gets a stub (who, what kind: no label, no numbers).
@@ -184,7 +184,8 @@ routerAdd("POST", "/api/dm/check", (e) => {
   // before (and is cleared) or after (and sees the new DM; see /api/roll)
   $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id);
     if (T.getString("dm") !== me) { u.clearDmFeed(t.id, tx); u.dropFoes(t.id, tx); T.set("turns", null); }   // the last DM's fight isn't the new one's
-    T.set("dm", me); T.set("dm_ddb_user", dmUser); T.set("dm_checked", new DateTime()); tx.save(T); });
+    // dm_how: which proof it was, so the nightly re-check knows what must still hold (table_utils dmProofHolds, #87)
+    T.set("dm", me); T.set("dm_ddb_user", dmUser); T.set("dm_how", how); T.set("dm_checked", new DateTime()); tx.save(T); });
   for (let rs; (rs = $app.findRecordsByFilter("dm_claims", "table = {:t}", "", 200, 0, { t: t.id })).length;) rs.forEach(r => $app.delete(r));   // all used up
   return e.json(200, { dm: true, how, name: t.getString("name") });
 }, $apis.requireAuth("users"));
@@ -195,7 +196,7 @@ routerAdd("POST", "/api/dm/leave", (e) => {
   if (t.getString("dm") !== e.auth.id) throw new NotFoundError("{{plain:server.table.notThere}}");
   // a code table you made: delete it instead (stepping down would leave it with nobody to run it)
   if (t.getString("kind") === "code" && t.getString("creator") === e.auth.id) throw new BadRequestError("{{plain:server.table.deleteInstead}}");
-  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); T.set("dm", ""); T.set("turns", null); tx.save(T); u.clearDmFeed(t.id, tx); u.dropFoes(t.id, tx); u.dropIfEmpty(T, tx); });
+  $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); T.set("dm", ""); T.set("dm_ddb_user", 0); T.set("dm_how", ""); T.set("dm_checked", ""); T.set("turns", null); tx.save(T); u.clearDmFeed(t.id, tx); u.dropFoes(t.id, tx); u.dropIfEmpty(T, tx); });
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 
@@ -325,16 +326,28 @@ routerAdd("GET", "/api/tables", (e) => {
   const ids = [...new Set(mine.map(m => m.getString("table")))];
   // without a character: also the tables you're the DM of, and code tables you made (even with nobody seated)
   if (!cid) for (const t of $app.findRecordsByFilter("tables", "dm = {:me} || (kind = 'code' && creator = {:me})", "", 50, 0, { me })) if (ids.indexOf(t.id) < 0) ids.push(t.id);
+  // Everything for all the tables in three queries (tables, their feeds, their members), not four per table (#87; up to
+  // ~150 tables). "table = a || table = b || …" with one parameter each, like the memberships query above.
+  const any = (field, list) => [list.map((_, i) => field + " = {:x" + i + "}").join(" || "), Object.fromEntries(list.map((x, i) => ["x" + i, x]))];
+  const byTable = (rows) => { const m = {}; for (const r of rows) (m[r.getString("table")] = m[r.getString("table")] || []).push(r); return m; };
+  const tabs = {}, feeds = {}, seats = {};
+  if (ids.length) {
+    const [ft, pt] = any("id", ids), [fx, px] = any("table", ids);
+    for (const t of $app.findRecordsByFilter("tables", ft, "", 0, 0, pt)) tabs[t.id] = t;
+    // a feed per table and audience ("table", "dm"); the first one found counts, as findFirstRecordByFilter did
+    for (const f of $app.findRecordsByFilter("roll_feeds", fx, "", 0, 0, px)) { const k = f.getString("table") + ":" + f.getString("audience"); if (!feeds[k]) feeds[k] = f.id; }
+    Object.assign(seats, byTable($app.findRecordsByFilter("memberships", fx, "name", 0, 0, px)));
+  }
   const out = [];
   for (const tid of ids) {
-    let t; try { t = $app.findRecordById("tables", tid); } catch (_) { continue; }
-    const isDm = t.getString("dm") === me, feed = (a) => { try { return $app.findFirstRecordByFilter("roll_feeds", "table = {:t} && audience = {:a}", { t: tid, a }).id; } catch (_) { return ""; } };
+    const t = tabs[tid]; if (!t) continue;
+    const isDm = t.getString("dm") === me, feed = (a) => feeds[tid + ":" + a] || "";
     const my = mine.find(m => m.getString("table") === tid);
     const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
     out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
-      members: $app.findRecordsByFilter("memberships", "table = {:t}", "name", 50, 0, { t: tid }).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
+      members: (seats[tid] || []).slice(0, 50).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
   }
   return e.json(200, { tables: out });
 }, $apis.requireAuth("users"));
@@ -379,7 +392,7 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   catch (err) { console.log("roll cleanup dm codes: " + err); }
   const st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl|foes-rl):/.test(k)) continue;
+    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl|foes-rl|save-rl):/.test(k)) continue;
     const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
     if (now - last > (k.indexOf("make-rl:") === 0 ? 86400000 : 3600000)) st.remove(k);   // the make limit counts a day
   }

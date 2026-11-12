@@ -64,6 +64,7 @@
     "canTContainHtml": "{what} can’t contain angle brackets (the less-than and greater-than signs).",
     "slowDown": "D&D Beyond asked us to slow down. Try again in a minute.",
     "mailBusy": "Lots of sign-in codes are going out right now. Try again in a while, or sign in with your password if you set one.",
+    "tooManySaves": "That’s a lot of saves from this account at once. Wait a minute: your changes stay on this device and sync after.",
     "tooManyNotes": "That’s a lot of notes at once. Wait a minute and try again.",
     "notesFull": "This character has 2,000 notes. Delete some old ones to write new ones.",
     "noteTooLong": "That note is too long: keep it under 10,000 characters (split it in two).",
