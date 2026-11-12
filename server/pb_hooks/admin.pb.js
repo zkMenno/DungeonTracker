@@ -274,7 +274,7 @@ routerAdd("GET", "/api/admin/overview", (e) => {
 routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
   const r = $app.findRecordById("feedback", e.request.pathValue("id")); $app.delete(r);
-  u.log(u.who(me), "feedback", "", r.getString("text").slice(0, 80), r.getString("author"));
+  u.log(u.who(me), "feedback", "", r.getString("kind"), r.getString("author"));   // not its text: the note itself is gone
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
@@ -427,7 +427,7 @@ routerAdd("GET", "/api/admin/log", (e) => {
 
 // A player deletes their account (or it's removed): the staff log forgets their name, emails and characters.
 onRecordAfterDeleteSuccess((e) => {
-  require(`${__hooks}/admin_utils.js`).forgetPlayer(e.record.id, e.record.getString("username"), e.record.email());
+  require(`${__hooks}/admin_utils.js`).forgetPlayer(e.record.id);
   e.next();
 }, "users");
 

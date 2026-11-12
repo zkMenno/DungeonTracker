@@ -1,7 +1,9 @@
 # The Privacy page's promises about what is kept and for how long, checked on the server (#84, 12 Nov):
 #   • feedback keeps at most 12 months: the daily clean-up (feedback.pb.js feedback-cleanup) deletes older notes
-#   • deleting an account blanks its name, emails and characters in the staff log (admin_utils.js forgetPlayer), both on
-#     rows that carry the account's id and on older rows that only have its username or email; staff rows stay as they are
+#   • deleting an account blanks its name, emails and characters in the staff log (admin_utils.js forgetPlayer) on the
+#     rows that carry its id; staff rows, rows without its id and other players' rows stay as they are (older rows were
+#     filled in or blanked once by pb_migrations/1763900001_admin_log_player.js)
+#   • a player downloads their own feedback (GET /api/account/feedback, for "Download my data"), and only their own
 #   • outside logins map no display name (also in sweeptest.py) and no stored account has one
 # Why: each is a sentence on the Privacy page that only held by reading the code.
 # Backdates and seeds rows straight in the test server's database file ($PB_WORK/pb_data/data.db), as signintest.py
@@ -31,11 +33,19 @@ def user(n):
     s,u = req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n,'username':n+'player'},SU)
     return u['id']
 ia, ib = user('pva'), user('pvb')
+ta = req('POST','/api/collections/users/auth-with-password',{'identity':'pva@example.test','password':'Passw0rd-pva'})[1]['token']
+
+# ── Your own feedback, for Download my data ──
+req('POST','/api/collections/feedback/records',{'kind':'bug','text':'privacy test: mine','author':ia},SU)   # (as the superuser: no per-IP limit, other tests send feedback too)
+req('POST','/api/collections/feedback/records',{'kind':'idea','text':'privacy test: someone else’s','author':ib},SU)
+s,mine = req('GET','/api/account/feedback',tok=ta)
+check('a player gets their own feedback for the download', s==200 and [x['text'] for x in mine.get('items',[])]==['privacy test: mine'], mine)
+s,_ = req('GET','/api/account/feedback'); check('…and signed out, nobody does', s in (401,403), s)
 
 # ── Feedback: 12 months at most ──
 ids = []
 for t in ('thirteen months old', 'eleven months old', 'from today'):
-    s,f = req('POST','/api/collections/feedback/records',{'kind':'idea','text':'privacy test: '+t}); ids.append(f.get('id'))
+    s,f = req('POST','/api/collections/feedback/records',{'kind':'idea','text':'privacy test: '+t},SU); ids.append(f.get('id'))
 check('three feedback notes sent', all(ids), ids)
 try:
     c = db()
@@ -54,8 +64,8 @@ for i in left: req('DELETE','/api/collections/feedback/records/'+i,tok=SU)
 rows = [  # (player, action, target, detail): what the log would hold
     (ia, 'email', 'pvaplayer', 'pva@example.test → pva2@example.test'),           # a new row, with the account's id
     (ia, 'unshare', 'pvaplayer', 'Pip (D&D Beyond 900000002), was public'),
-    ('', 'logout', 'pvaplayer', ''),                                               # an older row: only the username
-    ('', 'limits', 'pva@example.test', ''),                                        # …or the email
+    ('', 'logout', 'pvaplayer', ''),                                               # no id: left alone (a reused name)
+    ('', 'limits', 'pva@example.test', ''),
     ('', 'staff-add', 'pva@example.test', 'moderator'),                            # a staff action with the same address: stays
     (ib, 'logout', 'pvbplayer', ''),                                               # another player's: stays
 ]
@@ -71,7 +81,7 @@ s,_ = req('DELETE','/api/collections/users/records/'+ia,tok=SU); check('the firs
 c = db(); got = {r[0]: r[1:] for r in c.execute("SELECT id, target, detail FROM admin_log WHERE id LIKE 'pvtest%'")}; c.close()
 gone = lambda i: got.get('pvtest%09d' % i)
 check('rows with the account’s id: no username, email or character left', all(gone(i) == ('(deleted account)', '') for i in (0, 1)), got)
-check('older rows with only its username or email: blanked too', all(gone(i) == ('(deleted account)', '') for i in (2, 3)), got)
+check('rows without its id are left alone (a username can be taken again by someone else)', gone(2) == ('pvaplayer', '') and gone(3) == ('pva@example.test', ''), got)
 check('…a staff action on the same address and another player’s row stay as they were', gone(4) == ('pva@example.test', 'moderator') and gone(5) == ('pvbplayer', ''), got)
 check('the rows themselves stay (who did what, and when)', len(got) == 6, got)
 c = db(); c.execute("DELETE FROM admin_log WHERE id LIKE 'pvtest%'"); c.commit(); c.close()

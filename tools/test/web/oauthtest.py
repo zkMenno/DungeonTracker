@@ -63,6 +63,8 @@ try:
     s, lg = req('GET', '/api/logs?filter=' + urllib.request.quote("message~'OAuth2 avatar'"), tok=SU)
     check('…without trying to fetch or keep the profile picture the provider offered', 'avatar' not in (d.get('record') or {})
           and s == 200 and lg.get('totalItems') == 0, [d.get('record'), s, lg.get('totalItems') if isinstance(lg, dict) else lg])
+    s, u1 = req('GET', '/api/collections/users/records/' + (d.get('record') or {}).get('id', 'x'), tok=SU)
+    check('…and keeps no display name from the provider (it sent "Fake …"; Privacy page: address, service, account number only, #84)', s == 200 and not u1.get('name'), u1)
     s, d2 = oauth(); check('…and the same login again signs into that same account', s == 200 and d2.get('record', {}).get('id') == (d.get('record') or {}).get('id'), d2)
     # the sign-in log (#63, signins.pb.js): each outside login is one row; a provider other than Google, Apple or
     # Discord (this fake "oidc" one) is logged as "other"

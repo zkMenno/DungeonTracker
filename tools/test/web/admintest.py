@@ -144,8 +144,8 @@ s,n2 = req('GET','/api/admin/totp/new',tok=TM); req('POST','/api/admin/totp/enab
 s,d = req('GET','/api/admin/users?q=bobby',tok=TM); check('a moderator can search players', s==200 and len(d['items'])==1 and d['items'][0]['email']=='bobby@example.test')
 s,_ = req('POST','/api/admin/users/'+ib+'/limits',tok=TM); check('a moderator can let a new code through', s==200)
 s,_ = req('POST','/api/admin/users/'+ib+'/logout',tok=TM); check('a moderator can sign a player out everywhere', s==200)
-s,l = req('GET','/api/collections/admin_log/records?perPage=1&sort=-created&filter='+urllib.parse.quote("action='logout'"),tok=SU)
-check('…the staff log row names the player account it was about (so deleting it can blank the row, #84)', s==200 and l['items'] and l['items'][0].get('player')==ib)
+s,l = req('GET','/api/collections/admin_log/records?perPage=10&sort=-created&filter='+urllib.parse.quote("action='logout' || action='limits'"),tok=SU)
+check('…the staff log rows name the player account they were about (so deleting it can blank them, #84)', s==200 and {r['action'] for r in l['items'] if r.get('player')==ib}=={'logout','limits'})
 s,_ = req('GET','/api/collections/users/records/'+ib,tok=tb); check('…and the player’s old session is gone', s in (401,403,404))
 for a,b in [('remove-password',{}),('email',{'email':'x@example.test'})]:
     s,_ = req('POST','/api/admin/users/'+ib+'/'+a,b,tok=TM); check('a moderator can’t '+a, s==404)
