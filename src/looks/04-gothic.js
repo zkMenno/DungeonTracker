@@ -18,7 +18,7 @@ module.exports = {
     { noise:{ freq:[.9, .9], octaves:2, alpha:.06 } },
   ],
   // the few words this look says its own way (left out: plain English)
-  words: { ok:'So be it ✓', cancel:'Begone', log:'Journal', clean:'🕯️ All quiet.', critIcon:'🦇' },
+  words: { ok:'So be it ✓', log:'Journal', clean:'🕯️ All quiet.', critIcon:'🦇' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
   dice: { font:'"Grenze Gotisch", Georgia, serif', fscale:1.2, bold:true, groups:{ metal:'The Count’s Treasury', wood:'The Cursed Village', stone:'The Crypt', glass:'The Haunted Manor', gems:'Blood Jewels', elemental:'Dark Powers' }, sets:{
     rv_stake: { from:'silver', group:'metal', name:'Silver Stake', desc:'Polished silver, dark numerals' },

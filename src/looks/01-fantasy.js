@@ -16,7 +16,7 @@ module.exports = {
     { noise:{ freq:[.8, .8], octaves:2, alpha:.05 } },
   ],
   // the few words this look says its own way (left out: plain English)
-  words: { ok:'So be it ✓', cancel:'Nay', log:'Chronicle', clean:'⚜ All in order.', critIcon:'⚜' },
+  words: { ok:'So be it ✓', log:'Chronicle', clean:'⚜ All in order.', critIcon:'⚜' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
   dice: { font:'"Cinzel", Georgia, serif', bold:true, groups:{ metal:'The King’s Vault', wood:'The Enchanted Wood', stone:'Castle Stone', glass:'The Lady of the Lake', gems:'The Crown Jewels', elemental:'Dragon’s Breath' }, sets:{
     fk_crown: { from:'doubloon', group:'metal', name:'Sunlit Crown', desc:'Polished gold, dark numerals' },

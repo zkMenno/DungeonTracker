@@ -1,0 +1,268 @@
+// ── DM enemies: 👹 the fight (part of web/dm-foes.js, see its header; joined into the served dm-foes.js by tools/build.js) ──
+// Rolling (initiative, attacks, damage, recharge, group saves, all through POST /api/roll), changing the fight (copies
+// in, HP, conditions, out) and drawing its card: a row per copy, opened to act on it.
+// Richer fights (phase 4, 11 Nov; device only like the rest):
+//   Conditions on a copy (the players' 14): shown on its row, and they change its rolls as the sheet's condFx does
+//   (Poisoned, Frightened, Blinded, Prone or Restrained: disadvantage on attacks; Invisible: advantage; Restrained:
+//   disadvantage on Dex saves; Paralyzed, Petrified, Stunned or Unconscious: Str and Dex saves fail). Advantage and
+//   disadvantage together make a normal roll, the DM's own switch counting as one more.
+//   Legendary actions: a count a round per type (la); each copy's used ones (lu) go back to 0 at the start of its turn.
+//   Recharge: an action with rc 4–6 is "spent" once used (sp); at the start of its turn (dm.js calls turnStart for the
+//   row that comes up) a d6 per spent action is rolled through /api/roll, and rc or more brings it back. An action
+//   with no to-hit (hit: null) has no attack roll: a breath weapon, its button rolls the damage straight away.
+//   Lair: a switch adds a "Lair" row to the turn order at initiative 20 that loses ties (lairRows, read by turnOrder).
+//   Group save: pick copies, an ability and a DC; one roll per kind of enemy (n d20, two each with advantage or
+//   disadvantage, at most 20 dice a roll as the server takes) and each copy's bonus added here; pass or fail per row.
+//   Ability scores (ab) and saves (sv) are optional on a type; a save without its own bonus uses the score's modifier.
+//   The switches Behind the screen, Roll each and Roll their hit points are remembered on this device (dm-foes-prefs).
+
+  // ── Rolling ────────────────────────────────────────────────────────────────────────────
+  // one roll through the server; returns {vals, d20, total} (or throws). Labels are cut like the DM tray's.
+  const roll = (tid, dice, mod, label, kind, hide, mode) => H.api('/api/roll', { table: tid, dice, mode: mode || '', mod, label: txt(label, 80), kind, to: hide ? 'dm' : 'table' });
+  const d20Pick = r => r.d20 ? +r.d20.pick : +((r.vals || [])[0] || [])[0];
+
+  async function rollInitiative(){
+    const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
+    if (!todo.length || S.busy) return;
+    const byType = {}; todo.forEach(c => (byType[c.t] = byType[c.t] || []).push(c));
+    const jobs = [];
+    for (const t of Object.keys(byType)) {
+      const list = byType[t], ty = f.types[t];
+      if (S.each && todo.length <= MAX_DEPLOY) list.forEach(c => jobs.push({ name: c.name, ids: [c.id], ib: ty.ib }));
+      else jobs.push({ name: list.length > 1 ? ty.name + ' ×' + list.length : list[0].name, ids: list.map(c => c.id), ib: ty.ib });
+    }
+    const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
+    try {
+      for (const j of jobs) {
+        if (S.tid !== tid || S.fight !== f) break;   // the DM moved to another table, or cleared the fight
+        await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', false);
+        const key = txt('Initiative ' + j.name, 80).replace(/^initiative\b[\s:·-]*/i, '').toLowerCase();
+        f.init[key] = Array.from(new Set((f.init[key] || []).concat(j.ids)));
+        saveFight();
+      }
+    } catch (e) { S.msg = navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
+    S.busy = false; H.repaint(); H.order();
+  }
+  const failMsg = e => navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}';
+  // What a copy's conditions do to a roll of kind 'attack' or 'save' (ab: 'dex'…), as the sheet's condFx (engine §12b)
+  // without exhaustion: {adv: [names], dis: [names], fail: the condition that makes the save fail, or null}
+  function condFx(c, kind, ab){
+    const on = n => c.cond.includes(n), adv = [], dis = [];
+    if (kind === 'attack') { ['Poisoned', 'Frightened', 'Blinded', 'Prone', 'Restrained'].forEach(n => on(n) && dis.push(n)); if (on('Invisible')) adv.push('Invisible'); }
+    if (kind === 'save' && ab === 'dex' && on('Restrained')) dis.push('Restrained');
+    const fail = kind === 'save' && (ab === 'str' || ab === 'dex') ? ['Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].find(on) || null : null;
+    return { adv, dis, fail };
+  }
+  // the roll's mode: the DM's pick counts as one more source; advantage and disadvantage together cancel out
+  const mixMode = (pick, f) => { const a = f.adv.length + (pick === 'adv' ? 1 : 0), d = f.dis.length + (pick === 'dis' ? 1 : 0); return a && d ? '' : a ? 'adv' : d ? 'dis' : ''; };
+  const spend = (c, i) => { const a = S.fight.types[c.t].atk[i]; if (a && a.rc && !c.sp.includes(i)) { c.sp.push(i); c.sp.sort((x, y) => x - y); } };
+  async function attack(c, i){
+    const ty = S.fight.types[c.t], a = ty && ty.atk[i]; if (!a || S.busy || c.sp.includes(i)) return;
+    if (a.hit === null) {   // no attack roll (a breath weapon): it's used, and its damage rolls at once
+      spend(c, i); saveFight();
+      S.last[c.id] = { i, name: a.n, hit: null, dmg: null };
+      return parseDmg(a.dmg) ? damage(c) : H.repaint();
+    }
+    const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
+    try {
+      const m = mixMode(S.mode[c.id] || '', condFx(c, 'attack'));
+      const r = await roll(tid, [{ n: 1, s: 20 }], a.hit, c.name + ': ' + a.n, 'other', S.hid, m);
+      if (S.tid !== tid) return;
+      const p = d20Pick(r);
+      S.last[c.id] = { i, name: a.n, hit: { total: +r.total, pick: p, mode: m, vals: r.d20 ? r.d20.dice.map(Number) : [p] }, dmg: null };
+      S.mode[c.id] = ''; spend(c, i); saveFight();
+    } catch (e) { S.msg = failMsg(e); }
+    S.busy = false; H.repaint();
+  }
+  // A d6 for each spent action of a copy: rc or more brings it back. Says what happened on the fight card (S.info).
+  async function recharge(c){
+    const ty = S.fight.types[c.t]; if (!ty || !c.sp.length || S.busy) return;
+    const tid = S.tid, which = c.sp.slice(); S.busy = true; S.msg = ''; H.repaint();
+    try {
+      const r = await roll(tid, [{ n: which.length, s: 6 }], 0, c.name + ': ' + '{{plain:home.dm.foes.rechargeWord}}', 'other', S.hid);
+      if (S.tid !== tid) return;
+      const v = ((r.vals || [])[0] || []).map(Number), said = [];
+      which.forEach((i, k) => { const a = ty.atk[i], got = v[k] >= a.rc; if (got) c.sp = c.sp.filter(x => x !== i);
+        said.push(got ? '{{plain:home.dm.foes.rechargeBack name=' + a.n + ' n=' + v[k] + '}}' : '{{plain:home.dm.foes.rechargeNot name=' + a.n + ' n=' + v[k] + '}}'); });
+      S.info = c.name + ': ' + said.join(' '); saveFight();
+    } catch (e) { S.msg = failMsg(e); }
+    S.busy = false; H.repaint();
+  }
+  // The start of a turn-order row's turn (dm.js, on Next turn): its copies get their legendary actions back and roll
+  // to recharge what they spent
+  async function turnStart(key){
+    ensure(); const ids = S.fight.init[key]; if (!Array.isArray(ids)) return;
+    const list = ids.map(copyOf).filter(c => c && alive(c));
+    let changed = false;
+    list.forEach(c => { if (c.lu) { c.lu = 0; changed = true; } });
+    if (changed) { saveFight(); H.repaint(); }
+    for (const c of list) if (c.sp.length) { while (S.busy) await new Promise(r => setTimeout(r, 50)); await recharge(c); }
+  }
+  // Group save: the picked copies that are still up, one roll per kind of enemy and mode
+  async function groupSave(){
+    const G = S.gs, f = S.fight, ai = ABS.indexOf(G.ab), dc = opt(G.dc, 1, 40);
+    const who = f.copies.filter(c => G.pick[c.id] && alive(c));
+    if (!who.length) { G.err = '{{plain:home.dm.foes.gsNobody}}'; return H.repaint(); }
+    if (dc === null) { G.err = '{{plain:home.dm.foes.gsNoDc}}'; return H.repaint(); }
+    if (S.busy) return;
+    G.err = ''; G.res = {}; G.done = { ab: ai, dc }; S.msg = '';   // (set before anything is drawn: an auto-fail shows at once)
+    const groups = [];
+    for (const c of who) {
+      const fx = condFx(c, 'save', G.ab), ty = f.types[c.t], bonus = saveBonus(ty, ai);
+      if (fx.fail) { G.res[c.id] = { fail: fx.fail, ok: false, bonus }; continue; }
+      const mode = mixMode('', fx), per = mode ? 2 : 1;
+      let g = groups.find(x => x.t === c.t && x.mode === mode && (x.list.length + 1) * per <= 20);   // the server takes 20 dice of a kind
+      if (!g) groups.push(g = { t: c.t, mode, list: [] });
+      g.list.push(c);
+    }
+    const tid = S.tid; S.busy = true; H.repaint();
+    try {
+      for (const g of groups) {
+        if (S.tid !== tid || S.fight !== f) break;
+        const per = g.mode ? 2 : 1, ty = f.types[g.t], name = g.list.length > 1 ? ty.name + ' ×' + g.list.length : g.list[0].name;
+        const r = await roll(tid, [{ n: g.list.length * per, s: 20 }], 0, '{{plain:home.dm.foes.gsLabel ab=' + AB_SHORT[ai] + ' dc=' + dc + '}}' + ' ' + name, 'other', S.hid);
+        const v = ((r.vals || [])[0] || []).map(Number);
+        g.list.forEach((c, k) => {
+          const d = v.slice(k * per, k * per + per), pick = g.mode === 'adv' ? Math.max(...d) : g.mode === 'dis' ? Math.min(...d) : d[0], bonus = saveBonus(ty, ai);
+          G.res[c.id] = { dice: d, pick, mode: g.mode, bonus, total: pick + bonus, ok: pick + bonus >= dc };
+        });
+      }
+    } catch (e) { S.msg = failMsg(e); }
+    S.busy = false; H.repaint();
+  }
+  async function damage(c){
+    const L = S.last[c.id], ty = S.fight.types[c.t], a = ty && L && ty.atk[L.i], p = a && parseDmg(a.dmg); if (!p || S.busy) return;
+    const crit = !!L.hit && L.hit.pick === 20;   // a natural 20 doubles the damage dice (not the modifier)
+    let room = 40 - p.dice.reduce((t, d) => t + d.n, 0);   // the server takes 40 dice in all, so a crit doubles what fits
+    const dice = p.dice.map(d => { const extra = crit ? Math.max(0, Math.min(d.n, 20 - d.n, room)) : 0; room -= extra; return { n: d.n + extra, s: d.s }; });
+    if (!dice.length) { L.dmg = { total: p.mod, crit }; return H.repaint(); }   // a flat number ("1") needs no roll
+    const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
+    try {
+      const r = await roll(tid, dice, p.mod, c.name + ': ' + a.n + ' ' + '{{plain:home.dm.foes.dmgWord}}' + (crit ? ' (' + '{{plain:home.dm.foes.crit}}' + ')' : ''), 'other', S.hid);
+      if (S.tid !== tid) return;
+      L.dmg = { total: +r.total, crit };
+    } catch (e) { S.msg = navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
+    S.busy = false; H.repaint();
+  }
+
+  // ── Changing the fight ─────────────────────────────────────────────────────────────────
+  // n copies of a type already in the fight's types; returns how many went in (0 when the fight is full)
+  function deployType(tid, want){
+    const f = S.fight, ty = f.types[tid]; if (!ty) return 0;
+    const n = Math.min(num(want, 1, MAX_DEPLOY, 1), MAX_COPIES - f.copies.length);
+    if (n < 1) { S.msg = '{{plain:home.dm.foes.full}}'; S.book.msg = S.msg; return 0; }
+    const pf = ty.hpf && S.rollHp ? parseDmg(ty.hpf, true) : null;
+    for (let k = 0; k < n; k++) {
+      f.num[tid] = (f.num[tid] || 0) + 1;
+      let max = ty.hp;
+      if (pf) max = Math.max(1, pf.dice.reduce((t, d) => { let s = 0; for (let j = 0; j < d.n; j++) s += rnd(d.s); return t + s; }, pf.mod));
+      f.copies.push({ id: newId(), t: tid, name: txt(ty.name + ' ' + f.num[tid], 60), max: num(max, 1, 9999, 1), hp: num(max, 1, 9999, 1), cond: [], lu: 0, sp: [] });
+    }
+    S.msg = ''; saveFight(); return n;
+  }
+  function deployTypes(tid){
+    const ty = S.lib.find(t => t.id === tid); if (!ty) return;
+    S.fight.types[tid] = Object.assign({}, ty);
+    deployType(tid, S.deploy[tid]);
+  }
+  function setHp(c, delta){
+    c.hp = num(c.hp + delta, 0, c.max, c.hp); saveFight();
+    H.repaint(); H.order();   // the turn order may change: Down leaves it, and "bloodied" goes to the players' strip (dm.js sends only on a change)
+  }
+  function removeCopy(id){
+    const f = S.fight, c = copyOf(id), was = c && alive(c);
+    f.copies = f.copies.filter(x => x.id !== id);
+    for (const k of Object.keys(f.init)) { f.init[k] = f.init[k].filter(i => i !== id); if (!f.init[k].length) delete f.init[k]; }
+    delete S.gs.pick[id]; delete S.gs.res[id];
+    S.open = ''; S.last = {}; saveFight(); H.repaint(); if (was) H.order();
+  }
+  function toggleCond(c, name){
+    if (!CEMO[name]) return;
+    c.cond = c.cond.includes(name) ? c.cond.filter(n => n !== name) : CONDS.map(x => x[0]).filter(n => n === name || c.cond.includes(n));
+    saveFight(); H.repaint();
+  }
+
+  function resultHtml(c, ty){
+    const L = S.last[c.id], a = ty.atk[L.i], hit = L.hit, p = a && parseDmg(a.dmg);
+    const pick = hit ? hit.pick : 0, top = hit ? '<span class="foeresd muted small">' + keptDice(hit.vals, hit.mode, hit.pick) + ' ' + sgn(a ? a.hit || 0 : 0)
+      + (pick === 20 ? ' {{home.dm.foes.nat20}}' : pick === 1 ? ' {{home.dm.foes.nat1}}' : '') + '</span><b class="foetot">' + (+hit.total) + '</b>' : '<span class="foeresd muted small">{{home.dm.foes.noAtkRoll}}</span>';
+    return '<div class="foeres' + (pick === 20 ? ' nat20' : pick === 1 ? ' nat1' : '') + '" role="status"><span class="foeresn">' + esc(L.name) + '</span>' + top
+      + (p ? '<button type="button" class="btn primary" data-foedmg="' + c.id + '"' + (S.busy ? ' disabled' : '') + '>' + (L.dmg ? '{{home.dm.foes.again}}' : '{{home.dm.foes.damage}}') + ' ' + esc(a.dmg) + '</button>' : '')
+      + (L.dmg ? '<span class="foedmg"><b>' + (+L.dmg.total) + '</b> {{home.dm.foes.dmgWord}}' + (L.dmg.crit ? ' ({{home.dm.foes.crit}})' : '') + '</span>' : '') + '</div>';
+  }
+  // the line under a copy's name: its conditions, legendary actions left, the last group save
+  function tagLine(c, ty){
+    const parts = c.cond.map(n => CEMO[n] + ' ' + n);
+    if (ty.la) parts.push('{{plain:home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}');
+    const r = S.gs.res[c.id], D = S.gs.done;
+    if (r && D) parts.push((r.ok ? '✓ ' : '✕ ') + (r.fail ? '{{plain:home.dm.foes.gsAutoFail ab=' + AB_SHORT[D.ab] + '}}' : '{{plain:home.dm.foes.gsTag ab=' + AB_SHORT[D.ab] + ' n=' + r.total + '}}') + ', ' + (r.ok ? '{{plain:home.dm.foes.gsPass}}' : '{{plain:home.dm.foes.gsFail}}'));
+    return parts.length ? '<span class="foetags small">' + esc(parts.join(', ')) + '</span>' : '';
+  }
+  // what the conditions do to its attacks, said under the attack buttons
+  function condHint(c){
+    const f = condFx(c, 'attack'); if (!f.adv.length && !f.dis.length) return '';
+    const parts = f.adv.map(n => CEMO[n] + ' ' + n + ': {{plain:home.dm.foes.condAdv}}').concat(f.dis.map(n => CEMO[n] + ' ' + n + ': {{plain:home.dm.foes.condDis}}'));
+    if (f.adv.length && f.dis.length) parts.push('{{plain:home.dm.foes.condCancel}}');
+    return '<p class="small foecondfx">' + parts.map(esc).join('<br>') + '</p>';
+  }
+  const atkLabel = a => esc(a.n) + (a.hit !== null ? ' ' + sgn(a.hit) : '') + (a.rc ? ' <span class="foerc">(' + (a.rc === 6 ? '{{home.dm.foes.rc6}}' : '{{home.dm.foes.rc lo=' + a.rc + '}}') + ')</span>' : '');
+  function rowHtml(c){
+    const ty = S.fight.types[c.t], open = S.open === c.id, down = !alive(c), tags = tagLine(c, ty);
+    let h = '<li class="foerow' + (down ? ' down' : '') + (open ? ' open' : '') + '"><button type="button" class="foehead' + (tags ? ' hastags' : '') + '" data-foe="' + c.id + '" aria-expanded="' + open + '">'
+      + '<span class="foename">' + esc(c.name) + '</span><span class="foeac">{{home.dm.foes.acShort ac=' + (+ty.ac) + '}}</span>'
+      + '<span class="foehp">' + (down ? '<b>{{home.dm.foes.down}}</b>' : '<b>' + (+c.hp) + '</b> / ' + (+c.max)) + '</span>' + tags
+      + '<span class="foebar" aria-hidden="true"><span style="transform:scaleX(' + (c.hp / c.max).toFixed(3) + ')"></span></span></button>';
+    if (open) {
+      h += '<div class="foebody"><div class="foehpedit"><label class="small muted" for="foeamt">{{home.dm.foes.amount}}</label>'
+        + '<input id="foeamt" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="4" value="' + esc(S.amt) + '" placeholder="0">'
+        + '<button type="button" class="btn" data-foeheal="' + c.id + '">{{home.dm.foes.heal}}</button>'
+        + '<button type="button" class="btn danger solid" data-foehurt="' + c.id + '">{{home.dm.foes.hurt}}</button></div>';
+      const acts = ty.atk.map((a, i) => [a, i]).filter(([a]) => a.hit !== null || a.dmg || a.rc);
+      if (acts.length) h += '<div class="foeatks">' + acts.map(([a, i]) => { const spent = c.sp.includes(i);
+          return '<button type="button" class="btn' + (spent ? ' spent' : '') + '" data-foeatk="' + c.id + ':' + i + '"' + (S.busy || spent ? ' disabled' : '') + '>' + atkLabel(a) + (spent ? ' <span class="foerc">{{home.dm.foes.spent}}</span>' : '') + '</button>'; }).join('')
+        + (c.sp.length ? '<button type="button" class="btn" data-foerch="' + c.id + '"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.rechargeRoll}}</button>' : '')
+        + '<button type="button" class="btn quiet" data-foemode="' + c.id + '">' + modeWord(S.mode[c.id] || '') + '</button></div>' + condHint(c);
+      if (S.last[c.id]) h += resultHtml(c, ty);
+      if (ty.la) h += '<div class="foeleg"><span class="small muted">{{home.dm.foes.legTitle}}</span><b>{{home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}</b>'
+        + '<button type="button" class="btn small" data-foelegr="' + c.id + '"' + (c.lu ? '' : ' disabled') + '>{{home.dm.foes.legReset}}</button>'
+        + '<button type="button" class="btn small" data-foeleg="' + c.id + '"' + (c.lu < ty.la ? '' : ' disabled') + '>{{home.dm.foes.legUse}}</button></div>';
+      h += '<div class="row saverow"><button type="button" class="btn" data-foecond="' + c.id + '" aria-expanded="' + (S.cond === c.id) + '">⚠️ {{home.dm.foes.condTitle}}' + (c.cond.length ? ' (' + c.cond.length + ')' : '') + '</button></div>';
+      if (S.cond === c.id) h += '<div class="foeconds" role="group" aria-label="{{attr:home.dm.foes.condTitle}}">' + CONDS.map(([n, e]) => '<button type="button" class="btn small foecond' + (c.cond.includes(n) ? ' on' : '') + '" data-foect="' + c.id + '" data-n="' + n + '" aria-pressed="' + c.cond.includes(n) + '"><span aria-hidden="true">' + e + '</span> ' + n + '</button>').join('') + '</div>';
+      if (ty.notes) h += '<p class="small muted foenotes">' + esc(ty.notes) + '</p>';
+      if (ty.x) h += '<div class="row saverow"><button type="button" class="btn quiet" data-foestat="' + c.id + '" aria-expanded="' + (S.stat === c.id) + '">'
+        + (S.stat === c.id ? '{{home.dm.foes.statHide}}' : '{{home.dm.foes.statShow}}') + '</button></div>' + (S.stat === c.id ? '<pre class="foestat small">' + esc(ty.x) + '</pre>' : '');
+      h += S.ask === c.id ? ask('foeask', '{{home.dm.foes.removeSure name=' + esc(c.name) + '}}', 'foeaskno', 'data-foeaskyes="' + c.id + '"', '{{home.dm.foes.remove}}')
+        : '<div class="row saverow"><button type="button" class="btn quiet" data-foeremove="' + c.id + '">{{home.dm.foes.remove}}</button></div>';
+      h += '</div>';
+    }
+    return h + '</li>';
+  }
+  // the group save: who saves (every copy still up is picked to start with), the ability, the DC, and the results
+  function saveHtml(){
+    const G = S.gs, f = S.fight, up = f.copies.filter(alive), D = G.done;
+    const res = up.filter(c => G.res[c.id]).map(c => { const r = G.res[c.id];
+      return '<li class="foesvr' + (r.ok ? ' ok' : ' no') + '"><span class="foename">' + esc(c.name) + '</span><span class="small muted">'
+        + (r.fail ? esc(CEMO[r.fail] + ' ' + r.fail) : keptDice(r.dice, r.mode, r.pick) + ' ' + sgn(r.bonus)) + '</span>'
+        + '<b class="foetot">' + (r.fail ? '–' : r.total) + '</b><b class="foesvw">' + (r.ok ? '✓ {{home.dm.foes.gsPass}}' : '✕ {{home.dm.foes.gsFail}}') + '</b></li>'; }).join('');
+    return '<div class="foegs" role="group" aria-label="{{attr:home.dm.foes.gsTitle}}"><p class="small muted">{{home.dm.foes.gsWho}}</p>'
+      + '<div class="foepick">' + up.map(c => '<button type="button" class="btn small foecond' + (G.pick[c.id] ? ' on' : '') + '" data-foegp="' + c.id + '" aria-pressed="' + !!G.pick[c.id] + '">' + esc(c.name) + '</button>').join('') + '</div>'
+      + '<div class="foerow3"><label class="dmfield"><span class="small muted">{{home.dm.foes.gsAb}}</span><select id="foegsab">' + ABS.map((k, i) => '<option value="' + k + '"' + (G.ab === k ? ' selected' : '') + '>' + AB_LONG[i] + '</option>').join('') + '</select></label>'
+      + fld('foegsdc', '{{home.dm.foes.gsDc}}', G.dc, 'type="number" inputmode="numeric" placeholder="13" min="1" max="40"') + '</div>'
+      + (G.err ? '<p class="small dmmsg bad" role="alert">' + esc(G.err) + '</p>' : '')
+      + (res && D ? '<p class="small muted" role="status">{{home.dm.foes.gsResult ab=' + AB_LONG[D.ab] + ' dc=' + D.dc + '}}</p><ul class="foelist foesvl">' + res + '</ul>' : '')
+      + '<div class="row saverow"><button type="button" class="btn" id="foegsclose">{{home.dm.foes.bookClose}}</button><button type="button" class="btn primary" id="foegsgo"' + (S.busy ? ' disabled' : '') + '>🎲 {{home.dm.foes.gsRoll}}</button></div></div>';
+  }
+  function fightCard(){
+    const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
+    return '<section class="card dmfoe" id="dmfight2">' + H.secH('👹', '{{home.dm.foes.fightTitle}}')
+      + (f.copies.length ? '<ul class="foelist">' + f.copies.map(rowHtml).join('') + '</ul>' : '<p class="muted">{{home.dm.foes.fightEmpty}}</p>')
+      + (S.msg ? '<p class="small dmmsg bad" role="status">' + esc(S.msg) + '</p>' : '')
+      + (S.info ? '<p class="small dmmsg" role="status">' + esc(S.info) + '</p>' : '')
+      + (f.copies.length ? (S.gs.open ? saveHtml() : '<div class="row saverow"><button type="button" class="btn" id="foegs"' + (f.copies.some(alive) ? '' : ' disabled') + '>🛡️ {{home.dm.foes.gsTitle}}</button></div>')
+        + sw('foehid', S.hid, '{{home.dm.foes.hidTitle}}', '{{home.dm.foes.hidHelp}}') + sw('foeeach', S.each, '{{home.dm.foes.eachTitle}}', '{{home.dm.foes.eachHelp}}')
+        + sw('foelair', f.lair, '{{home.dm.foes.lairTitle}}', '{{home.dm.foes.lairHelp}}')
+        + '<p class="small muted">{{home.dm.foes.initHelp}}</p>'
+        + (S.ask === 'clear' ? ask('foeaskc', '{{home.dm.foes.clearSure}}', 'foeaskno', 'id="foeclearyes"', '{{home.dm.foes.clear}}')
+          : '<div class="row saverow"><button type="button" class="btn" id="foeclear">{{home.dm.foes.clear}}</button><button type="button" class="btn primary" id="foeinit"' + (todo.length && !S.busy ? '' : ' disabled') + '>🎲 {{home.dm.foes.rollInit}}</button></div>') : '')
+      + '</section>';
+  }

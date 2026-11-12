@@ -75,6 +75,7 @@
       "Features",
       "The six features under the party."
     ],
+    "title": "Features: hidden heading (read out by screen readers above the six cards)",
     "rollTitle": "Features: 🎲 heading",
     "rollText": "Features: 🎲 text",
     "rulesTitle": "Features: 💡 heading",

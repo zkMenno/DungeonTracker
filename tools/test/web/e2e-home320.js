@@ -1,0 +1,95 @@
+// Home, account and the front page on the narrowest phone (#105, from the UX sweep #67, 12 Nov 2026), so they stay fixed:
+// no sideways scroll on home with no characters (the "make it public" steps), links in the page's colours (not the
+// browser's blue) in light and dark, a long character name and class line that wrap cleanly beside the portrait, no
+// pill or button label with one word alone on its last line, the front page's main button on the first screen of a
+// 320 × 640 phone, and headings that don't skip a level (home with no characters has an h1; the front page goes
+// h1 → h2 → h3). Optional: AXE=<path to axe.min.js> also runs axe on these pages and fails on any moderate or worse
+// finding; SHOTS=<dir> saves a screenshot of each page at 320 and 1280, light and dark (for a contact sheet).
+// Run: node tools/test/web/e2e-home320.js [server URL] against bash tools/devserver.sh reset fixtures, or as part of
+// bash tools/test.sh web (fresh email addresses).
+const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090', AXE = process.env.AXE, SHOTS = process.env.SHOTS;
+const LONG = 'Seraphine-Aurelia Thistlewhisker-Montgomery-Vanderholt of the Unbroken Saltmarsh Vigil';
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM }), t = Date.now(), errs = [];
+  const ctxAt = async (w, h = 800, scheme = 'dark') => { const ctx = await b.newContext({ viewport: { width: w, height: h }, colorScheme: scheme, reducedMotion: 'reduce', bypassCSP: !!AXE });   // axe is injected inline
+    await ctx.addInitScript(m => { try { localStorage.setItem('umami.disabled', '1'); localStorage.setItem('dt-tips', '123'); localStorage.setItem('dt-mode', m); } catch (_) {} }, scheme);
+    await ctx.route(/^https:\/\/www\.dndbeyond\.com\//, r => r.abort()); const p = await ctx.newPage(); p.setDefaultTimeout(30000); watch(p, errs); return p; };
+  const noSideways = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  // words per rendered line of an element's text (a line holding one word, after the first, is a "lone word")
+  const loneWord = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.offsetParent).map(e => {
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), tops = new Map(); let n;
+    while ((n = w.nextNode())) for (const m of n.textContent.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+      const top = Math.round(r.getBoundingClientRect().top); tops.set(top, (tops.get(top) || 0) + 1); }
+    const lines = [...tops.entries()].sort((a, c) => a[0] - c[0]).map(x => x[1]);
+    return { text: e.textContent.trim(), lines };
+  }).filter(x => x.lines.length > 1 && x.lines[x.lines.length - 1] === 1), sel);
+  // headings in order; a skip is a level more than one deeper than the one before (the first must be an h1)
+  const headings = p => p.evaluate(() => { const hs = [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].filter(h => !h.closest('[hidden],dialog:not([open]),template'));
+    const lv = hs.map(h => +h.tagName[1]); return { lv, skip: lv.findIndex((l, i) => i ? l > lv[i - 1] + 1 : l !== 1) }; });
+  const linkColour = (p, sel) => p.evaluate(s => { const a = document.querySelector(s); return a ? getComputedStyle(a).color : null; }, sel);
+  const BLUE = /^rgb\((0, 0, 238|85, 26, 139|158, 158, 255|208, 173, 240)\)$/;   // the browser's own link and visited colours, light and dark
+  const axe = async (p, name) => { if (!AXE) return; await p.addScriptTag({ path: AXE });
+    const v = await p.evaluate(async () => (await window.axe.run(document, { resultTypes: ['violations'] })).violations
+      .filter(x => ['moderate', 'serious', 'critical'].includes(x.impact)).map(x => x.id + ' (' + x.nodes.length + ')'));
+    ok(name + ': axe finds nothing moderate or worse', !v.length, v); };
+  const shot = async (p, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }); };
+  const signUp = async (email, w, h, scheme) => {
+    const p = await ctxAt(w, h, scheme); await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
+    await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    await p.click('#pwgo'); await p.waitForSelector('#add'); return p;
+  };
+
+  // ── Front page: the main button on the first screen of a 320 × 640 phone; headings h1 → h2 → h3 ──
+  for (const scheme of ['light', 'dark']) for (const w of [320, 1280]) {
+    const f = await ctxAt(w, w === 320 ? 640 : 800, scheme); await f.goto(B + '/', { waitUntil: 'networkidle' });
+    if (w === 320) {
+      ok(`front page 320 ${scheme}: no sideways scroll`, await noSideways(f));
+      const cta = await f.evaluate(() => { const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+          return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && s.visibility !== 'hidden' && +s.opacity > .5 && !e.closest('[aria-hidden=true]'); };
+        return { hero: vis(document.querySelector('.hero .cta-row .btn.cta')), top: Math.round(document.querySelector('.hero .cta-row .btn.cta').getBoundingClientRect().bottom) }; });
+      ok(`front page 320 × 640 ${scheme}: the main button is on the first screen`, cta.hero, cta);
+    }
+    if (scheme === 'light' && w === 320) { const h = await headings(f); ok('front page: headings don’t skip a level', h.skip < 0, h); await axe(f, 'front page'); }
+    await shot(f, `front-${w}-${scheme}`); await f.context().close();
+  }
+
+  // ── Home with no characters (step 1 of 2), both widths and looks ──
+  for (const scheme of ['light', 'dark']) for (const w of [320, 1280]) {
+    const p = await signUp(`h320${scheme}${w}${t}@example.test`, w, 800, scheme);
+    if (w === 320) ok(`home, no characters, 320 ${scheme}: no sideways scroll`, await noSideways(p), await p.evaluate(() => document.documentElement.scrollWidth));
+    const c = await linkColour(p, '.onbdm a');
+    ok(`home, no characters, ${w} ${scheme}: “Open the DM screen” is in the page’s colours, not the browser’s blue`, c && !BLUE.test(c), c);
+    if (w === 320 && scheme === 'light') { const h = await headings(p); ok('home, no characters: an h1 first, no skipped level', h.skip < 0, h); await axe(p, 'home, no characters'); }
+    await shot(p, `home-empty-${w}-${scheme}`);
+    {   // with a character (at 320: the card's long name, then the Account tab's pills and buttons)
+      // a character with a worst-case name and class line: the home list's answer is rewritten in the page (the server
+      // keeps the real one, which the sheet's own sync would write back anyway)
+      await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000003'); await p.click('#add button'); await watch.onboard(p); await p.waitForSelector('#vitals');
+      await p.route(/\/api\/collections\/characters\/records(\?|$)/, async r => { const res = await r.fetch(), j = await res.json();
+        for (const c of j.items || []) { c.name = LONG; c.data = { ...c.data, classes: [{ name: 'Sorcerer', level: 8 }, { name: 'Warlock', level: 6 }, { name: 'Bard', level: 6 }] }; }
+        await r.fulfill({ response: res, json: j }); });
+      await p.goto(B + '/'); await p.waitForSelector('#mine .ch');
+      const card = await p.evaluate(() => { const o = document.querySelector('#mine .ch .open'), nm = o.querySelector('b'), cl = o.querySelector('span.small'),
+          lines = e => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].filter(x => x.width > 1).map(x => Math.round(x.top))).size; };
+        return { nameW: Math.round(nm.getBoundingClientRect().width), nameLines: lines(nm), classLines: lines(cl), cls: cl.textContent }; });
+      if (w === 320) {
+        ok(`home 320 ${scheme}: a long name runs the card’s width (200 px or more) in at most 5 lines`, card.nameW >= 200 && card.nameLines <= 5, card);
+        ok(`home 320 ${scheme}: the class line takes at most 2 lines`, card.classLines <= 2, card);
+        ok(`home 320 ${scheme}: no sideways scroll with the long name`, await noSideways(p));
+      }
+      await shot(p, `home-long-${w}-${scheme}`);
+      await p.click('[data-hometab=account]'); await p.waitForSelector('.unitseg');
+      if (w === 320) {
+      const lone = await loneWord(p, '.htab[data-tab=account] .pwseg button, .htab[data-tab=account] .secbtns .btn, .htab[data-tab=account] .btn');
+      ok(`account 320 ${scheme}: no pill or button with one word alone on its last line`, !lone.length, lone);
+      ok(`account 320 ${scheme}: no sideways scroll`, await noSideways(p));
+      }
+      await shot(p, `account-${w}-${scheme}`);
+    }
+    await p.context().close();
+  }
+  ok('no page errors or CSP blocks', !errs.length, errs.slice(0, 5));
+  await b.close();
+})().catch(e => { console.error(e); process.exit(1); });

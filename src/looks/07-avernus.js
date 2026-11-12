@@ -16,7 +16,7 @@ module.exports = {
     { noise:{ freq:[.9, .9], octaves:2, alpha:.05 } },
   ],
   // the few words this look says its own way (left out: plain English)
-  words: { ok:'Sealed ✓', cancel:'Refuse', log:'Infernal ledger', clean:'🔥 Debts settled.', critIcon:'🔥' },
+  words: { ok:'Sealed ✓', log:'Infernal ledger', clean:'🔥 Debts settled.', critIcon:'🔥' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
   dice: { font:'"Grenze Gotisch", Georgia, serif', fscale:1.25, bold:true, groups:{ metal:'The Devil’s Forge', wood:'Ashen Offerings', stone:'The Burning Plains', glass:'Fallen Angels', gems:'Pacts & Souls', elemental:'The Blood War' }, sets:{
     av_brass: { from:'bronze', group:'metal', name:'Brazen Bull', desc:'Polished brass, dark numerals', col:['#FFD89A','#8A5A14','#1A0E02'] },

@@ -18,7 +18,7 @@ module.exports = {
   // wider, bolder headings
   css: sel => [sel+' h1,'+sel+' h2,'+sel+' .roll .title,'+sel+' .bubble .bt{letter-spacing:.06em;font-weight:700}'],
   // the few words this look says its own way (left out: plain English)
-  words: { ok:'Confirm ✓', cancel:'Abort', log:'Mission log', clean:'✦ All systems nominal.', critIcon:'✦' },
+  words: { ok:'Confirm ✓', log:'Mission log', clean:'✦ All systems nominal.', critIcon:'✦' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
   dice: { font:'"Orbitron", system-ui, sans-serif', bold:true, groups:{ metal:'Hull & Hardware', wood:'Hydroponics Bay', stone:'Deep Space', glass:'Strange Planets', gems:'Power Crystals', elemental:'Energy Cores' }, sets:{
     sp_hull: { from:'silver', group:'metal', name:'Hull Plating', desc:'Brushed alloy, dark numerals', tex:'hammered' },

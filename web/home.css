@@ -30,16 +30,23 @@ body{overflow-wrap:break-word;   /* a word too long for its row breaks rather th
 /* line breaks: headings share their words out evenly over the lines, body text never ends on one lonely word */
 h1,h2,h3,.pagetitle,.tagline-text{text-wrap:balance}
 p,li,dd,summary{text-wrap:pretty}
+/* links in running text: the page's ink with a brass underline, brass on hover (never the browser's blue or purple, in
+   light or dark; #105). Links that are buttons, tabs or cards set their own colours further down. */
+a{color:var(--ink);text-decoration-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ a:hover{color:var(--brass)} }
 .bubble,[role=tooltip],.small,.muted{text-wrap:balance}   /* no lonely last words (Menno's rule): short notes balanced */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px;max-width:760px;margin:0 auto;position:relative;z-index:2}
 .top h1{font-family:var(--f-display,var(--f-body));font-size:1.875rem;margin:0}
 #who{font-size:.875rem;color:var(--muted);text-align:right;position:relative}
 #who a{color:var(--ink);font-weight:700}
 main{max-width:760px;margin:0 auto;padding:0 16px 64px;display:grid;gap:12px}
-/* the signed-in home page and the site admin page are as wide as the character sheet (.wrap in src/app.css: 1320 px
-   with 16 px sides), top bar included, so moving between them nothing jumps. The front page, sign-in card and the
-   reading pages (privacy, DM screen) keep their own widths. */
-body.signedin #main,main.admmain{max-width:1320px;box-sizing:border-box}
+/* the top bar of the signed-in home page and the site admin page is as wide as the character sheet's (.wrap in
+   src/app.css: 1320 px with 16 px sides), so moving between them the logo and ☰ don't jump. The admin page's content
+   uses that width too; the home page's stays one 960 px column (Menno, 12 Nov, #105: at 1320 its help lines ran about
+   1,200 px and the row buttons sat far from their names). The front page, sign-in card and the reading pages
+   (privacy, DM screen) keep their own widths. */
+body.signedin #main{max-width:960px;box-sizing:border-box}
+main.admmain{max-width:1320px;box-sizing:border-box}
 body.signedin .top,body:has(main.admmain) .top{max-width:1320px;box-sizing:border-box}
 main > *,#main > *,.htab > *{min-width:0}   /* grid items may shrink: nothing pushes a 320 px screen sideways */
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);padding:16px}
@@ -85,7 +92,10 @@ footer.foot a{white-space:nowrap}
 .code{font-family:var(--f-num);font-weight:700;background:var(--brass-soft);padding:2px 8px;border-radius:6px;user-select:all}
 @media (max-width:520px){ .ch{flex-wrap:wrap} .ch .open{flex-basis:100%} }
 .ch .open span{text-wrap:pretty}
-@media (max-width:560px){ .ch > .open{grid-row:1;flex-basis:auto;grid-column:2/4} }
+/* phones: the portrait floats, so a long name and its class line run on under it across the card instead of
+   down a narrow column beside it (#105: at 320 px a long name took 7 lines and the class line broke after each class) */
+@media (max-width:560px){ .ch > .open{grid-row:1;flex-basis:auto;grid-column:2/4;display:block}
+  .ch > .open > .chpic{float:left;margin:0 8px 4px 0} .ch > .open > :not(.chpic){display:block} }
 @media (hover:hover) and (pointer:fine){ .ch .contbtn.btn.primary:hover{filter:brightness(1.08);border-color:var(--brass)} }
 @media (max-width:560px){
   .ch > .contbtn .d20i{display:none}
@@ -207,6 +217,9 @@ body.front{background:
 /* hero copy: the lede, the perks list (further down), Get started "or" Log in, the paste-a-link box */
 .lede{color:var(--ink);opacity:.92;max-width:680px;font-size:1.25rem;line-height:1.55;margin:0 0 16px}
 @media (max-width:520px){ .lede{font-size:1.25rem} }
+/* short phones (320 × 640, #105): the gold button comes up right after the pitch, so it's on the first screen; the four
+   perks follow it */
+@media (max-width:520px) and (max-height:700px){ .hero-text{display:flex;flex-direction:column} .hero-text > .perks{order:1} .hero-text > .quicklink{order:2} }
 .cta-row{display:grid;justify-items:start;gap:8px;margin-bottom:24px}
 @media (max-width:520px){ .cta-row{justify-items:stretch;text-align:center} }
 /* the proof line above the gold button (facts only), and the promise under every gold button (.risk) */
@@ -304,14 +317,16 @@ body.front{background:
 /* the sign-in card's layout is in "Sign in" further down; here .btn.primary turns gold for these cards (base:
    blue), and the "add a character" box */
 .auth,.onb{max-width:520px;margin:8px auto 0;width:100%;box-sizing:border-box}
-.auth h2,.onb h2{font-family:var(--f-display);font-size:1.5rem}
+.auth h2,.onb h1{font-family:var(--f-display);font-size:1.5rem}
+.onb h1{margin:0 0 12px}   /* home with no characters: "Add your character" is the page's h1 (#105) */
 .oauth{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:20px 0 8px}   /* room above and below the social buttons */
 .or{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.875rem;margin:20px 0}
 .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 .stepno{font-family:var(--f-num);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--brass);margin:0 0 4px}
 .onb label input{width:100%;box-sizing:border-box}
-.howto{margin-top:16px;padding:16px 16px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
-.howto h3{margin:0 0 4px;font-size:1.25rem} .howto ol{margin:0 0 8px;padding-left:24px;display:grid;gap:4px;line-height:1.45}
+.howto{margin-top:16px;padding:16px 16px;border-radius:12px;background:var(--raised);border:1px solid var(--line);min-width:0}
+.howto li{overflow-wrap:anywhere}   /* "Manage → Character Settings → …" and the sample address break inside the box at 320 px */
+#main .howto h2{margin:0 0 4px;font-size:1.25rem} .howto ol{margin:0 0 8px;padding-left:24px;display:grid;gap:4px;line-height:1.45}
 .promise{margin:0;font-size:var(--read)}
 .linkpreview code{font-family:var(--f-num);word-break:normal;overflow-wrap:anywhere;font-size:1rem}
 /* sample links in monospace (your sheet links look like …): 16 px, as wide-lettered mono looks as big as the 18 px
@@ -866,13 +881,15 @@ body > #msg.bad::before{top:9px}
 .secbox .authrow input{margin:0}
 #emstep2,#pwstep2{margin-top:8px}
 @media (max-width:520px){ .sec .secrow{flex-direction:column;align-items:stretch} }
-.sec .secrow > .secbtns{display:flex;gap:8px;flex-wrap:nowrap;align-items:center}
+.sec .secrow > .secbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sec .secrow > .secbtns > .btn{white-space:nowrap}   /* "Change password" stays on one line; the buttons wrap instead (#105) */
 /* Recent sign-ins (#63): one line each, time then method; wraps under the time on a narrow phone */
 .sec .secsins{list-style:none;margin:0 0 4px;padding:0;display:grid;gap:6px}
 .sec .secsins li{display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0;font-size:var(--read);line-height:1.5}
 .sec .secsins .when{font-variant-numeric:tabular-nums}
 @media (max-width:560px){
-  .sec .secrow > .secbtns{display:flex;flex-direction:row-reverse;justify-content:flex-end;flex-wrap:nowrap;align-self:stretch;width:auto}
+  /* on two lines, the main button stays on top (wrap-reverse) and Remove goes under it (#105) */
+  .sec .secrow > .secbtns{display:flex;flex-direction:row-reverse;justify-content:flex-end;flex-wrap:wrap-reverse;align-self:stretch;width:auto}
 }
 .pwprompt{border-color:color-mix(in srgb,var(--brass) 60%,transparent)} .pwprompt h2{margin-top:0} .pwprompt .authrow input{padding:12px 12px}
 @media (hover:hover) and (pointer:fine){ .auth .btn.primary:hover,.onb .btn.primary:hover,.addrow .btn.primary:hover,.secbox .btn.primary:hover,.pwprompt .btn.primary:hover{border-color:var(--brass);filter:brightness(1.08)} }
@@ -1074,7 +1091,7 @@ body > header.top{z-index:3}   /* the open menu lies over the page (main is z-in
 
 /* ── Sign-in: the password part (Roll in / new password toggle, the error box) ─────────────────────────── */
 .pwseg{display:flex;gap:4px;margin:0 0 4px}
-.pwseg button{flex:1;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
+.pwseg button{flex:1;text-wrap:balance;padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font:inherit;font-weight:700;font-size:1rem;cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .pwseg button:hover{border-color:var(--brass)} }
 .pwseg button[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--bg)}
 .pwerr{margin:12px 0 0;padding:12px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);
@@ -1160,9 +1177,13 @@ select option:disabled{color:var(--muted)}
   .secrow .secbtns > .btn{align-self:auto}
 }
 /* 320 px phones: the name takes the whole first line (with ⋯), ☆ moves down next to Verify and who-can-see, and
-   Continue → takes a line of its own (the list shrank to a bare ▾ and the name to one word a line) */
+   Continue → takes a line of its own (the list shrank to a bare ▾ and the name to one word a line). The ⋯ sits over
+   the name's top-right corner, where an empty float keeps the first lines clear of it, so a long name runs the card's
+   whole width under it (#105) */
 @media (max-width:380px){
-  .ch > .open{grid-row:1;grid-column:1/4}
+  .ch > .open{grid-row:1;grid-column:1/-1}
+  .ch > .open::before{content:"";float:right;width:52px;height:44px}
+  .ch > .chmore{align-self:start;z-index:1}
   .ch > .chstar{grid-row:2;grid-column:1}
   .ch > .chctl{grid-row:2;grid-column:2/-1;flex-wrap:nowrap}
   .ch > .chctl select{white-space:nowrap;padding-left:10px;padding-right:26px}
@@ -1304,6 +1325,15 @@ details.dmbecome:not([open]){gap:0}
 .dmturnl li.lair .dmtn{font-style:normal;color:var(--muted)}   /* the Lair row (dm-foes.js): not a creature */
 .dmturnl li.on{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent);font-weight:700}
 .dmturnl li.on .dmtn::before{content:"▶ ";color:var(--brass)}
+/* Party sheets (#39, dm.js partyCard): one link a sheet; the name wraps whole, the race and classes under it */
+.dmpartyl{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.dmpartya{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n v" "s s";gap:2px 12px;align-items:baseline;min-height:44px;padding:8px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line);color:var(--ink);text-decoration:none;transition:border-color .12s ease,transform var(--t-press) var(--ease-out)}
+@media (hover:hover) and (pointer:fine){ .dmpartya:hover{border-color:var(--brass)} }
+.dmpartya:active{transform:scale(.98)}
+.dmpn{grid-area:n;min-width:0;overflow-wrap:anywhere;font-weight:700;text-wrap:pretty}
+.dmpsub{grid-area:s;min-width:0;overflow-wrap:anywhere;text-wrap:pretty}
+.dmpvis{grid-area:v;white-space:nowrap}
+@media (max-width:420px){ .dmpartya{grid-template-columns:minmax(0,1fr);grid-template-areas:"n" "s" "v"} .dmpvis{white-space:normal} }
 .dmtn{min-width:0;overflow-wrap:anywhere}
 .dmtt{font-family:var(--f-num);font-size:1.2rem;white-space:nowrap}
 .dmthid{font-family:var(--f-body,inherit);font-size:.9rem;cursor:help}
@@ -1386,6 +1416,9 @@ details.dmbecome:not([open]){gap:0}
 .dmfoes .dmhid{margin-top:8px}
 /* ── Phase 4 (11 Nov): conditions, legendary actions, recharge, group saves, ability scores. Nothing here moves. ── */
 .foehead.hastags{grid-template-areas:"n ac hp" "t t t" "bar bar bar"}   /* a line of conditions, legendary actions left, the last save */
+/* a phone: the name gets the whole first line, AC and HP the line under it (beside them it had about 70 px at 320 and
+   broke mid-word; sweep #67 item 2, #107) */
+@media (max-width:420px){ .foehead{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "ac hp" "bar bar"} .foehead.hastags{grid-template-areas:"n n" "ac hp" "t t" "bar bar"} }
 .foetags{grid-area:t;min-width:0;overflow-wrap:anywhere;color:var(--muted);text-wrap:pretty}
 .foecondfx{margin:0;color:var(--brass);text-wrap:pretty}
 .foerc{font-weight:400;opacity:.8}

@@ -18,7 +18,7 @@ module.exports = {
     { noise:{ freq:[.9, .9], octaves:2, alpha:.04 } },
   ],
   // the few words this look says its own way (left out: plain English)
-  words: { cancel:'Hold', log:'Trail log', clean:'❄️ All clear.', critIcon:'❄️' },
+  words: { log:'Trail log', clean:'❄️ All clear.', critIcon:'❄️' },
   // dice sets (§6 skinDiceSets): numeral font, 6 groups of 4 sets, each set a pirate set (from) with changes
   dice: { font:'"Cinzel", Georgia, serif', bold:true, groups:{ metal:'Moon & Starmetal', wood:'The Ten Towns', stone:'The Spine of the World', glass:'The Sea of Moving Ice', gems:'Frozen Gems', elemental:'Northern Lights' }, sets:{
     iw_moonsilver: { from:'silver', group:'metal', name:'Moonlit Silver', desc:'Polished silver, dark numerals' },

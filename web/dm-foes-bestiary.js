@@ -1,0 +1,71 @@
+// ── DM enemies: 📖 My enemies (part of web/dm-foes.js, see its header; joined by tools/build.js) ──────────────────
+// The DM's list of enemy types and the form to make or change one (name, AC, HP and its dice, initiative, up to 6
+// actions with recharge, legendary actions, optional scores and saves, notes). The form keeps what was typed in
+// S.form: readForm takes it from the page before any redraw (dm-foes.js card; #64).
+  // ── The form for one enemy type ────────────────────────────────────────────────────────
+  const noAtk = () => ({ n: '', hit: '', dmg: '', rc: '' });
+  const str = v => v === null ? '' : String(v);
+  const blank = () => ({ keep: {}, id: '', name: '', ac: '', hp: '', hpf: '', ib: '', la: '', notes: '', atk: [noAtk()], ab: ABS.map(() => ''), sv: ABS.map(() => ''), abOpen: false, err: '' });
+  const formFrom = t => ({ keep: { x: t.x, src: t.src, cr: t.cr, kind: t.kind }, id: t.id, name: t.name, ac: String(t.ac), hp: String(t.hp), hpf: t.hpf, ib: String(t.ib), la: t.la ? String(t.la) : '', notes: t.notes,
+    atk: t.atk.map(a => ({ n: a.n, hit: str(a.hit), dmg: a.dmg, rc: a.rc ? String(a.rc) : '' })).concat(t.atk.length ? [] : [noAtk()]),
+    ab: t.ab.map(str), sv: t.sv.map(str), abOpen: t.ab.concat(t.sv).some(v => v !== null), err: '' });
+  function readForm(box){
+    const F = S.form; if (!F) return;
+    const el = id => box.querySelector('#' + id), v = id => { const e = el(id); return e ? e.value : ''; };
+    F.name = v('foename'); F.ac = v('foeac'); F.hp = v('foehp'); F.hpf = v('foehpf'); F.ib = v('foeib'); F.la = v('foela'); F.notes = v('foenotes');
+    F.atk = F.atk.map((a, i) => ({ n: v('foean' + i), hit: v('foeah' + i), dmg: v('foead' + i), rc: v('foear' + i) }));
+    if (el('foeab0')) { F.ab = ABS.map((_, i) => v('foeab' + i)); F.sv = ABS.map((_, i) => v('foesv' + i)); }   // only while shown
+  }
+  function saveForm(){
+    const F = S.form; if (!F) return;
+    if (!txt(F.name, 60)) { F.err = '{{plain:home.dm.foes.errName}}'; return; }
+    if (!(+F.hp >= 1)) { F.err = '{{plain:home.dm.foes.errHp}}'; return; }
+    if (F.hpf.trim() && !parseDmg(F.hpf, true)) { F.err = '{{plain:home.dm.foes.errDice}}'; return; }
+    const bad = F.atk.find(a => a.n.trim() && a.dmg.trim() && !parseDmg(a.dmg));
+    if (bad) { F.err = '{{plain:home.dm.foes.errDice}}'; return; }
+    const isNew = !F.id;
+    if (isNew && S.lib.length >= MAX_LIB) { F.err = '{{plain:home.dm.foes.libFull}}'; return; }
+    const t = cleanType({ x: F.keep.x, src: F.keep.src, cr: F.keep.cr, kind: F.keep.kind, id: F.id || newId(), name: F.name, ac: F.ac, hp: F.hp, hpf: F.hpf, ib: F.ib, la: F.la, notes: F.notes, atk: F.atk, ab: F.ab, sv: F.sv });
+    if (isNew) S.lib.push(t); else S.lib = S.lib.map(x => x.id === t.id ? t : x);
+    saveLib(); S.form = null;
+  }
+  function formHtml(){
+    const F = S.form, n = (id, label, val, ph) => fld(id, label, val, 'type="number" inputmode="numeric" placeholder="' + ph + '"');
+    return '<div class="foeform" role="group" aria-label="{{attr:home.dm.foes.formTitle}}">'
+      + fld('foename', '{{home.dm.foes.fName}}', F.name, 'maxlength="60"')
+      + '<div class="foerow3">' + n('foeac', '{{home.dm.foes.fAc}}', F.ac, '12') + n('foehp', '{{home.dm.foes.fHp}}', F.hp, '7') + n('foeib', '{{home.dm.foes.fInit}}', F.ib, '+2') + '</div>'
+      + fld('foehpf', '{{home.dm.foes.fHpf}}', F.hpf, 'maxlength="20" placeholder="2d6"')
+      + '<p class="small muted foeatkh">{{home.dm.foes.fAtks}}</p>'
+      + '<p class="small muted foeatkh">{{home.dm.foes.fAtksHelp}}</p>'
+      + F.atk.map((a, i) => '<div class="foeatkrow">' + fld('foean' + i, '{{home.dm.foes.fAtkName}}', a.n, 'maxlength="40"') + n('foeah' + i, '{{home.dm.foes.fAtkHit}}', a.hit, '+4') + fld('foead' + i, '{{home.dm.foes.fAtkDmg}}', a.dmg, 'maxlength="40" placeholder="1d6+2"')
+        + '<label class="dmfield"><span class="small muted">{{home.dm.foes.fAtkRc}}</span><select id="foear' + i + '">' + [['', '{{home.dm.foes.rcNone}}']].concat([6, 5, 4].map(lo => [String(lo), lo === 6 ? '{{home.dm.foes.rc6}}' : '{{home.dm.foes.rc lo=' + lo + '}}']))
+          .map(o => '<option value="' + o[0] + '"' + (String(a.rc) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>').join('')
+      + (F.atk.length < MAX_ATK ? '<div class="row saverow"><button type="button" class="btn small" id="foeaddatk">{{home.dm.foes.addAtk}}</button></div>' : '')
+      + n('foela', '{{home.dm.foes.fLa}}', F.la, '3')
+      + (F.abOpen ? '<div class="foeabs" role="group" aria-label="{{attr:home.dm.foes.fAbs}}"><p class="small muted">{{home.dm.foes.fAbsHelp}}</p><div class="foeabg">'
+          + ABS.map((k, i) => '<div class="foeabc"><b class="small">' + AB_SHORT[i] + '</b>'
+            + '<input id="foeab' + i + '" type="number" inputmode="numeric" autocomplete="off" placeholder="10" value="' + esc(F.ab[i]) + '" aria-label="' + esc(AB_LONG[i]) + ' {{attr:home.dm.foes.fScore}}">'
+            + '<input id="foesv' + i + '" type="number" inputmode="numeric" autocomplete="off" placeholder="' + esc(sgn(opt(F.ab[i], 1, 30) === null ? 0 : Math.floor((opt(F.ab[i], 1, 30) - 10) / 2))) + '" value="' + esc(F.sv[i]) + '" aria-label="' + esc(AB_LONG[i]) + ' {{attr:home.dm.foes.fSave}}"></div>').join('')
+          + '</div></div>'
+        : '<div class="row saverow"><button type="button" class="btn small" id="foeabopen">{{home.dm.foes.fAbsOpen}}</button></div>')
+      + fld('foenotes', '{{home.dm.foes.fNotes}}', F.notes, 'maxlength="400"')
+      + (F.err ? '<p class="small dmmsg bad" role="alert">' + esc(F.err) + '</p>' : '')
+      + (S.ask === 'del' ? ask('foeaskd', '{{home.dm.foes.deleteSure name=' + esc(F.name) + '}}', 'foeaskno', 'id="foedelyes"', '{{home.dm.foes.delete}}')
+        : '<div class="row saverow">' + (F.id ? '<button type="button" class="btn quiet" id="foedel">{{home.dm.foes.delete}}</button>' : '') + '<button type="button" class="btn" id="foecancel">{{home.dm.cancel}}</button>'
+          + '<button type="button" class="btn primary" id="foesave">{{home.dm.foes.inscribe}} <span class="okmk" aria-hidden="true">✓</span></button></div>')
+      + '</div>';
+  }
+  function libCard(){
+    const lib = S.lib;
+    return '<section class="card dmlib" id="dmlib">' + H.secH('📖', '{{home.dm.foes.libTitle}}')
+      + (S.form ? formHtml()
+        : (lib.length ? '<ul class="foelist">' + lib.map(t => '<li class="foetype"><div class="foetn"><b>' + esc(t.name) + '</b><span class="small muted">{{home.dm.foes.stats ac=' + (+t.ac) + ' hp=' + (+t.hp) + '}}</span></div>'
+            + '<div class="foetctl"><button type="button" class="btn small" data-foeedit="' + t.id + '">{{home.dm.foes.edit}}</button>'
+            + '<span class="frmod"><button type="button" class="btn small" data-foedn="' + t.id + '" aria-label="{{attr:home.dm.foes.fewer}}">−</button><b>' + num(S.deploy[t.id], 1, MAX_DEPLOY, 1) + '</b><button type="button" class="btn small" data-foeup="' + t.id + '" aria-label="{{attr:home.dm.foes.more}}">+</button></span>'
+            + '<button type="button" class="btn primary" data-foeadd="' + t.id + '">{{home.dm.foes.add}}</button></div></li>').join('') + '</ul>'
+          + (lib.some(t => t.hpf) ? sw('foerollhp', S.rollHp, '{{home.dm.foes.rollHpTitle}}', '{{home.dm.foes.rollHpHelp}}') : '')
+          : '<p class="muted">{{home.dm.foes.libEmpty}}</p>')
+        + (S.bookOpen ? bookHtml() : '')
+        + '<div class="row saverow">' + (S.bookOpen ? '' : '<button type="button" class="btn" id="foebook">{{home.dm.foes.bookOpen}}</button>') + '<button type="button" class="btn primary" id="foenew">{{home.dm.foes.new}}</button></div>')
+      + '</section>';
+  }

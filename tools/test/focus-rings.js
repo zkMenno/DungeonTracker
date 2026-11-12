@@ -27,8 +27,11 @@ async function auditFocus(p, max = 80){
       const el = document.activeElement; if (!el || el === document.body) return null;
       const key = el.tagName + '|' + (el.id || el.className || '') + '|' + (el.textContent || el.getAttribute('aria-label') || el.name || '').trim().slice(0, 24) + '|' + [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => a.value).join(',');   // (data-* too: rows whose text starts alike, e.g. 12 copies of one enemy, are still told apart)
       const snap = e => { const c = getComputedStyle(e); return { ol: c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0 && c.outlineColor !== 'rgba(0, 0, 0, 0)', sh: c.boxShadow, bd: c.borderColor, bg: c.backgroundColor, td: c.textDecorationLine + c.textDecorationColor, tf: c.transform, op: c.opacity }; };
+      // with its transitions off while measured: a ring that fades in (a text field's box-shadow, 200 ms) reads as its
+      // start value right after the Tab, so the field looked ringless whenever no frame had run yet (#64)
+      const tr = el.style.transition; el.style.transition = 'none';
       const on = snap(el), vis = el.offsetParent !== null || getComputedStyle(el).position === 'fixed';
-      el.blur(); const off = snap(el); el.focus();
+      el.blur(); const off = snap(el); el.focus(); el.style.transition = tr;
       const changed = on.sh !== off.sh || on.bd !== off.bd || on.bg !== off.bg || on.td !== off.td;
       return { key, vis, ring: on.ol || changed, why: on.ol ? 'outline' : changed ? 'changed' : 'none' };
     });

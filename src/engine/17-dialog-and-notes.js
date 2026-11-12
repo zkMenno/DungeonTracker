@@ -10,14 +10,14 @@
 // ── Confirm dialog ─────────────────────────────────────────────────────────────────────────────────────────
 // Asks a yes/no question; resolves true for OK, false for Cancel, Escape or a click outside. title and body are HTML
 // (callers escape data); body without a leading tag is wrapped in <p>. danger === false makes OK a plain primary
-// button. no: the Cancel label (default WORD.cancel). read(wrap): optional, called just before the dialog closes, to
+// button. no: the Cancel label (default a plain "Cancel", never the look's word: a way out of Delete or Overwrite must read plainly, #85). read(wrap): optional, called just before the dialog closes, to
 // pick up what was typed in it. Focus returns to where it was.
 function confirmBox(title, body, ok, danger, read, no){
   return new Promise(res => {
     const prev = document.activeElement;
     // .confirm: a click in it never counts as a click outside the desktop window it was opened from (§4)
     const wrap = document.createElement('div'); wrap.className = 'modal confirm'; wrap.setAttribute('role','alertdialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-labelledby','mtitle');
-    wrap.innerHTML = '<div class="mbox"><h3 id="mtitle">'+title+'</h3>'+(body?(body[0]==='<'?body:'<p>'+body+'</p>'):'')+'<div class="mbtns"><button class="btn" data-m="0">'+(no||WORD.cancel)+'</button><button class="btn '+(danger===false?'primary':'danger solid')+'" data-m="1">'+ok+'</button></div></div>';
+    wrap.innerHTML = '<div class="mbox"><h3 id="mtitle">'+title+'</h3>'+(body?(body[0]==='<'?body:'<p>'+body+'</p>'):'')+'<div class="mbtns"><button class="btn" data-m="0">'+(no||'{{sheet.words.cancel}}')+'</button><button class="btn '+(danger===false?'primary':'danger solid')+'" data-m="1">'+ok+'</button></div></div>';
     const done = v => { if (read) try { read(wrap); } catch(_){} document.removeEventListener('keydown', key, true); wrap.remove(); if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} res(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
     wrap.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) done(b.dataset.m === '1'); else if (e.target === wrap) done(false); });
@@ -52,9 +52,9 @@ function notesPanel(){
   if (noteScope === 'rolls') return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg + srPanel() + srTablesCard();
   return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg
     + '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">'+(noteScope==='party'?'🍻':'📜')+'</span>'+(noteScope==='party' ? '{{sheet.notes.partyLog2}}' : WORD.log)+'</h2><span class="small muted" id="notewhere"></span></div>'
-    + '<div class="composer"><div class="comphead"><label for="note-text" class="eyebrow">{{sheet.notes.newNote}}</label><div class="sess" role="group" aria-label="{{attr:sheet.notes.sessionNumber}}"><span class="eyebrow">{{sheet.notes.session}}</span><button class="iconbtn" data-act="sessstep" data-d="-1" aria-label="{{attr:sheet.notes.previousSession}}">−</button><output id="sessnum" class="num">'+curSession()+'</output><button class="iconbtn" data-act="sessstep" data-d="1" aria-label="{{attr:sheet.notes.nextSession}}">+</button></div></div>'
+    + (VIEW ? '' : '<div class="composer"><div class="comphead"><label for="note-text" class="eyebrow">{{sheet.notes.newNote}}</label><div class="sess" role="group" aria-label="{{attr:sheet.notes.sessionNumber}}"><span class="eyebrow">{{sheet.notes.session}}</span><button class="iconbtn" data-act="sessstep" data-d="-1" aria-label="{{attr:sheet.notes.previousSession}}">−</button><output id="sessnum" class="num">'+curSession()+'</output><button class="iconbtn" data-act="sessstep" data-d="1" aria-label="{{attr:sheet.notes.nextSession}}">+</button></div></div>'
     + '<textarea id="note-text" rows="3" maxlength="10000" placeholder="'+esc(WORD.notesHint(FIRST_NAME))+'"></textarea>'
-    + '<div class="mode"><div class="seg" role="group" aria-label="{{attr:sheet.notes.noteType}}" id="notekinds">'+k('story','{{sheet.notes.story2}}')+k('todo','{{sheet.notes.toDo}}')+'</div><button class="btn primary" data-act="addnote">{{sheet.notes.addNote}}</button><span class="small muted" id="notemsg"></span></div></div></section>'
+    + '<div class="mode"><div class="seg" role="group" aria-label="{{attr:sheet.notes.noteType}}" id="notekinds">'+k('story','{{sheet.notes.story2}}')+k('todo','{{sheet.notes.toDo}}')+'</div><button class="btn primary" data-act="addnote">{{sheet.notes.addNote}}</button><span class="small muted" id="notemsg"></span></div></div>') + '</section>'   // no composer on a shared sheet (#85: CSS alone hid it, and Ctrl+Enter still wrote)
     + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">{{sheet.notes.loadingNotes}}</p></div></section>';
 }
 // Repaints the note list, filters and the where-it's-saved line. Notes still saving show "saving…".
@@ -122,7 +122,9 @@ const notesStore = {
 // status line under the composer
 function noteMsg(t){ const m = $('#notemsg'); if (m) m.textContent = t; }
 // Saves the composer's note to the page db (or this device without one). On failure the text goes back in the box.
+// A viewer of a shared sheet can't add one by any path (the button, Ctrl+Enter, a script): the read-only note instead.
 async function addNote(){
+  if (VIEW) return viewNote();
   const ta = $('#note-text'); const text = ta.value.trim(); if (!text) { ta.focus(); return; }
   // "Added." goes after 1.5 s, unless a "Couldn't save" took its place meanwhile (that one stays)
   ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(() => { const m = $('#notemsg'); if (m && m.textContent === '{{plain:sheet.notes.added}}') noteMsg(''); }, 1500);

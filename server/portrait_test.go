@@ -5,6 +5,8 @@
 //   - a transparent PNG gets the parchment colour, a small picture keeps its size, a WebP (testdata/portrait.webp,
 //     from golang.org/x/image's own test files) is read
 //   - a small file that unpacks into a huge picture, a GIF and something that isn't a picture are refused
+//   - a progressive JPEG counts its decoder's working memory (testdata/progressive.jpg: 1024 × 1024, made with Pillow,
+//     as Go can't write progressive JPEGs): a small one is read, one at the 12 MP cap is refused before decoding
 package main
 
 import (
@@ -199,5 +201,55 @@ func TestOrientationBroken(t *testing.T) {
 	bad[2+4+6+4] = 0xFF // IFD offset far out of range
 	if o := jpegOrientation(bad); o != 1 {
 		t.Errorf("broken offset: %d, want 1", o)
+	}
+}
+
+// progressive JPEGs (#69 review): the decoder keeps 4 bytes a pixel per colour channel until the last scan, so the
+// size check counts it. A 1 MP one is read; a 12 MP one (a baseline JPEG with its frame marker made progressive, so
+// the header says so) is refused before any decoding.
+func TestProgressive(t *testing.T) {
+	src, err := os.ReadFile("testdata/progressive.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := jpegWorkPerPixel(src, "jpeg"); w != 12 {
+		t.Errorf("progressive RGB: %d bytes a pixel, want 12", w)
+	}
+	runtime.GC()
+	var a, b runtime.MemStats
+	runtime.ReadMemStats(&a)
+	if _, err := makePortrait(src); err != nil {
+		t.Fatalf("1 MP progressive JPEG refused: %v", err)
+	}
+	runtime.ReadMemStats(&b)
+	if mb := (b.TotalAlloc - a.TotalAlloc) >> 20; mb > 110 {
+		t.Errorf("1 MP progressive: %d MB allocated", mb)
+	}
+	big := exifJPEG(t, 4000, 3000)
+	if w := jpegWorkPerPixel(big, "jpeg"); w != 0 {
+		t.Errorf("baseline JPEG: %d extra bytes a pixel, want 0", w)
+	}
+	i := bytes.Index(big, []byte{0xFF, 0xC0})
+	if i < 0 {
+		t.Fatal("no SOF0 in the test JPEG")
+	}
+	big[i+1] = 0xC2
+	if _, err := makePortrait(big); err != errPortraitBig {
+		t.Errorf("12 MP progressive: %v, want errPortraitBig", err)
+	}
+	for cut := 0; cut < i; cut++ { // a cut-off header never reads past the end, and counts as the worst case
+		if w := jpegWorkPerPixel(big[:cut], "jpeg"); w != 16 {
+			t.Fatalf("cut at %d: %d, want 16", cut, w)
+		}
+	}
+	// what Go's decoder steps over before the frame header (a stray byte, FF 00, RST0) can't hide a progressive one
+	for _, junk := range [][]byte{{0x00}, {0x42}, {0xFF, 0x00}, {0xFF, 0xD0}, {0xFF, 0xFF}} {
+		hid := append(append(append([]byte{}, big[:i]...), junk...), big[i:]...)
+		if w := jpegWorkPerPixel(hid, "jpeg"); w != 12 {
+			t.Errorf("% x before the frame header: %d bytes a pixel, want 12", junk, w)
+		}
+		if _, err := makePortrait(hid); err != errPortraitBig {
+			t.Errorf("% x before the frame header: %v, want errPortraitBig", junk, err)
+		}
 	}
 }
