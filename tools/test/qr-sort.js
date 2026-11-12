@@ -1,31 +1,102 @@
-// Quick roll's sort next to the search (src/engine/18-menu-rests-quickroll.js qrRows / qrSort; Menno, 3 Nov):
-// Sheet order, Highest first, Lowest first. Each section (favourites included) is ordered by its bonus, the choice
-// is remembered on the device, the search text survives a change, dragging favourites pauses while sorted, and
-// Sheet order brings the old order back. Run: node tools/test/qr-sort.js (after the build), or via tools/test.sh sheets.
+// The sort shared by Quick roll and the Stats tab's skills (src/engine/18-menu-rests-quickroll.js sortSelect /
+// sortRows / qrRows, src/engine/10-panels.js skillsCard; Menno, 3 Nov and 12 Nov, #79 #80): Sheet order, Name, Highest
+// first, Lowest first, Custom order. Quick roll keeps its sections with no separate Favourites one: starred rolls sit on
+// top of their section in brass, then the rest, each part sorted. The choice is remembered per character, the search
+// text survives a change, rows drag only in Custom order, and a drag sticks after a reload. On the Stats tab the skills
+// come right after the abilities, with the same choice.
+// Run: node tools/test/qr-sort.js (after the build), or via tools/test.sh sheets.
 const { check, withBrowser, openSheet, shot } = require('./lib');
+
+// drags a row onto another one a little above it (both in view) with the mouse (bindDragList: press, move past 6 px, release)
+async function drag(p, from, to){
+  await from.scrollIntoViewIfNeeded(); const a = await from.boundingBox(), b = await to.boundingBox();
+  await p.mouse.move(a.x + 40, a.y + a.height / 2); await p.mouse.down();
+  await p.mouse.move(a.x + 40, a.y + a.height / 2 - 10, { steps: 3 });
+  await p.mouse.move(b.x + 40, b.y + 4, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(200);
+}
 
 withBrowser(async browser => {
   const p = await openSheet(browser, 'trial-brute');
   await p.evaluate(() => openRollBox()); await p.waitForSelector('#qrsort');
-  // the bonuses per section, in the order shown: {Favourites: [...], Skills: [...], ...}
+  // per section: [{l: label, b: bonus, fav}] in the order shown
   const secs = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.qrsec')].filter(s => s.querySelector('h3'))
-    .map(s => [s.querySelector('h3').firstChild.textContent.replace(/[^A-Za-z ]/g, '').trim(), [...s.querySelectorAll('.qrgo')].map(b => +b.dataset.b)])));
-  const desc = a => a.every((v, i) => !i || a[i-1] >= v), asc = a => a.every((v, i) => !i || a[i-1] <= v);
+    .map(s => [s.querySelector('h3').firstChild.textContent.replace(/[^A-Za-z ]/g, '').trim(),
+      [...s.querySelectorAll('.qrrow')].map(r => ({ l: r.querySelector('.qrgo').dataset.l, b: +r.querySelector('.qrgo').dataset.b, fav: r.classList.contains('qrstar') }))])));
+  const parts = rows => [rows.filter(r => r.fav), rows.filter(r => !r.fav)];
+  const favsFirst = rows => { const i = rows.findIndex(r => !r.fav); return i < 0 || rows.slice(i).every(r => !r.fav); };
+  const desc = a => a.every((v, i) => !i || a[i-1].b >= v.b), asc = a => a.every((v, i) => !i || a[i-1].b <= v.b);
+  const byName = a => a.every((v, i) => !i || a[i-1].l.localeCompare(v.l) <= 0);
+  const eachPart = (s, ok) => Object.values(s).every(rows => favsFirst(rows) && parts(rows).every(ok));
+
   const before = await secs();
-  check('the sort sits next to the search and starts on Sheet order', await p.evaluate(() => { const s = document.querySelector('#qrsort'), q = document.querySelector('#qrsearch');
-    return s.value === 'sheet' && s.parentElement === q.parentElement && s.getBoundingClientRect().left > q.getBoundingClientRect().left; }));
-  await p.selectOption('#qrsort', 'high'); let s = await secs();
-  check('Highest first: every section, favourites too, biggest bonus at the top', Object.values(s).every(desc) && s.Skills.length === before.Skills.length, s);
-  check('…and the drag hint is gone while sorted', await p.evaluate(() => !document.querySelector('.qrdraghint') && !!document.querySelector('.qrfav.qrsorted')));
+  check('the sort sits next to the search, starts on Sheet order and offers all five choices', await p.evaluate(() => { const s = document.querySelector('#qrsort'), q = document.querySelector('#qrsearch');
+    return s.value === 'sheet' && s.parentElement === q.parentElement && s.getBoundingClientRect().left > q.getBoundingClientRect().left
+      && [...s.options].map(o => o.value).join() === 'sheet,name,high,low,custom'; }));
+  check('no separate Favourites section: Skills, Saving throws, Ability checks and Tools', Object.keys(before).join() === 'Skills,Saving throws,Ability checks,Tools', Object.keys(before));
+  check('starred rolls sit on top of their section, marked', Object.values(before).every(favsFirst) && before.Skills.some(r => r.fav)
+    && await p.evaluate(() => getComputedStyle(document.querySelector('.qrrow.qrstar')).backgroundColor !== getComputedStyle(document.querySelector('.qrrow:not(.qrstar)')).backgroundColor));
+  check('no drag hint outside Custom order', await p.evaluate(() => !document.querySelector('.qrdraghint') && !document.querySelector('.qrdrag')));
+
+  await p.selectOption('#qrsort', 'name'); let s = await secs();
+  check('Name: A to Z within favourites and within the rest', eachPart(s, byName), s.Skills);
+  await p.selectOption('#qrsort', 'high'); s = await secs();
+  check('Highest first: biggest bonus at the top of each part', eachPart(s, desc) && s.Skills.length === before.Skills.length, s.Skills);
   await shot(p, 'qr-sort-high-390-dark');
   await p.selectOption('#qrsort', 'low'); s = await secs();
-  check('Lowest first: smallest bonus at the top', Object.values(s).every(asc), s);
+  check('Lowest first: smallest bonus at the top of each part', eachPart(s, asc), s.Skills);
+
+  // starring a roll moves it to the top part of its section
+  const plain = s.Skills.find(r => !r.fav).l;
+  await p.evaluate(l => toggleQrFav(l), plain); s = await secs();
+  check('starring a roll lifts it into the favourites on top', s.Skills.find(r => r.l === plain).fav && favsFirst(s.Skills));
+  await p.evaluate(l => toggleQrFav(l), plain);
+
   await p.fill('#qrsearch', 'st'); await p.dispatchEvent('#qrsearch', 'input'); await p.selectOption('#qrsort', 'high');
   check('a change keeps the search text and its filter', await p.evaluate(() => document.querySelector('#qrsearch').value === 'st'
     && [...document.querySelectorAll('.qrrow')].some(r => r.hidden)));
+  await p.fill('#qrsearch', ''); await p.dispatchEvent('#qrsearch', 'input');
+
+  // Custom order: the hint shows, a drag inside a section sticks
+  await p.selectOption('#qrsort', 'custom');
+  check('Custom order shows the drag hint on each section', await p.evaluate(() => document.querySelectorAll('.qrsec.qrdrag .qrdraghint').length >= 3));
+  const rest = (await secs()).Skills.filter(r => !r.fav), last = rest[2].l, first = rest[0].l;
+  await drag(p, p.locator('.qrsec.qrdrag .qrrow', { has: p.locator('.qrgo[data-l="'+last+'"]') }), p.locator('.qrsec.qrdrag .qrrow', { has: p.locator('.qrgo[data-l="'+first+'"]') }));
+  s = await secs(); const after = s.Skills.filter(r => !r.fav).map(r => r.l);
+  check('a drag moves a skill up in Custom order, favourites still on top', after[0] === last && favsFirst(s.Skills), after);
+  check('…and the other sections keep their order', JSON.stringify(s['Saving throws']) === JSON.stringify(before['Saving throws']));
+
   await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => openRollBox()); await p.waitForSelector('#qrsort');
-  check('the choice is remembered on this device', await p.inputValue('#qrsort') === 'high');
+  check('the choice and the custom order are remembered for this character', await p.inputValue('#qrsort') === 'custom'
+    && (await secs()).Skills.filter(r => !r.fav)[0].l === last);
   await p.selectOption('#qrsort', 'sheet'); s = await secs();
-  check('Sheet order brings the old order back, drag hint included', JSON.stringify(s) === JSON.stringify(before) && await p.evaluate(() => !!document.querySelector('.qrdraghint')), [s, before]);
+  check('Sheet order brings the D&D Beyond order back', JSON.stringify(s) === JSON.stringify(before));
   check('no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await p.evaluate(() => closeRollBox());
+
+  // ── Stats tab skills (#79) ──
+  await p.evaluate(() => { ui.tab = 'stats'; render(); }); await p.waitForTimeout(300);
+  const card = '[data-panel="stats"] .skcard';
+  check('Stats tab: skills come right after the abilities', await p.evaluate(() => { const c = [...document.querySelectorAll('[data-panel="stats"] > section.card')];
+    return c.length > 2 && /Abilities/.test(c[0].querySelector('h2').textContent) && c[1].classList.contains('skcard'); }));
+  const sk = () => p.evaluate(c => [...document.querySelectorAll(c+' .skrow')].map(r => ({ l: r.dataset.k, b: +r.querySelector('.rollpill span').textContent.replace('−', '-') })), card);
+  const skBefore = await sk();
+  check('skills start on Sheet order with the same five choices', await p.evaluate(c => { const s = document.querySelector(c+' select.sksort'); return s.value === 'sheet' && [...s.options].map(o => o.value).join() === 'sheet,name,high,low,custom'; }, card));
+  await p.selectOption(card+' select.sksort', 'name');
+  check('skills: Name, A to Z', byName(await sk()) && (await sk()).length === skBefore.length);
+  await p.selectOption(card+' select.sksort', 'high');
+  check('skills: Highest first', desc(await sk()));
+  await p.selectOption(card+' select.sksort', 'low');
+  check('skills: Lowest first', asc(await sk()));
+  await p.selectOption(card+' select.sksort', 'custom');
+  check('skills: Custom order shows the drag hint', await p.evaluate(c => !!document.querySelector(c+' .skhint'), card));
+  const k0 = (await sk())[0].l, kN = (await sk())[2].l;
+  await drag(p, p.locator(card+' .skrow[data-k="'+kN+'"]'), p.locator(card+' .skrow[data-k="'+k0+'"]'));
+  check('skills: a drag moves a skill to the top', (await sk())[0].l === kN, (await sk()).map(r => r.l));
+  check('the skills sort is its own choice (Quick roll stays on Sheet order)', await p.evaluate(() => ui.qrSort === 'sheet' && ui.skSort === 'custom'));
+  await shot(p, 'stats-skills-custom-390-dark');
+  await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => { ui.tab = 'stats'; render(); }); await p.waitForTimeout(300);
+  check('skills: sort and order remembered after a reload', await p.inputValue(card+' select.sksort') === 'custom' && (await sk())[0].l === kN);
+  await p.selectOption(card+' select.sksort', 'sheet');
+  check('skills: Sheet order brings the D&D Beyond order back', JSON.stringify(await sk()) === JSON.stringify(skBefore));
+  check('Stats tab: no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });
