@@ -28,7 +28,7 @@
     "partyWhat": "Party log notes, with your character’s name",
     "partyWhy": "Shared with verified players in the same D&D Beyond campaign and its DM, as you chose",
     "partyHowLong": "Until you delete them or your account",
-    "dmWhat": "Sheets you share (<i>My party and DM can see</i> or <i>Anyone signed in</i>): the sheet, its tracker and its notes. Also your campaign’s party log, whatever your sheets are set to",
+    "dmWhat": "Sheets you share (<i>Party & DM</i> or <i>Anyone signed in</i>): the sheet, its tracker and its notes. Also your campaign’s party log, whatever your sheets are set to",
     "dmWhy": "Also readable, read-only, by the DM of that D&D Beyond campaign’s table, once D&D Beyond shows they are the campaign’s DM. Private sheets stay private, and the DM can’t change anything",
     "dmHowLong": "Only while they hold the campaign’s DM seat here: it ends as soon as the seat moves",
     "rollsWhat": "Dice rolls at your table: your character’s name, what the roll was for, the dice and the total. If you’re a campaign’s DM: which table you run",

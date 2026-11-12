@@ -2,7 +2,7 @@
   "_about": "The home page once signed in: signing in, your character list, adding and sharing characters, invites, your account and your data. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "list": {
     "onlyMe": "Only me",
-    "myPartyCanSee": "My party and DM can see",
+    "myPartyCanSee": "Party & DM",
     "anyoneSignedIn": "Anyone signed in",
     "whoCanSeeYour": "Who can see your tracker?",
     "chooseItForEach": "Choose it for each character in the dropdown on its row.",
