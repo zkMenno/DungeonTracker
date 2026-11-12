@@ -66,11 +66,19 @@ for (const k of kinds) {
   const keys = row ? [...row[1].matchAll(/common\.install\.(\w+)/g)].map(x => x[1]) : [];
   check(k + ': has a row of steps, every text exists', row && keys.length && keys.every(x => texts[x]), { row: !!row, missing: keys.filter(x => !texts[x]) });
 }
-for (const k of ['androidBrave', 'iosBrave', 'iosOld', 'desktopFirefox', 'android']) check(k + ': no "opens without the address bar" promise', only.test(k));
-for (const k of ['ios', 'iosChrome', 'androidChrome', 'samsung', 'androidFirefox', 'macSafari', 'desktop']) check(k + ': promises the app window', !only.test(k));
+for (const k of ['iosBrave', 'iosOld', 'desktopFirefox', 'android']) check(k + ': no "opens without the address bar" promise', only.test(k));
+for (const k of ['ios', 'iosChrome', 'androidChrome', 'androidBrave', 'samsung', 'androidFirefox', 'macSafari', 'desktop']) check(k + ': promises the app window', !only.test(k));
 check('the intro itself no longer promises "full screen"', !/full screen/i.test(texts.text + texts.textApp), texts.text);
-check('Brave on Android: the note names Chrome and Samsung Internet, and still gives Brave\'s own steps',
-  /Chrome/.test(texts.braveNote) && /Samsung Internet/.test(texts.braveNote) && /brave1.*brave2/.test(T.match(/androidBrave:.*\n/)[0]));
-check('the native install box is skipped in Brave (it ends in "can\'t be installed")', /window\.installEvt && !navigator\.brave/.test(fb));
+check('Brave on Android is Chromium: Chrome\'s steps, no warning note', /androidBrave: \['', \['\{\{common\.install\.chrome1\}\}', '\{\{common\.install\.chrome2\}\}'\]\]/.test(T));
+check('the browser\'s own install box opens first, Brave included', /if \(window\.installEvt\) \{/.test(fb));
 check('manifest keeps display: standalone (the clock stays visible during a session)', /"display": "standalone"/.test(R('web/manifest.webmanifest')));
+// the built pages (if built): the manifest link, icons and theme-color sit in <head>, where browsers read them. They
+// used to land in <body> (src/head.html closes the head early), so Chrome said "This app cannot be installed".
+const DIST = path.join(__dirname, '..', '..', 'dist', 'web');
+if (fs.existsSync(path.join(DIST, 'index.html'))) for (const f of fs.readdirSync(DIST).filter(f => /\.html$/.test(f))) {
+  const h = fs.readFileSync(path.join(DIST, f), 'utf8'), body = h.search(/<body[\s>]/), close = h.indexOf('</head>');
+  const inHead = re => { const i = h.search(re); return i > 0 && i < body && (close < 0 || i < close); };
+  check(f + ': manifest, apple-touch-icon and theme-color in <head>, one <body>',
+    inHead(/rel="manifest"/) && inHead(/rel="apple-touch-icon"/) && inHead(/name="theme-color"/) && (h.match(/<body[\s>]/g) || []).length === 1);
+}
 process.exit(fail);

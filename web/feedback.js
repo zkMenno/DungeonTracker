@@ -109,11 +109,11 @@
 
   // ── Add to home screen ──────────────────────────────────────────────────────────────────────────────────────
   // Any [data-install] button (the home page's ☰ menu, the sheet's ☰ menu). Where the browser has its own install box
-  // (window.installEvt, web/sw-register.js) that box opens straight away, except in Brave, whose box ends in "This app
-  // cannot be installed". Otherwise a small dialog shows the taps for the browser in use (#98, 12 Nov; window.installWhich
-  // picks it): a note first where that browser can't make a real app (Brave, iOS before 16.4, Firefox on a computer),
+  // (window.installEvt, web/sw-register.js) that box opens straight away (Brave too: it's Chromium; its
+  // "This app cannot be installed" was the manifest landing in <body>, fixed in tools/build.js). Otherwise a small dialog shows the taps for the browser in use (#98, 12 Nov; window.installWhich
+  // picks it): a note first where that browser can't make a real app (Brave on iPhone, iOS before 16.4, Firefox on a computer),
   // then its steps. The intro only promises "opens without the address bar" where that's true (ONLY_SHORTCUT below).
-  // The icon is the site's d20 (icon-192/512 in the manifest, apple-touch-icon for Apple).
+  // Next to the heading: the site's d20 drawn in brass inside a rounded brass outline, no dark tile (Menno, 12 Nov).
   const T = {   // [note or '', steps]
     ios: ['', ['{{common.install.ios1}}', '{{common.install.ios2}}']],
     iosBrave: ['{{common.install.iosBrave}}', ['{{common.install.ios1}}', '{{common.install.ios2}}']],
@@ -124,14 +124,14 @@
     androidEdge: ['', ['{{common.install.edge1}}', '{{common.install.edge2}}']],
     samsung: ['', ['{{common.install.samsung1}}', '{{common.install.samsung2}}']],
     androidFirefox: ['', ['{{common.install.firefox1}}', '{{common.install.firefox2}}']],
-    androidBrave: ['{{common.install.braveNote}}', ['{{common.install.brave1}}', '{{common.install.brave2}}']],
+    androidBrave: ['', ['{{common.install.chrome1}}', '{{common.install.chrome2}}']],   // Chromium: Chrome's taps
     android: ['', ['{{common.install.android1}}', '{{common.install.android2}}']],
     macSafari: ['', ['{{common.install.mac1}}', '{{common.install.mac2}}']],
     desktopFirefox: ['{{common.install.firefoxDesk}}', ['{{common.install.desktop2}}']],
     desktop: ['', ['{{common.install.desktop1}}', '{{common.install.desktop2}}']] };
-  const ONLY_SHORTCUT = /^(?:iosBrave|iosOld|androidBrave|android|desktopFirefox)$/;   // no app window there (or not sure)
+  const ONLY_SHORTCUT = /^(?:iosBrave|iosOld|android|desktopFirefox)$/;   // no app window there (or not sure)
   async function openInstall() {
-    if (window.installEvt && !navigator.brave) { const ev = window.installEvt; window.installEvt = null; try { await ev.prompt(); } catch (_) {} return; }
+    if (window.installEvt) { const ev = window.installEvt; window.installEvt = null; try { await ev.prompt(); } catch (_) {} return; }
     css(); if (document.getElementById('inpop')) return;
     const kind = window.installWhich ? window.installWhich(navigator.userAgent, { brave: !!navigator.brave, touch: navigator.maxTouchPoints || 0 }) : 'desktop';
     const [note, list] = T[kind] || T.desktop, steps = list.map(t => '<li>' + t + '</li>').join('');
@@ -139,7 +139,7 @@
     p.id = 'inpop'; p.className = 'fbpop'; p.dataset.kind = kind; p.setAttribute('role', 'dialog'); p.setAttribute('aria-modal', 'true'); p.setAttribute('aria-labelledby', 'intitle');
     p.innerHTML = `<div class="fbcard incard">
       <button type="button" class="fbx" aria-label="{{attr:common.install.close}}">×</button>
-      <div class="inhead"><img src="/icon-192.png?v=6" alt="" width="56" height="56"><h2 id="intitle">{{common.install.title}}</h2></div>
+      <div class="inhead"><span class="inlogo" aria-hidden="true"><svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><polygon points="50,4 91,27 91,73 50,96 9,73 9,27"/><polygon points="50,25 74,66 26,66"/><path d="M50 4 50 25M9 27 50 25 91 27M9 27 26 66M91 27 74 66M9 73 26 66M91 73 74 66M50 96 26 66M50 96 74 66"/></g></svg></span><h2 id="intitle">{{common.install.title}}</h2></div>
       <p class="fbsub">{{common.install.text}}${ONLY_SHORTCUT.test(kind) ? '' : ' {{common.install.textApp}}'}</p>${note ? '<p class="fbsub innote">' + note + '</p>' : ''}
       <ol class="insteps">${steps}</ol>${kind === 'ios' ? '<p class="fbsub">{{common.install.iosBraveHint}}</p>' : ''}
       <div class="fbrow"><button type="button" class="btn primary inok">{{common.install.ok}}</button></div></div>`;

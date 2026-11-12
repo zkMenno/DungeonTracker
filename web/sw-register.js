@@ -289,7 +289,7 @@ window.trapFocus = dialog => {
 // ── Add to home screen (an icon for the site, no app store) ──────────────────────────────────────────────────────
 // Chrome, Edge and Samsung Internet offer their own install box once the site qualifies (web/manifest.webmanifest,
 // the d20 icons, the service worker): beforeinstallprompt is kept here so the menus' "Add to home screen" can open it.
-// Safari (iPhone/iPad), Firefox and Brave have no such box (Brave's says "can't be installed", so it's skipped there):
+// Safari (iPhone/iPad) and Firefox have no such box:
 // the dialog then shows the taps for the browser in use (installWhich below, web/feedback.js openInstall).
 // Already opened from the home screen (standalone): the menu row isn't shown at all.
 window.installEvt = null;

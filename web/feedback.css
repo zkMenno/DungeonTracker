@@ -61,6 +61,8 @@
 .dngo{color:var(--brass);font-weight:700;flex:none}
 .dnthanks{margin:0;color:var(--muted);text-align:center}
 /* Add to home screen (feedback.js openInstall): the d20 icon next to the heading, numbered steps */
-.inhead{display:flex;align-items:center;gap:12px} .inhead img{border-radius:12px;flex:none} .inhead h2{margin:0}
+.inhead{display:flex;align-items:center;gap:12px} .inhead h2{margin:0}
+.inlogo{flex:none;box-sizing:border-box;width:56px;height:56px;display:grid;place-items:center;border:2px solid var(--brass);border-radius:14px;color:var(--brass)}   /* the d20 in a brass outline, no tile behind it */
+.inlogo svg{width:36px;height:36px;transform:rotate(-18deg)}
 .insteps{margin:0;padding-left:22px;display:grid;gap:8px;line-height:1.45}
 .insteps + .fbsub{margin-top:12px}   /* the Brave line under Safari's steps */
