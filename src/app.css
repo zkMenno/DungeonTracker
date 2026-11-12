@@ -87,7 +87,7 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .btn.small{padding:4px 10px;min-height:30px;font-size:.82rem}
 .btn[disabled]{opacity:.65;cursor:default}   /* faded, but still readable (WCAG exempts disabled controls) */
 /* vitals tiles (HP, AC, speed, initiative, roll) and the HP editor */
-.vitals{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(4,minmax(0,1fr));gap:6px}
+.vitals{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(5,minmax(0,1fr));gap:6px}   /* HP, Core stats, Armour, Speed, Initiative, Roll (#77) */
 .vt{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);text-align:center;min-width:0;padding:6px 4px;
   border-color:color-mix(in srgb,var(--rope) 70%,var(--line));container-type:inline-size}   /* a size container: its label swaps by its own width (below) */
 .vt .k{text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -96,15 +96,17 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 @media (min-width:440px){ .vt .k{font-size:.611rem} }
 /* Each tile is a size container: a label swaps to its short word (HP, AC, Init) only when its own tile is narrower than the
    whole word, measured with the web fonts on 11 Nov at 10 px (from 440 px wide: 11 px), plus about 1 px of room: "Hit points"
-   56 (61), "Initiative" 54 (59), "Armour" 43 (47). The HP tile is wider, so on most phones it keeps "Hit points" while
+   56 (61), "Initiative" 54 (59), "Armour" 43 (47), "Core stats" 58 (64, #77: else "Stats"). The HP tile is wider, so on most phones it keeps "Hit points" while
    Initiative already says "Init". The full word stays in the page for screen readers (.kl clipped, .ks aria-hidden). */
 @container (width < 57px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 @container (width < 56px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 @container (width < 44px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+@container (width < 59px){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 @media (min-width:440px){
   @container (width < 63px){ .vt .kh .ks{display:inline} .vt .kh .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
   @container (width < 61px){ .vt .ki .ks{display:inline} .vt .ki .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
   @container (width < 48px){ .vt .ka .ks{display:inline} .vt .ka .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
+  @container (width < 65px){ .vt .kc .ks{display:inline} .vt .kc .kl{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 }
 .vt .v{font-family:var(--f-num);font-size:1.25rem;font-weight:500;line-height:1.2}
 .vt .v small{font-size:.6em;color:var(--muted)}
@@ -207,6 +209,15 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .ab .ae{display:inline-block;text-decoration:none;margin-right:4px;font-size:.95em}
 .ab .s small{display:inline!important;margin:0 0 0 5px!important;vertical-align:1px;color:inherit;opacity:1}
 .ab.tile[aria-expanded="true"]{border-color:var(--sea)}
+/* Core stats drawer (#77): two sections of Stats-tab tiles, Core (3) then Abilities (6) */
+.sdr .sdh{margin:10px 0 6px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.sdr .sdcore{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sdr .abil .ab{container-type:inline-size}
+.sdr .abil .ab .k{overflow:hidden;text-overflow:ellipsis}   /* (last resort: the emoji goes first, below) */
+/* A name is never cut: a tile too narrow for emoji and name drops the emoji (measured 12 Nov: "Constitution" 99 px with
+   it, 77 without; "Initiative" 78 and 56). Abilities as a set, so the six stay alike. */
+@container (width < 101px){ .sdr .abil:not(.sdcore) .ab .ae{display:none} }
+@container (width < 80px){ .sdr .sdcore .ab .ae{display:none} }
 /* list rows (saves, skills, senses) with proficiency dots; key/value lists */
 .list{display:grid}
 .row{display:flex;align-items:center;gap:10px;padding:5px 4px;min-height:44px;border-bottom:1px solid var(--line);background:transparent;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
@@ -1044,9 +1055,9 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .dthtally{margin-left:auto;font-family:var(--f-num);font-weight:700}
 .hpq .btn{min-height:44px;font-family:var(--f-num);font-size:1.05rem;padding:6px 0}
 .hpq .btn.primary{font-family:var(--f-body)}
-@media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr));gap:8px} }
+@media (min-width:700px){ .vitals{grid-template-columns:minmax(0,1.4fr) repeat(5,minmax(0,1fr));gap:8px} }
 /* the line under the name; header fit on narrow phones */
-@media (max-width:380px){ .vitals{grid-template-columns:minmax(0,1.2fr) repeat(4,minmax(0,1fr));gap:5px} .vt{padding:6px 2px} }
+@media (max-width:380px){ .vitals{grid-template-columns:minmax(0,1.15fr) repeat(5,minmax(0,1fr));gap:3px} .vt{padding:6px 2px} }
 .hpmenu .winx{display:none}
 /* drawer footer: Done and the buttons */
 .hpfoot{display:flex;align-items:center;justify-content:space-between;gap:12px}

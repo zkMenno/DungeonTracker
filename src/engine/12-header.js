@@ -1,6 +1,6 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
-   Defines: hpColour(), ICON, hpTile(), hpMenu(), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
+   Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
    fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
@@ -112,7 +112,7 @@ function dsResult(k){
 
 // ── Header drawers ─────────────────────────────────────────────────────────────────────────────────────────
 // One drawer under the tiles: the HP menu, Heroic Inspiration or a stat explainer, sliding open and shut.
-// drawerKind = 'hp', 'cond' or 'term:<glossary term>' while one is open, else null.
+// drawerKind = 'hp', 'cond', 'stats' (Core stats) or 'term:<glossary term>' while one is open, else null.
 let drawerKind = null;
 let drawerFrom = '';   // the control that opened the drawer (ctlKey, §2): focus goes back to it when the drawer closes
 // the stat tiles whose drawers show a header with the current value: term → [emoji, value()]
@@ -153,6 +153,25 @@ function termDrawer(term){
     + useBlock(term) + invBlock(term)
     + '<div class="hpfoot"><div class="ba">'+(g[3]||'')+'</div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
+// ── Core stats drawer (#77, Menno 12 Nov) ──────────────────────────────────────────────────────────────────
+// The "Core stats" tile beside HP opens a drawer with the numbers players look up mid-game: Armour, Initiative and
+// Speed, then the six abilities, all in the Stats tab's tile design. Each tile is a glossary term, so a tap opens the
+// same bubble as on the Stats tab (toggleTip, §16; the drawer stays open under it). The abilities are the Stats tab's
+// own tiles (abilitiesHtml, §10), not a copy.
+function statsTile(){
+  return '<button type="button" class="vt tile ctile" data-act="statsmenu" aria-expanded="'+(drawerKind==='stats')+'" aria-label="{{attr:sheet.header.coreStatsOpen}}"><div class="k kc"><span class="kl">{{sheet.header.coreStats}}</span><span class="ks" aria-hidden="true">{{sheet.header.coreStatsShort}}</span></div><div class="v" aria-hidden="true">💪</div></button>';
+}
+// a Core tile in the ability tiles' design: emoji and name, the number big, what the number is under it
+const coreTile = (term, emo, name, val, what) => '<button class="ab tile" data-term="'+esc(term)+'" aria-label="'+esc(name+' '+val)+'"><div class="k"><span class="ae" aria-hidden="true">'+emo+'</span>'+esc(name)+'</div><div class="m">'+esc(val)+'<small>'+what+'</small></div></button>';
+function statsDrawer(){
+  return '<div class="tdr sdr">'+dhead('💪', '{{plain:sheet.header.coreStats}}', '')
+    + '<hr class="ddiv"><h3 class="sdh">{{sheet.header.core}}</h3><div class="abil sdcore">'
+    + coreTile('Armour Class', '🛡️', '{{plain:sheet.header.armour}}', String(D.ac), '{{sheet.header.armourClass}}')
+    + coreTile('Initiative', '⚡', '{{plain:sheet.header.initiative}}', sgn(D.initiative), '{{sheet.stats.rollBonus}}')
+    + coreTile('Speed', '👢', '{{plain:sheet.header.speed}}', String(effSpeed()), '{{sheet.header.metres}}')
+    + '</div><h3 class="sdh">{{sheet.stats.abilities}}</h3>'+abilitiesHtml()
+    + '<div class="hpfoot tdfoot"><div class="ba"></div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
+}
 // desktop window close ✕ (hidden in the phone drawer)
 const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:sheet.header.close}}">×</button>';
 // Open one header drawer (kind = 'hp', 'cond' or 'term:<term>'); the same kind again closes it. Closes any bubble,
@@ -161,7 +180,7 @@ const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:shee
 function openDrawer(kind){
   const box = $('#hpedit'); if (!box) return;
   if (drawerKind === kind && !box.hidden && !foldShutting(box)) return closeDrawer();   // (tapped again while it folds shut: it turns round and opens)
-  const html = kind === 'hp' ? hpMenu() : kind === 'cond' ? condDrawer() : termDrawer(kind.slice(5));
+  const html = kind === 'hp' ? hpMenu() : kind === 'cond' ? condDrawer() : kind === 'stats' ? statsDrawer() : termDrawer(kind.slice(5));
   if (!html) return;
   closeTip();
   // one header panel at a time: stat drawers, Quick roll, Rest and the menu
@@ -172,7 +191,7 @@ function openDrawer(kind){
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
   drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
-  box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind.slice(5));
+  box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
   // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
   // drawer ran past the bottom of his phone and its end couldn't be reached). §18 markScroll / fitBox.
@@ -221,7 +240,7 @@ function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; 
   if (S.hp <= 0 && S.conc) S.conc = null; }   // falling unconscious ends concentration
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
 function vitalsHtml(){
-  return hpTile()
+  return hpTile() + statsTile()
     + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k ka"><span class="kl">{{sheet.header.armour}}</span><span class="ks" aria-hidden="true">{{sheet.header.armourShort}}</span></div><div class="v">'+ICON.ac+D.ac+'</div></button>'
     + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div></button>'
     + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k ki"><span class="kl">{{sheet.header.initiative}}</span><span class="ks" aria-hidden="true">{{sheet.header.initiativeShort}}</span></div><div class="v">'+ICON.init+sgn(D.initiative)+'</div></button>'

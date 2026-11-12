@@ -393,6 +393,12 @@
     "initiativeShort": "Text: Initiative, short form (tile label when the tile is too narrow for the full word)",
     "quickRollAnyCheck": "Screen-reader label: Quick roll: any check, save or skill",
     "roll": "Text: Roll",
+    "coreStats": "Text: Core stats (the header tile beside HP and its drawer's title)",
+    "coreStatsShort": "Text: Core stats, short form (tile label when the tile is too narrow for the full words)",
+    "coreStatsOpen": "Screen reader: the Core stats tile",
+    "core": "Text: Core (first section of the Core stats drawer: Armour, Initiative, Speed)",
+    "armourClass": "Text: under the Armour number in the Core stats drawer",
+    "metres": "Text: under the Speed number in the Core stats drawer",
     "hpLabel": [
       "Screen-reader label: the HP tile",
       "{temp} is the \"plus … temporary\" text below, when you have temporary HP."
