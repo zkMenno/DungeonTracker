@@ -206,7 +206,7 @@ function autoEconomy(){
 // paintRes() fills with Action Resources
 function combatPanel(){
   const econ = PACK.turnEconomy ? PACK.turnEconomy() : autoEconomy();   // [tag, glossary term, [options…]] rows for the turn card
-  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools"><button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
+  return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools">'+helpQ('attacks')+'<button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
     + atkItems().map(([k, html]) => '<div class="atkdrag" data-key="'+esc(k)+'">'+html+'</div>').join('')
     + '</div>'+(PACK.attackNote ? '<p class="small muted" style="margin:10px 0 0">'+PACK.attackNote()+'</p>' : '')+'</section>'
     + featActsCard()     // Breath Weapon and the player's custom actions, '' without any

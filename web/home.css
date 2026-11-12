@@ -909,10 +909,10 @@ body > #msg.bad::before{top:9px}
 @media (hover:hover) and (pointer:fine){ .helptoc a:hover{border-color:var(--brass);color:var(--brass)} }
 .helptoc a:active{transform:translateY(1px);background:color-mix(in srgb,var(--brass) 12%,var(--raised))}
 .helptoc a:focus-visible,.helptop:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.helpsec{padding:20px 24px;margin-top:16px;scroll-margin-top:72px}
+.helpsec{padding:20px 24px;margin-top:16px}
 .helpsec::after{content:"";display:block;clear:both}
-.helpsec h2{font-family:var(--f-display);font-size:1.75rem;margin:0 0 4px}
-.helpsec h3{font-size:1.25rem;margin:20px 0 6px;color:var(--brass);scroll-margin-top:72px}
+.helpsec h2{font-family:var(--f-display);font-size:1.75rem;margin:0}
+.helpsec h3{font-size:1.25rem;margin:20px 0 6px;color:var(--brass)}
 .helpsec p,.helpsec li{line-height:1.6}
 .helpsec ol,.helpsec ul{padding-left:22px;margin:6px 0}
 .helpsec li{margin:4px 0}
@@ -922,51 +922,60 @@ body > #msg.bad::before{top:9px}
 .helpshot img{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.25)}
 .helpshot figcaption{font-size:var(--read);color:var(--muted);margin-top:6px;line-height:1.4;text-align:center}
 @media (max-width:620px){ .helpshot{float:none;width:min(300px,86%);margin:12px auto 16px} .helpsec{padding:18px 16px} .helpsec h2{font-size:1.5rem} }
-/* The sticky topic menu (#81, built by web/help.js; without the script there is none and the contents card does the
-   job). Phones and narrow windows: a bar that stays at the top naming the topic in view, opening a drop-down of every
-   topic. 1120 px and wider: a side list that stays put beside the sections. The topic in view is highlighted (colour,
-   weight and a tint, read aloud as the current location) with its subheadings under it. */
-.helpnav{position:sticky;top:8px;z-index:20;margin-bottom:12px}
-.helpnavbtn{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;box-sizing:border-box;padding:8px 16px;margin:0;
-  background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);color:var(--ink);font:inherit;text-align:left;cursor:pointer;
-  box-shadow:0 8px 20px rgba(0,0,0,.18);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
-  transition:transform var(--t-press,120ms) var(--ease-out,ease),border-color .15s,color .15s}
-@media (hover:hover) and (pointer:fine){ .helpnavbtn:hover{border-color:var(--brass)} }
-.helpnavbtn:active{transform:scale(.97)}
-.helpnavbtn:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
-.helpnavtext{display:grid;flex:1;min-width:0}
-.helpnavhere{font-size:.75rem;line-height:1.3;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.helpnavnow{font-weight:700;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* the drop-down shows it whole */
-.helpnavchev{flex:none;width:10px;height:10px;margin:-4px 4px 0 0;border:solid var(--brass);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform var(--t-small,160ms) var(--ease-out,ease)}
-.helpnav.open .helpnavchev{transform:translateY(4px) rotate(-135deg)}
-.helpnavlist{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);max-height:min(70dvh,calc(100dvh - 96px));overflow-y:auto;overscroll-behavior:contain;
-  box-sizing:border-box;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r,14px);box-shadow:0 12px 30px rgba(0,0,0,.3);transform-origin:top center}
-.helpnav.open .helpnavlist{display:block;opacity:1;transform:none;transition:opacity var(--t-menu,200ms) var(--ease-out,ease),transform var(--t-menu,200ms) var(--ease-out,ease)}
-@starting-style{ .helpnav.open .helpnavlist{opacity:0;transform:translateY(-4px) scale(.98)} }
-.helpnavlist ol{list-style:none;margin:0;padding:0}
-.helpnavlist a{display:flex;align-items:center;min-height:44px;box-sizing:border-box;padding:8px 12px;border-radius:10px;color:var(--ink);text-decoration:none;
-  line-height:1.3;overflow-wrap:anywhere;text-wrap:pretty;-webkit-touch-callout:none;transition:background-color .15s,color .15s,transform var(--t-press,120ms) var(--ease-out,ease)}
-.helpnavsub a{padding-left:28px;font-size:var(--read,1rem);color:var(--muted)}
-.helpnavlist > ol > li:not(.on) > .helpnavsub{display:none}
-.helpnavlist > ol > li.on > a{color:var(--brass);font-weight:700}
-.helpnavlist a[aria-current]{color:var(--brass);font-weight:700;background:color-mix(in srgb,var(--brass) 14%,transparent)}
-@media (hover:hover) and (pointer:fine){ .helpnavlist a:hover{background:color-mix(in srgb,var(--brass) 8%,transparent);color:var(--brass)} }
-.helpnavlist a:active{transform:scale(.97);background:color-mix(in srgb,var(--brass) 18%,transparent)}
-.helpnavlist a:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
-.helpsec h3:focus{outline:none;box-shadow:0 2px 0 var(--brass)}   /* focused only by the menu's jump: a brass underline */
-@media (min-width:1120px){
-  .helpmain:has(.withnav){max-width:1084px}
-  .helplayout.withnav{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
-  .helpnav{top:16px;margin:0}
-  .helpnavbtn{display:none}
-  .helpnavlist{display:block;position:relative;top:auto;max-height:calc(100dvh - 32px);box-shadow:none;transform:none}
-  .helpnavsub a{min-height:36px}
-}
-@media (min-width:1120px) and (hover:hover) and (pointer:fine){ .helpnavlist a{min-height:34px;padding-top:6px;padding-bottom:6px} }
+/* The sticky bar (#115, built by web/help.js; without the script there is none and the contents card does the job):
+   a big search field with Open all / Close all beside it, the section names as chips (one row that scrolls sideways on
+   phones, wrapping on wide screens), and once you're reading, the section and subheading you're in. Each section's
+   heading is a button that folds the rest of it; a floating "↑ Contents" button comes once you've scrolled down. */
+.helpbar{position:sticky;top:0;z-index:20;margin:0 -12px 12px;padding:10px 12px 8px;background:color-mix(in srgb,var(--bg) 94%,transparent);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid transparent;transition:border-color .15s,box-shadow .15s}
+.helpbar.reading{border-bottom-color:var(--line);box-shadow:0 8px 16px -12px rgba(0,0,0,.35)}
+.helpbartop{display:flex;gap:8px;align-items:stretch}
+.helpfind.inbar{flex:1;min-width:0;margin:0;padding:0;background:none;border:0;box-shadow:none}
+.helpfind.inbar input{min-height:52px;font-size:1.125rem;border-radius:14px;border:1.5px solid color-mix(in srgb,var(--brass) 55%,var(--line))}
+.helpfind.inbar p{margin:6px 4px 0}
+.helpall{flex:none;min-height:52px;padding:0 16px;white-space:nowrap;align-self:flex-start}
+.helpchips{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:8px -12px 0;padding:2px 12px 4px;
+  scroll-padding-inline:12px;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 12px,#000 calc(100% - 24px),transparent)}
+.helpchips::-webkit-scrollbar{display:none}
+.helpchip{flex:none;display:inline-flex;align-items:center;min-height:40px;box-sizing:border-box;padding:6px 14px;border:1px solid var(--line);border-radius:999px;
+  background:var(--raised);color:var(--ink);text-decoration:none;white-space:nowrap;font-size:.95rem;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  transition:border-color .15s,background-color .15s,color .15s,transform var(--t-press,120ms) var(--ease-out,ease)}
+.helpchip[hidden]{display:none}
+.helpchip[aria-current]{border-color:var(--brass);color:var(--brass);font-weight:700;background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+@media (hover:hover) and (pointer:fine){ .helpchip:hover{border-color:var(--brass);color:var(--brass)} }
+.helpchip:active{transform:scale(.97);background:color-mix(in srgb,var(--brass) 18%,var(--raised))}
+.helpchip:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.helpnow{display:none;margin:6px 2px 0;font-size:var(--read,1rem);line-height:1.3;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.helpbar.reading .helpnow{display:block}
+.helpnow b{color:var(--ink)} .helpnow span:not(:empty)::before{content:" › "}
+@media (min-width:900px){ .helpchips{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none} }
+.helpsech{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin:-6px 0;padding:6px 0;background:none;border:0;color:var(--ink);font:inherit;
+  text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;border-radius:10px;
+  transition:color .15s,transform var(--t-press,120ms) var(--ease-out,ease)}
+.helpsect{flex:1;min-width:0;text-wrap:balance}
+.helpchev{flex:none;width:12px;height:12px;margin:-6px 6px 0 0;border:solid var(--brass);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform var(--t-small,160ms) var(--ease-out,ease)}
+.helpsech[aria-expanded="true"] .helpchev{transform:translateY(5px) rotate(-135deg)}
+@media (hover:hover) and (pointer:fine){ .helpsech:hover{color:var(--brass)} }
+.helpsech:active{transform:scale(.99)}
+.helpsech:focus-visible{outline:2px solid var(--brass);outline-offset:4px}
+.helpsec.shut{padding-top:14px;padding-bottom:14px}
+.helpbody{padding-top:4px}
+.helpsec h3:focus{outline:none;box-shadow:0 2px 0 var(--brass)}   /* focused only by a jump: a brass underline */
+.helpsec,.helpsec h3{scroll-margin-top:var(--helpbar,150px)}
+::highlight(helpfound){background-color:color-mix(in srgb,var(--brass) 38%,transparent);color:inherit}
+.helpup{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:30;min-height:48px;padding:0 18px;
+  border-radius:999px;border:1.5px solid var(--brass);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.28);
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+  opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity var(--t-menu,200ms) var(--ease-out,ease),transform var(--t-menu,200ms) var(--ease-out,ease),background-color .15s}
+.helpup.on{opacity:1;transform:none;pointer-events:auto}
+.helpup.on:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){ .helpup:hover{background:var(--brass);color:var(--bg)} }
+.helpup:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+@media print{ .helpbar,.helpup{display:none} }
 @media (prefers-reduced-motion:reduce){
-  @starting-style{ .helpnav.open .helpnavlist{transform:none} }
-  .helpnavchev,.helpnavbtn,.helpnavlist a{transition:none}
-  .helpnav.open .helpnavlist{transition:opacity 150ms ease}
+  .helpchev,.helpchip,.helpsech{transition:none}
+  .helpup{transform:none;transition:opacity 150ms ease}
+  .helpup.on:active{transform:none}
 }
 .helptop{display:inline-block;margin-top:4px;font-size:var(--read);color:var(--muted);text-decoration:none;padding:10px 2px;min-height:44px;box-sizing:border-box;border-radius:6px}   /* 44 px to tap */
 @media (hover:hover) and (pointer:fine){ .helptop:hover{color:var(--brass);text-decoration:underline} }

@@ -2,16 +2,19 @@
   "_about": "The Help page (/help.html): how every part of the app works, one section per topic. Keep it true to what the app does: when a button or menu changes, change it here too. Words in {curly brackets} are filled in by the app. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "page": {
     "title": "Help",
-    "lede": "How Dungeon Tracker works, from adding your character to rolling with your table. Pick a section below.",
+    "lede": "How Dungeon Tracker works, from adding your character to rolling with your table. Search, or open a section below.",
     "searchLabel": "Search the help",
-    "searchPh": "Sync, verify, d100, offline…",
+    "searchPh": "Search: hp, sync…",
     "foundOne": "section matches",
     "foundMany": "sections match",
-    "noMatch": "Nothing matches. Try another word, or <a href=\"mailto:support@dungeontracker.com\">ask us</a>.",
+    "noMatch": "Nothing matches. Try another word, or <a href=\"#feedback\">tell us what you were looking for</a>.",
     "contents": "Contents",
-    "menuLabel": "Help topics",
-    "menuHere": "On this page",
-    "backToTop": "↑ Back to contents"
+    "menuLabel": "Help sections",
+    "menuHere": "You’re reading",
+    "backToTop": "↑ Back to contents",
+    "openAll": "Open all",
+    "closeAll": "Close all",
+    "upButton": "↑ Contents"
   },
   "gettingStarted": {
     "title": "Getting started",

@@ -99,7 +99,7 @@
     "bookText": "The SRD monsters for the 2024 and 2014 rules, with their attacks and stat blocks. Search by name or challenge rating and send them straight into the fight.",
     "bossTitle": "When the dragon wakes",
     "bossText": "Conditions that change the rolls, legendary actions that count down, recharge dice, lair actions on initiative 20, and one group save for a whole pack.",
-    "note": "Enemy rolls stay behind the screen until you show them. Your enemy list is saved on the device you run the table from. <a href=\"/help.html#dm\">How the DM screen works</a>"
+    "note": "Enemy rolls stay behind the screen until you show them. Your enemy list is saved on the device you run the table from. <a href=\"/help.html#dm\" target=\"_blank\" rel=\"noopener\">How the DM screen works</a>"
   },
   "how": {
     "title": "How it works",
@@ -139,10 +139,10 @@
     "partyQ": "Can my party see my sheet?",
     "partyA": "Only if you want them to. Every character starts as <b>Only me</b>. Pick <b>My party and DM can see</b> to share it with verified players in the same D&D Beyond campaign and its DM, or <b>Anyone signed in</b> for everyone with the link. Others can look, but never change anything.",
     "dmQ": "I’m the DM. Is there anything for me?",
-    "dmA": "Yes: the <b>DM screen</b>. See your players’ rolls live, including the ones they send only to you, roll your own dice in the open or behind the screen, and run the turn order: your players’ Initiative rolls line up by themselves and everyone sees whose turn it is. Bring the monsters too: build your own or pick them from the SRD monster book, then track their hit points, attacks and conditions as the fight goes. It works with a D&D Beyond campaign, or with a table code for any group. <a href=\"/help.html#dm\">How the DM screen works</a>",
+    "dmA": "Yes: the <b>DM screen</b>. See your players’ rolls live, including the ones they send only to you, roll your own dice in the open or behind the screen, and run the turn order: your players’ Initiative rolls line up by themselves and everyone sees whose turn it is. Bring the monsters too: build your own or pick them from the SRD monster book, then track their hit points, attacks and conditions as the fight goes. It works with a D&D Beyond campaign, or with a table code for any group. <a href=\"/help.html#dm\" target=\"_blank\" rel=\"noopener\">How the DM screen works</a>",
     "dataQ": "What happens to my data?",
     "dataA": "Only what the app needs is stored: your email, a username, your characters, trackers and notes, on a server in Germany, plus anonymous visit counts (no cookies). Nothing is sold or shared, and you can download or delete it all yourself. The details are in <a href=\"/legal.html\">Privacy & terms</a>.",
-    "more": "More questions? The <a href=\"/help.html\">Help page</a> explains every part of the app."
+    "more": "More questions? The <a href=\"/help.html\" target=\"_blank\" rel=\"noopener\">Help page</a> explains every part of the app."
   },
   "final": {
     "title": "Bring your character to the table",

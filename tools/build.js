@@ -169,7 +169,7 @@ const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.f
   // the small print on its own (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
   + '<p class="small foot-fine">{{common.footer.fcp}} {{common.footer.fan}}</p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
-  + '<p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
+  + '<p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
@@ -232,10 +232,11 @@ fs.writeFileSync(out+'/web/index.html', H(head(TX('common.titles.home'), { title
     + '<script src="/home-anim.js" defer></script>\n</body></html>', 'legal.html (src/legal.html, tools/build.js)')); }
 // ── Web app: Help ──────────────────────────────────────────────────────────────────────────────────────────
 // /help.html: how every part of the app works, for players and DMs (src/help.html, texts in src/text/help.json, so the
-// text editor can change them). The same frame as Privacy & terms; no script of its own. The pictures are phone
+// text editor can change them). The same frame as Privacy & terms; web/help.js folds the sections, adds the sticky bar and
+// makes Back (#helpback) close the tab Help was opened in (every link to Help opens a new tab, #115). The pictures are phone
 // screenshots in web/media/help/, taken from the invented test characters by tools/help-shots.js.
 fs.writeFileSync(out+'/web/help.html', H(head(TITLE(TX('common.pages.help')), { url: '/help.html' }) + '<link rel="stylesheet" href="/home.css">\n'
-  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
+  + TOPBAR('<a class="btn login toplogin" id="helpback" href="/">{{common.pages.back}}</a>')
   + R('src/help.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT
   + DICE_DEFS
   + '<script src="/help.js" defer></script><script src="/home-anim.js" defer></script>\n</body></html>', 'help.html (src/help.html, tools/build.js)'));
