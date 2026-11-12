@@ -335,6 +335,13 @@ document.addEventListener('click', e => {
         const ch = {}; ADDED.forEach(x => { if (!x.entered) ch[x.inv.id] = Object.assign({}, x, { entered: true }); }); addSet(ch); ADDED = addRows(S.addm); save(); paintRes(); } });
       return;
     }
+    case 'checkddb': {   // Notes → change list: read D&D Beyond now and compare with it (syncLive §21)
+      if (!window.SHEET || !window.SHEET.read || el.disabled) return;
+      el.disabled = true; el.textContent = '{{plain:sheet.changes.checking}}';
+      const fail = () => { el.disabled = false; el.textContent = '{{plain:sheet.changes.checkFailed}}'; setTimeout(() => { el.textContent = '{{plain:sheet.changes.checkDndBeyond}}'; }, 2500); };
+      window.SHEET.read().then(raw => { const L = syncLive(raw); if (!L) return fail(); LIVE = L; paintChanges(); }, fail);
+      return;
+    }
     case 'copychanges': {
       const text = changesText();
       const done = () => { el.textContent = '{{plain:sheet.messages.copied}}'; setTimeout(()=>{ el.textContent = '{{plain:sheet.messages.copy}}'; }, 1500); };
