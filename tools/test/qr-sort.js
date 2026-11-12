@@ -1,4 +1,4 @@
-// Quick roll's sort next to the search (src/engine/18-menu-rests-quickroll.js qrRows / qrSort; Menno, 3 Nov):
+// Quick roll's sort next to the search (src/engine/18d-quickroll.js qrRows / qrSort; Menno, 3 Nov):
 // Sheet order, Highest first, Lowest first. Each section (favourites included) is ordered by its bonus, the choice
 // is remembered on the device, the search text survives a change, dragging favourites pauses while sorted, and
 // Sheet order brings the old order back. Run: node tools/test/qr-sort.js (after the build), or via tools/test.sh sheets.

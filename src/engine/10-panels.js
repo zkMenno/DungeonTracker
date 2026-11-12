@@ -5,7 +5,7 @@
    change list), pipsHtml(), useBlock / paintUse (trackers in bubbles), HAS_ARROWS, resHtml / paintRes, comboCard().
    Relies on: DATA, D, RES, resBy, itemSpellOn, MODS, USE_RES, WORD, ADDED, DDB_INV, ddbQty, FIRST_NAME, esc, $ (§2), S, ui, saveUi, VIEW,
    DB, COINS, ARROW_N, freshState (§3), §4 deskFine / reduceMotion, §5 dmgTag, §8b spell helpers, §9 combos / SIG_W.
-   At run time: linkify / decorate / G (§16), applySecOrder (§14), bindDragList (§18), syncTableHtml (§21) and the
+   At run time: linkify / decorate / G (§16), applySecOrder (§14), bindDragList (§18c), syncTableHtml (§21) and the
    item helpers in §11. paintRes() is the usual "something changed" repaint: it also repaints the change list, vitals,
    ammo and the Spells tab. HAS_ARROWS is worked out from DATA as this file loads.
    ============================================================================ */

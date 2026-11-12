@@ -33,7 +33,7 @@
 //   sndStopTheirs, sndPreview, sndRow (the menu row, §18), sndAct (its buttons, §20), sndMakerField (the dice maker's
 //   choice, §18b), and the synth parts (sndBus, sndOut, SND_ACTP, SND_V voices, SND_R recipes, sndPlayType) that the
 //   tests also render offline.
-// Uses: ls (§2), DICE_SETS, DICE_SKIN, DICE_LOOK, diceSet, d3Ready (§6), TH (§6b), cur, checkRoll (§8), hdBusy (§18, at
+// Uses: ls (§2), DICE_SETS, DICE_SKIN, DICE_LOOK, diceSet, d3Ready (§6), TH (§6b), cur, checkRoll (§8), hdBusy (§18e, at
 //   run time), paintMenu, menuOpen (§18), esc (§2). claude.ai sheets: works the same; where IndexedDB is blocked the
 //   upload slots say so, and without Web Audio nothing plays (no errors).
 
@@ -596,7 +596,7 @@ function sndWeapon(w){
 }
 // The action sound for an fx() call (§5): kind = its burst. An attack's hit (cur.veil 'hit'): the weapon's sound; its
 // damage ('dmg'): the blow landing (thud, or thunk for a ranged weapon) or the spell's element again; a short rest's
-// hit die (hdBusy, §18): the campfire; a spell's element burst: that element; else SND_ACT_KIND. null: no action sound.
+// hit die (hdBusy, §18e): the campfire; a spell's element burst: that element; else SND_ACT_KIND. null: no action sound.
 function sndActOf(kind){
   kind = String(kind || '');
   const atk = typeof cur !== 'undefined' && cur && cur.veil ? cur : null;

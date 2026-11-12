@@ -373,7 +373,7 @@ const AUTOS = MODS.flatMap(m => Object.entries(m.autos || {}).map(([k, fn]) => {
 // Item charges (D&D Beyond parity, 30 Oct): a magic item with charges or uses in D&D Beyond (a wand, a staff, boots
 // with a daily use) gets a counter like the automatic ones above, key i_<slug>, while it's in use: carried, and attuned
 // when it needs it. D&D Beyond's maximum and used count are the start; they come back at dawn, here on a long rest:
-// all of them, or the dice the item names (back: '1d6+4', compact's itemBack §1), rolled by the long rest (§18).
+// all of them, or the dice the item names (back: '1d6+4', compact's itemBack §1), rolled by the long rest (§18e).
 // itemCharges(inventory, taken keys) → the counters (a function, so the tests can call it)
 function itemCharges(inv, taken){
   const used = new Set(taken), out = [], htmlEsc = t => String(t || '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));

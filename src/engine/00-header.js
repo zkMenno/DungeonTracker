@@ -73,8 +73,11 @@
       06b-throw-dice        Throw it yourself (FEATURES)
       06c-own-dice          My own dice: typed-in real dice
       06d-sounds            sounds: dice, actions, nat 20/1, uploads
-      07-boosts             inspiration and blessings        18-menu-rests-quickroll ☰ menu, rests, Quick roll
+      07-boosts             inspiration and blessings        18-menu               ☰ menu, look picker, dice sets
                                                              18b-dice-maker        ☰ → Dice sets → Make your own
+                                                             18c-drawers           drag, box sizing, scroll trap
+                                                             18d-quickroll         🎲 Quick roll, free roll
+                                                             18e-rests             short and long rests
       08-roll-flow          hit → damage, riders, checks     19-ammo-coins-touch   arrows, coins, touch, keys
       08b-spells            Spells tab and casting           20-events             one delegated click handler
       08c-class-flows       surges, Wild Surge, give Bardic Insp.

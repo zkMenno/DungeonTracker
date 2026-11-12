@@ -4,14 +4,14 @@
 // and lets go: the release speed and direction set the throw. A tap without a drag gives a gentle toss, and Enter or
 // Space throws from the keyboard. "Roll for me" (or Escape) throws them for the player: the same throw from where
 // they rest, a little livelier than a tap.
-// The numbers are still rolled first, by the roll flows (§8, §8b, §18), exactly as before. The throw is worked out
+// The numbers are still rolled first, by the roll flows (§8, §8b, §18d, §18e), exactly as before. The throw is worked out
 // in full the moment the dice leave the hand (a small 2D table with walls, friction, bounces and dice knocking into
 // each other), and the dice's turning is then wound back from the face they must show, so each die rolls naturally
 // along its own path and comes to rest showing the value the roll already uses.
 // Feature switch: FEATURES.throwDice (below). Off, nothing here runs: the menu row is empty, throwWanted() is false
 // and fx() (§5) plays dice3d() as it always did.
 // Defines: FEATURES, previewHost, throwOn, throwWanted, rollStyleRow, askAdvRow, rollSpeedRow, setRollSpeed, setRollStyle, throwDice.
-// Uses: THREE, D3, d3Ready, d3Die, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); ui, saveUi (§3); reduceMotion (§4);
+// Uses: THREE, D3, d3Ready, d3Die, d3FacePose, d3Shape, diceSet, dice3d, DICE_PREVIEW (§6); ui, saveUi (§3); reduceMotion (§4);
 //   paintMenu, dicePromptMaybe (§18); dicePromptAfterRoll (§4). Styles: the "Throw it yourself" block at the end of
 //   src/app.css.
 // Also built into the front page's dice (tools/build.js → web/home-dice.js, after §6), where only throwDice() is
@@ -95,13 +95,10 @@ const TH = { dt: 1/120, maxT: 4.5, g: 30, bounce: .42, wall: .6, hit: .8, fric: 
 
 // ── Resting faces ──────────────────────────────────────────────────────────────────────────────────────────
 // The orientation that shows face v of a die with s sides to the camera (number upright, tipped back a little), the
-// same pose d3Die() (§6) works out for the rolled value. Needs that shape's face labels, so call it after d3Die().
+// same pose d3Die() (§6) works out for the rolled value (d3FacePose). Needs that shape's face labels, so call it after d3Die().
 function thFace(s, v){
-  const T = THREE, sides = [4,6,8,10,12,20].includes(s) ? s : 6, faces = d3Shape(sides).faces, face = faces[Math.max(0, Math.min(faces.length-1, v-1))];
-  const q1 = new T.Quaternion().setFromUnitVectors(face.n.clone().normalize(), new T.Vector3(0,0,1));
-  const up = new T.Vector3(0,1,0).applyQuaternion(face.lbl.quaternion).applyQuaternion(q1);
-  const q2 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1), Math.atan2(up.x, up.y));
-  return new T.Quaternion().setFromEuler(new T.Euler(-.32, .18, 0)).multiply(q2.multiply(q1));
+  const sides = [4,6,8,10,12,20].includes(s) ? s : 6, faces = d3Shape(sides).faces;
+  return d3FacePose(faces[Math.max(0, Math.min(faces.length-1, v-1))]);
 }
 // The dice being rolled, biggest first, as the sheet writes them: ["d20"], ["2d20"] (advantage), ["2d6", "d4"]
 function thParts(dice){

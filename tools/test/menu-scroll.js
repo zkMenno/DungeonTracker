@@ -1,4 +1,4 @@
-// The ☰ menu, Quick roll and the other boxes over the sheet (src/engine/18-menu-rests-quickroll.js paintMenu, fitBox,
+// The ☰ menu, Quick roll and the other boxes over the sheet (src/engine/18-menu.js, 18c-drawers.js, 18d-quickroll.js paintMenu, fitBox,
 // SCROLL_TRAP; src/app.css "Drawers" and "☰ menu"), on a try-out sheet in the web app (dist/web served here, no
 // PocketBase), phone (390 × 844, touch) and computer (1280 × 800). Menno's phone feedback of 4 Nov:
 //   - the menu has no Aye / confirm button at the bottom any more: every row saves as it changes (Theme, Dice sets,
