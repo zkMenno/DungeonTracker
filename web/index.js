@@ -359,10 +359,7 @@ function renderUsernameStep(c) {
 // characters stay in the account. force: skip the unsent-changes question (after deleting the account).
 async function signOut(force) {
   // changes this device hasn't sent yet (notes written offline, tracker changes) would be lost: ask first
-  let unsent = 0; try { Object.keys(localStorage).forEach(k => {
-    if (/^note-queue-/.test(k)) unsent += (JSON.parse(localStorage.getItem(k)) || []).length;
-    else if (/-play-.*-dirty$/.test(k) && !/-play-(900000011|900000004)(-|$)/.test(k) && !/-copy-/.test(k) && +localStorage.getItem(k)) unsent += 1;   // not the try-out sheets (data/trial-*.json)
-    else if (k === 'dm-foes-sync') { const y = JSON.parse(localStorage.getItem(k)) || {}; unsent += Object.keys(y.pend || {}).length + (y.del || []).length + Object.values(y.f || {}).filter(x => x && x.dirty).length; } }); } catch (_) {}   // the DM's enemies (web/dm-foes.js, phase 3)   // try-out sheets and played copies never send anything
+  let unsent = 0; try { unsent = window.unsentChanges().count; } catch (_) {}   // the same rule wipeLocal(true) keeps by (web/sw-register.js)
   if (unsent && !force && !await askYes('{{plain:home.top.signOutWithUnsent}}', (unsent === 1 ? '{{plain:home.top.unsentOne n=' + unsent + '}}' : '{{plain:home.top.unsentMany n=' + unsent + '}}'), '{{plain:home.top.signOutAnyway}}')) return;
   pb.authStore.clear();
   window.wipeLocal(false);
@@ -571,7 +568,7 @@ function pwPrompt(me) {
       if (apiErr(e) !== 'fresh-code-needed') return fieldErr(card, apiErr(e));
       // the code sign-in was a while ago: email a code and ask for it here, then save with it
       try { const r = await account('code', { purpose: 'password' });
-        $('#firstcode').innerHTML = `<p class="pwnote">{{home.account.forSafetyWeJust}} <b>${esc(r.sent)}</b>. Type it here, then press Save password again.</p>
+        $('#firstcode').innerHTML = `<p class="pwnote">{{home.account.forSafetyWeJust}} <b>${esc(r.sent)}</b>. {{home.account.typeItHereThen}}</p>
           <input id="firstcodein" class="codein" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" aria-label="{{attr:home.account.codeFromTheEmail}}">`;
         $('#firstcodein').focus();
       } catch (e2) { fieldErr(card, apiErr(e2)); }
@@ -857,7 +854,7 @@ function drawLists(list, me) {
     const more = own ? `<details class="chmore"><summary aria-label="{{attr:home.list.moreFor name=${esc(c.name || '{{plain:home.list.thisCharacter}}')}}}">⋯</summary><div class="chmenu">
         ${c.archived ? '' : `<button class="btn small" data-move="${esc(c.id)}" data-d="-1">{{home.list.moveUp}}</button><button class="btn small" data-move="${esc(c.id)}" data-d="1">{{home.list.moveDown}}</button>`}
         <button class="btn small" data-arch="${esc(c.id)}">${c.archived ? '{{home.list.unarchive}}' : '{{home.list.archive}}'}</button>
-        <button class="btn small danger" data-rm="${esc(c.id)}">{{home.list.remove}}</button></div></details>` : '';
+        <button class="btn small danger" data-rm="${esc(c.id)}" data-ddb="${esc(String(c.ddb_id || ''))}">{{home.list.remove}}</button></div></details>` : '';
     const pic = ownPic(c) || avatarSrc(d.avatar), ini = String(c.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
     const face = `<span class="chpic" data-i="${esc(ini)}" aria-hidden="true">${pic ? `<img src="${esc(pic)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}</span>`;
     return `<div class="ch${c.archived ? ' archived' : ''}${cont ? ' chlast' : ''}">${tools}<a class="open" href="${esc(sheetLink(c))}">${face}<b>${esc(c.name || '{{plain:home.list.character}}')}${own && c.verified ? '<span class="vtick" tabindex="0" aria-label="{{attr:home.list.verified}}" data-tip="{{attr:home.list.verifiedYouProvedThis}}">✓</span>' : ''}</b>
@@ -912,7 +909,7 @@ function bindListTools(active) {
     box.querySelector('[data-rmgo]').onclick = async () => {
       // removed: this device's offline copy of it goes too (window.sheetCache, web/sw-register.js), and the home
       // page's "Continue with …" if it pointed there
-      try { await pb.collection('characters').delete(b.dataset.rm); window.sheetCache.drop(b.dataset.rm);
+      try { await pb.collection('characters').delete(b.dataset.rm); window.sheetCache.drop(b.dataset.rm, b.dataset.ddb);
         if (lastSheetId() === b.dataset.rm) try { localStorage.removeItem('last-sheet'); } catch (_) {}
         msg('{{plain:home.list.isRemovedPasteIts name='+name + '}}'); loadLists(); }
       catch (e) { msg('{{plain:home.list.couldnTRemoveIt}}', true); }
@@ -940,7 +937,7 @@ async function startClaim(id) {
         else msg('{{plain:home.list.theCodeIsnT}}', true); }
       catch (e) { msg(netErr(e) || (e && e.message) || '{{plain:home.list.couldnTCheckDnd}}', true); }
     };
-  } catch (e) { box.innerHTML = '<p class="small muted">{{home.list.couldnTGetA}}</p>'; }
+  } catch (e) { box.innerHTML = '<p class="small muted">' + esc(netErr(e) || '{{plain:home.list.couldnTGetA}}') + '</p>'; }
 }
 
 // Add a character by D&D Beyond link (the server checks it is public and fills name and campaign). Submit handler
