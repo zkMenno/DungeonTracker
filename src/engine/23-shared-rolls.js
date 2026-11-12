@@ -201,7 +201,7 @@ function srRepaint(feedOnly){
   if (feedOnly) return;
   if (typeof menuOpen !== 'undefined' && menuOpen && !document.querySelector('.dmaker')) paintMenu();
   const el = document.querySelector('[data-panel="notes"]'), draft = $('#note-text');
-  if (el && (SR.table || srPossible()) && noteScope !== 'rolls' && !el.querySelector('[data-k="rolls"]') && !(draft && draft.value)) { el.innerHTML = notesPanel(); linkify(el); decorate(el); paintNotes(); }
+  if (el && (SR.table || srPossible()) && noteScope !== 'rolls' && !el.querySelector('[data-k="rolls"]') && !(draft && draft.value)) { el.innerHTML = notesPanel(); markText(el); paintNotes(); }
 }
 
 // ── How a roll reads ───────────────────────────────────────────────────────────────────────────────────────

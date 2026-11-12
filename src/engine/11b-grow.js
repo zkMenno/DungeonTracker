@@ -354,7 +354,7 @@ function paintGrow(){
   const y = window.scrollY;
   try { el.innerHTML = growHtml(); }
   catch (err) { try { console.error('panel grow', err); } catch (_) {} el.innerHTML = '<section class="card"><p class="small muted" style="margin:0">{{sheet.page.panelFailed}}</p></section>'; }
-  linkify(el); decorate(el); applySecOrder(el);
+  markText(el); applySecOrder(el);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y });
 }
 // the tracker came in from another device (or, on a shared sheet, the owner's): the plan may have changed
