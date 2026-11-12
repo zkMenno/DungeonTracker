@@ -114,7 +114,12 @@ elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   step "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)"; python3 tools/test/web/stress.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
-  if command -v go >/dev/null; then step "own portraits: picture processing (go test, server/portrait_test.go)"; (cd server && go test -count=1 . >"${OUT:-/tmp/sheet-tests}-gotest.log" 2>&1) && echo ok || { tail -20 "${OUT:-/tmp/sheet-tests}-gotest.log"; fail=1; }; fi
+  # (GOTOOLCHAIN=local: never download a newer Go. CI's runner Go is older than go.mod's and CI blocks downloads; there
+  # the image build compiles with go.mod's Go, and portraittest.py below checks the pictures through the server.)
+  if command -v go >/dev/null; then step "own portraits: picture processing (go test, server/portrait_test.go)"; GL="${OUT:-/tmp/sheet-tests}-gotest.log"
+    if (cd server && GOTOOLCHAIN=local go test -count=1 . >"$GL" 2>&1); then echo ok
+    elif grep -q 'requires go >=' "$GL"; then echo "skipped: $(go version | cut -d' ' -f3) is older than server/go.mod's Go"
+    else tail -20 "$GL"; fail=1; fi; fi
   step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers})"; bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   step "server rules"; python3 tools/test/web/apitest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "shared rolls (server)"; python3 tools/test/web/rolltest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
