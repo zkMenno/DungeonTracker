@@ -44,12 +44,28 @@ module.exports.who = s => s.getString("name") || s.email();
 
 // ── Admin log ───────────────────────────────────────────────────────────────────────────────────────────────
 // One row: who did what to whom. Never throws (a failed log line mustn't undo the action) but says so in the logs.
-module.exports.log = function log(actor, action, target, detail) {
+// `player` is the player account's id when the action was about one: deleting that account blanks the row's name and
+// detail (forgetPlayer below; Privacy page, Menno 12 Nov).
+module.exports.log = function log(actor, action, target, detail, player) {
   try {
     const r = new Record($app.findCollectionByNameOrId("admin_log"));
     r.set("actor", String(actor || "").slice(0, 200)); r.set("action", action); r.set("target", String(target || "").slice(0, 200));
-    r.set("detail", String(detail || "").slice(0, 300)); $app.save(r);
+    r.set("detail", String(detail || "").slice(0, 300)); r.set("player", String(player || "").slice(0, 40)); $app.save(r);
   } catch (err) { $app.logger().warn("admin_log write failed", "action", action, "error", String(err)); }
+};
+
+// A deleted player account leaves no name, email or character in the staff log (#84, Menno 12 Nov: "blank on
+// delete"): rows about them keep who did what and when, but say "(deleted account)" and lose their detail. Rows written
+// before the `player` field existed are matched by the username or email they were written with.
+const PLAYER_ACTIONS = ["logout", "limits", "remove-password", "email", "unshare", "feedback"];
+module.exports.PLAYER_ACTIONS = PLAYER_ACTIONS;
+module.exports.forgetPlayer = function forgetPlayer(id, username, email) {
+  const names = [username, email].filter(Boolean);
+  try {
+    $app.db().newQuery("UPDATE admin_log SET target = {:gone}, detail = '' WHERE player = {:id}"
+      + (names.length ? " OR (player = '' AND action IN ('" + PLAYER_ACTIONS.join("','") + "') AND target IN ({:a}, {:b}))" : ""))
+      .bind({ gone: "{{plain:server.admin.deletedAccount}}", id: id, a: names[0] || "", b: names[1] || names[0] || "" }).execute();
+  } catch (err) { $app.logger().warn("admin_log forget failed", "error", String(err)); }
 };
 
 // ── Authenticator app codes (TOTP, RFC 6238: HMAC-SHA1, 30 seconds, 6 digits) ────────────────────────────────

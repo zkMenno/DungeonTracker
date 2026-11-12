@@ -35,3 +35,14 @@ onRecordCreateRequest((e) => {
       subject: m.subject, html: m.html, headers: replyTo ? { "Reply-To": replyTo } : {} }));
   } catch (err) { $app.logger().warn("feedback mail not sent", "error", String(err)); }
 }, "feedback");
+
+// Feedback keeps at most 12 months (the Privacy page promises it, src/text/legal.json stored.feedbackHowLong): older
+// notes go once a day. The day counters of the mail cap above (fbmail:<date>) go with them: only today's is needed.
+// The copy already emailed to the support mailbox is Proton's, not the app's: the Privacy page says so (where.mailbox).
+cronAdd("feedback-cleanup", "29 3 * * *", () => {
+  const cut = new Date(Date.now() - 365 * 864e5).toISOString().replace("T", " ");
+  try { $app.db().newQuery("DELETE FROM feedback WHERE created < {:c}").bind({ c: cut }).execute(); }
+  catch (err) { $app.logger().warn("feedback cleanup failed", "error", String(err)); }
+  const today = "fbmail:" + new Date().toISOString().slice(0, 10), st = $app.store();
+  for (const k of Object.keys(st.getAll() || {})) if (k.indexOf("fbmail:") === 0 && k !== today) st.remove(k);
+});

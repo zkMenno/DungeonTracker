@@ -285,7 +285,7 @@
   },
   "data": {
     "yourData": "Your data",
-    "everythingThisAppKeeps": "Everything this app keeps about you, stored in the EU.",
+    "everythingThisAppKeeps": "Download everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies and sign-ins. It’s all stored in the EU.",
     "downloadMyData": "⬇️ Download my data",
     "theDangerZone": "The danger zone",
     "deletingYourAccountRemoves": "Deleting your account removes your characters, trackers and notes for good. Download your data first if you want a copy.",
@@ -304,7 +304,7 @@
     "characterMany": "{n} characters",
     "noteOne": "{n} note",
     "noteMany": "{n} notes",
-    "deleteAsk": "<b>Delete your account?</b> Your account, all your characters, trackers and notes (party log posts too) are deleted straight away and leave the backups within 15 days. This can’t be undone. Your D&D Beyond characters aren’t touched.",
+    "deleteAsk": "<b>Delete your account?</b> Your account, all your characters, trackers and notes (party log posts too), your enemies and your feedback are deleted straight away and leave the backups within 22 days. This can’t be undone. Your D&D Beyond characters aren’t touched.",
     "deleteType": "Type your username, “<b>{name}</b>”, to confirm.",
     "deleteLast": "<b>Last check.</b> Delete <b>@{name}</b> and everything in it, for good?"
   },

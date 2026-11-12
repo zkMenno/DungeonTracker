@@ -274,7 +274,7 @@ routerAdd("GET", "/api/admin/overview", (e) => {
 routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
   const r = $app.findRecordById("feedback", e.request.pathValue("id")); $app.delete(r);
-  u.log(u.who(me), "feedback", "", r.getString("text").slice(0, 80));
+  u.log(u.who(me), "feedback", "", r.getString("text").slice(0, 80), r.getString("author"));
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
@@ -354,13 +354,13 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
   if (ADMIN_ONLY[action] && mine !== "admin") throw new NotFoundError("Not found.");
   const r = $app.findRecordById("users", e.request.pathValue("id")), name = r.getString("username") || r.email(), by = u.who(me);
   const body = e.requestInfo().body || {};
-  if (action === "logout") { r.refreshTokenKey(); $app.save(r); u.log(by, action, name, ""); }
+  if (action === "logout") { r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "", r.id); }
   else if (action === "limits") {
-    const m = require(`${__hooks}/mail_utils.js`); $app.store().remove("mail-to:" + m.normAddr(r.email())); u.log(by, action, name, "");
+    const m = require(`${__hooks}/mail_utils.js`); $app.store().remove("mail-to:" + m.normAddr(r.email())); u.log(by, action, name, "", r.id);
   }
   else if (action === "remove-password") {
     if (!r.getBool("pw_set")) throw new BadRequestError("{{plain:server.admin.noPassword}}");
-    r.setRandomPassword(); r.set("pw_set", false); r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "");
+    r.setRandomPassword(); r.set("pw_set", false); r.refreshTokenKey(); $app.save(r); u.log(by, action, name, "", r.id);
   }
   else if (action === "email") {
     u.stepUp(me, body.code);   // a fresh app code: moving an account is a takeover if the session was stolen
@@ -373,7 +373,7 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
     try { $app.findAllExternalAuthsByRecord(r).forEach(a => $app.delete(a)); } catch (_) {}
     try { $app.deleteAllOTPsByRecord(r); } catch (_) {}
     r.setEmail(to); r.setVerified(false); r.setRandomPassword(); r.set("pw_set", false); r.set("otp_at", ""); r.refreshTokenKey(); $app.save(r);
-    u.log(by, action, name, old + " → " + to);
+    u.log(by, action, name, old + " → " + to, r.id);
     // a heads-up to the old address, so a real owner who didn't ask for this finds out (best effort)
     const s = $app.settings().meta, m = require(`${__hooks}/mail_utils.js`);
     try { $app.newMailClient().send(new MailerMessage({ from: { address: s.senderAddress, name: s.senderName }, to: [{ address: old }],
@@ -413,7 +413,7 @@ routerAdd("POST", "/api/admin/characters/{id}/unshare", (e) => {
   const c = $app.findRecordById("characters", e.request.pathValue("id")), was = c.getString("visibility") || "private";
   if (was !== "private") { c.set("visibility", "private"); $app.save(c); }
   let owner = ""; try { owner = $app.findRecordById("users", c.getString("owner")).getString("username"); } catch (_) {}
-  u.log(u.who(me), "unshare", owner, c.getString("name") + " (D&D Beyond " + c.getInt("ddb_id") + "), was " + was);
+  u.log(u.who(me), "unshare", owner, c.getString("name") + " (D&D Beyond " + c.getInt("ddb_id") + "), was " + was, c.getString("owner"));
   return e.json(200, { ok: true });
 }, $apis.requireAuth("staff"));
 
@@ -424,6 +424,12 @@ routerAdd("GET", "/api/admin/log", (e) => {
     target: r.getString("target"), detail: r.getString("detail"), created: r.getString("created") }));
   return e.json(200, { items });
 }, $apis.requireAuth("staff"));
+
+// A player deletes their account (or it's removed): the staff log forgets their name, emails and characters.
+onRecordAfterDeleteSuccess((e) => {
+  require(`${__hooks}/admin_utils.js`).forgetPlayer(e.record.id, e.record.getString("username"), e.record.email());
+  e.next();
+}, "users");
 
 // The admin log keeps a year: older rows go once a day.
 cronAdd("admin-log-cleanup", "41 3 * * *", () => {

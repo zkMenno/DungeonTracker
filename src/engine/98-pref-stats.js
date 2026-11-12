@@ -20,7 +20,7 @@ function prefSnapshot(){
     rolling: pick(ui.rolling, ['auto', 'throw', 'own']),
     sounds: typeof sndPrefs === 'function' && sndPrefs().on ? 'on' : 'off',
     askAdv: ui.askAdv ? 'on' : 'off',
-    units: pick(ui.units, ['m', 'ft']),
+    units: typeof IMP === 'function' ? (IMP() ? 'imperial' : 'metric') : 'default',   // §03b: the account's or this sheet's choice
     othersDice: ui.othersDice === false ? 'off' : 'on',
     qrSort: pick(ui.qrSort, ['sheet', 'high', 'low']),
     growN: pick(String(ui.growN || ''), ['3', '4', '5']),
@@ -31,12 +31,26 @@ function prefSnapshot(){
     dicePicked: ui.diceAuto ? 'no' : 'yes',
     diceMade: typeof DICE_SETS === 'object' ? Math.min(20, Object.keys(DICE_SETS).filter(k => DICE_SETS[k].custom).length) : 0
   };
-  // per tab: reordered or not, and the card now on top (the app's own titles, cut to 40 characters)
+  // per tab: reordered or not, and which card is now on top, as a fixed key of the app's own (#84): the card's
+  // data-src or id, else its emoji. Never its title: on Traits that holds the species or background name, which can be
+  // homebrew text from D&D Beyond (the Privacy page: nothing about you or your characters is sent).
   const so = ui.secOrder && typeof ui.secOrder === 'object' ? ui.secOrder : {};
   (typeof TABS !== 'undefined' ? TABS : []).forEach(([k]) => { const o = so[k];
     out['order_' + k] = Array.isArray(o) && o.length ? 'custom' : 'default';
-    if (Array.isArray(o) && o.length && typeof o[0] === 'string') out['top_' + k] = o[0].slice(0, 40); });
+    if (Array.isArray(o) && o.length && typeof o[0] === 'string') out['top_' + k] = topCardKey(k, o[0]); });
   return out;
+}
+// A fixed, app-made key for the card titled `title` on tab `tab` (see above): 'other' when it isn't on the page.
+function topCardKey(tab, title){
+  try {
+    const panel = document.querySelector('main .panel[data-panel="' + tab + '"]');
+    const b = panel && typeof secBlocks === 'function' ? secBlocks(panel).find(x => x.t === title) : null;
+    const card = b && (b.els[0].matches('section.card') ? b.els[0] : b.els[0].querySelector('section.card'));
+    if (!card) return 'other';
+    const emo = card.querySelector('h2 .emo, .cardhead .emo');
+    const key = card.dataset.src || card.id || (emo ? emo.textContent.trim() : '');
+    return /^[a-z0-9_-]{1,40}$/i.test(key) || (emo && key === emo.textContent.trim() && key.length <= 8) ? key : 'other';
+  } catch (_) { return 'other'; }
 }
 // Send it if a week has passed (and remember when). Called once, a while after the sheet opened (§99).
 function sendPrefStats(){
