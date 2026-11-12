@@ -482,7 +482,12 @@ func keepPortrait(e *core.RecordEvent) error {
 			Bind(map[string]any{"id": e.Record.Id}).Row(&now); err == nil && now != o.GetString(portraitField) {
 			e.Record.Set(portraitField, now) // (the old name's file went with the upload: nothing left to delete)
 		}
-		e.App = tx // the checks and the write below (e.Next) run inside this transaction
+		// the checks and the write below (e.Next) run inside this transaction; afterwards the event gets its own app
+		// back, because PocketBase hands it on to what runs after the save (realtime's broadcast to the sheet's viewers,
+		// after-success hooks), which would otherwise get this finished transaction (independent review, #111)
+		orig := e.App
+		e.App = tx
+		defer func() { e.App = orig }()
 		return e.Next()
 	})
 }

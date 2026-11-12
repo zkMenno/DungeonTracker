@@ -13,6 +13,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/jpeg"
 	"os"
@@ -185,5 +186,31 @@ func TestUploadLinePerIPv6Slash64(t *testing.T) {
 	portraitInLine.Range(func(any, any) bool { n++; return true })
 	if n != 0 {
 		t.Errorf("%d places still taken after every upload left", n)
+	}
+}
+
+// After an ordinary save (no upload), what runs after it (realtime's broadcast to the sheet's viewers, after-success
+// hooks) must get a working app, not keepPortrait's finished transaction (independent review of #111: realtime's
+// access check failed, so live updates were dropped).
+func TestKeepPortraitLeavesALiveAppAfterTheSave(t *testing.T) {
+	app := raceApp(t)
+	col, _ := app.FindCollectionByNameOrId("characters")
+	rec := core.NewRecord(col)
+	rec.Set("owner", "u1")
+	rec.Set("name", "Pip")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	var after error = errors.New("after-success never ran")
+	app.OnRecordAfterUpdateSuccess("characters").BindFunc(func(e *core.RecordEvent) error {
+		_, after = e.App.FindRecordById("characters", e.Record.Id)
+		return e.Next()
+	})
+	rec.Set("name", "Pip the second")
+	if err := app.Save(rec); err != nil {
+		t.Fatal(err)
+	}
+	if after != nil {
+		t.Fatalf("after the save, the app can't read: %v", after)
 	}
 }
