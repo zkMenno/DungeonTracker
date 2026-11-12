@@ -3,8 +3,8 @@
 // it) and also emailed to the support address (src/site.json "support"), through the app's own mail settings (Scaleway).
 // Replying to that email answers the sender: their address goes in Reply-To (the address they typed, or their account's).
 //
-// Why a daily cap: the site's mail allowance (Scaleway: 10,000 a month) is shared with the sign-in codes. The
-// box is limited per IP (5 per 10 minutes), but many IPs could still flood it. So at most MAX_A_DAY feedback mails go
+// Why a daily cap: the site's mail allowance (Scaleway: 50,000 a month since 11 Nov, shared with GardenLayer) is
+// also what the sign-in codes use. The box is limited per IP (5 per 10 minutes), but many IPs could still flood it. So at most MAX_A_DAY feedback mails go
 // out per day (UTC); after that, notes are only saved (Site admin still shows them). The count lives in the server's
 // memory, so a restart resets it: fine, since a restart is rare and the IP limit still holds.
 // A mail that fails to send never fails the feedback itself.

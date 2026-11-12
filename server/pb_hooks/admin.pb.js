@@ -58,7 +58,7 @@ routerAdd("POST", "/api/admin/login", (e) => {
 routerAdd("POST", "/api/admin/login/email", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), id = String((e.requestInfo().body || {}).ticket || ""), t = u.ticketGet(id);
   if (!t) throw new BadRequestError("{{plain:server.admin.signInAgain}}");
-  if (Date.now() - t.codeAt < 60000) throw new BadRequestError("{{plain:server.admin.aCodeIsOn}}");
+  if (Date.now() - t.codeAt < 60000) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
   const s = $app.findRecordById("staff", t.staff), m = require(`${__hooks}/mail_utils.js`);
   if (t.key !== s.tokenKey()) { u.ticketDrop(id); throw new BadRequestError("{{plain:server.admin.signInAgain}}"); }
   if (s.getString("totp_secret")) throw new BadRequestError("{{plain:server.admin.useTheApp}}");   // app set up: no emailed codes (verify)
@@ -191,7 +191,7 @@ routerAdd("POST", "/api/admin/staff", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e, "admin"), b = e.requestInfo().body || {};
   u.stepUp(me, b.code);
   const email = String(b.email || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 40), role = String(b.role || "");
-  if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) throw new BadRequestError("{{plain:server.admin.badEmail}}");
+  if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
   if (role !== "admin" && role !== "moderator") throw new BadRequestError("{{plain:server.admin.badRole}}");
   try { $app.findAuthRecordByEmail("staff", email); throw new BadRequestError("{{plain:server.admin.alreadyStaff}}"); } catch (err) { if (err instanceof BadRequestError) throw err; }
   const s = new Record($app.findCollectionByNameOrId("staff"));
@@ -365,7 +365,7 @@ routerAdd("POST", "/api/admin/users/{id}/{action}", (e) => {
   else if (action === "email") {
     u.stepUp(me, body.code);   // a fresh app code: moving an account is a takeover if the session was stolen
     const to = String(body.email || "").trim().toLowerCase();
-    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.admin.badEmail}}");
+    if (!/^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
     try { $app.findAuthRecordByEmail("users", to); throw new BadRequestError("{{plain:server.admin.emailTaken}}"); } catch (err) { if (err instanceof BadRequestError) throw err; }
     const old = r.email();
     // only the new address gets in: social logins unlinked, the password and any code sent to the old address dropped,

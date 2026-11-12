@@ -17,12 +17,10 @@
     "signOutFirst": "Sign out first, then sign in with that account."
   },
   "admin": {
-    "aCodeIsOn": "A code is on its way. Wait a minute before asking for another.",
     "thatCodeIsnT": "That code isn’t right. Check it and type it again.",
     "noPassword": "This account has no password.",
     "notYourOwn": "Not on your own account.",
     "badDdb": "Type the character’s D&D Beyond number (the digits at the end of its link).",
-    "badEmail": "That doesn’t look like an email address.",
     "emailTaken": "Another account already uses that address.",
     "badRole": "Pick moderator or admin.",
     "setUpTheApp": "Set up your authenticator app first.",
@@ -68,7 +66,7 @@
     "tooManyNotes": "That’s a lot of notes at once. Wait a minute and try again.",
     "notesFull": "This character has 2,000 notes. Delete some old ones to write new ones.",
     "noteTooLong": "That note is too long: keep it under 10,000 characters (split it in two).",
-    "tooManyNotesToday": "That's a lot of notes for one day: try again tomorrow.",
+    "tooManyNotesToday": "That’s a lot of notes for one day: try again tomorrow.",
     "notesBusy": "Notes are busy right now: try again in a few minutes."
   },
   "table": {

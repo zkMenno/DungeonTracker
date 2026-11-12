@@ -206,7 +206,7 @@
     },
     "recklessAttack": {
       "label": "Barbarian",
-      "text": "**Swing all out: advantage now, but you're open.** Decide on your first attack of a turn.\n• Advantage on attack rolls with melee weapons that use Strength, for the rest of the turn\n• Attack rolls against you have advantage until your next turn starts\n• On the sheet: 💢 Go reckless on the attack question; End it on the Combat tab when your next turn starts"
+      "text": "**Swing all out: advantage now, but you’re open.** Decide on your first attack of a turn.\n• Advantage on attack rolls with melee weapons that use Strength, for the rest of the turn\n• Attack rolls against you have advantage until your next turn starts\n• On the sheet: 💢 Go reckless on the attack question; End it on the Combat tab when your next turn starts"
     },
     "wildMagicSurge": {
       "label": "Sorcerer",
@@ -214,7 +214,7 @@
     },
     "tidesOfChaos": {
       "label": "Sorcerer",
-      "text": "**Bend luck once: advantage on one d20 roll**, chosen before you roll.\n• Back after a long rest, or as soon as you surge\n• 2024 rules: while it's spent, your next Sorcerer spell with a slot surges by itself\n• 2014 rules: while it's spent, the DM may make you surge after a Sorcerer spell"
+      "text": "**Bend luck once: advantage on one d20 roll**, chosen before you roll.\n• Back after a long rest, or as soon as you surge\n• 2024 rules: while it’s spent, your next Sorcerer spell with a slot surges by itself\n• 2014 rules: while it’s spent, the DM may make you surge after a Sorcerer spell"
     },
     "psionicEnergy": {
       "label": "Soulknife",
@@ -222,7 +222,7 @@
     },
     "psiBolsteredKnack": {
       "label": "Soulknife",
-      "text": "**A failed check gets a second wind of focus.** When you fail an ability check with a skill or tool you're proficient in, roll a Psionic Energy die and add it.\n• The die is only used up if the check now succeeds\n• On the sheet: 🔮 Knack on the check card, ↩ Still failed gives the die back"
+      "text": "**A failed check gets a second wind of focus.** When you fail an ability check with a skill or tool you’re proficient in, roll a Psionic Energy die and add it.\n• The die is only used up if the check now succeeds\n• On the sheet: 🔮 Knack on the check card, ↩ Still failed gives the die back"
     },
     "psychicBlades": {
       "label": "Soulknife",

@@ -25,6 +25,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…and the contents list links to every section, in order', JSON.stringify(info.toc) === JSON.stringify(info.secs), info.toc);
   ok('the title says Help', /^Help/.test(info.title), info.title);
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
+  // #92: the sharing list says the campaign's DM sees "Anyone signed in" sheets too (as home and Privacy & terms say),
+  // and Your data says what the download holds (as the export in web/index.js does)
+  const txt = await p.evaluate(() => document.body.textContent);
+  ok('help: “Anyone signed in” names the campaign’s DM too', /Anyone signed in: anyone signed in who has the sheet’s link can look,\sand\sso\scan the DM of its D&D\sBeyond\scampaign/.test(txt));
+  ok('help: Download my data says what the file holds', /Download my data saves everything this app keeps about you as one file: your account, characters, trackers, notes, tables, enemies and sign-ins/.test(txt));
   ok('every picture has a description, a size and a file in /media/help/', info.imgs.length >= 6 && info.imgs.every(i => i.alt.length > 10 && i.w > 0 && i.h > 0 && /^\/media\/help\/[a-z-]+\.webp$/.test(i.src)), info.imgs);
   const loaded = await p.evaluate(async () => { const imgs = [...document.querySelectorAll('.helpshot img')];
     imgs.forEach(i => { i.loading = 'eager'; });
