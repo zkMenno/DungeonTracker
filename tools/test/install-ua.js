@@ -71,14 +71,16 @@ for (const k of ['ios', 'iosChrome', 'androidChrome', 'androidBrave', 'samsung',
 check('the intro itself no longer promises "full screen"', !/full screen/i.test(texts.text + texts.textApp), texts.text);
 check('Brave on Android is Chromium: Chrome\'s steps, no warning note', /androidBrave: \['', \['\{\{common\.install\.chrome1\}\}', '\{\{common\.install\.chrome2\}\}'\]\]/.test(T));
 check('the browser\'s own install box opens first, Brave included', /if \(window\.installEvt\) \{/.test(fb));
-check('manifest keeps display: standalone (the clock stays visible during a session)', /"display": "standalone"/.test(R('web/manifest.webmanifest')));
+const MAN = R('web/manifest.webmanifest');
+check('manifest keeps display: standalone (the clock stays visible during a session)', /"display": "standalone"/.test(MAN));
+check('manifest has id and scope (Chrome, Edge and Samsung Internet recognise the installed app across updates)', /"id": "\/"/.test(MAN) && /"scope": "\/"/.test(MAN));
 // the built pages (if built): the manifest link, icons and theme-color sit in <head>, where browsers read them. They
 // used to land in <body> (src/head.html closes the head early), so Chrome said "This app cannot be installed".
 const DIST = path.join(__dirname, '..', '..', 'dist', 'web');
 if (fs.existsSync(path.join(DIST, 'index.html'))) for (const f of fs.readdirSync(DIST).filter(f => /\.html$/.test(f))) {
   const h = fs.readFileSync(path.join(DIST, f), 'utf8'), body = h.search(/<body[\s>]/), close = h.indexOf('</head>');
   const inHead = re => { const i = h.search(re); return i > 0 && i < body && (close < 0 || i < close); };
-  check(f + ': manifest, apple-touch-icon and theme-color in <head>, one <body>',
-    inHead(/rel="manifest"/) && inHead(/rel="apple-touch-icon"/) && inHead(/name="theme-color"/) && (h.match(/<body[\s>]/g) || []).length === 1);
+  check(f + ': manifest, apple-touch-icon, apple-mobile-web-app-title and theme-color in <head>, one <body>',
+    inHead(/rel="manifest"/) && inHead(/rel="apple-touch-icon"/) && inHead(/name="theme-color"/) && inHead(/name="apple-mobile-web-app-title"/) && (h.match(/<body[\s>]/g) || []).length === 1);
 }
 process.exit(fail);
