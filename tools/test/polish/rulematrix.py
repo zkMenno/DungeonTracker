@@ -27,11 +27,11 @@ ACTIONS = ['list', 'view', 'create', 'update', 'delete']
 #   public sheet:  anyone signed in with the link reads it; listing needs the link's handle and D&D Beyond id
 #                  (a stranger without them gets nothing), a GET by its random 15-letter id is allowed by design.
 #   create:        each role tries to make something in alice's name (her character, a tracker or note on her sheet,
-#                  a feedback with her as author): only alice may. Signing up (users create) is open to everyone.
+#                  a feedback with her as author): only alice may. Signing up by request (users create) is refused for everyone since #45 (codes and outside logins make accounts).
 #   hook-only collections (tables, memberships, feeds, claims, foes, staff, log, sign-ins): never written through
 #                  the record API by anyone; read only by the people they belong to.
 EXPECT = [
-  ('users',       'alice\'s account',       dict(list='YNNNNN', view='YNNNNN', create='YYYYYY', update='YNNNNN', delete='YNNNNN')),
+  ('users',       'alice\'s account',       dict(list='YNNNNN', view='YNNNNN', create='NNNNNN', update='YNNNNN', delete='YNNNNN')),
   ('characters',  'party sheet',            dict(list='YYYNNN', view='YYYNNN', create='YNNNNN', update='YNNNNN', delete='YNNNNN')),
   ('characters',  'public sheet',           dict(list='YYYYNN', view='YYYYYN', create='YNNNNN', update='YNNNNN', delete='YNNNNN')),
   ('play',        'party sheet\'s tracker', dict(list='YYYNNN', view='YYYNNN', create='YNNNNN', update='YNNNNN', delete='YNNNNN')),
@@ -67,7 +67,7 @@ def req(method, path, body=None, tok=None, ip=None):
         try: return e.code, json.loads(e.read() or 'null')
         except ValueError: return e.code, None
 def user(n):
-    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n})
+    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, tok=SU)
     s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n})
     return d['token'], d['record']['id']
 SU = req('POST','/api/collections/_superusers/auth-with-password',{'identity':'admin@example.test','password':'TestPass-12345'})[1]['token']
