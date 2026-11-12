@@ -278,9 +278,9 @@ function topMenu(me) {
       <div class="tmhead"><span class="mico" aria-hidden="true">👤</span><span class="dst"><b class="tmuser">@${esc(me.username || me.email)}</b><span>${esc(me.email || '')}</span></span></div>
       ${K ? `<p class="tmlbl" id="tmlbl">{{home.top.lightOrDark}}</p><div class="tmmode" role="group" aria-labelledby="tmlbl">${Object.entries(ML).map(([m, t]) => `<button type="button" data-tmode="${m}" aria-pressed="${m === K.mode()}">${t}</button>`).join('')}</div>` : ''}
       ${window.isInstalled && window.isInstalled() ? '' : '<button type="button" class="tmlink" data-install><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>'}
-      <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{home.top.buyACoffeeOn}}</span></span></a>
-      <a class="tmlink" href="/help.html"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
-      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{home.top.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
+      <a class="tmlink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{home.top.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>
+      <a class="tmlink" href="/help.html" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">📖</span><span class="dst"><b>{{home.top.help}}</b><span>{{home.top.helpSub}}</span></span></a>
+      <button type="button" class="tmlink" data-feedback="bug"><span class="mico" aria-hidden="true">🐞</span><span class="dst"><b>{{menu.menu.reportABugOr}}</b><span class="fit1">{{home.top.goesStraightToThe}}</span></span></button>
       <button type="button" class="tmlink" id="out"><span class="mico" aria-hidden="true">↩️</span><span class="dst"><b>{{home.top.signOut}}</b><span>{{home.top.signOutSub}}</span></span></button>
     </div>`;
   const btn = $('#tmbtn'), box = $('#tmbox');
@@ -724,7 +724,7 @@ function bindUnits(me){
     const u = btn.dataset.units, msg = $('#unitsmsg'); box.querySelectorAll('[data-units]').forEach(x => { x.disabled = true; });
     try { await pb.collection('users').update(me.id, { units: u }); me.units = u;
       box.querySelectorAll('[data-units]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.units === u))); msg.textContent = '{{plain:home.units.saved}}'; }
-    catch (_) { msg.textContent = '{{plain:home.units.failed}}'; }
+    catch (_) { msg.textContent = '{{plain:menu.units.couldNotSave}}'; }
     box.querySelectorAll('[data-units]').forEach(x => { x.disabled = false; });
   });
 }
@@ -740,19 +740,27 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
     <p class="small muted">{{home.data.deletingYourAccountRemoves}}</p>
     <div class="row"><button class="btn danger xbtn" id="delacct" aria-expanded="false">{{home.data.deleteMyAccount}} <span class="xchev" aria-hidden="true"></span></button></div>
     <div id="delbox" hidden></div></section>`;
-// Downloads everything this app keeps about you as one JSON file: the account, your characters (with their own
-// pictures, if any), their trackers, the notes you wrote (own and party log), and your recent sign-ins (time and
-// method, the last 90 days).
+// Downloads everything this app keeps about you as one JSON file: the account (with its units choice), your
+// characters (with their own pictures, if any), their trackers, the notes you wrote (own and party log), your seats
+// at tables and the tables you run or made, your DM enemies and fights, the feedback you sent, the outside sign-ins linked to the account (service and its account number),
+// and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
+// "everything" (#84): tools/test/web/e2e-export.js holds this list to it.
 async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes, signins] = await Promise.all([
+    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback] = await Promise.all([
       pb.collection('users').getOne(me.id),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine) }),
       pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine) }),
       pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created' }),
+      pb.collection('memberships').getFullList({ filter: pb.filter('user = {:m}', mine) }),
+      pb.collection('tables').getFullList({ filter: pb.filter('dm = {:m} || creator = {:m}', mine) }),
+      pb.collection('foe_types').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
+      pb.collection('foe_fights').getFullList({ filter: pb.filter('dm = {:m}', mine) }),
+      pb.collection('users').listExternalAuths(me.id).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
+      pb.send('/api/account/feedback', {}).then(r => r.items),   // players can't list feedback, so it has its own route
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
     const withPics = characters.some(c => c.portrait) ? await pb.files.getToken() : '';
@@ -764,7 +772,8 @@ async function exportData() {
         c.portraitPicture = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
       } catch (_) { c.portraitPicture = ''; }   // one picture that won't come doesn't stop the rest of the export
     }
-    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created }, characters, trackers, notes, signins };
+    const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
+      linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, fights, feedback, signins };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();
