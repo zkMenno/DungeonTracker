@@ -929,10 +929,10 @@ const optNames = f => f && Array.isArray(f.opts) && f.opts.length ? ': '+esc(f.o
 const withOpts = f => String(f.text || '') + (Array.isArray(f.opts) ? f.opts.map(o => '\n' + o.n + (o.t ? '. ' + o.t : '')).join('') : '');
 function traitsPanel(){
   const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
-  const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, k.name])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
+  const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, esc(k.name)])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
   const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' ('+esc(k.sub.replace(/\s*\(.*\)/,''))+')':''), k.name,
       k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+f.level+'}}'+optNames(f)))
-      .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
+      .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{plain:gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
   const f = ui.trF || [], so = ui.trS || [];
   const chips = (act, list, sel) => '<div class="spfilters">'+[['all','{{gear.traits.all2}}']].concat(list).map(([k,t]) => { const on = k==='all' ? !sel.length : sel.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="'+act+'" data-f="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>';

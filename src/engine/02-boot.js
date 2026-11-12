@@ -358,7 +358,7 @@ const AUTOS = MODS.flatMap(m => Object.entries(m.autos || {}).map(([k, fn]) => {
     const fill = t => fillTpl(String(t||'').replace(/\{\{scalevalue\}\}(?= times)/g, String(max)), lv, { limiteduse: max, scalevalue: die });
     const text = ftText(fill(a.text)).replace(/\s+/g,' ').trim();
     const res = { key, name:a.name, emoji:'🔋', max, used: Math.min(max, a.used||0), auto:true, short: short ? 'all' : 0, pool: max > 10 || undefined,
-      unit:[a.name, '{{sheet.trackers.usesUnit name='+a.name+'}}'], terms:[a.name], ddb:'{{sheet.trackers.ddbActions name='+a.name+'}}' };
+      unit:[a.name, '{{plain:sheet.trackers.usesUnit name='+a.name+'}}'], terms:[a.name], ddb:'{{plain:sheet.trackers.ddbActions name='+a.name+'}}' };
     // a module's override (autos): merged on top; terms are added to, never replaced, so the action stays claimed
     const ov = AUTOS.filter(o => o.test(a.name)).reduce((acc, o) => Object.assign(acc, o.fn(D, (owner && owner.ed) || 2024, a, key) || {}), {});
     const terms = res.terms.concat(ov.terms || []);
@@ -385,7 +385,7 @@ function itemCharges(inv, taken){
     // (back from the stored data, so only a dice text of the shape itemBack writes; anything else: all back)
     const back = typeof u.back === 'string' && /^\d{1,2}(d\d{1,2}([+-]\d{1,2})?)?$/.test(u.back) ? u.back : undefined;
     out.push({ key, name: i.name, emoji: '🪄', max, used: Math.min(max, +u.used || 0), auto: true, short: 0, pool: max > 10 || undefined, back,
-      unit: [i.name, '{{sheet.trackers.chargesUnit name='+i.name+'}}'], terms: [i.name], ddb: '{{sheet.trackers.ddbItems name='+i.name+'}}',
+      unit: [i.name, '{{plain:sheet.trackers.chargesUnit name='+i.name+'}}'], terms: [i.name], ddb: '{{plain:sheet.trackers.ddbItems name='+i.name+'}}',
       desc: htmlEsc(text.length > 160 ? text.slice(0, 157).replace(/\s\S*$/, '') + '…' : text) + (text ? ' ' : '') + (back ? '{{sheet.trackers.backDawnSome dice='+back.replace(/([+-])/, ' $1 ')+'}}' : '{{sheet.trackers.backDawn}}') });
   });
   return out;
@@ -425,7 +425,7 @@ if (SPELL.pact) RES.push({ key:'pact', name:'Pact Magic slots', emoji:'🪄', sp
   used: Math.min(SPELL.pact.n, (DATA.pactUsed||[])[SPELL.pact.lvl-1]||0), short:'all', unit:['Pact Magic slot','Pact Magic slots'], terms:['Pact Magic'], ddb:'{{sheet.trackers.ddbPact}}' });
 (DATA.spells||[]).filter(sp => sp.lu).forEach(sp => { const key = 'sp_'+slug(sp.name);
   if (!RES.some(r => r.key === key)) RES.push({ key, name: sp.name+' (free cast)', emoji:'✨', spell:true, freeOf: sp.name, max: sp.lu.max, used: Math.min(sp.lu.max, sp.lu.used),
-    short: sp.lu.reset===1 ? 'all' : 0, unit:['{{sheet.trackers.freeCastOne name='+sp.name+'}}', '{{sheet.trackers.freeCastMany name='+sp.name+'}}'], terms:[], ddb:'{{sheet.trackers.ddbFreeCast name='+sp.name+'}}' }); });
+    short: sp.lu.reset===1 ? 'all' : 0, unit:['{{plain:sheet.trackers.freeCastOne name='+sp.name+'}}', '{{plain:sheet.trackers.freeCastMany name='+sp.name+'}}'], terms:[], ddb:'{{plain:sheet.trackers.ddbFreeCast name='+sp.name+'}}' }); });
 // ── Lookups and helpers ────────────────────────────────────────────────────────────────────────────────────
 // a spell on this sheet by name
 const spellBy = n => (DATA.spells||[]).find(x => x.name === n);
@@ -457,8 +457,8 @@ const resWord = (r, n) => n === 1 ? r.unit[0] : r.unit[1];
 const FEATURE_SRC = {};
 DATA.classes.forEach(c => c.features.forEach(f => { FEATURE_SRC[f.name] = c.name+' '+f.level; }));
 DATA.race.traits.forEach(t => { FEATURE_SRC[t.name] = DATA.race.name; });
-if (DATA.background) FEATURE_SRC[DATA.background.feat] = '{{sheet.trackers.fromBackground name='+DATA.background.name+'}}';
-(DATA.feats||[]).forEach(f => { FEATURE_SRC[f.name] = '{{sheet.trackers.fromFeat}}'; });
+if (DATA.background) FEATURE_SRC[DATA.background.feat] = '{{plain:sheet.trackers.fromBackground name='+DATA.background.name+'}}';
+(DATA.feats||[]).forEach(f => { FEATURE_SRC[f.name] = '{{plain:sheet.trackers.fromFeat}}'; });
 // where a feature comes from on this sheet ("Rogue 3", "Halfling"), or null
 const srcTag = term => FEATURE_SRC[term] || null;
 // the claude.ai browser tool that Sync (§21) reads D&D Beyond through

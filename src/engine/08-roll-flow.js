@@ -431,7 +431,7 @@ let AMMO = {};   // weapon name → the magic ammunition picked for it (this vis
 // the magic ammunition picked for this weapon, or null (none picked, or none of it left)
 const ammoPick = w => { const n = AMMO[w.name]; return n ? ammoChoices(w).find(a => a.name === n && a.left > 0) || null : null; };
 // one line on what the picked ammunition does
-const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'}} ' : '')+(a.xdmg.length ? '{{rolls.setup.extraToAddOn dice='+a.xdmg.map(x => x.dice+' '+x.type.toLowerCase()).join(' + ')+'}} ' : '')+'{{rolls.setup.oneIsUsedUp}}';
+const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'}} ' : '')+(a.xdmg.length ? '{{rolls.setup.extraToAddOn dice='+a.xdmg.map(x => x.dice+' '+esc(x.type.toLowerCase())).join(' + ')+'}} ' : '')+'{{rolls.setup.oneIsUsedUp}}';
 // a mode was picked on the mode step (or by attackGo): roll to hit. Weapons can add Sneak Attack and Savage Attacker;
 // spells can't. why: the lines saying why the sheet rolled with advantage / disadvantage by itself (attackGo), shown on the hit card.
 function pickMode(m, name, why){
@@ -458,7 +458,7 @@ function ridersFor(w, c, kind){
   const hook = kind === 'hit' ? 'hitRiders' : 'riders';
   const list = MODS.flatMap(m => m[hook] ? (m[hook](w, c) || []) : []).filter(Boolean).sort((a, b) => (a.pri||0) - (b.pri||0));
   if (kind !== 'hit') (w.xdmg||[]).forEach((x, i) => list.push({ key:'item'+i, label: x.src || w.name, emoji:'✨', dice: x.dice, type: x.type,
-    note: (x.src ? '{{rolls.riders.fromItemIf dice='+x.dice+' type='+x.type.toLowerCase()+' src='+esc(x.src || w.name)+'}}' : '{{rolls.riders.fromItemMagic dice='+x.dice+' type='+x.type.toLowerCase()+' src='+esc(x.src || w.name)+'}}') }));
+    note: (x.src ? '{{rolls.riders.fromItemIf dice='+x.dice+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}' : '{{rolls.riders.fromItemMagic dice='+x.dice+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}') }));
   return list;
 }
 // where a kind of rider lives on the current attack: cur.hrid (hit) or cur.dmg.rid (damage)

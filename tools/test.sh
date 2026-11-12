@@ -46,6 +46,9 @@ else echo "(skipped: run npm install once to get eslint)"; fi
 node tools/css-check.js || fail=1
 # the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
 node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+# sheet text joined into the engine's HTML without esc() (tools/test/esc-lint.js; job #62)
+if [ -d node_modules/espree ]; then node tools/test/esc-lint.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
 # shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
@@ -84,12 +87,14 @@ fi
 # (phone-fit: the name whole and tile values that fit at 320 / 390 / 768 px in three looks, 44 px tap areas, Enter = Damage in the HP drawer)
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
 # (fuzz-play: two devices editing one tracker offline in random orders, 80 seeded scenarios, about 1 minute)
+# (escape-text: 8 sheets, poisoned two ways, with quotes, "<", on…= and style= in their texts and an added item, every tab and many taps:
+# nothing becomes an element or attribute, about 4 minutes)
 # (fuzz-sheet: compact() and derive() on ~300 seeded odd D&D Beyond answers, and 17 of them drawn as sheets, about 1 minute)
 # (rests: what short and long rests give back on every sheet, by class and rules edition, pinned in expect.json)
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras roll-card own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll folds focus-rings arrivals conditions units review-fixes edge-cases edge-screens phone-fit worst-case sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in smoke rests combat class-extras roll-card own-dice items gear-drop partial-sync spells death-saves free-roll qr-sort menu-scroll folds focus-rings arrivals conditions units review-fixes edge-cases edge-screens phone-fit worst-case escape-text sync-edge fuzz-sheet fuzz-play throw sounds dice-custom home-dice grow apptester03 apptester04; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).

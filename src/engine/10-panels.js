@@ -378,7 +378,7 @@ function useBlock(term){
   const k = USE_RES[term], r = k && resBy(k);
   if (!r) return '';
   return '<div class="binv buse" data-use="'+esc(term)+'"><span class="ulb"><b>{{sheet.resources.uses}}</b>'+(r.die?' <span class="small">('+r.die+')</span>':'')+'</span>'+pipsHtml(r.max, S[k], k)
-    + (r.button && term===r.name ? '<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+(r.button.use||r.button.label)+'</button>' : '') + '</div>';
+    + (r.button && term===r.name ? '<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+esc(r.button.use||r.button.label)+'</button>' : '') + '</div>';
 }
 // refresh every usage tracker on screen (in open bubbles and drawers)
 function paintUse(){ document.querySelectorAll('[data-use]').forEach(el => { const n = useBlock(el.dataset.use); if (n) el.outerHTML = n; }); }
@@ -393,7 +393,7 @@ function resHtml(){
   const stepper = (item, label) => '<div class="stepper"><button class="iconbtn" data-inv="'+esc(item)+'" data-d="-1" aria-label="{{attr:sheet.resources.oneLess label='+label+'}}">−</button><output class="num" data-invn="'+esc(item)+'">'+itemLeft(item)+'</output><button class="iconbtn" data-inv="'+esc(item)+'" data-d="1" aria-label="{{attr:sheet.resources.oneMore label='+label+'}}">+</button></div>';
   return '<div class="cardhead"><h2><span class="emo" aria-hidden="true">⏳</span>{{sheet.resources.actionResources}}</h2><span class="small muted">'+(VIEW ? '{{sheet.resources.theirTrackerLive}}' : DB ? '{{sheet.resources.savedToYourAccount}}' : '{{sheet.resources.trackedOnThisDevice}}')+'</span></div><div class="res">'
     + RES.filter(x => !x.spell).map(x => '<div class="resrow'+(x.toggle && S.active[x.key] ? ' on' : '')+(x.buttons || x.pool ? ' wide' : '')+'"><div><b>'+esc(x.name)+'</b>'+((x.chip||x.die) ? ' <span class="chip brass">'+esc(x.chip||x.die)+'</span>' : '')
-        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+'<div class="small muted">'+(x.toggle && S.active[x.key] ? x.toggle.onDesc : x.desc)+'</div></div>'
+        + (x.toggle && S.active[x.key] ? ' <span class="chip onchip">'+esc(x.toggle.onChip)+'</span>' : '')+'<div class="small muted">'+(x.toggle && S.active[x.key] ? x.toggle.onDesc : x.desc)+'</div></div>'   // esc-ok: desc is HTML (src/classes.js header: modules plainEsc D&D Beyond text; 02-boot escapes automatic counters')
         + '<div class="rctl'+(x.button || x.buttons || x.toggle ? ' col' : '')+'">'+resButtons(x)+(x.pool ? poolCtl(x) : pips(x.max,S[x.key],x.key))+'</div></div>').join('')
     + (HAS_ARROWS ? '<div class="resrow"><div><b>{{sheet.resources.arrows}}</b><div class="small muted">{{sheet.resources.recoverHalfAfterA}}</div></div><div class="rctl">'+stepper(ARROW_N,'arrow')+'</div></div>' : '')
     + potionNames().map(n => '<div class="resrow"><div><b>'+esc(n)+'</b><div class="small muted">'+potionDice(n)+'. Bonus action: drink it yourself or give it to an ally within 1.5 m.</div></div><div class="rctl col"><button class="btn primary actbtn" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>{{sheet.resources.drink}}</button>'+stepper(n, 'potion')+'</div></div>').join('')
@@ -413,17 +413,17 @@ function activeBar(){
     .concat(MODS.flatMap(m => m.actives ? m.actives(D) : []).filter(a => a && S.active[a.key]));   // states a resource button switched on (Sacred Weapon)
   if (!on.length) return '';
   // a toggle's extra buttons (toggle.extra: Unstable Backlash on the Raging strip) sit before its off button
-  return on.map(a => '<section class="card activebar"><div class="cardhead"><h2>'+a.chip+'</h2><span class="actbtns">'+(a.extra || []).map(x => '<button class="btn small" data-act="'+x.act+'"'+(x.why ? ' data-why="'+esc(x.why)+'"' : '')+'>'+esc(x.label)+'</button>').join('')+(a.off ? '<button class="btn small" data-act="resoff" data-k="'+a.key+'">'+a.off+'</button>' : '')+'</span></div><p class="small" style="margin:0">'+a.desc+'</p></section>').join('');
+  return on.map(a => '<section class="card activebar"><div class="cardhead"><h2>'+esc(a.chip)+'</h2><span class="actbtns">'+(a.extra || []).map(x => '<button class="btn small" data-act="'+x.act+'"'+(x.why ? ' data-why="'+esc(x.why)+'"' : '')+'>'+esc(x.label)+'</button>').join('')+(a.off ? '<button class="btn small" data-act="resoff" data-k="'+esc(a.key)+'">'+esc(a.off)+'</button>' : '')+'</span></div><p class="small" style="margin:0">'+a.desc+'</p></section>').join('');   // esc-ok: desc is a module's HTML (src/classes.js header)
 }
 // A resource's quick buttons: an on/off switch (Rage), a row of spend buttons (Focus: Flurry…) with their cost, both
 // (Wild Shape: the beast-form switch and Wild Companion), or a single module button. Disabled when there's not enough
 // left, a button's when() says no, or its effect would do nothing (effectReady, below).
 function resButtons(x){
-  const tog = x.toggle && (S.active[x.key] ? '<button class="btn actbtn" data-act="resoff" data-k="'+x.key+'">'+x.toggle.off+'</button>'
-    : '<button class="btn primary actbtn" data-act="reson" data-k="'+x.key+'"'+(S[x.key]>=x.max?' disabled':'')+'>'+x.toggle.on+'</button>');
+  const tog = x.toggle && (S.active[x.key] ? '<button class="btn actbtn" data-act="resoff" data-k="'+x.key+'">'+esc(x.toggle.off)+'</button>'
+    : '<button class="btn primary actbtn" data-act="reson" data-k="'+x.key+'"'+(S[x.key]>=x.max?' disabled':'')+'>'+esc(x.toggle.on)+'</button>');
   if (tog && !x.buttons) return tog;
-  if (x.buttons) return '<div class="resbtns">'+(tog || '')+x.buttons.map((b,i) => '<button class="btn small actbtn'+(i || tog ? '' : ' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+b.label+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
-  return x.button ? '<button class="btn primary actbtn" data-act="'+x.button.act+'" '+(S[x.key]>=x.max?'disabled':'')+'>'+x.button.label+'</button>' : '';
+  if (x.buttons) return '<div class="resbtns">'+(tog || '')+x.buttons.map((b,i) => '<button class="btn small actbtn'+(i || tog ? '' : ' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+esc(b.label)+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
+  return x.button ? '<button class="btn primary actbtn" data-act="'+x.button.act+'" '+(S[x.key]>=x.max?'disabled':'')+'>'+esc(x.button.label)+'</button>' : '';
 }
 // A pool of points (Lay on Hands): spend 1 or 5, give 1 back
 function poolCtl(x){
@@ -468,7 +468,8 @@ const pickedLevels = () => Object.entries(effectSheet.pick).reduce((a, [k, n]) =
 function choicesHtml(rr, b){
   const done = effectSheet.done;
   return '<div class="head"><span class="title">'+esc(b.title || b.label)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div>'
-    + '<div class="bd">'+(b.note ? '<p>'+b.note+'</p>' : '')+'<div class="choicelist">'+b.choices.map((c, j) => effectExists(c) ? '<button class="btn" data-act="reschoice" data-k="'+rr.key+'" data-i="'+effectSheet.i+'" data-j="'+j+'"'+(effectReady(c) ? '' : ' disabled')+'>'+c.label+'</button>' : '').join('')+'</div>'
+    + '<div class="bd">'+(b.note ? '<p>'+b.note+'</p>' : '')+'<div class="choicelist">'   // esc-ok: a button's note is a module's HTML (src/classes.js header)
+      +b.choices.map((c, j) => effectExists(c) ? '<button class="btn" data-act="reschoice" data-k="'+rr.key+'" data-i="'+effectSheet.i+'" data-j="'+j+'"'+(effectReady(c) ? '' : ' disabled')+'>'+esc(c.label)+'</button>' : '').join('')+'</div>'
     + (done.length ? '<ul class="restlog">'+done.map(x => '<li>'+x+'</li>').join('')+'</ul>' : '')+'</div>'
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
 }
@@ -476,7 +477,7 @@ function choicesHtml(rr, b){
 function recoverHtml(rr, b){
   const rc = b.recover, pick = effectSheet.pick, spent = pickedLevels();
   return '<div class="head"><span class="title">'+esc(b.title || b.label)+'</span><button class="x" data-act="close" aria-label="{{attr:sheet.messages.close2}}">×</button></div>'
-    + '<div class="bd recpick">'+(b.note ? '<p>'+b.note+'</p>' : '')
+    + '<div class="bd recpick">'+(b.note ? '<p>'+b.note+'</p>' : '')   // esc-ok: a module's HTML (src/classes.js header)
     + '<div class="ln"><span class="lb">{{sheet.effects.budget}}</span><b>{{sheet.effects.budgetUsed used='+spent+' total='+rc.budget+'}}</b></div>'
     + recoverSlots(rc).map(r => { const n = pick[r.key] || 0, canUp = n < S[r.key] && spent + r.slotLevel <= rc.budget;
         return '<div class="ln"><span class="lb">'+esc(r.label || r.name)+'</span><span class="small muted">{{sheet.effects.usedNow n='+S[r.key]+'}}</span><div class="stepper">'
@@ -515,7 +516,7 @@ function paintRes(){ const el = $('#res'); if (el) { el.innerHTML = resHtml(); l
 // a glossary term), and the damage throw
 function comboCard(cb){
   const fav = cbFavs().includes(cb.id);
-  return '<section class="card combo'+(fav?' fav':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(cb.roll ? '<button class="btn primary" data-combo="'+cb.id+'">{{sheet.combos.roll}}</button>' : '')+'</div>'
+  return '<section class="card combo'+(fav?' fav':'')+'" data-cb="'+esc(cb.id)+'"><div class="cardhead" style="margin:0"><h3><button class="spstar'+(fav?' on':'')+'" data-act="cbfav" data-k="'+esc(cb.id)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button> '+esc(cb.title)+'</h3>'+(cb.roll ? '<button class="btn primary" data-combo="'+esc(cb.id)+'">{{sheet.combos.roll}}</button>' : '')+'</div>'
     + '<div class="why">'+esc(cb.when)+'</div><ol class="steps">'+cb.steps.map(([k,t,btn])=>'<li'+(btn?' class="hasbtn"':'')+'><button class="tag term '+k+'" data-term="'+({A:'Action',B:'Bonus action',F:G['Free']?'Free':'Free / once per turn',M:'Move',R:'Reaction'})[k]+'">'+({A:'Action',B:'Bonus',F:'Free',M:'Move',R:'Reaction'})[k]+'</button><span>'+esc(t)+'</span>'+(btn||'')+'</li>').join('')+'</ol>'
     + (cb.formula ? '<div class="dmg"><span class="dmgthrow">'+throwHtml(cb.formula)+'</span></div>' : '')+'</section>';
 }
