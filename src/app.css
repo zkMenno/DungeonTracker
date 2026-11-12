@@ -999,10 +999,10 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 .srline s{opacity:.55} .srtot{font-family:var(--f-num);font-weight:800;font-size:1.25rem}
 .rlrow.nat20 .srtot{color:var(--brass)} .rlrow.nat1 .srtot{color:var(--hp,#c0392b)} .rlrow.hid .srwhat{color:var(--muted);grid-column:3 / -1}
 .srmenu{display:flex;align-items:center;gap:12px} .srmenu.static{cursor:default}
-.srmenu .sw{flex:none;width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
-.srmenu .sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
-.srmenu .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
-.srmenu .sw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
+.srmenu .sw,.pksec .sw{flex:none;width:50px;height:30px;border-radius:999px;border:1px solid var(--line);background:var(--raised);position:relative;cursor:pointer;transition:background .15s,border-color .15s}
+.srmenu .sw span,.pksec .sw span{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+.srmenu .sw[aria-checked="true"],.pksec .sw[aria-checked="true"]{background:color-mix(in srgb,var(--brass) 70%,var(--raised));border-color:var(--brass)}
+.srmenu .sw[aria-checked="true"] span,.pksec .sw[aria-checked="true"] span{transform:translateX(20px);background:var(--bg,#fff)}
 .srmenu .sw:active span{width:26px}
 /* free roll at the top of Quick roll (§18 freeBox): a row of die buttons with counts, the formula with − / + for the
    modifier, Clear and Roll (Roll on the right) */
@@ -2201,6 +2201,20 @@ button.chip.ic.term{text-decoration:none}
 .pkt .chw{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
 .pkt .pkinc{display:block;margin-top:2px;color:var(--muted);font-style:italic}
 .mbox p.pknote{margin:6px 0 12px;color:var(--ink);line-height:1.45;text-wrap:pretty}
+/* the Sync window's three sections (#95, §21 syncPickBox): a header (a fold button with the name and a one-line
+   summary, and a switch for the whole section), then the section's rows in a fold, shut when the window opens */
+.pksec{border:1px solid var(--line);border-radius:12px;margin:0 0 8px;background:var(--surface)}
+.pksh{display:flex;align-items:center;gap:6px;padding-right:14px}
+.pkhb{flex:1;min-width:0;min-height:44px;display:flex;align-items:flex-start;gap:8px;padding:10px 4px 10px 8px;margin:0;border:0;border-radius:11px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;user-select:none}
+@media (hover:hover) and (pointer:fine){ .pkhb:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
+.pkhb:active{transform:scale(.99)}
+.pkhb:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+.pkchev{flex:none;width:20px;height:22px;display:grid;place-items:center;color:var(--muted)}
+.pkchev::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform var(--t-small) var(--ease-out)}
+.pkhb[aria-expanded="true"] .pkchev::before{transform:rotate(45deg)}
+.pksec .sw::before{content:"";position:absolute;inset:-8px -4px}
+.pksec .sw:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.pksec .pklist{border:0;border-top:1px solid var(--line);border-radius:0 0 11px 11px}
 .snleft{margin:0}
 
 /* ── Roll sheet: the Advantage / Normal / Disadvantage (and spell slot) choices, the ammunition picker ──────────
