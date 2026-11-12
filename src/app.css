@@ -122,6 +122,8 @@ body.typing .top{position:relative;top:auto}
 .tile .k{text-decoration:underline dotted;text-decoration-color:var(--sea);text-underline-offset:3px}
 @media (hover:hover) and (pointer:fine){ .vt.tile:hover{border-color:var(--sea)} }
 .vt.tile[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+/* the header buttons that open a drawer (Conditions, Rest, ☰) show they are open the same way as the tiles (Menno, 12 Nov) */
+.hbtns .btn[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */
@@ -617,7 +619,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 
 /* ── Drawers: rests, Quick roll, ☰ menu (.restbox) ─────────────────────────────────────────────────────── */
 .hbtns{display:flex;gap:6px}
-.restbox{background:var(--surface);border:1px solid var(--sea);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);max-height:70vh;
+.restbox{background:var(--surface);border:1px solid var(--rope);border-radius:var(--r);padding:12px 14px;box-shadow:var(--shadow);max-height:70vh;
   max-height:max(260px,calc(100dvh - 170px));overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 /* (phones: fitBox, §18, sets max-height so an open drawer ends 10 px above the screen's bottom edge; the value above is
    the fallback. overscroll-behavior: the page behind never scrolls on once the list ends; SCROLL_TRAP, §18, does the rest) */
