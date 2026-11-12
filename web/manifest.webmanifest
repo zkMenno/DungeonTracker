@@ -1,7 +1,9 @@
 {
  "name": "{{plain:common.app.name}}",
  "short_name": "{{plain:common.app.shortName}}",
+ "id": "/",
  "start_url": "/",
+ "scope": "/",
  "display": "standalone",
  "background_color": "#0C141C",
  "theme_color": "#0C141C",

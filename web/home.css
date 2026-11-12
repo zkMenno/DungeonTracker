@@ -706,15 +706,19 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 }
 
 /* ── Phones: a sticky Get started bar ──────────────────────────────────────────────────────────────────── */
-/* shown while neither of the page's own Get started buttons is in view (web/home-anim.js toggles .on) */
+/* shown between the hero and "How it works" (web/home-anim.js toggles .on); hidden it also fades and goes
+   visibility:hidden once the slide ends, so its edge and shadow never peek above the screen's bottom */
 .stickycta{display:none}
 @media (max-width:860px){
-  .landing > .stickycta{display:block;position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;transform:translateY(140%);transition:transform var(--t-move) var(--ease);pointer-events:none}
+  .landing > .stickycta{display:block;position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:40;
+    transform:translateY(calc(100% + 24px + env(safe-area-inset-bottom)));opacity:0;visibility:hidden;pointer-events:none;
+    transition:transform var(--t-move) var(--ease),opacity var(--t-move) var(--ease),visibility 0s linear var(--t-move)}
   .stickycta .btn.cta{width:100%;box-sizing:border-box;justify-content:center;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,244,205,.7)}
-  .stickycta.on{transform:none;pointer-events:auto}
+  .landing > .stickycta.on{transform:none;opacity:1;visibility:visible;pointer-events:auto;
+    transition:transform var(--t-move) var(--ease),opacity var(--t-move) var(--ease),visibility 0s}
   body.front .foot{padding-bottom:96px}
 }
-@media (prefers-reduced-motion:reduce){ .stickycta{transition:none} }
+@media (prefers-reduced-motion:reduce){ .landing > .stickycta,.landing > .stickycta.on{transition:none} }
 
 /* ── Try a sample character: a quiet link under the hero buttons, and the picker dialog ────────────────── */
 /* cards: emoji beside name + class, race and level under it, no gold side stripe; the × spins like the app's */
@@ -1212,7 +1216,7 @@ select option:disabled{color:var(--muted)}
 /* text fields (sign-in, the link box, account forms); focused: a solid brass ring (a faint halo was under the 3:1 a focus
    ring needs) */
 input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea{border:1.5px solid color-mix(in srgb,var(--brass) 40%,var(--line));transition:border-color var(--t-fade) var(--ease),box-shadow var(--t-fade) var(--ease)}
-input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):focus,textarea:focus{outline:none;border-color:var(--brass);box-shadow:0 0 0 2px var(--brass);transition:none}   /* the ring shows at once: a key press never animates (DESIGN.md), and a fading-in ring read as none (focus-rings, 12 Nov) */
 @media (hover:hover) and (pointer:fine){ input:not([type=checkbox]):not([type=radio]):not([type=range]):hover:not(:focus),textarea:hover:not(:focus){border-color:color-mix(in srgb,var(--brass) 75%,var(--line))} }
 /* the password box's last row: Forgot your password? on the left, Roll in / Create account on the right */
 .pwpanel .pwgorow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}

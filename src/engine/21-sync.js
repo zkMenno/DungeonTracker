@@ -89,8 +89,9 @@ function remoteMsg(code, what){
 // When the character data was last synced, as "23 Oct 2026, 14:05".
 const syncWhen = (t = DATA.syncedAt) => new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 // Part 1's table: one row per difference, with this sheet's value next to D&D Beyond's.
-function syncTableHtml(c){
-  return '<div class="synctabw"><table class="synctab"><thead><tr><th>{{menu.sync.what}}</th><th>{{menu.sync.thisSheet}}</th><th>{{menu.sync.dndBeyond}}</th></tr></thead><tbody>'
+// live: the D&D Beyond column comes from a fresh reading (changes(L)): "D&D Beyond now"; else it's the last sync's copy
+function syncTableHtml(c, live){
+  return '<div class="synctabw"><table class="synctab"><thead><tr><th>{{menu.sync.what}}</th><th>{{menu.sync.thisSheet}}</th><th>'+(live ? '{{menu.sync.dndBeyondNow}}' : '{{menu.sync.dndBeyondAtSync}}')+'</th></tr></thead><tbody>'
     + c.map(x => '<tr><td><b>'+esc(x.what || x.t)+'</b><span class="chw">'+esc(x.where)+'</span></td><td class="sv here">'+esc(x.here)+'</td><td class="sv">'+esc(x.ddb)+'</td></tr>').join('')
     + '</tbody></table></div>';
 }
@@ -105,23 +106,55 @@ function syncFx(state, el){
     : '<div class="sfxbox"><span class="sfxspin" aria-hidden="true">🎲</span><b>{{menu.sync.readingDndBeyond}}</b></div>';
   return el;
 }
-// Open the Sync window (closing the ☰ menu). Get D&D Beyond's version → pick what to bring in (syncChoose: every
+// D&D Beyond as it is now, from a reading of its character JSON (raw): what changes(L) (§10) compares this sheet with.
+// The numbers come the way the page's own come from the stored copy (compact, derive, the class modules, itemCharges),
+// so a value matches exactly when D&D Beyond already has it. A counter it can't place keeps the last sync's value.
+// null when the reading isn't this character or can't be read. Kept in LIVE (§10) for the Notes change list.
+function syncLive(raw){
+  try {
+    if (!raw || !raw.data || raw.data.id !== DATA.id) return null;
+    const b = compact(raw), d = derive(b);
+    const mods = Object.fromEntries(activeModules(b).flatMap(m => m.resources ? m.resources(d) || [] : []).filter(Boolean).map(r => [r.key, r.used || 0]));
+    const items = Object.fromEntries(itemCharges(b.inventory, []).map(r => [r.key, r.used || 0]));
+    const acts = Object.fromEntries((b.actions || []).map(a => [a.name, a.used || 0]));
+    const spell = n => (b.spells || []).find(x => x.name === n && x.lu);
+    return { at: Date.now(), hp: d.hpCur, temp: +(b.hp || {}).temp || 0, insp: !!b.inspiration,
+      coins: Object.fromEntries(COINS.map(([k]) => [k, (b.currency || {})[k] || 0])),
+      hd: Object.fromEntries(d.hitDice.map(h => [h.cls, h.used || 0])),
+      used: r => r.key in mods ? mods[r.key] : r.slotLevel && /^sl\d/.test(r.key) ? (b.slotsUsed || [])[r.slotLevel - 1] || 0
+        : r.key === 'pact' ? (b.pactUsed || [])[r.slotLevel - 1] || 0 : r.key in items ? items[r.key]
+        : r.freeOf ? (spell(r.freeOf) ? spell(r.freeOf).lu.used || 0 : undefined) : r.name in acts ? acts[r.name] : undefined,
+      inv: id => (b.inventory || []).find(i => String(i.id) === String(id)) || null,
+      qty: n => { const k = itemKey(n); return (b.inventory || []).filter(i => itemKey(i.name) === k).reduce((a, i) => a + (i.qty || 0), 0); } };
+  } catch (_) { return null; }
+}
+// Open the Sync window (closing the ☰ menu). D&D Beyond is read first (a spinning die), so the table shows what it
+// has now, not the last sync's copy (Menno, 12 Nov); that same reading is what Sync now brings in, if it's under two
+// minutes old. Can't read it (offline, busy, an error): the last sync's copy, said so. Get D&D Beyond's version → pick what to bring in (syncChoose: every
 // difference ticked; with all of them, a "replace these values?" first when values here would be lost) →
 // window.SHEET.pull saves the new characters.data on the server → ✓ and reload. A failure shows the message in a dialog.
 async function syncWindow(){
   if (syncing || !window.SHEET) return;
   if (menuOpen) { menuOpen = false; paintMenu(); }
-  const c = changes(), n = c.length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
+  let raw = null, L = null, at = 0;
+  if (window.SHEET.read && navigator.onLine) {
+    syncing = true; let fx = syncFx('busy');
+    try { raw = await window.SHEET.read(); L = syncLive(raw); at = Date.now(); } catch (_) { raw = null; }
+    syncFx('off', fx); syncing = false;
+    if (L) { LIVE = L; paintChanges(); } else raw = null;
+  }
+  const c = changes(L || undefined), n = c.length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
   const body = '<p class="small muted synclast">{{menu.sync.lastSynced when='+esc(syncWhen())+'}}'
       + (DATA.partAt && DATA.partAt > DATA.syncedAt ? ' {{menu.sync.partlyOn when='+esc(syncWhen(DATA.partAt))+'}}' : '') + '</p>'
     + '<section class="syncpart"><h4 class="synch"><span class="syncno">1</span>{{menu.sync.syncTheValuesIn}}</h4>'
-    + (n ? '<p>{{menu.sync.dungeonTrackerCanOnly}}</p>' + syncTableHtml(c)
+    + (window.SHEET.read && !L ? '<p class="small muted">{{menu.sync.couldNotCheck}}</p>' : '')
+    + (n ? '<p>{{menu.sync.dungeonTrackerCanOnly}}</p>' + syncTableHtml(c, !!L)
          : '<p class="syncok">{{menu.sync.thisSheetAndDnd}}</p>') + '</section>'
     + '<section class="syncpart"><h4 class="synch"><span class="syncno">2</span>{{menu.sync.syncTheValuesOf}}</h4>'
     + '<p>{{menu.sync.getYourCharacterS}}'+(n ? '{{menu.sync.andDndBeyondS values='+vals+'}}' : '.')+' {{menu.sync.youPick}}</p></section>'
     + '<p class="small muted synchelp">{{menu.sync.helpLink}}</p>';   // the Help page's Sync section (the web app has one)
   if (!await confirmBox('{{menu.sync.syncWithDndBeyond}}', '<div class="syncwin">'+body+'</div>', '{{menu.sync.getDndBeyondS}}', false, null, '{{menu.sync.back}}')) { if (!menuOpen && typeof toggleMenu === 'function') toggleMenu(); return; }   // Back: to the ☰ menu it came from
-  return syncRun(null);
+  return syncRun(raw && Date.now() - at < 120000 ? raw : null);
 }
 // The web app's sync from D&D Beyond's answer raw (null: read it now): pick what to bring in, save, ✓ and reload.
 // Shared by the Sync window and the update nudge's Sync button. Cancel in the pick window changes nothing.
@@ -693,6 +726,7 @@ async function syncCheck(){
   const last = +(ls.get(syncKey('checked')) || 0); if (Date.now() - last < SYNC_CHECK_MS) return;
   ls.set(syncKey('checked'), String(Date.now()));
   let raw; try { raw = await window.SHEET.peek(); } catch (_) { return; }
+  const L = syncLive(raw); if (L) { LIVE = L; paintChanges(); }   // the Notes change list compares with it too
   const when = raw && raw.data && raw.data.dateModified, t = Date.parse(when || '');
   // D&D Beyond's time against D&D Beyond's time when the sheet has it (no device clock involved); older sheets: the sync time
   const newer = DATA.ddbModified ? when !== DATA.ddbModified && t > Date.parse(DATA.ddbModified) : t > Date.parse(DATA.syncedAt) + 60000;

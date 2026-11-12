@@ -12,17 +12,22 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'content-type':'application/json', ...(opt.headers||{})}})).json();
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
-  const su = (await api('/api/collections/_superusers/auth-with-password', {method:'POST', body: JSON.stringify({identity:'admin@example.test', password:'TestPass-12345'})})).token;
+  const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
   const errs = []; watch(p, errs);
   const EMAIL = 'sync'+Date.now()+'@example.test';
+  // The update check (engine §21 syncCheck: 2.5 s after the sheet starts, it asks D&D Beyond through SHEET.peek and
+  // shows the card if there is news). watchPeek(pg) right after the sheet shows marks when that answer has been
+  // handled (window.__peeked); peeked(pg) waits for it. The signal for "no card" checks, instead of a long sleep.
+  const watchPeek = pg => pg.evaluate(() => { const f = window.SHEET.peek; window.__peeked = 0;
+    window.SHEET.peek = async (...a) => { try { return await f(...a); } finally { setTimeout(() => { window.__peeked++; }); } }; });
+  const peeked = pg => pg.waitForFunction(() => window.__peeked > 0, null, { timeout: 15000 }).catch(() => {});
   // the always-prepared spells read (GET /api/ddb/spells/…, web/sheet-boot.js withExtras): its answers, by path
   const extraReads = {}; p.on('response', r => { const m = /\/api\/ddb\/spells\/(\d+\/\d+)$/.exec(r.url()); if (m) extraReads[m[1]] = r.status(); });
-  await p.goto(B+'/#signin'); await p.fill('input[name=email]', EMAIL); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1');
-  await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+  await watch.signUp(p, B, EMAIL);
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000002'); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
-  await p.waitForTimeout(3500); const SHEET = p.url();
+  await watchPeek(p); await peeked(p); const SHEET = p.url();
   ok('a freshly added sheet: no update card', await p.evaluate(() => !document.querySelector('#syncnudge')));
   // Pip's patron has no saved always-prepared answer (fixtures/ddb/always-prepared), so that read fails: the sheet
   // still opens with D&D Beyond's spells (its patron spells come in the character answer)
@@ -36,10 +41,9 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     const cx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark', reducedMotion: 'reduce'}), r = await cx.newPage(); r.setDefaultTimeout(30000);
     const errsL = []; watch(r, errsL); const reads = {};
     r.on('response', x => { const m = /\/api\/ddb\/spells\/(\d+\/\d+)$/.exec(x.url()); if (m) reads[m[1]] = x.status(); });
-    await r.goto(B+'/#signin'); await r.fill('input[name=email]', 'life'+Date.now()+'@example.test'); await r.evaluate(() => { document.querySelector('.pwbox').open = true; }); await r.fill('input[name=password]', 'Passw0rd-x1');
-    await r.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await r.click('#pwgo'); await r.waitForSelector('#add');
+    await watch.signUp(r, B, 'life'+Date.now()+'@example.test');
     await r.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000040'); await r.click('#add button'); await watch.onboard(r); await r.waitForURL(/\/[a-z0-9-]+\/\d+$/); await r.waitForSelector('#vitals');
-    await r.waitForTimeout(2500);
+    await watch.until(r, () => DATA.spells.some(s => s.always && s.name === 'Aid'));
     const L = await r.evaluate(() => ({ sp: DATA.spells.filter(s => s.always).map(s => [s.name, s.from]), dc: ['Aid', 'Bless', 'Lesser Restoration'].map(n => spellStats(spellBy(n)).dc),
       cleric: (SPELL.casters.find(c => c.cls === 'Cleric') || {}).dc }));
     ok('Life Domain: the three missing domain spells come in as always prepared, from the Cleric (Cure Wounds was there already)', reads['1103/3'] === 200
@@ -47,7 +51,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     ok('Life Domain: cast with the Cleric\'s save DC', !!L.cleric && L.dc.every(x => x === L.cleric), L);
     const srvL = (await api('/api/collections/characters/records?filter=' + encodeURIComponent('ddb_id=900000040'), { headers: { Authorization: su } })).items.map(i => i.data).find(d => d && d.spells);   // (foestest.py adds a slim copy of 900000040 first, so not items[0])
     ok('Life Domain: saved on the server with the character', ['Aid', 'Bless', 'Lesser Restoration'].every(n => srvL.spells.some(s => s.name === n && s.always)));
-    await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); closeTip(); showTab('spells'); }); await r.waitForTimeout(400);
+    await r.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); closeTip(); showTab('spells'); }); await r.waitForSelector('[data-panel="spells"] .spell .spn .term');
     const names = await r.evaluate(() => [...document.querySelectorAll('[data-panel="spells"] .spell .spn .term')].map(x => x.textContent));
     ok('Life Domain: listed on the Spells tab', ['Aid', 'Bless', 'Lesser Restoration'].every(n => names.includes(n)), names);
     await r.screenshot({ path: watch.shot('sync-always-prepared-390-dark.png'), fullPage: true });
@@ -88,7 +92,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // Not now: hidden until D&D Beyond changes again (even after the hourly check comes round)
   await p.click('#syncnudge [data-sn=later]');
   await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (/^dt-sync-checked-/.test(k)) localStorage.removeItem(k); });
-  await p.reload(); await p.waitForSelector('#vitals'); await p.waitForTimeout(4000);
+  await p.reload(); await p.waitForSelector('#vitals'); await watchPeek(p); await peeked(p);
   ok('Not now: the same D&D Beyond version doesn\'t ask again', await p.evaluate(() => !document.querySelector('#syncnudge')));
   ok('…and a check isn\'t repeated within the hour', await p.evaluate(() => Object.keys(localStorage).some(k => /^dt-sync-checked-/.test(k))));
 
@@ -119,13 +123,13 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d2 }) });
   await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); });
   // a play change first: 3 damage at the table (Menno, 4 Nov: taking one D&D Beyond change must not cost it)
-  await p.evaluate(() => { S.hp -= 3; save(); }); await p.waitForTimeout(1500);
+  await p.evaluate(() => { S.hp -= 3; save(); }); await watch.saved(p);
   const was = await p.evaluate(() => ({ hpMax: D.hpMax, gp: S.coins.gp, spells: DATA.spells.length, hp: S.hp }));
   await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]');   // ⬇️ Sync now
   await p.waitForSelector('.pkbox');
   const rows = await p.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
   ok('the pick window, by section (#95): level/HP and spells, then the map and the bottle on their own lines, then coins', rows.join() === ['level', 'spells', 'i:' + MAP, 'i:' + BOTTLE, 'coins'].join(), rows);
-  await pkNone(p); await pkTick(p, 'i:' + BOTTLE + ''); await p.waitForTimeout(400);
+  await pkNone(p); await pkTick(p, 'i:' + BOTTLE + ''); await watch.until(p, () => document.querySelector('.pkbox [data-m="1"]').textContent.trim() === 'Bring in 1 of 5');
   ok('only the bottle ticked: "Bring in 1 of 5" on the right, and what\'s left out', await p.evaluate(() => document.querySelector('.pkbox [data-m="1"]').textContent.trim() === 'Bring in 1 of 5'
     && /^Left out: Skills, features and actions, Old Map, Usage and counters/.test(document.querySelector('.pknote').textContent)));
   await p.screenshot({ path: watch.shot('sync-pick-web-390-dark.png') });
@@ -156,7 +160,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   ok('…its pick window lists only what was left out', rows2.join() === ['level', 'spells', 'i:' + MAP, 'coins'].join(), rows2);
   ok('…as it opens: Skills off (switched off and confirmed last time, remembered for this character), Usage off: "Bring in 1 of 4"', (await p.textContent('.pkbox [data-m="1"]')).trim() === 'Bring in 1 of 4');
   await pkAll(p); await p.click('.pkbox [data-m="1"]');   // Bring in all
-  await p.waitForSelector('.modal h3'); await p.waitForTimeout(200);
+  await p.waitForSelector('.modal h3');
   ok('Bring in all with the damage played here: "Replace 1 value?" first, as before', /Replace 1 value/.test(await p.textContent('.modal h3')));
   await p.click('.modal [data-m="1"]');
   await p.waitForNavigation({ timeout: 15000 }).catch(() => {}); await p.waitForSelector('#vitals');
@@ -188,7 +192,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await q.waitForFunction(h => typeof S === 'object' && S.hp === h, pa.hp, { timeout: 8000 }).catch(() => {});   // the stored tracker comes in after the reload
   const qa = await q.evaluate(() => ({ max: D.hpMax, hp: S.hp, part: DATA.partAt || '', hpAt: (S.at || {}).hp || 0, hpBy: (S.by || {}).hp || '', me: DEVICE, dirty: dirtyAt() }));   // (who last set HP, for a failure)
   ok('device B, open meanwhile, reloaded by itself and has the new HP max', qa.part === pa.part && qa.max === pa.max && qa.hp === pa.hp, { qa, pa });
-  await q.waitForTimeout(1500); await q.evaluate(() => { S.hp -= 3; save(); }); await q.waitForTimeout(3000); await p.waitForTimeout(1500);
+  await watch.saved(q).catch(() => {}); await q.evaluate(() => { S.hp -= 3; save(); }); await watch.saved(q); await watch.until(p, h => S.hp === h, pa.hp - 3);
   const both = [await p.evaluate(() => S.hp), await q.evaluate(() => S.hp)];
   ok('3 damage on B: both devices show 3 less, on the new HP', both[0] === pa.hp - 3 && both[1] === pa.hp - 3, { both, hp: pa.hp });
   // a stale page (review H1): another device synced since (here the stored copy is changed under it) → the save is refused
@@ -197,7 +201,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await api('/api/collections/characters/records/'+cid, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ data: d4 }) });
   await q.evaluate(() => { const n = document.querySelector('#syncnudge'); if (n) n.remove(); syncWindow(); }); await q.waitForSelector('.syncwin'); await q.click('.mbtns [data-m="1"]'); await q.waitForSelector('.pkbox');
   await pkNone(q); await pkTick(q, 'coins'); await q.click('.pkbox [data-m="1"]');
-  await q.waitForSelector('.modal h3'); await q.waitForTimeout(300);
+  await q.waitForSelector('.modal h3'); await watch.until(q, () => /Couldn.t sync/.test(document.querySelector('.modal').textContent));
   const refused = await q.evaluate(() => document.querySelector('.modal').textContent);
   ok('a page older than the stored copy: its save is refused ("changed on another device: reload, then sync again")', /Couldn.t sync/.test(refused) && /changed on another device\. Reload it, then sync again/.test(refused), refused);
   const after4 = (await api('/api/collections/characters/records/'+cid, { headers: { Authorization: su } })).data;
@@ -212,7 +216,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // a Move code from another sheet that did a sync of some parts: its part doesn't come along
   const mcode = await p.evaluate(far => { const st = JSON.parse(JSON.stringify(S)); st.part = far; return MOVE_TAG + JSON.stringify({ ddb: DATA.id, name: DATA.name, syncedAt: DATA.syncedAt, at: Date.now(), state: st, notes: [] }); }, FAR);
   await p.evaluate(() => { moveIn(); }); await p.waitForSelector('#movepaste'); await p.fill('#movepaste', mcode); await p.click('.mbtns [data-m="1"]');
-  await p.waitForSelector('.modal h3'); await p.click('.mbtns [data-m="1"]'); await p.waitForTimeout(500);
+  await p.waitForSelector('.modal h3'); await p.click('.mbtns [data-m="1"]'); await watch.saved(p);
   ok('a Move code with another sheet\'s part: the tracker keeps this sheet\'s own', await p.evaluate(() => S.part === (DATA.partAt || '')));
   // a stored tracker claiming a sync of some parts the server never got (changed under the page)
   let loads = 0; p.on('load', () => { loads++; });
@@ -222,7 +226,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await api('/api/collections/play/records/' + play.id, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ state: Object.assign({}, play.state, { part: FAR }) }) });
   await p.waitForTimeout(8000); await p.waitForSelector('#vitals');
   ok('a false newer part: the page reloads once to look', loads === 1, loads);
-  await p.waitForTimeout(1500); await p.evaluate(() => { S.hp -= 2; save(); }); await p.waitForTimeout(4000);
+  await watch.saved(p); await p.evaluate(() => { S.hp -= 2; save(); }); await watch.saved(p);
   const mineHp = await p.evaluate(() => ({ hp: S.hp, part: DATA.partAt || '' }));
   const stored = (await api('/api/collections/play/records/' + play.id, { headers: { Authorization: su } })).state;
   ok('…then settles: the change reaches the server and the false part is gone there', stored.hp === mineHp.hp && stored.part === mineHp.part, { stored: [stored.hp, stored.part], mineHp });
@@ -398,7 +402,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   // ── The try-out sheet (review M1): Sync says it's a sample character, no code error ──
   await p.goto(B + '/try.html?c=brute'); await p.waitForSelector('#vitals');
   await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]'); await p.waitForSelector('.modal h3');
-  await p.waitForTimeout(300);
+  await watch.until(p, () => /This is a sample character/.test(document.querySelector('.modal').textContent));
   const tryMsg = await p.evaluate(() => document.querySelector('.modal').textContent);
   ok('try-out sheet: Sync says "This is a sample character…"', /This is a sample character/.test(tryMsg) && !/is not a function/.test(tryMsg), tryMsg);
   ok('no page errors or CSP blocks', !errs.length, errs);

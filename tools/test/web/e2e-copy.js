@@ -15,15 +15,15 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
 (async () => {
   // Prints PASS/FAIL for one check (with the detail on a failure) and marks the run failed if it didn't pass.
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
-  const su = (await api('/api/collections/_superusers/auth-with-password', {method:'POST', body: JSON.stringify({identity:'admin@example.test', password:'TestPass-12345'})})).token;
+  const su = (await watch.su(B));
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
   const t = Date.now();
   // A player in their own browser context: signs up and adds the character at link (as in e2e-shared.js).
   const player = async (email, link) => {
     const ctx = await b.newContext({viewport:{width:390,height:844}, colorScheme:'dark'}); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
     p.errs = []; watch(p, p.errs);
-    await p.goto(B+'/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
-    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+    await watch.signUp(p, B, email);
+    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); await p.waitForFunction(() => window.SHEET && window.SHEET.character && DB);
     p.cid = await p.evaluate(() => window.SHEET.character.id); p.path = new URL(p.url()).pathname; return p;
   };
   const a = await player('copyviewer'+t+'@example.test', 'https://www.dndbeyond.com/characters/900000002');   // Pip
@@ -32,7 +32,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const htok = await h.evaluate(() => window.SHEET.pb.authStore.token), atok = await a.evaluate(() => window.SHEET.pb.authStore.token);
   const aid = await a.evaluate(() => window.SHEET.pb.authStore.record.id);
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'party'})});
-  await h.evaluate(() => { S.hp = 30; save(); }); await h.waitForTimeout(1500);   // the owner's tracker, on the server
+  await h.evaluate(() => { S.hp = 30; save(); }); await watch.saved(h);   // the owner's tracker, on the server
   const handle = h.path.split('/')[1], snapKey = 'copy-' + handle + '-900000001';
   // every write the viewer's pages send to the trackers or notes (none may come from a copy)
   const writes = []; a.context().on('request', r => { let from = ''; try { from = r.frame().url(); } catch (_) {}
@@ -40,35 +40,35 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   const copyKeys = p => p.evaluate(() => Object.keys(localStorage).filter(k => k.includes('-copy-') || /^copy-/.test(k)));
 
   // 1. the shared sheet's banner has the link
-  await a.goto(B+h.path); await a.waitForSelector('#vitals'); await a.waitForTimeout(1000);
+  await a.goto(B+h.path); await a.waitForSelector('#vitals'); await a.waitForSelector('.viewbar a[href="?copy=1"]').catch(() => {});
   const link = await a.$('.viewbar a[href="?copy=1"]');
   ok('1. a viewer of the shared sheet sees "Play a copy"', !!link && /Play a copy/.test(await link.textContent()), link && await link.textContent());
   await a.screenshot({path: watch.shot('copy-link.png')});
 
   // 2. the copy opens: not read-only, no db, the copy banner, the address keeps ?copy=1
-  await link.click(); await a.waitForSelector('.copybar'); await a.waitForTimeout(800);
+  await link.click(); await a.waitForSelector('.copybar'); await watch.until(a, () => typeof DB !== 'undefined' && DB === null && !VIEW);
   ok('2. ?copy=1 opens with !VIEW, DB === null and the copy banner', await a.evaluate(() => !VIEW && DB === null && !window.claude && !!document.querySelector('.copybar') && !document.querySelector('.viewbar') && !document.body.classList.contains('viewonly')));
   ok('2. …the address keeps ?copy=1', new URL(a.url()).search === '?copy=1', a.url());
   ok('2. …the banner names the owner', (await a.textContent('.copybar')).includes('@' + handle), await a.textContent('.copybar'));
-  await a.evaluate(() => document.querySelector('#menubtn').click()); await a.waitForTimeout(300);
+  await a.evaluate(() => document.querySelector('#menubtn').click()); await watch.until(a, () => !!document.querySelector('.homelink'));
   ok('2. …the menu has no Sync row', await a.evaluate(() => !document.querySelector('[data-act="syncwin"]') && !!document.querySelector('.homelink')));
   await a.evaluate(() => document.querySelector('#menubtn').click());
   await a.screenshot({path: watch.shot('copy-banner.png')});
 
   // 3. spending HP is kept under a -copy- key (and a note stays on the device)
-  await a.evaluate(() => { S.hp = 5; save(); }); await a.waitForTimeout(400);
-  await a.evaluate(() => showTab('notes')); await a.waitForTimeout(300);
-  await a.fill('#note-text', 'Copy note: only on this phone'); await a.click('[data-act="addnote"]'); await a.waitForTimeout(600);
+  await a.evaluate(() => { S.hp = 5; save(); });   // (a copy has no db: save() stores on the device at once)
+  await a.evaluate(() => showTab('notes')); await a.waitForSelector('#note-text');
+  await a.fill('#note-text', 'Copy note: only on this phone'); await a.click('[data-act="addnote"]'); await watch.until(a, () => (JSON.parse(localStorage.getItem(NKEY)) || []).some(n => /only on this phone/.test(n.text)));
   ok('3. spending HP is saved under a -copy- key', await a.evaluate(c => SKEY.endsWith('-copy-' + c) && JSON.parse(localStorage.getItem(SKEY)).hp === 5, h.cid));
   ok('3. …and a note under a -copy- notes key', await a.evaluate(c => NKEY.endsWith('-copy-' + c) && (JSON.parse(localStorage.getItem(NKEY)) || []).some(n => /only on this phone/.test(n.text)), h.cid));
 
   // offline: the copy opens again with no connection (service worker + snapshot), with its tracker
-  await a.evaluate(() => navigator.serviceWorker.ready); await a.waitForTimeout(1500);
+  await a.evaluate(() => navigator.serviceWorker.ready); await a.waitForFunction(() => !!navigator.serviceWorker.controller);
   await a.context().setOffline(true);
   await a.reload(); await a.waitForSelector('.copybar', { timeout: 15000 }).catch(() => {});
   ok('offline: the copy opens with no connection, with its tracker', await a.evaluate(() => typeof S === 'object' && S.hp === 5 && !!document.querySelector('.copybar') && location.search === '?copy=1').catch(() => false));
-  await a.evaluate(() => { S.hp = 6; save(); }).catch(() => {}); await a.waitForTimeout(300);
-  await a.context().setOffline(false); await a.waitForTimeout(1500);
+  await a.evaluate(() => { S.hp = 6; save(); }).catch(() => {});
+  await a.context().setOffline(false); await a.waitForFunction(() => navigator.onLine);
   ok('offline: a change made there is kept', await a.evaluate(() => JSON.parse(localStorage.getItem(SKEY)).hp === 6));
 
   // 4. the owner's tracker and notes are untouched, and the copy sent nothing
@@ -78,25 +78,25 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
     ok('4. …and nothing is written to notes', (notes.items || []).length === 0 && !writes.length, { notes: (notes.items || []).length, writes }); }
 
   // 5. the viewer's own sheet of the same character keeps its own tracker
-  await a.goto(B+'/900000001'); await a.waitForFunction(() => window.SHEET && window.SHEET.mine === true && typeof S === 'object', null, { timeout: 30000 }); await a.waitForTimeout(1500);
+  await a.goto(B+'/900000001'); await a.waitForFunction(() => window.SHEET && window.SHEET.mine === true && typeof S === 'object', null, { timeout: 30000 }); await watch.saved(a);
   const own = await a.evaluate(() => ({ hp: S.hp, key: SKEY, copy: !!window.SHEET.copy, path: location.pathname }));
-  await a.evaluate(() => { S.hp = 9; save(); }); await a.waitForTimeout(1500);
+  await a.evaluate(() => { S.hp = 9; save(); }); await watch.saved(a);
   ok('5. the viewer\'s own sheet of Corwin has its own tracker', own.hp !== 6 && !own.copy && !own.key.includes('-copy-') && !own.path.startsWith('/' + handle + '/'), own);
-  await a.goto(B+h.path+'?copy=1'); await a.waitForSelector('.copybar'); await a.waitForTimeout(500);
+  await a.goto(B+h.path+'?copy=1'); await a.waitForSelector('.copybar'); await a.waitForFunction(() => typeof S === 'object');
   ok('5. …and the copy keeps its tracker (6) after the own sheet changed (9)', await a.evaluate(() => S.hp) === 6, await a.evaluate(() => S.hp));
 
   // 6. after the owner syncs, the copy is unchanged; Recopy takes the new data and starts the tracker over
   const t0 = await a.evaluate(() => DATA.syncedAt);
   h.evaluate(() => { pull(); }); for (let i = 0; i < 2; i++) { await h.waitForSelector('.mbtns [data-m="1"]'); await h.click('.mbtns [data-m="1"]'); await h.waitForTimeout(300); }
   for (let i = 0; i < 40; i++) { const r = await api('/api/collections/characters/records/'+h.cid, {headers:{Authorization: htok}}); if (r.data && r.data.syncedAt !== t0) break; await h.waitForTimeout(500); }
-  await a.reload(); await a.waitForSelector('.copybar'); await a.waitForTimeout(500);
+  await a.reload(); await a.waitForSelector('.copybar'); await a.waitForFunction(() => typeof S === 'object' && typeof DATA === 'object');
   ok('6. after the owner syncs, the copy is unchanged', await a.evaluate(t => DATA.syncedAt === t && S.hp === 6, t0), await a.evaluate(() => [DATA.syncedAt, S.hp]));
   await a.click('[data-act="copyagain"]'); await a.waitForSelector('.mbtns [data-m="1"]'); await a.click('.mbtns [data-m="1"]');
   await a.waitForFunction(t => typeof DATA === 'object' && DATA.syncedAt !== t && !!document.querySelector('.copybar'), t0, { timeout: 20000 }).catch(() => {});
   ok('6. …Recopy takes the new data and resets the tracker', await a.evaluate(t => DATA.syncedAt !== t && S.hp === D.hpCur && new URL(location.href).search === '?copy=1', t0), await a.evaluate(() => [DATA.syncedAt, S.hp, D.hpCur]));
 
   // the shared sheet now says "Play my copy"
-  await a.goto(B+h.path); await a.waitForSelector('.viewbar'); await a.waitForTimeout(500);
+  await a.goto(B+h.path); await a.waitForSelector('.viewbar'); await watch.until(a, () => /Play my copy/.test((document.querySelector('.viewbar a[href="?copy=1"]') || {}).textContent || ''));
   ok('the shared sheet says "Play my copy" once there is one', /Play my copy/.test(await a.textContent('.viewbar a[href="?copy=1"]')));
 
   // 7. Delete removes every -copy- key (and the snapshot), back on the original
@@ -124,7 +124,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
 
   // 8. the owner makes the sheet private: opening the copy online removes it
   await a.goto(B+h.path+'?copy=1'); await a.waitForSelector('.copybar');
-  await a.evaluate(() => { S.hp = 3; save(); }); await a.waitForTimeout(300);
+  await a.evaluate(() => { S.hp = 3; save(); });
   ok('8. (a copy again, with a tracker)', (await copyKeys(a)).length >= 2, await copyKeys(a));
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'private'})});
   // (the loading card is a .boot p too: wait for the answer, not the card; under load the server check takes longer)
@@ -136,7 +136,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   //    (a copy never sends anything). Screenshots of the account menu at 390 and 1280, dark and light.
   await api('/api/collections/characters/records/'+h.cid, {method:'PATCH', headers:{Authorization: htok}, body: JSON.stringify({visibility:'party'})});
   await a.goto(B+h.path+'?copy=1'); await a.waitForSelector('.copybar');
-  await a.evaluate(() => { S.hp = 4; save(); }); await a.waitForTimeout(300);
+  await a.evaluate(() => { S.hp = 4; save(); });
   ok('9. (a played copy with a tracker on the device again)', (await copyKeys(a)).length >= 2, await copyKeys(a));
   await a.goto(B+'/'); await a.waitForSelector('#tmbtn'); await a.click('#tmbtn'); await a.waitForSelector('#tmbox:not([hidden])');
   { const line = await a.textContent('#out .dst span');
@@ -148,7 +148,7 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   }
   await a.setViewportSize({ width: 390, height: 844 }); await a.emulateMedia({ colorScheme: 'dark' });
   if (await a.$('#tmbox[hidden]')) await a.click('#tmbtn');
-  await a.click('#out'); await a.waitForTimeout(800);
+  await a.click('#out'); await watch.until(a, () => !!document.querySelector('.askcard') || !Object.keys(localStorage).some(k => k.includes('-copy-') || /^copy-/.test(k)));
   ok('9. signing out asks nothing about a played copy\'s changes and clears its snapshot, tracker and notes', !(await a.$('.askcard')) && !(await copyKeys(a)).length, [!!(await a.$('.askcard')), await copyKeys(a)]);
 
   ok('no tracker or notes writes from a copy page at any point', !writes.length, writes);

@@ -33,3 +33,39 @@ module.exports.shot = name => {
   require('fs').mkdirSync(dir, { recursive: true });
   return path.join(dir, name);
 };
+
+// ── Shared sign-ins (#93): one copy of the test accounts' details instead of one in every test ──
+// The test superuser that tools/devserver.sh makes (superuser upsert). With DDB_FIXTURES set the dashboard's two-step
+// sign-in is off (migration 1762500000_superuser_mfa.js), so the password alone gives a token.
+const SU_LOGIN = { identity: 'admin@example.test', password: 'TestPass-12345' };
+// The password every test player signs up with.
+module.exports.PW = 'Passw0rd-x1';
+// su(B) → the superuser's token on the server at B. Throws with the server's answer when there is none, so a test
+// stops at the cause instead of failing later on an undefined token.
+module.exports.su = async B => {
+  const r = await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(SU_LOGIN) });
+  const j = await r.json().catch(() => ({}));
+  if (!j.token) throw new Error('superuser sign-in failed (' + r.status + '): ' + JSON.stringify(j));
+  return j.token;
+};
+// signUp(p, B, email, pw) → p: signs up a new player on the page p through the front page's password form ("Sign up"
+// mode, both password fields filled) and waits for the signed-in home (#add, the add-a-character form).
+module.exports.signUp = async (p, B, email, pw = module.exports.PW) => {
+  await p.goto(B + '/#signin'); await p.fill('input[name=email]', email);
+  await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', pw);
+  await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+  await p.click('#pwgo'); await p.waitForSelector('#add');
+  return p;
+};
+// saved(p) → resolves once the open sheet's changes are stored on the server: no save waiting to go (remoteTimer, the
+// 800 ms debounce in src/engine/03-play-state.js save()), none on its way (pushing) and no unsent mark (dirtyAt()).
+// The signal to wait on after save() instead of a fixed sleep. Offline it never comes: use a sleep there.
+module.exports.saved = (p, timeout = 15000) => p.waitForFunction(() => typeof dirtyAt === 'function' && !remoteTimer && !pushing && !dirtyAt(), null, { timeout });
+// The Notes panel (src/engine/17-dialog-and-notes.js). notesShown(p, scope): it shows `scope` ('own' or 'party') and
+// that list came in from the server (notesReady, not the offline fallback). noteStored(p): every note added or
+// edited on p is stored on the server (pendingIds empty).
+module.exports.notesShown = (p, scope, timeout = 15000) => p.waitForFunction(sc => noteScope === sc && notesReady && !notesOffline, scope, { timeout });
+module.exports.noteStored = (p, timeout = 15000) => p.waitForFunction(() => !pendingIds.size, null, { timeout });
+// until(p, fn, arg): waits for fn(arg) on the page to come true, but never throws. For waits that a test checks
+// itself right after: if the state never comes, the check reports a FAIL with its own words instead of a timeout.
+module.exports.until = (p, fn, arg, timeout = 10000) => p.waitForFunction(fn, arg, { timeout }).then(() => true, () => false);

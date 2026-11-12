@@ -172,7 +172,7 @@ function migrateCounters(s){
 //   Spent = the reset point's n + every device entry with the same e, kept within 0..the class's dice (hdlCount).
 //   S.hd stays, always equal to that: the rest of the engine, the change list and older pages read it as before.
 // Two devices: each only writes its own entry, so their spends never overwrite each other: 1 + 1 = 2 (hdTo).
-// A long rest (hdRest, §18): a new reset point for every class, e = a fresh change time, n = what is still spent.
+// A long rest (hdRest, §18e): a new reset point for every class, e = a fresh change time, n = what is still spent.
 //   Device entries of an older e stop counting, so spends the other phone made before it had the rest (offline
 //   meanwhile) go with the rest: the rest is never undone, nothing is counted twice. That phone's next spend starts
 //   its entry over at the new e. Two rests on two phones: the later one wins. (A spend on a phone that hadn't seen the

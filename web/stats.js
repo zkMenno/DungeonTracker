@@ -9,7 +9,7 @@
 (() => {
   const p = location.pathname;
   const page = p === '/' || p === '/index.html' ? '/'
-    : /^\/(legal|dm|try|admin|404)\.html$/.test(p) ? p
+    : /^\/(legal|help|dm|try|admin|404)\.html$/.test(p) ? p
     : /^\/(?:[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]\/)?\d{4,12}\/?$/.test(p) || p === '/sheet.html' ? '/sheet'
     : '/other';
   let ref = '';

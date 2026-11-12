@@ -1,5 +1,5 @@
 // Looks per character, and the signed-in pages' frame:
-//   • first visit "Pick a theme" window (lookAskMaybe, src/engine/18-menu-rests-quickroll.js): shows once per character
+//   • first visit "Pick a theme" window (lookAskMaybe, src/engine/18-menu.js): shows once per character
 //     on a player's own sheet, "Not now" closes it for good, light/dark applies at once
 //   • ☰ → Theme and ☰ → Dice Sets are saved for the open character only (web/sw-register.js Skin, dt-look-<id>):
 //     character B keeps its own look, light/dark and dice when A changes, and A gets its own back

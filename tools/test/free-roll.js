@@ -1,4 +1,4 @@
-// Free roll at the top of Quick roll (src/engine/18-menu-rests-quickroll.js freeBox / freeRoll): tap dice and a
+// Free roll at the top of Quick roll (src/engine/18d-quickroll.js freeBox / freeRoll): tap dice and a
 // modifier, roll, and the card's total is the dice shown plus the modifier; the formula is remembered; limits hold;
 // Clear empties it. Run: node tools/test/free-roll.js (after the build), or via bash tools/test.sh sheets.
 const { check, withBrowser, openSheet, shot } = require('./lib');

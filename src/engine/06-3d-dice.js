@@ -2,7 +2,7 @@
 // three.js loads in the background; until it's there (or without WebGL) the flat dice play instead (diceFx, §5).
 // dice3d() throws dice that land on given values; fx() (§5) calls it. Surfaces and numerals are drawn on canvases
 // once and cached in D3.tex; shapes are cached in D3.geo.
-// Defines: D3, d3Ready, d3Size, d3Lights, d3Die, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
+// Defines: D3, d3Ready, d3Size, d3Lights, d3Die, d3FacePose, dice3d, DICE_SETS, DICE_GROUPS, DICE_LOOK, DEFAULT_DICE, DICE_PREVIEW, diceSet,
 //   d3Legible and d3Contrast (numerals readable on the built-in sets),
 //   the player's own sets (CD_*, cdClean, cdEntry, cdLoad, cdSave, cdSet, cdSets, cdFont, DICE_CUSTOM; editor in §18b),
 //   and small roll-card helpers (d20Dice, asDice, flipKeys, dieF).
@@ -577,14 +577,17 @@ function d3Die(d, SET){
   // flat face), a hair outside the surface so it never flickers into it. Disposed with the labels by whoever drops the die.
   if (SET.edge != null) { const e = new T.LineSegments(new T.EdgesGeometry(shp.g, 20), new T.LineBasicMaterial({color: SET.edge, transparent: true, opacity: .9}));
     e.scale.setScalar(1.006); die.add(e); }
-  // orientation that shows face (value) to the camera, number upright, tipped back a little so it reads as 3D
-  const face = shp.faces[Math.max(0, Math.min(shp.faces.length-1, d.v-1))];
+  const fin = d3FacePose(shp.faces[Math.max(0, Math.min(shp.faces.length-1, d.v-1))]);
+  return { die, mat, fin };
+}
+// The orientation that shows one face of a die (from d3Shape, its label placed by d3Die) to the camera: number upright,
+// tipped back a little so it reads as 3D. The rolled value's landing pose here, and the resting faces of §6b (thFace).
+function d3FacePose(face){
+  const T = THREE;
   const q1 = new T.Quaternion().setFromUnitVectors(face.n.clone().normalize(), new T.Vector3(0,0,1));
   const up = new T.Vector3(0,1,0).applyQuaternion(face.lbl.quaternion).applyQuaternion(q1);
   const q2 = new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1), Math.atan2(up.x, up.y));
-  const tilt = new T.Quaternion().setFromEuler(new T.Euler(-.32, .18, 0));
-  const fin = tilt.multiply(q2.multiply(q1));
-  return { die, mat, fin };
+  return new T.Quaternion().setFromEuler(new T.Euler(-.32, .18, 0)).multiply(q2.multiply(q1));
 }
 // ── The throw ──────────────────────────────────────────────────────────────────────────────────────────────
 // Throws 3D dice that land showing the given values, then calls done. dice: [{s, v, off?, pct?}] (off: dimmed, the dropped

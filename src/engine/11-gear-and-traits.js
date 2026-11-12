@@ -29,7 +29,7 @@ const TOOL_ABIL = {"Thieves' Tools":'dex',"Herbalism Kit":'int',"Alchemist's Sup
   "Tinker's Tools":'dex',"Weaver's Tools":'dex',"Woodcarver's Tools":'dex',"Healer's Kit":'wis'};
 // the ability a tool check uses: TOOL_ABIL, else gaming sets WIS, instruments CHA, vehicles DEX, anything else INT
 const toolAbility = t => TOOL_ABIL[t] || (/set$|dice|cards|dragonchess|three-dragon/i.test(t) ? 'wis' : /lute|flute|drum|horn|lyre|bagpipes|dulcimer|pan flute|shawm|viol|instrument/i.test(t) ? 'cha' : /vehicle/i.test(t) ? 'dex' : 'int');
-// extra search words for some tools (Quick roll's search, §18)
+// extra search words for some tools (Quick roll's search, §18d)
 const TOOL_WORDS = {"Thieves' Tools":'lock trap pick',"Herbalism Kit":'herb plant brew potion',"Alchemist's Supplies":'acid fire potion',"Disguise Kit":'disguise costume',"Forgery Kit":'forge document',"Poisoner's Kit":'poison'};
 
 // ── Item uses and consumables ──────────────────────────────────────────────────────────────────────────────
@@ -224,7 +224,7 @@ function itemTip(i){
     // (an item added here has the picker's own kind in type, "gear" or "tool": its filter reads better)
     : i.added ? (i.filter && i.filter !== 'Other Gear' ? i.filter : '{{plain:gear.tip.item}}') : i.custom ? '{{plain:gear.tip.customItem}}' : (i.type || i.filter || '{{plain:gear.tip.item}}');
   const cat = [kind, i.rarity && (i.magic || i.rarity !== 'Common') ? i.rarity : '', i.attune ? (i.attuned ? '{{plain:gear.tip.attuned}}' : '{{plain:gear.tip.needsAttunement}}') : ''].filter(Boolean).join(', ');
-  const m = ft => Math.round(ft / 5 * 1.5 * 10) / 10, props = (i.props || []).filter(Boolean);
+  const m = ftToM, props = (i.props || []).filter(Boolean);
   const facts = [
     i.damage && (i.damage + (i.bonus ? ' +' + i.bonus : '') + (i.dmgType ? ' ' + String(i.dmgType).toLowerCase() : '') + (i.xdmg || []).map(x => ' + ' + x.dice + (x.type ? ' ' + String(x.type).toLowerCase() : '')).join('')),
     i.range > 5 && (i.attackType === 2 || props.some(p => /^Thrown/.test(p))) && m(i.range) + (i.longRange > i.range ? '/' + m(i.longRange) : '') + ' m',
@@ -261,7 +261,7 @@ const itemAbout = n => G_PACK.has(n) || PROF_KEYS.has(n) || ((D.profs || {}).too
 // Add a glossary entry for every item name on the sheet: D&D Beyond's items (dropped ones included, for the Lost or
 // left behind card) and those added here. A term the glossary already explains keeps its entry in G, so prose and
 // the Spells tab still open the spell; when that entry isn't about the item (a spell, a rule term), the item's own
-// goes in ITEM_G for its name on the Gear tab. An item's charges counter's plain entry (§18 resTerm) gives way to the
+// goes in ITEM_G for its name on the Gear tab. An item's charges counter's plain entry (§18e resTerm) gives way to the
 // item's. Added after linkify's word list is made (§16), so item names never turn into links in other texts.
 // Called by §16 once G is built, and by addedChanged().
 function itemTips(){
@@ -443,8 +443,6 @@ async function loadItems(){
 const IT_CATS = [['weapon','{{gear.add.weapons}}'],['armor','{{gear.add.armour}}'],['gear','{{gear.add.gear2}}'],['tool','{{gear.add.tools}}'],['potion','{{gear.add.potions}}'],['magic','{{gear.add.magic2}}']];
 // picker category of a catalogue item (packs and ammunition count as gear)
 const itCat = it => it.k === 'pack' || it.k === 'ammo' ? 'gear' : it.k;
-// pounds → kilograms, one decimal
-const lbToKg = lb => Math.round(lb*0.45*10)/10;
 // generic magic items (Weapon +1, Flame Tongue…) need a base weapon or armour picked
 const needsBase = it => it.k === 'magic' && (it.gen === 'weapon' || it.gen === 'armor');
 // ── What weapons and armour do ─────────────────────────────────────────────────────────────────────────────
@@ -555,7 +553,7 @@ function contFold(b, html){
   const n = contents(b).reduce((t, i) => t + (useKey(i.name) === 'Ball Bearings' ? Math.min(1, qtyLeft(i)) : qtyLeft(i) || 0), 0), id = esc(String(b.id));
   const num = '<b class="num" data-u="kg">'+kg+'</b>';
   const line = cap ? '{{gear.panel.insideOf kg='+num+' cap='+lbToKg(cap)+'}}' : '{{gear.panel.inside kg='+num+'}}';
-  const room = Math.max(0, Math.round((cap - lb) * 0.45 * 10) / 10);
+  const room = Math.max(0, lbToKg(cap - lb));
   const warn = !cap || pct < .9 ? '' : pct > 1
     ? '<p class="small contwarn over">⚠️ '+(holding ? '{{gear.panel.overHolding}}' : '{{gear.panel.overFull}}')+'</p>'
     : '<p class="small contwarn">'+(holding ? '{{gear.panel.nearHolding kg='+room+'}}' : '{{gear.panel.nearlyFull kg='+room+'}}')+'</p>';
@@ -593,7 +591,7 @@ function paintCarry(){ document.querySelectorAll('[data-carry]').forEach(e => { 
 // rarity, kind, cost and weight in kg
 function itemFacts(it, base){
   const w = base && base.k==='weapon' ? base : it.k==='weapon' ? it : null, ar = base && base.k==='armor' ? base : it.k==='armor' ? it : null;
-  const ft = n => Math.round(n/5*1.5*10)/10;
+  const ft = ftToM;
   return [w && (w.dmg+(it.b?' +'+it.b:'')+' '+(w.dt||'').toLowerCase()), w && w.at===2 && ft(w.r)+'/'+ft(w.lr)+' m',
     ar && (ar.arm===4 ? '{{plain:gear.explain.ac bonus='+(ar.ac+(it.b||0))+'}}' : '{{plain:gear.explain.ac2}} '+(ar.ac+(it.b||0))+(ar.arm===1?' {{plain:gear.explain.dex}}':ar.arm===2?' {{plain:gear.explain.dexMax2}}':'')),
     ar && ar.sd && '{{plain:gear.explain.stealthDisadvantage}}', it.rar, it.mk && it.mk !== '{{plain:gear.explain.wondrousItem}}' && it.mk, it.c, it.w ? '{{plain:gear.explain.kg kg='+lbToKg(it.w)+'}}' : '']
@@ -613,7 +611,7 @@ function invFrom(it, base, qty, eq){
 }
 // An item from the list with charges that come back at dawn (ch, and chb: '1d6+4', none when all do; tools/items.py)
 // → the same uses D&D Beyond's items carry ({max, used, back}, §1 compact), so itemCharges (§2) gives it its 🪄 counter
-// and the long rest rolls its dice (§18), like an imported Staff of Healing. Anything else: null, no counter.
+// and the long rest rolls its dice (§18e), like an imported Staff of Healing. Anything else: null, no counter.
 // (checked here too, since an added item's uses come back from the tracker: §2 itemCharges checks back again)
 function itemUses(it){
   const max = Math.floor(+it.ch || 0); if (!(max >= 1 && max <= 50)) return null;

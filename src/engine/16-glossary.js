@@ -9,7 +9,7 @@
    Item tooltips (itemTips) go in last, after GKEYS, so item names are tappable on the Gear tab but never linked in prose.
    An item named like something G already explains (a Shield next to the Shield spell) keeps its own entry in ITEM_G
    (§11): toggleTip opens that one for an item's name (data-item) and G's everywhere else. Defines G_PACK too.
-   Order: G is built at load, so it calls lrTerms/resTerm from §18. They are function declarations (hoisted) and only
+   Order: G is built at load, so it calls lrTerms/resTerm from §18e. They are function declarations (hoisted) and only
    touch G, D and RES, which already exist; anything they use must stay that way.
    ============================================================================ */
 
@@ -190,7 +190,7 @@ const G_OWN = new Set(Object.keys(G));
   const coin = (n, v) => ['{{plain:glossary.coins.coin}}', '**'+v+'**'];
   put('Platinum', coin('pp', '1 pp = 10 gp.')); put('Gold', coin('gp', '{{plain:glossary.core.gold.label}}'));
   put('Electrum', coin('ep', '{{plain:glossary.core.electrum.label}}')); put('Silver', coin('sp', '{{plain:glossary.core.silver.label}}')); put('Copper', coin('cp', '{{plain:glossary.core.copper.label}}'));
-  // rest-screen terms (§18): hit points, hit dice, spell slots, Pact Magic
+  // rest-screen terms (§18e): hit points, hit dice, spell slots, Pact Magic
   lrTerms(); if (!G['Pact Magic slots']) G['Pact Magic slots'] = G['Pact Magic'];
   RES.forEach(r => { try { resTerm(r); } catch(_){} });   // every tracked feature (Bardic Inspiration, Sorcery Points…) gets a tooltip and links in text
 })();

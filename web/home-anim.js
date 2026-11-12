@@ -202,14 +202,27 @@
   }
 
   // ── Phones: the sticky gold button bar ───────────────────────────────────────────────────────────────────
-  // It shows while no other gold button (hero, How it works, the final call) is on screen, once the page is scrolled a bit.
+  // It shows only once the whole hero action area (the gold button and the paste-link form) has scrolled fully off
+  // the top, and steps aside for good from "How it works" down to the footer, where the page has its own buttons.
+  // Scrolling back up above "How it works" brings it back. Position-based (checked once per frame while scrolling),
+  // so gold buttons passing mid-page can't make it blink on and off. home.css shows the bar on phones only.
   {
-    const bar = $('.stickycta'), own = [...document.querySelectorAll('#landing .btn.cta')].filter(b => !bar || !bar.contains(b)), seen = new Set();
-    if (bar && 'IntersectionObserver' in window) {
+    const bar = $('.stickycta'), heroEnd = $('#landing .hero-text'), how = $('#landing section.how:not(.dmtools)');
+    const phone = matchMedia('(max-width: 860px)');
+    if (bar && heroEnd) {
+      let on = false, queued = false;
       // show or hide the bar (and take its button out of the tab order while hidden)
-      const set = () => { const on = !seen.size && scrollY > 200; bar.classList.toggle('on', on); bar.setAttribute('aria-hidden', String(!on)); bar.firstElementChild.tabIndex = on ? 0 : -1; };
-      const io = new IntersectionObserver(es => { es.forEach(e => e.isIntersecting ? seen.add(e.target) : seen.delete(e.target)); set(); });
-      own.forEach(b => io.observe(b)); addEventListener('scroll', set, { passive: true });
+      const set = v => { if (v === on) return; on = v; bar.classList.toggle('on', v); bar.setAttribute('aria-hidden', String(!v)); bar.firstElementChild.tabIndex = v ? 0 : -1; };
+      const check = () => {
+        queued = false;
+        const pastHero = heroEnd.getBoundingClientRect().bottom < 0;
+        const atEnd = !!how && how.getBoundingClientRect().top < innerHeight * 0.85;
+        set(phone.matches && pastHero && !atEnd);
+      };
+      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(check); } };
+      addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue);
+      if (phone.addEventListener) phone.addEventListener('change', queue);
+      check();
     }
   }
 

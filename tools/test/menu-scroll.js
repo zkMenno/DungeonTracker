@@ -1,4 +1,4 @@
-// The ☰ menu, Quick roll and the other boxes over the sheet (src/engine/18-menu-rests-quickroll.js paintMenu, fitBox,
+// The ☰ menu, Quick roll and the other boxes over the sheet (src/engine/18-menu.js, 18c-drawers.js, 18d-quickroll.js paintMenu, fitBox,
 // SCROLL_TRAP; src/app.css "Drawers" and "☰ menu"), on a try-out sheet in the web app (dist/web served here, no
 // PocketBase), phone (390 × 844, touch) and computer (1280 × 800). Menno's phone feedback of 4 Nov:
 //   - the menu has no Aye / confirm button at the bottom any more: every row saves as it changes (Theme, Dice sets,
@@ -216,6 +216,23 @@ withBrowser(async browser => {
       }
       check('the Sync window\'s link wears the look\'s ink with a brass underline, brass on hover, in all ' + looks.length + ' looks, light and dark', looks.length >= 8 && !bad.length, bad);
       check('looks: no page errors', !p.errs.length, p.errs); await p.ctx.close();
+    }
+
+    // ── One look for every open drawer (Menno, 12 Nov): the header button that opened it (Conditions, Rest, ☰, Roll,
+    //    the stat tiles) gets the brass border, and the drawer itself the same rope border as the HP drawer ──────────
+    { const p = await sheet(browser, base, 390, 844, false), bad = [];
+      const col = v => p.evaluate(v => { const s = document.createElement('span'); s.style.color = 'var(' + v + ')'; document.body.appendChild(s); const c = getComputedStyle(s).color; s.remove(); return c; }, v);
+      const brass = await col('--brass'), rope = await col('--rope');
+      const look = (btn, box) => p.evaluate(([btn, box]) => { const b = document.querySelector(btn), d = document.querySelector(box);
+        return { open: b.getAttribute('aria-expanded'), btn: getComputedStyle(b).borderTopColor, box: d && !d.hidden ? getComputedStyle(d).borderTopColor : null }; }, [btn, box]);
+      for (const [btn, box, close] of [['#condbtn', '#hpedit', '#condbtn'], ['#restbtn', '#restbox', null], ['#menubtn', '#menubox', '#menubtn'], ['#rollbtn', '#rollbox', null], ['.hptile', '#hpedit', '.hptile']]) {
+        if (!(await p.$(btn))) { bad.push({ btn, missing: true }); continue; }
+        await p.click(btn); await p.waitForTimeout(450);
+        const l = await look(btn, box); if (!(l.open === 'true' && (btn === '.hptile' || l.btn === brass) && l.box === rope)) bad.push({ btn, l });   // the HP tile keeps its health colour and its own ring
+        if (close) await p.click(close); else await p.evaluate(() => { closeRest(); closeRollBox(); }); await p.waitForTimeout(400);
+      }
+      check('390: every open drawer has a brass button and a rope border, like the HP drawer (Conditions, Rest, ☰, Roll; the HP drawer too)', !bad.length, { brass, rope, bad });
+      check('drawers: no page errors', !p.errs.length, p.errs); await p.ctx.close();
     }
 
     // ── Screenshots at 390 px: the default look (pirate, Henry's) and Icewind, light and dark ────────────────────

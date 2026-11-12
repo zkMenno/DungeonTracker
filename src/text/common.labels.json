@@ -100,7 +100,10 @@
     "yourCharacter": "Text: your character",
     "onlyTheOwnerCan": "Text: Only the owner can sync this sheet.",
     "changedElsewhere": "Sync: refused because another device synced this sheet since this page opened",
-    "tooBig": ["Sync or first open: the character is too big for the server to store", "Plain words: what happened and what the player can do."],
+    "tooBig": [
+      "Sync or first open: the character is too big for the server to store",
+      "Plain words: what happened and what the player can do."
+    ],
     "couldnTOpenThe": "Text: Couldn’t open the sheet. Try again",
     "offlineChangesAreKept": "Text: 📴 Offline: changes are kept on this device and saved…",
     "slowShowingSaved": [
@@ -213,7 +216,10 @@
       "Footer: made by",
       "Links to madeByUrl (Menno, 8 Nov: naming him in the footer is fine; the text says a fellow player, the link goes to his GitHub)."
     ],
-    "madeByUrl": ["Footer: made-by link", "Where \"Made with 🎲 by a fellow player\" leads (opens in a new tab)."],
+    "madeByUrl": [
+      "Footer: made-by link",
+      "Where \"Made with 🎲 by a fellow player\" leads (opens in a new tab)."
+    ],
     "supportWhy": [
       "Footer: the line before the coffee button"
     ],
@@ -340,14 +346,30 @@
     "menu": "Menu row (home ☰ and sheet ☰)",
     "menuSub": "Menu row: under it",
     "title": "Dialog heading",
-    "text": "Dialog: what it gives you",
-    "ios1": "Steps on iPhone/iPad: step 1",
-    "ios2": "Steps on iPhone/iPad: step 2",
-    "iosBrave": "Steps on iPhone/iPad: the note under the steps for Brave users (Brave on iPhone has no Add to Home Screen; checked 9 Nov 2026)",
-    "android1": "Steps on Android in browsers without an install box: step 1",
-    "android2": "Steps on Android in browsers without an install box: step 2",
-    "desktop1": "Steps on a computer: step 1",
-    "desktop2": "Steps on a computer: step 2",
+    "text": "Dialog: what it gives you (every browser)",
+    "textApp": "Dialog: added after that where the browser makes a real app window (not Brave, Firefox on a computer, old iOS, unknown Android browsers)",
+    "ios1": "Safari on iPhone/iPad (and Brave, old iOS after their note): step 1",
+    "ios2": "iPhone/iPad, every browser: the last step",
+    "iosChrome1": "Chrome on iPhone/iPad: step 1",
+    "iosOther1": "Edge, Firefox and Opera on iPhone/iPad: step 1",
+    "iosOld": "iPhone/iPad older than iOS 16.4 in another browser than Safari: the note above Safari's steps",
+    "iosBrave": "Brave on iPhone/iPad (it has no Add to Home Screen; checked 12 Nov 2026): the note above Safari's steps",
+    "iosBraveHint": "Safari on iPhone/iPad: the line under the steps for Brave users (in case Brave isn't recognised)",
+    "chrome1": "Chrome and Brave on Android, when the install box isn't ready: step 1",
+    "chrome2": "Chrome and Brave on Android: step 2",
+    "edge1": "Edge on Android, when its own install box isn't ready: step 1",
+    "edge2": "Edge on Android: step 2",
+    "samsung1": "Samsung Internet, when its own install box isn't ready: step 1",
+    "samsung2": "Samsung Internet: step 2",
+    "firefox1": "Firefox on Android: step 1",
+    "firefox2": "Firefox on Android: step 2",
+    "android1": "Other Android browsers: step 1",
+    "android2": "Other Android browsers: step 2",
+    "mac1": "Safari on a Mac: step 1",
+    "mac2": "Safari on a Mac: step 2",
+    "firefoxDesk": "Firefox on a computer: the note (it can't add sites as apps)",
+    "desktop1": "Chrome or Edge on a computer, when the install box isn't ready: step 1",
+    "desktop2": "Every computer: the last line (on a phone)",
     "ok": "Dialog button",
     "close": "× button (screen readers)"
   }

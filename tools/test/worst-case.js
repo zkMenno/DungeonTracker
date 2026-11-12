@@ -60,7 +60,7 @@ server.listen(0, '127.0.0.1', async () => {
       await q.close(); await c4.close(); check(w + ' px, 40-character name: no page errors', !qe.length, qe);
     }
     // UX review of 8 Nov, P2 and P3 (checked again 10 Nov): at 320 and 390 px the tile values never clip (Speed "13.5 m", HP
-    // "111/111"), the tile labels are 10 px or more and show whole, and the sheet's small controls have 44 px tap areas
+    // "111/111"), the six tiles (Core stats since #77) have labels 10 px or more and show whole, and the sheet's small controls have 44 px tap areas
     // (save and skill roll pills, hit-die and use pips, rule chips on spells): a tap 21 px above, below, left and right of the
     // centre still lands on the control.
     const tap44 = sel => document.querySelectorAll(sel).length === 0 ? { n: 0, bad: [] } : [...document.querySelectorAll(sel)].reduce((out, e) => {
@@ -78,8 +78,8 @@ server.listen(0, '127.0.0.1', async () => {
       const t = await q.evaluate(() => { const v = [...document.querySelectorAll('#vitals .vt')].map(e => { const k = e.querySelector('.k'), val = e.querySelector('.v'), lab = [...k.children].find(c => c.offsetParent && getComputedStyle(c).position !== 'absolute') || k;
         return { label: lab.textContent.trim(), size: parseFloat(getComputedStyle(k).fontSize), kcut: k.scrollWidth > k.clientWidth + 1, value: val.textContent.replace(/\s+/g, ' ').trim(), vcut: val.scrollWidth > val.clientWidth + 1 }; });
         return v; });
-      check(w + ' px: the tile values show whole (Speed ' + (t.find(x => /13\.5/.test(x.value)) || {}).value + ', HP ' + (t[0] || {}).value + ')', t.length === 5 && /13\.5/.test(t.map(x => x.value).join(' ')) && /111\/111/.test(t[0].value.replace(/\s/g, '')) && !t.some(x => x.vcut), t);
-      check(w + ' px: the tile labels are 10 px or more and show whole (' + t.map(x => x.label).join(', ') + ')', t.length === 5 && t.every(x => x.size >= 10 && !x.kcut), t);
+      check(w + ' px: the tile values show whole (Speed ' + (t.find(x => /13\.5/.test(x.value)) || {}).value + ', HP ' + (t[0] || {}).value + ')', t.length === 6 && /13\.5/.test(t.map(x => x.value).join(' ')) && /111\/111/.test(t[0].value.replace(/\s/g, '')) && !t.some(x => x.vcut), t);
+      check(w + ' px: the tile labels are 10 px or more and show whole (' + t.map(x => x.label).join(', ') + ')', t.length === 6 && t.every(x => x.size >= 10 && !x.kcut), t);
       const hit = [];
       for (const [tab, what, sel] of [['stats', 'save and skill roll pills', '[data-panel="stats"] .rollpill'], ['combat', 'hit-die and use pips', '.res .pip, .hdgrp .pip']]) {
         await q.evaluate(t => { showTab(t); scrollTo(0, 0); }, tab); await q.waitForTimeout(250);

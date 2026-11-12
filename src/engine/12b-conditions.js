@@ -7,7 +7,7 @@
 // play state (S.cond: {name: true}, S.exh: 0–6), so they sync between devices and reset on the next sync like HP.
 // Effects follow the rules edition (D.ed): 2024 exhaustion is −2 per level on every d20 test and −1.5 m speed per
 // level; 2014 uses its table (1: disadvantage on checks, 2: half speed, 3: disadvantage on attacks and saves,
-// 4: half HP max, 5: speed 0, 6: death). A long rest takes one level off (§18).
+// 4: half HP max, 5: speed 0, 6: death). A long rest takes one level off (§18e).
 // Fixed effects apply by themselves (the exhaustion penalty, speed 0, saves that fail); the ones that depend on the
 // moment (Frightened only while the source is in sight, Prone only for melee and ranged differently, Invisible…)
 // only suggest advantage or disadvantage on the mode step (condHint): the player still picks.

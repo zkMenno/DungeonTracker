@@ -6,7 +6,7 @@ const { chromium } = require('playwright'), watch = require('./watch'), fs = req
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
   const ok = (n, c) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n); };
-  const su = await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json();
+  const su = { token: await watch.su(B) };
   // mail goes to the fake mail server (as in e2e-codes), which starts empty
   await fetch(B + '/api/settings', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su.token }, body: JSON.stringify({ meta: { senderName: 'Dungeon Tracker', senderAddress: 'noreply@example.test' }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });
   fs.writeFileSync(watch.MAIL, '');

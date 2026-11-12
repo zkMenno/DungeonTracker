@@ -222,6 +222,7 @@ document.addEventListener('click', e => {
     case 'maneuver': return useManeuver(ds.man);
     // HP drawer
     case 'hpedit': case 'hpmenu': return openDrawer('hp');
+    case 'statsmenu': return openDrawer('stats');
     // the quick buttons get the same confirmation as Damage / Heal (Menno, 8 Nov): −5 floats "−5", +5 the HP gained
     case 'hpadj': { const n = +ds.n, was = S.hp; if (n < 0) hurt(-n); else S.hp = Math.min(D.hpMax, S.hp + n); save(); paintVitals();
       return hpFx(n < 0 ? 'dmg' : 'heal', n < 0 ? -n : S.hp - was, el); }
@@ -332,6 +333,13 @@ document.addEventListener('click', e => {
       confirmBox('{{sheet.messages.clearTheChangeList}}', (n===1 ? '{{sheet.messages.clearOne n='+n+'}}' : '{{sheet.messages.clearMany n='+n+'}}'), '{{sheet.messages.clearList}}').then(ok => { if (ok) { S.base = snapshotBase(); S.baseAt = Date.now();
         // (only the entries this device has: one another device added offline stays on the list)
         const ch = {}; ADDED.forEach(x => { if (!x.entered) ch[x.inv.id] = Object.assign({}, x, { entered: true }); }); addSet(ch); ADDED = addRows(S.addm); save(); paintRes(); } });
+      return;
+    }
+    case 'checkddb': {   // Notes → change list: read D&D Beyond now and compare with it (syncLive §21)
+      if (!window.SHEET || !window.SHEET.read || el.disabled) return;
+      el.disabled = true; el.textContent = '{{plain:sheet.changes.checking}}';
+      const fail = () => { el.disabled = false; el.textContent = '{{plain:sheet.changes.checkFailed}}'; setTimeout(() => { el.textContent = '{{plain:sheet.changes.checkDndBeyond}}'; }, 2500); };
+      window.SHEET.read().then(raw => { const L = syncLive(raw); if (!L) return fail(); LIVE = L; paintChanges(); }, fail);
       return;
     }
     case 'copychanges': {

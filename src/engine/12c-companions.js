@@ -14,7 +14,7 @@
 // Defines: PET_ABIL, petAttacks, petMod, petState, petCard, wsFit, isForm, petBlock, companionsCard, petHp, petTemp,
 // petMode, petRoll, petDamage.
 // Relies on: DATA, D, S, save (§3), afterShared, srMark (§23), showRoll, fx, asDice, dieF, flipKeys, rollDice, r (§4/§6),
-// closeRollBox (§18), closeTip (§16), ddbImg, esc, sgn, sum, WORD, $ (§2), crText (§1).
+// closeRollBox (§18d), closeTip (§16), ddbImg, esc, sgn, sum, WORD, $ (§2), crText (§1).
 
 const PET_ABIL = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const petMod = v => Math.floor(((+v || 10) - 10) / 2);
@@ -107,7 +107,7 @@ function petPaint(id){ const el = $('#pet-'+id), c = petBy(id); if (el && c) el.
 
 // ── Rolling for a companion ───────────────────────────────────────────────────────────────────────────────
 // A d20 roll (check, save, skill or an attack's to-hit) with the creature's next-roll mode; the same veiled card,
-// shared roll and dice as a free roll (§18). An attack's card then offers its damage.
+// shared roll and dice as a free roll (§18d). An attack's card then offers its damage.
 function petRoll(id, label, bonus, atkIndex){
   const c = petBy(id); if (!c) return;
   const mode = petModes[c.id] || ''; delete petModes[c.id]; petPaint(c.id);

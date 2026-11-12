@@ -1,0 +1,181 @@
+// ── §18c Drawer helpers ─────────────────────────────────────────────────────────────────────────────
+// What the drawers (☰ menu §18, Quick roll §18d, rests §18e, the HP drawer §12) and dialogs share, kept apart so each
+// drawer's own file stays readable (#25, 12 Nov):
+//   bindDragList()   drag to reorder a list (Quick roll's favourites, and §10's favourite lists too);
+//   markScroll(), fitBox()   the "scroll for more" strips, and on phones a box sized to the screen;
+//   SCROLL_TRAP      swipes and the mouse wheel on a drawer or dialog never scroll the page behind it;
+//   autoCloseRoll()  confirmation sheets (rests, restore, healing) that close themselves after a few seconds.
+// Uses: $ (§2); deskFine, closeRoll (§4); tabBarH (§15).
+// ── Drag to reorder ────────────────────────────────────────────────────────────────────────────────────────
+// Drag to reorder a list. Mouse: press and drag. Touch: hold ~0.35 s, then drag (a quick swipe still scrolls).
+// root: an element that stays on the page (listeners are bound once per name); name: which list on that root;
+// rowSel: the draggable rows inside it; keyOf(row) → its key; done(order) gets the new order of keys.
+// A drag never counts as a tap (the click after it is swallowed).
+function bindDragList(root, name, rowSel, keyOf, done){
+  if (!root || (root._drags = root._drags || {})[name]) return; root._drags[name] = true;
+  let d = null;
+  // the visible sibling rows of a row
+  const rowsNow = row => [...row.parentElement.children].filter(r => r.matches(rowSel) && !r.hidden);
+  // the drag starts: measure the rows once, lift the row
+  const begin = () => {
+    if (!d) return; d.armed = true; d.rows = rowsNow(d.row); d.i = d.rows.indexOf(d.row); d.to = d.i;
+    d.tops = d.rows.map(r => r.getBoundingClientRect().top); d.hs = d.rows.map(r => r.getBoundingClientRect().height);
+    d.row.classList.add('dragging'); root.classList.add('dragmode'); d.rows.forEach(r => { if (r !== d.row) r.style.transition = 'transform .15s ease'; });
+    if (d.touch && navigator.vibrate) try { navigator.vibrate(12); } catch(_){}
+  };
+  // follow the pointer; rows between the old and new place shift by the dragged row's height (plus the gap)
+  const move = y => {
+    const dy = y - d.y0; d.row.style.transform = 'translateY('+dy+'px)';
+    const mid = d.tops[d.i] + d.hs[d.i]/2 + dy;
+    const gap = d.rows.length > 1 ? (d.i + 1 < d.rows.length ? d.tops[d.i+1] - d.tops[d.i] - d.hs[d.i] : d.tops[d.i] - d.tops[d.i-1] - d.hs[d.i-1]) : 0;
+    const h = d.hs[d.i] + Math.max(0, gap);
+    d.to = d.rows.filter((r, j) => j !== d.i && d.tops[j] + d.hs[j]/2 < mid).length;
+    d.rows.forEach((r, j) => { if (j === d.i) return;
+      const shift = (d.i < d.to && j > d.i && j <= d.to) ? -h : (d.i > d.to && j >= d.to && j < d.i) ? h : 0;
+      r.style.transform = shift ? 'translateY('+shift+'px)' : ''; });
+  };
+  // drop: reset styles, swallow the next click, report the new order if it changed
+  const finish = () => {
+    if (!d) return; clearTimeout(d.timer); const was = d; d = null;
+    if (!was.armed) return;
+    root.classList.remove('dragmode');
+    was.rows.forEach(r => { r.style.transform = r.style.transition = ''; }); was.row.classList.remove('dragging');
+    const eat = e => { e.stopPropagation(); e.preventDefault(); }; window.addEventListener('click', eat, {capture:true, once:true}); setTimeout(() => window.removeEventListener('click', eat, {capture:true}), 300);
+    if (was.to === was.i) return;
+    const order = was.rows.map(keyOf), [m] = order.splice(was.i, 1); order.splice(was.to, 0, m);
+    done(order);
+  };
+  root.addEventListener('pointerdown', e => {
+    const row = e.target.closest(rowSel); if (!row || !root.contains(row) || e.button > 0) return;
+    if (e.target.closest('input,textarea,select,summary')) return;
+    if (rowsNow(row).length < 2) return;
+    d = {row, y0:e.clientY, x0:e.clientX, pid:e.pointerId, touch: e.pointerType !== 'mouse', armed:false};
+    if (d.touch) d.timer = setTimeout(begin, 350);
+  });
+  root.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.pid) return;
+    const dist = Math.hypot(e.clientX - d.x0, e.clientY - d.y0);
+    if (!d.armed) { if (d.touch) { if (dist > 8) { clearTimeout(d.timer); d = null; } return; } if (dist < 6) return; begin(); }
+    e.preventDefault(); move(e.clientY);
+  });
+  root.addEventListener('touchmove', e => { if (d && d.armed) e.preventDefault(); }, {passive:false});
+  root.addEventListener('contextmenu', e => { if (d && d.touch) e.preventDefault(); });
+  // stop the browser starting a text selection on a long press inside a draggable row
+  root.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest(rowSel) || (e.target.parentElement && e.target.parentElement.closest(rowSel))) e.preventDefault(); });
+  ['pointerup','pointercancel'].forEach(t => root.addEventListener(t, e => { if (d && e.pointerId === d.pid) finish(); }));
+}
+// Drawers that don't fit get a "scroll for more" strip until you reach the bottom (and a top one once scrolled).
+// Binds its scroll and resize listeners once per box. On phones it also fits the box to the screen first (fitBox).
+// The check waits until the box stands still (#51, Menno 11 Nov: the HP, Armour, Speed and Initiative windows showed a
+// scroll bar and the strip for a moment although nothing overflowed). While the box or the fold around it is still
+// animating open (grid row, fade, a desktop window's arrival), it is .settling: no scroll bar (app.css), no strip.
+// Then it is measured, and again whenever it or its content changes size (ResizeObserver) and once the fonts are in.
+// (a box that is hidden again is marked closed, so its next opening settles first)
+const SCROLL_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.restbox,.hpmenu'); if (!b) return;
+  if (b.hidden) { b._open = false; return; } if (b._upd) b._upd(); })) : null;
+function markScroll(box){
+  if (!box) return;
+  fitBox(box);
+  const upd = () => { if (box.hidden) return; fitBox(box);
+    if (box.classList.contains('settling')) { box.classList.remove('more', 'moreup'); return; }
+    // a few pixels of overflow (rounding, margins) shouldn't make a scroll bar: hide it then
+    box.classList.remove('noscroll'); const over = box.scrollHeight - box.clientHeight;
+    if (over > 0 && over <= 24) { box.classList.add('noscroll'); box.scrollTop = 0; }
+    box.classList.toggle('more', !box.classList.contains('noscroll') && box.scrollHeight - box.scrollTop - box.clientHeight > 10); box.classList.toggle('moreup', box.scrollTop > 10); };
+  box._upd = upd;
+  if (!box.dataset.scrollhint) { box.dataset.scrollhint = '1'; box.addEventListener('scroll', upd, {passive:true}); window.addEventListener('resize', upd);
+    window.addEventListener('scroll', () => { if (!box.hidden) fitBox(box); }, {passive:true});
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => upd()); }
+  // watch the box and its content for size changes (re-observing the same element is a no-op)
+  if (SCROLL_RO) { SCROLL_RO.observe(box); [...box.children].forEach(c => SCROLL_RO.observe(c)); }
+  // settle: wait (at most 1 s) until nothing that can change the box's size or place still moves: an animation or
+  // transition on the box or around it (the fold's grid row, a window's arrival). A pulse inside it doesn't count.
+  const t0 = performance.now(), moving = () => document.getAnimations().some(a => a.playState === 'running' && a.effect && a.effect.target
+    && a.effect.target.nodeType === 1 && a.effect.target.contains(box));
+  const settle = () => { if (moving() && performance.now() - t0 < 1000) { box._settle = setTimeout(settle, 50); return; }
+    box.classList.remove('settling'); upd(); };
+  const settleLater = () => { clearTimeout(box._settle); requestAnimationFrame(() => requestAnimationFrame(settle)); };
+  // only a box that has just opened (or is still moving) settles; a repaint of an open, still box measures at once
+  const fresh = !box._open || box.hidden; box._open = !box.hidden;
+  if (!fresh && !box.classList.contains('settling')) { requestAnimationFrame(() => { if (moving()) { box.classList.add('settling'); settleLater(); } else upd(); }); return; }
+  box.classList.add('settling'); settleLater();
+}
+// Phones: an open drawer (☰ menu, Quick roll, rests) reaches down to 10 px above the bottom of the screen, whatever
+// sits above it in the header, so all three end at the same place and as much as possible fits in the scrolling part
+// (Menno, 4 Nov: the menu stopped short of where Quick roll ended, and Quick roll ran past the screen's bottom edge,
+// its last row and "scroll for more" strip cut off). Measured from where the box is on screen now, again whenever
+// the page scrolls (the header has a banner above it on some sheets until it sticks) or the screen resizes. Desktop
+// windows keep their CSS height (app.css).
+function fitBox(box){
+  if (!box || box.hidden || deskFine()) { if (box) box.style.maxHeight = ''; return; }
+  // (without the opening animation's slide: its translateY would leave the box 8 px off once it lands)
+  const tf = getComputedStyle(box).transform, m = /^matrix\(([^)]+)\)/.exec(tf), ty = m ? +m[1].split(',')[5] || 0 : 0;
+  const top = Math.max(0, box.getBoundingClientRect().top - ty);
+  // (with the tabs at the bottom, §15, it ends 10 px above that bar instead of the screen's edge)
+  // (written only when it changes: a write makes the next read lay the page out again, and this runs on every scroll
+  // while a drawer is open; job #54, 11 Nov)
+  const mh = Math.max(260, Math.floor(window.innerHeight - tabBarH() - top - 10)) + 'px';
+  if (box.style.maxHeight !== mh) box.style.maxHeight = mh;
+}
+// ── Scrolling stays in the box ───────────────────────────────────────────────────────────────────────────────
+// A swipe or mouse wheel on an open drawer (☰ menu, Quick roll, rests, the HP drawer, ↕ Sections) or a dialog never scrolls the
+// page behind it (Menno, 4 Nov: at the end of Quick roll's list the sheet behind moved on). The boxes have
+// overscroll-behavior: contain (app.css), which stops the scroll passing on once a box is scrolling; this stops the
+// rest: a gesture that starts when nothing under the finger can scroll that way any more (at the end of the list, or
+// a box shorter than the screen) is cancelled. Sideways gestures (sliders, wide tables) and pinch zoom are left alone.
+const SCROLL_TRAP = '#menubox,#rollbox,#restbox,#hpedit,.jumpmenu,.modal,.fbpop,.ownask';
+// true when el or one of its parents up to root can still scroll by dy (down when dy > 0)
+function canScrollY(el, dy, root){
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1
+      && (dy > 0 ? n.scrollTop + n.clientHeight < n.scrollHeight - 1 : n.scrollTop > 0)) return true;
+    if (n === root) break;
+  }
+  return false;
+}
+// The wheel and touchmove listeners must be able to cancel (passive: false), so they sit on the boxes themselves, added
+// as each box appears (trapWatch), never on the document: a blocking listener on the document made every finger move
+// and wheel turn anywhere on the page wait for the main thread, and the roll card's scrolling stuttered while dice
+// rolled (#51, 11 Nov). Each acts only for the innermost box under the pointer (a dialog inside a drawer).
+const trapWheel = e => {
+  if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const root = e.target.closest && e.target.closest(SCROLL_TRAP);
+  if (root === e.currentTarget && e.cancelable && !canScrollY(e.target, e.deltaY, root)) e.preventDefault();
+};
+let trapTouch = null;   // the finger's last place while a touch that started in a box moves: { x, y, root }
+document.addEventListener('touchstart', e => {
+  const root = e.touches.length === 1 && e.target.closest && e.target.closest(SCROLL_TRAP);
+  trapTouch = root ? { x: e.touches[0].clientX, y: e.touches[0].clientY, root } : null;
+}, { passive: true });
+const trapMove = e => {
+  if (!trapTouch || trapTouch.root !== e.currentTarget || e.touches.length !== 1) return;
+  const t = e.touches[0], dx = trapTouch.x - t.clientX, dy = trapTouch.y - t.clientY;
+  if (Math.abs(dx) > Math.abs(dy) || !dy) return;
+  trapTouch.x = t.clientX; trapTouch.y = t.clientY;
+  if (e.cancelable && !canScrollY(e.target, dy, trapTouch.root)) e.preventDefault();
+};
+// put both listeners on every box in node (and node itself); adding the same listener twice is a no-op
+const trapBind = node => { if (!node || node.nodeType !== 1) return;
+  (node.matches(SCROLL_TRAP) ? [node] : []).concat([...node.querySelectorAll(SCROLL_TRAP)]).forEach(b => {
+    b.addEventListener('wheel', trapWheel, { passive: false }); b.addEventListener('touchmove', trapMove, { passive: false }); }); };
+// boxes come and go (render() rebuilds the header's drawers, dialogs are added to <body>): bind each new one
+trapBind(document.documentElement);
+if (window.MutationObserver) new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(trapBind)))
+  .observe(document.documentElement, { childList: true, subtree: true });
+// Confirmation sheets (rests, restore, healing) close themselves after a few seconds: a thin bar runs out,
+// then the sheet slides away. Touching the sheet keeps it open.
+const AUTOCLOSE_MS = 4000;   // restore and healing sheets; rest summaries pass 5000
+// Closes the roll sheet after ms (default AUTOCLOSE_MS), unless it's touched (then it stays) or hovered (paused).
+function autoCloseRoll(ms){
+  ms = ms || AUTOCLOSE_MS;
+  const card = $('#dock .roll'); if (!card) return; let keep = false;
+  card.insertAdjacentHTML('beforeend', '<div class="autobar" aria-hidden="true" style="animation-duration:'+ms+'ms"></div>');
+  card.addEventListener('pointerdown', () => { keep = true; card.classList.add('kept'); clearTimeout(t); }, {once: true});
+  // mouse hover pauses the countdown (bar freezes), leaving resumes it with the time that was left
+  let left = ms, t0 = Date.now(), t = 0;
+  const go = () => { t0 = Date.now(); t = setTimeout(() => { if (!keep && card.isConnected && $('#dock .roll') === card) closeRoll(); }, left); };
+  card.addEventListener('mouseenter', () => { if (keep) return; clearTimeout(t); left = Math.max(300, left - (Date.now() - t0)); card.classList.add('paused'); });
+  card.addEventListener('mouseleave', () => { if (keep || !card.classList.contains('paused')) return; card.classList.remove('paused'); go(); });
+  if (card.matches(':hover')) { card.classList.add('paused'); } else go();
+}

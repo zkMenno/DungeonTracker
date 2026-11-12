@@ -32,8 +32,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…as a bar the header\'s width, with the name and buttons below it, not under it', bar.below && bar.left && bar.right, bar);
   await p.screenshot({ path: watch.shot('offline-bar-390.png') });
   await p.evaluate(() => scrollTo(0, 800)); await p.waitForTimeout(300);
-  ok('…and it stays at the top while scrolling, on the sticky header\'s background (nothing shows through), the name below it', await p.evaluate(() => {
-    const o = document.querySelector('.offline').getBoundingClientRect(), h = document.querySelector('.top').getBoundingClientRect(), n = document.querySelector('.idrow').getBoundingClientRect();
+  // (#78: scrolled, the name's row slides up under the bar on purpose; the avatar and buttons stay pinned below it)
+  ok('…and it stays at the top while scrolling, on the sticky header\'s background (nothing shows through), the avatar and buttons below it', await p.evaluate(() => {
+    const o = document.querySelector('.offline').getBoundingClientRect(), h = document.querySelector('.top').getBoundingClientRect(), n = document.querySelector('.idrow > .crest').getBoundingClientRect();
     return o.top >= 0 && o.top < 30 && h.top <= 1 && n.top >= o.bottom - 1; }));
   await p.screenshot({ path: watch.shot('offline-bar-scrolled-390.png') }); await p.evaluate(() => scrollTo(0, 0));
   await p.goto(B+'/'); await p.waitForSelector('#mine .ch a.open', { timeout: 10000 }).catch(() => {});

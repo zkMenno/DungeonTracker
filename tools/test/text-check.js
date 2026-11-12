@@ -59,7 +59,7 @@ check('no text names Menno outside Privacy & terms', Object.values(texts).filter
     fcp.replace(/<[^>]+>/g, '') === 'Dungeon Tracker is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.' ? '' : 'common.footer.fcp is not the notice word for word',
     fcp.includes('<a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener">Fan Content Policy</a>') ? '' : 'common.footer.fcp: "Fan Content Policy" does not link to the policy',
     /\{\{common\.footer\.fcp\}\}/.test(fs.readFileSync(path.join(ROOT, 'src/legal.html'), 'utf8')) ? '' : 'src/legal.html (Credits) does not show common.footer.fcp',
-    /\{\{common\.footer\.fcp\}\}/.test(fs.readFileSync(path.join(ROOT, 'src/engine/18-menu-rests-quickroll.js'), 'utf8')) ? '' : 'the sheet\'s ☰ menu does not show common.footer.fcp',
+    /\{\{common\.footer\.fcp\}\}/.test(fs.readFileSync(path.join(ROOT, 'src/engine/18-menu.js'), 'utf8')) ? '' : 'the sheet\'s ☰ menu does not show common.footer.fcp',
   ].filter(Boolean)); }
 
 // ── Labels ─────────────────────────────────────────────────────────────────────────────────────────────────

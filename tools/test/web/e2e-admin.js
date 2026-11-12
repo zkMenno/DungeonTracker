@@ -10,7 +10,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
   const J = { 'content-type': 'application/json' }, t = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
-  const su = await (await fetch(B+'/api/collections/_superusers/auth-with-password', { method: 'POST', headers: J, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json();
+  const su = { token: await watch.su(B) };
   const S = Object.assign({ Authorization: su.token }, J);
   await fetch(B+'/api/settings', { method: 'PATCH', headers: S, body: JSON.stringify({ meta: { senderName: 'Dungeon Tracker', senderAddress: 'sheets@example.test', appURL: B }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT } }) });
   const mail = () => fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '';

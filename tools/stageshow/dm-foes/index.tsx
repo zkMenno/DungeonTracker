@@ -1,7 +1,3 @@
-import { Stage, Collapse, States, type Act } from '../../kit'
-import { SPRITE } from './sprite'
-import './dm-foes.css'
-
 // Dungeon Tracker front page: the DM's enemy tracker in use, on a phone screen.
 // The page draws the phone around it (.clipphone in web/home.css), so the stage
 // is the screen only: 390 × 657 design px, filmed at 544 × 916 like the other clips.
@@ -13,6 +9,10 @@ import './dm-foes.css'
 //
 // Real strings come from src/text/home.json (dm.foes.*, dm.turnOrder). Players are
 // the invented test characters; the goblin is the e2e test's Goblin (AC 15, 7 HP).
+
+import { Stage, Collapse, States, type Act } from '../../kit'
+import { SPRITE } from './sprite'
+import './dm-foes.css'
 
 type S = {
   n: number          // goblins in the fight (0 to 3), staggered in

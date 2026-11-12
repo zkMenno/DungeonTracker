@@ -25,6 +25,14 @@ const TOOL_IDS = PACK.toolNames || {};   // D&D Beyond stores custom tool profic
 // Monk Martial Arts die sides by Monk level and rules edition: 2024 d6 → d12, 2014 d4 → d10 (same level steps)
 const MA_DIE = (lv, ed) => (lv >= 17 ? 12 : lv >= 11 ? 10 : lv >= 5 ? 8 : 6) - (ed === 2014 ? 2 : 0);
 const XP_TABLE = [0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
+// ── Units ──────────────────────────────────────────────────────────────────────────────────────────
+// The one place feet and pounds become metres and kilograms, as the rules books do it: 1.5 m per 5 ft, 0.45 kg per lb
+// (D&D Beyond's numbers are imperial; the sheet is built metric, §3b turns it back on request). One decimal.
+// (+1e-9: a half that floating point lands just under still rounds up; whole feet always give an exact tenth.)
+// Used by derive() (and the class modules through x.ftToM), compactCreature, gear, spells; §3b's mToFt/kgToLb invert them.
+const M_PER_5FT = 1.5, KG_PER_LB = 0.45;
+const ftToM = ft => Math.round(ft / 5 * M_PER_5FT * 10 + 1e-9) / 10;   // 30 ft → 9, 5 ft → 1.5
+const lbToKg = lb => Math.round(lb * KG_PER_LB * 10) / 10;              // 230 lb → 103.5
 
 // ── Text helpers ───────────────────────────────────────────────────────────────────────────────────────────
 // kebab-case id from a name ("Sleight of Hand" → "sleight-of-hand"), the form D&D Beyond uses in modifier subtypes
@@ -149,7 +157,7 @@ const DDB_WILD_GROUP = 1;
 // one creature: what the card shows and rolls; texts as plain text (richText), never D&D Beyond's HTML
 function compactCreature(x, i){
   const d = x.definition || {}, nick = x.name && x.name !== d.name ? x.name : '';
-  const ft = v => Math.round((+v || 0) / 5 * 1.5 * 10) / 10 + ' m';   // feet → metres, as derive()'s ftToM
+  const ft = v => ftToM(+v || 0) + ' m';
   const moves = (d.movements || []).filter(m => +m.speed > 0).map(m => m.movementId);
   return { id: String(x.id || '').replace(/\D/g, '') || String(i + 1), name: nick || d.name || '?', kind: nick ? d.name : '', avatar: d.avatarUrl || d.largeAvatarUrl || null,
     // (its challenge rating, flying and swimming speeds and D&D Beyond's group: what a Wild Shape form is checked against)
@@ -260,7 +268,7 @@ const abId = v => (v >= 1 && v <= 6 ? Math.floor(+v) : null);
 // How many charges an item gets back at dawn, from D&D Beyond's limitedUse: its resetTypeDescription ("Regains 1d6 + 4
 // expended charges daily at dawn"), else the item's own description. → '1d6+4', '1d3', '2' (a fixed number), or
 // undefined: all of them come back (the text says "all", or names no number), as before. The engine treats dawn as
-// the long rest, like D&D Beyond (§18 finishLongRest rolls the dice). AppTester-04 check, 8 Nov: the Staff of Healing
+// the long rest, like D&D Beyond (§18e finishLongRest rolls the dice). AppTester-04 check, 8 Nov: the Staff of Healing
 // came back in full.
 function itemBack(lu, desc){
   const one = t => { const m = String(t || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
@@ -628,7 +636,6 @@ function derive(c){
     initJack && '{{plain:sheet.stats.jackInit bonus='+sgn(initJack)+'}}'].filter(Boolean).join('; ');
   // walking speed in feet; Unarmored Movement only counts with no armour and no shield
   const speedFt = (c.race.walk||30) + bonusSum('speed') + (!armor && !shield ? bonusSum('unarmored-movement') : 0);
-  const ftToM = ft => Math.round(ft/5*1.5*10)/10;   // feet → metres, 1.5 m per 5 ft, one decimal
   // a weapon's range "24/96 m", "24 m" without a long range, "–" for a homebrew weapon with none ("NaN/NaN m" before)
   const rangeM = w => { const a = +w.range > 0 ? ftToM(+w.range) : 0, b = +w.longRange > 0 ? ftToM(+w.longRange) : 0;
     return a ? a + (b && b !== a ? '/' + b : '') + ' m' : '–'; };

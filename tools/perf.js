@@ -80,8 +80,11 @@ function edge() {
 // Opens url in page p (already throttled) and waits for ready (a function run in the page that turns true), or the
 // load event when there's none. Returns {kb, requests, fcp, lcp, ready, tbt}.
 async function visit(p, cdp, url, ready) {
-  let bytes = 0, requests = 0; const count = e => { bytes += e.encodedDataLength; requests++; };
-  cdp.on('Network.loadingFinished', count);
+  // videos left out here too (see STREAM above): whether a streamed clip finishes inside the window says how slow the
+  // line was, not what the visit costs (a smaller hero clip finishing in time once read as a heavier page, #90)
+  const media = new Set(), seen = e => { try { if (STREAM.test(new URL(e.request.url).pathname)) media.add(e.requestId); } catch (_) {} };
+  let bytes = 0, requests = 0; const count = e => { if (media.has(e.requestId)) return; bytes += e.encodedDataLength; requests++; };
+  cdp.on('Network.requestWillBeSent', seen); cdp.on('Network.loadingFinished', count);
   const t0 = Date.now();
   await p.goto(url, { waitUntil: 'load', timeout: 90000 });
   if (ready) await p.waitForFunction(ready, null, { timeout: 90000, polling: 50 });
@@ -94,7 +97,7 @@ async function visit(p, cdp, url, ready) {
     new PerformanceObserver(l => { for (const e of l.getEntries()) out.tbt += Math.max(0, e.duration - 50); }).observe({ type: 'longtask', buffered: true });
     setTimeout(() => { out.tbt = Math.round(out.tbt); done(out); }, 200);
   }));
-  cdp.off('Network.loadingFinished', count);
+  cdp.off('Network.loadingFinished', count); cdp.off('Network.requestWillBeSent', seen);
   return Object.assign({ kb: Math.round(bytes / 1024), requests, ready: ready ? readyMs : 0 }, m);
 }
 // A throttled page in a browser context; the CDP session is the page's.

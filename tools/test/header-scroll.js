@@ -1,0 +1,80 @@
+// The name scrolls away, the avatar stays (#78, 12 Nov 2026): on a phone the header's name row scrolls off the top with
+// the page while the buttons, tiles and tabs stay pinned; the avatar stays, moving down and shrinking to the size of the
+// Rest button beside it, and grows back on the way up. Checked: the end states at 320 and 390 px, a 40-character name
+// (two lines), the tabs at the bottom, the browser without scroll-driven animations (the scroll-listener fallback),
+// reduced motion (no in-between sizes), desktop (unchanged), no layout shift while scrolling, and a tab switch far down
+// the page landing just under the visible header.
+// Run: node tools/test/header-scroll.js (after the build), or via bash tools/test.sh sheets.
+const path = require('path');
+const { check, withBrowser, offlineExternal, DIST } = require('./lib');
+
+async function sheet(browser, w, opts = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: opts.h || 760 }, isMobile: w < 1000, hasTouch: w < 1000, serviceWorkers: 'block',
+    reducedMotion: opts.reduce ? 'reduce' : 'no-preference' });
+  await offlineExternal(ctx);
+  await ctx.route(/^https:\/\/stats\.dungeontracker\.com\//, r => r.abort());
+  // a browser without scroll-driven animations: CSS.supports says no and the CSS animation is off, so §12 crestStep does it
+  if (opts.fallback) await ctx.addInitScript(() => { const o = CSS.supports.bind(CSS); CSS.supports = (a, b) => /animation-timeline/.test(a + (b || '')) ? false : o(a, b);
+    document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '.top .idrow > .crest{animation:none!important}'; document.head.appendChild(s); }); });
+  // layout shifts not caused by input, from the start
+  await ctx.addInitScript(() => { window._cls = 0; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (!e.hadRecentInput) window._cls += e.value; })).observe({ type: 'layout-shift', buffered: true }); } catch (_) {} });
+  const p = await ctx.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
+  await p.goto('file://' + path.join(DIST, 'trial-brute.html')); await p.waitForTimeout(900);
+  if (opts.name) await p.evaluate(n => { DATA.name = n; render(); }, opts.name);
+  if (opts.bottom) await p.evaluate(() => setTabBar('bottom'));
+  await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+  p.close2 = () => ctx.close();
+  return p;
+}
+const at = (p, y) => p.evaluate(async y => { scrollTo(0, y); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const c = document.querySelector('.idrow > .crest').getBoundingClientRect(), b = document.querySelector('#restbtn').getBoundingClientRect(), h = document.querySelector('.who h1').getBoundingClientRect();
+  return { y: scrollY, up: parseFloat(getComputedStyle(document.querySelector('.top')).getPropertyValue('--hdrup')) || 0,
+    crest: { top: Math.round(c.top), h: Math.round(c.height), mid: Math.round(c.top + c.height / 2) }, btn: { top: Math.round(b.top), h: Math.round(b.height), mid: Math.round(b.top + b.height / 2) },
+    nameBottom: Math.round(h.bottom), nameOp: +getComputedStyle(document.querySelector('.who h1')).opacity }; }, y);
+// the scrolled-down end state: name gone (above the buttons and faded out), avatar visible, as tall as Rest and level with it
+const small = s => s.crest.top >= 0 && Math.abs(s.crest.h - s.btn.h) <= 1 && Math.abs(s.crest.mid - s.btn.mid) <= 1 && s.nameBottom <= s.btn.top && s.nameOp === 0;
+const big = s => s.crest.h === 48 && s.nameBottom > 20 && s.nameOp === 1 && s.crest.top >= 0;
+
+withBrowser(async browser => {
+  for (const [w, label, opts] of [[320, '320 px', {}], [390, '390 px', {}], [390, '390 px, 40-character name (two lines)', { name: 'Bartholomew Thistlewood-Ravensworth IIII' }],
+    [390, '390 px, tabs at the bottom', { bottom: true }], [390, '390 px, without scroll-driven animations', { fallback: true }]]) {
+    const p = await sheet(browser, w, opts);
+    const s0 = await at(p, 0), s1 = await at(p, 900), s2 = await at(p, 0);
+    check(label + ': at the top the name and the full avatar show', big(s0) && s0.up > 20, s0);
+    check(label + ': scrolled down, the name is gone and the avatar stays, as small as Rest and level with it', small(s1), s1);
+    check(label + ': back at the top, both are back', big(s2) && s2.crest.top === s0.crest.top, s2);
+    const half = await at(p, Math.round(s0.up / 2));
+    check(label + ': halfway the avatar is in between (it follows the scroll)', half.crest.h > s1.crest.h && half.crest.h < 48, half);
+    // a smooth scroll down and up: nothing shifts (layout-shift score 0)
+    await p.evaluate(async () => { window._cls = 0; for (let y = 0; y <= 1200; y += 40) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); }
+      for (let y = 1200; y >= 0; y -= 40) { scrollTo(0, y); await new Promise(r => requestAnimationFrame(r)); } });
+    const cls = await p.evaluate(() => window._cls);
+    check(label + ': scrolling down and up shifts nothing (layout-shift score 0)', cls === 0, cls);
+    check(label + ': no page errors', !p.errs.length, p.errs);
+    await p.close2();
+  }
+  // reduced motion: big until halfway, then small, nothing in between
+  {
+    const p = await sheet(browser, 390, { reduce: true });
+    const s0 = await at(p, 0), a = await at(p, Math.round(s0.up * .3)), b = await at(p, Math.round(s0.up * .7)), e = await at(p, 900);
+    check('reduced motion: the avatar switches size at halfway with no sizes in between', a.crest.h === 48 && b.crest.h === e.crest.h && small(e), { a, b, e });
+    const anim = await p.evaluate(() => document.querySelector('.idrow > .crest').getAnimations().length);
+    check('reduced motion: no animation on the avatar', anim === 0, anim);
+    await p.close2();
+  }
+  // a tab switch far down the page lands the new tab just under the visible (pinned) header
+  {
+    const p = await sheet(browser, 390);
+    await at(p, 1500); await p.evaluate(() => goTab('stats')); await p.waitForTimeout(700);
+    const r = await p.evaluate(() => ({ hb: Math.round(document.querySelector('.top').getBoundingClientRect().bottom), pt: Math.round(document.querySelector('#panes').getBoundingClientRect().top) }));
+    check('a tab switch far down the page: the new tab starts just under the pinned header', r.pt >= r.hb && r.pt - r.hb <= 20, r);
+    await p.close2();
+  }
+  // desktop: one header row, nothing moves
+  {
+    const p = await sheet(browser, 1280, { h: 800 });
+    const s0 = await at(p, 0), s1 = await at(p, 900);
+    check('desktop: no scroll-away (one header row) and the avatar keeps its size', s0.up === 0 && s1.crest.h === s0.crest.h, { s0, s1 });
+    await p.close2();
+  }
+});
