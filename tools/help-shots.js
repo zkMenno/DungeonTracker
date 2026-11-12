@@ -39,7 +39,7 @@ const settle = (p, ms) => p.waitForTimeout(ms || 600);
   // ── An account with two characters ──
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', 'helpshots@example.test');
   await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-helpshots');
-  await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+  await p.evaluate(watch.makeAccount);
   await p.click('#pwgo'); await p.waitForSelector('#add');
   for (const link of ['https://www.dndbeyond.com/characters/900000003/x', 'https://www.dndbeyond.com/characters/900000002/x']) {
     await p.goto(B + '/'); await p.waitForSelector('#add'); await p.fill('#add input[name=url]', link); await p.click('#add button');

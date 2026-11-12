@@ -19,8 +19,12 @@ def req(method, path, body=None, tok=None):
     try:
         with urllib.request.urlopen(r) as f: return f.status, json.loads(f.read() or 'null')
     except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or 'null')
+# Accounts are made by the superuser: the API refuses sign-up requests since #45 (the test superuser from tools/devserver.sh).
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
 def user(n):
-    req('POST','/api/collections/users/records',{'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n})
+    req('POST', '/api/collections/users/records', {'email':n+'@example.test','password':'Passw0rd-'+n,'passwordConfirm':'Passw0rd-'+n}, _su())
     s,d = req('POST','/api/collections/users/auth-with-password',{'identity':n+'@example.test','password':'Passw0rd-'+n}); return d['token'], d['record']['id']
 ok = True
 def check(name, cond, got=None, known=None):
@@ -60,7 +64,7 @@ req('DELETE','/api/collections/feedback/records/'+fid,tok=SU)
 c = req('POST','/api/collections/characters/records',{'ddb_id':900000002,'owner':ia,'data':{'id':900000002},'visibility':'private'},ta)[1]
 note = lambda text: req('POST','/api/collections/notes/records',{'character':c['id'],'author':ia,'scope':'own','text':text,'at':1},ta)
 s,v = note('a <b>bold</b> note'); check('a note with a whole tag is refused', s==400, v)
-s,v = note('an unclosed <img src=x onerror=alert(1) tag'); check('…and one with an unclosed tag too (as every other stored text)', s==400, v, known='#88')
+s,v = note('an unclosed <img src=x onerror=alert(1) tag'); check('…and one with an unclosed tag too (as every other stored text)', s==400, v)
 s,v = note('a plain note with 3 < 5 in it'); check('…but a plain "<" in a sentence is fine', s==200, v)
 
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

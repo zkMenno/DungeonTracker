@@ -17,30 +17,37 @@
 // in that "sign out everywhere", a password change or removal don't end (security audit 1 Nov 2026). The app's
 // buttons only show to signed-out visitors (web/index.js clears any stale session first), so a signed-in OAuth2
 // request is always refused. Linking by email (an existing account with the provider's confirmed address) still works.
+// A new account from an outside login takes its fields from the provider only: the request's own createData (an email,
+// a password) is dropped. With it, a script could ask for a taken address and get "Value must be unique" back, or make
+// an account with a password for any address (#45 review, 12 Nov 2026). The app never sends createData.
 onRecordAuthWithOAuth2Request((e) => {
   if (e.auth) throw new BadRequestError("{{plain:server.account.signOutFirst}}");
+  e.createData = {};
   return e.next();
 }, "users");
 
 // ── Codes for a password or email change ───────────────────────────────────────────────────────────────────
 // POST /api/account/code {purpose: "password"} | {purpose: "email", email} → {sent, current}
 // Sends the code(s) and stores {purpose, to, code, code2, at, tries} under "acct:<user id>".
-// The one-a-minute limit is checked before anything else, so the "address already has an account" branch can't be
+// The one-a-minute limit is checked before any account lookup, so the "address already has an account" branch can't be
 // probed in bulk. That branch answers exactly like a real send, in about the same time (no code goes to the taken
 // address), so it doesn't reveal who has an account; the change can then never be confirmed.
 routerAdd("POST", "/api/account/code", (e) => {
   const body = e.requestInfo().body || {}, me = e.auth;
   const purpose = body.purpose === "email" ? "email" : "password";
   let to = me.email();
-  // one request a minute, checked first (so the "already has an account" answer below can't be asked for in bulk)
-  const key = "acct:" + me.id, ask = "acct-ask:" + me.id, prev = Number($app.store().get(ask) || 0);
-  if (prev && Date.now() - prev < 60000) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
+  const key = "acct:" + me.id, ask = "acct-ask:" + me.id;
+  // the address is checked for its shape first (a typo doesn't use up the minute; the check reveals nothing)
   if (purpose === "email") {
     to = String(body.email || "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to) || to.length > 200) throw new BadRequestError("{{plain:server.account.thatDoesnTLook}}");
     if (to === me.email().toLowerCase()) throw new BadRequestError("{{plain:server.account.thatSAlreadyYour}}");
   }
-  $app.store().set(ask, String(Date.now()));   // from here on the request counts (a typo above doesn't)
+  // one request a minute, read and counted in one atomic step (setFunc, #88), before anything that touches accounts
+  // (so the "already has an account" answer below can't be asked for in bulk, not even by requests sent all at once)
+  const now = Date.now(); let busy = false;
+  $app.store().setFunc(ask, old => { if (old && now - Number(old) < 60000) { busy = true; return old; } return String(now); });
+  if (busy) throw new BadRequestError("{{plain:server.account.aCodeIsOn}}");
   // an address that already has an account is handled like any other, so the answer can't tell who has one: the
   // current address gets its code as usual, a pending change is stored, but no code goes to the taken address, so
   // the change can never be confirmed. A pause about as long as one mail send keeps the timing the same too.

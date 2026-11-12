@@ -90,8 +90,8 @@ const netErr = e => e && e.status === 0 && !e.isAbort ? (navigator.onLine ? '{{p
 // The server's own error (5xx, e.g. a restart during a deploy): it isn't the player's mistake, so say so plainly (#68)
 const srvErr = e => e && e.status >= 500 ? '{{plain:common.feedback.serverHiccup}}' : '';
 const OTP_LIFE = 600, OTP_RESEND = 60;   // a code works 10 minutes (users.otp.duration, migration 1761000000); a new one after a minute
-// Draws the sign-in card. mode: 'signin', 'signup' (the password box offers "new account") or 'signup-pw' (opens
-// the password box). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
+// Draws the sign-in card. mode: 'signin' or 'signup' (only the headings differ: both make an account from an
+// emailed code or Google/Apple/Discord, #45). Redraws itself after a code is sent, to show the code box. Binds every button on the card.
 // The code box's two countdowns, once a second while it's on screen: how long the code still works ("9:41", then
 // "This code has run out" at 0), and "Send a new code (0:42)" held back for the first minute. Stops by itself when
 // the box goes (sign-in, another email, leaving the page).
@@ -141,14 +141,10 @@ async function renderLogin(mode) {
         <p class="small muted">{{home.login.notThereCheckYour}}</p>
       </div>` : '<p class="small muted authhint">{{home.login.weEmailYouA}}</p>'}
       ${/^staging\./.test(location.hostname) ? '<p class="small authhint">{{home.login.stagingCopyItSends}}</p>' : ''}
-      <div class="pwsect"><details class="pwbox"${pwKnown(otpEmail) || mode === 'signup-pw' ? ' open' : ''}><summary class="btn">{{home.login.useAPasswordInstead}} <span class="xchev" aria-hidden="true"></span></summary>
+      <div class="pwsect"><details class="pwbox"${pwKnown(otpEmail) ? ' open' : ''}><summary class="btn">{{home.login.useAPasswordInstead}} <span class="xchev" aria-hidden="true"></span></summary>
         <div class="pwpanel">
-          <div class="pwseg" role="group" aria-label="{{attr:home.login.signInOrMake}}">
-            <button type="button" data-pwmode="in" aria-pressed="true">{{home.login.iHaveAPassword}}</button><button type="button" data-pwmode="up" aria-pressed="false">{{home.login.newAccount}}</button></div>
           <label class="authlbl" for="authpw">{{home.login.password}}</label>
           <input id="authpw" name="password" type="password" autocomplete="current-password" minlength="8" placeholder="{{attr:home.login.yourPassword}}">
-          <div id="pw2box" hidden><label class="authlbl" for="authpw2">{{home.login.repeatThePassword}}</label>
-            <input id="authpw2" name="password2" type="password" autocomplete="new-password" minlength="8" placeholder="{{attr:home.login.theSamePasswordAgain}}"></div>
           <div class="row authsub pwgorow"><button class="btn primary" name="go" value="in" id="pwgo">{{home.login.rollIn}} <span aria-hidden="true">→</span></button>
             <button class="linkbtn" type="button" id="pwforgot">{{home.login.forgotYourPassword}}</button></div>
           <p class="pwerr" id="pwerr" role="alert" hidden></p>
@@ -157,13 +153,8 @@ async function renderLogin(mode) {
       <div class="authfoot"><a class="btn" href="/" id="tofront">{{home.login.rollBackToHome}}</a></div>
     </form>`;
   const back = $('#otpback'); if (back) back.onclick = e => { e.preventDefault(); otpId = null; renderLogin(mode); };
-  // the password box: sign in with one ('in'), or make a new account with it ('up', asked twice)
-  const pwMode = m => { document.querySelectorAll('[data-pwmode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pwmode === m))); $('#pwforgot').hidden = m === 'up';
-    $('#pw2box').hidden = m !== 'up'; $('#authpw').autocomplete = m === 'up' ? 'new-password' : 'current-password';
-    $('#authpw').placeholder = m === 'up' ? '{{plain:home.login.atLeast8Characters}}' : '{{plain:home.login.yourPassword2}}';
-    $('#pwgo').value = m; $('#pwgo').innerHTML = m === 'up' ? '{{home.login.createAccount}} <span aria-hidden="true">→</span>' : '{{home.login.rollIn}} <span aria-hidden="true">→</span>'; };
-  document.querySelectorAll('[data-pwmode]').forEach(b => b.onclick = () => { pwMode(b.dataset.pwmode); $('#authpw').focus(); });
-  if (mode === 'signup') pwMode('up');
+  // the password box only signs in: new accounts start with an emailed code or Google/Apple/Discord, and a password
+  // is added afterwards under Account (#45: a password sign-up would show whether an address already has an account)
   // Forgot your password? Sign in with an emailed code instead; the home page then asks for a new password
   // (the pw-reset flag in this tab makes pwPrompt say "Choose a new password")
   $('#pwforgot').onclick = () => {
@@ -173,7 +164,7 @@ async function renderLogin(mode) {
     if (send) $('#login').requestSubmit(send); else { const c = document.querySelector('[name=code]'); if (c) c.focus(); }
   };
   // an email this device knows has a password: open the password box straight away
-  const em = $('#authemail'), pwOpen = () => { if (pwKnown(em.value)) { const d = document.querySelector('.pwbox'); if (!d.open) { d.open = true; pwMode('in'); } } };
+  const em = $('#authemail'), pwOpen = () => { if (pwKnown(em.value)) { const d = document.querySelector('.pwbox'); if (!d.open) d.open = true; } };
   em.addEventListener('input', pwOpen); em.addEventListener('change', pwOpen); pwOpen();
   if (otpId) { const c = document.querySelector('[name=code]'); if (c) c.focus(); otpTimers(); }
   $('#tofront').onclick = e => { e.preventDefault(); history.replaceState(null, '', '/'); msg(''); showLanding(); };
@@ -186,7 +177,7 @@ async function renderLogin(mode) {
     catch (err) { msg('{{plain:home.login.thatSignInDidn}}', true); }
   });
   // One submit handler for every button (e.submitter.value): code / resend → email a code; otp → sign in with it;
-  // in / up → sign in with a password, or make the account first. Errors stay vague on purpose (no "no such email").
+  // in → sign in with a password. Errors stay vague on purpose (no "no such email").
   $('#login').addEventListener('submit', async e => {
     e.preventDefault();
     const f = e.target, go = e.submitter && e.submitter.value, email = f.email.value.trim();
@@ -214,23 +205,19 @@ async function renderLogin(mode) {
       return;
     }
     const perr = (t, bad) => { const p = $('#pwerr'); if (!p) return msg(t, bad); msg(''); p.textContent = t || ''; p.hidden = !t; };
-    const password = f.password.value, up = go === 'up';
+    const password = f.password.value;
     if (!email) { f.email.focus(); return perr('{{plain:home.login.typeYourEmailFirst2}}', true); }
     if (password.length < 8) { f.querySelector('.pwbox').open = true; return perr('{{plain:home.login.passwordsAreAtLeast}}', true); }
-    if (up && f.password2.value !== password) { $('#authpw2').focus(); return perr('{{plain:home.login.theTwoPasswordsAren}}', true); }
-    perr(''); msg(up ? '{{plain:home.login.creatingYourAccount}}' : '{{plain:home.login.signingIn}}');
+    perr(''); msg('{{plain:home.login.signingIn}}');
     try {
-      if (up) await pb.collection('users').create({ email, password, passwordConfirm: password });
       await pb.collection('users').authWithPassword(email, password);
       pwRemember(email); msg(''); signedIn();
     } catch (err) {
       msg('');
-      const taken = up && err && err.response && err.response.data && err.response.data.email;
-      if (taken) return perr('{{plain:home.login.thatEmailAlreadyHas}}', true);
       // offline or unreachable: say so, never "wrong password" (27 Oct review)
       // the server busy (429) or failing (5xx): say that too, never "wrong password" (#68)
       perr(netErr(err) || srvErr(err) || (err && err.status === 429 ? '{{plain:home.login.tooManyPwTries}}'
-        : up ? '{{plain:home.login.couldnTCreateThat}}' : '{{plain:home.login.emailOrPasswordNot}}'), true);
+        : '{{plain:home.login.emailOrPasswordNot}}'), true);
     }
   });
 }

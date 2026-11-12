@@ -18,7 +18,8 @@
     "youDonTHave": "Text: You don’t have a password to remove.",
     "codeGone": "Sign-in code: a code id that isn't one",
     "tooManyPasswords": "Text: Too many wrong passwords for this account.…",
-    "signOutFirst": "Sign-in with Google/Apple/Discord refused because the request came from a signed-in session"
+    "signOutFirst": "Sign-in with Google/Apple/Discord refused because the request came from a signed-in session",
+    "signUpWithCode": "A password sign-up sent straight to the server (the app no longer offers one); the same answer for every address"
   },
   "admin": {
     "_": [
