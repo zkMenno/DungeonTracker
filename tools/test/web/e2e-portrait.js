@@ -68,6 +68,8 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
   await p.click('#menubox [data-act=pic][data-do=ddb]'); await p.waitForSelector('.modal.confirm');
   await Promise.all([p.waitForEvent('load', { timeout: 30000 }), p.click('.modal.confirm [data-m="1"]')]);
   await p.waitForSelector('#vitals');
+  // the crest can render a moment after #vitals on a busy machine (flaked once in the full suite, 12 Nov)
+  if (before) await p.waitForSelector('.top .crestpic', { timeout: 10000 }).catch(() => {});
   const back = await crest(), gone = await p.evaluate(async () => (await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id)).portrait);
   ok('…Delete my picture: gone from the character, the crest is back to before', gone === '' && (back ? back.src : null) === (before ? before.src : null), { back: back && back.src.slice(0, 60), before: before && before.src.slice(0, 60), gone });
   ok('no page errors', !errs.length, errs);
