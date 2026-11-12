@@ -194,7 +194,7 @@ function openDrawer(kind){
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
   // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
-  // drawer ran past the bottom of his phone and its end couldn't be reached). §18 markScroll / fitBox.
+  // drawer ran past the bottom of his phone and its end couldn't be reached). §18c markScroll / fitBox.
   markScroll(box);
   if (kb) { const f = [...box.querySelectorAll('button, input')].find(x => !x.disabled && !x.classList.contains('winx') && x.offsetParent !== null); if (f) f.focus({ preventScroll: true }); }
   // phones: the drawer folds open (grid row + content fade, §4 foldOpen); already open: the new content fades in.
@@ -238,7 +238,7 @@ document.addEventListener('click', e => {
 // damage: temp HP first; damage taken while already at 0 HP is a failed death save (rules: any damage at 0 HP)
 function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0, S.hp - (n - t)); if (down && n - t > 0) S.dsF = Math.min(3, (S.dsF||0) + 1);
   if (S.hp <= 0 && S.conc) S.conc = null; }   // falling unconscious ends concentration
-// the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
+// the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18d)
 function vitalsHtml(){
   return hpTile() + statsTile()
     + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k ka"><span class="kl">{{sheet.header.armour}}</span><span class="ks" aria-hidden="true">{{sheet.header.armourShort}}</span></div><div class="v">'+ICON.ac+D.ac+'</div></button>'

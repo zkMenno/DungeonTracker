@@ -221,7 +221,7 @@ window.addEventListener('resize', () => { applyTabBar(); tabEdges(); });
 // (app.css "Tabs at the bottom"), with the header's wavy rope on its top edge. Its height, the iPhone home bar's safe
 // area included, goes into --tbh on <html>: CSS lifts what sits at the bottom of the screen above it (↕ Sections and
 // its menu, the roll card, "saved" notes, tips) and pads the page so its last line clears it; tabBarH() gives the same
-// height to what's placed in JS (the drawers, fitBox §18; tooltips, §16; the HP drawer, below). While typing on a
+// height to what's placed in JS (the drawers, fitBox §18c; tooltips, §16; the HP drawer, below). While typing on a
 // phone (body.typing, §19) the bar steps aside, so the keyboard and the field get the room.
 const tabsBottom = () => ui.tabBar === 'bottom' && !isDesk();
 // the bottom bar's height on screen now, in px (0 with the tabs at the top, or while typing)
@@ -241,7 +241,7 @@ function fitTabBar(){
   if (h) { if (root.getPropertyValue('--tbh') !== h + 'px') root.setProperty('--tbh', h + 'px'); } else root.removeProperty('--tbh');
 }
 // The HP / Armour / Conditions drawer (#hpedit, under the tiles on phones) ends 10 px above the screen's bottom, or
-// above the bottom bar, and scrolls in itself past that: §18 fitBox does both (it subtracts the bar's height), the
+// above the bottom bar, and scrolls in itself past that: §18c fitBox does both (it subtracts the bar's height), the
 // same as the menu and Quick roll (merge of the bottom tab bar and the header's drawer fix, 8 Nov).
 function fitHpDrawer(){ const box = $('#hpedit'); if (box && !box.hidden) fitBox(box); }
 // Picks where the tabs sit ('top' or 'bottom') for this device, from the ☰ menu, and says it was saved.

@@ -6,12 +6,10 @@
    spellEffect.
    Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
    icons, §8 attackGo / afterSheet. At run time: pipsHtml, classEmo (§10), linkify, decorate, closeTip (§16),
-   autoCloseRoll (§18). Spell filter picks, the search text and favourites live in ui (this device).
+   autoCloseRoll (§18c). Spell filter picks, the search text and favourites live in ui (this device).
    ============================================================================ */
 // ── Spell numbers and dice ─────────────────────────────────────────────────────────────────────────────────
 const SPELL_W = {};   // spell attacks, set up as weapons for the hit → damage flow (filled by castAt)
-// feet → metres (5 ft = 1.5 m)
-const ftM = ft => Math.round(ft/5*1.5*10)/10;
 // Dice for one damage / healing group g of spell sp, cast at slot level lvl → {n, d, flat}. Cantrips scale with
 // the character level (the last step reached), other spells add their upcast dice per slot level above their own.
 function spellDice(g, sp, lvl){
@@ -36,8 +34,8 @@ function spellCount(sp, lvl){
 const spellWord = sp => ((sp.extra||[])[0]||[])[2] || 'beam';
 // one line about a spell: casting time · range · area · duration (an instant duration is left out)
 function spellMeta(sp){
-  const rng = sp.origin==='Touch' ? 'Touch' : sp.origin==='Self' && !sp.range ? 'Self' : sp.range ? ftM(sp.range)+' m' : sp.origin||'';
-  const aoe = sp.aoe ? sp.aoe[0]+' '+ftM(sp.aoe[1])+' m' : '';
+  const rng = sp.origin==='Touch' ? 'Touch' : sp.origin==='Self' && !sp.range ? 'Self' : sp.range ? ftToM(sp.range)+' m' : sp.origin||'';
+  const aoe = sp.aoe ? sp.aoe[0]+' '+ftToM(sp.aoe[1])+' m' : '';
   return [sp.castTime, rng, aoe, sp.duration && !/^Instant/.test(sp.duration) ? sp.duration.replace(/Minute/,'min').replace(/Hour/,'h') : ''].filter(Boolean).join(', ');
 }
 // a spell's roll line for the spell list: to hit (× beams), save DC, and damage or healing at its base level (HTML)
@@ -186,7 +184,7 @@ function ftText(t){
     feet: new RegExp(FT_NUM + '[- ](?:foot|feet)\\b', 'g'),
     // (a hyphenated "15-ft. Cone" is mid-sentence: no dot)
     ft: new RegExp(FT_NUM + '([- ]?)ft\\b(\\.)?(?![a-z])(?=([ \\t]*)(.?))', 'g') };
-  const m = n => String(Math.round(n/5*1.5*10 + 1e-9)/10), num = s => +String(s).replace(/,/g, '');
+  const m = n => String(ftToM(n)), num = s => +String(s).replace(/,/g, '');
   // the abbreviation's dot kept where it also ends the sentence: end of text or line, or a capital after a space
   const end = (dot, sp, next) => dot && (!next || next === '\n' || (sp && /[A-Z“"(]/.test(next))) ? '.' : '';
   return String(t||'')
@@ -222,8 +220,8 @@ function spellTip(sp){
     + (hi ? '\n{{plain:spells.tip.higherSlot text='+hi+'}}' : (sp.level && sp.higher ? '\n{{plain:spells.tip.higherSlotStrongerWhen}}' : ''))
     + '\n{{plain:spells.tip.casting}}'
     + (sp.castTime ? '\n{{plain:spells.tip.time castTime='+sp.castTime+'}}' : '')
-    + (sp.origin==='Touch' ? '\n{{plain:spells.tip.rangeTouch}}' : sp.range ? '\n{{plain:spells.tip.rangeM range='+ftM(sp.range)+'}}' : sp.origin==='Self' ? '\n{{plain:spells.tip.rangeSelf}}' : '')
-    + (sp.aoe ? '\n{{plain:spells.tip.areaM size='+sp.aoe[0]+' shape='+ftM(sp.aoe[1])+'}}' : '')
+    + (sp.origin==='Touch' ? '\n{{plain:spells.tip.rangeTouch}}' : sp.range ? '\n{{plain:spells.tip.rangeM range='+ftToM(sp.range)+'}}' : sp.origin==='Self' ? '\n{{plain:spells.tip.rangeSelf}}' : '')
+    + (sp.aoe ? '\n{{plain:spells.tip.areaM size='+sp.aoe[0]+' shape='+ftToM(sp.aoe[1])+'}}' : '')
     + (sp.duration ? '\n{{plain:spells.tip.duration duration='+sp.duration.toLowerCase()+'}}' : '')
     + (sp.conc ? '\n{{plain:spells.tip.concentration}}' : '') + (sp.ritual ? '\n{{plain:spells.tip.ritualNoSlotTakes}}' : '');
 }

@@ -6,7 +6,7 @@
 // ☰ → Roll animations (§6b): slow keeps the old number reveal (the CSS, under body.longrolls)
 document.body.classList.toggle('longrolls', rollSpeed() === 'slow');
 // Every drawer repaint re-checks whether it needs the "scroll for more" strip: the three paint functions are
-// replaced on window with wrappers that call markScroll (§18) after them; done before render() so the first paint
+// replaced on window with wrappers that call markScroll (§18c) after them; done before render() so the first paint
 // is wrapped too.
 [['paintMenu','#menubox'], ['paintRollBox','#rollbox'], ['paintRest','#restbox']].forEach(([fn, sel]) => {
   const orig = window[fn]; window[fn] = function(){ const r = orig.apply(this, arguments); markScroll($(sel)); return r; };

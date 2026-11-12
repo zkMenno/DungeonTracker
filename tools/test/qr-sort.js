@@ -1,4 +1,4 @@
-// The sort shared by Quick roll and the Stats tab's skills (src/engine/18-menu-rests-quickroll.js sortSelect /
+// The sort shared by Quick roll and the Stats tab's skills (src/engine/18d-quickroll.js sortSelect /
 // sortRows / qrRows, src/engine/10-panels.js skillsCard; Menno, 3 Nov and 12 Nov, #79 #80): Sheet order, Name, Highest
 // first, Lowest first, Custom order. Quick roll keeps its sections with no separate Favourites one: starred rolls sit on
 // top of their section in brass, then the rest, each part sorted. The choice is remembered per character, the search
