@@ -101,7 +101,9 @@ const statsRest = () => '<section class="card"><h2><span class="emo" aria-hidden
   + '<section class="card"><h2><span class="emo" aria-hidden="true">👁️</span>{{sheet.stats.senses}}</h2>'+sensesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">🎓</span>{{sheet.stats.proficiencies}}</h2>'+profsHtml()+'</section>';
 // Stats tab skills card (also the desktop sidebar)
-// (the sort sits in the card's head; skDrag binds the drag once, on the page body, since the card is redrawn)
+// (the sort sits in the card's head; skDrag binds the drag once on the sheet's grid, which holds both cards (Stats tab
+// and desktop sidebar) and outlives their redraws; bindListDrags binds it again after a full render. Not on the page
+// body: a blocking touch listener there would hold back scrolling around the roll card, tools/test/roll-card.js)
 const skillsCard = () => { skDrag();
   return '<section class="card skcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+sortSelect('class="qrsort sksort"', skSort())+'</div>'
     + (skSort() === 'custom' ? '<p class="small muted skhint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</p>' : '')
@@ -109,7 +111,7 @@ const skillsCard = () => { skDrag();
 // redraws every skills card in place (the Stats tab and, on desktop, the sidebar)
 function skRepaint(){ document.querySelectorAll('.skcard').forEach(c => { c.outerHTML = skillsCard(); }); }
 function skDrag(){
-  if (document.body) bindDragList(document.body, 'sk', '.skdrag > .skrow', r => r.dataset.k, order => { ui.skOrder = dragOrder(order, skOrder()); saveUi(); skRepaint(); });
+  const g = document.querySelector('main .grid'); if (g) bindDragList(g, 'sk', '.skdrag > .skrow', r => r.dataset.k, order => { ui.skOrder = dragOrder(order, skOrder()); saveUi(); skRepaint(); });
 }
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.matches || !t.matches('select.sksort')) return;
   ui.skSort = sortKind(t.value); saveUi(); const inDesk = !!t.closest('.col-skills'); skRepaint();
@@ -164,6 +166,7 @@ function paintCombat(){ const el = document.querySelector('[data-panel="combat"]
 // drag to reorder: attack cards (Combat), favourite combos (Combos) and favourite
 // spells (Spells); each drop saves the new order and repaints that tab
 function bindListDrags(){
+  skDrag();
   bindDragList(document.querySelector('[data-panel="combat"]'), 'atk', '.atklist > .atkdrag', r => r.dataset.key, order => { ui.wOrder = order; saveUi(); paintCombat(); });
   bindDragList(document.querySelector('[data-panel="combos"]'), 'cbfav', '.cbfavlist > .combo', r => r.dataset.cb, order => {
     ui.cbFav = order.concat(cbFavs().filter(n => !order.includes(n))); saveUi(); paintCombos(); });
