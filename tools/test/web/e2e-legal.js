@@ -26,6 +26,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('every {{placeholder}} is filled in', !/\{\{/.test(await p.content()));
   // visit statistics: named on the page, with a switch (Umami's own localStorage "umami.disabled")
   ok('the page names the visit statistics (Umami, own server, no cookies, 13 months)', /Umami/.test(await p.textContent('.legal')) && /13 months/.test(await p.textContent('.legal')));
+  ok('visit statistics on the legal page: "/legal.html"', await p.evaluate(() => window.__sent && window.__sent.url === '/legal.html'));
+  await p.goto(B + '/help.html'); await p.waitForTimeout(500);
+  ok('…and Help counts as Help, not "/other" (#90)', await p.evaluate(() => window.__sent && window.__sent.url === '/help.html' && window.__sent.title === '/help.html'), await p.evaluate(() => window.__sent));
+  await p.goto(B + '/legal.html'); await p.waitForTimeout(500);
   await p.evaluate(() => { document.querySelectorAll('.legal details').forEach(d => { d.open = true; }); });
   ok('…the switch starts on', await p.isChecked('#statson'));
   await p.uncheck('#statson');
