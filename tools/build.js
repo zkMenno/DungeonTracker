@@ -133,7 +133,7 @@ const share = (title, opts) => [
 const head = (title, opts = {}) => R('src/head.html').replace(/<title>[^<]*<\/title>/, '<title>'+title+'</title>')
     .replace('</head><body>', share(title, opts))   // see below
     .replace(/<link rel="preconnect"[^>]*>\n?/g, '').replace(/<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '<link rel="stylesheet" href="/fonts/fonts.css">')
-  + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=6" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=6" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6">'
+  + '\n<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.png?v=7" type="image/png" sizes="96x96"><link rel="icon" href="/favicon.ico?v=7" sizes="16x16 32x32 48x48"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=6">'
   + '<meta name="apple-mobile-web-app-title" content="' + TX('common.app.shortName') + '">'   // iPhone icon label (older iOS used the long page title)
   + '<meta name="theme-color" content="#0C141C"><link rel="stylesheet" href="/engine/theme.css"><link rel="stylesheet" href="/engine/skins.css">'
   + '<link rel="stylesheet" href="/icons.css"><script src="/sw-register.js"></script><script src="/icons.js" defer></script><script src="/feedback.js" defer></script>'   // offline (web/sw.template.js) · 🐞 feedback box; no inline scripts (CSP)
