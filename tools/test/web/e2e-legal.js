@@ -41,7 +41,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // the sign-in-with-another-account line: hidden with no service on; with Google on (test keys, this local server
   // only) it shows and names it; switched off again afterwards
   ok('no sign-in service on: no "signing in with another account" line', await p.evaluate(() => document.querySelector('.oauthli').hidden));
-  const su0 = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
+  const su0 = (await watch.su(B));
   const setOauth = providers => fetch(B + '/api/collections/users', { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su0 }, body: JSON.stringify({ oauth2: { enabled: true, providers } }) });
   const on = await setOauth([{ name: 'google', clientId: 'test-client-id', clientSecret: 'test-client-secret' }]);
   await p.goto(B + '/legal.html'); await p.waitForTimeout(500);
@@ -75,7 +75,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.click('#delacct'); await p.fill('#delname', 'not-me'); await p.click('#delgo'); await p.waitForTimeout(500);
   ok('delete asks for the username typed out', /not your username/.test(await p.textContent('#msg')) && !!(await p.$('#add')));
   await p.fill('#delname', '"' + await p.evaluate(() => pb.authStore.record.username) + '"'); await p.click('#delgo'); await p.waitForSelector('#delyes'); await p.click('#delyes'); await p.waitForSelector('#landing:not([hidden])');
-  const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
+  const su = (await watch.su(B));
   // how many records of a collection match a filter (as the superuser)
   const count = async (col, f) => (await (await fetch(B + '/api/collections/' + col + '/records?filter=' + encodeURIComponent(f), { headers: { Authorization: su } })).json()).totalItems;
   ok('delete my account: account, characters, trackers and notes are gone', (await count('users', 'id="' + uid + '"')) === 0 && (await count('characters', 'owner="' + uid + '"')) === 0

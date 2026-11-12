@@ -13,7 +13,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
   const J = { 'content-type': 'application/json' }, t = Date.now(), sleep = ms => new Promise(r => setTimeout(r, ms));
   const api = async (path, opt = {}) => (await fetch(B+path, { ...opt, headers: { ...J, ...(opt.headers || {}) } })).json();
-  const su = (await api('/api/collections/_superusers/auth-with-password', { method: 'POST', body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).token;
+  const su = (await watch.su(B));
   const S = { Authorization: su };
   await fetch(B+'/api/settings', { method: 'PATCH', headers: { ...J, ...S }, body: JSON.stringify({ meta: { senderName: 'Dungeon Tracker', senderAddress: 'sheets@example.test', appURL: B }, smtp: { enabled: true, host: '127.0.0.1', port: watch.MAIL_PORT, tls: false } }) });
   const mail = () => fs.existsSync(MAIL) ? fs.readFileSync(MAIL, 'utf8') : '';
@@ -75,8 +75,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   // ── the DM screen ──
   const signUp = async (email, w) => {
     const q = await page(w);
-    await q.goto(B+'/#signin'); await q.fill('input[name=email]', email); await q.evaluate(() => { document.querySelector('.pwbox').open = true; }); await q.fill('input[name=password]', 'Passw0rd-x1');
-    await q.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await q.click('#pwgo'); await q.waitForSelector('#add');
+    await watch.signUp(q, B, email);
     return q;
   };
   const a = await signUp('wc1' + t + '@example.test', 390);

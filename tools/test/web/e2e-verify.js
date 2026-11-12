@@ -12,8 +12,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [];
   const p = await (await b.newContext({ viewport: { width: 390, height: 900 }, colorScheme: 'dark' })).newPage(); watch(p, errs); p.setDefaultTimeout(30000);
   // sign up and add Corwin
-  await p.goto(B + '/#signin'); await p.fill('input[name=email]', 'verifier@example.test'); await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-verifier');
-  await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; }); await p.click('#pwgo'); await p.waitForSelector('#add');
+  await watch.signUp(p, B, 'verifier@example.test', 'Passw0rd-verifier');
   await p.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await p.click('#add button'); await watch.onboard(p);
   await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals'); await p.evaluate(() => window.SHEET.saved);
   const cid = await p.evaluate(() => window.SHEET.character.id);
@@ -24,7 +23,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.click('[data-check]'); await p.waitForFunction(() => /isn’t on the sheet yet/.test(document.querySelector('#msg').textContent));
   ok('Check without the code on D&D Beyond: not verified, and says why', true);
   // the superuser stands in for a found code
-  const su = (await (await fetch(B + '/api/collections/_superusers/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: 'admin@example.test', password: 'TestPass-12345' }) })).json()).token;
+  const su = (await watch.su(B));
   await fetch(B + '/api/collections/characters/records/' + cid, { method: 'PATCH', headers: { 'content-type': 'application/json', Authorization: su }, body: JSON.stringify({ verified: true }) });
   // the list paints twice after a reload (the saved copy, then the server's), so wait for the verified version of the
   // sharing menu itself rather than reading it the moment the badge appears (that raced and failed now and then)
