@@ -45,7 +45,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // ── Home at 320 px with a character ──
   const signUp = async (email, w, link) => {
     const p = await ctxAt(w); await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
-    await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(() => { const f = document.querySelector('#login'); document.querySelector('[data-pwmode=up]').click(); f.password2.value = f.password.value; });
+    await p.fill('input[name=password]', 'Passw0rd-x1'); await p.evaluate(watch.makeAccount);
     await p.click('#pwgo'); await p.waitForSelector('#add');
     if (link) { await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForSelector('#vitals'); await p.waitForTimeout(800); }
     return p;

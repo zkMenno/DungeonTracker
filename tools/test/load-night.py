@@ -79,7 +79,7 @@ if sys.argv[1] == 'setup':
     SU = must(req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'}), 'superuser')['token']
     req('PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, SU)
     def account(e):
-        req('POST', '/api/collections/users/records', {'email': e, 'password': 'Passw0rd-xx', 'passwordConfirm': 'Passw0rd-xx'})
+        req('POST', '/api/collections/users/records', {'email': e, 'password': 'Passw0rd-xx', 'passwordConfirm': 'Passw0rd-xx'}, SU)   # no sign-up by request since #45
         d = must(req('POST', '/api/collections/users/auth-with-password', {'identity': e, 'password': 'Passw0rd-xx'}), 'sign-in ' + e)
         return d['token'], d['record']['id']
     tables = []
