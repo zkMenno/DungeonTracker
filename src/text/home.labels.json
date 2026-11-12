@@ -247,6 +247,7 @@
     "passwordSaved": "Text: Password saved",
     "nextTimeSignIn": "Text: Next time, sign in with your email and this password.",
     "forSafetyWeJust": "Text: For safety, we just emailed a 6-digit code to",
+    "typeItHereThen": "Text: after “For safety, we just sent a code to …”, on setting a first password (web/index.js; moved out of the code, #86).",
     "codeFromTheEmail": "Screen-reader label: Code from the email",
     "signInSecurity": "Text: Sign-in & security",
     "email": "Title: Email",
