@@ -309,7 +309,8 @@ function markRoots(roots, skipRoots){
   roots.forEach(root => {
     textWalk(root, [LINK_SKIP, DEC_SKIP], skipRoots).forEach(([n, [noLink, noDec]]) => {
       const p = n.parentElement, s = n.nodeValue;
-      const out = noLink ? null : linkHtml(s, t => noDec ? esc(t) : (decHtml(t, p) ?? esc(t)));
+      // (text between terms with dice in it gets its own <span>, as decorate() replacing that text node gave)
+      const out = noLink ? null : linkHtml(s, t => { const d = noDec ? null : decHtml(t, p); return d == null ? esc(t) : '<span>' + d + '</span>'; });
       const html = out != null ? out : noDec ? null : decHtml(s, p);
       if (html != null) swapText(n, html);
     });
