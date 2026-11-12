@@ -562,5 +562,23 @@
     "group": "Where the tabs sit",
     "savedTop": "Tabs at the top",
     "savedBottom": "Tabs at the bottom"
+  },
+  "portrait": {
+    "title": "Portrait",
+    "subOwn": "Your own picture",
+    "subDdb": "From D&D Beyond",
+    "subNone": "None yet: initials",
+    "upload": "Upload a picture",
+    "replace": "Replace",
+    "useDdb": "Use D&D Beyond’s",
+    "pickFile": "Choose a picture for this character",
+    "note": "Shown in place of the D&D Beyond portrait, to everyone who can see this sheet. JPEG, PNG or WebP up to 5 MB, cropped to a square from the middle.",
+    "sending": "Sending the picture…",
+    "saved": "Saved. Reloading the sheet…",
+    "failed": "Couldn’t save that. Check your connection and try again.",
+    "tooBig": "That picture is over 5 MB. Try a smaller one.",
+    "dropTitle": "Back to the D&D Beyond portrait?",
+    "dropBody": "Your uploaded picture is deleted from our server. You can upload one again any time.",
+    "dropOk": "Delete my picture"
   }
 }

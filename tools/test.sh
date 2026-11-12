@@ -109,6 +109,7 @@ elif [ "$part" = stress ] && [ -x "$PB_BIN" ]; then
   step "stress (concurrent saves, rolls, turn order, limits, D&D Beyond slow and broken)"; python3 tools/test/web/stress.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   [ -f "${PB_PID:-/tmp/pb.pid}" ] && kill "$(cat "${PB_PID:-/tmp/pb.pid}")" 2>/dev/null
 elif [ -x "$PB_BIN" ]; then
+  if command -v go >/dev/null; then step "own portraits: picture processing (go test, server/portrait_test.go)"; (cd server && go test -count=1 . >"${OUT:-/tmp/sheet-tests}-gotest.log" 2>&1) && echo ok || { tail -20 "${OUT:-/tmp/sheet-tests}-gotest.log"; fail=1; }; fi
   step "server (fresh database${DDB_FIXTURES:+, saved D&D Beyond answers})"; bash tools/devserver.sh reset >/dev/null && echo started || { echo "SOMETHING FAILED (server)"; exit 1; }
   step "server rules"; python3 tools/test/web/apitest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "shared rolls (server)"; python3 tools/test/web/rolltest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
@@ -116,6 +117,7 @@ elif [ -x "$PB_BIN" ]; then
   step "access re-check (party and DM access follow D&D Beyond over time)"; python3 tools/test/web/recheck.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)"; python3 tools/test/web/foestest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "the campaign DM reads shared sheets (server: Party and Public only, read-only, follows the DM seat)"; python3 tools/test/web/dmreadtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)"; python3 tools/test/web/portraittest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
   # listening there is reused: it must write to the same $MAILSINK file.
   mp=${MAILSINK_PORT:-2525}
@@ -124,7 +126,7 @@ elif [ -x "$PB_BIN" ]; then
   listening "$mp" || { echo "FAIL mail server didn't start (pip install aiosmtpd)"; fail=1; }
   step "site admin (staff accounts, two-step sign-in, invites)"; python3 tools/test/web/admintest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-help e2e-signedin e2e-security e2e-ux e2e-portrait; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo; echo "(web tests skipped: no PocketBase binary)"; fi
 

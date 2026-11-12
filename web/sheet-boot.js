@@ -8,7 +8,7 @@
 // Offline: keeps going on the saved login and the last copy of the sheet saved on this device (localStorage).
 // Weak signal: the first requests have a time limit (quick()); past it, the device's copy opens with a pill saying so.
 // ?copy=1 on someone's sheet: your private copy of it, kept on this device only and never synced (playCopy below).
-// Globals: ASSET_V, withV (also window.withV, for the engine), findSheet, offlineBadge, timeout, loadScript, sheetDb,
+// Globals: ASSET_V, withV (also window.withV, for the engine), portraitUrl, shrinkPortrait, sendPortrait (#83), findSheet, offlineBadge, timeout, loadScript, sheetDb,
 //   loadPack, putData, startEngine, playCopy and the copy helpers (COPY_MAX, copyKey, readCopy, copies, saveCopy,
 //   dropCopy, askDropOldest, escHtml), busyToast, withExtras (a subclass's always-prepared spells), COPY_RE, SHEET_DB.
 
@@ -135,9 +135,19 @@ window.withV = withV;
   try { const c = JSON.parse(localStorage.getItem('dt-coffee') || '{}'), d = new Date().toLocaleDateString('sv');
     if (c.last !== d) localStorage.setItem('dt-coffee', JSON.stringify(Object.assign(c, { last: d, days: (c.days || 0) + 1 }))); } catch (_) {}
 
+  // The player's own picture for this character (#83), if any: the server only hands it out with a short-lived file
+  // token and checks the sheet's own access rule (server/portrait.go). One quick try; without it (offline, slow) the
+  // crest shows the D&D Beyond portrait or the initials.
+  let portrait = '';
+  if (ch.portrait && !fromCopy) try { portrait = await portraitUrl(pb, ch, quick(3000)); } catch (_) {}
+
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
     pb, character: ch, mine,
+    // the own picture's address, or '' (engine §2 AVATAR, §18c); setPortrait / dropPortrait change it (owner only)
+    portrait,
+    setPortrait: mine ? file => sendPortrait(pb, ch.id, file) : null,
+    dropPortrait: mine ? () => pb.send('/api/portrait/' + encodeURIComponent(ch.id), { method: 'DELETE', requestKey: null }) : null,
     // opened from this device's offline copy (the server didn't answer in time): the character may be older than the
     // server's, so the engine doesn't judge a "newer part" claim on it (§3 PART_CAP); false once the server confirms it
     fromCopy,
@@ -378,6 +388,37 @@ function putData(pid, payload) {
 // Load the engine: themes → classes → pack → main; resolves false when a script didn't load. A script that doesn't
 // load (bad connection, a deploy mid-way) or an engine that stops before drawing the sheet: say so with a way out,
 // instead of leaving "Opening your sheet…" up forever.
+// ── Own portraits (#83; server: server/portrait.go) ──────────────────────────────────────────────
+// portraitUrl: the address of a character's own picture, with a file token (valid a few minutes; the browser keeps
+// the picture it loaded). opts: request options (a time limit).
+async function portraitUrl(pb, rec, opts) {
+  const token = await pb.files.getToken(Object.assign({}, opts));
+  return pb.files.getURL(rec, rec.portrait, { token });
+}
+// shrinkPortrait: a big photo made small before it's sent: the middle square, at most 1024 × 1024 px, as a JPEG, drawn
+// upright (browsers apply the photo's rotate tag when they decode it). Saves the upload time and data on a phone; the
+// server still decodes, crops, resizes and re-encodes whatever arrives, so this is only a convenience. A file the
+// browser can't draw (an iPhone HEIC in some browsers) is sent as it is, and the server says why it's refused.
+async function shrinkPortrait(file) {
+  try {
+    const bmp = await createImageBitmap(file), side = Math.min(bmp.width, bmp.height), out = Math.min(1024, side);
+    const c = document.createElement('canvas'); c.width = c.height = out;
+    const g = c.getContext('2d'); g.fillStyle = '#eee4cf'; g.fillRect(0, 0, out, out);   // the server's parchment (transparent parts)
+    g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out); bmp.close && bmp.close();
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+    if (blob && blob.size) return blob;
+  } catch (_) {}
+  return file;
+}
+// sendPortrait: shrinks and uploads (over 5 MB even after shrinking: refused here, as the server would); throws an Error with the server's (or our) message when it doesn't work.
+async function sendPortrait(pb, id, file) {
+  const blob = await shrinkPortrait(file);
+  if (blob.size > 5 * 1024 * 1024) throw new Error('{{plain:menu.portrait.tooBig}}');
+  const body = new FormData(); body.append('file', blob, 'portrait.jpg');
+  try { return await pb.send('/api/portrait/' + encodeURIComponent(id), { method: 'POST', body, requestKey: null }); }
+  catch (e) { throw new Error((e && e.status && e.message) || '{{plain:menu.portrait.failed}}'); }
+}
+
 async function startEngine(app, fail, packName) {
   const stuck = () => { if (app.querySelector('.boot')) fail('{{common.sheetLoad.couldnTOpenThe}}'); };
   try { for (const src of ['/engine/themes.js', '/engine/classes.js', '/packs/' + packName + '.js', '/engine/main.js']) await loadScript(withV(src)); }

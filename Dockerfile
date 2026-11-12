@@ -21,7 +21,7 @@ ARG GOARM64
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
-COPY server/pocketbase-main.go ./main.go
+COPY server/*.go ./
 RUN CGO_ENABLED=0 GOARM64=${GOARM64} go build -trimpath -ldflags "-s -w" -o /pocketbase .
 
 # 1b. just that binary, for CI's tests (deploy.yml: --target pb-bin, exported to a folder; #34). Not in the image.

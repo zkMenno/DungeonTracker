@@ -113,5 +113,17 @@
     "tableFull": "Joining a table with 12 characters",
     "deleteInstead": "The maker of a code table trying to step down as its DM",
     "tooManyClaims": "DM screen: asking for a DM code with 5 codes already waiting (one account, last 24 hours)"
+  },
+  "portrait": {
+    "_": [
+      "Own portrait messages",
+      "Answers the server gives when a player uploads a picture for a character (sheet ☰ menu, Portrait)."
+    ],
+    "tooBig": "Text: That picture is over 5 MB. Try a smaller o…",
+    "noFile": "Text: No picture came through. Try again.",
+    "type": "Text: That isn’t a picture we can use. Try a JPE…",
+    "pixels": "Text: That picture is too large to work with. Tr…",
+    "busy": "Text: Lots of pictures arriving at once. Try aga…",
+    "onlyHere": "Text: A character’s own picture can only be chan…"
   }
 }

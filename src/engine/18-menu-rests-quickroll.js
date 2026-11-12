@@ -11,7 +11,7 @@
 //   openDiceMaker, cdForget (§18b, "Make your own", ✎ and 🗑 in the dice list); confirmBox (§17);
 //   rollStyleRow (§6b); sndRow (§6d); isDesk, setTabBar (§15, the Tabs row: tabBarRow); unitsRow (§3b); srMenuRow (§23); fx, fxBusy (§5); showRoll, closeRoll, fitDock, deskFine, r (§4); G (§16); window.Skin (web/sw-register.js),
 //   window.SHEET (web app).
-// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'rolling' | 'speed' | 'sounds' | 'units'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
+// State: menuOpen, menuView ('main' | 'sync' | 'dice' | 'skin' | 'tabs' | 'rolling' | 'speed' | 'sounds' | 'units' | 'portrait'), diceEdit, diceDel, restMode, rollBoxOpen, restLog,
 //   restSpent, freeOpen, restGen.
 
 // ── ☰ Menu ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -89,7 +89,7 @@ function paintMenu(){
     // (.restbox.more::after; markScroll, app.css)
     + '<div class="mscroll mup" aria-hidden="true"><span></span></div>'
     // web app, in groups (Menno, 30 Oct): back to your characters on top (claude.ai sheets have none); General: sync,
-    // support, add to home screen; Customise: theme, dice sets, how dice roll (§6b), rolling with your party (§23), units;
+    // support, add to home screen; Customise: portrait (§18c), theme, dice sets, how dice roll (§6b), rolling with your party (§23), units;
     // Help: the Help page, report a bug. While dice sets are being reordered (diceEdit) only the sets show.
     + (window.SHEET && !diceEdit ? '<a class="menulink homelink" href="/"><span class="mico" aria-hidden="true">‹</span><span class="dst"><b>'+(window.SHEET.trial && !window.SHEET.copy ? '{{menu.menu.backToDungeonTracker}}' : '{{menu.menu.backToAllCharacters}}')+'</b></span></a><div style="height:8px"></div>' : '')
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupGeneral}}</h3>' : '')
@@ -98,6 +98,7 @@ function paintMenu(){
     + (window.SHEET && !diceEdit ? '<div style="height:8px"></div><a class="menulink" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener"><span class="mico" aria-hidden="true">❤️</span><span class="dst"><b>{{menu.menu.supportDungeonTracker}}</b><span>{{menu.menu.buyACoffeeOn}}</span></span></a>' : '')
     + (window.SHEET && window.openInstall && !diceEdit && !(window.isInstalled && window.isInstalled()) ? '<div style="height:8px"></div><button class="menulink" data-act="install"><span class="mico" aria-hidden="true">📲</span><span class="dst"><b>{{common.install.menu}}</b><span>{{common.install.menuSub}}</span></span></button>' : '')
     + (window.SHEET && !diceEdit ? '<h3 class="mgroup">{{menu.menu.groupCustomise}}</h3>' : '')
+    + (window.SHEET && !diceEdit ? portraitRow(menuView === 'portrait', chev) : '')   // your own picture for this character (§18c), first under Customise
     + skinRow(skinOpen, chev)
     + (diceEdit ? '' : tabBarRow(menuView === 'tabs', chev))   // tabs at the top or the bottom of the screen (§15), phones and tablets only
     + '<div style="height:8px"></div>'

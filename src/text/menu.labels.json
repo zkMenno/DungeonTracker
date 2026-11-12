@@ -709,5 +709,24 @@
     "group": "Name of the Top / Bottom switch for screen readers",
     "savedTop": "Text: the “saved” message after choosing Top",
     "savedBottom": "Text: the “saved” message after choosing Bottom"
+  },
+  "portrait": {
+    "_": ["☰ menu: Portrait", "A player's own picture for the character, in place of the D&D Beyond portrait (engine §18c)."],
+    "title": "Row title",
+    "subOwn": "Row (closed): an uploaded picture is in use",
+    "subDdb": "Row (closed): the D&D Beyond portrait is in use",
+    "subNone": "Row (closed): no picture at all",
+    "upload": "Button: choose a picture (none uploaded yet)",
+    "replace": "Button: choose another picture",
+    "useDdb": "Button: delete the upload, back to D&D Beyond's portrait",
+    "pickFile": "Screen readers: the hidden file picker",
+    "note": "Under the buttons: who sees it, formats, size",
+    "sending": "While the picture uploads",
+    "saved": "After it's saved, before the reload",
+    "failed": "When the upload fails without a message from the server",
+    "tooBig": "Said before sending a file over 5 MB",
+    "dropTitle": "Confirm box title: back to D&D Beyond's portrait",
+    "dropBody": "Confirm box text",
+    "dropOk": "Confirm box button"
   }
 }
