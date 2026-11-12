@@ -1,8 +1,8 @@
 /* ============================================================================
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
-   Defines: hpColour(), ICON, hpTile(), hpMenu(), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
+   Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
-   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits).
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -112,7 +112,7 @@ function dsResult(k){
 
 // ── Header drawers ─────────────────────────────────────────────────────────────────────────────────────────
 // One drawer under the tiles: the HP menu, Heroic Inspiration or a stat explainer, sliding open and shut.
-// drawerKind = 'hp', 'cond' or 'term:<glossary term>' while one is open, else null.
+// drawerKind = 'hp', 'cond', 'stats' (Core stats) or 'term:<glossary term>' while one is open, else null.
 let drawerKind = null;
 let drawerFrom = '';   // the control that opened the drawer (ctlKey, §2): focus goes back to it when the drawer closes
 // the stat tiles whose drawers show a header with the current value: term → [emoji, value()]
@@ -153,6 +153,25 @@ function termDrawer(term){
     + useBlock(term) + invBlock(term)
     + '<div class="hpfoot"><div class="ba">'+(g[3]||'')+'</div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
+// ── Core stats drawer (#77, Menno 12 Nov) ──────────────────────────────────────────────────────────────────
+// The "Core stats" tile beside HP opens a drawer with the numbers players look up mid-game: Armour, Initiative and
+// Speed, then the six abilities, all in the Stats tab's tile design. Each tile is a glossary term, so a tap opens the
+// same bubble as on the Stats tab (toggleTip, §16; the drawer stays open under it). The abilities are the Stats tab's
+// own tiles (abilitiesHtml, §10), not a copy.
+function statsTile(){
+  return '<button type="button" class="vt tile ctile" data-act="statsmenu" aria-expanded="'+(drawerKind==='stats')+'" aria-label="{{attr:sheet.header.coreStatsOpen}}"><div class="k kc"><span class="kl">{{sheet.header.coreStats}}</span><span class="ks" aria-hidden="true">{{sheet.header.coreStatsShort}}</span></div><div class="v" aria-hidden="true">💪</div></button>';
+}
+// a Core tile in the ability tiles' design: emoji and name, the number big, what the number is under it
+const coreTile = (term, emo, name, val, what) => '<button class="ab tile" data-term="'+esc(term)+'" aria-label="'+esc(name+' '+val)+'"><div class="k"><span class="ae" aria-hidden="true">'+emo+'</span>'+esc(name)+'</div><div class="m">'+esc(val)+'<small>'+what+'</small></div></button>';
+function statsDrawer(){
+  return '<div class="tdr sdr">'+dhead('💪', '{{plain:sheet.header.coreStats}}', '')
+    + '<hr class="ddiv"><h3 class="sdh">{{sheet.header.core}}</h3><div class="abil sdcore">'
+    + coreTile('Armour Class', '🛡️', '{{plain:sheet.header.armour}}', String(D.ac), '{{sheet.header.armourClass}}')
+    + coreTile('Initiative', '⚡', '{{plain:sheet.header.initiative}}', sgn(D.initiative), '{{sheet.stats.rollBonus}}')
+    + coreTile('Speed', '👢', '{{plain:sheet.header.speed}}', String(effSpeed()), '{{sheet.header.metres}}')
+    + '</div><h3 class="sdh">{{sheet.stats.abilities}}</h3>'+abilitiesHtml()
+    + '<div class="hpfoot tdfoot"><div class="ba"></div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
+}
 // desktop window close ✕ (hidden in the phone drawer)
 const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:sheet.header.close}}">×</button>';
 // Open one header drawer (kind = 'hp', 'cond' or 'term:<term>'); the same kind again closes it. Closes any bubble,
@@ -161,7 +180,7 @@ const WINX = '<button class="x2 winx" data-act="hpclose" aria-label="{{attr:shee
 function openDrawer(kind){
   const box = $('#hpedit'); if (!box) return;
   if (drawerKind === kind && !box.hidden && !foldShutting(box)) return closeDrawer();   // (tapped again while it folds shut: it turns round and opens)
-  const html = kind === 'hp' ? hpMenu() : kind === 'cond' ? condDrawer() : termDrawer(kind.slice(5));
+  const html = kind === 'hp' ? hpMenu() : kind === 'cond' ? condDrawer() : kind === 'stats' ? statsDrawer() : termDrawer(kind.slice(5));
   if (!html) return;
   closeTip();
   // one header panel at a time: stat drawers, Quick roll, Rest and the menu
@@ -172,7 +191,7 @@ function openDrawer(kind){
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
   drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
-  box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind.slice(5));
+  box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
   // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
   // drawer ran past the bottom of his phone and its end couldn't be reached). §18 markScroll / fitBox.
@@ -198,10 +217,16 @@ const closeHpMenu = closeDrawer;
 // a dialog, typed dice, a throw), and not the end of a drag or scroll: a pointer that moved more than 10 px since
 // it went down. On desktop the drawer is a window and §4 closes it (modalBox). Capture phase: the tap's own handler
 // may redraw what was tapped, and a detached target would look like "outside".
+// A tap that went down inside the drawer is never "outside" (#75, 12 Nov: on Android, tapping the Amount box with the
+// page scrolled focused it, body.typing (§19) unpinned the header, the header jumped up the page before the click, so
+// the click landed on the sheet behind and the drawer shut, keyboard and all).
 let drawerDown = null;
-document.addEventListener('pointerdown', e => { drawerDown = { x: e.clientX, y: e.clientY }; }, true);
+document.addEventListener('pointerdown', e => { const box = $('#hpedit');
+  drawerDown = { x: e.clientX, y: e.clientY, inBox: !!(box && !box.hidden && e.target.closest && box.contains(e.target)) }; }, true);
 document.addEventListener('click', e => {
   const box = $('#hpedit'); if (!box || box.hidden || !drawerKind || modalBox()) return;
+  // (that stray click, on whatever moved under the finger, the HP tile included, does nothing either)
+  if (e.detail && drawerDown && drawerDown.inBox) { drawerDown = null; if (e.target.isConnected && !box.contains(e.target)) { e.stopPropagation(); e.preventDefault(); } return; }
   if (box.contains(e.target) || !e.target.isConnected || e.target.closest('#vitals,#condrow,#condbtn,[data-act="condmenu"],[data-act="hpedit"],[data-act="hpmenu"],#dock,#bubble,.bubble,.modal,.cfm,.confirm,.ownask,.throwfx,.dmaker,.fbpop')) return;
   const d = drawerDown; drawerDown = null;
   if (d && e.detail && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;   // (e.detail 0: a key press, no pointer)
@@ -215,7 +240,7 @@ function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; 
   if (S.hp <= 0 && S.conc) S.conc = null; }   // falling unconscious ends concentration
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18)
 function vitalsHtml(){
-  return hpTile()
+  return hpTile() + statsTile()
     + '<button type="button" class="vt tile" data-term="Armour Class" aria-expanded="'+(drawerKind==='term:Armour Class')+'" aria-label="{{attr:sheet.header.armourClassExplain ac='+D.ac+'}}"><div class="k ka"><span class="kl">{{sheet.header.armour}}</span><span class="ks" aria-hidden="true">{{sheet.header.armourShort}}</span></div><div class="v">'+ICON.ac+D.ac+'</div></button>'
     + '<button type="button" class="vt tile'+(effSpeed() !== D.speedM ? ' cut' : '')+'" data-term="Speed" aria-expanded="'+(drawerKind==='term:Speed')+'" aria-label="{{attr:sheet.header.speedMetresExplain m='+effSpeed()+'}}"><div class="k">{{sheet.header.speed}}</div><div class="v">'+ICON.speed+'<span data-u="m">'+effSpeed()+'</span><small data-uu="m">m</small></div></button>'
     + '<button type="button" class="vt tile" data-term="Initiative" aria-expanded="'+(drawerKind==='term:Initiative')+'" aria-label="{{attr:sheet.header.initiativeExplain bonus='+sgn(D.initiative)+'}}"><div class="k ki"><span class="kl">{{sheet.header.initiative}}</span><span class="ks" aria-hidden="true">{{sheet.header.initiativeShort}}</span></div><div class="v">'+ICON.init+sgn(D.initiative)+'</div></button>'
@@ -299,7 +324,7 @@ function watchTiles(){
 // the tiles, the tab strip's edges and the header's bottom (--hdrB, fitDock), in the next frame. Listened to once,
 // here: reading document.fonts.ready on every render() laid the fresh page out on the spot (8 Nov, the boot render's
 // speed; §4 batchLayout).
-const FONTS_DONE = () => requestAnimationFrame(() => { fitTiles(true); fitHdr(true); tabEdges(); fitDock(); });
+const FONTS_DONE = () => requestAnimationFrame(() => { fitTiles(true); fitHdr(true); tabEdges(); fitDock(); fitScrollHdr(); });
 try { document.fonts.addEventListener('loadingdone', FONTS_DONE); } catch (_) { /* no font loading API */ }
 
 // ── Full screen ────────────────────────────────────────────────────────────────────────────────────────────
@@ -395,5 +420,54 @@ function fitHdr(force){
   h1.classList.remove('n3'); shrink();
   // still cut at the smallest size: a third line rather than "Thistlewoo…"
   if (nameCut(nm)) h1.classList.add('n3');
+  fitScrollHdr();   // the name's height may have changed (#78)
 }
 
+
+// ── The name scrolls away, the avatar stays (#78, Menno 12 Nov) ─────────────────────────────────────────────
+// On phones and tablets the name's row scrolls off the top with the page, so actions, spells and items get more room;
+// the buttons, tiles and tabs stay pinned. How: the sticky header's top is pulled up by the name row's height
+// (--hdrup on .top, app.css), so the browser itself slides it up as the page scrolls: no layout change, nothing jumps.
+// The avatar (crest) stays: while the header slides it moves down and shrinks to the size of the buttons beside it
+// (Conditions and Rest on the left of that row, full screen and ☰ on the right), and grows back on the way up. Only
+// translate and scale move (--cdx, --cdy, --cs), in step with the scroll: a CSS scroll-driven animation where the
+// browser has one (app.css, crestmini), else a passive scroll listener sets the same two properties once a frame.
+// The name fades out as it leaves (opacity, same timeline). Reduced motion: no sizes in between, it switches at halfway (.mini). Off on desktop (one header row) and while a
+// field outside the header has the keyboard (§19 unpins the header then).
+const SCROLL_TL = !!(window.CSS && CSS.supports && CSS.supports('animation-timeline: scroll()'));
+let hdrUp = 0, hdrFrom = 0, crestS = 1, crestFrame = 0;
+// the header's hidden part (px) right now: what the name row takes off the pinned header's visible height
+const hdrUpNow = () => document.body.classList.contains('typing') && !document.body.classList.contains('typinghdr') ? 0 : hdrUp;
+// Measures the header (untransformed boxes only) and sets --hdrup, --hs0 (the scroll offset where sliding starts),
+// --cdx / --cdy / --cs (the avatar's end place and size). Called with the header's other fits.
+function fitScrollHdr(){
+  if (measureLater(fitScrollHdr)) return;
+  const top = $('.top'), app = $('#app'), row = $('.idrow'), crest = row && row.querySelector(':scope > .crest'), rb = $('#restbtn') || $('#menubtn');
+  if (!top || !app || !crest || !rb || !row.offsetWidth) return;
+  let up = 0, dx = 0, dy = 0, s = 1;
+  if (!matchMedia('(min-width:1040px)').matches) {
+    const rr = row.getBoundingClientRect(), bt = rb.getBoundingClientRect().top - rr.top, bh = rb.offsetHeight;
+    const ct = crest.offsetTop - row.offsetTop, ch = crest.offsetHeight, cw = crest.offsetWidth;
+    if (bt >= 8 && ch && bh) { up = Math.round(bt); s = Math.min(1, bh / ch); dy = Math.round((bt + bh / 2) - (ct + ch / 2)); dx = -Math.round(cw * (1 - s) / 2); }
+  }
+  const from = Math.max(0, Math.round(app.getBoundingClientRect().top + scrollY)), key = [up, from, dx, dy, s].join('|');
+  if (fitScrollHdr.key === key) return; fitScrollHdr.key = key;
+  hdrUp = up; hdrFrom = from; crestS = s;
+  const st = top.style; st.setProperty('--hdrup', up + 'px'); st.setProperty('--hs0', from + 'px');
+  st.setProperty('--cdx', dx + 'px'); st.setProperty('--cdy', dy + 'px'); st.setProperty('--cs', String(Math.round(s * 1000) / 1000));
+  crestStep();
+}
+// One frame of the avatar for the current scroll: reduced motion switches .mini at halfway; without scroll-driven
+// animations it sets translate and scale itself (the same end values as the CSS animation).
+function crestStep(){
+  crestFrame = 0;
+  const row = $('.idrow'), c = row && row.querySelector(':scope > .crest'), h1 = row && row.querySelector('.who h1'); if (!c) return;
+  const up = hdrUpNow(), p = up ? Math.min(1, Math.max(0, (scrollY - hdrFrom) / up)) : 0, calm = reduceMotion();
+  row.classList.toggle('mini', calm && p >= .5);
+  if (SCROLL_TL || calm) { c.style.translate = c.style.scale = ''; if (h1) h1.style.opacity = ''; return; }
+  if (h1) h1.style.opacity = p ? String((1 - p).toFixed(3)) : '';   // the name fades as it leaves
+  c.style.translate = p ? 'calc(var(--cdx) * ' + p.toFixed(3) + ') calc(var(--cdy) * ' + p.toFixed(3) + ')' : '';
+  c.style.scale = p ? String((1 - (1 - crestS) * p).toFixed(3)) : '';
+}
+addEventListener('scroll', () => { if (crestFrame || (SCROLL_TL && !reduceMotion())) return; crestFrame = requestAnimationFrame(crestStep); }, { passive: true });
+addEventListener('resize', () => fitScrollHdr());

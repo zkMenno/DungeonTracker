@@ -110,7 +110,7 @@ function jumpTo(i){
   closeJump();
   if (i < 0) return window.scrollTo({top:0, behavior: reduceMotion() ? 'auto' : 'smooth'});
   const s = jumpSecs()[i]; if (!s) return;
-  const top = $('.top'), hb = top ? top.getBoundingClientRect().height : 0;
+  const top = $('.top'), hb = top ? top.getBoundingClientRect().height - hdrUpNow() : 0;   // (the name's row scrolls away, #78)
   window.scrollTo({top: s.el.getBoundingClientRect().top + window.scrollY - hb - 10, behavior: reduceMotion() ? 'auto' : 'smooth'});
   s.el.classList.add('jumped'); setTimeout(() => s.el.classList.remove('jumped'), 900);
 }
