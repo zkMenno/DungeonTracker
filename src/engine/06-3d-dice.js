@@ -13,12 +13,12 @@
 
 // ── three.js and the renderer ──────────────────────────────────────────────────────────────────────────────
 // claude.ai sheets load it from cdnjs at once; the web app serves its own copy (web/three.min.js, r128: works offline
-// and under the app's Content-Security-Policy, which allows scripts from the app's own server only) and loads it
-// later: at the first tap or key on the sheet, or once the browser is idle (at most ~5 s after opening), whichever
-// comes first. At 600 KB (150 KB zipped) it is the biggest file, and on a phone's first open it would compete with the
-// character and the engine; a roll always follows a tap, so the download has started by then, and a roll before it
-// arrives plays the flat dice (diceFx, §5) as it always has.
-(function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? (window.withV ? window.withV('/three.min.js') : '/three.min.js') : 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); ['pointerdown', 'keydown'].forEach(t => addEventListener(t, go, { once: true, capture: true, passive: true })); if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 5000 }); else setTimeout(go, 2500); } catch(_){} })();
+// and under the app's Content-Security-Policy, which allows scripts from the app's own server only) and loads it at the
+// first roll: window.d3Load(), called when a roll's animation starts (fx, §5) and by d3Ready() below. At 600 KB
+// (119 KB over the wire) it is the biggest file; until #89 it came at the first tap or once the browser was idle, so
+// every sheet open paid for it, rolls or not. The burst before the dice (§5, Normal speed) gives it time; a roll that
+// still gets there first plays the flat dice (diceFx, §5) as it always has, and the next one is 3D.
+(function(){ try { const s = document.createElement('script'); s.src = window.SHEET ? (window.withV ? window.withV('/three.min.js') : '/three.min.js') : 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'; s.async = true; const go = () => { if (!s.parentNode) document.head.appendChild(s); }; if (!window.SHEET) return go(); window.d3Load = go; } catch(_){} })();
 // the shared renderer, scene, camera and canvas, plus caches; failed: WebGL didn't start (don't try again)
 const D3 = { r:null, scene:null, cam:null, canvas:null, geo:{}, tex:{}, failed:false };
 // Dropping a die's materials (#51, 11 Nov): three.js throws a shader program away with the last material that uses it,
@@ -40,6 +40,7 @@ function d3Drop(m){
 // True once three.js and the WebGL renderer are up; sets them up on the first call after three.js has loaded.
 function d3Ready(){
   if (D3.r) return true;
+  if (!window.THREE && window.d3Load) window.d3Load();   // the first roll: three.js starts loading now (above)
   if (D3.failed || !window.THREE) return false;
   try {
     const T = THREE, canvas = document.createElement('canvas'); canvas.className = 'dice3d';
