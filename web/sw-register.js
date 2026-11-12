@@ -33,12 +33,12 @@
   // this character's saved choices ({} when there are none, or on a page without a character)
   const own = () => { if (!KEY) return {}; try { const o = JSON.parse(get(KEY) || 'null'); return o && typeof o === 'object' ? o : {}; } catch (_) { return {}; } };
   // merges fields into this character's saved choices
-  const keep = patch => { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(Object.assign(own(), patch))); } catch (_) {} };
+  const keep = patch => { if (!KEY) return; try { localStorage.setItem(KEY, JSON.stringify(Object.assign(own(), patch, { at: Date.now() }))); } catch (_) {} };   // at: see LOOKS_MAX
   // Only the 50 most recently opened characters keep their choices on this device (#86: a dt-look- for every sheet ever
   // opened, others' too, used to stay forever): opening one stamps when (at), the oldest beyond 50 go (no stamp = oldest).
   const LOOKS_MAX = 50;
   if (KEY && get(KEY)) try {
-    keep({ at: Date.now() });
+    keep({});
     const all = Object.keys(localStorage).filter(k => k.startsWith('dt-look-'));
     if (all.length > LOOKS_MAX) {
       const at = k => { try { return +(JSON.parse(localStorage.getItem(k)) || {}).at || 0; } catch (_) { return 0; } };
@@ -130,9 +130,10 @@ window.busyRetry = async (fn, onWait) => {
 //   put(ch, addresses): save ch for those addresses, the oldest copies dropped to make room; false if it didn't fit
 //   get(id): the saved record (null if none) · drop(id, ddb): forget it and its addresses · prune(keep): keep the newest `keep`
 // Dropping a copy also drops that character's tracker copies kept by the engine (#86: they piled up until sign-out):
-// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB) and -dirty, -ui-, -notes-cache- and
-// -notes-<id>-moved. Pruned, a character with changes not sent yet keeps them (its -dirty mark is set); Remove (drop
-// with the character deleted on the server) takes everything. Shared sheets' and copies' keys (-view-, -copy-) aren't
+// <pack>-play-<D&D Beyond id> with -base (a second full copy, up to 250 KB) and -dirty, -ui- and -notes-cache-; on
+// Remove also the old local notes <pack>-notes-<id> and their -moved mark (kept together when pruning, so the move to
+// the server isn't done twice). Pruned, a character with changes not sent yet keeps them (its -dirty mark is set);
+// Remove (drop with the character deleted on the server) takes everything. Shared sheets' and copies' keys (-view-, -copy-) aren't
 // touched. The old shared <pack>-ui stays: it seeds the device settings of a character opened for the first time.
 window.sheetCache = (() => {
   const MAX = 10, P = 'sheet-cache-', LRU = 'sheet-cache-lru', AT = 'sheet-at-';
@@ -142,7 +143,10 @@ window.sheetCache = (() => {
   // the engine's keys for D&D Beyond id `ddb` (own sheet only); with keepUnsent, none if it has unsent changes
   function forget(ddb, keepUnsent) {
     if (!/^\d{1,12}$/.test(String(ddb || ''))) return;
-    const re = new RegExp('^[a-z0-9_-]+-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb + '|notes-' + ddb + '-moved)$');
+    // the prefix is a pack id (bare, henry, trial-brute…): never a "Play a copy" snapshot (copy-<handle>-<ddb>, whose
+    // handle can hold "-ui" or "-play") nor the reload mark part-reload-… (independent review, 12 Nov)
+    const re = new RegExp('^(?!copy-|part-reload-)[a-z0-9]+(?:-[a-z0-9]+)?-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb
+      + (keepUnsent ? '' : '|notes-' + ddb + '(-moved)?') + ')$');   // old local notes and their moved mark go only on Remove
     const ks = keys().filter(k => re.test(k));
     if (keepUnsent && ks.some(k => /-dirty$/.test(k) && +localStorage.getItem(k))) return;
     ks.forEach(k => { try { localStorage.removeItem(k); } catch (_) {} });

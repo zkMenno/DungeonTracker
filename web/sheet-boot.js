@@ -64,7 +64,7 @@ window.withV = withV;
   const ALIAS = 'sheet-at-' + location.pathname;   // offline: which saved sheet this address showed last time
   // keep ch on this device (your own sheets only: a shared sheet keeps nothing here, see §3), for this address and
   // its pretty one
-  const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id); };
+  const keepCopy = ch => { if (ch.owner === me) window.sheetCache.put(ch, [location.pathname, '/' + ch.handle + '/' + ch.ddb_id]); else window.sheetCache.drop(ch.id, null, true); };   // (keepUnsent: a sheet not mine never takes my unsent tracker, review 12 Nov)
   let ch, fromCopy = false;
   let stuckCheck = null, engineOn = false;   // the stale bar's check, once the engine runs (stuck below)
   try { const f = await found; if (f.e) throw f.e; ch = f.c; keepCopy(ch); }

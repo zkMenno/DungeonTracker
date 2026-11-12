@@ -30,8 +30,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ddb = '900000002', engine = re => p.evaluate(r => Object.keys(localStorage).filter(k => new RegExp(r).test(k)).sort(), re);
   await p.evaluate(d => { const pk = Object.keys(localStorage).find(k => k.endsWith('-play-' + d)).slice(0, -('-play-' + d).length);
     localStorage.setItem(pk + '-play-' + d + '-base', '{}'); localStorage.setItem(pk + '-notes-cache-' + d, '[]'); localStorage.setItem(pk + '-notes-' + d + '-moved', '1');
-    localStorage.setItem(pk + '-ui-' + d, '{}'); localStorage.setItem(pk + '-play-' + d + '-view-someone', '{}'); }, ddb);
-  const mineRe = '-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb + '|notes-' + ddb + '-moved)$';
+    localStorage.setItem(pk + '-ui-' + d, '{}'); localStorage.setItem(pk + '-play-' + d + '-view-someone', '{}'); localStorage.setItem(pk + '-notes-' + d, '[]');
+    ['copy-x-ui-' + d, 'copy-bob-play-' + d, 'copy-ann-notes-cache-' + d].forEach(k => localStorage.setItem(k, '{}')); }, ddb);   // copies of other players' sheets, handles with -ui/-play
+  const mineRe = '^(?!copy-)[a-z0-9-]+-(play-' + ddb + '(-base|-dirty)?|ui-' + ddb + '|notes-cache-' + ddb + '|notes-' + ddb + '(-moved)?)$';
   ok('set-up: the sheet left its tracker copies on this device', (await engine(mineRe)).length >= 4, await engine(mineRe));
 
   // ── A sheet whose pack can't be fetched says so (a tab where /packs/ fails outright, as offline with it never saved) ──
@@ -49,27 +50,29 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.waitForFunction(() => !document.querySelector('[data-rm]'), null, { timeout: 15000 }).catch(() => {});
   ok('Remove takes the character’s tracker copies off this device', (await engine(mineRe)).length === 0, await engine(mineRe));
   ok('…but not a shared sheet’s keys with the same D&D Beyond id', (await engine('-play-' + ddb + '-view-someone$')).length === 1);
+  ok('…nor “Play a copy” snapshots of other players’ sheets whose handle holds -ui or -play', (await engine('^copy-.*-' + ddb + '$')).length === 3, await engine('^copy-'));
 
   // ── Pruning old offline copies: engine keys go, unless the character has unsent changes ──
   const pr = await p.evaluate(() => {
     const mk = (id, ddb, at, dirty) => { localStorage.setItem('sheet-cache-' + id, JSON.stringify({ id, ddb_id: ddb, owner: 'x' }));
       const l = JSON.parse(localStorage.getItem('sheet-cache-lru') || '{}'); l[id] = at; localStorage.setItem('sheet-cache-lru', JSON.stringify(l));
       localStorage.setItem('bare-play-' + ddb, '{}'); localStorage.setItem('bare-play-' + ddb + '-base', '{}'); localStorage.setItem('bare-ui-' + ddb, '{}');
+      localStorage.setItem('bare-notes-' + ddb, '[]'); localStorage.setItem('bare-notes-' + ddb + '-moved', '1');
       if (dirty) localStorage.setItem('bare-play-' + ddb + '-dirty', String(Date.now())); };
     mk('recnew', 1111, 3000); mk('recold', 2222, 2000); mk('recdirty', 3333, 1000, true);
     window.sheetCache.prune(1);
     const has = d => Object.keys(localStorage).filter(k => k.startsWith('bare-') && k.includes('-' + d)).length;
-    return { new: has(1111), old: has(2222), dirty: has(3333), copies: Object.keys(localStorage).filter(k => /^sheet-cache-rec/.test(k)) };
+    return { new: has(1111), old: has(2222), dirty: has(3333), oldNotes: ['bare-notes-2222', 'bare-notes-2222-moved'].filter(k => localStorage.getItem(k) !== null).length, copies: Object.keys(localStorage).filter(k => /^sheet-cache-rec/.test(k)) };
   });
-  ok('pruning drops old offline copies and their tracker copies', pr.copies.join() === 'sheet-cache-recnew' && pr.new === 3 && pr.old === 0, pr);
-  ok('…but a character with unsent changes keeps its tracker copy', pr.dirty === 4, pr);
+  ok('pruning drops old offline copies and their tracker copies, but keeps old local notes with their moved mark', pr.copies.join() === 'sheet-cache-recnew' && pr.new === 5 && pr.old === 2 && pr.oldNotes === 2, pr);
+  ok('…and a character with unsent changes keeps its tracker copy', pr.dirty === 6, pr);
 
   // ── Looks: only the 50 most recent characters ──
-  const looks = await p.evaluate(() => { for (let i = 0; i < 60; i++) localStorage.setItem('dt-look-' + (5000 + i), JSON.stringify({ mode: 'dark', at: 1000 + i })); return true; });
+  await p.evaluate(() => { for (let i = 0; i < 60; i++) localStorage.setItem('dt-look-' + (5000 + i), JSON.stringify({ mode: 'dark', at: 1000 + i })); });
   await p.evaluate(() => localStorage.setItem('dt-look-900000002', JSON.stringify({ mode: 'light' })));
   await p.goto(B + '/900000002'); await p.waitForTimeout(800);
   const lk = await p.evaluate(() => { const k = Object.keys(localStorage).filter(x => x.startsWith('dt-look-')); return { n: k.length, open: k.includes('dt-look-900000002'), oldest: k.includes('dt-look-5000'), newest: k.includes('dt-look-5059') }; });
-  ok('looks: at most 50 characters keep their choices, the one just opened and the newest among them', looks && lk.n === 50 && lk.open && lk.newest && !lk.oldest, lk);
+  ok('looks: at most 50 characters keep their choices, the one just opened and the newest among them', lk.n === 50 && lk.open && lk.newest && !lk.oldest, lk);
 
   // ── Sign out counts by the wipe's rule ──
   await p.goto(B + '/'); await p.waitForSelector('#add');
