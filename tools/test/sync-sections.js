@@ -41,6 +41,17 @@ withBrowser(async browser => {
   check('Usage lines say what changed: current HP, the slot level, the feature and the class\'s hit dice', /^Current HP \d+ → \d+$/.test(lines.hp) && lines.slots === '2nd-level slots used 0 → 3'
     && /Sorcerous Restoration 0 → 1/.test(lines.uses) && /Sorcerer hit dice used 0 → 3/.test(lines.uses), lines);
 
+  // ── review 12 Nov: HP moves with any max change; the nudge rests when only Usage is left out; an old note ──
+  const rv = await p.evaluate(() => { const a = syncStored(), b = JSON.parse(JSON.stringify(a)); b.stats[2] += 2; b.hp.removed = 4; b.ddbModified = '2030-01-01T00:00:00.000Z';
+    const n = syncResetNote(new Set(['abil']), a, b), s = { hp: 50, temp: 0 }, f = { hp: 1, temp: 0, dsS: 0, dsF: 0 };
+    const real = compact; compact = () => JSON.parse(JSON.stringify(b));
+    let m1, m2; try { m1 = syncMerge({ data: { id: DATA.id } }, { keys: new Set(['abil']), partAt: 'x' }); m2 = syncMerge({ data: { id: DATA.id } }, { keys: new Set(['hp']), partAt: 'x' }); } finally { compact = real; ls.del(SKEY + '-part'); }
+    const old = syncReset({ hp: 50, temp: 3, sl1: 2 }, { groups: ['level', 'spells'], ids: [], names: [], gear: {} }, Object.assign(freshState(), { hp: 99, temp: 0 }));
+    return { up: n.hpUp, hp: syncReset(s, n, f).hp, nudge1: m1.ddbModified, nudge2: m2.ddbModified, was: a.ddbModified, oldHp: old.hp, oldSl: old.sl1, fresh: freshState().sl1 }; });
+  check('Constitution up on D&D Beyond, Ability scores brought in alone: the table HP moves with the new maximum (no phantom HP change)', rv.up > 0 && rv.hp === 50 + rv.up, rv);
+  check('only Usage left out: D&D Beyond\'s time is taken, so the update nudge rests; Skills left out: it keeps asking', rv.nudge1 === '2030-01-01T00:00:00.000Z' && rv.nudge2 === rv.was, rv);
+  check('a reset note saved before #95 keeps its meaning (Level resets HP, Spells the slots)', rv.oldHp === 99 && rv.oldSl === rv.fresh, rv);
+
   // ── the window as it opens: a level-up comes in, the table's HP, slots and uses stay ──
   const key = await p.evaluate(() => RES.find(r => r.name === 'Innate Sorcery').key);
   await p.evaluate(k => { S.hp -= 7; S.sl1 = 2; S[k] = 2; S.hd = Object.assign({}, S.hd, { Bard: 1 }); save(); }, key);

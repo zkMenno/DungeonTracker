@@ -158,7 +158,8 @@ async function syncRun(raw){
 // All ticked is a full sync, as before: a new syncedAt, so the tracker starts over. Some ticked: the new stored
 // character is the old one with only those parts taken from D&D Beyond (syncPart), saved the same way. It keeps
 // syncedAt and ddbModified, so the tracker carries on, and the update nudge and the next Sync window still show what
-// was left out (D&D Beyond is still different there): nothing is lost. DATA.partAt marks such a sync. What came in
+// was left out (D&D Beyond is still different there; when only Usage was left out the nudge takes D&D Beyond's time and
+// rests, #95): nothing is lost. DATA.partAt marks such a sync. What came in
 // follows D&D Beyond in the tracker too (syncPartApply, after the reload): a picked item's drop, unequip, uses and
 // charges clear, Coins brings D&D Beyond's purse, and so on; everything else in the tracker stays as it was.
 // Fields that are about the sync itself, never a difference of their own (inventory is compared item by item).
@@ -209,11 +210,11 @@ function noUse(x){
 }
 const hpNoUse = h => h && typeof h === 'object' ? Object.assign({}, h, { removed: undefined, temp: undefined }) : h;
 // The 'uses' counts of character d by a stable key: {key: [name, used]}. Classes by name (hit dice), actions by
-// source and name, spells' free casts by name and source; a second one of the same name gets #2, and so on.
+// name, spells' free casts by name and source; a second one of the same name gets #2, and so on.
 function syncUses(d){
   const out = {}, seen = {}, put = (k, name, used) => { seen[k] = (seen[k] || 0) + 1; out[k + (seen[k] > 1 ? '#' + seen[k] : '')] = [name, +used || 0]; };
   (d.classes || []).forEach(c => { if (c && c.name != null) put('c|' + c.name, c.name, c.used); });
-  (d.actions || []).forEach(a => { if (a && a.name != null && a.max != null) put('a|' + (a.src || '') + '|' + a.name, a.name, a.used); });
+  (d.actions || []).forEach(a => { if (a && a.name != null && a.max != null) put('a|' + a.name, a.name, a.used); });   // (by name, like the tracker's counters)
   (d.spells || []).forEach(sp => { if (sp && sp.lu && sp.name != null) put('s|' + sp.name + '|' + (sp.from || ''), sp.name, sp.lu.used); });
   return out;
 }
@@ -221,12 +222,12 @@ function syncUses(d){
 function syncUsesFrom(out, src){
   const want = syncUses(src), seen = {}, key = k => { seen[k] = (seen[k] || 0) + 1; return k + (seen[k] > 1 ? '#' + seen[k] : ''); };
   (out.classes || []).forEach(c => { if (!c || c.name == null) return; const w = want[key('c|' + c.name)]; if (w) c.used = w[1]; });
-  (out.actions || []).forEach(a => { if (!a || a.name == null || a.max == null) return; const w = want[key('a|' + (a.src || '') + '|' + a.name)]; if (w) a.used = w[1]; });
+  (out.actions || []).forEach(a => { if (!a || a.name == null || a.max == null) return; const w = want[key('a|' + a.name)]; if (w) a.used = w[1]; });
   (out.spells || []).forEach(sp => { if (!sp || !sp.lu || sp.name == null) return; const w = want[key('s|' + sp.name + '|' + (sp.from || ''))]; if (w) sp.lu = Object.assign({}, sp.lu, { used: w[1] }); });
   return out;
 }
-// an item whose only differences are its quantity and its charges used (o stored, n D&D Beyond): a Usage row
-const syncItemUseOnly = (o, n) => !!o && !!n && canon(Object.assign({}, o, { qty: 0, uses: noUse(o.uses) })) === canon(Object.assign({}, n, { qty: 0, uses: noUse(n.uses) }));
+// an inventory entry without its quantity and charges used (two that are the same this way differ only in Usage)
+const syncUseFree = i => Object.assign({}, i, { qty: 0, uses: noUse(i.uses) });
 // the fields of group k, for characters a and b (details: also every field no group names)
 const syncFields = (k, a, b) => k !== 'details' ? SYNC_GROUPS.find(g => g.k === k).f
   : [...new Set(SYNC_GROUPS.find(g => g.k === 'details').f.concat(Object.keys(a), Object.keys(b)))].filter(f => !SYNC_META.includes(f) && !SYNC_GROUPS.some(g => g.k !== 'details' && g.f.includes(f)));
@@ -311,7 +312,9 @@ function syncRows(a, b){
     && (!('desc' in o) || !('desc' in n) || (cutOf(o.desc, n.desc) && cutOf(o.text || o.desc, n.text || n.desc)));
   [...new Set([...ai.keys(), ...bi.keys()])].forEach(id => { const o = ai.get(id), n = bi.get(id);
     if (o && n && same(o, n) && canon(im(a, o.defId)) === canon(im(b, n.defId))) return;
-    rows.push({ k: 'i:' + id, t: String((n || o).name || '?'), d: syncItemLine(o, n), item: true, s: syncItemUseOnly(o, n) ? 'usage' : 'items' }); });
+    // (only the quantity or charges used differ, its own modifiers too are the same: a Usage row, review 12 Nov)
+    const useOnly = !!o && !!n && same(syncUseFree(o), syncUseFree(n)) && canon(im(a, o.defId)) === canon(im(b, n.defId));
+    rows.push({ k: 'i:' + id, t: String((n || o).name || '?'), d: syncItemLine(o, n), item: true, s: useOnly ? 'usage' : 'items' }); });
   let da = null, db = null; try { da = derive(JSON.parse(JSON.stringify(a))); db = derive(JSON.parse(JSON.stringify(b))); } catch (_) { da = db = null; }
   let played = false; try { const f = freshState(); played = ['hp', 'temp', 'dsS', 'dsF', 'hd'].some(k => canon(S[k]) !== canon(f[k])); } catch (_) { played = false; }
   SYNC_GROUPS.forEach(g => { if (syncView(g.k, a, b, defs) !== syncView(g.k, b, a, defs)) rows.push({ k: g.k, t: g.t, n: g.n, s: g.s, d: syncGroupLine(g.k, a, b, da, db, played), inc: g.inc || '' }); });
@@ -359,6 +362,9 @@ function syncMerge(full, pick){
   const keys = pick.keys, a = syncStored(), b = compact(full);
   if (keys.has('feats')) surgeKeep(full);
   const out = fitData(syncPart(a, b, keys)); out.partAt = pick.partAt;   // (kept under the server's size limit like compact(), §1)
+  // Only Usage left out (#95: off by default, so it differs after most sessions): D&D Beyond's time is taken, so the
+  // update nudge waits for its next change instead of asking again every hour; the Sync window still lists them
+  if (syncRows(a, b).every(r => keys.has(r.k) || r.s === 'usage')) out.ddbModified = b.ddbModified;
   ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(keys, a, b)));
   return out;
 }
@@ -369,8 +375,9 @@ function syncResetNote(keys, a, b){
   const ids = [...keys].filter(k => /^i:/.test(k)).map(k => k.slice(2));
   const names = [...new Set((a.inventory || []).concat(b.inventory || []).filter(i => ids.includes(String(i.id))).map(i => i.name))];
   const gear = {}; (b.inventory || []).forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
-  // hpUp: how much the HP max grows (or shrinks) when Level comes in without Usage's HP, so the damage taken here stays (#95)
-  let hpUp = 0; if (keys.has('level') && !keys.has('hp')) try { const o = syncPart(a, b, keys); hpUp = derive(o).hpMax - derive(JSON.parse(JSON.stringify(a))).hpMax; } catch (_) { hpUp = 0; }
+  // hpUp: how much the HP max grows (or shrinks) with what came in, without Usage's HP, so the damage taken here stays (#95)
+  // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov)
+  let hpUp = 0; if (!keys.has('hp')) try { const o = syncPart(a, b, keys); hpUp = derive(o).hpMax - derive(JSON.parse(JSON.stringify(a))).hpMax; } catch (_) { hpUp = 0; }
   return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names, gear, hpUp: Number.isFinite(hpUp) ? hpUp : 0 };
 }
 // Applies a reset note p to tracker s (a copy is fine) with the fresh values f (freshState()): what the picked parts
@@ -382,13 +389,16 @@ function syncResetNote(keys, a, b){
 // the same values, so what came in never shows as a change to type into D&D Beyond (independent review, 4 Nov).
 function syncReset(s, p, f){
   if (s.base && typeof s.base === 'object' && !Array.isArray(s.base)) { const b = Object.assign({}, s.base); delete b.base; s.base = syncReset(b, p, f); }
-  const g = new Set(Array.isArray(p.groups) ? p.groups : []), ids = (Array.isArray(p.ids) ? p.ids : []).map(String), names = (Array.isArray(p.names) ? p.names : []).map(String);
+  const g = new Set(Array.isArray(p.groups) ? p.groups : []);
+  // a note saved before #95 (no hpUp): Level brought HP and hit dice, Spells the slots and free casts, Features the uses
+  if (!('hpUp' in p)) { if (g.has('level')) g.add('hp').add('uses'); if (g.has('spells')) g.add('slots').add('uses'); if (g.has('feats')) g.add('uses'); }
+  const ids = (Array.isArray(p.ids) ? p.ids : []).map(String), names = (Array.isArray(p.names) ? p.names : []).map(String);
   const gear = p.gear && typeof p.gear === 'object' ? p.gear : {};
   const take = k => { if (k in f) s[k] = JSON.parse(JSON.stringify(f[k])); };
   // #95: HP and hit dice follow Usage ('hp', 'uses'), not Level. Level alone keeps the damage taken here: the HP grows
   // (or shrinks) with the max (p.hpUp), and a new class's hit dice start as D&D Beyond has them.
   if (g.has('hp')) ['hp', 'temp', 'dsS', 'dsF'].forEach(take);
-  else if (g.has('level') && Number.isFinite(+p.hpUp) && +p.hpUp && typeof s.hp === 'number') s.hp = Math.max(0, s.hp + +p.hpUp);
+  else if (Number.isFinite(+p.hpUp) && +p.hpUp && typeof s.hp === 'number') s.hp = Math.max(0, s.hp + +p.hpUp);
   if (g.has('uses')) take('hd');
   else if (g.has('level') && f.hd && typeof f.hd === 'object') s.hd = Object.assign({}, f.hd, s.hd && typeof s.hd === 'object' ? s.hd : {});
   // (and the hit dice ledger, §3: a new reset point per class at D&D Beyond's number, so older spends on any device stop
@@ -483,7 +493,8 @@ function syncPickBox(rows, was, n){
     const left = secs.flatMap(x => { const t = inSec(x.s), off = t.filter(c => !c.checked); return off.length === t.length ? [x.t] : off.map(c => rows.find(r => r.k === c.dataset.pk).t); });
     ok.innerHTML = n === M ? '{{menu.sync.bringAll}}' : '{{menu.sync.bringSome n='+n+' total='+M+'}}'; ok.disabled = !n;
     secs.forEach(x => { const t = inSec(x.s), k = t.filter(c => c.checked).length, el = w.querySelector('[data-sec="' + x.s + '"]');
-      el.querySelector('[data-ps]').setAttribute('aria-checked', String(k > 0));
+      const sw = el.querySelector('[data-ps]'); sw.setAttribute('aria-checked', String(k > 0));
+      sw.setAttribute('aria-label', '{{plain:menu.sync.secSwitch}} ' + x.t + (k && k < t.length ? ' {{plain:menu.sync.secSome n='+k+' total='+t.length+'}}' : ''));
       el.querySelector('.pksum').textContent = syncSecLine(x.s, rows.filter(r => r.s === x.s)) + (k && k < t.length ? ' {{plain:menu.sync.secSome n='+k+' total='+t.length+'}}' : ''); });
     note.innerHTML = !n ? '{{menu.sync.pickNothing}}' : left.length ? '{{menu.sync.leftOut list='+esc(left.join(', '))+'}} {{menu.sync.pickKeep}}' : '';
     note.hidden = !note.innerHTML; };
