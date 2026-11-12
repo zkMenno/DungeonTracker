@@ -78,7 +78,7 @@ jobs:
           target=""
           for c in $(git rev-list --first-parent --max-count=30 "$GITHUB_SHA"); do
             if [ "$c" != "$GITHUB_SHA" ]; then
-              code=$(git diff --name-only "$c" "$GITHUB_SHA" | { grep -vE '\.md$|^docs/' || true; } | head -n 3 | tr '\n' ' ')
+              code=$(git diff --no-renames --name-only "$c" "$GITHUB_SHA" | { grep -vE '\.md$|^docs/' || true; } | head -n 3 | tr '\n' ' ')
               if [ -n "$code" ]; then echo "searched back to $c: not docs only since then ($code)"; break; fi
             fi
             if docker manifest inspect "$img:$c" >/dev/null 2>&1; then target=$c; break; fi

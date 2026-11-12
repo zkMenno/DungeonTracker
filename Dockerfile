@@ -58,10 +58,12 @@ COPY --from=pb /pocketbase /pb/pocketbase
 COPY server/pb_migrations /pb/pb_migrations
 COPY --from=web /app/dist/pb_hooks /pb/pb_hooks
 COPY --from=web /app/dist/web /pb/pb_public
+RUN mkdir -p /pb/pb_data && chown -R pb:pb /pb
 # GIT_SHA: the commit this image is built from (CI passes it), served as /version so a deploy can wait for the new build
 # to answer rather than any build (#91). No file extension: the server sends it with no-cache. Local builds: "dev".
+# Its own step after the chown, so only this tiny layer changes from one commit to the next.
 ARG GIT_SHA=dev
-RUN printf '%s\n' "$GIT_SHA" > /pb/pb_public/version && mkdir -p /pb/pb_data && chown -R pb:pb /pb
+RUN printf '%s\n' "$GIT_SHA" > /pb/pb_public/version
 USER pb
 EXPOSE 3000
 VOLUME /pb/pb_data

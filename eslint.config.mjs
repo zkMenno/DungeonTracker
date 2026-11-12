@@ -3,7 +3,7 @@
 import globals from 'globals';
 // Server hooks (server/pb_hooks/*.js) run in PocketBase's goja engine, not a browser or node: only these globals exist
 // (taken from PocketBase v0.40.5's plugins/jsvm/binds.go and jsvm.go, plus every app hook, core/app.go On* with the first
-// letter lower-cased; #91). Moving PocketBase to a new minor version: check this list against its plugins/jsvm again.
+// letter lower-cased, except onServe, which jsvm leaves out; #91). Moving PocketBase to a new minor version: check this list against its plugins/jsvm again.
 const PB_GLOBALS = [
   '$apis', '$app', '$dbx', '$filepath', '$filesystem', '$http', '$mails', '$os', '$security', '$template', '__hooks',
   'routerAdd', 'routerUse', 'cronAdd', 'cronRemove', 'sleep', 'arrayOf', 'readerToString', 'toBytes', 'toString',
@@ -36,7 +36,7 @@ const PB_HOOKS = [
   'onRecordDelete', 'onRecordDeleteExecute', 'onRecordDeleteRequest', 'onRecordEnrich',
   'onRecordRequestEmailChangeRequest', 'onRecordRequestOTPRequest', 'onRecordRequestPasswordResetRequest',
   'onRecordRequestVerificationRequest', 'onRecordUpdate', 'onRecordUpdateExecute', 'onRecordUpdateRequest',
-  'onRecordValidate', 'onRecordViewRequest', 'onRecordsListRequest', 'onServe', 'onSettingsListRequest',
+  'onRecordValidate', 'onRecordViewRequest', 'onRecordsListRequest', 'onSettingsListRequest',
   'onSettingsReload', 'onSettingsUpdateRequest', 'onTerminate'];
 const RULES = {
   'no-undef': 'error', 'no-redeclare': 'error', 'no-dupe-keys': 'error', 'no-unreachable': 'error', 'no-duplicate-case': 'error',
