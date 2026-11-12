@@ -23,21 +23,23 @@ if (window.SHEET && !VIEW) { syncChangedCard(); if (!$('#syncnudge')) setTimeout
 if (window.SHEET && !VIEW) setTimeout(sendPrefStats, 20000);
 // First-time tips, in parts (web app, your own sheet or a try-out sheet; #82). Each part is a few short pointers in a card
 // at the bottom, shown the first time the player meets that part of the sheet:
-//   1 Your sheet: the first time this device opens a sheet (tiles, rolling, the menu);
-//   2 Arrange it: the first time the player changes tab (the tab bar, ↕ Sections, dragging attack cards);
+//   1 Your sheet: the first time this device opens a sheet (tiles, the Core stats drawer, rolling, ☰ → Sync and its
+//     sections);
+//   2 Arrange it: the first time the player changes tab (the tab bar, ↕ Sections, the skills and Quick roll sorts,
+//     dragging attack cards);
 //   3 At the table: the first time a sheet opens at a table (§23: shared rolls, Roll to, the table's rolls).
 // Each tip outlines what it talks about (the spotlight below), or shows on its own when that isn't on screen. Next steps
 // through; the last step or "Skip tips" ends that part for good on this device. Seen parts are the digits in dt-tips
 // ("1" from before the parts existed still means part 1 was seen). ☰ → Help → Tips plays any part again (§18).
 // Not on a shared sheet (read-only) or the claude.ai sheets. Nothing blocks the sheet meanwhile.
-// Still to come once those jobs land: the Core stats drawer (#77), the skills and Quick roll sorts (#79, #80) and the
-// Sync sections (#95).
+// (The Core stats, sort and Sync-sections steps came with #96, once #77, #79, #80 and #95 had landed.)
 // (var and function declarations, not const: the menu (§18) can be drawn before this section has run)
 var TIP_PARTS = {
-  1: ['{{plain:sheet.tips.p1}}', [['{{plain:sheet.tips.t1title}}', '{{sheet.tips.t1}}', '#vitals'], ['{{plain:sheet.tips.t2title}}', '{{sheet.tips.t2}}', '[data-hit]|[data-act="rollflow"]'],
+  1: ['{{plain:sheet.tips.p1}}', [['{{plain:sheet.tips.t1title}}', '{{sheet.tips.t1}}', '#vitals'], ['{{plain:sheet.tips.c1title}}', '{{sheet.tips.c1}}', '[data-act="statsmenu"]'],
+    ['{{plain:sheet.tips.t2title}}', '{{sheet.tips.t2}}', '[data-hit]|[data-act="rollflow"]'],
     ['{{plain:sheet.tips.t3title}}', '{{sheet.tips.t3}}', '[data-act="menu"]']]],
   2: ['{{plain:sheet.tips.p2}}', [['{{plain:sheet.tips.a1title}}', '{{sheet.tips.a1}}', '#tabs'], ['{{plain:sheet.tips.a2title}}', '{{sheet.tips.a2}}', '#jumpbtn'],
-    ['{{plain:sheet.tips.a3title}}', '{{sheet.tips.a3}}', '.atklist > .atkdrag']]],
+    ['{{plain:sheet.tips.s1title}}', '{{sheet.tips.s1}}', '.sksort|#rollbtn'], ['{{plain:sheet.tips.a3title}}', '{{sheet.tips.a3}}', '.atklist > .atkdrag']]],
   3: ['{{plain:sheet.tips.p3}}', [['{{plain:sheet.tips.b1title}}', '{{sheet.tips.b1}}', ''], ['{{plain:sheet.tips.b2title}}', '{{sheet.tips.b2}}', '#rollbtn'],
     ['{{plain:sheet.tips.b3title}}', '{{sheet.tips.b3}}', '[data-tab="notes"]']]]
 };
