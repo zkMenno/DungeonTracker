@@ -240,8 +240,8 @@ function fitData(out){
 // objects of lists. Changes the answer it is given (callers pass a fresh parse) and returns it.
 const DDB_LISTS = new Set(['classes', 'classFeatures', 'inventory', 'properties', 'grantedModifiers', 'bonusTypes', 'creatures', 'stats', 'bonusStats',
   'overrideStats', 'senses', 'savingThrows', 'skills', 'movements', 'spells', 'classSpells', 'feats', 'conditions', 'characterValues', 'spellSlots',
-  'pactMagic', 'racialTraits', 'sources', 'higherLevelDefinitions']);
-const DDB_GROUPS = ['modifiers', 'actions', 'spells', 'options'];
+  'pactMagic', 'racialTraits', 'sources', 'higherLevelDefinitions', 'categories']);
+const DDB_GROUPS = ['modifiers', 'actions', 'spells', 'options', 'choices'];   // categories, choices: #126
 function ddbShape(d){
   const isObj = v => v && typeof v === 'object' && !Array.isArray(v), seen = new Set();
   const walk = (o, depth) => { if (!o || typeof o !== 'object' || seen.has(o) || depth > 12) return; seen.add(o);
@@ -289,7 +289,8 @@ function compact(full){
   const optsOf = (list, id) => { const o = (list||[]).filter(x => x && x.definition && x.componentId === id && x.definition.name).slice(0, 8)
     .map(x => ({ n: String(x.definition.name).slice(0, 80).replace(/</g, '‹'), t: clean(x.definition.snippet || x.definition.description).slice(0, 300).replace(/</g, '‹') }));
     return o.length ? o : undefined; };
-  const classes = (d.classes||[]).filter(c => c && c.definition).map(c => {
+  // a class whose definition has no name can't be shown or looked up (#126: "Halfling undefined 3" in the header): left out
+  const classes = (d.classes||[]).filter(c => c && c.definition && typeof c.definition.name === 'string' && c.definition.name).map(c => {
     const core = (c.classFeatures||[]).find(f => f && f.definition && /^Core .* Traits$/.test(f.definition.name));
     if (core) coreIds[c.definition.name] = core.definition.id;
     return {
@@ -390,7 +391,7 @@ function compact(full){
       // "Inside: … of … kg" line and the full warnings on the Gear tab (§11 contLine)
       cap: x.isContainer && +x.capacityWeight > 0 ? +x.capacityWeight : undefined,
       weight: inRange(x.weight), bundle: x.bundleSize > 1 ? x.bundleSize : 1, damage: x.damage ? x.damage.diceString : null, dmgType: x.damageType,
-      props: (x.properties||[]).map(p => p.name + (p.notes ? ' ('+p.notes+')' : '')),
+      props: (x.properties||[]).filter(p => p && typeof p.name === 'string').map(p => p.name + (p.notes ? ' ('+p.notes+')' : '')),
       range: x.range, longRange: x.longRange, attackType: x.attackType, category: x.categoryId,
       ac: x.armorClass, armorType: x.armorTypeId, stealthDis: x.stealthCheck === 2,
       base: x.type && x.filterType === 'Weapon' && x.type !== 'Ammunition' ? x.type : null,   // "Glaive" for "Glaive, +1": masteries and proficiency go by the base weapon
@@ -503,7 +504,8 @@ function compact(full){
     xp:d.currentXp||0, inspiration: !!d.inspiration, gender:d.gender, age:d.age, hair:d.hair,
     hp:{base:d.baseHitPoints, bonus:d.bonusHitPoints, override:d.overrideHitPoints, removed:d.removedHitPoints||0, temp:d.temporaryHitPoints||0},
     stats:(d.stats||[]).map(s=>s.value), bonusStats:(d.bonusStats||[]).map(s=>s.value), overrideStats:(d.overrideStats||[]).map(s=>s.value),
-    race:{name: race.fullName, walk: race.weightSpeeds && race.weightSpeeds.normal ? race.weightSpeeds.normal.walk : 30,
+    // walking speed in feet; anything but a number of 0 or more counts as 30 (#126: "Move up to NaN m")
+    race:{name: race.fullName, walk: (w => Number.isFinite(w) && w >= 0 ? w : 30)(race.weightSpeeds && race.weightSpeeds.normal && String(race.weightSpeeds.normal.walk ?? '').trim() !== '' ? +race.weightSpeeds.normal.walk : NaN),
       traits:(race.racialTraits||[]).map(t=>t && t.definition).filter(t=>t && typeof t.name === 'string' && !t.hideInSheet && !t.hideOnDetailsPage && t.displayConfiguration && t.displayConfiguration.RACIALTRAIT===1)
         .map(t=>({name:t.name, text:richText(t.description, 1000)}))},
     // (ftext: a 2014 background's own feature, Acolyte's Shelter of the Faithful, as plain text: the Traits tab said
