@@ -2573,6 +2573,10 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .idrow.nolab .condbtn .cblab{display:none}
 .idrow.nolab .hbtns .condbtn{padding-left:10px;padding-right:10px}
 .condbtn .cblab{white-space:nowrap}
+/* phones, full screen moved into ☰ (.nofs, fitHdr §12): ⚠ and Rest also take the empty column's gap and a little less
+   padding on ⚠ Conditions and Rest, so the word fits from 360 px (13 Nov: 18 px short there otherwise) */
+.idrow.nofs:not(.nolab) > .sync{margin-left:-12px}   /* (into the gap beside the empty column; .sync holds ⚠ and Rest) */
+.idrow.nofs:not(.nolab) .hbtns .condbtn,.idrow.nofs:not(.nolab) .hbtns #restbtn{padding-left:10px;padding-right:10px;white-space:nowrap}   /* (nowrap: over() in fitHdr then sees a real overflow, not a button grown to two lines) */
 
 /* first-time tips (§99): a card at the bottom over the sheet, and an outline on what the tip talks about */
 .tipcard{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;width:min(420px,calc(100vw - 32px));box-sizing:border-box;

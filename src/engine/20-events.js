@@ -253,7 +253,7 @@ document.addEventListener('click', e => {
     case 'movein': return moveIn();
     case 'push': return push();
     case 'menu': return toggleMenu();
-    case 'fullscreen': return toggleFullscreen();   // the header's full-screen button (§12)
+    case 'fullscreen': if (menuOpen) { menuOpen = false; paintMenu(); } return toggleFullscreen();   // the header's full-screen button, or its ☰ line on phones (§12, §18)
     case 'jump': return openJump();
     case 'jumpto': return jumpTo(+ds.i);
     case 'jumpedit': jumpEdit = !jumpEdit; return openJump(true);
