@@ -499,13 +499,19 @@ const CLASS_MODULES = {
   Wizard: {
     subs: [],
     // Arcane Recovery: D&D Beyond's limited use if it lists one, else once per long rest
-    derive: x => { const w = x.lvl('Wizard'), ar = x.actRe(/^Arcane Recovery/i);
-      return { wizard: w, arcRec: { max: (ar && ar.max) || 1, used: ar ? ar.used : 0, name: ar ? ar.name : 'Arcane Recovery', budget: Math.ceil(w/2) } }; },
+    // Evoker (both editions): Potent Cantrip (a cantrip's save still does half, §8b spellEffect) and Empowered
+    // Evocation (INT added to one damage roll of a Wizard evocation spell, §8b spellGroups; the rider below for rays)
+    derive: x => { const w = x.lvl('Wizard'), ar = x.actRe(/^Arcane Recovery/i), k = x.c.classes.find(c => c.name === 'Wizard'), has = n => ((k && k.features) || []).some(f => f.name === n);
+      return { wizard: w, potent: has('Potent Cantrip'), empEvo: has('Empowered Evocation'), arcRec: { max: (ar && ar.max) || 1, used: ar ? ar.used : 0, name: ar ? ar.name : 'Arcane Recovery', budget: Math.ceil(w/2) } }; },
     // Arcane Recovery opens the slot picker: slot levels up to half the Wizard level (rounded up), none of 6th or higher
     resources: D => [{ key:'arcrec', name:'Arcane Recovery', emoji:'📖', max:D.arcRec.max, used:D.arcRec.used, short:0, unit:['use','uses'],
       terms:['Arcane Recovery', D.arcRec.name], ddb:'Actions → Arcane Recovery',
       desc:'When you finish a short rest, get back spent spell slots with a combined level of up to '+D.arcRec.budget+' (none of 6th level or higher). Once per long rest.',
       buttons:[{ label:'📖 Recover slots', n:1, title:'Arcane Recovery', recover:{ budget:D.arcRec.budget, maxLevel:5 }, note:'Pick the slots to get back: up to <b>'+D.arcRec.budget+' slot levels</b> in all, none of 6th level or higher.' }] }],
+    // Empowered Evocation on a spell attack with several rays (Scorching Ray): INT to one ray's damage, once per cast
+    riders: (w, c) => { const sp = w.spell && D.empEvo && w.beams > 1 ? spellBy(w.name) : null;
+      return sp && empEvo(sp) ? [{ key:'empevo', label:'Empowered Evocation', emoji:'📖', flat: D.mod.int, perCast: true, once: 'cast',
+        note:'Add your Intelligence modifier ('+sgn(D.mod.int)+') to one damage roll of this spell.' }] : []; },
     longRestNote: 'you can change your prepared spells'
   },
   Bard: {

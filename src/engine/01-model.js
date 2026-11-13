@@ -493,9 +493,11 @@ function compact(full){
     const granted = Object.entries(d.spells||{}).map(([src, list]) => (list||[]).filter(sp => sp && sp.definition).map(sp => Object.assign(spellDef(sp, src==='class' ? (spellCls(sp.componentId) || 'class') : src), {granted: true, prepared: true},
       src === 'item' && sp.componentId != null ? { it: itemCost(sp) } : {})));
     // the same spell from two classes (Cure Wounds: Paladin and Ranger) is listed once; it remembers the other class, and casts with the better ability
+    // (and keeps the other copy's free casts: a Tiefling Warlock's Hellish Rebuke, on the Warlock list and once per long rest
+    // from the species, #167)
     const seen = new Map();
     spells = [].concat(...lists, ...granted, ...extra).filter(x => { if (!x.name || typeof x.name !== 'string') return false; const first = seen.get(x.name);
-      if (first) { if (x.from && x.from !== first.from) (first.alsoFrom = first.alsoFrom || []).push(x.from); if (x.it && !first.it) first.it = x.it; return false; } seen.set(x.name, x); return true; });
+      if (first) { if (x.from && x.from !== first.from) (first.alsoFrom = first.alsoFrom || []).push(x.from); if (x.it && !first.it) first.it = x.it; if (x.lu && !first.lu) first.lu = x.lu; return false; } seen.set(x.name, x); return true; });
     slotsUsed = (d.spellSlots||[]).map(x => x.used||0); pactUsed = (d.pactMagic||[]).map(x => x.used||0);
   } catch(e) { console.warn('spells skipped', e); }
   return fitData(noMarkup({

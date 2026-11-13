@@ -5,7 +5,7 @@
 //   slots, free casts), SPELL, THEME, SKIN, WORD, FIRST_NAME, INITIALS, AVATAR, and helpers used everywhere: esc, sgn, $, ls,
 //   itemKey, ddbQty, itemCharges, slotsFor, keepAdded, ADD_MAX, ADD_ID, addPlain, addBody, addTime, addIdTime, addList, addClean, addRows,
 //   addSettle, addSpend, ADDM0, addedMoved, GEAR_FACTS, gearBit, keepGear, gearView, gearFlat, gearEff, GEAR, gearMoved, applyGear, mergeAdded, ddbImg, fillTpl, autoKey, spellBy,
-//   spellItem, itemSpellOn, spellReady, spellStats, resBy, resFind, resWord, srcTag.
+//   spellItem, itemSpellOn, spellReady, canRitual, bookRitual, spellStats, resBy, resFind, resWord, srcTag.
 // Uses: PACK (#pack), THEMES (#themes), compact(), derive(), activeModules(), ABIL, slug (§1),
 //   ftText() (§8b, a function declaration, so hoisted).
 // Order-sensitive: RES is filled here before §3 builds the play state from it; esc is defined near the end, so code
@@ -435,6 +435,19 @@ const spellBy = n => (DATA.spells||[]).find(x => x.name === n);
 const spellItem = sp => sp && sp.it ? (DATA.inventory || []).find(i => i.defId === sp.it.d) || null : null;
 const itemSpellOn = sp => !sp || !sp.it || (i => !!i && (i.qty || 0) > 0 && (!i.attune || i.attuned))(spellItem(sp));
 const spellReady = x => !!x && !!x.prepared && (x.from !== 'item' || itemSpellOn(x));
+// Rituals (#157, #158), per the casting class's rules edition. 2024 (SRD 5.2, "Ritual"): any prepared spell with the
+// Ritual tag. 2014 (SRD 5.1): only classes with the Ritual Casting feature (Bard, Cleric, Druid, Wizard; Artificer),
+// and a Warlock only with Pact of the Tome's Book of Ancient Secrets. A spell from a feat, species, item or background
+// keeps its Ritual tag as D&D Beyond gives it (the Ritual Caster feat). bookRitual: a Wizard casts a Ritual-tag spell
+// from the spellbook, prepared or not (both editions), so an unprepared one is still offered, as a ritual only.
+const RITUAL_2014 = /^(Bard|Cleric|Druid|Wizard|Artificer)$/;
+const spellClasses = x => [x.from].concat(x.alsoFrom || []).filter(f => (D.c.classes || []).some(k => k.name === f));
+const canRitual = x => {
+  if (!x || !x.ritual) return false;
+  const cls = spellClasses(x); if (!cls.length) return true;
+  return cls.some(f => D.edOf(f) !== 2014 || RITUAL_2014.test(f) || (f === 'Warlock' && (DATA.classOpts || []).some(n => /^Book of Ancient Secrets/.test(n))));
+};
+const bookRitual = x => !!x && !!x.ritual && !x.prepared && spellClasses(x).includes('Wizard');
 // The casting numbers for one spell: its own ability (feats), its class's, or the best caster's.
 // Returns {ab, atk, dc, mod}; falls back to Charisma when the sheet has no caster.
 function spellStats(sp){

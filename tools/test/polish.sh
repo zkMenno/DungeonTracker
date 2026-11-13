@@ -14,9 +14,14 @@
 #   "perf": #122's performance reports (about 35 minutes, each on a freshly reset server; they print tables and fail
 #   only when a script crashes, no budgets). Only when named. The game-night load test (tools/test/load-night.py)
 #   needs a server pinned like live: run it by hand, steps in its header.
+#   "matrix": #119's touch gestures (no server), then the cross-browser matrix (Chromium, Firefox, WebKit, its own
+#   server on port 8190; about 25 minutes; needs PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright install
+#   firefox webkit). Only when named.
+#   "visual": #119's screenshots at 320/390/1280, light and dark, compared with the visual-baseline branch
+#   (tools/visual-diff.js); differences are reported, not failures. Only when named.
 #   Scripts that look at staging (headers) only run when named, never by default: they read a real server.
 # Builds dist first if it's missing. Prints each test's output; exits 1 if any failed.
-# (Merged from #120–#122's and #133–#136's versions of this runner by the merge chats, 12 Nov.)
+# (Merged from #119–#122's and #133–#136's versions of this runner by the merge chats, 12–13 Nov.)
 cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
 LOCAL=(rulematrix flood data editions table export)   # the default set; other polish chats add their names here
 names=("$@"); [ ${#names[@]} = 0 ] && names=("${LOCAL[@]}")
@@ -39,6 +44,18 @@ for n in "${names[@]}"; do
       bash tools/devserver.sh reset fixtures >/dev/null 2>&1 || { echo "the local server didn't start (see /tmp/pb.log)"; fail=1; continue; }
       APP_DIR=$PWD DDB_FIXTURES=$PWD/tools/test/fixtures/ddb node "$t" || fail=1; continue ;;
   esac
+  if [ "$n" = matrix ]; then
+    echo "── #119 touch gestures (phone profile)"; TEST_OFFLINE_EXTERNAL=1 node tools/test/polish/gestures.js || fail=1
+    echo "── #119 cross-browser matrix"; node tools/test/polish/matrix.js all || fail=1; continue
+  fi
+  if [ "$n" = visual ]; then
+    base=/tmp/polish/baseline now=/tmp/polish/visual-now; echo "── #119 visual compare"
+    git fetch -q origin "+refs/heads/visual-baseline:refs/remotes/origin/visual-baseline" || { echo "no visual-baseline branch"; fail=1; continue; }
+    rm -rf "$base" "$now"; mkdir -p "$base"; git archive origin/visual-baseline | tar -x -C "$base"
+    PB_PORT=8190 PB_WORK=${PB_WORK2:-/home/claude/pbtest2} PB_PID=/tmp/pb2.pid PB_LOG=/tmp/pb2.log bash tools/devserver.sh reset fixtures >/dev/null || { fail=1; continue; }
+    node tools/test/polish/visual.js http://127.0.0.1:8190 "$now" || { fail=1; continue; }
+    node tools/visual-diff.js "$base" "$now" /tmp/polish/visual-diff; echo "(pictures of each change: /tmp/polish/visual-diff)"; continue
+  fi
   if [ "$n" = perf ]; then
     export APP_DIR=$PWD DDB_FIXTURES=$PWD/tools/test/fixtures/ddb PB_PORT=${PB_PORT:-8090}
     U=http://127.0.0.1:$PB_PORT
@@ -50,6 +67,7 @@ for n in "${names[@]}"; do
     done
     continue
   fi
+  [ -f "tools/test/polish/$n.js" ] && { echo "── $n"; node "tools/test/polish/$n.js" || fail=1; continue; }
   f=tools/test/polish/$n.py
   [ -f "$f" ] || { echo "no $f" >&2; fail=1; continue; }
   echo "── $n"

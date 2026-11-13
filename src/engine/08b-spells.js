@@ -4,7 +4,7 @@
    spellGroups, diceTxt), concBox, spellsPanel / paintSpells, spellTip (the spell glossary bubble, §16), the
    filters and search, itemCharge / itemCasts (a magic item's spells cast with its charges), castSpell / castAt /
    spellEffect.
-   Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
+   Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, canRitual, bookRitual, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
    icons, §8 attackGo / afterSheet. At run time: pipsHtml, classEmo (§10), linkify, decorate, closeTip (§16),
    autoCloseRoll (§18c). Spell filter picks, the search text and favourites live in ui (this device).
    ============================================================================ */
@@ -50,7 +50,11 @@ function spellRollLine(sp){
 // The dice groups a spell rolls at slot level lvl: [{x: {n, d, flat}, mod, type, heal}]. Damage types are one
 // group when the options share a die (Chromatic Orb: "Acid / Cold / …"); healing adds the casting modifier if the
 // spell says so. Save spells with several beams roll them all together; attack spells roll per beam. Agonizing
-// Blast adds the casting modifier to Eldritch Blast.
+// Blast adds the casting modifier to Eldritch Blast. Empowered Evocation (School of Evocation, Wizard 10, both
+// editions; D.empEvo from the Wizard module) adds INT to ONE damage roll of a Wizard evocation spell: here when the
+// spell makes one damage roll (Fireball, Magic Missile's darts together, Fire Bolt); a spell attack with several rays
+// (Scorching Ray) gets it as a once-per-cast rider instead (src/classes.js Wizard). #167: it wasn't added at all.
+const empEvo = sp => !!D.empEvo && sp.school === 'Evocation' && (sp.from === 'Wizard' || (sp.alsoFrom||[]).includes('Wizard'));
 function spellGroups(sp, lvl){
   const st = spellStats(sp), times = sp.attack ? 1 : spellCount(sp, lvl);
   if (sp.heal) { const x = spellDice(sp.heal, sp, lvl); return x ? [{x, mod: sp.heal.mod ? st.mod : 0, type:'', heal:true}] : []; }
@@ -58,11 +62,14 @@ function spellGroups(sp, lvl){
   if (!ds.length) return [];
   const same = ds.every(g => g.dice === ds[0].dice);
   const agon = sp.name === 'Eldritch Blast' && (DATA.classOpts || (DATA.maneuvers||[]).map(m => m.name)).some(n => /^Agonizing Blast/.test(n)) ? st.mod : 0;
+  const evo = empEvo(sp) && !(sp.attack && spellCount(sp, lvl) > 1) ? D.mod.int : 0;
   return (same ? [ds[0]] : ds).map((g, i) => { const x = spellDice(g, sp, lvl); if (x && times > 1) { x.n *= times; x.flat *= times; }
-    return {x, mod: i === 0 ? agon : 0, type: same ? ds.map(z => z.type).join(' / ') : g.type}; }).filter(g => g.x);
+    return {x, mod: i === 0 ? agon + evo : 0, type: same ? ds.map(z => z.type).join(' / ') : g.type}; }).filter(g => g.x);
 }
 // ── Concentration ──────────────────────────────────────────────────────────────────────────────────────────
 let concOpen = false;   // the fold-out list of concentration spells is open
+// War Caster (feat, both editions): advantage on the CON saves that keep concentration (the banner's save, §20)
+const warCaster = () => (DATA.feats || []).some(f => f && f.name === 'War Caster');
 // Concentration on the Spells tab (sp = the prepared spells). Concentrating: a banner with the spell, how long it
 // lasts, a CON save button for when you take damage, End and Change. Not concentrating (or Change): your
 // concentration spells as cards in a fold-out list, for a spell cast earlier or tracked at the table; casting one
@@ -82,7 +89,7 @@ function concBox(sp){
     + '<div class="concnow"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><span class="eyebrow">{{spells.concentration.concentratingOn}}</span><b class="cname">'+esc(S.conc)+'</b>'
     + '<span class="small muted">'+[dur(cur), '{{spells.concentration.aConSaveWhen}}'].filter(Boolean).join(', ')+'</span></div></div>'
     + '<div class="concact">'+toggle('{{spells.concentration.change}}')+'<span class="concr">'
-    + '<button class="btn small primary" data-save="con">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
+    + '<button class="btn small primary" data-save="con" data-conc="1">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
     + (concOpen ? picker : '')+'</div>';
   return '<div class="concbox">'
     + '<div class="concnow off"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><b class="cname">{{spells.concentration.notConcentrating}}</b>'
@@ -106,7 +113,7 @@ function slotCardHtml(){
 // Spells tab: casting numbers (one box per ability and bonus, shared by classes), concentration, slots, ⭐ favourites,
 // the filter card, then the prepared spells by level. Clears saved filter picks that no longer match any spell.
 function spellsPanel(){
-  const sp = (DATA.spells||[]).filter(spellReady);   // (an item's spells only while it's in use, §2)
+  const sp = (DATA.spells||[]).filter(x => spellReady(x) || bookRitual(x));   // (an item's spells only while it's in use, §2; a Wizard's unprepared rituals too, #158)
   if (!sp.length) return '<section class="card"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spells}}</h2><p class="small muted">{{spells.tab.noSpellsOnThe}}</p></section>';
   const casting = '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🪄</span>{{spells.tab.spellcasting}}</h2><button type="button" class="term hovertip" data-term="Concentration">{{spells.tab.concentration}}</button></div>' + concBox(sp)
     + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(', ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
@@ -116,7 +123,7 @@ function spellsPanel(){
   const row = x => { const free = RES.find(r => r.freeOf === x.name);
     // tag icons are glossary terms: tap (or hover on desktop) to see what they mean
     const ic = (term, e) => '<button type="button" class="chip ic term hovertip" data-term="'+term+'" aria-label="'+term+'">'+e+'</button>';
-    const tags = (x.conc ? ic('{{spells.tab.concentration2}}', '🧠') : '') + (x.ritual ? ic('{{spells.tab.ritual}}', '📖') : '')
+    const tags = (x.conc ? ic('{{spells.tab.concentration2}}', '🧠') : '') + (x.ritual ? ic('{{spells.tab.ritual}}', '📖') : '') + (bookRitual(x) ? '<span class="chip">{{spells.tab.bookRitual}}</span>' : '')
       + (/bonus action/.test(x.castTime||'') ? ic('{{spells.tab.bonusAction}}', '⚡') : /reaction/.test(x.castTime||'') ? ic('{{spells.tab.reaction}}', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
@@ -324,9 +331,10 @@ function castSpell(name){
   // (from the item: its charges, one option per level it can pay for; Menno, 8 Nov)
   const it = spellItem(sp), ic = itemCharge(sp);
   itemCasts(sp).forEach(([l, c]) => opts.push(['item:'+c, l, '🪄 '+esc(it.name)+(l > sp.level ? ' at '+ORD(l)+' level' : ''), (c === 1 ? '{{spells.cast.chargeOne}}' : '{{spells.cast.charges n='+c+'}}')+', {{spells.cast.chargesLeft n='+(ic.max - S[ic.key])+'}}']));
-  if (sp.ritual) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);
+  if (bookRitual(sp)) opts.length = 0;   // an unprepared spellbook spell: only as a ritual (#158)
+  if (canRitual(sp)) opts.push(['ritual', sp.level, '{{spells.cast.asARitual}}', '{{spells.cast.noSlotTakes10}}']);   // (#157: 2014 needs Ritual Casting)
   // (an item's spell that costs charges is cast with them, never for free; one D&D Beyond gives no cost for still is)
-  if (!sp.slot && !free && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
+  if (!sp.slot && !free && !bookRitual(sp) && !(sp.from === 'item' && sp.it && sp.it.n)) opts.unshift(['', sp.level, '{{spells.cast.castIt}}', '{{spells.cast.noSlotNeeded}}']);
   if (!opts.length) return showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div><div class="bd">{{spells.cast.noSlotsOfLevel level='+sp.level+'}}</div>');
   showRoll('<div class="head"><span class="title">'+esc(sp.name)+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + '<div class="stepnote">{{spells.cast.whichSlot sp='+esc(spellRollLine(sp).replace(/<[^>]+>/g,'') || spellMeta(sp))+'}}</div>'
@@ -379,7 +387,9 @@ function spellEffect(sp, lvl, ended, r){
   const life = heal && D.discipleLife && r && r.spell && !r.freeOf ? D.discipleLife + (r.slotLevel || lvl || 0) : 0;
   const tot = () => groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0) + life;
   let total = tot(), srv = null;
-  const half = /half as much|half damage|half the damage/i.test(sp.text||'');
+  // (Potent Cantrip, School of Evocation: a cantrip's save still does half damage on a success; D.potent from the
+  // Wizard module. #167: the card said "rolls to resist" unless the spell's own text said half)
+  const half = /half as much|half damage|half the damage/i.test(sp.text||'') || (!sp.level && !!sp.save && !!D.potent);
   const card = veil => (heal ? '<span hidden data-heal></span>' : '')
     + '<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + (sp.save ? '<div class="stepnote dmgc"><b>{{spells.cast.dcSave dc='+st.dc+' ability='+ABIL[sp.save-1].toUpperCase()+'}}</b> '+(half ? '{{spells.cast.halfDamageOnA}}' : '{{spells.cast.targetsRollToResist}}')+'</div>' : '')

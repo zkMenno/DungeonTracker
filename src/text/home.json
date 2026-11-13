@@ -291,7 +291,7 @@
     "characterMany": "{n} characters",
     "noteOne": "{n} note",
     "noteMany": "{n} notes",
-    "deleteAsk": "<b>Delete your account?</b> Your account, all your characters, trackers and notes (party log posts too), your enemies and your feedback are deleted straight away and leave the backups within 22 days. This can’t be undone. Your D&D Beyond characters aren’t touched.",
+    "deleteAsk": "<b>Delete your account?</b> Your account, all your characters, trackers and notes (party log posts too), your enemies and your feedback are deleted straight away and leave the backups within 32 days. This can’t be undone. Your D&D Beyond characters aren’t touched.",
     "deleteType": "Type your username, “<b>{name}</b>”, to confirm.",
     "deleteLast": "<b>Last check.</b> Delete <b>@{name}</b> and everything in it, for good?"
   },
