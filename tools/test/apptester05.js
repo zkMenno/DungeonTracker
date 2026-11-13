@@ -3,7 +3,11 @@
 // D&D Beyond answer the engine compacts itself (DATA_RAW, §2). Never the real player's sheet. It carries the spec's
 // values, not the real sheet's (CHA-based Tiefling spells, Hunger of Hadar, 1 of 4 first-level Sorcerer slots used,
 // the Wand with 1 charge used, Infernal contract 0.1 kg) and the spec's end state (2 of 3 pact slots, Mystic Arcanum
-// used, 1 Sorcery Point spent, Magical Cunning unused, 10 HP down plus 8 temporary, Hellfire lash).
+// used, 1 Sorcery Point spent, Magical Cunning unused, 10 HP down plus 8 temporary, Hellfire lash). Its layout follows the
+// real sheet as read on 13 Nov (WebFetch, once): every class-list spell "prepared": false; the Arcanum, Contact Other Plane
+// and the Fiend and Draconic spells under "spells" → "class"; each once-a-day spell listed twice (its free cast and its
+// cast with a slot); D&D Beyond's own action names (Font of Magic: Sorcery Points…, "Agonizing Blast (Eldritch Blast)");
+// upcast steps as D&D Beyond writes them (level = slot levels per step); "available" 0 on every slot row.
 // What it tests (#167's "What it tests" list), with the rules it's checked against (SRD 5.2):
 //   • a short rest refills only the pact slots (Pact Magic), not the Sorcerer's slots, Sorcery Points, the Arcanum
 //     or the species' once-a-day spells;
@@ -78,7 +82,7 @@ withBrowser(async browser => {
   check('Eldritch Blast at character level 14: 3 beams, each 1d10 + 5 force (Agonizing Blast adds CHA to every beam), +10 to hit',
     eb.beams === 3 && eb.dice === '1d10' && eb.mod === 5 && eb.hit === 10 && /× 3/.test(eb.line) && /1d10\+5/.test(eb.line), eb);
   await p.close2();
-  { const q = await openSheet(browser, rawSheet('sefra-noagon', d => { d.options.class = d.options.class.filter(o => o.definition.name !== 'Agonizing Blast'); }));
+  { const q = await openSheet(browser, rawSheet('sefra-noagon', d => { d.options.class = d.options.class.filter(o => !/^Agonizing Blast/.test(o.definition.name)); }));
     const g = await q.evaluate(() => spellGroups(spellBy('Eldritch Blast'), 0)[0]);
     check('without Agonizing Blast: Eldritch Blast adds nothing to its damage', g && g.mod === 0 && g.x.flat === 0, g);
     check('no page errors (without Agonizing Blast)', !q.errs.length, q.errs); await q.close2(); }
@@ -115,7 +119,7 @@ withBrowser(async browser => {
   check('no page errors', !p.errs.length, p.errs); await p.close2();
 
   // the other shape: D&D Beyond puts no limited use on the Arcanum spell → the Warlock module's own tracker
-  { const q = await openSheet(browser, rawSheet('sefra-nolu', d => { d.classSpells[0].spells.find(x => x.definition.name === 'Circle of Death').limitedUse = null; }));
+  { const q = await openSheet(browser, rawSheet('sefra-nolu', d => { d.spells.class.find(x => x.definition.name === 'Circle of Death').limitedUse = null; }));
     const a = await q.evaluate(() => { const r = resBy('sp_circle-of-death'); return r && { max: r.max, short: r.short, name: r.name }; });
     const o = await castOpts(q, 'Circle of Death');
     const rest = await q.evaluate(() => { castAt('Circle of Death', 6, 'free'); closeRoll(); const a = S['sp_circle-of-death']; restRestored = false; restoreShort(true);

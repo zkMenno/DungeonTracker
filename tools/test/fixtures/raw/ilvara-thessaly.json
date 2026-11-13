@@ -558,6 +558,15 @@
 "availableToMulticlass": true,
 "isGranted": true,
 "value": 2
+},
+{
+"type": "bonus",
+"subType": "armored-armor-class",
+"componentId": 930001,
+"friendlySubtypeName": "Armored Armor Class",
+"availableToMulticlass": true,
+"isGranted": true,
+"value": 1
 }
 ],
 "background": [
@@ -662,6 +671,16 @@
 "activationType": 8
 },
 "snippet": "Invented: Arcane Recovery."
+},
+{
+"name": "Sculpt Spells",
+"componentId": 91005,
+"limitedUse": null,
+"activation": {
+"activationTime": null,
+"activationType": 8
+},
+"snippet": "Invented: Sculpt Spells."
 },
 {
 "name": "Second Wind",
@@ -857,21 +876,21 @@
 "higherLevelDefinitions": [
 {
 "level": 5,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "2d10"
 }
 },
 {
 "level": 11,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "3d10"
 }
 },
 {
 "level": 17,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "4d10"
 }
@@ -885,6 +904,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": false,
@@ -931,21 +951,21 @@
 "higherLevelDefinitions": [
 {
 "level": 5,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "2d8"
 }
 },
 {
 "level": 11,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "3d8"
 }
 },
 {
 "level": 17,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "4d8"
 }
@@ -959,6 +979,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": false,
@@ -969,16 +990,16 @@
 {
 "definition": {
 "id": 910203,
-"name": "Acid Splash",
+"name": "Light",
 "level": 0,
-"school": "Conjuration",
+"school": "Evocation",
 "activation": {
 "activationTime": 1,
 "activationType": 1
 },
 "range": {
-"origin": "Ranged",
-"rangeValue": 60,
+"origin": "Touch",
+"rangeValue": 0,
 "aoeType": null,
 "aoeValue": null
 },
@@ -987,52 +1008,20 @@
 "durationUnit": null,
 "durationType": "Instantaneous"
 },
-"description": "<p>Invented: what Acid Splash does.</p>",
+"description": "<p>Invented: what Light does.</p>",
 "concentration": false,
 "ritual": false,
-"saveDcAbilityId": 2,
-"requiresSavingThrow": true,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
 "attackType": null,
 "scaleType": "characterlevel",
-"modifiers": [
-{
-"type": "damage",
-"subType": "acid",
-"die": {
-"diceString": "1d6"
-},
-"atHigherLevels": {
-"higherLevelDefinitions": [
-{
-"level": 5,
-"typeId": 11,
-"dice": {
-"diceString": "2d6"
-}
-},
-{
-"level": 11,
-"typeId": 11,
-"dice": {
-"diceString": "3d6"
-}
-},
-{
-"level": 17,
-"typeId": 11,
-"dice": {
-"diceString": "4d6"
-}
-}
-]
-}
-}
-],
+"modifiers": [],
 "atHigherLevels": {
 "higherLevelDefinitions": []
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": false,
@@ -1074,6 +1063,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": false,
@@ -1120,21 +1110,21 @@
 "higherLevelDefinitions": [
 {
 "level": 5,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "2d8"
 }
 },
 {
 "level": 11,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "3d8"
 }
 },
 {
 "level": 17,
-"typeId": 11,
+"typeId": 15,
 "dice": {
 "diceString": "4d8"
 }
@@ -1148,6 +1138,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": false,
@@ -1189,6 +1180,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1230,6 +1222,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1271,6 +1264,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1312,6 +1306,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1352,7 +1347,7 @@
 "type": "damage",
 "subType": "force",
 "die": {
-"diceString": "1d4+1"
+"diceString": "1d4 + 1"
 },
 "atHigherLevels": {
 "higherLevelDefinitions": []
@@ -1362,16 +1357,17 @@
 "atHigherLevels": {
 "higherLevelDefinitions": [
 {
-"level": 2,
+"level": 1,
 "typeId": 16,
 "value": 1,
-"details": "dart",
+"details": "Darts",
 "dice": null
 }
 ]
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1413,6 +1409,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1454,6 +1451,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1495,6 +1493,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1540,8 +1539,8 @@
 "atHigherLevels": {
 "higherLevelDefinitions": [
 {
-"level": 2,
-"typeId": 11,
+"level": 1,
+"typeId": 15,
 "dice": {
 "diceString": "1d6"
 }
@@ -1555,6 +1554,7 @@
 },
 "higherLevelDescription": "Invented: stronger when cast higher."
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1596,6 +1596,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1637,6 +1638,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1678,6 +1680,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1728,16 +1731,17 @@
 "atHigherLevels": {
 "higherLevelDefinitions": [
 {
-"level": 3,
+"level": 1,
 "typeId": 16,
 "value": 1,
-"details": "ray",
+"details": "Rays",
 "dice": null
 }
 ]
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1779,6 +1783,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1820,6 +1825,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1861,6 +1867,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1906,8 +1913,8 @@
 "atHigherLevels": {
 "higherLevelDefinitions": [
 {
-"level": 4,
-"typeId": 11,
+"level": 1,
+"typeId": 15,
 "dice": {
 "diceString": "1d6"
 }
@@ -1921,6 +1928,7 @@
 },
 "higherLevelDescription": "Invented: stronger when cast higher."
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -1962,6 +1970,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2003,6 +2012,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2048,8 +2058,8 @@
 "atHigherLevels": {
 "higherLevelDefinitions": [
 {
-"level": 4,
-"typeId": 11,
+"level": 1,
+"typeId": 15,
 "dice": {
 "diceString": "1d6"
 }
@@ -2063,6 +2073,7 @@
 },
 "higherLevelDescription": "Invented: stronger when cast higher."
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2125,6 +2136,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2166,6 +2178,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2207,6 +2220,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2248,6 +2262,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2289,6 +2304,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2334,8 +2350,8 @@
 "atHigherLevels": {
 "higherLevelDefinitions": [
 {
-"level": 6,
-"typeId": 11,
+"level": 1,
+"typeId": 15,
 "dice": {
 "diceString": "1d8"
 }
@@ -2349,6 +2365,7 @@
 },
 "higherLevelDescription": "Invented: stronger when cast higher."
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2401,6 +2418,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": true,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2453,6 +2471,7 @@
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": true,
@@ -2468,16 +2487,16 @@
 {
 "definition": {
 "id": 910291,
-"name": "Prestidigitation",
+"name": "Acid Splash",
 "level": 0,
-"school": "Transmutation",
+"school": "Conjuration",
 "activation": {
 "activationTime": 1,
 "activationType": 1
 },
 "range": {
 "origin": "Ranged",
-"rangeValue": 10,
+"rangeValue": 60,
 "aoeType": null,
 "aoeValue": null
 },
@@ -2486,19 +2505,53 @@
 "durationUnit": null,
 "durationType": "Instantaneous"
 },
-"description": "<p>Invented: what Prestidigitation does.</p>",
+"description": "<p>Invented: what Acid Splash does.</p>",
 "concentration": false,
 "ritual": false,
-"saveDcAbilityId": null,
-"requiresSavingThrow": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
 "attackType": null,
 "scaleType": "characterlevel",
-"modifiers": [],
+"modifiers": [
+{
+"type": "damage",
+"subType": "acid",
+"die": {
+"diceString": "1d6"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 5,
+"typeId": 15,
+"dice": {
+"diceString": "2d6"
+}
+},
+{
+"level": 11,
+"typeId": 15,
+"dice": {
+"diceString": "3d6"
+}
+},
+{
+"level": 17,
+"typeId": 15,
+"dice": {
+"diceString": "4d6"
+}
+}
+]
+}
+}
+],
 "atHigherLevels": {
 "higherLevelDefinitions": []
 },
 "higherLevelDescription": null
 },
+"countsAsKnownSpell": true,
 "prepared": false,
 "alwaysPrepared": false,
 "usesSpellSlot": false,
@@ -2516,32 +2569,32 @@
 {
 "level": 1,
 "used": 2,
-"available": 4
+"available": 0
 },
 {
 "level": 2,
 "used": 0,
-"available": 3
+"available": 0
 },
 {
 "level": 3,
 "used": 1,
-"available": 3
+"available": 0
 },
 {
 "level": 4,
 "used": 0,
-"available": 3
+"available": 0
 },
 {
 "level": 5,
 "used": 0,
-"available": 2
+"available": 0
 },
 {
 "level": 6,
 "used": 1,
-"available": 1
+"available": 0
 },
 {
 "level": 7,
