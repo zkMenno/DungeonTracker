@@ -24,7 +24,7 @@ routerAdd("GET", "/api/foes/types", (e) => {
 routerAdd("POST", "/api/foes/types", (e) => {
   const f = require(`${__hooks}/foes_utils.js`), u = require(`${__hooks}/table_utils.js`);
   const me = e.auth.id, b = e.requestInfo().body || {};
-  if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooManyDmSaves}}");
   const put = Array.isArray(b.put) ? b.put : [], del = Array.isArray(b.del) ? b.del : [];
   if (put.length > f.MAX_LIB || del.length > 200) throw new BadRequestError("foes: at most 60 types and 200 deletions at once");
   // each type on its own: one that's too big (or broken) comes back in "bad" and doesn't stop the others
@@ -73,7 +73,7 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   if (t.getString("dm") !== me) throw nope();
   // counted before the size and shape check, as on /api/foes/types: refused saves count too, so a script can't make
   // the server walk 200 KB fights without limit (review #57, #58)
-  if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooManyDmSaves}}");
   let fight; try { fight = f.checkFight(b.fight); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   let gone = false, out = null;
   $app.runInTransaction(tx => {

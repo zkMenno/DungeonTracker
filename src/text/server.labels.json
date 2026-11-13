@@ -84,6 +84,7 @@
       "Busy: D&D Beyond asked us to wait",
       "The app adds “Your turn in 30 s.” after it (the sheet reads that part to wait, so it stays in the code)."
     ],
+    "tooManyNewCharacters": "An account's 11th new character within 10 minutes (our own cap, not D&D Beyond's)",
     "mailBusy": "A code mail refused because the day's (or hour's) email budget is used up",
     "tooManySaves": "More than 150 tracker saves (200 character or 120 note saves) in a minute from one account",
     "tooManyNotes": "More than 30 new notes in a minute",
@@ -99,6 +100,7 @@
     ],
     "signIn": "Rolling while signed out",
     "tooMany": "Too many rolls in a few seconds",
+    "tooManyDmSaves": "DM screen: more than 120 monster or fight saves in a minute from one account",
     "busy": "Shared rolls: the server is busy (the sheet then rolls on the device, unshared)",
     "notThere": "Rolling to a table you're not at (or one that's gone)",
     "noCharacter": "Asking for tables of a character that isn't yours",
