@@ -127,6 +127,8 @@ for i in range(12):
     st.append(s); first = first or (d if s == 429 else None)
     if s == 200: req('DELETE','/api/collections/characters/records/'+d['id'], tok=tok, ip=ip)
 report('New characters, one account', 10, st, first, 'add and remove, one a time')
+m = plain(first)[1] if first else ''
+check('…its sentence is about adding characters, not D&D Beyond (Job #130)', 'D&D Beyond' not in m and 'characters' in m, m)
 
 # ── Rolls ───────────────────────────────────────────────────────────────────────────────────────────────────────
 # 20 in 10 seconds and 600 an hour per account (table_utils.js allowRoll).
@@ -144,6 +146,8 @@ report('Rolls, one account', 20, [s for s,_ in res], next((d for s,d in res if s
 ip = next(IP); tok, me = user('flood-foes-'+RUN, ip)
 st, first = seq(lambda i: req('POST','/api/foes/types',{'put':[],'del':[]}, tok, ip=ip), 125)
 report('Monster saves, one account', 120, st, first, 'one a time (empty saves)')
+m = plain(first)[1] if first else ''
+check('…its sentence is about DM-screen saves, not rolls (Job #130)', 'roll' not in m.lower() and 'DM screen' in m, m)
 
 # ── Feedback ────────────────────────────────────────────────────────────────────────────────────────────────────
 # 5 in 10 minutes per IP (migration 1761800000, "feedback:create"); signed in or not.
