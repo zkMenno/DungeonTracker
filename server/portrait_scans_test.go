@@ -137,6 +137,20 @@ func TestBaselineScansRefusedFast(t *testing.T) {
 	}
 }
 
+// a 4-channel (CMYK) baseline file gets one scan: the review's dearest case was four full scans of one (~1 s)
+func TestCMYKBaselineOneScan(t *testing.T) {
+	sof := []byte{0xFF, 0xD8, 0xFF, 0xC0, 0x00, 20, 8, 0x0B, 0xB8, 0x0F, 0xA0, 4, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 4, 0x11, 0}
+	sos := []byte{0xFF, 0xDA, 0x00, 14, 4, 1, 0, 2, 0, 3, 0, 4, 0, 0, 63, 0, 0x00}
+	one := append(append(append([]byte{}, sof...), sos...), 0xFF, 0xD9)
+	if n, a := jpegScans(one); n != 1 || a != 1 {
+		t.Errorf("CMYK, one scan: %d scans, %d allowed; want 1 and 1", n, a)
+	}
+	two := append(append(append(append([]byte{}, sof...), sos...), sos...), 0xFF, 0xD9)
+	if n, a := jpegScans(two); n != 2 || a != 1 || !tooManyScans(two) {
+		t.Errorf("CMYK, two scans: %d scans, %d allowed, refused %v; want 2, 1, true", n, a, tooManyScans(two))
+	}
+}
+
 func TestRealJPEGScans(t *testing.T) {
 	if n, a := jpegScans(exifJPEG(t, 800, 600)); n != 1 || a != 3 {
 		t.Errorf("baseline colour photo: %d scans, %d allowed; want 1 and 3 (one per channel)", n, a)

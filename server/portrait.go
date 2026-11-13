@@ -409,7 +409,8 @@ func uploadPortrait(e *core.RequestEvent) error {
 // about ten minutes (#131 re-audit, #170). A baseline scan is dearer still (every block is turned back into pixels),
 // so the review of the fix found 26 scans of a 48 MP greyscale baseline file in 4.76 MB taking 6 s. Allowed: a
 // progressive file (SOF2, 6, 10, 14) up to portraitMaxScans (cameras and libjpeg/mozjpeg write 6 to 10); any other
-// one scan per colour channel (real files have one interleaved scan, or one per channel). No frame header before the
+// one scan per colour channel (real files have one interleaved scan, or one per channel), except a 4-channel (CMYK)
+// one: a single scan, as Adobe and libjpeg write them. No frame header before the
 // first scan: 1 (Go's decoder refuses such a file anyway).
 // Steps over segments by their length, and over the image data after each SOS the way Go's decoder does (FF 00 is a
 // data byte, RST0–7 and fill bytes carry nothing). A cut-off or broken file just stops the count: the decoder refuses
@@ -440,8 +441,10 @@ func jpegScans(b []byte) (scans, allowed int) {
 		if scans == 0 && m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC && i+9 < len(b) { // a frame header
 			if m&0x03 == 0x02 {
 				allowed = portraitMaxScans
+			} else if c := int(b[i+9]); c == 4 {
+				allowed = 1 // 4 channels (CMYK): real files write one interleaved scan, and four full ones are the dearest case (review, #170)
 			} else {
-				allowed = max(1, int(b[i+9]))
+				allowed = max(1, c)
 			}
 		}
 		i += 2 + n
