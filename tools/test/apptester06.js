@@ -7,8 +7,7 @@
 // Acid Splash for Light among the cantrips, so Potent Cantrip has a cantrip with a saving throw to work on.
 // What it tests (#167's "What it tests" list), with the rules it's checked against (SRD 5.1 and the 2014 PHB):
 //   • prepared count against spellbook size: INT mod + Wizard level = 17 of the 28 spells in the book are prepared,
-//     and only those (and the cantrips) are on the Spells tab; rituals cast from the book unprepared: Job #158 (its
-//     own chat), checked here as a known gap until that lands;
+//     and those, the cantrips and the book's unprepared rituals (cast only as rituals, #158) are on the Spells tab;
 //   • Arcane Recovery's limits: slot levels up to half the Wizard level (6), none of 6th level or higher, once per
 //     long rest (not back on a short rest);
 //   • the concentration save: CON +7 (Resilient's proficiency; the Fighter's CON save doesn't come with a later
@@ -35,7 +34,6 @@ function rawSheet(name, edit){
   return f;
 }
 // a check of a gap another job is fixing: KNOWN (not counted as a failure) until it passes, then a plain PASS
-const known = (job, name, ok, detail) => ok ? check(name, true) : console.log('KNOWN (Job #' + job + ') ' + name + '  → ' + JSON.stringify(detail));
 const castOpts = (p, name) => p.evaluate(n => { if (typeof closeRoll === 'function') closeRoll(); document.querySelectorAll('#dock .slotpick').forEach(e => e.remove());
   castSpell(n); const o = [...document.querySelectorAll('#dock .slotopt')].map(b => [b.dataset.k, +b.dataset.l]); closeRoll(); return o; }, name);
 const click = (p, sel) => p.evaluate(s => { const b = document.querySelector(s); if (!b) throw new Error('no ' + s); b.click(); }, sel);
@@ -61,7 +59,7 @@ withBrowser(async browser => {
   await p.evaluate(() => goTab('spells')); await p.waitForTimeout(300);
   const tab = await p.evaluate(() => { const shown = [...document.querySelectorAll('.panel[data-panel="spells"] [data-act="cast"]')].map(b => b.dataset.spell);
     const sp = n => spellBy(n);
-    return { shown, book: DATA.spells.filter(x => x.from === 'Wizard' && x.level > 0).length, prep: shown.filter(n => sp(n) && sp(n).level > 0).length,
+    return { shown, book: DATA.spells.filter(x => x.from === 'Wizard' && x.level > 0).length, prep: shown.filter(n => sp(n) && sp(n).level > 0 && sp(n).prepared).length,
       cantrips: shown.filter(n => sp(n) && !sp(n).level).length, rule: D.mod.int + DATA.classes.find(k => k.name === 'Wizard').level }; });
   check('spellbook of 28; the Spells tab lists the 17 prepared (INT +5 + Wizard 12 = 17) and the 6 cantrips',
     tab.book === 28 && tab.prep === 17 && tab.rule === 17 && tab.cantrips === 6, { book: tab.book, prep: tab.prep, rule: tab.rule, cantrips: tab.cantrips });
@@ -69,7 +67,7 @@ withBrowser(async browser => {
     UNPREP.every(n => !tab.shown.includes(n)), tab.shown.filter(n => UNPREP.includes(n)));
   const rit = [];
   for (const n of RITUALS) rit.push([n, tab.shown.includes(n), keys(await castOpts(p, n)), await p.evaluate(n => spellBy(n).level, n)]);
-  known(158, 'the five unprepared rituals in the book (Detect Magic, Find Familiar, Identify, Alarm, Tiny Hut) are on the Spells tab, cast only as rituals',
+  check('the five unprepared rituals in the book (Detect Magic, Find Familiar, Identify, Alarm, Tiny Hut) are on the Spells tab, cast only as rituals (#158)',
     rit.every(([, on, k, l]) => on && k === 'ritual@' + l), rit);
   const hk = await castOpts(p, 'Haste');
   check('a prepared spell that isn\'t a ritual (Haste): slots of 3rd level and up, no "as a ritual"', hk.length && hk.every(([k, l]) => /^sl\d$/.test(k) && l >= 3), hk);
