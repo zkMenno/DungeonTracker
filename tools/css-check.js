@@ -130,6 +130,17 @@ function focusRules(file, text) {
   return out;
 }
 
+// Controls aren't text (DESIGN.md §6, #155/#161): the sheet's and the web pages' style sheets each need a top-level rule
+// that makes buttons, tabs and chips unselectable with no long-press callout. Returns a problem or null.
+const NO_SELECT_FILES = ['src/app.css', 'web/home.css'];
+function controlsNotText(file, text) {
+  if (!NO_SELECT_FILES.includes(file)) return null;
+  const need = ['button', '[role="button"]', '.btn', '.chip'].concat(file === 'src/app.css' ? ['[role="tab"]'] : []);
+  const ok = parse(text).some(n => n.type === 'rule' && /(^|;|\s)user-select\s*:\s*none/.test(n.body) && /-webkit-touch-callout\s*:\s*none/.test(n.body)
+    && need.every(x => norm(n.sel).split(',').includes(x)));
+  return ok ? null : 'no top-level rule gives ' + need.join(', ') + ' user-select: none and -webkit-touch-callout: none (controls aren\'t text)';
+}
+
 if (require.main === module) {
   const root = path.join(__dirname, '..');
   const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/app.css', 'web/home.css', 'src/theme.css', 'web/sheet.css', 'web/feedback.css', 'web/admin.css'];
@@ -140,9 +151,10 @@ if (require.main === module) {
     catch (e) { console.log('FAIL ' + f + ': ' + e.message); bad++; continue; }
     for (const x of d) { bad++; console.log('FAIL ' + f + ': "' + x.sel + '"' + (x.ctx ? ' in ' + x.ctx.replace(/ \/ /g, ' › ') : '') + ' is written in ' + x.lines.length + ' rules (lines ' + x.lines.join(', ') + '): merge them into one'); }
     for (const x of motionRules(f, fs.readFileSync(path.join(root, f), 'utf8'))) { bad++; console.log('FAIL ' + f + ':' + x.line + ': ' + x.what + ' (DESIGN.md §4 / §6)'); }
+    const nt = controlsNotText(f, fs.readFileSync(path.join(root, f), 'utf8')); if (nt) { bad++; console.log('FAIL ' + f + ': ' + nt + ' (DESIGN.md §6)'); }
     for (const x of focusRules(f, fs.readFileSync(path.join(root, f), 'utf8'))) { bad++; console.log('FAIL ' + f + ':' + x.line + ': ' + x.what + ' (DESIGN.md §7)'); }
   }
   if (bad) { console.log(bad + ' CSS problem' + (bad > 1 ? 's' : '')); process.exit(1); }
-  console.log('PASS css-check: no selector written twice, no ungated :hover, ease-in, transition: all or scale(0), no outline: none without a ring (' + files.join(', ') + ')');
+  console.log('PASS css-check: no selector written twice, no ungated :hover, ease-in, transition: all or scale(0), no outline: none without a ring, controls aren\'t text (' + files.join(', ') + ')');
 }
-module.exports = { parse, norm, normPre, lineOf, duplicates, motionRules, focusRules };
+module.exports = { parse, norm, normPre, lineOf, duplicates, motionRules, focusRules, controlsNotText };
