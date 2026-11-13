@@ -50,7 +50,11 @@ function spellRollLine(sp){
 // The dice groups a spell rolls at slot level lvl: [{x: {n, d, flat}, mod, type, heal}]. Damage types are one
 // group when the options share a die (Chromatic Orb: "Acid / Cold / …"); healing adds the casting modifier if the
 // spell says so. Save spells with several beams roll them all together; attack spells roll per beam. Agonizing
-// Blast adds the casting modifier to Eldritch Blast.
+// Blast adds the casting modifier to Eldritch Blast. Empowered Evocation (School of Evocation, Wizard 10, both
+// editions; D.empEvo from the Wizard module) adds INT to ONE damage roll of a Wizard evocation spell: here when the
+// spell makes one damage roll (Fireball, Magic Missile's darts together, Fire Bolt); a spell attack with several rays
+// (Scorching Ray) gets it as a once-per-cast rider instead (src/classes.js Wizard). #167: it wasn't added at all.
+const empEvo = sp => !!D.empEvo && sp.school === 'Evocation' && (sp.from === 'Wizard' || (sp.alsoFrom||[]).includes('Wizard'));
 function spellGroups(sp, lvl){
   const st = spellStats(sp), times = sp.attack ? 1 : spellCount(sp, lvl);
   if (sp.heal) { const x = spellDice(sp.heal, sp, lvl); return x ? [{x, mod: sp.heal.mod ? st.mod : 0, type:'', heal:true}] : []; }
@@ -58,11 +62,14 @@ function spellGroups(sp, lvl){
   if (!ds.length) return [];
   const same = ds.every(g => g.dice === ds[0].dice);
   const agon = sp.name === 'Eldritch Blast' && (DATA.classOpts || (DATA.maneuvers||[]).map(m => m.name)).some(n => /^Agonizing Blast/.test(n)) ? st.mod : 0;
+  const evo = empEvo(sp) && !(sp.attack && spellCount(sp, lvl) > 1) ? D.mod.int : 0;
   return (same ? [ds[0]] : ds).map((g, i) => { const x = spellDice(g, sp, lvl); if (x && times > 1) { x.n *= times; x.flat *= times; }
-    return {x, mod: i === 0 ? agon : 0, type: same ? ds.map(z => z.type).join(' / ') : g.type}; }).filter(g => g.x);
+    return {x, mod: i === 0 ? agon + evo : 0, type: same ? ds.map(z => z.type).join(' / ') : g.type}; }).filter(g => g.x);
 }
 // ── Concentration ──────────────────────────────────────────────────────────────────────────────────────────
 let concOpen = false;   // the fold-out list of concentration spells is open
+// War Caster (feat, both editions): advantage on the CON saves that keep concentration (the banner's save, §20)
+const warCaster = () => (DATA.feats || []).some(f => f && f.name === 'War Caster');
 // Concentration on the Spells tab (sp = the prepared spells). Concentrating: a banner with the spell, how long it
 // lasts, a CON save button for when you take damage, End and Change. Not concentrating (or Change): your
 // concentration spells as cards in a fold-out list, for a spell cast earlier or tracked at the table; casting one
@@ -82,7 +89,7 @@ function concBox(sp){
     + '<div class="concnow"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><span class="eyebrow">{{spells.concentration.concentratingOn}}</span><b class="cname">'+esc(S.conc)+'</b>'
     + '<span class="small muted">'+[dur(cur), '{{spells.concentration.aConSaveWhen}}'].filter(Boolean).join(', ')+'</span></div></div>'
     + '<div class="concact">'+toggle('{{spells.concentration.change}}')+'<span class="concr">'
-    + '<button class="btn small primary" data-save="con">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
+    + '<button class="btn small primary" data-save="con" data-conc="1">{{spells.concentration.conSave bonus='+sgn(con.bonus)+'}}</button><button class="btn small" data-act="concend">{{spells.concentration.end}}</button></span></div>'
     + (concOpen ? picker : '')+'</div>';
   return '<div class="concbox">'
     + '<div class="concnow off"><span class="cbrain" aria-hidden="true">🧠</span><div class="ctx"><b class="cname">{{spells.concentration.notConcentrating}}</b>'
@@ -379,7 +386,9 @@ function spellEffect(sp, lvl, ended, r){
   const life = heal && D.discipleLife && r && r.spell && !r.freeOf ? D.discipleLife + (r.slotLevel || lvl || 0) : 0;
   const tot = () => groups.reduce((t,g) => t + sum(g.v) + g.x.flat + g.mod, 0) + life;
   let total = tot(), srv = null;
-  const half = /half as much|half damage|half the damage/i.test(sp.text||'');
+  // (Potent Cantrip, School of Evocation: a cantrip's save still does half damage on a success; D.potent from the
+  // Wizard module. #167: the card said "rolls to resist" unless the spell's own text said half)
+  const half = /half as much|half damage|half the damage/i.test(sp.text||'') || (!sp.level && !!sp.save && !!D.potent);
   const card = veil => (heal ? '<span hidden data-heal></span>' : '')
     + '<div class="head"><span class="title">'+esc(sp.name)+(lvl > sp.level ? ' {{spells.cast.level2 lvl='+ORD(lvl)+'}}' : '')+'</span><button class="x" data-act="close" aria-label="{{attr:spells.cast.close}}">×</button></div>'
     + (sp.save ? '<div class="stepnote dmgc"><b>{{spells.cast.dcSave dc='+st.dc+' ability='+ABIL[sp.save-1].toUpperCase()+'}}</b> '+(half ? '{{spells.cast.halfDamageOnA}}' : '{{spells.cast.targetsRollToResist}}')+'</div>' : '')

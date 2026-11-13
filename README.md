@@ -65,6 +65,12 @@ raw D&D Beyond answer (Odessa Brightscale, Sorcerer 5 / Bard 5 / Cleric 3) that 
 `tools/test/apptester04.js` checks the AppTester-04 fixes (2014 multiclass proficiencies, tool Expertise, Rage and Frenzy
 on 2014 rules, Wild Shape forms, item spells paid in charges) and Gear → Attune / End attunement with its 3-item picker,
 on `tools/test/fixtures/raw/thistledown.json` (Pell Thistledown, an invented 2014 Rogue 5 / Druid 4 / Barbarian 3).
+`tools/test/apptester05.js` and `apptester06.js` check the AppTester-05 and -06 lists of #167 (two slot pools, Hex from
+either, Eldritch Blast's beams, pact slots into Sorcery Points, Mystic Arcanum and Tiefling spells; prepared spells against
+the spellbook, Arcane Recovery, War Caster and Resilient on concentration, Empowered Evocation, Potent Cantrip, 2014
+multiclass armour, the familiar) on `tools/test/fixtures/raw/sefra-vael.json` (an invented 2024 Tiefling Warlock 11 /
+Sorcerer 3) and `ilvara-thessaly.json` (an invented 2014 High Elf Wizard 12 / Fighter 1). A `KNOWN (Job #n)` line is a
+gap another job is fixing: it prints but doesn't fail the run.
 `tools/test/grow.js` checks the 📈 Grow tab every character gets (`src/engine/11b-grow.js`: the next 3–5 levels, pathways,
 multiclass dips, the player's ★ plan in the tracker, `S.plan`) on changed copies of the invented D&D Beyond fixtures.
 

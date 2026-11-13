@@ -43,6 +43,9 @@ document.addEventListener('click', e => {
   if (ds.hit) { attackGo(ds.hit); const b = !e.detail && document.querySelector('#dock .atkopt.adv'); if (b) b.focus({ preventScroll: true }); return; }
   if (ds.combo) return rollCombo(ds.combo);
   if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', (D.checkBonus || D.mod)[ds.check]); }
+  // (the concentration banner's CON save, §8b: War Caster gives advantage on it; #167, it rolled a plain save)
+  if (ds.save && ds.conc && warCaster()) { closeTip(); const s = D.saves.find(x=>x.a==='con'), ch = condHint(...condKindOf(s.name+' save'));
+    return rollCheckMode(s.name+' save', s.bonus, ch.mode === 'dis' ? 'norm' : 'adv', { why: '<div class="condnote"><span>{{spells.concentration.warCasterAdv}}</span></div>' + ch.html }); }
   if (ds.save) { closeTip(); const s = D.saves.find(x=>x.a===ds.save); return rollCheck(s.name+' save', s.bonus); }
   if (ds.tool) { closeTip(); return rollCheck(ds.tool, +ds.b); }
   if (ds.skill) { closeTip(); const s = D.skills.find(x=>x.name===ds.skill); return rollCheck(s.name, s.bonus); }
