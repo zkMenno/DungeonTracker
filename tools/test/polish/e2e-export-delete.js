@@ -14,7 +14,7 @@ const { chromium } = require('playwright'), watch = require('../web/watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 const PB_WORK = process.env.PB_WORK || '/home/claude/pbtest';
 const PHOTO = fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg')).toString('base64');
-const KNOWN = { foes: '#162' };
+// (no KNOWN lines open: #162's enemy list and fights went in with #84)
 let fails = 0;
 const ok = (n, c, d, known) => { if (!c && known) return console.log('KNOWN ' + n + ' (' + known + ')' + (d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 300)));
   if (!c) fails++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d).slice(0, 400))); };
@@ -68,7 +68,10 @@ const ok = (n, c, d, known) => { if (!c && known) return console.log('KNOWN ' + 
   ok('export: the tracker with its play_rev', tr.rev === play.rev && tr.state && tr.state.hp === play.state.hp, { rev: tr.rev, want: play.rev });
   ok('export: the note', (data.notes || []).some(n => /Export me/.test(n.text)));
   ok('export: the sign-in log (time and method only, no address)', (data.signins || []).length >= 1 && data.signins.every(s => s.method && s.created && !('ip' in s) && !('user' in s)), data.signins);
-  ok('export: the DM\'s enemy list and fights', Array.isArray(data.foe_types || data.enemies) && Array.isArray(data.foe_fights || data.fights), Object.keys(data), KNOWN.foes);
+  // #162: the enemy list (enemyTypes) and the fights at her tables (fights) were added with #84; tables she runs too
+  ok('export: the DM\'s enemy list (the kept Goblin)', (data.enemyTypes || []).length === 1 && JSON.stringify(data.enemyTypes[0]).includes('expgob'), { keys: Object.keys(data), enemyTypes: data.enemyTypes });
+  ok('export: the fight at her table', (data.fights || []).length === 1 && data.fights[0].table === T, data.fights);
+  ok('export: the table she runs', (data.tables || []).some(t => t.id === T), data.tables);
 
   // ── Delete my account (the page's own flow) ──
   await p.click('#delacct'); await p.fill('#delname', await p.evaluate(() => pb.authStore.record.username)); await p.click('#delgo');

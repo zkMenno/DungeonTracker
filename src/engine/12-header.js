@@ -376,8 +376,8 @@ document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 //   - the name is never cut: where two lines at its size aren't enough beside the buttons (a long name on a 320–390 px
 //     phone), it steps down 1 px at a time, to NAME_MIN px at the least, until it shows whole (like the tiles,
 //     fitTiles); a name still cut at that size gets a third line (h1.n3). Since 11 Nov (#51) the name has its row to
-//     itself on phones, and the buttons share the row under it: where they don't fit, ⚠ drops its word, then the
-//     full-screen button hides (.idrow.nofs);
+//     itself on phones, and the buttons share the row under it: where they don't fit, the full-screen button moves
+//     into the ☰ menu (.idrow.nofs; 13 Nov, it used to go second), then ⚠ drops its word;
 //   - the ⚠ Conditions button shows its word next to the icon where the word shows whole (the species-and-class
 //     line that shared that row moved to the Stats tab, Menno 10 Nov: whoLine, §10).
 //     Otherwise just the icon, with the count of active conditions, which always shows (a short "Cond." read worse
@@ -406,14 +406,15 @@ function fitHdr(force){
   fitHdr.last = { row, key };
   // the word first (the name's row doesn't depend on it: app.css gives each row's buttons their own column)
   row.classList.remove('nolab');
-  // icon only when the word would be cut, or when it squeezes Rest onto two lines (the row grows taller than ☰)
-  const tall = ['#condbtn', '#restbtn'].some(s => $(s) && $('#menubtn') && $(s).offsetHeight > $('#menubtn').offsetHeight + 4);
-  // the button row (phones, #51: ⚠ Conditions, Rest, full screen and ☰ on one row under the name) must fit: ⚠ goes
-  // icon-only first, then the full-screen button makes way
+  // icon only when the word would be cut, or when it squeezes Rest onto two lines (the row grows taller than ☰): cut()
+  // the button row (phones, #51: ⚠ Conditions, Rest, full screen and ☰ on one row under the name) must fit. The
+  // full-screen button makes way first, into the ☰ menu (§18: "Full screen" shows there while .nofs is on); ⚠ goes
+  // icon-only only if the row still doesn't fit (Menno, 13 Nov: the Conditions word went missing on his phone).
   row.classList.remove('nofs');
   const tb = row.querySelector(':scope > .tbtns'), over = () => !!tb && tb.getBoundingClientRect().right > row.getBoundingClientRect().right + 1;
-  if (lab && (lab.scrollWidth > lab.clientWidth + 1 || tall || over())) row.classList.add('nolab');
-  if ($('#fsbtn') && over()) row.classList.add('nofs');
+  const cut = () => !!lab && (lab.scrollWidth > lab.clientWidth + 1 || ['#condbtn', '#restbtn'].some(s => $(s) && $('#menubtn') && $(s).offsetHeight > $('#menubtn').offsetHeight + 4));
+  if ($('#fsbtn') && (over() || cut())) row.classList.add('nofs');
+  if (lab && (cut() || over())) row.classList.add('nolab');
   if (!h1) return;
   const shrink = () => { h1.style.fontSize = '';
     for (let i = 0; i < 16 && nameCut(nm); i++) { const fs = parseFloat(getComputedStyle(h1).fontSize); if (fs <= NAME_MIN) break; h1.style.fontSize = Math.max(NAME_MIN, fs - 1) + 'px'; } };

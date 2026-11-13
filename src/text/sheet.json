@@ -262,6 +262,7 @@
     "menu": "Menu",
     "fullScreen": "Full screen",
     "leaveFullScreen": "Leave full screen",
+    "fullScreenSub": "Hides the browser bars while you play.",
     "previousSectionLeftArrow": "Previous section (left arrow key)",
     "previousSection": "Previous section (←)",
     "showEarlierTabs": "Show earlier tabs",

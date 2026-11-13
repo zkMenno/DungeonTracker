@@ -7,7 +7,8 @@
 //       too big or broken, each on its own so the rest still go]}
 //       put: types to store (each the newer by its u wins over what's stored; never a blind overwrite), del: ids.
 //   • GET  /api/foes/fight?table=<id>     → {id, v, fight} or {id: "", v: 0, fight: null}: the fight at a table I'm DM of
-//   • POST /api/foes/fight {table, fight} → {id, v, fight}: store it (the last save wins; v counts saves)
+//   • POST /api/foes/fight {table, fight} → {id, v, fight}: store it (the last save wins; v counts saves that changed
+//       something: a save identical to the stored fight writes nothing and keeps v, as an unchanged type does; #171)
 // Who: signed in. Types: only your own (the owner is always you, from the sign-in, never the body). Fights: only the
 // table's DM; anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM is checked
 // again inside the transaction, so a handover at the same moment can't leave the old DM's fight on the table.
@@ -45,6 +46,7 @@ routerAdd("POST", "/api/foes/types", (e) => {
         let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // the stored JSON comes back as raw bytes
         const hadU = had && +had.u || 0;
         if (hadU > t.u) continue;   // the stored one is newer (another device changed it later): it stays
+        if (f.same(had, t)) continue;   // nothing changed: no write (#171)
       } else {
         if (count >= f.MAX_LIB) { full.push(t.id); continue; }
         r = new Record(col); r.set("owner", me); r.set("eid", t.id); count++;
@@ -82,6 +84,8 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     let r = null; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tid }); } catch (_) {}
     if (r && r.getString("dm") !== me) { tx.delete(r); r = null; }   // left over from an earlier DM: never theirs to see
     if (!r) { r = new Record(tx.findCollectionByNameOrId("foe_fights")); r.set("table", tid); r.set("dm", me); r.set("v", 0); }
+    else { let had = null; try { had = JSON.parse(r.getString("data") || "null"); } catch (_) {}   // stored JSON comes back as raw bytes
+      if (f.same(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     out = { id: r.id, v: r.getInt("v"), fight };
   });

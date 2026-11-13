@@ -1,0 +1,2726 @@
+{
+"id": 900000070,
+"success": true,
+"message": "Character successfully received.",
+"data": {
+"id": 900000070,
+"readonlyUrl": "https://www.dndbeyond.com/characters/900000070",
+"decorations": {},
+"name": "Ilvara Thessaly",
+"gender": "",
+"age": null,
+"hair": "",
+"inspiration": false,
+"currentXp": 0,
+"stats": [
+{
+"id": 1,
+"value": 8
+},
+{
+"id": 2,
+"value": 12
+},
+{
+"id": 3,
+"value": 13
+},
+{
+"id": 4,
+"value": 17
+},
+{
+"id": 5,
+"value": 12
+},
+{
+"id": 6,
+"value": 10
+}
+],
+"bonusStats": [
+{
+"id": 1,
+"value": null
+},
+{
+"id": 2,
+"value": null
+},
+{
+"id": 3,
+"value": null
+},
+{
+"id": 4,
+"value": null
+},
+{
+"id": 5,
+"value": null
+},
+{
+"id": 6,
+"value": null
+}
+],
+"overrideStats": [
+{
+"id": 1,
+"value": null
+},
+{
+"id": 2,
+"value": null
+},
+{
+"id": 3,
+"value": null
+},
+{
+"id": 4,
+"value": null
+},
+{
+"id": 5,
+"value": null
+},
+{
+"id": 6,
+"value": null
+}
+],
+"preferences": {
+"ignoreCoinWeight": true,
+"encumbranceType": 1
+},
+"currencies": {
+"cp": 0,
+"sp": 12,
+"ep": 0,
+"gp": 85,
+"pp": 0
+},
+"campaign": null,
+"dateModified": "2026-11-13T00:00:00Z",
+"characterValues": [],
+"baseHitPoints": 56,
+"bonusHitPoints": null,
+"overrideHitPoints": null,
+"removedHitPoints": 41,
+"temporaryHitPoints": 0,
+"background": {
+"definition": {
+"id": 400070,
+"name": "Sage",
+"featureName": "Researcher",
+"featureDescription": "<p>Invented: you know where to look things up.</p>"
+}
+},
+"race": {
+"fullName": "High Elf",
+"isLegacy": false,
+"weightSpeeds": {
+"normal": {
+"walk": 30,
+"fly": 0,
+"burrow": 0,
+"swim": 0,
+"climb": 0
+}
+},
+"racialTraits": [
+{
+"definition": {
+"id": 70001,
+"name": "Darkvision",
+"description": "<p>Invented: Darkvision.</p>",
+"hideInSheet": false,
+"displayConfiguration": {
+"RACIALTRAIT": 1
+}
+}
+},
+{
+"definition": {
+"id": 70002,
+"name": "Fey Ancestry",
+"description": "<p>Invented: Fey Ancestry.</p>",
+"hideInSheet": false,
+"displayConfiguration": {
+"RACIALTRAIT": 1
+}
+}
+},
+{
+"definition": {
+"id": 70003,
+"name": "Trance",
+"description": "<p>Invented: Trance.</p>",
+"hideInSheet": false,
+"displayConfiguration": {
+"RACIALTRAIT": 1
+}
+}
+},
+{
+"definition": {
+"id": 70004,
+"name": "Cantrip",
+"description": "<p>Invented: Cantrip.</p>",
+"hideInSheet": false,
+"displayConfiguration": {
+"RACIALTRAIT": 1
+}
+}
+}
+]
+},
+"classes": [
+{
+"id": 8201,
+"level": 12,
+"isStartingClass": true,
+"hitDiceUsed": 0,
+"definition": {
+"id": 1401,
+"name": "Wizard",
+"hitDice": 6,
+"spellCastingAbilityId": 4,
+"sources": [
+{
+"sourceId": 1
+}
+]
+},
+"subclassDefinition": {
+"id": 1411,
+"name": "School of Evocation"
+},
+"classFeatures": [
+{
+"definition": {
+"id": 91000,
+"name": "Proficiencies",
+"requiredLevel": 1,
+"description": "<p>Invented: Proficiencies.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91001,
+"name": "Spellcasting",
+"requiredLevel": 1,
+"description": "<p>Invented: Spellcasting.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91002,
+"name": "Arcane Recovery",
+"requiredLevel": 1,
+"description": "<p>Invented: Arcane Recovery.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91003,
+"name": "Arcane Tradition",
+"requiredLevel": 2,
+"description": "<p>Invented: Arcane Tradition.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91004,
+"name": "Evocation Savant",
+"requiredLevel": 2,
+"description": "<p>Invented: Evocation Savant.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91005,
+"name": "Sculpt Spells",
+"requiredLevel": 2,
+"description": "<p>Invented: Sculpt Spells.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91006,
+"name": "Ability Score Improvement",
+"requiredLevel": 4,
+"description": "<p>Invented: Ability Score Improvement.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91007,
+"name": "Potent Cantrip",
+"requiredLevel": 6,
+"description": "<p>Invented: Potent Cantrip.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91008,
+"name": "Ability Score Improvement",
+"requiredLevel": 8,
+"description": "<p>Invented: Ability Score Improvement.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91009,
+"name": "Empowered Evocation",
+"requiredLevel": 10,
+"description": "<p>Invented: Empowered Evocation.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91010,
+"name": "Ability Score Improvement",
+"requiredLevel": 12,
+"description": "<p>Invented: Ability Score Improvement.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91011,
+"name": "Overchannel",
+"requiredLevel": 14,
+"description": "<p>Invented: Overchannel.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 91012,
+"name": "Spell Mastery",
+"requiredLevel": 18,
+"description": "<p>Invented: Spell Mastery.</p>",
+"snippet": ""
+}
+}
+]
+},
+{
+"id": 8202,
+"level": 1,
+"isStartingClass": false,
+"hitDiceUsed": 0,
+"definition": {
+"id": 1402,
+"name": "Fighter",
+"hitDice": 10,
+"spellCastingAbilityId": null,
+"sources": [
+{
+"sourceId": 1
+}
+]
+},
+"subclassDefinition": null,
+"classFeatures": [
+{
+"definition": {
+"id": 92000,
+"name": "Proficiencies",
+"requiredLevel": 1,
+"description": "<p>Invented: Proficiencies.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 92001,
+"name": "Fighting Style",
+"requiredLevel": 1,
+"description": "<p>Invented: Fighting Style.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 92002,
+"name": "Second Wind",
+"requiredLevel": 1,
+"description": "<p>Invented: Second Wind.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 92003,
+"name": "Action Surge",
+"requiredLevel": 2,
+"description": "<p>Invented: Action Surge.</p>",
+"snippet": ""
+}
+},
+{
+"definition": {
+"id": 92004,
+"name": "Martial Archetype",
+"requiredLevel": 3,
+"description": "<p>Invented: Martial Archetype.</p>",
+"snippet": ""
+}
+}
+]
+}
+],
+"modifiers": {
+"race": [
+{
+"type": "bonus",
+"subType": "dexterity-score",
+"componentId": 70000,
+"friendlySubtypeName": "Dexterity Score",
+"availableToMulticlass": true,
+"isGranted": true,
+"value": 2
+},
+{
+"type": "bonus",
+"subType": "intelligence-score",
+"componentId": 70000,
+"friendlySubtypeName": "Intelligence Score",
+"availableToMulticlass": true,
+"isGranted": true,
+"value": 1
+},
+{
+"type": "sense",
+"subType": "darkvision",
+"componentId": 70001,
+"friendlySubtypeName": "Darkvision",
+"availableToMulticlass": true,
+"isGranted": true,
+"value": 60
+},
+{
+"type": "proficiency",
+"subType": "perception",
+"componentId": 70000,
+"friendlySubtypeName": "Perception",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "longsword",
+"componentId": 70000,
+"friendlySubtypeName": "Longsword",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "shortbow",
+"componentId": 70000,
+"friendlySubtypeName": "Shortbow",
+"availableToMulticlass": true,
+"isGranted": true
+}
+],
+"class": [
+{
+"type": "proficiency",
+"subType": "daggers",
+"componentId": 91000,
+"friendlySubtypeName": "Daggers",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "quarterstaff",
+"componentId": 91000,
+"friendlySubtypeName": "Quarterstaff",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "intelligence-saving-throws",
+"componentId": 91000,
+"friendlySubtypeName": "Intelligence Saving Throws",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "wisdom-saving-throws",
+"componentId": 91000,
+"friendlySubtypeName": "Wisdom Saving Throws",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "arcana",
+"componentId": 91000,
+"friendlySubtypeName": "Arcana",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "history",
+"componentId": 91000,
+"friendlySubtypeName": "History",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "light-armor",
+"componentId": 92000,
+"friendlySubtypeName": "Light Armor",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "medium-armor",
+"componentId": 92000,
+"friendlySubtypeName": "Medium Armor",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "heavy-armor",
+"componentId": 92000,
+"friendlySubtypeName": "Heavy Armor",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "shields",
+"componentId": 92000,
+"friendlySubtypeName": "Shields",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "simple-weapons",
+"componentId": 92000,
+"friendlySubtypeName": "Simple Weapons",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "martial-weapons",
+"componentId": 92000,
+"friendlySubtypeName": "Martial Weapons",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "strength-saving-throws",
+"componentId": 92000,
+"friendlySubtypeName": "Strength Saving Throws",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "proficiency",
+"subType": "constitution-saving-throws",
+"componentId": 92000,
+"friendlySubtypeName": "Constitution Saving Throws",
+"availableToMulticlass": false,
+"isGranted": true
+},
+{
+"type": "bonus",
+"subType": "intelligence-score",
+"componentId": 91010,
+"friendlySubtypeName": "Intelligence Score",
+"availableToMulticlass": true,
+"isGranted": true,
+"value": 2
+},
+{
+"type": "bonus",
+"subType": "armored-armor-class",
+"componentId": 930001,
+"friendlySubtypeName": "Armored Armor Class",
+"availableToMulticlass": true,
+"isGranted": true,
+"value": 1
+}
+],
+"background": [
+{
+"type": "proficiency",
+"subType": "investigation",
+"componentId": 400070,
+"friendlySubtypeName": "Investigation",
+"availableToMulticlass": true,
+"isGranted": true
+},
+{
+"type": "language",
+"subType": "draconic",
+"componentId": 400070,
+"friendlySubtypeName": "Draconic",
+"availableToMulticlass": true,
+"isGranted": true
+}
+],
+"feat": [
+{
+"type": "bonus",
+"subType": "constitution-score",
+"componentId": 1990021,
+"friendlySubtypeName": "Constitution Score",
+"availableToMulticlass": true,
+"isGranted": true,
+"value": 1
+},
+{
+"type": "proficiency",
+"subType": "constitution-saving-throws",
+"componentId": 1990021,
+"friendlySubtypeName": "Constitution Saving Throws",
+"availableToMulticlass": true,
+"isGranted": true
+}
+],
+"item": []
+},
+"feats": [
+{
+"componentId": 91006,
+"definition": {
+"id": 1990021,
+"name": "Resilient",
+"description": "<p>Invented: +1 to an ability, and its saves.</p>",
+"categories": []
+}
+},
+{
+"componentId": 91008,
+"definition": {
+"id": 1990022,
+"name": "War Caster",
+"description": "<p>Invented: casting in the thick of it.</p>",
+"categories": []
+}
+}
+],
+"options": {
+"class": [
+{
+"componentId": 92001,
+"componentTypeId": 12168134,
+"definition": {
+"id": 930001,
+"name": "Defense",
+"description": "<p>Invented: Defense.</p>",
+"snippet": ""
+}
+}
+],
+"feat": [],
+"race": []
+},
+"choices": {
+"class": [],
+"feat": [
+{
+"componentId": 1990021,
+"type": 2,
+"optionValue": 3,
+"label": "Choose an Ability Score"
+}
+],
+"race": []
+},
+"actions": {
+"class": [
+{
+"name": "Arcane Recovery",
+"componentId": 91002,
+"limitedUse": {
+"maxUses": 1,
+"numberUsed": 0,
+"resetType": 2
+},
+"activation": {
+"activationTime": null,
+"activationType": 8
+},
+"snippet": "Invented: Arcane Recovery."
+},
+{
+"name": "Sculpt Spells",
+"componentId": 91005,
+"limitedUse": null,
+"activation": {
+"activationTime": null,
+"activationType": 8
+},
+"snippet": "Invented: Sculpt Spells."
+},
+{
+"name": "Second Wind",
+"componentId": 92002,
+"limitedUse": {
+"maxUses": 1,
+"numberUsed": 1,
+"resetType": 1
+},
+"activation": {
+"activationTime": 1,
+"activationType": 3
+},
+"snippet": "Invented: Second Wind."
+}
+],
+"race": [],
+"feat": []
+},
+"customActions": [],
+"inventory": [
+{
+"id": 900701,
+"containerEntityId": 900000070,
+"quantity": 1,
+"equipped": true,
+"isAttuned": false,
+"limitedUse": null,
+"definition": {
+"id": 900601,
+"name": "Quarterstaff",
+"type": "Quarterstaff",
+"filterType": "Weapon",
+"subType": null,
+"magic": false,
+"canAttune": false,
+"isContainer": false,
+"weight": 4,
+"bundleSize": 1,
+"description": "<p>Invented: quarterstaff.</p>",
+"snippet": "",
+"grantedModifiers": [],
+"properties": [
+{
+"name": "Versatile",
+"notes": "1d8"
+}
+],
+"rarity": null,
+"damage": {
+"diceString": "1d6"
+},
+"damageType": "Bludgeoning",
+"attackType": 1,
+"categoryId": 1
+}
+},
+{
+"id": 900702,
+"containerEntityId": 900000070,
+"quantity": 1,
+"equipped": true,
+"isAttuned": true,
+"limitedUse": {
+"maxUses": 1,
+"numberUsed": 0,
+"resetType": "Dawn",
+"resetTypeDescription": null
+},
+"definition": {
+"id": 900602,
+"name": "Pearl of Power",
+"type": "Wondrous item",
+"filterType": "Wondrous item",
+"subType": null,
+"magic": true,
+"canAttune": true,
+"isContainer": false,
+"weight": 0,
+"bundleSize": 1,
+"description": "<p>Invented: pearl of power.</p>",
+"snippet": "",
+"grantedModifiers": [],
+"properties": [],
+"rarity": "Uncommon"
+}
+},
+{
+"id": 900703,
+"containerEntityId": 900000070,
+"quantity": 1,
+"equipped": true,
+"isAttuned": false,
+"limitedUse": null,
+"definition": {
+"id": 900603,
+"name": "Component Pouch",
+"type": "Adventuring Gear",
+"filterType": "Other Gear",
+"subType": null,
+"magic": false,
+"canAttune": false,
+"isContainer": false,
+"weight": 2,
+"bundleSize": 1,
+"description": "<p>Invented: component pouch.</p>",
+"snippet": "",
+"grantedModifiers": [],
+"properties": [],
+"rarity": null
+}
+},
+{
+"id": 900704,
+"containerEntityId": 900000070,
+"quantity": 1,
+"equipped": false,
+"isAttuned": false,
+"limitedUse": null,
+"definition": {
+"id": 900604,
+"name": "Sack",
+"type": "Adventuring Gear",
+"filterType": "Other Gear",
+"subType": null,
+"magic": false,
+"canAttune": false,
+"isContainer": true,
+"weight": 0.5,
+"bundleSize": 1,
+"description": "<p>Invented: sack.</p>",
+"snippet": "",
+"grantedModifiers": [],
+"properties": [],
+"rarity": null,
+"capacityWeight": 30,
+"weightMultiplier": 1
+}
+}
+],
+"customItems": [
+{
+"id": 770701,
+"name": "Spell components",
+"description": "Invented: bat fur, sulphur, a pinch of sand.",
+"notes": "",
+"weight": 2.2,
+"quantity": 1,
+"cost": null,
+"containerEntityId": 900704
+}
+],
+"classSpells": [
+{
+"characterClassId": 8201,
+"spells": [
+{
+"definition": {
+"id": 910201,
+"name": "Fire Bolt",
+"level": 0,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 120,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Fire Bolt does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": 2,
+"scaleType": "characterlevel",
+"modifiers": [
+{
+"type": "damage",
+"subType": "fire",
+"die": {
+"diceString": "1d10"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 5,
+"typeId": 15,
+"dice": {
+"diceString": "2d10"
+}
+},
+{
+"level": 11,
+"typeId": 15,
+"dice": {
+"diceString": "3d10"
+}
+},
+{
+"level": 17,
+"typeId": 15,
+"dice": {
+"diceString": "4d10"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": false,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910202,
+"name": "Ray of Frost",
+"level": 0,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 60,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Ray of Frost does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": 2,
+"scaleType": "characterlevel",
+"modifiers": [
+{
+"type": "damage",
+"subType": "cold",
+"die": {
+"diceString": "1d8"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 5,
+"typeId": 15,
+"dice": {
+"diceString": "2d8"
+}
+},
+{
+"level": 11,
+"typeId": 15,
+"dice": {
+"diceString": "3d8"
+}
+},
+{
+"level": 17,
+"typeId": 15,
+"dice": {
+"diceString": "4d8"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": false,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910203,
+"name": "Light",
+"level": 0,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Touch",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Light does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "characterlevel",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": false,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910204,
+"name": "Mage Hand",
+"level": 0,
+"school": "Conjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 30,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Mage Hand does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "characterlevel",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": false,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910205,
+"name": "Shocking Grasp",
+"level": 0,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Touch",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Shocking Grasp does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": 1,
+"scaleType": "characterlevel",
+"modifiers": [
+{
+"type": "damage",
+"subType": "lightning",
+"die": {
+"diceString": "1d8"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 5,
+"typeId": 15,
+"dice": {
+"diceString": "2d8"
+}
+},
+{
+"level": 11,
+"typeId": 15,
+"dice": {
+"diceString": "3d8"
+}
+},
+{
+"level": 17,
+"typeId": 15,
+"dice": {
+"diceString": "4d8"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": false,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910211,
+"name": "Detect Magic",
+"level": 1,
+"school": "Divination",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Self",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 10,
+"durationUnit": "Minute",
+"durationType": "Concentration"
+},
+"description": "<p>Invented: what Detect Magic does.</p>",
+"concentration": true,
+"ritual": true,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910212,
+"name": "Find Familiar",
+"level": 1,
+"school": "Conjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 6
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 10,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Find Familiar does.</p>",
+"concentration": false,
+"ritual": true,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910213,
+"name": "Identify",
+"level": 1,
+"school": "Divination",
+"activation": {
+"activationTime": 1,
+"activationType": 6
+},
+"range": {
+"origin": "Touch",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Identify does.</p>",
+"concentration": false,
+"ritual": true,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910214,
+"name": "Alarm",
+"level": 1,
+"school": "Abjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 6
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 30,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 8,
+"durationUnit": "Hour",
+"durationType": "Time"
+},
+"description": "<p>Invented: what Alarm does.</p>",
+"concentration": false,
+"ritual": true,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910215,
+"name": "Magic Missile",
+"level": 1,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 120,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Magic Missile does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "force",
+"die": {
+"diceString": "1d4 + 1"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": []
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 1,
+"typeId": 16,
+"value": 1,
+"details": "Darts",
+"dice": null
+}
+]
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910216,
+"name": "Shield",
+"level": 1,
+"school": "Abjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 4
+},
+"range": {
+"origin": "Self",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Shield does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910217,
+"name": "Mage Armor",
+"level": 1,
+"school": "Abjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Touch",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 8,
+"durationUnit": "Hour",
+"durationType": "Time"
+},
+"description": "<p>Invented: what Mage Armor does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910218,
+"name": "Sleep",
+"level": 1,
+"school": "Enchantment",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 90,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Sleep does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910219,
+"name": "Burning Hands",
+"level": 1,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Self",
+"rangeValue": 0,
+"aoeType": "Cone",
+"aoeValue": 15
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: fire in a cone, half as much damage on a success.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "fire",
+"die": {
+"diceString": "3d6"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 1,
+"typeId": 15,
+"dice": {
+"diceString": "1d6"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": "Invented: stronger when cast higher."
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910220,
+"name": "Feather Fall",
+"level": 1,
+"school": "Transmutation",
+"activation": {
+"activationTime": 1,
+"activationType": 4
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 60,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Feather Fall does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910221,
+"name": "Misty Step",
+"level": 2,
+"school": "Conjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 3
+},
+"range": {
+"origin": "Self",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Misty Step does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910222,
+"name": "Invisibility",
+"level": 2,
+"school": "Illusion",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Touch",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 1,
+"durationUnit": "Hour",
+"durationType": "Time"
+},
+"description": "<p>Invented: what Invisibility does.</p>",
+"concentration": true,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910223,
+"name": "Scorching Ray",
+"level": 2,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 120,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Scorching Ray does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": 2,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "fire",
+"die": {
+"diceString": "2d6"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": []
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 1,
+"typeId": 16,
+"value": 1,
+"details": "Rays",
+"dice": null
+}
+]
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910224,
+"name": "Hold Person",
+"level": 2,
+"school": "Enchantment",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 60,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 1,
+"durationUnit": "Minute",
+"durationType": "Concentration"
+},
+"description": "<p>Invented: what Hold Person does.</p>",
+"concentration": true,
+"ritual": false,
+"saveDcAbilityId": 5,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910231,
+"name": "Leomund's Tiny Hut",
+"level": 3,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 6
+},
+"range": {
+"origin": "Self",
+"rangeValue": 0,
+"aoeType": "Sphere",
+"aoeValue": 10
+},
+"duration": {
+"durationInterval": 8,
+"durationUnit": "Hour",
+"durationType": "Time"
+},
+"description": "<p>Invented: what Leomund's Tiny Hut does.</p>",
+"concentration": false,
+"ritual": true,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910232,
+"name": "Haste",
+"level": 3,
+"school": "Transmutation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 30,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 1,
+"durationUnit": "Minute",
+"durationType": "Concentration"
+},
+"description": "<p>Invented: what Haste does.</p>",
+"concentration": true,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910233,
+"name": "Fireball",
+"level": 3,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 150,
+"aoeType": "Sphere",
+"aoeValue": 20
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: a burst of flame, half as much damage on a success.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "fire",
+"die": {
+"diceString": "8d6"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 1,
+"typeId": 15,
+"dice": {
+"diceString": "1d6"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": "Invented: stronger when cast higher."
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910234,
+"name": "Counterspell",
+"level": 3,
+"school": "Abjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 4
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 60,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Counterspell does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910235,
+"name": "Fly",
+"level": 3,
+"school": "Transmutation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Touch",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 10,
+"durationUnit": "Minute",
+"durationType": "Concentration"
+},
+"description": "<p>Invented: what Fly does.</p>",
+"concentration": true,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910236,
+"name": "Lightning Bolt",
+"level": 3,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Self",
+"rangeValue": 0,
+"aoeType": "Line",
+"aoeValue": 100
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: a line of lightning, half as much damage on a success.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "lightning",
+"die": {
+"diceString": "8d6"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 1,
+"typeId": 15,
+"dice": {
+"diceString": "1d6"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": "Invented: stronger when cast higher."
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910241,
+"name": "Ice Storm",
+"level": 4,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 300,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Ice Storm does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "bludgeoning",
+"die": {
+"diceString": "2d8"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": []
+}
+},
+{
+"type": "damage",
+"subType": "cold",
+"die": {
+"diceString": "4d6"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": []
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910242,
+"name": "Greater Invisibility",
+"level": 4,
+"school": "Illusion",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Touch",
+"rangeValue": 0,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 1,
+"durationUnit": "Minute",
+"durationType": "Concentration"
+},
+"description": "<p>Invented: what Greater Invisibility does.</p>",
+"concentration": true,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910243,
+"name": "Dimension Door",
+"level": 4,
+"school": "Conjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 500,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Dimension Door does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910251,
+"name": "Wall of Force",
+"level": 5,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 120,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 10,
+"durationUnit": "Minute",
+"durationType": "Concentration"
+},
+"description": "<p>Invented: what Wall of Force does.</p>",
+"concentration": true,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910252,
+"name": "Telekinesis",
+"level": 5,
+"school": "Transmutation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 60,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 10,
+"durationUnit": "Minute",
+"durationType": "Concentration"
+},
+"description": "<p>Invented: what Telekinesis does.</p>",
+"concentration": true,
+"ritual": false,
+"saveDcAbilityId": null,
+"requiresSavingThrow": false,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910253,
+"name": "Cone of Cold",
+"level": 5,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Self",
+"rangeValue": 0,
+"aoeType": "Cone",
+"aoeValue": 60
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: a blast of cold, half as much damage on a success.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 3,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "cold",
+"die": {
+"diceString": "8d8"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 1,
+"typeId": 15,
+"dice": {
+"diceString": "1d8"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": "Invented: stronger when cast higher."
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910261,
+"name": "Chain Lightning",
+"level": 6,
+"school": "Evocation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 150,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: lightning leaps to more targets, half as much damage on a success.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "lightning",
+"die": {
+"diceString": "10d8"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": []
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": true,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+},
+{
+"definition": {
+"id": 910262,
+"name": "Disintegrate",
+"level": 6,
+"school": "Transmutation",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 60,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Disintegrate does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "spellscale",
+"modifiers": [
+{
+"type": "damage",
+"subType": "force",
+"die": {
+"diceString": "10d6+40"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": []
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": true,
+"limitedUse": null,
+"spellCastingAbilityId": null,
+"castAtLevel": null
+}
+]
+}
+],
+"spells": {
+"race": [
+{
+"definition": {
+"id": 910291,
+"name": "Acid Splash",
+"level": 0,
+"school": "Conjuration",
+"activation": {
+"activationTime": 1,
+"activationType": 1
+},
+"range": {
+"origin": "Ranged",
+"rangeValue": 60,
+"aoeType": null,
+"aoeValue": null
+},
+"duration": {
+"durationInterval": 0,
+"durationUnit": null,
+"durationType": "Instantaneous"
+},
+"description": "<p>Invented: what Acid Splash does.</p>",
+"concentration": false,
+"ritual": false,
+"saveDcAbilityId": 2,
+"requiresSavingThrow": true,
+"attackType": null,
+"scaleType": "characterlevel",
+"modifiers": [
+{
+"type": "damage",
+"subType": "acid",
+"die": {
+"diceString": "1d6"
+},
+"atHigherLevels": {
+"higherLevelDefinitions": [
+{
+"level": 5,
+"typeId": 15,
+"dice": {
+"diceString": "2d6"
+}
+},
+{
+"level": 11,
+"typeId": 15,
+"dice": {
+"diceString": "3d6"
+}
+},
+{
+"level": 17,
+"typeId": 15,
+"dice": {
+"diceString": "4d6"
+}
+}
+]
+}
+}
+],
+"atHigherLevels": {
+"higherLevelDefinitions": []
+},
+"higherLevelDescription": null
+},
+"countsAsKnownSpell": true,
+"prepared": false,
+"alwaysPrepared": false,
+"usesSpellSlot": false,
+"limitedUse": null,
+"spellCastingAbilityId": 4,
+"castAtLevel": null,
+"componentId": 70004
+}
+],
+"class": [],
+"item": [],
+"feat": []
+},
+"spellSlots": [
+{
+"level": 1,
+"used": 2,
+"available": 0
+},
+{
+"level": 2,
+"used": 0,
+"available": 0
+},
+{
+"level": 3,
+"used": 1,
+"available": 0
+},
+{
+"level": 4,
+"used": 0,
+"available": 0
+},
+{
+"level": 5,
+"used": 0,
+"available": 0
+},
+{
+"level": 6,
+"used": 1,
+"available": 0
+},
+{
+"level": 7,
+"used": 0,
+"available": 0
+},
+{
+"level": 8,
+"used": 0,
+"available": 0
+},
+{
+"level": 9,
+"used": 0,
+"available": 0
+}
+],
+"pactMagic": [
+{
+"level": 1,
+"used": 0,
+"available": 0
+},
+{
+"level": 2,
+"used": 0,
+"available": 0
+},
+{
+"level": 3,
+"used": 0,
+"available": 0
+},
+{
+"level": 4,
+"used": 0,
+"available": 0
+},
+{
+"level": 5,
+"used": 0,
+"available": 0
+}
+],
+"creatures": [
+{
+"id": 880701,
+"name": "Quill",
+"groupId": 2,
+"isActive": true,
+"removedHitPoints": 0,
+"temporaryHitPoints": null,
+"definition": {
+"name": "Owl",
+"armorClass": 11,
+"averageHitPoints": 1,
+"hitPointDice": {
+"diceString": "1d4-1"
+},
+"challengeRatingId": 1,
+"movements": [
+{
+"movementId": 1,
+"speed": 5
+},
+{
+"movementId": 4,
+"speed": 60
+}
+],
+"stats": [
+{
+"statId": 1,
+"value": 3
+},
+{
+"statId": 2,
+"value": 13
+},
+{
+"statId": 3,
+"value": 8
+},
+{
+"statId": 4,
+"value": 2
+},
+{
+"statId": 5,
+"value": 12
+},
+{
+"statId": 6,
+"value": 7
+}
+],
+"savingThrows": [],
+"skills": [
+{
+"skillId": 13,
+"value": 3,
+"additionalBonus": null
+},
+{
+"skillId": 4,
+"value": 3,
+"additionalBonus": null
+}
+],
+"senses": [
+{
+"senseId": 2,
+"notes": "120 ft."
+}
+],
+"passivePerception": 13,
+"specialTraitsDescription": "<p>Flyby. Invented: it doesn't provoke when it flies away.</p>",
+"actionsDescription": "<p>Talons. Melee Weapon Attack: +3 to hit, reach 5 ft., one target. Hit: 1 slashing damage.</p>"
+}
+}
+],
+"conditions": [
+{
+"id": 4,
+"level": 1
+}
+]
+}
+}

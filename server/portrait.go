@@ -12,6 +12,11 @@
 //     (an IPv6 address counts as its /64).
 //     Each reads its body first, with 20 s for it to arrive (at most ~10 MB each), then waits for the single working
 //     slot: only one picture is decoded at a time, and a sender that stalls never holds that slot.
+//   - At most portraitPerMin uploads a minute per address, an IPv6 /64 counted as one (PocketBase's own per-IP rule
+//     counts each IPv6 address; #170).
+//   - A JPEG with more scans than a real one has (progressive: portraitMaxScans; baseline: one per colour channel) is
+//     refused before decoding: each scan is a full pass over the picture, so a file of many cheap scans would hold the
+//     working slot for seconds to minutes (#170).
 //   - The pixel size is read from the header first: an image that would take more than portraitMaxMem once decoded
 //     (12 MP at 8 bits per channel, 6 MP at 16) is refused before decoding, so a tiny file that unpacks into a huge
 //     picture can't run the server out of memory.
@@ -70,7 +75,9 @@ const (
 	portraitMaxMem   = 48 << 20 // largest decoded picture in memory: 12 MP at 4 bytes a pixel, 6 MP at 8
 	portraitMaxEdge  = 12000    // and no side longer than this
 	portraitQuality  = 82
-	portraitQueue    = 5 // uploads that may wait for the one being worked on
+	portraitQueue    = 5  // uploads that may wait for the one being worked on
+	portraitMaxScans = 64 // scans in one JPEG: a camera or browser writes 1 to ~12 (#170)
+	portraitPerMin   = 20 // uploads a minute per address, an IPv6 address counted as its /64 (#170)
 )
 
 // parchment: what transparent parts of a picture are laid on (JPEG has no transparency)
@@ -223,7 +230,8 @@ func makePortrait(src []byte) ([]byte, error) {
 		return nil, errPortraitType
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > portraitMaxEdge || cfg.Height > portraitMaxEdge ||
-		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)+jpegWorkPerPixel(src, format)) > portraitMaxMem {
+		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)+jpegWorkPerPixel(src, format)) > portraitMaxMem ||
+		(format == "jpeg" && tooManyScans(src)) {
 		return nil, errPortraitBig
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
@@ -324,7 +332,11 @@ func uploadPortrait(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	// one upload at a time per account and per address, so one sender can't fill the line
+	// at most portraitPerMin a minute per address (an IPv6 /64 as one), then one at a time per account and address,
+	// so one sender can't fill the line
+	if !rateOK(lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {
+		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
+	}
 	leave, ok := joinLine(e.Auth.Id, e.RealIP())
 	if !ok {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
@@ -389,6 +401,102 @@ func uploadPortrait(e *core.RequestEvent) error {
 		return e.InternalServerError("", err)
 	}
 	return e.JSON(http.StatusOK, map[string]any{"portrait": name})
+}
+
+// jpegScans counts the scans (SOS markers) in a JPEG, over the whole file, and says how many it may have. Go's decoder
+// has no limit on them, and each scan is a full pass over the picture however few bytes it takes: a 72 KB progressive
+// file of 3,000 empty scans at 9 MP kept the decoder busy 7.8 s, and 5 MB of them would hold the one working slot for
+// about ten minutes (#131 re-audit, #170). A baseline scan is dearer still (every block is turned back into pixels),
+// so the review of the fix found 26 scans of a 48 MP greyscale baseline file in 4.76 MB taking 6 s. Allowed: a
+// progressive file (SOF2, 6, 10, 14) up to portraitMaxScans (cameras and libjpeg/mozjpeg write 6 to 10); any other
+// one scan per colour channel (real files have one interleaved scan, or one per channel), except a 4-channel (CMYK)
+// one: a single scan, as Adobe and libjpeg write them. No frame header before the
+// first scan: 1 (Go's decoder refuses such a file anyway).
+// Steps over segments by their length, and over the image data after each SOS the way Go's decoder does (FF 00 is a
+// data byte, RST0–7 and fill bytes carry nothing). A cut-off or broken file just stops the count: the decoder refuses
+// those itself.
+func jpegScans(b []byte) (scans, allowed int) {
+	allowed = 1
+	for i := 2; i+3 < len(b); {
+		if b[i] != 0xFF {
+			i++
+			continue
+		}
+		m := b[i+1]
+		if m == 0xFF { // a fill byte: the next one may start the marker
+			i++
+			continue
+		}
+		if m == 0x00 || m == 0x01 || (m >= 0xD0 && m <= 0xD7) { // FF 00, TEM and RST0–7 carry no length
+			i += 2
+			continue
+		}
+		if m == 0xD9 { // end of image
+			break
+		}
+		n := int(b[i+2])<<8 | int(b[i+3])
+		if n < 2 {
+			break
+		}
+		if scans == 0 && m >= 0xC0 && m <= 0xCF && m != 0xC4 && m != 0xC8 && m != 0xCC && i+9 < len(b) { // a frame header
+			if m&0x03 == 0x02 {
+				allowed = portraitMaxScans
+			} else if c := int(b[i+9]); c == 4 {
+				allowed = 1 // 4 channels (CMYK): real files write one interleaved scan, and four full ones are the dearest case (review, #170)
+			} else {
+				allowed = max(1, c)
+			}
+		}
+		i += 2 + n
+		if m == 0xDA { // the image data follows: walk it to the next real marker
+			scans++
+			for i+1 < len(b) && !(b[i] == 0xFF && b[i+1] != 0x00 && !(b[i+1] >= 0xD0 && b[i+1] <= 0xD7) && b[i+1] != 0xFF) {
+				i++
+			}
+		}
+	}
+	return scans, allowed
+}
+
+// tooManyScans: more scans than jpegScans allows
+func tooManyScans(b []byte) bool {
+	n, allowed := jpegScans(b)
+	return n > allowed
+}
+
+// portraitRate: the uploads each address started in the last minute (an IPv6 address as its /64, from lineKeys).
+// PocketBase's own per-IP rule ("POST /api/portrait/", 20 a minute) counts every IPv6 address on its own, so a /64
+// (2^64 addresses) could walk past it (#170).
+var portraitRate = struct {
+	sync.Mutex
+	at    map[string][]time.Time
+	swept time.Time
+}{at: map[string][]time.Time{}}
+
+// rateOK counts one upload for the address key and says whether it's within portraitPerMin a minute.
+func rateOK(key string, now time.Time) bool {
+	portraitRate.Lock()
+	defer portraitRate.Unlock()
+	keep := portraitRate.at[key][:0]
+	for _, t := range portraitRate.at[key] {
+		if now.Sub(t) < time.Minute {
+			keep = append(keep, t)
+		}
+	}
+	if len(portraitRate.at) > 10000 && now.Sub(portraitRate.swept) > 5*time.Second { // many addresses: forget idle ones, at most every 5 s (review, #170)
+		portraitRate.swept = now
+		for k, ts := range portraitRate.at {
+			if len(ts) == 0 || now.Sub(ts[len(ts)-1]) >= time.Minute {
+				delete(portraitRate.at, k)
+			}
+		}
+	}
+	if len(keep) >= portraitPerMin {
+		portraitRate.at[key] = keep
+		return false
+	}
+	portraitRate.at[key] = append(keep, now)
+	return true
 }
 
 // lineKeys: what one upload holds while it's in the line, its account and its address. An IPv6 address counts as its

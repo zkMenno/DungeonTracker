@@ -2,7 +2,7 @@
   "_about": "The Privacy & terms page (/legal.html). This is a legal text: change what it says only when the app really works differently. The operator, contact, email provider and date are under “Privacy & terms page details”. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
   "title": "Privacy & Terms",
   "short": {
-    "text": "<b>In short.</b> This is a free, unofficial hobby app for tracking D&D characters at the table. It stores only what it needs to work: your email, a username, your trackers and your notes. Your account and data are kept on a server in Germany (Hetzner), inside the EU, under European data protection law (GDPR). No ads, no tracking cookies, nothing sold or shared. We only count visits, anonymously, on our own server. You can download or delete your data yourself at any time on the <a href=\"/\">home page</a>.",
+    "text": "<b>In short.</b> This is a free, unofficial hobby app for tracking D&D characters at the table. It stores only what it needs to work: your email, a username, your trackers and your notes. Your account and data are kept on a server in Germany (Hetzner), with an encrypted backup copy in France (Scaleway), inside the EU, under European data protection law (GDPR). No ads, no tracking cookies, nothing sold or shared. We only count visits, anonymously, on our own server. You can download or delete your data yourself at any time on the <a href=\"/\">home page</a>.",
     "updated": "Last updated"
   },
   "who": {
@@ -49,9 +49,9 @@
     "logsWhat": "Server logs of refused or failed requests, including IP addresses",
     "logsWhy": "Security: spotting abuse, limiting sign-in attempts",
     "logsHowLong": "5 days",
-    "backupsWhat": "Daily backups of all of the above, on the same server in Germany and in Hetzner’s own backups of that server",
+    "backupsWhat": "Daily backups of all of the above, on the same server in Germany and in Hetzner’s own backups of that server, plus a second copy of each nightly backup at Scaleway in France, encrypted on our server before upload (Scaleway only ever holds the encrypted file, never the key)",
     "backupsWhy": "So a server fault doesn’t lose your data",
-    "backupsHowLong": "Up to 22 days, then deleted",
+    "backupsHowLong": "Up to 32 days, then deleted",
     "basisTitle": "Legal basis",
     "basisText": "Providing the app you signed up for (GDPR Art. 6(1)(b)), and a legitimate interest in keeping it secure for the request logs and the sign-in log (Art. 6(1)(f)).",
     "neverTitle": "What we never do",
@@ -62,7 +62,7 @@
   },
   "where": {
     "title": "Where your data lives, and who else touches it",
-    "hosting": "<b>Hosting:</b> Hetzner Online GmbH (Gunzenhausen, Germany), in its data centre in Falkenstein, Germany. All app data and backups stay there, inside the EU. Hetzner’s data centres are ISO/IEC 27001 certified and Hetzner acts as a data processor bound by the GDPR, under a data processing agreement.",
+    "hosting": "<b>Hosting:</b> Hetzner Online GmbH (Gunzenhausen, Germany), in its data centre in Falkenstein, Germany. All app data and backups stay there, inside the EU, apart from the encrypted backup copy at Scaleway. Hetzner’s data centres are ISO/IEC 27001 certified and Hetzner acts as a data processor bound by the GDPR, under a data processing agreement.",
     "emailBefore": "<b>Email:</b> sign-in codes, and a copy of any feedback you send in the app, are sent through",
     "emailAfter": ", which only receives the addresses and the message, to deliver them. It sends from its data centres in Paris, inside the EU, and acts as a data processor bound by the GDPR, under a data processing agreement.",
     "mailbox": "<b>Email you send us:</b> mail to an address @dungeontracker.com (such as privacy@ or support@) is received and stored by Proton Mail (Proton AG, Geneva, Switzerland). Feedback you send in the app arrives there too, as an email with your message, the page you sent it from, your username and email address (or the address you typed) and, if you ticked the box, your browser. That copy stays in the mailbox until we delete it, also after the app’s own copy is gone. Switzerland is a country the EU recognises as protecting your data.",
@@ -84,7 +84,7 @@
   "rights": {
     "title": "Your rights",
     "text": "Under the GDPR you can see, correct, download, and delete your data, object to how it’s used, and limit it.",
-    "download": "<b>Download your data</b> and <b>delete your account</b> yourself on the <a href=\"/\">home page</a> (Your data). Deleting removes your account, characters, trackers, notes, enemies and feedback straight away (the emailed copy of feedback in our support mailbox stays until we delete it). A few shared things go a little later: your rolls in a table’s feed within 24 hours, your character in a turn order once that fight has sat untouched for 6 hours, and a table you made with a code once nobody has rolled there for 30 days. The copies in the backups are gone within 22 days.",
+    "download": "<b>Download your data</b> and <b>delete your account</b> yourself on the <a href=\"/\">home page</a> (Your data). Deleting removes your account, characters, trackers, notes, enemies and feedback straight away (the emailed copy of feedback in our support mailbox stays until we delete it). A few shared things go a little later: your rolls in a table’s feed within 24 hours, your character in a turn order once that fight has sat untouched for 6 hours, and a table you made with a code once nobody has rolled there for 30 days. The copies in the backups are gone within 32 days.",
     "copyBefore": "<b>Someone else shared your character?</b> Anyone can add a character whose D&D Beyond sheet is public, and share it here. If a copy of yours is shared without your OK, email",
     "copyAfter": "with the link to the character. We make that copy private as soon as we can. A copy someone already saved on their own device with “Play a copy” stays there: we can’t reach it, but it can no longer be refreshed. Making your sheet private on D&D Beyond stops new copies.",
     "emailBefore": "For anything else, email",

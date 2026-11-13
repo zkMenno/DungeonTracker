@@ -432,6 +432,7 @@
     "menu": "Screen-reader label: Menu",
     "fullScreen": "Screen-reader label and hover text of the header's full-screen button (left of ☰; not on iPhones or installed apps)",
     "leaveFullScreen": "Screen-reader label and hover text of the same button while the sheet is full screen",
+    "fullScreenSub": "Second line of the ☰ menu's Full screen entry (phones, where the header has no room for the full-screen button)",
     "previousSectionLeftArrow": "Screen-reader label: Previous section (left arrow key)",
     "previousSection": "Hover text: Previous section (←)",
     "showEarlierTabs": "Screen-reader label: Show earlier tabs",
