@@ -81,7 +81,7 @@ onRecordCreateRequest((e) => {
   if (e.auth && $app.countRecords("characters", $dbx.hashExp({ owner: e.auth.id })) >= 50)
     throw new BadRequestError("{{plain:server.ddb.youHave50Characters}}");
   // and at most 10 new ones in 10 minutes per account (the per-IP limit is set for a whole convention on one Wi-Fi)
-  if (e.auth && !u.recent("char-new:" + e.auth.id, 10, 600000)) throw new TooManyRequestsError("{{plain:server.ddb.slowDown}} Your turn in 10 minutes.");
+  if (e.auth && !u.recent("char-new:" + e.auth.id, 10, 600000)) throw new TooManyRequestsError("{{plain:server.ddb.tooManyNewCharacters}}");
   const f = u.ddbFacts(id, e.auth && e.auth.id);
   e.record.set("name", f.name); e.record.set("campaign", f.campaign); e.record.set("pack", u.packFor(id));
   e.record.set("checked", new DateTime());   // when the campaign was last read from D&D Beyond (the re-check, #43)
