@@ -499,10 +499,11 @@ const CLASS_MODULES = {
   Wizard: {
     subs: [],
     // Arcane Recovery: D&D Beyond's limited use if it lists one, else once per long rest
-    // Evoker (both editions): Potent Cantrip (a cantrip's save still does half, §8b spellEffect) and Empowered
+    // Evoker (both editions): Potent Cantrip (a cantrip's save still does half, §8b spellEffect; 2024, SRD 5.2: a
+    // cantrip's missed attack too, §8 the damage step; D.potent = the Wizard's edition, 0 without it) and Empowered
     // Evocation (INT added to one damage roll of a Wizard evocation spell, §8b spellGroups; the rider below for rays)
     derive: x => { const w = x.lvl('Wizard'), ar = x.actRe(/^Arcane Recovery/i), k = x.c.classes.find(c => c.name === 'Wizard'), has = n => ((k && k.features) || []).some(f => f.name === n);
-      return { wizard: w, potent: has('Potent Cantrip'), empEvo: has('Empowered Evocation'), arcRec: { max: (ar && ar.max) || 1, used: ar ? ar.used : 0, name: ar ? ar.name : 'Arcane Recovery', budget: Math.ceil(w/2) } }; },
+      return { wizard: w, potent: has('Potent Cantrip') ? x.ed('Wizard') : 0, empEvo: has('Empowered Evocation'), arcRec: { max: (ar && ar.max) || 1, used: ar ? ar.used : 0, name: ar ? ar.name : 'Arcane Recovery', budget: Math.ceil(w/2) } }; },
     // Arcane Recovery opens the slot picker: slot levels up to half the Wizard level (rounded up), none of 6th or higher
     resources: D => [{ key:'arcrec', name:'Arcane Recovery', emoji:'📖', max:D.arcRec.max, used:D.arcRec.used, short:0, unit:['use','uses'],
       terms:['Arcane Recovery', D.arcRec.name], ddb:'Actions → Arcane Recovery',

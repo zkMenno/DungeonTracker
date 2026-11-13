@@ -33,6 +33,7 @@
   "ended": "what ends",
   "error": "the error message",
   "ft": "a distance in feet",
+  "half": "half the damage rolled, rounded down",
   "have": "what you have",
   "heal": "an amount of healing",
   "hit": "a to-hit bonus, like +5",

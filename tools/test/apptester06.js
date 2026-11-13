@@ -15,7 +15,8 @@
 //   • Empowered Evocation (Wizard 10): INT (+5) added once per spell to a Wizard evocation spell: Fireball, Magic
 //     Missile (all darts together, once), Fire Bolt, Ice Storm (one of its two damage types); never to a spell of
 //     another school; on Scorching Ray, one ray only;
-//   • Potent Cantrip (Wizard 6): a cantrip with a saving throw still does half damage on a success;
+//   • Potent Cantrip (Wizard 6): a cantrip with a saving throw still does half damage on a success; on 2024 rules
+//     (SRD 5.2, the same sheet marked 2024) a cantrip's missed attack too, on 2014 rules not (#180);
 //   • 2014 multiclass armour: Fighter as a later class gives light and medium armour and shields, not heavy armour
 //     (as the starting class it would);
 //   • the familiar (an Owl) as a companion card on the Combat tab.
@@ -141,7 +142,22 @@ withBrowser(async browser => {
   const fire = await dock(p); await p.evaluate(() => closeRoll());
   check('Potent Cantrip: Acid Splash\'s card says half damage on a successful save', /Half damage on a success/i.test(acid), acid.slice(0, 200));
   check('Fireball\'s card: half on a success and 8d6 + 5 (Empowered Evocation)', /Half damage on a success/i.test(fire) && /\+5/.test(fire), fire.slice(0, 200));
+  // Fire Bolt (an attack cantrip) on 2014 rules: damage only on a hit; Potent Cantrip's half on a miss is 2024 only (#180)
+  const bolt = async q => { await q.evaluate(() => { closeRoll(); castAt('Fire Bolt', 0, ''); }); await wait(q, 1200);
+    await click(q, '#dock [data-act="rolldmg"]'); await wait(q, 1200);
+    const r = await q.evaluate(() => ({ note: (document.querySelector('#dock .stepnote.dmgc') || {}).textContent || '', dmg: curDmg() })); await q.evaluate(() => closeRoll()); return r; };
+  const b14 = await bolt(p);
+  check('2014 Potent Cantrip: Fire Bolt\'s damage step says only if it hit (no half on a miss)', /Only if it hit/.test(b14.note) && !/miss still does half/.test(b14.note), b14);
   check('no page errors (Evocation)', !p.errs.length, p.errs); await p.close2();
+  { const q = await openSheet(browser, rawSheet('ilvara-2024', d => { d.classes[0].definition.sources = [{ sourceId: 145 }]; }));
+    await q.emulateMedia({ reducedMotion: 'reduce' });
+    const ed = await q.evaluate(() => [DATA.classes[0].name, DATA.classes[0].ed, D.potent]);
+    const b24 = await bolt(q);
+    check('2024 Potent Cantrip (SRD 5.2): Fire Bolt\'s damage step says a miss still does half, with the half (rounded down)',
+      ed.join() === 'Wizard,2024,2024' && b24.note.includes('A miss still does half: ' + Math.floor(b24.dmg / 2) + ' (Potent Cantrip)'), { ed, b24 });
+    await q.evaluate(() => castAt('Acid Splash', 0, '')); await wait(q, 1500); const t = await dock(q); await q.evaluate(() => closeRoll());
+    check('…and a cantrip\'s save still does half on a success', /Half damage on a success/i.test(t), t.slice(0, 160));
+    check('no page errors (2024 Evoker)', !q.errs.length, q.errs); await q.close2(); }
   { const q = await openSheet(browser, rawSheet('ilvara-noevo', d => { d.classes[0].classFeatures = d.classes[0].classFeatures.filter(f => !/^(Potent Cantrip|Empowered Evocation)$/.test(f.definition.name)); }));
     await q.emulateMedia({ reducedMotion: 'reduce' });
     const g = await q.evaluate(() => spellGroups(spellBy('Fireball'), 3)[0].mod);
