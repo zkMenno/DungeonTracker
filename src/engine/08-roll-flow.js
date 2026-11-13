@@ -450,7 +450,9 @@ const findW = name => D.weapons.find(x=>x.name===name) || SPELL_W[name];
    Two kinds, same shape and the same buttons:
      'hit'  hitRiders(w, c) → added to the attack roll (Precision Attack, Sacred Weapon); shown on the hit step
      'dmg'  riders(w, c)    → extra damage on a hit (Sneak Attack, Rage, Divine Smite…); shown on the damage step
-   A rider: { key, label, short, emoji, dice:'1d8', flat, type, note, tag, after, once:'turn', cost:{key, n}, group, auto, info, pri, fx }
+   A rider: { key, label, short, emoji, dice:'1d8', flat, type, note, tag, after, once:'turn', cost:{key, n}, group, auto, info, pri, fx, perCast }
+   perCast: once per cast of a spell with several rays (Empowered Evocation on Scorching Ray): once on one ray, the
+   later rays of that cast don't offer it (cur.w is the cast's SPELL_W entry, new each cast; #167)
    note: the rule, in the row's tooltip (#51); tag: a short status for the row ("DC 14 WIS"), else what's left or how often
    info (with auto): a line on the roll with no number and no button (Reckless Attack's reminder of its price);
    auto: added by itself as the roll is made (Rage, Sacred Weapon); cost: spent from a resource when added, given back
@@ -459,6 +461,8 @@ const findW = name => D.weapons.find(x=>x.name===name) || SPELL_W[name];
 function ridersFor(w, c, kind){
   const hook = kind === 'hit' ? 'hitRiders' : 'riders';
   const list = MODS.flatMap(m => m[hook] ? (m[hook](w, c) || []) : []).filter(Boolean).sort((a, b) => (a.pri||0) - (b.pri||0));
+  const box = riderBox(kind) || {}, took = w.took || {};
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].perCast && took[list[i].key] && !box[list[i].key]) list.splice(i, 1);
   if (kind !== 'hit') (w.xdmg||[]).forEach((x, i) => list.push({ key:'item'+i, label: x.src || w.name, emoji:'✨', dice: x.dice, type: x.type,
     note: (x.src ? '{{rolls.riders.fromItemIf dice='+x.dice+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}' : '{{rolls.riders.fromItemMagic dice='+x.dice+' type='+esc(x.type.toLowerCase())+' src='+esc(x.src || w.name)+'}}') }));
   return list;
@@ -472,7 +476,8 @@ function applyRider(x, quiet, kind){
   if (x.cost) { const rr = resBy(x.cost.key); if (!rr || rr.max - S[rr.key] < x.cost.n) return; S[rr.key] += x.cost.n; save(); paintRes(); paintUse(); }
   if (x.group) Object.values(box).filter(y => y.group === x.group).forEach(y => dropRider(y.key, kind));
   const p = parseDice(x.dice || ''), vals = p.n ? rollDice(p.n * (kind === 'hit' ? 1 : cur.dmg.mult), p.d) : [];
-  const rec = box[x.key] = { key:x.key, label:x.label, emoji:x.emoji||'➕', die:p.d, vals, flat:x.flat||0, type:x.type||'', cost:x.cost||null, group:x.group||null, after:x.after||'' };
+  const rec = box[x.key] = { key:x.key, label:x.label, emoji:x.emoji||'➕', die:p.d, vals, flat:x.flat||0, type:x.type||'', cost:x.cost||null, group:x.group||null, after:x.after||'', perCast:!!x.perCast };
+  if (x.perCast && cur.w) cur.w.took = Object.assign({}, cur.w.took, {[x.key]: true});
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
   const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
@@ -485,6 +490,7 @@ function applyRider(x, quiet, kind){
 function dropRider(k, kind){
   const box = riderBox(kind), x = box && box[k]; if (!x) return;
   if (x.cost) { S[x.cost.key] = Math.max(0, S[x.cost.key] - x.cost.n); save(); paintRes(); paintUse(); }
+  if (x.perCast && cur.w && cur.w.took) { const t = Object.assign({}, cur.w.took); delete t[k]; cur.w.took = t; }
   delete box[k];
 }
 // rider button: add it, or remove it if it's on

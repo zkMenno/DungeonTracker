@@ -46,6 +46,7 @@
     "close": "Close",
     "concentratingOn": "Concentrating on",
     "aConSaveWhen": "a CON save when you take damage: DC 10 or half the damage",
+    "warCasterAdv": "🧠 War Caster: advantage to keep concentration",
     "change": "🔁 Change",
     "conSave": "🎲 CON save {bonus}",
     "end": "End",

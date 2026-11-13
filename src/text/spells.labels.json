@@ -54,6 +54,7 @@
     "close": "Button: Close",
     "concentratingOn": "Text: Concentrating on",
     "aConSaveWhen": "Text: a CON save when you take damage: DC 10 or half the damage",
+    "warCasterAdv": "Text: 🧠 War Caster: advantage to keep concentration (on the concentration save's card)",
     "change": "Text: 🔁 Change",
     "conSave": "Button: 🎲 CON save {bonus}",
     "end": "Button: End",
