@@ -157,6 +157,8 @@
     "step2": "Title: Step 2 ·",
     "damage": "Title: Damage",
     "onlyIfItHit": "Title: Only if it hit.",
+    "potentMiss": "Damage step of a cantrip attack, 2024 Evoker (Potent Cantrip): a miss still does half",
+    "potentMissHalf": "Same, with the dice rolled: {half} is half the damage, rounded down",
     "more": "Button: + more",
     "afterType": [
       "Word after the damage type",

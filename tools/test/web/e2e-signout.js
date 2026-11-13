@@ -29,6 +29,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // This device's player data, as the wipe sees it (settings and the app's own keys left out)
   const data = p => p.evaluate(() => Object.keys(localStorage).filter(k => /^(sheet-cache-|sheet-at-|note-queue-|sheet-list$|last-sheet$|note-failed-|dm-foes-)/.test(k)
     || /^copy-/.test(k) || /-play-|-notes-/.test(k)).sort());
+  // Waits until the tracker save from opening the sheet is stored on the server (watch.saved). A forced sign-out
+  // keeps unsent changes on purpose (web/sw-register.js wipeLocal(keepUnsent)), so on a busy machine a fixed wait
+  // alone left the tracker and its -dirty mark behind and the wipe checks failed (#174). The fixed wait stays first.
+  const saved = async (p, ms) => { await p.waitForTimeout(ms); await watch.saved(p, 20000).catch(() => {}); };
   const login = p => p.evaluate(() => { try { return JSON.parse(localStorage.getItem('pocketbase_auth')); } catch (_) { return null; } });
   // A login that looks fine to this browser but the server refuses (signature wrong), or one already expired
   const forge = (p, expired) => p.evaluate(exp => {
@@ -48,7 +52,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await signUp(p, emA, 900000002);
   const sheetUrl = p.url(), cid = await p.evaluate(() => window.SHEET.character.id), meA = (await login(p)).record.id;
   await p.goto(B + '/'); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals');
-  await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1200);
+  await p.evaluate(() => navigator.serviceWorker.ready); await saved(p, 1200);
   const had = await data(p);
   ok('A\'s device holds the list, the last sheet and the offline copy of Pip', had.includes('sheet-list') && had.includes('last-sheet') && had.includes('sheet-cache-' + cid), had);
   ok('…and is marked as A\'s', await p.evaluate(() => localStorage.getItem('dt-account')) === meA);
@@ -69,7 +73,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await p.evaluate(c => localStorage.removeItem('note-queue-' + c), cid);
 
   // 3. A login this browser knows has expired, on the sheet: off to sign in, and the home page wipes.
-  await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+  await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await saved(p, 800);
   await forge(p, true); await p.goto(sheetUrl);
   await p.waitForFunction(() => location.pathname === '/' && !!document.querySelector('#login'), null, { timeout: 15000 }).catch(() => {});
   left = await data(p);
@@ -77,7 +81,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…only the account mark stays (an id, so a different account signing in later still wipes)', await p.evaluate(() => localStorage.getItem('dt-account')) === meA);
 
   // 4. A refused login on the sheet itself (the sheet page's own sign-out) wipes too.
-  await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await p.waitForTimeout(800);
+  await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals'); await saved(p, 800);
   await forge(p, false); await p.goto(sheetUrl);
   await p.waitForFunction(() => !!document.querySelector('#login'), null, { timeout: 15000 }).catch(() => {});
   left = await data(p);
@@ -92,7 +96,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
 
   // 6. The same account offline still opens its sheet and its list (nothing wiped for being offline).
   await signIn(p, emA); await p.waitForSelector('#mine .ch a.open'); await p.goto(sheetUrl); await p.waitForSelector('#vitals');
-  await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(1200);
+  await p.evaluate(() => navigator.serviceWorker.ready); await saved(p, 1200);
   await ctx.setOffline(true);
   await p.reload(); await p.waitForSelector('#vitals', { timeout: 15000 }).catch(() => {});
   ok('offline, the same account still opens its sheet', await p.evaluate(() => typeof D === 'object' && !!document.querySelector('#vitals')));

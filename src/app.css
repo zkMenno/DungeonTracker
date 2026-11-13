@@ -127,7 +127,8 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 /* tappable header tiles; tooltip body (fmtTip markup) and footer (trackers, inventory, buttons) */
 .vt.tile{cursor:help;font:inherit;color:inherit}
 .tile .k{text-decoration:underline dotted;text-decoration-color:var(--sea);text-underline-offset:3px}
-@media (hover:hover) and (pointer:fine){ .vt.tile:hover{border-color:var(--sea)} }
+@media (hover:hover) and (pointer:fine){ .vt.tile:hover{border-color:var(--sea)}
+  .namebtn:hover .nm{text-decoration:underline;text-decoration-color:var(--brass);text-underline-offset:4px} .crest:hover{box-shadow:0 0 0 2px var(--brass)} }   /* HP, name and portrait react to the mouse too (#181) */
 .vt.tile[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
 /* the header buttons that open a drawer (Conditions, Rest, ☰) show they are open the same way as the tiles (Menno, 12 Nov) */
 .hbtns .btn[aria-expanded="true"]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
@@ -275,6 +276,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .atklist{display:grid;gap:8px}
 .cardhead:has(.atktools){flex-wrap:nowrap;align-items:center}
 .atktools{white-space:nowrap;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+@media (max-width:380px){ .cardhead:has(.atktools){flex-wrap:wrap;row-gap:6px} .atktools{flex-wrap:nowrap} .atktools .helpq{order:1} }   /* no lone "?" above the title (#181) */
 /* action economy: the Action / Bonus / Reaction / Free / Move tags */
 .econ{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 /* "Yer turn at a glance": stacked rows with numbered options */
@@ -428,6 +430,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .tag.term{cursor:help;font-family:inherit;text-decoration:none;font-size:.72rem;font-weight:700;letter-spacing:.08em;padding:3px 9px;
   border-radius:5px;border:1px solid transparent;line-height:1.3}
 .term[aria-expanded="true"]{color:var(--sea);text-decoration-color:var(--sea)}
+.term:not(.tag):not(.chip):not(.onebox):not(.qbtn):not(.cn){position:relative}
+.term:not(.tag):not(.chip):not(.onebox):not(.qbtn):not(.cn)::before{content:"";position:absolute;inset:-9px -2px}   /* a 44 px tall tap area on a 26 px word (DESIGN.md §6, #181); not on a coin's name, which sits over its pick button */
 @media (hover:hover) and (pointer:fine){ .term:hover{color:var(--sea);text-decoration-color:var(--sea)} }
 /* action tags: tinted, with a tinted outline, in their kind's colour (after the hover above, so a tag keeps its colour);
    the text is that colour a quarter of the way to ink, so it keeps 4.5:1 on its own tint in every look, light and dark */
@@ -1103,6 +1107,7 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 .skull{font-size:.8em;margin-right:.1em}
 /* under 10% HP: the tile breathes a warning twice, then keeps a bright red border (DESIGN.md §4: no endless loops) */
 .hptile.low{border-width:2px;border-color:#FF6A55}
+@media (hover:hover) and (pointer:fine){ .vt.hptile:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--ink) 45%,transparent)} }   /* its border is its fill colour, so the hover is a ring (#181) */
 .hptile.low .k{letter-spacing:.06em}
 @media (prefers-reduced-motion:no-preference){ .hptile.low{animation:lowhp 1.8s ease-in-out 2} }
 @keyframes lowhp{
@@ -1660,6 +1665,8 @@ h3 .emo{font-size:.9em}
 @media (hover:hover) and (pointer:fine){ .helpq:hover{background:var(--brass);color:var(--bg)} }
 .srmenu .helpq{margin:0 10px 0 4px}
 .boxh + .helpq{margin:0 auto 0 10px}   /* the Rest drawer: beside its title, the × stays right */
+.cardhead:has(> .boxh + .helpq + .x2){flex-wrap:nowrap;align-items:center}   /* …on one row at 320 px too: the title wraps, not the × (#181) */
+.cardhead:has(> .boxh + .helpq + .x2) > .boxh{min-width:0;margin:0}
 .dhead .dval{margin-left:auto;font-family:var(--f-num);font-weight:700;color:var(--ink);white-space:nowrap}
 .hpm .dhead{margin-bottom:10px}
 /* −/+ : oxblood to spend, sea-green to gain (the text a step toward ink: 4.5:1 on the tinted button) */
@@ -1683,9 +1690,10 @@ h3 .emo{font-size:.9em}
 .srdice .eyebrow{margin:0}
 .srhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .srfree{margin-bottom:10px}
-.srfrow{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.srfnote{font-size:1rem;line-height:1.45;min-width:0}
-.srfrow .btn{flex:none;white-space:nowrap}
+.srfrow{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.srfnote{font-size:1rem;line-height:1.45;min-width:0;flex:1 1 170px}   /* under 170 px beside Restore it would leave a lone word: Restore wraps under (#181) */
+.srfrow .btn{flex:none;white-space:nowrap;margin-left:auto}
+.nobr{white-space:nowrap}   /* a phrase that never splits over two lines (a spell's "from Warlock", §8b) */
 .srhead .qbtn.term{display:inline-grid!important;place-items:center;text-align:center;line-height:1;margin:0;padding:0!important;text-decoration:none!important;border-bottom-width:1px!important;font-size:.95rem!important;width:28px;height:28px}
 .qbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--brass);background:transparent;color:var(--brass);font:700 .95rem var(--f-body);cursor:help;text-decoration:none!important;padding:0}
 .srrow{display:grid;gap:4px 12px;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"f r" "i b";column-gap:10px;row-gap:4px;padding:4px 0;
