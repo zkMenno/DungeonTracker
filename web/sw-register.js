@@ -107,12 +107,14 @@ window.pageTitle = what => { document.title = what ? '{{plain:common.titles.page
 // ticket: "… Your turn in <n> s.", the seconds until a slot should be free for them (server/pb_hooks/ddb_utils.js). busyRetry(fn,
 // onWait) runs fn and, on a 429, waits that long (plus up to half a second, so retries don't land in one instant)
 // and runs it again, up to 12 times. A 429 without a ticket (a per-IP limit) waits a random 5–15 s instead.
-// onWait(seconds) lets the page say what's happening. Anything other than a 429 is thrown as is.
-window.busyRetry = async (fn, onWait) => {
+// onWait(seconds) lets the page say what's happening. Anything other than a 429 is thrown as is, and so is a 429
+// that giveUp(e) says waiting won't fix (the 10-minute limit on new characters, #180: retrying it only kept the
+// player looking at "lots of players are syncing" for two minutes).
+window.busyRetry = async (fn, onWait, giveUp) => {
   for (let k = 0; ; k++) {
     try { return await fn(); }
     catch (e) {
-      if (!e || e.status !== 429 || k >= 12) throw e;
+      if (!e || e.status !== 429 || k >= 12 || (giveUp && giveUp(e))) throw e;
       const ticket = Number((/turn in (\d+) s/.exec(String((e.response && e.response.message) || e.message || '')) || [])[1]) || 0;
       const s = ticket > 0 ? Math.min(ticket, 120) : 5 + Math.random() * 10;
       if (onWait) try { onWait(Math.ceil(s)); } catch (_) {}

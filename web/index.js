@@ -951,9 +951,11 @@ function importFx(state, name) {
 async function addById(id, first) {
   msg(''); addErr(''); importFx('on');
   try {
-    // a busy server (429: lots of players syncing at once) is tried again on its own, saying so in the import box
+    // a busy server (429: lots of players syncing at once) is tried again on its own, saying so in the import box;
+    // the limit on new characters (also a 429, server/pb_hooks/ddb.pb.js) isn't: waiting seconds won't lift it (#180)
     const c = await window.busyRetry(() => pb.collection('characters').create({ ddb_id: id, owner: pb.authStore.record.id, visibility: 'private', data: {} }),
-      s => { const p = document.querySelector('#importfx .ifbox p'); if (p) p.textContent = '{{plain:home.onboarding.lotsOfPlayersAre s=' + s + '}}'; });
+      s => { const p = document.querySelector('#importfx .ifbox p'); if (p) p.textContent = '{{plain:home.onboarding.lotsOfPlayersAre s=' + s + '}}'; },
+      newCharLimit);
     await importFx('done', c.name); importFx('off');
     if (first && isAuto(pb.authStore.record.username)) return renderUsernameStep(c);
     location.href = sheetLink(c);
@@ -964,10 +966,13 @@ async function addById(id, first) {
     // the message alone never matched, so a second add said "is the character public?")
     if ((err && err.response && err.response.data && err.response.data.ddb_id) || /ddb_id|unique/i.test(t)) { msg('{{plain:home.onboarding.thatCharacterIsAlready}}'); return renderHome(); }
     if (!document.querySelector('#add')) renderOnboarding();
-    // our server unreachable or failing: say that, not "is the character public?" (#68)
-    addErr(netErr(err) || srvErr(err) || (t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}'));
+    // our server unreachable or failing: say that, not "is the character public?" (#68); the new-character limit: its
+    // own message, right away (#180)
+    addErr(netErr(err) || srvErr(err) || (newCharLimit(err) ? '{{plain:server.ddb.tooManyNewCharacters}}' : '') || (t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}'));
   }
 }
+// The server's 10-minute limit on adding new characters (server/pb_hooks/ddb.pb.js): a 429 with this message.
+function newCharLimit(e) { return !!e && e.status === 429 && ((e.response && e.response.message) || '') === '{{plain:server.ddb.tooManyNewCharacters}}'; }
 // A problem adding a character, shown right under the box you pasted the link in (not as a pop-up at the bottom, where
 // it's easy to miss and gone after a few seconds); '' clears it. Without the box on screen it falls back to msg().
 function addErr(t) {

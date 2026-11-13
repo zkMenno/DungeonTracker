@@ -21,6 +21,7 @@
 //   • Mystic Arcanum (Circle of Death) and the Tiefling's Hellish Rebuke and Darkness: each once per long rest
 //     without a slot, not back on a short rest. Both shapes of the Arcanum are checked: D&D Beyond's own limited use
 //     on the spell (the fixture) and none (the Warlock module's tracker).
+//   • Draconic Resilience (2024): AC 10 + DEX + CHA without armour (#180: it was 10 + DEX).
 // App fix found by it: a spell the character has twice, from a class and from the species (Hellish Rebuke: Warlock
 // list and Infernal legacy), lost the species' free cast (compact merges the two copies; the free cast now joins).
 // Run: node tools/test/apptester05.js (after node tools/build.js), or as part of bash tools/test.sh sheets.
@@ -55,6 +56,11 @@ withBrowser(async browser => {
   check('Sorcerer slots come from Sorcerer 3 alone: caster level 3, four 1st-level and two 2nd-level slots, nothing higher',
     s.lv === 3 && JSON.stringify(s.slots) === '[4,2]', s);
   check('Pact Magic: 3 slots of 5th level, all back on a short rest', JSON.stringify(s.pact) === '[3,5,"all"]', s.pact);
+  // (#180) Draconic Resilience, 2024: without armour, AC 10 + DEX + CHA; the Ring of Protection adds 1. D&D Beyond's
+  // answer carries no modifier for it, so the sheet said 13 (10 + DEX + the ring)
+  { const ac = await p.evaluate(() => ({ ac: D.ac, shown: (document.querySelector('#vitals') || {}).innerText || '' }));
+    check('Draconic Resilience (2024): no armour, AC 10 + DEX (+2) + CHA (+5) + Ring of Protection (+1) = 18, on the sheet too',
+      ac.ac === 18 && /\bAC\s*18\b/.test(ac.shown), ac); }
   const st = await used(p);
   check('end state read from D&D Beyond: 2 of 3 pact slots, 1 first-level slot, 1 Sorcery Point and the Arcanum used, Magical Cunning unused',
     st.pact === 2 && st.sl1 === 1 && st.sl2 === 0 && st['x_font-of-magic-sorcery-points'] === 1 && st['sp_circle-of-death'] === 1 && st['x_magical-cunning'] === 0, st);

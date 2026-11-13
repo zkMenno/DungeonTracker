@@ -15,7 +15,7 @@
 //      node tools/test/home-dice.js http://127.0.0.1:8092   the same against a running server (PocketBase, with its
 //                                                            security headers) instead of the built-in one
 const http = require('http'), fs = require('fs'), path = require('path');
-const { check, withBrowser, shot, OUT } = require('./lib');
+const { check, withBrowser, shot, settled, OUT } = require('./lib');
 const WEB = path.join(__dirname, '..', '..', 'dist', 'web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
@@ -298,8 +298,10 @@ withBrowser(async browser => {
       const links = await h.evaluate(() => [...document.querySelectorAll('#landing a[href*="try.html"]')].map(a => ({ href: a.getAttribute('href'), target: a.target, rel: a.rel })));
       check(scheme + ': every try-out link opens in a new tab', links.length >= 2 && links.every(l => l.target === '_blank' && /noopener/.test(l.rel)), links);
       if (scheme === 'light') {
-        await h.click('.trybtn'); await h.waitForSelector('#try[open]');
-        const [tab] = await Promise.all([h.ctx.waitForEvent('page'), h.click('.trycard[href*="brute"]')]);
+        // the drawer slides open: click Torgan's card once it stands still (a click on the moving card timed out on a
+        // busy machine, #174), with room to spare
+        await h.click('.trybtn'); await h.waitForSelector('#try[open]'); await settled(h, '.trycard[href*="brute"]', 8000);
+        const [tab] = await Promise.all([h.ctx.waitForEvent('page'), h.click('.trycard[href*="brute"]', { timeout: 20000 })]);
         await tab.waitForLoadState('domcontentloaded'); await h.waitForTimeout(200);
         check('Torgan opens in a new tab, the dialog closes behind it', /try\.html\?c=brute/.test(tab.url()) && !/try\.html/.test(h.url()) && await h.evaluate(() => !document.querySelector('#try').open), tab.url());
         await tab.close();

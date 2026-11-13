@@ -294,7 +294,9 @@ function curSheetHtml(anim){
       h += '<div class="nextrow navrow"><span></span><button class="btn" data-act="rollview" data-v="dmg">'+navLabel('next','{{rolls.attack.damageRoll}}')+'</button></div>';
     }
   } else {
-    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> {{rolls.attack.onlyIfItHit}}</div>';
+    // 2024 Potent Cantrip (SRD 5.2, School of Evocation): a cantrip's missed attack still does half its damage (#180)
+    const ws = D.potent === 2024 && w.spell && spellBy(w.name), potent = !!ws && !ws.level && !!c.t;
+    h += '<div class="stepnote dmgc"><b>💥 '+(c.t?'{{rolls.attack.step2}} ':'')+'{{rolls.attack.damage}}</b> '+(potent ? (veil ? '{{rolls.attack.potentMiss}}' : '{{rolls.attack.potentMissHalf half='+Math.floor(curDmg()/2)+'}}') : '{{rolls.attack.onlyIfItHit}}')+'</div>';
     if (o.label) h += '<div class="sub">'+esc(o.label)+(o.step?', '+o.step:'')+'</div>';
     h += '<div class="nums"><span class="n dmgn'+(anim.includes('dmg')?'':' still')+'">'+(veil?'?':curDmg())+'<small>'+(dmgIcon(w.dmgType) ? dmgIcon(w.dmgType)+' ' : '')+'<button type="button" class="term dt" data-term="'+esc(dmgTerm(w.dmgType))+'">'+esc((w.dmgType||'{{plain:rolls.attack.unknownType}}').toLowerCase())+'</button>'+(Object.values(d.rid||{}).some(x => x.type && x.type.toLowerCase() !== String(w.dmgType||'').toLowerCase() && (x.vals.length || x.flat)) ? ' {{rolls.attack.more}}' : ' {{rolls.attack.afterType}}')+'</small></span>'
       + (curCrit() ? '<span class="flag">{{rolls.attack.critDiceDoubled}}</span>' : '') + '</div>';

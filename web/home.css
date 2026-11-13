@@ -364,7 +364,7 @@ body.front #main:empty,body.front #msg:empty{display:none}
   .d20-big{animation:spin 120s linear infinite}
   @keyframes spin{from{transform:translateX(-50%) rotate(-12deg)}to{transform:translateX(-50%) rotate(348deg)}}
   .btn.cta{position:relative;overflow:hidden}
-  .btn.cta::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-18deg);animation:glint 6s ease-in-out 2s infinite;pointer-events:none}
+  .btn.cta::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-18deg);animation:glint 6s ease-in-out 2s 2;pointer-events:none}
   @keyframes glint{0%,70%{transform:translateX(0) skewX(-18deg)}88%,100%{transform:translateX(475%) skewX(-18deg)}}   /* transform, not left: no relayout (DESIGN.md §4) */
   @media (hover:hover) and (pointer:fine){ .btn.cta:hover .d20i{transform:rotate(-45deg)} }
   .features li{transition:transform var(--t-move) var(--ease),border-color var(--t-fade) var(--ease)}
@@ -454,8 +454,9 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .invite .row{flex-wrap:wrap}
 
 /* ── Character rows: ⭐ playing now, ⋯ menu (order, archive, remove), archived list ─────────────────────── */
-.chstar{appearance:none;background:none;border:0;padding:4px 8px;margin-right:4px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center}   /* 44 px to tap */
+.chstar{appearance:none;background:none;border:0;padding:4px 8px;margin-right:4px;font-size:1.25rem;line-height:1;color:var(--muted);cursor:pointer;align-self:center;min-width:44px;min-height:44px;display:inline-grid;place-items:center;transition:transform .1s var(--ease-out)}   /* 44 px to tap */
 .chstar.on{color:var(--brass)} @media (hover:hover) and (pointer:fine){ .chstar:hover{color:var(--brass)} }
+.chstar:active{transform:scale(.85)}   /* press state (DESIGN.md §4, #181) */
 .chmore{position:relative} .chmore summary{list-style:none;cursor:pointer;padding:4px 12px;border-radius:8px;border:1px solid var(--line);font-weight:700;line-height:1.2;min-height:44px;min-width:44px;display:grid;place-items:center;box-sizing:border-box}
 .chmore summary::-webkit-details-marker{display:none}
 .chmore[open] summary{border-color:var(--brass)}
@@ -908,6 +909,7 @@ body > #msg.bad::before{top:9px}
 .legal summary::after{content:"";width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:-4px 4px 0 0;transition:transform var(--t-move) var(--ease);flex:none;color:var(--muted)}
 .legal details[open] summary::after{transform:rotate(-135deg);margin-top:4px}
 @media (hover:hover) and (pointer:fine){ .legal summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent);color:var(--brass)} }
+.legal summary:active{background:color-mix(in srgb,var(--brass) 16%,transparent)}   /* press state (DESIGN.md §4, #181) */
 .legal details[open] summary{border-bottom:1px solid var(--line);border-radius:12px 12px 0 0}
 .legal details > :not(summary){margin-left:12px;margin-right:12px}
 .legal details > :last-child{margin-bottom:12px}
@@ -1403,6 +1405,7 @@ details.dmbecome:not([open]){gap:0}
 .foebook input,.foebook select{min-width:0;min-height:44px}
 .foebook .dmfield{display:grid;gap:4px;min-width:0}
 .foebook .foerow3{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+@media (max-width:400px){ .foebook .foerow3{grid-template-columns:minmax(0,1fr)} }   /* no lone words in "Challenge rating" / "Any challenge" (#181) */
 .foeeds,.foebn{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .foebn{justify-content:space-between}
 .foebook #foebres .foelist{max-height:60vh;overflow-y:auto;overscroll-behavior:contain}

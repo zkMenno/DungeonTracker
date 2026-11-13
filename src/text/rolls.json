@@ -105,6 +105,8 @@
     "step2": "Step 2:",
     "damage": "Damage",
     "onlyIfItHit": "Only if it hit.",
+    "potentMiss": "A miss still does half (Potent Cantrip).",
+    "potentMissHalf": "A miss still does half: {half} (Potent Cantrip).",
     "more": "+ more",
     "afterType": "damage",
     "unknownType": "damage",

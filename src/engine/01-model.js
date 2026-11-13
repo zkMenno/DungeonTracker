@@ -625,6 +625,10 @@ function derive(c){
   if (armor) { const aac = +armor.ac || 10; ac = (+armor.bonus||0) + (armor.armorType===1 ? aac + mod.dex : armor.armorType===2 ? aac + Math.min(mod.dex,2) : aac); }
   else {   // Unarmored Defense / Draconic Resilience: 10 + DEX + another ability, whichever set is best
     const ua = mods.filter(m => m.type==='set' && m.sub==='unarmored-armor-class' && m.statId).map(m => 10 + mod.dex + statById(m.statId));
+    // Draconic Resilience from the feature itself (#180: the AppTester-05 Draconic Sorcerer's answer carries no
+    // modifier for it, so the sheet said 10 + DEX): 2024 (SRD 5.2) 10 + DEX + CHA, 2014 13 + DEX
+    const drac = c.classes.find(k => k.name === 'Sorcerer' && (k.features || []).some(f => f.name === 'Draconic Resilience'));
+    if (drac) ua.push(drac.ed === 2014 ? 13 + mod.dex : 10 + mod.dex + mod.cha);
     if (ua.length) ac = Math.max(ac, ...ua);
   }
   if (shield) ac += (+shield.ac || 2) + (+shield.bonus||0);
