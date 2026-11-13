@@ -4,6 +4,9 @@
 //   - a crafted progressive JPEG made of thousands of empty scans (each a full pass over a 9 MP picture, ~24 bytes of
 //     file each) passes every size check; before the fix 3,000 of them (72 KB) kept the decoder busy ~8 s, so a
 //     5 MB one would take ~10 minutes. Now it's refused before decoding, in well under a second.
+//   - the same with a baseline file (the fix's review): each baseline scan turns every block back into pixels, so 26
+//     scans of a 48 MP greyscale picture (4.76 MB, under the upload cap) took 6 s. A baseline file may now have one
+//     scan per colour channel, as real ones do.
 //   - real files still go through: a baseline photo (1 scan), the progressive test photo, and stuffed FF 00 bytes in
 //     the image data aren't counted as markers.
 //   - rateOK: 20 uploads a minute per address, a whole IPv6 /64 as one address; a minute later there's room again.
@@ -65,7 +68,7 @@ func scanBomb(scans int) []byte {
 
 func TestManyScansRefusedFast(t *testing.T) {
 	src := scanBomb(3000)
-	if n := jpegScans(src); n != 3000 {
+	if n, _ := jpegScans(src); n != 3000 {
 		t.Errorf("counted %d scans, want 3000", n)
 	}
 	start := time.Now()
@@ -79,7 +82,7 @@ func TestManyScansRefusedFast(t *testing.T) {
 	}
 	t.Logf("3,000-scan JPEG (%d KB) refused in %v", len(src)>>10, took)
 	// at the limit it's still read (the cap is on the count, not on progressive pictures)
-	if n := jpegScans(scanBomb(portraitMaxScans)); n != portraitMaxScans {
+	if n, a := jpegScans(scanBomb(portraitMaxScans)); n != portraitMaxScans || a != portraitMaxScans {
 		t.Errorf("counted %d scans, want %d", n, portraitMaxScans)
 	}
 	if _, err := makePortrait(scanBomb(portraitMaxScans)); err != nil {
@@ -87,15 +90,65 @@ func TestManyScansRefusedFast(t *testing.T) {
 	}
 }
 
+// baselineBomb: a 12000 × 4000 greyscale baseline JPEG of `scans` scans, each block the cheapest there is (two bits:
+// DC difference 0, then end of block), so a scan is ~183 KB of zero bytes and a full decode
+func baselineBomb(scans int) []byte {
+	W, H := 12000, 4000
+	var b bytes.Buffer
+	b.Write([]byte{0xFF, 0xD8, 0xFF, 0xDB, 0x00, 67, 0x00})
+	for i := 0; i < 64; i++ {
+		b.WriteByte(1)
+	}
+	b.Write([]byte{0xFF, 0xC0, 0x00, 11, 8, byte(H >> 8), byte(H), byte(W >> 8), byte(W), 1, 1, 0x11, 0})
+	for _, class := range []byte{0x00, 0x10} { // DC and AC table 0: one code of length 1, symbol 0
+		b.Write([]byte{0xFF, 0xC4, 0x00, 3 + 16 + 1, class, 1})
+		b.Write(make([]byte, 15))
+		b.WriteByte(0)
+	}
+	data := make([]byte, (W/8)*(H/8)*2/8)
+	for s := 0; s < scans; s++ {
+		b.Write([]byte{0xFF, 0xDA, 0x00, 8, 1, 1, 0x00, 0, 63, 0x00})
+		b.Write(data)
+	}
+	b.Write([]byte{0xFF, 0xD9})
+	return b.Bytes()
+}
+
+func TestBaselineScansRefusedFast(t *testing.T) {
+	one := baselineBomb(1)
+	if n, a := jpegScans(one); n != 1 || a != 1 {
+		t.Errorf("1-scan greyscale baseline: %d scans, %d allowed; want 1 and 1", n, a)
+	}
+	if _, err := makePortrait(one); err != nil {
+		t.Errorf("1-scan greyscale baseline refused: %v", err)
+	}
+	for _, n := range []int{2, 26} {
+		src := baselineBomb(n)
+		start := time.Now()
+		_, err := makePortrait(src)
+		took := time.Since(start)
+		if err != errPortraitBig {
+			t.Errorf("%d-scan greyscale baseline (%d KB): %v, want errPortraitBig", n, len(src)>>10, err)
+		}
+		if took > time.Second {
+			t.Errorf("%d-scan greyscale baseline took %v to refuse, want under 1 s", n, took)
+		}
+		t.Logf("%d-scan greyscale baseline (%d KB) refused in %v", n, len(src)>>10, took)
+	}
+}
+
 func TestRealJPEGScans(t *testing.T) {
-	if n := jpegScans(exifJPEG(t, 800, 600)); n != 1 {
-		t.Errorf("baseline photo: %d scans, want 1", n)
+	if n, a := jpegScans(exifJPEG(t, 800, 600)); n != 1 || a != 3 {
+		t.Errorf("baseline colour photo: %d scans, %d allowed; want 1 and 3 (one per channel)", n, a)
+	}
+	if _, err := makePortrait(exifJPEG(t, 800, 600)); err != nil {
+		t.Errorf("baseline photo refused: %v", err)
 	}
 	prog, err := os.ReadFile("testdata/progressive.jpg")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := jpegScans(prog); n < 2 || n > 16 {
+	if n, _ := jpegScans(prog); n < 2 || n > 16 {
 		t.Errorf("progressive photo: %d scans, want 2 to 16", n)
 	}
 	if _, err := makePortrait(prog); err != nil {
@@ -105,11 +158,11 @@ func TestRealJPEGScans(t *testing.T) {
 	b := scanBomb(2)
 	i := bytes.LastIndex(b, []byte{0xFF, 0xD9})
 	odd := append(append(append([]byte{}, b[:i]...), 0xFF, 0x00, 0x12, 0xFF, 0xD0, 0x34), b[i:]...)
-	if n := jpegScans(odd); n != 2 {
+	if n, _ := jpegScans(odd); n != 2 {
 		t.Errorf("FF 00 and RST0 in the data: %d scans, want 2", n)
 	}
 	for cut := 0; cut < len(b); cut += 7 { // a cut-off file never reads past the end
-		_ = jpegScans(b[:cut])
+		_, _ = jpegScans(b[:cut])
 	}
 }
 
