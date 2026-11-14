@@ -15,7 +15,8 @@
 // decoding: decodeUpload), then scaled down to at most shotEdge px on its longest side (never up), turned upright by
 // its orientation tag, laid on white (transparent parts) and saved as a brand-new JPEG. Go's JPEG writer writes no
 // metadata, so no location, camera, date or comments survive (tested: tools/test/web/feedbacktest.py).
-// Limits: shotPerWindow notes with screenshots per shotWindow per account and per address (an IPv6 /64 as one), one
+// Limits: shotPerWindow tries at a note with screenshots per shotWindow per account and twice that per address (an
+// IPv6 /64 as one), one
 // upload at a time per account and address (joinLine, shared with portraits), and the body read within 20 s before
 // the working slot, so a stalled sender only holds its own place in the line.
 //
@@ -55,8 +56,9 @@ const (
 	shotEdge      = 2000     // longest side kept, px: phone and laptop text stays readable
 	shotQuality   = 85       // a little above portraits: screenshots are mostly text
 	shotTotal     = 8 << 20  // all screenshots of one note together (the browser shrinks them first: normally well under 1 MB)
+	shotStored    = 2 << 20  // one stored screenshot at most (the field's maxSize, 1764000000_feedback_workbench.js)
 	shotFieldMax  = 20 << 10 // one text part (the note is at most 4,000 characters)
-	shotPerWindow = 10       // tries at a note with screenshots per account and per address…
+	shotPerWindow = 10       // tries at a note with screenshots per account (twice as many per address: a home or an office shares one)…
 	shotWindow    = 10 * time.Minute
 )
 
@@ -77,9 +79,9 @@ var shotRate = struct {
 	swept time.Time
 }{at: map[string][]time.Time{}}
 
-// shotRateOK counts one note with screenshots for every key and says whether each is within shotPerWindow a
-// shotWindow. Nothing is counted when one of them is over.
-func shotRateOK(keys []string, now time.Time) bool {
+// shotRateOK counts one note with screenshots for every key and says whether each is within its limit a shotWindow
+// (limits[i] for keys[i]). Nothing is counted when one of them is over.
+func shotRateOK(keys []string, limits []int, now time.Time) bool {
 	shotRate.Lock()
 	defer shotRate.Unlock()
 	if len(shotRate.at) > 10000 && now.Sub(shotRate.swept) > 5*time.Second { // many senders: forget idle ones
@@ -97,7 +99,7 @@ func shotRateOK(keys []string, now time.Time) bool {
 				kept[i] = append(kept[i], t)
 			}
 		}
-		if len(kept[i]) >= shotPerWindow {
+		if len(kept[i]) >= limits[i] {
 			return false
 		}
 	}
@@ -118,19 +120,26 @@ func makeShot(src []byte) ([]byte, error) {
 	if long := max(w, h); long > shotEdge {
 		w, h = max(1, w*shotEdge/long), max(1, h*shotEdge/long)
 	}
-	small := imaging.Resize(img, w, h, imaging.Lanczos) // always a new picture, even at the same size
+	var small image.Image = imaging.Resize(img, w, h, imaging.Lanczos) // always a new picture, even at the same size
 	img = nil
-	if format == "jpeg" {
-		small = imaging.Clone(upright(small, jpegOrientation(src)))
+	if o := jpegOrientation(src); format == "jpeg" && o > 1 {
+		small = upright(small, o) // a new picture already (only when it needs turning: review, #188)
 	}
 	flat := image.NewNRGBA(small.Bounds())
 	draw.Draw(flat, flat.Bounds(), &image.Uniform{color.White}, image.Point{}, draw.Src)
 	draw.Draw(flat, flat.Bounds(), small, small.Bounds().Min, draw.Over)
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, flat, &jpeg.Options{Quality: shotQuality}); err != nil {
-		return nil, err
+	// a busy screenshot (photos, noise) can come out over the field's 2 MB at quality 85: try lower qualities first
+	// (independent review, #188), and only then refuse it as too big
+	for _, q := range []int{shotQuality, 70, 55} {
+		var buf bytes.Buffer
+		if err := jpeg.Encode(&buf, flat, &jpeg.Options{Quality: q}); err != nil {
+			return nil, err
+		}
+		if buf.Len() <= shotStored {
+			return buf.Bytes(), nil
+		}
 	}
-	return buf.Bytes(), nil
+	return nil, errUploadTooBig
 }
 
 // readShotForm reads the multipart body: the note's text parts (at most shotFieldMax each) and up to shotMax "shot"
@@ -189,18 +198,29 @@ func sendShots(e *core.RequestEvent) error {
 		return e.UnauthorizedError("", nil)
 	}
 	keys := lineKeys(e.Auth.Id, e.RealIP())
-	if !shotRateOK([]string{"fb" + keys[0], "fb" + keys[1]}, time.Now()) {
+	if !shotRateOK([]string{"fb" + keys[0], "fb" + keys[1]}, []int{shotPerWindow, 2 * shotPerWindow}, time.Now()) {
 		return e.Error(http.StatusTooManyRequests, serverTexts["shotRate"], nil)
 	}
 	leave, ok := joinLine(e.Auth.Id, e.RealIP())
 	if !ok {
 		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
 	}
-	defer leave()
+	released := false
+	defer func() {
+		if !released {
+			leave()
+		}
+	}()
 	select {
 	case portraitLine <- struct{}{}:
-		defer func() { <-portraitLine }()
+		defer func() {
+			if !released {
+				<-portraitLine
+			}
+		}()
 	default:
+		leave()
+		released = true
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
 	rc := http.NewResponseController(e.Response)
@@ -234,6 +254,8 @@ func sendShots(e *core.RequestEvent) error {
 		}()
 		shots[i] = nil
 		switch {
+		case errors.Is(err, errUploadTooBig):
+			return e.Error(http.StatusRequestEntityTooLarge, serverTexts["shotTooBig"], nil)
 		case errors.Is(err, errPortraitType):
 			return e.BadRequestError(serverTexts["portraitType"], nil)
 		case errors.Is(err, errPortraitBig):
@@ -247,6 +269,11 @@ func sendShots(e *core.RequestEvent) error {
 		}
 		files = append(files, f)
 	}
+	// the pictures are made: give back the place in the line before saving, because the save also sends the mail
+	// (pb_hooks/feedback.pb.js), and a slow mail server must not hold a place portraits wait for (review, #188)
+	leave()
+	<-portraitLine
+	released = true
 	col, err := e.App.FindCachedCollectionByNameOrId("feedback")
 	if err != nil {
 		return e.InternalServerError("", err)
@@ -302,6 +329,17 @@ func guardFeedback(e *core.RecordRequestEvent) error {
 	if e.HasSuperuserAuth() {
 		if uploads {
 			return e.BadRequestError(serverTexts["shotOnlyHere"], nil)
+		}
+		// a status set in the dashboard keeps `closed` right, so the 90-day clean-up still finds it (review, #188)
+		st, was := e.Record.GetString("status"), ""
+		if o := e.Record.Original(); o != nil && !e.Record.IsNew() {
+			was = o.GetString("status")
+		}
+		closing := st == "done" || st == "wontdo"
+		if !closing {
+			e.Record.Set("closed", "")
+		} else if e.Record.GetString("closed") == "" || (was != "done" && was != "wontdo" && st != was) {
+			e.Record.Set("closed", time.Now().UTC())
 		}
 		return e.Next()
 	}

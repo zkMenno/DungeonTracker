@@ -23,6 +23,7 @@ migrate((app) => {
   c.addIndex("idx_feedback_closed", false, "closed", "");
   app.save(c);
 }, (app) => {
+  // (down: the screenshot files stay in pb_data/storage/<feedback id>/<note id>/ until their notes are deleted)
   const c = app.findCollectionByNameOrId("feedback");
   for (const n of ["shots", "status", "staff_note", "issue", "closed"]) c.fields.removeByName(n);
   c.removeIndex("idx_feedback_closed");

@@ -12,8 +12,9 @@
 #     note and the issue number; logged without any text
 #   • the files leave the disk with the note: Delete, 90 days after closing (open notes stay), the account going
 #   • "Download my data" gets each note's status and screenshot count, not the staff note; the mail gets the count
-#   • tries at a note with screenshots are limited per account and per address (10 in 10 minutes)
-# Runs after the browser tests in tools/test.sh (the address limit would otherwise refuse e2e-feedback's screenshot).
+#   • tries at a note with screenshots are limited: 10 per account and 20 per address in 10 minutes
+#   • a busy screenshot that comes out over 2 MB is saved at a lower quality, not refused (independent review)
+# Runs after the browser tests in tools/test.sh (it uses up much of this address's 20 tries in 10 minutes).
 # Needs the server's data folder (PB_DATA, default /home/claude/pbtest/pb_data) and, for the mail check, the fake mail
 # server's file (MAILSINK, default /tmp/mailsink.txt).
 # Run: python3 tools/test/web/feedbacktest.py [server URL] (default http://127.0.0.1:8090), or via bash tools/test.sh web.
@@ -42,9 +43,9 @@ def form(fields, files):
     for i, (name, data, t) in enumerate(files):
         out += ('--%s\r\nContent-Disposition: form-data; name="%s"; filename="s%d"\r\nContent-Type: %s\r\n\r\n' % (k, name, i, t)).encode() + data + b'\r\n'
     return out + ('--%s--\r\n' % k).encode(), 'multipart/form-data; boundary=' + k
-TRIES = [0]   # tries at POST /api/feedback/shots that reach the route (each counts towards the 10-in-10-minutes limit)
+TRIES = [0]   # player A's tries at POST /api/feedback/shots that reach the route (each counts towards the account's 10 in 10 minutes)
 def send(tok, files, fields=None, counted=True):
-    TRIES[0] += counted
+    TRIES[0] += counted and tok == ta
     return req('POST', '/api/feedback/shots', None, tok, *form(fields or {'kind': 'bug', 'text': 'Screenshot test', 'page': '/x'}, files))
 ok = True
 def check(name, cond, got=None):
@@ -113,6 +114,10 @@ check('…no metadata left: no EXIF, no GPS, no camera, no comment', all(not i.g
       [(dict(i.getexif()), list(i.info)) for i in ims])
 check('…see-through parts laid on white', len(ims) > 1 and min(ims[1].convert('RGB').getpixel((10, 10))) > 100, len(ims) > 1 and ims[1].convert('RGB').getpixel((10, 10)))
 
+noise = io.BytesIO(); Image.frombytes('RGB', (1900, 1900), os.urandom(1900 * 1900 * 3)).save(noise, 'JPEG', quality=92)
+s, dn, _ = send(ta, [('shot', noise.getvalue(), 'image/jpeg')]); nn = rec(dn.get('id', '')).get('shots', []) if s == 200 else []
+check('a busy screenshot (pure noise) still fits: saved at a lower quality, at most 2 MB', s == 200 and nn and os.path.getsize(disk(dn['id'], nn[0])) <= 2 << 20, (s, dn))
+if s == 200: req('DELETE', '/api/collections/feedback/records/' + dn['id'], tok=SU)
 # ── Nobody but staff and the superuser writes or reads them ──
 body, ct = form({'kind': 'bug', 'text': 'through the records API', 'author': ia}, [('shots', PHOTO, 'image/jpeg')])
 s, d, _ = req('POST', '/api/collections/feedback/records', None, ta, body, ct); check('the records API refuses screenshots from a player', s == 400, d)
@@ -157,6 +162,10 @@ s, lg, _ = req('GET', '/api/collections/admin_log/records?filter=' + urllib.requ
 rows = (lg or {}).get('items', [])
 check('the changes are in the staff log, without any text', len(rows) >= 5 and not any('iPhone' in (x.get('detail') or '') or 'overlaps' in (x.get('detail') or '') for x in rows), [x.get('detail') for x in rows])
 
+s, d, _ = req('PATCH', '/api/collections/feedback/records/' + fid, {'status': 'wontdo'}, SU)
+check('a status set by the superuser (dashboard) dates it closed too, for the 90-day clean-up', s == 200 and d.get('closed'), d)
+s, d, _ = req('PATCH', '/api/collections/feedback/records/' + fid, {'status': 'planned'}, SU)
+check('…and reopening there clears it', s == 200 and not d.get('closed'), d)
 # ── What the sender gets back ──
 s, d, _ = req('GET', '/api/account/feedback', tok=ta); mine = next((x for x in (d or {}).get('items', []) if x['text'] == 'The roll card overlaps'), None)
 check('“Download my data” has the status and the screenshot count, not the staff note or the pictures', mine and mine.get('status') == 'planned' and mine.get('screenshots') == 2 and 'iPhone' not in json.dumps(mine), mine)
@@ -186,10 +195,10 @@ s, _, _ = req('DELETE', '/api/collections/users/records/' + ic, tok=SU)
 check('deleting the account deletes the note and its screenshot', s == 204 and n5 and gone([disk(f5, n5[0])]) and req('GET', '/api/collections/feedback/records/' + f5, tok=SU)[0] == 404, (s, n5))
 
 # ── The limit: 10 tries in 10 minutes per account and per address ──
-# (the browser tests before this one may have sent a few from this address too: at most `left` more go through)
+# (player A's own limit; the address's 20 leaves room for the browser tests before this one)
 left, got = 10 - TRIES[0], []
 while len(got) <= left and 429 not in got: got.append(send(ta, [('shot', png(20, 20, 'RGB'), 'image/png')])[0])
-check('tries at a note with screenshots are limited (10 in 10 minutes)', got and got[-1] == 429 and set(got[:-1]) <= {200}, (TRIES[0], got))
+check('tries at a note with screenshots are limited (10 in 10 minutes per account)', len(got) == left + 1 and got[-1] == 429 and set(got[:-1]) <= {200}, (TRIES[0], got))
 for x in req('GET', '/api/admin/feedback?status=all', tok=TS)[1].get('items', []):
     if x['text'] == 'Screenshot test': req('DELETE', '/api/admin/feedback/' + x['id'], tok=TS)
 req('PATCH', '/api/settings', {'rateLimits': RL}, SU)
