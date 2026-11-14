@@ -256,9 +256,10 @@ s,d = req('GET','/api/admin/users/'+ib,tok=TO); check('…unconfirmed until they
 s,d = req('GET','/api/admin/log',tok=TO); un = [x for x in d.get('items',[]) if x.get('action')=='unshare']
 check('copies: unsharing is in the admin log, with the character and what it was', len(un)>=1 and 'was public' in str(un[-1]))
 req('POST','/api/collections/feedback/records',{'kind':'idea','text':'A test idea for the inbox','page':'/'})
-s,o = req('GET','/api/admin/overview',tok=TO); check('numbers and feedback, with today’s code emails against the budget', s==200 and re.match(r'^\d+ / \d+$', o['counts'].get('mailToday','')) and o['counts']['users']>=3 and any(f['text']=='A test idea for the inbox' for f in o['feedback']))
-fid = next(f['id'] for f in o['feedback'] if f['text']=='A test idea for the inbox')
-s,_ = req('DELETE','/api/admin/feedback/'+fid,tok=TO); check('Done removes a feedback note', s==200)
+s,o = req('GET','/api/admin/overview',tok=TO); check('numbers, with today’s code emails against the budget', s==200 and re.match(r'^\d+ / \d+$', o['counts'].get('mailToday','')) and o['counts']['users']>=3 and o['counts']['feedback']>=1)
+s,o = req('GET','/api/admin/feedback',tok=TO); check('the feedback inbox lists it (the workbench itself: feedbacktest.py)', s==200 and any(f['text']=='A test idea for the inbox' for f in o['items']))
+fid = next(f['id'] for f in o['items'] if f['text']=='A test idea for the inbox')
+s,_ = req('DELETE','/api/admin/feedback/'+fid,tok=TO); check('Delete removes a feedback note', s==200)
 s,d = req('GET','/api/admin/log',tok=TO); acts = [x['action'] for x in d['items']]
 check('the admin log has the actions, newest first', s==200 and acts[:3]==['feedback','email','remove-password'] and d['items'][1]['detail']=='bobby@example.test → bobby2@example.test' and d['items'][1]['actor']=='Owner')
 check('…and sign-ins, staff changes and moderator actions', all(a in acts for a in ['signin','app-on','staff-add','invite-used','staff-role','staff-reset-app','limits','logout']))

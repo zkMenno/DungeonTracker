@@ -55,8 +55,14 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p.screenshot({ path: watch.shot('admin-signin-390.png') });
   await p.fill('#admlogin [name=email]', pemail); await p.fill('#admlogin [name=pw]', 'Passw0rd-x1'); await p.click('#admlogin button'); await p.waitForSelector('.admerr:not(:empty)');
   ok('…and the player password doesn’t work there', /don’t match a staff account/.test(await p.textContent('.admerr')));
-  // a feedback note for the inbox's ✓ Done (the panel reads the inbox when it opens)
+  // feedback notes for the workbench (the panel reads the inbox when it opens): one for Delete and its Undo, and a bug
+  // with a screenshot from the player (POST /api/feedback/shots, #188) for the status, filters, staff note and picture
   const fb = await (await fetch(B+'/api/collections/feedback/records', { method: 'POST', headers: S, body: JSON.stringify({ kind: 'idea', text: 'Undo test '+t, page: '/' }) })).json();
+  const ptok = (await (await fetch(B+'/api/collections/users/auth-with-password', { method: 'POST', headers: J, body: JSON.stringify({ identity: pemail, password: 'Passw0rd-x1' }) })).json()).token;
+  const sf = new FormData(); sf.append('kind', 'bug'); sf.append('text', 'Workbench test '+t); sf.append('page', '/x');
+  sf.append('shot', new Blob([fs.readFileSync(require('path').join(__dirname, '..', 'fixtures', 'portrait-photo.jpg'))], { type: 'image/jpeg' }), 'photo.jpg');
+  const fs2 = await (await fetch(B+'/api/feedback/shots', { method: 'POST', headers: { Authorization: ptok }, body: sf })).json();
+  const fbRec = async id => (await fetch(B+'/api/collections/feedback/records/'+id, { headers: S })).json();
   const fbThere = async () => (await fetch(B+'/api/collections/feedback/records/'+fb.id, { headers: S })).status === 200;
   const key = await firstSignIn(p, boss, 'Staff-Pass-1234');
   ok('the emailed code shows how long it works and holds “Send a new code” back for a minute, in a big code box like the players’ sign-in', /^(10:00|9:5\d)$/.test(p.codeUi.left) && p.codeUi.held === true && p.codeUi.size >= 22, p.codeUi);
@@ -69,13 +75,37 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   ok('…then the panel, with Staff and the admin log', await p.evaluate(() => !!document.querySelector('#admstaff') && !!document.querySelector('#admlogbtn')));
   ok('the player login in this browser is untouched', await p.evaluate(() => localStorage.getItem('pocketbase_auth')) === playerAuth);
 
-  // Feedback ✓ Done waits a few seconds with Undo before it deletes (UX review, 8 Nov)
-  await p.click('[data-admtab=feedback]'); await p.waitForSelector('[data-done="'+fb.id+'"]'); await p.click('[data-done="'+fb.id+'"]'); await p.waitForSelector('.admundo');
-  ok('Feedback: ✓ Done shows “Undo” and keeps the message for now', /deleted in a few seconds/.test(await p.textContent('.admundo')) && await fbThere());
+  // The feedback workbench (#188): a status per note, filters, screenshots, staff note and issue; Delete waits a few
+  // seconds with Undo before it deletes (UX review, 8 Nov)
+  await p.click('[data-admtab=feedback]'); await p.waitForSelector('[data-del="'+fs2.id+'"]');
+  const art = '.admfbi[data-id="'+fs2.id+'"]';
+  await p.waitForSelector(art+' .admshot img');
+  ok('Feedback: the note’s screenshot shows as a thumbnail (fetched with the staff sign-in)', await p.$eval(art+' .admshot img', i => i.naturalWidth > 0 && i.src.startsWith('data:image/jpeg')));
+  ok('…the Open filter counts both notes, New first in each note’s status', /Open \(\d+\)/.test(await p.$eval('#admfbst option[value=open]', o => o.textContent)) && await p.$eval(art+' [data-st]', s => s.value) === 'new');
+  await p.click(art+' .admshot'); await p.waitForSelector('.admshotview img');
+  await p.screenshot({ path: watch.shot('admin-feedback-shot-390.png') });
+  await p.keyboard.press('Escape');
+  ok('…a tap shows it big, Escape closes it and focus goes back', !await p.$('.admshotview') && await p.evaluate(sel => document.activeElement === document.querySelector(sel+' .admshot'), art));
+  await p.selectOption(art+' [data-st]', 'planned'); await p.waitForFunction(sel => /Saved/.test(document.querySelector(sel+' [data-saved]').textContent), art);
+  ok('…a new status saves at once', (await fbRec(fs2.id)).status === 'planned');
+  await p.click(art+' .admfbn > summary'); await p.fill(art+' textarea[name=note]', 'Seen on iPhone SE too'); await p.fill(art+' input[name=issue]', '#188');
+  await p.click(art+' [data-note] button'); await p.waitForFunction(sel => document.querySelector(sel+' input[name=issue]').value === '188', art);
+  const rn = await fbRec(fs2.id);
+  ok('…the staff note and the GitHub issue save (“#188” becomes 188)', rn.staff_note === 'Seen on iPhone SE too' && rn.issue === 188, { note: rn.staff_note, issue: rn.issue });
+  await p.screenshot({ path: watch.shot('admin-feedback-390.png'), fullPage: true });
+  await p.selectOption('#admfbkind', 'idea'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fs2.id);
+  ok('…the kind filter: Ideas hides the bug, shows the idea', !!await p.$('[data-del="'+fb.id+'"]'));
+  await p.selectOption('#admfbkind', 'all'); await p.selectOption('#admfbst', 'planned'); await p.waitForFunction(id => !document.querySelector('.admfbi[data-id="'+id+'"]'), fb.id);
+  ok('…the status filter: Planned shows only the planned note', !!await p.$(art));
+  await p.selectOption(art+' [data-st]', 'done'); await p.waitForSelector(art+' .admfbgone');
+  ok('…Done keeps the note and says when it goes (90 days)', /deleted with its screenshots on/.test(await p.textContent(art+' .admfbgone')) && (await fbRec(fs2.id)).status === 'done');
+  await p.selectOption('#admfbst', 'open'); await p.waitForSelector('[data-del="'+fb.id+'"]');
+  await p.click('[data-del="'+fb.id+'"]'); await p.waitForSelector('.admundo');
+  ok('Feedback: Delete shows “Undo” and keeps the message for now', /Deleted with its screenshots in a few seconds/.test(await p.textContent('.admundo')) && await fbThere());
   await p.click('.admundo button');
-  ok('…Undo brings it back, still on the server', !await p.$('.admundo') && await p.evaluate(id => !document.querySelector('[data-done="'+id+'"]').disabled, fb.id) && await fbThere());
-  await p.click('[data-done="'+fb.id+'"]'); await p.waitForFunction(id => !document.querySelector('[data-done="'+id+'"]'), fb.id, { timeout: 10000 }).catch(() => {});
-  ok('…Done without Undo deletes it after a few seconds', !await fbThere());
+  ok('…Undo brings it back, still on the server', !await p.$('.admundo') && await p.evaluate(id => !document.querySelector('[data-del="'+id+'"]').disabled, fb.id) && await fbThere());
+  await p.click('[data-del="'+fb.id+'"]'); await p.waitForFunction(id => !document.querySelector('[data-del="'+id+'"]'), fb.id, { timeout: 10000 }).catch(() => {});
+  ok('…Delete without Undo deletes it after a few seconds', !await fbThere());
   await p.click('[data-admtab=players]'); await p.fill('.admfind input', 'nobody-'+t); await p.click('.admfind button'); await p.waitForSelector('[data-clear]');
   ok('Players: no match says what to try and offers “Show everyone”', /part of a username or email/.test(await p.textContent('#admusers')));
   await p.click('[data-clear]'); await p.waitForSelector('#admusers .admu');
