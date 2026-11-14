@@ -61,7 +61,10 @@ mk = lambda tok, owner, ddb, vis: req('POST', '/api/collections/characters/recor
 patch = lambda rid, body, tok: req('PATCH', '/api/collections/characters/records/' + rid, body, tok)
 rec = lambda rid: req('GET', '/api/collections/characters/records/' + rid, tok=SU)[1]
 on_disk = lambda rid, name: os.path.exists(os.path.join(DATA, 'storage', CH, rid, name)) if name else False
-files_of = lambda rid: sorted(os.listdir(os.path.join(DATA, 'storage', CH, rid))) if os.path.isdir(os.path.join(DATA, 'storage', CH, rid)) else []
+def files_of(rid):
+    # the folder can vanish between "is it there" and "list it" while PocketBase is clearing it (CI, 13 Nov): that's empty
+    try: return sorted(os.listdir(os.path.join(DATA, 'storage', CH, rid)))
+    except FileNotFoundError: return []
 # PocketBase removes a deleted record's files in the background, a moment after the 204, so the deletion checks
 # wait up to 5 s for the folder to empty (a CI run on 12 Nov looked too soon)
 def gone(rid, name):
