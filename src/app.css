@@ -1783,7 +1783,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spell{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:2px;padding:10px 0;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
 .spell:first-child{border-top:0;padding-top:2px}
 .spell > :not(.spbtn){grid-column:1}
-.spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:center}
+.spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:start}   /* beside the name on every row, the details wrap beside it (#198 item 17) */
 .spell .spn{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .spell .spr{font-size:1rem}
 .spell .spfree{display:flex;align-items:center;gap:8px}

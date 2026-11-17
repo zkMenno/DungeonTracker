@@ -199,7 +199,7 @@ I['c-exhaustion'] = a('M3 8h3v8H3z')+s('M3 8h14.5v8H3zM17.5 10.5H20v3h-2.5')    
 I['hexstats'] = s('M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z')+a('M12 6.5l5 3.2-1.2 5.6-3.8 2.3-4.6-3 .8-5z')+s('M12 6.5l5 3.2-1.2 5.6-3.8 2.3-4.6-3 .8-5z')   # the Core stats tile: a six-ability chart (#198 item 13, Menno picked it; the arm read badly at tile size)
 # the emoji each icon replaces (several emoji can share one)
 MAP = {
- 'hexstats':'⬢',
+ 'hexstats':'⬡',
  'dice':'🎲','sparkles':'✨','flame':'🔥','star':'⭐','swords':'⚔️','target':'🎯','wand':'🪄','heart':'❤️','heal':'💚','bolt':'⚡',
  'brain':'🧠','shield':'🛡️','plus':'➕','scroll':'📜','burst':'💥','backpack':'🎒','bulb':'💡','potion':'🧪','up':'⬆️','down':'⬇️',
  'mountain':'⛰️','box':'📦','chartup':'📈','anchor':'⚓','wind':'💨','dagger':'🗡️','leaf':'🍃','tent':'⛺','inbox':'📥','moon':'🌙',

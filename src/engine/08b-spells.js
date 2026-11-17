@@ -127,7 +127,7 @@ function spellsPanel(){
       + (/bonus action/.test(x.castTime||'') ? ic('{{spells.tab.bonusAction}}', '⚡') : /reaction/.test(x.castTime||'') ? ic('{{spells.tab.reaction}}', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
-      + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')   // ("from Warlock" never splits, #181)+'</div>'
+      + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')+'</div>'   // ("from Warlock" never splits, #181; #198 item 17: this </div> sat inside the comment, so the details swallowed the Cast button)
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
       + (free ? '<div class="spfree" data-free="'+esc(free.key)+'">'+freePips(free)+'</div>' : '')
       + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' {{spells.tab.cast}}</button></div>'; };

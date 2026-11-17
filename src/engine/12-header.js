@@ -159,12 +159,12 @@ function termDrawer(term){
 // same bubble as on the Stats tab (toggleTip, §16; the drawer stays open under it). The abilities are the Stats tab's
 // own tiles (abilitiesHtml, §10), not a copy.
 function statsTile(){
-  return '<button type="button" class="vt tile ctile" data-act="statsmenu" aria-expanded="'+(drawerKind==='stats')+'" aria-label="{{attr:sheet.header.coreStatsOpen}}"><div class="k kc"><span class="kl">{{sheet.header.coreStats}}</span><span class="ks" aria-hidden="true">{{sheet.header.coreStatsShort}}</span></div><div class="v" aria-hidden="true">⬢</div></button>';
+  return '<button type="button" class="vt tile ctile" data-act="statsmenu" aria-expanded="'+(drawerKind==='stats')+'" aria-label="{{attr:sheet.header.coreStatsOpen}}"><div class="k kc"><span class="kl">{{sheet.header.coreStats}}</span><span class="ks" aria-hidden="true">{{sheet.header.coreStatsShort}}</span></div><div class="v" aria-hidden="true">⬡</div></button>';
 }
 // a Core tile in the ability tiles' design: emoji and name, the number big, what the number is under it
 const coreTile = (term, emo, name, val, what) => '<button class="ab tile" data-term="'+esc(term)+'" aria-label="'+esc(name+' '+val)+'"><div class="k"><span class="ae" aria-hidden="true">'+emo+'</span>'+esc(name)+'</div><div class="m">'+esc(val)+'<small>'+what+'</small></div></button>';
 function statsDrawer(){
-  return '<div class="tdr sdr">'+dhead('⬢', '{{plain:sheet.header.coreStats}}', '')
+  return '<div class="tdr sdr">'+dhead('⬡', '{{plain:sheet.header.coreStats}}', '')
     + '<hr class="ddiv"><h3 class="sdh">{{sheet.header.core}}</h3><div class="abil sdcore">'
     + coreTile('Armour Class', '🛡️', '{{plain:sheet.header.armour}}', String(D.ac), '{{sheet.header.armourClass}}')
     + coreTile('Speed', '👢', '{{plain:sheet.header.speed}}', String(effSpeed()), '{{sheet.header.metres}}')
