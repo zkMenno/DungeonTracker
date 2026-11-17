@@ -87,8 +87,8 @@ withBrowser(async browser => {
     const w = await whole(p);
     check('items gone on D&D Beyond while dropped here (' + (how === 'some' ? 'only the dagger brought in' : 'a full sync') + '): the dagger is gone, with no ghost under Lost or left behind and no facts left in the tracker',
       before[DAGGER] && !a.dagger && !(DAGGER in a.gear) && !a.facts.some(k => k.startsWith(DAGGER + ':')) && !/Dagger/.test(a.lostCard), { before, a });
-    if (how === 'some') check('…the rope, not brought in, is still there and still dropped; the shortsword still unequipped', a.rope && a.gear[ROPE] && a.gear[ROPE].lost === 1 && a.sword === false, a);
-    else check('…a full sync starts over: the rope is gone too, no drop facts for it; the shortsword\'s unequip is kept (D&D Beyond didn\'t change it)', !a.rope && !(ROPE in a.gear) && a.sword === false, a);
+    if (how === 'some') check('…the rope, not brought in, is still there and still dropped (D&D Beyond no longer has it to follow); the shortsword follows D&D Beyond, equipped (17 Nov)', a.rope && a.gear[ROPE] && a.gear[ROPE].lost === 1 && a.sword === true, a);
+    else check('…a full sync starts over: the rope is gone too, no drop facts for it; the shortsword follows D&D Beyond, equipped (17 Nov)', !a.rope && !(ROPE in a.gear) && a.sword === true, a);
     check('…every tab draws, no NaN, no page errors', !w.notDrawn && !w.nan && !p.errs.length, { w, errs: p.errs });
     await p.close2();
   }

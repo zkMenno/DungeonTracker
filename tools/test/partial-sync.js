@@ -4,7 +4,7 @@
 // Box of endless snackage"), one dagger fewer, no rope, 5 more HP, a level, a spell and more gold. Checks: the
 // differences as rows (each item on its own line, the rest grouped); bringing in only the new item (it's in Gear,
 // nothing else changed: HP max, level, spells, coins, the rope; the tracker keeps its values); the left-out
-// differences still show afterwards; a picked dagger change clears a local drop while an unpicked item keeps its
+// differences still show afterwards; a sync clears every drop and
 // unequip; Wild Magic's surge table is only read again with the features; bringing in all the rest makes it match;
 // the pick window (three sections, #95: switches, "Bring in N of M", the left-out line, Cancel) at 390 px dark and light; and the
 // claude.ai Pull path (a stand-in for the Claude app's browser and the artifact save) with a pick.
@@ -113,7 +113,7 @@ withBrowser(async browser => {
     box: DATA.inventory.some(i => i.name.startsWith('Infernal')), rope: DATA.inventory.some(i => i.name === 'Rope'), daggers: DDB_INV.find(i => i.name === 'Dagger').qty, marker: ls.get(SKEY + '-part') }));
   check('after: the new item is in the inventory', after.box, after);
   check('after: nothing else changed (HP max, level, spells, coins), the rope is still there', after.hpMax === before.hpMax && after.level === before.level && after.spells === before.spells && after.gp === before.gp && after.rope && after.daggers === 2, [before, after]);
-  check('after: the tracker kept its values (7 damage, the dropped dagger, the unequipped shortsword)', after.hp === before.hp && after.gear[DAGGER] && after.gear[DAGGER].lost === 1 && after.gear[SWORD] && after.gear[SWORD].eq === false, after);
+  check('after: the tracker kept its 7 damage; the dropped dagger and the unequipped shortsword follow D&D Beyond again (any sync clears marks on items; Menno, 17 Nov)', after.hp === before.hp && !Object.keys(after.gear).length, after);
   check('after: the tracker note was used once', after.marker === null, after.marker);
   await p.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await p.waitForTimeout(300);
   check('after: Gear shows the Infernal Puzzle Box', await p.evaluate(() => /Infernal Puzzle Box/.test(document.querySelector('[data-panel="gear"]').textContent)));
@@ -128,7 +128,7 @@ withBrowser(async browser => {
   writeData(F, m2.r); await p.reload(); await p.waitForTimeout(900);
   const a2 = await p.evaluate(() => ({ hp: S.hp, gp: S.coins.gp, dagger: (DATA.inventory.find(i => i.name === 'Dagger') || {}).qty, gear: JSON.parse(JSON.stringify(GEAR)), sGear: Object.keys(S.gear), dlost: S.gear['900100004:lost'] || 0, rope: DATA.inventory.some(i => i.name === 'Rope') }));
   check('a picked dagger change: D&D Beyond\'s 1 dagger, the local drop cleared (1 dagger, not 0; its facts set, not deleted)', a2.dagger === 1 && !(DAGGER in a2.gear) && !a2.dlost, a2);
-  check('…the unpicked shortsword keeps its unequip, the unpicked rope (removed there) stays', a2.gear[SWORD] && a2.gear[SWORD].eq === false && a2.rope, a2);
+  check('…the shortsword follows D&D Beyond (no marks left), the unpicked rope (removed there) stays', !(SWORD in a2.gear) && a2.rope, a2);
   check('…Coins came in: the purse is D&D Beyond\'s 52 gp; the HP stays as played', a2.gp === 52 && a2.hp === before.hp, a2);
 
   // ── bring in all the rest: everything matches ──
