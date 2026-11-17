@@ -48,7 +48,8 @@ const SHOTS = [
     await p.evaluate(() => { const b = [...document.querySelectorAll('[data-act]')].find(x => /spend/i.test(x.dataset.act || '')); if (b) b.click(); }); }, { signed: true }],
   ['temphp', 'SHEET', p => p.evaluate(() => { S.temp = 12; save(); paintVitals(); }), { signed: true, after: p => p.evaluate(() => { S.temp = 0; save(); }) }],
   ['offline', 'SHEET', async p => { await p.context().setOffline(true); await p.waitForTimeout(1500); }, { signed: true, after: p => p.context().setOffline(false) }],
-  ['dm', '/dm.html', null, { signed: true }],
+  // (the DM screen listens live, so "network idle" never comes either: wait for it to draw past "Loading…"; #193)
+  ['dm', '/dm.html', null, { signed: true, ready: '#dm .dmintro' }],
 ];
 const VIEWS = [['phone', 390, 844], ['desk', 1280, 860]];
 
@@ -78,9 +79,11 @@ const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(SITE);
       if (o.tips) await p.addInitScript(() => { try { if (!sessionStorage.getItem('tips-test')) { sessionStorage.setItem('tips-test', '1'); localStorage.removeItem('dt-tips'); } } catch (_) {} });
       if (!o.signed && LOCAL) await p.addInitScript(() => { try { sessionStorage.setItem('signed-out', '1'); localStorage.removeItem('pocketbase_auth'); } catch (_) {} });
       try {
-        // (a signed-in sheet keeps a live connection open, so "network idle" never comes: wait for the sheet to draw)
-        await p.goto(SITE + (url === 'SHEET' ? SHEET : url), { waitUntil: url === 'SHEET' ? 'load' : 'networkidle', timeout: 30000 });
-        if (url === 'SHEET') await p.waitForSelector('#vitals', { timeout: 30000 });
+        // (a signed-in sheet, or a screen with a ready element (o.ready), keeps a live connection open, so "network
+        // idle" never comes: wait for it to draw instead)
+        const ready = url === 'SHEET' ? '#vitals' : o.ready;
+        await p.goto(SITE + (url === 'SHEET' ? SHEET : url), { waitUntil: ready ? 'load' : 'networkidle', timeout: 30000 });
+        if (ready) await p.waitForSelector(ready, { timeout: 30000 });
         await p.waitForTimeout(o.tips ? 2200 : 1000);
         // (each step has 20 s: a step that waits for a person would otherwise hang the whole run)
         if (act) { await Promise.race([act(p), new Promise((_, no) => setTimeout(() => no(new Error('step took over 20 s')), 20000))]); await p.waitForTimeout(900); }
