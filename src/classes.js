@@ -548,6 +548,8 @@ const CLASS_MODULES = {
   Halfling: {
     match: d => /halfling/i.test(d.race && d.race.name || '') || ((d.race && d.race.traits) || []).some(t => t.name === 'Luck'),
     derive: () => ({ luck: true }),
-    checkRows: k => / save$/.test(k.label) ? [optRow('🍀 Brave', [['', 'Advantage on this save if it’s against being frightened.']])] : []
+    // (a sheet synced since #189 says Brave itself, from D&D Beyond's modifier: the 💡 line, edgeFor; this row only
+    // stands in on older sheets)
+    checkRows: k => / save$/.test(k.label) && !D.edgesKnown ? [optRow('🍀 Brave', [['', 'Advantage on this save if it’s against being frightened.']])] : []
   }
 };

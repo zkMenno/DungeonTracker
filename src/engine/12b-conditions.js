@@ -12,7 +12,7 @@
 // moment (Frightened only while the source is in sight, Prone only for melee and ranged differently, Invisible…)
 // only suggest advantage or disadvantage on the mode step (condHint): the player still picks.
 // Uses ctlKey, refocus and say (§2) for keyboard focus and screen readers.
-// Defines: condOn, condFx, condPen, condHint, effSpeed, condBtn, condRow, condDrawer, condBlock, COND_SAY, COND_FX,
+// Defines: condOn, condFx, condPen, condKindOf, edgeFor, concEdge, condHint, effSpeed, condBtn, condRow, condDrawer, condBlock, COND_SAY, COND_FX,
 //   condToggle, condExh.
 // Relies on: S, save (§3), D, DATA (§2), paintVitals, openDrawer, dhead, drawerKind (§12), esc (§2), fx (§5),
 //   closeTip (§16, at run time).
@@ -43,22 +43,68 @@ function condFx(kind, ab){
 }
 // the fixed penalty only (what's added to the roll)
 const condPen = (kind, ab) => condFx(kind, ab).pen;
-// what kind of d20 roll a check label is, and its ability (for saves): ['save', 'dex'] …
+// what kind of d20 roll a check label is, its ability (for saves) and the label itself (for the features' edges,
+// edgeFor): ['save', 'dex', 'Dexterity save'], ['check', '', 'Stealth'] …
 function condKindOf(label){
-  if (/ save$/.test(label)) { const s = D.saves.find(x => x.name+' save' === label); return ['save', s ? s.a : '']; }
-  return ['check', ''];
+  if (/ save$/.test(label)) { const s = D.saves.find(x => x.name+' save' === label); return ['save', s ? s.a : '', label]; }
+  return ['check', '', label];
+}
+// the feature (an edge) with advantage on CON saves "to maintain Concentration" (Eldritch Mind), or undefined
+const concEdge = () => (D.edges || []).find(e => e.mode === 'adv' && e.sub === 'constitution-saving-throws' && /concentration/i.test(e.rs));
+// Advantage and disadvantage from passive features for a check or save label (#189): D.edges (derive(), D&D Beyond's
+// advantage / disadvantage modifiers and armour's Stealth disadvantage) matched by their subtype: 'stealth' for that
+// skill, 'dexterity-ability-checks' for DEX checks and the DEX skills (initiative too), 'ability-checks' for every
+// check, 'dexterity-saving-throws' for that save, 'saving-throws' for all. { auto: [{who, mode}] with no restriction,
+// hint: [{who, mode, rs}] with one }. For an attack (kind 'attack', label = the weapon or spell attack, w) the
+// attack subtypes: 'attacks' / 'attack-rolls' for all, 'melee-…' / 'ranged-…', '…-weapon-attacks' / '…-spell-attacks'
+// and '<ability>-attacks' by the attack's ability (Menno, 17 Nov: "also attacks and spells where it makes sense").
+// Spells' own modifiers (Faerie Fire's "advantage if target is visible") aren't the character's: they're about
+// targets the spell hit, so they aren't read here.
+// Danger Sense has its own row on the DEX save card and Reckless Attack its own 💢 switch (src/classes.js), so their
+// modifiers are left out here.
+const slugOf = n => String(n).toLowerCase().replace(/[^a-z]+/g, '-');
+function edgeFor(kind, ab, label){
+  const out = { auto: [], hint: [] };
+  if (!label || !(D.edges || []).length || (kind !== 'check' && kind !== 'save' && kind !== 'attack')) return out;
+  const subs = new Set();
+  if (kind === 'attack') {
+    const w = label, reach = w.ranged ? 'ranged' : 'melee', how = w.spell ? 'spell' : 'weapon';
+    ['attacks', 'attack-rolls', reach+'-attacks', how+'-attacks', reach+'-'+how+'-attacks'].forEach(x => subs.add(x));
+    if (w.a && ABIL_SLUG[w.a]) subs.add(ABIL_SLUG[w.a]+'-attacks');
+  }
+  else if (kind === 'save') { subs.add('saving-throws'); if (ab) subs.add(ABIL_SLUG[ab]+'-saving-throws'); }
+  else {
+    const sk = SKILLS.find(x => x[0] === label), raw = Object.keys(ABIL_NAME).find(a => ABIL_NAME[a]+' check' === label);
+    const a = sk ? sk[1] : raw || (label === 'Initiative' ? 'dex' : '');
+    subs.add('ability-checks'); if (a) subs.add(ABIL_SLUG[a]+'-ability-checks');
+    if (sk) subs.add(slugOf(sk[0])); if (label === 'Initiative') subs.add('initiative');
+  }
+  for (const e of D.edges) {
+    if (!subs.has(e.sub)) continue;
+    if (/^(danger sense|reckless attack)$/i.test(e.who)) continue;
+    const who = '✨ '+(e.who || '{{plain:sheet.cond.aFeature}}');
+    if (e.rs) out.hint.push({ who, mode: e.mode, rs: e.rs }); else out.auto.push({ who, mode: e.mode });
+  }
+  return out;
 }
 // The line on a mode step (attack or check) about conditions: what they suggest and what's added. Returns
 // { html, mode }: mode is the pick it suggests ('adv' / 'dis' / 'norm' when both cancel out, null when nothing).
-function condHint(kind, ab){
-  const f = condFx(kind, ab), parts = [];
+// With a label (checks and saves, condKindOf; an attack's weapon or spell, knownMode) the features' edges count too (edgeFor, #189): an always-on one joins
+// the suggestion like a condition (edge: true, so the card can offer to count it as a normal roll), one with a
+// restriction is a 💡 line only ("Brave: advantage to avoid or end the Frightened condition").
+function condHint(kind, ab, label){
+  const f = condFx(kind, ab), parts = [], ed = edgeFor(kind, ab, label);
   if (f.fail) parts.push(COND_EMO[f.fail]+' {{plain:sheet.cond.autoFail name='+f.fail+'}}');
-  const adv = f.notes.filter(n => n.mode === 'adv'), dis = f.notes.filter(n => n.mode === 'dis');
+  const notes = f.notes.concat(ed.auto);
+  const adv = notes.filter(n => n.mode === 'adv'), dis = notes.filter(n => n.mode === 'dis');
   adv.forEach(n => parts.push(n.who+': {{plain:sheet.cond.advantage}}')); dis.forEach(n => parts.push(n.who+': {{plain:sheet.cond.disadvantage}}'));
   if (adv.length && dis.length) parts.push('{{plain:sheet.cond.cancel}}');
+  ed.hint.forEach(n => parts.push('💡 '+n.who.replace(/^✨ /, '')+': '+(n.mode === 'adv' ? '{{plain:sheet.cond.advantageWhen when='+n.rs.replace(/\.$/, '')+'}}' : '{{plain:sheet.cond.disadvantageWhen when='+n.rs.replace(/\.$/, '')+'}}')));
   if (f.pen) parts.push('😫 {{plain:sheet.cond.exhaustionN n='+S.exh+'}}: '+f.pen+' {{plain:sheet.cond.onTheRoll}}');
   const mode = adv.length && dis.length ? 'norm' : adv.length ? 'adv' : dis.length ? 'dis' : null;
-  return { html: parts.length ? '<div class="condnote">'+parts.map(p => '<span>'+esc(p)+'</span>').join('')+'</div>' : '', mode };
+  // hint: the 💡 lines alone (an attack rolled normal shows only those, knownMode)
+  const box = l => l.length ? '<div class="condnote">'+l.map(p => '<span>'+esc(p)+'</span>').join('')+'</div>' : '';
+  return { html: box(parts), hint: box(parts.filter(p => /^💡/.test(p))), mode, edge: ed.auto.length > 0 && mode !== 'norm' };
 }
 // Speed after conditions and exhaustion, in metres (the Speed tile shows this one)
 function effSpeed(){
