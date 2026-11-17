@@ -153,6 +153,7 @@ document.addEventListener('click', e => {
       return pickMode(ds.m, ds.w);
     case 'atkagain': return rollAgain(ds.m);   // "Roll again with advantage / disadvantage" on a hit card (§8)
     case 'chkagain': return checkAgain(ds.m);   // the same on a check or save card (§8, #51)
+    case 'atkfirst': return attackFirstDie();   // the same on a hit card
     case 'chkfirst': return checkFirstDie();   // a feature's advantage / disadvantage doesn't apply this time (#189)
     case 'rollspeed': return setRollSpeed(ds.m);   // ☰ → Roll animations: slow / normal / quick (§6b, #51)
     case 'askadv': ui.askAdv = !ui.askAdv; saveUi(); paintMenu(); if (typeof settingSaved === 'function') settingSaved(ui.askAdv ? '{{plain:rolls.rolling.askAdvOn}}' : '{{plain:rolls.rolling.askAdvOff}}'); return;   // ☰ → Dice rolling
