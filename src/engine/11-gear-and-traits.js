@@ -939,7 +939,7 @@ function traitsPanel(){
     + chips('trf', [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']], f)
     + chips('trs', srcs, so)
     + '<p class="small muted trnone" hidden>{{gear.traits.noTraitMatchesClear}}</p></section>';
-  return supportNote() + finder
+  return whoLine('wholine trwho') + supportNote() + finder   // the long class line with subclasses (#198 item 10)
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
     + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^: /, '') : undefined))

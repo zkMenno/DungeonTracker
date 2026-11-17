@@ -220,6 +220,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* Core stats drawer (#77): two sections of Stats-tab tiles, Core (3) then Abilities (6) */
 .sdr .sdh{margin:10px 0 6px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .sdr .sdcore{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sdr .sdsenses .kv{font-size:.92rem;gap:2px 12px}   /* passives and senses under the abilities (#198 item 18): compact, no tiles */
 .sdr .abil .ab{container-type:inline-size}
 .sdr .abil .ab .k{overflow:hidden;text-overflow:ellipsis}   /* (last resort: the emoji goes first, below) */
 /* A name is never cut: a tile too narrow for emoji and name drops the emoji (measured 12 Nov: "Constitution" 99 px with
@@ -578,7 +579,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   .tabwrap::after{right:42px}
   .tabarrow.l{left:42px}
   .tabarrow.r{right:42px}
-  .tabwrap .tabs{gap:2px;scroll-padding-inline:8px;flex:1}
+  .tabwrap .tabs{gap:6px;scroll-padding-inline:8px;flex:1}   /* the pills never touch (#198 item 8) */
   .tabwrap .tab{padding:8px 10px}
   .vitals{grid-column:1 / -1}
 }
@@ -586,14 +587,14 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   .tabwrap .tabarrow,.tabwrap::before,.tabwrap::after{display:none!important}
   /* every tab keeps its icon (Menno, 8 Nov): first the spacing tightens, then the text; only if it still doesn't fit
      do the other tabs drop their icons */
-  .tabwrap.tight .tabs{gap:0}
+  .tabwrap.tight .tabs{gap:4px}   /* tighter, but a gap stays between the pills (#198 item 8) */
   .tabwrap.tight .tab{padding:7px 7px;font-size:.86rem}
   .tabwrap.tighter .tab{padding:6px 5px;font-size:.8rem}
   .tabwrap.tightest .tab:not([aria-selected="true"]) .emo{display:none}
   .tabwrap .tabstep{display:inline-grid;place-items:center;width:34px;height:34px;padding:0 0 2px;line-height:1;font-size:1.3rem}
 }
 
-@media (min-width:1040px) and (max-width:1239px){ .tabwrap .tabs{gap:0} .tabwrap .tab{padding:7px 8px;font-size:.88rem} }
+@media (min-width:1040px) and (max-width:1239px){ .tabwrap .tabs{gap:4px} .tabwrap .tab{padding:7px 8px;font-size:.88rem} }
 @media (min-width:1300px){ .econ{grid-template-columns:repeat(4,minmax(0,1fr))} }
 @media (prefers-reduced-motion:no-preference){
   .roll{animation:pop .18s ease-out}

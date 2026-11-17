@@ -279,7 +279,7 @@
     "close": "Screen-reader label: Close",
     "searchPerceptionInitiativeSt": "Empty-box hint: Search: perception, initiative, stealth, lock…",
     "sortBy": "Screen-reader label of the sort choice next to the search box: Sort",
-    "sortSheet": "Sort choice: Sheet order (the order the sheet lists them in). Also on the Stats tab's skills",
+    "sortSheet": "Sort choice in Quick roll: Default order (abilities, then skills and tools, as the sheet lists them). Not on the Stats tab's skills, which are alphabetical (#198)",
     "sortName": "Sort choice: Name (A to Z)",
     "sortHigh": "Sort choice: Highest first (biggest bonus at the top)",
     "sortLow": "Sort choice: Lowest first (smallest bonus at the top)",

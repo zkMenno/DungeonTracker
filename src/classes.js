@@ -83,7 +83,8 @@ const bardButtons = D => [{ label:'🎵 Inspire', n:1, title:'Bardic Inspiration
 const CLASS_MODULES = {
   // ---- Fighter (Battle Master tracked) ----
   Fighter: {
-    subs: ['Battle Master'],   // subclasses with their own tracking (subclassNote, §11); others show as text
+    subs: ['Battle Master', 'Rune Knight'],   // subclasses with their own tracking (subclassNote, §11); others show as text.
+    // Rune Knight (#198 item 9): Giant's Might and each rune's uses come with D&D Beyond's action data, so §2's automatic counters track them.
     // Second Wind (heal 1d10 + level), Action Surge, superiority dice (d8 → d12 by level), Extra Attack at 5
     derive: x => {
       const f = x.lvl('Fighter'), sw = x.act('Second Wind'), surge = x.act('Action Surge'), sup = x.act('Superiority Dice');
@@ -139,7 +140,8 @@ const CLASS_MODULES = {
     // Rakish Audacity, Panache and Elegant Maneuver have no uses; the one that has, Master Duelist (Rogue 17, once per
     // short or long rest, both editions), is a limited-use action in D&D Beyond, so it gets an automatic counter
     // (§2 automatic counters; autos below give it its icon and words).)
-    subs: ['Soulknife', 'Thief', 'Swashbuckler'],   // subclasses with their own tracking or nothing to track (subclassNote, §11); others show as text
+    subs: ['Soulknife', 'Thief', 'Swashbuckler', 'Arcane Trickster'],   // subclasses with their own tracking or nothing to track (subclassNote, §11); others show as text.
+    // Arcane Trickster (#198 item 9): spell slots as a third caster (§2 boot) and its spells on the Spells tab.
     autos: {
       'Master Duelist': () => ({ emoji:'🤺', label:'Master Duelist', short:'all',
         desc:'Missed with an attack roll? Roll it again with advantage. Once per short or long rest.' }) },

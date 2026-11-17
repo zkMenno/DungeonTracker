@@ -29,7 +29,7 @@ withBrowser(async browser => {
   const eachPart = (s, ok) => Object.values(s).every(rows => favsFirst(rows) && parts(rows).every(ok));
 
   const before = await secs();
-  check('the sort sits next to the search, starts on Sheet order and offers all five choices', await p.evaluate(() => { const s = document.querySelector('#qrsort'), q = document.querySelector('#qrsearch');
+  check('the sort sits next to the search, starts on Default order and offers all five choices', await p.evaluate(() => { const s = document.querySelector('#qrsort'), q = document.querySelector('#qrsearch');
     return s.value === 'sheet' && s.parentElement === q.parentElement && s.getBoundingClientRect().left > q.getBoundingClientRect().left
       && [...s.options].map(o => o.value).join() === 'sheet,name,high,low,custom'; }));
   check('no separate Favourites section: Skills, Saving throws, Ability checks and Tools', Object.keys(before).join() === 'Skills,Saving throws,Ability checks,Tools', Object.keys(before));
@@ -69,7 +69,7 @@ withBrowser(async browser => {
   check('the choice and the custom order are remembered for this character', await p.inputValue('#qrsort') === 'custom'
     && (await secs()).Skills.filter(r => !r.fav)[0].l === last);
   await p.selectOption('#qrsort', 'sheet'); s = await secs();
-  check('Sheet order brings the D&D Beyond order back', JSON.stringify(s) === JSON.stringify(before));
+  check('Default order brings the D&D Beyond order back', JSON.stringify(s) === JSON.stringify(before));
   check('no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await p.evaluate(() => closeRollBox());
 
@@ -80,7 +80,8 @@ withBrowser(async browser => {
     return c.length > 2 && /Abilities/.test(c[0].querySelector('h2').textContent) && c[1].classList.contains('skcard'); }));
   const sk = () => p.evaluate(c => [...document.querySelectorAll(c+' .skrow')].map(r => ({ l: r.dataset.k, b: +r.querySelector('.rollpill span').textContent.replace('−', '-') })), card);
   const skBefore = await sk();
-  check('skills start on Sheet order with the same five choices', await p.evaluate(c => { const s = document.querySelector(c+' select.sksort'); return s.value === 'sheet' && [...s.options].map(o => o.value).join() === 'sheet,name,high,low,custom'; }, card));
+  check('skills start on Name, with no Default order (#198 item 11: the skills are alphabetical already)', await p.evaluate(c => { const s = document.querySelector(c+' select.sksort'); return s.value === 'name' && [...s.options].map(o => o.value).join() === 'name,high,low,custom'; }, card));
+  check('skills, Name: the same as the D&D Beyond order', JSON.stringify(skBefore.map(r => r.l)) === JSON.stringify([...skBefore.map(r => r.l)].sort((a, b) => a.localeCompare(b))));
   await p.selectOption(card+' select.sksort', 'name');
   check('skills: Name, A to Z', byName(await sk()) && (await sk()).length === skBefore.length);
   await p.selectOption(card+' select.sksort', 'high');
@@ -92,11 +93,12 @@ withBrowser(async browser => {
   const k0 = (await sk())[0].l, kN = (await sk())[2].l;
   await drag(p, p.locator(card+' .skrow[data-k="'+kN+'"]'), p.locator(card+' .skrow[data-k="'+k0+'"]'));
   check('skills: a drag moves a skill to the top', (await sk())[0].l === kN, (await sk()).map(r => r.l));
-  check('the skills sort is its own choice (Quick roll stays on Sheet order)', await p.evaluate(() => ui.qrSort === 'sheet' && ui.skSort === 'custom'));
+  check('the skills sort is its own choice (Quick roll stays on Default order)', await p.evaluate(() => ui.qrSort === 'sheet' && ui.skSort === 'custom'));
   await shot(p, 'stats-skills-custom-390-dark');
   await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => { ui.tab = 'stats'; render(); }); await p.waitForTimeout(300);
   check('skills: sort and order remembered after a reload', await p.inputValue(card+' select.sksort') === 'custom' && (await sk())[0].l === kN);
-  await p.selectOption(card+' select.sksort', 'sheet');
-  check('skills: Sheet order brings the D&D Beyond order back', JSON.stringify(await sk()) === JSON.stringify(skBefore));
+  await p.selectOption(card+' select.sksort', 'name');
+  check('skills: Name brings the D&D Beyond order back', JSON.stringify(await sk()) === JSON.stringify(skBefore));
+  check('a saved "sheet" for the skills reads as Name', await p.evaluate(c => { ui.skSort = 'sheet'; render(); return document.querySelector(c+' select.sksort').value === 'name'; }, card));
   check('Stats tab: no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 });
