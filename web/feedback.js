@@ -2,7 +2,11 @@
 // Loaded on every web app page (the shared <head> that tools/build.js writes). Any element with data-feedback opens
 // a small dialog (🐞 Bug · 💡 Idea · 💬 Other, a text box, an optional reply email when signed out, and a tick box for
 // page + device details). It posts straight to the PocketBase "feedback" collection
-// (server/pb_migrations/1761800000_feedback.js): anyone may create, only the superuser can read.
+// (server/pb_migrations/1761800000_feedback.js): anyone may create, only staff and the superuser read.
+// Screenshots (#188, Menno 14 Nov): signed in, a player may add up to 3 (📎 button, or a paste on a computer). Each is
+// made smaller here first (at most 2,000 px on its longest side, a JPEG), and the note then goes to
+// POST /api/feedback/shots (server/feedback_shots.go), which shrinks and re-draws them again with no metadata.
+// Thumbnails are data: addresses (the CSP allows data: images, not blob:).
 // Defines window.openFeedback(kind), openDonate() and openInstall() (any [data-install] button); the engine's ☰ menu (src/engine/18 + 20) calls it too. Reads the PocketBase
 // sign-in from localStorage, so it needs no PocketBase SDK and works on the sheet pages as well.
 // No inline scripts or handlers (CSP); styles live in /feedback.css, added the first time the dialog opens.
@@ -29,6 +33,8 @@
       <div class="fbkinds" role="radiogroup" aria-label="{{attr:common.feedback.whatIsIt}}">${KINDS.map(([k, e, t]) => `<button type="button" role="radio" data-kind="${k}" aria-checked="${k === (kind || 'bug')}"><span aria-hidden="true">${e}</span> ${t}</button>`).join('')}</div>
       <label class="fblbl" for="fbtext">{{common.feedback.whatHappenedOrWhat}}</label>
       <textarea id="fbtext" rows="5" maxlength="4000" placeholder="{{attr:common.feedback.forABugWhat}}"></textarea>
+      ${me ? `<div class="fbshots"><div class="fbshotrow"><button type="button" class="btn fbadd"><span aria-hidden="true">📎</span> {{common.feedback.addShots}}</button><input type="file" class="fbfile" accept="image/png,image/jpeg,image/webp" multiple hidden></div>
+        <p class="fbshothint">{{common.feedback.shotsHint}}</p><ul class="fbthumbs" aria-label="{{attr:common.feedback.shotsList}}" hidden></ul></div>` : '<p class="fbshothint">{{common.feedback.shotsSignIn}}</p>'}
       ${me ? '' : '<label class="fblbl" for="fbmail">{{common.feedback.yourEmail}} <span>{{common.feedback.optionalIfYouD}}</span></label><input id="fbmail" type="email" autocomplete="email" placeholder="you@example.com">'}
       <label class="fbtick"><input type="checkbox" id="fbdev" checked> {{common.feedback.includeThisPageAnd}}</label>
       <p class="fberr" role="alert" hidden></p>
@@ -42,9 +48,28 @@
     const key = e => { if (e.key === 'Escape') close(); };
     // shows an error line under the form (empty text hides it)
     const err = t => { const e = p.querySelector('.fberr'); e.textContent = t || ''; e.hidden = !t; };
-    // clicks: the backdrop, × or Cancel close; a kind button becomes the checked one
+    // Screenshots (signed in only): at most 3, each shrunk before it's kept; a thumbnail with a × per picture
+    const shots = [], MAXSHOTS = 3;
+    const paintShots = () => { const ul = p.querySelector('.fbthumbs'); if (!ul) return;
+      ul.hidden = !shots.length; ul.innerHTML = shots.map((x, i) => '<li>' + (x.thumb ? '<img alt="" src="' + x.thumb + '">' : '<span class="fbnothumb" aria-hidden="true">🖼</span>')
+        + '<button type="button" class="fbrm" data-rm="' + i + '" aria-label="{{attr:common.feedback.removeShot}} ' + (i + 1) + '">×</button></li>').join('');
+      const add = p.querySelector('.fbadd'); if (add) add.disabled = shots.length >= MAXSHOTS; };
+    const addShots = async files => {
+      const pics = [...files].filter(f => /^image\//.test(f.type)); if (!pics.length) return false;
+      err(pics.length > MAXSHOTS - shots.length ? '{{plain:common.feedback.threeAtMost}}' : '');
+      for (const f of pics.slice(0, Math.max(0, MAXSHOTS - shots.length))) { shots.push(await shrinkShot(f)); paintShots(); }
+      return true; };
+    if (me) {
+      const input = p.querySelector('.fbfile');
+      p.querySelector('.fbadd').addEventListener('click', () => input.click());
+      input.addEventListener('change', () => { addShots(input.files); input.value = ''; });
+      // a paste anywhere in the dialog (a screenshot copied on a computer); text pastes into the box as usual
+      p.addEventListener('paste', e => { const fs = e.clipboardData && e.clipboardData.files; if (fs && [...fs].some(f => /^image\//.test(f.type))) { e.preventDefault(); addShots(fs); } });
+    }
+    // clicks: the backdrop, × or Cancel close; a kind button becomes the checked one; × on a thumbnail removes it
     p.addEventListener('click', e => {
       if (e.target === p || e.target.closest('.fbx,.fbcancel')) return close();
+      const rm = e.target.closest('[data-rm]'); if (rm) { shots.splice(Number(rm.dataset.rm), 1); paintShots(); err(''); const a = p.querySelector('.fbadd'); if (a) a.focus(); return; }
       const k = e.target.closest('[data-kind]'); if (k) p.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-checked', String(b === k)));
     });
     // Sends it: the text is required; page and device only when ticked; a signed-in player is the author.
@@ -60,7 +85,13 @@
         author: me ? me.record.id : '' };
       const send = p.querySelector('.fbsend'); send.disabled = true; err('');
       try {
-        const r = await fetch('/api/collections/feedback/records', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, me ? { Authorization: me.token } : {}), body: JSON.stringify(body) });
+        let r;
+        if (me && shots.length) {   // with screenshots: one multipart post to the Go route, which sets the author itself
+          const fd = new FormData(); for (const k of ['kind', 'text', 'page', 'device']) fd.append(k, body[k]);
+          shots.forEach((x, i) => fd.append('shot', x.blob, 'screenshot-' + (i + 1) + '.jpg'));
+          r = await fetch('/api/feedback/shots', { method: 'POST', headers: { Authorization: me.token }, body: fd });
+          if (!r.ok && r.status !== 500) { const d = await r.json().catch(() => null); throw new Error(r.status === 401 ? '{{common.feedback.signInAgain}}' : (d && d.message) || '{{common.feedback.couldnTSendThat}}'); }
+        } else r = await fetch('/api/collections/feedback/records', { method: 'POST', headers: Object.assign({ 'content-type': 'application/json' }, me ? { Authorization: me.token } : {}), body: JSON.stringify(body) });
         if (r.status === 429) throw new Error('{{common.feedback.thatSALot}}');
         if (!r.ok) throw new Error(navigator.onLine ? '{{common.feedback.couldnTSendThat}}' : '{{common.feedback.youReOfflineTry}}');
         p.querySelector('.fbcard').innerHTML = '<span class="fbtick-big" aria-hidden="true">✓</span><h2>{{common.feedback.thankYou}}</h2><p class="fbsub">{{common.feedback.yourMessageIsIn}} ' + (body.contact || me ? '{{common.feedback.ifAReplyHelps}}' : '') + '</p><div class="fbrow"><button type="button" class="btn primary fbx2">{{common.feedback.close2}}</button></div>';
@@ -76,6 +107,22 @@
     requestAnimationFrame(() => p.classList.add('show')); setTimeout(() => p.querySelector('#fbtext').focus(), 50);
   }
   window.openFeedback = openFeedback;
+  // shrinkShot: a screenshot made smaller before it's sent: at most 2,000 px on its longest side (as the server keeps
+  // it), on white, as a JPEG, plus a small thumbnail for the dialog. A file the browser can't draw (some HEIC photos)
+  // is kept as it is, without a thumbnail, and the server says why it's refused.
+  async function shrinkShot(file) {
+    try {
+      const bmp = await createImageBitmap(file), k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+      const draw = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h); return c; };
+      const big = draw(Math.max(1, Math.round(bmp.width * k)), Math.max(1, Math.round(bmp.height * k)));
+      const t = Math.min(1, 160 / Math.max(bmp.width, bmp.height)), thumb = draw(Math.max(1, Math.round(bmp.width * t)), Math.max(1, Math.round(bmp.height * t))).toDataURL('image/jpeg', 0.7);
+      bmp.close && bmp.close();
+      const blob = await new Promise(res => big.toBlob(res, 'image/jpeg', 0.9));
+      if (blob && blob.size) return { blob, thumb };
+    } catch (_) {}
+    return { blob: file, thumb: '' };
+  }
 
   // ── Support: one small dialog with every way to chip in ───────────────────────────────────────────────────
   // Any [data-donate] link (footer, home menu and coffee card, the sheet's ☰ menu) opens it; the link itself points at

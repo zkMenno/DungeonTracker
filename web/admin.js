@@ -4,7 +4,7 @@
 // (this browser tab only, 2 hours at most).
 // Screens: set your password (from an invite link, #invite=…) → sign in (email + password) → second step (the
 // authenticator app's code or a recovery code; an emailed code only before the app is set up) → set the app up (first time: QR code, then ten recovery
-// codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback inbox,
+// codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback workbench (statuses, staff notes, screenshots; #188),
 // and for admins also Staff (add helpers, roles), the admin log, recording links and tool links. Moderators see
 // Players (without the admin-only actions), the numbers and the inbox; the server checks every action again.
 // No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css. QR codes: web/qrcode.js.
@@ -149,10 +149,10 @@
         + '<nav class="hometabs admtabs" role="tablist" aria-label="{{attr:admin.panel.sections}}">' + TABS().map(([k, e, t]) => '<button type="button" role="tab" data-admtab="' + k + '"><span aria-hidden="true">' + e + '</span> ' + t + '</button>').join('') + '</nav>'
         + '<div class="htab" data-tab="overview"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📊</span>{{admin.panel.numbers}}</h2><div id="admnums" class="admnums"><p class="muted">{{admin.panel.loading}}</p></div></section>'
         + '<div class="admcharts" id="admcharts"></div></div>'
-        + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2><div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
+        + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2>' + fbBar() + '<div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
         + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div>' : '');
-      bindTabs(); bindPlayers(); if (ADMIN) { bindStaff(); bindLog(); }
+      bindTabs(); bindPlayers(); bindFeedback(); loadFeedback(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
       // new recovery codes: needs a code from the app
       const nb = el.querySelector('#admnewrec'), rb = el.querySelector('#admrecbox');
@@ -167,7 +167,7 @@
       const c = o.counts || {}, N = [['{{admin.panel.accounts}}', c.users], ['{{admin.panel.verifiedEmails}}', c.verified], ['{{admin.panel.newThisWeek}}', c.newUsers7d], ['{{admin.panel.characters}}', c.characters],
         ['{{admin.panel.sharedWithParty}}', c.sharedParty], ['{{admin.panel.sharedWithAll}}', c.sharedAll], ['{{admin.panel.notes}}', c.notes], ['{{admin.panel.feedback}}', c.feedback], ['{{admin.panel.emailsToday}}', c.mailToday]];
       el.querySelector('#admnums').innerHTML = N.map(([k, v]) => '<div class="admnum"><b class="num">' + (v == null ? '–' : v) + '</b><span>' + k + '</span></div>').join('');
-      paintFeedback(o.feedback || []); paintCharts(o.charts);
+      paintCharts(o.charts);
     }
     // ── Tabs ──────────────────────────────────────────────────────────────────────────────────────────────────
     // Overview (numbers, charts) · Players · Feedback · and for admins Staff (staff, log) · Tools (links, recording). The chosen
@@ -229,32 +229,107 @@
         svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show);
         svg.addEventListener('pointerleave', () => { tipEl.hidden = true; svg.querySelectorAll('.admhit.on').forEach(x => x.classList.remove('on')); }); });
     }
-    // the feedback inbox: newest first, each with a Done button that deletes it. Done is for good, so the message
-    // first folds into an "Undo" line for a few seconds and is deleted only then (one stray tap lost a message before).
-    const UNDO_MS = 6000, pendingDone = new Map();   // id → timer of a Done not sent yet
-    const sendDone = async (id, art) => { pendingDone.delete(id);
-      try { await api('/api/admin/feedback/' + encodeURIComponent(id), { method: 'DELETE' }); art.remove(); const box = el.querySelector('#admfb'); if (box && !box.querySelector('.admfbi')) paintFeedback([]); }
-      catch (_) { art.classList.remove('gone'); art.querySelector('.admundo') && art.querySelector('.admundo').remove(); const b = art.querySelector('[data-done]'); if (b) b.disabled = false; } };
-    // leaving the page sends what's waiting (keepalive: the request outlives the tab)
-    addEventListener('pagehide', () => { const t = saved(); pendingDone.forEach((tm, id) => { clearTimeout(tm);
-      if (t) fetch('/api/admin/feedback/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: t.token }, credentials: 'omit', keepalive: true }).catch(() => {}); }); pendingDone.clear(); });
-    function paintFeedback(list){
+    // ── The feedback workbench (#188, Menno 14 Nov) ──────────────────────────────────────────────────────────
+    // GET /api/admin/feedback, 30 notes a page, newest first, filtered by status (Open: New, Seen and Planned, the
+    // default) and kind. Each note: its status (a select that saves at once), the text, reply address and browser, its
+    // screenshots (fetched with the staff token, shown as data: images: the CSP allows no blob:; a tap shows one big),
+    // staff's own note and the GitHub issue number (Save), and Delete, which folds into an Undo line for a few seconds
+    // first (one stray tap lost a message before). Done keeps the note: closed notes and their screenshots go 90 days
+    // after closing (pb_hooks/feedback.pb.js). Changing the status leaves the note where it is until the list reloads.
+    const FBST = [['new', '{{admin.fb.stNew}}'], ['seen', '{{admin.fb.stSeen}}'], ['planned', '{{admin.fb.stPlanned}}'], ['done', '{{admin.fb.stDone}}'], ['wontdo', '{{admin.fb.stWontdo}}']];
+    const FBKIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}' };
+    const fbq = { status: 'open', kind: 'all', page: 1 };
+    const fbBar = () => '<div class="admfbbar"><label>{{admin.fb.show}} <select id="admfbst">' + [['open', '{{admin.fb.open}}']].concat(FBST, [['all', '{{admin.fb.all}}']])
+        .map(([v, t]) => '<option value="' + v + '">' + t + '</option>').join('') + '</select></label>'
+      + '<label><span class="sr-only">{{admin.fb.kind}}</span><select id="admfbkind"><option value="all">{{admin.fb.allKinds}}</option>'
+      + Object.keys(FBKIND).map(k => '<option value="' + k + '">' + FBKIND[k] + '</option>').join('') + '</select></label></div>';
+    const fbGone = c => { if (!c) return ''; const d = new Date(new Date(c.replace(' ', 'T')).getTime() + 90 * 864e5);
+      return '<span class="small muted admfbgone">{{admin.fb.goesOn date=' + esc(d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })) + '}}</span>'; };
+    const fbItem = f => '<article class="admfbi" data-id="' + esc(f.id) + '"><div class="admfbh"><span class="chip">' + (FBKIND[f.kind] || esc(f.kind)) + '</span>'
+        + '<span class="small muted">' + esc(when(f.created)) + (f.by ? ', ' + esc(f.by) : '') + (f.page ? ', ' + esc(f.page) : '')
+        + (f.issue ? ', <a href="https://github.com/zkMenno/DungeonTracker/issues/' + Number(f.issue) + '" target="_blank" rel="noopener">#' + Number(f.issue) + '</a>' : '') + '</span>'
+        + '<span class="admfbact"><label class="admfbs"><span class="sr-only">{{admin.fb.status}}</span><select data-st>' + FBST.map(([v, t]) => '<option value="' + v + '"' + (v === f.status ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>'
+        + '<button class="btn small" type="button" data-del="' + esc(f.id) + '">{{admin.fb.delete}}</button></span></div>'
+        + '<p class="admfbt">' + esc(f.text) + '</p>'
+        + (f.contact ? '<p class="small">{{admin.panel.replyTo}} <a href="mailto:' + esc(f.contact) + '">' + esc(f.contact) + '</a></p>' : '')
+        + (f.device ? '<p class="small muted">' + esc(f.device) + '</p>' : '')
+        + ((f.shots || []).length ? '<div class="admshots">' + f.shots.map((n, i) => '<button type="button" class="admshot" data-shot="' + esc(n) + '" aria-label="{{attr:admin.fb.openShot}} ' + (i + 1) + '"><span class="admshotph" aria-hidden="true">🖼</span></button>').join('') + '</div>' : '')
+        + '<details class="admfbn"' + (f.note ? ' open' : '') + '><summary>{{admin.fb.staffNote}}</summary><form data-note class="admform">'
+        + '<label><span class="sr-only">{{admin.fb.staffNote}}</span><textarea name="note" rows="3" maxlength="2000" placeholder="{{attr:admin.fb.staffNoteHint}}">' + esc(f.note || '') + '</textarea></label>'
+        + '<div class="admfbnrow"><label>{{admin.fb.issue}} <input name="issue" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="188" value="' + (f.issue ? Number(f.issue) : '') + '"></label>'
+        + '<span class="small muted" data-saved role="status"></span><button class="btn small primary">{{admin.fb.save}}</button></div></form></details>'
+        + '<p class="small admfberr" role="alert" hidden></p>' + (f.closed ? fbGone(f.closed) : '') + '</article>';
+    async function loadFeedback(more){
       const box = el.querySelector('#admfb'); if (!box) return;
-      const KIND = { bug: '{{admin.panel.bug}}', idea: '{{admin.panel.idea}}', other: '{{admin.panel.other}}' };
-      box.innerHTML = list.length ? list.map(f => '<article class="admfbi" data-id="' + esc(f.id) + '"><div class="admfbh"><span class="chip">' + (KIND[f.kind] || esc(f.kind)) + '</span>'
-          + '<span class="small muted">' + esc(when(f.created)) + (f.by ? ', ' + esc(f.by) : '') + (f.page ? ', ' + esc(f.page) : '') + '</span>'
-          + '<button class="btn small" type="button" data-done="' + esc(f.id) + '">{{admin.panel.done}}</button></div>'
-          + '<p class="admfbt">' + esc(f.text) + '</p>'
-          + (f.contact ? '<p class="small">{{admin.panel.replyTo}} <a href="mailto:' + esc(f.contact) + '">' + esc(f.contact) + '</a></p>' : '')
-          + (f.device ? '<p class="small muted">' + esc(f.device) + '</p>' : '') + '</article>').join('')
-        : '<p class="muted">{{admin.panel.inboxEmptyNothingNew}}</p>';
-      box.querySelectorAll('[data-done]').forEach(b => b.onclick = () => { b.disabled = true;
-        const art = b.closest('.admfbi'), id = b.dataset.done; art.classList.add('gone');
+      fbq.page = more ? fbq.page + 1 : 1;
+      let d; try { d = await api('/api/admin/feedback?status=' + fbq.status + '&kind=' + fbq.kind + '&page=' + fbq.page); }
+      catch (e) { box.innerHTML = '<p>{{admin.panel.couldnTLoad error=' + esc(e && e.message) + '}}</p>'; return; }
+      const op = el.querySelector('#admfbst option[value=open]'); if (op) op.textContent = '{{plain:admin.fb.open}} (' + (d.open || 0) + ')';
+      const list = box.querySelector('.admfblist') || (box.innerHTML = '<div class="admfblist"></div><div class="row admfbmore"></div>', box.querySelector('.admfblist'));
+      if (!more) list.innerHTML = '';
+      list.insertAdjacentHTML('beforeend', d.items.map(fbItem).join(''));
+      if (!list.querySelector('.admfbi')) list.innerHTML = '<p class="muted">' + (fbq.status === 'open' && fbq.kind === 'all' ? '{{admin.panel.inboxEmptyNothingNew}}' : '{{admin.fb.nothingHere}}') + '</p>';
+      box.querySelector('.admfbmore').innerHTML = d.more ? '<button class="btn small" type="button" id="admfbmorebtn">{{admin.fb.more}}</button>' : '';
+      const mb = box.querySelector('#admfbmorebtn'); if (mb) mb.onclick = () => { mb.disabled = true; loadFeedback(true); };
+      list.querySelectorAll('.admshot:not([data-loaded])').forEach(loadShot);
+    }
+    // one screenshot into its thumbnail button (and kept for the big view)
+    const shotUrl = new Map();
+    async function loadShot(b){
+      b.dataset.loaded = '1'; const id = b.closest('.admfbi').dataset.id, key = id + '/' + b.dataset.shot, t = saved();
+      try {
+        if (!shotUrl.has(key)) {
+          const r = await fetch('/api/admin/feedback/' + encodeURIComponent(id) + '/shots/' + encodeURIComponent(b.dataset.shot), { headers: { Authorization: t.token }, credentials: 'omit' });
+          if (!r.ok) throw 0;
+          const blob = await r.blob();
+          shotUrl.set(key, await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); }));
+        }
+        b.innerHTML = '<img alt="" src="' + esc(shotUrl.get(key)) + '">';
+      } catch (_) { b.querySelector('.admshotph').textContent = '⚠'; }
+    }
+    // the big view: the picture on a dark backdrop; a tap, Close or Escape closes it, focus goes back to the thumbnail
+    function viewShot(b){
+      const key = b.closest('.admfbi').dataset.id + '/' + b.dataset.shot; if (!shotUrl.has(key)) return;
+      const v = document.createElement('div'); v.className = 'admshotview'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true'); v.setAttribute('aria-label', b.getAttribute('aria-label'));
+      v.innerHTML = '<img alt="" src="' + esc(shotUrl.get(key)) + '"><div class="row"><button class="btn primary" type="button">{{admin.fb.closeShot}}</button></div>';
+      const release = window.trapFocus ? window.trapFocus(v) : () => {};
+      const close = () => { document.removeEventListener('keydown', key2, true); v.remove(); release(); b.focus(); };
+      const key2 = e => { if (e.key === 'Escape') { e.preventDefault(); close(); } };
+      v.addEventListener('click', e => { if (e.target === v || e.target.closest('button') || e.target.tagName === 'IMG') close(); });
+      document.addEventListener('keydown', key2, true); document.body.appendChild(v); v.querySelector('button').focus();
+    }
+    // saves a change to one note; shows "Saved." or the reason under it
+    async function fbSave(art, body){
+      const err = art.querySelector('.admfberr'), ok = art.querySelector('[data-saved]'); err.hidden = true; ok.textContent = '';
+      try { const r = await api('/api/admin/feedback/' + encodeURIComponent(art.dataset.id), { method: 'POST', body }); ok.textContent = '{{plain:admin.fb.saved}}';
+        const g = art.querySelector('.admfbgone'); if (g) g.remove(); if (r.item.closed) art.insertAdjacentHTML('beforeend', fbGone(r.item.closed)); return r.item; }
+      catch (e) { err.textContent = e.message; err.hidden = false; return null; }
+    }
+    // Delete waits a few seconds with an Undo first; leaving the page sends what's waiting (keepalive)
+    const UNDO_MS = 6000, pendingDel = new Map();   // id → timer of a Delete not sent yet
+    const sendDel = async (id, art) => { pendingDel.delete(id);
+      try { await api('/api/admin/feedback/' + encodeURIComponent(id), { method: 'DELETE' }); art.remove(); const l = el.querySelector('.admfblist'); if (l && !l.querySelector('.admfbi')) loadFeedback(); }
+      catch (_) { art.classList.remove('gone'); art.querySelector('.admundo') && art.querySelector('.admundo').remove(); const b = art.querySelector('[data-del]'); if (b) b.disabled = false; } };
+    addEventListener('pagehide', () => { const t = saved(); pendingDel.forEach((tm, id) => { clearTimeout(tm);
+      if (t) fetch('/api/admin/feedback/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: t.token }, credentials: 'omit', keepalive: true }).catch(() => {}); }); pendingDel.clear(); });
+    function bindFeedback(){
+      const box = el.querySelector('#admfb'), st = el.querySelector('#admfbst'), kd = el.querySelector('#admfbkind');
+      st.onchange = () => { fbq.status = st.value; loadFeedback(); }; kd.onchange = () => { fbq.kind = kd.value; loadFeedback(); };
+      box.addEventListener('change', async e => { const s = e.target.closest('[data-st]'); if (!s) return;
+        const art = s.closest('.admfbi'), was = s.dataset.was || [...s.options].find(o => o.defaultSelected).value;
+        const it = await fbSave(art, { status: s.value }); if (it) s.dataset.was = it.status; else s.value = was; });
+      box.addEventListener('submit', async e => { const f = e.target.closest('[data-note]'); if (!f) return; e.preventDefault();
+        const b = f.querySelector('button'); b.disabled = true; const it = await fbSave(f.closest('.admfbi'), { note: f.note.value, issue: f.issue.value }); b.disabled = false;
+        if (it) { f.note.value = it.note; f.issue.value = it.issue || ''; } });
+      box.addEventListener('click', e => {
+        const sh = e.target.closest('.admshot'); if (sh) return viewShot(sh);
+        const b = e.target.closest('[data-del]'); if (!b) return;
+        b.disabled = true; const art = b.closest('.admfbi'), id = b.dataset.del; art.classList.add('gone');
         const u = document.createElement('p'); u.className = 'admundo small'; u.setAttribute('role', 'status');
-        u.innerHTML = '<span>{{admin.panel.doneUndo}}</span><button class="btn small" type="button">{{admin.panel.undo}}</button>'; art.append(u);
-        u.querySelector('button').onclick = () => { clearTimeout(pendingDone.get(id)); pendingDone.delete(id); u.remove(); art.classList.remove('gone'); b.disabled = false; b.focus(); };
+        u.innerHTML = '<span>{{admin.fb.deleteUndo}}</span><button class="btn small" type="button">{{admin.panel.undo}}</button>'; art.append(u);
+        u.querySelector('button').onclick = () => { clearTimeout(pendingDel.get(id)); pendingDel.delete(id); u.remove(); art.classList.remove('gone'); b.disabled = false; b.focus(); };
         u.querySelector('button').focus();
-        pendingDone.set(id, setTimeout(() => sendDone(id, art), UNDO_MS)); });
+        pendingDel.set(id, setTimeout(() => sendDel(id, art), UNDO_MS)); });
     }
     // Recording the try-out characters for the front-page videos
     const recordCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🎬</span>{{admin.panel.recordTheTryOut}}</h2>'
@@ -406,7 +481,7 @@
     const act = (a, t, why) => '<div class="admact"><div><b>' + t + '</b><span class="small muted">' + why + '</span></div><div class="row"><button class="btn" type="button" data-do="' + a + '">' + t + '</button></div></div>';
 
     // ── Admin log (admins) ───────────────────────────────────────────────────────────────────────────────
-    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', feedback: '{{admin.log.feedback}}', unshare: '{{admin.log.unshare}}',
+    const ACT = { logout: '{{admin.log.logout}}', limits: '{{admin.log.limits}}', 'remove-password': '{{admin.log.removePassword}}', email: '{{admin.log.email}}', feedback: '{{admin.log.feedback}}', 'feedback-edit': '{{admin.log.feedbackEdit}}', unshare: '{{admin.log.unshare}}',
       signin: '{{admin.log.signin}}', 'app-on': '{{admin.log.appOn}}', 'recovery-new': '{{admin.log.recoveryNew}}', 'invite-used': '{{admin.log.inviteUsed}}', 'staff-add': '{{admin.log.staffAdd}}',
       'staff-role': '{{admin.log.staffRole}}', 'staff-reset-app': '{{admin.log.staffResetApp}}', 'staff-reinvite': '{{admin.log.staffReinvite}}', 'staff-remove': '{{admin.log.staffRemove}}' };
     const logCard = () => '<section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">📜</span>{{admin.log.adminLog}}</h2><p class="small muted">{{admin.log.whatIsKept}}</p>'
