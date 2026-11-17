@@ -85,7 +85,7 @@ withBrowser(async browser => {
     return { title: m.querySelector('h3').textContent, body: m.querySelector('p').textContent, btns: b.map(x => x.textContent), role: m.getAttribute('role'),
       right: b[1].classList.contains('primary') && b[1].getBoundingClientRect().left > b[0].getBoundingClientRect().left, focus: document.activeElement === b[0] }; });
   check('Drop one asks first: "Drop one Dagger?", a plain line, Cancel on the left, Drop one on the right (primary), focus on Cancel',
-    cf.title === 'Drop one Dagger?' && /only changes Dungeon Tracker, not D&D Beyond/.test(cf.body) && /Lost or left behind/.test(cf.body) && cf.btns[1] === 'Drop one' && cf.right && cf.focus && cf.role === 'alertdialog', cf);
+    cf.title === 'Drop one Dagger?' && /Only in Dungeon Tracker: your next sync sets it back to what D&D Beyond has/.test(cf.body) && /Lost or left behind/.test(cf.body) && cf.btns[1] === 'Drop one' && cf.right && cf.focus && cf.role === 'alertdialog', cf);
   await p.waitForTimeout(450); await shot(p, 'gear-confirm-drop-390-dark');   // (after the box's fade-in)
   await p.click('.modal.confirm [data-m="0"]'); await p.waitForTimeout(200);
   check('Cancel changes nothing, and focus is back on that Drop button', (await look(p)).dagger === 2 && !(await look(p)).ch.length && !(await p.$('.modal.confirm'))
