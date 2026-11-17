@@ -257,12 +257,12 @@ let fbOpen = '';
 // (a group without items is left out)
 function filterBar(allAct, groups){
   const live = groups.filter(g => g.items.length), any = live.some(g => g.sel.length);
-  return '<div class="fbar">'
+  return '<div class="fltbar">'
     + '<button type="button" class="chip toggle'+(any ? '' : ' on')+'" data-act="'+allAct+'" aria-pressed="'+!any+'">{{spells.tab.all2}}</button>'
-    + live.map(g => { const n = g.sel.length, open = fbOpen === g.id, id = 'fbp-'+g.id;
-      return '<div class="fbgrp'+(open ? ' open' : '')+'"><button type="button" class="chip toggle fbg'+(n ? ' on' : '')+'" id="fbb-'+g.id+'" data-act="fbopen" data-g="'+g.id+'" aria-expanded="'+open+'" aria-controls="'+id+'">'
-        + g.label+(n ? ' <span class="fbn">{{spells.tab.gCount n='+n+'}}</span>' : '')+'<span class="fbchev" aria-hidden="true"></span></button>'   // esc-ok: g.label is a build-time text from src/text
-        + '<div class="fbpop" id="'+id+'" role="group" aria-labelledby="fbb-'+g.id+'"'+(open ? '' : ' hidden')+'>'
+    + live.map(g => { const n = g.sel.length, open = fbOpen === g.id, id = 'fltp-'+g.id;
+      return '<div class="fltgrp'+(open ? ' open' : '')+'"><button type="button" class="chip toggle fltg'+(n ? ' on' : '')+'" id="fltb-'+g.id+'" data-act="fbopen" data-g="'+g.id+'" aria-expanded="'+open+'" aria-controls="'+id+'">'
+        + g.label+(n ? ' <span class="fltn">{{spells.tab.gCount n='+n+'}}</span>' : '')+'<span class="fltchev" aria-hidden="true"></span></button>'   // esc-ok: g.label is a build-time text from src/text
+        + '<div class="fltpop" id="'+id+'" role="group" aria-labelledby="fltb-'+g.id+'"'+(open ? '' : ' hidden')+'>'
         + g.items.map(([k, t]) => { const on = g.sel.includes(k); return '<button type="button" class="chip toggle'+(on ? ' on' : '')+'" data-act="'+g.act+'" '+g.attr+'="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')
         + '</div></div>'; }).join('')
     + '</div>';
@@ -270,21 +270,21 @@ function filterBar(allAct, groups){
 // open or close a group's popover in place (no repaint); one open at a time
 function fbToggle(g){
   fbOpen = fbOpen === g ? '' : g;
-  document.querySelectorAll('.fbgrp').forEach(w => { const b = w.querySelector('.fbg'), on = !!b && b.dataset.g === fbOpen;
-    w.classList.toggle('open', on); if (b) b.setAttribute('aria-expanded', on); const pop = w.querySelector('.fbpop'); if (pop) pop.hidden = !on; });
+  document.querySelectorAll('.fltgrp').forEach(w => { const b = w.querySelector('.fltg'), on = !!b && b.dataset.g === fbOpen;
+    w.classList.toggle('open', on); if (b) b.setAttribute('aria-expanded', on); const pop = w.querySelector('.fltpop'); if (pop) pop.hidden = !on; });
   fbPlace();
 }
 // keeps the open popover inside the screen: shifted left when it would run past the right edge (fbPlace after
 // every open and repaint)
 function fbPlace(){
-  const pop = document.querySelector('.fbgrp.open .fbpop'); if (!pop) return;
+  const pop = document.querySelector('.fltgrp.open .fltpop'); if (!pop) return;
   // (offsetWidth and the chip's box: the popover's own box is still scaled while it grows in)
   const x = pop.parentElement.getBoundingClientRect().left, over = x + pop.offsetWidth - (document.documentElement.clientWidth - 12);
   pop.style.left = over > 0 ? -Math.min(over, x - 12) + 'px' : ''; pop.style.transformOrigin = over > 0 ? 'top right' : '';
 }
 // a tap outside an open popover, or Escape, closes it (Escape gives focus back to its group chip)
-document.addEventListener('pointerdown', ev => { if (fbOpen && !(ev.target.closest && ev.target.closest('.fbgrp.open'))) fbToggle(fbOpen); }, true);
-document.addEventListener('keydown', ev => { if (ev.key !== 'Escape' || !fbOpen) return; const b = document.querySelector('.fbg[data-g="'+fbOpen+'"]');
+document.addEventListener('pointerdown', ev => { if (fbOpen && !(ev.target.closest && ev.target.closest('.fltgrp.open'))) fbToggle(fbOpen); }, true);
+document.addEventListener('keydown', ev => { if (ev.key !== 'Escape' || !fbOpen) return; const b = document.querySelector('.fltg[data-g="'+fbOpen+'"]');
   fbToggle(fbOpen); if (b) { b.focus(); ev.stopPropagation(); ev.preventDefault(); } }, true);
 // after a repaint, focus goes back to the option that was tapped (keyboard users keep their place)
 function fbRefocus(act, attr, v){ fbPlace(); const b = [...document.querySelectorAll('[data-act="'+act+'"]')].find(x => x.getAttribute(attr) === v); if (b && document.activeElement !== b) b.focus({ preventScroll: true }); }

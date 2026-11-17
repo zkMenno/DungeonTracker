@@ -1806,22 +1806,22 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spnone{margin:10px 0 0}
 /* ── One filter bar (#198 items 15, 16; filterBar, §8b): All plus a chip per group, each opening a small popover of
    options. One or two lines on a phone. The popover grows from its chip (DESIGN.md §4: scale .95 + fade, 160 ms). */
-.fbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
-.fbar .chip{cursor:pointer;font-size:.85rem;padding:6px 12px;min-height:36px;border:1px solid var(--line);background:var(--raised);
+.fltbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
+.fltbar .chip{cursor:pointer;font-size:.85rem;padding:6px 12px;min-height:36px;border:1px solid var(--line);background:var(--raised);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color .15s,border-color .15s,color .15s,transform var(--t-press) var(--ease-out)}
-.fbar .chip.on{background:var(--brass);color:var(--bg);border-color:var(--brass)}
-@media (hover:hover) and (pointer:fine){ .fbar .chip:not(.on):hover{border-color:var(--brass)} }
-.fbgrp{position:relative}
-.fbg{display:inline-flex;align-items:center;gap:6px}
-.fbg .fbn{font-variant-numeric:tabular-nums}
-.fbchev{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
-.fbgrp.open .fbchev{transform:translateY(1px) rotate(225deg)}
-.fbpop{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:max-content;max-width:min(300px,calc(100vw - 48px));display:flex;flex-wrap:wrap;gap:6px;padding:10px;
+.fltbar .chip.on{background:var(--brass);color:var(--bg);border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .fltbar .chip:not(.on):hover{border-color:var(--brass)} }
+.fltgrp{position:relative}
+.fltg{display:inline-flex;align-items:center;gap:6px}
+.fltg .fltn{font-variant-numeric:tabular-nums}
+.fltchev{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.fltgrp.open .fltchev{transform:translateY(1px) rotate(225deg)}
+.fltpop{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:max-content;max-width:min(300px,calc(100vw - 48px));display:flex;flex-wrap:wrap;gap:6px;padding:10px;
   background:var(--surface);border:1px solid color-mix(in srgb,var(--rope) 70%,var(--line));border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);
   transform-origin:top left;transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
-.fbpop[hidden]{display:none}
-@starting-style{ .fbpop{opacity:0;transform:scale(.95)} }
-@media (prefers-reduced-motion:reduce){ .fbpop{transition:opacity 150ms ease} @starting-style{ .fbpop{transform:none} } }
+.fltpop[hidden]{display:none}
+@starting-style{ .fltpop{opacity:0;transform:scale(.95)} }
+@media (prefers-reduced-motion:reduce){ .fltpop{transition:opacity 150ms ease} @starting-style{ .fltpop{transform:none} } }
 .spstar{border:0;background:none;padding:0 2px 0 0;font-size:1.15rem;line-height:1;color:var(--muted);cursor:pointer}
 .spstar.on{color:var(--brass)}
 /* favourites (spells and attacks): gold wash + brass border; blue border while being dragged */
