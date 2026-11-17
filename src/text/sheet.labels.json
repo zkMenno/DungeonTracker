@@ -149,7 +149,15 @@
       "Skills card: the line under the legend when the character has Jack of All Trades",
       "{bonus} is half the proficiency bonus, e.g. +2."
     ],
-    "dangerSense": "Line under the saving throws when the character has the Barbarian's Danger Sense"
+    "dangerSense": "Line under the saving throws when the character has the Barbarian's Danger Sense",
+    "saveAdvWhen": [
+      "Line under the saving throws: an advantage on every save that only counts sometimes",
+      "{when} is D&D Beyond's wording (to avoid or end the Frightened condition), {who} the feature (Brave)."
+    ],
+    "saveDisWhen": [
+      "Line under the saving throws: a disadvantage on every save that only counts sometimes",
+      "{when} is D&D Beyond's wording, {who} the feature."
+    ]
   },
   "combat": {
     "_": [
@@ -742,7 +750,16 @@
     "onTheRoll": "Roll step: after the exhaustion penalty",
     "activate": "Condition bubble: turn the condition on",
     "recover": "Condition bubble: turn the condition off",
-    "isOn": "Screen readers: after a condition's name when it's on"
+    "isOn": "Screen readers: after a condition's name when it's on",
+    "aFeature": "Stands in for a feature's name on a roll card when D&D Beyond doesn't say which feature gives the advantage",
+    "advantageWhen": [
+      "Roll card hint: a feature's advantage that only counts sometimes",
+      "After the feature's name, e.g. “Brave: advantage to avoid or end the Frightened condition”. {when} is D&D Beyond's own wording."
+    ],
+    "disadvantageWhen": [
+      "Roll card hint: a feature's disadvantage that only counts sometimes",
+      "After the feature's name. {when} is D&D Beyond's own wording."
+    ]
   },
   "pets": {
     "_": [
@@ -821,7 +838,10 @@
     "exhGone": "Animation, exhaustion back to 0"
   },
   "tips": {
-    "_": ["First-time tips, in three parts", "Short pointers on a player’s sheet (web app): part 1 on the first sheet, part 2 the first time they change tab, part 3 the first time a sheet sits at a table. Each part shows once on each device; ☰ → Help → Tips plays them again."],
+    "_": [
+      "First-time tips, in three parts",
+      "Short pointers on a player’s sheet (web app): part 1 on the first sheet, part 2 the first time they change tab, part 3 the first time a sheet sits at a table. Each part shows once on each device; ☰ → Help → Tips plays them again."
+    ],
     "p1": "Name of tips part 1 (the card’s name for screen readers, and its button in ☰ → Tips)",
     "p2": "Name of tips part 2 (tabs, sections, dragging)",
     "p3": "Name of tips part 3 (rolling with a table)",

@@ -525,6 +525,7 @@
     {
      "type": "advantage",
      "subType": "saving-throws",
+     "restriction": "to avoid or end the Frightened condition",
      "componentId": 50002,
      "friendlySubtypeName": "Saving Throws",
      "availableToMulticlass": true,

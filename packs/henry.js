@@ -1,6 +1,9 @@
 
 /* ============================================================================
-   CHARACTER PACK — Henry Gibbs, halfling Fighter/Rogue (Swashbuckler), The Bluff campaign (Northlands Sagas).
+   CHARACTER PACK — Henry Gibbs, halfling Fighter/Rogue archer, The Bluff campaign (Northlands Sagas).
+   Everything tied to a subclass (combos, tooltips, turn lines) checks the subclass D&D Beyond reports, so a rebuild
+   never shows the old build's tricks (#200, 17 Nov: Swashbuckler / Battle Master became Arcane Trickster / Rune Knight;
+   his Cloud and Stone runes come from D&D Beyond's actions). A sync reloads the page, so all of it follows each sync.
    Used by the claude.ai sheet henry.html and, in the web app, by every copy of D&D Beyond character 170557047
    (PACKS in server/pb_hooks/ddb_utils.js).
    Everything that is about *this* character or campaign lives here; #main is the generic engine.
@@ -44,6 +47,15 @@ const PACK = (() => {
     const dagger = D.weapons.find(w=>w.name==='Dagger');
     return { bow, blade, dagger, SA: D.sneakDice ? D.sneakDice+'d6' : null, EA: D.attacksPerAction > 1 };
   };
+  // the build as D&D Beyond reports it: a subclass by name, a class action (runes, Giant's Might), a known spell
+  const sub = re => (DATA.classes||[]).some(k => re.test(k.sub||''));
+  const swash = () => sub(/Swashbuckler/), trickster = () => sub(/Arcane Trickster/), runeKnight = () => sub(/Rune Knight/);
+  const act = re => (DATA.actions||[]).find(a => re.test(a.name));
+  const giant = () => runeKnight() && act(/^Giant['’]s Might/), cloud = () => runeKnight() && act(/^Cloud Rune/), stone = () => runeKnight() && act(/^Stone Rune/);
+  const spell = n => (DATA.spells||[]).find(x => x.name === n);
+  const castBtn = n => spell(n) ? '<button class="btn small primary rollbtn" data-act="cast" data-spell="'+esc(n)+'">🪄 Cast</button>' : '';
+  // Rune Knight (Tasha's): rune save DC = 8 + proficiency bonus + CON
+  const runeDC = () => 8 + D.pb + D.mod.con;
 
   /* ---- Combos tab: archer-rogue turn recipes ---- */
   function combos(){
@@ -54,7 +66,7 @@ const PACK = (() => {
       { id:'steady', title:'Steady Shot', when:'Your bread and butter. Any turn you can stay put.',
         steps:[['B','Steady Aim. Only if you haven’t moved yet this turn; your speed drops to 0.'],
                ['A','Shoot the shortbow with advantage ('+sgn(bow.hit)+' to hit).'],
-               ['F','On a hit: '+bowStr+' + Sneak Attack '+SA+'. Savage Attacker lets you roll the bow die twice and keep the better one.'],
+               ['F','On a hit: '+bowStr+' + Sneak Attack '+SA+(D.savage?'. Savage Attacker lets you roll the bow die twice and keep the better one.':'.')],
                ['F','Vex: your next shot at that target before the end of your next turn has advantage.']]
                .concat(EA?[['A','Extra Attack: second shot, already at advantage thanks to Vex (no second Sneak Attack).']]:[]),
         formula: bowStr+' + '+SA+(EA?' + '+bowStr:''),
@@ -85,7 +97,7 @@ const PACK = (() => {
         steps:[['A','Shoot normally. Sneak Attack works when an ally is next to the target and you don’t have disadvantage.'],
                ['B','Bonus action stays free: Hide now to set up advantage for next turn, or Second Wind if you’re hurt.']],
         formula: bowStr+' + '+SA, mode:'norm', roll:[{sneak:true,savage:true,label:'Ally-adjacent shot'}] });
-    if (blade) list.push(
+    if (blade && swash()) list.push(
       { id:'duel', melee:true, title:'Swashbuckler Stab and Go', when:'Something got into your face. One-on-one, nobody else next to you.',
         steps:[['A','Stab with the '+blade.name.toLowerCase()+' ('+sgn(blade.hit)+'): Rakish Audacity grants Sneak Attack when it’s just you and the target.'],
                ].concat(dagger && D.masteries.Dagger==='Nick' && blade.light ? [['F','Nick: off-hand dagger stab as part of the same action, '+dagger.dice+' (no ability modifier).']] : [])
@@ -93,15 +105,61 @@ const PACK = (() => {
                ['M','Walk away to shooting range. Cunning Action: Dash if you need more distance.']]),
         formula: blade.dice+sgn(blade.dmgMod)+' + '+SA+(dagger && D.masteries.Dagger==='Nick'?' + '+dagger.dice:''), mode:'norm',
         roll:[{w:blade, sneak:true, savage:true, label:blade.name}].concat(dagger && D.masteries.Dagger==='Nick' ? [{w:dagger, mode:'norm', sneak:false, savage:false, noMod:true, label:'Nick dagger'}] : []) });
+    // without Rakish Audacity there's no solo Sneak Attack in melee: stab when an ally is next to it, then step back
+    if (blade && !swash()) list.push(
+      { id:'stab', melee:true, title:'Stab and Step Back', when:'Something got into your face. Shooting it now would be at disadvantage.',
+        steps:[['A','Stab with the '+blade.name.toLowerCase()+' ('+sgn(blade.hit)+'). Sneak Attack only if an ally is next to the target.']]
+               .concat(dagger && D.masteries.Dagger==='Nick' && blade.light ? [['F','Nick: off-hand dagger stab as part of the same action, '+dagger.dice+' (no ability modifier).']] : [])
+               .concat([['B','Cunning Action: Disengage.'],
+               ['M','Walk back to shooting range. Next turn it’s the bow again.']]),
+        formula: blade.dice+sgn(blade.dmgMod)+' + '+SA+(dagger && D.masteries.Dagger==='Nick'?' + '+dagger.dice:''), mode:'norm',
+        roll:[{w:blade, sneak:true, savage:true, label:blade.name}].concat(dagger && D.masteries.Dagger==='Nick' ? [{w:dagger, mode:'norm', sneak:false, savage:false, noMod:true, label:'Nick dagger'}] : []) });
+    // Rune Knight (Tasha's, Fighter 3): Giant's Might, a bonus action for a minute; one weapon hit per turn +1d6
+    const gm = giant();
+    if (gm) list.push(
+      { id:'giant', title:'Giant’s Might Volley', when:'A fight that will last. One bonus action buys a minute of harder hits.',
+        steps:[['B','Giant’s Might: for 1 minute you grow Large if there’s room, with advantage on Strength checks and saves. '+(gm.max || D.pb)+' uses per long rest. While Large you can’t hide behind Medium allies.'],
+               ['A','Shoot the shortbow ('+sgn(bow.hit)+'). No Steady Aim this turn, so Sneak Attack needs Vex or an ally next to the target.'],
+               ['F','On a hit: '+bowStr+' + 1d6 from Giant’s Might'+(SA?', plus Sneak Attack '+SA+' if it applies':'')+'.'],
+               ['B','Later turns: Steady Aim again. The first hit each turn keeps the extra 1d6 until the minute is up.']],
+        formula: bowStr+' + 1d6'+(SA?' + '+SA:''), mode:'norm',
+        roll:[{w:Object.assign({}, bow, {xdmg:(bow.xdmg||[]).concat([{dice:'1d6', type:bow.dmgType, src:'Giant’s Might'}])}), sneak:true, savage:true, label:'Shot with Giant’s Might'}] });
+    // Faerie Fire (Magic Initiate or a Trickster spell): advantage for the whole party, Sneak Attack without Steady Aim
+    if (spell('Faerie Fire')) list.push(
+      { id:'faerie', title:'Faerie Fire Opener', when:'Start of a fight, enemies bunched up. Sets up advantage for the whole party.',
+        steps:[['A','Cast Faerie Fire: a 6 m cube within 18 m. Everyone inside makes a DEX save; those who fail glow for up to a minute (concentration).', castBtn('Faerie Fire')],
+               ['B','Bonus action: Cunning Action to Hide or Disengage'+(gm?', or Giant’s Might':'')+'.'],
+               ['A','Later turns: shots at a glowing enemy have advantage, so Sneak Attack without Steady Aim. Your allies get advantage too.']],
+        formula: bowStr+' + '+SA, roll:[{sneak:true,savage:true,label:'Shot at a glowing target'}] });
+    // tricks with no roll of their own: a reaction or a bonus action (the Combos tab's last section)
+    if (cloud()) list.push(
+      { id:'cloud', util:true, title:'Cloud Rune: Not Me', when:'A big hit just landed on you or a friend.',
+        steps:[['R','Invoke the Cloud Rune when an attack hits you or a creature you can see within 9 m. Pick another creature within 9 m of you, not the attacker: the attack hits that one instead, with the same roll.'],
+               ['F','Best pick: another enemy. Once per short or long rest.'],
+               ['F','Always on: advantage on Sleight of Hand and Deception checks.']] });
+    if (stone()) list.push(
+      { id:'stone', util:true, title:'Stone Rune: Sleep Where You Stand', when:'The scariest enemy just ended its turn near you.',
+        steps:[['R','Invoke the Stone Rune when a creature you can see ends its turn within 9 m of you. It makes a DC '+runeDC()+' WIS save or is Charmed by you for 1 minute: speed 0 and Incapacitated, in a dreamy stupor.'],
+               ['F','It saves again at the end of each of its turns. Once per short or long rest.'],
+               ['A','Deal with the others first: it’s out of the fight until it saves.'],
+               ['F','Always on: advantage on Insight checks, and darkvision to 36 m.']] });
+    // Arcane Trickster (2024, Rogue 3): Mage Hand Legerdemain
+    if (trickster()) list.push(
+      { id:'hand', util:true, title:'Invisible Hand', when:'A key on a belt, a lever across the room, a door you’d rather not walk up to.',
+        steps:[['B','Mage Hand Legerdemain: cast Mage Hand as a bonus action and make the hand invisible. It appears within 9 m and lasts a minute.', castBtn('Mage Hand')],
+               ['B','Later turns: move the hand up to 9 m and use it, again as a bonus action.'],
+               ['F','Through the hand you can make Sleight of Hand checks: lift a key, plant a note, open a pouch'+(cloud()?'. The Cloud Rune gives you advantage on them.':'.')],
+               ['F','It can’t attack, use magic items or carry more than about 4.5 kg. Your action stays free for a shot, without Steady Aim.']] });
     return list;
   }
   function combosPanel(){
-    const all = combos(), melee = all.filter(c => c.melee), ranged = all.filter(c => !c.melee);
+    const all = combos(), melee = all.filter(c => c.melee), util = all.filter(c => c.util), ranged = all.filter(c => !c.melee && !c.util);
     const head = (emo, t, p) => '<section class="card sechead"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+t+'</h2>'+(p?'<p class="muted" style="margin:4px 0 0">'+p+'</p>':'')+'</section>';
     const sd = D.superiorityDice;
     return head('🏹','Ranged combos','Most-used first. Each 🎲 Roll walks you through the shots with the right advantage, and spends arrows.')
       + '<div class="combos">'+ranged.map(comboCard).join('')+'</div>'
       + (melee.length ? head('🗡️','Melee combos','When something gets into your face.') + '<div class="combos">'+melee.map(comboCard).join('')+'</div>' : '')
+      + (util.length ? head('🪄','Tricks','Not a shot: these cost your reaction or your bonus action.') + '<div class="combos">'+util.map(comboCard).join('')+'</div>' : '')
       // Battle Master: Superiority Dice is the resource (with its tracker); each maneuver is one way to spend a die.
       + (sd ? head('⚔️','Battle Master maneuvers','One resource, three ways to spend it. One maneuver per attack; the buttons show up on roll results.')
         + '<div class="combos"><section class="card combo mnv"><div class="cardhead" style="margin:0"><h3>Superiority Dice</h3><span class="chip brass">'+sd.max+' × '+sd.die+'</span></div>'
@@ -114,7 +172,7 @@ const PACK = (() => {
           .filter(([,,n]) => !D.maneuvers.length || D.maneuvers.some(m => m.name === n))
           .map(([k,t,n,x]) => '<li><button class="tag term '+k+'" data-term="'+esc(n)+'">'+t+'</button><span><b>'+esc(n)+'</b><br>'+esc(x)+'</span></li>').join('')
         + '</ul></section></div>' : '')
-      + '<section class="card"><h2><span class="emo" aria-hidden="true">🍀</span>Rerolls and saves</h2><div class="feat"><b>Savage Attacker</b><p>Once per turn on a weapon hit, roll the weapon’s damage dice twice and keep either. Read strictly, that’s the bow’s d6, not the Sneak Attack dice. Check with your DM.</p></div>'
+      + '<section class="card"><h2><span class="emo" aria-hidden="true">🍀</span>Rerolls and saves</h2>'+(D.savage?'<div class="feat"><b>Savage Attacker</b><p>Once per turn on a weapon hit, roll the weapon’s damage dice twice and keep either. Read strictly, that’s the bow’s d6, not the Sneak Attack dice. Check with your DM.</p></div>':'')
       + '<div class="feat"><b>Halfling Luck</b><p>Natural 1 on an attack, check or save: reroll and keep the new roll.</p></div>'
       + '<div class="feat"><b>Heroic Inspiration <span class="chip '+(S.insp?'brass':'ghost')+'" id="inspchip">'+(S.insp?'⭐ have it':'none yet')+'</span></b><p>Reroll any one die and keep the new result. The DM hands it out for great play, or your bard can pass you theirs.</p><button class="btn small" style="margin-top:6px" data-act="inspmenu">Gained one / used it</button></div>'
       + '<div class="feat"><b>Tactical Mind</b><p>Failed an ability check? Spend a Second Wind use and add 1d10. If you still fail, the use isn’t spent.</p></div>'
@@ -125,12 +183,14 @@ const PACK = (() => {
     const {bow, SA, EA} = loadout(), sw = D.secondWind, as = D.actionSurge;
     return [
       ['A','Action',[bow?'Attack: shortbow '+sgn(bow.hit)+(EA?' (×2 with Extra Attack)':''):'Attack','Dash, Disengage, Dodge, Help, Hide, Search','Throw a flask of Oil, use Thieves’ Tools','Ready a shot for when an enemy appears']],
-      ['B','Bonus action',['Steady Aim (0 m speed this turn)','Cunning Action: Dash, Disengage or Hide', sw ? 'Second Wind: heal yourself '+sw.heal : '', 'Drink a potion']],
-      ['R','Reaction',['Opportunity attack when an enemy leaves your reach','Readied shot']],
-      ['F','Free / once per turn',[SA?'Sneak Attack +'+SA+' (advantage, or ally next to target)':'', D.savage?'Savage Attacker: roll weapon dice twice, keep better':'', as?'Action Surge: one extra action (1 per short rest)':'', 'Fancy Footwork: melee hit, no opportunity attacks from that target','Halfling Luck: reroll a natural 1']]
+      ['B','Bonus action',['Steady Aim (0 m speed this turn)','Cunning Action: Dash, Disengage or Hide', sw ? 'Second Wind: heal yourself '+sw.heal : '',
+        giant() ? 'Giant’s Might: Large for a minute, +1d6 on one hit per turn' : '', trickster() ? 'Mage Hand: cast it or move it (Legerdemain)' : '', 'Drink a potion']],
+      ['R','Reaction',['Opportunity attack when an enemy leaves your reach','Readied shot',
+        cloud() ? 'Cloud Rune: a hit lands on someone else' : '', stone() ? 'Stone Rune: charm a creature that ends its turn within 9 m' : '']],
+      ['F','Free / once per turn',[SA?'Sneak Attack +'+SA+' (advantage, or ally next to target)':'', D.savage?'Savage Attacker: roll weapon dice twice, keep better':'', as?'Action Surge: one extra action (1 per short rest)':'', swash()?'Fancy Footwork: melee hit, no opportunity attacks from that target':'','Halfling Luck: reroll a natural 1']]
     ];
   }
-  const attackNote = () => 'Shortbow includes +'+D.archery+' from Archery. Tap 🎲 Attack: it rolls to hit, then offers damage. Halfling Luck and Savage Attacker are buttons on the result when they apply. A bow hit roll spends one arrow from the tracker.';
+  const attackNote = () => 'Shortbow includes +'+D.archery+' from Archery. Tap 🎲 Attack: it rolls to hit, then offers damage. Halfling Luck'+(D.savage?' and Savage Attacker are buttons on the result when they apply':' is a button on the result when it applies')+'. A bow hit roll spends one arrow from the tracker.';
   const weaponTip = w => (w.versatile ? '<p class="tip">Tip: with your bow in the other hand it’s '+esc(w.dice+sgn(w.dmgMod))+'. Both hands on the '+esc(w.name.toLowerCase())+' in melee makes it '+esc(w.versatile+sgn(w.dmgMod))+'. Drop the bow (free) or stow it as part of the attack. Thrown is always '+esc(w.dice+sgn(w.dmgMod))+'.</p>' : '');
 
   /* ---- Gear tab: tricks with what's in the pack, and spares worth selling ---- */
@@ -150,12 +210,12 @@ const PACK = (() => {
 
   /* ---- Glossary: rules explained for Henry's build ---- */
   const abilityUse = () => ({
-      str: 'Spear hits, climbing, jumping, forcing things open.',
+      str: 'Spear hits, climbing, jumping, forcing things open.'+(giant()?' Giant’s Might gives you advantage on these.':''),
       dex: 'Your main stat: bow and finesse attacks, AC, initiative, dodging.',
-      con: 'Hit points (+'+Math.max(0,D.mod.con)+' per level) and resisting poison.',
-      int: 'Lore and working things out. Arcana is needed for magic potions.',
+      con: 'Hit points (+'+Math.max(0,D.mod.con)+' per level) and resisting poison.'+(runeKnight()?' Also your rune save DC ('+runeDC()+').':''),
+      int: 'Lore and working things out. Arcana is needed for magic potions.'+(trickster()?' Also your spellcasting (Arcane Trickster).':''),
       wis: 'Noticing things, reading people, resisting mind magic.',
-      cha: 'Persuading, lying, threatening. Also boosts your initiative (Rakish Audacity).'
+      cha: 'Persuading, lying, threatening.'+(swash()?' Also boosts your initiative (Rakish Audacity).':'')
   });
   function profInfo(){
     const dex = D.mod.dex, tb = (a, n) => D.mod[a] + (D.profs.tools.some(t => profKey(t).startsWith(n)) ? D.pb : 0);
@@ -188,15 +248,16 @@ const PACK = (() => {
       'Sap': ['Weapon mastery', '**Hit → the target has disadvantage on its next attack.**\n• Lasts until the start of your next turn', 'The whole party: it protects whoever gets attacked next.'],
       'Advantage': ['Rule', '**Roll two d20s, keep the higher.** Turns on Sneak Attack.\n## 🎯 How you get it\n• **Steady Aim**: bonus action, before you move\n• **Hide**: attack while unseen\n• **Vex**: your next attack after a Vex hit\n## ⚠️ Catch\n• Any disadvantage cancels it out'],
       'Disadvantage': ['Rule', '**Roll two d20s, keep the lower.** Blocks Sneak Attack.\n## ⚠️ You get it when\n• Shooting beyond normal range ('+(bow?bow.range.split('/')[0]:'24')+' m)\n• Shooting with an enemy within 1.5 m of you\n## ⚖️ Cancelling\n• Any advantage cancels it, however many sources'],
-      'Sneak Attack': ['Rogue', '**+'+D.sneakDice+'d6 damage, once per turn**, on a finesse or ranged hit. Never with disadvantage.\n## 🎯 Needs one of\n• Advantage\n• An ally within 1.5 m of the target\n• One-on-one in melee (Rakish Audacity)\n## 📈 Progression\n• **'+Math.ceil((D.rogue+2)/2)+'d6** at Rogue '+(D.rogue+(D.rogue%2?2:1))+', +1d6 per odd level after', 'Your attacks. Allies help by standing next to the target.'],
+      'Sneak Attack': ['Rogue', '**+'+D.sneakDice+'d6 damage, once per turn**, on a finesse or ranged hit. Never with disadvantage.\n## 🎯 Needs one of\n• Advantage\n• An ally within 1.5 m of the target'+(swash()?'\n• One-on-one in melee (Rakish Audacity)':'')+'\n## 📈 Progression\n• **'+Math.ceil((D.rogue+2)/2)+'d6** at Rogue '+(D.rogue+(D.rogue%2?2:1))+', +1d6 per odd level after', 'Your attacks. Allies help by standing next to the target.'],
       'Steady Aim': ['Rogue · bonus action', '**Advantage on your next attack this turn.**\n## ⚠️ Catch\n• Only if you haven’t moved this turn\n• Your speed becomes 0 until the turn ends', 'Only you.'],
       'Savage Attacker': ['Feat', '**Reroll your weapon damage dice and keep the better.** Once per turn, on a hit.\n## 🎲 In the app\n• Tap 🪓 Savage Attacker on the damage result', 'Only your weapon hits.'],
       'Action Surge': ['Fighter', '**One extra action this turn.** Anything except Magic.\n## 🔁 Uses\n• '+(as?as.max:1)+' per short or long rest\n## 💡 Tip\n• With the bow it’s a second Attack action: your double shot', 'Only you.'],
       'Second Wind': ['Fighter · bonus action', '**Heal '+(sw?sw.heal:'1d10')+' HP.**\n## 🔁 Uses\n• '+(sw?sw.max:2)+' per long rest\n• A short rest gives one back', 'Only you.'],
       'Tactical Mind': ['Fighter', '**Failed an ability check? Spend a Second Wind use to add 1d10.**\n• Still a fail → the use isn’t spent', 'Only your own checks.'],
       'Cunning Action': ['Rogue · bonus action', '**Dash, Disengage or Hide as a bonus action.**', 'Only you.'],
+      ...(swash() ? {
       'Fancy Footwork': ['Swashbuckler', '**Make a melee attack → that creature can’t make opportunity attacks against you this turn.**\n## 💡 Tip\n• Stab, then walk away freely', 'Only you.'],
-      'Rakish Audacity': ['Swashbuckler', '**Two perks.**\n## ⚡ Initiative\n• Add your CHA ('+sgn(D.mod.cha)+')\n## 🗡️ Solo Sneak Attack\n• You’re within 1.5 m of the target\n• No other creature within 1.5 m of you\n• You don’t have disadvantage', 'Only you.'],
+      'Rakish Audacity': ['Swashbuckler', '**Two perks.**\n## ⚡ Initiative\n• Add your CHA ('+sgn(D.mod.cha)+')\n## 🗡️ Solo Sneak Attack\n• You’re within 1.5 m of the target\n• No other creature within 1.5 m of you\n• You don’t have disadvantage', 'Only you.'] } : {}),
       'Halfling Luck': ['Halfling', '**Rolled a natural 1? Reroll it and use the new roll.**\n• Attacks, ability checks and saves\n## 🎲 In the app\n• Tap 🍀 Halfling Luck on the result', 'Only your own d20 rolls.'],
       'Brave': ['Halfling', '**Advantage on saves against being Frightened.**', 'Only you.'],
       'Naturally Stealthy': ['Halfling', '**Hide behind any creature bigger than you.**\n• Any Medium ally works as walking cover', 'Only you.'],
@@ -225,6 +286,16 @@ const PACK = (() => {
         'Menacing Attack': ['Maneuver', '**On a hit, add a '+D.superiorityDice.die+' to damage.**\n• The target makes a DC '+D.maneuverDC+' WIS save\n• Fail: Frightened of you until the end of your next turn', 'The party: a Frightened enemy has disadvantage on its attacks while it can see you.'],
         'Commanding Presence': ['Maneuver', '**Add a '+D.superiorityDice.die+' to an Intimidation, Performance or Persuasion check.**', 'Only your checks.']
       } : {}),
+      ...(runeKnight() ? {
+        'Rune Knight': ['Fighter 3 · subclass', '**Your Fighter subclass: giant runes and growing huge.**\n• Runes carved on your gear: an always-on perk each, and an invoke once per short or long rest\n• Giant’s Might: Large for a minute\n• Rune save DC '+runeDC()+' (8 + proficiency + CON)', 'Only you.'],
+        'Giant’s Might': ['Rune Knight · bonus action', '**For 1 minute: Large, stronger, harder hits.**\n• Large if there’s room\n• Advantage on Strength checks and saves\n• Once per turn, one weapon hit deals +1d6\n## 🔁 Uses\n• '+((giant()||{}).max || D.pb)+' per long rest\n## ⚠️ Catch\n• While Large, Naturally Stealthy needs a creature bigger than Large', 'Only you.'],
+        'Cloud Rune': ['Rune Knight · reaction', '**An attack hits you or someone within 9 m → it hits another creature instead.**\n• Pick a creature within 9 m of you, not the attacker\n• Same attack roll\n• Once per short or long rest\n## ✨ Always on\n• Advantage on Sleight of Hand and Deception', 'The whole party.'],
+        'Stone Rune': ['Rune Knight · reaction', '**A creature ends its turn within 9 m → DC '+runeDC()+' WIS save or Charmed for 1 minute.**\n• Speed 0 and Incapacitated while charmed\n• It saves again at the end of each of its turns\n• Once per short or long rest\n## ✨ Always on\n• Advantage on Insight\n• Darkvision 36 m', 'The whole party.']
+      } : {}),
+      ...(trickster() ? {
+        'Arcane Trickster': ['Rogue 3 · subclass', '**Your Rogue subclass: wizard spells for a thief.**\n• Mage Hand, always, and invisible on demand\n• Spells cast with INT', 'Only you.'],
+        'Mage Hand Legerdemain': ['Arcane Trickster · bonus action', '**Mage Hand as a bonus action, and invisible.**\n• Control it as a bonus action too\n• Sleight of Hand checks through the hand, up to 9 m away\n## ⚠️ Catch\n• It can’t attack, use magic items or carry more than about 4.5 kg', 'Only you.']
+      } : {}),
       'Uncanny Dodge': ['Rogue 5 · reaction', '**An attack hits you → halve that damage.**\n• You must see the attacker\n## 📈 Progression\n• Unlocks at Rogue 5 (see the 📈 Grow tab)'],
       'Platinum': ['🪙 Coin · pp', 'Rare. For big deals: magic items, a horse.', null, null, '1 pp = 10 gp = 1,000 cp'],
       'Gold': ['🪙 Coin · gp', '**The everyday unit for gear.**\n• 20 arrows: 1 gp\n• Herbalism kit: 5 gp\n• Potion of Healing: 50 gp', null, null, '1 gp = 10 sp = 100 cp'],
@@ -235,7 +306,7 @@ const PACK = (() => {
       'Slashing': ['Damage type', '**Swords, axes, claws.**\n• Matters against resistance (half) or vulnerability (double)'],
       'Bludgeoning': ['Damage type', '**Clubs, fists, hammers, falling.**\n• Skeletons are often vulnerable: double damage'],
       'Armour Class': ['Defence', '**AC '+D.ac+': an attack hits you if it meets or beats this.**'+(D.armor?'\n## 🧮 Made of\n• '+D.armor.name+' armour '+D.armor.ac+'\n• DEX '+sgn(D.mod.dex):''), null],
-      'Initiative': ['Combat', '**d20 '+sgn(D.initiative)+' when a fight starts.** Highest goes first.\n## 🧮 Yours\n• DEX '+sgn(D.mod.dex)+(D.initNote?'\n• CHA '+sgn(D.mod.cha)+' (Rakish Audacity)':'')+'\n## 💡 Tip\n• Go early, shoot before they close in', null, '<button class="btn primary rollbtn" data-act="rollinit">🎲 Roll</button>'],
+      'Initiative': ['Combat', '**d20 '+sgn(D.initiative)+' when a fight starts.** Highest goes first.\n## 🧮 Yours\n• DEX '+sgn(D.mod.dex)+(/Rakish/.test(D.initNote||'')?'\n• CHA '+sgn(D.mod.cha)+' (Rakish Audacity)':'')+'\n## 💡 Tip\n• Go early, shoot before they close in', null, '<button class="btn primary rollbtn" data-act="rollinit">🎲 Roll</button>'],
       'Speed': ['Movement', '**'+D.speedM+' m per turn** ('+D.speedFt+' ft, '+(D.speedFt/5)+' squares).\n• Split it before and after your action\n## 🏃 What changes it\n• **Dash** (action): another '+D.speedM+' m this turn\n• **Steady Aim** (bonus action): speed 0 this turn'],
       'Dash': ['Action', '**Move another '+D.speedM+' m this turn.**', 'Only you.'],
       'Disengage': ['Action', '**Move without provoking opportunity attacks this turn.**', 'Only you.'],
@@ -246,17 +317,18 @@ const PACK = (() => {
       'Passive Investigation': ['Rule', '**'+D.passive.investigation+' = 10 + Investigation.** Working things out without rolling.\n## 🔍 For example\n• A hidden compartment or a forged letter\n• How a trap works\n## 💡 Difference\n• Seeing a trap is Perception; understanding it is Investigation'],
       'Passive Insight': ['Rule', '**'+D.passive.insight+' = 10 + Insight.** Sensing lies without rolling.\n• The DM compares it to their Deception'],
       'Hit dice': ['Rule', '**Heal on a short rest: roll a hit die + CON ('+sgn(D.mod.con)+').**\n• Spend as many as you have left\n## 🔁 Back\n• All of them on a long rest', 'Only you.'],
-      'Short rest': ['Rule', '**At least 1 hour of downtime.**\n## 🔁 Comes back\n• Action Surge\n'+(D.superiorityDice?'• All Superiority Dice\n':'')+'• One Second Wind use\n## ❤️ Heal\n• Spend hit dice'],
+      'Short rest': ['Rule', '**At least 1 hour of downtime.**\n## 🔁 Comes back\n• Action Surge\n'+(D.superiorityDice?'• All Superiority Dice\n':'')+(cloud()||stone()?'• Your rune invokes\n':'')+'• One Second Wind use\n## ❤️ Heal\n• Spend hit dice'],
       'Long rest': ['Rule', '**8 hours.** Everything comes back:\n• Full HP\n• All hit dice and limited uses'],
       'Action': ['Your turn', '**One per turn.**\n• Attack, Dash, Disengage, Dodge, Help, Hide, Search, Ready, use an object\n• Action Surge gives you a second'],
-      'Bonus action': ['Your turn', '**One per turn, only for things that say so.**\n• Steady Aim, Cunning Action, Second Wind, drinking a potion'],
-      'Reaction': ['Your turn', '**One per round, even on other creatures’ turns.**\n• An opportunity attack or a readied shot\n• Back at the start of your turn'],
-      'Free': ['Your turn', '**Rides along with something else.**\n• Sneak Attack and Savage Attacker, on a hit\n• Vex, after a hit\n• Halfling Luck, on a 1'],
-      'Free / once per turn': ['Your turn', '**Rides along with something else.**\n• Sneak Attack and Savage Attacker, on a hit\n• Vex, after a hit\n• Halfling Luck, on a 1'],
+      'Bonus action': ['Your turn', '**One per turn, only for things that say so.**\n• Steady Aim, Cunning Action, Second Wind, drinking a potion'+(giant()?'\n• Giant’s Might':'')+(trickster()?'\n• Mage Hand (Legerdemain)':'')],
+      'Reaction': ['Your turn', '**One per round, even on other creatures’ turns.**\n• An opportunity attack or a readied shot'+(cloud()||stone()?'\n• Invoking a rune':'')+'\n• Back at the start of your turn'],
+      'Free': ['Your turn', '**Rides along with something else.**\n• Sneak Attack'+(D.savage?' and Savage Attacker':'')+', on a hit\n• Vex, after a hit\n• Halfling Luck, on a 1'],
+      'Free / once per turn': ['Your turn', '**Rides along with something else.**\n• Sneak Attack'+(D.savage?' and Savage Attacker':'')+', on a hit\n• Vex, after a hit\n• Halfling Luck, on a 1'],
       'Move': ['Your turn', '**Up to '+D.speedM+' m**, split around your actions.\n## ⚠️ Catch\n• Moving at all rules out Steady Aim']
     };
   }
 
+  const soldierBlurb = 'Trained for war as soon as you reached adulthood. Gave you <button type="button" class="term" data-term="Athletics">Athletics</button>, <button type="button" class="term" data-term="Intimidation">Intimidation</button>, a <button type="button" class="term" data-term="Dice Set">dice set</button> and <button type="button" class="term" data-term="Savage Attacker">Savage Attacker</button>.';
   return {
     id: 'henry',
     theme: 'pirate',
@@ -273,7 +345,9 @@ const PACK = (() => {
     panels: { combos: combosPanel },
     signatureWeapon: () => loadout().bow,
     combos, turnEconomy, attackNote, weaponTip, gearExtras,
-    backgroundBlurb: () => 'Trained for war as soon as you reached adulthood. Gave you <button type="button" class="term" data-term="Athletics">Athletics</button>, <button type="button" class="term" data-term="Intimidation">Intimidation</button>, a <button type="button" class="term" data-term="Dice Set">dice set</button> and <button type="button" class="term" data-term="Savage Attacker">Savage Attacker</button>.',
+    // the Soldier text only while D&D Beyond says Soldier (a getter: the engine checks it as it draws Traits); otherwise
+    // the engine shows the background's own text
+    get backgroundBlurb(){ return DATA.background && DATA.background.name === 'Soldier' ? () => soldierBlurb : undefined; },
     abilityUse, profInfo, glossary
   };
 })();

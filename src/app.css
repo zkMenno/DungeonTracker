@@ -302,7 +302,8 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .steps li::before{content:counter(n);font-family:var(--f-num);font-weight:700;font-size:.78rem;color:var(--muted);width:1.6em;height:1.6em;
   display:inline-grid;place-items:center;border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);border-radius:50%;
   transform:translateY(-.05em);flex:none;margin-top:2px}
-.steps li .tag{flex:none;margin-top:2px;width:5.4em;min-width:0;justify-content:center;text-align:center;padding-left:0;padding-right:0}
+/* at least 5.4em so the tags line up; wider for the longest word (REACTION in the pirate look), never wrapped (#200) */
+.steps li .tag{flex:none;margin-top:2px;min-width:5.4em;white-space:nowrap;justify-content:center;text-align:center;padding-left:.4em;padding-right:.4em}
 .steps li.hasbtn{align-items:center}
 .steps li.hasbtn > span{flex:1;min-width:0}
 .steps li .rollbtn{flex:none;margin-left:auto}

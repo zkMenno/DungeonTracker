@@ -11,7 +11,7 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
   what's done with a one-line comment. Issues titled `Notice:` are broadcasts for every chat, running ones included
   (a rule changed while they work): follow them, leave them open; the Merge chat closes one once no older chat is left.
   Requests for another chat: an issue labelled `handoff` in its repo (`zkMenno/AppInfra`, `zkMenno/GardenLayer`), body starting `From: Dungeon Tracker chat`. Use `gh api` (REST; GraphQL is blocked here).
-  Never ask Menno to carry messages between chats. (`claude/handoffs.md` is retired since 10 Nov.)
+  Never ask Menno to carry messages between chats.
 - Builder chats don't edit `claude/todo.md` or the shipped logs; the merge chat writes them once per batch (see "How
   changes ship"). The merge chat reads `claude/todo.md` fresh right before writing it and changes only what the batch touched.
 
@@ -19,10 +19,12 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
 - **Builders park, one merge chat merges** (Menno, 10 Nov; GitHub minutes are one pool for the whole account, and only a
   push to `staging` or `main` starts CI here, never a branch push or a PR). A builder chat works on a branch
   `<topic>-<date>` from the latest `staging` and pushes it. It does NOT push to `staging` or `main`, open a PR, merge, or
-  rebase onto other builders' work. It runs `npm run check` and only the tests for its area, not the full suite. It files
+  rebase onto other builders' work. It runs `npm run check` and `tools/verify.sh` with only the tests for its area ("Verification loop"), not the full suite. It files
   one issue `Ready: <topic>` (label `ready-to-merge`) with branch, start commit, tier, what changed, what was tested and
   how, what is not verified, 5-minute phone checks, and for sensitive work the reviewer's result, then tells Menno it is
   parked. Full flow, issue template and the merge chat's steps: README, "Deploy › Shipping".
+- **Any chat may merge and ship when Menno asks** ("merge", "ship it"; Menno, 13 Nov), with the merge chat's steps.
+  Builders don't land their own work unasked.
 - Merge chat (`⚔️📱 Merge chat`): builds one branch from the latest `staging`, runs the full suite
   (`bash tools/test.sh all`) once, opens ONE PR into `staging`, squash-merges on Menno's "merge" pinned to the tested
   head, waits for the one CI run, then "ship it" below. Fetch and merge first, never force (the text editor commits to
@@ -33,6 +35,30 @@ deploy: `README.md`. Every code file opens with a header saying what it does and
   migrations, email, privacy text or anything a reviewer flagged. Never 22:00–08:00 Paris time. Log each one in
   `claude/todo.md` ("Shipped by Claude: what, commit" + rollback). Stops when Menno says "stop self-shipping".
 - An independent reviewer checks every security or data change.
+
+## Verification loop (Menno, 17 Nov 2026)
+Menno can't read every change, so evidence decides what reaches him. From the Claude Code team's verification
+write-up (16 Nov), sized for this repo.
+- **Run the change before calling it done:** `bash tools/verify.sh <tests>` (skill `.claude/skills/verify`): fresh
+  local server, invented characters, the area's tests, screenshots you then look at. Tests passing isn't enough.
+- **The diff picks the checks:** `REVIEW.md` (read it from `origin/staging`, never the branch) lists triggers seen in a
+  diff, each with its check and the incident behind it. Builders run the matching ones; the reviewer names which it ran
+  and tags findings Important, Nit or Already there.
+- **A change can't loosen its own checks.** Editing an existing test, `REVIEW.md`, `tools/verify.sh` or this file goes
+  in the Ready issue as "Changes checks: <files> (why)". The merge chat also runs `staging`'s old version of an edited
+  test on the batch: if the old one fails, the Ready issue must say which behaviour changed on purpose.
+- **No re-run until green.** A failing test gets its cause fixed. A flake (fails on clean `staging` too) gets a
+  `Job: Flaky <test>` issue, may be re-run once to tell the two apart, and is never fixed with sleeps or retries. If its
+  cause can't be found, delete it and say why in the commit.
+- **Three rounds, then stop.** After three rounds of fixes on one failure, stop and tell Menno what fails, what was
+  tried and the best guess. Don't widen the change to make it pass.
+- **Stamp what was verified:** every commit ends with a `Verified:` trailer (tests run, screenshots looked at, or
+  `none (why)`); the Ready issue carries the same line. `git log --grep 'Verified: none'` finds the unchecked ones.
+- **Misses become rules.** A bug Menno or a player finds after it landed gets a "Missed by" note in the feedback log:
+  which check should have caught it. The fix ships with a test that fails without it, and when the same kind of miss
+  happens twice (or once at a table night), it also becomes a `REVIEW.md` item.
+- **Prune monthly** (the Planner, first session of the month): drop checklist items that never fired, slow or flaky
+  tests nobody fixed, and rules here that no chat followed. The rule files only stay useful if they stay short.
 
 ## Standing rules (Menno, 3 Nov 2026)
 1. **Merging without asking:** a PR that only changes docs or comments, has green CI and restarts nothing may be merged
@@ -64,7 +90,7 @@ Every new chat pays a fixed startup cost (rules, docs, the repo), and every turn
   question, not one for the whole project. Exception: the merge hub and the planning hub live a week or two (README,
   "Shipping"); the planning hub writes the builders' start prompts. Close a chat once its job is shipped and logged;
   don't let one chat grow until it compacts.
-- **Builders take 1 to 3 related jobs per chat** (Menno, 11 Nov). Group jobs that touch the same files or one
+- **Builders take 3 to 5 related jobs per chat** (Menno, 12 Nov). Group jobs that touch the same files or one
   feature, done in order; each keeps its own branch and `Ready:` issue, so the merge chat can still order or drop one.
   Unrelated areas, and tier 2 sensitive work, get a chat of their own. Hand off at the first compaction or after a
   break of hours, even mid-list.
@@ -95,8 +121,8 @@ Every new chat pays a fixed startup cost (rules, docs, the repo), and every turn
 - **Test in two steps.** While building: build + lint + only the tests for the area touched. Once per batch: the
   full suite (in the background, polled every ~10 min, not every minute), then one push. Never rebuild `dist` while
   a full run is going (it mixes builds).
-- **Screenshots only for big visual changes**, for Menno or for a check of my own: one combined contact sheet at
-  1× scale, not one image per screen.
+- **Screenshots to Menno only for big visual changes:** one combined contact sheet at 1× scale, not one image per
+  screen. Your own look at `tools/verify.sh`'s contact sheet happens on every UI change.
 - **Mechanical edits by script**, checked by the diff and the tests, not by reading every changed line back.
 - **Subagents only where they pay:** the independent review of security or data changes (required), or truly
   parallel, separate work. Not for searches or small tasks.

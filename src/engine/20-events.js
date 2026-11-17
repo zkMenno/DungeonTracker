@@ -44,8 +44,10 @@ document.addEventListener('click', e => {
   if (ds.combo) return rollCombo(ds.combo);
   if (ds.check) { closeTip(); return rollCheck(ABIL_NAME[ds.check]+' check', (D.checkBonus || D.mod)[ds.check]); }
   // (the concentration banner's CON save, §8b: War Caster gives advantage on it; #167, it rolled a plain save)
-  if (ds.save && ds.conc && warCaster()) { closeTip(); const s = D.saves.find(x=>x.a==='con'), ch = condHint(...condKindOf(s.name+' save'));
-    return rollCheckMode(s.name+' save', s.bonus, ch.mode === 'dis' ? 'norm' : 'adv', { why: '<div class="condnote"><span>{{spells.concentration.warCasterAdv}}</span></div>' + ch.html }); }
+  // (and a feature whose D&D Beyond advantage is "to maintain Concentration", the Warlock's Eldritch Mind, #189: on
+  // this save it applies for sure; elsewhere it's a 💡 line)
+  if (ds.save && ds.conc && (warCaster() || concEdge())) { closeTip(); const s = D.saves.find(x=>x.a==='con'), ch = condHint(...condKindOf(s.name+' save')), ce = !warCaster() && concEdge();
+    return rollCheckMode(s.name+' save', s.bonus, ch.mode === 'dis' ? 'norm' : 'adv', { why: '<div class="condnote"><span>'+(ce ? esc('✨ '+(ce.who || '{{plain:sheet.cond.aFeature}}')+': {{plain:sheet.cond.advantage}}') : '{{spells.concentration.warCasterAdv}}')+'</span></div>' + ch.html.replace(/<span>💡[^<]*[Cc]oncentration[^<]*<\/span>/, '').replace('<div class="condnote"></div>', '') }); }
   if (ds.save) { closeTip(); const s = D.saves.find(x=>x.a===ds.save); return rollCheck(s.name+' save', s.bonus); }
   if (ds.tool) { closeTip(); return rollCheck(ds.tool, +ds.b); }
   if (ds.skill) { closeTip(); const s = D.skills.find(x=>x.name===ds.skill); return rollCheck(s.name, s.bonus); }
@@ -151,6 +153,8 @@ document.addEventListener('click', e => {
       return pickMode(ds.m, ds.w);
     case 'atkagain': return rollAgain(ds.m);   // "Roll again with advantage / disadvantage" on a hit card (§8)
     case 'chkagain': return checkAgain(ds.m);   // the same on a check or save card (§8, #51)
+    case 'atkfirst': return attackFirstDie();   // the same on a hit card
+    case 'chkfirst': return checkFirstDie();   // a feature's advantage / disadvantage doesn't apply this time (#189)
     case 'rollspeed': return setRollSpeed(ds.m);   // ☰ → Roll animations: slow / normal / quick (§6b, #51)
     case 'askadv': ui.askAdv = !ui.askAdv; saveUi(); paintMenu(); if (typeof settingSaved === 'function') settingSaved(ui.askAdv ? '{{plain:rolls.rolling.askAdvOn}}' : '{{plain:rolls.rolling.askAdvOff}}'); return;   // ☰ → Dice rolling
     case 'cast': return castSpell(ds.spell);

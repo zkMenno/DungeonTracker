@@ -285,7 +285,15 @@
     "commanding": "Text: Commanding",
     "commandingAdded": "Text: {die} added →",
     "rerolls": "Text: Rerolls",
-    "exhaustion": "Roll card: the exhaustion line"
+    "exhaustion": "Roll card: the exhaustion line",
+    "edgeNotNow": [
+      "Check card: label before “Count the first die only”",
+      "Shown when a feature (Cloud Rune, heavy armour on Stealth) rolled the check with advantage or disadvantage by itself."
+    ],
+    "firstDieOnly": [
+      "Check card button: count the roll as a normal one",
+      "Keeps the die rolled first and drops the second, for when the feature's advantage or disadvantage doesn't apply."
+    ]
   },
   "combos": {
     "_": [

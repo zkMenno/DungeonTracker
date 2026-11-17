@@ -137,7 +137,8 @@ withBrowser(async browser => {
   check('Frenzy pressed while not raging: refused', !fw.frenzy && !fw.card, fw);
 
   // ── a save's roll sheet: Brave, Danger Sense; Lucky on a 1 ──
-  await p.evaluate(() => rollCheckMode('Dexterity save', 11, 'norm')); await p.waitForTimeout(4800);
+  // (rolled as a tap does, rollCheck: since #189 Brave is D&D Beyond's 💡 line from condHint, not a module row)
+  await p.evaluate(() => rollCheck('Dexterity save', 11)); await p.waitForTimeout(4800);
   const sv = await p.evaluate(() => { checkRoll.t = { pick: 1, dice: [1], luck: [], lucked: [], insp: null }; paintCheck(false); return document.querySelector('#dock .roll').textContent.replace(/\s+/g, ' '); });
   check('save sheet: Brave, Danger Sense, and Halfling Luck on a 1', /Brave/.test(sv) && /Danger Sense/.test(sv) && /against an effect you can see/.test(sv) && /Halfling Luck|Luck/.test(sv), sv);
   await p.evaluate(() => closeRoll()); await p.waitForTimeout(300);
