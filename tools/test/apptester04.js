@@ -299,14 +299,15 @@ withBrowser(async browser => {
   // ── a reload is a sync (raw page): kept while D&D Beyond didn't change the item; D&D Beyond's change wins ──
   await p.reload(); await p.waitForTimeout(900); await tab(p, 'gear');
   const r1 = await look(p);
-  check('a sync where D&D Beyond changed nothing: brooch attuned and ring ended here, kept', r1.n === 3 && r1.btn[BROOCH] === 'End attunement' && r1.btn[RING] === 'Attune' && r1.ac === 17, r1);
+  // (#194, Menno 17 Nov: any sync clears marks made here, attunement included, so items follow D&D Beyond)
+  check('a sync where D&D Beyond changed nothing: the marks made here are cleared, D&D Beyond\'s attunement is back (ring on, brooch off, AC 18)', r1.n === 3 && r1.btn[BROOCH] === 'Attune' && r1.btn[RING] === 'End attunement' && r1.ac === 18 && Object.keys(r1.gear).length === 0, r1);
   // D&D Beyond: the brooch unequipped there (that item changed), the ring as it was
   const rawNow = JSON.parse(JSON.stringify(RAW)); rawNow.data.inventory.find(i => String(i.id) === BROOCH).equipped = false;
   const src = fs.readFileSync(F, 'utf8'), re = /(<script id="trial-brute-data" type="application\/json">)[\s\S]*?(<\/script>)/;
   fs.writeFileSync(F, src.replace(re, (m, a, b) => a + JSON.stringify(rawNow).replace(/<\//g, '<\\/') + b));
   await p.reload(); await p.waitForTimeout(900); await tab(p, 'gear');
   const r2 = await look(p);
-  check('a sync where D&D Beyond changed the brooch: its attunement here is cleared (D&D Beyond\'s numbers win), the ring stays ended here', r2.btn[BROOCH] === 'Attune' && !(BROOCH in r2.gear) && r2.gear[RING] && r2.gear[RING].at === 0 && r2.n === 2, r2);
+  check('a sync where D&D Beyond changed the brooch: still D&D Beyond\'s attunement everywhere, no marks', r2.btn[BROOCH] === 'Attune' && r2.btn[RING] === 'End attunement' && r2.n === 3 && Object.keys(r2.gear).length === 0, r2);
   // a sync of some parts that brings the ring in: its attunement goes back to D&D Beyond's
   const ps = await p.evaluate(() => { const s = syncReset(JSON.parse(JSON.stringify(S)), { groups: [], ids: ['900402'], names: ['Ring of Protection'], gear: { '900402': { q: 1, e: true, a: 1 } } }, freshState());
     return { eff: gearEff(s.gear), raw: s.gear }; });

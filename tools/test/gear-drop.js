@@ -198,7 +198,7 @@ withBrowser(async browser => {
   const s = await look(p);
   check('sync: D&D Beyond\'s new dagger count wins, the local drop is cleared (1 dagger, not 0)', s.dagger === 1 && !(DAGGER in s.gear), s);
   check('sync: the rope (gone from D&D Beyond) loses its local change, nothing left in the fold', !(ROPE in s.gear) && !s.lost.length, s);
-  check('sync: the shortsword (unchanged on D&D Beyond) stays unequipped here', s.gear[SWORD] && s.gear[SWORD].eq === false && !s.attacks.some(t => /^Shortsword/.test(t)), s.gear);
+  check('sync: the shortsword follows D&D Beyond again, equipped (any sync clears marks made here; Menno, 17 Nov)', !(SWORD in s.gear) && s.attacks.some(t => /^Shortsword/.test(t)), s);
   check('sync: the "what changed" card names the gear D&D Beyond took over', await p.evaluate(b => syncDiff(b, syncSummary()).some(l => /^Dropped, unequipped or attuned here, now as D&D Beyond has it: .*Dagger/.test(l) && /Rope/.test(l)), before));
 
   // ── junk in a saved or incoming tracker ──
