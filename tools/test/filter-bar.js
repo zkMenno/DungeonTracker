@@ -7,9 +7,9 @@
 // Run: node tools/test/filter-bar.js (after the build), or via bash tools/test.sh sheets.
 const { check, withBrowser, openSheet } = require('./lib');
 
-const bar = p => p.evaluate(() => { const b = document.querySelector('.panel:not([hidden]) .fbar') || document.querySelector('.fbar'); const r = b.getBoundingClientRect(), ch = b.querySelector('.chip').getBoundingClientRect().height;
-  return { h: Math.round(r.height), lines: Math.round((r.height + 6) / (ch + 6)), groups: [...b.querySelectorAll('.fbg')].map(x => x.dataset.g) }; });
-const pop = p => p.evaluate(() => { const o = [...document.querySelectorAll('.fbpop')].filter(x => !x.hidden);
+const bar = p => p.evaluate(() => { const b = document.querySelector('.panel:not([hidden]) .fltbar') || document.querySelector('.fltbar'); const r = b.getBoundingClientRect(), ch = b.querySelector('.chip').getBoundingClientRect().height;
+  return { h: Math.round(r.height), lines: Math.round((r.height + 6) / (ch + 6)), groups: [...b.querySelectorAll('.fltg')].map(x => x.dataset.g) }; });
+const pop = p => p.evaluate(() => { const o = [...document.querySelectorAll('.fltpop')].filter(x => !x.hidden);
   return { open: o.length, inside: o.every(x => { const g = x.parentElement.getBoundingClientRect(), l = g.left + (parseFloat(x.style.left) || 0); return l >= 0 && l + x.offsetWidth <= document.documentElement.clientWidth; }) }; });
 const shown = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="spells"] .spell[data-sk]')].filter(x => !x.hidden).map(x => x.dataset.f));
 
@@ -38,7 +38,7 @@ withBrowser(async browser => {
     if (hasUtil) { await p.click('[data-act="spf"][data-f="util"]');
       const du = await shown(p);
       check(at+'spells: two options in one group widen it (Damage or Utility)', du.length > dmg.length && du.every(f => /\b(dmg|util)\b/.test(f)), du.length); }
-    check(at+'spells: the group chip says how many are ticked', /\((1|2)\)/.test(await p.evaluate(() => document.querySelector('.fbg[data-g="sprole"]').textContent)));
+    check(at+'spells: the group chip says how many are ticked', /\((1|2)\)/.test(await p.evaluate(() => document.querySelector('.fltg[data-g="sprole"]').textContent)));
     await p.keyboard.press('Escape'); await p.waitForTimeout(150);
     check(at+'spells: Escape closes the popover and gives focus back to its group chip', (await pop(p)).open === 0 && await p.evaluate(() => document.activeElement && document.activeElement.dataset.g === 'sprole'));
     await p.click('[data-act="fbopen"][data-g="spland"]'); await p.waitForTimeout(200);
@@ -68,7 +68,7 @@ withBrowser(async browser => {
     await t.keyboard.press('Escape'); await t.click('[data-act="fbopen"][data-g="trsrc"]'); await t.click('[data-act="trs"][data-f="Rogue"]');
     const br = await vis();
     check(at+'traits: across groups it narrows (Bonus and Rogue)', br.length && br.every(x => x.endsWith('|Rogue') && x.split('|')[0].includes('B')), br);
-    check(at+'traits: the From chip counts (1); popover inside the screen', /\(1\)/.test(await t.evaluate(() => document.querySelector('.fbg[data-g="trsrc"]').textContent)) && (await pop(t)).inside);
+    check(at+'traits: the From chip counts (1); popover inside the screen', /\(1\)/.test(await t.evaluate(() => document.querySelector('.fltg[data-g="trsrc"]').textContent)) && (await pop(t)).inside);
     await t.click('[data-act="trclr"]');
     check(at+'traits: All clears both groups', (await vis()).length === n0 && await t.evaluate(() => !ui.trF.length && !ui.trS.length));
     check(at+'traits: no sideways scroll, no page errors', await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !t.errs.length, t.errs);

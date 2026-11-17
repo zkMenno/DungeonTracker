@@ -165,7 +165,7 @@ document.addEventListener('click', e => {
     case 'cbfav': return toggleCbFav(ds.k);
     case 'trf': case 'trs': case 'trclr': { const key = ds.act === 'trf' ? 'trF' : 'trS', cur = (ui[key]||[]).slice();
       if (ds.act === 'trclr') { ui.trF = []; ui.trS = []; fbOpen = ''; } else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }
-      saveUi(); const bar = el.closest('.fbar');   // the bar alone is redrawn (open traits stay open), then focus goes back (#198)
+      saveUi(); const bar = el.closest('.fltbar');   // the bar alone is redrawn (open traits stay open), then focus goes back (#198)
       if (bar) { bar.outerHTML = trBar(trSrcs(), ui.trF || [], ui.trS || []); if (ds.act !== 'trclr') fbRefocus(ds.act, 'data-f', ds.f); }
       return filterTraits(); }
     case 'trall': { ui.trOpen = !ui.trOpen; saveUi(); document.querySelectorAll('[data-panel="traits"] .tr').forEach(t => { if (!t.hidden) t.open = ui.trOpen; }); el.textContent = ui.trOpen ? '{{plain:sheet.messages.foldAll}}' : '{{plain:sheet.messages.openAll}}'; return; }
