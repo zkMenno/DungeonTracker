@@ -232,7 +232,8 @@ function growStepHtml(st, edit){
   if (st.pick) rows.push('<div class="growpick"><b>{{sheet.grow.pick}}</b><p>{{sheet.grow.pickWhy cls='+esc(st.name)+'}}</p></div>');
   if (st.dip) { const s = GROW_SRD[st.name];
     rows.push('<div class="growpick"><b>{{sheet.grow.dipLevel1}}</b><p>'+(s ? esc(growL1(st.name)) : '{{sheet.grow.dipUnknown}}')+'</p>'+(s && s.prof ? '<p class="small muted">{{sheet.grow.dipProf list='+esc(s.prof)+'}}</p>' : '')+'</div>'); }
-  (st.feats || []).forEach(f => rows.push('<details class="tr growf"><summary><span class="trn">'+esc(growName(f.n))+'</span>'+(f.s ? '<span class="tag">{{sheet.grow.subTag}}</span>' : '')+'<span class="chev" aria-hidden="true"></span></summary>'
+  // each feature gained here carries a small "+ new" marker (#198 item 19)
+  (st.feats || []).forEach(f => rows.push('<details class="tr growf"><summary><span class="trn">'+esc(growName(f.n))+'</span><span class="newmk">{{sheet.grow.newMark}}</span>'+(f.s ? '<span class="tag">{{sheet.grow.subTag}}</span>' : '')+'<span class="chev" aria-hidden="true"></span></summary>'
     + '<div class="trbody">'+(f.t ? esc(fillTpl(f.t, st.to)) : '{{sheet.grow.noText}}')+'</div></details>'));
   if (!st.known && !st.dip) rows.push('<p class="small muted growno">{{sheet.grow.noNames}}</p>');
   else if (st.known && !rows.length) rows.push('<p class="small muted growno">{{sheet.grow.noFeatures}}</p>');
@@ -268,7 +269,7 @@ function growAbPick(k, v){
 function growPathHtml(p, mine){
   const title = p.kind === 'mix' ? '{{sheet.grow.mix}}' : '{{sheet.grow.allIn cls='+esc(p.cls)+'}}';
   const line = st => { const bits = [].concat(st.asi ? [st.asi === 'boon' ? '{{sheet.grow.boonShort}}' : '{{sheet.grow.asiShort}}'] : [], st.pick ? ['{{sheet.grow.pickShort}}'] : [],
-      (st.feats || []).map(f => esc(growName(f.n))), st.slots.length ? ['{{sheet.grow.slotsShort}}'] : []);
+      (st.feats || []).map(f => '<span class="growgain"><span class="newmk" aria-hidden="true">+</span>'+esc(growName(f.n))+'</span>'), st.slots.length ? ['{{sheet.grow.slotsShort}}'] : []);
     return '<li><span class="growlv">{{sheet.grow.level level='+st.L+'}}</span> '+classEmo(st.name)+' '+esc(st.name)+' '+st.to+(bits.length ? ': '+bits.join(', ') : '')+growChips(st)+'</li>'; };
   const end = p.steps.length ? p.steps[p.steps.length - 1] : null;
   const star = VIEW ? '' : '<button type="button" class="favbtn growstar'+(mine ? ' on' : '')+'" data-act="gstar" data-p="'+esc(p.id)+'" aria-pressed="'+mine+'" aria-label="'+(mine ? '{{attr:sheet.grow.unstar}}' : '{{attr:sheet.grow.star}}')+'">'+(mine ? '★' : '☆')+'</button>';

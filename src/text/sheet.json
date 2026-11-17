@@ -646,6 +646,7 @@
     "pickWhy": "Your book or D&D Beyond has the options for {cls}.",
     "dipLevel1": "Level 1 of a new class",
     "dipUnknown": "Your book has what this class gives.",
+    "newMark": "+ new",
     "subTag": "subclass",
     "noText": "D&D Beyond gives no text for this one.",
     "noNames": "Feature names for this level come with a sync (☰ → Sync).",
