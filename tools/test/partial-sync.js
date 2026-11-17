@@ -4,7 +4,7 @@
 // Box of endless snackage"), one dagger fewer, no rope, 5 more HP, a level, a spell and more gold. Checks: the
 // differences as rows (each item on its own line, the rest grouped); bringing in only the new item (it's in Gear,
 // nothing else changed: HP max, level, spells, coins, the rope; the tracker keeps its values); the left-out
-// differences still show afterwards; a picked dagger change clears a local drop while an unpicked item keeps its
+// differences still show afterwards; a sync clears every drop and
 // unequip; Wild Magic's surge table is only read again with the features; bringing in all the rest makes it match;
 // the pick window (three sections, #95: switches, "Bring in N of M", the left-out line, Cancel) at 390 px dark and light; and the
 // claude.ai Pull path (a stand-in for the Claude app's browser and the artifact save) with a pick.
@@ -104,7 +104,7 @@ withBrowser(async browser => {
   await shot(p, 'sync-pick-one-390-dark');
   await p.click('.pkbox [data-m="1"]'); await p.waitForFunction(() => window.__res !== 'open');
   const pick = await p.evaluate(() => { const v = window.__res; return v && { keys: [...v.keys], left: v.left, took: v.took, partAt: v.partAt, all: v.all, modal: !!document.querySelector('.modal') }; });
-  check('syncChoose: only the item, with what\'s left out, the shortsword unequipped here among it (17 Nov) (no "replace values?" for a pick)', pick && pick.keys.join() === 'i:' + BOX && pick.left.length === 6 && pick.left.includes('Shortsword') && !pick.all && !!pick.partAt && !pick.modal, pick);
+  check('syncChoose: only the item, with what\'s left out (no "replace values?" for a pick)', pick && pick.keys.join() === 'i:' + BOX && pick.left.length === 5 && !pick.all && !!pick.partAt && !pick.modal, pick);
   const merged = await p.evaluate(pk => { const r = syncMerge({ data: { id: DATA.id } }, { keys: new Set(pk.keys), partAt: pk.partAt }); compact = window.__real; return r; }, pick);
   check('syncMerge: partAt set, syncedAt and D&D Beyond\'s time kept (so the nudge keeps asking)', merged.partAt === pick.partAt && merged.syncedAt === (await p.evaluate(() => DATA.syncedAt)) && merged.ddbModified === (await p.evaluate(() => DATA.ddbModified)), merged.partAt);
   check('Wild Magic: no features picked, so the surge table wasn\'t read again', await p.evaluate(() => ls.get(SURGE_KEY) === null));
@@ -113,12 +113,12 @@ withBrowser(async browser => {
     box: DATA.inventory.some(i => i.name.startsWith('Infernal')), rope: DATA.inventory.some(i => i.name === 'Rope'), daggers: DDB_INV.find(i => i.name === 'Dagger').qty, marker: ls.get(SKEY + '-part') }));
   check('after: the new item is in the inventory', after.box, after);
   check('after: nothing else changed (HP max, level, spells, coins), the rope is still there', after.hpMax === before.hpMax && after.level === before.level && after.spells === before.spells && after.gp === before.gp && after.rope && after.daggers === 2, [before, after]);
-  check('after: the tracker kept its values (7 damage, the dropped dagger, the unequipped shortsword)', after.hp === before.hp && after.gear[DAGGER] && after.gear[DAGGER].lost === 1 && after.gear[SWORD] && after.gear[SWORD].eq === false, after);
+  check('after: the tracker kept its 7 damage; the dropped dagger and the unequipped shortsword follow D&D Beyond again (any sync clears marks on items; Menno, 17 Nov)', after.hp === before.hp && !Object.keys(after.gear).length, after);
   check('after: the tracker note was used once', after.marker === null, after.marker);
   await p.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await p.waitForTimeout(300);
   check('after: Gear shows the Infernal Puzzle Box', await p.evaluate(() => /Infernal Puzzle Box/.test(document.querySelector('[data-panel="gear"]').textContent)));
   const still = await p.evaluate(b => syncRows(syncStored(), b).map(x => x.k), B);
-  check('after: the left-out differences still show (dagger, rope, level, spells, coins; the shortsword unequipped here)', still.join() === ['i:' + DAGGER, 'i:' + ROPE, 'i:' + SWORD, 'level', 'spells', 'coins'].join(), still);
+  check('after: the left-out differences still show (dagger, rope, level, spells, coins)', still.join() === ['i:' + DAGGER, 'i:' + ROPE, 'level', 'spells', 'coins'].join(), still);
 
   // ── now the dagger (dropped here) and the coins, with the features: D&D Beyond wins for the dagger ──
   const m2 = await p.evaluate(([b, d]) => { const real = compact; compact = () => JSON.parse(JSON.stringify(b));
@@ -128,14 +128,14 @@ withBrowser(async browser => {
   writeData(F, m2.r); await p.reload(); await p.waitForTimeout(900);
   const a2 = await p.evaluate(() => ({ hp: S.hp, gp: S.coins.gp, dagger: (DATA.inventory.find(i => i.name === 'Dagger') || {}).qty, gear: JSON.parse(JSON.stringify(GEAR)), sGear: Object.keys(S.gear), dlost: S.gear['900100004:lost'] || 0, rope: DATA.inventory.some(i => i.name === 'Rope') }));
   check('a picked dagger change: D&D Beyond\'s 1 dagger, the local drop cleared (1 dagger, not 0; its facts set, not deleted)', a2.dagger === 1 && !(DAGGER in a2.gear) && !a2.dlost, a2);
-  check('…the unpicked shortsword keeps its unequip, the unpicked rope (removed there) stays', a2.gear[SWORD] && a2.gear[SWORD].eq === false && a2.rope, a2);
+  check('…the shortsword follows D&D Beyond (no marks left), the unpicked rope (removed there) stays', !(SWORD in a2.gear) && a2.rope, a2);
   check('…Coins came in: the purse is D&D Beyond\'s 52 gp; the HP stays as played', a2.gp === 52 && a2.hp === before.hp, a2);
 
   // ── bring in all the rest: everything matches ──
   const rest = await p.evaluate(b => { const a = syncStored(), r = syncRows(a, b); const o = syncPart(a, b, new Set(r.map(x => x.k)));
-    return { left: syncRows(o, b).filter(x => !x.gear).length, same: ['classes', 'hp', 'spells', 'currency', 'mods'].every(f => JSON.stringify(o[f]) === JSON.stringify(b[f])),
+    return { left: syncRows(o, b).length, same: ['classes', 'hp', 'spells', 'currency', 'mods'].every(f => JSON.stringify(o[f]) === JSON.stringify(b[f])),
       inv: JSON.stringify(o.inventory.map(i => i.id).sort()) === JSON.stringify(b.inventory.map(i => i.id).sort()) }; }, B);
-  check('bringing in all the rest: no differences left in the data (the shortsword\'s unequip here clears with the tracker, sync-gear-marks.js), the parts are D&D Beyond\'s', rest.left === 0 && rest.same && rest.inv, rest);
+  check('bringing in all the rest: no differences left, the parts are D&D Beyond\'s', rest.left === 0 && rest.same && rest.inv, rest);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
 
   // ── play changes stay (Menno, 4 Nov: Oil 7 → 6 on D&D Beyond while the sheet had HP 44/48 and used items) ──

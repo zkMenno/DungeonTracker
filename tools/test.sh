@@ -92,7 +92,7 @@ fi
 # (notch-gap: in full screen / installed with a top inset the pinned header covers the strip above it, 13 Nov)
 # (header-scroll: the name scrolls away and the avatar shrinks beside the buttons, #78: 320 / 390 px, long name, bottom tabs, no scroll-driven animations, reduced motion, layout shift 0, desktop)
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
-# (sync-gear-marks: items dropped or unequipped here while D&D Beyond still has them get a Sync line; a sync brings them back)
+# (sync-gear-marks: any sync clears items dropped or unequipped here, so items follow D&D Beyond)
 # (fuzz-play: two devices editing one tracker offline in random orders, 80 seeded scenarios, about 1 minute)
 # (escape-text: 8 sheets, poisoned two ways, with quotes, "<", on…= and style= in their texts and an added item, every tab and many taps:
 # nothing becomes an element or attribute, about 4 minutes)
