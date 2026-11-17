@@ -721,14 +721,14 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @keyframes namegone{to{opacity:0}}   /* the name fades as it leaves (its last line's tail would peek above the buttons) */
 @supports (animation-timeline:scroll()){
   .top .idrow > .crest{animation:crestmini linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
-  .top .idrow .who h1{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
+  .top .idrow .who h1,.top .idrow > .fstop{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}   /* (full screen above ☰ leaves with the name, #198) */
   .top .idrow > .crest.spin{animation:crestspin .6s linear infinite,crestmini linear both;animation-timeline:auto,scroll(root block);
     animation-range:normal,var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
 }
 @media (prefers-reduced-motion:reduce){
-  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1{animation:none}
+  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1,.top .idrow > .fstop{animation:none}
   .top .idrow.mini > .crest{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}
-  .top .idrow.mini .who h1{opacity:0}
+  .top .idrow.mini .who h1,.top .idrow.mini > .fstop{opacity:0;pointer-events:none}
 }
 /* a field outside the header has the keyboard: the header isn't pinned (§19), so the avatar stays as it is */
 body.typing:not(.typinghdr) .top .idrow > .crest{animation:none;translate:none;scale:none}
@@ -1259,6 +1259,14 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
    outlined in the sea colour while the sheet is full screen */
 .fsbtn[aria-pressed="true"]{border-color:var(--sea)}
 .idrow.nofs .fsbtn{display:none}   /* the button row doesn't fit on a narrow phone even with ⚠ as an icon: full screen makes way (fitHdr, §12) */
+/* #198 item 12: on phones without room for it in the button row, full screen sits above ☰ on the name's row (fsTop,
+   §12) and scrolls away with the name; desktop and roomy rows keep the one in the row */
+@media (min-width:360px) and (max-width:1039px){ .idrow.nofs:has(> .fstop){grid-template-areas:"crest name name fstop" "crest . btns tbtns"} }   /* (only while it shows: the name keeps the whole row otherwise) */
+.idrow > .fstop{grid-area:fstop;align-self:start;justify-self:end}
+.idrow:not(.nofs) > .fstop{display:none}
+.fstop[aria-pressed="true"]{border-color:var(--sea)}
+@media (min-width:1040px){ .idrow > .fstop{display:none} }
+@media (max-width:359px){ .idrow > .fstop{display:none} }   /* 320 px: a long name keeps its two lines (#67); ☰ has full screen */
 #menubox{margin-top:8px}
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
@@ -1852,7 +1860,8 @@ button.chip.ic.term{text-decoration:none}
 .menulink .mchev{margin-left:auto;display:inline-grid;place-items:center;transition:transform .22s var(--ease-out);color:var(--muted)}
 .menulink .mchev.open{transform:rotate(180deg);color:var(--brass)}
 .menulink.open{border-color:var(--brass);border-bottom-left-radius:4px;border-bottom-right-radius:4px}
-.msub{margin:6px 0 0;padding:10px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:12px;animation:msubin .2s ease-out}
+.msub{margin:6px 0 14px;padding:10px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:12px;animation:msubin .2s ease-out}
+/* (#198 item 1: the bigger gap under an open section, to the next row, shows the content belongs to the row above) */
 @keyframes msubin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 /* every close ✕ turns a quarter on hover (mouse) or press (touch) */
 .x,.x2,.bclose{transition:background-color .15s,transform .25s var(--ease-out),opacity .15s,color .15s}

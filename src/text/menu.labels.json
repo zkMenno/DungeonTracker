@@ -773,6 +773,7 @@
     "note": "Under the buttons: who sees it, formats, size",
     "sending": "While the picture uploads",
     "saved": "After it's saved, before the reload",
+    "savedToast": ["Toast after a portrait change", "Shows with a check once the sheet has reloaded (Nov 2026)"],
     "failed": "When the upload fails without a message from the server",
     "tooBig": "Said before sending a file over 5 MB",
     "dropTitle": "Confirm box title: back to D&D Beyond's portrait",

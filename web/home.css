@@ -492,7 +492,13 @@ body > .top,body > main,body > .foot,body > #landing{position:relative;z-index:1
 .foot .btn.coffee:active{transform:translateY(1px)}
 .foot-links{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px}
 .foot-links a{display:inline-block;padding:12px 4px;margin:-12px -4px}   /* a 44 px tap target without moving the text */
-.foot-fine{max-width:560px;line-height:1.5}
+.foot-fine{line-height:1.5}
+/* #198 item 4: the footer is as wide as the page's content (no narrow centred block), the Wizards small print last and
+   much smaller (still 4.5:1 in --muted; 12 px is the smallest text on the site) */
+body.front .foot{max-width:1080px}
+body.signedin .foot{max-width:928px}   /* (#main is 960 with its padding inside) */
+body:has(main.admmain) .foot{max-width:1288px}
+.foot-wotc{font-size:.75rem;line-height:1.45;max-width:none;text-wrap:pretty}
 
 /* ── Dice-set names on hover: the app's tooltip bubble (src/app.css .bubble) ───────────────────────────── */
 /* same colours, arrow, pop and parchment (the parchment texture in dark mode; the party's tooltips share it) */
@@ -967,7 +973,17 @@ body > #msg.bad::before{top:9px}
 .helpnow{display:none;margin:6px 2px 0;font-size:var(--read,1rem);line-height:1.3;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .helpbar.reading .helpnow{display:block}
 .helpnow b{color:var(--ink)} .helpnow span:not(:empty)::before{content:" › "}
-@media (min-width:900px){ .helpchips{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none} }
+/* #198 items 5 and 6 (Menno, 17 Nov): the top bar's logo lines up with Help's wider column, and the bar of search and
+   topics only gets its backdrop once it sticks while you read (at the top it was a dark box overhanging the column).
+   Wide screens: the topics wrap with tighter chips, flush with the column; phones keep one sideways row. */
+body:has(main.helpmain) > .top{max-width:820px}
+.helpbar:not(.reading){background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (min-width:900px){
+  .helpbar{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+  .helpbar.reading{margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px}
+  .helpchips{flex-wrap:wrap;overflow:visible;-webkit-mask-image:none;mask-image:none;margin-left:0;margin-right:0;padding-left:0;padding-right:0;gap:6px 8px}
+  .helpchip{min-height:36px;padding:4px 12px}
+}
 .helpsech{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;margin:-6px 0;padding:6px 0;background:none;border:0;color:var(--ink);font:inherit;
   text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;border-radius:10px;
   transition:color .15s,transform var(--t-press,120ms) var(--ease-out,ease)}
