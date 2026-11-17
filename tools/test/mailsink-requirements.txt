@@ -1,6 +1,9 @@
-# The fake mail server's packages for CI (tools/mailsink.py; deploy.yml installs them with --require-hashes, #91).
+# The test tools' Python packages for CI: the fake mail server (tools/mailsink.py; deploy.yml installs them with --require-hashes, #91).
 # Exact versions and file hashes, so a new upload under the same name can't slip in. To update: pip download the new
 # versions (py3-none-any wheels) and replace both the version and the sha256 here.
 aiosmtpd==1.4.6 --hash=sha256:72c99179ba5aa9ae0abbda6994668239b64a5ce054471955fe75f581d2592475
 atpublic==9.0.0 --hash=sha256:449c3c4f0c74df79749d6fe225ba55e2a2fce34b303f0329211e4d6989ed6f6e
 attrs==26.1.0 --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
+# Pillow: tools/test/web/feedbacktest.py makes and reads test pictures (#188). Two wheels: CI's ubuntu-24.04-arm
+# runner (cp312 aarch64) and x86_64 in case the runner changes.
+pillow==12.3.0 --hash=sha256:d9c7f76c0673154f044e9d78c8655fb4213f6ca31a836df48b40fe5d187717b9 --hash=sha256:78cb2c6865a35ab8ff8b75fd122f6033b92a62c82801110e48ddd6c936a45d91
