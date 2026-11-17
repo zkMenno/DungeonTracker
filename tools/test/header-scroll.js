@@ -75,6 +75,18 @@ withBrowser(async browser => {
     const p = await sheet(browser, 1280, { h: 800 });
     const s0 = await at(p, 0), s1 = await at(p, 900);
     check('desktop: no scroll-away (one header row) and the avatar keeps its size', s0.up === 0 && s1.crest.h === s0.crest.h, { s0, s1 });
+    check('desktop: the name shows, at the top and scrolled down (#198 item 7: a zero-length scroll range hid it)', s0.nameOp === 1 && s1.nameOp === 1, { s0, s1 });
+    await p.close2();
+  }
+  // #198 item 20: a phone whose header has nothing to scroll away (--hdrup 0, e.g. measured before layout) keeps the
+  // name on its row beside the avatar instead of an empty row with the avatar alone above the buttons
+  {
+    const p = await sheet(browser, 390, {});
+    await p.evaluate(() => { fitScrollHdr.key = ''; const t = document.querySelector('.top'); t.style.setProperty('--hdrup', '0px'); hdrUp = 0; t.classList.add('nohs'); });
+    const s0 = await at(p, 0);
+    const r = await p.evaluate(() => { fitScrollHdr.key = ''; fitScrollHdr(); return document.querySelector('.top').classList.contains('nohs') === (parseFloat(getComputedStyle(document.querySelector('.top')).getPropertyValue('--hdrup')) === 0); });
+    check('390 px, nothing to scroll away: the name still shows', s0.nameOp === 1, s0);
+    check('390 px: the no-scroll-away switch follows the measured header', r, r);
     await p.close2();
   }
 });

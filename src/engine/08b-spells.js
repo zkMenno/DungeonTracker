@@ -127,24 +127,29 @@ function spellsPanel(){
       + (/bonus action/.test(x.castTime||'') ? ic('{{spells.tab.bonusAction}}', '⚡') : /reaction/.test(x.castTime||'') ? ic('{{spells.tab.reaction}}', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
-      + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')   // ("from Warlock" never splits, #181)+'</div>'
+      + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')+'</div>'   // ("from Warlock" never splits, #181; #198 item 17: this </div> sat inside the comment, so the details swallowed the Cast button)
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
       + (free ? '<div class="spfree" data-free="'+esc(free.key)+'">'+freePips(free)+'</div>' : '')
       + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' {{spells.tab.cast}}</button></div>'; };
   // only the filters this sheet's spells can match (no 🎯 Attack chip without attack spells); a saved pick that no longer
   // matches anything (after a sync or a respec) is dropped so it can't hide the whole list
   const has = new Set(sp.flatMap(x => spellFlags(x).split(' ')));
-  const F = [['all','{{spells.tab.all2}}'],['atk','{{spells.tab.attack}}'],['save','{{spells.tab.save2}}'],['dmg','{{spells.tab.damage}}'],['conc','{{spells.tab.concentration}}'],['rit','{{spells.tab.ritual2}}'],['bonus','{{spells.tab.bonusAction2}}'],['react','{{spells.tab.reaction2}}'],['free','{{spells.tab.noSlot}}']]
-    .filter(([k]) => k === 'all' || has.has(k));
+  // the filter options grouped (#198 item 16, Menno 17 Nov): role, how it lands, casting, element. Only the options
+  // this sheet's spells can match (no 🎯 Attack without attack spells); a saved pick that no longer matches anything
+  // (after a sync or a respec) is dropped so it can't hide the whole list
+  const opts = keys => SP_GROUPS[keys].filter(([k]) => has.has(k));
   if (Array.isArray(ui.spF) && ui.spF.some(k => !has.has(k))) { ui.spF = ui.spF.filter(k => has.has(k)); saveUi(); }
   if (Array.isArray(ui.spE) && ui.spE.some(k => !has.has('el-'+k))) { ui.spE = ui.spE.filter(k => has.has('el-'+k)); saveUi(); }
   const f = spSel('spF'), e = spSel('spE'), favs = sp.filter(x => spIsFav(x.name));
   // elements that actually occur in this character's spells, in a fixed order
   const present = new Set(sp.flatMap(x => (x.dmg||[]).map(g => g.type).concat(x.heal ? ['heal'] : [])));
-  const els = ['heal', ...Object.keys(DMG_ICON)].filter(k => present.has(k)).map(k => [k, k==='heal' ? '{{spells.tab.healing2}}' : k[0].toUpperCase()+k.slice(1), k==='heal' ? '💚' : DMG_ICON[k]]);
+  const els = Object.keys(DMG_ICON).filter(k => present.has(k)).map(k => [k, DMG_ICON[k]+' '+k[0].toUpperCase()+k.slice(1)]);   // healing is a Role now (#198)
   const finder = '<section class="card spfind"><h2><span class="emo" aria-hidden="true">🔎</span>{{spells.tab.filterSpells}}</h2><input id="spq" class="qrsearch" type="search" placeholder="{{attr:spells.tab.searchFireHealIce}}" autocomplete="off" value="'+esc(ui.spQ||'')+'">'
-    + '<div class="spfilters">'+F.map(([k,t]) => { const on = k==='all' ? !f.length : f.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="spf" data-f="'+k+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>'
-    + (els.length > 1 ? '<div class="spfilters spels">'+[['all','{{spells.tab.allElements}}','']].concat(els).map(([k,t,ic]) => { const on = k==='all' ? !e.length : e.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="spe" data-e="'+k+'" aria-pressed="'+on+'">'+(ic ? ic+' ' : '')+t+'</button>'; }).join('')+'</div>' : '')
+    + filterBar('spall', [
+        { id: 'sprole', label: '{{spells.tab.gRole}}', act: 'spf', attr: 'data-f', sel: f.filter(k => SP_GROUP_OF[k] === 'role'), items: opts('role') },
+        { id: 'spland', label: '{{spells.tab.gLands}}', act: 'spf', attr: 'data-f', sel: f.filter(k => SP_GROUP_OF[k] === 'lands'), items: opts('lands') },
+        { id: 'spcast', label: '{{spells.tab.gCasting}}', act: 'spf', attr: 'data-f', sel: f.filter(k => SP_GROUP_OF[k] === 'casting'), items: opts('casting') },
+        { id: 'spel', label: '{{spells.tab.gElement}}', act: 'spe', attr: 'data-e', sel: e, items: els.length > 1 ? els : [] }])
     + '<p class="small muted spnone" hidden>{{spells.tab.noSpellsMatchTry}}</p></section>';
   const favCard = favs.length ? '<section class="card spsec"><h2><span class="emo" aria-hidden="true">⭐</span>{{spells.tab.favourites}}'+(favs.length > 1 ? '<span class="qrdraghint">'+(deskFine() ? '{{spells.tab.dragToReorder}}' : '{{spells.tab.holdAndDragTo}}')+'</span>' : '')+'</h2><div class="splist spfavlist">'+favs.sort((a,b) => (ui.spFav||[]).indexOf(a.name) - (ui.spFav||[]).indexOf(b.name)).map(row).join('')+'</div></section>' : '';
   return casting + slotCard + favCard + finder + levels.map(l => '<section class="card spsec"><h2><span class="emo" aria-hidden="true">'+(l ? '📜' : '✨')+'</span>'+(l ? '{{spells.tab.level2 l='+ORD(l)+'}}' : '{{spells.tab.cantrips}}')+'</h2><div class="splist">'
@@ -243,6 +248,46 @@ function spellTip(sp){
     + (sp.duration ? '\n{{plain:spells.tip.duration duration='+sp.duration.toLowerCase()+'}}' : '')
     + (sp.conc ? '\n{{plain:spells.tip.concentration}}' : '') + (sp.ritual ? '\n{{plain:spells.tip.ritualNoSlotTakes}}' : '');
 }
+// ── One filter bar (#198 items 15 and 16; Menno, 17 Nov: ONE bar, one or two lines on a phone) ──────────────────
+// "All", then one chip per group; a group's chip opens a small popover with its options, several of which can be
+// ticked. Within a group any ticked option matches; across groups (and the search) the filter narrows. The Spells and
+// Traits tabs share it. fbOpen: the open group (it stays open while its options are ticked and the tab repaints).
+let fbOpen = '';
+// allAct: the All chip's action; groups: [{ id, label, act, attr, sel: [ticked keys], items: [[key, label]] }]
+// (a group without items is left out)
+function filterBar(allAct, groups){
+  const live = groups.filter(g => g.items.length), any = live.some(g => g.sel.length);
+  return '<div class="fltbar">'
+    + '<button type="button" class="chip toggle'+(any ? '' : ' on')+'" data-act="'+allAct+'" aria-pressed="'+!any+'">{{spells.tab.all2}}</button>'
+    + live.map(g => { const n = g.sel.length, open = fbOpen === g.id, id = 'fltp-'+g.id;
+      return '<div class="fltgrp'+(open ? ' open' : '')+'"><button type="button" class="chip toggle fltg'+(n ? ' on' : '')+'" id="fltb-'+g.id+'" data-act="fbopen" data-g="'+g.id+'" aria-expanded="'+open+'" aria-controls="'+id+'">'
+        + g.label+(n ? ' <span class="fltn">{{spells.tab.gCount n='+n+'}}</span>' : '')+'<span class="fltchev" aria-hidden="true"></span></button>'   // esc-ok: g.label is a build-time text from src/text
+        + '<div class="fltpop" id="'+id+'" role="group" aria-labelledby="fltb-'+g.id+'"'+(open ? '' : ' hidden')+'>'
+        + g.items.map(([k, t]) => { const on = g.sel.includes(k); return '<button type="button" class="chip toggle'+(on ? ' on' : '')+'" data-act="'+g.act+'" '+g.attr+'="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')
+        + '</div></div>'; }).join('')
+    + '</div>';
+}
+// open or close a group's popover in place (no repaint); one open at a time
+function fbToggle(g){
+  fbOpen = fbOpen === g ? '' : g;
+  document.querySelectorAll('.fltgrp').forEach(w => { const b = w.querySelector('.fltg'), on = !!b && b.dataset.g === fbOpen;
+    w.classList.toggle('open', on); if (b) b.setAttribute('aria-expanded', on); const pop = w.querySelector('.fltpop'); if (pop) pop.hidden = !on; });
+  fbPlace();
+}
+// keeps the open popover inside the screen: shifted left when it would run past the right edge (fbPlace after
+// every open and repaint)
+function fbPlace(){
+  const pop = document.querySelector('.fltgrp.open .fltpop'); if (!pop) return;
+  // (offsetWidth and the chip's box: the popover's own box is still scaled while it grows in)
+  const x = pop.parentElement.getBoundingClientRect().left, over = x + pop.offsetWidth - (document.documentElement.clientWidth - 12);
+  pop.style.left = over > 0 ? -Math.min(over, x - 12) + 'px' : ''; pop.style.transformOrigin = over > 0 ? 'top right' : '';
+}
+// a tap outside an open popover, or Escape, closes it (Escape gives focus back to its group chip)
+document.addEventListener('pointerdown', ev => { if (fbOpen && !(ev.target.closest && ev.target.closest('.fltgrp.open'))) fbToggle(fbOpen); }, true);
+document.addEventListener('keydown', ev => { if (ev.key !== 'Escape' || !fbOpen) return; const b = document.querySelector('.fltg[data-g="'+fbOpen+'"]');
+  fbToggle(fbOpen); if (b) { b.focus(); ev.stopPropagation(); ev.preventDefault(); } }, true);
+// after a repaint, focus goes back to the option that was tapped (keyboard users keep their place)
+function fbRefocus(act, attr, v){ fbPlace(); const b = [...document.querySelectorAll('[data-act="'+act+'"]')].find(x => x.getAttribute(attr) === v); if (b && document.activeElement !== b) b.focus({ preventScroll: true }); }
 // ── Spell filters and search ───────────────────────────────────────────────────────────────────────────────
 // the picks in one filter row (k = 'spF' types, 'spE' elements) as an array; older saves kept a single string
 const spSel = k => Array.isArray(ui[k]) ? ui[k] : (ui[k] && ui[k] !== 'all' ? [ui[k]] : []);
@@ -260,9 +305,25 @@ function spellSearchText(x){
 // the filter keys a spell matches, space-separated (atk save dmg heal conc rit bonus react free, and el-<type>
 // for each element); stored on its row as data-f. The damage type comes from stored character data, so only a-z and
 // "-" are kept from it (and the row escapes the whole value too): a crafted type can't break out of the attribute.
-const spellFlags = x => [x.attack && 'atk', x.save && 'save', ((x.dmg||[]).length) && 'dmg', x.heal && 'heal', x.conc && 'conc', x.ritual && 'rit',
+const spellFlags = x => [x.attack && 'atk', x.save && 'save', ((x.dmg||[]).length) && 'dmg', x.heal && 'heal', ...spellRoles(x), x.conc && 'conc', x.ritual && 'rit',
   /bonus action/.test(x.castTime||'') && 'bonus', /reaction/.test(x.castTime||'') && 'react', (!x.level || !x.slot) && 'free',
   ...(x.dmg||[]).map(g => String(g.type||'').replace(/[^a-z-]/g, '')).filter(Boolean).map(t => 'el-'+t), x.heal && 'el-heal'].filter(Boolean).join(' ');
+// A spell's roles beyond Damage (#198 item 16): 'sup' (healing and support) from its healing dice or what its text
+// grants (healing, temporary hit points, a bonus or a die to add, resistance, invisibility); 'ctl' (control) from a condition or a stop it puts on
+// a target; 'util' (utility) when it is none of damage, support or control. Support and control read the description
+// text, so they are a guess where D&D Beyond has no field for them.
+const SP_SUP = /\b(regains?|restores? \d* ?hit points?|temporary hit points|hit point maximum|adds? (a |the )?\d*d\d+|bonus to (ac|armou?r class|attack rolls|saving throws)|\+\d+ bonus to|resistance to|speed is doubled|has the invisible condition|disadvantage on attack rolls against (the target|you)|can[’']t be (possessed|charmed|frightened|surprised)|end (one|a) (disease|condition))/i;
+const SP_CTL = /\b((has|have|gains?) the (charmed|frightened|paralyzed|restrained|stunned|incapacitated|blinded|deafened|prone|grappled|petrified|unconscious|poisoned) condition|(is|are|becomes?) (charmed|frightened|paralyzed|paralysed|restrained|stunned|blinded|petrified|knocked prone)|falls? prone|speed (is|becomes) 0|can[’']t take reactions|difficult terrain|follow the command|pushed (up to|\d)|teleports? the target)/i;
+const spellRoles = x => { const t = String(x.text || '').replace(/[^.]*\bunaffected\b[^.]*\./gi, ''),   // ("unaffected if it has the Blinded condition" isn't control)
+    sup = !!x.heal || SP_SUP.test(t), ctl = !/willing creature/i.test(t) && SP_CTL.test(t);   // (a buff's own drawback, Haste's lethargy, isn't control)
+  return [sup && 'sup', ctl && 'ctl', !(x.dmg || []).length && !sup && !ctl && 'util'].filter(Boolean); };
+// the filter bar's groups: options in order, and which group a filter key belongs to (spF holds role, lands and casting)
+const SP_GROUPS = {
+  role: [['dmg', '{{spells.tab.damage}}'], ['sup', '{{spells.tab.roleSupport}}'], ['ctl', '{{spells.tab.roleControl}}'], ['util', '{{spells.tab.roleUtility}}']],
+  lands: [['atk', '{{spells.tab.attack}}'], ['save', '{{spells.tab.save2}}']],
+  casting: [['bonus', '{{spells.tab.bonusAction2}}'], ['react', '{{spells.tab.reaction2}}'], ['conc', '{{spells.tab.concentration}}'], ['rit', '{{spells.tab.ritual2}}'], ['free', '{{spells.tab.noSlot}}']]
+};
+const SP_GROUP_OF = Object.fromEntries(Object.entries(SP_GROUPS).flatMap(([g, l]) => l.map(([k]) => [k, g])));
 // search words that stand for an element or effect: "flame" finds fire spells, "ice" finds cold ones…
 const SPELL_WORDS = {
   fire:['fire','flame','flames','burn','burning','heat','fiery','blaze','inferno','scorch'], cold:['cold','ice','icy','frost','freeze','freezing','snow','chill','winter'],
@@ -290,8 +351,8 @@ function filterSpells(){
   let shown = 0;
   box.querySelectorAll('.spell[data-sk]').forEach(el => {
     const fl = ' '+el.dataset.f+' ';
-    // several picks in one row: any of them (OR); the two rows and the search together: all of them (AND)
-    const ok = (!f.length || f.some(k => fl.includes(' '+k+' '))) && (!e.length || e.some(k => fl.includes(' el-'+k+' '))) && words.every(alts => alts.some(w => wordRe(w).test(el.dataset.sk)));
+    // several picks in one group: any of them (OR); the groups and the search together: all of them (AND; #198)
+    const ok = ['role', 'lands', 'casting'].every(g => { const p = f.filter(k => SP_GROUP_OF[k] === g); return !p.length || p.some(k => fl.includes(' '+k+' ')); }) && (!e.length || e.some(k => fl.includes(' el-'+k+' '))) && words.every(alts => alts.some(w => wordRe(w).test(el.dataset.sk)));
     el.hidden = !ok; if (ok) shown++;
   });
   box.querySelectorAll('.spsec').forEach(sec => { sec.hidden = !sec.querySelector('.spell:not([hidden])'); });

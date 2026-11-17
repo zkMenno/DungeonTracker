@@ -177,17 +177,17 @@ withBrowser(async browser => {
   // ── The Traits tab's "tracking for them is coming" note (§11 supportNote; Menno, 8 Nov) ──────────────────────
   // It shows for a class with no module and for a subclass its class's module doesn't list (subs). A Swashbuckler has
   // nothing of its own to count until Master Duelist (Rogue 17), which D&D Beyond lists as a limited-use action and the
-  // automatic counters count: no note. A subclass the sheet doesn't cover (Arcane Trickster) still gets it.
+  // automatic counters count: no note. A subclass the sheet doesn't cover (Assassin; Arcane Trickster is covered since #198) still gets it.
   { const sw = d => { const r = d.classes.find(k => k.name === 'Rogue'); r.sub = 'Swashbuckler'; r.level = 17;
       d.actions.push({ src: 'class', name: 'Master Duelist', max: 1, used: 0, reset: 1, act: 8, statUses: null, pbUses: false, pbOp: null,
         text: 'If you miss with an attack roll, you can roll it again with Advantage. Once you do so, you can’t use this feature again until you finish a Short or Long Rest.' }); };
     const q = await openCalm(browser, fixtureSheet('rogue-fighter', sw, 'swash-17'));
     const r = await q.evaluate(() => { const md = RES.find(x => x.name === 'Master Duelist'); const note = supportNote();
-      const k = DATA.classes.find(c => c.name === 'Rogue'); k.sub = 'Arcane Trickster'; const at = supportNote(); k.sub = 'Swashbuckler';
+      const k = DATA.classes.find(c => c.name === 'Rogue'); k.sub = 'Assassin'; const at = supportNote(); k.sub = 'Swashbuckler';
       return { note, at, md: md && { max: md.max, short: md.short, emoji: md.emoji } }; });
     check('Traits: no "tracking is coming" note for a Swashbuckler (nothing of its own to count but Master Duelist)', r.note === '', r.note);
     check('Swashbuckler 17: Master Duelist is counted (1 use, all back on a short rest, 🤺)', !!r.md && r.md.max === 1 && r.md.short === 'all' && r.md.emoji === '🤺', r.md);
-    check('Traits: a subclass the sheet doesn\'t cover (Arcane Trickster) still gets the note', /Arcane Trickster \(Rogue\)/.test(r.at), r.at);
+    check('Traits: a subclass the sheet doesn\'t cover (Assassin) still gets the note', /Assassin \(Rogue\)/.test(r.at), r.at);
     check('Swashbuckler sheet: no page errors', !q.errs.length, q.errs); await q.close2(); }
 
   // ── Soulknife (2024 Rogue 9, DEX 18) ───────────────────────────────────────────────────────────────────────

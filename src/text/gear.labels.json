@@ -12,7 +12,10 @@
     "brightLight9M": "Text: Bright light 9 m, dim light 9 m more. One flask of oil…",
     "brightLight15": "Text: Bright light 1.5 m, dim 1.5 m more, for an hour. Cheap,…",
     "throwInsteadOfOne": "Text: Throw instead of one attack: a target within 6 m makes a…",
-    "throwOil2014": ["Text: As an action, splash it on a creature within 1.5 m or throw it…", "The oil flask on the 2014 rules (a ranged attack; the 2024 text above is a DEX save)"],
+    "throwOil2014": [
+      "Text: As an action, splash it on a creature within 1.5 m or throw it…",
+      "The oil flask on the 2014 rules (a ranged attack; the 2024 text above is a DEX save)"
+    ],
     "spillABagTo": "Text: Spill a bag to cover a 3 m square within 3 m of you.…",
     "fHemp": "Text: 15 m of hemp. Tie a knot with Sleight of Hand DC 10;…",
     "advantageOnStrengthChecks": "Text: Advantage on Strength checks where leverage helps:…",
@@ -313,7 +316,8 @@
     "class": "Text: Class: {name}",
     "level": "Text: level {level}",
     "saveDcWhenA": "Text: Save DC {dc} when a maneuver calls for one. One maneuver…",
-    "all2": "Text: All",
+    "gUse": "Traits filter bar: the how-you-use-it group (Action, Bonus…)",
+    "gFrom": "Traits filter bar: the where-it-comes-from group",
     "findATrait": "Text: Find a trait",
     "foldAll": "Button: Fold all",
     "openAll": "Button: Open all",

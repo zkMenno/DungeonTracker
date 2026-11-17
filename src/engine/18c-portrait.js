@@ -29,7 +29,8 @@ function portraitRow(open, chev){
 }
 // Reload once the tracker is saved (as §20 "reload" does), so the new picture shows everywhere.
 function picReload(){
-  const go = () => { try { location.reload(); } catch(_) { paintMenu(); } };
+  // the menu comes back open at Portrait with a confirmation (#198 item 2: it closed with no word)
+  const go = () => { try { sessionStorage.setItem('dt-saved', '{{plain:menu.portrait.savedToast}}'); } catch (_) {} menuAfterReload(); try { location.reload(); } catch(_) { paintMenu(); } };
   if (DB && (remoteTimer || pushing)) pushPlay().then(go, go); else go();
 }
 // Sends a picked file; a refusal (too big, not a picture, offline) is said under the buttons.

@@ -151,7 +151,7 @@ function tabBarRow(open, chev){
 // picks a look; a different look reloads the page (theme words and dice sets are read at load)
 function skinPick(k){ const K = window.Skin; if (!K) return; const was = K.skin(); K.set(k, K.mode());
   const n = (K.list.find(x => x[0] === k) || [k, k])[1];
-  if (k !== was) { try { sessionStorage.setItem('dt-saved', '{{plain:menu.theme.savedTheme n='+n+'}}'); } catch (_) {} location.reload(); } else settingSaved('{{plain:menu.theme.savedTheme n='+n+'}}'); }
+  if (k !== was) { try { sessionStorage.setItem('dt-saved', '{{plain:menu.theme.savedTheme n='+n+'}}'); } catch (_) {} menuAfterReload(); location.reload(); } else settingSaved('{{plain:menu.theme.savedTheme n='+n+'}}'); }
 // ── Help links (#115) ─────────────────────────────────────────────────────────────────────────────────────────
 // Every link to Help opens it in a new tab (its Back closes that tab, so you're back on this sheet). helpQ: the small
 // "?" on the busiest panels (HP, Conditions, Rest, Attacks, Share my rolls), opening Help at that topic (#hp,
@@ -188,6 +188,13 @@ function settingSaved(what){
   el._t = setTimeout(() => { el.classList.add('out'); el._rm = setTimeout(() => el.remove(), 200); }, 2000);
 }
 try { const m = sessionStorage.getItem('dt-saved'); if (m) { sessionStorage.removeItem('dt-saved'); setTimeout(() => settingSaved(m), 400); } } catch (_) {}
+// A ☰ setting that reloads the page (a theme, a portrait) brings the menu back open at the same section, at once, so
+// trying themes doesn't mean opening the menu every time (#198 items 2 and 3, Menno 17 Nov). The open section waits in
+// sessionStorage (dt-menu) for one reload.
+function menuAfterReload(){ try { sessionStorage.setItem('dt-menu', menuView || 'main'); } catch (_) {} }
+try { const v = sessionStorage.getItem('dt-menu'); if (v) { sessionStorage.removeItem('dt-menu');
+  setTimeout(() => { if (menuOpen) return; menuView = v; keyOn(); toggleMenu();   // keyOn: opens at once, no fold
+    const sec = document.querySelector('#menubox .menulink.open'); if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: 'nearest' }); }, 0); } } catch (_) {}
 // ── First visit: pick a look ─────────────────────────────────────────────────────────────────────────────
 // On a player's own sheet in the web app, the first time this device opens a character with no look of its own yet:
 // a window with the theme tiles, light / dark / auto, and "Not now". Asked once per character on this device

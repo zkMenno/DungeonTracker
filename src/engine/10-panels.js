@@ -52,7 +52,7 @@ function savesHtml(){
 }
 // skill rows (dot = proficient or expertise, then the ability) and the legend, in the player's sort (skSort; Menno,
 // 12 Nov, #79: the same choice as Quick roll's, remembered per character). In Custom order the rows drag (skDrag).
-const skSort = () => sortKind(ui.skSort);
+const skSort = () => { const k = sortKind(ui.skSort); return k === 'sheet' ? 'name' : k; };   // no Sheet order here: the skills are alphabetical (#198 item 11); a saved "sheet" reads as Name
 const skOrder = () => Array.isArray(ui.skOrder) ? ui.skOrder : [];
 function skillsHtml(){
   const drag = skSort() === 'custom';
@@ -92,11 +92,19 @@ function whoLine(cls){
   return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoMulti species='+esc(DATA.race.name)+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+' level='+D.totalLevel+' pb='+sgn(D.pb)+'}}'
     : '{{sheet.stats.who species='+esc(DATA.race.name)+' classes='+esc(cl[0])+' pb='+sgn(D.pb)+'}}')+'</p>';
 }
+// The short line at the top of the sheet (Stats tab, and under the name on desktop; #198 item 10, Menno picked it):
+// "Level 6 Halfling, Rogue 3 and Fighter 3", class levels without subclasses; one class: "Level 5 Halfling Rogue".
+// The long line with subclasses and the proficiency bonus (whoLine) sits on the Traits tab, and Grow has its own.
+function whoShort(cls){
+  const cl = DATA.classes.map(k => k.name+' '+k.level), sp = esc(DATA.race.name);
+  return '<p class="'+(cls || 'wholine')+'">'+(cl.length > 1 ? '{{sheet.stats.whoShortMulti level='+D.totalLevel+' species='+sp+' classes='+esc(cl.slice(0, -1).join(', '))+' last='+esc(cl[cl.length - 1])+'}}'
+    : '{{sheet.stats.whoShort level='+D.totalLevel+' species='+sp+' cls='+esc((DATA.classes[0] || {}).name || '')+'}}')+'</p>';
+}
 // Stats tab left column (also the desktop sidebar). The Stats tab puts the skills second, right after the abilities
 // (statsTab; Menno, 12 Nov, #79); the desktop sidebars keep them in their own column.
 const abilCard = () => '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>';
-const statsCards = () => whoLine() + abilCard() + statsRest();
-const statsTab = () => whoLine() + abilCard() + skillsCard() + statsRest();
+const statsCards = () => whoShort() + abilCard() + statsRest();
+const statsTab = () => whoShort() + abilCard() + skillsCard() + statsRest();
 const statsRest = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">👁️</span>{{sheet.stats.senses}}</h2>'+sensesHtml()+'</section>'
   + '<section class="card"><h2><span class="emo" aria-hidden="true">🎓</span>{{sheet.stats.proficiencies}}</h2>'+profsHtml()+'</section>';
@@ -105,7 +113,7 @@ const statsRest = () => '<section class="card"><h2><span class="emo" aria-hidden
 // and desktop sidebar) and outlives their redraws; bindListDrags binds it again after a full render. Not on the page
 // body: a blocking touch listener there would hold back scrolling around the roll card, tools/test/roll-card.js)
 const skillsCard = () => { skDrag();
-  return '<section class="card skcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+sortSelect('class="qrsort sksort"', skSort())+'</div>'
+  return '<section class="card skcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎲</span>{{sheet.stats.skills}}</h2>'+sortSelect('class="qrsort sksort"', skSort(), true)+'</div>'
     + (skSort() === 'custom' ? '<p class="small muted skhint">'+(deskFine() ? '{{menu.quickRoll.dragToReorder}}' : '{{menu.quickRoll.holdAndDragTo}}')+'</p>' : '')
     + skillsHtml()+'</section>'; };
 // redraws every skills card in place (the Stats tab and, on desktop, the sidebar)

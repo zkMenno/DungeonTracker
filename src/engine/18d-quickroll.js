@@ -39,9 +39,10 @@ function closeRollBox(dir){
 const SORT_KINDS = ['sheet', 'name', 'high', 'low', 'custom'];
 function sortKind(v){ return SORT_KINDS.includes(v) ? v : 'sheet'; }
 // the <select>: attrs are its id / class / data attributes
-function sortSelect(attrs, cur){
+// noSheet: the Skills card, whose rows are alphabetical already, so "Default order" would equal Name (#198 item 11)
+function sortSelect(attrs, cur, noSheet){
   const t = { sheet:'{{menu.quickRoll.sortSheet}}', name:'{{menu.quickRoll.sortName}}', high:'{{menu.quickRoll.sortHigh}}', low:'{{menu.quickRoll.sortLow}}', custom:'{{menu.quickRoll.sortCustom}}' };
-  return '<select '+attrs+' aria-label="{{attr:menu.quickRoll.sortBy}}">'+SORT_KINDS.map(v => '<option value="'+v+'"'+(cur === v ? ' selected' : '')+'>'+t[v]+'</option>').join('')+'</select>';
+  return '<select '+attrs+' aria-label="{{attr:menu.quickRoll.sortBy}}">'+SORT_KINDS.filter(v => !(noSheet && v === 'sheet')).map(v => '<option value="'+v+'"'+(cur === v ? ' selected' : '')+'>'+t[v]+'</option>').join('')+'</select>';
 }
 // rows in the chosen order (a copy; Sheet order returns them as they are). keyOf(row) → its key in the custom order,
 // labelOf(row) → its name, bonusOf(row) → its bonus. Ties go by name.

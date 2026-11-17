@@ -117,7 +117,7 @@
     "useAnotherEmail": "Use another email",
     "notThereCheckYour": "Not there? Check your spam folder, or see <a href=\"/help.html#troubleshooting\" target=\"_blank\" rel=\"noopener\">help with sign-in codes</a>.",
     "weEmailYouA": "We email you a 6-digit code. No password to remember.",
-    "stagingCopyItSends": "<b>Staging copy:</b> it sends no emails, so sign in with a password (below), or with Google, Apple or Discord.",
+    "stagingCopyItSends": "<b>Staging copy:</b> it sends no emails, so sign in with Google, Apple or Discord.",
     "useAPasswordInstead": "🔑 Use a password instead",
     "password": "Password",
     "yourPassword": "Your password",

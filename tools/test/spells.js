@@ -119,4 +119,16 @@ withBrowser(async browser => {
     check(at+'2014: the long rest screen says 6 hit dice back (half of 12)', await p.evaluate(() => /6 back/.test(document.querySelector('#restbox').innerText)));
     check(at+'2014: no page errors', !p.errs.length, p.errs); await p.close2();
   }
+  // #198 item 17: the Cast button is the row's own right column on every spell (a stray </div> in a comment once put
+  // it, and the next rows, inside the details text), never under the text, at 390 px and on a laptop
+  for (const width of [390, 1280]) {
+    const p = await openSheet(browser, 'tester2', width), at = '@'+width+' ';
+    await p.evaluate(() => { ui.tab = 'spells'; render(); });
+    const r = await p.evaluate(() => [...document.querySelectorAll('.splist .spell')].map(sp => { const b = sp.querySelector(':scope > .spbtn'), t = [...sp.children].filter(c => c !== b);
+      const br = b && b.getBoundingClientRect(), right = Math.max(...t.map(c => c.getBoundingClientRect().right));
+      return { ok: !!b && !sp.querySelector('.spm .spbtn, .spm .spell') && right <= br.left + 1, gap: br ? Math.round(sp.getBoundingClientRect().right - br.right) : -1, top: br ? Math.round(br.top - sp.getBoundingClientRect().top) : -1 }; }));
+    check(at+'every Cast button sits in the row\'s right column, beside the details', r.length > 3 && r.every(x => x.ok), r.filter(x => !x.ok).slice(0, 3));
+    check(at+'…at the same spot on every row (right edge and top)', new Set(r.map(x => x.gap)).size === 1 && r.every(x => x.top <= 14), [...new Set(r.map(x => x.gap + '/' + x.top))]);
+    await p.close2();
+  }
 });

@@ -20,13 +20,14 @@ async function phone(browser, w, opts = {}) {
 // what the drawer shows: open, its tiles (name whole?), whether anything runs past the screen
 const look = p => p.evaluate(() => {
   const box = document.querySelector('#hpedit'), tiles = [...box.querySelectorAll('.ab')];
-  return { open: !box.hidden, kind: drawerKind, heads: [...box.querySelectorAll('.sdh')].map(h => h.textContent.trim()),
+  return { open: !box.hidden, kind: drawerKind, heads: [...box.querySelectorAll('.sdh')].map(h => h.textContent.trim()), senses: box.querySelectorAll('.sdsenses dt').length,   // passives and senses (#198 item 18)
+   
     terms: tiles.map(t => t.dataset.term), cut: tiles.filter(t => { const k = t.querySelector('.k'); return k.scrollWidth > k.clientWidth + 1; }).map(t => t.dataset.term),
     page: document.documentElement.scrollWidth, vw: innerWidth,
     out: [...box.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1; }).length,
     tile: document.querySelector('[data-act="statsmenu"]').getAttribute('aria-expanded') };
 });
-const CORE = ['Armour Class', 'Initiative', 'Speed'], ABIL = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
+const CORE = ['Armour Class', 'Speed', 'Initiative'], ABIL = ['Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma'];
 
 withBrowser(async browser => {
   for (const w of [320, 390]) {
@@ -34,7 +35,7 @@ withBrowser(async browser => {
     await p.tap('[data-act="statsmenu"]'); await p.waitForTimeout(450);
     const a = await look(p);
     check(w + ' px: the Core stats tile opens the drawer with Core then Abilities, 3 + 6 tiles', a.open && a.kind === 'stats' && a.tile === 'true'
-      && a.heads.join() === 'Core,Abilities' && a.terms.join() === CORE.concat(ABIL).join(), a);
+      && a.heads.join() === 'Core,Abilities,Senses' && a.senses >= 3 && a.terms.join() === CORE.concat(ABIL).join(), a);
     check(w + ' px: every name shows whole, nothing past the right edge, no sideways scroll', !a.cut.length && !a.out && a.page <= a.vw, a);
     // a tap on STR: the Stats tab's tooltip for Strength, with the drawer still open under it
     await p.tap('#hpedit [data-term="Strength"]'); await p.waitForTimeout(350);

@@ -220,6 +220,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* Core stats drawer (#77): two sections of Stats-tab tiles, Core (3) then Abilities (6) */
 .sdr .sdh{margin:10px 0 6px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .sdr .sdcore{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sdr .sdsenses .kv{font-size:.92rem;gap:2px 12px}   /* passives and senses under the abilities (#198 item 18): compact, no tiles */
 .sdr .abil .ab{container-type:inline-size}
 .sdr .abil .ab .k{overflow:hidden;text-overflow:ellipsis}   /* (last resort: the emoji goes first, below) */
 /* A name is never cut: a tile too narrow for emoji and name drops the emoji (measured 12 Nov: "Constitution" 99 px with
@@ -402,6 +403,13 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .favbtn.growstar{top:8px;right:6px;bottom:auto;width:44px;height:44px}
 .growpath.mine .favbtn.growstar{right:6px}
 .growlines{list-style:none;margin:4px 0;padding:0;display:grid;gap:4px}
+/* #198 item 19: each level step and each plan reads as its own block (a rope-coloured divider), and what a level adds
+   carries a small brass "+ new" (the detail view) or "+" (the one-line steps) */
+.growlines > li + li{border-top:1px dashed color-mix(in srgb,var(--rope) 60%,transparent);padding-top:6px;margin-top:2px}
+.growpath:not(.mine){border-top-color:color-mix(in srgb,var(--rope) 75%,var(--line))}
+.growstep + .growstep{border-top-color:color-mix(in srgb,var(--rope) 75%,var(--line))}
+.newmk{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:.72rem;font-weight:700;line-height:1.5;color:var(--brass);border:1px solid color-mix(in srgb,var(--brass) 60%,transparent);white-space:nowrap}
+.growgain .newmk{margin:0 3px 0 0;padding:0 4px;border:0;font-size:.95rem;line-height:1}
 .growlines .growmarks{margin:2px 0 0}
 .growlv{font-weight:700;color:var(--brass);font-size:.85rem;letter-spacing:.06em;text-transform:uppercase}
 .growdip .chip{margin-left:auto}
@@ -579,7 +587,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   .tabwrap::after{right:42px}
   .tabarrow.l{left:42px}
   .tabarrow.r{right:42px}
-  .tabwrap .tabs{gap:2px;scroll-padding-inline:8px;flex:1}
+  .tabwrap .tabs{gap:6px;scroll-padding-inline:8px;flex:1}   /* the pills never touch (#198 item 8) */
   .tabwrap .tab{padding:8px 10px}
   .vitals{grid-column:1 / -1}
 }
@@ -587,14 +595,14 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
   .tabwrap .tabarrow,.tabwrap::before,.tabwrap::after{display:none!important}
   /* every tab keeps its icon (Menno, 8 Nov): first the spacing tightens, then the text; only if it still doesn't fit
      do the other tabs drop their icons */
-  .tabwrap.tight .tabs{gap:0}
+  .tabwrap.tight .tabs{gap:4px}   /* tighter, but a gap stays between the pills (#198 item 8) */
   .tabwrap.tight .tab{padding:7px 7px;font-size:.86rem}
   .tabwrap.tighter .tab{padding:6px 5px;font-size:.8rem}
   .tabwrap.tightest .tab:not([aria-selected="true"]) .emo{display:none}
   .tabwrap .tabstep{display:inline-grid;place-items:center;width:34px;height:34px;padding:0 0 2px;line-height:1;font-size:1.3rem}
 }
 
-@media (min-width:1040px) and (max-width:1239px){ .tabwrap .tabs{gap:0} .tabwrap .tab{padding:7px 8px;font-size:.88rem} }
+@media (min-width:1040px) and (max-width:1239px){ .tabwrap .tabs{gap:4px} .tabwrap .tab{padding:7px 8px;font-size:.88rem} }
 @media (min-width:1300px){ .econ{grid-template-columns:repeat(4,minmax(0,1fr))} }
 @media (prefers-reduced-motion:no-preference){
   .roll{animation:pop .18s ease-out}
@@ -722,14 +730,18 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
 @keyframes namegone{to{opacity:0}}   /* the name fades as it leaves (its last line's tail would peek above the buttons) */
 @supports (animation-timeline:scroll()){
   .top .idrow > .crest{animation:crestmini linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
-  .top .idrow .who h1{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
+  .top .idrow .who h1,.top .idrow > .fstop{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}   /* (full screen above ☰ leaves with the name, #198) */
   .top .idrow > .crest.spin{animation:crestspin .6s linear infinite,crestmini linear both;animation-timeline:auto,scroll(root block);
     animation-range:normal,var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
 }
+/* nothing to scroll away (.nohs, §12 fitScrollHdr: desktop's one row, or a header measured as 0): a zero-length range
+   would hold the end state from the first pixel, hiding the name and shrinking the avatar (#198 items 7 and 20) */
+.top.nohs .idrow > .crest,.top.nohs .idrow .who h1,.top.nohs .idrow > .fstop{animation:none}
+.top.nohs .idrow > .crest.spin{animation:crestspin .6s linear infinite}
 @media (prefers-reduced-motion:reduce){
-  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1{animation:none}
+  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1,.top .idrow > .fstop{animation:none}
   .top .idrow.mini > .crest{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}
-  .top .idrow.mini .who h1{opacity:0}
+  .top .idrow.mini .who h1,.top .idrow.mini > .fstop{opacity:0;pointer-events:none}
 }
 /* a field outside the header has the keyboard: the header isn't pinned (§19), so the avatar stays as it is */
 body.typing:not(.typinghdr) .top .idrow > .crest{animation:none;translate:none;scale:none}
@@ -1260,6 +1272,14 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
    outlined in the sea colour while the sheet is full screen */
 .fsbtn[aria-pressed="true"]{border-color:var(--sea)}
 .idrow.nofs .fsbtn{display:none}   /* the button row doesn't fit on a narrow phone even with ⚠ as an icon: full screen makes way (fitHdr, §12) */
+/* #198 item 12: on phones without room for it in the button row, full screen sits above ☰ on the name's row (fsTop,
+   §12) and scrolls away with the name; desktop and roomy rows keep the one in the row */
+@media (min-width:360px) and (max-width:1039px){ .idrow.nofs:has(> .fstop){grid-template-areas:"crest name name fstop" "crest . btns tbtns"} }   /* (only while it shows: the name keeps the whole row otherwise) */
+.idrow > .fstop{grid-area:fstop;align-self:start;justify-self:end}
+.idrow:not(.nofs) > .fstop{display:none}
+.fstop[aria-pressed="true"]{border-color:var(--sea)}
+@media (min-width:1040px){ .idrow > .fstop{display:none} }
+@media (max-width:359px){ .idrow > .fstop{display:none} }   /* 320 px: a long name keeps its two lines (#67); ☰ has full screen */
 #menubox{margin-top:8px}
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
@@ -1779,7 +1799,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spell{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;row-gap:2px;padding:10px 0;border-top:1px dashed color-mix(in srgb,var(--rope) 55%,transparent)}
 .spell:first-child{border-top:0;padding-top:2px}
 .spell > :not(.spbtn){grid-column:1}
-.spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:center}
+.spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:start}   /* beside the name on every row, the details wrap beside it (#198 item 17) */
 .spell .spn{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .spell .spr{font-size:1rem}
 .spell .spfree{display:flex;align-items:center;gap:8px}
@@ -1793,6 +1813,24 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
   transition:background-color .15s,border-color .15s,color .15s,transform .15s}
 .spfilters .chip.on{background:var(--brass);color:var(--bg);border-color:var(--brass)}
 .spnone{margin:10px 0 0}
+/* ── One filter bar (#198 items 15, 16; filterBar, §8b): All plus a chip per group, each opening a small popover of
+   options. One or two lines on a phone. The popover grows from its chip (DESIGN.md §4: scale .95 + fade, 160 ms). */
+.fltbar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;position:relative}
+.fltbar .chip{cursor:pointer;font-size:.85rem;padding:6px 12px;min-height:36px;border:1px solid var(--line);background:var(--raised);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:background-color .15s,border-color .15s,color .15s,transform var(--t-press) var(--ease-out)}
+.fltbar .chip.on{background:var(--brass);color:var(--bg);border-color:var(--brass)}
+@media (hover:hover) and (pointer:fine){ .fltbar .chip:not(.on):hover{border-color:var(--brass)} }
+.fltgrp{position:relative}
+.fltg{display:inline-flex;align-items:center;gap:6px}
+.fltg .fltn{font-variant-numeric:tabular-nums}
+.fltchev{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.fltgrp.open .fltchev{transform:translateY(1px) rotate(225deg)}
+.fltpop{position:absolute;top:calc(100% + 6px);left:0;z-index:30;width:max-content;max-width:min(300px,calc(100vw - 48px));display:flex;flex-wrap:wrap;gap:6px;padding:10px;
+  background:var(--surface);border:1px solid color-mix(in srgb,var(--rope) 70%,var(--line));border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);
+  transform-origin:top left;transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
+.fltpop[hidden]{display:none}
+@starting-style{ .fltpop{opacity:0;transform:scale(.95)} }
+@media (prefers-reduced-motion:reduce){ .fltpop{transition:opacity 150ms ease} @starting-style{ .fltpop{transform:none} } }
 .spstar{border:0;background:none;padding:0 2px 0 0;font-size:1.15rem;line-height:1;color:var(--muted);cursor:pointer}
 .spstar.on{color:var(--brass)}
 /* favourites (spells and attacks): gold wash + brass border; blue border while being dragged */
@@ -1853,7 +1891,8 @@ button.chip.ic.term{text-decoration:none}
 .menulink .mchev{margin-left:auto;display:inline-grid;place-items:center;transition:transform .22s var(--ease-out);color:var(--muted)}
 .menulink .mchev.open{transform:rotate(180deg);color:var(--brass)}
 .menulink.open{border-color:var(--brass);border-bottom-left-radius:4px;border-bottom-right-radius:4px}
-.msub{margin:6px 0 0;padding:10px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:12px;animation:msubin .2s ease-out}
+.msub{margin:6px 0 14px;padding:10px;border:1px solid color-mix(in srgb,var(--brass) 35%,var(--line));border-radius:12px;animation:msubin .2s ease-out}
+/* (#198 item 1: the bigger gap under an open section, to the next row, shows the content belongs to the row above) */
 @keyframes msubin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 /* every close ✕ turns a quarter on hover (mouse) or press (touch) */
 .x,.x2,.bclose{transition:background-color .15s,transform .25s var(--ease-out),opacity .15s,color .15s}

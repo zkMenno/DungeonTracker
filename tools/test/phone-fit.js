@@ -155,8 +155,8 @@ withBrowser(async browser => {
       if (w === 320) check('320 px: the four don\'t fit, so the full-screen button makes way (☰ stays) and nothing runs past the edge', !h.fs && h.menu && await p.evaluate(() => document.querySelector('.idrow').classList.contains('nofs') && document.documentElement.scrollWidth <= innerWidth), h);
       if (w === 320) check('320 px: Conditions shows its icon and the count (2), not its word', !h.word && h.count && h.count.w > 0, h);
       if (w === 1100) check('1100 px: Conditions shows its word and the count', h.word && h.count, h);
-      if (w === 390) check('390 px: no species/class line in the header; the Stats tab says it in a sentence (no " · ")', !(await p.evaluate(() => document.querySelector('.who .sub')))
-        && /^\S.* \d+.*, proficiency bonus \+\d$/.test(h.who || '') && !/·/.test(h.who), h.who);
+      if (w === 390) check('390 px: no species/class line in the header; the Stats tab says it short: "Level 6 Halfling…" (#198), no " · "', !(await p.evaluate(() => document.querySelector('.who .sub')))
+        && /^Level \d+ \S/.test(h.who || '') && !/proficiency|\(/.test(h.who) && !/·/.test(h.who), h.who);   // the short line (#198 item 10)
       if (w === 360) check('360 px (most Android phones): ⚠ shows its word once full screen is in ☰ (13 Nov; with a count it may fall back to the icon)', await p.evaluate(async () => {
           const word = () => { const l = document.querySelector('#condbtn .cblab'); return !!(l && l.offsetParent); }, withCount = word();
           S.cond = {}; save(); paintVitals(); fitHdr(true); await new Promise(r => setTimeout(r, 50)); return { withCount, without: word(), wide: document.documentElement.scrollWidth <= innerWidth }; }).then(r => (r.without && r.wide) || console.log(JSON.stringify(r)) && false), h);

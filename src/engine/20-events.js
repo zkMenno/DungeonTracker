@@ -7,7 +7,7 @@
 // Adding a button: give it data-act="<name>", add a case here, and add the name to VIEW_OK if a viewer may use it.
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
-const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe',
+const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe','spall','trclr','fbopen',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
 VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
@@ -167,17 +167,20 @@ document.addEventListener('click', e => {
     case 'concopen': concOpen = !concOpen; return paintSpells();
     case 'spfav': return toggleSpFav(ds.k);
     case 'cbfav': return toggleCbFav(ds.k);
-    case 'trf': case 'trs': { const key = ds.act === 'trf' ? 'trF' : 'trS', cur = (ui[key]||[]).slice();
-      if (ds.f === 'all') ui[key] = []; else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }
-      saveUi(); el.closest('.spfilters').querySelectorAll('.chip').forEach(c => { const on = c.dataset.f === 'all' ? !ui[key].length : ui[key].includes(c.dataset.f); c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+    case 'trf': case 'trs': case 'trclr': { const key = ds.act === 'trf' ? 'trF' : 'trS', cur = (ui[key]||[]).slice();
+      if (ds.act === 'trclr') { ui.trF = []; ui.trS = []; fbOpen = ''; } else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }
+      saveUi(); const bar = el.closest('.fltbar');   // the bar alone is redrawn (open traits stay open), then focus goes back (#198)
+      if (bar) { bar.outerHTML = trBar(trSrcs(), ui.trF || [], ui.trS || []); if (ds.act !== 'trclr') fbRefocus(ds.act, 'data-f', ds.f); }
       return filterTraits(); }
     case 'trall': { ui.trOpen = !ui.trOpen; saveUi(); document.querySelectorAll('[data-panel="traits"] .tr').forEach(t => { if (!t.hidden) t.open = ui.trOpen; }); el.textContent = ui.trOpen ? '{{plain:sheet.messages.foldAll}}' : '{{plain:sheet.messages.openAll}}'; return; }
-    case 'spf': spToggle('spF', ds.f); return paintSpells();
+    case 'spf': spToggle('spF', ds.f); paintSpells(); return fbRefocus('spf', 'data-f', ds.f);
+    case 'spall': ui.spF = []; ui.spE = []; saveUi(); fbOpen = ''; return paintSpells();   // the filter bar's All (#198)
+    case 'fbopen': return fbToggle(ds.g);
     // Grow tab (§11b): how many levels to look ahead (this device), ★ a pathway as the plan, a level's ASI-or-feat mark
     case 'grown': ui.growN = +ds.n; saveUi(); return paintGrow();
     case 'gstar': return growStar(ds.p);
     case 'gmark': return growMark(ds.k, ds.v);
-    case 'spe': spToggle('spE', ds.e); return paintSpells();
+    case 'spe': spToggle('spE', ds.e); paintSpells(); return fbRefocus('spe', 'data-e', ds.e);
     // healing from a roll card, checks, potions
     case 'healself': { const v = +ds.v || 0, g = healMe(v); el.disabled = true; el.innerHTML = '❤️ '+healNote(v, g); return; }
     case 'chkmode': return rollCheckMode(ds.l, +ds.b, ds.m);
