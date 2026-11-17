@@ -173,15 +173,15 @@ fs.mkdirSync(out+'/web/trial', {recursive:true});
 for (const t of ['trial-brute','trial-mage']) fs.copyFileSync(path.join(__dirname,'..','data',t+'.json'), out+'/web/trial/'+t+'.json');
 fs.writeFileSync(out+'/web/try.html', H(sheetFrame(TITLE(TX('common.pages.trySheet')), '<script src="/try-boot.js"></script>\n').replace('<link rel="stylesheet" href="/engine/app.css">', '<meta name="robots" content="noindex"><link rel="stylesheet" href="/engine/app.css">'), 'try.html'));
 // The site's footer, shared by the home page and Privacy & terms.
-// Five blocks, spaced apart: the coffee (a gold button with why), made with, the small print (Fan Content Policy notice), the beta line, then the links.
+// Order (Menno, 17 Nov, #198 item 4): the coffee (a gold button with why), made with (links to Menno's GitHub, 8 Nov),
+// the beta line, the links (report a bug, Help, Privacy & Terms), then the Wizards of the Coast small print last, in a
+// much smaller font (#31: the Fan Content Policy notice word for word, then "not affiliated"). As wide as the page's
+// own content (web/home.css .foot).
 const SITE_FOOT = '<footer class="foot"><p class="foot-support"><span>{{common.footer.supportWhy}}</span> <a class="btn coffee" data-donate href="{{attr:common.support.url}}" target="_blank" rel="noopener">{{common.footer.coffee}}</a></p>'
-  // order (Menno, 31 Oct): support, made with, the beta line, then the links (report a bug, privacy); "made with"
-  // links to Menno's GitHub (Menno, 8 Nov)
   + '<p class="small foot-fine"><a href="{{attr:common.footer.madeByUrl}}" target="_blank" rel="noopener">{{common.footer.madeBy}}</a>.</p>'
-  // the small print on its own (#31): Wizards' Fan Content Policy notice word for word, then "not affiliated"
-  + '<p class="small foot-fine">{{common.footer.fcp}} {{common.footer.fan}}</p>'
   + '<p class="small"><span class="betatag">{{common.beta.tag}}</span> {{common.beta.footer}}</p>'
-  + '<p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p></footer>\n';
+  + '<p class="foot-links"><a href="#" role="button" data-feedback="bug">{{common.footer.report}}</a> <a href="/help.html" target="_blank" rel="noopener">{{common.footer.help}}</a> <a href="/legal.html">{{common.footer.legal}}</a></p>'
+  + '<p class="foot-wotc">{{common.footer.fcp}} {{common.footer.fan}}</p></footer>\n';
 // The top of the home page, Privacy & terms and the 404 page: a "Skip to content" link (the first thing Tab reaches,
 // shown only when focused), the top bar as a <nav> (logo, then who: the page's own button), and #content, the skip
 // link's target, right before the page's content. On the home page #content sits before both the front page and the
