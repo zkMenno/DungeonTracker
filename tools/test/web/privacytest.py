@@ -8,7 +8,7 @@
 # Why: each is a sentence on the Privacy page that only held by reading the code.
 # Backdates and seeds rows straight in the test server's database file ($PB_WORK/pb_data/data.db), as signintest.py
 # does. Invented accounts (pva, pvb). Run: python3 tools/test/web/privacytest.py [server URL], or via bash tools/test.sh web.
-import json, os, sqlite3, sys, urllib.request, urllib.error, urllib.parse
+import json, os, sqlite3, sys, time, urllib.request, urllib.error, urllib.parse
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 DB = os.path.join(os.environ.get('PB_WORK', '/home/claude/pbtest'), 'pb_data', 'data.db')
 def req(method, path, body=None, tok=None):
@@ -55,6 +55,9 @@ try:
 except Exception as e: dated = False; print('(could not backdate rows in '+DB+': '+str(e)+')')
 check('two notes backdated in the test database (13 and 11 months)', dated)
 s,_ = req('POST','/api/crons/feedback-cleanup',{},SU); check('the daily feedback clean-up runs', s==204, s)
+for _ in range(50):   # the cron route runs the job in the background (since #188 it deletes note by note): wait up to 5 s
+    if req('GET','/api/collections/feedback/records/'+str(ids[0]),tok=SU)[0] == 404: break
+    time.sleep(0.1)
 left = [i for i in ids if req('GET','/api/collections/feedback/records/'+str(i),tok=SU)[0]==200]
 check('feedback older than 12 months is deleted', ids[0] not in left, left)
 check('…11 months old and today’s stay', ids[1] in left and ids[2] in left, left)
