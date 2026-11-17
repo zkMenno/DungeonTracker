@@ -180,6 +180,7 @@ async function syncRun(raw){
   try {
     // (some parts: the server copy must still be this page's, else the save is refused, web/sheet-boot.js)
     await window.SHEET.pull(pick.all ? syncCompact : r => syncMerge(r, pick), raw, !pick.all);
+    if (pick.all) syncGearClear(raw);
     fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400);
   } catch (e) { return fail(e); }
 }
@@ -297,6 +298,14 @@ function syncItemLine(o, n){
   if ((o.cont || null) !== (n.cont || null) || !!o.inPack !== !!n.inPack) out.push('{{plain:menu.sync.iMoved}}');
   return out.length ? out.join(', ') : '{{plain:menu.sync.iDetails}}';
 }
+// an item's line for marks made here (g: its GEAR record, n: D&D Beyond's entry): '' when none changes anything
+function syncGearLine(g, n){
+  const out = [];
+  if (+g.lost > 0) out.push('{{plain:menu.sync.iLostHere n='+(+g.lost)+'}}');
+  if ('eq' in g && !!g.eq !== !!n.equipped) out.push(g.eq ? '{{plain:menu.sync.iEqHere}}' : '{{plain:menu.sync.iUneqHere}}');
+  if ('at' in g && n.attune && !!g.at !== !!n.attuned) out.push(g.at ? '{{plain:menu.sync.iAttHere}}' : '{{plain:menu.sync.iUnattHere}}');
+  return out.join(', ');
+}
 // a group's line: what changed in group k between a (stored) and b (D&D Beyond); da / db their derive() (or null);
 // played: HP or hit dice were played here (then the level line says picking it starts them over)
 function syncGroupLine(k, a, b, da, db, played){
@@ -348,6 +357,14 @@ function syncRows(a, b){
     // (only the quantity or charges used differ, its own modifiers too are the same: a Usage row, review 12 Nov)
     const useOnly = !!o && !!n && same(syncUseFree(o), syncUseFree(n)) && canon(im(a, o.defId)) === canon(im(b, n.defId));
     rows.push({ k: 'i:' + id, t: String((n || o).name || '?'), d: syncItemLine(o, n), item: true, s: useOnly ? 'usage' : 'items' }); });
+  // An item dropped, unequipped or (un)attuned here while D&D Beyond still has it as before (§2 GEAR): its own line
+  // too. Before (Menno, 17 Nov), such a mark outlived every sync and the window never named it, so a spear set aside
+  // here stayed off the sheet while D&D Beyond listed it equipped. Picking the line clears the marks (syncReset, or
+  // syncGearClear for a full sync). gear: true, so leaving it out doesn't keep the update nudge asking (syncMerge).
+  // Only the owner's own tracker; an item that has a line already gets its marks cleared by that line.
+  if (!VIEW) Object.entries(GEAR || {}).forEach(([id, g]) => { const o = ai.get(id), n = bi.get(id);
+    if (!o || !n || rows.some(r => r.k === 'i:' + id)) return;
+    const d = syncGearLine(g, n); if (d) rows.push({ k: 'i:' + id, t: String(n.name || '?'), d, item: true, s: 'items', gear: true }); });
   let da = null, db = null; try { da = derive(JSON.parse(JSON.stringify(a))); db = derive(JSON.parse(JSON.stringify(b))); } catch (_) { da = db = null; }
   let played = false; try { const f = freshState(); played = ['hp', 'temp', 'dsS', 'dsF', 'hd'].some(k => canon(S[k]) !== canon(f[k])); } catch (_) { played = false; }
   SYNC_GROUPS.forEach(g => { if (syncView(g.k, a, b, defs) !== syncView(g.k, b, a, defs)) rows.push({ k: g.k, t: g.t, n: g.n, s: g.s, d: syncGroupLine(g.k, a, b, da, db, played), inc: g.inc || '' }); });
@@ -397,7 +414,7 @@ function syncMerge(full, pick){
   const out = fitData(syncPart(a, b, keys)); out.partAt = pick.partAt;   // (kept under the server's size limit like compact(), §1)
   // Only Usage left out (#95: off by default, so it differs after most sessions): D&D Beyond's time is taken, so the
   // update nudge waits for its next change instead of asking again every hour; the Sync window still lists them
-  if (syncRows(a, b).every(r => keys.has(r.k) || r.s === 'usage')) out.ddbModified = b.ddbModified;
+  if (syncRows(a, b).every(r => keys.has(r.k) || r.s === 'usage' || r.gear)) out.ddbModified = b.ddbModified;
   ls.set(SKEY + '-part', Object.assign({ at: pick.partAt }, syncResetNote(keys, a, b)));
   return out;
 }
@@ -407,11 +424,27 @@ function syncMerge(full, pick){
 function syncResetNote(keys, a, b){
   const ids = [...keys].filter(k => /^i:/.test(k)).map(k => k.slice(2));
   const names = [...new Set((a.inventory || []).concat(b.inventory || []).filter(i => ids.includes(String(i.id))).map(i => i.name))];
-  const gear = {}; (b.inventory || []).forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
+  const gear = syncGearOf(b.inventory, ids);
   // hpUp: how much the HP max grows (or shrinks) with what came in, without Usage's HP, so the damage taken here stays (#95)
   // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov)
   let hpUp = 0; if (!keys.has('hp')) try { const o = syncPart(a, b, keys); hpUp = derive(o).hpMax - derive(JSON.parse(JSON.stringify(a))).hpMax; } catch (_) { hpUp = 0; }
   return { groups: [...keys].filter(k => !/^i:/.test(k)), ids, names, gear, hpUp: Number.isFinite(hpUp) ? hpUp : 0 };
+}
+// {id: {q, e, a?}}: D&D Beyond's quantity, equipped and (needs attunement) attuned flags of the entries of inv with these ids
+function syncGearOf(inv, ids){
+  const gear = {}; (inv || []).forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
+  return gear;
+}
+// A full sync (Bring in all, after its "replace these values?"): the marks made here on items (dropped, unequipped,
+// attuned; §2 GEAR) clear too, so every item is as D&D Beyond has it (Menno, 17 Nov). Before, freshState kept them
+// whenever D&D Beyond hadn't changed that item. Set, not deleted, like a sync of some parts (syncReset), and saved
+// on this device before the reload, so the new tracker starts without them.
+function syncGearClear(raw){
+  if (VIEW) return;
+  const ids = Object.keys(GEAR || {}); if (!ids.length) return;
+  let inv = []; try { inv = compact(raw).inventory; } catch (_) { inv = []; }
+  S = syncReset(S, { groups: [], ids, names: [], gear: syncGearOf(inv, ids), hpUp: 0 }, freshState());
+  save();
 }
 // Applies a reset note p to tracker s (a copy is fine) with the fresh values f (freshState()): what the picked parts
 // own takes D&D Beyond's numbers, the rest stays. 'hp' resets HP, temporary HP and death saves (Level alone moves

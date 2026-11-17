@@ -104,7 +104,7 @@ withBrowser(async browser => {
   await shot(p, 'sync-pick-one-390-dark');
   await p.click('.pkbox [data-m="1"]'); await p.waitForFunction(() => window.__res !== 'open');
   const pick = await p.evaluate(() => { const v = window.__res; return v && { keys: [...v.keys], left: v.left, took: v.took, partAt: v.partAt, all: v.all, modal: !!document.querySelector('.modal') }; });
-  check('syncChoose: only the item, with what\'s left out (no "replace values?" for a pick)', pick && pick.keys.join() === 'i:' + BOX && pick.left.length === 5 && !pick.all && !!pick.partAt && !pick.modal, pick);
+  check('syncChoose: only the item, with what\'s left out, the shortsword unequipped here among it (17 Nov) (no "replace values?" for a pick)', pick && pick.keys.join() === 'i:' + BOX && pick.left.length === 6 && pick.left.includes('Shortsword') && !pick.all && !!pick.partAt && !pick.modal, pick);
   const merged = await p.evaluate(pk => { const r = syncMerge({ data: { id: DATA.id } }, { keys: new Set(pk.keys), partAt: pk.partAt }); compact = window.__real; return r; }, pick);
   check('syncMerge: partAt set, syncedAt and D&D Beyond\'s time kept (so the nudge keeps asking)', merged.partAt === pick.partAt && merged.syncedAt === (await p.evaluate(() => DATA.syncedAt)) && merged.ddbModified === (await p.evaluate(() => DATA.ddbModified)), merged.partAt);
   check('Wild Magic: no features picked, so the surge table wasn\'t read again', await p.evaluate(() => ls.get(SURGE_KEY) === null));
@@ -118,7 +118,7 @@ withBrowser(async browser => {
   await p.evaluate(() => document.querySelector('[data-tab="gear"]').click()); await p.waitForTimeout(300);
   check('after: Gear shows the Infernal Puzzle Box', await p.evaluate(() => /Infernal Puzzle Box/.test(document.querySelector('[data-panel="gear"]').textContent)));
   const still = await p.evaluate(b => syncRows(syncStored(), b).map(x => x.k), B);
-  check('after: the left-out differences still show (dagger, rope, level, spells, coins)', still.join() === ['i:' + DAGGER, 'i:' + ROPE, 'level', 'spells', 'coins'].join(), still);
+  check('after: the left-out differences still show (dagger, rope, level, spells, coins; the shortsword unequipped here)', still.join() === ['i:' + DAGGER, 'i:' + ROPE, 'i:' + SWORD, 'level', 'spells', 'coins'].join(), still);
 
   // ── now the dagger (dropped here) and the coins, with the features: D&D Beyond wins for the dagger ──
   const m2 = await p.evaluate(([b, d]) => { const real = compact; compact = () => JSON.parse(JSON.stringify(b));
@@ -133,9 +133,9 @@ withBrowser(async browser => {
 
   // ── bring in all the rest: everything matches ──
   const rest = await p.evaluate(b => { const a = syncStored(), r = syncRows(a, b); const o = syncPart(a, b, new Set(r.map(x => x.k)));
-    return { left: syncRows(o, b).length, same: ['classes', 'hp', 'spells', 'currency', 'mods'].every(f => JSON.stringify(o[f]) === JSON.stringify(b[f])),
+    return { left: syncRows(o, b).filter(x => !x.gear).length, same: ['classes', 'hp', 'spells', 'currency', 'mods'].every(f => JSON.stringify(o[f]) === JSON.stringify(b[f])),
       inv: JSON.stringify(o.inventory.map(i => i.id).sort()) === JSON.stringify(b.inventory.map(i => i.id).sort()) }; }, B);
-  check('bringing in all the rest: no differences left, the parts are D&D Beyond\'s', rest.left === 0 && rest.same && rest.inv, rest);
+  check('bringing in all the rest: no differences left in the data (the shortsword\'s unequip here clears with the tracker, sync-gear-marks.js), the parts are D&D Beyond\'s', rest.left === 0 && rest.same && rest.inv, rest);
   check('no page errors', !p.errs.length, p.errs); await p.close2();
 
   // ── play changes stay (Menno, 4 Nov: Oil 7 → 6 on D&D Beyond while the sheet had HP 44/48 and used items) ──
