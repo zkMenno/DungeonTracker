@@ -82,7 +82,8 @@ module.exports.pbTemplates = function pbTemplates() {
 };
 
 // The note to the support address when someone sends feedback (feedback.pb.js): { subject, html }.
-// f: { kind: "bug"|"idea"|"other", text, from (plain text: who sent it), page, device }. Everything the sender typed
+// f: { kind: "bug"|"idea"|"other", text, from (plain text: who sent it), page, device, shots (how many screenshots
+// came with it: only the number, the pictures stay in the app, #188) }. Everything the sender typed
 // is escaped, and the subject loses line breaks and other control characters, so a message can't add mail headers or
 // markup. The sender's address, if any, goes in Reply-To (set by the hook), so replying answers them.
 module.exports.feedbackMail = function feedbackMail(f) {
@@ -94,7 +95,8 @@ module.exports.feedbackMail = function feedbackMail(f) {
   return { subject: "{{plain:emails.feedback.subject}} (" + kind + "): " + start,
     html: module.exports.layout({ title: "{{plain:emails.feedback.title}} (" + kind + ")",
       lead: esc(String(f.text || "")).replace(/\r?\n/g, "<br>"),
-      after: row("{{plain:emails.feedback.from}}", f.from) + row("{{plain:emails.feedback.page}}", f.page) + row("{{plain:emails.feedback.device}}", f.device),
+      after: row("{{plain:emails.feedback.from}}", f.from) + row("{{plain:emails.feedback.page}}", f.page) + row("{{plain:emails.feedback.device}}", f.device)
+        + (f.shots ? row("{{plain:emails.feedback.shots}}", f.shots + " {{plain:emails.feedback.shotsWhere}}") : ""),
       button: { href: SITE + "/", text: "{{plain:emails.feedback.button}}" },
       note: f.replyTo ? "{{emails.feedback.noteReply}}" : "{{emails.feedback.noteNoReply}}", foot: "{{emails.feedback.footer}}" }) };
 };

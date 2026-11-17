@@ -223,20 +223,31 @@ func upright(img image.Image, o int) image.Image {
 	return img
 }
 
-// makePortrait turns an upload into the stored JPEG. The format is read from the content, not the file name.
-func makePortrait(src []byte) ([]byte, error) {
+// decodeUpload checks an uploaded picture and decodes it: JPEG, PNG or WebP by its content (errPortraitType
+// otherwise), and refused before decoding (errPortraitBig) when it would be too big in memory or is a JPEG with too
+// many scans. Shared by own portraits and feedback screenshots (server/feedback_shots.go).
+func decodeUpload(src []byte) (image.Image, string, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
 	if err != nil || (format != "jpeg" && format != "png" && format != "webp") {
-		return nil, errPortraitType
+		return nil, "", errPortraitType
 	}
 	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > portraitMaxEdge || cfg.Height > portraitMaxEdge ||
 		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)+jpegWorkPerPixel(src, format)) > portraitMaxMem ||
 		(format == "jpeg" && tooManyScans(src)) {
-		return nil, errPortraitBig
+		return nil, "", errPortraitBig
 	}
 	img, _, err := image.Decode(bytes.NewReader(src))
 	if err != nil {
-		return nil, errPortraitType
+		return nil, "", errPortraitType
+	}
+	return img, format, nil
+}
+
+// makePortrait turns an upload into the stored JPEG. The format is read from the content, not the file name.
+func makePortrait(src []byte) ([]byte, error) {
+	img, format, err := decodeUpload(src)
+	if err != nil {
+		return nil, err
 	}
 	// the middle square, without a copy (a centred square is the same whichever way the photo is turned)
 	b := img.Bounds()

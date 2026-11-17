@@ -24,6 +24,9 @@
     "badDdb": "Type the character’s D&D Beyond number (the digits at the end of its link).",
     "emailTaken": "Another account already uses that address.",
     "badRole": "Pick moderator or admin.",
+    "badStatus": "Pick New, Seen, Planned, Done or Won’t do.",
+    "noteTooLong": "Keep the staff note under 2,000 characters.",
+    "badIssue": "An issue number is digits only, such as 188.",
     "setUpTheApp": "Set up your authenticator app first.",
     "tooManyTries": "Too many tries. Wait 15 minutes.",
     "wrongLogin": "That email and password don’t match a staff account.",
@@ -99,5 +102,11 @@
     "pixels": "That picture is too large to work with. Try a smaller one.",
     "busy": "Lots of pictures arriving at once. Try again in a moment.",
     "onlyHere": "A character’s own picture can only be changed from its sheet."
+  },
+  "shots": {
+    "tooBig": "Those screenshots are too big: 5 MB each and 8 MB together at most.",
+    "many": "Three screenshots at most.",
+    "rate": "That’s a lot of screenshots. Wait a few minutes and try again.",
+    "onlyHere": "Screenshots can only be sent from the 🐞 Feedback box."
   }
 }

@@ -32,6 +32,9 @@
     "badDdb": "Text: Site admin, character lookup without a D&D Beyond number.",
     "emailTaken": "Text: Another account already uses that address.",
     "badRole": "Text: Pick moderator or admin.",
+    "badStatus": "Feedback tab: a status that isn’t one of the five",
+    "noteTooLong": "Feedback tab: a staff note over 2,000 characters",
+    "badIssue": "Feedback tab: an issue number that isn’t a number",
     "setUpTheApp": "Text: Set up your authenticator app first.",
     "tooManyTries": "Text: Too many tries. Wait 15 minutes.",
     "wrongLogin": "Text: That email and password don’t match a staf…",
@@ -128,5 +131,15 @@
     "pixels": "Text: That picture is too large to work with. Tr…",
     "busy": "Text: Lots of pictures arriving at once. Try aga…",
     "onlyHere": "Text: A character’s own picture can only be chan…"
+  },
+  "shots": {
+    "_": [
+      "Feedback screenshot messages",
+      "Answers the server gives when a signed-in player sends feedback with screenshots (🐞 Feedback box). Not a picture we can use, too large to work with and busy: the own portrait messages above."
+    ],
+    "tooBig": "Screenshots over 5 MB each or 8 MB together",
+    "many": "More than three screenshots on one note",
+    "rate": "Too many notes with screenshots from one account or address in 10 minutes",
+    "onlyHere": "Screenshots sent any other way than the 🐞 Feedback box"
   }
 }

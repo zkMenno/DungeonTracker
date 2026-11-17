@@ -36,12 +36,14 @@
     "from": "From:",
     "page": "Page:",
     "device": "Browser:",
+    "shots": "Screenshots:",
+    "shotsWhere": "(in the Site admin’s 🐞 Feedback tab)",
     "unchecked": "(typed in, not checked)",
     "anonymous": "someone signed out, no email given",
     "button": "Open Site admin",
-    "noteReply": "Reply to this email to answer them. Delete the note in Site admin once it’s dealt with.",
+    "noteReply": "Reply to this email to answer them. Mark the note Done in Site admin once it’s dealt with.",
     "footer": "sent by the 🐞 Feedback box. Only you get this email.",
-    "noteNoReply": "They left no email address, so a reply can’t reach them. Delete the note in Site admin once it’s dealt with."
+    "noteNoReply": "They left no email address, so a reply can’t reach them. Mark the note Done in Site admin once it’s dealt with."
   },
   "pb": {
     "signInTitle": "Your sign-in code",

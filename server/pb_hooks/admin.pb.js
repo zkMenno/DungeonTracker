@@ -236,7 +236,7 @@ routerAdd("POST", "/api/admin/staff/{id}/{action}", (e) => {
 
 // ── Numbers and feedback ─────────────────────────────────────────────────────────────────────────────────────
 
-// GET /api/admin/overview → {counts, feedback} — site numbers and the newest 100 feedback notes
+// GET /api/admin/overview → {counts, charts} — site numbers (the feedback notes have their own route below since #188)
 routerAdd("GET", "/api/admin/overview", (e) => {
   require(`${__hooks}/admin_utils.js`).requireStaff(e);
   const n = (col, filter, params) => { try { return filter ? $app.countRecords(col, $dbx.exp(filter, params || {})) : $app.countRecords(col); } catch (_) { return null; } };
@@ -247,11 +247,6 @@ routerAdd("GET", "/api/admin/overview", (e) => {
     notes: n("notes"), feedback: n("feedback"),
   };
   try { const m = require(`${__hooks}/mail_utils.js`).mailToday(); counts.mailToday = m.sent + " / " + m.budget; } catch (_) {}
-  const fb = $app.findRecordsByFilter("feedback", "id != ''", "-created", 100, 0).map(r => {
-    let by = ""; const a = r.getString("author"); if (a) { try { by = $app.findRecordById("users", a).getString("username"); } catch (_) {} }
-    return { id: r.id, kind: r.getString("kind"), text: r.getString("text"), contact: r.getString("contact"), page: r.getString("page"),
-      device: r.getString("device"), by, created: r.getString("created") };
-  });
   // charts on the Overview tab (web/admin.js): new players and new characters per day for the last 30 days (oldest
   // first, today last), how players sign in, and how characters are shared. Counted here from the records' dates;
   // fine at this size (at most 5,000 records a chart are read).
@@ -267,10 +262,74 @@ routerAdd("GET", "/api/admin/overview", (e) => {
     ways: { password: n("users", "pw_set = 1"), google: social("google"), apple: social("apple"), discord: social("discord") },
     sharing: { private: n("characters", "visibility = 'private' OR visibility = ''"), party: counts.sharedParty, public: counts.sharedAll },
   };
-  return e.json(200, { counts, charts, feedback: fb });
+  return e.json(200, { counts, charts });
 }, $apis.requireAuth("staff"));
 
-// DELETE /api/admin/feedback/{id} → {ok} — removes one feedback note (dealt with)
+// ── The feedback workbench (#188, Menno 14 Nov): every note has a status, staff's own note and the GitHub issue
+// number; Done no longer deletes. All staff (admins and moderators) may read and change them and delete a note.
+// Statuses: new (or empty: every note from before), seen, planned, done, wontdo. Done and Won't do set `closed`, and
+// 90 days later the note and its screenshots are deleted (feedback.pb.js feedback-cleanup); reopening clears it.
+// The screenshots themselves come from GET /api/admin/feedback/{id}/shots/{name} (server/feedback_shots.go).
+
+// GET /api/admin/feedback?status=&kind=&page= → {items, page, more, open} — 30 a page, newest first.
+// status: open (new, seen and planned: the default) | new | seen | planned | done | wontdo | all; kind: all | bug |
+// idea | other. The filter is put together only from the fixed pieces below, never from what the browser sends.
+// open: how many notes are still open, for the tab's count.
+routerAdd("GET", "/api/admin/feedback", (e) => {
+  require(`${__hooks}/admin_utils.js`).requireStaff(e);
+  const q = e.request.url.query(), PER = 30;
+  const STATUS = { open: "(status = '' || status = 'new' || status = 'seen' || status = 'planned')", new: "(status = '' || status = 'new')",
+    seen: "status = 'seen'", planned: "status = 'planned'", done: "status = 'done'", wontdo: "status = 'wontdo'", all: "" };
+  const KIND = { bug: "kind = 'bug'", idea: "kind = 'idea'", other: "kind = 'other'", all: "" };
+  const status = Object.prototype.hasOwnProperty.call(STATUS, q.get("status")) ? q.get("status") : "open";
+  const kind = Object.prototype.hasOwnProperty.call(KIND, q.get("kind")) ? q.get("kind") : "all";
+  const page = Math.max(1, Math.min(1000, parseInt(q.get("page"), 10) || 1));
+  const filter = [STATUS[status], KIND[kind]].filter(Boolean).join(" && ") || "id != ''";
+  const rows = $app.findRecordsByFilter("feedback", filter, "-created", PER + 1, (page - 1) * PER);
+  const names = {};
+  const items = rows.slice(0, PER).map(r => {
+    const a = r.getString("author");
+    if (a && !(a in names)) { names[a] = ""; try { names[a] = $app.findRecordById("users", a).getString("username"); } catch (_) {} }
+    return { id: r.id, kind: r.getString("kind"), text: r.getString("text"), contact: r.getString("contact"), page: r.getString("page"),
+      device: r.getString("device"), by: a ? names[a] : "", created: r.getString("created"), status: r.getString("status") || "new",
+      note: r.getString("staff_note"), issue: r.getInt("issue") || 0, closed: r.getString("closed"), shots: r.getStringSlice("shots") };
+  });
+  let open = 0; try { open = $app.countRecords("feedback", $dbx.exp("status = '' OR status IN ('new', 'seen', 'planned')")); } catch (_) {}
+  return e.json(200, { items, page, more: rows.length > PER, status, kind, open });
+}, $apis.requireAuth("staff"));
+
+// POST /api/admin/feedback/{id} {status?, note?, issue?} → {item} — changes what's sent and leaves the rest. issue 0 or
+// "" removes the number. Logged without the note's or the staff note's text (only what changed: a status, "note",
+// "issue"), like the other staff actions.
+routerAdd("POST", "/api/admin/feedback/{id}", (e) => {
+  const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e), b = e.requestInfo().body || {};
+  const r = $app.findRecordById("feedback", e.request.pathValue("id")), changed = [];
+  if (b.status !== undefined) {
+    const st = String(b.status);
+    if (["new", "seen", "planned", "done", "wontdo"].indexOf(st) < 0) throw new BadRequestError("{{plain:server.admin.badStatus}}");
+    const was = r.getString("status") || "new", closing = st === "done" || st === "wontdo";
+    if (st !== was) {
+      r.set("status", st); changed.push(st);
+      if (!closing) r.set("closed", "");
+      else if (!r.getString("closed") || !(was === "done" || was === "wontdo")) r.set("closed", new Date().toISOString().replace("T", " "));
+    }
+  }
+  if (b.note !== undefined) {
+    const n = String(b.note == null ? "" : b.note).trim();
+    if (n.length > 2000) throw new BadRequestError("{{plain:server.admin.noteTooLong}}");
+    if (n !== r.getString("staff_note")) { r.set("staff_note", n); changed.push("note"); }
+  }
+  if (b.issue !== undefined) {
+    const raw = String(b.issue == null ? "" : b.issue).trim().replace(/^#/, ""), n = raw === "" ? 0 : Number(raw);
+    if (!/^\d{0,6}$/.test(raw) || !(n >= 0 && n <= 999999)) throw new BadRequestError("{{plain:server.admin.badIssue}}");
+    if (n !== (r.getInt("issue") || 0)) { r.set("issue", n); changed.push("issue"); }
+  }
+  if (changed.length) { $app.save(r); u.log(u.who(me), "feedback-edit", "", r.getString("kind") + ": " + changed.join(", "), r.getString("author")); }
+  return e.json(200, { item: { id: r.id, status: r.getString("status") || "new", note: r.getString("staff_note"), issue: r.getInt("issue") || 0, closed: r.getString("closed") } });
+}, $apis.requireAuth("staff"));
+
+// DELETE /api/admin/feedback/{id} → {ok} — deletes one feedback note and its screenshots (spam, a picture that
+// shouldn't be there; since #188 Done no longer deletes)
 routerAdd("DELETE", "/api/admin/feedback/{id}", (e) => {
   const u = require(`${__hooks}/admin_utils.js`), me = u.requireStaff(e);
   const r = $app.findRecordById("feedback", e.request.pathValue("id")); $app.delete(r);

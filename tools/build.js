@@ -289,10 +289,11 @@ fs.rmSync(out+'/pb_hooks', { recursive: true, force: true }); fs.mkdirSync(out+'
 for (const f of fs.readdirSync(path.join(__dirname,'..','server','pb_hooks')))
   fs.writeFileSync(out+'/pb_hooks/'+f, f.endsWith('.js') ? RJ('server/pb_hooks/'+f) : R('server/pb_hooks/'+f));
 // The texts the Go side shows (server/pocketbase-main.go: serverTexts, read at start from the hooks folder): the
-// sign-in code tries moved there from account.pb.js (8 Nov 2026), and the own-portrait messages (server/portrait.go, #83). Plain text; a key here must be one Go knows.
+// sign-in code tries moved there from account.pb.js (8 Nov 2026), the own-portrait messages (server/portrait.go, #83) and the feedback-screenshot ones (server/feedback_shots.go, #188). Plain text; a key here must be one Go knows.
 { const plain = k => textErr(() => TEXT.fillOne(TEXTS, k, 'plain', {}, USED));
   fs.writeFileSync(out+'/pb_hooks/go-texts.json', JSON.stringify({ codeGone: plain('server.account.codeGone'), tooManyWrongCodes: plain('server.account.tooManyWrongCodes'),
-    ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])) }, null, 1) + '\n'); }
+    ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])),
+    ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])) }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
 // (tools/text.js). Written after every source is filled, so USED knows which markup each text takes. A static file of

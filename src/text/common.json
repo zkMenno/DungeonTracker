@@ -45,7 +45,14 @@
     "thankYou": "Thank you!",
     "yourMessageIsIn": "Your message is in.",
     "ifAReplyHelps": "If a reply helps, you’ll get one by email.",
-    "close2": "Close"
+    "close2": "Close",
+    "addShots": "Add screenshots",
+    "shotsHint": "Up to 3, seen only by our support team. On a computer you can also paste one.",
+    "shotsSignIn": "Signed in, you can add screenshots too.",
+    "shotsList": "Screenshots to send",
+    "removeShot": "Remove screenshot",
+    "threeAtMost": "Three screenshots at most.",
+    "signInAgain": "You’ve been signed out. Sign in again to send screenshots."
   },
   "sheetLoad": {
     "yourCharacters": "← Your characters",
