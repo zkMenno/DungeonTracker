@@ -31,6 +31,7 @@
   "duration": "how long it lasts",
   "email": "an email address",
   "ended": "what ends",
+  "date": "a date, like 12 Feb 2027",
   "error": "the error message",
   "ft": "a distance in feet",
   "half": "half the damage rolled, rounded down",

@@ -92,6 +92,8 @@
     "from": "Label before who sent it",
     "page": "Label before the page it came from",
     "device": "Label before the browser and screen size",
+    "shots": "Label before how many screenshots came with it (only when there are some)",
+    "shotsWhere": "After the number of screenshots: where to see them (they aren’t in the email)",
     "unchecked": "After an email address someone typed in the box (it may not be theirs)",
     "anonymous": "Who sent it, when signed out without an email",
     "button": "Button to the app",

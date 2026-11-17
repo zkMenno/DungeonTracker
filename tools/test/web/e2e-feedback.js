@@ -1,7 +1,9 @@
 // The 🐞 feedback box (web/feedback.js): send a bug report from the front page footer while signed out, check it is
 // stored for the superuser only, and that a signed-out sender can't read feedback or pose as someone else. Each note
 // is also emailed to the support address (server/pb_hooks/feedback.pb.js): to the fake mail server here, with Reply-To
-// the sender and the sender's text escaped.
+// the sender and the sender's text escaped. Screenshots (#188): signed out the box only says that signed-in players
+// can add them; signed in, a player picks one and pastes another, removes one, and sends: the note is stored with its
+// screenshot and the mail says how many came with it.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), { execFileSync } = require('child_process');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
 (async () => {
@@ -38,6 +40,34 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const m2 = evil.ok && (await support(2))[1];
   ok('the sender’s markup is escaped, the subject keeps no line break, and no Reply-To without an address', m2 && !m2.html.includes('<img src=x') && m2.html.includes('&lt;img src=x')
     && !/[\r\n]/.test(m2.subject) && m2.subject.startsWith('Feedback (bug): Line one Bcc:') && !m2.replyTo && /someone signed out/.test(m2.html), m2 && { subject: m2.subject, replyTo: m2.replyTo });
+  // ── Screenshots (#188) ──
+  await p.goto(B + '/'); await p.click('.foot [data-feedback]'); await p.waitForSelector('#fbpop.show');
+  ok('signed out: no 📎 button, and the line about signing in', !await p.$('#fbpop .fbadd') && /Signed in, you can add screenshots too/.test(await p.textContent('#fbpop')));
+  await p.keyboard.press('Escape');
+  const em = 'shots' + Date.now() + '@example.test';
+  await fetch(B + '/api/collections/users/records', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: su.token }, body: JSON.stringify({ email: em, password: 'Passw0rd-sh1', passwordConfirm: 'Passw0rd-sh1' }) });
+  const au = await (await fetch(B + '/api/collections/users/auth-with-password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identity: em, password: 'Passw0rd-sh1' }) })).json();
+  await p.evaluate(a => localStorage.setItem('pocketbase_auth', JSON.stringify(a)), { token: au.token, record: au.record });
+  const PNG = fs.readFileSync(require('path').join(__dirname, '..', 'fixtures', 'portrait-photo.jpg'));
+  await p.goto(B + '/'); await p.click('.foot [data-feedback]'); await p.waitForSelector('#fbpop.show .fbadd');
+  await p.setInputFiles('#fbpop .fbfile', { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: PNG });
+  await p.waitForSelector('#fbpop .fbthumbs li img');
+  // a paste, as on a computer: a small PNG from the clipboard
+  await p.evaluate(async () => { const c = document.createElement('canvas'); c.width = 300; c.height = 200; c.getContext('2d').fillRect(0, 0, 50, 50);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')); const dt = new DataTransfer(); dt.items.add(new File([blob], 'paste.png', { type: 'image/png' }));
+    document.querySelector('#fbtext').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  await p.waitForFunction(() => document.querySelectorAll('#fbpop .fbthumbs li').length === 2);
+  ok('signed in: a picked photo and a pasted screenshot each show a thumbnail', (await p.$$('#fbpop .fbthumbs li img')).length === 2);
+  await p.screenshot({ path: watch.shot('feedback-shots-390.png') });
+  await p.click('#fbpop [data-rm="1"]');
+  ok('× removes one', (await p.$$('#fbpop .fbthumbs li')).length === 1);
+  await p.fill('#fbtext', 'The roll card covers the HP bar, screenshot attached'); await p.click('#fbpop .fbsend'); await p.waitForSelector('.fbtick-big');
+  ok('sending with a screenshot shows the thank-you', /Thank you/.test(await p.textContent('#fbpop')));
+  const l2 = await (await fetch(B + '/api/collections/feedback/records?sort=-created&filter=' + encodeURIComponent('text~"screenshot attached"'), { headers: { Authorization: su.token } })).json();
+  const f2 = l2.items && l2.items[0];
+  ok('stored with its one screenshot, from the signed-in player', f2 && f2.shots.length === 1 && f2.author === au.record.id && f2.status === 'new', f2);
+  const m3 = (await support(3)).find(m => m.html.includes('screenshot attached'));
+  ok('the mail says one screenshot came with it (the picture stays in the app)', m3 && /Screenshots:<\/b> 1 \(in the Site admin/.test(m3.html), m3 && m3.html.slice(0, 300));
   ok('no script errors', !errs.length);
   await b.close();
 })().catch(e => { console.error('ERR', e.message); process.exit(1); });

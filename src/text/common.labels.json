@@ -44,6 +44,13 @@
       "🐞 Feedback box",
       "The box behind “Report a bug or share an idea”."
     ],
+    "addShots": "Button (signed in): pick screenshots to send with the note",
+    "shotsHint": "Small print under that button",
+    "shotsSignIn": "Small print when signed out (only signed-in players add screenshots)",
+    "shotsList": "Screen-reader label: the row of picked screenshots",
+    "removeShot": "Screen-reader label of the × on a screenshot (its number follows)",
+    "threeAtMost": "Error: more than three screenshots picked",
+    "signInAgain": "Error: the sign-in ran out while sending screenshots",
     "kindBug": "Text: Bug",
     "kindIdea": "Text: Idea",
     "kindOther": "Text: Other",

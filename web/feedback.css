@@ -66,3 +66,19 @@
 .inlogo svg{width:36px;height:36px;transform:rotate(-18deg)}
 .insteps{margin:0;padding-left:22px;display:grid;gap:8px;line-height:1.45}
 .insteps + .fbsub{margin-top:12px}   /* the Brave line under Safari's steps */
+
+/* ── Screenshots (signed in; #188): the 📎 button, its small print and the thumbnails with a × each ───────────── */
+.fbshots{margin:0 0 12px}
+.fbshotrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.fbshothint{margin:6px 0 0;color:var(--muted);font-size:16px;line-height:1.4;text-wrap:pretty}
+.fbcard > .fbshothint{margin:0 0 12px}
+.fbthumbs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 0;padding:0;list-style:none}
+.fbthumbs li{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--raised)}
+.fbthumbs img{display:block;width:100%;height:100%;object-fit:cover}
+.fbnothumb{display:grid;place-items:center;width:100%;height:100%;font-size:1.6rem}
+.fbrm{position:absolute;top:2px;right:2px;width:44px;height:44px;display:grid;place-items:start end;padding:2px;border:0;background:none;cursor:pointer;font-size:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.fbrm::before{content:"×";display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:18px;line-height:1;color:#fff;background:rgba(0,0,0,.6);transition:transform var(--t-press,120ms) var(--ease-out,ease)}
+.fbrm:active::before{transform:scale(.9)}
+.fbrm:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--brass);border-radius:10px}
+@media (hover:hover) and (pointer:fine){ .fbrm:hover::before{background:rgba(0,0,0,.8)} }
+.fbcard .btn:active{transform:scale(.97)}
