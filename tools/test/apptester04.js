@@ -16,7 +16,7 @@
 //     4 + 3 slots, Barkskin and Spider Climb, Lucky, the custom actions, the companions, disguised feats hidden;
 //   a magic item's spells (Staff of Healing): there only while it's attuned, cast with its charges; its charges back
 //     at dawn (the long rest): 1d6 + 4 rolled, not all 10 (D&D Beyond's resetTypeDescription);
-//   attunement: Attune / End attunement with the confirm box ("This only changes Dungeon Tracker, not D&D Beyond"),
+//   attunement: Attune / End attunement with the confirm box ("Only in Dungeon Tracker: your next sync sets it back to what D&D Beyond has"),
 //     AC, saves, charges and spells following at once, "Attuned to n of 3", the change list, the 4th-item picker (the
 //     action waits for a pick; Cancel changes nothing), two devices merged, a sync where D&D Beyond changed the item
 //     (its numbers win) and one where it didn't (kept), a partial sync's reset, junk in a saved tracker, and a viewer
@@ -249,8 +249,8 @@ withBrowser(async browser => {
   await p.click('[data-act="gearat"][data-k="'+RING+'"]'); await p.waitForSelector('.modal.confirm');
   const cf = await p.evaluate(() => { const m = document.querySelector('.modal.confirm'), b = [...m.querySelectorAll('.mbtns .btn')];
     return { t: m.querySelector('h3').textContent, body: m.querySelector('p').textContent, ok: b[1].textContent, right: b[1].getBoundingClientRect().left > b[0].getBoundingClientRect().left && b[1].classList.contains('primary'), focus: document.activeElement === b[0] }; });
-  check('End attunement asks: title, "This only changes Dungeon Tracker, not D&D Beyond", End attunement on the right, focus on Cancel',
-    cf.t === 'End attunement to the Ring of Protection?' && /This only changes Dungeon Tracker, not D&D Beyond\./.test(cf.body) && cf.ok === 'End attunement' && cf.right && cf.focus, cf);
+  check('End attunement asks: title, "Only in Dungeon Tracker: your next sync sets it back", End attunement on the right, focus on Cancel',
+    cf.t === 'End attunement to the Ring of Protection?' && /Only in Dungeon Tracker: your next sync sets it back to what D&D Beyond has\./.test(cf.body) && cf.ok === 'End attunement' && cf.right && cf.focus, cf);
   await p.waitForTimeout(400); await shot(p, 'gear-end-attunement-confirm-390-dark');
   await p.click('.modal.confirm [data-m="0"]'); await p.waitForTimeout(200);
   check('Cancel changes nothing', (await look(p)).n === 3 && !(await look(p)).ch.length);
@@ -279,7 +279,7 @@ withBrowser(async browser => {
     return { t: m.querySelector('h3').textContent, body: m.textContent.replace(/\s+/g, ' '), opts: [...m.querySelectorAll('.atopt')].map(o => o.textContent.trim()), ok: m.querySelector('[data-m="1"]').textContent,
       dis: m.querySelector('[data-m="1"]').disabled, h: Math.min(...[...m.querySelectorAll('.atopt')].map(o => o.getBoundingClientRect().height)) }; });
   check('a 4th item: the picker lists the three attuned, the action waits for a pick, rows 44 px', pk.t === 'Attune to the Brooch of Quiet Steps?' && /attuned to 3 items, the most you can be/.test(pk.body)
-    && JSON.stringify(pk.opts) === '["Cloak of Protection","Ring of Protection","Staff of Healing"]' && pk.dis && pk.ok === 'End and attune' && pk.h >= 44 && /not D&D Beyond/.test(pk.body), pk);
+    && JSON.stringify(pk.opts) === '["Cloak of Protection","Ring of Protection","Staff of Healing"]' && pk.dis && pk.ok === 'End and attune' && pk.h >= 44 && /next sync sets it back to what D&D Beyond has/.test(pk.body), pk);
   await p.click('.modal.confirm .atopt:nth-child(2)'); await p.waitForTimeout(450);
   check('…a pick enables it', await p.evaluate(() => !document.querySelector('.modal.confirm [data-m="1"]').disabled));
   await shot(p, 'gear-attune-picker-390-dark');
