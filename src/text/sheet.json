@@ -63,7 +63,9 @@
     "vulnerabilities": "Vulnerabilities",
     "jackInit": "Jack of All Trades adds half your proficiency bonus ({bonus})",
     "jackSkills": "<b>Jack of All Trades</b>: {bonus} on every skill without a dot.",
-    "dangerSense": "Advantage on Dexterity saves against effects you can see (Danger Sense)"
+    "dangerSense": "Advantage on Dexterity saves against effects you can see (Danger Sense)",
+    "saveAdvWhen": "Advantage on saving throws {when} ({who})",
+    "saveDisWhen": "Disadvantage on saving throws {when} ({who})"
   },
   "combat": {
     "pickThisWeaponAs": "Pick this weapon as a mastery to use it",
@@ -515,7 +517,10 @@
     "onTheRoll": "on the roll (included)",
     "activate": "Activate",
     "recover": "Recover",
-    "isOn": "(on)"
+    "isOn": "(on)",
+    "aFeature": "a feature",
+    "advantageWhen": "advantage {when}",
+    "disadvantageWhen": "disadvantage {when}"
   },
   "pets": {
     "title": "Companions",

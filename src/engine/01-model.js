@@ -328,14 +328,27 @@ function compact(full){
   // feature isn't the 2024 "Core … Traits" one derive() knows by name, so the flag is kept (nomc) and derive() leaves
   // those out (AppTester-04 check, 8 Nov: a Rogue / Druid / Barbarian showed five proficient saves instead of two).
   const startCls = ((d.classes||[]).find(c => c && c.isStartingClass && c.definition) || {definition:{}}).definition.name || null;
+  // Who gives a modifier: its componentId is a class feature's, a picked option's (Cloud Rune, Eldritch Mind), a
+  // species trait's (Brave), a feat's or an item's id. Named on the roll card's advantage line (edges, derive()).
+  const compName = {}, nameIt = x => { if (x && x.id != null && typeof x.name === 'string' && x.name && compName[x.id] == null) compName[x.id] = x.name.slice(0, 60); };
+  (d.classes||[]).forEach(c => c && (c.classFeatures||[]).forEach(f => f && nameIt(f.definition)));
+  Object.values(d.options||{}).forEach(l => (l||[]).forEach(o => o && nameIt(o.definition)));
+  ((d.race||{}).racialTraits||[]).forEach(t => t && nameIt(t.definition));
+  (d.feats||[]).forEach(f => f && nameIt(f.definition));
+  (d.inventory||[]).forEach(i => i && nameIt(i.definition));
   const mods = [];
   for (const [src, list] of Object.entries(d.modifiers||{})) for (const m of (list||[])) {
+    // advantage / disadvantage (#189): D&D Beyond's restriction text ('' or null: always; else when it applies, "to
+    // avoid or end the Frightened condition") as rs, always a string, so a sheet saved before this has none and its
+    // modifiers are left out (they can't tell an always-on advantage from a conditional one); who: the feature's name
+    const edge = m.type === 'advantage' || m.type === 'disadvantage';
     mods.push({src, type:m.type, sub:m.subType, value:m.value, fixed:m.fixedValue, dice: m.dice ? m.dice.diceString : null, comp:m.componentId, statId:m.statId, label:m.friendlySubtypeName, pbBonus: (m.bonusTypes||[]).includes(1) || undefined,
       nomc: src === 'class' && m.availableToMulticlass === false && startCls && featCls[m.componentId] && featCls[m.componentId] !== startCls || undefined,
       // hit points per level from a class feature count that class's levels (Draconic Resilience: +1 per Sorcerer
       // level), not the character's: D&D Beyond does the same. Feats and species (Tough) count every level.
       cls: src === 'class' && m.subType === 'hit-points-per-level' && featCls[m.componentId] || undefined,
-      min1: m.statId && min1Opts.has(m.componentId) || undefined});
+      min1: m.statId && min1Opts.has(m.componentId) || undefined,
+      rs: edge ? String(m.restriction || '').trim().slice(0, 160) : undefined, who: edge && compName[m.componentId] || undefined});
   }
   const actions = [];
   for (const [src, list] of Object.entries(d.actions||{})) for (const a of (list||[])) {
@@ -576,8 +589,19 @@ function derive(c){
 
   const saveAll = bonusSum('saving-throws');   // Ring / Cloak of Protection and the like
   const saves = ABIL.map(a => { const p = has('proficiency', ABIL_SLUG[a]+'-saving-throws'); return {a, name:ABIL_NAME[a], prof:p, bonus: mod[a] + (p?pb:0) + saveAll + bonusSum(ABIL_SLUG[a]+'-saving-throws')}; });
-  // any "advantage on saving throws" modifier is assumed to be the Halfling's Brave trait
-  const saveNotes = mods.filter(m=>m.type==='advantage' && m.sub==='saving-throws').length ? ['Advantage on saves vs Frightened (Brave)'] : [];
+  // Advantage and disadvantage from passive features (#189): D&D Beyond's advantage / disadvantage modifiers, each
+  // {mode, sub, rs, who}. An empty restriction (rs '') sets the roll (Cloud Rune: Sleight of Hand and Deception), one
+  // with a restriction is a hint on the roll card (Brave: "to avoid or end the Frightened condition"); edgeFor() in
+  // 12b-conditions.js matches them to a roll. Sheets saved before #189 have no rs: left out (edgesKnown false, the
+  // Halfling module's Brave row stands in, src/classes.js).
+  const edges = mods.filter(m => (m.type === 'advantage' || m.type === 'disadvantage') && typeof m.rs === 'string' && m.sub)
+    .map(m => ({ mode: m.type === 'advantage' ? 'adv' : 'dis', sub: m.sub, rs: m.rs, who: m.who || m.label || '', src: m.src }));
+  const edgesKnown = mods.some(m => typeof m.rs === 'string');
+  // the Stats tab's line under the saves: every save-wide one with a restriction ("Advantage on saving throws to avoid
+  // or end the Frightened condition (Brave)"); older sheets: the old Brave guess
+  const saveNotes = edgesKnown
+    ? edges.filter(e => e.sub === 'saving-throws' && e.rs).map(e => e.mode === 'adv' ? '{{plain:sheet.stats.saveAdvWhen when='+e.rs.replace(/\.$/, '')+' who='+(e.who || 'a feature')+'}}' : '{{plain:sheet.stats.saveDisWhen when='+e.rs.replace(/\.$/, '')+' who='+(e.who || 'a feature')+'}}')
+    : mods.filter(m=>m.type==='advantage' && m.sub==='saving-throws').length ? ['Advantage on saves vs Frightened (Brave)'] : [];
   // Danger Sense (Barbarian 2, both editions): D&D Beyond's "advantage on Dexterity saving throws" from a class feature
   // (AppTester-04 check, 8 Nov: it wasn't said anywhere). The roll sheet of a DEX save says it too (src/classes.js).
   const dangerSense = mods.some(m => m.type === 'advantage' && m.sub === 'dexterity-saving-throws' && m.src === 'class');
@@ -754,7 +778,9 @@ function derive(c){
   // the lowest d20 that crits on a weapon or unarmed attack: Champion's Improved Critical (19) / Superior Critical (18)
   const featNames = new Set(c.classes.flatMap(k => (k.features || []).map(f => f.name)));
   const critMin = featNames.has('Superior Critical') ? 18 : featNames.has('Improved Critical') ? 19 : 20;
-  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
+  // heavy armour worn with "Stealth: Disadvantage" (D&D Beyond's stealthCheck 2): a disadvantage edge on Stealth (#189)
+  if (armor && armor.stealthDis) edges.push({ mode: 'dis', sub: 'stealth', rs: '', who: armor.name || 'Armor', src: 'item' });
+  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, edges, edgesKnown, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
     speedFt, speedM: ftToM(speedFt), weapons, unarmed, masteries, archery, ...modular,
     savage, ammo, nextXp, line, profs, feats, jack, jackEd, checkBonus, featActs,
     // Disciple of Life (Life Domain): D&D Beyond's bonus to healing spells, 2; the slot's level is added when cast (§8b)

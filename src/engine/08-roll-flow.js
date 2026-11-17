@@ -181,7 +181,7 @@ function startAttack(w, o){
     const n = plainAmmo(w.ammoKind);
     if (n && itemLeft(n) > 0) { S.spent = Object.assign({}, S.spent, {[n]: ((S.spent||{})[n]||0) + 1}); if (n === ARROW_N) S.fired = (S.fired||0) + 1; save(); paintRes(); }
   }
-  const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit', exh: condPen('attack') }; checkRoll = null;
+  const me = cur = { w, o, mode:o.mode, t:d20(o.mode), hrid:{}, dmg:null, veil:'hit', exh: condPen('attack'), edge: !!o.edge && o.mode !== 'norm' }; checkRoll = null;
   ridersFor(w, cur, 'hit').filter(x => x.auto).forEach(x => applyRider(x, true, 'hit'));   // Sacred Weapon and the like
   const k = atkFx(w);
   paintCur([], true, 'next');   // 1. the empty sheet slides in from the right
@@ -284,7 +284,7 @@ function curSheetHtml(anim){
     if (veil) { /* options appear once the roll is in */ }
     else if (!d) {
       h += optRow('{{rolls.attack.rerolls}}', [canLuck(c.t) && luckItem()]);
-      h += againRow(c);
+      h += againRow(c) + firstDieBtn(c, 'atkfirst');
       h += riderRows(w, c, 'hit');
       h += castOfferRow(w);   // a spell attack just cast: its class's after-cast offer (Wild Magic Surge, §8c)
       h += boostBox([inspItem('inspre','d20'), !hasBoost(c,'bless') && blessItem(), !hasBoost(c,'bardic') && bardItem()]);
@@ -370,12 +370,15 @@ function modeWhen(what, advWhy, disWhy){
 // (Poisoned, Prone, Invisible…, §12b) and from class features that give advantage right now (advNow: Reckless Attack
 // switched on), 'norm' when an advantage and a disadvantage cancel out, null when nothing says either. Any disadvantage
 // still cancels a feature's advantage (one of each = a normal roll). html: the lines that say why (condnote).
+// Passive features count like conditions (#189, condHint with w: "✨ <feature>: advantage" sets the roll, a 💡 line
+// when it only counts sometimes); hint: the 💡 lines alone, for a roll nothing else changes; edge: the mode came from
+// such a feature, so the hit card offers "Count the first die only".
 function knownMode(w){
-  const ch = condHint('attack');
+  const ch = condHint('attack', '', w);
   const now = MODS.map(m => m.advNow ? m.advNow(w) : '').filter(Boolean);
   const mode = now.length ? (ch.mode === 'dis' || ch.mode === 'norm' ? 'norm' : 'adv') : ch.mode;
   const nowHtml = now.length ? '<div class="condnote">'+now.map(t => '<span>{{rolls.setup.featureAdvantage what='+esc(t)+'}}</span>').join('')+'</div>' : '';
-  return { mode, html: ch.html + nowHtml };
+  return { mode, html: ch.html + nowHtml, hint: ch.hint, edge: ch.edge && !now.length };
 }
 // A choice that has to be made before the d20 is rolled: magic ammunition with some left to pick from, or a class
 // feature's own setup row (💢 Go reckless: Reckless Attack is declared before the first attack, not after seeing it).
@@ -389,7 +392,7 @@ function attackGo(name){
   const w = findW(name); if (!w) return;
   if (ui.askAdv || preRoll(w)) return attackSetup(name);
   const kn = knownMode(w);
-  pickMode(kn.mode || 'norm', name, kn.mode ? kn.html : '');
+  pickMode(kn.mode || 'norm', name, kn.mode ? kn.html : kn.hint, kn.edge);
 }
 // Step 0 for an attack: pick how you roll (advantage / normal / disadvantage, with reasons that fit this weapon),
 // and the ammunition when there's magic ammo for it. One tap on a mode rolls (pickMode). Clears any open roll.
@@ -438,12 +441,13 @@ const ammoPick = w => { const n = AMMO[w.name]; return n ? ammoChoices(w).find(a
 const ammoNote = a => (a.bonus ? '{{rolls.setup.toHitAndDamage bonus='+a.bonus+'}} ' : '')+(a.xdmg.length ? '{{rolls.setup.extraToAddOn dice='+a.xdmg.map(x => x.dice+' '+esc(x.type.toLowerCase())).join(' + ')+'}} ' : '')+'{{rolls.setup.oneIsUsedUp}}';
 // a mode was picked on the mode step (or by attackGo): roll to hit. Weapons can add Sneak Attack and Savage Attacker;
 // spells can't. why: the lines saying why the sheet rolled with advantage / disadvantage by itself (attackGo), shown on the hit card.
-function pickMode(m, name, why){
+// edge: the mode came from a passive feature (knownMode), so the hit card offers "Count the first die only".
+function pickMode(m, name, why, edge){
   const w = findW(name); if (!w) return;
   // spells with several beams / rays (Eldritch Blast, Scorching Ray) queue one attack per beam
-  if (w.spell) { const n = w.beams || 1, s1 = {w, mode:m, why, sneak:false, savage:false, label:w.name+(n > 1 ? ', '+w.beamWord : '')};
+  if (w.spell) { const n = w.beams || 1, s1 = {w, mode:m, why, edge, sneak:false, savage:false, label:w.name+(n > 1 ? ', '+w.beamWord : '')};
     return startAttack(w, n > 1 ? {...s1, title:w.name, queue: Array.from({length:n-1}, () => s1), step:'{{rolls.attack.stepFirst total='+n+'}}', n} : s1); }
-  startAttack(w, {mode:m, why, sneak:true, savage:true});
+  startAttack(w, {mode:m, why, edge, sneak:true, savage:true});
 }
 // a weapon by name, or a spell attack set up by castSpell()
 const findW = name => D.weapons.find(x=>x.name===name) || SPELL_W[name];
@@ -557,7 +561,7 @@ function useManeuver(kind){
 function rollCheck(label, bonus){
   if (ui.askAdv) return checkSetup(label, bonus);
   const ch = condHint(...condKindOf(label));
-  rollCheckMode(label, bonus, ch.mode || 'norm', { why: ch.html });   // (the note also says what fails by itself, Paralyzed…)
+  rollCheckMode(label, bonus, ch.mode || 'norm', { why: ch.html, edge: ch.edge });   // (the note also says what fails by itself, Paralyzed…)
 }
 // Step 0 for a check when this device asks first: pick how you roll, with reasons that fit a check, a save or
 // initiative. One tap picks the mode and rolls (rollCheckMode). Normal is highlighted.
@@ -577,7 +581,8 @@ function checkSetup(label, bonus){
 // opts.ds: a death save (§12 dsRoll): the card also shows and applies the outcome (dsApply)
 function rollCheckMode(label, bonus, mode, opts){
   cur = null;
-  const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true, why: (opts && opts.why) || '' };
+  // edge: the mode came from a feature (Cloud Rune…, #189), so the card offers "Count only the first die" (chkfirst)
+  const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true, why: (opts && opts.why) || '', edge: !!(opts && opts.edge) && mode !== 'norm' };
   if (opts && opts.ds) { me.ds = true; me.dsBefore = { s: S.dsS, f: S.dsF, hp: S.hp }; }
   me.exh = me.ds ? condPen('save') : condPen(...condKindOf(label));   // 2024 exhaustion: −2 a level on every d20 test (§12b)
   chkEmoji = checkEmoji(label);
@@ -600,10 +605,28 @@ function paintCheck(animate, fresh, trans){
       + (k.ds && !k.veil ? dsResult(k) : '') + (k.veil ? '' : srMark(k.srv))
       + exhLine(k.exh)
       + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
-    + (k.veil ? '' : (k.ds || k.mode !== 'norm' ? '' : againBtns('chkagain', k.t)) + optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && luckItem()])
+    + (k.veil ? '' : (k.ds || k.mode !== 'norm' ? '' : againBtns('chkagain', k.t)) + firstDieBtn(k) + optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && luckItem()])
     + MODS.flatMap(m => m.checkRows ? m.checkRows(k) : []).join('')
     + boostBox([inspItem('inspre','d20'), isSave ? !hasBoost(k,'bless') && blessItem(true) : !hasBoost(k,'guidance') && guidanceItem(), !hasBoost(k,'bardic') && bardItem()])
     + '<div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'), !fresh, trans);
+}
+// A feature set the mode (#189: Cloud Rune's advantage, heavy armour's Stealth disadvantage) but it doesn't apply
+// this time: "Count only the first die" turns the card into a normal roll with the die rolled first (no new roll, so
+// nothing to pick after seeing it twice; Menno, 17 Nov: auto from features, still overridable). Before any reroll.
+// (the hit card too, act 'atkfirst': a weapon or spell attack a feature set, #189)
+const firstDieBtn = (k, act = 'chkfirst') => !k.edge || k.again || k.t.dice.length !== 2 || k.t.busy || k.t.luck.length || k.t.insp ? '' : '<div class="bd againrow"><span class="optlb">{{rolls.check.edgeNotNow}}</span>'
+  + '<div class="againbtns"><button class="btn" data-act="'+act+'">{{rolls.check.firstDieOnly}}</button></div></div>';
+function checkFirstDie(){
+  const k = checkRoll, t = k && k.t;
+  if (!t || k.veil || !k.edge || k.again || t.dice.length !== 2 || t.busy || t.luck.length || t.insp) return;
+  t.dice = [t.dice[0]]; t.pick = t.dice[0]; k.mode = 'norm'; k.edge = false; flipKeys.add('d20');
+  paintCheck(true); flipKeys.clear();
+}
+function attackFirstDie(){
+  const c = cur, t = c && c.t;
+  if (!t || c.veil || c.dmg || !c.edge || c.again || t.dice.length !== 2 || t.busy || t.luck.length || t.insp) return;
+  t.dice = [t.dice[0]]; t.pick = t.dice[0]; c.mode = 'norm'; c.edge = false; c.view = 'hit'; flipKeys.add('d20');
+  paintCur(['hit']);
 }
 // the d20 that now counts, as one die for the reroll animation
 const newD20 = t => [{s:20, v: t.pick}];

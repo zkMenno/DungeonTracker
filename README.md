@@ -25,6 +25,7 @@ One engine, two ways to run it:
     bash tools/test.sh sheets            # lint + every browser test on the claude.ai sheets and the fixture sheets in tools/test/fixtures/sheets
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
+    bash tools/verify.sh <tests>         # a builder's check: set-up, fresh local server, the named tests, screenshots, a "Verified:" line
     bash tools/test.sh perf              # page speed on a slowed-down phone, with budgets (tools/perf.js; opt-in, not in `all`, ~7 min)
     node tools/perf-mobile.js <url>      # how quick an open sheet feels on a slowed phone: scrolls, drawers, tabs, rolls, the roll card (PERF_ONLY=roll: only that) (no budgets; a
                                          # running tools/devserver.sh reset fixtures; PERF_RUNS=3 PERF_JSON=… for a before/after; ~3 min a run)
@@ -186,8 +187,9 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
 1. Works on its own branch from the latest `staging`, named `<topic>-<date>` (e.g. `consumable-sync-2026-11-10`), and
    pushes it. It does not push to `staging` or `main`, does not open a PR, does not merge and does not rebase onto other
    builders' work.
-2. Checks locally, cheap: `npm run check` (build + lint) and only the tests for the area it touched. The full suite is the
-   merge chat's job, once per batch.
+2. Checks locally, cheap: `npm run check` (build + lint), then `bash tools/verify.sh <tests>`: the tests for the area
+   it touched plus those `REVIEW.md`'s checklist names for its diff, on a fresh local server, with screenshots it looks
+   at (CLAUDE.md "Verification loop"). The full suite is the merge chat's job, once per batch.
 3. Does not edit `claude/todo.md` or `_archive/shipped-log-*.md` (project docs every chat touches). The merge chat
    writes them once per batch. Docs that belong to the change (README, `DESIGN.md`, its own spec) stay on its branch.
 4. Files one issue `Ready: <topic>`, label `ready-to-merge`, with: branch; the `staging` commit it started from; tier
@@ -210,6 +212,9 @@ trigger to `deploy.yml` without telling Menno; it would make every PR push cost 
    Docs touched: <README / DESIGN.md / spec, or "none">
    Phone checks (5 min): <only what needs a person>
    Independent review: <result, for sensitive work; else "n/a">
+   Verified: <tools/verify.sh's line: tests run, screenshots looked at; or "none (why)">
+   REVIEW.md items run: <R2, R8…, or "none matched">
+   Changes checks: <existing tests, REVIEW.md, tools/verify.sh or CLAUDE.md edited, and why; or "no">
    ```
 5. A change that only touches repo docs may be merged by the chat itself (standing rule 1), as a PR into `main`. Afterwards
    it brings `staging` up to date with `main` (a fast-forward when `staging` has nothing new, else merge `main` into
@@ -228,7 +233,12 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
    conflicts there. Never a force-push: a changed branch gets a new name. If `staging` moves later (the text editor
    commits there), it merges `staging` in again and re-runs the suite.
 4. Runs the full suite once on the batch (`bash tools/test.sh all`, in the background, polled about every 10 minutes,
-   no `dist` rebuild while it runs) and opens ONE PR into `staging`. No CI starts.
+   no `dist` rebuild while it runs) and opens ONE PR into `staging`. No CI starts. For each Ready issue with "Changes
+   checks", it also runs `staging`'s old version of each edited test on the batch (`git show origin/staging:<file> >
+   /tmp/old-<name>`): if that fails, the issue must say which behaviour changed on purpose, else it's left out.
+   A failing test may be re-run once to tell a flake from a real failure; a test that passes on the re-run still gets a
+   `Job: Flaky <test>` issue (never "passed on re-run" and forgotten). Real failures: fix in the batch or leave the
+   issue out, at most three rounds, then report.
 5. On Menno's "merge": squash-merges pinned to the tested head
    (`gh api -X PUT repos/zkMenno/DungeonTracker/pulls/<n>/merge -f merge_method=squash -f sha=<head>`). That push to
    `staging` starts the one CI run. It waits for it to go green (`gh run list -R zkMenno/DungeonTracker --branch staging`),
