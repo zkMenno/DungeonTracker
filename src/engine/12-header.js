@@ -159,17 +159,18 @@ function termDrawer(term){
 // same bubble as on the Stats tab (toggleTip, §16; the drawer stays open under it). The abilities are the Stats tab's
 // own tiles (abilitiesHtml, §10), not a copy.
 function statsTile(){
-  return '<button type="button" class="vt tile ctile" data-act="statsmenu" aria-expanded="'+(drawerKind==='stats')+'" aria-label="{{attr:sheet.header.coreStatsOpen}}"><div class="k kc"><span class="kl">{{sheet.header.coreStats}}</span><span class="ks" aria-hidden="true">{{sheet.header.coreStatsShort}}</span></div><div class="v" aria-hidden="true">💪</div></button>';
+  return '<button type="button" class="vt tile ctile" data-act="statsmenu" aria-expanded="'+(drawerKind==='stats')+'" aria-label="{{attr:sheet.header.coreStatsOpen}}"><div class="k kc"><span class="kl">{{sheet.header.coreStats}}</span><span class="ks" aria-hidden="true">{{sheet.header.coreStatsShort}}</span></div><div class="v" aria-hidden="true">⬡</div></button>';
 }
 // a Core tile in the ability tiles' design: emoji and name, the number big, what the number is under it
 const coreTile = (term, emo, name, val, what) => '<button class="ab tile" data-term="'+esc(term)+'" aria-label="'+esc(name+' '+val)+'"><div class="k"><span class="ae" aria-hidden="true">'+emo+'</span>'+esc(name)+'</div><div class="m">'+esc(val)+'<small>'+what+'</small></div></button>';
 function statsDrawer(){
-  return '<div class="tdr sdr">'+dhead('💪', '{{plain:sheet.header.coreStats}}', '')
+  return '<div class="tdr sdr">'+dhead('⬡', '{{plain:sheet.header.coreStats}}', '')
     + '<hr class="ddiv"><h3 class="sdh">{{sheet.header.core}}</h3><div class="abil sdcore">'
     + coreTile('Armour Class', '🛡️', '{{plain:sheet.header.armour}}', String(D.ac), '{{sheet.header.armourClass}}')
-    + coreTile('Initiative', '⚡', '{{plain:sheet.header.initiative}}', sgn(D.initiative), '{{sheet.stats.rollBonus}}')
     + coreTile('Speed', '👢', '{{plain:sheet.header.speed}}', String(effSpeed()), '{{sheet.header.metres}}')
+    + coreTile('Initiative', '⚡', '{{plain:sheet.header.initiative}}', sgn(D.initiative), '{{sheet.stats.rollBonus}}')
     + '</div><h3 class="sdh">{{sheet.stats.abilities}}</h3>'+abilitiesHtml()
+    + '<h3 class="sdh">{{sheet.stats.senses}}</h3><div class="sdsenses">'+sensesHtml()+'</div>'   // passives and senses, the Stats tab's compact list (#198 item 18)
     + '<div class="hpfoot tdfoot"><div class="ba"></div><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
 // desktop window close ✕ (hidden in the phone drawer)
@@ -357,6 +358,14 @@ function fsBtn(){
   const on = !!fsEl(), lab = on ? '{{attr:sheet.page.leaveFullScreen}}' : '{{attr:sheet.page.fullScreen}}';
   return '<button type="button" class="btn menubtn fsbtn" id="fsbtn" data-act="fullscreen" aria-pressed="'+on+'" aria-label="'+lab+'">'+(on ? FS_ICON.off : FS_ICON.on)+'</button>';
 }
+// Phones (#198 item 12, Menno 17 Nov): where the button row has no room for it (.idrow.nofs), full screen also sits at
+// the top right, above ☰, on the name's row: part of the page, so it scrolls away with the name. Hidden where the
+// browser can't go full screen (fsOk), on desktop (the row has room) and while the row's own button shows (app.css).
+function fsTop(){
+  if (!fsOk()) return '';
+  const on = !!fsEl(), lab = on ? '{{attr:sheet.page.leaveFullScreen}}' : '{{attr:sheet.page.fullScreen}}';
+  return '<button type="button" class="btn menubtn fstop" id="fstop" data-act="fullscreen" aria-pressed="'+on+'" aria-label="'+lab+'">'+(on ? FS_ICON.off : FS_ICON.on)+'</button>';
+}
 // the tap (§20): in or out of full screen (a refused request, e.g. a frame without permission, changes nothing)
 function toggleFullscreen(){
   const de = document.documentElement;
@@ -367,7 +376,7 @@ function toggleFullscreen(){
 }
 // any change (the button, Esc, the browser's own exit): swap the icon and label, and re-measure the header's bottom
 // (the sticky header's --hdrB places the desktop windows) and the Conditions word
-const FS_CHANGE = () => { const b = $('#fsbtn'); if (b) { const f = document.activeElement === b; b.outerHTML = fsBtn(); if (f && $('#fsbtn')) $('#fsbtn').focus({ preventScroll: true }); } fitHdr(true); fitDock(); };
+const FS_CHANGE = () => { [['#fsbtn', fsBtn], ['#fstop', fsTop]].forEach(([id, make]) => { const b = $(id); if (b) { const f = document.activeElement === b; b.outerHTML = make(); if (f && $(id)) $(id).focus({ preventScroll: true }); } }); fitHdr(true); fitDock(); };
 document.addEventListener('fullscreenchange', FS_CHANGE);
 document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 
@@ -454,6 +463,7 @@ function fitScrollHdr(){
   const from = Math.max(0, Math.round(app.getBoundingClientRect().top + scrollY)), key = [up, from, dx, dy, s].join('|');
   if (fitScrollHdr.key === key) return; fitScrollHdr.key = key;
   hdrUp = up; hdrFrom = from; crestS = s;
+  top.classList.toggle('nohs', !up);   // nothing to scroll away (desktop, or measured before layout): no scroll-driven fade (#198 items 7, 20)
   const st = top.style; st.setProperty('--hdrup', up + 'px'); st.setProperty('--hs0', from + 'px');
   st.setProperty('--cdx', dx + 'px'); st.setProperty('--cdy', dy + 'px'); st.setProperty('--cs', String(Math.round(s * 1000) / 1000));
   crestStep();
@@ -465,8 +475,9 @@ function crestStep(){
   const row = $('.idrow'), c = row && row.querySelector(':scope > .crest'), h1 = row && row.querySelector('.who h1'); if (!c) return;
   const up = hdrUpNow(), p = up ? Math.min(1, Math.max(0, (scrollY - hdrFrom) / up)) : 0, calm = reduceMotion();
   row.classList.toggle('mini', calm && p >= .5);
-  if (SCROLL_TL || calm) { c.style.translate = c.style.scale = ''; if (h1) h1.style.opacity = ''; return; }
+  if (SCROLL_TL || calm) { c.style.translate = c.style.scale = ''; if (h1) h1.style.opacity = ''; const f0 = row.querySelector(':scope > .fstop'); if (f0) f0.style.opacity = ''; return; }
   if (h1) h1.style.opacity = p ? String((1 - p).toFixed(3)) : '';   // the name fades as it leaves
+  const ft = row.querySelector(':scope > .fstop'); if (ft) ft.style.opacity = p ? String((1 - p).toFixed(3)) : '';   // and full screen above ☰ (#198)
   c.style.translate = p ? 'calc(var(--cdx) * ' + p.toFixed(3) + ') calc(var(--cdy) * ' + p.toFixed(3) + ')' : '';
   c.style.scale = p ? String((1 - (1 - crestS) * p).toFixed(3)) : '';
 }

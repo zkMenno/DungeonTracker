@@ -1,0 +1,77 @@
+// The one filter bar on the Spells and Traits tabs (#198 items 15 and 16, Menno 17 Nov: ONE bar, one or two lines on
+// a phone; filterBar, src/engine/08b-spells.js). Checks, at 320 / 390 px and on a laptop: the bar's height (2 lines at
+// most), that a group chip opens its popover inside the screen and only one at a time, OR within a group and AND
+// across groups, the count on the group chip, All clearing everything, Escape closing and giving focus back, a tap
+// outside closing, keyboard focus staying on a ticked option, and that a saved "healing" element pick (before Healing
+// became a Role) is dropped. Plus the class lines (#198 item 10): short at the top, long with subclasses on Traits.
+// Run: node tools/test/filter-bar.js (after the build), or via bash tools/test.sh sheets.
+const { check, withBrowser, openSheet } = require('./lib');
+
+const bar = p => p.evaluate(() => { const b = document.querySelector('.panel:not([hidden]) .fltbar') || document.querySelector('.fltbar'); const r = b.getBoundingClientRect(), ch = b.querySelector('.chip').getBoundingClientRect().height;
+  return { h: Math.round(r.height), lines: Math.round((r.height + 6) / (ch + 6)), groups: [...b.querySelectorAll('.fltg')].map(x => x.dataset.g) }; });
+const pop = p => p.evaluate(() => { const o = [...document.querySelectorAll('.fltpop')].filter(x => !x.hidden);
+  return { open: o.length, inside: o.every(x => { const g = x.parentElement.getBoundingClientRect(), l = g.left + (parseFloat(x.style.left) || 0); return l >= 0 && l + x.offsetWidth <= document.documentElement.clientWidth; }) }; });
+const shown = p => p.evaluate(() => [...document.querySelectorAll('[data-panel="spells"] .spell[data-sk]')].filter(x => !x.hidden).map(x => x.dataset.f));
+
+withBrowser(async browser => {
+  for (const width of [320, 390, 1280]) {
+    const at = '@'+width+' ';
+    // ── Spells ──
+    const p = await openSheet(browser, 'trial-mage', width, 'light');
+    await p.evaluate(() => { ui.spE = ['heal', 'fire']; ui.tab = 'spells'; render(); });
+    check(at+'spells: a saved "healing" element pick is dropped (Healing is a Role now)', await p.evaluate(() => !ui.spE.includes('heal') && ui.spE.includes('fire')));
+    await p.click('[data-act="spall"]');
+    const b = await bar(p);
+    check(at+'spells: one bar, All plus the groups, on 2 lines at most', b.lines <= 2 && b.groups.join() === 'sprole,spland,spcast,spel', b);
+    await p.click('[data-act="fbopen"][data-g="spel"]'); await p.waitForTimeout(250);
+    let o = await pop(p);
+    check(at+'spells: Element opens one popover, inside the screen', o.open === 1 && o.inside, o);
+    await p.click('[data-act="fbopen"][data-g="sprole"]'); await p.waitForTimeout(250);
+    o = await pop(p);
+    check(at+'spells: opening Role closes Element (one at a time), still inside the screen', o.open === 1 && o.inside && await p.evaluate(() => fbOpen === 'sprole'), o);
+    const all = (await shown(p)).length;
+    await p.click('[data-act="spf"][data-f="dmg"]');
+    const dmg = await shown(p);
+    check(at+'spells: Role Damage shows only damage spells, the popover stays open, focus stays on the option', dmg.length && dmg.length < all && dmg.every(f => f.split(' ').includes('dmg'))
+      && (await pop(p)).open === 1 && await p.evaluate(() => document.activeElement && document.activeElement.dataset.f === 'dmg'), dmg.length);
+    const hasUtil = await p.evaluate(() => !!document.querySelector('[data-act="spf"][data-f="util"]'));
+    if (hasUtil) { await p.click('[data-act="spf"][data-f="util"]');
+      const du = await shown(p);
+      check(at+'spells: two options in one group widen it (Damage or Utility)', du.length > dmg.length && du.every(f => /\b(dmg|util)\b/.test(f)), du.length); }
+    check(at+'spells: the group chip says how many are ticked', /\((1|2)\)/.test(await p.evaluate(() => document.querySelector('.fltg[data-g="sprole"]').textContent)));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    check(at+'spells: Escape closes the popover and gives focus back to its group chip', (await pop(p)).open === 0 && await p.evaluate(() => document.activeElement && document.activeElement.dataset.g === 'sprole'));
+    await p.click('[data-act="fbopen"][data-g="spland"]'); await p.waitForTimeout(200);
+    const save = await p.evaluate(() => !!document.querySelector('[data-act="spf"][data-f="save"]'));
+    if (save) { await p.click('[data-act="spf"][data-f="save"]');
+      const ds = await shown(p);
+      check(at+'spells: across groups the filter narrows (Damage and Save)', ds.every(f => /\bsave\b/.test(f) && /\b(dmg|util)\b/.test(f)), ds.length); }
+    await p.mouse.click(5, 5); await p.waitForTimeout(150);
+    check(at+'spells: a tap outside closes the popover', (await pop(p)).open === 0);
+    await p.click('[data-act="spall"]');
+    check(at+'spells: All clears every group', (await shown(p)).length === all && await p.evaluate(() => !ui.spF.length && !ui.spE.length && document.querySelector('[data-act="spall"]').classList.contains('on')));
+    check(at+'spells: no sideways scroll, no page errors', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !p.errs.length, p.errs);
+    await p.close2();
+    // ── Traits and the class lines (a rogue-fighter) ──
+    const t = await openSheet(browser, 'rogue-fighter', width, 'light');
+    const lines = await t.evaluate(() => ({ top: (document.querySelector(innerWidth >= 1040 ? '.whodesk' : '.col-stats .wholine, [data-panel="stats"] .wholine') || {}).textContent, cls: DATA.classes.map(k => k.name + ' ' + k.level) }));
+    check(at+'class line at the top: short, levels without subclasses ("Level 6 Halfling, Rogue 3 and Fighter 3")', /^Level \d+ .+, .+ and .+$/.test(lines.top || '') && lines.cls.every(c => lines.top.includes(c)) && !/\(|proficiency/.test(lines.top), lines);
+    await t.evaluate(() => { ui.trF = []; ui.trS = []; ui.tab = 'traits'; render(); });
+    check(at+'Traits: the long class line with subclasses and the proficiency bonus on top', await t.evaluate(() => /proficiency bonus/.test((document.querySelector('[data-panel="traits"] .trwho') || {}).textContent || '')));
+    const tb = await bar(t);
+    check(at+'traits: one bar, All plus Timing and From, on 1 line', tb.lines === 1 && tb.groups.join() === 'trkind,trsrc', tb);
+    const vis = () => t.evaluate(() => [...document.querySelectorAll('[data-panel="traits"] .tr')].filter(x => !x.hidden && !x.closest('.trsec[hidden]')).map(x => x.dataset.k + '|' + x.closest('.trsec').dataset.src));
+    const n0 = (await vis()).length;
+    await t.click('[data-act="fbopen"][data-g="trkind"]'); await t.click('[data-act="trf"][data-f="B"]');
+    const bonus = await vis();
+    check(at+'traits: Bonus shows only bonus-action traits, the popover stays open', bonus.length && bonus.length < n0 && bonus.every(x => x.split('|')[0].includes('B')) && (await pop(t)).open === 1, bonus.length);
+    await t.keyboard.press('Escape'); await t.click('[data-act="fbopen"][data-g="trsrc"]'); await t.click('[data-act="trs"][data-f="Rogue"]');
+    const br = await vis();
+    check(at+'traits: across groups it narrows (Bonus and Rogue)', br.length && br.every(x => x.endsWith('|Rogue') && x.split('|')[0].includes('B')), br);
+    check(at+'traits: the From chip counts (1); popover inside the screen', /\(1\)/.test(await t.evaluate(() => document.querySelector('.fltg[data-g="trsrc"]').textContent)) && (await pop(t)).inside);
+    await t.click('[data-act="trclr"]');
+    check(at+'traits: All clears both groups', (await vis()).length === n0 && await t.evaluate(() => !ui.trF.length && !ui.trS.length));
+    check(at+'traits: no sideways scroll, no page errors', await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && !t.errs.length, t.errs);
+    await t.close2();
+  }
+});
