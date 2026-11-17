@@ -407,7 +407,11 @@ function syncMerge(full, pick){
 function syncResetNote(keys, a, b){
   const ids = [...keys].filter(k => /^i:/.test(k)).map(k => k.slice(2));
   const names = [...new Set((a.inventory || []).concat(b.inventory || []).filter(i => ids.includes(String(i.id))).map(i => i.name))];
-  const gear = {}; (b.inventory || []).forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
+  // D&D Beyond's quantity, equipped and attuned flags for the picked items, and for every item marked here (dropped,
+  // unequipped, attuned; §2 GEAR): any sync clears those marks, so items follow D&D Beyond (Menno, 17 Nov: a spear
+  // unequipped here stayed off the sheet through every sync while D&D Beyond had it equipped)
+  const gearIds = [...new Set(ids.concat(VIEW ? [] : Object.keys(GEAR || {})))];
+  const gear = {}; (b.inventory || []).forEach(i => { if (gearIds.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
   // hpUp: how much the HP max grows (or shrinks) with what came in, without Usage's HP, so the damage taken here stays (#95)
   // (whatever moved the max: Level, Ability scores, Features such as Tough, an item; review 12 Nov)
   let hpUp = 0; if (!keys.has('hp')) try { const o = syncPart(a, b, keys); hpUp = derive(o).hpMax - derive(JSON.parse(JSON.stringify(a))).hpMax; } catch (_) { hpUp = 0; }
@@ -446,7 +450,8 @@ function syncReset(s, p, f){
   RES.forEach(r => { const item = /^i_/.test(r.key);
     if ((g.has('slots') && r.slotLevel) || (g.has('uses') && !r.slotLevel && !item) || (item && names.includes(r.name)) || !(r.key in s)) take(r.key); });
   s.gear = Object.assign({}, s.gear || {}); s.spent = Object.assign({}, s.spent || {});
-  ids.forEach(id => { const n = gear[id];
+  // (the picked items, and since 17 Nov every item the note carries D&D Beyond's flags for: syncResetNote)
+  [...new Set(ids.concat(Object.keys(gear)))].forEach(id => { const n = gear[id];
     if (!n) return Object.keys(s.gear).forEach(k => { if (k.slice(0, k.lastIndexOf(':')) === id) delete s.gear[k]; });   // gone from D&D Beyond: an unknown id, dropped anyway (§2 keepGear)
     s.gear[id+':q'] = n.q; s.gear[id+':e'] = n.e; s.gear[id+':lost'] = 0; s.gear[id+':eq'] = n.e;
     if (n.a === 0 || n.a === 1) { s.gear[id+':a'] = n.a; s.gear[id+':at'] = n.a; } });   // (attuned as D&D Beyond has it now)
@@ -456,8 +461,18 @@ function syncReset(s, p, f){
 // The table changes (Notes → change list, changes() §10) that bringing in keys would lose: the lines that go away
 // once the picked parts' tracker values are reset. Nothing for a pick that owns none of them (Menno, 4 Nov: taking
 // D&D Beyond's new Oil count must not cost the HP and used items played here).
+// The table changes a sync would warn about: changes() without the marks on items (dropped, unequipped, attuned),
+// since every sync clears those anyway and items follow D&D Beyond (Menno, 17 Nov), so they're no loss to ask about
+function syncChanges(){
+  const keep = S, ids = VIEW ? [] : Object.keys(GEAR || {});
+  if (!ids.length) return changes();
+  const gear = {}; DDB_INV.forEach(i => { if (ids.includes(String(i.id))) gear[String(i.id)] = Object.assign({ q: Math.max(0, Math.floor(+i.qty || 0)), e: !!i.equipped }, i.attune ? { a: i.attuned ? 1 : 0 } : {}); });
+  try { S = syncReset(JSON.parse(JSON.stringify(S)), { groups: [], ids: [], names: [], gear, hpUp: 0 }, freshState()); return changes(); }
+  catch (_) { return changes(); }
+  finally { S = keep; }
+}
 function syncLost(keys, a, b){
-  const before = changes(), keep = S;
+  const before = syncChanges(), keep = S;
   // (Level's HP move with a new maximum, hpUp, keeps the damage taken here: nothing played is lost, so it's left out)
   try { S = syncReset(JSON.parse(JSON.stringify(S)), Object.assign(syncResetNote(keys, a, b), { hpUp: 0 }), freshState()); const after = changes().map(x => x.t); return before.filter(x => !after.includes(x.t)); }
   catch (_) { return before; }   // can't tell: warn about all of them
@@ -549,7 +564,7 @@ function syncPickBox(rows, was, n){
 // Some parts: the "replace?" lists only the table changes those parts would reset (syncLost), and doesn't show when
 // there are none; Go back returns to the pick window.
 async function syncChoose(full){
-  const a = syncStored(), b = compact(full), rows = syncRows(a, b), n = changes().length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
+  const a = syncStored(), b = compact(full), rows = syncRows(a, b), n = syncChanges().length, vals = n===1 ? '{{menu.sync.valuesOne n='+n+'}}' : '{{menu.sync.valuesMany n='+n+'}}';
   let keys = null;
   for (;;) {
     if (rows.length) { keys = await syncPickBox(rows, keys, n); if (!keys) return null; }
@@ -571,7 +586,7 @@ async function syncChoose(full){
 async function pull(){
   if (window.SHEET) return syncWindow();   // web app: the Sync with D&D Beyond window
   if (syncing) return;
-  const c = changes();
+  const c = syncChanges();   // (marks on items aren't asked about: any sync clears them)
   syncing = true; syncBusy(true, 'pull');
   const done = html => { syncing = false; syncBusy(false, 'pull'); if (html != null) setMsg(html); };
   const mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null;

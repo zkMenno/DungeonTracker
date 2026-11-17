@@ -222,9 +222,11 @@ let ADDED = addRows(ADDM0.addm);
 // Dropped and unequipped gear (Gear tab, Menno 3 Nov: "my spare dagger got thrown in a lava river"). Dungeon Tracker
 // never writes to D&D Beyond, so these are play state laid over D&D Beyond's items, never an edit of them. Not S.spent:
 // spent means "used up" for consumables (eaten, drunk, fired), and lost things can come back (Gear → Lost or left
-// behind → Get it back), so the two counts stay apart. Like the added items, the layer outlives a sync, but only while
-// D&D Beyond still has that entry with the same quantity and equipped flag: once the player changes it there too (or
-// it's gone), D&D Beyond wins and the local change is dropped, so nothing is counted twice.
+// behind → Get it back), so the two counts stay apart. The layer lasts until the next sync: any sync, of all or of
+// some parts, clears it, so items show up and follow D&D Beyond's equipped flag (Menno, 17 Nov: "the item should just
+// show up and follow the equip status of D&D Beyond"; before, a mark outlived every sync while D&D Beyond's entry
+// stayed the same). Between syncs, once D&D Beyond's entry changes (or it's gone), D&D Beyond wins and the local change
+// is dropped too, so nothing is counted twice.
 // S.gear is flat, one entry per fact, keyed "<D&D Beyond inventory id>:<fact>": lost (how many of that entry are gone),
 // eq (equipped here), at (attuned here, 1 / 0: Gear → Attune / End attunement, Menno 8 Nov; only for items that need
 // attunement), q / e / a (D&D Beyond's quantity, equipped and attuned flags when the change was made; a only on items
@@ -268,10 +270,11 @@ const keepGear = (g, compact) => { const out = {};
 const gearView = g => { const out = {}; Object.keys(g || {}).forEach(k => { const c = k.lastIndexOf(':'), id = k.slice(0, c); (out[id] = out[id] || {})[k.slice(c + 1)] = g[k]; }); return out; };
 const gearFlat = recs => { const out = {}; Object.entries(recs || {}).forEach(([id, r]) => Object.entries(r).forEach(([f, v]) => { out[id+':'+f] = v; })); return keepGear(out, true); };
 const gearEff = g => gearView(keepGear(g, true));
-// This device's saved layer, read before the play state (like ADDED) so a sync keeps it; a shared sheet gets its
+// This device's saved layer, read before the play state (like ADDED) so a sync of some parts keeps it; a shared sheet gets its
 // owner's with their tracker. GEAR is always the layer that counts (gearEff).
 let GEAR = gearEff((() => { if (window.SHEET && window.SHEET.mine === false) return null;
-  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.gear; } catch(_) { return null; } })());
+  // (a saved tracker from before a full sync starts over without its marks, so items follow D&D Beyond; Menno, 17 Nov)
+  try { const s = JSON.parse(localStorage.getItem(PACK.id+'-play-'+DATA.id+STORE_SFX)); return s && s.stamp === DATA.syncedAt ? s.gear : null; } catch(_) { return null; } })());
 // does the play state's gear (S.gear, flat) differ from GEAR, the layer the inventory was built with?
 const gearMoved = () => JSON.stringify(gearEff(S.gear)) !== JSON.stringify(GEAR);
 // do the play state's added items (S.addm) differ from ADDED, the list the inventory was built with?
