@@ -309,12 +309,13 @@ const spellFlags = x => [x.attack && 'atk', x.save && 'save', ((x.dmg||[]).lengt
   /bonus action/.test(x.castTime||'') && 'bonus', /reaction/.test(x.castTime||'') && 'react', (!x.level || !x.slot) && 'free',
   ...(x.dmg||[]).map(g => String(g.type||'').replace(/[^a-z-]/g, '')).filter(Boolean).map(t => 'el-'+t), x.heal && 'el-heal'].filter(Boolean).join(' ');
 // A spell's roles beyond Damage (#198 item 16): 'sup' (healing and support) from its healing dice or what its text
-// grants (temporary hit points, a bonus, advantage, resistance); 'ctl' (control) from a condition or a stop it puts on
+// grants (healing, temporary hit points, a bonus or a die to add, resistance, invisibility); 'ctl' (control) from a condition or a stop it puts on
 // a target; 'util' (utility) when it is none of damage, support or control. Support and control read the description
 // text, so they are a guess where D&D Beyond has no field for them.
-const SP_SUP = /\b(regains?|temporary hit points|hit point maximum|(has|have|gains?) advantage|adds? (a |the )?d[468]|bonus to (ac|armou?r class|attack rolls|saving throws)|resistance to|\+\d+ (bonus )?to (ac|armou?r class)|can't (be )?(charmed|frightened|surprised)|end (one|a) (disease|condition))\b/i;
-const SP_CTL = /\b(charmed|frightened|paralyzed|paralysed|restrained|stunned|incapacitated|blinded|deafened|knocked prone|falls? prone|grappled|petrified|unconscious|speed (is|becomes) 0|can't take reactions|difficult terrain|pushed|pulled|teleports? (the|a) (target|creature))\b/i;
-const spellRoles = x => { const t = String(x.text || ''), sup = !!x.heal || SP_SUP.test(t), ctl = SP_CTL.test(t);
+const SP_SUP = /\b(regains?|restores? \d* ?hit points?|temporary hit points|hit point maximum|adds? (a |the )?\d*d\d+|bonus to (ac|armou?r class|attack rolls|saving throws)|\+\d+ bonus to|resistance to|speed is doubled|has the invisible condition|disadvantage on attack rolls against (the target|you)|can[’']t be (possessed|charmed|frightened|surprised)|end (one|a) (disease|condition))/i;
+const SP_CTL = /\b((has|have|gains?) the (charmed|frightened|paralyzed|restrained|stunned|incapacitated|blinded|deafened|prone|grappled|petrified|unconscious|poisoned) condition|(is|are|becomes?) (charmed|frightened|paralyzed|paralysed|restrained|stunned|blinded|petrified|knocked prone)|falls? prone|speed (is|becomes) 0|can[’']t take reactions|difficult terrain|follow the command|pushed (up to|\d)|teleports? the target)/i;
+const spellRoles = x => { const t = String(x.text || '').replace(/[^.]*\bunaffected\b[^.]*\./gi, ''),   // ("unaffected if it has the Blinded condition" isn't control)
+    sup = !!x.heal || SP_SUP.test(t), ctl = !/willing creature/i.test(t) && SP_CTL.test(t);   // (a buff's own drawback, Haste's lethargy, isn't control)
   return [sup && 'sup', ctl && 'ctl', !(x.dmg || []).length && !sup && !ctl && 'util'].filter(Boolean); };
 // the filter bar's groups: options in order, and which group a filter key belongs to (spF holds role, lands and casting)
 const SP_GROUPS = {
