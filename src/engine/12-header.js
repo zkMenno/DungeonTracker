@@ -454,6 +454,7 @@ function fitScrollHdr(){
   const from = Math.max(0, Math.round(app.getBoundingClientRect().top + scrollY)), key = [up, from, dx, dy, s].join('|');
   if (fitScrollHdr.key === key) return; fitScrollHdr.key = key;
   hdrUp = up; hdrFrom = from; crestS = s;
+  top.classList.toggle('nohs', !up);   // nothing to scroll away (desktop, or measured before layout): no scroll-driven fade (#198 items 7, 20)
   const st = top.style; st.setProperty('--hdrup', up + 'px'); st.setProperty('--hs0', from + 'px');
   st.setProperty('--cdx', dx + 'px'); st.setProperty('--cdy', dy + 'px'); st.setProperty('--cs', String(Math.round(s * 1000) / 1000));
   crestStep();

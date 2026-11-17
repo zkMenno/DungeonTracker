@@ -725,6 +725,10 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
   .top .idrow > .crest.spin{animation:crestspin .6s linear infinite,crestmini linear both;animation-timeline:auto,scroll(root block);
     animation-range:normal,var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
 }
+/* nothing to scroll away (.nohs, §12 fitScrollHdr: desktop's one row, or a header measured as 0): a zero-length range
+   would hold the end state from the first pixel, hiding the name and shrinking the avatar (#198 items 7 and 20) */
+.top.nohs .idrow > .crest,.top.nohs .idrow .who h1{animation:none}
+.top.nohs .idrow > .crest.spin{animation:crestspin .6s linear infinite}
 @media (prefers-reduced-motion:reduce){
   .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1{animation:none}
   .top .idrow.mini > .crest{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}
