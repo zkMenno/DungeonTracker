@@ -42,7 +42,8 @@ const EXTRA = Object.assign(Object.fromEntries(FLIPS.map(n => ['flip-' + n, flip
   'wizard-1-2024': single('cleric-wizard', 'Wizard', 1, 2024), 'fighter-18-2024': single('rogue-fighter', 'Fighter', 18, 2024) });
 
 // the flows edition-branches.js doesn't reach: exhaustion's effect on rolls, the class cards (Wild Magic surge, Wild
-// Surge, giving Bardic Inspiration, Tides of Chaos), a long rest with every hit die spent, the Pets tab's Wild Shape
+// Surge, giving Bardic Inspiration, Tides of Chaos), Potent Cantrip's damage step, a long rest with every hit die
+// spent, the Pets tab's Wild Shape
 const more = p => p.evaluate(async () => {
   const pause = ms => new Promise(r => setTimeout(r, ms)), safe = f => { try { return f(); } catch (_) {} };
   for (const x of [1, 3]) { S.exh = x; ['check', 'attack', 'save'].forEach(k => safe(() => condFx(k, 'dex'))); }
@@ -57,6 +58,15 @@ const more = p => p.evaluate(async () => {
   const bi = RES.find(r => /Bardic Inspiration/.test(r.name));
   if (bi) { safe(() => CLASS_FLOWS.giveBI({ die: D.biDie }, bi)); await pause(150); safe(() => closeRoll()); }
   RES.filter(r => r.buttons).forEach(r => r.buttons.forEach(b => safe(() => b.note)));
+  // Potent Cantrip (an Evocation Wizard, #196): an attack cantrip's damage step, where a 2024 miss still does half
+  const pc = D.potent && (DATA.spells || []).find(x => !x.level && x.attack);
+  // (first the rolls exercise() left open close, once their dice have landed: a roll still up keeps the cast from starting)
+  if (pc) { for (let i = 0; i < 10 && (cur || document.querySelector('#dock [data-act="close"]')); i++) { await pause(400); safe(() => closeRoll()); }
+    safe(() => castSpell(pc.name));   // (the damage button comes once the d20 has landed)
+    for (let i = 0; i < 40 && !document.querySelector('#dock [data-act="rolldmg"]'); i++) await pause(150);
+    // (a click while the d20 is still landing can be ignored: clicked again until the damage step is up)
+    for (let i = 0; i < 40 && !document.querySelector('#dock .stepnote.dmgc'); i++) { if (i % 5 === 0) safe(() => document.querySelector('#dock [data-act="rolldmg"]').click()); await pause(150); }
+    await pause(300); safe(() => closeRoll()); }
   D.hitDice.forEach(h => { S.hd[h.cls] = h.total; }); safe(() => finishLongRest()); await pause(150); safe(() => closeRoll());
   safe(() => showTab('pets')); await pause(60); safe(() => showTab('grow')); await pause(60);
 });
@@ -120,6 +130,13 @@ withBrowser(async browser => {
     const [v] = await on(sheet, () => { S.exh = 2; const c = condFx('check'), a = condFx('attack'); S.exh = 3; const a3 = condFx('attack'); S.exh = 0; return { c, a, a3 }; });
     check(ed + ' exhaustion: ' + (ed === 2014 ? 'level 2 gives disadvantage on checks only, level 3 on attacks too, no flat penalty' : '−2 per level on every d20 test, no disadvantage'),
       ed === 2014 ? v.c.pen === 0 && v.c.notes.length === 1 && !v.a.notes.length && v.a3.notes.length === 1 : v.c.pen === -4 && v.a.pen === -4 && !v.c.notes.length, v); }
+  // 2024 Potent Cantrip (SRD 5.2, #180): a missed attack cantrip still does half its damage; the 2014 feature is saves only
+  for (const [sheet, ed] of [[fixtureSheet('cleric-wizard'), 2024], [EXTRA['flip-cleric-wizard'], 2014]]) {
+    const [v] = await on(sheet, async () => { const pause = ms => new Promise(r => setTimeout(r, ms)); castSpell('Fire Bolt');
+      for (let i = 0; i < 40 && !document.querySelector('#dock [data-act="rolldmg"]'); i++) await pause(150);
+      for (let i = 0; i < 40 && !document.querySelector('#dock .stepnote.dmgc'); i++) { if (i % 5 === 0) document.querySelector('#dock [data-act="rolldmg"]').click(); await pause(150); }
+      return document.querySelector('#dock .stepnote.dmgc').innerText; });
+    check(ed + ' Evoker, Fire Bolt’s damage step: ' + (ed === 2024 ? 'a miss still does half (Potent Cantrip)' : 'no half damage on a miss'), ed === 2024 ? /half/i.test(v) && /Potent Cantrip/.test(v) : !/Potent Cantrip/.test(v), v); }
   { const [v] = await on(EXTRA['flip-wild-sorc'], () => ({ tides: (resBy('tides') || {}).desc }));
     check('2014 Wild Magic Sorcerer: Tides of Chaos comes back on a long rest or when you surge', /long rest, or when you surge/.test(v.tides || ''), v); }
   { const [v] = await on(EXTRA['flip-bard-lore'], () => { const r = RES.find(x => /Bardic Inspiration/.test(x.name)); CLASS_FLOWS.giveBI({ die: D.biDie }, r); return { short: r.short, die: D.biDie, card: document.querySelector('#dock').innerText }; });
