@@ -925,21 +925,25 @@ function supportNote(){
 // under the feature's ("Thaumaturge. You know one extra cantrip…", traitBody makes the name bold).
 const optNames = f => f && Array.isArray(f.opts) && f.opts.length ? ': '+esc(f.opts.map(o => o.n).join(', ')) : '';
 const withOpts = f => String(f.text || '') + (Array.isArray(f.opts) ? f.opts.map(o => '\n' + o.n + (o.t ? '. ' + o.t : '')).join('') : '');
+// the Traits filter bar (#198 item 15): All, then "How you use it" and "From" as group chips with popovers (filterBar, §8b)
+const trSrcs = () => [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, esc(k.name)])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
+const trBar = (srcs, f, so) => filterBar('trclr', [
+  { id: 'trkind', label: '{{gear.traits.gUse}}', act: 'trf', attr: 'data-f', sel: f, items: [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']] },
+  { id: 'trsrc', label: '{{gear.traits.gFrom}}', act: 'trs', attr: 'data-f', sel: so, items: srcs }]);
 function traitsPanel(){
   const sec = (emo, title, src, rows) => rows.length ? '<section class="card trsec" data-src="'+esc(src)+'"><h2><span class="emo" aria-hidden="true">'+emo+'</span>'+title+'</h2><div class="trlist">'+rows.join('')+'</div></section>' : '';
-  const srcs = [['species', '{{gear.traits.species2}}']].concat(DATA.classes.map(k => [k.name, esc(k.name)])).concat([['feats','{{gear.traits.feats2}}'],['background','{{gear.traits.background2}}']]);
+  const srcs = trSrcs();
   const cls = DATA.classes.map(k => sec(classEmo(k.name), '{{gear.traits.class name='+esc(k.name)+'}} '+k.level+(k.sub?' ('+esc(k.sub.replace(/\s*\(.*\)/,''))+')':''), k.name,
       k.features.map(f => traitRow(f.name, fillTpl(withOpts(f), k.level), k.name, '{{gear.traits.level level='+f.level+'}}'+optNames(f)))
       .concat(k.name==='Fighter' && D.maneuvers.length && D.superiorityDice ? [traitRow('Maneuvers', '{{plain:gear.traits.saveDcWhenA dc='+D.maneuverDC+' n='+D.superiorityDice.max+' die='+D.superiorityDice.die+' list='+D.maneuvers.map(m => m.name).join(', ')+'}}', k.name)]
         .concat(D.maneuvers.map(m => traitRow(m.name, m.text, k.name, 'maneuver'))) : []))).join('');
   const f = ui.trF || [], so = ui.trS || [];
-  const chips = (act, list, sel) => '<div class="spfilters">'+[['all','{{gear.traits.all2}}']].concat(list).map(([k,t]) => { const on = k==='all' ? !sel.length : sel.includes(k); return '<button class="chip toggle'+(on?' on':'')+'" data-act="'+act+'" data-f="'+esc(k)+'" aria-pressed="'+on+'">'+t+'</button>'; }).join('')+'</div>';
+
   const finder = '<section class="card spfind trfind"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🔎</span>{{gear.traits.findATrait}}</h2><button class="btn small" data-act="trall">'+(ui.trOpen ? '{{gear.traits.foldAll}}' : '{{gear.traits.openAll}}')+'</button></div>'
     + '<input id="trq" class="qrsearch" type="search" enterkeyhint="search" placeholder="{{attr:gear.traits.searchFlightRestAdvantage}}" autocomplete="off" value="'+esc(ui.trQ||'')+'">'
-    + chips('trf', [['A','{{gear.traits.action2}}'],['B','{{gear.traits.bonus2}}'],['R','{{gear.traits.reaction2}}'],['P','{{gear.traits.passive2}}']], f)
-    + chips('trs', srcs, so)
+    + trBar(srcs, f, so)
     + '<p class="small muted trnone" hidden>{{gear.traits.noTraitMatchesClear}}</p></section>';
-  return supportNote() + finder
+  return whoLine('wholine trwho') + supportNote() + finder   // the long class line with subclasses (#198 item 10)
     + sec('🍀', '{{gear.traits.species3 name='+esc(DATA.race.name)+'}}', 'species', DATA.race.traits.map(t => traitRow(t.name, t.text, 'species')))
     + cls
     + sec('🏅', esc('{{plain:gear.traits.featsMasteries}}'), 'feats', D.realFeats.map(x => traitRow(x.name, withOpts(x), 'feats', x.opts ? optNames(x).replace(/^: /, '') : undefined))
