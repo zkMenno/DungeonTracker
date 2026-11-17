@@ -155,8 +155,8 @@ Compose project `apps`, shared Caddy for HTTPS, service `dnd` behind profile `dn
 ### GitHub Actions minutes (private repo since 29 Oct 2026)
 The free plan has 2,000 minutes a month, shared with Menno's other private repos. The rules:
 - The full suite (`bash tools/test.sh all`) runs locally before every push; CI never runs "just to check".
-- Work goes to `staging` in batches, not commit by commit: one push is one test + build + deploy (~4 billed minutes;
-  GitHub rounds each job up to a whole minute). Builder
+- Work goes to `staging` in batches, not commit by commit: one push is one test + build + deploy (~7 billed minutes
+  measured 12–17 Nov: the server tests take ~4.5 of them; GitHub rounds each job up to a whole minute). Builder
   chats park branches and one merge chat lands them (see "Shipping" below).
 - "Ship it" fast-forwards `main` to the tested staging commit: CI finds that commit's image and only deploys (~1 minute).
   If that commit has no image (a docs-only staging head), CI deploys the nearest earlier commit's image when only docs
@@ -166,11 +166,18 @@ The free plan has 2,000 minutes a month, shared with Menno's other private repos
 - The Sunday browser run costs ~15 minutes, or ~1 when `main` hasn't changed since the last one passed. Measured
   before and after: issue #34.
 - Docs-only pushes (`*.md`, `docs/`) don't start CI at all.
+- **Measured 17 Nov** (Actions API, per job rounded up): 378 billed minutes 1–17 Nov, of the account's 2,000 (GardenLayer
+  uses most of the rest). Staging pushes ~7 each (38 runs), live ~1 (27), Sunday browser runs 15–26. GardenLayer's
+  savings list (#813, doc "Fewer GitHub Actions minutes") is checked against this repo and already covered: tests run
+  locally first, no PR trigger, docs skip CI, live reuses the staging image, the Sunday run skips an unchanged `main`,
+  build and deploy share a job, every job has `timeout-minutes`. Not done on purpose: cancelling superseded runs (it
+  would cut a deploy off halfway) and dropping CI's own test run (it is the independent check). Re-measure if the
+  pool runs short: the commands are in that doc.
 
 ### Shipping: builder chats park, the merge chat merges (10 Nov 2026)
 Why: the 2,000 minutes are one pool for the whole zkMenno account (GardenLayer included). `deploy.yml` runs on a push to
 `main` or `staging`, on the Sunday schedule and by hand. It has **no `pull_request` trigger**, so here a branch push, a
-PR and a draft PR cost nothing. What costs is landing on `staging` (~4 billed minutes: fast tests, image build, staging
+PR and a draft PR cost nothing. What costs is landing on `staging` (~7 billed minutes: fast tests, image build, staging
 deploy; every text-editor save counts too) and, much less, on `main` (~1: the tested image is only deployed). So builder
 chats must not each push to `staging`: they park a branch, and one chat lands one batch. Never add a `pull_request`
 trigger to `deploy.yml` without telling Menno; it would make every PR push cost minutes.
@@ -229,7 +236,7 @@ email, privacy text, money, DNS or keys, deploy files (`.github/workflows/`, `Do
 6. Live follows CLAUDE.md: on Menno's "ship it", or as a low-risk batch Claude may ship itself, `main` is fast-forwarded
    to that staging commit (`git fetch origin staging main && git push origin <commit>:refs/heads/main`, never `--force`;
    the `gh api .../git/refs` write routes are blocked in Claude sessions).
-   Never merge a PR into `main` for code: a new commit has no built image and costs the full ~4 minutes.
+   Never merge a PR into `main` for code: a new commit has no built image and costs the full ~7 minutes.
 7. After the merge, once: writes `claude/todo.md` (every issue's hand checks into "Menno: to do", the "Not verified"
    lines, open work, and for a self-shipped batch "Shipped by Claude" with the rollback), moves shipped entries to the
    shipped log, and if repo docs changed makes one docs-only PR (starts no CI). Then it closes each issue with a
