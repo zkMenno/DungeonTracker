@@ -78,7 +78,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     await q.reload(); await q.waitForSelector('#vitals'); await q.evaluate(() => window.SHEET.saved);
     const t = await q.evaluate(async x => { const c = await window.SHEET.pb.collection('characters').getOne(window.SHEET.character.id); const it = (c.data.inventory || []).find(i => i.id === x.id);
       return { here: DATA.inventory.some(i => i.id === x.id), stored: it ? it.qty : null }; }, r);
-    ok('first open with a drop on this device: the sheet leaves the item out, the server keeps D&D Beyond\'s count', !t.here && t.stored === r.qty);
+    // (#194, Menno 17 Nov: a first open brings a new D&D Beyond copy, a full sync, which clears this device's marks)
+    ok('first open with a drop on this device: the drop is cleared by that sync, the item shows, the server keeps D&D Beyond\'s count', t.here && t.stored === r.qty);
     await q.evaluate(() => { S.gear = {}; save(); addedChanged(); return pushPlay(); });   // back as D&D Beyond has it
   }
   { const bad = [p.errs, q.errs].flat(); ok('no page errors or CSP blocks' + (bad.length ? ': ' + JSON.stringify(bad) : ''), !bad.length); } await b.close();
