@@ -180,7 +180,8 @@ async function syncRun(raw){
   try {
     // (some parts: the server copy must still be this page's, else the save is refused, web/sheet-boot.js)
     await window.SHEET.pull(pick.all ? syncCompact : r => syncMerge(r, pick), raw, !pick.all);
-    if (pick.all) syncGearClear(raw);
+    // (in its own try: the server already has the new character, so a hiccup here is no failed sync; review, 17 Nov)
+    if (pick.all) try { syncGearClear(raw); } catch (_) { /* the marks stay, as before this fix */ }
     fx = syncFx('done', fx); setTimeout(() => location.reload(), reduceMotion() ? 600 : 1400);
   } catch (e) { return fail(e); }
 }
@@ -667,6 +668,8 @@ async function pullHere(mcp){
   const art = await window.claude.use('artifact');
   if (!art) fail('no_save');
   setMsg('{{menu.sync.savingTheNewVersion}}');
+  // (a full sync clears the marks made here on items first, like the web app's syncRun: syncGearClear)
+  if (pick.all) syncGearClear(full);
   await art.publish(buildDoc(pick.all ? syncCompact(full) : syncMerge(full, pick)));
 }
 
