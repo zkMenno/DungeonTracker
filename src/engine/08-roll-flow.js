@@ -557,7 +557,7 @@ function useManeuver(kind){
 function rollCheck(label, bonus){
   if (ui.askAdv) return checkSetup(label, bonus);
   const ch = condHint(...condKindOf(label));
-  rollCheckMode(label, bonus, ch.mode || 'norm', { why: ch.html });   // (the note also says what fails by itself, Paralyzed…)
+  rollCheckMode(label, bonus, ch.mode || 'norm', { why: ch.html, edge: ch.edge });   // (the note also says what fails by itself, Paralyzed…)
 }
 // Step 0 for a check when this device asks first: pick how you roll, with reasons that fit a check, a save or
 // initiative. One tap picks the mode and rolls (rollCheckMode). Normal is highlighted.
@@ -577,7 +577,8 @@ function checkSetup(label, bonus){
 // opts.ds: a death save (§12 dsRoll): the card also shows and applies the outcome (dsApply)
 function rollCheckMode(label, bonus, mode, opts){
   cur = null;
-  const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true, why: (opts && opts.why) || '' };
+  // edge: the mode came from a feature (Cloud Rune…, #189), so the card offers "Count only the first die" (chkfirst)
+  const me = checkRoll = { label, bonus, mode, t:d20(mode), cmd:0, veil:true, why: (opts && opts.why) || '', edge: !!(opts && opts.edge) && mode !== 'norm' };
   if (opts && opts.ds) { me.ds = true; me.dsBefore = { s: S.dsS, f: S.dsF, hp: S.hp }; }
   me.exh = me.ds ? condPen('save') : condPen(...condKindOf(label));   // 2024 exhaustion: −2 a level on every d20 test (§12b)
   chkEmoji = checkEmoji(label);
@@ -600,10 +601,21 @@ function paintCheck(animate, fresh, trans){
       + (k.ds && !k.veil ? dsResult(k) : '') + (k.veil ? '' : srMark(k.srv))
       + exhLine(k.exh)
       + (k.cmd ? '<div class="ln"><span class="lb">{{rolls.check.commanding}}</span><span class="dc">'+D.superiorityDice.die+'</span> {{rolls.check.commandingAdded die='+dieB(k.cmd)+'}} <b>'+total+'</b></div>' : '') + boostLines(k) + '</div>'
-    + (k.veil ? '' : (k.ds || k.mode !== 'norm' ? '' : againBtns('chkagain', k.t)) + optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && luckItem()])
+    + (k.veil ? '' : (k.ds || k.mode !== 'norm' ? '' : againBtns('chkagain', k.t)) + firstDieBtn(k) + optRow('{{rolls.check.rerolls}}', [canLuck(k.t) && luckItem()])
     + MODS.flatMap(m => m.checkRows ? m.checkRows(k) : []).join('')
     + boostBox([inspItem('inspre','d20'), isSave ? !hasBoost(k,'bless') && blessItem(true) : !hasBoost(k,'guidance') && guidanceItem(), !hasBoost(k,'bardic') && bardItem()])
     + '<div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>'), !fresh, trans);
+}
+// A feature set the mode (#189: Cloud Rune's advantage, heavy armour's Stealth disadvantage) but it doesn't apply
+// this time: "Count only the first die" turns the card into a normal roll with the die rolled first (no new roll, so
+// nothing to pick after seeing it twice; Menno, 17 Nov: auto from features, still overridable). Before any reroll.
+const firstDieBtn = k => !k.edge || k.again || k.t.dice.length !== 2 || k.t.busy || k.t.luck.length || k.t.insp ? '' : '<div class="bd againrow"><span class="optlb">{{rolls.check.edgeNotNow}}</span>'
+  + '<div class="againbtns"><button class="btn" data-act="chkfirst">{{rolls.check.firstDieOnly}}</button></div></div>';
+function checkFirstDie(){
+  const k = checkRoll, t = k && k.t;
+  if (!t || k.veil || !k.edge || k.again || t.dice.length !== 2 || t.busy || t.luck.length || t.insp) return;
+  t.dice = [t.dice[0]]; t.pick = t.dice[0]; k.mode = 'norm'; k.edge = false; flipKeys.add('d20');
+  paintCheck(true); flipKeys.clear();
 }
 // the d20 that now counts, as one die for the reroll animation
 const newD20 = t => [{s:20, v: t.pick}];

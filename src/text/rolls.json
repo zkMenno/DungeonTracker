@@ -202,7 +202,9 @@
     "commanding": "Commanding",
     "commandingAdded": "{die} added →",
     "rerolls": "Rerolls",
-    "exhaustion": "Exhaustion {n}"
+    "exhaustion": "Exhaustion {n}",
+    "edgeNotNow": "Doesn’t apply this time?",
+    "firstDieOnly": "Count the first die only"
   },
   "combos": {
     "cast": "🪄 Cast",
