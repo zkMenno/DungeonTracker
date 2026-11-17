@@ -1,0 +1,49 @@
+# REVIEW.md: what a reviewer checks, and the checklist the diff triggers
+
+Written 17 Nov 2026 from the Claude Code team's verification write-up (Addy Osmani, 16 Nov 2026) and this repo's own
+incidents. The independent reviewer (CLAUDE.md "How changes ship") and the post-batch review read this file, and so
+does every builder before filing its Ready issue.
+
+**Read it from `staging`, never from the branch under review:** `git show origin/staging:REVIEW.md`. A change can't
+loosen the rules that judge it. A branch that edits this file, CLAUDE.md, `tools/verify.sh` or an existing test file
+says so in its Ready issue ("Changes checks: …"), and the merge chat looks at that part first.
+
+## What the reviewer looks for
+1. **What players notice:** lost or wrong saves, a sheet that won't open, wrong numbers, broken offline play, a
+   table's rolls not arriving. These matter more than style.
+2. **What players may read or change:** API rules, hooks, who can see whose sheet. These matter more than speed.
+3. **The diff-triggered items below:** run only those whose trigger matches the diff (`git diff --stat`), usually 2 to
+   6. Name each one you ran in the review.
+
+Each finding gets a tag, so Menno only reads what needs him:
+- **Important:** must be fixed before it lands.
+- **Nit:** better but optional; the builder decides.
+- **Already there:** a problem that was in `staging` before this change. Its own `Job:` issue; not this change's fault.
+
+Each finding states *why*, in one line a non-coder can follow, plus file and line.
+
+## Diff-triggered checklist
+Each item has a trigger you can see in a diff, the check, and the incident that put it here. Add an item when a miss
+happens twice or costs a table night (see "Misses become rules" in CLAUDE.md); delete one that hasn't fired in two
+months.
+
+| # | Trigger (files in the diff) | Check | Why it's here |
+|---|---|---|---|
+| R1 | `server/pb_migrations/` | It has a working `down()`. Old records without the new field still load: open an invented sheet saved before the change. | Rollbacks have needed "check the down steps first" on every batch with a migration. |
+| R2 | `src/engine/03-play-state.js`, `web/sheet-boot.js`, `src/engine/21-sync.js` | A save made offline on the old version still lands after the update. Two phones on one sheet: neither change is lost (`playrevtest`, `e2e-sync`, `e2e-offline`). | #29 two-phone saves; #9 consumables lost across a sync. |
+| R3 | `web/sw.template.js`, `web/sw-register.js`, `tools/build.js` | A phone holding last week's offline copy gets the update nudge and keeps its unsent changes (`e2e-sw`). | The offline copy has to survive every deploy. |
+| R4 | Anything that puts sheet or player text into the page (`innerHTML`, templates in `src/engine/09`–`13`, notes, names) | Text is escaped; `esc-lint` and `escape-text` pass. | 21 Oct shared-sheet script injection; #138 unescaped sheet text. |
+| R5 | `server/pb_hooks/`, API rules in migrations | A second invented player can't read or change the first one's sheet, notes, rolls or enemies (`apitest`, `expandtest`, `dmreadtest`). | 21 Oct verify spoof; #44's party-sheet read paths. |
+| R6 | Sign-out, accounts, `web/signed-in.js`, `account.pb.js` | Unsent offline changes are never thrown away without asking (`e2e-signout`). | #47. |
+| R7 | Lazy loading or load order (`src/engine/06-3d-dice.js`, `23-shared-rolls.js`, `99-start.js`) | Another player's dice still show at a table before you've rolled yourself (`e2e-theirdice`). | Batch E: three.js loaded only at your first roll, so the others' dice were blank. |
+| R8 | Distances, weights, dice text (`03b-units.js`, `08b-spells.js`, `data/items.json`) | Metric and imperial both read right, including dice amounts ("1d3 × 30 cm"); the units round trip passes (`units`). | Batch H: "1d3 feet" stayed imperial; #172. |
+| R9 | CSS or layout (`src/app.css`, `web/*.css`) | 320 px and 390 px have nothing cut off or overlapping; hover only on mouse (`sheet-320`, `css-check`, the verify screenshots). | #106, #185's 320 px fixes. |
+| R10 | `src/text/*.json` | Labels file updated alongside; no "A · B · C" lists; legal and privacy text marked for Menno's ship it. | Voice rules; privacy text needs Menno. |
+| R11 | Tests that make accounts | Accounts are made as the test superuser, never by sign-up (sign-up by password is gone, #45). | Batches F and H both broke on this. |
+| R12 | `.github/workflows/`, `Dockerfile` | No `pull_request` trigger; minutes per push unchanged. Sensitive: Menno merges. | One pool of 2,000 Actions minutes. |
+| R13 | Timing in tests (`waitForTimeout`, sleeps, retries) | No new fixed waits; wait for a state instead. | Flaky e2e-helppage "Back" and units/dice-custom under load (#174). |
+
+## Checking the reviewer
+Once a month (the Planner's "prune" pass, CLAUDE.md), count: changes that needed a fix after landing (the feedback
+log's "Missed by" column) and what the reviewer said about each. A miss the reviewer could have seen from the diff
+becomes a checklist item; an item that only ever produced noise goes.

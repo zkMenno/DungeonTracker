@@ -1,0 +1,65 @@
+#!/bin/bash
+# Runs a change the way a player would, in one command, so a chat proves its work with evidence instead of a summary
+# (the verification loop, CLAUDE.md "Verification loop"; .claude/skills/verify/SKILL.md says when to use it).
+# It sets up what a fresh chat machine lacks (npm packages, aiosmtpd for the fake mail server, our own PocketBase
+# binary built from server/), builds, starts a fresh local server with the invented D&D Beyond characters, runs the
+# tests you name, then screenshots the public and signed-in screens at phone and computer size (tools/check-pages.js)
+# and prints a "Verified:" line for the Ready issue and the commit message.
+# usage: bash tools/verify.sh setup                 only the set-up (safe to repeat; seconds once done)
+#        bash tools/verify.sh [name…]               set-up, server, the named tests, screenshots
+#   A name is a test file without its folder or extension: e2e-sync, playrevtest (tools/test/web/*.js|*.py, run
+#   against the local server) or rests, units (tools/test/*.js, the sheet tests, no server).
+#   NOSHOTS=1 skips the screenshots (server-only changes). OUT=… moves them (default /tmp/verify).
+# Never run against staging or live: it makes invented accounts on the local server only.
+# Exits non-zero if a step or a test failed. A test that fails is NOT re-run here (CLAUDE.md: no re-run until green).
+set -u
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+export PB_BIN=${PB_BIN:-/home/claude/pbbin/pocketbase} APP_DIR=$PWD DDB_FIXTURES=${DDB_FIXTURES:-$PWD/tools/test/fixtures/ddb}
+OUT=${OUT:-/tmp/verify}; B=http://127.0.0.1:${PB_PORT:-8090}
+step(){ echo; echo "== $*"; }
+listening(){ (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+
+# ── Set-up: each part only when missing ─────────────────────────────────────────
+step set-up
+[ -d node_modules/playwright ] || npm ci --silent || { echo "FAIL npm ci"; exit 1; }
+python3 -c 'import aiosmtpd' 2>/dev/null || pip install -q --break-system-packages aiosmtpd || { echo "FAIL pip install aiosmtpd"; exit 1; }
+python3 -c 'import PIL' 2>/dev/null || pip install -q --break-system-packages pillow || { echo "FAIL pip install pillow"; exit 1; }
+if [ ! -x "$PB_BIN" ]; then
+  echo "building PocketBase from server/ into $PB_BIN (a few minutes the first time)"
+  mkdir -p "$(dirname "$PB_BIN")" && (cd server && CGO_ENABLED=0 go build -o "$PB_BIN" . >/tmp/verify-go.log 2>&1) || { tail -20 /tmp/verify-go.log; echo "FAIL go build (server/)"; exit 1; }
+fi
+node tools/build.js >/dev/null || { echo "FAIL build"; exit 1; }
+echo ok
+[ "${1:-}" = setup ] && exit 0
+
+# ── A fresh local server with the invented characters and the fake mail server ─────────────────
+step "local server (fresh database, saved D&D Beyond answers)"
+bash tools/devserver.sh reset >/dev/null || { echo "FAIL server didn't start (see ${PB_LOG:-/tmp/pb.log})"; exit 1; }
+mp=${MAILSINK_PORT:-2525}
+listening "$mp" || { python3 tools/mailsink.py "${MAILSINK:-/tmp/mailsink.txt}" >/dev/null 2>&1 & }
+for _ in $(seq 1 20); do listening "$mp" && break; sleep 0.5; done
+echo "up at $B"
+
+fail=0; ran=()
+for n in "$@"; do
+  if   [ -f "tools/test/web/$n.js" ]; then step "web $n"; node "tools/test/web/$n.js" "$B" | grep -v '^PASS'; r=${PIPESTATUS[0]}
+  elif [ -f "tools/test/web/$n.py" ]; then step "server $n"; python3 "tools/test/web/$n.py" "$B" | grep -v '^PASS'; r=${PIPESTATUS[0]}
+  elif [ -f "tools/test/$n.js" ];     then step "sheet $n"; node "tools/test/$n.js" | grep -v '^PASS'; r=${PIPESTATUS[0]}
+  else echo "FAIL no test called $n (tools/test/web/$n.js|.py or tools/test/$n.js)"; r=1; fi
+  if [ "$r" = 0 ]; then ran+=("$n"); else fail=1; ran+=("$n FAILED"); fi
+done
+
+# ── Screenshots: what a player sees, phone and computer, light and dark ──────────────────
+shots=none
+if [ "${NOSHOTS:-0}" != 1 ]; then
+  step "screenshots (tools/check-pages.js against the local server)"
+  if node tools/check-pages.js "$B" "$OUT"; then shots="$OUT/contact-public.png $OUT/contact-signed-in.png"
+  else fail=1; shots="check-pages FAILED (page errors or blocked by CSP, see above)"; fi
+fi
+
+echo
+joined=$(IFS=,; echo "${ran[*]:-}")
+echo "Verified: ${joined:-no tests named}; screenshots: $shots"
+echo "(Open the contact sheets with Read and look at the screens you changed before you write the Ready issue.)"
+[ $fail = 0 ] && echo "ALL GREEN" || echo "SOMETHING FAILED (fix the cause; three rounds, then stop and report: CLAUDE.md)"
+exit $fail
