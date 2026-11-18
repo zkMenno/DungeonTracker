@@ -89,7 +89,8 @@ routerAdd("POST", "/api/foes/fight", (e) => {
       if (f.same(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     out = { id: r.id, v: r.getInt("v"), fight };
-    require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight);   // what players may know of it, on the map-mode board (decision 1)
+    // what players may know of it, on the map-mode board (decision 1); never a reason for the DM's save to fail (review, 18 Nov)
+    try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight); } catch (err) { console.log("board foes: " + err); }
   });
   if (gone) throw nope();
   return e.json(200, out);

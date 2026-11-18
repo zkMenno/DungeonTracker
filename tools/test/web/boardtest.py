@@ -89,6 +89,8 @@ check('the DM sets the grid and places the party', s == 200 and r['board']['grid
 s, r = lay(td, {'place': [{'k': 'c', 'id': co['id'], 'x': 0, 'y': 0}]}); check('…but not a character from outside the table (400)', s == 400, r)
 s, r = lay(td, {'place': [{'k': 'f', 'id': 'gob1', 'x': 0, 'y': 0}]}); check('…nor an enemy that isn\'t in the fight', s == 400, r)
 s, r = lay(td, {'grid': {'sq': 5}}); check('…and a bad grid is refused', s == 400, r)
+s, r = lay(td, {'grid': {'sq': 55}, 'maps': [{'id': 'nosuchmap000001'}]}); s2, v = view(td)
+check('a change with one bad part saves nothing of it (the grid stays 70)', s == 400 and v['grid']['sq'] == 70, [s, v.get('grid')])
 
 # ── Moving in free mode ──────────────────────────────────────────────────────────
 mv = lambda tok, cid, x, y, **kw: req('POST', '/api/board/move', dict({'table': T, 'id': cid, 'x': x, 'y': y}, **kw), tok)
@@ -113,6 +115,11 @@ s, r = lay(td, {'place': [{'k': 'f', 'id': 'cp01', 'x': 6, 'y': 2, 'sz': 2}]}); 
 s, r = mv(ta, 'cp01', 0, 0); check('a player can\'t move an enemy', s == 400, r)
 fight['copies'] = fight['copies'][1:]; req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td)
 s, v = view(ta); check('an enemy that leaves the fight leaves the board, token and all', all(t['id'] != 'cp01' for t in v['tokens']) and all(f['id'] != 'cp01' for f in v['foes']), v)
+
+big_fight = {'types': {'gob1': gob}, 'copies': [{'id': 'cx%02d' % i, 't': 'gob1', 'name': '🐉' * 60, 'max': 9, 'hp': 3, 'cond': ['Blinded', 'Charmed', 'Deafened', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious']} for i in range(40)], 'num': {}, 'init': {}}
+s, r = req('POST', '/api/foes/fight', {'table': T, 'fight': big_fight}, td); s2, v = view(ta)
+check('the largest fight (40 copies, 60-emoji names, every condition) still saves and reaches the board', s == 200 and len(v.get('foes') or []) == 40, [s, r if s != 200 else ''])
+req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td)
 
 # ── Turn mode: the active token only, within its speed ─────────────────────────────────────
 now = int(time.time() * 1000)
@@ -145,13 +152,13 @@ s, img2 = req('GET', '/api/files/board_maps/%s/%s' % (MID, mrec.get('file', ''))
 check('…not without a file token', s in (401, 403, 404))
 otok = req('POST', '/api/files/token', tok=to)[1]['token']
 s, _ = req('GET', '/api/files/board_maps/%s/%s?token=%s' % (MID, mrec.get('file', ''), otok)); check('…nor with an outsider\'s token', s in (403, 404))
-big = png_bomb(5000, 3000)
-s, d = upmap(T, td, data=big, fname='big.png', ftype='image/png'); check('a 5000 × 3000 map is made at most 4096 px, 2048 for phones', s == 200 and d['w'] == 4096 and abs(d['h'] - 2458) <= 1, d)
+big = png_bomb(4800, 1650)
+s, d = upmap(T, td, data=big, fname='big.png', ftype='image/png'); check('a 4800 × 1650 map is made at most 4096 px, 2048 for phones', s == 200 and d['w'] == 4096 and abs(d['h'] - 1408) <= 1, d)
 if s == 200:
     r2 = req('GET', '/api/collections/board_maps/records/' + d['id'], tok=td)[1]
     sm = req('GET', '/api/files/board_maps/%s/%s?token=%s' % (d['id'], r2['small'], req('POST', '/api/files/token', tok=td)[1]['token']))[1]
-    check('…the phone copy is 2048 px on its long side', jpeg_size(sm)[0][0] == 2048 and abs(jpeg_size(sm)[0][1] - 1229) <= 1, jpeg_size(sm)[0])
-s, d = upmap(T, td, data=png_bomb(8000, 8000), fname='bomb.png', ftype='image/png'); check('a small file that unpacks into 64 MP is refused (400)', s == 400, d)
+    check('…the phone copy is 2048 px on its long side', jpeg_size(sm)[0][0] == 2048 and abs(jpeg_size(sm)[0][1] - 704) <= 1, jpeg_size(sm)[0])
+s, d = upmap(T, td, data=png_bomb(4898, 4898), fname='bomb.png', ftype='image/png'); check('a small file that unpacks into 24 MP is refused (400; the review\'s 313 MB picture)', s == 400, d)
 s, d = upmap(T, td, data=b'not a picture', fname='x.jpg'); check('not a picture: 400', s == 400, d)
 s, r = lay(td, {'maps': [{'id': MID, 'hidden': True, 'x': 100, 'scale': 2}]}); check('the DM hides and places a map', s == 200 and [m for m in r['maps'] if m['id'] == MID][0]['hidden'] is True, r)
 s, _ = req('GET', '/api/collections/board_maps/records/' + MID, tok=ta); check('…a hidden map isn\'t readable by players', s == 404)

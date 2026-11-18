@@ -56,8 +56,10 @@ routerAdd("POST", "/api/board/layout", (e) => {
     if (b.grid != null) grid = bu.checkGrid(b.grid);
     places = (Array.isArray(b.maps) ? b.maps : []).slice(0, 5).map(bu.checkMapPlace);
   } catch (err) { throw new BadRequestError(String(err.message || err)); }
+  // a refused part throws, so nothing of the change is saved (a plain return would commit the rest: review, 18 Nov)
+  const ROLLBACK = new Error("board: rolled back");
   let rec = null, bad = "", gone = false;
-  $app.runInTransaction(tx => {
+  try { $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", at.t.id);
     if (T.getString("dm") !== at.me) { gone = true; return; }
     rec = B.boardOf(tx, T.id, true);
@@ -67,16 +69,16 @@ routerAdd("POST", "/api/board/layout", (e) => {
       const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
       let copies = [];
       try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: at.me }); copies = ((B.J(f, "data") || {}).copies || []).map(c => c.id); } catch (_) {}
-      try { rec.set("tokens", bu.applyLayout(B.J(rec, "tokens"), b, seated, copies)); } catch (err) { bad = String(err.message || err); return; }
+      try { rec.set("tokens", bu.applyLayout(B.J(rec, "tokens"), b, seated, copies)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
     }
     rec.set("v", rec.getInt("v") + 1); tx.save(rec);
     for (const p of places) {
-      let m; try { m = tx.findRecordById("board_maps", p.id); } catch (_) { bad = "board: bad map"; return; }
-      if (m.getString("board") !== rec.id) { bad = "board: bad map"; return; }
+      let m; try { m = tx.findRecordById("board_maps", p.id); } catch (_) { bad = "board: bad map"; throw ROLLBACK; }
+      if (m.getString("board") !== rec.id) { bad = "board: bad map"; throw ROLLBACK; }
       for (const k of ["x", "y", "scale", "order", "hidden"]) if (p[k] != null) m.set(k, p[k]);
       tx.save(m);
     }
-  });
+  }); } catch (err) { if (!bad) throw err; }
   if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
   if (bad) throw new BadRequestError(bad);
   return e.json(200, { board: B.out(rec), maps: B.maps(rec.id) });

@@ -149,6 +149,8 @@
     "notYourTurn": "Map board: in a fight, a player tries to move before their turn",
     "tooFar": "Map board: a move past the character's speed this turn (Dash doubles it)",
     "noToken": "Map board: the token was removed meanwhile",
-    "tooMany": "Map board: more than 240 moves or changes a minute from one account"
+    "tooMany": "Map board: more than 240 moves or changes a minute from one account",
+    "mapTooBig": "Map board: the DM's map upload is over 10 MB",
+    "mapFull": "Map board: the DM uploads a 6th map to one board"
   }
 }

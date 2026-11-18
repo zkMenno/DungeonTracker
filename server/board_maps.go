@@ -11,7 +11,7 @@
 //     body is read before the slot, with 20 s for it to arrive;
 //   - at most portraitPerMin uploads a minute per address (counted apart from portraits), and 10 a minute per address in
 //     the migration's rate limit;
-//   - the pixel size is read from the header first: more than mapMaxMem once decoded (24 MP at 4 bytes a pixel), a side
+//   - the pixel size is read from the header first: more than mapMaxMem once decoded (8 MP at 4 bytes a pixel), a side
 //     over mapMaxEdge, or a JPEG with more scans than a real one (tooManyScans) is refused before decoding;
 //   - decoded once, turned upright by its orientation tag, laid on the parchment colour (transparent parts), scaled
 //     down to at most 4096 px on its long side ("file", the boards on a tablet or PC) and from that to 2048 px
@@ -45,7 +45,7 @@ import (
 
 const (
 	mapMaxBytes = 10 << 20 // largest upload
-	mapMaxMem   = 96 << 20 // largest decoded picture: 24 MP at 4 bytes a pixel
+	mapMaxMem   = 32 << 20 // largest decoded picture: 8 MP at 4 bytes a pixel (review, 18 Nov: 96 MB let one map take ~313 MB; the board page shrinks bigger maps before sending)
 	mapMaxEdge  = 12000    // and no side longer than this
 	mapBig      = 4096     // "file": long side, px
 	mapSmall    = 2048     // "small": long side, px (phones)
@@ -79,27 +79,36 @@ func makeMap(src []byte) (big, small []byte, w, h int, err error) {
 	if err != nil {
 		return nil, nil, 0, 0, err
 	}
-	fit := imaging.Fit(img, mapBig, mapBig, imaging.Lanczos) // a new picture (a copy when it's small already)
-	img = nil
-	if format == "jpeg" {
-		fit = imaging.Clone(upright(fit, jpegOrientation(src)))
+	// Copies kept to a minimum (review, 18 Nov): a picture that fits is drawn straight onto the parchment, with no
+	// resized clone in between; only a bigger one is scaled first, and the decoded upload is let go before turning it.
+	var src2 image.Image = img
+	if b := img.Bounds(); b.Dx() > mapBig || b.Dy() > mapBig {
+		src2 = imaging.Fit(img, mapBig, mapBig, imaging.Lanczos)
 	}
-	flat := image.NewNRGBA(fit.Bounds())
+	img = nil
+	flat := image.NewNRGBA(image.Rect(0, 0, src2.Bounds().Dx(), src2.Bounds().Dy()))
 	draw.Draw(flat, flat.Bounds(), &image.Uniform{parchment}, image.Point{}, draw.Src)
-	draw.Draw(flat, flat.Bounds(), fit, fit.Bounds().Min, draw.Over)
-	fit = nil
+	draw.Draw(flat, flat.Bounds(), src2, src2.Bounds().Min, draw.Over)
+	src2 = nil
+	var turned image.Image = flat
+	if format == "jpeg" {
+		if o := jpegOrientation(src); o > 1 {
+			turned = upright(flat, o)
+			flat = nil
+		}
+	}
 	enc := func(m image.Image) ([]byte, error) {
 		var buf bytes.Buffer
 		err := jpeg.Encode(&buf, m, &jpeg.Options{Quality: mapQuality})
 		return buf.Bytes(), err
 	}
-	if big, err = enc(flat); err != nil {
+	if big, err = enc(turned); err != nil {
 		return nil, nil, 0, 0, err
 	}
-	if small, err = enc(imaging.Fit(flat, mapSmall, mapSmall, imaging.Lanczos)); err != nil {
+	if small, err = enc(imaging.Fit(turned, mapSmall, mapSmall, imaging.Lanczos)); err != nil {
 		return nil, nil, 0, 0, err
 	}
-	return big, small, flat.Bounds().Dx(), flat.Bounds().Dy(), nil
+	return big, small, turned.Bounds().Dx(), turned.Bounds().Dy(), nil
 }
 
 // dmTable: the table in the path, if the signed-in player is its DM; else the same 404 as a table that isn't there.

@@ -15,7 +15,7 @@
 // Who reads: the table's DM and the players seated at it (the same rule as tables and roll_feeds, with the
 // memberships alias so the membership is of THIS table and MINE: 1762100000_shared_rolls.js explains); a hidden map:
 // only the DM. Nobody signed out. (The board link for a shared tablet, decision 4, is its own job.)
-// Rate limits: moves and layout under "/api/board" (240 a minute per address: a table on one wifi shares it), map
+// Rate limits: moves and layout under "/api/board/" (a label must end in "/" to match a prefix; 240 a minute per address: a table on one wifi shares it), map
 // uploads 10 a minute per address, both above the "/api/" catch-all.
 // Down: deletes the stored map files first (a dropped collection leaves its files on disk: the 3 Nov lesson), then
 // both collections and the limits.
@@ -23,7 +23,7 @@ const M = (f) => `@collection.memberships:m.${f} ?= `;
 const SEATED = (tableField) => `(${M("table")}${tableField} && ${M("user")}@request.auth.id)`;
 const LIMITS = [
   { label: "POST /api/board/map/", maxRequests: 10, duration: 60, audience: "" },
-  { label: "/api/board", maxRequests: 240, duration: 60, audience: "" },
+  { label: "/api/board/", maxRequests: 240, duration: 60, audience: "" },
 ];
 migrate((app) => {
   const tables = app.findCollectionByNameOrId("tables");
@@ -37,7 +37,7 @@ migrate((app) => {
       { name: "grid", type: "json", maxSize: 400 },
       { name: "locked", type: "bool" },
       { name: "tokens", type: "json", maxSize: 12000 },
-      { name: "foes", type: "json", maxSize: 12000 },
+      { name: "foes", type: "json", maxSize: 24000 },   // 40 copies × (a 60-emoji name + all 14 conditions): review, 18 Nov
       { name: "undo", type: "json", maxSize: 2000 },
       { name: "turn", type: "json", maxSize: 4000 },
       { name: "v", type: "number", onlyInt: true, min: 0 },
