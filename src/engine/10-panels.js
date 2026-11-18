@@ -223,8 +223,8 @@ function autoEconomy(){
       '{{plain:sheet.combat.moveUpToM m='+D.speedM+'}}', '{{plain:sheet.combat.talkOrInteractWith}}']]
   ].map(([k,t,l]) => [k, t, l.filter(Boolean)]);
 }
-// Combat tab: the strip of active states (Rage…), attacks, the turn-at-a-glance card, and an empty #res card that
-// paintRes() fills with Action Resources
+// Combat tab: the strip of active states (Rage…), attacks, an empty #res card that paintRes() fills with Action
+// Resources, then the turn-at-a-glance card (Menno, 18 Nov: resources before the turn card by default; Reorder still wins)
 function combatPanel(){
   const econ = PACK.turnEconomy ? PACK.turnEconomy() : autoEconomy();   // [tag, glossary term, [options…]] rows for the turn card
   return activeBar()+'<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🎯</span>{{sheet.combat.attacks}}</h2><span class="atktools">'+helpQ('attacks')+'<button type="button" class="term modeinfo" data-term="Advantage">{{sheet.combat.iGettingAdvantage}}</button></span></div><div class="atklist">'
@@ -232,8 +232,8 @@ function combatPanel(){
     + '</div>'+(PACK.attackNote ? '<p class="small muted" style="margin:10px 0 0">'+PACK.attackNote()+'</p>' : '')+'</section>'
     + featActsCard()     // Breath Weapon and the player's custom actions, '' without any
     + companionsCard()   // 🐾 familiars, beast companions… (§12c), '' without any
-    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧭</span>'+WORD.turn+'</h2><div class="econ rows">' + econ.map(([k,t,l],i) => '<div class="ecr"><button class="tag term '+k+'" data-term="'+esc(t)+'"><span class="ecnum" aria-hidden="true">'+(i+1)+'</span>'+esc(t)+'</button><ul class="ecl">'+l.filter(Boolean).map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul></div>').join('') + '</div></section>'
-    + '<section class="card" id="res"></section>';
+    + '<section class="card" id="res"></section>'
+    + '<section class="card"><h2><span class="emo" aria-hidden="true">🧭</span>'+WORD.turn+'</h2><div class="econ rows">' + econ.map(([k,t,l],i) => '<div class="ecr"><button class="tag term '+k+'" data-term="'+esc(t)+'"><span class="ecnum" aria-hidden="true">'+(i+1)+'</span>'+esc(t)+'</button><ul class="ecl">'+l.filter(Boolean).map(x=>'<li><span>'+esc(x)+'</span></li>').join('')+'</ul></div>').join('') + '</div></section>';
 }
 // ── Combat tab: other actions with a roll ──────────────────────────────────────────────────────────────────
 // D.featActs (§1 derive): D&D Beyond actions that deal damage by themselves (a Dragonborn's Breath Weapon) and the
