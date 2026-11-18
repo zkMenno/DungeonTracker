@@ -394,10 +394,11 @@ func main() {
 	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: jsAtOnce + ddbAtOnce + 8})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
-	registerPortrait(app)    // only server/portrait.go writes characters.portrait
-	registerFeedback(app)    // only server/feedback_shots.go writes feedback screenshots (#188)
-	registerRecordHooks(app) // the characters enrich guard and the sign-in log (server/record_hooks.go, #88)
-	registerLivePings(app)   // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
+	registerPortrait(app)      // only server/portrait.go writes characters.portrait
+	registerFeedback(app)      // only server/feedback_shots.go writes feedback screenshots (#188)
+	registerRecordHooks(app)   // the characters enrich guard and the sign-in log (server/record_hooks.go, #88)
+	registerLivePings(app)     // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
+	registerRealtimeGuard(app) // live topics only for single records and the app's own pings (server/realtime_guard.go, #216)
 
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		// Request bodies: at most 2 MB (a sheet's data is a few hundred KB; own portraits 5 MB, server/portrait.go). PocketBase's own limit is 32 MB, and its
