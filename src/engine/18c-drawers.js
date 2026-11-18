@@ -64,6 +64,24 @@ function bindDragList(root, name, rowSel, keyOf, done){
   root.addEventListener('selectstart', e => { if (e.target.closest && e.target.closest(rowSel) || (e.target.parentElement && e.target.parentElement.closest(rowSel))) e.preventDefault(); });
   ['pointerup','pointercancel'].forEach(t => root.addEventListener(t, e => { if (d && e.pointerId === d.pid) finish(); }));
 }
+// Every other box that scrolls inside itself gets the same "▾ / ▴ scroll for more" strips (Menno, 18 Nov): glossary
+// bubbles, Sections, the item picker, loot, sync, lists in dialogs. .shint marks one; .shmore / .shup say there's more
+// below / above (app.css draws the strips as sticky pseudo-elements that take no room). A watcher on the page finds new
+// ones as they're painted; each is measured on scroll and when it or its content changes size.
+const HINT_SEL = '.bubble .bscroll,#jumpmenu,.ilist,.idet,.mbox.lootbox,.syncwin,.snlist,.mbox .chlist,.owncard';
+const HINT_RO = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => { const b = e.target.closest('.shint'); if (b && b._hint) b._hint(); })) : null;
+function hintScroll(el){
+  if (!el._hint) {
+    el._hint = () => { const over = el.scrollHeight - el.clientHeight > 4;
+      el.classList.toggle('shmore', over && el.scrollHeight - el.scrollTop - el.clientHeight > 10); el.classList.toggle('shup', over && el.scrollTop > 10); };
+    el.classList.add('shint'); el.addEventListener('scroll', el._hint, {passive:true});
+  }
+  if (HINT_RO) { HINT_RO.observe(el); [...el.children].forEach(c => HINT_RO.observe(c)); }
+  el._hint();
+}
+let hintFrame = 0;
+const hintAll = () => { hintFrame = 0; document.querySelectorAll(HINT_SEL).forEach(hintScroll); };
+if (window.MutationObserver) new MutationObserver(() => { if (!hintFrame) hintFrame = requestAnimationFrame(hintAll); }).observe(document.documentElement, { childList: true, subtree: true });
 // Drawers that don't fit get a "scroll for more" strip until you reach the bottom (and a top one once scrolled).
 // Binds its scroll and resize listeners once per box. On phones it also fits the box to the screen first (fitBox).
 // The check waits until the box stands still (#51, Menno 11 Nov: the HP, Armour, Speed and Initiative windows showed a
