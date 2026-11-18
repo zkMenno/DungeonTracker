@@ -9,9 +9,9 @@
    Only called from taps (§20), after start-up (§99).
    ============================================================================ */
 const MOVE_TAG = 'SHEETMOVE1 ', MOVE_MAX = 2000000;   // marker + version; the biggest code accepted (characters)
-const NOTE_FIELDS = ['text', 'kind', 'done', 'at', 'session'];   // the note fields that travel
+const NOTE_FIELDS = ['text', 'kind', 'done', 'at', 'session', 'stitle'];   // the note fields that travel
 // A copy of a note with only NOTE_FIELDS (no id, author or anything else).
-const noteOnly = n => { const o = {}; NOTE_FIELDS.forEach(k => { if (n && k in n) o[k] = n[k]; }); return o; };
+const noteOnly = n => { const o = {}; NOTE_FIELDS.forEach(k => { if (n && k in n) o[k] = n[k]; }); if (o.stitle != null) o.stitle = String(o.stitle).slice(0, 80); return o; };   // (a title over the server's 80 would get the note refused)
 
 // ── claude.ai side: the code ───────────────────────────────────────────────────────────────────────────────
 // The code: MOVE_TAG + JSON of the character's id, name and last sync, the tracker as it is now, and the character's

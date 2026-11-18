@@ -170,7 +170,7 @@ onRecordCreateRequest((e) => {
   // no HTML tags in notes (they're shown to the party): a tag like <b>, <img …> or an unclosed <img src=… is refused,
   // "goblins<orcs" or "<3" is fine (ddb_utils.js assertPlainNote, #88)
   const u = require(`${__hooks}/ddb_utils.js`);
-  u.assertPlainNote(e.record.getString("text"));
+  u.assertPlainNote(e.record.getString("text")); u.assertPlainNote(e.record.getString("stitle"));   // and the session title (18 Nov)
   const ch = $app.findRecordById("characters", e.record.getString("character")), party = e.record.getString("scope") === "party";
   // Limits that a real table never meets, so free accounts can't fill the disk (security reviews 29 Oct and 1 Nov
   // 2026): per account 30 new notes a minute, 300 a day and 3,000 in all; 2,000 per character; 10,000 characters a
@@ -197,7 +197,7 @@ onRecordCreateRequest((e) => {
 }, "notes");
 // Edited note: the same tag check; the author name stays as it was.
 onRecordUpdateRequest((e) => {
-  require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("text"));
+  require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("text")); require(`${__hooks}/ddb_utils.js`).assertPlainNote(e.record.getString("stitle"));
   // the same length cap as a new note, unless the text didn't change (ticking an old long to-do stays possible)
   if (!e.hasSuperuserAuth() && e.record.getString("text").length > 10000 && e.record.getString("text") !== e.record.original().getString("text")) throw new BadRequestError("{{plain:server.ddb.noteTooLong}}");
   e.record.set("by", e.record.original().getString("by")); e.next(); }, "notes");

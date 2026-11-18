@@ -32,12 +32,21 @@ function confirmBox(title, body, ok, danger, read, no){
 let NOTES = [], notesReady = false, notesLocal = false, noteKind = 'story', noteFilter = 'all', editing = null;
 // localStorage key for notes kept on this device (a private copy of a shared sheet keeps its notes here; STORE_SFX, §2)
 const NKEY = PACK.id+'-notes-' + DATA.id + STORE_SFX;
-// Session number: follows the highest session in the log unless you pick one with − / +
-let pickedSession = null;
-// session number for a new note (at least PACK.firstSession)
-function curSession(){ return pickedSession || Math.max(PACK.firstSession || 1, ...NOTES.map(n => +n.session || 0)); }
-// repaint the session number
-function paintSession(){ const o = $('#sessnum'); if (o) o.textContent = curSession(); }
+// Session number: follows the highest session in the log unless you pick one with − / +; − below 1 means no number
+// (pickedSession 0, shown "–"). A session can also have a title (Menno, 18 Nov): number and/or title, the date always.
+let pickedSession = null, sessTitle = null;
+// session number for a new note (at least PACK.firstSession); 0: no number
+function curSession(){ return pickedSession != null ? pickedSession : Math.max(PACK.firstSession || 1, ...NOTES.map(n => +n.session || 0)); }
+// the title a new note gets: what's typed, else the title of the newest note of the same numbered session
+function curTitle(){ if (sessTitle != null) return sessTitle; const s = curSession(); if (!s) return '';
+  const n = NOTES.filter(x => +x.session === s && x.stitle).sort((a,b) => b.at - a.at)[0]; return n ? n.stitle : ''; }
+// repaint the session number and the title box (unless it's being typed in)
+function paintSession(){ const o = $('#sessnum'); if (o) o.textContent = curSession() || '–';
+  const t = $('#sesstitle'); if (t && document.activeElement !== t) t.value = curTitle(); }
+// a note's heading: "Session 4: The Sunken Crypt, 18 Nov 2026", "Session 4, …", "The Sunken Crypt, …" or just the date
+const noteHead = n => { const t = String(n.stitle || '').trim(), s = +n.session || 0;
+  const lab = s && t ? '{{sheet.notes.sessionTitled n='+s+' t='+esc(t)+'}}' : s ? '{{sheet.notes.sessionN n='+s+'}}' : esc(t);
+  return (lab ? lab + ', ' : '') + noteDate(n.at); };
 // note date as "18 Oct 2026"
 const noteDate = at => new Date(at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 // Notes tab: changes to enter, composer, the log
@@ -53,6 +62,7 @@ function notesPanel(){
   return '<section class="card" id="notechanges">'+changesHtml()+'</section>' + seg
     + '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">'+(noteScope==='party'?'🍻':'📜')+'</span>'+(noteScope==='party' ? '{{sheet.notes.partyLog2}}' : WORD.log)+'</h2><span class="small muted" id="notewhere"></span></div>'
     + (VIEW ? '' : '<div class="composer"><div class="comphead"><label for="note-text" class="eyebrow">{{sheet.notes.newNote}}</label><div class="sess" role="group" aria-label="{{attr:sheet.notes.sessionNumber}}"><span class="eyebrow">{{sheet.notes.session}}</span><button class="iconbtn" data-act="sessstep" data-d="-1" aria-label="{{attr:sheet.notes.previousSession}}">−</button><output id="sessnum" class="num">'+curSession()+'</output><button class="iconbtn" data-act="sessstep" data-d="1" aria-label="{{attr:sheet.notes.nextSession}}">+</button></div></div>'
+    + '<input id="sesstitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(curTitle())+'">'
     + '<textarea id="note-text" rows="3" maxlength="10000" placeholder="'+esc(WORD.notesHint(FIRST_NAME))+'"></textarea>'
     + '<div class="mode"><div class="seg" role="group" aria-label="{{attr:sheet.notes.noteType}}" id="notekinds">'+k('story','{{sheet.notes.story2}}')+k('todo','{{sheet.notes.toDo}}')+'</div><button class="btn primary" data-act="addnote">{{sheet.notes.addNote}}</button><span class="small muted" id="notemsg"></span></div></div>') + '</section>'   // no composer on a shared sheet (#85: CSS alone hid it, and Ctrl+Enter still wrote)
     + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">{{sheet.notes.loadingNotes}}</p></div></section>';
@@ -70,9 +80,9 @@ function paintNotes(){
     .sort((a,b) => (noteFilter==='todo' ? (a.done-b.done) : 0) || (b.at - a.at));
   if (!shown.length) { list.innerHTML = '<p class="muted" style="margin:0">'+(NOTES.length ? '{{sheet.notes.nothingHereYet}}' : '{{sheet.notes.theLogIsEmpty name='+esc(FIRST_NAME)+'}}')+'</p>'; return; }
   list.innerHTML = shown.map(n => {
-    const date = (n.session ? '{{sheet.notes.sessionDate n='+n.session+'}} ' : '') + noteDate(n.at);
+    const date = noteHead(n);
     const body = editing === n.id
-      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
+      ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(n.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
     return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'">'
       + (n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
@@ -126,9 +136,10 @@ function noteMsg(t){ const m = $('#notemsg'); if (m) m.textContent = t; }
 async function addNote(){
   if (VIEW) return viewNote();
   const ta = $('#note-text'); const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+  const st = $('#sesstitle'); if (st) sessTitle = st.value;   // the title as typed; it stays for the next note of this session
   // "Added." goes after 1.5 s, unless a "Couldn't save" took its place meanwhile (that one stays)
   ta.value = ''; ta.blur(); noteMsg('{{plain:sheet.notes.added}}'); setTimeout(() => { const m = $('#notemsg'); if (m && m.textContent === '{{plain:sheet.notes.added}}') noteMsg(''); }, 1500);
-  try { await notesStore.add({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}); }
+  try { await notesStore.add(Object.assign({text, kind: noteKind, done: false, at: Date.now(), session: curSession()}, curTitle().trim() ? {stitle: curTitle().trim().slice(0, 80)} : {})); }
   catch(e){ if (!ta.value) ta.value = text; noteMsg(e && e.code==='quota_exceeded' ? '{{plain:sheet.notes.notesAreFullDelete}}' : '{{plain:sheet.notes.couldnTSaveThat}}'); }
 }
 // A dropped connection must never blank the list: keep what's shown, fall back to the
@@ -170,7 +181,7 @@ function moveLocalNotes(db){
   const local = (ls.get(NKEY) || []).filter(n => n && typeof n.text === 'string');
   if (!local.length || ls.get(NKEY+'-moved')) return;
   ls.set(NKEY+'-moved', Date.now());
-  local.forEach(n => { const o = {}; ['text','kind','done','at','session'].forEach(k => { if (k in n) o[k] = n[k]; }); db.collection('notes').doc().set(o).catch(() => {}); });
+  local.forEach(n => { const o = {}; ['text','kind','done','at','session','stitle'].forEach(k => { if (k in n) o[k] = n[k]; }); db.collection('notes').doc().set(o).catch(() => {}); });
 }
 // ── Connecting the db ──────────────────────────────────────────────────────────────────────────────────────
 // Connects the page db at startup: notes plus the shared play state. Without a db (window.claude.use missing or

@@ -526,7 +526,7 @@ function sheetDb(pb, ch, me, mine) {
   // a new record id: 15 random characters from a–z0–9, PocketBase's id format (so offline notes keep their id)
   const id15 = () => { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; return Array.from(crypto.getRandomValues(new Uint8Array(15)), x => a[x % 36]).join(''); };
   // only the note fields a player writes; the server sets the rest
-  const noteFields = n => { const o = {}; ['text', 'kind', 'done', 'at', 'session'].forEach(k => { if (k in n) o[k] = n[k]; }); return o; };
+  const noteFields = n => { const o = {}; ['text', 'kind', 'done', 'at', 'session', 'stitle'].forEach(k => { if (k in n) o[k] = n[k]; }); return o; };
 
   // The tracker: one "play" record per character. playId is found on first use. sent holds the last few trackers this
   // page saved, so onSnapshot can skip the realtime echo of our own saves: an old echo that arrives after a newer save
@@ -691,7 +691,7 @@ function sheetDb(pb, ch, me, mine) {
     },
     // send the whole list (oldest first) now and again on every change; returns an unsubscribe function
     onSnapshot: liveNotes(notesFilter, 'dt/notes/' + ch.id,
-      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session })),
+      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, stitle: r.stitle })),
   };
 
   // Party log: every verified party member's notes for this character's campaign (the server decides who may read
@@ -703,7 +703,7 @@ function sheetDb(pb, ch, me, mine) {
       return { id, set: n => tryOrQueue({ op: 'create', data: Object.assign({ id, character: ch.id, author: me, scope: 'party', campaign: ch.campaign }, noteFields(n)) }) };
     },
     onSnapshot: liveNotes(partyFilter, ch.campaign ? 'dt/party/' + ch.campaign : '',
-      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, by: r.by, mine: r.author === me })),
+      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, stitle: r.stitle, by: r.by, mine: r.author === me })),
   };
 
   // the db object itself: paths and names the engine uses, anything else throws
