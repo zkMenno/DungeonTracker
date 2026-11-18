@@ -307,14 +307,14 @@ document.addEventListener('click', e => {
     case 'tabl': case 'tabr': { const nav = $('#tabs'); if (nav) nav.scrollBy({left: (ds.act==='tabr'?1:-1) * nav.clientWidth * 0.7, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return; }
     // notes (§17)
     case 'addnote': return addNote();
-    case 'sessstep': { pickedSession = Math.max(1, curSession() + (+ds.d)); return paintSession(); }
+    case 'sessstep': { pickedSession = Math.max(0, curSession() + (+ds.d)); sessTitle = null; return paintSession(); }   // − below 1: no number (18 Nov)
     case 'notescope': return setNoteScope(ds.k);
     case 'notekind': noteKind = ds.k; document.querySelectorAll('#notekinds button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.k===noteKind))); return;
     case 'notefilter': noteFilter = ds.f; return paintNotes();
     case 'notedone': { const n = NOTES.find(x=>x.id===ds.id); if (n) notesStore.update(n.id, {done: !n.done}).catch(()=>noteMsg('{{plain:sheet.messages.couldnTUpdateThat}}')); return; }
     case 'noteedit': editing = ds.id; paintNotes(); { const t = $('#note-edit'); if (t) t.focus(); } return;
     case 'notecancel': editing = null; return paintNotes();
-    case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10); const patch = {text}; if (sv > 0) patch.session = sv; editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}')); return paintNotes(); }
+    case 'notesave': { const t = $('#note-edit'); const text = t ? t.value.trim() : ''; if (!text) return; const sv = parseInt(($('#note-sess')||{}).value,10), st = $('#note-stitle'); const patch = {text, session: sv > 0 ? sv : 0}; if (st) patch.stitle = st.value.trim().slice(0, 80); editing = null; notesStore.update(ds.id, patch).catch(()=>noteMsg('{{plain:sheet.messages.couldnTSaveThat}}')); return paintNotes(); }
     case 'notedel': {
       const n = NOTES.find(x=>x.id===ds.id); const peek = n ? esc(n.text.slice(0,90))+(n.text.length>90?'…':'') : '';
       confirmBox('{{sheet.messages.deleteThisNote}}', (peek?'“'+peek+'”<br>':'')+'{{sheet.messages.thisCanTBe}}', '{{sheet.messages.delete}}').then(ok => { if (ok) notesStore.del(ds.id).catch(()=>noteMsg('{{plain:sheet.messages.couldnTDeleteThat}}')); });

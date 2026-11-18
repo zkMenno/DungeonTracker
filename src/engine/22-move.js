@@ -9,7 +9,7 @@
    Only called from taps (§20), after start-up (§99).
    ============================================================================ */
 const MOVE_TAG = 'SHEETMOVE1 ', MOVE_MAX = 2000000;   // marker + version; the biggest code accepted (characters)
-const NOTE_FIELDS = ['text', 'kind', 'done', 'at', 'session'];   // the note fields that travel
+const NOTE_FIELDS = ['text', 'kind', 'done', 'at', 'session', 'stitle'];   // the note fields that travel
 // A copy of a note with only NOTE_FIELDS (no id, author or anything else).
 const noteOnly = n => { const o = {}; NOTE_FIELDS.forEach(k => { if (n && k in n) o[k] = n[k]; }); return o; };
 

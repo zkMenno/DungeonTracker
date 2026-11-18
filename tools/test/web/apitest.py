@@ -104,6 +104,12 @@ s,_ = req('PATCH','/api/collections/notes/records/'+n1['id'],{'scope':'party','c
 s,_ = req('PATCH','/api/collections/notes/records/'+n1['id'],{'character':hb['id']},ta); check('a note can\'t be moved to someone else\'s character', s>=400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'character':ch['id']},ta); check('a tracker can\'t be moved to another character', s>=400)
 s,x = req('GET','/api/collections/notes/records/'+n2['id'],tok=ta); check('party note campaign comes from the character', x['campaign']==C1)
+# session title (18 Nov): saved and read back, markup refused like the text, at most 80 characters
+s,x = req('PATCH','/api/collections/notes/records/'+n1['id'],{'stitle':'The Sunken Crypt','session':0},ta); check('a note takes a session title and no number', s==200 and x.get('stitle')=='The Sunken Crypt' and not x.get('session'))
+s,_ = req('PATCH','/api/collections/notes/records/'+n1['id'],{'stitle':'<script>x</script>'},ta); check('a session title with a tag is refused', s>=400)
+s,_ = req('POST','/api/collections/notes/records',{'character':wa['id'],'author':ia,'scope':'own','text':'ok','at':4,'stitle':'<img src=x onerror=1>'},ta); check('a new note with a tag in its session title is refused', s>=400)
+s,_ = req('PATCH','/api/collections/notes/records/'+n1['id'],{'stitle':'x'*81},ta); check('a session title over 80 characters is refused', s>=400)
+s,_ = req('PATCH','/api/collections/notes/records/'+n2['id'],{'stitle':'hijack'},tb); check('bob can\'t set the title on alice\'s party note', s>=400)
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'data':{'id':900000002,'hp':{'override':'<img src=x onerror=alert(1)>'}}},ta); check('character data with HTML is refused', s==400)
 s,_ = req('PATCH','/api/collections/play/records/'+pa['id'],{'state':{'hp':'<svg onload=alert(1)>'}},ta); check('a tracker with HTML is refused', s==400)
 # Item descriptions (sheet format v5, engine compact(): plain text, 1,400 characters each until a 60,000-character

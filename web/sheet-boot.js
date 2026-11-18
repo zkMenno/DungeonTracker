@@ -526,7 +526,7 @@ function sheetDb(pb, ch, me, mine) {
   // a new record id: 15 random characters from a–z0–9, PocketBase's id format (so offline notes keep their id)
   const id15 = () => { const a = 'abcdefghijklmnopqrstuvwxyz0123456789'; return Array.from(crypto.getRandomValues(new Uint8Array(15)), x => a[x % 36]).join(''); };
   // only the note fields a player writes; the server sets the rest
-  const noteFields = n => { const o = {}; ['text', 'kind', 'done', 'at', 'session'].forEach(k => { if (k in n) o[k] = n[k]; }); return o; };
+  const noteFields = n => { const o = {}; ['text', 'kind', 'done', 'at', 'session', 'stitle'].forEach(k => { if (k in n) o[k] = n[k]; }); return o; };
 
   // The tracker: one "play" record per character. playId is found on first use. sent holds the last few trackers this
   // page saved, so onSnapshot can skip the realtime echo of our own saves: an old echo that arrives after a newer save
