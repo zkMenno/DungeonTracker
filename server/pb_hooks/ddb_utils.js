@@ -64,6 +64,8 @@ module.exports.packFor = id => PACKS[id] || "bare";
 //     the seconds until a slot should be free for this request (in the message), worked out from a queue of tickets handed out at
 //     RATE per second. The browser waits exactly that long (busyRetry in web/sw-register.js), so a rush is served in
 //     order at full speed, and nothing waits on the server (a waiting request would hold one of its JS engines);
+//     before any of this, server/js_gate.go lets at most 64 /api/ddb/ requests in at once and the rest wait in Go,
+//     where waiting costs no engine (#213): MAX_AT_ONCE must stay below 64, so the slots above it hand out tickets;
 //   • after D&D Beyond answers 429 or 503, nobody asks again for 60 s (it's struggling or telling us to slow down);
 //   • an 8 s timeout, and a user-agent that says who we are.
 // The answer is read and parsed by PocketBase in Go ($http.send's body and json): far cheaper than parsing it again in
