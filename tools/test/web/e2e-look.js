@@ -10,11 +10,28 @@
 // window.LOOK_ASK_TEST. Run: node tools/test/web/e2e-look.js [server URL], or via bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
+// The invented characters' D&D Beyond portraits are made-up addresses on dndbeyond.com: on a real network they 404,
+// on a closed one they fail, and the crest drops the broken picture whenever that answer arrives (bindCrest), which
+// reflows the header mid-test. They get a real picture here (the app icon), served at once, so the header is the
+// same on every run (#210).
+const AVATARS = /^https:\/\/www\.dndbeyond\.com\/avatars\//, AVATAR_PIC = require('path').join(__dirname, '..', '..', '..', 'web', 'icon-192.png');
 let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fail = 1; };
+// A sheet saves its tracker to the server a moment after it opens. Leaving before that leaves an unsent change on
+// this device, and ☰ → Sign out then rightly asks about it instead of signing out: on a busy machine that question,
+// not a bug, failed the sign-out step (#210). So the test leaves a sheet only once nothing is waiting to be sent.
+let p;
+// Waits until sel stands still: no animation or transition running on it or on a box around it. The ☰ menu folds open
+// (src/engine/04-dice.js foldOpen), so its rows slide while it opens; a tap in that moment pressed one thing and let go
+// over another, so the click went to neither: the "#menubox .skinpick" timeout (#210). (Scroll-driven animations, the
+// header's name fade, never end: only the document timeline's count.)
+const still = sel => p.waitForFunction(s => { const el = document.querySelector(s); if (!el) return false;
+  return !document.getAnimations().some(a => a.timeline === document.timeline && a.playState === 'running' && a.effect && a.effect.target
+    && (a.effect.target.contains(el) || el.contains(a.effect.target))); }, sel);
+const sent = () => p.waitForFunction(() => !window.unsentChanges().count, null, { timeout: 30000 });
 (async () => {
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.addInitScript(() => { window.LOOK_ASK_TEST = true; });
-  const p = await ctx.newPage(); const errs = []; watch(p, errs); p.setDefaultTimeout(20000);
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }); await ctx.route(AVATARS, r => r.fulfill({ path: AVATAR_PIC, contentType: 'image/png' })); await ctx.addInitScript(() => { window.LOOK_ASK_TEST = true; });
+  p = await ctx.newPage(); const errs = []; watch(p, errs); p.setDefaultTimeout(20000);
   const email = 'look' + Date.now() + '@example.test';
   await p.goto(B + '/#signin'); await p.fill('input[name=email]', email); await p.evaluate(() => { document.querySelector('.pwbox').open = true; });
   await p.fill('input[name=password]', 'Passw0rd-look'); await p.evaluate(watch.makeAccount);
@@ -35,7 +52,7 @@ let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); i
   ok('the dark mode is back before the sheet draws (read from the address in <head>)', await p.evaluate(() => document.documentElement.dataset.theme === 'dark' && window.Skin.who === '900000002'));
 
   // ── ☰ → Theme and ☰ → Dice Sets on A ──
-  await p.click('#menubtn'); await p.click('[data-act=menuview][data-v=skin]');
+  await p.click('#menubtn'); await still('[data-act=menuview][data-v=skin]'); await p.click('[data-act=menuview][data-v=skin]');
   ok('☰ → Theme says it is saved for this character', /Saved for .+ on this device/.test(await p.textContent('#menubox .skinpick')));
   await Promise.all([p.waitForNavigation(), p.click('[data-act=skinpick][data-k=gothic]')]); await p.waitForSelector('#vitals');
   ok('picking a look applies it to A', await p.evaluate(() => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark'));
@@ -65,7 +82,7 @@ let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); i
   ok('…focus moves into it', await p.evaluate(() => document.getElementById('tmbox').contains(document.activeElement)));
   await p.keyboard.press('Escape');
   ok('Escape closes it and gives focus back to the button', await p.isHidden('#tmbox') && await p.evaluate(() => document.activeElement.id === 'tmbtn'));
-  await p.click('#tmbtn'); await p.click('#tmbox [data-tmode=light]');
+  await p.click('#tmbtn'); await still('#tmbox [data-tmode=light]'); await p.click('#tmbox [data-tmode=light]');
   ok('light/dark in the menu sets the device choice', await p.evaluate(() => document.documentElement.dataset.theme === 'light' && localStorage.getItem('dt-mode') === 'light'));
   await p.click('#tmbox [data-feedback]'); await p.waitForSelector('#fbpop.show');
   ok('Report a bug opens the feedback box and closes the menu', await p.isHidden('#tmbox'));
@@ -81,11 +98,11 @@ let fail = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); i
   if (await p.$('.lookask')) await p.click('.lookask .mbtns [data-i=close]');
   ok('B keeps its own look: pirate, the device\'s light mode, not A\'s gothic dark', await p.evaluate(() => !document.documentElement.dataset.skin && document.documentElement.dataset.theme === 'light'));
   ok('B rolls its own dice, not A\'s pick', await p.evaluate(k => ui.dice !== k, diceA));
-  await p.goto(B + sheetA); await p.waitForSelector('#vitals');
+  await sent(); await p.goto(B + sheetA); await p.waitForSelector('#vitals');
   ok('back on A: its gothic dark look and its dice set', await p.evaluate(k => document.documentElement.dataset.skin === 'gothic' && document.documentElement.dataset.theme === 'dark' && ui.dice === k, diceA));
 
   // ── Sign out from the ☰ menu ──
-  await p.goto(B + '/'); await p.waitForSelector('#tmbtn'); await p.click('#tmbtn'); await p.click('#out');
+  await sent(); await p.goto(B + '/'); await p.waitForSelector('#tmbtn'); await p.click('#tmbtn'); await still('#out'); await p.click('#out');
   await p.waitForSelector('#landing:not([hidden])');
   ok('☰ → Sign out signs out (front page, Log in button)', await p.evaluate(() => !localStorage.getItem('pocketbase_auth') && !!document.querySelector('#who [data-go=signin]')));
   // (after signing out: a try-out's tracker stays on this device and would count as unsent changes)
