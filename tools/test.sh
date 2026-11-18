@@ -143,6 +143,8 @@ elif [ -x "$PB_BIN" ]; then
   step "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)"; python3 tools/test/web/foeshardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemy saves that change nothing write nothing (#171)"; python3 tools/test/web/foesunchangedtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "live pings per character (server: only the topic's clients that may read the note or enemy type, no content; #110)"; python3 tools/test/web/livepingtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)"; python3 tools/test/web/slowbodytest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)"; python3 tools/test/web/realtimeguardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)"; python3 tools/test/web/expandtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)"; python3 tools/test/web/portraittest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
