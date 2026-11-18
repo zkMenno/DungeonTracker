@@ -219,6 +219,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .ab.tile[aria-expanded="true"]{border-color:var(--sea)}
 /* Core stats drawer (#77): two sections of Stats-tab tiles, Core (3) then Abilities (6) */
 .sdr .sdh{margin:10px 0 6px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.sdr .sdh ~ .sdh{margin-top:24px}   /* Abilities and Senses stand apart from the section above (Menno, 18 Nov) */
 .sdr .sdcore{grid-template-columns:repeat(3,minmax(0,1fr))}
 .sdr .sdsenses .kv{font-size:.92rem;gap:2px 12px}   /* passives and senses under the abilities (#198 item 18): compact, no tiles */
 .sdr .abil .ab{container-type:inline-size}
@@ -685,7 +686,7 @@ details.tip{padding:0}
    (no label: the fade says it; the pseudo-element's text alternative says it to screen readers; Menno's plan, 10 Nov).
    It is a fade drawn over the content in the surface colour rather than a mask-image on the box, because a mask on
    the scrolling box would also clip its border and shadow. It lets taps through and goes at the end of the list. */
-.restbox.more::after{content:'' / 'Scroll for more';position:sticky;bottom:-12px;display:block;height:36px;margin:0 -14px -12px;background:linear-gradient(transparent,var(--surface) 85%);pointer-events:none}
+.restbox.more::after{content:'▾ scroll for more';position:sticky;bottom:-12px;display:block;margin:0 -14px -12px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
 .restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;color:var(--brass)}   /* brass like the drawers' titles (.dhead .dtitle; Menno, 4 Nov) */
 .restbox .btnrow .btn{min-height:44px;padding:8px 18px}
 /* every close ✕ clearly visible in every theme: full-strength colour on a faint round backing, stronger on hover */
@@ -1009,7 +1010,25 @@ body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
    instead, ending 10 px above the screen's bottom (fitBox sets max-height, §18; openDrawer, §12), with the same "scroll
    for more" strip as the ☰ menu (Menno, 8 Nov: the Conditions drawer's end was out of reach on his phone). */
 #hpedit:not([hidden]){overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
-.hpmenu.more::after{content:'' / 'Scroll for more';position:sticky;bottom:-10px;display:block;height:36px;margin:0 -12px -10px;background:linear-gradient(transparent,var(--surface) 85%);pointer-events:none}
+.hpmenu.more::after{content:'▾ scroll for more';position:sticky;bottom:-10px;display:block;margin:0 -12px -10px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
+/* scrolled down: the matching strip above (Menno, 18 Nov); it takes no room (height cancelled by its margin), so nothing jumps */
+.hpmenu.moreup::before{content:'▴ scroll for more';position:sticky;top:-10px;z-index:3;display:block;height:34px;box-sizing:border-box;margin:-10px -12px -24px;padding:6px 0 0;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
+/* the same strips on every other box that scrolls inside itself (.shint, §18c hintScroll; Menno, 18 Nov). Each box says
+   its padding (--shb bottom, --sht top, --shl / --shr sides) and background (--shbg) so the strip meets its edges. */
+.shint{--shb:0px;--sht:0px;--shl:0px;--shr:0px;--shbg:var(--surface)}
+.shint.shup::before,.shint.shmore::after{position:sticky;z-index:3;display:block;box-sizing:border-box;height:34px;margin-left:calc(-1 * var(--shl));margin-right:calc(-1 * var(--shr));text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);pointer-events:none}
+.shint.shup::before{content:'▴ scroll for more';top:calc(-1 * var(--sht));margin-top:calc(-1 * var(--sht));margin-bottom:calc(var(--sht) - 34px);padding-top:6px;background:linear-gradient(var(--shbg) 45%,transparent)}
+.shint.shmore::after{content:'▾ scroll for more';bottom:calc(-1 * var(--shb));margin-bottom:calc(-1 * var(--shb));margin-top:calc(var(--shb) - 34px);padding-top:16px;background:linear-gradient(transparent,var(--shbg) 55%)}
+.bubble .bscroll.shint{--shr:6px;--shbg:var(--ink)}
+#jumpmenu.shint{--shb:6px;--sht:6px;--shl:6px;--shr:6px}
+.ilist.shint{--shb:6px;--sht:6px;--shl:10px;--shr:10px;--shbg:var(--raised)}
+.idet.shint{--shb:12px;--sht:4px;--shl:16px;--shr:16px;--shbg:var(--raised)}
+.mbox.lootbox.shint{--shb:14px;--sht:18px;--shl:18px;--shr:18px;--shbg:var(--raised)}
+.syncwin.shint{--shl:4px;--shr:4px;--shbg:var(--raised)}
+.snlist.shint{--shl:18px;--shbg:var(--raised)}
+.mbox .chlist.shint{--shl:18px;--shbg:var(--raised)}
+.owncard.shint{--shb:14px;--sht:14px;--shl:16px;--shr:16px}
+.snlist.shint::before,.snlist.shint::after,.mbox .chlist.shint::before,.mbox .chlist.shint::after{list-style:none}
 /* one column that never grows past the drawer (a row wider than a phone wraps instead of pushing the edge out) */
 .hpm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -1313,15 +1332,16 @@ body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
    footer any more for it to hang on). Shown while there is more to scroll that way (.moreup / .more, markScroll, §18) */
 #menubox .mscroll{position:sticky;height:0;z-index:4;pointer-events:none}
 #menubox .mup{top:var(--mhead,48px)}
-#menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;opacity:0;transition:opacity var(--t-menu) var(--ease-out)}
-#menubox .mup span{top:0;height:30px;background:linear-gradient(var(--surface) 25%,transparent)}
+#menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);opacity:0;transition:opacity var(--t-menu) var(--ease-out)}
+#menubox .mup span{top:0;padding:6px 0 18px;background:linear-gradient(var(--surface) 45%,transparent)}
+#menubox .mup span::after{content:'▴ scroll for more'}
 #menubox.moreup .mup span{opacity:1}
 #menubox.moreup > .cardhead:first-child::after{display:none}   /* the strip above replaces this here */
 /* a group heading straight above a row: the row's own 8 px spacer isn't needed */
 #menubox .mgroup + div[style*="height:8px"]{display:none}
 .qrtop{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px;padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 /* scrolled down: a matching "more above" strip hangs under the pinned top */
-.restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'' / 'More above';position:absolute;left:0;right:0;top:100%;height:30px;background:linear-gradient(var(--surface) 25%,transparent);pointer-events:none}
+.restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'▴ scroll for more';position:absolute;left:0;right:0;top:100%;padding:6px 0 18px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
 /* the top row (‹ Menu · ×) stays put while a long menu view scrolls */
 #menubox > .cardhead:first-child{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px!important;padding:12px 14px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .menuh{margin:12px 0 4px;font-family:inherit;font-weight:700;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}

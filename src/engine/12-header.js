@@ -191,7 +191,8 @@ function openDrawer(kind){
   const a = document.activeElement, kb = !!(a && a.matches && a.matches(':focus-visible'));
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
-  drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
+  const toTop = drawerKind !== kind;   // a new drawer starts at its top, not where the last was scrolled to (18 Nov; set once shown)
+  drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (toTop) box.scrollTop = 0; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
   // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
