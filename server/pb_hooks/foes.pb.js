@@ -12,7 +12,8 @@
 // Who: signed in. Types: only your own (the owner is always you, from the sign-in, never the body). Fights: only the
 // table's DM; anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM is checked
 // again inside the transaction, so a handover at the same moment can't leave the old DM's fight on the table.
-// Players never get anything from here, and these records' read rules don't let them in either.
+// Players never get anything from here, and these records' read rules don't let them in either. A saved fight also
+// updates the table's map-mode board (board_hooks.js foesToBoard): names, bloodied, down and conditions only.
 // Rate: 120 calls a minute per account (table_utils allowFoes), plus the per-IP limit on /api/.
 // Each handler runs in its own VM and require()s its helpers itself.
 
@@ -88,6 +89,7 @@ routerAdd("POST", "/api/foes/fight", (e) => {
       if (f.same(had, fight)) { out = { id: r.id, v: r.getInt("v"), fight }; return; } }   // nothing changed: no write, v stays (#171)
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     out = { id: r.id, v: r.getInt("v"), fight };
+    require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight);   // what players may know of it, on the map-mode board (decision 1)
   });
   if (gone) throw nope();
   return e.json(200, out);

@@ -108,5 +108,13 @@
     "many": "Three screenshots at most.",
     "rate": "That’s a lot of screenshots. Wait a few minutes and try again.",
     "onlyHere": "Screenshots can only be sent from the 🐞 Feedback box."
+  },
+  "board": {
+    "locked": "The DM has locked the map. Ask them to move it.",
+    "notYours": "You can only move your own character.",
+    "notYourTurn": "It isn’t your turn yet. Wait for the turn order to come round.",
+    "tooFar": "That’s further than your speed this turn. Tap Dash to go up to twice as far.",
+    "noToken": "That token isn’t on the map any more. Reload the board.",
+    "tooMany": "That’s a lot of moves at once. Wait a few seconds."
   }
 }

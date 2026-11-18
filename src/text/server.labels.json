@@ -141,5 +141,14 @@
     "many": "More than three screenshots on one note",
     "rate": "Too many notes with screenshots from one account or address in 10 minutes",
     "onlyHere": "Screenshots sent any other way than the 🐞 Feedback box"
+  },
+  "board": {
+    "_": "Map-mode board: messages when a move or change on the shared map is refused",
+    "locked": "Map board: a player tries to move a token while the DM has locked the map",
+    "notYours": "Map board: a player tries to move someone else's token or an enemy",
+    "notYourTurn": "Map board: in a fight, a player tries to move before their turn",
+    "tooFar": "Map board: a move past the character's speed this turn (Dash doubles it)",
+    "noToken": "Map board: the token was removed meanwhile",
+    "tooMany": "Map board: more than 240 moves or changes a minute from one account"
   }
 }
