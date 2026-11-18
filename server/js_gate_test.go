@@ -1,5 +1,6 @@
 // Tests for the JS gate (server/js_gate.go): which paths wait in which queue, that no more than the cap run at once,
-// that a request waiting too long gets a 429 with its turn, and that a player who leaves while waiting takes no slot.
+// that a request waiting too long gets a 429 with its turn, that a player who leaves while waiting takes no slot,
+// and that a body sent too slowly frees its slot instead of holding it.
 // Run: cd server && go test -run Gate .  (bash tools/test.sh server runs it too). The memory it saves is measured by
 // tools/test/load-sync.py against a running server.
 package main
@@ -7,6 +8,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -32,10 +34,10 @@ func through(ctx context.Context, path string, do func() error) error {
 func TestGatePaths(t *testing.T) {
 	for path, want := range map[string]chan struct{}{
 		"/api/health": nil, "/api/realtime": nil, "/api/backups/x.zip": nil, "/": nil, "/henry/170557047": nil, "/sheet.html": nil,
-		"/api/ddb/900000003": ddbSlots, "/api/ddb/spells/1/3": ddbSlots,
+		"/api/oauth2-redirect": nil, "/api/ddb/900000003": ddbSlots, "/api/ddb/spells/1/3": ddbSlots,
 		"/api/collections/characters/records/abc": jsSlots, "/api/collections/play/records": jsSlots, "/api/tables/x": jsSlots,
 	} {
-		if got := gateFor(path); got != want {
+		if got := gateFor(http.MethodGet, path); got != want {
 			t.Errorf("%s: wrong queue", path)
 		}
 	}
@@ -100,5 +102,37 @@ func TestGateFullAndLeaving(t *testing.T) {
 	// the health check still answers while everything else waits
 	if err := through(context.Background(), "/api/health", func() error { ran = true; return nil }); err != nil || !ran {
 		t.Fatalf("health: ran %v, error %v", ran, err)
+	}
+}
+
+// A body that trickles in: once in a slot, reading it fails after jsReadBy and the slot is free again.
+func TestGateSlowBody(t *testing.T) {
+	old := jsReadBy
+	jsReadBy = 200 * time.Millisecond
+	defer func() { jsReadBy = old }()
+	got := make(chan error, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		e := &core.RequestEvent{Event: router.Event{Request: r, Response: w}}
+		h := &hook.Hook[*core.RequestEvent]{}
+		h.BindFunc(jsGate)
+		got <- h.Trigger(e, func(*core.RequestEvent) error { _, err := io.ReadAll(r.Body); return err })
+	}))
+	defer srv.Close()
+	pr, pw := io.Pipe()
+	defer pw.Close()
+	go func() { pw.Write([]byte("{")); time.Sleep(2 * time.Second); pw.Write([]byte("}")) }()
+	req, _ := http.NewRequest(http.MethodPatch, srv.URL+"/api/collections/characters/records/x", pr)
+	req.ContentLength = 2
+	go http.DefaultClient.Do(req)
+	select {
+	case err := <-got:
+		if err == nil {
+			t.Fatal("a body sent too slowly was read in full")
+		}
+	case <-time.After(1500 * time.Millisecond):
+		t.Fatal("the slow body still holds its slot")
+	}
+	if len(jsSlots) != 0 {
+		t.Fatalf("slot not freed: %d taken", len(jsSlots))
 	}
 }

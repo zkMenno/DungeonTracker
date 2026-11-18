@@ -10,12 +10,17 @@
 //     below it, so the rest of the slots hand out its tickets ("Your turn in n s") and those still spread a rush out;
 //   - every other API request (saves, lists, tables): jsAtOnce at once.
 //
-// The pool is sized to both plus room for what runs outside them, so a rush never builds fresh engines. A request
+// The pool is sized to both plus room for what runs outside them, so a rush builds few fresh engines (a save whose hook
+// fires another hook can use two, so a full gate can still go a little past the pool; memory stays bounded). A request
 // that waits longer than jsWait is answered 429 with the same "Lots of players" text and a short turn, which the
 // page retries by itself (busyRetry in web/sw-register.js; a save keeps the change and tries again).
-// Not gated: /api/health (AppInfra's health check must answer at once, or a busy server would be restarted),
-// /api/realtime (an open sheet's live connection lasts as long as the sheet is open and runs no hook per message) and
-// /api/backups (superusers, the dashboard).
+// A slow upload mustn't hold a slot: once in, a request has jsReadBy to finish sending its body (a 512 KB sheet on a
+// slow phone line takes about 3 s), after which reading it fails and the slot frees (review of #213: otherwise 32
+// trickled posts could stop every save for minutes).
+// Not gated: paths outside /api/ (AppInfra's health check, GET /health, and the pages), /api/health,
+// /api/realtime (an open sheet's live connection lasts as long as the sheet is open and runs no hook per message),
+// /api/backups (superusers, the dashboard) and the routes that run no JS: the social sign-in landing
+// (/api/oauth2-redirect) and the Go upload routes for own portraits and feedback screenshots, which have their own caps.
 package main
 
 import (
@@ -34,15 +39,19 @@ const (
 	ddbAtOnce = 64 // D&D Beyond reads (fetches and tickets) at once
 )
 
+// jsReadBy: how long a request in a slot has to finish sending its body (a variable only for js_gate_test.go).
+var jsReadBy = 15 * time.Second
+
 // jsWait: the longest a request waits for a slot before a 429 (a variable only so js_gate_test.go can shorten it).
 var jsWait = 20 * time.Second
 
 var jsSlots, ddbSlots = make(chan struct{}, jsAtOnce), make(chan struct{}, ddbAtOnce)
 
 // gateFor returns the queue a request waits in, or nil for the paths that aren't gated (above).
-func gateFor(path string) chan struct{} {
+func gateFor(method, path string) chan struct{} {
 	switch {
-	case !strings.HasPrefix(path, "/api/"), path == "/api/health", strings.HasPrefix(path, "/api/realtime"), strings.HasPrefix(path, "/api/backups"):
+	case !strings.HasPrefix(path, "/api/"), path == "/api/health", strings.HasPrefix(path, "/api/realtime"), strings.HasPrefix(path, "/api/backups"),
+		path == "/api/oauth2-redirect", portraitPath(method, path), feedbackShotsPath(method, path):
 		return nil
 	case strings.HasPrefix(path, "/api/ddb/"):
 		return ddbSlots
@@ -53,7 +62,7 @@ func gateFor(path string) chan struct{} {
 // jsGate waits for a slot (in arrival order: a Go channel serves waiting senders first come, first served), runs
 // the request and frees the slot. A player who gives up while waiting takes no slot.
 func jsGate(e *core.RequestEvent) error {
-	slots := gateFor(e.Request.URL.Path)
+	slots := gateFor(e.Request.Method, e.Request.URL.Path)
 	if slots == nil {
 		return e.Next()
 	}
@@ -67,5 +76,9 @@ func jsGate(e *core.RequestEvent) error {
 		return e.Request.Context().Err()
 	}
 	defer func() { <-slots }()
+	if e.Request.ContentLength != 0 && e.Request.Body != nil && e.Request.Body != http.NoBody {
+		// best effort: a writer that can't set deadlines (tests) just runs without one
+		_ = http.NewResponseController(e.Response).SetReadDeadline(time.Now().Add(jsReadBy))
+	}
 	return e.Next()
 }

@@ -105,7 +105,7 @@ print('  not synced:', dict(collections.Counter((r[0], r[1], r[3]) for r in res 
 #   before (staging 2f85706):  200 → 6–8 s, peak 326–1,159 MB · 500 → 15–17 s, peak 1,536–1,552 MB ·
 #                              1,000 → 17–38 s, peak 656–4,999 MB, 457–1,000 synced (two runs of three past 1 GB)
 #   after (server/js_gate.go: 32 hook requests at once, 64 /api/ddb/ ones, the rest wait in Go; 104 pooled engines):
-#                              200 → 6–10 s (mostly 8), peak 289–461 MB · 500 → 17–20 s, peak 358–410 MB ·
-#                              1,000 → 30–34 s, peak 452–517 MB, all 1,000 synced in every run (4 runs)
+#                              200 → 6–10 s (mostly 6–8), peak 289–499 MB · 500 → 17–20 s, peak 358–410 MB ·
+#                              1,000 → 30–41 s, peak 379–517 MB, all 1,000 synced in every run (6 runs)
 #   Tried: one shared gate of 32/48/64 (1,000 fine, but 200 took 7–11 s: saves queued behind the reads' tickets);
 #   MAX_AT_ONCE 24–40 with a gate (less memory, slower); the split gate with MAX_AT_ONCE 48 and RATE 50 unchanged won.
