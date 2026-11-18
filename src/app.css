@@ -62,11 +62,11 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .namebtn .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .who h1.n3 .nm{-webkit-line-clamp:3;line-clamp:3}   /* still cut at the smallest size (fitHdr, §12): a third line */
 /* Two rows beside the crest on phones and tablets: the name alone on the first, so a long name has the whole width
-   (Menno, 11 Nov, #51), then ⚠ Conditions, Rest, full screen and ☰ together on the second, on the right.
+   (Menno, 11 Nov, #51), then ⚠ Conditions, Rest, full screen and ☰ together on the second, on the right (#214).
    Before (8 Nov) ☰ and full screen sat beside the name and squeezed it; before that (UX review, 8 Nov) every button
    did and left the name 34 px at 320 px ("Torg"). The name still wraps to two lines rather than being cut (fitHdr, §12,
-   steps it down where it must). Where the four buttons don't fit (320 px), ⚠ Conditions drops its word, then the
-   full-screen button goes (fitHdr). Desktop keeps one row (below). */
+   steps it down where it must). Where the four buttons don't fit, Rest drops its icon, then ⚠ Conditions its word
+   (fitHdr). Desktop keeps one row (below). */
 .idrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"crest name name name" "crest . btns tbtns";column-gap:12px;row-gap:4px;min-width:0}
 .whodesk{display:none}   /* desktop only: the class line under the name (Menno 10 Nov); phones have it on the Stats tab */
 /* desktop (isDesk, §15): one row, the name then ⚠ Conditions, Rest, full screen and ☰ (Menno, 10 Nov; phones keep two) */
@@ -740,24 +740,28 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    properties. Reduced motion: no in-between sizes, the .mini switch at halfway. */
 @keyframes crestmini{to{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}}
 @keyframes namegone{to{opacity:0}}   /* the name fades as it leaves (its last line's tail would peek above the buttons) */
+@keyframes fsgone{to{opacity:0;visibility:hidden}}   /* full screen leaves with the name (#198, #214); its row stays pinned, so hidden too: no invisible tap target */
 @supports (animation-timeline:scroll()){
   .top .idrow > .crest{animation:crestmini linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
-  .top .idrow .who h1,.top .idrow > .fstop{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}   /* (full screen above ☰ leaves with the name, #198) */
+  .top .idrow .who h1{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
+  .top .idrow .fsbtn{animation:fsgone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
   .top .idrow > .crest.spin{animation:crestspin .6s linear infinite,crestmini linear both;animation-timeline:auto,scroll(root block);
     animation-range:normal,var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
 }
 /* nothing to scroll away (.nohs, §12 fitScrollHdr: desktop's one row, or a header measured as 0): a zero-length range
    would hold the end state from the first pixel, hiding the name and shrinking the avatar (#198 items 7 and 20) */
-.top.nohs .idrow > .crest,.top.nohs .idrow .who h1,.top.nohs .idrow > .fstop{animation:none}
+.top.nohs .idrow > .crest,.top.nohs .idrow .who h1,.top.nohs .idrow .fsbtn{animation:none}
 .top.nohs .idrow > .crest.spin{animation:crestspin .6s linear infinite}
 @media (prefers-reduced-motion:reduce){
-  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1,.top .idrow > .fstop{animation:none}
+  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1,.top .idrow .fsbtn{animation:none}
   .top .idrow.mini > .crest{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}
-  .top .idrow.mini .who h1,.top .idrow.mini > .fstop{opacity:0;pointer-events:none}
+  .top .idrow.mini .who h1{opacity:0}
+  .top:not(.nohs) .idrow.mini .fsbtn{opacity:0;visibility:hidden}
 }
 /* a field outside the header has the keyboard: the header isn't pinned (§19), so the avatar stays as it is */
 body.typing:not(.typinghdr) .top .idrow > .crest{animation:none;translate:none;scale:none}
 body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
+body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
 @media (prefers-reduced-motion:reduce){ .crest.spin{animation:none;opacity:.6} }
 /* the D&D Beyond portrait in the crest (web app): portraits there are square, so the crest becomes a rounded square
    (a circle cut off too much of the face), framed by a thin accent line (::after); the initials stay under it.
@@ -1283,15 +1287,18 @@ body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
 /* the full-screen button left of ☰ (§12): the same round button (hover and press from .btn and button:active);
    outlined in the sea colour while the sheet is full screen */
 .fsbtn[aria-pressed="true"]{border-color:var(--sea)}
-.idrow.nofs .fsbtn{display:none}   /* the button row doesn't fit on a narrow phone even with ⚠ as an icon: full screen makes way (fitHdr, §12) */
-/* #198 item 12: on phones without room for it in the button row, full screen sits above ☰ on the name's row (fsTop,
-   §12) and scrolls away with the name; desktop and roomy rows keep the one in the row */
-@media (min-width:360px) and (max-width:1039px){ .idrow.nofs:has(> .fstop){grid-template-areas:"crest name name fstop" "crest . btns tbtns"} }   /* (only while it shows: the name keeps the whole row otherwise) */
-.idrow > .fstop{grid-area:fstop;align-self:start;justify-self:end}
-.idrow:not(.nofs) > .fstop{display:none}
-.fstop[aria-pressed="true"]{border-color:var(--sea)}
-@media (min-width:1040px){ .idrow > .fstop{display:none} }
-@media (max-width:359px){ .idrow > .fstop{display:none} }   /* 320 px: a long name keeps its two lines (#67); ☰ has full screen */
+.idrow.nofs .fsbtn{display:none}   /* last resort when even the shortened row doesn't fit (fitHdr, §12); ☰ has full screen on phones */
+/* #214: phones and tablets fit all four on one row: ☰ and full screen are 44 px circles, the row's gaps are 6 px, and
+   the buttons may use the empty column's gaps, up to 6 px from the portrait */
+@media (max-width:1039px){
+  .idrow > .sync{margin-left:-18px}
+  .idrow > .tbtns{margin-left:-6px}
+  .hbtns .menubtn{width:44px;padding:0}
+  .hbtns .condbtn,.hbtns #restbtn{padding-left:10px;padding-right:10px;white-space:nowrap}   /* (nowrap: over() in fitHdr then sees a real overflow, not a button grown to two lines) */
+  .idrow.noico .rico{display:none}
+  .idrow.noico .hbtns .condbtn,.idrow.noico .hbtns #restbtn{padding-left:8px;padding-right:8px}   /* (with the word kept at 360 px: 5 px short at 10) */
+  .idrow.noico .condbtn{gap:4px}
+}
 #menubox{margin-top:8px}
 /* a group heading in the ☰ menu (General, Customise, Help) */
 #menubox .mgroup{margin:16px 4px 0;font-family:inherit;font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
@@ -2638,10 +2645,6 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .idrow.nolab .condbtn .cblab{display:none}
 .idrow.nolab .hbtns .condbtn{padding-left:10px;padding-right:10px}
 .condbtn .cblab{white-space:nowrap}
-/* phones, full screen moved into ☰ (.nofs, fitHdr §12): ⚠ and Rest also take the empty column's gap and a little less
-   padding on ⚠ Conditions and Rest, so the word fits from 360 px (13 Nov: 18 px short there otherwise) */
-.idrow.nofs:not(.nolab) > .sync{margin-left:-12px}   /* (into the gap beside the empty column; .sync holds ⚠ and Rest) */
-.idrow.nofs:not(.nolab) .hbtns .condbtn,.idrow.nofs:not(.nolab) .hbtns #restbtn{padding-left:10px;padding-right:10px;white-space:nowrap}   /* (nowrap: over() in fitHdr then sees a real overflow, not a button grown to two lines) */
 
 /* first-time tips (§99): a card at the bottom over the sheet, and an outline on what the tip talks about */
 .tipcard{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:90;width:min(420px,calc(100vw - 32px));box-sizing:border-box;

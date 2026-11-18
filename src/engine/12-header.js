@@ -2,7 +2,7 @@
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
-   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), fitHdr() (the Conditions button's word, where it fits), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -352,19 +352,17 @@ function fsOk(){
     return !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
   } catch (_) { return false; }
 }
-// the button (render(), §13, puts it in the header's top row, left of ☰; '' where full screen can't work)
+// the button (render(), §13, puts it in the header's button row, left of ☰; '' where full screen can't work)
 function fsBtn(){
   if (!fsOk()) return '';
   const on = !!fsEl(), lab = on ? '{{attr:sheet.page.leaveFullScreen}}' : '{{attr:sheet.page.fullScreen}}';
   return '<button type="button" class="btn menubtn fsbtn" id="fsbtn" data-act="fullscreen" aria-pressed="'+on+'" aria-label="'+lab+'">'+(on ? FS_ICON.off : FS_ICON.on)+'</button>';
 }
-// Phones (#198 item 12, Menno 17 Nov): where the button row has no room for it (.idrow.nofs), full screen also sits at
-// the top right, above ☰, on the name's row: part of the page, so it scrolls away with the name. Hidden where the
-// browser can't go full screen (fsOk), on desktop (the row has room) and while the row's own button shows (app.css).
-function fsTop(){
-  if (!fsOk()) return '';
-  const on = !!fsEl(), lab = on ? '{{attr:sheet.page.leaveFullScreen}}' : '{{attr:sheet.page.fullScreen}}';
-  return '<button type="button" class="btn menubtn fstop" id="fstop" data-act="fullscreen" aria-pressed="'+on+'" aria-label="'+lab+'">'+(on ? FS_ICON.off : FS_ICON.on)+'</button>';
+// The label of the header's Rest button (§13): its icon in a span of its own, so a narrow phone can drop the icon and
+// keep the word (#214, fitHdr). The text comes from the text editor, so whatever precedes the first letter is the icon.
+function restLabel(){
+  const t = '{{sheet.page.rest}}', m = t.match(/^([^\p{L}&<]+)(.+)$/u);
+  return m ? '<span class="rico" aria-hidden="true">'+m[1]+'</span>'+m[2] : t;
 }
 // the tap (§20): in or out of full screen (a refused request, e.g. a frame without permission, changes nothing)
 function toggleFullscreen(){
@@ -376,7 +374,7 @@ function toggleFullscreen(){
 }
 // any change (the button, Esc, the browser's own exit): swap the icon and label, and re-measure the header's bottom
 // (the sticky header's --hdrB places the desktop windows) and the Conditions word
-const FS_CHANGE = () => { [['#fsbtn', fsBtn], ['#fstop', fsTop]].forEach(([id, make]) => { const b = $(id); if (b) { const f = document.activeElement === b; b.outerHTML = make(); if (f && $(id)) $(id).focus({ preventScroll: true }); } }); fitHdr(true); fitDock(); };
+const FS_CHANGE = () => { const b = $('#fsbtn'); if (b) { const f = document.activeElement === b; b.outerHTML = fsBtn(); if (f && $('#fsbtn')) $('#fsbtn').focus({ preventScroll: true }); } fitHdr(true); fitDock(); };
 document.addEventListener('fullscreenchange', FS_CHANGE);
 document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 
@@ -385,8 +383,9 @@ document.addEventListener('webkitfullscreenchange', FS_CHANGE);
 //   - the name is never cut: where two lines at its size aren't enough beside the buttons (a long name on a 320–390 px
 //     phone), it steps down 1 px at a time, to NAME_MIN px at the least, until it shows whole (like the tiles,
 //     fitTiles); a name still cut at that size gets a third line (h1.n3). Since 11 Nov (#51) the name has its row to
-//     itself on phones, and the buttons share the row under it: where they don't fit, the full-screen button moves
-//     into the ☰ menu (.idrow.nofs; 13 Nov, it used to go second), then ⚠ drops its word;
+//     itself on phones, and the four buttons share the row under it (#214, 18 Nov). Where they don't fit the labels
+//     shorten first: Rest drops its icon (.noico), then ⚠ its word (.nolab, Rest's icon back if that leaves room); only
+//     if the row still doesn't fit does the full-screen button go (.nofs; ☰ has it on phones anyway, §18);
 //   - the ⚠ Conditions button shows its word next to the icon where the word shows whole (the species-and-class
 //     line that shared that row moved to the Stats tab, Menno 10 Nov: whoLine, §10).
 //     Otherwise just the icon, with the count of active conditions, which always shows (a short "Cond." read worse
@@ -413,17 +412,15 @@ function fitHdr(force){
   const key = row.offsetWidth + '|' + ($('#condbtn') || {}).textContent + '|' + !!$('#fsbtn'), last = fitHdr.last;
   if (force !== true && last && last.row === row && last.key === key) return;
   fitHdr.last = { row, key };
-  // the word first (the name's row doesn't depend on it: app.css gives each row's buttons their own column)
-  row.classList.remove('nolab');
-  // icon only when the word would be cut, or when it squeezes Rest onto two lines (the row grows taller than ☰): cut()
-  // the button row (phones, #51: ⚠ Conditions, Rest, full screen and ☰ on one row under the name) must fit. The
-  // full-screen button makes way first, into the ☰ menu (§18: "Full screen" shows there while .nofs is on); ⚠ goes
-  // icon-only only if the row still doesn't fit (Menno, 13 Nov: the Conditions word went missing on his phone).
-  row.classList.remove('nofs');
+  // the labels first (the name's row doesn't depend on them: app.css gives each row's buttons their own column)
+  row.classList.remove('nolab', 'noico', 'nofs');
   const tb = row.querySelector(':scope > .tbtns'), over = () => !!tb && tb.getBoundingClientRect().right > row.getBoundingClientRect().right + 1;
+  // the word would be cut, or a button has grown to two lines (taller than ☰)
   const cut = () => !!lab && (lab.scrollWidth > lab.clientWidth + 1 || ['#condbtn', '#restbtn'].some(s => $(s) && $('#menubtn') && $(s).offsetHeight > $('#menubtn').offsetHeight + 4));
-  if ($('#fsbtn') && (over() || cut())) row.classList.add('nofs');
-  if (lab && (cut() || over())) row.classList.add('nolab');
+  const tight = () => over() || cut();
+  if (tight()) row.classList.add('noico');
+  if (tight()) { row.classList.add('nolab'); row.classList.remove('noico'); if (tight()) row.classList.add('noico'); }
+  if (tight() && $('#fsbtn')) row.classList.add('nofs');
   if (!h1) return;
   const shrink = () => { h1.style.fontSize = '';
     for (let i = 0; i < 16 && nameCut(nm); i++) { const fs = parseFloat(getComputedStyle(h1).fontSize); if (fs <= NAME_MIN) break; h1.style.fontSize = Math.max(NAME_MIN, fs - 1) + 'px'; } };
