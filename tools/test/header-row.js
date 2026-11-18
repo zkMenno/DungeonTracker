@@ -1,0 +1,46 @@
+// #214 (Menno, 18 Nov): on a phone the sheet header's four buttons share one row under the name: ⚠ Conditions, Rest,
+// Fullscreen and ☰, with Fullscreen a round button as big as ☰, just left of it. Checked at 320, 360, 390 and 430 px,
+// with and without a count on Conditions: nothing wraps or runs off, the labels shorten first (Rest loses its tent, then
+// Conditions its word), Fullscreen leaves with the name on scroll and can't be tapped once gone, ☰ keeps its Fullscreen
+// entry, and browsers without full screen show neither. Run: node tools/test/header-row.js (after the build).
+const { check, withBrowser, openSheet } = require('./lib');
+
+const header = p => p.evaluate(() => {
+  const r = s => { const e = document.querySelector(s); if (!e || !e.offsetParent || getComputedStyle(e).display === 'none') return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top), left: Math.round(b.left), right: Math.round(b.right), bottom: Math.round(b.bottom), w: Math.round(b.width), h: Math.round(b.height) }; };
+  return { row: r('.idrow'), crest: r('.idrow > .crest'), name: r('.who h1'), cond: r('#condbtn'), word: !!r('#condbtn .cblab'), count: !!r('#condbtn .cbn'), rest: r('#restbtn'), tent: !!r('#restbtn .rico'), restText: document.querySelector('#restbtn').textContent, fs: r('#fsbtn'), menu: r('#menubtn'), top: !!document.querySelector('#fstop'), wide: document.documentElement.scrollWidth > innerWidth };
+});
+const setCount = (p, on) => p.evaluate(on => { S.cond = on ? { Poisoned: true, Prone: true } : {}; save(); paintVitals(); fitHdr(true); }, on);
+
+withBrowser(async browser => {
+  for (const w of [320, 360, 390, 430]) {
+    const p = await openSheet(browser, 'henry.html', w, 'light');
+    for (const on of [false, true]) {
+      await setCount(p, on); await p.waitForTimeout(60);
+      const h = await header(p), tag = w + ' px' + (on ? ', with a count' : '');
+      const four = h.cond && h.rest && h.fs && h.menu;
+      check(tag + ': Conditions, Rest, Fullscreen and ☰ on one row, in that order, inside the screen', four && [h.rest, h.fs, h.menu].every(b => Math.abs(b.top - h.cond.top) <= 1)
+        && h.cond.right <= h.rest.left && h.rest.right <= h.fs.left && h.fs.right <= h.menu.left && h.menu.right <= h.row.right && !h.wide, h);
+      check(tag + ': Fullscreen is round and as big as ☰, at least 44 px', four && h.fs.w === h.menu.w && h.fs.h === h.menu.h && h.fs.w === h.fs.h && h.fs.w >= 44, h);
+      check(tag + ': gaps of at least 4 px, clear of the portrait', four && h.rest.left - h.cond.right >= 4 && h.fs.left - h.rest.right >= 4 && h.menu.left - h.fs.right >= 4 && h.cond.left - h.crest.right >= 4, h);
+      check(tag + ': the name keeps its own line above, and nothing sits beside it', four && h.name.bottom <= h.cond.top && !h.top, h);
+      check(tag + ': Rest still says Rest', /Rest/.test(h.restText), h.restText);
+      if (on) check(tag + ': the count shows', h.count, h);
+      if (!on && w >= 360) check(tag + ': Conditions keeps its word', h.word, h);
+      if (on && w >= 390) check(tag + ': Conditions keeps its word and the count', h.word && h.count, h);
+      if (!on && w >= 390) check(tag + ': Rest keeps its tent', h.tent, h);
+    }
+    await setCount(p, false);
+    check(w + ' px: ☰ keeps its Fullscreen entry', await p.evaluate(() => { toggleMenu(); const ok = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return ok; }));
+    const s = await p.evaluate(async () => { scrollTo(0, 900); const t0 = Date.now(); while (Date.now() - t0 < 3000 && getComputedStyle(document.querySelector('#fsbtn')).opacity !== '0') await new Promise(r => requestAnimationFrame(r)); const b = document.querySelector('#fsbtn'), c = b.getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), st = getComputedStyle(b);
+      return { gone: st.opacity === '0', hit: document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2) === b, menu: m.top >= 0 && document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2).closest('#menubtn') !== null }; });
+    check(w + ' px: scrolled, Fullscreen has gone with the name and can\'t be tapped; ☰ stays', s.gone && !s.hit && s.menu, s);
+    check(w + ' px: no page errors', !p.errs.length, p.errs); await p.close2();
+  }
+  { const p = await openSheet(browser, 'henry.html', 390, 'light');
+    await p.evaluate(() => { Object.defineProperty(document, 'fullscreenEnabled', { value: false, configurable: true }); Object.defineProperty(document, 'webkitFullscreenEnabled', { value: false, configurable: true }); render(); fitHdr(true); });
+    const none = await p.evaluate(() => { toggleMenu(); const r = !document.querySelector('#fsbtn') && !document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return r; });
+    check('390 px, a browser without full screen: no button and no ☰ entry', none); await p.close2(); }
+  { const p = await openSheet(browser, 'henry.html', 1280, 'light');
+    const r = await p.evaluate(() => { toggleMenu(); const entry = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return { entry, btn: !!document.querySelector('#fsbtn').offsetParent, op: getComputedStyle(document.querySelector('#fsbtn')).opacity }; });
+    check('laptop: the button in the header, no ☰ entry, and it stays visible', r.btn && !r.entry && r.op === '1', r); await p.close2(); }
+});

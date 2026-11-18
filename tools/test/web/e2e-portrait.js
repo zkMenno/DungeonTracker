@@ -7,13 +7,21 @@
 // Run: node tools/test/web/e2e-portrait.js [server URL], or as part of bash tools/test.sh web.
 const { chromium } = require('playwright'), watch = require('./watch'), path = require('path'), fs = require('fs');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp';
+// The invented characters' D&D Beyond portraits are made-up addresses on dndbeyond.com, so on a real network they
+// 404 and on a closed one they fail; either way the crest drops the broken picture (bindCrest, src/engine/13-render.js)
+// whenever the answer happens to arrive. That moment moved the header under an open ☰ menu, so a tap meant for a menu
+// row landed on nothing (e2e-look's "#menubox .skinpick" timeout), and the crest compared before and after a reload
+// could be caught on either side of it (e2e-portrait's back:null). Flaky, #210 #211. Here they get a real picture
+// (the app icon), served at once: the crest is the same on every run.
+const AVATARS = /^https:\/\/www\.dndbeyond\.com\/avatars\//, AVATAR_PIC = require('path').join(__dirname, '..', '..', '..', 'web', 'icon-192.png');
 const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
 (async () => {
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
   const b = await chromium.launch({ executablePath: watch.CHROMIUM }), errs = [];
   // Signs up a new account with a password in a fresh context (phone width), adds Pip: (page, sheet address).
   const signup = async (who) => {
-    const p = await (await b.newContext({ viewport: { width: 390, height: 900 } })).newPage(); watch(p, errs); p.setDefaultTimeout(30000);
+    const ctx = await b.newContext({ viewport: { width: 390, height: 900 } }); await ctx.route(AVATARS, r => r.fulfill({ path: AVATAR_PIC, contentType: 'image/png' }));
+    const p = await ctx.newPage(); watch(p, errs); p.setDefaultTimeout(30000);
     await p.goto(B + '/'); await p.click('.hero .btn.cta'); await p.fill('input[name=email]', who + Date.now() + '@example.test');
     await p.evaluate(() => { document.querySelector('.pwbox').open = true; }); await p.fill('input[name=password]', 'Passw0rd-' + who);
     await p.evaluate(watch.makeAccount); await p.click('#pwgo'); await p.waitForSelector('#add');
@@ -24,6 +32,7 @@ const PHOTO = path.join(__dirname, '..', 'fixtures', 'portrait-photo.jpg');
   await p.waitForSelector('#vitals'); const sheet = p.url();
   const menu = async () => { await p.evaluate(() => { menuOpen = true; menuView = 'portrait'; paintMenu(); }); await p.waitForSelector('#menubox .picpick'); };
   const crest = () => p.evaluate(() => { const i = document.querySelector('.top .crestpic'); return i ? { src: i.getAttribute('src'), w: i.naturalWidth, done: i.complete } : null; });
+  await p.waitForFunction(() => { const i = document.querySelector('.top .crestpic'); return i && i.complete && i.naturalWidth > 0; });   // (the D&D Beyond picture, loaded)
   const before = await crest();
   await menu();
   const R0 = await p.evaluate(() => ({ sub: document.querySelector('#menubox [data-v=portrait] .dst span').textContent, btns: [...document.querySelectorAll('#menubox .picslot .btn')].map(x => x.textContent) }));

@@ -135,12 +135,12 @@ function throwHtml(str){
     return '<span class="throw"><span class="dice tdie">'+m[1]+'</span>'+(m[2]?'<span class="tbon">'+esc(m[2].replace(/\s/g,''))+'</span>':'')+(m[3]?'<span class="tbon">'+m[3]+'</span>':'')+'</span>';
   }).join('<span class="tplus">+</span>');
 }
-// one weapon on the Combat tab: star, name, 🎲 Attack, range, hit, damage, mastery (or an unpicked one, greyed)
-// and properties, then the pack's weaponTip if it has one
+// one weapon on the Combat tab: star and name, 🎲 Attack, range, hit, damage, mastery (or an unpicked one, greyed)
+// and properties, then the pack's weaponTip if it has one (folded to one line, foldTips)
 function weaponCard(w){
   const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="{{attr:sheet.combat.pickThisWeaponAs}}">'+esc(w.masteryOnItem)+': not picked</span>' : '');
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<div class="atk '+(isFav(w.name)?'hero':'')+'">'+favBtn(w.name)+'<div class="atkhead"><div class="t">'+esc(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></div>'
+  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+esc(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></div>'
     + (w.range ? '<div class="small muted wrange">{{sheet.combat.range range='+esc(w.range)+'}}</div>' : '')
     + '<div class="wgrid">'
     + row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(w.hit)), '')
@@ -148,16 +148,29 @@ function weaponCard(w){
     + (w.versatile ? '<span class="wl">{{sheet.combat.twoHanded}}</span><span class="wt">'+throwHtml(w.versatile+sgn(w.dmgMod))+'</span><span class="wm"></span>' : '')
     + '</div>'
     + '<div class="chips">'+m+w.props.map(p=>'<span class="chip ghost">'+esc(p)+'</span>').join('')+'</div>'
-    + (PACK.weaponTip ? PACK.weaponTip(w) : '')
+    + (PACK.weaponTip ? foldTips('w:'+w.name, PACK.weaponTip(w)) : '')
     + '</div>';
 }
+// Tip boxes (#209): every <p class="tip"> a pack puts on a card (weapons today; spells and combos the same way) folds
+// to one line with a chevron and opens with a tap. Open or shut is remembered per tip on this device (ui.tipOpen,
+// keyed by card, e.g. "w:Spear"); shut is the default. A <details>, so the keyboard and screen readers get it for free.
+const tipIsOpen = k => !!(ui.tipOpen && ui.tipOpen[k]);
+function foldTips(k, html){
+  let n = 0;
+  return String(html || '').replace(/<p class="tip">([\s\S]*?)<\/p>/g, (_, inner) => { const key = k + (n++ ? '#'+n : '');
+    return '<details class="tip" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="tiptx">'+inner+'</span><span class="chev" aria-hidden="true"></span></summary></details>'; });
+}
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !d.classList.contains('tip') || !d.dataset.tipk) return;
+  const o = Object.assign({}, ui.tipOpen); if (d.open) o[d.dataset.tipk] = 1; else delete o[d.dataset.tipk];
+  ui.tipOpen = o; saveUi(); }, true);
 // Favourite attacks by name: outlined cards with a filled star (ui.favs, this device). Until you star or unstar
 // one, it's the signature weapon (SIG_W, §9).
 const favs = () => Array.isArray(ui.favs) ? ui.favs : (SIG_W ? [SIG_W.name] : []);
 // is this attack starred?
 const isFav = n => favs().includes(n);
-// ☆ / ★ button on an attack card
-const favBtn = n => '<button class="favbtn'+(isFav(n)?' on':'')+'" data-act="fav" data-k="'+esc(n)+'" aria-pressed="'+isFav(n)+'" aria-label="'+(isFav(n)?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(isFav(n)?'★':'☆')+'</button>';
+// ☆ / ★ button before an attack's name in its card header, like the star on spells and combos (#209: never in a tip
+// or over text, nor under the floating Sections button)
+const favBtn = n => '<button class="spstar atkstar'+(isFav(n)?' on':'')+'" data-act="fav" data-k="'+esc(n)+'" aria-pressed="'+isFav(n)+'" aria-label="'+(isFav(n)?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(isFav(n)?'★':'☆')+'</button>';
 // star or unstar an attack and repaint the Combat tab
 function toggleFav(n){ const f = favs().slice(), i = f.indexOf(n); if (i < 0) f.push(n); else f.splice(i, 1); ui.favs = f; saveUi(); paintCombat(); }
 // Attack list order: your own (ui.wOrder, this device), changed by dragging the cards or in ↕ Sections → Reorder.
@@ -165,7 +178,7 @@ function toggleFav(n){ const f = favs().slice(), i = f.indexOf(n); if (i < 0) f.
 // in this device's saved order; names not in the saved order keep their place at the end
 function atkItems(){
   const items = D.weapons.filter(w=>w.equipped).map(w => [w.name, weaponCard(w)])
-    .concat(!D.unarmed ? [] : [[D.unarmed.name, '<div class="atk'+(isFav(D.unarmed.name)?' hero':'')+'">'+favBtn(D.unarmed.name)+'<div><div class="t">'+esc(D.unarmed.name)+'</div><div class="stats"><span>{{sheet.combat.hit}} <b>'+sgn(D.unarmed.hit)+'</b></span><span>{{sheet.combat.damage}} <b>'+D.unarmed.flat+'</b> bludgeoning</span></div></div></div>']]);
+    .concat(!D.unarmed ? [] : [[D.unarmed.name, '<div class="atk'+(isFav(D.unarmed.name)?' hero':'')+'"><div><div class="t">'+favBtn(D.unarmed.name)+esc(D.unarmed.name)+'</div><div class="stats"><span>{{sheet.combat.hit}} <b>'+sgn(D.unarmed.hit)+'</b></span><span>{{sheet.combat.damage}} <b>'+D.unarmed.flat+'</b> bludgeoning</span></div></div></div>']]);
   const ord = ui.wOrder || [], pos = k => { const i = ord.indexOf(k); return i < 0 ? 999 : i; };
   return items.map((x,i)=>[x,i]).sort((a,b) => (pos(a[0][0]) - pos(b[0][0])) || (a[1]-b[1])).map(x=>x[0]);
 }

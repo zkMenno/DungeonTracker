@@ -148,19 +148,19 @@ withBrowser(async browser => {
       else check(w + ' px: the name alone on its row, whole; ⚠ Conditions, Rest' + (h.fs ? ', full screen' : '') + ' and ☰ on one row under it, in that order, ☰ on the right', h.menu && h.cond && h.rest
         && [h.rest, h.fs, h.menu].filter(Boolean).every(x => Math.abs(x.top - h.cond.top) <= 1) && h.name.bottom <= h.cond.top && h.cond.right <= h.rest.left && h.rest.right <= (h.fs || h.menu).left && (!h.fs || h.fs.right <= h.menu.left)
         && h.menu.right <= w && !m.cut && m.lines <= 2 && !m.wide, { h, m });
-      if (w === 390) check('390 px: the full-screen button makes way for the ⚠ word (13 Nov) and ☰ offers "Full screen" instead', !h.fs && await p.evaluate(() => {
-          const ok = document.querySelector('.idrow').classList.contains('nofs'); document.querySelector('#menubtn').click();
+      if (w === 390) check('390 px: all four fit (#214): the full-screen button stays and ☰ offers "Full screen" too', h.fs && await p.evaluate(() => {
+          const ok = !document.querySelector('.idrow').classList.contains('nofs'); document.querySelector('#menubtn').click();
           const l = document.querySelector('.menulink[data-act="fullscreen"]'), t = l && l.textContent; document.querySelector('#menubtn').click(); return ok && /Full screen/.test(t || ''); }), h);
       if (w === 1100) check(w + ' px: the full-screen button is just left of ☰, as big, and ☰ has no Full screen line', h.fs && h.fs.w === h.menu.w && h.fs.h === h.menu.h && Math.abs(h.fs.top - h.menu.top) <= 1 && h.fs.right <= h.menu.left && h.menu.left - h.fs.right <= 12 && h.label === 'Full screen' && await p.evaluate(() => { document.querySelector('#menubtn').click(); const none = !document.querySelector('.menulink[data-act="fullscreen"]'); document.querySelector('#menubtn').click(); return none; }), h);
-      if (w === 320) check('320 px: the four don\'t fit, so the full-screen button makes way (☰ stays) and nothing runs past the edge', !h.fs && h.menu && await p.evaluate(() => document.querySelector('.idrow').classList.contains('nofs') && document.documentElement.scrollWidth <= innerWidth), h);
+      if (w === 320) check('320 px: the four fit with shorter labels (#214) and nothing runs past the edge', h.fs && h.menu && await p.evaluate(() => !document.querySelector('.idrow').classList.contains('nofs') && document.documentElement.scrollWidth <= innerWidth), h);
       if (w === 320) check('320 px: Conditions shows its icon and the count (2), not its word', !h.word && h.count && h.count.w > 0, h);
       if (w === 1100) check('1100 px: Conditions shows its word and the count', h.word && h.count, h);
       if (w === 390) check('390 px: no species/class line in the header; the Stats tab says it short: "Level 6 Halfling…" (#198), no " · "', !(await p.evaluate(() => document.querySelector('.who .sub')))
         && /^Level \d+ \S/.test(h.who || '') && !/proficiency|\(/.test(h.who) && !/·/.test(h.who), h.who);   // the short line (#198 item 10)
-      if (w === 360) check('360 px (most Android phones): ⚠ shows its word once full screen is in ☰ (13 Nov; with a count it may fall back to the icon)', await p.evaluate(async () => {
+      if (w === 360) check('360 px (most Android phones): ⚠ shows its word without a count (with one it may fall back to the icon)', await p.evaluate(async () => {
           const word = () => { const l = document.querySelector('#condbtn .cblab'); return !!(l && l.offsetParent); }, withCount = word();
           S.cond = {}; save(); paintVitals(); fitHdr(true); await new Promise(r => setTimeout(r, 50)); return { withCount, without: word(), wide: document.documentElement.scrollWidth <= innerWidth }; }).then(r => (r.without && r.wide) || console.log(JSON.stringify(r)) && false), h);
-      if (w === 390) check('390 px: Conditions shows its icon, its word and the count (full screen moved into ☰ to make room, 13 Nov)', h.word && h.count && h.count.w > 0, h);
+      if (w === 390) check('390 px: Conditions shows its icon, its word and the count', h.word && h.count && h.count.w > 0, h);
       if (w === 390) {
         // a tap asks for full screen (stubbed: headless Chromium can't show it), and a change swaps the icon and the label
         const t = await p.evaluate(() => { let n = 0; document.documentElement.requestFullscreen = () => { n++; return Promise.resolve(); };

@@ -1,30 +1,12 @@
 // #198 branch A (Menno's feedback of 17 Nov): the ☰ menu comes back open at the same section after a theme or
 // portrait change reloads the page (with the saved toast), an open section's content has a bigger gap below it than
-// the gap between closed rows, full screen sits above ☰ on a phone (and only where the browser can go full screen),
+// the gap between closed rows (full screen's place in the header: header-row.js, #214),
 // and the site footer's new order with the Wizards small print last and smaller. Run: node tools/test/menu-polish.js
 // (after the build), or via bash tools/test.sh sheets.
 const fs = require('fs'), path = require('path');
 const { check, withBrowser, openSheet, DIST } = require('./lib');
 
 withBrowser(async browser => {
-  // ── full screen on a phone ──
-  for (const width of [360, 390]) {
-    const p = await openSheet(browser, 'henry.html', width, 'light');
-    const r = await p.evaluate(() => { const t = document.querySelector('#fstop'), m = document.querySelector('#menubtn').getBoundingClientRect(), n = document.querySelector('.who h1').getBoundingClientRect();
-      if (!t) return null; const b = t.getBoundingClientRect(); return { shown: getComputedStyle(t).display !== 'none', above: b.bottom <= m.top + 1 && Math.abs(b.right - m.right) <= 1, nameRow: b.top < n.bottom, right: b.right <= innerWidth }; });
-    check('@'+width+' full screen sits at the top right, above ☰, on the name\'s row', r && r.shown && r.above && r.nameRow && r.right, r);
-    const sc = await p.evaluate(async () => { scrollTo(0, 900); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const t = document.querySelector('#fstop'); return { bottom: t.getBoundingClientRect().bottom, op: +getComputedStyle(t).opacity }; });
-    check('@'+width+' …and scrolls away with the page (not pinned): gone or faded out with the name', sc.bottom <= 0 || sc.op === 0, sc);
-    await p.evaluate(() => { scrollTo(0, 0); Object.defineProperty(document, 'fullscreenEnabled', { value: false, configurable: true }); Object.defineProperty(document, 'webkitFullscreenEnabled', { value: false, configurable: true }); render(); });
-    check('@'+width+' no full-screen button where the browser can\'t (iPhone Safari)', await p.evaluate(() => !document.querySelector('#fstop') && !document.querySelector('#fsbtn')));
-    check('@'+width+' no page errors', !p.errs.length, p.errs); await p.close2();
-  }
-  { const p = await openSheet(browser, 'henry.html', 320, 'light');
-    check('320 px: no full screen above ☰ (a long name keeps its two lines); ☰ offers it', await p.evaluate(() => { const t = document.querySelector('#fstop'); toggleMenu(); return (!t || getComputedStyle(t).display === 'none') && !!document.querySelector('#menubox [data-act="fullscreen"]'); }));
-    await p.close2(); }
-  { const p = await openSheet(browser, 'henry.html', 1280, 'light');
-    check('laptop: one full-screen button, in the header row', await p.evaluate(() => { const t = document.querySelector('#fstop'); return (!t || getComputedStyle(t).display === 'none') && !!document.querySelector('#fsbtn') && getComputedStyle(document.querySelector('#fsbtn')).display !== 'none'; }));
-    await p.close2(); }
   // ── the menu after a reload, and the gap under an open section ──
   { const p = await openSheet(browser, 'henry.html', 390, 'light');
     await p.evaluate(() => { toggleMenu(); });
