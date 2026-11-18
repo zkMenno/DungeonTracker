@@ -421,7 +421,8 @@
     "hpTemp": "Screen-reader label: temporary HP on the HP tile",
     "tempShort": "HP window: short word after a temporary HP amount in the floating confirmation (\"+7 temp\")",
     "recent": "Small print: before the HP window’s last-used amounts",
-    "recentFill": "Screen-reader label: a last-used amount’s button (it fills the Amount box)"
+    "recentFill": "Screen-reader label: a last-used amount’s button (it fills the Amount box)",
+    "hpRoll": "Roll feed label: a roll made from the HP window’s 🎲 Roll (a potion’s heal, a trap’s damage)"
   },
   "page": {
     "_": [
