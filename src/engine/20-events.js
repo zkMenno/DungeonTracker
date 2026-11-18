@@ -250,8 +250,9 @@ document.addEventListener('click', e => {
       if (ds.act==='dmg') hurt(n);
       if (ds.act==='heal') S.hp = Math.min(D.hpMax, S.hp + n);
       if (ds.act==='temp') S.temp = Math.max(S.temp, n);
-      $('#hpamt').value = ''; save(); paintVitals(); hpRemember(n); return hpFx(ds.act, n);
+      $('#hpamt').value = ''; hpSum(''); save(); paintVitals(); hpRemember(n); return hpFx(ds.act, n);
     }
+    case 'hproll': return hpRollOpen();   // 🎲 Roll by the Amount box: Quick roll's free roll in the drawer (§12)
     case 'hpfill': return hpFill(+ds.n);   // a recent amount under the box: fills it, doesn't apply it (§12)
     case 'hpclose': return closeHpMenu();
     // ☰ menu: sync, feedback, add to home screen, move, ordering, dice sets, theme

@@ -1129,8 +1129,12 @@ body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
    jump menu block, so the jump menu's ✓ keeps it) */
 .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1.05rem;min-height:46px;padding:8px 26px}
 @media (hover:hover) and (pointer:fine){ .btn.done:hover{filter:brightness(1.08)} }
-@media (max-width:420px){ .hpedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} .hpedit label{grid-column:1} .hpedit input{grid-column:2 / span 2} .hpedit .btn{justify-content:center;min-height:44px} }   /* phones: Amount and the box on one row, Damage / Heal / Temp HP evenly under it */
+@media (max-width:420px){ .hpedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} .hpedit label{grid-column:1} .hpedit input{grid-column:2} .hpedit .hprollb{grid-column:3} .hpedit .btn{justify-content:center;min-height:44px} }   /* phones: Amount, the box and 🎲 Roll on one row, Damage / Heal / Temp HP evenly under it */
 .hpedit .btn{white-space:nowrap;padding:4px 9px}
+/* 🎲 Roll by the Amount box (§12 hpRollOpen): the breakdown of the last roll under the row, then Quick roll's free roll */
+.hpedit .hprollb[aria-expanded="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+.hpsum{margin:6px 0 0;font-family:var(--f-num);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.hpdice{margin-top:4px} .hpdice .qrto{margin-top:10px} .hpdice .qrfree > summary.frsum{margin-top:10px}
 .hpedit label{white-space:nowrap}
 /* the skull on the HP tile at 0 HP */
 .skull{font-size:.8em;margin-right:.1em}

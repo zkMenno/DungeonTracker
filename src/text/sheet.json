@@ -254,7 +254,8 @@
     "hpTemp": ", plus {n} temporary",
     "tempShort": "temp",
     "recent": "Last used:",
-    "recentFill": "Put {n} in the Amount box"
+    "recentFill": "Put {n} in the Amount box",
+    "hpRoll": "HP roll"
   },
   "page": {
     "tabSpells": "Spells",

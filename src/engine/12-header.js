@@ -46,7 +46,11 @@ function hpMenu(){
     + '<div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
     // each with its own icon (Menno, 8 Nov): a cracked heart, a heart with a plus, a shield with a plus (tools/gen-icons.py),
     // tinted like the animation they start (red, green, blue)
+    // 🎲 Roll (Menno, 18 Nov): a random heal or damage from the DM (a potion's 2d4+2, a trap's 3d6) rolled right here
+    // with Quick roll's own free roll (§18d freeBox), shown under the row (#hpdice); hpRollOpen
+    + '<button type="button" class="btn small hprollb" data-act="hproll" aria-expanded="false" aria-controls="hpdice"><span aria-hidden="true">🎲</span> {{sheet.header.roll}}</button>'
     + '<button class="btn small hpbtn dmgb" data-act="dmg"><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button class="btn small hpbtn healb" data-act="heal"><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button><button class="btn small hpbtn tempb" data-act="temp"><span aria-hidden="true">⛨</span> {{sheet.header.tempHp}}</button></div>'
+    + '<p id="hpsum" class="small hpsum" aria-live="polite" hidden></p><div id="hpdice" class="hpdice" hidden></div>'
     + hpRecentHtml()
     + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
@@ -69,7 +73,36 @@ function hpRecentHtml(){
     + ns.map(n => '<button type="button" class="btn small" data-act="hpfill" data-n="'+n+'" aria-label="{{attr:sheet.header.recentFill n='+n+'}}">'+n+'</button>').join('') + '</div>';
 }
 // a recent amount's button: put it in the Amount box (nothing is applied yet); the box flashes so the tap shows
-function hpFill(n){ const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
+function hpFill(n){ hpSum(''); const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
+
+// ── Rolling the amount (Menno, 18 Nov) ─────────────────────────────────────────────────────────────────────
+// "🎲 Roll" by the Amount box shows Quick roll's free roll (§18d freeBox, freeHp) under the row, with "Roll to" above
+// it (§23 srToBox: the table, the DM only, just you), and hides it again on a second tap. Its Roll throws the dice
+// and shows the usual card (the roll goes to the table's feed as "HP roll"); when they land, hpRollDone puts the total
+// in the Amount box and "2d4+2 → 3+1+2 = 6" under it. Nothing changes HP until Damage, Heal or Temp HP is tapped. Typing
+// in the box, a recent amount, or applying it clears the line.
+function hpRollOpen(){
+  const d = $('#hpdice'), b = $('#hpedit [data-act="hproll"]'); if (!d) return;
+  if (freeHp) return hpRollShut(true);
+  freeHp = true; d.innerHTML = (typeof srToBox === 'function' ? srToBox() : '') + freeBox(); d.hidden = false;
+  if (b) b.setAttribute('aria-expanded', 'true');
+  const box = $('#hpedit'); markScroll(box); fitHpDrawer();
+  const first = d.querySelector('[data-act="frdie"]'); if (first) first.scrollIntoView({ block: 'nearest' });
+}
+// hide the dice again (refocus: back to the Roll button, after a keyboard tap)
+function hpRollShut(refocusBtn){
+  freeHp = false; const d = $('#hpdice'), b = $('#hpedit [data-act="hproll"]'); if (!d) return;
+  d.hidden = true; d.innerHTML = ''; if (b) { b.setAttribute('aria-expanded', 'false'); if (refocusBtn) b.focus({ preventScroll: true }); }
+  const box = $('#hpedit'); if (box) markScroll(box);
+}
+// the dice landed: the total goes in the Amount box (it flashes like a recent amount), the breakdown under it
+function hpRollDone(text, n){
+  if (drawerKind !== 'hp' || !$('#hpamt')) return;
+  hpFill(n); hpSum(text);
+}
+function hpSum(text){ const p = $('#hpsum'); if (!p) return; p.textContent = text; p.hidden = !text; }
+// typing a number by hand (real dice): the rolled breakdown no longer matches, so it goes
+document.addEventListener('input', e => { if (e.target && e.target.id === 'hpamt') hpSum(''); });
 
 // ── Death saves ────────────────────────────────────────────────────────────────────────────────────────────
 // At 0 HP the HP drawer shows three success and three failure pips (tap to set them by hand, e.g. after rolling real
@@ -191,7 +224,7 @@ function openDrawer(kind){
   const a = document.activeElement, kb = !!(a && a.matches && a.matches(':focus-visible'));
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
-  drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
+  freeHp = false; drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
   // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
@@ -206,7 +239,7 @@ function openDrawer(kind){
 // close the open header drawer (animated shut on phones, winOut on desktop), then repaint the tiles
 function closeDrawer(){
   const box = $('#hpedit'); if (!box || box.hidden) return;
-  const done = () => { box.hidden = true; box.innerHTML = ''; drawerKind = null; paintVitals(); refocus(drawerFrom); drawerFrom = ''; };
+  const done = () => { box.hidden = true; box.innerHTML = ''; drawerKind = null; freeHp = false; paintVitals(); refocus(drawerFrom); drawerFrom = ''; };
   if (deskFine()) return winOut(box, done);
   foldShut(box, done);
 }
