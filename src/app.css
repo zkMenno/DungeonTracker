@@ -245,6 +245,10 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* chips (weapon properties, spell tags…); .toggle = an on/off filter */
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:.78rem;font-weight:700;background:var(--sea-soft);color:var(--ink);border:1px solid transparent}
+/* a spell's casting-time tag (Menno, 18 Nov): bonus action highlighted in brass, action plain, reaction the usual sea */
+.chip.ctag{white-space:nowrap}
+.chip.ctag.bonus{background:color-mix(in srgb,var(--brass) 30%,transparent);border-color:var(--brass)}
+.chip.ctag.act{background:transparent;border-color:var(--line);color:var(--muted)}
 .chip.brass{background:var(--brass-soft)}
 .chip.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
 .chip.warn{background:transparent;border-color:var(--warn);color:var(--warn)}
