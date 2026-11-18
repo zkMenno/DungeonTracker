@@ -247,10 +247,11 @@ function winOut(box, done){
 function toggleMenu(){
   if (!menuOpen) helpWarm();   // (Help offline, above)
   const mb = $('#menubox');
-  if (menuOpen && deskFine() && mb && !mb.hidden && mb.animate) { menuOpen = false; return winOut(mb, () => { mb.hidden = true; paintMenu(); }); }
+  // (closing sends focus that was inside the menu back to ☰: Escape left a keyboard player on the page itself, #215)
+  if (menuOpen && deskFine() && mb && !mb.hidden && mb.animate) { menuOpen = false; return winOut(mb, () => { mb.hidden = true; paintMenu(); refocus('#menubtn'); }); }
   if (menuOpen && mb && !mb.hidden && !deskFine()) {
     menuOpen = false; const btn = $('#menubtn'); if (btn) btn.setAttribute('aria-expanded', 'false');
-    return foldShut(mb, () => { if (!menuOpen) paintMenu(); });
+    return foldShut(mb, () => { if (!menuOpen) { paintMenu(); refocus('#menubtn'); } });
   }
   menuOpen = !menuOpen;
   if (menuOpen) { if (restMode) closeRest(); if (rollBoxOpen) closeRollBox(); if (drawerKind && !$('#hpedit').hidden) closeDrawer(); }

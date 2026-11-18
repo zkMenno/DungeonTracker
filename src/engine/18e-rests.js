@@ -27,7 +27,8 @@ function openRest(mode){
 // Closes the rest window. dir 'left' / 'right' slides it out that way (a swipe, then it folds up); otherwise it folds up.
 function closeRest(dir){
   const box = $('#restbox'); if (!box || box.hidden) { restMode = null; restLog = []; return paintRest(); }
-  const done = () => { restMode = null; restLog = []; box.style.transform = box.style.opacity = box.style.transition = ''; paintRest(); };
+  // (focus that was inside the box goes back to the Rest button: Escape left a keyboard player on the page itself, #215)
+  const done = () => { restMode = null; restLog = []; box.style.transform = box.style.opacity = box.style.transition = ''; paintRest(); refocus('#restbtn'); };
   if (deskFine()) return winOut(box, done);   // desktop window: fade and lift out, the reverse of how it came in
   if ((dir === 'left' || dir === 'right') && !reduceMotion()) {
     box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';

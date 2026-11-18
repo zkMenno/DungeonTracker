@@ -487,7 +487,7 @@ function fitScrollHdr(){
   const top = $('.top'), app = $('#app'), row = $('.idrow'), crest = row && row.querySelector(':scope > .crest'), rb = $('#restbtn') || $('#menubtn');
   if (!top || !app || !crest || !rb || !row.offsetWidth) return;
   let up = 0, dx = 0, dy = 0, s = 1;
-  if (!matchMedia('(min-width:1040px)').matches) {
+  if (!matchMedia('(min-width:1040px), (max-height:480px)').matches) {   // (a short screen unpins the header, app.css: nothing to slide)
     const rr = row.getBoundingClientRect(), bt = rb.getBoundingClientRect().top - rr.top, bh = rb.offsetHeight;
     const ct = crest.offsetTop - row.offsetTop, ch = crest.offsetHeight, cw = crest.offsetWidth;
     if (bt >= 8 && ch && bh) { up = Math.round(bt); s = Math.min(1, bh / ch); dy = Math.round((bt + bh / 2) - (ct + ch / 2)); dx = -Math.round(cw * (1 - s) / 2); }
