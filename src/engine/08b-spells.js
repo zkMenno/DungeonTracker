@@ -119,12 +119,18 @@ function spellsPanel(){
     + '<div class="castgrid">'+Object.values(SPELL.casters.reduce((g,c) => { const k = c.ab+c.atk; (g[k] = g[k] || {...c, list:[]}).list.push(c.cls); return g; }, {})).map(c => '<div class="caster"><b>'+c.list.map(n => classEmo(n)+' '+esc(n)).join(', ')+'</b><span class="small muted">'+c.ab.toUpperCase()+'</span><span>{{spells.tab.spellAttack}} <b>d20 '+sgn(c.atk)+'</b></span><span>{{spells.tab.saveDc}} <b class="num">'+c.dc+'</b></span></div>').join('')+'</div></section>';
   const slotCard = slotCardHtml();
   const levels = [...new Set(sp.map(x => x.level))].sort((a,b) => a-b);
+  // the casting-time tag (Menno, 18 Nov): a highlighted "⚡ Bonus action", a plain "Action", "↩️ Reaction"; longer
+  // casting times (1 minute, 1 hour…) get none. A glossary term like the other tags.
+  const castTag = x => { const ct = String(x.castTime || '').toLowerCase();
+    const k = /\bbonus action\b/.test(ct) ? ['bonus', 'Bonus action', '⚡ {{spells.tab.bonusAction}}'] : /\breaction\b/.test(ct) ? ['react', 'Reaction', '↩️ {{spells.tab.reaction}}']
+      : /^1 action\b/.test(ct) ? ['act', 'Action', '{{spells.tab.action}}'] : null;
+    return k ? '<button type="button" class="chip ctag '+k[0]+' term hovertip" data-term="'+k[1]+'">'+k[2]+'</button>' : ''; };
   // one spell: star, name (a glossary term), tags, meta line, roll line, free-cast pips and 🪄 Cast
   const row = x => { const free = RES.find(r => r.freeOf === x.name);
     // tag icons are glossary terms: tap (or hover on desktop) to see what they mean
     const ic = (term, e) => '<button type="button" class="chip ic term hovertip" data-term="'+term+'" aria-label="'+term+'">'+e+'</button>';
     const tags = (x.conc ? ic('{{spells.tab.concentration2}}', '🧠') : '') + (x.ritual ? ic('{{spells.tab.ritual}}', '📖') : '') + (bookRitual(x) ? '<span class="chip">{{spells.tab.bookRitual}}</span>' : '')
-      + (/bonus action/.test(x.castTime||'') ? ic('{{spells.tab.bonusAction}}', '⚡') : /reaction/.test(x.castTime||'') ? ic('{{spells.tab.reaction}}', '↩️') : '') + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
+      + castTag(x) + (/^(race|feat|item|background)$/.test(x.from||'') ? '<span class="chip">'+esc(x.from)+'</span>' : '');
     const fav = spIsFav(x.name);
     return '<div class="spell'+(S.conc===x.name?' concon':'')+(fav?' fav':'')+'" data-sk="'+esc(spellSearchText(x))+'" data-f="'+esc(spellFlags(x))+'"><div class="spn"><button class="spstar'+(fav?' on':'')+'" data-act="spfav" data-k="'+esc(x.name)+'" aria-pressed="'+fav+'" aria-label="'+(fav?'{{attr:spells.tab.removeFav}}':'{{attr:spells.tab.addFav}}')+'">'+(fav?'★':'☆')+'</button><button type="button" class="term" data-term="'+esc(x.name)+'">'+esc(x.name)+'</button> '+tags+'</div>'
       + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')+'</div>'   // ("from Warlock" never splits, #181; #198 item 17: this </div> sat inside the comment, so the details swallowed the Cast button)

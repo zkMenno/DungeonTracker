@@ -34,8 +34,8 @@ withBrowser(async browser => {
       await p.mouse.move(5, 5); await p.waitForTimeout(400);
       check(at+'…and moving away closes it', await p.evaluate(() => !document.querySelector('#bubble')));
     } else {
-      await p.click('.spell .chip.ic[data-term="Bonus action"]'); await p.waitForTimeout(400);
-      check(at+'tapping ⚡ opens its tooltip', await p.evaluate(() => /Bonus action/.test((document.querySelector('#bubble')||{}).innerText||'')));
+      await p.click('.spell .ctag[data-term="Bonus action"]'); await p.waitForTimeout(400);
+      check(at+'tapping the ⚡ Bonus action tag opens its tooltip', await p.evaluate(() => /Bonus action/.test((document.querySelector('#bubble')||{}).innerText||'')));
     }
     // Spell filters: only the ones at least one prepared spell matches.
     check(at+'only filters the spells can match (no 🎯 Attack on AppTester-02)', await p.evaluate(() => { const ks = [...document.querySelectorAll('[data-act="spf"]')].map(c => c.dataset.f);
