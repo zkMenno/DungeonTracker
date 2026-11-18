@@ -302,6 +302,8 @@ var serverTexts = map[string]string{
 	"shotMany":     "Three screenshots at most.",
 	"shotRate":     "That’s a lot of screenshots. Wait a few minutes and try again.",
 	"shotOnlyHere": "Screenshots can only be sent from the 🐞 Feedback box.",
+	// a request that waited too long at the JS gate (server/js_gate.go)
+	"busy": "Lots of players are syncing right now.",
 }
 
 // loadServerTexts fills serverTexts from <hooksDir>/go-texts.json (keys it doesn't know are ignored).
@@ -385,9 +387,11 @@ func main() {
 	app.RootCmd.PersistentFlags().StringVar(&publicDir, "publicDir", defaultPublicDir(), "the directory to serve static files")
 	app.RootCmd.ParseFlags(os.Args[1:])
 
-	// HooksPoolSize: JS engines kept ready for hooks and routes, like the official binary (its --hooksPool flag,
-	// default 15). Without it every request built a fresh JS engine and reloaded the hook helpers.
-	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: 15})
+	// HooksPoolSize: JS engines kept ready for hooks and routes (the official binary's --hooksPool, default 15).
+	// Beyond it every request builds a fresh JS engine and reloads the hook helpers. Sized to the JS gate
+	// (server/js_gate.go) plus room for what runs outside it (cron jobs, hooks fired by Go code), so a rush never builds
+	// fresh ones (#213: those took a 1,000-player rush past 1 GB).
+	jsvm.MustRegister(app, jsvm.Config{HooksDir: hooksDir, MigrationsDir: migrationsDir, HooksPoolSize: jsAtOnce + ddbAtOnce + 8})
 	migratecmd.MustRegister(app, app.RootCmd, migratecmd.Config{Dir: migrationsDir, Automigrate: false})
 
 	registerPortrait(app)    // only server/portrait.go writes characters.portrait
@@ -428,6 +432,7 @@ func main() {
 		portraitRoutes(se.Router) // own portraits (server/portrait.go)
 		feedbackRoutes(se.Router) // feedback screenshots (server/feedback_shots.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
+		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})
 		// After a social sign-in: PocketBase's redirect to its dashboard becomes one to signed-in.html (above).
 		// GET for most providers, POST for Apple (it answers with a form post).

@@ -15,6 +15,9 @@
 #   3. restart it WITHOUT reset, pointed at the stand-in (port 8097):
 #        PB_PORT=8096 DDB_URL=http://127.0.0.1:8097 bash tools/devserver.sh
 #   4. python3 tools/test/load-sync.py burst 200          (DELAY=1 by default; starts the stand-in itself)
+#      add --fetch-only or --save-only to run one step alone (which one holds the memory), --no-retry to skip retries.
+#   Restart PocketBase (step 3) before each burst: the per-account D&D Beyond allowance (40 reads in 10 minutes)
+#   and the ticket queue live in its memory.
 import json, urllib.request, urllib.error, threading, time, sys, random, string, subprocess, collections, os, re
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 B = os.environ.get('B', 'http://127.0.0.1:' + os.environ.get('PB_PORT', '8096'))
@@ -62,11 +65,13 @@ ThreadingHTTPServer.daemon_threads = True; ThreadingHTTPServer.request_queue_siz
 threading.Thread(target=ThreadingHTTPServer(('127.0.0.1', 8097), StandIn).serve_forever, daemon=True).start()
 # One player's Pull, retrying 429s like busyRetry (web/sw-register.js): the server's "turn in <n> s", up to 12 times.
 def pull(u):
-    t0 = time.time(); a, d = req('GET', '/api/ddb/900000003', t=u[0]); k = 0
+    t0 = time.time(); k = 0
+    if '--save-only' in sys.argv: a, d = 200, None   # --save-only / --fetch-only: one step alone, to see which holds the memory
+    else: a, d = req('GET', '/api/ddb/900000003', t=u[0])
     while a == 429 and k < 12 and '--no-retry' not in sys.argv:
         m = re.search(r'turn in (\d+) s', (d or {}).get('message', '')); time.sleep((int(m.group(1)) if m else random.uniform(5, 15)) + random.random() * 0.5)
         k += 1; a, d = req('GET', '/api/ddb/900000003', t=u[0])
-    b = req('PATCH', '/api/collections/characters/records/' + u[1], {'data': sheet}, u[0])[0] if a == 200 else None
+    b = (200 if '--fetch-only' in sys.argv else req('PATCH', '/api/collections/characters/records/' + u[1], {'data': sheet}, u[0])[0]) if a == 200 else None
     tries[k] += 1; res.append((a, b, time.time() - t0, '' if a == 200 else (d or {}).get('message', '')[:60]))
 base = rss(); th = [threading.Thread(target=pull, args=(u,)) for u in users]; t0 = time.time()
 for x in th: x.start()
@@ -92,3 +97,15 @@ print('  not synced:', dict(collections.Counter((r[0], r[1], r[3]) for r in res 
 #   48 slots, 50/s: 1,000 → 65 s, peak 488 MB, all synced; the 28 Oct binary on the same machine that day: 1,000 → 67 s,
 #   peak 555 MB (so the fixes cost nothing; the machine was slower than on the 28th). 2 CPUs: still not measured (this
 #   machine has 2 cores and the generator needs one).
+# 18 Nov 2026 (#213, after AppInfra #85: at 2 CPUs / 1 GB, 1,000 at once ran PocketBase out of memory, peak 929–991 MB).
+#   Here: PocketBase on both CPUs of a 2-core machine (shared with this script), GOMEMLIMIT unset as on live, no
+#   container limit (so the peak can go past 1 GB instead of being killed; the kill is read off the peak).
+#   Where the memory went: every request beyond the 15 pooled JS engines built a fresh one and held a few MB in it.
+#   One step alone, 1,000 at once: --save-only peak 5,755 MB, --fetch-only 3,327 MB; 200 --save-only 504 MB.
+#   before (staging 2f85706):  200 → 6–8 s, peak 326–1,159 MB · 500 → 15–17 s, peak 1,536–1,552 MB ·
+#                              1,000 → 17–38 s, peak 656–4,999 MB, 457–1,000 synced (two runs of three past 1 GB)
+#   after (server/js_gate.go: 32 hook requests at once, 64 /api/ddb/ ones, the rest wait in Go; 104 pooled engines):
+#                              200 → 6–10 s (mostly 8), peak 289–461 MB · 500 → 17–20 s, peak 358–410 MB ·
+#                              1,000 → 30–34 s, peak 452–517 MB, all 1,000 synced in every run (4 runs)
+#   Tried: one shared gate of 32/48/64 (1,000 fine, but 200 took 7–11 s: saves queued behind the reads' tickets);
+#   MAX_AT_ONCE 24–40 with a gate (less memory, slower); the split gate with MAX_AT_ONCE 48 and RATE 50 unchanged won.
