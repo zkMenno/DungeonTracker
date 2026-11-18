@@ -691,7 +691,7 @@ function sheetDb(pb, ch, me, mine) {
     },
     // send the whole list (oldest first) now and again on every change; returns an unsubscribe function
     onSnapshot: liveNotes(notesFilter, 'dt/notes/' + ch.id,
-      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session })),
+      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, stitle: r.stitle })),
   };
 
   // Party log: every verified party member's notes for this character's campaign (the server decides who may read
@@ -703,7 +703,7 @@ function sheetDb(pb, ch, me, mine) {
       return { id, set: n => tryOrQueue({ op: 'create', data: Object.assign({ id, character: ch.id, author: me, scope: 'party', campaign: ch.campaign }, noteFields(n)) }) };
     },
     onSnapshot: liveNotes(partyFilter, ch.campaign ? 'dt/party/' + ch.campaign : '',
-      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, by: r.by, mine: r.author === me })),
+      r => ({ text: r.text, kind: r.kind, done: r.done, at: r.at, session: r.session, stitle: r.stitle, by: r.by, mine: r.author === me })),
   };
 
   // the db object itself: paths and names the engine uses, anything else throws
