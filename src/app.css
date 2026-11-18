@@ -57,6 +57,10 @@ input,textarea,select{font-size:max(16px,1em)}
           mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3 V5 Q18 8 12 5 T0 5Z' fill='black'/%3E%3C/svg%3E") repeat-x 0 0/24px 8px;pointer-events:none}
 /* while typing on a phone: header scrolls away so the field and keyboard have room (not for a field in the header: §19) */
 body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field inside the header keeps it pinned: #75) */
+/* a short screen (a phone on its side, a laptop at 200 % zoom): pinned, the header took 200–265 px of 360–390 and
+   left a strip for the sheet (#215); there it scrolls away with the page, like while typing. §12 fitScrollHdr keeps
+   the name and avatar still (.nohs). Sections (↕) and the tabs at the top of the page still get you around. */
+@media (max-height:480px){ .top{position:relative;top:auto} }
 /* the name is never cut to a few letters: it wraps onto a second line (a name longer than two lines ends in …) */
 .who h1.long{font-size:clamp(1.1rem,5.4vw,1.5rem)}   /* a long name (over 16 letters, §13 render): a step smaller */
 .namebtn .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}

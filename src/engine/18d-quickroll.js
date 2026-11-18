@@ -23,7 +23,7 @@ function openRollBox(){
 // Closes Quick roll; dir 'left' / 'right' slides it out that way (a swipe, then it folds up).
 function closeRollBox(dir){
   const box = $('#rollbox'); if (!box || box.hidden) { rollBoxOpen = false; return paintRollBox(); }
-  const done = () => { rollBoxOpen = false; box.style.transform = box.style.opacity = box.style.transition = ''; paintRollBox(); };
+  const done = () => { rollBoxOpen = false; box.style.transform = box.style.opacity = box.style.transition = ''; paintRollBox(); refocus('[data-act="rollflow"]'); };   // (focus back to the Roll tile, #215)
   if (deskFine()) return winOut(box, done);
   if ((dir === 'left' || dir === 'right') && !reduceMotion()) {
     box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';
