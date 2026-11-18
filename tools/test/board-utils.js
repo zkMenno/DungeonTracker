@@ -1,0 +1,85 @@
+// Unit test of server/pb_hooks/board_utils.js (map mode, phase 1 job 1): the grid and token checks, who may move
+// which token (decision 3 as changed 18 Nov 23:13: anyone, any token), turn-mode speed and Dash, the shared undo and
+// redo, and what players may know of
+// the DM's fight (bloodied, down and conditions; never HP or AC). Plain node, no server.
+// Run: node tools/test/board-utils.js (part of bash tools/test.sh lint). Prints PASS/FAIL and exits non-zero on a failure.
+const b = require('../../server/pb_hooks/board_utils.js');
+let failed = 0;
+const check = (n, c, d) => { if (!c) failed++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → ' + JSON.stringify(d))); };
+const throws = f => { try { f(); return false; } catch (_) { return true; } };
+const PIP = 'pippippippip001', COR = 'corcorcorcor002', OTHER = 'zzzzzzzzzzzz003';
+
+// ── grid and tokens ──
+check('a grid is cleaned', JSON.stringify(b.checkGrid({ sq: 70, ox: 5, oy: 69, show: false, x: 1 })) === '{"sq":70,"ox":5,"oy":69,"show":false}');
+check('refused: squares under 20 or over 400 px, an offset past the square, not a number', throws(() => b.checkGrid({ sq: 19 })) && throws(() => b.checkGrid({ sq: 401 }))
+  && throws(() => b.checkGrid({ sq: 50, ox: 50, oy: 0 })) && throws(() => b.checkGrid({ sq: '70<b>' })) && throws(() => b.checkGrid(null)));
+check('a token is cleaned (sz and sp default to 1 and 6)', JSON.stringify(b.checkToken({ k: 'c', id: PIP, x: 3, y: -2, evil: 1 })) === `{"k":"c","id":"${PIP}","x":3,"y":-2,"sz":1,"sp":6}`);
+check('refused: an unknown kind, an odd id, size 5, half squares, far off the map', throws(() => b.checkToken({ k: 'x', id: PIP, x: 0, y: 0 }))
+  && throws(() => b.checkToken({ k: 'c', id: '../x', x: 0, y: 0 })) && throws(() => b.checkToken({ k: 'f', id: 'ab', x: 0, y: 0 }))
+  && throws(() => b.checkToken({ k: 'c', id: PIP, x: 0, y: 0, sz: 5 })) && throws(() => b.checkToken({ k: 'c', id: PIP, x: 0.5, y: 0 }))
+  && throws(() => b.checkToken({ k: 'c', id: PIP, x: 501, y: 0 })));
+
+// ── the DM's layout ──
+let t = b.applyLayout([], { place: [{ k: 'c', id: PIP, x: 1, y: 1, sp: 6 }, { k: 'f', id: 'gob1', x: 5, y: 1, sz: 2 }] }, [PIP, COR], ['gob1']);
+check('the DM places a seated character and a copy from the fight', t.length === 2 && t[1].sz === 2);
+check('refused: a character not seated at this table, a copy not in the fight', throws(() => b.applyLayout([], { place: [{ k: 'c', id: OTHER, x: 0, y: 0 }] }, [PIP], []))
+  && throws(() => b.applyLayout([], { place: [{ k: 'f', id: 'nope1', x: 0, y: 0 }] }, [PIP], ['gob1'])));
+check('placing again moves it (one token per id); remove takes it off', b.applyLayout(t, { place: [{ k: 'c', id: PIP, x: 9, y: 9 }] }, [PIP], ['gob1']).filter(x => x.id === PIP).length === 1
+  && b.applyLayout(t, { remove: ['gob1'] }, [PIP], []).length === 1);
+check('at most 60 tokens', throws(() => b.applyLayout([], { place: Array.from({ length: 61 }, (_, i) => ({ k: 'f', id: 'g' + String(i).padStart(4, '0'), x: 0, y: 0 })) }, [], Array.from({ length: 61 }, (_, i) => 'g' + String(i).padStart(4, '0')))));
+check('map placement is checked', b.checkMapPlace({ id: 'abcdefghij12345', x: 10, scale: 1.5, hidden: true }).scale === 1.5
+  && throws(() => b.checkMapPlace({ id: 'x' })) && throws(() => b.checkMapPlace({ id: 'abcdefghij12345', scale: 0 })) && throws(() => b.checkMapPlace({ id: 'abcdefghij12345', x: 'Infinity' })));
+
+// ── who may move (decision 3, 23:13: anyone at the table, any token) ──
+const who = (me, isDm) => ({ me, isDm: !!isDm });
+const pipT = t[0], gob = t[1], corT = { k: 'c', id: COR, x: 2, y: 2, sz: 1, sp: 6 };
+const fight = { since: 1, round: 2, cur: 0, list: [{ n: 'Pip', t: 18, c: PIP }, { n: 'Goblin', t: 12 }, { n: 'Corwin', t: 9, c: COR }] };
+check('free mode: a player moves any token, someone else\'s and enemies too', b.mayMove(pipT, who('uCor'), null, false) === null && b.mayMove(gob, who('uPip'), null, false) === null);
+check('the lock stops everyone but the DM', b.mayMove(pipT, who('uPip'), null, true) === 'locked' && b.mayMove(pipT, who('uDm', true), null, true) === null);
+check('turn mode: only the active token, by anyone at the table', b.mayMove(pipT, who('uCor'), fight, false) === null && b.mayMove(corT, who('uCor'), fight, false) === 'notYourTurn');
+check('turn mode: on an enemy\'s turn only the DM moves', b.mayMove(gob, who('uPip'), Object.assign({}, fight, { cur: 1 }), false) === 'notYourTurn' && b.mayMove(gob, who('uDm', true), Object.assign({}, fight, { cur: 1 }), false) === null);
+check('turn mode: the DM moves anyone', b.mayMove(corT, who('uDm', true), fight, false) === null);
+
+// ── speed and Dash in turn mode ──
+let r = b.applyMove(t, {}, [], { id: PIP, x: 5, y: 1 }, who('uCor'), fight);   // 4 squares, moved by Corwin's player for Pip
+check('a move within speed goes, is counted for this turn, and clears redo', !r.err && r.tokens[0].x === 5 && r.turn.used[PIP] === 4 && r.redo.length === 0 && r.undo[0].by === 'uCor');
+const r2 = b.applyMove(r.tokens, r.turn, r.undo, { id: PIP, x: 8, y: 1 }, who('uPip'), fight);
+check('…past speed is refused (tooFar)', r2.err === 'tooFar');
+const r3 = b.applyMove(r.tokens, r.turn, r.undo, { id: PIP, x: 8, y: 1, dash: true }, who('uPip'), fight);
+check('…with Dash, up to twice the speed', !r3.err && r3.turn.used[PIP] === 7);
+check('diagonals count one square each (the 5e default)', b.dist({ x: 0, y: 0 }, { x: 3, y: 3 }) === 3);
+const nextTurn = Object.assign({}, fight, { cur: 2 });
+const r4 = b.applyMove(r3.tokens.concat([corT]), r3.turn, r3.undo, { id: COR, x: 6, y: 2 }, who('uCor'), nextTurn);
+check('a new turn starts a new count', !r4.err && r4.turn.key === b.turnKey(nextTurn) && r4.turn.used[COR] === 4 && !(PIP in r4.turn.used));
+check('the DM is never limited by speed', !b.applyMove(t, {}, [], { id: gob.id, x: 60, y: 60 }, who('uDm', true), fight).err);
+check('refused: half squares or far off the map', throws(() => b.applyMove(t, {}, [], { id: PIP, x: 1.5, y: 1 }, who('uDm', true), null)) && throws(() => b.applyMove(t, {}, [], { id: PIP, x: 999, y: 1 }, who('uDm', true), null)));
+
+// ── undo and redo (one shared history) ──
+const u1 = b.applyHistory('undo', r3.tokens, r3.turn, r3.undo, [], fight, false);
+check('undo puts the last move back and gives its squares back this turn', u1.tokens[0].x === 5 && u1.turn.used[PIP] === 4 && u1.undo.length === 1 && u1.redo.length === 1);
+const re = b.applyHistory('redo', u1.tokens, u1.turn, u1.undo, u1.redo, fight, false);
+check('redo moves it again and counts the squares again', re.tokens[0].x === 8 && re.turn.used[PIP] === 7 && re.redo.length === 0 && re.undo.length === 2);
+const mv = b.applyMove(u1.tokens, u1.turn, u1.undo, { id: PIP, x: 6, y: 1 }, who('uPip'), fight);
+check('a new move clears redo', mv.redo.length === 0);
+const later = b.applyHistory('undo', r.tokens, r.turn, r.undo, [], nextTurn, true);
+check('the DM\'s undo in a later turn moves the token back but gives no squares to the new turn', later.tokens[0].x === 1 && !(PIP in later.turn.used));
+// the review's sequence (18 Nov): undo in round 1, redo during someone else's turn, undo/redo again in round 2
+check('in a fight a player can\'t step a move from another turn', b.applyHistory('undo', r.tokens, r.turn, r.undo, [], nextTurn, false).err === 'otherTurn'
+  && b.applyHistory('redo', u1.tokens, u1.turn, u1.undo, u1.redo, nextTurn, false).err === 'otherTurn'
+  && b.applyHistory('redo', u1.tokens, u1.turn, u1.undo, u1.redo, Object.assign({}, fight, { round: 3 }), false).err === 'otherTurn');
+const dmMoveCor = b.applyMove(t.concat([corT]), {}, [], { id: COR, x: 9, y: 9 }, who('uDm', true), fight);
+check('…nor the DM\'s move of a token whose turn it isn\'t', b.applyHistory('undo', dmMoveCor.tokens, dmMoveCor.turn, dmMoveCor.undo, [], fight, false).err === 'otherTurn');
+check('undo skips a token that left the map; nothing to do gives null', b.applyHistory('undo', [], {}, [{ id: PIP, x: 1, y: 1, tx: 2, ty: 2 }], [], null, false) === null && b.applyHistory('redo', t, {}, [], [], null, false) === null);
+let undo = []; for (let i = 0; i < 15; i++) undo = b.applyMove(t, {}, undo, { id: PIP, x: i, y: 0 }, who('uDm', true), null).undo;
+check('the history keeps the last 10', undo.length === 10);
+
+// ── what players may know of the fight (decision 1) ──
+const f = { copies: [{ id: 'gob1', t: 'g', name: 'Goblin <b>boss</b>', max: 20, hp: 9, ac: 15, cond: ['Prone', 'Nope'], lu: 0, sp: [] },
+  { id: 'gob2', name: 'Goblin', max: 7, hp: 0 }, { id: 'gob3', name: 'Goblin', max: 7, hp: 4 }] };
+const s = b.foesSummary(f);
+check('bloodied below half HP, down at 0, known conditions', s[0].b === true && s[0].d === false && s[1].d === true && s[1].b === false && s[2].b === false && JSON.stringify(s[0].cond) === '["Prone"]');
+check('never HP, max HP, AC, attacks or the type', s.every(x => JSON.stringify(Object.keys(x).sort()) === '["b","cond","d","id","n"]'));
+check('names cleaned ("<" made harmless)', s[0].n.indexOf('<') < 0);
+check('no fight: no enemies', b.foesSummary(null).length === 0);
+
+if (failed) { console.log(failed + ' failed'); process.exit(1); }
