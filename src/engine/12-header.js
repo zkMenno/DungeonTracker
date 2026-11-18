@@ -43,11 +43,12 @@ function hpMenu(){
     + '<button class="btn" data-act="hpadj" data-n="-5">−5</button><button class="btn" data-act="hpadj" data-n="-1">−1</button>'
     + '<button class="btn" data-act="hpadj" data-n="1">+1</button><button class="btn" data-act="hpadj" data-n="5">+5</button>'
     + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>' + dsBox()
-    + '<div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
+    // Amount, its box, the three buttons and Last used: one framed section, apart from the quick ±buttons (Menno, 18 Nov)
+    + '<section class="hpamtsec"><div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
     // each with its own icon (Menno, 8 Nov): a cracked heart, a heart with a plus, a shield with a plus (tools/gen-icons.py),
     // tinted like the animation they start (red, green, blue)
     + '<button class="btn small hpbtn dmgb" data-act="dmg"><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button class="btn small hpbtn healb" data-act="heal"><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button><button class="btn small hpbtn tempb" data-act="temp"><span aria-hidden="true">⛨</span> {{sheet.header.tempHp}}</button></div>'
-    + hpRecentHtml()
+    + hpRecentHtml() + '</section>'
     + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
 

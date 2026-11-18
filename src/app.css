@@ -135,8 +135,10 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */
+/* Amount, its box, Damage / Heal / Temp HP and Last used as one framed section (Menno, 18 Nov); the box has a brass border */
+.hpamtsec{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--raised) 55%,transparent)}
 .hpedit{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
-.hpedit input{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-family:var(--f-num);
+.hpedit input{padding:6px 8px;border-radius:8px;border:2px solid var(--brass);background:var(--raised);color:var(--ink);font-family:var(--f-num);
   font-size:1rem;flex:1 1 44px;width:auto;min-width:40px;max-width:80px}
 /* tab strip: scrolls sideways on phones; fades and ‹ › arrows show where there are more tabs (tabEdges, §15) */
 .tabwrap{position:relative;min-width:0}
