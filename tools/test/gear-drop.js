@@ -43,7 +43,7 @@ withBrowser(async browser => {
   // what the tests read from the sheet: attacks on the Combat tab, AC, a save, carried kg, attuned count, counters, list
   const look = p => p.evaluate(() => ({
     dagger: (DATA.inventory.find(i => i.name === 'Dagger') || {}).qty || 0,
-    attacks: [...document.querySelectorAll('[data-panel="combat"] .atk .t')].map(x => x.textContent.trim()),
+    attacks: [...document.querySelectorAll('[data-panel="combat"] .atk .t')].map(x => x.textContent.replace(/^[★☆]/, '').trim()),
     ac: D.ac, dexSave: D.saves.find(s => s.a === 'dex').bonus, lb: Math.round(carriedLb() * 100) / 100, attuned: attuneCount(),
     wand: RES.some(r => r.key === 'i_wand-of-magic-missiles'), lost: [...document.querySelectorAll('.lostcard .item .iname')].map(x => x.textContent),
     ch: changes().map(c => c.t), gear: JSON.parse(JSON.stringify(GEAR)) }));   // GEAR: S.gear as records { id: {q, e, lost?, eq?} }
