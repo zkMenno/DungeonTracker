@@ -87,8 +87,9 @@ def sampler(name, bind):   # GET / → the container's numbers now, read from it
     host, port = bind.rsplit(':', 1); print(json.dumps(read())); print('sampler on', bind, flush=True)
     ThreadingHTTPServer((host, int(port)), H).serve_forever()
 
-# ── generator side: HTTP helpers ─────────────────────────────────────────────
-import aiohttp
+# ── generator side: HTTP helpers (aiohttp only here: the target runs nomfa and sampler with plain Python) ──
+try: import aiohttp
+except ImportError: aiohttp = None
 async def req(s, m, p, body=None, tok=None, timeout=120):
     t0 = time.time()
     try:
