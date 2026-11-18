@@ -112,15 +112,21 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
 }
 
 // Undo (dir "undo") or redo ("redo") the last entry whose token is still on the board. In a fight an undone move gives
-// its squares back (if it counted in this turn), and a redone one takes them again. Returns {tokens, turn, undo, redo,
-// done (the entry)} or null when there's nothing to do.
-function applyHistory(dir, tokens, turnState, undo, redo, turns) {
+// its squares back, and a redone one takes them again. In a fight a player may only step a move of the active token
+// made in this turn (review, 18 Nov: stepping older entries let a token move further than twice its speed, or move
+// out of turn); the DM may step anything. Returns {tokens, turn, undo, redo, done (the entry)}, {err} when refused,
+// or null when there's nothing to do.
+function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm) {
   const from = (Array.isArray(dir === "undo" ? undo : redo) ? (dir === "undo" ? undo : redo) : []).slice();
   const to = (Array.isArray(dir === "undo" ? redo : undo) ? (dir === "undo" ? redo : undo) : []).slice();
   const turn = moveTurn(turnState, turns);
   while (from.length) {
     const e = from.pop(), i = (tokens || []).findIndex(t => t.id === e.id);
     if (i < 0) continue;
+    if (turns && !isDm) {
+      const row = Array.isArray(turns.list) ? turns.list[turns.cur] : null;
+      if (e.k !== turn.key || !row || row.c !== e.id) return { err: "otherTurn" };
+    }
     const next = tokens.slice();
     next[i] = Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });
     if (e.n && e.k === turn.key) turn.used[e.id] = Math.max(0, (Number(turn.used[e.id]) || 0) + (dir === "undo" ? -e.n : e.n));

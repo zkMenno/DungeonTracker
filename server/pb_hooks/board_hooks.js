@@ -16,7 +16,7 @@ const J = (rec, f) => { try { return JSON.parse(rec.getString(f) || "null"); } c
 // the texts a refused move shows (src/text/server.json, "board")
 const TEXT = {
   locked: "{{plain:server.board.locked}}",
-  notYourTurn: "{{plain:server.board.notYourTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
+  notYourTurn: "{{plain:server.board.notYourTurn}}", otherTurn: "{{plain:server.board.otherTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
 };
 
 const seated = (app, tableId, me) => { try { app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: tableId, me }); return true; } catch (_) { return false; } };
@@ -66,8 +66,9 @@ function history(e, dir) {
     if (!rec) return;
     if (!isDm && rec.getBool("locked")) { why = "locked"; return; }
     const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
-    const r = bu.applyHistory(dir, J(rec, "tokens"), J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns);
+    const r = bu.applyHistory(dir, J(rec, "tokens"), J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns, isDm);
     if (!r) return;
+    if (r.err) { why = r.err; return; }
     done = r.done;
     rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
   });

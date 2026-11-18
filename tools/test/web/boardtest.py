@@ -137,8 +137,13 @@ s, r = mv(ta, ca['id'], 7, 4); check('…and the last one can\'t any more', s ==
 # ── Undo and redo: anyone at the table, one shared history ───────────────────────────────────
 hist = lambda tok, d: req('POST', '/api/board/' + d, {'table': T}, tok)
 pos = lambda r, cid: [(t['x'], t['y']) for t in r['board']['tokens'] if t['id'] == cid][0]
-s, r = hist(tb, 'undo'); check('a player undoes the last move (Corwin back to where he was)', s == 200 and pos(r, cb['id']) == (30, 30) and r['done']['by'] == ia, r)
+s, r = hist(tb, 'undo'); check('a player undoes the last move of this turn (Corwin back to where he was)', s == 200 and pos(r, cb['id']) == (30, 30) and r['done']['by'] == ia, r)
 s, r = hist(ta, 'redo'); check('another player redoes it', s == 200 and pos(r, cb['id']) == (31, 31), r)
+s, r = hist(ta, 'undo'); s2, r2 = hist(ta, 'undo'); check('in a fight a player can\'t undo a move from an earlier turn (400)', s == 200 and s2 == 400, [s, s2, r2])
+hist(ta, 'redo')
+req('POST', '/api/tables/turns', {'table': T, 'turns': None}, td)   # the fight ends: free mode again
+s, r = hist(tb, 'undo'); check('outside a fight anyone undoes any move', s == 200, r)
+hist(tb, 'redo')
 s, r = hist(to, 'undo'); check('an outsider can\'t undo (404)', s == 404)
 lay(td, {'locked': True})
 s, r = hist(ta, 'undo'); check('locked: players can\'t undo', s == 400, r)

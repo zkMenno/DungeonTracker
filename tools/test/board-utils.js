@@ -55,15 +55,21 @@ check('the DM is never limited by speed', !b.applyMove(t, {}, [], { id: gob.id, 
 check('refused: half squares or far off the map', throws(() => b.applyMove(t, {}, [], { id: PIP, x: 1.5, y: 1 }, who('uDm', true), null)) && throws(() => b.applyMove(t, {}, [], { id: PIP, x: 999, y: 1 }, who('uDm', true), null)));
 
 // ── undo and redo (one shared history) ──
-const u1 = b.applyHistory('undo', r3.tokens, r3.turn, r3.undo, [], fight);
+const u1 = b.applyHistory('undo', r3.tokens, r3.turn, r3.undo, [], fight, false);
 check('undo puts the last move back and gives its squares back this turn', u1.tokens[0].x === 5 && u1.turn.used[PIP] === 4 && u1.undo.length === 1 && u1.redo.length === 1);
-const re = b.applyHistory('redo', u1.tokens, u1.turn, u1.undo, u1.redo, fight);
+const re = b.applyHistory('redo', u1.tokens, u1.turn, u1.undo, u1.redo, fight, false);
 check('redo moves it again and counts the squares again', re.tokens[0].x === 8 && re.turn.used[PIP] === 7 && re.redo.length === 0 && re.undo.length === 2);
 const mv = b.applyMove(u1.tokens, u1.turn, u1.undo, { id: PIP, x: 6, y: 1 }, who('uPip'), fight);
 check('a new move clears redo', mv.redo.length === 0);
-const later = b.applyHistory('undo', r.tokens, r.turn, r.undo, [], nextTurn);
-check('undo in a later turn moves the token back but gives no squares to the new turn', later.tokens[0].x === 1 && !(PIP in later.turn.used));
-check('undo skips a token that left the map; nothing to do gives null', b.applyHistory('undo', [], {}, [{ id: PIP, x: 1, y: 1, tx: 2, ty: 2 }], [], null) === null && b.applyHistory('redo', t, {}, [], [], null) === null);
+const later = b.applyHistory('undo', r.tokens, r.turn, r.undo, [], nextTurn, true);
+check('the DM\'s undo in a later turn moves the token back but gives no squares to the new turn', later.tokens[0].x === 1 && !(PIP in later.turn.used));
+// the review's sequence (18 Nov): undo in round 1, redo during someone else's turn, undo/redo again in round 2
+check('in a fight a player can\'t step a move from another turn', b.applyHistory('undo', r.tokens, r.turn, r.undo, [], nextTurn, false).err === 'otherTurn'
+  && b.applyHistory('redo', u1.tokens, u1.turn, u1.undo, u1.redo, nextTurn, false).err === 'otherTurn'
+  && b.applyHistory('redo', u1.tokens, u1.turn, u1.undo, u1.redo, Object.assign({}, fight, { round: 3 }), false).err === 'otherTurn');
+const dmMoveCor = b.applyMove(t.concat([corT]), {}, [], { id: COR, x: 9, y: 9 }, who('uDm', true), fight);
+check('…nor the DM\'s move of a token whose turn it isn\'t', b.applyHistory('undo', dmMoveCor.tokens, dmMoveCor.turn, dmMoveCor.undo, [], fight, false).err === 'otherTurn');
+check('undo skips a token that left the map; nothing to do gives null', b.applyHistory('undo', [], {}, [{ id: PIP, x: 1, y: 1, tx: 2, ty: 2 }], [], null, false) === null && b.applyHistory('redo', t, {}, [], [], null, false) === null);
 let undo = []; for (let i = 0; i < 15; i++) undo = b.applyMove(t, {}, undo, { id: PIP, x: i, y: 0 }, who('uDm', true), null).undo;
 check('the history keeps the last 10', undo.length === 10);
 
