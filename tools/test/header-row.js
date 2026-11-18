@@ -31,7 +31,7 @@ withBrowser(async browser => {
     }
     await setCount(p, false);
     check(w + ' px: ☰ keeps its Fullscreen entry', await p.evaluate(() => { toggleMenu(); const ok = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return ok; }));
-    const s = await p.evaluate(async () => { scrollTo(0, 900); await new Promise(r => setTimeout(r, 200)); const b = document.querySelector('#fsbtn'), c = b.getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), st = getComputedStyle(b);
+    const s = await p.evaluate(async () => { scrollTo(0, 900); const t0 = Date.now(); while (Date.now() - t0 < 3000 && getComputedStyle(document.querySelector('#fsbtn')).opacity !== '0') await new Promise(r => requestAnimationFrame(r)); const b = document.querySelector('#fsbtn'), c = b.getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), st = getComputedStyle(b);
       return { gone: st.opacity === '0', hit: document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2) === b, menu: m.top >= 0 && document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2).closest('#menubtn') !== null }; });
     check(w + ' px: scrolled, Fullscreen has gone with the name and can\'t be tapped; ☰ stays', s.gone && !s.hit && s.menu, s);
     check(w + ' px: no page errors', !p.errs.length, p.errs); await p.close2();
