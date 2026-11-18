@@ -740,28 +740,25 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    properties. Reduced motion: no in-between sizes, the .mini switch at halfway. */
 @keyframes crestmini{to{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}}
 @keyframes namegone{to{opacity:0}}   /* the name fades as it leaves (its last line's tail would peek above the buttons) */
-@keyframes fsgone{to{opacity:0;visibility:hidden}}   /* full screen leaves with the name (#198, #214); its row stays pinned, so hidden too: no invisible tap target */
+/* full screen stays in the pinned row beside ☰ on scroll, like the other buttons (Menno, 18 Nov; it used to fade with the name, #198/#214) */
 @supports (animation-timeline:scroll()){
   .top .idrow > .crest{animation:crestmini linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
   .top .idrow .who h1{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
-  .top .idrow .fsbtn{animation:fsgone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
   .top .idrow > .crest.spin{animation:crestspin .6s linear infinite,crestmini linear both;animation-timeline:auto,scroll(root block);
     animation-range:normal,var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
 }
 /* nothing to scroll away (.nohs, §12 fitScrollHdr: desktop's one row, or a header measured as 0): a zero-length range
    would hold the end state from the first pixel, hiding the name and shrinking the avatar (#198 items 7 and 20) */
-.top.nohs .idrow > .crest,.top.nohs .idrow .who h1,.top.nohs .idrow .fsbtn{animation:none}
+.top.nohs .idrow > .crest,.top.nohs .idrow .who h1{animation:none}
 .top.nohs .idrow > .crest.spin{animation:crestspin .6s linear infinite}
 @media (prefers-reduced-motion:reduce){
-  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1,.top .idrow .fsbtn{animation:none}
+  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1{animation:none}
   .top .idrow.mini > .crest{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}
   .top .idrow.mini .who h1{opacity:0}
-  .top:not(.nohs) .idrow.mini .fsbtn{opacity:0;visibility:hidden}
 }
 /* a field outside the header has the keyboard: the header isn't pinned (§19), so the avatar stays as it is */
 body.typing:not(.typinghdr) .top .idrow > .crest{animation:none;translate:none;scale:none}
 body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
-body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
 @media (prefers-reduced-motion:reduce){ .crest.spin{animation:none;opacity:.6} }
 /* the D&D Beyond portrait in the crest (web app): portraits there are square, so the crest becomes a rounded square
    (a circle cut off too much of the face), framed by a thin accent line (::after); the initials stay under it.
