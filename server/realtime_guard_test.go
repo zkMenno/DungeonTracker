@@ -14,7 +14,7 @@ func TestRealtimeTopics(t *testing.T) {
 	id := "abcdefghij12345"
 	for topic, want := range map[string][2]bool{ // {signed out, signed in}
 		"PB_CONNECT": {true, true}, "@oauth2": {true, true},
-		"play/" + id: {false, true}, "roll_feeds/" + id: {false, true}, "tables/" + id: {false, true}, "foe_fights/" + id: {false, true},
+		"play/" + id: {false, true}, "roll_feeds/" + id: {false, true}, "tables/" + id: {false, true}, "foe_fights/" + id: {false, true}, "boards/" + id: {false, true},
 		"play/" + id + `?options={"query":{"c":"x"}}`: {false, true},
 		"dt/notes/" + id: {false, true}, "dt/foes/" + id: {false, true}, "dt/party/900200001": {false, true},
 		// whole collections, other collections, odd ids: never
