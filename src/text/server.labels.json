@@ -144,9 +144,8 @@
   },
   "board": {
     "_": "Map-mode board: messages when a move or change on the shared map is refused",
-    "locked": "Map board: a player tries to move a token while the DM has locked the map",
-    "notYours": "Map board: a player tries to move someone else's token or an enemy",
-    "notYourTurn": "Map board: in a fight, a player tries to move before their turn",
+    "locked": "Map board: someone other than the DM moves, undoes or redoes while the DM has locked the map",
+    "notYourTurn": "Map board: in a fight, someone tries to move a token whose turn it isn't",
     "tooFar": "Map board: a move past the character's speed this turn (Dash doubles it)",
     "noToken": "Map board: the token was removed meanwhile",
     "tooMany": "Map board: more than 240 moves or changes a minute from one account",

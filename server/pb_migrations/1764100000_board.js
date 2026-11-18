@@ -1,11 +1,13 @@
 /// <reference path="../pb_data/types.d.ts" />
 // 18 Nov 2026: map mode, phase 1 job 1 (spec: the project doc claude/map-mode-spec.md; Menno's decisions 1–5 of
-// 18 Nov: enemies show players "bloodied" only, players change and move only their own, the DM everything).
+// 18 Nov: enemies show players "bloodied" only; HP from the board: players their own; 23:13: anyone moves any token, with
+// undo and redo for everyone).
 // The shared board of a table: a map, a grid and tokens that every open board (tablet, PC, phones) shows live.
 // Two collections:
 //   • boards: one per table (cascade). grid {sq, ox, oy, show}, locked, tokens (where each one stands, in squares),
 //     foes (what players may know of the DM's enemies: name, bloodied, down, conditions; never HP or AC; written by
-//     foes.pb.js from the DM's fight), undo (the DM's last moves), turn (squares moved this turn), v (a save counter).
+//     foes.pb.js from the DM's fight), undo and redo (one shared history of the last 10 moves: decision 3 as changed
+//     23:13, anyone at the table undoes), turn (squares moved this turn), v (a save counter).
 //     Characters' names, portraits and HP aren't copied here: boards read them where they live (play, characters).
 //   • board_maps: the board's map pictures, at most 5 a board. file (≤ 4096 px long side) and small (≤ 2048 px, for
 //     phones): protected JPEGs made by server/board_maps.go from the upload (re-encoded, no metadata), w and h of file,
@@ -38,7 +40,8 @@ migrate((app) => {
       { name: "locked", type: "bool" },
       { name: "tokens", type: "json", maxSize: 12000 },
       { name: "foes", type: "json", maxSize: 24000 },   // 40 copies × (a 60-emoji name + all 14 conditions): review, 18 Nov
-      { name: "undo", type: "json", maxSize: 2000 },
+      { name: "undo", type: "json", maxSize: 3000 },
+      { name: "redo", type: "json", maxSize: 3000 },
       { name: "turn", type: "json", maxSize: 4000 },
       { name: "v", type: "number", onlyInt: true, min: 0 },
       { name: "updated", type: "autodate", onCreate: true, onUpdate: true },

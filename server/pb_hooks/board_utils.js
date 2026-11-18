@@ -3,9 +3,10 @@
 // Everything here is pure (no PocketBase globals), so tools/test/board-utils.js tests it with plain node.
 //
 // What it does: cleans what the DM sends for the layout (grid, tokens, map placement), checks a move against Menno's
-// rules (18 Nov: free mode, players move their own token and the DM all; turn mode, only the active token, by its
-// owner or the DM, and no further than its speed, twice that with Dash), keeps the DM's undo list, and turns the DM's
-// fight into what players may know of it (decision 1: name, bloodied, down, conditions; never HP, AC or attacks).
+// rules (decision 3 as changed 18 Nov 23:13: anyone at the table moves any token; in a fight only the active token,
+// no further than its speed, twice that with Dash, the DM anything anywhere; the DM's lock stops everyone else),
+// keeps one shared undo/redo history for everyone, and turns the DM's fight into what players may know of it
+// (decision 1: name, bloodied, down, conditions; never HP, AC or attacks).
 // Why the server checks at all: everyone at the table reads the board record live, so nothing may go in that a board
 // could choke on, and a player's phone must not be able to move someone else's token.
 
@@ -72,44 +73,62 @@ const dist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 // The turn's key: a new fight, round or active row starts a new count of squares moved
 const turnKey = turns => turns ? [turns.since, turns.round, turns.cur].join(":") : "";
 
-// Whether `who` may move token `t` now, and how far. who: {me, isDm, ownerOf(charId) → user id}. turns: the table's
-// turn order (null when no fight). locked: the DM's lock. Returns null when allowed, else the reason (a text key).
+// Whether `who` may move token `t` now. who: {me, isDm}. turns: the table's turn order (null when no fight). locked:
+// the DM's lock. Returns null when allowed, else the reason (a text key). Anyone at the table may move any token
+// (decision 3, 23:13); in a fight only the active row's character (an enemy's row: the DM).
 function mayMove(t, who, turns, locked) {
   if (who.isDm) return null;
   if (locked) return "locked";
-  if (t.k !== "c" || who.ownerOf(t.id) !== who.me) return "notYours";
   if (!turns) return null;
   const row = Array.isArray(turns.list) ? turns.list[turns.cur] : null;
-  if (!row || row.c !== t.id) return "notYourTurn";
+  if (!row || !row.c || row.c !== t.id) return "notYourTurn";
   return null;
 }
 
-// A move: the new tokens list, the new turn count and the new undo list. b: {id, x, y, dash}. In turn mode a player
-// may move at most sp squares in all this turn (twice that with dash); the DM isn't counted or limited.
+// Undo and redo: one shared history per board (MAX_UNDO each). An entry: {id, x, y (from), tx, ty (to), by (who moved),
+// k (the turn it counted in), n (squares it counted; 0 for the DM or outside a fight)}.
+function moveTurn(turnState, turns) {
+  const turn = turnState && typeof turnState === "object" ? turnState : {}, key = turnKey(turns);
+  return turn.key === key ? { key, used: Object.assign({}, turn.used) } : { key, used: {} };
+}
+
+// A move: the new tokens list, turn count, undo list and an empty redo list (a new move clears redo). b: {id, x, y,
+// dash}. In a fight a player's moves of the active token count against its speed (twice that with dash); the DM's don't.
 function applyMove(tokens, turnState, undo, b, who, turns) {
   const i = (Array.isArray(tokens) ? tokens : []).findIndex(t => t.id === b.id);
   if (i < 0) throw new Error("board: no such token");
   const t = tokens[i], to = { x: int(b.x, -MAX_XY, MAX_XY), y: int(b.y, -MAX_XY, MAX_XY) };
-  let turn = turnState && typeof turnState === "object" ? turnState : {};
-  const key = turnKey(turns);
-  if (turn.key !== key) turn = { key, used: {} };
-  else turn = { key, used: Object.assign({}, turn.used) };
+  const turn = moveTurn(turnState, turns);
+  let n = 0;
   if (turns && !who.isDm) {
-    const step = dist(t, to), used = Number(turn.used[t.id]) || 0, cap = t.sp * (b.dash === true ? 2 : 1);
-    if (used + step > cap) return { err: "tooFar" };
-    turn.used[t.id] = used + step;
+    const used = Number(turn.used[t.id]) || 0, cap = t.sp * (b.dash === true ? 2 : 1);
+    n = dist(t, to);
+    if (used + n > cap) return { err: "tooFar" };
+    turn.used[t.id] = used + n;
   }
   const next = tokens.slice(); next[i] = Object.assign({}, t, to);
-  const u = (Array.isArray(undo) ? undo : []).concat([{ id: t.id, x: t.x, y: t.y }]).slice(-MAX_UNDO);
-  return { tokens: next, turn, undo: u };
+  const entry = { id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y, by: String(who.me || ""), k: turn.key, n };
+  return { tokens: next, turn, undo: (Array.isArray(undo) ? undo : []).concat([entry]).slice(-MAX_UNDO), redo: [] };
 }
 
-// The DM's undo: the last move back (if its token is still there); returns {tokens, undo} or null when nothing to undo
-function applyUndo(tokens, undo) {
-  const u = (Array.isArray(undo) ? undo : []).slice();
-  while (u.length) {
-    const last = u.pop(), i = (tokens || []).findIndex(t => t.id === last.id);
-    if (i >= 0) { const next = tokens.slice(); next[i] = Object.assign({}, tokens[i], { x: last.x, y: last.y }); return { tokens: next, undo: u }; }
+// Undo (dir "undo") or redo ("redo") the last entry whose token is still on the board. In a fight an undone move gives
+// its squares back (if it counted in this turn), and a redone one takes them again. Returns {tokens, turn, undo, redo,
+// done (the entry)} or null when there's nothing to do.
+function applyHistory(dir, tokens, turnState, undo, redo, turns) {
+  const from = (Array.isArray(dir === "undo" ? undo : redo) ? (dir === "undo" ? undo : redo) : []).slice();
+  const to = (Array.isArray(dir === "undo" ? redo : undo) ? (dir === "undo" ? redo : undo) : []).slice();
+  const turn = moveTurn(turnState, turns);
+  while (from.length) {
+    const e = from.pop(), i = (tokens || []).findIndex(t => t.id === e.id);
+    if (i < 0) continue;
+    const next = tokens.slice();
+    next[i] = Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });
+    if (e.n && e.k === turn.key) turn.used[e.id] = Math.max(0, (Number(turn.used[e.id]) || 0) + (dir === "undo" ? -e.n : e.n));
+    to.push(e);
+    const out = { tokens: next, turn, done: e };
+    out[dir === "undo" ? "undo" : "redo"] = from;
+    out[dir === "undo" ? "redo" : "undo"] = to.slice(-MAX_UNDO);
+    return out;
   }
   return null;
 }
@@ -124,4 +143,4 @@ function foesSummary(fight) {
   });
 }
 
-module.exports = { checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyUndo, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

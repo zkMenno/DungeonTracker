@@ -163,6 +163,7 @@ func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (
 			board.Set("tokens", []any{})
 			board.Set("foes", []any{})
 			board.Set("undo", []any{})
+			board.Set("redo", []any{})
 			board.Set("turn", map[string]any{})
 			if err := tx.Save(board); err != nil {
 				return err

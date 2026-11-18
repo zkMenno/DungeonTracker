@@ -111,8 +111,7 @@
   },
   "board": {
     "locked": "The DM has locked the map. Ask them to move it.",
-    "notYours": "You can only move your own character.",
-    "notYourTurn": "It isn’t your turn yet. Wait for the turn order to come round.",
+    "notYourTurn": "In a fight, only the token whose turn it is can move. Wait for the turn order to come round.",
     "tooFar": "That’s further than your speed this turn. Tap Dash to go up to twice as far.",
     "noToken": "That token isn’t on the map any more. Reload the board.",
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",

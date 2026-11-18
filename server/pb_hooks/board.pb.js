@@ -3,11 +3,12 @@
 // pb_migrations/1764100000_board.js; checks: board_utils.js; map pictures: server/board_maps.go).
 //   • POST /api/board/open   {table}                    → {board}: the table's board (made the first time it's asked
 //       for), so a page can then read it and listen to boards/<id> live through the records API's own rules
-//   • POST /api/board/move   {table, id, x, y, dash?}   → {board}: one token moved (Menno, 18 Nov: free mode,
-//       players their own and the DM all; turn mode, only the active token, by its owner or the DM, within its
-//       speed, twice that with Dash; the DM's lock stops players)
+//   • POST /api/board/move   {table, id, x, y, dash?}   → {board}: one token moved (decision 3, Menno 18 Nov 23:13:
+//       anyone at the table moves any token; in a fight only the active token, within its speed, twice that with
+//       Dash, the DM anything anywhere; the DM's lock stops everyone else). A move clears the redo list.
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
-//   • POST /api/board/undo   {table}                    → {board}: the DM puts the last move back
+//   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
+//       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 // Who: signed in; the table's DM, or a player seated at it (open, move). Anyone else, and a table that doesn't exist,
 // get the same 404 as the other table routes. Each write reads the board again inside its transaction, so two moves
 // at the same moment can't undo each other.
@@ -35,16 +36,16 @@ routerAdd("POST", "/api/board/move", (e) => {
     const tokens = B.J(rec, "tokens") || [], t = tokens.find(x => x.id === b.id);
     if (!t) { why = "noToken"; return; }
     const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
-    const who = { me: at.me, isDm, ownerOf: id => { try { return tx.findRecordById("characters", id).getString("owner"); } catch (_) { return ""; } } };
+    const who = { me: at.me, isDm };
     why = bu.mayMove(t, who, turns, rec.getBool("locked")) || "";
     if (why) return;
     let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns); } catch (err) { why = "bad"; return; }
     if (r.err) { why = r.err; return; }
-    rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why === "bad") throw new BadRequestError("board: bad move");
-  if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.notYours);
+  if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.notYourTurn);
   return e.json(200, { board: B.out(rec) });
 }, $apis.requireAuth("users"));
 
@@ -84,19 +85,6 @@ routerAdd("POST", "/api/board/layout", (e) => {
   return e.json(200, { board: B.out(rec), maps: B.maps(rec.id) });
 }, $apis.requireAuth("users"));
 
-routerAdd("POST", "/api/board/undo", (e) => {
-  const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`);
-  const at = B.access(e, true);
-  let rec = null, gone = false;
-  $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id);
-    if (T.getString("dm") !== at.me) { gone = true; return; }
-    rec = B.boardOf(tx, T.id, false);
-    if (!rec) return;
-    const r = bu.applyUndo(B.J(rec, "tokens"), B.J(rec, "undo"));
-    if (!r) return;
-    rec.set("tokens", r.tokens); rec.set("undo", r.undo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
-  });
-  if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
-  return e.json(200, { board: rec ? B.out(rec) : null });
-}, $apis.requireAuth("users"));
+// Undo and redo share one handler (board_hooks.js history)
+routerAdd("POST", "/api/board/undo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "undo"), $apis.requireAuth("users"));
+routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "redo"), $apis.requireAuth("users"));

@@ -5,6 +5,7 @@
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
 //   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1) and
 //     drops enemy tokens whose copy has left the fight; called by foes.pb.js and table_utils.dropFoes.
+//   history(e, dir): the undo and redo routes.
 //   out(rec), maps(boardId): what the routes send back.
 const { recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
 const bu = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js");
@@ -14,7 +15,7 @@ const J = (rec, f) => { try { return JSON.parse(rec.getString(f) || "null"); } c
 
 // the texts a refused move shows (src/text/server.json, "board")
 const TEXT = {
-  locked: "{{plain:server.board.locked}}", notYours: "{{plain:server.board.notYours}}",
+  locked: "{{plain:server.board.locked}}",
   notYourTurn: "{{plain:server.board.notYourTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
 };
 
@@ -35,7 +36,7 @@ function boardOf(app, tableId, make) {
   if (!make) return null;
   const r = new Record(app.findCollectionByNameOrId("boards"));
   r.set("table", tableId); r.set("grid", bu.DEFAULT_GRID); r.set("locked", false); r.set("tokens", []); r.set("foes", []);
-  r.set("undo", []); r.set("turn", {}); r.set("v", 0);
+  r.set("undo", []); r.set("redo", []); r.set("turn", {}); r.set("v", 0);
   try { const T = app.findRecordById("tables", tableId), f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: tableId, dm: T.getString("dm") }); r.set("foes", bu.foesSummary(J(f, "data"))); } catch (_) {}   // a fight already running
   app.save(r);
   return r;
@@ -52,13 +53,36 @@ function foesToBoard(app, tableId, fight) {
   app.save(rec);
 }
 
+// POST /api/board/undo and /redo: anyone at the table (decision 3, 23:13); when the DM has locked the map, only the DM.
+// Read and written in one transaction, so two taps at once step two entries, never one twice.
+function history(e, dir) {
+  const u = require((typeof __hooks === "undefined" ? "." : __hooks) + "/table_utils.js");
+  const at = access(e);
+  let rec = null, why = "", done = null;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id), isDm = T.getString("dm") === at.me;
+    if (!isDm && !seated(tx, T.id, at.me)) { why = "gone"; return; }
+    rec = boardOf(tx, T.id, false);
+    if (!rec) return;
+    if (!isDm && rec.getBool("locked")) { why = "locked"; return; }
+    const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
+    const r = bu.applyHistory(dir, J(rec, "tokens"), J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns);
+    if (!r) return;
+    done = r.done;
+    rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why) throw new BadRequestError(TEXT[why]);
+  return e.json(200, { board: out(rec), done });
+}
+
 const out = rec => rec && {
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
   id: m.id, w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
 }));
 
-module.exports = { J, TEXT, seated, access, boardOf, foesToBoard, out, maps };
+module.exports = { J, TEXT, seated, access, boardOf, foesToBoard, history, out, maps };

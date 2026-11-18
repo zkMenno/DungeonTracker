@@ -3,9 +3,9 @@
 # Why: every board at a table reads this record live, and it carries where everyone stands and what players may know
 # of the DM's enemies. So this pins Menno's decisions of 18 Nov:
 #   • who reads a board: the table's DM and the players seated at it; nobody else, nobody signed out
-#   • nobody writes it through the records API; the routes check who: players move only their own token (free mode),
-#     only on their turn and within their speed (turn mode, twice with Dash); the DM's lock stops them; the DM moves,
-#     places, locks and undoes
+#   • nobody writes it through the records API; the routes check who: anyone at the table moves any token (decision 3
+#     as changed 23:13); in a fight only the active token, within its speed (twice with Dash); undo and redo for
+#     everyone, one shared history; the DM's lock stops everyone else; only the DM places and locks
 #   • enemies on the board: names, bloodied, down and conditions only, never HP or AC (decision 1)
 #   • map pictures: only the DM uploads or removes; stored as fresh JPEGs without metadata, at most 4096 px (2048 px
 #     for phones); a hidden map isn't readable by players; at most 5; a decompression bomb is refused; files leave the disk
@@ -95,7 +95,7 @@ check('a change with one bad part saves nothing of it (the grid stays 70)', s ==
 # ── Moving in free mode ──────────────────────────────────────────────────────────
 mv = lambda tok, cid, x, y, **kw: req('POST', '/api/board/move', dict({'table': T, 'id': cid, 'x': x, 'y': y}, **kw), tok)
 s, r = mv(ta, ca['id'], 9, 9); check('free mode: a player moves their own token anywhere', s == 200 and [t for t in r['board']['tokens'] if t['id'] == ca['id']][0]['x'] == 9, r)
-s, r = mv(ta, cb['id'], 0, 0); check('…not someone else\'s (400)', s == 400, r)
+s, r = mv(ta, cb['id'], 4, 4); check('…and anyone else\'s too (decision 3, 23:13)', s == 200, r)
 s, _ = mv(to, ca['id'], 0, 0); check('…an outsider: 404', s == 404)
 lay(td, {'locked': True})
 s, r = mv(ta, ca['id'], 8, 8); check('the DM\'s lock stops players', s == 400, r)
@@ -112,7 +112,7 @@ check('players see each enemy\'s name, bloodied, down and conditions', s == 200 
 raw = json.dumps(v)
 check('…never HP, AC, attacks or the type (nothing of 21, 15, Scimitar in the record)', 'Scimitar' not in raw and '"hp"' not in raw and '"ac"' not in raw and '"max"' not in raw, foes)
 s, r = lay(td, {'place': [{'k': 'f', 'id': 'cp01', 'x': 6, 'y': 2, 'sz': 2}]}); check('the DM places an enemy from the fight', s == 200, r)
-s, r = mv(ta, 'cp01', 0, 0); check('a player can\'t move an enemy', s == 400, r)
+s, r = mv(ta, 'cp01', 7, 2); check('a player may move an enemy outside a fight', s == 200, r)
 fight['copies'] = fight['copies'][1:]; req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td)
 s, v = view(ta); check('an enemy that leaves the fight leaves the board, token and all', all(t['id'] != 'cp01' for t in v['tokens']) and all(f['id'] != 'cp01' for f in v['foes']), v)
 
@@ -125,19 +125,26 @@ req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td)
 now = int(time.time() * 1000)
 req('POST', '/api/tables/turns', {'table': T, 'turns': {'since': now, 'round': 1, 'cur': 0, 'list': [{'n': 'Pip', 't': 18, 'c': ca['id']}, {'n': 'Corwin', 't': 10, 'c': cb['id']}]}}, td)
 lay(td, {'place': [{'k': 'c', 'id': ca['id'], 'x': 0, 'y': 0, 'sp': 6}]})
-s, r = mv(tb, cb['id'], 6, 6); check('turn mode: a player can\'t move before their turn', s == 400, r)
+s, r = mv(tb, cb['id'], 6, 6); check('turn mode: a token can\'t move before its turn', s == 400, r)
 s, r = mv(ta, ca['id'], 4, 0); check('…the active player moves within their speed (4 of 6 squares)', s == 200 and r['board']['turn']['used'][ca['id']] == 4, r)
 s, r = mv(ta, ca['id'], 7, 0); check('…3 more is past their speed (400)', s == 400, r)
 s, r = mv(ta, ca['id'], 7, 3, dash=True); check('…with Dash, up to twice (7 of 12)', s == 200, r)
 s, r = mv(td, cb['id'], 30, 30); check('…the DM moves anyone, however far', s == 200, r)
 req('POST', '/api/tables/turns', {'table': T, 'turns': {'since': now, 'round': 1, 'cur': 1, 'list': [{'n': 'Pip', 't': 18, 'c': ca['id']}, {'n': 'Corwin', 't': 10, 'c': cb['id']}]}}, td)
-s, r = mv(tb, cb['id'], 31, 31); check('the next turn: now the next player moves', s == 200, r)
+s, r = mv(ta, cb['id'], 31, 31); check('the next turn: the active token moves, here by another player for them', s == 200, r)
 s, r = mv(ta, ca['id'], 7, 4); check('…and the last one can\'t any more', s == 400, r)
 
-# ── Undo ──────────────────────────────────────────────────────────────────────
-s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('a player can\'t undo (404)', s == 404)
-s, r = req('POST', '/api/board/undo', {'table': T}, td)
-check('the DM undoes the last move', s == 200 and [t for t in r['board']['tokens'] if t['id'] == cb['id']][0]['x'] == 30, r)
+# ── Undo and redo: anyone at the table, one shared history ───────────────────────────────────
+hist = lambda tok, d: req('POST', '/api/board/' + d, {'table': T}, tok)
+pos = lambda r, cid: [(t['x'], t['y']) for t in r['board']['tokens'] if t['id'] == cid][0]
+s, r = hist(tb, 'undo'); check('a player undoes the last move (Corwin back to where he was)', s == 200 and pos(r, cb['id']) == (30, 30) and r['done']['by'] == ia, r)
+s, r = hist(ta, 'redo'); check('another player redoes it', s == 200 and pos(r, cb['id']) == (31, 31), r)
+s, r = hist(to, 'undo'); check('an outsider can\'t undo (404)', s == 404)
+lay(td, {'locked': True})
+s, r = hist(ta, 'undo'); check('locked: players can\'t undo', s == 400, r)
+s, r = hist(td, 'undo'); check('…the DM can', s == 200 and pos(r, cb['id']) == (30, 30), r)
+lay(td, {'locked': False})
+s, r = mv(td, cb['id'], 32, 32); s2, r2 = hist(ta, 'redo'); check('a new move clears redo', s == 200 and s2 == 200 and pos(r2, cb['id']) == (32, 32) and not r2['board']['canRedo'], r2)
 
 # ── Map pictures ──────────────────────────────────────────────────────────────────
 s, _ = upmap(T, ta); check('a player can\'t upload a map (404)', s == 404)
