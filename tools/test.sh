@@ -50,6 +50,8 @@ node tools/css-check.js || fail=1
 node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # map mode's spell areas data: shapes, units, the fixtures' spells (tools/test/spell-areas.js, #255)
 node tools/test/spell-areas.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+# the art library's base pack prompts: one per monster, lengths, no banned words (tools/test/art-prompts.js, #279)
+node tools/test/art-prompts.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # sheet text joined into the engine's HTML without esc() (tools/test/esc-lint.js; job #62)
 if [ -d node_modules/espree ]; then node tools/test/esc-lint.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
