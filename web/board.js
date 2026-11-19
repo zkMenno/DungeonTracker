@@ -106,10 +106,12 @@
     if (t.k === 'f') {
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
+      // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
+      const pic = f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '';
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
-      if (c) return { name: c.name || f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
         bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
-      return { name: f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);
@@ -320,13 +322,15 @@
     el.classList.toggle('active', activeChar() === t.id);
     el.setAttribute('aria-label', label(t, i));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
-    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), useLook = !!(i.look && !(i.pic && img.dataset.bad !== i.pic));
+    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic), useLook = !!(i.look && !hasPic);
     if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
     else { img.hidden = true; img.removeAttribute('src'); ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
-    look.toggleAttribute('hidden', !useLook); badge.hidden = !useLook;   // (an <svg> has no .hidden property: the attribute)
-    if (useLook) { const href = TOKEN_ICONS + '#t-' + i.look; if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
-      badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
+    // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
+    const useBadge = useLook || (i.foe && hasPic);
+    look.toggleAttribute('hidden', !useLook); badge.hidden = !useBadge;   // (an <svg> has no .hidden property: the attribute)
+    if (useLook) { const href = TOKEN_ICONS + '#t-' + i.look; if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href); }
+    if (useBadge) { badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
     // (summons too: their HP bar under the token; an enemy's only when the DM shows players its HP bar, #263, and then on the DM's board too)

@@ -17,6 +17,8 @@
 //     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
 //   partyFor(app, charId): partyToBoard for every table the character sits at (play, characters, memberships hooks).
 //   pic(e): GET /api/board/pic/{table}/{character}, a seated character's uploaded portrait for the board.
+//   picsOf(app, dm), picsChanged(app, owner), foePic(e): the DM's own enemy token pictures (#278 job 2): their versions for
+//     the board's foes, the live refresh when one changes, and GET /api/board/foe/{table}/{copy} that serves one.
 //   hpMaxOf(charRec): a character's max HP from the sheet's own model (sheet_model.js, built from src/engine/01-model.js).
 //   out(rec), maps(boardId): what the routes send back.
 const { recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
@@ -72,15 +74,28 @@ function boardOf(app, tableId, make) {
   const r = new Record(app.findCollectionByNameOrId("boards"));
   r.set("table", tableId); r.set("grid", bu.DEFAULT_GRID); r.set("locked", false); r.set("tokens", []); r.set("foes", []);
   r.set("undo", []); r.set("redo", []); r.set("turn", {}); r.set("v", 0);
-  try { const T = app.findRecordById("tables", tableId), f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: tableId, dm: T.getString("dm") }); r.set("foes", bu.foesSummary(J(f, "data"))); } catch (_) {}   // a fight already running
+  try { const T = app.findRecordById("tables", tableId), f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: tableId, dm: T.getString("dm") }); r.set("foes", bu.foesSummary(J(f, "data"), picsOf(app, T.getString("dm")))); } catch (_) {}   // a fight already running
   app.save(r);
   return r;
+}
+
+// The DM's own token pictures (#278 job 2, foe_pics): {type id: version}, the version from the record's last change
+// (base 36 of its time in ms), so a replaced picture gets a new address and no board shows the old one from its cache.
+function picsOf(app, dm) {
+  const out = {};
+  if (!dm) return out;
+  for (const r of app.findRecordsByFilter("foe_pics", "owner = {:o}", "", 100, 0, { o: dm })) {
+    const ms = new Date(r.getString("updated").replace(" ", "T")).getTime();
+    if (r.getString("file")) out[r.getString("eid")] = (Number.isFinite(ms) ? ms : 0).toString(36);
+  }
+  return out;
 }
 
 function foesToBoard(app, tableId, fight) {
   const rec = boardOf(app, tableId, false);
   if (!rec) return;
-  const foes = bu.foesSummary(fight), ids = foes.map(f => f.id);
+  let dm = ""; try { dm = app.findRecordById("tables", tableId).getString("dm"); } catch (_) {}
+  const foes = bu.foesSummary(fight, picsOf(app, dm)), ids = foes.map(f => f.id);
   const hadTokens = J(rec, "tokens") || [], tokens = hadTokens.filter(t => t.k !== "f" || ids.indexOf(t.id) >= 0);
   const had = J(rec, "foes");
   if (JSON.stringify(had) === JSON.stringify(foes) && hadTokens.length === tokens.length) return;   // nothing players see changed: no write, no live event
@@ -376,4 +391,42 @@ function pic(e) {
   return null;
 }
 
-module.exports = { linksOnLeave, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+// A DM's token picture changed (foe_pics saved or deleted, server/foe_pics.go): every board where that DM runs a fight
+// gets the new version (or loses it), so open boards switch picture live. Never throws (the hook's save stands).
+function picsChanged(app, owner) {
+  try {
+    for (const f of app.findRecordsByFilter("foe_fights", "dm = {:d}", "", 0, 0, { d: owner })) {   // every table this DM runs
+      try { foesToBoard(app, f.getString("table"), J(f, "data")); } catch (err) { app.logger().warn("board foe pics", "table", f.getString("table"), "error", String(err)); }
+    }
+  } catch (err) { app.logger().warn("board foe pics", "error", String(err)); }
+}
+
+// GET /api/board/foe/{table}/{copy}?token=<file token>: the DM's own picture for the enemy copy on that table's board
+// (#278 job 2), for everyone who reads the board (the DM, seated players, the table's tablet). Only while the copy
+// stands in the board's foes with a picture (p): pictures the DM has prepared for other enemies stay on the server
+// (Menno, 19 Nov). The type is looked up here from the DM's fight; players never learn its id. Anything else: 404.
+function foePic(e) {
+  const tid = e.request.pathValue("table"), cid = e.request.pathValue("copy"), tok = e.request.url.query().get("token") || "";
+  const nope = () => new NotFoundError();
+  let who = null; try { who = $app.findAuthRecordByToken(tok, "file"); } catch (_) {}
+  if (!who || !/^[a-z0-9]{15}$/.test(tid) || !/^[a-z0-9]{4,12}$/.test(cid)) throw nope();
+  if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");   // counted before any read
+  let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
+  const guest = who.collection().name === "board_guests", dm = T.getString("dm");
+  if (!dm || !(guest ? guestLive($app, who, tid) : (dm === who.id || seated($app, tid, who.id)))) throw nope();
+  const b = boardOf($app, tid, false); if (!b) throw nope();
+  if (!(J(b, "foes") || []).some(f => f && f.id === cid && f.pv)) throw nope();
+  let fight; try { fight = J($app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:d}", { t: tid, d: dm }), "data") || {}; } catch (_) { throw nope(); }
+  const copy = (Array.isArray(fight.copies) ? fight.copies : []).find(c => c && c.id === cid);
+  if (!copy || typeof copy.t !== "string" || !/^[a-z0-9]{4,12}$/.test(copy.t)) throw nope();
+  let r; try { r = $app.findFirstRecordByFilter("foe_pics", "owner = {:o} && eid = {:e}", { o: dm, e: copy.t }); } catch (_) { throw nope(); }
+  const f = r.getString("file"); if (!f) throw nope();
+  const fsys = $app.newFilesystem();
+  try {
+    e.response.header().set("Cache-Control", "private, max-age=600");
+    fsys.serve(e.response, e.request, r.baseFilesPath() + "/" + f, f);
+  } finally { fsys.close(); }
+  return null;
+}
+
+module.exports = { picsOf, picsChanged, foePic, linksOnLeave, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

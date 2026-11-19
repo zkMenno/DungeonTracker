@@ -326,7 +326,7 @@ func registerBoardMaps(app core.App) {
 // signed-in session). Reads still go through each collection's rules (pb_migrations/1764200040_board_links.js): this
 // is the second lock, and keeps routes added later closed to tablets. It runs right after PocketBase reads the
 // session and before the rate limiter, so a refused call costs nothing.
-var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo)|GET /api/board/pic/[a-z0-9]{15}/[a-z0-9]{15}|GET /api/collections/(boards|board_maps|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo)|GET /api/board/(pic/[a-z0-9]{15}/[a-z0-9]{15}|foe/[a-z0-9]{15}/[a-z0-9]{4,12})|GET /api/collections/(boards|board_maps|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
 
 func tabletGate(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" || tabletOK.MatchString(e.Request.Method+" "+e.Request.URL.Path) {

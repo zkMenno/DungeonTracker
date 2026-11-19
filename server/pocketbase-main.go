@@ -312,6 +312,8 @@ var serverTexts = map[string]string{
 	// map-mode board maps (server/board_maps.go)
 	"mapTooBig": "That map is over 10 MB. Try a smaller one.",
 	"mapFull":   "This board has 5 maps already. Remove one first.",
+	// an enemy type's own token picture (server/foe_pics.go)
+	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
 	// feedback screenshots (server/feedback_shots.go)
 	"shotTooBig":   "Those screenshots are too big: 5 MB each and 8 MB together at most.",
 	"shotMany":     "Three screenshots at most.",
@@ -436,7 +438,7 @@ func main() {
 				limit := maxBody
 				if portraitPath(e.Request.Method, e.Request.URL.Path) {
 					limit = portraitBody // an own portrait (server/portrait.go): up to 5 MB
-				} else if boardMapPath(e.Request.Method, e.Request.URL.Path) {
+				} else if boardMapPath(e.Request.Method, e.Request.URL.Path) || foePicPath(e.Request.Method, e.Request.URL.Path) {
 					limit = mapBody // a map-mode board map (server/board_maps.go): up to 10 MB
 				} else if feedbackShotsPath(e.Request.Method, e.Request.URL.Path) {
 					limit = shotBody // feedback screenshots (server/feedback_shots.go): up to 8 MB together
@@ -457,6 +459,7 @@ func main() {
 		loadServerTexts(hooksDir)
 		portraitRoutes(se.Router) // own portraits (server/portrait.go)
 		boardMapRoutes(se.Router) // map-mode board maps (server/board_maps.go)
+		foePicRoutes(se.Router)   // enemy types' own token pictures (server/foe_pics.go)
 		feedbackRoutes(se.Router) // feedback screenshots (server/feedback_shots.go)
 		artRoutes(se.Router)      // art library pictures (server/art_library.go, #279)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})

@@ -186,9 +186,14 @@ function lookOf(type) {
 //   "b" Bloodied/down (no vis, the default): name, bloodied (below half its HP, still standing), down (0 HP), conditions.
 //   "p" HP bar: the same plus p, its HP in tenths (0–10, rounded; 1 at least while it stands), never a number of HP.
 // Its token's look (ic, #278: only when it has one) goes with "b" and "p", never with "n" (the icon tells the creature
-// type). Never HP, max HP, AC, attacks or the type, at any level. This is the only place a level becomes what players get.
+// type). The DM's own token picture (pv, #278 job 2) follows the same rule as ic. Never HP, max HP, AC, attacks or the
+// type, at any level. This is the only place a level becomes what players get.
 const visOf = c => c && (c.vis === "h" || c.vis === "n" || c.vis === "p") ? c.vis : "b";
-function foesSummary(fight) {
+// pics (#278 job 2): {type id: version} of the DM's own token pictures (board_hooks.js picsOf). A copy whose type has
+// one gets pv, that version (it changes when the DM replaces the picture, so boards load the new one); the picture
+// itself comes from GET /api/board/foe/{table}/{copy}, which finds the type on the server: players never get its id.
+// (pv, not p: p is the HP bar's tenths since #263.)
+function foesSummary(fight, pics) {
   const copies = fight && Array.isArray(fight.copies) ? fight.copies : [], types = fight && fight.types && typeof fight.types === "object" ? fight.types : {};
   return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id) && visOf(c) !== "h").map(c => {
     const v = visOf(c), max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0);
@@ -196,6 +201,8 @@ function foesSummary(fight) {
     const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     const ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     if (ic) o.ic = ic;
+    const pv = pics && typeof c.t === "string" && Object.prototype.hasOwnProperty.call(pics, c.t) ? pics[c.t] : "";
+    if (typeof pv === "string" && /^[a-z0-9]{1,16}$/.test(pv)) o.pv = pv;
     if (v === "p") o.p = hp <= 0 ? 0 : Math.min(10, Math.max(1, Math.round(hp / max * 10)));
     return o;
   });
