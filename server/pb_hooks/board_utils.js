@@ -165,7 +165,7 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended
 
 // An enemy token's look (#278): one of the creature-type icons in web/token-icons.svg. The DM's enemy type may set it
 // (look: a key, or "none" for the initial only); otherwise it follows the type's creature type ("Medium humanoid
-// (goblinoid)" → humanoid; a swarm before the beast it's made of). "" = no icon. Only this key reaches the board,
+// (goblinoid)" → humanoid, whole words before any "(", a swarm before the beasts it's made of). "" = no icon. Only this key reaches the board,
 // never the creature type's text (decision 1). Same list and order as web/board.js LOOKS and web/dm-foes.js LOOKS.
 const LOOKS = ["swarm", "beast", "undead", "dragon", "humanoid", "monstrosity", "fiend", "elemental", "giant", "construct",
   "plant", "fey", "celestial", "aberration", "ooze"];
@@ -173,8 +173,9 @@ function lookOf(type) {
   if (!type || typeof type !== "object") return "";
   if (type.look === "none") return "";
   if (LOOKS.indexOf(type.look) >= 0) return type.look;
-  const k = String(type.kind == null ? "" : type.kind).toLowerCase();
-  return LOOKS.find(l => k.indexOf(l) >= 0) || "";
+  // whole words before any "(": "Small humanoid (dragonborn)" is a humanoid, "Swarm of Tiny Beasts" a swarm
+  const words = String(type.kind == null ? "" : type.kind).toLowerCase().split("(")[0].split(/[^a-z]+/);
+  return LOOKS.find(l => words.indexOf(l) >= 0) || "";
 }
 
 // What players may know of the DM's fight (decision 1, 18 Nov): per copy its name, bloodied (below half its HP, still
