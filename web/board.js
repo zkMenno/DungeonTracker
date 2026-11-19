@@ -19,8 +19,8 @@
 // question 2 of 19 Nov; a server-written party summary is its own job).
 // HP and conditions from the board: a player changes their own character's tracker (the play record, the same field
 // times and rev check as the sheet, so the sheet merges it like another device's change); the DM changes enemies
-// through the fight (POST /api/foes/fight). The DM's pop on a character is read-only for now (a route for it is its own
-// job). Max HP comes from the sheet's own model (board-model.js, built from src/engine/01-model.js), never a guess.
+// through the fight (POST /api/foes/fight). The DM changes a seated character's through POST /api/board/hp (#252; the
+// server does the arithmetic and the field times). Max HP comes from the sheet's own model (board-model.js, built from src/engine/01-model.js), never a guess.
 // Texts: src/text/board.json (+ a few of the sheet's own HP and condition words, so both say the same).
 // Seams for phase 2 (#253; spec "Built for phase 2"): layers #bfx (effects, world space, under the tokens) and #bfxtop
 // (words and bursts, over them), neither taking taps; applyView() is the only place the view changes and tells
@@ -117,7 +117,7 @@
     const cond = s ? CONDS.filter(c => s.cond && s.cond[c[0]]).map(c => c[0]) : CONDS.filter(c => (ch.rec.data.conditions || []).includes(c[1])).map(c => c[0]);
     const mine = ch.rec.owner === st.me;
     return { name, pic: ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
-      cond, conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine };
+      cond, conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine || st.isDm };
   }
   // A summon (#258, P2-3 a): a D&D Beyond creature's HP is its caster's companion on the sheet (play state.pet, §12c),
   // read like the caster's own HP (only when this board may read that sheet); any other's HP is on the board (t.hp).
@@ -837,6 +837,17 @@
     }
     toast('{{plain:board.msg.notSent}}', 'bad');
   }
+  // the DM, on a character seated at this table (#252, decision 2): the server changes its tracker
+  // (POST /api/board/hp, the same field times and rev as a device of its owner), so the owner's sheet merges it;
+  // this board takes in the answer at once and the play record's live event after it
+  async function dmChange(cid, body) {
+    try {
+      const r = await api('/api/board/hp', Object.assign({ table: TID, character: cid }, body));
+      const c = st.chars[cid];
+      if (c && c.play) { c.play = Object.assign({}, c.play, { hp: r.hp, temp: r.temp, conc: r.conc, cond: Object.fromEntries(r.cond.map(n => [n, true])) }); }
+      drawTokens(); paintPop();
+    } catch (e) { toast(errText(e), 'bad'); }
+  }
   // the DM's enemy: the fight changes on the server (POST /api/foes/fight), the DM screen takes it in live
   async function fightChange(id, fn) {
     try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (e) { toast(errText(e), 'bad'); return; }
@@ -849,12 +860,14 @@
     const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (!t) return;
     if (act === 'closepop') { closePop(); return; }
     if (!st.live) return;
+    const dmOn = t.k === 'c' && st.isDm && !info(t).mine;   // the DM on a player's character: the server route
     const amt = Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
     if (act === 'hp') {
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
       if (t.k === 'f') { fightChange(t.id, c => { c.hp = Math.max(0, Math.min(c.max, c.hp + d * amt)); }); return; }
       if (t.k === 's') { summonHp(t, d * amt); return; }
+      if (dmOn) { dmChange(t.id, { delta: d * amt }); return; }
       playChange(t.id, (s, D) => {
         const was = Math.min(Math.max(0, +s.hp || 0), D.hpMax);
         if (d < 0) { const tp = Math.min(Math.max(0, +s.temp || 0), amt); s.temp = (+s.temp || 0) - tp; s.hp = Math.max(0, was - (amt - tp));
@@ -867,10 +880,11 @@
     if (act === 'cond') {
       const n = btn.dataset.n;
       if (t.k === 'f') { fightChange(t.id, c => { const on = (c.cond || []).includes(n); c.cond = on ? c.cond.filter(x => x !== n) : (c.cond || []).concat([n]); }); return; }
+      if (dmOn) { dmChange(t.id, { cond: { n, on: !info(t).cond.includes(n) } }); return; }
       playChange(t.id, s => { s.cond = Object.assign({}, s.cond); if (s.cond[n]) delete s.cond[n]; else s.cond[n] = true; return ['cond.' + n]; });
       return;
     }
-    if (act === 'endconc') { playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }
+    if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }
     if (act === 'sz' || act === 'sp') {
       const d = +btn.dataset.d, nt = Object.assign({}, t);
       if (act === 'sz') nt.sz = Math.max(1, Math.min(4, t.sz + d)); else nt.sp = Math.max(0, Math.min(40, t.sp + d));

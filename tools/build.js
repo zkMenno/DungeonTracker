@@ -301,6 +301,11 @@ fs.writeFileSync(out+'/web/signed-in.html', H(head(TITLE(TX('common.pages.signed
 fs.rmSync(out+'/pb_hooks', { recursive: true, force: true }); fs.mkdirSync(out+'/pb_hooks', { recursive: true });
 for (const f of fs.readdirSync(path.join(__dirname,'..','server','pb_hooks')))
   fs.writeFileSync(out+'/pb_hooks/'+f, f.endsWith('.js') ? RJ('server/pb_hooks/'+f) : R('server/pb_hooks/'+f));
+// sheet_model.js: the same model as the board page's board-model.js (src/engine/01-model.js, PACK empty), as a module
+// the hooks require(), so the server knows a character's max HP the way the sheet does (#252: the DM's HP route and
+// the board's party summary, board_hooks.js). Not a hook file (no .pb.js).
+fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js from src/engine/01-model.js. Do not edit.\n(function(){\nconst PACK = {}, CLASS_MODULES = undefined, DATA_V = 0;\n'
+  + RJ('src/engine/01-model.js') + '\nmodule.exports = { derive };\n})();\n');
 // The texts the Go side shows (server/pocketbase-main.go: serverTexts, read at start from the hooks folder): the
 // sign-in code tries moved there from account.pb.js (8 Nov 2026), the own-portrait messages (server/portrait.go, #83), the feedback-screenshot ones (server/feedback_shots.go, #188), the map-mode map uploads (server/board_maps.go) and the JS gate's busy answer (server/js_gate.go, #213). Plain text; a key here must be one Go knows.
 { const plain = k => textErr(() => TEXT.fillOne(TEXTS, k, 'plain', {}, USED));

@@ -11,6 +11,8 @@
 //   history(e, dir): the undo and redo routes (token moves, and since phase 2 spell areas' moves and removals).
 //   endFx(app, boardId, drop): ends spell areas on a board (phase 2's end-of-spell hooks).
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
+//   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
+//   hpMaxOf(charRec): a character's max HP from the sheet's own model (sheet_model.js, built from src/engine/01-model.js).
 //   out(rec), maps(boardId): what the routes send back.
 const { recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
 const bu = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js");
@@ -209,4 +211,40 @@ function join(e) {
   return e.json(200, { token: g.newAuthToken(), record: { id: g.id, collectionName: "board_guests", table: link.getString("table") }, table: link.getString("table"), expires: new Date(link.getString("expires").replace(" ", "T")).toISOString() });
 }
 
-module.exports = { J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+// ── The DM's HP route (#252, decision 2: HP and conditions from the board, the DM anyone) ─────────────────────────────
+// POST /api/board/hp {table, character, delta | temp | cond {n, on} | conc: null} → {hp, max, temp, cond, conc}
+// The table's DM only (a player, a tablet, another table's DM: the same 404 as a table that isn't there); the character
+// must be seated at that table. It changes the character's play record the way a device of its owner would (field times
+// and maker in state.at / state.by, rev + 1 in one transaction: board_utils.applyHp), so the owner's open sheet takes
+// it in live and keeps it after its own next save. Refused while the tracker is from before the last sync (the owner
+// hasn't opened the sheet since): changing it would be thrown away by that sheet anyway.
+// 0 when the model can't read the sheet: callers then change nothing (a guessed max of 1 would clamp a 45 HP
+// character to 1 on the next heal and the sheet would keep it: review, 19 Nov)
+function hpMaxOf(ch) {
+  try { const m = Number(require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(J(ch, "data")).hpMax); return Number.isFinite(m) && m >= 1 ? m : 0; }
+  catch (err) { $app.logger().warn("board: sheet model", "character", ch.id, "error", String(err)); return 0; }
+}
+function dmHp(e) {
+  const at = access(e, true), b = e.requestInfo().body || {}, cid = String(b.character || "");
+  if (!/^[a-z0-9]{15}$/.test(cid)) throw new BadRequestError("board: bad character");
+  let out = null, why = "";
+  try { $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id);
+    if (T.getString("dm") !== at.me) { why = "gone"; return; }
+    try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: cid }); } catch (_) { why = "gone"; return; }
+    let ch, p; try { ch = tx.findRecordById("characters", cid); p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); } catch (_) { why = "sheetFirst"; return; }
+    const s = J(p, "state") || {}, data = J(ch, "data") || {};
+    if (!s.stamp || s.stamp !== data.syncedAt) { why = "sheetFirst"; return; }
+    const max = hpMaxOf(ch);
+    if (!max) { why = "sheetFirst"; return; }
+    try { bu.applyHp(s, max, b, Date.now()); } catch (err) { why = "bad:" + String(err.message || err); return; }
+    p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
+    out = { hp: Math.min(Math.max(0, +s.hp || 0), max), max, temp: Math.max(0, +s.temp || 0), cond: bu.CONDS_OF(s.cond), conc: s.conc || null };
+  }); } catch (err) { if (!why) throw err; }
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why === "sheetFirst") throw new BadRequestError("{{plain:server.board.sheetFirst}}");
+  if (why) throw new BadRequestError(why.slice(4));
+  return e.json(200, out);
+}
+
+module.exports = { dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

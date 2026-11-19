@@ -158,7 +158,8 @@
     "fxGone": "Map board: the spell area was removed or ended meanwhile",
     "fxNotYours": "Map board: someone other than the caster or the DM places, removes or changes a summon’s HP",
     "fxEnded": "Map board: Undo tries to bring back a spell area whose concentration has ended or whose caster has left the table",
-    "fxHpSheet": "Map board: a summon’s HP is changed on the board, but it’s a D&D Beyond creature whose HP lives on the sheet"
+    "fxHpSheet": "Map board: a summon’s HP is changed on the board, but it’s a D&D Beyond creature whose HP lives on the sheet",
+    "sheetFirst": "Map board: the DM changes a character’s HP or conditions before its owner has opened the sheet since the last sync"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",
