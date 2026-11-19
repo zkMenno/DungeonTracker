@@ -13,7 +13,8 @@
 // Corwin's board say it's locked. Pip's player takes 3 damage from the token pop (the tracker on the server drops by 3);
 // the DM deals 4 to the goblin from its pop and the players' boards show it bloodied (never its HP). Offline, Pip's
 // board shows "Reconnecting…" with moves off, and comes back. Screenshots: laptop 1280 × 800 and 1920 × 1080 and phone
-// 390 × 844, light and dark (board-*.png in $OUT).
+// 390 × 844, light and dark (board-*.png in $OUT). The DM hides the map and shows it again: Pip's open board drops it
+// and gets it back within a second, without a reload (#277).
 // Run: node tools/test/web/e2e-board.js [server URL], or through bash tools/verify.sh e2e-board.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -243,6 +244,19 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#bgridbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-grid-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
   await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-maps-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
   console.log('screenshots: ' + shots.join(' '));
+
+  // ── The DM hides the map, then shows it again: Pip's open board follows within a second, no reload (#277) ──
+  const mapsOn = p => p.$$eval('#bmaps img', els => els.length);
+  // Pip's board fresh from the route (as after opening it, a reconnect or Pip's own move): the board has history then
+  await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready') && !!document.querySelector('#bmaps img'));
+  ok('#277: Pip\'s board shows the map', await mapsOn(a) === 1, await mapsOn(a));
+  await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel [data-act="maphide"]');
+  await d.click('#bpanel [data-act="maphide"]');
+  ok('#277: the DM hides it: gone from Pip\'s open board within a second', await a.waitForFunction(() => !document.querySelector('#bmaps img'), null, { timeout: 1500 }).then(() => true, () => false), await mapsOn(a));
+  await d.waitForFunction(() => /Show/.test((document.querySelector('#bpanel [data-act="maphide"]') || {}).textContent || ''));
+  await d.click('#bpanel [data-act="maphide"]');
+  ok('#277: the DM shows it again: back on Pip\'s open board within a second', await a.waitForFunction(() => !!document.querySelector('#bmaps img'), null, { timeout: 1500 }).then(() => true, () => false), await mapsOn(a));
+  await d.click('#bpanel [data-act="closepanel"]');
 
   // ── Offline: "Reconnecting…", moves off; back online it comes back ──
   await a.ctx.setOffline(true);
