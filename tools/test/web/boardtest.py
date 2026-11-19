@@ -129,6 +129,11 @@ s, r = mv(tb, cb['id'], 6, 6); check('turn mode: a token can\'t move before its 
 s, r = mv(ta, ca['id'], 4, 0); check('…the active player moves within their speed (4 of 6 squares)', s == 200 and r['board']['turn']['used'][ca['id']] == 4, r)
 s, r = mv(ta, ca['id'], 7, 0); check('…3 more is past their speed (400)', s == 400, r)
 s, r = mv(ta, ca['id'], 7, 3, dash=True); check('…with Dash, up to twice (7 of 12)', s == 200, r)
+s, r = req('POST', '/api/board/move', {'table': T, 'id': ca['id'], 'x': 14, 'y': 3, 'dash': True, 'over': True}, ta)
+rec = req('GET', '/api/collections/boards/records/' + r['board']['id'], None, ta)[1] if s == 200 else {}
+check('…past even that once the player confirms ("Move anyway?"): it goes and the history says 2 squares past', s == 200 and (rec.get('undo') or [{}])[-1].get('o') == 2, [s, r, rec.get('undo')])
+s, r = req('POST', '/api/board/move', {'table': T, 'id': cb['id'], 'x': 6, 'y': 6, 'over': True}, tb)
+check('…but over never moves a token out of its turn (400)', s == 400, r)
 s, r = mv(td, cb['id'], 30, 30); check('…the DM moves anyone, however far', s == 200, r)
 req('POST', '/api/tables/turns', {'table': T, 'turns': {'since': now, 'round': 1, 'cur': 1, 'list': [{'n': 'Pip', 't': 18, 'c': ca['id']}, {'n': 'Corwin', 't': 10, 'c': cb['id']}]}}, td)
 s, r = mv(ta, cb['id'], 31, 31); check('the next turn: the active token moves, here by another player for them', s == 200, r)

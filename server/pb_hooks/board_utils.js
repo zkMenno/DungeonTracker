@@ -93,21 +93,26 @@ function moveTurn(turnState, turns) {
 }
 
 // A move: the new tokens list, turn count, undo list and an empty redo list (a new move clears redo). b: {id, x, y,
-// dash}. In a fight a player's moves of the active token count against its speed (twice that with dash); the DM's don't.
+// dash, over}. In a fight a player's moves of the active token count against its speed (twice that with dash); the DM's
+// don't. over: the mover confirmed going past that ("Move anyway?", Menno 19 Nov: map mode is for fun and guidance, the
+// DM and the player stay flexible); it still counts, and its entry says by how much (o, squares past), so every board
+// can tell the table.
 function applyMove(tokens, turnState, undo, b, who, turns) {
   const i = (Array.isArray(tokens) ? tokens : []).findIndex(t => t.id === b.id);
   if (i < 0) throw new Error("board: no such token");
   const t = tokens[i], to = { x: int(b.x, -MAX_XY, MAX_XY), y: int(b.y, -MAX_XY, MAX_XY) };
   const turn = moveTurn(turnState, turns);
-  let n = 0;
+  let n = 0, o = 0;
   if (turns && !who.isDm) {
     const used = Number(turn.used[t.id]) || 0, cap = t.sp * (b.dash === true ? 2 : 1);
     n = dist(t, to);
-    if (used + n > cap) return { err: "tooFar" };
+    if (used + n > cap && b.over !== true) return { err: "tooFar" };
+    o = Math.max(0, used + n - cap);
     turn.used[t.id] = used + n;
   }
   const next = tokens.slice(); next[i] = Object.assign({}, t, to);
   const entry = { id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y, by: String(who.me || ""), k: turn.key, n };
+  if (o) entry.o = o;
   return { tokens: next, turn, undo: (Array.isArray(undo) ? undo : []).concat([entry]).slice(-MAX_UNDO), redo: [] };
 }
 
