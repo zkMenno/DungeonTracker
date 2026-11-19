@@ -11,8 +11,8 @@
 // Pip's HP bar and conditions. The DM taps Pip's token and deals 7 from the token pop:
 // Pip's sheet and Corwin's board show it within a second. Pip's player heals on the sheet: Corwin's board follows
 // within a second of the save. Screenshots: the DM's pop (laptop, light), Corwin's board (laptop, dark) and Pip's
-// phone board (390 × 844, dark), boardhp-*.png in $OUT. The tablet reads the same summary (boardhptest); its board
-// page can't open in this batch yet (#262's comment of 19 Nov), so it has no screen here.
+// phone board (390 × 844, dark), boardhp-*.png in $OUT. Then a tablet with the DM's board link (no account) opens
+// the board and sees the map, the tokens and Pip's HP from the same summary (#271; boardhptest checks its reads).
 // Run: node tools/test/web/e2e-boardhp.js [server URL], or through bash tools/verify.sh e2e-boardhp.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -116,6 +116,36 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await h.screenshot({ path: watch.shot('boardhp-corwin-1280-dark.png') });
   await a.emulateMedia({ colorScheme: 'dark' }); await a.goto(B + '/board/' + tid); await a.waitForFunction(() => document.body.classList.contains('ready'));
   await a.screenshot({ path: watch.shot('boardhp-pip-phone-390-dark.png') });
+  // ── A tablet with the board link opens the board (#271: it used to get "This board isn't yours to see") ──
+  // The DM uploads a map and shows the link; a tablet with no account opens /tablet#CODE and lands on the board with
+  // the map and every seat's token, HP from the party summary.
+  const up = await d.evaluate(async t => {
+    const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d');
+    g.fillStyle = '#7a9a5a'; g.fillRect(0, 0, 800, 600); g.fillStyle = '#3a5a8a'; g.fillRect(100, 100, 300, 200);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png')), fd = new FormData(); fd.append('file', blob, 'map.png');
+    const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const r = await fetch('/api/board/map/' + t, { method: 'POST', headers: { Authorization: tk }, body: fd }); return r.status;
+  }, tid);
+  ok('the DM uploads a map', up === 200, up);
+  const link = await call(d, '/api/board/link', { table: tid });
+  ok('the DM shows the board link', link.s === 200 && /^[A-Z]{6}$/.test(link.j && link.j.code || ''), link);
+  const tctx = await b.newContext({ viewport: { width: 1024, height: 768 }, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
+  const tab = await tctx.newPage(); tab.setDefaultTimeout(30000); tab.errs = []; watch(tab, tab.errs);
+  await tab.goto(B + '/tablet#' + link.j.code);
+  await tab.waitForURL(new RegExp('/board/' + tid + '$'));
+  const opened = await tab.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 15000 }).then(() => true).catch(() => false);
+  ok('the tablet\'s board opens (not "isn\'t yours to see")', opened && !/isn.t yours to see/i.test(await tab.innerText('body')), (await tab.innerText('body')).slice(0, 200));
+  ok('…with Pip\'s and Corwin\'s tokens', await tab.isVisible(sel(a.cid)) && await tab.isVisible(sel(h.cid)));
+  ok('…Pip\'s HP from the party summary', pipLabel(now - 3).test(await lab(tab, a.cid)), await lab(tab, a.cid));
+  const mapOk = await tab.waitForFunction(() => { const m = document.querySelector('img.bmap'); return !!(m && m.complete && m.naturalWidth > 0); }, null, { timeout: 10000 }).then(() => true).catch(() => false);
+  ok('…and the DM\'s map', mapOk);
+  // every token shows a face: its picture loaded, or its initial (a picture that can't load falls back to it)
+  const faces = () => [...document.querySelectorAll('.btok')].every(t => { const i = t.querySelector('img'); return (i && !i.hidden && i.complete && i.naturalWidth > 0) || /\S/.test(t.innerText); });
+  const faced = await tab.waitForFunction(faces, null, { timeout: 10000 }).then(() => true).catch(() => false);
+  ok('…each token with a picture or an initial', faced, await tab.$$eval('.btok', ts => ts.map(t => { const i = t.querySelector('img'); return { txt: t.innerText, src: i && i.getAttribute('src'), hid: i && i.hidden, w: i && i.naturalWidth }; })));
+  await tab.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'), null, { timeout: 5000 }).catch(() => {});
+  await tab.screenshot({ path: watch.shot('boardhp-tablet-1024.png') });
+  ok('no errors on the tablet', !tab.errs.length, tab.errs.slice(0, 5));
   ok('no errors on Corwin\'s board', !h.errs.length, h.errs.slice(0, 5));
   ok('no page errors', !a.errs.length && !d.errs.length, a.errs.concat(d.errs).slice(0, 5));
   await b.close();

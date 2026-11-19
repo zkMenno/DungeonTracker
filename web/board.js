@@ -506,6 +506,7 @@
   }
   // The characters seated here: each one this board may read (the sheet rules), its model (max HP) and its tracker
   async function readChars() {
+    if (isTablet()) return;   // a tablet can't open sheets (tabletOK): the party summary has every seat (#252, #271)
     const ids = st.members.map(m => m.character).filter(id => ID.test(id)).slice(0, 8);
     await Promise.all(ids.map(async id => {
       let rec; try { rec = await pb.collection('characters').getOne(id, { fields: 'id,name,owner,data,portrait,collectionId,collectionName', requestKey: null }); }
@@ -530,7 +531,22 @@
     const r = await api('/api/board/open', { table: TID });
     takeBoard(r.board, { quiet: true, noSlide: true });   // the start, or what changed while this page wasn't listening
   }
+  // A tablet session (board_guests, #240) may not call GET /api/tables (server/board_maps.go tabletOK): it reads the
+  // table, its seats and the table's roll feed straight from the records its rules allow (#271). It is never the DM,
+  // and names, HP and pictures come from the board's party summary (#252), not the sheets.
+  const isTablet = () => { const r = pb.authStore.record; return !!(r && r.collectionName === 'board_guests'); };
+  async function readTableAsTablet() {
+    const [rec, seats, feed] = await Promise.all([
+      pb.collection('tables').getOne(TID, { requestKey: null }),
+      pb.collection('memberships').getFullList({ filter: pb.filter('table = {:t}', { t: TID }), fields: 'character', requestKey: null }),
+      pb.collection('roll_feeds').getFirstListItem(pb.filter('table = {:t} && audience = "table"', { t: TID }), { fields: 'id', requestKey: null }).catch(() => null),
+    ]);
+    st.name = rec.name || ''; st.dmId = rec.dm || ''; st.isDm = false; st.turns = rec.turns || null;
+    st.members = seats.filter(m => ID.test(m.character || '')).map(m => ({ character: m.character, name: '' }));
+    st.feed = feed && ID.test(feed.id) ? feed.id : '';
+  }
   async function readTable() {
+    if (isTablet()) return readTableAsTablet();
     const [list, rec] = await Promise.all([pb.send('/api/tables', { requestKey: null }), pb.collection('tables').getOne(TID, { requestKey: null })]);
     const t = (list.tables || []).find(x => x.id === TID);
     st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.isDm = !!st.dmId && st.dmId === st.me; st.turns = rec.turns || null;
