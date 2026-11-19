@@ -168,6 +168,11 @@ window.withV = withV;
     roll: mine ? (body) => pb.send('/api/roll', { method: 'POST', body, requestKey: null }) : null,
     // withdraws a shared roll whose answer came too late to be used (engine §23 rollSrv)
     unroll: mine ? (table, id) => pb.send('/api/roll/' + encodeURIComponent(id) + '/withdraw', { method: 'POST', body: { table, character: ch.id }, requestKey: null }) : null,
+    // map mode (#248): an attack's target. 'targets' → {targets: [{id, n}]} (the fight's enemies by name); 'target' (body
+    // {target}) → {hit, tn} and 'land' (body {dmg}) → {dealt}, of the roll id
+    aim: mine ? (what, table, id, body) => what === 'targets'
+      ? pb.send('/api/roll/targets?table=' + encodeURIComponent(table) + '&character=' + encodeURIComponent(ch.id), { requestKey: null })
+      : pb.send('/api/roll/' + encodeURIComponent(id) + '/' + what, { method: 'POST', body: Object.assign({ table, character: ch.id }, body), requestKey: null }) : null,
     // the tables this character is at: {tables: [{id, name, feed, members, last, …}]}
     tables: () => pb.send('/api/tables?character=' + encodeURIComponent(ch.id), { requestKey: null }),
     // code tables (phase 2b): make one, join, leave, remove a character, a new code, delete. what: '' (make), 'join',

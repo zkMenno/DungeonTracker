@@ -1,0 +1,83 @@
+// Map mode's dice on the sheet (#248; src/engine/08-roll-flow.js aim…, 23-shared-rolls.js ownSend / srTags, web/dm.js
+// row; server: table.pb.js). In a real browser against a local server, at a code table with a DM and a fight:
+//   • the attack card offers "🎯 Aim at" with the fight's enemies by name; aiming answers HIT or MISS, no numbers
+//   • after a hit, the damage card's total lands on the enemy in the DM's fight, and says so
+//   • another player's Rolls feed and the DM screen's feed show the target with HIT or MISS; a roll typed from real dice shows 🎲 real dice there
+// Screenshots: aim-hit-390.png, aim-damage-390.png, aim-feed-390.png, aim-dmfeed-1280.png in the shots folder.
+// Run: node tools/test/web/e2e-aim.js [server URL], or bash tools/verify.sh e2e-aim (fresh email addresses).
+const { chromium } = require('playwright'), watch = require('./watch');
+const B = process.argv[2] || 'http://127.0.0.1:8090';
+(async () => {
+  const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
+  const t = Date.now(), J = { 'content-type': 'application/json' };
+  const api = async (path, body, tok, method) => { const r = await fetch(B + path, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign({}, J, tok ? { Authorization: tok } : {}), body: body ? JSON.stringify(body) : undefined }); return r.json(); };
+  const su = await watch.su(B);
+  // the DM: an account made by the superuser (R11), a code table they run, and a fight with one goblin boss (AC 1: any
+  // roll but a natural 1 hits, so the test doesn't hang on luck)
+  const b = await chromium.launch({ executablePath: watch.CHROMIUM });
+  const dmMail = 'aimdm' + t + '@example.test';
+  const dctx = await b.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' }), d = await dctx.newPage(); d.setDefaultTimeout(30000);
+  d.errs = []; watch(d, d.errs); await watch.signUp(d, B, dmMail);
+  const dm = (await api('/api/collections/users/auth-with-password', { identity: dmMail, password: watch.PW })).token;
+  const tb = await api('/api/tables', { name: 'Aim test', dm: true }, dm), T = tb.table.id;
+  const gob = { id: 'gob1', name: 'Goblin', ac: 1, hp: 30, ib: 2, atk: [], u: 1000 };
+  await api('/api/foes/fight', { table: T, fight: { types: { gob1: gob }, copies: [{ id: 'cp01', t: 'gob1', name: 'Goblin boss', max: 30, hp: 30 }], num: {}, init: {} } }, dm);
+  const player = async (email, link) => {
+    const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce' }); const p = await ctx.newPage(); p.setDefaultTimeout(30000);
+    p.errs = []; watch(p, p.errs);
+    await watch.signUp(p, B, email);
+    await p.fill('#add input[name=url]', link); await p.click('#add button'); await watch.onboard(p); await p.waitForURL(/\/[a-z0-9-]+\/\d+$/); await p.waitForSelector('#vitals');
+    await p.evaluate(code => window.SHEET.tableDo('join', { code }), tb.code);
+    await p.evaluate(id => srBoot(id), T); await p.waitForFunction(() => window.SR && SR.table && SR.unsub, null, { timeout: 15000 }).catch(() => {});
+    await p.evaluate(() => { ui.rolling = 'auto'; saveUi(); });
+    return p;
+  };
+  const a = await player('aimpip' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000002');
+  const h = await player('aimcor' + t + '@example.test', 'https://www.dndbeyond.com/characters/900000001');
+  ok('both players sit at the DM\'s code table', await a.evaluate(T => SR.table && SR.table.id === T, T) && await h.evaluate(T => SR.table && SR.table.id === T, T));
+
+  // Pip attacks with their first weapon: the card offers the goblin boss by name
+  await a.evaluate(() => document.querySelector('[data-hit]').click());
+  await a.waitForSelector('#dock .aimrow [data-act="aim"]', { timeout: 15000 }).catch(() => {});
+  const row = await a.evaluate(() => { const r = document.querySelector('#dock .aimrow'); return r ? r.innerText : ''; });
+  ok('the attack card offers "Aim at" with the goblin boss, no numbers', /Aim at/.test(row) && /Goblin boss/.test(row) && !/\d/.test(row.replace('🎯', '')), row);
+  await a.evaluate(() => document.querySelector('#dock [data-act="aim"]').click());
+  await a.waitForSelector('#dock .aimres', { timeout: 10000 }).catch(() => {});
+  const res = await a.evaluate(() => ({ txt: (document.querySelector('#dock .aimres') || {}).innerText || '', pick: cur && cur.t && cur.t.pick }));
+  const hit = res.pick !== 1;
+  ok('aiming answers HIT (or MISS on a natural 1) against the goblin boss', new RegExp('Goblin boss: ' + (hit ? 'HIT' : 'MISS')).test(res.txt), res);
+  await a.screenshot({ path: watch.shot('aim-hit-390.png') });
+  if (hit) {
+    await a.evaluate(() => document.querySelector('#dock [data-act="rolldmg"]').click());
+    await a.waitForSelector('#dock .aimres.hit', { timeout: 15000 }).catch(() => {});
+    const land = await a.evaluate(() => ({ txt: (document.querySelector('#dock .dmgl, #dock .aimres.hit') && [...document.querySelectorAll('#dock .aimres.hit')].map(x => x.innerText).join(' ')) || '', dmg: cur && cur.dmg ? curDmg() : -1 }));
+    ok('the damage card says the damage landed on the goblin boss', new RegExp(land.dmg + ' damage lands on Goblin boss').test(land.txt), land);
+    const f = await api('/api/foes/fight?table=' + T, null, dm), boss = f.fight.copies.find(c => c.id === 'cp01');
+    ok('…and the DM\'s fight shows it: the goblin boss lost exactly that much', boss.hp === Math.max(0, 30 - land.dmg), { hp: boss.hp, dmg: land.dmg });
+    await a.screenshot({ path: watch.shot('aim-damage-390.png') });
+  }
+  await a.evaluate(() => closeRoll());
+
+  // Pip rolls a check from real dice: typed 17 goes to the table
+  await a.evaluate(() => { ui.rolling = 'own'; rollCheckMode('Athletics', 2, 'norm'); });
+  await a.waitForSelector('.ownask input'); await a.fill('.ownask input', '17'); await a.click('.ownask [data-own="ok"]');
+  await a.waitForFunction(() => checkRoll && checkRoll.srv && checkRoll.srv.shared, null, { timeout: 8000 }).catch(() => {});
+  ok('a typed 17 reaches the table and the card says so', /Your own dice, shared with Aim test/.test(await a.evaluate(() => (document.querySelector('#dock .roll') || {}).innerText || '')));
+  await a.evaluate(() => closeRoll());
+
+  // Corwin's Rolls feed: the attack with its target and HIT/MISS, the typed roll with 🎲 real dice
+  await h.waitForFunction(() => SR.feed.some(e => e.o) && SR.feed.some(e => e.tn), null, { timeout: 10000 }).catch(() => {});
+  const html = await h.evaluate(() => srPanel());
+  ok('Corwin\'s feed shows the attack aimed at the goblin boss with ' + (hit ? 'HIT' : 'MISS'), html.includes('🎯 Goblin\u00a0boss:\u00a0' + (hit ? 'HIT' : 'MISS')), html.slice(0, 300));
+  ok('…and the typed roll marked 🎲 real dice, total 19', html.includes('🎲 real dice') && /19/.test(html));
+  ok('…with no AC or HP anywhere in it', !/"ac"|"hp"/.test(JSON.stringify(await h.evaluate(() => SR.feed))));
+  await h.evaluate(() => { const s = document.getElementById('srtoasts'); if (s) s.remove(); const el = document.createElement('div'); el.id = 'aimfeed'; el.innerHTML = srPanel(); document.body.prepend(el); window.scrollTo(0, 0); });
+  await (await h.$('#aimfeed')).screenshot({ path: watch.shot('aim-feed-390.png') });
+  // the DM screen's feed: the same marks
+  await d.goto(B + '/dm.html'); await d.waitForFunction(() => [...document.querySelectorAll('#dmfeed .srtags')].length >= 2, null, { timeout: 15000 }).catch(() => {});
+  const dmTxt = await d.evaluate(() => (document.querySelector('#dmfeed') || {}).innerText || '');
+  ok('the DM screen\'s feed shows 🎲 real dice and the attack on the goblin boss', /real dice/.test(dmTxt) && new RegExp('Goblin\\sboss:\\s' + (hit ? 'HIT' : 'MISS')).test(dmTxt), dmTxt.slice(0, 300));
+  const fe = await d.$('#dmfeed'); if (fe) await fe.screenshot({ path: watch.shot('aim-dmfeed-1280.png') });
+  ok('no page errors', !a.errs.length && !h.errs.length && !d.errs.length, a.errs.concat(h.errs, d.errs));
+  await b.close();
+})().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; });

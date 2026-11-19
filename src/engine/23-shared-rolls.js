@@ -12,10 +12,13 @@
        server's numbers (or the local ones).
    Without a table (claude.ai sheets, try-out sheets, shared or copied sheets, not verified yet) both run exactly as
    before, synchronously, so nothing about those sheets changes.
-   A spec: { dice: [{n, s, min?}], mode: ''|'adv'|'dis', mod, label, kind, of? }. A result: { vals: [[faces per group]],
-   d20: {dice, pick} | null, srv: {id, shared, local, table} | {own, table} | null }.
-   My own dice (§6c): both calls ask the player for the numbers first when that's on; typed numbers never go to the
-   server (srv.own), with or without a table.
+   A spec: { dice: [{n, s, min?}], mode: ''|'adv'|'dis', mod, label, kind, of?, again?, target? }. A result: { vals:
+   [[faces per group]], d20: {dice, pick} | null, srv: {id, shared, local, table, hit?, tn?} | {own, table, id?, shared?} | null }.
+   My own dice (§6c): both calls ask the player for the numbers first when that's on. At a table the typed numbers then
+   go to the server as own (map mode decision 5, #248: ownSend): it checks each against its die, adds them up and shares
+   them marked 🎲 real dice; the card keeps the typed numbers whatever the answer.
+   Map mode (#248): an attack can be aimed at one of the DM's enemies (§8 aim…); the server answers hit or miss (srv.hit,
+   srv.tn, never the AC), and the feeds show the target's name with HIT or MISS (srTags).
    Defines: SR, srActive, localRoll, afterShared, withRoll, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table).
@@ -44,7 +47,8 @@ function srBody(spec){
   if (spec.mode && !(parts[0].n === 1 && parts[0].s === 20)) return null;
   const mod = Math.round(spec.mod || 0); if (mod < -50 || mod > 50) return null;   // past the server's limit: the table would see another total
   return { body: { table: SR.table.id, character: window.SHEET.character.id, dice: parts, mode: spec.mode || '', mod,
-    label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: srTo(), of: spec.of || undefined, ...srLookOf() }, back };
+    label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: srTo(), of: spec.of || undefined,
+    again: spec.of && spec.again || undefined, target: spec.target || undefined, ...srLookOf() }, back };
 }
 // The roller's dice, so the others see them (shared rolling 2a): the look and the set's key, or for a set of the
 // player's own ('my-…') its colours, finish and font (cd: §6 THE SET FORMAT; the server cleans it again)
@@ -64,16 +68,39 @@ function rollSrv(spec){
   const asked = window.SHEET.roll(b.body).then(res => {
     if (late) { if (res && res.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, res.id).catch(() => {}); return own(); }
     const vals = spec.dice.map(() => []); res.vals.forEach((v, j) => vals[b.back[j]].push(...v));
-    return { vals, d20: res.d20 || null, srv: { id: res.id, shared: !!res.shared, table: SR.table.name || '', to: res.to || 'table' } };
+    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, res.hit);   // a reroll of an aimed attack (§8)
+    return { vals, d20: res.d20 || null, srv: Object.assign({ id: res.id, shared: !!res.shared, table: SR.table.name || '', to: res.to || 'table' }, srAim(res)) };
   }).catch(() => own());   // an error, or an answer that can't be read: the device rolls
   return Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(own()); }, SR_WAIT))]);
 }
+// map mode (#248): what the server answered about an attack's target (its name, and hit or miss), for the card (§8)
+const srAim = r => Object.assign({}, r && typeof r.hit === 'boolean' ? { hit: r.hit } : {}, r && r.tn ? { tn: String(r.tn) } : {});
+// My own dice at a table (§6c; map mode decision 5): the typed numbers go to the table as own, marked 🎲 there. The
+// server checks each number against its die and adds them up; the card keeps the typed numbers either way. No answer in
+// 4 s, offline or refused: the card says the table didn't get them (srv.own without an id), as before. An answer that
+// comes too late is withdrawn, as rollSrv does.
+function ownSend(spec, res){
+  if (!res || !res.srv || !res.srv.own || !srActive() || !navigator.onLine) return Promise.resolve(res);
+  const b = srBody(spec); if (!b) return Promise.resolve(res);
+  const used = spec.dice.map(() => 0);
+  b.body.own = { vals: b.body.dice.map((g, j) => { const i = b.back[j], v = res.vals[i].slice(used[i], used[i] + g.n); used[i] += g.n; return v; }) };
+  if (res.d20) b.body.own.d20 = res.d20.dice.slice(0, 2);
+  let late = false;
+  const asked = window.SHEET.roll(b.body).then(r => {
+    if (late) { if (r && r.shared && window.SHEET.unroll) window.SHEET.unroll(b.body.table, r.id).catch(() => {}); return res; }
+    if (b.body.of && typeof aimNote === 'function') aimNote(b.body.of, r.hit);
+    return Object.assign({}, res, { srv: Object.assign({}, res.srv, { id: r.id, shared: !!r.shared, to: r.to || 'table' }, srAim(r)) });
+  }).catch(() => res);
+  return Promise.race([asked, new Promise(ok => setTimeout(() => { late = true; ok(res); }, SR_WAIT))]);
+}
+// hands typed numbers on once the table has them (or not): ownFx keeps the dice animation off for them (§5)
+const ownThen = (spec, then) => res => ownSend(spec, res).then(r2 => { ownFx = true; try { then(r2); } finally { ownFx = false; } });
 // Veiled cards: instead of afterSheet(go). apply(res) writes the server's numbers into the open roll (only server
 // results; a local one keeps the device's own numbers) and gets res.srv for the card's mark.
 // My own dice (§6c, ☰ → Dice rolling): the player's typed numbers go in through the same apply(), never to the server;
 // "Roll for me" goes on as below (app: true skips the question).
 function afterShared(spec, apply, go, app){
-  if (!app && ownOn()) return ownAsk(spec, res => { try { apply(res); } finally { go(); } }, () => afterShared(spec, apply, go, true));
+  if (!app && ownOn()) return ownAsk(spec, ownThen(spec, res => { try { apply(res); } finally { go(); } }), () => afterShared(spec, apply, go, true));
   if (!srActive()) return afterSheet(go);
   const wait = new Promise(ok => setTimeout(ok, reduceMotion() ? 0 : 340));
   Promise.all([rollSrv(spec), wait]).then(([res]) => { try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
@@ -82,13 +109,15 @@ function afterShared(spec, apply, go, app){
 // opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled it myself", §8c); with My
 // own dice on (§6c) every roll asks; opt.app: the player chose "Roll for me", so the app rolls as below.
 function withRoll(spec, local, go, opt){
-  if (!(opt && opt.app) && (ownOn() || (opt && opt.own))) return ownAsk(spec, go, () => withRoll(spec, local, go, { app: true }));
+  if (!(opt && opt.app) && (ownOn() || (opt && opt.own))) return ownAsk(spec, ownThen(spec, go), () => withRoll(spec, local, go, { app: true }));
   if (!srActive()) return go(local || localRoll(spec));
   rollSrv(spec).then(go);
 }
 // The card's line about where the roll went ('' without a table). Typed numbers (§6c, srv.own) say so: at a table,
 // that the table didn't roll them.
-const srMark = srv => !srv ? '' : srv.many ? '<div class="srmark">{{sheet.shared.tooManyToType}}</div>' : srv.own ? '<div class="srmark own">'+(srv.table ? '{{sheet.shared.ownNotShared}}' : '{{sheet.shared.ownDice}}')+'</div>' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
+const srMark = srv => !srv ? '' : srv.many ? '<div class="srmark">{{sheet.shared.tooManyToType}}</div>'
+  : srv.own && srv.shared ? '<div class="srmark own">'+(srv.to === 'dm' ? '{{rolls.own.toDm}}' : '{{rolls.own.shared table='+esc(srv.table || '')+'}}')+'</div>'
+  : srv.own ? '<div class="srmark own">'+(srv.table && !srv.id ? '{{sheet.shared.ownNotShared}}' : '{{sheet.shared.ownDice}}')+'</div>' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
   : srv.to === 'self' ? '<div class="srmark">{{sheet.shared.justYou}}</div>'
   : srv.to === 'dm' && srv.shared ? '<div class="srmark dm">{{sheet.shared.toDmOnly}}</div>'
   : srv.shared ? '<div class="srmark">{{sheet.shared.sharedWith table='+esc(srv.table || '')+'}}</div>' : '<div class="srmark">{{sheet.shared.notSharedOff}}</div>';
@@ -219,12 +248,19 @@ const srNat = e => { const p = e.d20 ? e.d20.pick : (e.g && e.g[0] && e.g[0].s =
 // one entry as a row of the Rolls list
 // a roll's time as 24-hour HH:MM in the device's own time zone (Menno: no AM/PM, whatever the browser's language)
 const srTime = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+// map mode (#248): a roll typed from real dice says so (🎲 real dice), and an attack aimed at an enemy shows its name and
+// HIT or MISS (the whole table sees it, Menno 19 Nov; never the AC). Escaped: the names come from the DM's fight.
+// On a line of their own after the dice (the dice line is one line, cut with … when long). '' without either.
+const srTags = e => !e.o && !e.tn ? '' : '<span class="srtags">'+(e.o ? '<span class="srflag own">🎲 {{rolls.aim.realDice}}</span>' : '')
+  + (e.tn ? (e.o ? ' ' : '')+'<span class="srflag aim'+(e.hit === true ? ' hit' : e.hit === false ? ' miss' : '')+'">🎯 '+srTn(e)+'</span>' : '')+'</span>';
+// the target's name and HIT or MISS, its last word kept with the result (no lone "HIT" on a line at 390 px)
+const srTn = e => esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0')+(e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false ? ':\u00a0{{rolls.aim.miss}}' : '');
 function srRow(e){
   const time = srTime(e.at), me = window.SHEET && e.c === window.SHEET.character.id;
   if (e.h) return '<div class="rlrow hid"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+'</span><span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span></div>';
   const nat = srNat(e);
   return '<div class="rlrow'+(nat === 20 ? ' nat20' : nat === 1 ? ' nat1' : '')+(me ? ' me' : '')+'"><span class="srt">'+time+'</span><span class="srwho">'+esc(e.by)+(me ? ' <span class="small muted">{{sheet.shared.you}}</span>' : '')+'</span>'
-    + '<span class="srwhat">'+(e.of ? '↻ ' : '')+esc(e.l || '')+'<span class="srline">'+srDice(e)+'</span></span><span class="srtot">'+(+e.t)+'</span></div>';
+    + '<span class="srwhat">'+(e.of ? '↻ ' : '')+esc(e.l || '')+'<span class="srline">'+srDice(e)+'</span>'+srTags(e)+'</span><span class="srtot">'+(+e.t)+'</span></div>';
 }
 // A live card at the top of the screen for someone else's roll: who, what, the total; gone after 6 s or a tap; at
 // most three at once (the oldest goes first). A roll to the DM only shows as "rolled to the DM".
@@ -233,7 +269,7 @@ function srToast(e){
   const el = document.createElement('div'); el.className = 'srtoast'; el.setAttribute('role', 'status');
   const nat = srNat(e); if (nat === 20) el.classList.add('nat20'); if (nat === 1) el.classList.add('nat1');
   el.innerHTML = e.h ? '<span class="srwho">🙈 '+esc(e.by)+'</span> <span class="srwhat">'+(e.c ? '{{sheet.shared.rolledToDm}}' : '{{sheet.shared.dmHidden}}')+'</span>'
-    : '<span class="srwho">🎲 '+esc(e.by)+'</span> <span class="srwhat">'+esc(e.l || '')+'</span> <b class="srtot">'+(+e.t)+'</b>'+(nat ? '<span class="srflag">'+(nat === 20 ? '{{sheet.shared.nat20}}' : '{{sheet.shared.nat1}}')+'</span>' : '')+'<span class="srline">'+srDice(e)+'</span>';
+    : '<span class="srwho">🎲 '+esc(e.by)+'</span> <span class="srwhat">'+esc(e.l || '')+'</span> <b class="srtot">'+(+e.t)+'</b>'+(nat ? '<span class="srflag">'+(nat === 20 ? '{{sheet.shared.nat20}}' : '{{sheet.shared.nat1}}')+'</span>' : '')+'<span class="srline">'+srDice(e)+'</span>'+srTags(e);
   let stack = $('#srtoasts'); if (!stack) { stack = document.createElement('div'); stack.id = 'srtoasts'; stack.setAttribute('aria-live', 'polite'); document.body.appendChild(stack); }
   enterPre(el); stack.appendChild(el); enterGo(el);
   const bye = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }; el._bye = bye;

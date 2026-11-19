@@ -152,5 +152,16 @@
     "tooMany": "Map board: more than 240 moves or changes a minute from one account",
     "mapTooBig": "Map board: the DM’s map upload is over 10 MB",
     "mapFull": "Map board: the DM uploads a 6th map to one board"
+  },
+  "roll": {
+    "_": "Rolls in map mode: messages when a roll typed from real dice or an attack aimed at an enemy is refused",
+    "ownBad": "My own dice: a typed number doesn’t fit its die (a 0, or 21 on a d20). {s} is the die’s sides, {v} what was typed",
+    "targetAttack": "Aiming a roll that isn’t an attack with one d20 at an enemy",
+    "targetShared": "Aiming a roll sent “just me” (or with Share off) at an enemy",
+    "noTarget": "The enemy aimed at has left the fight or is down",
+    "noAttack": "Aiming or landing damage for an attack that is too old or someone else’s",
+    "already": "Aiming an attack that already has a target",
+    "missed": "Landing damage for an attack that missed",
+    "tooMuch": "Landing more damage than the attack’s damage rolls add up to"
   }
 }

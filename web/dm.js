@@ -247,7 +247,10 @@
     const dn = (e.g || []).map(g => (+g.n) + 'd' + (+g.s)).join(' + ');
     const tag = e._dm ? (mine ? ' <span class="dmtag">{{home.dm.yourHidden}}</span>' : ' <span class="dmtag">{{home.dm.toYou}}</span>') : '';
     return '<div class="rlrow' + (pickv === 20 ? ' nat20' : pickv === 1 ? ' nat1' : '') + (e._dm ? ' dmonly' : '') + '"><span class="srt">' + time + '</span><span class="srwho">' + esc(e.by) + (mine ? ' <span class="small muted">{{home.dm.you}}</span>' : '') + tag + '</span>'
-      + '<span class="srwhat">' + (e.of ? '↻ ' : '') + esc(e.l || '') + '<span class="srline"><span class="srdn">' + esc(dn) + '</span> ' + dice + (e.mod ? ' <span class="srmod">' + sgn(+e.mod) + '</span>' : '') + '</span></span><span class="srtot">' + (+e.t) + '</span></div>';
+      + '<span class="srwhat">' + (e.of ? '↻ ' : '') + esc(e.l || '') + '<span class="srline"><span class="srdn">' + esc(dn) + '</span> ' + dice + (e.mod ? ' <span class="srmod">' + sgn(+e.mod) + '</span>' : '') + '</span>'
+      // map mode (#248): typed from real dice, and an attack aimed at one of the fight's enemies (its name, HIT or MISS)
+      + (e.o || e.tn ? '<span class="srtags">' + (e.o ? '<span class="srflag own">🎲 {{rolls.aim.realDice}}</span> ' : '') + (e.tn ? '<span class="srflag aim">🎯 ' + esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0') + (e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false ? ':\u00a0{{rolls.aim.miss}}' : '') + '</span>' : '') + '</span>' : '')
+      + '</span><span class="srtot">' + (+e.t) + '</span></div>';
   }
   // ── Turn order (D&D Beyond parity, 30 Oct; on the players' sheets since 3 Nov) ────────────────────────────────
   // Built from the initiative rolls at this table since the DM pressed "New fight": each player's latest Initiative

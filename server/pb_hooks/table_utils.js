@@ -12,6 +12,11 @@ const MODES = ["", "adv", "dis"];
 const TO = ["table", "dm", "self"];
 const KEEP = 30, DAY = 24 * 3600000;
 const KEY = /^[a-z0-9_]{1,24}$/, ID = /^[a-z0-9]{10,15}$/;
+// map mode (#248): a fight copy's id (foes_utils goodId), and how a later roll of an attack (of: its id) changes its
+// d20s: adv / dis add a second d20 and keep the higher / lower ("Roll again with advantage"), luck replaces the d20 that
+// counts (Halfling Luck), low replaces the lowest (Heroic Inspiration), add adds this roll's total to the bonus (Bless,
+// Bardic Inspiration, a hit rider). Without again, a later roll leaves the hit alone.
+const FOE = /^[a-z0-9]{4,12}$/, AGAIN = ["adv", "dis", "luck", "low", "add"];
 // "<" followed by a letter, "/", "!" or "?" could start a tag (<img/src…, </b>, <!--): refused (the strict test of
 // ddb_utils.js assertNoMarkup). A plain "HP < 10" is fine. The sheet escapes every feed field anyway (1b).
 // TAG and the rate limiter `recent` are shared with the other hooks (guard_utils.js, #88).
@@ -52,9 +57,149 @@ module.exports.checkRoll = function checkRoll(b) {
   const to = String(b.to || "table");
   if (TO.indexOf(to) < 0) bad("to: table, dm or self");
   const opt = (v, re, what) => { if (v === undefined || v === null || v === "") return ""; v = String(v); if (!re.test(v)) bad(what); return v; };
+  const of = opt(b.of, ID, "of: a roll id"), target = opt(b.target, FOE, "target: an enemy's id from the fight");
+  const again = b.again === undefined || b.again === null || b.again === "" ? "" : String(b.again);
+  if (again && AGAIN.indexOf(again) < 0) bad("again: adv, dis, new or add");
+  if (again && !(of && kind === "attack")) bad("again: only on a later roll of an attack (of)");
+  if (again && again !== "add" && !(groups.length === 1 && groups[0].n === 1 && groups[0].s === 20 && !mode)) bad("again: one d20");
+  if (target && (kind !== "attack" || of || !(groups[0].n === 1 && groups[0].s === 20))) bad("{{plain:server.roll.targetAttack}}");
   return { table: opt(b.table, ID, "table: a record id"), character: opt(b.character, ID, "character: a record id"),
-    dice: groups, mode, mod, label, kind, to, of: opt(b.of, ID, "of: a roll id"), look: opt(b.look, KEY, "look: a short key"), set: opt(b.set, KEY, "set: a short key"),
-    cd: module.exports.cleanCd(b.cd) };
+    dice: groups, mode, mod, label, kind, to, of, look: opt(b.look, KEY, "look: a short key"), set: opt(b.set, KEY, "set: a short key"),
+    cd: module.exports.cleanCd(b.cd), own: checkOwn(b.own, groups, mode, bad), target, again };
+};
+
+// My own dice (§6c, map mode decision 5): the numbers a player typed from real dice, sent as own: {vals: [[…] per group],
+// d20: [a, b] with advantage or disadvantage}. Each must be a whole number that fits its die (1 to s; a 0 or a 21 on a
+// d20 is refused, in words the player reads). With adv/dis, vals[0][0] is the first of the two d20s. null: not typed.
+function checkOwn(o, groups, mode, bad) {
+  if (o === undefined || o === null || o === false) return null;
+  if (typeof o !== "object" || !Array.isArray(o.vals) || o.vals.length !== groups.length) bad("own: vals, one list per dice group");
+  const fits = (v, s) => { v = Number(v); if (!Number.isInteger(v) || v < 1 || v > s) { const shown = String(v).slice(0, 6); bad("{{plain:server.roll.ownBad s=" + s + " v=" + shown + "}}"); } return v; };
+  const vals = groups.map((g, i) => { const list = o.vals[i]; if (!Array.isArray(list) || list.length !== g.n) bad("own: " + g.n + " numbers for the d" + g.s + "s"); return list.map(v => fits(v, g.s)); });
+  let d20 = null;
+  if (mode) {
+    if (!Array.isArray(o.d20) || o.d20.length !== 2) bad("own: d20, the two d20s of an advantage or disadvantage roll");
+    d20 = o.d20.map(v => fits(v, 20));
+    if (d20[0] !== vals[0][0]) bad("own: the first d20 is vals[0][0]");
+  }
+  return { vals, d20 };
+}
+// The typed numbers as a roll, in rollGroups' shape: the server still adds them up (a total is never the browser's).
+module.exports.ownGroups = function ownGroups(r) {
+  const vals = r.own.vals.map(v => v.slice());
+  let d20 = null;
+  if (r.mode) { const [a, b] = r.own.d20; d20 = { dice: [a, b], pick: r.mode === "adv" ? Math.max(a, b) : Math.min(a, b) }; }
+  let total = r.mod;
+  r.dice.forEach((g, i) => vals[i].forEach((v, j) => { total += (i === 0 && j === 0 && d20) ? d20.pick : Math.max(v, g.min || 0); }));
+  return { vals, d20, total };
+};
+
+// ── Attack targets (map mode, #248) ─────────────────────────────────────────────────────────────────────────
+// An attack with a target is remembered on the server for ATK_MS (its roll id → {t, c, tg, tn, ds, m, b, hit, rs, d}):
+// its d20s (ds) and mode (m: "", adv, dis), the rest of the total (b), whether it hits, the damage rolled for it so far
+// (rs, the most that may land) and what has landed (d). Later rolls of it (of) change ds or b (again, above), or add
+// damage rolled. hitOf: a natural 1 always misses, a natural 20 always hits, else total ≥ AC (5e). Pure.
+module.exports.ATK_MS = 15 * 60000;
+module.exports.hitOf = (p, total, ac) => p !== 1 && (p === 20 || total >= ac);
+// the d20 that counts. Pure.
+const pickOf = a => a.m === "adv" ? Math.max(...a.ds) : a.m === "dis" ? Math.min(...a.ds) : a.ds[a.ds.length - 1];
+module.exports.pickOf = pickOf;
+// a later roll of an attack: the new {ds, m, b}. v: the new d20 (adv, dis, luck, low) or this roll's total (add). Pure.
+module.exports.againOf = function againOf(a, again, v) {
+  const ds = a.ds.slice(0, 2);
+  if ((again === "adv" || again === "dis") && ds.length === 1) return { ds: ds.concat(v), m: again, b: a.b };
+  if (again === "luck") { ds[ds.indexOf(pickOf(a))] = v; return { ds, m: a.m, b: a.b }; }
+  if (again === "low") { ds[ds.indexOf(Math.min(...ds))] = v; return { ds, m: a.m, b: a.b }; }
+  if (again === "add") return { ds, m: a.m, b: a.b + v };
+  return { ds, m: a.m, b: a.b };
+};
+// The fight copy a player targets at this table: {copy, ac} or null (no fight, not in it, already down). Reads the DM's
+// fight on the server; the caller never sends ac or hp to a player.
+module.exports.targetOf = function targetOf(app, table, id) {
+  let f; try { f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: table.id, dm: table.getString("dm") }); } catch (_) { return null; }
+  let data = null; try { data = JSON.parse(f.getString("data") || "null"); } catch (_) {}
+  const c = data && Array.isArray(data.copies) ? data.copies.find(x => x && x.id === id) : null;
+  const ty = c && data.types && data.types[c.t];
+  if (!c || !ty || !(Number(c.hp) > 0)) return null;
+  return { copy: c, ac: Number(ty.ac) || 10 };
+};
+// The copies a player may target: the fight's living copies, by name only. [] without a fight.
+module.exports.targetsOf = function targetsOf(app, table) {
+  if (!table.getString("dm")) return [];
+  let f; try { f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: table.id, dm: table.getString("dm") }); } catch (_) { return []; }
+  let data = null; try { data = JSON.parse(f.getString("data") || "null"); } catch (_) {}
+  const copies = data && Array.isArray(data.copies) ? data.copies : [];
+  return copies.filter(c => c && FOE.test(String(c.id)) && Number(c.hp) > 0).slice(0, 60).map(c => ({ id: c.id, n: String(c.name || "?").slice(0, 60) }));
+};
+// A player's seat for the target routes, checked as POST /api/roll checks a roll with a character: their own character,
+// seated at the table (a campaign table: still verified, still in that campaign). → {table, ch}; else the same 404.
+module.exports.rollSeat = function rollSeat(me, tid, cid) {
+  const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
+  if (!ID.test(String(tid)) || !ID.test(String(cid))) throw nope();
+  let table, ch;
+  try { table = $app.findRecordById("tables", tid); ch = $app.findRecordById("characters", cid); } catch (_) { throw nope(); }
+  if (ch.getString("owner") !== me) throw nope();
+  if (table.getString("kind") === "campaign" && !(ch.getBool("verified") && ch.getString("campaign") && ch.getString("campaign") === table.getString("campaign"))) throw nope();
+  try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: table.id, c: ch.id }); } catch (_) { throw nope(); }
+  return { table, ch };
+};
+module.exports.allowLand = userId => recent("land-rl:" + userId, 120, 60000);
+// The server's memory of targeted attacks ($app.store(), cleared by table.pb.js's 15-minute clean-up after ATK_MS):
+// "atk:<roll id>" → the attack as JSON with its time (at); "dof:<damage roll id>" → its attack's id, so a rider rolled
+// "of" the damage roll still finds the attack. Changed in one atomic setFunc, so two rolls at once each count.
+const atkRead = v => { try { const a = JSON.parse(String(v || "")); return a && Date.now() - a.at < module.exports.ATK_MS ? a : null; } catch (_) { return null; } };
+module.exports.atkGet = k => atkRead($app.store().get(k));
+module.exports.atkKey = function atkKey(of) {
+  const st = $app.store();
+  if (atkRead(st.get("atk:" + of))) return "atk:" + of;
+  const via = String(st.get("dof:" + of) || "");
+  return via && atkRead(st.get("atk:" + via)) ? "atk:" + via : "";
+};
+module.exports.atkPut = (id, a) => $app.store().set("atk:" + id, JSON.stringify(Object.assign({}, a, { at: Date.now() })));
+// a later roll: set (new p, b, hit) or rs (damage rolled, added); returns the attack as it is now, or null (gone)
+module.exports.atkFollow = function atkFollow(f) {
+  let out = null;
+  $app.store().setFunc(f.k, old => {
+    const a = atkRead(old); if (!a) return old;
+    if (f.set) Object.assign(a, f.set);
+    if (f.rs) a.rs = Math.min(99999, (a.rs || 0) + f.rs);
+    out = a; return JSON.stringify(a);
+  });
+  if (out && f.id) $app.store().set("dof:" + f.id, f.k.slice(4));
+  return out;
+};
+// What lands for a damage total the sheet now shows (dmg): the change from what has landed, within what was rolled for
+// this attack (a total can't be more than its damage rolls added up: a sheet can't land damage nobody rolled). Atomic.
+// → {delta, a} or {why: "gone" | "miss" | "more"}.
+module.exports.atkLand = function atkLand(k, dmg) {
+  let out = { why: "gone" };
+  $app.store().setFunc(k, old => {
+    const a = atkRead(old); if (!a) return old;
+    if (!a.hit) { out = { why: "miss" }; return old; }
+    if (dmg > (a.rs || 0)) { out = { why: "more" }; return old; }
+    out = { delta: dmg - (a.d || 0), a }; a.d = dmg; return JSON.stringify(a);
+  });
+  return out;
+};
+// Damage landing on a copy (a player's hit): the DM's fight lowered by delta (negative puts HP back, never past max),
+// saved through the fight's own record (v + 1, so the DM's devices take it live as they take their own saves), and the
+// board's summary for players (bloodied, down) written from it. In one transaction; false when the copy has gone.
+module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta) {
+  let done = false;
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", tableId), dm = T.getString("dm");
+    if (!dm) return;
+    let r; try { r = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: tableId, dm }); } catch (_) { return; }
+    let fight = null; try { fight = JSON.parse(r.getString("data") || "null"); } catch (_) {}
+    const c = fight && Array.isArray(fight.copies) ? fight.copies.find(x => x && x.id === copyId) : null;
+    if (!c) return;
+    const max = Number(c.max) || 1;
+    c.hp = Math.max(0, Math.min(max, (Number(c.hp) || 0) - delta));
+    r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
+    try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tableId, fight); } catch (err) { console.log("board foes: " + err); }
+    done = true;
+  });
+  return done;
 };
 
 // A player's own dice set as it travels with a roll (shared rolling 2a), so the others see the roller's dice: the

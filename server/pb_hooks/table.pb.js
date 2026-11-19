@@ -5,6 +5,8 @@
 //   • POST /api/roll: the server rolls fair dice, and shares the result with the table (or only the DM)
 //   • GET /api/tables: the tables a character (or the signed-in player) is at, with their feeds
 //   • POST /api/roll/{id}/withdraw: take back a roll you just made (a mis-tap)
+//   • map mode (#248): rolls typed from real dice (own, marked 🎲), an attack's target (hit or miss against the enemy's
+//     AC, never sent), GET /api/roll/targets (the fight's enemies by name), POST /api/roll/{id}/target and /land
 //   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete
@@ -72,10 +74,21 @@ routerAdd("POST", "/api/roll", (e) => {
     if (ch.getString("owner") !== e.auth.id) throw nope();
   }
 
-  const res = u.rollGroups(r, k => $security.randomStringWithAlphabet(k, "0123456789"));
+  // map mode (#248): an attack's target needs a character at a table, a roll the table or the DM sees (a roll "just
+  // for me" that answers hit or miss would let a player find an enemy's AC in private), and a living copy in the fight
+  let tgt = null;
+  if (r.target) {
+    if (!table || !ch || r.to === "self" || ch.getBool("hide_rolls")) throw new BadRequestError("{{plain:server.roll.targetShared}}");
+    tgt = u.targetOf($app, table, r.target);
+    if (!tgt) throw new BadRequestError("{{plain:server.roll.noTarget}}");
+  }
+  // typed from real dice (own: My own dice, decision 5): every number checked against its die in checkRoll; the
+  // server adds them up. Else fair dice.
+  const res = r.own ? u.ownGroups(r) : u.rollGroups(r, k => $security.randomStringWithAlphabet(k, "0123456789"));
   const at = Date.now(), id = $security.randomStringWithAlphabet(12, "abcdefghijkmnopqrstuvwxyz23456789");
   // "to the DM" at a table without one isn't shared (nobody could read it, and the next DM shouldn't)
   let lost = false;   // set below when the DM changed under this roll (then it isn't shared)
+  let atk = null, follow = null;   // map mode: a targeted attack to remember, or a later roll of one to note (#248)
   const shared = !!table && r.to !== "self" && !(r.to === "dm" && !table.getString("dm")) && !(ch && ch.getBool("hide_rolls")) && u.allowShare(table.id, e.auth.id);
   if (shared) {
     const entry = { id, at, by: ch ? ch.getString("name") : "{{plain:server.table.dmName}}", c: ch ? ch.id : "", k: r.kind, l: r.label,
@@ -83,6 +96,21 @@ routerAdd("POST", "/api/roll", (e) => {
       m: r.mode, mod: r.mod, t: res.total, to: r.to };
     if (res.d20) entry.d20 = res.d20;
     if (r.of) entry.of = r.of; if (r.look) entry.look = r.look; if (r.set) entry.set = r.set; if (r.cd) entry.cd = r.cd;
+    if (r.own) entry.o = 1;   // typed from real dice: the feeds show a 🎲
+    if (r.again) entry.ag = r.again;
+    // an attack with a target: hit or miss (the whole table sees it, Menno 19 Nov); the AC never leaves the server
+    if (tgt) { const p = res.d20 ? res.d20.pick : res.vals[0][0];
+      atk = { t: table.id, c: ch.id, tg: tgt.copy.id, tn: String(tgt.copy.name || "?").slice(0, 60), ds: res.d20 ? res.d20.dice.slice() : [p], m: r.mode, b: res.total - p, rs: 0, d: 0 };
+      atk.hit = u.hitOf(p, res.total, tgt.ac); entry.tg = atk.tg; entry.tn = atk.tn; entry.hit = atk.hit; }
+    // a later roll of a targeted attack (of): a reroll changes the hit, a damage roll adds to what may land
+    else if (r.of && ch) { const k = u.atkKey(r.of), a = k && u.atkGet(k);
+      if (a && a.t === table.id && a.c === ch.id) {
+        entry.tg = a.tg; entry.tn = a.tn;
+        if (r.kind === "attack" && r.again) { const t2 = u.targetOf($app, table, a.tg);
+          const n = u.againOf(a, r.again, r.again === "add" ? res.total : res.vals[0][0]), p = u.pickOf(n);
+          const hit = t2 ? u.hitOf(p, p + n.b, t2.ac) : a.hit;
+          follow = { k, set: { ds: n.ds, m: n.m, b: n.b, hit } }; entry.hit = hit; }
+        else if (r.kind === "damage") follow = { k, rs: Math.max(0, res.total), id }; } }
     // both feeds in one transaction: a roll is never half-shared. The table is read again in it: if the DM changed
     // since the checks above (a handover, which clears the DM feed in its own transaction), a roll "to the DM" goes to
     // the table as a stub only, and the old DM's own roll isn't shared: the next DM never sees what was meant for the
@@ -104,7 +132,13 @@ routerAdd("POST", "/api/roll", (e) => {
       if (member && stale(member, "last")) { const m = tx.findRecordById("memberships", member.id); m.set("last", new DateTime()); tx.save(m); }
     });
   }
-  return e.json(200, { id, vals: res.vals, d20: res.d20, total: res.total, at, shared: shared && !lost, to: r.to });
+  // only a shared roll is remembered: the table (or DM) saw it, so its hit is no secret
+  const out = { id, vals: res.vals, d20: res.d20, total: res.total, at, shared: shared && !lost, to: r.to };
+  if (r.own) out.own = true;
+  if (shared && !lost && atk) { u.atkPut(id, atk); out.hit = atk.hit; out.tn = atk.tn; }
+  else if (r.target) out.target = "unshared";   // the table's 60 a minute, or the DM changed: no hit answer this time
+  if (shared && !lost && follow) { const a = u.atkFollow(follow); if (a) { out.tn = a.tn; if (follow.set) out.hit = a.hit; } }
+  return e.json(200, out);
   } finally { gate(); }
 }, $apis.requireAuth("users"));
 
@@ -126,6 +160,75 @@ routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
     }
   });
   return e.json(200, { removed });
+}, $apis.requireAuth("users"));
+
+// ── Map mode: attack targets (#248; spec: the project doc claude/map-mode-spec.md, "Dice", decision 1) ─────────
+// A player names the enemy an attack is aimed at; the server answers hit or miss against its AC from the DM's fight
+// (foe_fights) and never sends a player the AC or HP. A hit's damage then lands on that enemy in the DM's fight.
+// GET /api/roll/targets?table&character → {targets: [{id, n}]}: the fight's living enemies, by name ([] without one).
+routerAdd("GET", "/api/roll/targets", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), q = e.request.url.query();
+  const s = u.rollSeat(e.auth.id, String(q.get("table") || ""), String(q.get("character") || ""));
+  if (!u.allowLand(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  return e.json(200, { targets: u.targetsOf($app, s.table) });
+}, $apis.requireAuth("users"));
+
+// POST /api/roll/{id}/target {table, character, target} → {hit, tn}: aims an attack already rolled (and shared: it's in
+// the table's or the DM's feed) at an enemy, once; the sheet offers this on the attack card. Its rerolls so far count
+// (their ag, in order). The feed entries get the target's name and the hit, so the table (or only the DM, for a roll
+// to the DM) sees HIT or MISS.
+routerAdd("POST", "/api/roll/{id}/target", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, id = String(e.request.pathValue("id") || "");
+  const s = u.rollSeat(e.auth.id, String(b.table || ""), String(b.character || ""));
+  if (!u.allowLand(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  if (!/^[a-z0-9]{10,15}$/.test(id) || !/^[a-z0-9]{4,12}$/.test(String(b.target || ""))) throw new BadRequestError("{{plain:server.roll.noAttack}}");
+  if (u.atkKey(id)) throw new BadRequestError("{{plain:server.roll.already}}");
+  const tgt = u.targetOf($app, s.table, String(b.target));
+  if (!tgt) throw new BadRequestError("{{plain:server.roll.noTarget}}");
+  let atk = null;
+  $app.runInTransaction(tx => {
+    const feeds = tx.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: s.table.id });
+    const lists = feeds.map(f => { try { return JSON.parse(f.getString("rolls") || "[]"); } catch (_) { return []; } });
+    const all = [].concat(...lists).filter(x => x && !x.h);
+    const main = all.find(x => x.id === id && x.c === s.ch.id && x.k === "attack" && !x.of && !x.tg && Date.now() - Number(x.at) < u.ATK_MS);
+    const g0 = main && (main.g || [])[0];
+    if (!main || !g0 || +g0.n !== 1 || +g0.s !== 20) return;
+    const p0 = main.d20 ? +main.d20.pick : +g0.v[0];
+    let a = { ds: main.d20 ? main.d20.dice.map(Number) : [p0], m: main.m || "", b: +main.t - p0, rs: 0 };
+    const later = all.filter(x => x.of === id && x.c === s.ch.id).sort((x, y) => x.at - y.at);
+    for (const x of later) {
+      if (x.k === "attack" && x.ag) a = Object.assign(a, u.againOf(a, x.ag, x.ag === "add" ? +x.t : +((x.g || [])[0] || { v: [0] }).v[0]));
+      else if (x.k === "damage") a.rs += Math.max(0, +x.t);
+    }
+    atk = { t: s.table.id, c: s.ch.id, tg: tgt.copy.id, tn: String(tgt.copy.name || "?").slice(0, 60), ds: a.ds, m: a.m, b: a.b, rs: a.rs, d: 0 };
+    const p = u.pickOf(atk); atk.hit = u.hitOf(p, p + a.b, tgt.ac);
+    const ids = [id].concat(later.map(x => x.id));
+    feeds.forEach((f, i) => { let changed = false;
+      for (const x of lists[i]) if (x && !x.h && ids.indexOf(x.id) >= 0 && x.c === s.ch.id) { x.tg = atk.tg; x.tn = atk.tn; if (x.k === "attack") x.hit = atk.hit; changed = true; }
+      if (changed) { f.set("rolls", lists[i]); tx.save(f); } });
+  });
+  if (!atk) throw new BadRequestError("{{plain:server.roll.noAttack}}");
+  u.atkPut(id, atk);
+  return e.json(200, { hit: atk.hit, tn: atk.tn });
+}, $apis.requireAuth("users"));
+
+// POST /api/roll/{id}/land {table, character, dmg} → {dealt}: the damage total the attack card now shows lands on the
+// target (only after a hit; what changed since the last land, so a rider or a reroll added later counts once). At most
+// what was rolled for this attack. Through the DM's fight record, so the DM sees the HP drop live and can put it back.
+routerAdd("POST", "/api/roll/{id}/land", (e) => {
+  const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, id = String(e.request.pathValue("id") || "");
+  const s = u.rollSeat(e.auth.id, String(b.table || ""), String(b.character || ""));
+  if (!u.allowLand(e.auth.id)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  const dmg = Number(b.dmg);
+  if (!Number.isInteger(dmg) || dmg < 0 || dmg > 9999) throw new BadRequestError("dmg: a whole number from 0 to 9999");
+  const k = /^[a-z0-9]{10,15}$/.test(id) ? u.atkKey(id) : "", a = k === "atk:" + id ? u.atkGet(k) : null;
+  if (!a || a.t !== s.table.id || a.c !== s.ch.id) throw new BadRequestError("{{plain:server.roll.noAttack}}");
+  const r = u.atkLand(k, dmg);
+  if (r.why === "miss") throw new BadRequestError("{{plain:server.roll.missed}}");
+  if (r.why === "more") throw new BadRequestError("{{plain:server.roll.tooMuch}}");
+  if (r.why) throw new BadRequestError("{{plain:server.roll.noAttack}}");
+  if (r.delta && !u.hurtFoe(s.table.id, r.a.tg, r.delta)) { u.atkLand(k, dmg - r.delta); throw new BadRequestError("{{plain:server.roll.noTarget}}"); }
+  return e.json(200, { dealt: dmg });
 }, $apis.requireAuth("users"));
 
 // ── The DM (phase 1c; migration 1762200000_dm.js) ───────────────────────────────────────────────────────────
@@ -392,7 +495,10 @@ cronAdd("roll-cleanup", "*/15 * * * *", () => {
   catch (err) { console.log("roll cleanup dm codes: " + err); }
   const st = $app.store();
   for (const k of Object.keys(st.getAll() || {})) {
-    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl|foes-rl|save-rl):/.test(k)) continue;
+    // targeted attacks (#248): gone once older than ATK_MS (a "dof:" link once its attack is gone)
+    if (/^atk:/.test(k)) { if (!u.atkGet(k)) st.remove(k); continue; }
+    if (/^dof:/.test(k)) { if (!u.atkGet("atk:" + String(st.get(k) || ""))) st.remove(k); continue; }
+    if (!/^(roll-rl|roll-tbl|dm-rl|join-rl|make-rl|turns-rl|foes-rl|save-rl|land-rl):/.test(k)) continue;
     const last = Math.max(0, ...String(st.get(k) || "").split(",").map(Number).filter(Boolean));
     if (now - last > (k.indexOf("make-rl:") === 0 ? 86400000 : 3600000)) st.remove(k);   // the make limit counts a day
   }
