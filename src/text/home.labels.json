@@ -400,7 +400,7 @@
     "feedTitle": "Card heading: the table’s rolls",
     "empty": "Rolls card with nothing yet",
     "partyTitle": "Party sheets card: title",
-    "partyText": "Party sheets card: what it lists, under the title",
+    "partyText": "Home page, Party tab: card text",
     "partyEmpty": "Party sheets card with no shared sheets yet",
     "partyCode": "Party sheets card on a table without a campaign",
     "partyLoading": "Party sheets card while it reads",
@@ -415,7 +415,6 @@
     "actionFailed": "Table card: Delete, Stop being the DM, ✕ or New code failed",
     "rollFailed": "Message: a roll or a check failed",
     "partyLink": "Home page, Party tab: card heading",
-    "partyText": "Home page, Party tab: card text",
     "open": "Button / link to the DM screen",
     "onboard": "First step for a new account: a line for DMs, before the link",
     "another": "DM screen, for a DM who already has a table: the folded “become the DM” card",
@@ -527,6 +526,34 @@
       "fAtkDmg": "Text: Damage",
       "addAtk": "Text: Add an attack",
       "fNotes": "Text: Notes: traits to remember",
+      "fLook": "Text: label for the enemy token look picker (#278)",
+      "fLookHelp": "Text: help under the token look picker",
+      "look": {
+        "_": [
+          "Enemy token looks on the map (#278)"
+        ],
+        "auto": [
+          "Text: token look chosen automatically",
+          "{kind} is the creature type’s name, e.g. Undead."
+        ],
+        "autoNone": "Text: no creature type known: the token shows the initial",
+        "none": "Text: token shows the initial only",
+        "swarm": "Text: creature type name Swarm",
+        "beast": "Text: creature type name Beast",
+        "undead": "Text: creature type name Undead",
+        "dragon": "Text: creature type name Dragon",
+        "humanoid": "Text: creature type name Humanoid",
+        "monstrosity": "Text: creature type name Monstrosity",
+        "fiend": "Text: creature type name Fiend",
+        "elemental": "Text: creature type name Elemental",
+        "giant": "Text: creature type name Giant",
+        "construct": "Text: creature type name Construct",
+        "plant": "Text: creature type name Plant",
+        "fey": "Text: creature type name Fey",
+        "celestial": "Text: creature type name Celestial",
+        "aberration": "Text: creature type name Aberration",
+        "ooze": "Text: creature type name Ooze"
+      },
       "delete": "Text: Delete",
       "deleteSure": [
         "Text: Delete {name} from your list? Enemies already i…",

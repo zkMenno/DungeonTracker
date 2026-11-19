@@ -63,6 +63,12 @@ body.mode-grid .bgrid{background-image:linear-gradient(to right,var(--brass) var
 .bface img{max-width:none;width:100%;height:100%;object-fit:cover;display:block}
 .bini{font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .4);line-height:1;color:var(--ink)}
 .btok.foe .bface{background:color-mix(in srgb,#B3261E 14%,var(--surface))}
+/* an enemy's look (#278): its creature type's icon (web/token-icons.svg), and its initial and copy number in a badge on
+   the face's bottom edge, a third of a square high (it scales with the board's zoom like the token), so copies stay apart (Goblin 1 and 2: G1, G2) */
+.blook{width:60%;height:60%;margin-bottom:14%;color:var(--ink);display:block}   /* lifted clear of the badge */
+.blook[hidden],.bbadge[hidden]{display:none}
+.bbadge{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .3);line-height:1;
+  padding:.12em .3em;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 calc(var(--sq) * .02 + 1px) var(--ring);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* bloodied (below half): a red tint over the face, and the word in its label and pop (colour never alone) */
 .btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
 /* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */

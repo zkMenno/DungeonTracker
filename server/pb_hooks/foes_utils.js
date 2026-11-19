@@ -18,6 +18,8 @@ const TYPE_BYTES = 12288, FIGHT_BYTES = 200000;
 const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible",
   "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious"];
 const goodId = s => typeof s === "string" && /^[a-z0-9]{4,12}$/.test(s);
+// an enemy type's token look (#278): "" (from its creature type), "none" (initial only) or one of board_utils.js LOOKS
+const LOOK_OK = ["none", "swarm", "beast", "undead", "dragon", "humanoid", "monstrosity", "fiend", "elemental", "giant", "construct", "plant", "fey", "celestial", "aberration", "ooze"];
 const num = (v, lo, hi, d) => { v = Math.round(+v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; };
 // drops lone surrogates (half an emoji), keeps whole pairs (no lookbehind: the server's script engine is older)
 function whole(s) {
@@ -58,10 +60,12 @@ function cleanType(o, id) {
   if (!goodId(id)) return null;
   const atk = (Array.isArray(o.atk) ? o.atk : []).slice(0, MAX_ATK).map(a => ({ n: txt(a && a.n, 40), hit: opt(a && a.hit, -20, 40),
     dmg: a && dmgOk(a.dmg) ? txt(a.dmg, 40) : "", rc: [4, 5, 6].indexOf(+(a && a.rc)) >= 0 ? +a.rc : 0 })).filter(a => a.n);
-  return { id, name: txt(o.name, 60) || "?", ac: num(o.ac, 0, 40, 10), hp: num(o.hp, 1, 9999, 1),
+  const t = { id, name: txt(o.name, 60) || "?", ac: num(o.ac, 0, 40, 10), hp: num(o.hp, 1, 9999, 1),
     hpf: dmgOk(o.hpf, true) ? txt(o.hpf, 20) : "", ib: num(o.ib, -10, 30, 0), atk, notes: txt(o.notes, 400),
     la: num(o.la, 0, 5, 0), ab: six(o.ab, 1, 30), sv: six(o.sv, -10, 20),
     x: longTxt(o.x, 2600), src: txt(o.src, 50), cr: txt(o.cr, 6), kind: txt(o.kind, 60), u: num(o.u, 0, 9e15, 0) };
+  if (LOOK_OK.indexOf(o.look) >= 0) t.look = o.look;   // only when the DM chose one: types saved before #278 stay as they were
+  return t;
 }
 // A type for the bestiary: refused (a readable error, the route makes it a 400) when it isn't one or is too big
 function checkType(o) {
