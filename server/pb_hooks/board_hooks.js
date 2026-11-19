@@ -1,7 +1,10 @@
 // The parts of the board routes that need the database (board.pb.js; the pure checks are in board_utils.js). Not a
 // hook file (no .pb.js): handlers require() it inside themselves.
 //   access(e, dmOnly): the table in the body and who's asking; 404 unless the table's DM (or, unless dmOnly, a player
-//     seated at it), the same 404 as a table that doesn't exist. Counts the call against 240 a minute per account.
+//     seated at it, or a tablet whose board link for this table is live: #240), the same 404 as a table that doesn't
+//     exist. Counts the call against 240 a minute per account (per tablet).
+//   atTable(app, tableId, at): the same check again inside a write's transaction.
+//   makeLink(e), endLink(e), linkStatus(e), join(e): the board link routes (#240, decision 4; board.pb.js).
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
 //   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1) and
 //     drops enemy tokens whose copy has left the fight; called by foes.pb.js and table_utils.dropFoes.
@@ -21,15 +24,27 @@ const TEXT = {
 
 const seated = (app, tableId, me) => { try { app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: tableId, me }); return true; } catch (_) { return false; } };
 
+// A tablet (board_guests, #240): its link is for this table, not ended and not past its 12 hours.
+const isGuest = auth => !!auth && auth.collection().name === "board_guests";
+function guestLive(app, guest, tableId) {
+  if (guest.getString("table") !== tableId) return false;
+  try {
+    const l = app.findRecordById("board_links", guest.getString("link"));
+    return !l.getBool("revoked") && l.getString("table") === tableId && new Date(l.getString("expires").replace(" ", "T")).getTime() > Date.now();
+  } catch (_) { return false; }
+}
+
 function access(e, dmOnly) {
-  const me = e.auth.id, b = e.requestInfo().body || {}, tid = String(b.table || "");
+  const me = e.auth.id, b = e.requestInfo().body || {}, tid = String(b.table || ""), guest = isGuest(e.auth);
   const nope = () => new NotFoundError("{{plain:server.table.notThere}}");
   let t; try { t = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
-  const isDm = t.getString("dm") === me;
-  if (!isDm && (dmOnly || !seated($app, tid, me))) throw nope();
+  const isDm = !guest && t.getString("dm") === me;
+  if (guest ? (dmOnly || !guestLive($app, e.auth, tid)) : (!isDm && (dmOnly || !seated($app, tid, me)))) throw nope();
   if (!recent("board-rl:" + me, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
-  return { t, me, isDm };
+  // a tablet's moves are signed "tablet" in the shared history (the toast: "moved by the tablet")
+  return { t, me, isDm, guest, auth: e.auth, by: guest ? "tablet" : me };
 }
+const atTable = (app, tableId, at) => at.guest ? guestLive(app, at.auth, tableId) : seated(app, tableId, at.me);
 
 function boardOf(app, tableId, make) {
   try { return app.findFirstRecordByFilter("boards", "table = {:t}", { t: tableId }); } catch (_) {}
@@ -60,8 +75,8 @@ function history(e, dir) {
   const at = access(e);
   let rec = null, why = "", done = null;
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = T.getString("dm") === at.me;
-    if (!isDm && !seated(tx, T.id, at.me)) { why = "gone"; return; }
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && T.getString("dm") === at.me;
+    if (!isDm && !atTable(tx, T.id, at)) { why = "gone"; return; }
     rec = boardOf(tx, T.id, false);
     if (!rec) return;
     if (!isDm && rec.getBool("locked")) { why = "locked"; return; }
@@ -86,4 +101,79 @@ const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "
   id: m.id, w: m.getInt("w"), h: m.getInt("h"), x: m.getFloat("x"), y: m.getFloat("y"), scale: m.getFloat("scale"), order: m.getInt("order"), hidden: m.getBool("hidden"),
 }));
 
-module.exports = { J, TEXT, seated, access, boardOf, foesToBoard, history, out, maps };
+// ── The board link (#240, decision 4) ─────────────────────────────────────────────────────────────────
+const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // tries: slowed after 5, refused after 10 (all addresses: 200)
+const hash = code => $security.sha256("board-link:" + code);
+const pbDate = ms => new Date(ms).toISOString().replace("T", " ");
+// every live link of a table ended, and its tablets signed out (deleting them ends their sessions and live updates)
+function endAll(app, tableId) {
+  for (const l of app.findRecordsByFilter("board_links", "table = {:t} && revoked = false", "", 0, 0, { t: tableId })) {
+    l.set("revoked", true); app.save(l);
+    for (const g of app.findRecordsByFilter("board_guests", "link = {:l}", "", 0, 0, { l: l.id })) app.delete(g);
+  }
+}
+const liveLink = (app, tableId) => { try { return app.findFirstRecordByFilter("board_links", "table = {:t} && revoked = false && expires > {:now}", { t: tableId, now: pbDate(Date.now()) }); } catch (_) { return null; } };
+
+// POST /api/board/link {table}: the DM makes a link (any older one of the table ends). The code is only in this answer.
+function makeLink(e) {
+  const at = access(e, true), bu2 = bu;
+  let code = "", expires = 0;
+  $app.runInTransaction(tx => {
+    endAll(tx, at.t.id);
+    for (let i = 0; i < 4; i++) {
+      code = $security.randomStringWithAlphabet(bu2.CODE_LEN, bu2.CODE_ABC);
+      try { tx.findFirstRecordByFilter("board_links", "code_hash = {:h}", { h: hash(code) }); continue; } catch (_) {}
+      break;
+    }
+    const r = new Record(tx.findCollectionByNameOrId("board_links"));
+    expires = Date.now() + LINK_MS;
+    r.set("table", at.t.id); r.set("code_hash", hash(code)); r.set("made_by", at.me); r.set("expires", pbDate(expires)); r.set("revoked", false);
+    tx.save(r);
+  });
+  return e.json(200, { code, expires: new Date(expires).toISOString(), tablets: 0 });
+}
+// POST /api/board/link/end {table}: "End board link"
+function endLink(e) {
+  const at = access(e, true);
+  $app.runInTransaction(tx => endAll(tx, at.t.id));
+  return e.json(200, { active: false });
+}
+// POST /api/board/link/status {table}: whether a link is on, till when, on how many tablets (never the code)
+function linkStatus(e) {
+  const at = access(e, true), l = liveLink($app, at.t.id);
+  if (!l) return e.json(200, { active: false });
+  const n = $app.countRecords("board_guests", $dbx.hashExp({ link: l.id }));
+  return e.json(200, { active: true, expires: new Date(l.getString("expires").replace(" ", "T")).toISOString(), tablets: n });
+}
+
+// Tries of a code in the last 15 minutes, per address and site-wide (in server memory, like the other limiters)
+const tries = key => String($app.store().get(key) || "").split(",").map(Number).filter(t => t && Date.now() - t < WRONG_WIN).length;
+
+// POST /api/board/join {code}: no account. The right code of a live link: a tablet session for that table's board.
+// Every try counts, and is counted before the code is looked at, in one atomic step (recent()), so many tries sent at
+// once can't slip past: from the 6th try in 15 minutes from one address each answer waits 2 s more; from the 11th
+// (or the 201st from everyone together) every try is refused until the 15 minutes have passed.
+function join(e) {
+  const ip = "blink:" + bu.addrKey(e.realIP()), all = "blink:all";
+  if (!recent(ip, WRONG_IP, WRONG_WIN) || !recent(all, WRONG_ALL, WRONG_WIN))   // the address first: one blocked address can't use up everyone's 200
+    throw new TooManyRequestsError("{{plain:server.boardLink.tooMany}}");
+  const mine = tries(ip);
+  if (mine > WRONG_SLOW) sleep(2000 * (mine - WRONG_SLOW));
+  const code = bu.cleanCode((e.requestInfo().body || {}).code);
+  let link = null;
+  if (code) { try { link = $app.findFirstRecordByFilter("board_links", "code_hash = {:h} && revoked = false && expires > {:now}", { h: hash(code), now: pbDate(Date.now()) }); } catch (_) {} }
+  if (!link) throw new BadRequestError("{{plain:server.boardLink.wrongCode}}");
+  let g = null, full = false;
+  $app.runInTransaction(tx => {
+    if (tx.countRecords("board_guests", $dbx.hashExp({ link: link.id })) >= MAX_TABLETS) { full = true; return; }
+    g = new Record(tx.findCollectionByNameOrId("board_guests"));
+    g.set("table", link.getString("table")); g.set("link", link.id);
+    g.setEmail($security.randomStringWithAlphabet(20, "abcdefghijklmnopqrstuvwxyz0123456789") + "@board.invalid");   // PocketBase wants one; never mailed (.invalid can't exist)
+    g.setPassword($security.randomString(40));
+    tx.save(g);
+  });
+  if (full) throw new BadRequestError("{{plain:server.boardLink.full}}");
+  return e.json(200, { token: g.newAuthToken(), table: link.getString("table"), expires: new Date(link.getString("expires").replace(" ", "T")).toISOString() });
+}
+
+module.exports = { J, TEXT, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

@@ -118,5 +118,11 @@
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "mapFull": "This board has 5 maps already. Remove one first."
+  },
+  "boardLink": {
+    "wrongCode": "That code doesn’t open a board. Check the 6 letters on the DM’s screen.",
+    "tooMany": "Too many tries. Wait 15 minutes, or ask the DM for a new code.",
+    "full": "This board link is already open on 5 screens. The DM can end it and show a new one.",
+    "notForTablet": "A board link only opens the board."
   }
 }

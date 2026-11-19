@@ -152,5 +152,12 @@
     "tooMany": "Map board: more than 240 moves or changes a minute from one account",
     "mapTooBig": "Map board: the DM’s map upload is over 10 MB",
     "mapFull": "Map board: the DM uploads a 6th map to one board"
+  },
+  "boardLink": {
+    "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",
+    "wrongCode": "Tablet page: the code typed doesn't match a live board link",
+    "tooMany": "Tablet page: too many code tries from this address (10 in 15 minutes)",
+    "full": "Tablet page: the link is already open on its maximum of 5 tablets",
+    "notForTablet": "A tablet session asked for something other than the board (security message)"
   }
 }
