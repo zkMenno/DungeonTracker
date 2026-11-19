@@ -308,6 +308,7 @@ module.exports.allowFoes = userId => recent("foes-rl:" + userId, 120, 60000);
 module.exports.dropFoes = function dropFoes(tableId, app) {
   app = app || $app;
   try { app.delete(app.findFirstRecordByFilter("foe_fights", "table = {:t}", { t: tableId })); } catch (_) {}
+  try { require(`${__hooks}/board_hooks.js`).foesToBoard(app, tableId, null); } catch (_) {}   // and the enemies leave the map-mode board
 };
 // Empties a table's DM feed (a new DM, or none, never sees rolls meant for the one before)
 module.exports.clearDmFeed = function clearDmFeed(tableId, app) {
