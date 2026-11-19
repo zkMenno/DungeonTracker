@@ -229,33 +229,40 @@ function dmHp(e) {
 const MAX_SEATS = 12;
 function seatOf(app, cid, old) {
   let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
-  const data = J(ch, "data") || {}, stamp = Number(data.syncedAt) || 0;
+  const data = J(ch, "data") || {}, stamp = String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40);   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
   let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
   if (!s || s.stamp !== data.syncedAt) s = null;
-  let max = old && old.st === stamp && old.max > 0 ? old.max : 0, cur = null;
+  let max = old && stamp && old.st === stamp && old.max > 0 ? old.max : 0, cur = null;
   if (!max || !s) { try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); max = Math.max(1, D.hpMax || 1); cur = D.hpCur; } catch (_) { max = max || 1; } }
   const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (Number.isFinite(+cur) ? +cur : max)), max);
   const temp = Math.max(0, Math.min(9999, Number(s ? s.temp : (data.hp || {}).temp) || 0));
   const cond = s ? bu.CONDS_OF(s.cond) : bu.CONDS_OF(Object.fromEntries(bu.CONDS_BY_ID.filter(c => (data.conditions || []).indexOf(c[1]) >= 0).map(c => [c[0], true])));
   // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
-  const avs = String(data.avatar || ""), av = avs.length <= 300 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
+  const avs = String(data.avatar || ""), av = avs.length <= 200 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
   return { id: cid, n: bu.name(ch.getString("name") || data.name), pic: !!ch.getString("portrait"), av, hp, max, temp, cond,
     conc: s && s.conc ? bu.name(String(s.conc)) : null, st: stamp };
 }
 function partyToBoard(app, tableId, onlyChar) {
-  const rec = boardOf(app, tableId, false);
-  if (!rec) return;
-  const seats = app.findRecordsByFilter("memberships", "table = {:t}", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character")).filter(Boolean);
-  const had = J(rec, "party") || [], byId = {};
-  for (const x of had) if (x && x.id) byId[x.id] = x;
+  const first = boardOf(app, tableId, false);
+  if (!first) return;
+  // the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
+  const seats = app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));
+  const byId = {};
+  for (const x of J(first, "party") || []) if (x && x.id) byId[x.id] = x;
   const party = [];
   for (const cid of seats) {
     const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(app, cid, byId[cid]);
     if (seat) party.push(seat);
   }
-  if (JSON.stringify(had) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
-  rec.set("party", party);
-  app.save(rec);
+  while (party.length && JSON.stringify(party).length > 14000) party.pop();   // under the field's 16000 bytes, whatever the names (review, 19 Nov)
+  // Written inside a transaction on a fresh read, only the party field: a save writes the whole record, so saving the
+  // copy read above could put back tokens someone moved meanwhile (review, 19 Nov).
+  app.runInTransaction(tx => {
+    const rec = boardOf(tx, tableId, false);
+    if (!rec || JSON.stringify(J(rec, "party") || []) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
+    rec.set("party", party);
+    tx.save(rec);
+  });
 }
 function partyFor(app, cid) {
   if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;

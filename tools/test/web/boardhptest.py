@@ -42,9 +42,9 @@ def check(name, cond, got=None):
 
 # the sheet's stored data for an invented D&D Beyond character, made by the sheet's own compact()
 COMPACT = r'''const fs=require('fs'),r=process.argv[1];const m=new Function('PACK','CLASS_MODULES','DATA_V',fs.readFileSync(r+'/src/engine/01-model.js','utf8')+'\nreturn {compact};')({},undefined,0);
-const j=JSON.parse(fs.readFileSync(r+'/tools/test/fixtures/ddb/'+process.argv[2]+'.json','utf8'));const c=m.compact(j.data||j);c.syncedAt=+process.argv[3];process.stdout.write(JSON.stringify(c));'''
+const j=JSON.parse(fs.readFileSync(r+'/tools/test/fixtures/ddb/'+process.argv[2]+'.json','utf8'));const c=m.compact(j.data||j);c.syncedAt=process.argv[3];process.stdout.write(JSON.stringify(c));'''
 def data_of(ddb, stamp): return json.loads(subprocess.check_output(['node', '-e', COMPACT, ROOT, str(ddb), str(stamp)]))
-STAMP = 1763500000000
+STAMP, STAMP_OLD, STAMP_NEW = '2026-11-18T10:00:00.000Z', '2026-11-17T09:00:00.000Z', '2026-11-19T08:00:00.000Z'   # ISO dates, as the sheet stores syncedAt
 def mk(tok, owner, ddb):
     s, c = req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': data_of(ddb, STAMP), 'visibility': 'private'}, tok)
     assert s == 200, (s, c)
@@ -119,7 +119,7 @@ s, r = hp({'delta': 3}, ch=cb); check('a sheet whose max HP can\'t be worked out
 check('…and its HP left as it was', P(cb, tb)['state']['hp'] == hp_b, P(cb, tb)['state']['hp'])
 
 # ── A tracker from before the last sync ──────────────────────────────────────────────────────────────
-st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP - 1), 'rev': st['rev']}, ta)
+st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP_OLD), 'rev': st['rev']}, ta)
 s, r = hp({'delta': -2}); check('a tracker older than the sheet\'s last sync: refused (400, "open their sheet once")', s == 400 and 'open their sheet' in str(r), [s, r])
 check('…and left as it was', P(ca, ta)['state']['hp'] == 4)
 
@@ -143,8 +143,16 @@ s, r = hp({'delta': -5}); seat = lambda: {x['id']: x for x in req('GET', '/api/c
 check('the DM\'s 5 damage shows in the summary (2 temporary first: 30 → 27, temp 0)', s == 200 and seat()[ca['id']]['hp'] == 27 and seat()[ca['id']]['temp'] == 0, seat().get(ca['id']))
 st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], hp=40, cond={}), 'rev': st['rev']}, ta)
 check('Pip\'s player heals on the sheet: the summary follows (40, no conditions)', seat()[ca['id']]['hp'] == 40 and seat()[ca['id']]['cond'] == [], seat().get(ca['id']))
-st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP - 1, hp=1), 'rev': st['rev']}, ta)
+st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP_OLD, hp=1), 'rev': st['rev']}, ta)
 check('a tracker from before the sheet\'s last sync counts as the sheet\'s own HP (34 of 45), as on the sheet', seat()[ca['id']]['hp'] == 34 and seat()[ca['id']]['max'] == 45, seat().get(ca['id']))
+
+# a sync that changes max HP (a level up): the summary takes the new max, not the one kept from before (review, 19 Nov)
+st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP, hp=40), 'rev': st['rev']}, ta)
+# (the tracker of the new sync arrives first, then the sheet: either order happens across two devices)
+st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP_NEW, hp=50), 'rev': st['rev']}, ta)
+d2 = data_of(900000002, STAMP_NEW); d2['hp'] = dict(d2.get('hp') or {}, override=52)
+req('PATCH', '/api/collections/characters/records/' + ca['id'], {'data': d2}, _su())
+check('after a sync that raises max HP to 52, the summary shows 50 of 52 (not cut to the old 45)', seat()[ca['id']]['max'] == 52 and seat()[ca['id']]['hp'] == 50, seat().get(ca['id']))
 
 # the uploaded portrait, through the board
 k = uuid.uuid4().hex; PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
