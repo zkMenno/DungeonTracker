@@ -2356,6 +2356,8 @@ button.chip.ic.term{text-decoration:none}
 .pkh{margin:12px 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .pklist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pklist li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.pknew{background:color-mix(in srgb,var(--brass) 14%,transparent);border-radius:10px}   /* H4-12: a new item from D&D Beyond stands out */
+.pknewtag{display:inline-block;margin-right:4px;padding:1px 8px;border-radius:999px;background:var(--brass);color:var(--bg,#fff);font-weight:700;font-size:.85em}
 .pkrow{display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:10px 12px;cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .pkrow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .pkrow:active{background:color-mix(in srgb,var(--ink) 11%,transparent)}

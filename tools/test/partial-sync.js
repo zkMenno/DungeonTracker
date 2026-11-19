@@ -72,12 +72,12 @@ withBrowser(async browser => {
       sums: [...document.querySelectorAll('.pkbox .pksum')].map(x => x.textContent),
       okRight: ok.getBoundingClientRect().left > document.querySelector('.pkbox [data-m="0"]').getBoundingClientRect().left, cancel: document.querySelector('.pkbox [data-m="0"]').textContent.trim() }; });
   let u = await ui();
-  check('window: three sections, all shut, Skills and Items on, Usage off (#95), "Bring in 4 of 6" on the right, Cancel on the left', u.n === 6 && u.on === 4 && u.label === 'Bring in 4 of 6'
-    && u.secs === 'skills:true:shut,items:true:shut,usage:false:shut' && u.okRight && u.cancel === 'Cancel', u);
-  check('window: each shut section says what changed in one line', u.sums[0] === 'Level and spells' && u.sums[1] === '1 new item and 1 item removed' && u.sums[2] === 'Coins and 1 item count', u.sums);
+  check('window: three sections, Skills and Usage shut, Items open (it has a new item, H4-12), Skills and Items on, Usage off (#95), "Bring in 4 of 6" on the right, Cancel on the left', u.n === 6 && u.on === 4 && u.label === 'Bring in 4 of 6'
+    && u.secs === 'skills:true:shut,items:true:open,usage:false:shut' && u.okRight && u.cancel === 'Cancel', u);
+  check('window: each section says what changed in one line (a new item by its name, H4-12)', u.sums[0] === 'Level and spells' && u.sums[1] === 'New: Infernal Puzzle Box of endless snackage and 1 item removed' && u.sums[2] === 'Coins and 1 item count', u.sums);
   check('window: the line under it says Usage and counters is left out', /^Left out: Usage and counters \(you can bring them in later\)\./.test(u.note), u.note);
   await pkNone(p); u = await ui();
-  check('every switch off: nothing ticked, the main button can\'t be pressed and says "Bring in 0 of 6"', u.on === 0 && u.off && u.label === 'Bring in 0 of 6' && /Nothing is ticked/.test(u.note) && u.secs === 'skills:false:shut,items:false:shut,usage:false:shut', u);
+  check('every switch off: nothing ticked, the main button can\'t be pressed and says "Bring in 0 of 6"', u.on === 0 && u.off && u.label === 'Bring in 0 of 6' && /Nothing is ticked/.test(u.note) && u.secs === 'skills:false:shut,items:false:open,usage:false:shut', u);
   await pkTick(p, 'i:' + BOX); u = await ui();
   check('ticking the new item: "Bring in 1 of 6", Items opened and on with "(1 of 2 picked)", the line names what\'s left out (whole sections by name)', u.on === 1 && !u.off && u.label === 'Bring in 1 of 6'
     && /^items:true:open$/.test(u.secs.split(',')[1]) && / \(1 of 2 picked\)$/.test(u.sums[1])

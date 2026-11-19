@@ -451,7 +451,7 @@
     "sUses": "uses",
     "sCoins": "coins",
     "sConds": "conditions",
-    "sNewOne": "1 new item",
+    "sNewNamed": "New: {list}",
     "sNewMany": "{n} new items",
     "sChangedOne": "1 item changed",
     "sChangedMany": "{n} items changed",

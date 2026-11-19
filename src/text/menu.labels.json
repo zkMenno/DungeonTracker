@@ -550,7 +550,7 @@
     "sUses": "Sync window summary word for uses of features, free casts and hit dice",
     "sCoins": "Sync window summary word for Coins",
     "sConds": "Sync window summary word for Conditions, exhaustion and inspiration",
-    "sNewOne": "Sync window, Items summary: one new item",
+    "sNewNamed": "Sync window, Items summary: up to three new items by name, e.g. \"New: Harkon's Bite\"",
     "sNewMany": "Sync window, Items summary: several new items",
     "sChangedOne": "Sync window, Items summary: one item changed",
     "sChangedMany": "Sync window, Items summary: several items changed",
