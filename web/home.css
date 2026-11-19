@@ -1452,6 +1452,9 @@ details.dmbecome:not([open]){gap:0}
 .foeleg>[data-foelegr]{grid-area:r}
 .foeleg>[data-foeleg]{grid-area:u}
 .foeconds,.foepick{display:flex;flex-wrap:wrap;gap:6px}
+/* what players see of a copy (#263): a label over four choices, one tap each */
+.foevis{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.foevis>span{flex-basis:100%}
 .foecond{min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:left}
 .foecond.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 @media (hover:hover) and (pointer:fine){ .foecond.on:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised))} }   /* on already has the brass border: a hover deepens it */

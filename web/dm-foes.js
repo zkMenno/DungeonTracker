@@ -101,6 +101,10 @@
   }
   // a save's bonus: its own, else the score's modifier, else +0
   const saveBonus = (ty, i) => ty.sv[i] !== null ? ty.sv[i] : ty.ab[i] !== null ? Math.floor((ty.ab[i] - 10) / 2) : 0;
+  // What players see of a copy (#263; the server's rule: server/pb_hooks/board_utils.js foesSummary): h Hidden, n Name
+  // only, b Bloodied/down (the default, stored as no vis at all), p HP bar (tenths, never numbers)
+  const VIS = ['h', 'n', 'b', 'p'];
+  const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
   function cleanFight(o){
     const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: false };   // no inherited keys: a monster named "constructor" must not find one
     if (!o || typeof o !== 'object') return f;
@@ -112,6 +116,7 @@
       f.copies.push({ id: c.id, t: c.t, name: txt(c.name, 60) || '?', max, hp: num(c.hp, 0, max, max),
         cond: CONDS.map(x => x[0]).filter(n => Array.isArray(c.cond) && c.cond.includes(n)),   // known names only, each once, in the list's order
         lu: num(c.lu, 0, ty.la, 0), sp: ty.atk.map((a, i) => i).filter(i => ty.atk[i].rc && Array.isArray(c.sp) && c.sp.includes(i)) });
+      if (VIS.includes(c.vis) && c.vis !== 'b') f.copies[f.copies.length - 1].vis = c.vis;   // what players see (#263); none = Bloodied/down
     }
     for (const k of Object.keys(o.num || {})) if (f.types[k]) f.num[k] = num(o.num[k], 0, 999, 0);
     for (const k of Object.keys(o.init || {}).slice(0, 60)) { const ids = (Array.isArray(o.init[k]) ? o.init[k] : []).filter(i => f.copies.some(c => c.id === i)); if (ids.length) f.init[txt(k, 80).toLowerCase()] = ids; }
@@ -338,12 +343,16 @@
   const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !Array.isArray(ids) || ids.map(copyOf).filter(Boolean).some(alive); };
   // "Bloodied" for a turn-order row (phase 3; Menno, 11 Nov: a group row shows it as soon as any standing copy is at
   // half its HP or below). The players' strip gets only this yes/no, never HP or AC (dm.js turnsPublic).
-  const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max); };
+  // Only copies the players see at "Bloodied" or "HP bar" count (#263): a Name only or Hidden copy never shows it.
+  const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max && !['h', 'n'].includes(visOf(c))); };
+  // A row whose copies are all Hidden from the players (#263): dm.js leaves it off their strip (the server checks it
+  // again, board_utils turnsSeen, by the same match of row name to copies)
+  const hiddenRow = key => { ensure(); const cs = (S.fight.init[key] || []).map(copyOf).filter(Boolean); return cs.length > 0 && cs.every(c => visOf(c) === 'h'); };
   // the Lair row for the turn order (dm.js turnOrder): initiative 20, losing ties; none when the switch is off
   const lairRows = () => { ensure(); return S.fight.lair ? [{ name: '{{plain:home.dm.foes.lairRow}}', t: 20, pc: false, c: '', hid: false, lair: true }] : []; };
 
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
-  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, bloodied: bloodRow, newFight, lair: lairRows, turnStart, escape: () => escapeKey() }; } };
+  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, escape: () => escapeKey() }; } };
 })();

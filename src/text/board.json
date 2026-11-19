@@ -29,6 +29,7 @@
     "locked": "Locked"
   },
   "token": {
+    "hpBar": "about {pct} % of its HP",
     "hpOf": "{hp} of {max} HP",
     "bloodied": "Bloodied"
   },
@@ -49,9 +50,13 @@
     "noMap": "The DM hasn’t laid out a map yet."
   },
   "tray": {
+    "hidden": "hidden",
+    "hiddenHelp": "Hidden from the players. Put it on the map to reveal it there.",
+    "revealed": "{name} is on the map: the players see it now.",
     "place": "Place:"
   },
   "pop": {
+    "hidden": "{name} is hidden from the players. It waits in the tray.",
     "of": "of {max} HP",
     "temp": "(+{n} temporary)",
     "foeUnhurt": "Still standing",

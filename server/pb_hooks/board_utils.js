@@ -163,14 +163,52 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended
   return null;
 }
 
-// What players may know of the DM's fight (decision 1, 18 Nov): per copy its name, bloodied (below half its HP, still
-// standing), down (0 HP) and conditions. Never HP, max HP, AC, attacks or the type.
+// What players may know of the DM's fight (decision 1, 18 Nov; levels per copy since #263, Menno 19 Nov): the DM picks
+// for each copy (copy.vis, stored in the fight) what players see of it:
+//   "h" Hidden: not in the summary at all (so its token leaves the board too, board_hooks.foesToBoard), nor on the
+//       players' turn strip (turnsSeen), nor in the copies a player may target (table_utils targetsOf).
+//   "n" Name only: its name; never bloodied, down or conditions.
+//   "b" Bloodied/down (no vis, the default): name, bloodied (below half its HP, still standing), down (0 HP), conditions.
+//   "p" HP bar: the same plus p, its HP in tenths (0–10, rounded; 1 at least while it stands), never a number of HP.
+// Never HP, max HP, AC, attacks or the type, at any level. This is the only place a level becomes what players get.
+const visOf = c => c && (c.vis === "h" || c.vis === "n" || c.vis === "p") ? c.vis : "b";
 function foesSummary(fight) {
   const copies = fight && Array.isArray(fight.copies) ? fight.copies : [];
-  return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id)).map(c => {
-    const max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0);
-    return { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
+  return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id) && visOf(c) !== "h").map(c => {
+    const v = visOf(c), max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0);
+    if (v === "n") return { id: c.id, n: name(c.name), b: false, d: false, cond: [] };
+    const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
+    if (v === "p") o.p = hp <= 0 ? 0 : Math.min(10, Math.max(1, Math.round(hp / max * 10)));
+    return o;
   });
+}
+
+// The DM's turn order as players may see it (#263), given the DM's fight: an enemy row (no character id) whose copies
+// are all Hidden leaves the list, except while it's that row's turn: then it reads hiddenName with no number, so the
+// strip and turn mode's rules (only the active row's character moves) stay right. An enemy row keeps "bloodied" only
+// when a standing copy it stands for is bloodied and shown at "b" or "p". Rows are matched to copies as the DM screen
+// does (fight.init: the row's name in lower case → copy ids). Only takes away, never adds. turns: as checkTurns makes it.
+function turnsSeen(turns, fight, hiddenName) {
+  if (!turns || !Array.isArray(turns.list)) return turns;
+  const init = fight && fight.init && typeof fight.init === "object" ? fight.init : {};
+  const byId = new Map((fight && Array.isArray(fight.copies) ? fight.copies : []).filter(c => c && c.id).map(c => [c.id, c]));
+  const list = [];
+  let cur = 0;
+  turns.list.forEach((x, i) => {
+    const isCur = i === turns.cur;
+    if (x.c) { if (isCur) cur = list.length; list.push(x); return; }
+    const ids = Object.prototype.hasOwnProperty.call(init, String(x.n).toLowerCase()) ? init[String(x.n).toLowerCase()] : null;
+    const cs = Array.isArray(ids) ? ids.map(id => byId.get(id)).filter(Boolean) : [];
+    if (cs.length && cs.every(c => visOf(c) === "h")) {
+      if (isCur) { cur = list.length; list.push({ n: hiddenName, t: null }); }
+      return;
+    }
+    const y = Object.assign({}, x);
+    if (y.b && cs.length && !cs.some(c => { const v = visOf(c), hp = Number(c.hp) || 0; return (v === "b" || v === "p") && hp > 0 && hp * 2 <= (Number(c.max) || 1); })) delete y.b;
+    if (isCur) cur = list.length;
+    list.push(y);
+  });
+  return Object.assign({}, turns, { list, cur });
 }
 
 // The board link (#240, decision 4): a 6-letter code the DM's screen shows for a shared tablet. Letters only, without
@@ -234,4 +272,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

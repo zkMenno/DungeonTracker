@@ -106,8 +106,11 @@
     if (t.k === 'f') {
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
-      return { name: f.n, pic: '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
-        cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: st.isDm && !!c };
+      // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
+      if (c) return { name: c.name || f.n, pic: '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+        bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
+      return { name: f.n, pic: '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+        cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);
     const ch = st.chars[t.id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === t.id);
@@ -150,6 +153,8 @@
   const label = (t, i) => {
     let s = i.name;
     if (i.readable && i.max != null) s += ', {{plain:board.token.hpOf hp=' + i.hp + ' max=' + i.max + '}}';
+    else if (i.bar != null) s += ', {{plain:board.token.hpBar pct=' + Math.round(i.bar * 100) + '}}';
+    if (i.vis === 'n') s += ', {{plain:home.dm.foes.visTagN}}'; else if (i.vis === 'p') s += ', {{plain:home.dm.foes.visTagP}}';   // the DM's board (#263)
     if (i.down) s += ', {{plain:sheet.header.down}}'; else if (i.bloodied) s += ', {{plain:board.token.bloodied}}';
     if (i.cond.length) s += ', ' + i.cond.join(', ');
     if (i.summon) s += ', {{plain:board.summon.of who=' + i.caster + '}}';
@@ -314,8 +319,9 @@
     else { img.hidden = true; img.removeAttribute('src'); ini.textContent = i.emo || Array.from(i.name.trim() || '?')[0].toUpperCase(); }
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
-    bar.hidden = !(i.readable && !i.foe && i.max);   // (summons too: their HP bar under the token)
-    if (!bar.hidden) { const f = Math.max(0, Math.min(1, i.hp / i.max)); bar.firstChild.style.transform = 'scaleX(' + f + ')'; bar.classList.toggle('low', f <= 0.25); }
+    // (summons too: their HP bar under the token; an enemy's only when the DM shows players its HP bar, #263, and then on the DM's board too)
+    bar.hidden = !(i.readable && !i.foe && i.max) && i.bar == null && i.vis !== 'p';
+    if (!bar.hidden) { const f = i.bar != null ? i.bar : Math.max(0, Math.min(1, i.hp / i.max)); bar.firstChild.style.transform = 'scaleX(' + f + ')'; bar.classList.toggle('low', f <= 0.25); }
     const conds = el.querySelector('.bconds'), shown = i.cond.slice(0, 3).map(n => COND_EMO[n] || '•').join('');
     conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : ''); conds.hidden = !i.cond.length;
   }
@@ -445,7 +451,9 @@
     if (tr.hidden) { tr.innerHTML = ''; return; }
     tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
       + chars.map(m => '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot" style="--ring:' + ringOf(m.character) + '"></span><span class="btn-n">' + esc(m.name || '?') + '</span></button>').join('')
-      + foes.map(c => '<button type="button" class="btitem foe" data-place="f" data-id="' + esc(c.id) + '"><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">' + esc(c.name || '?') + '</span></button>').join('');
+      + foes.map(c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
+        + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
+        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>').join('');
   }
 
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
@@ -805,6 +813,14 @@
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPop(t.id); }
   }
 
+  // What players see of an enemy (#263; the rule: server/pb_hooks/board_utils.js foesSummary): h Hidden (its token
+  // leaves the board), n Name only, b Bloodied/down (the default: no vis stored), p HP bar (tenths, never numbers).
+  // The DM changes it here or on the DM screen's enemy row, any moment mid-session (Menno, 19 Nov).
+  const VIS = ['h', 'n', 'b', 'p'];
+  const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
+  const VIS_WORD = { h: '{{plain:home.dm.foes.visH}}', n: '{{plain:home.dm.foes.visN}}', b: '{{plain:home.dm.foes.visB}}', p: '{{plain:home.dm.foes.visP}}' };
+  const visRow = (t, i, off) => t.k === 'f' && st.isDm && i.vis ? '<div class="bpvis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span><div class="bprow">'
+    + VIS.map(v => '<button type="button" class="chip' + (i.vis === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.vis === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
   function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
   function closePop() { if (!st.pop) return; st.pop = null; const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
@@ -815,7 +831,8 @@
     const hpRow = i.readable && i.max != null
       ? '<div class="bphp"><b class="num">' + i.hp + '</b> <span class="muted">{{board.pop.of max=' + i.max + '}}</span>' + (i.temp ? ' <span class="muted">{{board.pop.temp n=' + i.temp + '}}</span>' : '') + '</div>'
         + '<div class="bhpbar" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0, Math.min(1, i.hp / i.max)) + ')"></i></div>'
-      : '<div class="bphp">' + (i.down ? '<b>{{sheet.header.down}}</b>' : i.bloodied ? '<b class="bld">{{board.token.bloodied}}</b>' : i.foe ? '<span class="muted">{{board.pop.foeUnhurt}}</span>' : '<span class="muted">{{board.pop.notShared}}</span>') + '</div>';
+      : '<div class="bphp">' + (i.down ? '<b>{{sheet.header.down}}</b>' : i.bloodied ? '<b class="bld">{{board.token.bloodied}}</b>' : i.foe ? '<span class="muted">{{board.pop.foeUnhurt}}</span>' : '<span class="muted">{{board.pop.notShared}}</span>') + '</div>'
+        + (i.bar != null ? '<div class="bhpbar" aria-hidden="true"><i style="transform:scaleX(' + i.bar + ')"></i></div>' : '');   // an enemy's HP bar the DM shows players (#263): no numbers
     const edit = i.mayEdit && i.readable;
     const ctrls = edit
       ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
@@ -836,7 +853,7 @@
       + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><b class="num">' + (t.sp * 1.5).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' m</b><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
       + '<button type="button" class="btn small" data-act="remove"' + (off ? ' disabled' : '') + '>{{board.pop.remove}}</button></div>' : '';
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2><button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + dmTools;
+      + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + visRow(t, i, off) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -877,10 +894,10 @@
   // the DM's enemy: the fight changes on the server (POST /api/foes/fight), the DM screen takes it in live
   async function fightChange(id, fn) {
     try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (e) { toast(errText(e), 'bad'); return; }
-    const c = st.fight && (st.fight.copies || []).find(x => x.id === id); if (!c) return;
+    const c = st.fight && (st.fight.copies || []).find(x => x.id === id); if (!c) return false;
     fn(c);
-    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); }
-    catch (e) { toast(errText(e), 'bad'); readFight(); }
+    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); paintTray(); return true; }
+    catch (e) { toast(errText(e), 'bad'); readFight(); return false; }
   }
   function popAct(act, btn) {
     const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (!t) return;
@@ -888,6 +905,11 @@
     if (!st.live) return;
     const dmOn = t.k === 'c' && st.isDm && !info(t).mine;   // the DM on a player's character: the server route
     const amt = Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
+    if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
+      const v = btn.dataset.v; if (t.k !== 'f' || !VIS.includes(v)) return;
+      fightChange(t.id, c => { if (v === 'b') delete c.vis; else c.vis = v; }).then(ok => { if (ok && v === 'h') { closePop(); toast('{{plain:board.pop.hidden name=' + String(info(t).name) + '}}'); } });
+      return;
+    }
     if (act === 'hp') {
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
@@ -1006,8 +1028,12 @@
     if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
     else { const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null;
       const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) sz = SIZES[m[1].toLowerCase()]; }
-    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2);
-    layout({ place: [{ k: kind, id, x: at.x, y: at.y, sz, sp }] });
+    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2), put = () => layout({ place: [{ k: kind, id, x: at.x, y: at.y, sz, sp }] });
+    // a Hidden enemy (#263) put on the map is revealed there (an ambush): shown as Bloodied/down, then placed (the server
+    // refuses to place a Hidden copy)
+    const c = kind === 'f' && st.fight && (st.fight.copies || []).find(x => x.id === id);
+    if (c && visOf(c) === 'h') { fightChange(id, x => { delete x.vis; }).then(ok => { if (ok) { put(); toast('{{plain:board.tray.revealed name=' + String(c.name || '?') + '}}'); } }); return; }
+    put();
   }
 
   // ── Clicks ──────────────────────────────────────────────────────────────────────────────────────────────
