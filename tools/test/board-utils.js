@@ -84,5 +84,13 @@ check('bloodied below half HP, down at 0, known conditions', s[0].b === true && 
 check('never HP, max HP, AC, attacks or the type', s.every(x => JSON.stringify(Object.keys(x).sort()) === '["b","cond","d","id","n"]'));
 check('names cleaned ("<" made harmless)', s[0].n.indexOf('<') < 0);
 check('no fight: no enemies', b.foesSummary(null).length === 0);
+// an enemy token's look (#278): only the icon key, from whole words of the creature type, or the DM's choice
+const L = (kind, look) => b.lookOf(Object.assign({ kind }, look === undefined ? {} : { look }));
+check('looks from the creature type', L('Small humanoid (goblinoid)') === 'humanoid' && L('Medium undead') === 'undead' && L('Huge dragon') === 'dragon' && L('Swarm of Tiny Beasts') === 'swarm');
+check('only whole words before "(": a dragonborn is a humanoid, no type gives no look', L('Small humanoid (dragonborn)') === 'humanoid' && L('Medium humanoid (beastfolk)') === 'humanoid' && L('Dragonish thing') === '' && L('') === '');
+check('the DM\'s choice wins; "none" hides it; a crafted look is ignored', L('Medium undead', 'beast') === 'beast' && L('Medium undead', 'none') === '' && L('Medium undead', '__proto__') === 'undead' && L('Medium undead', ['beast']) === 'undead');
+const fl = b.foesSummary({ types: { g: { kind: 'Small humanoid', name: 'Goblin' }, h: { kind: 'Medium undead', look: 'none' } },
+  copies: [{ id: 'gob1', t: 'g', name: 'Goblin 1', max: 7, hp: 7 }, { id: 'hoo1', t: 'h', name: 'Stranger', max: 7, hp: 7 }, { id: 'pro1', t: '__proto__', name: 'X', max: 7, hp: 7 }] });
+check('the summary carries only the look key (ic), none when hidden or unknown', fl[0].ic === 'humanoid' && !('ic' in fl[1]) && !('ic' in fl[2]) && fl.every(x => Object.keys(x).every(k => ['id', 'n', 'b', 'd', 'cond', 'ic'].includes(k))), fl);
 
 if (failed) { console.log(failed + ' failed'); process.exit(1); }
