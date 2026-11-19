@@ -239,11 +239,12 @@ function itemTip(i){
   // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at ADD_MAX.text when stored, §2)
   const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= ADD_MAX.text ? t + ' …' : t;
   const lines = facts.length ? [facts.join(', ')] : [];
-  // (table cells " ¦ " read as " · " here; a line that would read as a heading in fmtTip stays plain text)
+  // (table cells " ¦ " read as " · " here; "## x" lines are D&D Beyond's headings, itemText §1, and show as section
+  // titles; a line whose bold lost its other half to a cut drops its ** rather than show them)
   // "the rest is on D&D Beyond" only for a text compact() cut: ending in " …" at or near one of its caps (§1 ITEM_DESC;
   // a cut ends at a sentence past half the cap), never for one that just ends that way
   const cut = !i.added && /\s…$/.test(desc) && (desc.length >= ITEM_DESC.max * .5 || (desc.length >= ITEM_DESC.short * .5 && desc.length <= ITEM_DESC.short + 2));
-  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ', ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
+  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ', ')).map(l => (l.match(/\*\*/g) || []).length % 2 ? l.replace(/\*\*/g, '') : l)); if (cut) lines.push('{{plain:gear.tip.more}}'); }
   // a sheet saved before v5: its owner is told a sync brings the text; someone viewing a shared sheet can't sync, so
   // they just see the facts (independent review L3, 4 Nov)
   else if (!i.added && !('desc' in i)) { if (!VIEW) lines.push('{{plain:gear.tip.syncForText}}'); }

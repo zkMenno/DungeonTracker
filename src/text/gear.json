@@ -111,6 +111,7 @@
     "syncForText": "Sync with D&D Beyond to read this item’s own description here.",
     "noText": "D&D Beyond has no description for this item.",
     "customItem": "Custom item",
+    "notes": "Notes",
     "cost": "{cost} gp",
     "holds": "holds {kg} kg"
   },
