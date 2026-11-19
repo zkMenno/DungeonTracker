@@ -67,7 +67,9 @@
     "jackSkills": "<b>Jack of All Trades</b>: {bonus} on every skill without a dot.",
     "dangerSense": "Advantage on Dexterity saves against effects you can see (Danger Sense)",
     "saveAdvWhen": "Advantage on saving throws {when} ({who})",
-    "saveDisWhen": "Disadvantage on saving throws {when} ({who})"
+    "saveDisWhen": "Disadvantage on saving throws {when} ({who})",
+    "checkBonusFrom": "{bonus} to {what} from {who}, already in your skills and initiative. Rolling your own dice for a plain check? Add it.",
+    "savesInclude": "These include {who}."
   },
   "combat": {
     "pickThisWeaponAs": "Pick this weapon as a mastery to use it",

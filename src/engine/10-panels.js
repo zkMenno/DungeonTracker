@@ -48,7 +48,9 @@ const rollPill = (attr, label, bonus) => '<button class="rollpill" '+attr+' aria
 // saving throw rows (dot = proficient), with any save notes (Brave) under them
 function savesHtml(){
   return '<div class="list">' + D.saves.map(s => '<div class="row"><span class="dot '+(s.prof?'p':'')+'"></span><span class="nm"><button class="term" data-term="'+esc(s.name)+'">'+esc(s.name)+'</button></span>'+rollPill('data-save="'+s.a+'"', s.name+' save', s.bonus)+'</div>').join('') + '</div>'
-    + '<p class="small muted" style="margin:8px 0 0">'+D20+' {{sheet.stats.rollBonusTapTo}}'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join('; ')):'')+'</p>';
+    + '<p class="small muted" style="margin:8px 0 0">'+D20+' {{sheet.stats.rollBonusTapTo}}'+(D.saveNotes.length?'<br>'+esc(D.saveNotes.join('; ')):'')
+    // the items the numbers already hold (Cloak of Protection), for people rolling their own dice (H4-11)
+    + ((D.saveFrom || []).length ? '<br>{{sheet.stats.savesInclude who='+esc(D.saveFrom.join(' and '))+'}}' : '')+'</p>';
 }
 // skill rows (dot = proficient or expertise, then the ability) and the legend, in the player's sort (skSort; Menno,
 // 12 Nov, #79: the same choice as Quick roll's, remembered per character). In Custom order the rows drag (skDrag).
@@ -102,7 +104,9 @@ function whoShort(cls){
 }
 // Stats tab left column (also the desktop sidebar). The Stats tab puts the skills second, right after the abilities
 // (statsTab; Menno, 12 Nov, #79); the desktop sidebars keep them in their own column.
-const abilCard = () => '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()+'</section>';
+const abilCard = () => '<section class="card"><div class="cardhead"><h2><span class="emo" aria-hidden="true">💪</span>{{sheet.stats.abilities}}</h2><span class="small muted">{{sheet.stats.tapForDetails}}</span></div>'+abilitiesHtml()
+  // a flat bonus to ability checks (Harkon's Bite, H4-11): the tiles show the modifier, so say what to add with your own dice
+  + ((D.checkNotes || []).length ? '<p class="small muted" style="margin:8px 0 0">'+esc(D.checkNotes.join(' '))+'</p>' : '')+'</section>';
 const statsCards = () => whoShort() + abilCard() + statsRest();
 const statsTab = () => whoShort() + abilCard() + skillsCard() + statsRest();
 const statsRest = () => '<section class="card"><h2><span class="emo" aria-hidden="true">🛡️</span>{{sheet.stats.savingThrows}}</h2>'+savesHtml()+'</section>'

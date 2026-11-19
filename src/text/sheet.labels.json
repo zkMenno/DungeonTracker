@@ -159,7 +159,9 @@
     "saveDisWhen": [
       "Line under the saving throws: a disadvantage on every save that only counts sometimes",
       "{when} is D&D Beyond's wording, {who} the feature."
-    ]
+    ],
+    "checkBonusFrom": ["Line under the ability tiles when an item or feature adds a flat bonus to ability checks (Harkon's Bite)", "{bonus} is +1, {what} \"ability checks\" or \"Strength checks\", {who} the item. The tiles show the modifier only, so this tells people rolling their own dice what to add."],
+    "savesInclude": ["Line under the saving throws naming the items whose bonus the save numbers already hold", "{who} is one or more item names joined by \"and\" (Cloak of Protection and Ring of Protection)."]
   },
   "combat": {
     "_": [
