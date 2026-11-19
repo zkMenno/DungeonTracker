@@ -6,6 +6,13 @@
 // places Pip on the board and, from the board page, deals 7 damage: Pip's sheet shows HP 7 lower within a second.
 // Pip's player then spends a gold piece on the sheet (a save of their own): the server still holds the DM's HP, and so
 // does the sheet. Then a Poisoned from the DM shows on the sheet the same way.
+// The party summary (#252 part 1; Menno 19 Nov: everyone at the table, the tablet too, sees every seat's HP and
+// conditions): Corwin's player (a laptop) joins and opens the board. Pip's sheet is Private, yet Corwin's board shows
+// Pip's HP bar and conditions. The DM taps Pip's token and deals 7 from the token pop:
+// Pip's sheet and Corwin's board show it within a second. Pip's player heals on the sheet: Corwin's board follows
+// within a second of the save. Screenshots: the DM's pop (laptop, light), Corwin's board (laptop, dark) and Pip's
+// phone board (390 × 844, dark), boardhp-*.png in $OUT. The tablet reads the same summary (boardhptest); its board
+// page can't open in this batch yet (#262's comment of 19 Nov), so it has no screen here.
 // Run: node tools/test/web/e2e-boardhp.js [server URL], or through bash tools/verify.sh e2e-boardhp.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -64,6 +71,52 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the DM\'s Poisoned shows on Pip\'s sheet within a second (' + seenC + ' ms)', seenC >= 0 && seenC <= 1000, seenC);
   await a.screenshot({ path: watch.shot('boardhp-sheet-after-dm.png') });
 
+
+  // ── The party summary: Corwin's board and a tablet see Pip's (Private) HP; the DM uses the token pop ──
+  const h = await make('bhp2' + t + '@example.test', { width: 1280, height: 800 });   // Corwin's player, laptop
+  await h.fill('#add input[name=url]', 'https://www.dndbeyond.com/characters/900000001'); await h.click('#add button'); await watch.onboard(h);
+  await h.waitForURL(/\/[a-z0-9-]+\/\d+$/); await h.waitForSelector('#vitals'); h.cid = await h.evaluate(() => window.SHEET.character.id);
+  await h.evaluate(() => { goTab('notes'); setNoteScope('rolls'); }); await h.waitForSelector('#srcode'); await h.fill('#srcode', code); await h.press('#srcode', 'Enter');
+  await h.waitForFunction(() => SR.table && SR.table.kind === 'code', null, { timeout: 10000 }).catch(() => {});
+  ok('Pip\'s sheet is Private', (await call(a, '/api/collections/characters/records/' + a.cid)).j.visibility === 'private');
+  ok('the DM places Corwin too', (await call(d, '/api/board/layout', { table: tid, place: [{ k: 'c', id: h.cid, x: 5, y: 2 }] })).s === 200);
+  await h.emulateMedia({ colorScheme: 'dark' });
+  await h.goto(B + '/board/' + tid); await h.waitForSelector('#bbar');  await h.waitForFunction(() => document.body.classList.contains('ready'));
+  const lab = (p, id) => p.$eval('.btok[data-id="' + id + '"]', e => e.getAttribute('aria-label')).catch(() => '');
+  const pipLabel = h0 => new RegExp('^Pip Mossbottom, ' + h0 + ' of 45 HP');
+  const now = await a.evaluate(() => S.hp);
+  ok('Corwin\'s board shows Pip\'s HP (Private sheet: from the party summary)', pipLabel(now).test(await lab(h, a.cid)), await lab(h, a.cid));
+  ok('…and Pip\'s Poisoned', /Poisoned/.test(await lab(h, a.cid)), await lab(h, a.cid));
+  ok('the DM\'s board shows Pip\'s HP', pipLabel(now).test(await lab(d, a.cid)), await lab(d, a.cid));
+  // the DM's token pop on Pip: Damage 7
+  const pipBox = await d.$eval('.btok[data-id="' + a.cid + '"]', e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await d.mouse.click(pipBox.x, pipBox.y); await d.waitForSelector('#bpop:not([hidden]) #bpamt');
+  ok('the DM\'s pop on Pip offers Damage and Heal', await d.isVisible('#bpop [data-act="hp"][data-d="-1"]') && await d.isVisible('#bpop [data-act="hp"][data-d="1"]'));
+  await d.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));   // the pop's entrance has settled (REVIEW.md R13: a state, not a sleep)
+  await d.screenshot({ path: watch.shot('boardhp-dm-pop-1280-light.png') });
+  await d.fill('#bpamt', '7');
+  const t2 = Date.now();
+  await d.click('#bpop [data-act="hp"][data-d="-1"]');
+  const within = (p, f, arg) => p.waitForFunction(f, arg, { timeout: 3000 }).then(() => Date.now() - t2).catch(() => -1);
+  const sel = id => '.btok[data-id="' + id + '"]', want = '^Pip Mossbottom, ' + (now - 7) + ' of 45 HP';
+  const [mSheet, mCorwin] = await Promise.all([
+    within(a, hh => S.hp === hh, now - 7),
+    within(h, ([s, w]) => new RegExp(w).test(document.querySelector(s).getAttribute('aria-label')), [sel(a.cid), want]),
+  ]);
+  ok('Damage 7 from the DM\'s pop: Pip\'s sheet shows it within a second (' + mSheet + ' ms)', mSheet >= 0 && mSheet <= 1000, mSheet);
+  ok('…Corwin\'s board too (' + mCorwin + ' ms)', mCorwin >= 0 && mCorwin <= 1000, mCorwin);
+  await d.click('#bpop [data-act="closepop"]');
+  // Pip's player heals 4 on the sheet: the boards follow
+  const saved = a.waitForResponse(r => /\/api\/collections\/play\/records\//.test(r.url()) && r.request().method() === 'PATCH');
+  await a.evaluate(() => { S.hp += 4; save(); });
+  await saved; const t3 = Date.now();   // from the moment the sheet's save is stored (the sheet saves 800 ms after a change)
+  const want2 = '^Pip Mossbottom, ' + (now - 3) + ' of 45 HP';
+  const [hC] = await Promise.all([h].map(p => p.waitForFunction(([s, w]) => new RegExp(w).test(document.querySelector(s).getAttribute('aria-label')), [sel(a.cid), want2], { timeout: 4000 }).then(() => Date.now() - t3).catch(() => -1)));
+  ok('Pip heals 4 on the sheet: Corwin\'s board shows it within a second of the save (' + hC + ' ms)', hC >= 0 && hC <= 1000, hC);
+  await h.screenshot({ path: watch.shot('boardhp-corwin-1280-dark.png') });
+  await a.emulateMedia({ colorScheme: 'dark' }); await a.goto(B + '/board/' + tid); await a.waitForFunction(() => document.body.classList.contains('ready'));
+  await a.screenshot({ path: watch.shot('boardhp-pip-phone-390-dark.png') });
+  ok('no errors on Corwin\'s board', !h.errs.length, h.errs.slice(0, 5));
   ok('no page errors', !a.errs.length && !d.errs.length, a.errs.concat(d.errs).slice(0, 5));
   await b.close();
 })().catch(e => { console.error(e); process.exit(1); });

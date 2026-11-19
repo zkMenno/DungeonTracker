@@ -10,6 +10,10 @@
 //     drops enemy tokens whose copy has left the fight; called by foes.pb.js and table_utils.dropFoes.
 //   history(e, dir): the undo and redo routes.
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
+//   partyToBoard(app, tableId, charId?): writes the party summary (#252 part 1) onto the table's board: every seated
+//     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
+//   partyFor(app, charId): partyToBoard for every table the character sits at (play, characters, memberships hooks).
+//   pic(e): GET /api/board/pic/{table}/{character}, a seated character's uploaded portrait for the board.
 //   hpMaxOf(charRec): a character's max HP from the sheet's own model (sheet_model.js, built from src/engine/01-model.js).
 //   out(rec), maps(boardId): what the routes send back.
 const { recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
@@ -96,7 +100,7 @@ function history(e, dir) {
 
 const out = rec => rec && {
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
@@ -218,4 +222,75 @@ function dmHp(e) {
   return e.json(200, out);
 }
 
-module.exports = { dmHp, hpMaxOf, J, TEXT, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+// ── The party summary (#252 part 1; Menno 19 Nov: everyone at the table, the tablet too, sees every seat) ──────────────
+// One seat as the board shows it, from the character's sheet and tracker: the tracker counts only while it's from the
+// sheet's last sync (as the sheet and web/board.js info() do); else the sheet's own numbers. Max HP runs the sheet model,
+// so it's kept from the seat before (st: the sync it was made from) and worked out again only after a sync.
+const MAX_SEATS = 12;
+function seatOf(app, cid, old) {
+  let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
+  const data = J(ch, "data") || {}, stamp = Number(data.syncedAt) || 0;
+  let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
+  if (!s || s.stamp !== data.syncedAt) s = null;
+  let max = old && old.st === stamp && old.max > 0 ? old.max : 0, cur = null;
+  if (!max || !s) { try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); max = Math.max(1, D.hpMax || 1); cur = D.hpCur; } catch (_) { max = max || 1; } }
+  const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (Number.isFinite(+cur) ? +cur : max)), max);
+  const temp = Math.max(0, Math.min(9999, Number(s ? s.temp : (data.hp || {}).temp) || 0));
+  const cond = s ? bu.CONDS_OF(s.cond) : bu.CONDS_OF(Object.fromEntries(bu.CONDS_BY_ID.filter(c => (data.conditions || []).indexOf(c[1]) >= 0).map(c => [c[0], true])));
+  // its D&D Beyond picture: an https address on dndbeyond.com only (no URL() in the hooks' engine, hence the pattern)
+  const avs = String(data.avatar || ""), av = avs.length <= 300 && /^https:\/\/([a-z0-9-]+\.)*dndbeyond\.com\/[^\s"'<>\\]*$/i.test(avs) ? avs : "";
+  return { id: cid, n: bu.name(ch.getString("name") || data.name), pic: !!ch.getString("portrait"), av, hp, max, temp, cond,
+    conc: s && s.conc ? bu.name(String(s.conc)) : null, st: stamp };
+}
+function partyToBoard(app, tableId, onlyChar) {
+  const rec = boardOf(app, tableId, false);
+  if (!rec) return;
+  const seats = app.findRecordsByFilter("memberships", "table = {:t}", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character")).filter(Boolean);
+  const had = J(rec, "party") || [], byId = {};
+  for (const x of had) if (x && x.id) byId[x.id] = x;
+  const party = [];
+  for (const cid of seats) {
+    const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(app, cid, byId[cid]);
+    if (seat) party.push(seat);
+  }
+  if (JSON.stringify(had) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
+  rec.set("party", party);
+  app.save(rec);
+}
+function partyFor(app, cid) {
+  if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;
+  for (const m of app.findRecordsByFilter("memberships", "character = {:c}", "", 20, 0, { c: cid })) {
+    try { partyToBoard(app, m.getString("table"), cid); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
+  }
+}
+
+// the hooks' entry (board.pb.js): never throws, so a summary that can't be written never fails the save behind it
+function partySafe(app, kind, r) {
+  try { if (kind === "seat") partyToBoard(app, r.getString("table")); else partyFor(app, kind === "play" ? r.getString("character") : r.id); }
+  catch (err) { app.logger().warn("board party", "error", String(err)); }
+}
+
+// GET /api/board/pic/{table}/{character}?token=<file token>: a seated character's uploaded portrait (protected on the
+// character), for everyone who reads that table's board (an <img> can't send a header, hence the file token, as for
+// PocketBase's own protected files). Anyone else, a character not seated there, or no portrait: 404.
+function pic(e) {
+  const tid = e.request.pathValue("table"), cid = e.request.pathValue("character"), tok = e.request.url.query().get("token") || "";
+  const nope = () => new NotFoundError();
+  let who = null; try { who = $app.findAuthRecordByToken(tok, "file"); } catch (_) {}
+  if (!who || !/^[a-z0-9]{15}$/.test(tid) || !/^[a-z0-9]{15}$/.test(cid)) throw nope();
+  let T; try { T = $app.findRecordById("tables", tid); } catch (_) { throw nope(); }
+  const guest = who.collection().name === "board_guests";
+  if (!(guest ? guestLive($app, who, tid) : (T.getString("dm") === who.id || seated($app, tid, who.id)))) throw nope();
+  try { $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: tid, c: cid }); } catch (_) { throw nope(); }
+  if (!recent("board-pic:" + who.id, 240, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
+  let ch; try { ch = $app.findRecordById("characters", cid); } catch (_) { throw nope(); }
+  const f = ch.getString("portrait"); if (!f) throw nope();
+  const fsys = $app.newFilesystem();
+  try {
+    e.response.header().set("Cache-Control", "private, max-age=600");
+    fsys.serve(e.response, e.request, ch.baseFilesPath() + "/" + f, f);
+  } finally { fsys.close(); }
+  return null;
+}
+
+module.exports = { partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

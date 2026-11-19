@@ -109,7 +109,10 @@ fight = {'types': {'gob1': gob}, 'copies': [{'id': 'cp01', 't': 'gob1', 'name': 
 s, _ = req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td); check('the DM saves a fight', s == 200)
 s, v = view(ta); foes = v.get('foes') or []
 check('players see each enemy\'s name, bloodied, down and conditions', s == 200 and len(foes) == 2 and foes[0]['b'] is True and foes[1]['d'] is True and foes[0]['cond'] == ['Prone'], v)
-raw = json.dumps(v)
+# the whole record but the party summary, which carries the seated characters' own HP on purpose (#252, Menno 19 Nov);
+# the summary holds those characters only, never an enemy
+raw = json.dumps({k: x for k, x in v.items() if k != 'party'})
+check('…the party summary holds seated characters only, no enemy', all(p.get('id') in (ca['id'], cb['id']) for p in v.get('party') or []), v.get('party'))
 check('…never HP, AC, attacks or the type (nothing of 21, 15, Scimitar in the record)', 'Scimitar' not in raw and '"hp"' not in raw and '"ac"' not in raw and '"max"' not in raw, foes)
 s, r = lay(td, {'place': [{'k': 'f', 'id': 'cp01', 'x': 6, 'y': 2, 'sz': 2}]}); check('the DM places an enemy from the fight', s == 200, r)
 s, r = mv(ta, 'cp01', 7, 2); check('a player may move an enemy outside a fight', s == 200, r)

@@ -90,7 +90,16 @@
       return { name: f.n, pic: '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: st.isDm && !!c };
     }
-    const ch = st.chars[t.id], name = (ch && ch.rec && ch.rec.name) || memberName(t.id) || '?';
+    const ch = st.chars[t.id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === t.id);
+    const name = (ch && ch.rec && ch.rec.name) || (seat && seat.n) || memberName(t.id) || '?';
+    // a sheet this board can't read: the server's party summary (#252; Menno 19 Nov: everyone at the table sees every
+    // seat's HP and conditions, the tablet too). Its picture through GET /api/board/pic, with the board's file token.
+    if ((!ch || !ch.D) && seat && +seat.max > 0) {
+      const max = +seat.max, hp = Math.min(Math.max(0, +seat.hp || 0), max);
+      const pic = seat.pic && st.fileToken ? '/api/board/pic/' + TID + '/' + t.id + '?token=' + encodeURIComponent(st.fileToken) : ddbImg(seat.av);
+      return { name, pic, foe: false, readable: true, hp, max, temp: Math.max(0, +seat.temp || 0), cond: (Array.isArray(seat.cond) ? seat.cond : []).filter(n => COND_EMO[n]),
+        conc: seat.conc ? String(seat.conc) : null, bloodied: hp > 0 && hp * 2 < max, down: hp <= 0, ring: ringOf(t.id), mine: false, mayEdit: st.isDm };
+    }
     if (!ch || !ch.D) return { name, pic: '', foe: false, readable: false, hp: null, max: null, temp: 0, cond: [], conc: null, bloodied: false, down: false, ring: ringOf(t.id), mine: false, mayEdit: false };
     const s = ch.play && ch.play.stamp === ch.rec.data.syncedAt ? ch.play : null;
     const hp = s && Number.isFinite(+s.hp) ? Math.min(Math.max(0, +s.hp), ch.D.hpMax) : ch.D.hpCur;
@@ -287,7 +296,8 @@
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
   // A board as the routes send it ({…, canUndo}) or as realtime sends the record (undo and redo lists)
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
-    foes: Array.isArray(r.foes) ? r.foes : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0 });
+    foes: Array.isArray(r.foes) ? r.foes : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0,
+    party: Array.isArray(r.party) ? r.party : [] });   // the seats' HP and conditions (#252)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k].join(':') : '';
   // take in a newer board; says (toast) when someone else's undo or redo moved a token, and slides what moved
   function takeBoard(raw, opts) {
@@ -299,7 +309,7 @@
       if (nu > ru && lastR && entryKey(lastR) !== entryKey(ob.redo[ob.redo.length - 1])) toast(stepText('undo', lastR));
       else if (nu < ru && lastU && entryKey(lastU) === entryKey(ob.redo[ob.redo.length - 1])) toast(stepText('redo', lastU));
     }
-    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid);
+    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid) && JSON.stringify(ob.party) === JSON.stringify(nb.party);
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideNext(moved);
     drawAll();

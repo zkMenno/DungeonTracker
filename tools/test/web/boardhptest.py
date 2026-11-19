@@ -9,10 +9,16 @@
 #   • the arithmetic is the sheet's: temporary HP first, never below 0 or above the sheet's max HP, 0 HP ends
 #     concentration, a hit at 0 is a failed death save, healing clears them; conditions on and off by name
 #   • a tracker from before the last sync (the owner hasn't opened the sheet since) is refused, not overwritten
+# And the party summary on the board (#252 part 1; Menno 19 Nov: everyone at the table, the board tablet included,
+# sees every seated character's HP and conditions, even of a Private sheet; the sheet itself stays private):
+#   • the board carries per seat its name, HP, max HP, temporary HP, conditions and concentration, nothing more
+#   • a seated player and a live tablet read it; an outsider, a tablet whose link ended and someone signed out don't
+#   • a change on a sheet (the owner's tracker) and a seat leaving show on the board
+#   • an uploaded portrait comes through GET /api/board/pic for those readers only, and only for a seated character
 # Characters: the invented D&D Beyond sheets (tools/test/fixtures/ddb), turned into stored data by the sheet's own
 # compact() (src/engine/01-model.js, through node), so max HP is the real one (Pip 45, Corwin 48).
 # Run: python3 tools/test/web/boardhptest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import json, os, subprocess, sys, urllib.error, urllib.request
+import json, os, subprocess, sys, time, urllib.error, urllib.request, uuid
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..')
 
@@ -97,12 +103,14 @@ s, _ = hp({'delta': -5}, tok=t2); check('the DM of another table: 404', s == 404
 s, _ = hp({'delta': -5}, tok=t2, table=T2); check('…even naming their own table, for a character seated at ours', s == 404, s)
 s, _ = hp({'delta': -5}, ch=co); check('our DM, for a character not seated at this table: 404', s == 404, s)
 s, _ = hp({'delta': -5}, tok=None); check('signed out: 401', s == 401, s)
+# one tablet for the whole test: every try at a board code counts against this address for 15 minutes, right or not
+# (board_hooks.js join), so on a shared server run this after boardlinktest, which counts its own tries
 s, L = req('POST', '/api/board/link', {'table': T}, td)
 s, J = req('POST', '/api/board/join', {'code': L['code']}) if s == 200 else (s, {})
-check('(a tablet joins this table\'s board)', s == 200 and J.get('token'), [s, J])
+GT = J.get('token')
+check('(a tablet joins this table\'s board)', s == 200 and GT, [s, J])
 s, _ = hp({'delta': -5}, tok=J.get('token')); check('the board tablet: refused (403 or 404)', s in (403, 404), s)
 check('…and none of them changed the tracker', P(ca, ta)['rev'] == n0 and P(ca, ta)['state']['hp'] == 4)
-req('POST', '/api/board/link/end', {'table': T}, td)
 
 # ── A sheet the model can't read: refused, never a guessed max HP (review, 19 Nov) ─────────────────────────────────
 s, bc = req('PATCH', '/api/collections/characters/records/' + cb['id'], {'data': {'syncedAt': STAMP}}, _su())
@@ -114,4 +122,56 @@ check('…and its HP left as it was', P(cb, tb)['state']['hp'] == hp_b, P(cb, tb
 st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP - 1), 'rev': st['rev']}, ta)
 s, r = hp({'delta': -2}); check('a tracker older than the sheet\'s last sync: refused (400, "open their sheet once")', s == 400 and 'open their sheet' in str(r), [s, r])
 check('…and left as it was', P(ca, ta)['state']['hp'] == 4)
+
+# ── The party summary on the board (#252 part 1) ──────────────────────────────────────────────────────────────
+st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP, hp=30, temp=2, cond={'Prone': True}, conc='Bless'), 'rev': st['rev']}, ta)
+s, r = req('POST', '/api/board/open', {'table': T}, tb); BID = r['board']['id'] if s == 200 else ''
+party = {x['id']: x for x in r['board'].get('party', [])} if s == 200 else {}
+check('the board carries a seat per seated character (Pip and Corwin, not Oren)', set(party) == {ca['id'], cb['id']}, list(party))
+pip = party.get(ca['id'], {})
+check('…Pip\'s seat: name, HP, the sheet\'s max HP, temporary HP, conditions, concentration', pip.get('n') == 'Pip Mossbottom' and pip.get('hp') == 30 and pip.get('max') == 45
+      and pip.get('temp') == 2 and pip.get('cond') == ['Prone'] and pip.get('conc') == 'Bless', pip)
+check('…and nothing more of the sheet', set(pip) <= {'id', 'n', 'pic', 'av', 'hp', 'max', 'temp', 'cond', 'conc', 'st'}, sorted(pip))
+check('Pip\'s sheet is Private, yet Corwin\'s player reads Pip\'s seat on the board (Menno, 19 Nov)', ca.get('visibility', 'private') == 'private' and pip.get('hp') == 30)
+s, _ = req('GET', '/api/collections/characters/records/' + ca['id'], tok=tb); check('…while Pip\'s sheet itself stays closed to Corwin\'s player (404)', s == 404, s)
+s, _ = req('GET', '/api/collections/play/records/' + pa['id'], tok=tb); check('…and so does Pip\'s tracker (404)', s == 404, s)
+s, r = req('GET', '/api/collections/boards/records/' + BID, tok=GT)
+check('the board tablet reads every seat too, Private ones included', s == 200 and any(x['id'] == ca['id'] and x['hp'] == 30 for x in r.get('party', [])), [s, r.get('party') if isinstance(r, dict) else r])
+s, _ = req('GET', '/api/collections/boards/records/' + BID, tok=to); check('an outsider can\'t read the board or its summary (404)', s == 404, s)
+s, _ = req('GET', '/api/collections/boards/records/' + BID); check('…nor someone signed out', s in (401, 403, 404), s)
+s, r = hp({'delta': -5}); seat = lambda: {x['id']: x for x in req('GET', '/api/collections/boards/records/' + BID, tok=tb)[1].get('party', [])}
+check('the DM\'s 5 damage shows in the summary (2 temporary first: 30 → 27, temp 0)', s == 200 and seat()[ca['id']]['hp'] == 27 and seat()[ca['id']]['temp'] == 0, seat().get(ca['id']))
+st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], hp=40, cond={}), 'rev': st['rev']}, ta)
+check('Pip\'s player heals on the sheet: the summary follows (40, no conditions)', seat()[ca['id']]['hp'] == 40 and seat()[ca['id']]['cond'] == [], seat().get(ca['id']))
+st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP - 1, hp=1), 'rev': st['rev']}, ta)
+check('a tracker from before the sheet\'s last sync counts as the sheet\'s own HP (34 of 45), as on the sheet', seat()[ca['id']]['hp'] == 34 and seat()[ca['id']]['max'] == 45, seat().get(ca['id']))
+
+# the uploaded portrait, through the board
+k = uuid.uuid4().hex; PHOTO = open(os.path.join(os.path.dirname(__file__), '..', 'fixtures', 'portrait-photo.jpg'), 'rb').read()
+body = ('--%s\r\nContent-Disposition: form-data; name="file"; filename="p.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % k).encode() + PHOTO + ('\r\n--%s--\r\n' % k).encode()
+rq = urllib.request.Request(B + '/api/portrait/' + ca['id'], method='POST', data=body, headers={'content-type': 'multipart/form-data; boundary=' + k, 'Authorization': ta})
+try: up = urllib.request.urlopen(rq).status
+except urllib.error.HTTPError as e: up = e.code
+check('(Pip\'s player uploads a portrait)', up == 200, up)
+check('…the seat says it has one', seat()[ca['id']].get('pic') is True, seat().get(ca['id']))
+ftok = lambda tok: req('POST', '/api/files/token', tok=tok)[1]['token']
+def getpic(tok, table=T, ch=None):
+    try:
+        with urllib.request.urlopen(B + '/api/board/pic/%s/%s?token=%s' % (table, (ch or ca)['id'], tok)) as f: return f.status, f.read()
+    except urllib.error.HTTPError as e: return e.code, b''
+s, img = getpic(ftok(tb)); check('Corwin\'s player gets Pip\'s portrait through the board (a JPEG)', s == 200 and img[:2] == b'\xff\xd8', s)
+s, img = getpic(ftok(GT)); check('…so does the tablet', s == 200 and img[:2] == b'\xff\xd8', s)
+s, img = getpic(ftok(td)); check('…and the DM', s == 200, s)
+s, _ = getpic(ftok(to)); check('an outsider: 404', s == 404, s)
+s, _ = getpic('nonsense'); check('no valid token: 404', s == 404, s)
+s, _ = getpic(ftok(tb), table=T2); check('another table\'s address: 404', s == 404, s)
+s, _ = getpic(ftok(to), table=T2); check('Oren\'s player, naming their own table, for Pip (not seated there): 404', s == 404, s)
+req('POST', '/api/board/link/end', {'table': T}, td)
+s, _ = req('GET', '/api/collections/boards/records/' + BID, tok=GT); check('a tablet whose link ended reads nothing any more', s in (401, 403, 404), s)
+
+# a seat leaving
+mem = req('GET', '/api/collections/memberships/records?filter=' + urllib.request.quote('character="%s"' % cb['id']), tok=_su())[1]['items'][0]
+req('DELETE', '/api/collections/memberships/records/' + mem['id'], tok=_su())
+left = [x['id'] for x in req('GET', '/api/collections/boards/records/' + BID, tok=td)[1].get('party', [])]
+check('Corwin leaves the table: his seat leaves the summary (the DM\'s read)', left == [ca['id']], left)
 sys.exit(0 if ok else 1)
