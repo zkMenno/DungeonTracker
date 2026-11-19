@@ -10,7 +10,9 @@
 // Why the server checks at all: everyone at the table reads the board record live, so nothing may go in that a board
 // could choke on, and a player's phone must not be able to move someone else's token.
 
-const MAX_TOKENS = 60, MAX_UNDO = 10, MAX_XY = 500, MAX_SP = 40, MAX_FOES = 40;
+// the spell-area helpers (phase 2), loaded when needed: the history keeps their entries and fits itself to its field
+const FX = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+const MAX_TOKENS = 60, MAX_XY = 500, MAX_SP = 40, MAX_FOES = 40;
 const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible",
   "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious"];
 const charId = s => typeof s === "string" && /^[a-z0-9]{15}$/.test(s);   // a PocketBase record id (characters)
@@ -81,11 +83,12 @@ function mayMove(t, who, turns, locked) {
   if (locked) return "locked";
   if (!turns) return null;
   const row = Array.isArray(turns.list) ? turns.list[turns.cur] : null;
-  if (!row || !row.c || row.c !== t.id) return "notYourTurn";
+  // a summon (map mode phase 2, k "s") moves on its caster's turn
+  if (!row || !row.c || row.c !== (t.k === "s" ? t.of : t.id)) return "notYourTurn";
   return null;
 }
 
-// Undo and redo: one shared history per board (MAX_UNDO each). An entry: {id, x, y (from), tx, ty (to), by (who moved),
+// Undo and redo: one shared history per board (10 each, board_fx.fitHistory). An entry: {id, x, y (from), tx, ty (to), by (who moved),
 // k (the turn it counted in), n (squares it counted; 0 for the DM or outside a fight)}.
 function moveTurn(turnState, turns) {
   const turn = turnState && typeof turnState === "object" ? turnState : {}, key = turnKey(turns);
@@ -108,7 +111,7 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
   }
   const next = tokens.slice(); next[i] = Object.assign({}, t, to);
   const entry = { id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y, by: String(who.me || ""), k: turn.key, n };
-  return { tokens: next, turn, undo: (Array.isArray(undo) ? undo : []).concat([entry]).slice(-MAX_UNDO), redo: [] };
+  return { tokens: next, turn, undo: FX().fitHistory((Array.isArray(undo) ? undo : []).concat([entry])), redo: [] };
 }
 
 // Undo (dir "undo") or redo ("redo") the last entry whose token is still on the board. In a fight an undone move gives
@@ -116,16 +119,32 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
 // made in this turn (review, 18 Nov: stepping older entries let a token move further than twice its speed, or move
 // out of turn); the DM may step anything. Returns {tokens, turn, undo, redo, done (the entry)}, {err} when refused,
 // or null when there's nothing to do.
-function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm) {
+// Spell areas (map mode phase 2): an entry with `f` is an effect's move or removal, stepped by board_fx.history
+// (fx: the board's effects, ended: whether a removed effect's concentration has ended since); the result then carries
+// fx too. Effects aren't turn-bound (anyone at the table aims them, P2-2), so a fight doesn't limit their entries.
+function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended) {
   const from = (Array.isArray(dir === "undo" ? undo : redo) ? (dir === "undo" ? undo : redo) : []).slice();
   const to = (Array.isArray(dir === "undo" ? redo : undo) ? (dir === "undo" ? redo : undo) : []).slice();
   const turn = moveTurn(turnState, turns);
+  const side = (out, rest) => { out[dir === "undo" ? "undo" : "redo"] = from; out[dir === "undo" ? "redo" : "undo"] = rest; return out; };
   while (from.length) {
-    const e = from.pop(), i = (tokens || []).findIndex(t => t.id === e.id);
+    const e = from.pop();
+    if (e && e.f) {
+      const r = FX().history(dir, e, fx, tokens, ended);
+      if (r.skip) continue;
+      // an effect that can't come back (its spell ended since) leaves the history, or every later Undo would stop on
+      // it (review, 19 Nov): the refusal still tells whoever tapped, and the lists without it are saved
+      if (r.err === "fxEnded") return side({ err: r.err, tokens, fx, turn, done: e }, to);
+      if (r.err) return { err: r.err };
+      to.push(e);
+      return side({ tokens: r.tokens, fx: r.fx, turn, done: e }, FX().fitHistory(to));
+    }
+    const i = (tokens || []).findIndex(t => t.id === e.id);
     if (i < 0) continue;
     if (turns && !isDm) {
       const row = Array.isArray(turns.list) ? turns.list[turns.cur] : null;
-      if (e.k !== turn.key || !row || row.c !== e.id) return { err: "otherTurn" };
+      const tk = tokens[i];   // a summon's moves are its caster's (review, 19 Nov: as mayMove)
+      if (e.k !== turn.key || !row || row.c !== (tk.k === "s" ? tk.of : e.id)) return { err: "otherTurn" };
     }
     const next = tokens.slice();
     next[i] = Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });
@@ -133,7 +152,7 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm) {
     to.push(e);
     const out = { tokens: next, turn, done: e };
     out[dir === "undo" ? "undo" : "redo"] = from;
-    out[dir === "undo" ? "redo" : "undo"] = to.slice(-MAX_UNDO);
+    out[dir === "undo" ? "redo" : "undo"] = FX().fitHistory(to);
     return out;
   }
   return null;

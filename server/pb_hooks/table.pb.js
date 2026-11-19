@@ -8,7 +8,8 @@
 //   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete
-//   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js)
+//   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js); it also
+//     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js)
 //   • a clean-up every 15 minutes: old rolls, unused tables, turn orders untouched for 6 hours, DM codes older than a
 //     day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
@@ -303,6 +304,14 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     const T = tx.findRecordById("tables", t.id);
     if (T.getString("dm") !== me) { gone = true; return; }
     T.set("turns", turns); tx.save(T);
+    // map mode phase 2: spell areas whose rounds have run out leave the board as the turn reaches them (board_fx.js)
+    if (turns) {
+      try {
+        const B = require(`${__hooks}/board_hooks.js`), F = require(`${__hooks}/board_fx.js`), rec = B.boardOf(tx, T.id, false);
+        const r = rec && F.roundsUp(B.J(rec, "fx") || [], B.J(rec, "tokens") || [], turns);
+        if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
+      } catch (err) { console.log("board fx rounds: " + err); }
+    }
   });
   if (gone) throw nope();
   return e.json(200, { ok: true, turns });
