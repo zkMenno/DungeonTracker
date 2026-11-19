@@ -582,6 +582,17 @@
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0,
     party: Array.isArray(r.party) ? r.party : [] });   // the seats' HP and conditions (#252)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
+  // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
+  // a board's fields in different orders, so comparing their JSON text said "changed" for a board that hadn't. That
+  // hid every map hidden or shown from a board freshly opened or just moved on (#277).
+  const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+    : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v === undefined ? null : v);
+  const same = (a, b) => stable(a) === stable(b);
+  // the last history entries match. A board from a route (/api/board/open, a move's answer) only says whether there is
+  // history ([{}] from canUndo), the live record has the entries: that pair can't be told apart, and counts as the
+  // same (tokens are compared on their own; #277).
+  const sameLast = (a, b) => { const x = a[a.length - 1], y = b[b.length - 1]; if (!x || !y) return !x === !y;
+    return !Object.keys(x).length || !Object.keys(y).length || entryKey(x) === entryKey(y); };
   // take in a newer board; says (toast) when someone else's undo or redo moved a token, and slides what moved
   function takeBoard(raw, opts) {
     const nb = norm(raw), ob = st.board;
@@ -607,13 +618,13 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid) && JSON.stringify(ob.fx) === JSON.stringify(nb.fx) && JSON.stringify(ob.party) === JSON.stringify(nb.party) && JSON.stringify(ob.covers) === JSON.stringify(nb.covers);
+    const mapsChanged = ob && !moved.length && same(ob.tokens, nb.tokens) && sameLast(ob.undo, nb.undo) && same(ob.foes, nb.foes) && ob.locked === nb.locked && same(ob.grid, nb.grid) && same(ob.fx, nb.fx) && same(ob.party, nb.party) && same(ob.covers, nb.covers);
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
     if (moved.length && myToken() && moved.includes(myToken().id)) followMe(true);
     if (mapsChanged) readMaps();   // a layout save with nothing else changed: a map was added, removed, hidden or moved
-    if (st.isDm && ob && JSON.stringify(ob.foes) !== JSON.stringify(nb.foes)) readFight();
+    if (st.isDm && ob && !same(ob.foes, nb.foes)) readFight();
   }
   const stepText = (dir, e) => {
     if (e && e.v) return dir === 'undo' ? '{{plain:board.undo.coverUndone who=' + whoName(e.by) + '}}' : '{{plain:board.undo.coverRedone who=' + whoName(e.by) + '}}';
