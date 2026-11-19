@@ -13,18 +13,22 @@
 #            0.005 syncs (D&D Beyond read through the stand-in, then a ~90 KB sheet save; "busy" tickets retried
 #            like busyRetry in web/sw-register.js); a DM saves the fight once a minute, the turn order every 2 minutes
 #   night    4× the rolls and 5× the HP saves; DMs run fights (a save every 5–11 s, turn order every 25–35 s)
+#   map      the evening with every table on map mode's shared board (19 Nov): players open it with its map, move
+#            tokens 3 times a minute (the DM 6), undo now and then; how fast a move reaches the table is timed live
 # Arriving players open their sheet (character, play, notes) spread over the first RAMP seconds of a step; earlier
 # players keep playing. Each step is held HOLD seconds (300). Per step: answers per kind of request (half within,
 # 95 % within, slowest), "busy" answers, errors, live connections and drops, how long a shared roll takes to reach
 # the table live, and from the sampler: memory (anon = the Go heap and stacks; cgroup = with SQLite's file cache),
 # CPU in cores, open connections, out-of-memory kills, container restarts.
 #
+# Each invented account sends its own made-up address (X-Forwarded-For, trusted by setup in the throwaway database only),
+# so per-address limits (map pictures, sign-in) act as they would with real players.
 # Commands (the run sheet with the exact server steps is in DungeonTracker #217):
 #   on the target:    python3 stress-mix.py nomfa <pb_data dir>        (throwaway database: superuser without mailed code)
 #                     python3 stress-mix.py sampler <container> <bind ip:port> [app port, 3000]
 #   on the generator: B=http://<target ip>:3000 python3 stress-mix.py setup 10000
 #                     B=… SAMPLER=http://<target ip>:9100 python3 stress-mix.py run 1000,2500,5000,7500,10000 evening
-#                     B=… SAMPLER=… python3 stress-mix.py burst sync|roll|hp|note|home|connect 2000   (all at once)
+#                     B=… SAMPLER=… python3 stress-mix.py burst sync|roll|hp|note|home|connect|board|move 2000   (all at once)
 # Env: B (target), SAMPLER, STANDIN (bind address of the stand-in D&D Beyond, default 0.0.0.0:8097), DELAY (stand-in
 # answer time, 1 s), HOLD (300), RAMP (60), PROCS (cores), STATE (/root/stress-state.json), OUT (/root/stress-<cmd>.json).
 import asyncio, json, os, sys, time, random, re, math, ipaddress, urllib.parse, collections, threading, subprocess
@@ -39,7 +43,18 @@ PROCS = int(os.environ.get('PROCS', str(os.cpu_count() or 2)))
 SU_LOGIN = {'identity': 'admin@example.test', 'password': 'TestPass-12345'}   # the invented superuser (as tools/devserver.sh)
 PW = 'Passw0rd-xx'
 MIX = {'evening': {'roll': .5, 'hp': .2, 'note': .05, 'home': .05, 'sync': .005, 'dm_fight': 1, 'dm_turn': .5, 'dm_roll': .5},
-       'night':   {'roll': 2, 'hp': 1, 'note': .05, 'home': .05, 'sync': .005, 'dm_fight': 7.5, 'dm_turn': 2, 'dm_roll': 2}}
+       'night':   {'roll': 2, 'hp': 1, 'note': .05, 'home': .05, 'sync': .005, 'dm_fight': 7.5, 'dm_turn': 2, 'dm_roll': 2},
+       # map mode (19 Nov): the evening, with every table on the shared board exploring (no turn order, so anyone moves
+       # any token anywhere): each player at a table moves a token 3 times a minute, the DM 6, and an undo now and then
+       'map':     {'roll': .5, 'hp': .2, 'note': .05, 'home': .05, 'sync': .005, 'dm_fight': 1, 'dm_turn': 0, 'dm_roll': .5,
+                   'move': 3, 'undo': .1, 'dm_move': 6}}
+MAP_JPG = os.path.join(HERE, 'fixtures', 'portrait-photo.jpg')   # a 0.3 MB photo stands in for a battle map
+def multipart(data, name='map.jpg'):
+    k = 'stressboundary' + str(random.randrange(10 ** 9))
+    return (f'--{k}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: image/jpeg\r\n\r\n'.encode()
+            + data + f'\r\n--{k}--\r\n'.encode(), 'multipart/form-data; boundary=' + k)
+def tick_x(): return int(time.time() * 10) % 1000 - 500   # a move's x carries its send time (0.1 s steps, 100 s round)
+def tick_age(x): return ((int(time.time() * 10) % 1000 - 500) - x) % 1000 / 10
 
 def guard(url):   # only a private or loopback IP address: never a name (staging, live), never a public address
     h = urllib.parse.urlparse(url).hostname or ''
@@ -91,6 +106,9 @@ def sampler(name, bind, port='3000'):   # GET / → the container's numbers now,
 
 # ── generator side: a small HTTP/1.1 client on asyncio (standard library only: the test runs with `python3 -I` on a
 # server where nothing is installed). Keep-alive pool per process; chunked bodies (Go streams large answers that way).
+def fake_ip(tok):   # each invented account its own address, as real players have (setup trusts X-Forwarded-For in the
+    import zlib       # throwaway database only), so per-address limits (pictures, sign-in) act as they would live
+    h = zlib.crc32(tok.encode()); return f'10.{h >> 16 & 255}.{h >> 8 & 255}.{h & 255 or 1}'
 class Http:
     def __init__(s, size):
         u = urllib.parse.urlparse(B); s.host, s.port = u.hostname, u.port or 80; s.free = []; s.sem = asyncio.Semaphore(size)
@@ -111,10 +129,11 @@ class Http:
                 if n == 0: await r.readline(); return out
                 out += await r.readexactly(n); await r.readline()
         return await r.read()
-    def send(s, w, m, p, body, tok, extra=''):
-        b = json.dumps(body).encode() if body is not None else b''
-        w.write((f'{m} {p} HTTP/1.1\r\nHost: {s.host}:{s.port}\r\nContent-Length: {len(b)}\r\n' + ('Content-Type: application/json\r\n' if b else '')
-                 + (f'Authorization: {tok}\r\n' if tok else '') + extra + '\r\n').encode() + b)
+    def send(s, w, m, p, body, tok, extra=''):   # body: JSON, or (bytes, content type) for an upload
+        if isinstance(body, tuple): b, ct = body
+        else: b, ct = (json.dumps(body).encode() if body is not None else b''), 'application/json'
+        w.write((f'{m} {p} HTTP/1.1\r\nHost: {s.host}:{s.port}\r\nContent-Length: {len(b)}\r\n' + (f'Content-Type: {ct}\r\n' if b else '')
+                 + (f'Authorization: {tok}\r\nX-Forwarded-For: {fake_ip(tok)}\r\n' if tok else '') + extra + '\r\n').encode() + b)
     async def call(s, m, p, body, tok):
         r, w = s.free.pop() if s.free else await asyncio.open_connection(s.host, s.port)
         try:
@@ -135,10 +154,11 @@ async def req(s, m, p, body=None, tok=None, timeout=120):
     except asyncio.CancelledError: raise
     except Exception as e:
         return 0, {'message': type(e).__name__ + ' ' + str(e)[:60]}, time.time() - t0
-async def stream(tok_unused=None):   # the page's live connection: yields (event, data) as they arrive
+async def stream(tok=None):   # the page's live connection: yields (event, data) as they arrive; tok: whose (its address)
     u = urllib.parse.urlparse(B); r, w = await asyncio.wait_for(asyncio.open_connection(u.hostname, u.port or 80), 30)
     try:
-        w.write(f'GET /api/realtime HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\nAccept: text/event-stream\r\n\r\n'.encode()); await w.drain()
+        w.write((f'GET /api/realtime HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\nAccept: text/event-stream\r\n'
+                 + (f'X-Forwarded-For: {fake_ip(tok)}\r\n' if tok else '') + '\r\n').encode()); await w.drain()
         h = Http.__new__(Http); st, hd = await asyncio.wait_for(Http.head(h, r), 30)
         if st != 200: raise ConnectionError(f'HTTP {st}')
         chunked = 'chunked' in hd.get('transfer-encoding', ''); buf = b''; ev = data = None
@@ -172,6 +192,15 @@ def fight(hp=None):   # the DM screen's stored fight: 4 goblins and an ogre (as 
     copies.append({'id': 'o1aaa', 't': 'ogr1', 'name': 'Ogre', 'max': 59, 'hp': hp.get('o1aaa', 59)})
     return {'types': types, 'copies': copies, 'num': {'gob1': 4, 'ogr1': 1}, 'init': {'goblin': [c['id'] for c in copies[:4]]}}
 HOME_F = urllib.parse.quote('id,collectionId,name,owner,handle,campaign,visibility,verified,ddb_id,updated,pinned,archived,sort,portrait,data.race.name,data.classes,data.campaign,data.avatar')
+async def board_open(s, t, tok):   # what opening the board costs: the board, its map list, a file token, the phone-size map
+    t1 = time.time()
+    x = await asyncio.gather(req(s, 'POST', '/api/board/open', {'table': t['id']}, tok, timeout=300),
+                             req(s, 'GET', '/api/collections/board_maps/records?filter=' + urllib.parse.quote(f"board='{t['board']}'"), tok=tok, timeout=300),
+                             req(s, 'POST', '/api/files/token', None, tok, timeout=300))
+    st = max(y[0] for y in x)
+    if st == 200 and t.get('small'):
+        st = (await req(s, 'GET', f"/api/files/board_maps/{t['map']}/{t['small']}?thumb=&token={(x[2][1] or {}).get('token', '')}", timeout=300))[0]
+    return st, x[0][1], time.time() - t1
 def at_table(i): return i % 50 < 15   # in every block of 50 characters 15 sit at 3 tables: 30 % for any step that's a multiple of 50
 
 # ── setup: invented accounts (4 characters each), characters with a play record, tables with a DM and a fight ──
@@ -180,7 +209,8 @@ async def setup(n):
     n = math.ceil(n / 50) * 50; A = max(5, math.ceil(n / 4)); T = n // 50 * 3
     s = Http(64); sem = asyncio.Semaphore(32)
     su = must(await req(s, 'POST', '/api/collections/_superusers/auth-with-password', SU_LOGIN), 'superuser (run nomfa first?)')['token']
-    must(await req(s, 'PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, su), 'rate limits off')   # one generator IP
+    must(await req(s, 'PATCH', '/api/settings', {'rateLimits': {'enabled': False},   # PocketBase's own limits off; per-account
+                                                 'trustedProxy': {'headers': ['X-Forwarded-For'], 'useLeftmostIP': True}}, su), 'test settings')   # addresses
     async def account(e):   # made by the superuser (no sign-up by request since #45), signed in by "impersonate": newer
         async with sem:      # builds hand out no session for a plain password sign-in (AppInfra README, 17 Nov)
             u = must(await req(s, 'POST', '/api/collections/users/records', {'email': e, 'password': PW, 'passwordConfirm': PW, 'verified': True}, su), 'account ' + e)
@@ -212,7 +242,23 @@ async def setup(n):
                 c = chars[i]; must(await req(s, 'POST', '/api/tables/join', {'code': code, 'character': c['id']}, accs[c['acc']]['tok']), 'join'); c['table'] = t
             mine = [y for y in must(await req(s, 'GET', '/api/tables', tok=d['tok']), 'tables')['tables'] if y['id'] == tid][0]
             dmfeed = mine.get('dm_feed') or must(await req(s, 'GET', f"/api/collections/roll_feeds/records?filter=" + urllib.parse.quote(f"table='{tid}'&&audience='dm'"), tok=su), 'dm feed')['items'][0]['id']
-        return {'id': tid, 'feed': mine['feed'], 'dm_feed': dmfeed, 'fight': f['id'], 'tok': d['tok'], 'uid': d['uid'], 'first': members[0]}
+            board = await map_board(tid, d['tok'], [chars[i]['id'] for i in members])
+        return {'id': tid, 'feed': mine['feed'], 'dm_feed': dmfeed, 'fight': f['id'], 'tok': d['tok'], 'uid': d['uid'], 'first': members[0], **board}
+    jpg = open(MAP_JPG, 'rb').read(); one_pic = asyncio.Semaphore(1)
+    async def map_board(tid, tok, members):   # map mode: the table's board, one map picture, the party and the fight on it
+        r = await req(s, 'POST', '/api/board/open', {'table': tid}, tok)
+        if r[0] == 404 and 'notThere' not in str(r[1]): return {'board': None}   # a build before map mode
+        bid = must(r, 'board open')['board']['id']
+        async with one_pic:   # the server makes one picture at a time (server/portrait.go) and turns the rest away
+            for _ in range(60):
+                r = await req(s, 'POST', f'/api/board/map/{tid}', multipart(jpg), tok, timeout=300)
+                if r[0] not in (429, 503): break
+                await asyncio.sleep(0.3)
+        mp_ = must(r, 'map upload')
+        place = [{'k': 'c', 'id': c, 'x': 2 + j, 'y': 2} for j, c in enumerate(members)] + [{'k': 'f', 'id': f, 'x': 10 + j, 'y': 8} for j, f in enumerate(['g1aa', 'g2aa', 'g3aa', 'g4aa', 'o1aaa'])]
+        must(await req(s, 'POST', '/api/board/layout', {'table': tid, 'place': place}, tok), 'board layout')
+        small = must(await req(s, 'GET', f'/api/collections/board_maps/records/{mp_["id"]}', tok=tok), 'map record').get('small', '')
+        return {'board': bid, 'map': mp_['id'], 'small': small, 'tokens': [x['id'] for x in place]}
     tables = await asyncio.gather(*[table(t) for t in range(T)])
     await s.close()
     json.dump({'accs': accs, 'chars': chars, 'tables': tables}, open(STATE, 'w'))
@@ -234,11 +280,11 @@ def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves 
     async def main():
         rs = Http(400); keep = set()   # live-connection tasks: held here, or asyncio may drop them while they wait
         async def connect(tok, subs, me):   # the page's live connection: PB_CONNECT, the subscriptions; reconnects like the SDK
-            first = True
+            first = True; seen = {}
             while not over():
                 up = False
                 try:
-                    async for ev, data in stream():
+                    async for ev, data in stream(tok):
                                 if ev == 'PB_CONNECT':
                                     x = await req(rs, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
                                     note('live connect' if first else 'live reconnect', x); first = False
@@ -246,6 +292,13 @@ def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves 
                                 elif ev.startswith('dt/notes/'):   # #110 ping: the sheet loads its own notes again
                                     ch = ev[len('dt/notes/'):]
                                     note('notes reload (ping)', await req(rs, 'GET', '/api/collections/notes/records?perPage=200&filter=' + urllib.parse.quote(f"character='{ch}'&&scope='own'"), tok=tok))
+                                elif ev.startswith('boards/') and me:   # a moved token's x carries when it was sent
+                                    try: toks = {k['id']: k['x'] for k in json.loads(data)['record']['tokens']}
+                                    except Exception: toks = {}
+                                    for k, x in toks.items():
+                                        if seen.get(k) not in (None, x):   # over 5 s is an undo putting an old place back, not a delay
+                                            if tick_age(x) < 5: stats[step_now()].t['move reaches the table live'].append(tick_age(x))
+                                    seen.update(toks)
                                 elif ev.startswith('roll_feeds') and me:
                                     try: rolls = json.loads(data)['record']['rolls']
                                     except Exception: rolls = []
@@ -269,12 +322,15 @@ def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves 
         async def player(i, delay):
             await asyncio.sleep(delay); c = chars[i]; a = accs[c['acc']]; tok = a['tok']; me = f'c{i}'; t = tables[c['table']] if c['table'] is not None else None
             subs = ['play/' + c['play'], 'dt/notes/' + c['id']] + (['roll_feeds/' + t['feed'], 'tables/' + t['id']] if t else [])
+            board = bool(t and t.get('board') and R.get('move'))   # map mix: this player has the table's board open
+            if board: subs.append('boards/' + t['board'])
             keep.add(asyncio.create_task(connect(tok, subs, me if t and i == t['first'] else '')))   # one listener per table times the rolls
             x = await asyncio.gather(req(rs, 'GET', '/api/collections/characters/records/' + c['id'], tok=tok),
                                      req(rs, 'GET', '/api/collections/play/records?filter=' + urllib.parse.quote(f"character='{c['id']}'"), tok=tok),
                                      req(rs, 'GET', '/api/collections/notes/records?perPage=200&filter=' + urllib.parse.quote(f"character='{c['id']}'&&scope='own'"), tok=tok))
             note('sheet open', (max(y[0] for y in x), x[0][1], max(y[2] for y in x)))
-            rnd = random.Random(i); kinds = ['roll', 'hp', 'note', 'home', 'sync']; rate = sum(R[k] for k in kinds); hp = 30
+            if board: note('board open (with its map)', await board_open(rs, t, tok))
+            rnd = random.Random(i); kinds = ['roll', 'hp', 'note', 'home', 'sync'] + (['move', 'undo'] if board else []); rate = sum(R[k] for k in kinds); hp = 30
             while True:
                 await asyncio.sleep(rnd.expovariate(rate / 60)); k = rnd.choices(kinds, [R[k] for k in kinds])[0]
                 if over(): return
@@ -291,12 +347,16 @@ def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves 
                     note('note write', await req(rs, 'POST', '/api/collections/notes/records', {'character': c['id'], 'author': a['uid'], 'scope': 'own', 'kind': 'story', 'text': 'Stress note ' + str(rnd.random()), 'at': int(time.time() * 1000)}, tok))
                 elif k == 'home':
                     note('home list', await req(rs, 'GET', '/api/collections/characters/records?perPage=1000&skipTotal=1&sort=name&fields=' + HOME_F + '&filter=' + urllib.parse.quote(f"owner='{a['uid']}'"), tok=tok))   # web/index.js loadLists
+                elif k == 'move': note('token move', await req(rs, 'POST', '/api/board/move', {'table': t['id'], 'id': rnd.choice([c['id']] * 3 + t['tokens']), 'x': tick_x(), 'y': rnd.randint(0, 20)}, tok))
+                elif k == 'undo': note('undo', await req(rs, 'POST', '/api/board/undo', {'table': t['id']}, tok))
                 else: await sync(c, a)
         async def dm(ti, delay):
             await asyncio.sleep(delay); t = tables[ti]; tok = t['tok']; rnd = random.Random(t['id']); hp = {}; rno = 1
-            keep.add(asyncio.create_task(connect(tok, ['roll_feeds/' + t['feed'], 'roll_feeds/' + t['dm_feed'], 'foe_fights/' + t['fight'], 'dt/foes/' + t['uid']], '')))
+            board = bool(t.get('board') and R.get('dm_move'))
+            keep.add(asyncio.create_task(connect(tok, ['roll_feeds/' + t['feed'], 'roll_feeds/' + t['dm_feed'], 'foe_fights/' + t['fight'], 'dt/foes/' + t['uid']] + (['boards/' + t['board']] if board else []), '')))
             note('DM screen open', await req(rs, 'GET', '/api/foes/fight?table=' + t['id'], tok=tok))
-            kinds = ['dm_fight', 'dm_turn', 'dm_roll']; rate = sum(R[k] for k in kinds)
+            if board: note('board open (with its map)', await board_open(rs, t, tok))
+            kinds = ['dm_fight', 'dm_turn', 'dm_roll'] + (['dm_move'] if board else []); rate = sum(R[k] for k in kinds)
             while True:
                 await asyncio.sleep(rnd.expovariate(rate / 60)); k = rnd.choices(kinds, [R[k] for k in kinds])[0]
                 if over(): return
@@ -306,6 +366,7 @@ def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves 
                 elif k == 'dm_turn':
                     rows = [{'n': f'Hero {j}', 't': rnd.randint(1, 25)} for j in range(5)] + [{'n': 'Goblins', 't': 12}, {'n': 'Ogre', 't': 6}]
                     note('turn order (DM)', await req(rs, 'POST', '/api/tables/turns', {'table': t['id'], 'turns': {'since': int(time.time() * 1000) - 60000, 'round': rno, 'cur': rnd.randrange(len(rows)), 'list': rows}}, tok)); rno = rno % 50 + 1
+                elif k == 'dm_move': note('token move (DM)', await req(rs, 'POST', '/api/board/move', {'table': t['id'], 'id': rnd.choice(t['tokens'][-5:]), 'x': tick_x(), 'y': rnd.randint(0, 20)}, tok))
                 else: note('roll (DM)', await req(rs, 'POST', '/api/roll', {'dice': [{'n': 1, 's': 20}], 'mod': 4, 'kind': 'attack', 'label': 'Scimitar', 'table': t['id'], 'to': 'table'}, tok))
         tasks, prev = [], 0
         for k, n in enumerate(steps):
@@ -406,9 +467,13 @@ async def burst(kind, n):   # n players do the same thing in the same second; on
     # sync: press Sync (D&D Beyond read with busyRetry's waits, then the sheet save; #85 / #222)
     # roll: a roll (at a table: shared, the rest their own) · hp: an HP save · note: a new note · home: the home list
     # connect: open the sheet's live connection and subscribe (the moment a table night starts)
+    # board: open the table's board with its map picture · move: move your own token (map mode; players at tables)
     standin(); samples, stop = [], [False]; threading.Thread(target=poll_sampler, args=(samples, stop), daemon=True).start()
-    st = json.load(open(STATE)); accs, chars, tables = st['accs'], st['chars'][:n], st['tables']
-    if len(chars) < n: sys.exit(f'only {len(chars)} players set up, {n} asked')
+    st = json.load(open(STATE)); accs, tables = st['accs'], st['tables']
+    if kind in ('board', 'move'):   # map mode: players at a table with a board
+        chars = [c for c in st['chars'] if c['table'] is not None and tables[c['table']].get('board')][:n]
+    else: chars = st['chars'][:n]
+    if len(chars) < n: sys.exit(f'only {len(chars)} players set up for {kind}, {n} asked')
     s = Http(100000); res = collections.Counter(); times = []; held = []; ready = asyncio.Event()
     async def one(i, c):
         a = accs[c['acc']]; tok = a['tok']; t1 = time.time(); t = tables[c['table']] if c['table'] is not None else None
@@ -422,6 +487,8 @@ async def burst(kind, n):   # n players do the same thing in the same second; on
             body = {'dice': [{'n': 1, 's': 20}], 'mod': 3, 'kind': 'check', 'label': 'Check', 'character': c['id']}
             if t: body.update(table=t['id'], to='table')
             r = await req(s, 'POST', '/api/roll', body, tok, timeout=300)
+        elif kind == 'board': r = await board_open(s, t, tok)
+        elif kind == 'move': r = await req(s, 'POST', '/api/board/move', {'table': t['id'], 'id': c['id'], 'x': random.randint(-50, 50), 'y': random.randint(0, 20)}, tok, timeout=300)
         elif kind == 'hp': r = await req(s, 'PATCH', '/api/collections/play/records/' + c['play'], {'state': {'hp': random.randint(1, 30), 'temp': 0}}, tok, timeout=300)
         elif kind == 'note': r = await req(s, 'POST', '/api/collections/notes/records', {'character': c['id'], 'author': a['uid'], 'scope': 'own', 'kind': 'story', 'text': 'Burst note', 'at': int(time.time() * 1000)}, tok, timeout=300)
         elif kind == 'home': r = await req(s, 'GET', '/api/collections/characters/records?perPage=1000&skipTotal=1&sort=name&fields=' + HOME_F + '&filter=' + urllib.parse.quote(f"owner='{a['uid']}'"), tok=tok, timeout=300)
@@ -429,7 +496,7 @@ async def burst(kind, n):   # n players do the same thing in the same second; on
             subs = ['play/' + c['play'], 'dt/notes/' + c['id']] + (['roll_feeds/' + t['feed'], 'tables/' + t['id']] if t else [])
             r = (0, {'message': 'no PB_CONNECT'}, 0)
             try:
-                g = stream(); ev, data = await asyncio.wait_for(g.__anext__(), 120)
+                g = stream(tok); ev, data = await asyncio.wait_for(g.__anext__(), 120)
                 if ev == 'PB_CONNECT': r = await req(s, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok, timeout=120)
                 held.append(g)
             except Exception as e: r = (0, {'message': type(e).__name__}, 0)
