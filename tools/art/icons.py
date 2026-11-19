@@ -10,8 +10,8 @@
 #   index.json    {v, drawn: [families], ids: {monster id: [family, accent, mark]}}: v is a hash of the set, so a
 #                 changed drawing reaches phones (URLs carry ?v=)
 # A monster whose family isn't drawn yet keeps #284's creature-type icon (the board falls back to it).
-# Run: python3 tools/art/icons.py [--sheet out.html]   (--sheet also writes a contact sheet of the drawn families as
-# round tokens at 40, 64 and 120 px, dark and light, to look at; tools/test/monster-icons.js checks the output)
+# Run: python3 tools/art/icons.py [--sheet out.html [--only goblin,orc]] [--grid out.html]   (--sheet writes a contact sheet of every variant, --grid the compact one sent to Menno;
+# both show the drawn families as round tokens at 40, 64 and 120 px, dark and light, to look at; tools/test/monster-icons.js checks the output)
 import hashlib, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from icon_art import DRAW, MARKS, HEAD
@@ -45,6 +45,36 @@ def main():
         if n not in keep: os.remove(os.path.join(OUT, n))
     print(len(DRAW), 'of', len(FAM), 'families drawn,', sum(1 for v in ids.values() if v[0] in DRAW), 'of', len(ids), 'monsters')
     if '--sheet' in sys.argv: sheet(sys.argv[sys.argv.index('--sheet') + 1], ids)
+    if '--grid' in sys.argv: grid(sys.argv[sys.argv.index('--grid') + 1], ids)
+
+def grid(path, ids):
+    # the compact one to send round: each drawn family at 120 and 40 px, dark and light, and the dragon colours at 40
+    sp = ('<svg xmlns="http://www.w3.org/2000/svg" style="display:none">' + ''.join(
+        f'<symbol id="m-{k}" viewBox="0 0 48 48" {HEAD}>{v}</symbol>' for k, v in DRAW.items()) + ''.join(
+        f'<symbol id="k-{k}" viewBox="0 0 48 48" {HEAD}>{v}</symbol>' for k, v in MARKS.items()) + '</svg>')
+    def tok(f, acc, mark, px, dark):
+        bg, ink = ('#2A2118', '#F4E9D2') if dark else ('#F3E7CF', '#2B2118')
+        mk = f'<use href="#k-{mark}"/>' if mark else ''
+        return (f'<span class="tok" style="width:{px}px;height:{px}px;background:{bg};color:{ink};--ia:{acc};--tb:{bg}">'
+                f'<svg viewBox="0 0 48 48" width="{round(px * .8)}" height="{round(px * .8)}"><use href="#m-{f}"/>{mk}</svg></span>')
+    cells = []
+    for f in sorted(DRAW, key=lambda k: (FAM[k]['part'], k)):
+        i, (_, acc, mark) = next((i, v) for i, v in ids.items() if v[0] == f and not v[2]) if any(v[0] == f and not v[2] for v in ids.values()) else next((i, v) for i, v in ids.items() if v[0] == f)
+        cells.append(f'<div class="c"><div class="big">{tok(f, acc, mark, 120, True)}{tok(f, acc, mark, 120, False)}</div>'
+                     f'<div class="sm">{tok(f, acc, mark, 40, True)}{tok(f, acc, mark, 40, False)}<b>{f}</b></div></div>')
+    dr = ''.join(f'<span class="d">{tok("dragon", v[1], v[2], 40, True)}<small>{i.replace("-dragon", "")}</small></span>'
+                 for i, v in ids.items() if v[0] == 'dragon' and i.startswith('adult-'))
+    vs = ''.join(f'<span class="d">{tok(*ids[i], 40, True)}<small>{i}</small></span>' for i in
+                 ['goblin-boss', 'dire-wolf', 'swarm-of-rats', 'werewolf-wolf', 'red-dragon-wyrmling', 'young-red-dragon', 'ancient-red-dragon', 'frost-giant', 'fire-giant', 'archmage'] if ids[i][0] in DRAW)
+    html = f'''<!doctype html><meta charset=utf-8><title>Monster icons, part 1</title><style>body{{margin:0;padding:16px;background:#1B2430;font:13px Georgia,serif;color:#EDE3CF;width:1180px}}
+h1{{font-size:18px;margin:0 0 2px}} p{{margin:0 0 12px;color:#B9AE98}} .g{{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px}}
+.c{{display:flex;flex-direction:column;gap:6px}} .big,.sm{{display:flex;gap:8px;align-items:center}} b{{font-weight:normal;margin-left:6px}}
+.tok{{display:grid;place-items:center;border-radius:50%;box-shadow:0 0 0 2px #1d1712,0 0 0 3px #6B5A40;flex:none}}
+.row{{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0 0}} .d{{display:flex;flex-direction:column;align-items:center;gap:4px;width:92px}} small{{color:#B9AE98;font-size:11px;text-align:center}}</style>
+{sp}<h1>Monster icons, part 1: {len(DRAW)} families, {sum(1 for v in ids.values() if v[0] in DRAW)} of {len(ids)} monsters</h1>
+<p>Each family as a round token at 120 and 40 px, dark and light theme. Below: the ten dragon colours (adult) and some variants with their marks, at 40 px.</p>
+<div class="g">{''.join(cells)}</div><div class="row">{dr}</div><div class="row">{vs}</div>'''
+    open(path, 'w').write(html)
 
 def sheet(path, ids):
     # every drawn family's members as tokens (the family's own look first, then each variant), dark and light
@@ -57,7 +87,9 @@ def sheet(path, ids):
         return (f'<span class="tok" style="width:{px}px;height:{px}px;background:{bg};color:{ink};--ia:{acc};--tb:{bg}">'
                 f'<svg viewBox="0 0 48 48" width="{round(px * .8)}" height="{round(px * .8)}"><use href="#m-{f}"/>{mk}</svg></span>')
     rows = []
+    only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
     for f in sorted(DRAW, key=lambda k: (FAM[k]['part'], k)):
+        if only and f not in only: continue
         mem = [(i, v) for i, v in ids.items() if v[0] == f]
         # one row per family: its plain look big and small, then each distinct accent+mark small
         seen, var = set(), []

@@ -341,8 +341,8 @@
    "part": 1,
    "acc": "#B3261E",
    "ids": {
-    "vampire-vampire": {"mark": "crown"},
     "vampire-spawn": {},
+    "vampire-vampire": {"mark": "crown"},
     "vampire-mist": {},
     "vampire-familiar": {}
    }
