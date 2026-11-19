@@ -188,6 +188,10 @@ path = os.path.join(DATA, 'storage', mrec.get('collectionId', ''), MID)
 jpgs = lambda: [f for f in os.listdir(path) if f.endswith('.jpg')] if os.path.isdir(path) else []
 had = len(jpgs()) == 2
 s, _ = req('DELETE', '/api/board/map/' + MID, tok=td)
+# PocketBase removes a deleted record's files in the background (core/base.go, routine.FireAndForget), so the answer can
+# arrive before the files are gone. Wait for that state, up to 3 s (REVIEW.md R13), instead of checking once (#251).
+gone_by = time.time() + 3
+while jpgs() and time.time() < gone_by: time.sleep(0.05)
 check('the DM removes a map, and both its files leave the disk', s == 200 and had and not jpgs(), [s, had])
 
 # ── Gone with the table ────────────────────────────────────────────────────────────
