@@ -170,6 +170,8 @@ function endLinks(app, links) {
 // POST /api/board/link {table}: the asker's new link (their older one at this table ends). The code is only in this answer.
 function makeLink(e) {
   const at = host(e), bu2 = bu;
+  // 10 new codes a minute per account: each one is a row until the hourly clean-up (review, 19 Nov)
+  if (!recent("board-link-make:" + at.me, 10, 60000)) throw new TooManyRequestsError("{{plain:server.board.tooMany}}");
   let code = "", expires = 0, full = false;
   $app.runInTransaction(tx => {
     if (!at.isDm && !seated(tx, at.t.id, at.me)) { full = null; return; }
@@ -219,6 +221,7 @@ function linkStatus(e) {
 function linksOnLeave(app, membership) {
   const t = membership.getString("table"), u = membership.getString("user");
   try { if (app.findRecordById("tables", t).getString("dm") === u) return; } catch (_) { return; }
+  if (seated(app, t, u)) return;   // still seated with another character (review, 19 Nov)
   endLinks(app, liveOf(app, t, u));
 }
 

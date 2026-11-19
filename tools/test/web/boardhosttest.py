@@ -71,6 +71,14 @@ check('…which leaves the others\' on', board(GA) == 200)
 s, _ = link(td, '/end', {'link': idC}); check('the DM ends another host\'s link', s == 200 and link(tc, '/status')[1].get('active') is False, s)
 s, _ = req('POST', '/api/board/link/end', {'table': T, 'link': 'nosuchlink00001'}, td); check('a link that isn\'t there: 404', s == 404, s)
 
+# ── A player seated with two characters keeps their link when one of them leaves (review, 19 Nov) ─────────────
+cb2 = mk(tb, ib, 900000003); s, _ = req('POST', '/api/tables/join', {'code': CODE, 'character': cb2['id']}, tb)
+check('(Corwin\'s player seats a second character)', s == 200, s)
+s, LB2 = link(tb); check('(and opens a link)', s == 200, s)
+memb = req('GET', '/api/collections/memberships/records?filter=' + urllib.parse.quote('character="%s"' % cb2['id']), tok=_su())[1]['items'][0]
+req('DELETE', '/api/collections/memberships/records/' + memb['id'], tok=_su())
+check('one of their characters leaves: the link stays on (they\'re still seated)', link(tb, '/status')[1].get('active') is True, link(tb, '/status')[1])
+
 # ── A host who leaves takes their link along ─────────────────────────────────────────────────────────
 mem = req('GET', '/api/collections/memberships/records?filter=' + urllib.parse.quote('character="%s"' % ca['id']), tok=_su())[1]['items'][0]
 req('DELETE', '/api/collections/memberships/records/' + mem['id'], tok=_su())
