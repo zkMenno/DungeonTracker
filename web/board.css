@@ -38,6 +38,9 @@ body.mode-corners .bstage{cursor:crosshair}
 .bworld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .bworld.glide{transition:transform 250ms var(--ease-in-out)}
 .bpaper,.bgrid,.bmap,.btok{position:absolute;left:0;top:0;transform-origin:0 0}
+/* effect layers (#253): world space, zero size, never take taps (children inherit pointer-events); #bfx under the
+   tokens for areas, #bfxtop over them for words and bursts */
+.bfx{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
 /* no map yet: parchment under the grid (the theme's raised colour, light or dark) */
 .bpaper{background:var(--raised);border-radius:4px;box-shadow:0 0 0 1px var(--line)}
 .bgrid{pointer-events:none;--line:1px;

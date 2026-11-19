@@ -117,6 +117,31 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await h.goto(B + '/board/' + tid); await h.waitForSelector('#bbar'); await h.waitForFunction(() => document.body.classList.contains('ready'));
   ok('on a laptop Follow me starts off', (await h.getAttribute('#bfollow', 'aria-pressed')) === 'false');
 
+  // ── Seams for phase 2 (#253): layers, window.BOARD, fx events, the observable view ──
+  const layers = await d.evaluate(() => { const ids = [...document.querySelector('#bworld').children].map(e => e.id);
+    const fx = document.querySelector('#bfx'), top = document.querySelector('#bfxtop');
+    return { ids, fx: fx && getComputedStyle(fx).pointerEvents, top: top && getComputedStyle(top).pointerEvents, frozen: Object.isFrozen(window.BOARD) && Object.isFrozen(window.BOARD.fx),
+      api: !!window.BOARD && ['sqToWorld', 'toWorld', 'snap'].every(k => typeof BOARD.geom[k] === 'function') && BOARD.geom.sq > 0 && typeof BOARD.state === 'function' };
+  });
+  ok('#bfx sits between the grid and the tokens, #bfxtop over the tokens', layers.ids.join(',') === 'bpaper,bmaps,bgrid,bfx,btokens,bfxtop', layers.ids);
+  ok('…both take no taps (pointer-events: none)', layers.fx === 'none' && layers.top === 'none', layers);
+  ok('window.BOARD is frozen and has geom, view, fx and state()', layers.frozen && layers.api, layers);
+  { const s0 = await d.evaluate(() => BOARD.state()); const g = s0.tokens.find(x => x.id === 'gobc1');
+    ok('BOARD.state() is a copy: the goblin with its square and DM-readable HP, the grid', !!g && g.x === gob0.x && g.hp === 7 && s0.grid.sq > 0 && s0.isDm === true, g);
+    await d.evaluate(() => { BOARD.state().tokens.length = 0; });
+    ok('…changing the copy changes nothing on the board', (await d.evaluate(() => BOARD.state().tokens.length)) === 3); }
+  // every board records what BOARD.fx and BOARD.view.on tell it, as #239 and phase 2 will listen
+  const record = p => p.evaluate(() => { window.__fx = []; for (const ty of ['move', 'hp', 'down', 'up', 'cond', 'turn']) BOARD.fx.on(ty, e => __fx.push([ty, e]));
+    window.__views = []; BOARD.view.on(v => __views.push(v)); });
+  for (const p of [a, h, d]) await record(p);
+  const fxOf = (p, ty, id) => p.evaluate(([ty, id]) => __fx.filter(x => x[0] === ty && (!id || x[1].id === id)).map(x => x[1]), [ty, id]);
+  const uidOf = p => p.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')).record.id);
+  const pipUid = await uidOf(a);
+  { const z0 = await h.evaluate(() => BOARD.view.get().z); await h.click('#bstage', { position: { x: 5, y: 400 } }).catch(() => {}); await h.keyboard.press('+');
+    const v = await h.evaluate(() => __views[__views.length - 1]);
+    ok('BOARD.view.on fires on a zoom with the new {x, y, z}', !!v && v.z > z0 && Number.isFinite(v.x) && Number.isFinite(v.y), { z0, v });
+    await h.keyboard.press('-'); await h.evaluate(() => { __views.length = 0; }); }
+
   // ── Pip drags the goblin 2.4 squares: it snaps to 2, every board shows it within a second ──
   const gEl = '.btok[data-id="gobc1"]';
   const tr = (p, sel) => p.evaluate(s => getComputedStyle(document.querySelector(s)).transform, sel);
@@ -133,6 +158,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const at = (p, sel) => p.evaluate(s => document.querySelector(s).style.transform, sel);
   await h.waitForFunction(([s, want]) => document.querySelector(s).style.transform === want, [gEl, await at(d, gEl)], { timeout: 3000 }).catch(() => {});
   ok('…and so does Corwin\'s', (await at(h, gEl)) === (await at(d, gEl)), [await at(h, gEl), await at(d, gEl)]);
+  { const dm = await fxOf(d, 'move', 'gobc1'), own = await fxOf(a, 'move', 'gobc1');
+    ok('BOARD.fx on the DM\'s board: a remote move of the goblin, 2 squares, by Pip\'s player', dm.length === 1 && dm[0].remote === true && dm[0].step === '' && dm[0].to.x === dm[0].from.x + 2 && dm[0].by === pipUid && dm[0].slide === true, dm);
+    ok('…on Pip\'s own board: the same move, not remote', own.length === 1 && own[0].remote === false && own[0].by === pipUid, own); }
 
   // ── Corwin's Undo: back on every board, with a toast ──
   await h.waitForFunction(() => !document.querySelector('#bundo').disabled);
@@ -143,6 +171,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const toastOf = p => p.textContent('#btoasts');
   ok('every board says "Goblin 1’s move undone"', [await toastOf(a), await toastOf(h), await toastOf(d)].every(s => /Goblin 1’s move undone/.test(s)), [await toastOf(a), await toastOf(h), await toastOf(d)]);
   ok('…Pip\'s board says Pip moved it ("moved by you")', /moved by you/.test(await toastOf(a)));
+  { const dm = await fxOf(d, 'move', 'gobc1'), co = await fxOf(h, 'move', 'gobc1');
+    ok('BOARD.fx on the DM\'s board: the undo comes as a remote move back, step "undo"', dm.length === 2 && dm[1].step === 'undo' && dm[1].remote === true && dm[1].to.x === gob0.x, dm);
+    ok('…on Corwin\'s, who tapped Undo: step "undo", not remote', co.length === 2 && co[1].step === 'undo' && co[1].remote === false, co); }
   ok('Redo is now on for everyone', !(await a.$eval('#bredo', e => e.disabled)) && !(await d.$eval('#bredo', e => e.disabled)));
 
   // ── The DM's lock ──
@@ -173,14 +204,23 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await a.waitForResponse(r => /\/api\/collections\/play\/records\//.test(r.url()) && r.request().method() === 'PATCH');
   const hp1 = await pipHp();
   ok('Damage 3 from the board lowers Pip\'s HP on the server by 3', hp1 === hp0 - 3, { hp0, hp1 });
+  { const e = await fxOf(a, 'hp', a.cid); ok('BOARD.fx says hp on Pip\'s board: before and after, 3 apart', e.length >= 1 && e[e.length - 1].before - e[e.length - 1].after === 3, e); }
   await a.click('#bpop [data-act="closepop"]');
   // the DM's pop on the goblin: 4 damage (7 → 3, under half): bloodied on the players' boards
   const gb = await d.$eval(gEl, e => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  // an effect covering the whole world in #bfx and a word over the goblin in #bfxtop, as phase 2 and #239 will draw:
+  // the tap still goes through to the token
+  await d.evaluate(() => { for (const id of ['bfx', 'bfxtop']) { const e = document.createElement('div'); e.className = 'testfx'; e.style.cssText = 'position:absolute;left:-5000px;top:-5000px;width:20000px;height:20000px;background:rgba(200,0,0,.05)'; document.getElementById(id).appendChild(e); } });
+  ok('with effects drawn over it, the goblin is still what a tap at its centre hits', await d.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest('.btok[data-id="gobc1"]'), [gb.x, gb.y]));
   await d.mouse.click(gb.x, gb.y); await d.waitForSelector('#bpop:not([hidden]) #bpamt');
+  ok('…and the tap through them opens its pop', await d.isVisible('#bpop'));
+  await d.evaluate(() => document.querySelectorAll('.testfx').forEach(e => e.remove()));
   ok('on a laptop the token pop is a popover beside the token', !(await d.$eval('#bpop', e => e.classList.contains('sheet'))));
   await d.fill('#bpamt', '4'); await d.click('#bpop [data-act="hp"][data-d="-1"]');
   await a.waitForFunction(s => document.querySelector(s).classList.contains('bloodied'), gEl, { timeout: 5000 }).catch(() => {});
   ok('the DM\'s 4 damage makes the goblin bloodied on Pip\'s board', await a.$eval(gEl, e => e.classList.contains('bloodied')));
+  { const e = await fxOf(d, 'hp', 'gobc1'), pe = await fxOf(a, 'hp', 'gobc1');
+    ok('BOARD.fx says hp 7 → 3 for the goblin on the DM\'s board, and nothing on Pip\'s (no HP for players)', e.length === 1 && e[0].before === 7 && e[0].after === 3 && pe.length === 0, { e, pe }); }
   ok('…its label says Bloodied and no HP number (players never get it)', /Bloodied/.test(await a.getAttribute(gEl, 'aria-label')) && !/HP/.test(await a.getAttribute(gEl, 'aria-label')));
   await a.mouse.click((await a.$eval(gEl, e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; })), (await a.$eval(gEl, e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; })));
   await a.waitForSelector('#bpop:not([hidden])');
