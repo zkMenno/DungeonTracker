@@ -428,6 +428,8 @@
     const lk = $('#block'); if (lk) { lk.setAttribute('aria-pressed', String(!!(b && b.locked))); lk.disabled = !st.live; lk.querySelector('.blab').textContent = b && b.locked ? '{{plain:board.bar.locked}}' : '{{plain:board.bar.lock}}'; }
     for (const id of ['#bmapsbtn', '#bgridbtn']) set(id, undefined, !st.live);
     set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid');
+    set('#btabbtn', st.panel === 'tablet', !st.live);
+    const tb = $('#btabbtn'); if (tb) tb.hidden = TABLET;   // a tablet session can't host a link
     const lockNote = $('#blocknote'); if (lockNote) lockNote.hidden = !(b && b.locked && !st.isDm);
     document.body.classList.toggle('dm', st.isDm);
     for (const m of ['grid', 'corners', 'maps']) document.body.classList.toggle('mode-' + m, st.mode === m);
@@ -965,7 +967,8 @@
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
     if (st.panel === which) { closePanel(); return; }
-    st.panel = which; st.mode = which === 'grid' ? 'grid' : 'maps'; st.corners = [];
+    st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : ''; st.corners = [];
+    if (which === 'tablet') linkStatus();
     st.gridDraft = which === 'grid' ? Object.assign({}, G()) : null;
     closePop(); paintPanel(); drawAll();
   }
@@ -975,6 +978,7 @@
     const p = $('#bpanel'); if (!p) return;
     if (!st.panel) { p.hidden = true; return; }
     p.hidden = false;
+    if (st.panel === 'tablet') { paintLinkPanel(p); return; }
     if (st.panel === 'grid') {
       const g = G();
       p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
@@ -992,6 +996,42 @@
     p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
       + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>';
+  }
+  // ── Show the board on a tablet (#266, Menno 19 Nov: any seated player may host the board link, not only the DM) ──
+  // The same link as the DM screen's Board card (#240): a 6-letter code and a QR for /tablet#CODE, 12 hours, ended by
+  // its host (or the DM, from the DM screen). One link per host: a new code ends this host's older one.
+  const TABLET = (() => { try { return !!(pb.authStore.record && pb.authStore.record.collectionName === 'board_guests'); } catch (_) { return false; } })();
+  const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '' };
+  let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
+  const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
+  const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (_) { return ''; } };
+  const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  async function linkStatus() {
+    try { const r = await api('/api/board/link/status', { table: TID }); L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on) L.code = ''; }
+    catch (_) { /* the panel still offers to show one */ }
+    if (st.panel === 'tablet') paintPanel();
+  }
+  async function linkDo(path) {
+    if (L.busy) return; L.busy = true; L.msg = ''; paintPanel();
+    try {
+      const r = await api(path, { table: TID });
+      if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); }
+      else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; }
+    } catch (e) { L.msg = errText(e); }
+    L.busy = false; paintPanel();
+    const f = $('#bpanel [data-act="' + (L.on ? 'linkend' : 'linkmake') + '"]'); if (f && FINE.matches) f.focus({ preventScroll: true });
+  }
+  function paintLinkPanel(p) {
+    const url = location.origin + '/tablet', dis = L.busy || !st.live ? ' disabled' : '';
+    const msg = L.msg ? '<p class="small" role="status">' + esc(L.msg) + '</p>' : '';
+    const head = '<div class="bphead"><h2>{{server.boardLink.playerTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>';
+    if (!L.on) { p.innerHTML = head + '<p class="small muted">{{server.boardLink.playerText}}</p>' + msg
+      + '<div class="bprow"><button type="button" class="btn primary" data-act="linkmake"' + dis + '>{{server.boardLink.showTablet}}</button></div>'; return; }
+    const code = L.code ? '<div class="blinkcode"><b>{{server.boardLink.scan}}</b>' + (window.qrcode ? '<div class="blinkqr" aria-hidden="true">' + qrSvg(url + '#' + L.code) + '</div>' : '')
+      + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code) + '</code></div>' : '';
+    p.innerHTML = head + code + '<p class="small muted">' + esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}') + '</p>' + msg
+      + '<div class="bprow">' + (L.code ? '' : '<button type="button" class="btn" data-act="linkmake"' + dis + '>{{server.boardLink.newCode}}</button>')
+      + '<button type="button" class="btn danger" data-act="linkend"' + dis + '>{{server.boardLink.end}}</button></div>';
   }
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);
@@ -1051,6 +1091,9 @@
       case 'redo': step('redo'); break;
       case 'lock': layout({ locked: !st.board.locked }).then(ok => ok && toast(st.board.locked ? '{{plain:board.msg.lockedNow}}' : '{{plain:board.msg.unlockedNow}}')); break;
       case 'maps': openPanel('maps'); break;
+      case 'tablet': openPanel('tablet'); break;
+      case 'linkmake': linkDo('/api/board/link'); break;
+      case 'linkend': linkDo('/api/board/link/end'); break;
       case 'grid': openPanel('grid'); break;
       case 'closepanel': closePanel(); break;
       case 'pickmap': { const f = $('#bfile'); if (f) { f.value = ''; f.click(); } break; }
@@ -1105,6 +1148,7 @@
       + '<span id="bmode" class="bmode" role="status"></span>'
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
+      + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'
       + '<button type="button" class="bb" id="bgridbtn" data-act="grid" aria-pressed="false"><span aria-hidden="true">#</span><span class="blab">{{board.bar.grid}}</span></button>'
       + '<button type="button" class="bb" id="block" data-act="lock" aria-pressed="false"><span aria-hidden="true">🔒</span><span class="blab">{{board.bar.lock}}</span></button></span>'

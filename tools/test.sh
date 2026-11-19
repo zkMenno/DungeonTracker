@@ -142,6 +142,7 @@ elif [ -x "$PB_BIN" ]; then
   step "board spell areas (server: who places, moves and removes, limits, concentration and rounds end them, #256)"; python3 tools/test/web/boardfxtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board, the DM's HP route (server: only the table's DM, only seated characters, the sheet's arithmetic, #252)"; python3 tools/test/web/boardhptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board, enemy visibility (server: Hidden, Name only, HP bar never reach players, the turn strip and targets too, #263)"; python3 tools/test/web/foevistest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "map board, who hosts the tablet link (server: the DM and seated players, one each, the DM ends any, a leaving host's link ends, #266)"; python3 tools/test/web/boardhosttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "access re-check (party and DM access follow D&D Beyond over time)"; python3 tools/test/web/recheck.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM proof, save limits, table list (server: a DM's seat follows the proof, saves per account, #87)"; python3 tools/test/web/dmprooftest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)"; python3 tools/test/web/foestest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

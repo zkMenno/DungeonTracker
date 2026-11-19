@@ -4,7 +4,8 @@
 //     seated at it, or a tablet whose board link for this table is live: #240), the same 404 as a table that doesn't
 //     exist. Counts the call against 240 a minute per account (per tablet).
 //   atTable(app, tableId, at): the same check again inside a write's transaction.
-//   makeLink(e), endLink(e), linkStatus(e), join(e): the board link routes (#240, decision 4; board.pb.js).
+//   makeLink(e), endLink(e), linkStatus(e), join(e): the board link routes (#240, decision 4; board.pb.js). Since #266 any
+//     seated player hosts a link too, and the DM ends any; linksOnLeave(app, membership) ends a leaving host's links.
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
 //   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1, levels
 //     per copy since #263) and drops enemy tokens whose copy has left the fight or is Hidden (with their history); called by foes.pb.js and table_utils.dropFoes.
@@ -46,7 +47,10 @@ function guestLive(app, guest, tableId) {
   if (guest.getString("table") !== tableId) return false;
   try {
     const l = app.findRecordById("board_links", guest.getString("link"));
-    return !l.getBool("revoked") && l.getString("table") === tableId && new Date(l.getString("expires").replace(" ", "T")).getTime() > Date.now();
+    if (l.getBool("revoked") || l.getString("table") !== tableId || new Date(l.getString("expires").replace(" ", "T")).getTime() <= Date.now()) return false;
+    // its host is still the table's DM or seated at it (#266: any seated player may host a link; one who left takes it along)
+    const by = l.getString("made_by");
+    return app.findRecordById("tables", tableId).getString("dm") === by || seated(app, tableId, by);
   } catch (_) { return false; }
 }
 
@@ -150,21 +154,27 @@ const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "
 const LINK_MS = 12 * 3600000, MAX_TABLETS = 5, WRONG_WIN = 15 * 60000, WRONG_SLOW = 5, WRONG_IP = 10, WRONG_ALL = 200;   // tries: slowed after 5, refused after 10 (all addresses: 200)
 const hash = code => $security.sha256("board-link:" + code);
 const pbDate = ms => new Date(ms).toISOString().replace("T", " ");
-// every live link of a table ended, and its tablets signed out (deleting them ends their sessions and live updates)
-function endAll(app, tableId) {
-  for (const l of app.findRecordsByFilter("board_links", "table = {:t} && revoked = false", "", 0, 0, { t: tableId })) {
+
+// Hosts (#266, Menno 19 Nov): the DM or any player seated at the table opens a link (sessions are in person, online or
+// hybrid, and the DM isn't always the one with the tablet). One live link per host and table, at most MAX_HOSTS a table;
+// a host lists and ends their own, the DM ends any of the table's. A tablet can't open one.
+const MAX_HOSTS = 4;
+const host = e => { const at = access(e); if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}"); return at; };
+const liveOf = (app, tableId, by) => app.findRecordsByFilter("board_links", "table = {:t} && revoked = false && expires > {:now}" + (by ? " && made_by = {:by}" : ""), "expires", 0, 0, { t: tableId, now: pbDate(Date.now()), by: by || "" });
+function endLinks(app, links) {
+  for (const l of links) {
     l.set("revoked", true); app.save(l);
     for (const g of app.findRecordsByFilter("board_guests", "link = {:l}", "", 0, 0, { l: l.id })) app.delete(g);
   }
 }
-const liveLink = (app, tableId) => { try { return app.findFirstRecordByFilter("board_links", "table = {:t} && revoked = false && expires > {:now}", { t: tableId, now: pbDate(Date.now()) }); } catch (_) { return null; } };
-
-// POST /api/board/link {table}: the DM makes a link (any older one of the table ends). The code is only in this answer.
+// POST /api/board/link {table}: the asker's new link (their older one at this table ends). The code is only in this answer.
 function makeLink(e) {
-  const at = access(e, true), bu2 = bu;
-  let code = "", expires = 0;
+  const at = host(e), bu2 = bu;
+  let code = "", expires = 0, full = false;
   $app.runInTransaction(tx => {
-    endAll(tx, at.t.id);
+    if (!at.isDm && !seated(tx, at.t.id, at.me)) { full = null; return; }
+    endLinks(tx, tx.findRecordsByFilter("board_links", "table = {:t} && made_by = {:me} && revoked = false", "", 0, 0, { t: at.t.id, me: at.me }));   // run-out ones too
+    if (liveOf(tx, at.t.id).length >= MAX_HOSTS) { full = true; return; }
     for (let i = 0; i < 4; i++) {
       code = $security.randomStringWithAlphabet(bu2.CODE_LEN, bu2.CODE_ABC);
       try { tx.findFirstRecordByFilter("board_links", "code_hash = {:h}", { h: hash(code) }); continue; } catch (_) {}
@@ -175,20 +185,41 @@ function makeLink(e) {
     r.set("table", at.t.id); r.set("code_hash", hash(code)); r.set("made_by", at.me); r.set("expires", pbDate(expires)); r.set("revoked", false);
     tx.save(r);
   });
+  if (full === null) throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (full) throw new BadRequestError("{{plain:server.boardLink.hostsFull}}");
   return e.json(200, { code, expires: new Date(expires).toISOString(), tablets: 0 });
 }
-// POST /api/board/link/end {table}: "End board link"
+// POST /api/board/link/end {table, link?}: without link, the asker's own link ends ("End board link"); with a link id,
+// that one: its host's, or the DM's for any link of the table. Anyone else's: 404, as for a link that isn't there.
 function endLink(e) {
-  const at = access(e, true);
-  $app.runInTransaction(tx => endAll(tx, at.t.id));
+  const at = host(e), id = String((e.requestInfo().body || {}).link || "");
+  let gone = false;
+  $app.runInTransaction(tx => {
+    if (!id) { endLinks(tx, liveOf(tx, at.t.id, at.me)); return; }
+    let l = null; try { l = tx.findRecordById("board_links", id); } catch (_) {}
+    if (!l || l.getString("table") !== at.t.id || (!at.isDm && l.getString("made_by") !== at.me)) { gone = true; return; }
+    endLinks(tx, [l]);
+  });
+  if (gone) throw new NotFoundError("{{plain:server.table.notThere}}");
   return e.json(200, { active: false });
 }
-// POST /api/board/link/status {table}: whether a link is on, till when, on how many tablets (never the code)
+// POST /api/board/link/status {table}: the asker's own link (on, till when, on how many tablets; never the code); for
+// the DM also the other hosts' links: [{id, by (the host's character name at this table), expires, tablets}].
 function linkStatus(e) {
-  const at = access(e, true), l = liveLink($app, at.t.id);
-  if (!l) return e.json(200, { active: false });
-  const n = $app.countRecords("board_guests", $dbx.hashExp({ link: l.id }));
-  return e.json(200, { active: true, expires: new Date(l.getString("expires").replace(" ", "T")).toISOString(), tablets: n });
+  const at = host(e), all = liveOf($app, at.t.id), when = l => new Date(l.getString("expires").replace(" ", "T")).toISOString();
+  const screens = l => $app.countRecords("board_guests", $dbx.hashExp({ link: l.id }));
+  const mine = all.find(l => l.getString("made_by") === at.me), out = mine ? { active: true, expires: when(mine), tablets: screens(mine) } : { active: false };
+  if (at.isDm) out.others = all.filter(l => l !== mine).map(l => {
+    let by = ""; try { const m = $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:u}", { t: at.t.id, u: l.getString("made_by") }); by = bu.name($app.findRecordById("characters", m.getString("character")).getString("name")); } catch (_) {}
+    return { id: l.id, by, expires: when(l), tablets: screens(l) };
+  });
+  return e.json(200, out);
+}
+// a player who leaves the table ends the links they host there (memberships hook in board.pb.js)
+function linksOnLeave(app, membership) {
+  const t = membership.getString("table"), u = membership.getString("user");
+  try { if (app.findRecordById("tables", t).getString("dm") === u) return; } catch (_) { return; }
+  endLinks(app, liveOf(app, t, u));
 }
 
 // Tries of a code in the last 15 minutes, per address and site-wide (in server memory, like the other limiters)
@@ -342,4 +373,4 @@ function pic(e) {
   return null;
 }
 
-module.exports = { partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { linksOnLeave, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

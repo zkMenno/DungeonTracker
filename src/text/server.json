@@ -138,9 +138,9 @@
     "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again."
   },
   "boardLink": {
-    "wrongCode": "That code doesn’t open a board. Check the 6 letters on the DM’s screen.",
-    "tooMany": "Too many tries. Wait 15 minutes, or ask the DM for a new code.",
-    "full": "This board link is already open on 5 screens. The DM can end it and show a new one.",
+    "wrongCode": "That code doesn’t open a board. Check the 6 letters on the screen that showed it.",
+    "tooMany": "Too many tries. Wait 15 minutes, or ask for a new code.",
+    "full": "This board link is already open on 5 screens. Whoever showed it can end it and show a new one.",
     "dmTitle": "Board",
     "dmText": "The table’s battle map: open it here, or put it on a tablet in the middle of the table for everyone to see and move tokens on.",
     "openBoard": "Open board",
@@ -154,12 +154,20 @@
     "end": "End board link",
     "ended": "Board link ended: the tablet has left the board.",
     "tabletTitle": "The table’s screen",
-    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM’s screen: Board, then Show board on a tablet. Scan the QR or type the 6 letters here.",
-    "codeLabel": "Code from the DM’s screen",
+    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM’s screen choose Board, then Show board on a tablet; or, on any seated player’s board, Tablet. Scan the QR or type the 6 letters here.",
+    "codeLabel": "Code from the board’s screen",
     "playerHere": "Someone is signed in on this device. Opening the board as the table’s screen signs them out here (not on their own phone, and their sheet stays saved).",
     "open": "Open the board",
     "opening": "Opening…",
-    "offline": "That didn’t go through. Check this device is online and try again."
+    "offline": "That didn’t go through. Check this device is online and try again.",
+    "hostsFull": "This table already has 4 board links open. End one first: its host can, or the DM.",
+    "others": "Also open at this table",
+    "otherBy": "{who}’s board link, until {time}, on {screens} of 5 screens",
+    "someone": "A player’s board link, until {time}, on {screens} of 5 screens",
+    "endOther": "End this link",
+    "playerTitle": "Show the board on a tablet",
+    "playerText": "Put this board on a tablet or computer at the table, or share the code with a player joining online. Anyone with the code sees the board and moves tokens, until you end it.",
+    "button": "Tablet"
   },
   "roll": {
     "ownBad": "Your d{s} shows 1 to {s}, so {v} doesn’t fit. Look at the die again and type what it shows.",
