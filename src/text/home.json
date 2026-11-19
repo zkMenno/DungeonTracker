@@ -453,7 +453,7 @@
       "addAtk": "Add an attack",
       "fNotes": "Notes: traits to remember",
       "fLook": "Token on the map",
-      "fLookHelp": "Players see this picture, never the creature type itself.",
+      "fLookHelp": "Players see this picture, never the creature type or its numbers. Pick another to keep a disguise.",
       "fPic": "Its own picture",
       "picAdd": "Add a picture",
       "picChange": "Change picture",
@@ -466,6 +466,7 @@
       "look": {
         "auto": "From its creature type ({kind})",
         "autoNone": "Its initial (no creature type known)",
+        "autoBook": "Its own monster icon (else {kind})",
         "none": "Its initial only",
         "swarm": "Swarm",
         "beast": "Beast",

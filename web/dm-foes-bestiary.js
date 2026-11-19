@@ -37,7 +37,8 @@
     construct: '{{plain:home.dm.foes.look.construct}}', plant: '{{plain:home.dm.foes.look.plant}}', fey: '{{plain:home.dm.foes.look.fey}}',
     celestial: '{{plain:home.dm.foes.look.celestial}}', aberration: '{{plain:home.dm.foes.look.aberration}}', ooze: '{{plain:home.dm.foes.look.ooze}}' };
   function lookField(F){
-    const k = lookFromKind(F.keep.kind), auto = k ? '{{home.dm.foes.look.auto kind=' + esc(LOOK_NAME[k]) + '}}' : '{{home.dm.foes.look.autoNone}}';
+    const k = lookFromKind(F.keep.kind), auto = bookId(F.keep) && k ? '{{home.dm.foes.look.autoBook kind=' + esc(LOOK_NAME[k]) + '}}'   // a book monster: its own icon (#289)
+      : k ? '{{home.dm.foes.look.auto kind=' + esc(LOOK_NAME[k]) + '}}' : '{{home.dm.foes.look.autoNone}}';
     const opts = [['', auto], ['none', '{{home.dm.foes.look.none}}']].concat(LOOKS.map(l => [l, esc(LOOK_NAME[l])]));   // every label is HTML-safe here
     return '<label class="dmfield"><span class="small muted">{{home.dm.foes.fLook}}</span><select id="foelook">'
       + opts.map(o => '<option value="' + o[0] + '"' + (F.look === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>'

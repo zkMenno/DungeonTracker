@@ -109,9 +109,9 @@
       // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
       const pic = f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '';
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
-      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' ? f.mi : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
         bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
-      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' ? f.mi : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);
@@ -284,7 +284,7 @@
       let el = box.querySelector('[data-id="' + t.id + '"]');
       if (!el) {
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
-        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
+        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
         const im = el.querySelector('img'); im.addEventListener('error', () => { im.dataset.bad = im.getAttribute('src') || ''; im.hidden = true; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
         box.appendChild(el);
@@ -312,6 +312,24 @@
   // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
   const TOKEN_ICONS = '/token-icons.svg' + (ASSET_V['/token-icons.svg'] ? '?v=' + ASSET_V['/token-icons.svg'] : '');
+  // monster icons (#289, tools/art/icons.py): /monster-icons/index.json maps a book monster's id to [family, accent,
+  // mark]; each drawn family is its own small SVG, so a board fetches only its own monsters' drawings. The index loads
+  // once, the first time an enemy has an id (mi); until then, and for a family not drawn yet, the type icon shows.
+  // Same as web/dm-foes.js monsterIcon.
+  let miIdx = null, miWait = null;
+  function monsterIcon(id) {
+    if (!id) return null;
+    if (!miIdx) {
+      if (!miWait) miWait = fetch(ASSET_V['/monster-icons/index.json'] ? '/monster-icons/index.json?v=' + ASSET_V['/monster-icons/index.json'] : '/monster-icons/index.json')
+        .then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { miIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [] }; if (st.board) drawTokens(); });
+      return null;
+    }
+    const e = Object.prototype.hasOwnProperty.call(miIdx.ids, id) ? miIdx.ids[id] : null;
+    if (!e || !miIdx.drawn.includes(e[0])) return null;
+    const q = '?v=' + miIdx.v;
+    return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
+  }
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
     el.style.width = el.style.height = (t.sz * sq) + 'px';
@@ -322,14 +340,18 @@
     el.classList.toggle('active', activeChar() === t.id);
     el.setAttribute('aria-label', label(t, i));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
-    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic), useLook = !!(i.look && !hasPic);
+    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic);
+    const mic = hasPic ? null : monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → own icon → type icon
     if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
     else { img.hidden = true; img.removeAttribute('src'); ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
     // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
     const useBadge = useLook || (i.foe && hasPic);
-    look.toggleAttribute('hidden', !useLook); badge.hidden = !useBadge;   // (an <svg> has no .hidden property: the attribute)
-    if (useLook) { const href = TOKEN_ICONS + '#t-' + i.look; if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href); }
+    look.toggleAttribute('hidden', !useLook); badge.hidden = !useBadge; if (!useLook) el.classList.remove('mon');   // (an <svg> has no .hidden property: the attribute)
+    if (useLook) { const href = mic ? mic.href : TOKEN_ICONS + '#t-' + i.look, mk = look.lastChild, mkHref = mic ? mic.mark : '';
+      if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
+      if ((mk.getAttribute('href') || '') !== mkHref) { if (mkHref) mk.setAttribute('href', mkHref); else mk.removeAttribute('href'); }
+      look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
     if (useBadge) { badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');

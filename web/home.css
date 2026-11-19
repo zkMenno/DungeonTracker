@@ -1397,6 +1397,9 @@ details.dmbecome:not([open]){gap:0}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
+/* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */
+.foeic{width:1.9em;height:1.9em;vertical-align:-.6em;margin-right:8px;color:var(--ink);--tb:var(--surface)}
+.foeic:not(.mon){width:1.4em;height:1.4em;vertical-align:-.3em}
 .foehead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n ac hp" "bar bar bar";gap:4px 12px;align-items:center;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;cursor:pointer;transition:background .12s ease,transform var(--t-press) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){ .foehead:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
 .foehead:active{transform:scale(.98)}   /* a whole row: the cards' press (.trycard), with the app's press timing (DESIGN.md §4) */

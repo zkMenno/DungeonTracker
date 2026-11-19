@@ -178,6 +178,15 @@ function lookOf(type) {
   return LOOKS.find(l => words.indexOf(l) >= 0) || "";
 }
 
+// An enemy's own monster icon (#289, data/art/icons/): the SRD monster id of a book monster ("2024:goblin" → goblin),
+// only while the DM hasn't chosen a look ("none" or a creature type's icon wins, so a disguised enemy stays disguised).
+// The board shows the drawing for that id, or the creature-type icon (ic) while its family isn't drawn yet.
+function monsterOf(type) {
+  if (!type || typeof type !== "object" || type.look) return "";
+  const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(typeof type.src === "string" ? type.src : "");
+  return m && m[1].length <= 40 ? m[1] : "";
+}
+
 // What players may know of the DM's fight (decision 1, 18 Nov; levels per copy since #263, Menno 19 Nov): the DM picks
 // for each copy (copy.vis, stored in the fight) what players see of it:
 //   "h" Hidden: not in the summary at all (so its token leaves the board too, board_hooks.foesToBoard), nor on the
@@ -186,7 +195,7 @@ function lookOf(type) {
 //   "b" Bloodied/down (no vis, the default): name, bloodied (below half its HP, still standing), down (0 HP), conditions.
 //   "p" HP bar: the same plus p, its HP in tenths (0–10, rounded; 1 at least while it stands), never a number of HP.
 // Its token's look (ic, #278: only when it has one) goes with "b" and "p", never with "n" (the icon tells the creature
-// type). The DM's own token picture (pv, #278 job 2) follows the same rule as ic. Never HP, max HP, AC, attacks or the
+// type). So do a book monster's id for its own icon (mi, #289) and the DM's own token picture (pv, #278 job 2). Never HP, max HP, AC, attacks or the
 // type, at any level. This is the only place a level becomes what players get.
 const visOf = c => c && (c.vis === "h" || c.vis === "n" || c.vis === "p") ? c.vis : "b";
 // pics (#278 job 2): {type id: version} of the DM's own token pictures (board_hooks.js picsOf). A copy whose type has
@@ -201,6 +210,8 @@ function foesSummary(fight, pics) {
     const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     const ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     if (ic) o.ic = ic;
+    const mi = monsterOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
+    if (mi) o.mi = mi;
     const pv = pics && typeof c.t === "string" && Object.prototype.hasOwnProperty.call(pics, c.t) ? pics[c.t] : "";
     if (typeof pv === "string" && /^[a-z0-9]{1,16}$/.test(pv)) o.pv = pv;
     if (v === "p") o.p = hp <= 0 ? 0 : Math.min(10, Math.max(1, Math.round(hp / max * 10)));
@@ -297,4 +308,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
