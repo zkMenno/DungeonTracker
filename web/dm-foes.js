@@ -236,6 +236,16 @@
       const x = F(tid); x.v = v; x.dirty = false; x.on = true; keep();
       if (S.tid === tid) { S.fight = f; if (S.open && !f.copies.some(c => c.id === S.open)) S.open = ''; H.repaint(); H.order(); }
     }
+    // Damage the server merged into a save (sent: the fight as sent, back: as stored): each copy's HP lost on the way,
+    // taken off the same copy in this device's newer fight (and the open screen's), never below 0
+    function landMerged(tid, sent, back){
+      const lost = {};
+      for (const c of (back && back.copies) || []) { const s = (sent.copies || []).find(x => x.id === c.id); if (s && +s.hp > +c.hp) lost[c.id] = +s.hp - +c.hp; }
+      if (!Object.keys(lost).length) return;
+      const hit = f => { for (const c of (f && f.copies) || []) if (lost[c.id]) c.hp = Math.max(0, (+c.hp || 0) - lost[c.id]); return f; };
+      H.store.set('dm-foes-fight-' + tid, JSON.stringify(hit(cleanFight(getJ('dm-foes-fight-' + tid)))));
+      if (S.tid === tid && S.fight) { hit(S.fight); H.repaint(); }
+    }
     // the first time a table's fight meets the account: both lists of copies (and their types) together, nothing lost
     function mergeFights(a, b){
       const A = cleanFight(a), B = cleanFight(b);
@@ -278,8 +288,14 @@
       for (const k of Object.keys(fight.types)) if (!fight.copies.some(c => c.t === k)) { delete fight.types[k]; delete fight.num[k]; }   // types no copy uses don't travel (keeps the fight small)
       busy.fight[tid] = true;
       try {
-        const r = await H.api('/api/foes/fight', { table: tid, fight: fight || {} });
+        // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
+        // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
+        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {} }, x.on ? { v: x.v } : {}));
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id);
+        if (r.merged && (x.gen || 0) === gen) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
+        // …and when the DM changed the fight while this save travelled, lay that damage on the newer copy here, or the
+        // next save (whose base is now r.v) would put the HP back and the player's hit would be lost (review, 19 Nov)
+        else if (r.merged && r.fight) landMerged(tid, fight, r.fight);
       } catch (e) {
         if (!gone(e)) later('fight', tid, () => fightSend(tid));
         // refused (too big, or not your table any more): it stays unsent here, so no other device's save replaces it;

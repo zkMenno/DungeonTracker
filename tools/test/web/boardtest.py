@@ -109,7 +109,10 @@ fight = {'types': {'gob1': gob}, 'copies': [{'id': 'cp01', 't': 'gob1', 'name': 
 s, _ = req('POST', '/api/foes/fight', {'table': T, 'fight': fight}, td); check('the DM saves a fight', s == 200)
 s, v = view(ta); foes = v.get('foes') or []
 check('players see each enemy\'s name, bloodied, down and conditions', s == 200 and len(foes) == 2 and foes[0]['b'] is True and foes[1]['d'] is True and foes[0]['cond'] == ['Prone'], v)
-raw = json.dumps(v)
+# the whole record but the party summary, which carries the seated characters' own HP on purpose (#252, Menno 19 Nov);
+# the summary holds those characters only, never an enemy
+raw = json.dumps({k: x for k, x in v.items() if k != 'party'})
+check('…the party summary holds seated characters only, no enemy', all(p.get('id') in (ca['id'], cb['id']) for p in v.get('party') or []), v.get('party'))
 check('…never HP, AC, attacks or the type (nothing of 21, 15, Scimitar in the record)', 'Scimitar' not in raw and '"hp"' not in raw and '"ac"' not in raw and '"max"' not in raw, foes)
 s, r = lay(td, {'place': [{'k': 'f', 'id': 'cp01', 'x': 6, 'y': 2, 'sz': 2}]}); check('the DM places an enemy from the fight', s == 200, r)
 s, r = mv(ta, 'cp01', 7, 2); check('a player may move an enemy outside a fight', s == 200, r)
@@ -129,6 +132,11 @@ s, r = mv(tb, cb['id'], 6, 6); check('turn mode: a token can\'t move before its 
 s, r = mv(ta, ca['id'], 4, 0); check('…the active player moves within their speed (4 of 6 squares)', s == 200 and r['board']['turn']['used'][ca['id']] == 4, r)
 s, r = mv(ta, ca['id'], 7, 0); check('…3 more is past their speed (400)', s == 400, r)
 s, r = mv(ta, ca['id'], 7, 3, dash=True); check('…with Dash, up to twice (7 of 12)', s == 200, r)
+s, r = req('POST', '/api/board/move', {'table': T, 'id': ca['id'], 'x': 14, 'y': 3, 'dash': True, 'over': True}, ta)
+rec = req('GET', '/api/collections/boards/records/' + r['board']['id'], None, ta)[1] if s == 200 else {}
+check('…past even that once the player confirms ("Move anyway?"): it goes and the history says 2 squares past', s == 200 and (rec.get('undo') or [{}])[-1].get('o') == 2, [s, r, rec.get('undo')])
+s, r = req('POST', '/api/board/move', {'table': T, 'id': cb['id'], 'x': 6, 'y': 6, 'over': True}, tb)
+check('…but over never moves a token out of its turn (400)', s == 400, r)
 s, r = mv(td, cb['id'], 30, 30); check('…the DM moves anyone, however far', s == 200, r)
 req('POST', '/api/tables/turns', {'table': T, 'turns': {'since': now, 'round': 1, 'cur': 1, 'list': [{'n': 'Pip', 't': 18, 'c': ca['id']}, {'n': 'Corwin', 't': 10, 'c': cb['id']}]}}, td)
 s, r = mv(ta, cb['id'], 31, 31); check('the next turn: the active token moves, here by another player for them', s == 200, r)
@@ -183,6 +191,10 @@ path = os.path.join(DATA, 'storage', mrec.get('collectionId', ''), MID)
 jpgs = lambda: [f for f in os.listdir(path) if f.endswith('.jpg')] if os.path.isdir(path) else []
 had = len(jpgs()) == 2
 s, _ = req('DELETE', '/api/board/map/' + MID, tok=td)
+# PocketBase removes a deleted record's files in the background (core/base.go, routine.FireAndForget), so the answer can
+# arrive before the files are gone. Wait for that state, up to 3 s (REVIEW.md R13), instead of checking once (#251).
+gone_by = time.time() + 3
+while jpgs() and time.time() < gone_by: time.sleep(0.05)
 check('the DM removes a map, and both its files leave the disk', s == 200 and had and not jpgs(), [s, had])
 
 # ── Gone with the table ────────────────────────────────────────────────────────────

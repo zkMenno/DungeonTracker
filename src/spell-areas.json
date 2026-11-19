@@ -1,0 +1,3014 @@
+{
+ "v": 1,
+ "ed": "2024",
+ "source": "Material from the System Reference Document 5.2 by Wizards of the Coast LLC, licensed CC BY 4.0 (creativecommons.org/licenses/by/4.0). Areas read from the spell texts compiled by github.com/5e-bits/5e-database, copyright 2018-2020 Adrian Padua and Christopher Ward, MIT licence (notice: /licences/5e-database.txt). Made by tools/spell-areas.js.",
+ "units": "m and ft hold the same sizes; 1.5 m = 5 ft as the rules books convert",
+ "spells": {
+  "Acid Splash": {
+   "lvl": 0,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "acid"
+  },
+  "Alarm": {
+   "lvl": 1,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 6
+    },
+    "ft": {
+     "side": 20
+    },
+    "at": "point"
+   },
+   "dur": 4800,
+   "conc": false,
+   "save": null
+  },
+  "Animate Dead": {
+   "lvl": 3,
+   "dur": 0,
+   "conc": false,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Skeleton",
+      "mon": "skeleton",
+      "size": "Medium",
+      "hp": 13,
+      "ac": 14,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     },
+     {
+      "name": "Zombie",
+      "mon": "zombie",
+      "size": "Medium",
+      "hp": 15,
+      "ac": 8,
+      "speed": {
+       "m": {
+        "walk": 6
+       },
+       "ft": {
+        "walk": 20
+       }
+      }
+     }
+    ],
+    "count": 1,
+    "countUp": 2,
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Animate Objects": {
+   "lvl": 5,
+   "dur": 10,
+   "conc": true,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Animated Object (Medium or smaller)",
+      "size": "Medium",
+      "hp": 10,
+      "ac": 15,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     },
+     {
+      "name": "Animated Object (Large)",
+      "size": "Large",
+      "hp": 20,
+      "ac": 15,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     },
+     {
+      "name": "Animated Object (Huge)",
+      "size": "Huge",
+      "hp": 40,
+      "ac": 15,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     }
+    ],
+    "count": "ability",
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Antilife Shell": {
+   "lvl": 5,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "self"
+   },
+   "dur": 600,
+   "conc": true,
+   "save": null,
+   "follows": true
+  },
+  "Antimagic Field": {
+   "lvl": 8,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "self"
+   },
+   "dur": 600,
+   "conc": true,
+   "save": null,
+   "follows": true
+  },
+  "Arcane Eye": {
+   "lvl": 4,
+   "dur": 600,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Arcane Eye",
+      "size": "Tiny",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "fly": 9
+       },
+       "ft": {
+        "fly": 30
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Arcane Hand": {
+   "lvl": 5,
+   "aka": [
+    "Bigby's Hand"
+   ],
+   "dur": 10,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 18
+    },
+    "ft": {
+     "d": 60
+    }
+   },
+   "hue": "force",
+   "summon": {
+    "forms": [
+     {
+      "name": "Arcane Hand",
+      "size": "Large",
+      "hp": "caster-max",
+      "ac": 20,
+      "speed": {
+       "m": {
+        "fly": 18
+       },
+       "ft": {
+        "fly": 60
+       }
+      }
+     }
+    ],
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Arcane Sword": {
+   "lvl": 7,
+   "aka": [
+    "Mordenkainen's Sword"
+   ],
+   "dur": 10,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Arcane Sword",
+      "size": "Medium",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "fly": 9
+       },
+       "ft": {
+        "fly": 30
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Aura of Life": {
+   "lvl": 4,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "follows": true
+  },
+  "Black Tentacles": {
+   "lvl": 4,
+   "aka": [
+    "Evard's Black Tentacles"
+   ],
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 6
+    },
+    "ft": {
+     "side": 20
+    },
+    "at": "point",
+    "flat": true
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "str",
+   "dt": true,
+   "hue": "bludgeoning"
+  },
+  "Blade Barrier": {
+   "lvl": 6,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 30,
+     "w": 1.5,
+     "h": 6
+    },
+    "ft": {
+     "len": 100,
+     "w": 5,
+     "h": 20
+    },
+    "at": "point",
+    "wall": true
+   },
+   "or": [
+    {
+     "shape": "ring",
+     "m": {
+      "r": 9,
+      "h": 6,
+      "w": 1.5
+     },
+     "ft": {
+      "r": 30,
+      "h": 20,
+      "w": 5
+     },
+     "at": "point",
+     "wall": true
+    }
+   ],
+   "dur": 100,
+   "conc": true,
+   "save": "dex",
+   "dt": true,
+   "hue": "force"
+  },
+  "Burning Hands": {
+   "lvl": 1,
+   "area": {
+    "shape": "cone",
+    "m": {
+     "len": 4.5
+    },
+    "ft": {
+     "len": 15
+    },
+    "at": "self"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "fire"
+  },
+  "Call Lightning": {
+   "lvl": 3,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 18,
+     "h": 3
+    },
+    "ft": {
+     "r": 60,
+     "h": 10
+    },
+    "at": "point"
+   },
+   "hit": {
+    "shape": "sphere",
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "dex",
+   "hue": "lightning"
+  },
+  "Calm Emotions": {
+   "lvl": 2,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "cha"
+  },
+  "Circle of Death": {
+   "lvl": 6,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 18
+    },
+    "ft": {
+     "r": 60
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "con",
+   "hue": "necrotic"
+  },
+  "Cloudkill": {
+   "lvl": 5,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "con",
+   "moves": {
+    "drift": true,
+    "m": {
+     "d": 3
+    },
+    "ft": {
+     "d": 10
+    }
+   },
+   "ob": "heavy",
+   "hue": "poison"
+  },
+  "Color Spray": {
+   "lvl": 1,
+   "area": {
+    "shape": "cone",
+    "m": {
+     "len": 4.5
+    },
+    "ft": {
+     "len": 15
+    },
+    "at": "self"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "con"
+  },
+  "Cone of Cold": {
+   "lvl": 5,
+   "area": {
+    "shape": "cone",
+    "m": {
+     "len": 18
+    },
+    "ft": {
+     "len": 60
+    },
+    "at": "self"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "con",
+   "hue": "cold"
+  },
+  "Confusion": {
+   "lvl": 4,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "point"
+   },
+   "grow": {
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    }
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "wis"
+  },
+  "Conjure Animals": {
+   "lvl": 3,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "summon"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "dex",
+   "moves": {
+    "by": "move",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "hue": "slashing",
+   "summon": {
+    "forms": [
+     {
+      "name": "Pack of spirits",
+      "size": "Large",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Conjure Celestial": {
+   "lvl": 7,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 3,
+     "h": 12
+    },
+    "ft": {
+     "r": 10,
+     "h": 40
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "dex",
+   "moves": {
+    "by": "move",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "light": "bright",
+   "hue": "radiant"
+  },
+  "Conjure Elemental": {
+   "lvl": 5,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    },
+    "at": "summon"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "dex",
+   "summon": {
+    "forms": [
+     {
+      "name": "Elemental spirit",
+      "size": "Large",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {},
+       "ft": {}
+      }
+     }
+    ]
+   }
+  },
+  "Conjure Fey": {
+   "lvl": 6,
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Fey spirit",
+      "size": "Medium",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {},
+       "ft": {}
+      }
+     }
+    ]
+   }
+  },
+  "Conjure Minor Elementals": {
+   "lvl": 4,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 4.5
+    },
+    "ft": {
+     "r": 15
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "follows": true,
+   "dt": true
+  },
+  "Conjure Woodland Beings": {
+   "lvl": 4,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "wis",
+   "follows": true,
+   "hue": "force"
+  },
+  "Control Water": {
+   "lvl": 4,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 30
+    },
+    "ft": {
+     "side": 100
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "str",
+   "hue": "bludgeoning"
+  },
+  "Create or Destroy Water": {
+   "lvl": 1,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 9
+    },
+    "ft": {
+     "side": 30
+    },
+    "at": "point"
+   },
+   "grow": {
+    "m": {
+     "side": 1.5
+    },
+    "ft": {
+     "side": 5
+    }
+   },
+   "dur": 0,
+   "conc": false,
+   "save": null
+  },
+  "Create Undead": {
+   "lvl": 6,
+   "dur": 0,
+   "conc": false,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Ghoul",
+      "mon": "ghoul",
+      "size": "Medium",
+      "hp": 22,
+      "ac": 12,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     },
+     {
+      "name": "Ghast",
+      "mon": "ghast",
+      "size": "Medium",
+      "hp": 36,
+      "ac": 13,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     },
+     {
+      "name": "Wight",
+      "mon": "wight",
+      "size": "Medium",
+      "hp": 82,
+      "ac": 14,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     },
+     {
+      "name": "Mummy",
+      "mon": "mummy",
+      "size": "Medium",
+      "hp": 58,
+      "ac": 11,
+      "speed": {
+       "m": {
+        "walk": 6
+       },
+       "ft": {
+        "walk": 20
+       }
+      }
+     }
+    ],
+    "count": 3,
+    "countUp": {
+     "7": 4,
+     "8": 5,
+     "9": 6
+    },
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Dancing Lights": {
+   "lvl": 0,
+   "dur": 10,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 18
+    },
+    "ft": {
+     "d": 60
+    }
+   },
+   "light": "dim",
+   "summon": {
+    "forms": [
+     {
+      "name": "Light",
+      "size": "Tiny",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "fly": 18
+       },
+       "ft": {
+        "fly": 60
+       }
+      }
+     }
+    ],
+    "count": 4
+   }
+  },
+  "Darkness": {
+   "lvl": 2,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 4.5
+    },
+    "ft": {
+     "r": 15
+    },
+    "at": "point"
+   },
+   "or": [
+    {
+     "shape": "emanation",
+     "m": {
+      "r": 4.5
+     },
+     "ft": {
+      "r": 15
+     },
+     "at": "object"
+    }
+   ],
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "ob": "heavy",
+   "light": "darkness"
+  },
+  "Daylight": {
+   "lvl": 3,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 18
+    },
+    "ft": {
+     "r": 60
+    },
+    "at": "point"
+   },
+   "or": [
+    {
+     "shape": "emanation",
+     "m": {
+      "r": 18
+     },
+     "ft": {
+      "r": 60
+     },
+     "at": "object"
+    }
+   ],
+   "dur": 600,
+   "conc": false,
+   "save": null,
+   "light": "bright"
+  },
+  "Delayed Blast Fireball": {
+   "lvl": 7,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex"
+  },
+  "Detect Evil and Good": {
+   "lvl": 1,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "follows": true,
+   "sense": true
+  },
+  "Detect Magic": {
+   "lvl": 1,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "follows": true,
+   "sense": true
+  },
+  "Detect Poison and Disease": {
+   "lvl": 1,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "follows": true,
+   "sense": true
+  },
+  "Dragon's Breath": {
+   "lvl": 2,
+   "area": {
+    "shape": "cone",
+    "m": {
+     "len": 4.5
+    },
+    "ft": {
+     "len": 15
+    },
+    "at": "creature"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex"
+  },
+  "Druidcraft": {
+   "lvl": 0,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 1.5
+    },
+    "ft": {
+     "side": 5
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": null
+  },
+  "Earthquake": {
+   "lvl": 8,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 30
+    },
+    "ft": {
+     "r": 100
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex",
+   "dt": true,
+   "hue": "bludgeoning"
+  },
+  "Elementalism": {
+   "lvl": 0,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 1.5
+    },
+    "ft": {
+     "side": 5
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": null
+  },
+  "Entangle": {
+   "lvl": 1,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 6
+    },
+    "ft": {
+     "side": 20
+    },
+    "at": "point",
+    "flat": true
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "str",
+   "dt": true
+  },
+  "Faerie Fire": {
+   "lvl": 1,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 6
+    },
+    "ft": {
+     "side": 20
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex"
+  },
+  "Faithful Hound": {
+   "lvl": 4,
+   "aka": [
+    "Mordenkainen's Faithful Hound"
+   ],
+   "dur": 4800,
+   "conc": false,
+   "save": "dex",
+   "moves": {
+    "by": "action",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "hue": "force",
+   "summon": {
+    "forms": [
+     {
+      "name": "Faithful Hound",
+      "size": "Medium",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     }
+    ],
+    "ends": [
+     "distance"
+    ]
+   }
+  },
+  "Fear": {
+   "lvl": 3,
+   "area": {
+    "shape": "cone",
+    "m": {
+     "len": 9
+    },
+    "ft": {
+     "len": 30
+    },
+    "at": "self"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "wis"
+  },
+  "Find Familiar": {
+   "lvl": 1,
+   "dur": 0,
+   "conc": false,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Bat",
+      "mon": "bat",
+      "size": "Tiny",
+      "hp": 1,
+      "ac": 12,
+      "speed": {
+       "m": {
+        "walk": 1.5,
+        "fly": 9
+       },
+       "ft": {
+        "walk": 5,
+        "fly": 30
+       }
+      }
+     },
+     {
+      "name": "Cat",
+      "mon": "cat",
+      "size": "Tiny",
+      "hp": 2,
+      "ac": 12,
+      "speed": {
+       "m": {
+        "walk": 12,
+        "climb": 12
+       },
+       "ft": {
+        "walk": 40,
+        "climb": 40
+       }
+      }
+     },
+     {
+      "name": "Frog",
+      "mon": "frog",
+      "size": "Tiny",
+      "hp": 1,
+      "ac": 11,
+      "speed": {
+       "m": {
+        "walk": 6,
+        "swim": 6
+       },
+       "ft": {
+        "walk": 20,
+        "swim": 20
+       }
+      }
+     },
+     {
+      "name": "Hawk",
+      "mon": "hawk",
+      "size": "Tiny",
+      "hp": 1,
+      "ac": 13,
+      "speed": {
+       "m": {
+        "walk": 3,
+        "fly": 18
+       },
+       "ft": {
+        "walk": 10,
+        "fly": 60
+       }
+      }
+     },
+     {
+      "name": "Lizard",
+      "mon": "lizard",
+      "size": "Tiny",
+      "hp": 2,
+      "ac": 10,
+      "speed": {
+       "m": {
+        "walk": 6,
+        "climb": 6
+       },
+       "ft": {
+        "walk": 20,
+        "climb": 20
+       }
+      }
+     },
+     {
+      "name": "Owl",
+      "mon": "owl",
+      "size": "Tiny",
+      "hp": 1,
+      "ac": 11,
+      "speed": {
+       "m": {
+        "walk": 1.5,
+        "fly": 18
+       },
+       "ft": {
+        "walk": 5,
+        "fly": 60
+       }
+      }
+     },
+     {
+      "name": "Rat",
+      "mon": "rat",
+      "size": "Tiny",
+      "hp": 1,
+      "ac": 10,
+      "speed": {
+       "m": {
+        "walk": 6,
+        "climb": 6
+       },
+       "ft": {
+        "walk": 20,
+        "climb": 20
+       }
+      }
+     },
+     {
+      "name": "Raven",
+      "mon": "raven",
+      "size": "Tiny",
+      "hp": 2,
+      "ac": 12,
+      "speed": {
+       "m": {
+        "walk": 3,
+        "fly": 15
+       },
+       "ft": {
+        "walk": 10,
+        "fly": 50
+       }
+      }
+     },
+     {
+      "name": "Spider",
+      "mon": "spider",
+      "size": "Tiny",
+      "hp": 1,
+      "ac": 12,
+      "speed": {
+       "m": {
+        "walk": 6,
+        "climb": 6
+       },
+       "ft": {
+        "walk": 20,
+        "climb": 20
+       }
+      }
+     },
+     {
+      "name": "Weasel",
+      "mon": "weasel",
+      "size": "Tiny",
+      "hp": 1,
+      "ac": 13,
+      "speed": {
+       "m": {
+        "walk": 9,
+        "climb": 9
+       },
+       "ft": {
+        "walk": 30,
+        "climb": 30
+       }
+      }
+     }
+    ],
+    "ends": [
+     "0hp",
+     "dismissed"
+    ]
+   }
+  },
+  "Find Steed": {
+   "lvl": 2,
+   "dur": 0,
+   "conc": false,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Otherworldly Steed",
+      "size": "Large",
+      "hp": {
+       "base": 5,
+       "per": 10,
+       "above": 0
+      },
+      "ac": {
+       "base": 10,
+       "plusLevel": true
+      },
+      "speed": {
+       "m": {
+        "walk": 18,
+        "fly": 18
+       },
+       "ft": {
+        "walk": 60,
+        "fly": 60
+       }
+      },
+      "flyFrom": 4
+     }
+    ],
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Fire Storm": {
+   "lvl": 7,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 3
+    },
+    "ft": {
+     "side": 10
+    },
+    "at": "point",
+    "count": 10
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "fire"
+  },
+  "Fireball": {
+   "lvl": 3,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "fire"
+  },
+  "Flame Strike": {
+   "lvl": 5,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 3,
+     "h": 12
+    },
+    "ft": {
+     "r": 10,
+     "h": 40
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "fire"
+  },
+  "Flaming Sphere": {
+   "lvl": 2,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    },
+    "at": "summon"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex",
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "light": "bright",
+   "hue": "fire",
+   "summon": {
+    "forms": [
+     {
+      "name": "Flaming Sphere",
+      "size": "Medium",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "walk": 9
+       },
+       "ft": {
+        "walk": 30
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Floating Disk": {
+   "lvl": 1,
+   "aka": [
+    "Tenser's Floating Disk"
+   ],
+   "dur": 600,
+   "conc": false,
+   "save": null,
+   "moves": {
+    "follows": true,
+    "m": {
+     "d": 6
+    },
+    "ft": {
+     "d": 20
+    }
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Floating Disk",
+      "size": "Medium",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {},
+       "ft": {}
+      }
+     }
+    ],
+    "ends": [
+     "distance"
+    ]
+   }
+  },
+  "Fog Cloud": {
+   "lvl": 1,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "grow": {
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    }
+   },
+   "dur": 600,
+   "conc": true,
+   "save": null,
+   "ob": "heavy",
+   "hue": "fog"
+  },
+  "Forcecage": {
+   "lvl": 7,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 6
+    },
+    "ft": {
+     "side": 20
+    },
+    "at": "point"
+   },
+   "or": [
+    {
+     "shape": "cube",
+     "m": {
+      "side": 3
+     },
+     "ft": {
+      "side": 10
+     },
+     "at": "point"
+    }
+   ],
+   "dur": 600,
+   "conc": true,
+   "save": null
+  },
+  "Freezing Sphere": {
+   "lvl": 6,
+   "aka": [
+    "Otiluke's Freezing Sphere"
+   ],
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 18
+    },
+    "ft": {
+     "r": 60
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "con",
+   "hue": "cold"
+  },
+  "Giant Insect": {
+   "lvl": 4,
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Giant Insect",
+      "size": "Large",
+      "hp": {
+       "base": 30,
+       "per": 10,
+       "above": 4
+      },
+      "ac": {
+       "base": 11,
+       "plusLevel": true
+      },
+      "speed": {
+       "m": {
+        "walk": 12,
+        "climb": 12,
+        "fly": 12
+       },
+       "ft": {
+        "walk": 40,
+        "climb": 40,
+        "fly": 40
+       }
+      },
+      "note": "fly: wasp only"
+     }
+    ],
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Globe of Invulnerability": {
+   "lvl": 6,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "self"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": null
+  },
+  "Glyph of Warding": {
+   "lvl": 3,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "or": [
+    {
+     "shape": "sphere",
+     "m": {
+      "r": 1.5
+     },
+     "ft": {
+      "r": 5
+     },
+     "at": "point"
+    }
+   ],
+   "dur": null,
+   "conc": false,
+   "save": "dex"
+  },
+  "Grease": {
+   "lvl": 1,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 3
+    },
+    "ft": {
+     "side": 10
+    },
+    "at": "point",
+    "flat": true
+   },
+   "dur": 10,
+   "conc": false,
+   "save": "dex",
+   "dt": true
+  },
+  "Guardian of Faith": {
+   "lvl": 4,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "summon"
+   },
+   "dur": 4800,
+   "conc": false,
+   "save": "dex",
+   "summon": {
+    "forms": [
+     {
+      "name": "Guardian of Faith",
+      "size": "Large",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {},
+       "ft": {}
+      }
+     }
+    ]
+   }
+  },
+  "Gust of Wind": {
+   "lvl": 2,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 18,
+     "w": 3
+    },
+    "ft": {
+     "len": 60,
+     "w": 10
+    },
+    "at": "self"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "str",
+   "moves": {
+    "aim": "bonus"
+   }
+  },
+  "Hallow": {
+   "lvl": 5,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 18
+    },
+    "ft": {
+     "r": 60
+    },
+    "at": "point"
+   },
+   "dur": null,
+   "conc": false,
+   "save": null
+  },
+  "Hallucinatory Terrain": {
+   "lvl": 4,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 45
+    },
+    "ft": {
+     "side": 150
+    },
+    "at": "point"
+   },
+   "dur": 14400,
+   "conc": false,
+   "save": null
+  },
+  "Holy Aura": {
+   "lvl": 8,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "self"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": null,
+   "follows": true
+  },
+  "Hypnotic Pattern": {
+   "lvl": 3,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 9
+    },
+    "ft": {
+     "side": 30
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "wis"
+  },
+  "Ice Knife": {
+   "lvl": 1,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    },
+    "at": "creature"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "piercing"
+  },
+  "Ice Storm": {
+   "lvl": 4,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 6,
+     "h": 12
+    },
+    "ft": {
+     "r": 20,
+     "h": 40
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "dt": true,
+   "hue": "bludgeoning"
+  },
+  "Incendiary Cloud": {
+   "lvl": 8,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex",
+   "moves": {
+    "drift": true,
+    "m": {
+     "d": 3
+    },
+    "ft": {
+     "d": 10
+    }
+   },
+   "ob": "heavy",
+   "hue": "fire"
+  },
+  "Insect Plague": {
+   "lvl": 5,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "con",
+   "dt": true,
+   "ob": "light",
+   "hue": "piercing"
+  },
+  "Lightning Bolt": {
+   "lvl": 3,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 30,
+     "w": 1.5
+    },
+    "ft": {
+     "len": 100,
+     "w": 5
+    },
+    "at": "self"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "lightning"
+  },
+  "Mage Hand": {
+   "lvl": 0,
+   "dur": 10,
+   "conc": false,
+   "save": null,
+   "moves": {
+    "by": "action",
+    "m": {
+     "d": 9
+    },
+    "ft": {
+     "d": 30
+    }
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Mage Hand",
+      "size": "Tiny",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "fly": 9
+       },
+       "ft": {
+        "fly": 30
+       }
+      }
+     }
+    ],
+    "ends": [
+     "distance"
+    ]
+   }
+  },
+  "Magic Circle": {
+   "lvl": 3,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 3,
+     "h": 6
+    },
+    "ft": {
+     "r": 10,
+     "h": 20
+    },
+    "at": "point"
+   },
+   "dur": 600,
+   "conc": false,
+   "save": "cha"
+  },
+  "Major Image": {
+   "lvl": 3,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 6
+    },
+    "ft": {
+     "side": 20
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null
+  },
+  "Mass Cure Wounds": {
+   "lvl": 5,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": null
+  },
+  "Meteor Swarm": {
+   "lvl": 9,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 12
+    },
+    "ft": {
+     "r": 40
+    },
+    "at": "point",
+    "count": 4
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "fire"
+  },
+  "Minor Illusion": {
+   "lvl": 0,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 1.5
+    },
+    "ft": {
+     "side": 5
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": false,
+   "save": null
+  },
+  "Mislead": {
+   "lvl": 5,
+   "dur": 600,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "action",
+    "twiceSpeed": true
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Illusory double",
+      "size": "caster",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {},
+       "ft": {}
+      }
+     }
+    ]
+   }
+  },
+  "Moonbeam": {
+   "lvl": 2,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 1.5,
+     "h": 12
+    },
+    "ft": {
+     "r": 5,
+     "h": 40
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "con",
+   "moves": {
+    "by": "action",
+    "m": {
+     "d": 18
+    },
+    "ft": {
+     "d": 60
+    }
+   },
+   "light": "dim",
+   "hue": "radiant"
+  },
+  "Move Earth": {
+   "lvl": 6,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 12
+    },
+    "ft": {
+     "side": 40
+    },
+    "at": "point",
+    "flat": true
+   },
+   "dur": 1200,
+   "conc": true,
+   "save": null
+  },
+  "Pass without Trace": {
+   "lvl": 2,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "self"
+   },
+   "dur": 600,
+   "conc": true,
+   "save": null,
+   "follows": true
+  },
+  "Phantasmal Force": {
+   "lvl": 2,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 3
+    },
+    "ft": {
+     "side": 10
+    },
+    "at": "creature"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "int",
+   "hue": "psychic"
+  },
+  "Phantom Steed": {
+   "lvl": 3,
+   "dur": 600,
+   "conc": false,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Riding Horse",
+      "mon": "riding-horse",
+      "size": "Large",
+      "hp": 13,
+      "ac": 11,
+      "speed": {
+       "m": {
+        "walk": 30
+       },
+       "ft": {
+        "walk": 100
+       }
+      }
+     }
+    ],
+    "ends": [
+     "damage"
+    ]
+   }
+  },
+  "Plant Growth": {
+   "lvl": 3,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 30
+    },
+    "ft": {
+     "r": 100
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": null,
+   "dt": true
+  },
+  "Prismatic Spray": {
+   "lvl": 7,
+   "area": {
+    "shape": "cone",
+    "m": {
+     "len": 18
+    },
+    "ft": {
+     "len": 60
+    },
+    "at": "self"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "acid"
+  },
+  "Prismatic Wall": {
+   "lvl": 9,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 27,
+     "w": 0,
+     "h": 9
+    },
+    "ft": {
+     "len": 90,
+     "w": 0,
+     "h": 30
+    },
+    "at": "point",
+    "wall": true
+   },
+   "or": [
+    {
+     "shape": "sphere",
+     "m": {
+      "r": 4.5
+     },
+     "ft": {
+      "r": 15
+     },
+     "at": "point"
+    }
+   ],
+   "dur": 100,
+   "conc": false,
+   "save": "con",
+   "light": "bright",
+   "hue": "acid"
+  },
+  "Private Sanctum": {
+   "lvl": 4,
+   "aka": [
+    "Mordenkainen's Private Sanctum"
+   ],
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 30
+    },
+    "ft": {
+     "side": 100
+    },
+    "at": "point"
+   },
+   "grow": {
+    "m": {
+     "side": 30
+    },
+    "ft": {
+     "side": 100
+    }
+   },
+   "dur": 14400,
+   "conc": false,
+   "save": null
+  },
+  "Programmed Illusion": {
+   "lvl": 6,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 9
+    },
+    "ft": {
+     "side": 30
+    },
+    "at": "point"
+   },
+   "dur": null,
+   "conc": false,
+   "save": null
+  },
+  "Project Image": {
+   "lvl": 7,
+   "dur": 14400,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "action",
+    "twiceSpeed": true
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Illusory copy",
+      "size": "caster",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {},
+       "ft": {}
+      }
+     }
+    ],
+    "ends": [
+     "damage"
+    ]
+   }
+  },
+  "Purify Food and Drink": {
+   "lvl": 1,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": null
+  },
+  "Reverse Gravity": {
+   "lvl": 7,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 15,
+     "h": 30
+    },
+    "ft": {
+     "r": 50,
+     "h": 100
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex"
+  },
+  "Shatter": {
+   "lvl": 2,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "con",
+   "hue": "thunder"
+  },
+  "Silence": {
+   "lvl": 2,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null
+  },
+  "Silent Image": {
+   "lvl": 1,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 4.5
+    },
+    "ft": {
+     "side": 15
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "action",
+    "inRange": true
+   }
+  },
+  "Simulacrum": {
+   "lvl": 7,
+   "dur": null,
+   "conc": false,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Simulacrum",
+      "size": "caster",
+      "hp": "caster-half",
+      "ac": null,
+      "speed": {
+       "m": {},
+       "ft": {}
+      }
+     }
+    ],
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Sleep": {
+   "lvl": 1,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 1.5
+    },
+    "ft": {
+     "r": 5
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "wis"
+  },
+  "Sleet Storm": {
+   "lvl": 3,
+   "area": {
+    "shape": "cylinder",
+    "m": {
+     "r": 6,
+     "h": 12
+    },
+    "ft": {
+     "r": 20,
+     "h": 40
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "dex",
+   "dt": true,
+   "ob": "heavy"
+  },
+  "Slow": {
+   "lvl": 3,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 12
+    },
+    "ft": {
+     "side": 40
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "wis"
+  },
+  "Speak with Plants": {
+   "lvl": 3,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": false,
+   "save": null,
+   "follows": true,
+   "sense": true
+  },
+  "Spike Growth": {
+   "lvl": 2,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": null,
+   "dt": true,
+   "hue": "piercing"
+  },
+  "Spirit Guardians": {
+   "lvl": 3,
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 4.5
+    },
+    "ft": {
+     "r": 15
+    },
+    "at": "self"
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "wis",
+   "follows": true,
+   "hue": "radiant"
+  },
+  "Spiritual Weapon": {
+   "lvl": 2,
+   "dur": 10,
+   "conc": true,
+   "save": null,
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 6
+    },
+    "ft": {
+     "d": 20
+    }
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Spiritual Weapon",
+      "size": "Medium",
+      "hp": null,
+      "ac": null,
+      "speed": {
+       "m": {
+        "fly": 6
+       },
+       "ft": {
+        "fly": 20
+       }
+      }
+     }
+    ]
+   }
+  },
+  "Stinking Cloud": {
+   "lvl": 3,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "con",
+   "ob": "heavy"
+  },
+  "Storm of Vengeance": {
+   "lvl": 9,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 90
+    },
+    "ft": {
+     "r": 300
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "con",
+   "hue": "thunder"
+  },
+  "Summon Dragon": {
+   "lvl": 5,
+   "dur": 600,
+   "conc": true,
+   "save": null,
+   "summon": {
+    "forms": [
+     {
+      "name": "Draconic Spirit",
+      "size": "Large",
+      "hp": {
+       "base": 50,
+       "per": 10,
+       "above": 5
+      },
+      "ac": {
+       "base": 14,
+       "plusLevel": true
+      },
+      "speed": {
+       "m": {
+        "walk": 9,
+        "fly": 18,
+        "swim": 9
+       },
+       "ft": {
+        "walk": 30,
+        "fly": 60,
+        "swim": 30
+       }
+      }
+     }
+    ],
+    "ends": [
+     "0hp"
+    ]
+   }
+  },
+  "Sunbeam": {
+   "lvl": 6,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 18,
+     "w": 1.5
+    },
+    "ft": {
+     "len": 60,
+     "w": 5
+    },
+    "at": "self"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "con",
+   "moves": {
+    "aim": "action"
+   },
+   "light": "bright",
+   "hue": "radiant"
+  },
+  "Sunburst": {
+   "lvl": 8,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 18
+    },
+    "ft": {
+     "r": 60
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "con",
+   "hue": "radiant"
+  },
+  "Symbol": {
+   "lvl": 7,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 18
+    },
+    "ft": {
+     "r": 60
+    },
+    "at": "point"
+   },
+   "or": [
+    {
+     "shape": "sphere",
+     "m": {
+      "r": 1.5
+     },
+     "ft": {
+      "r": 5
+     },
+     "at": "point"
+    }
+   ],
+   "dur": null,
+   "conc": false,
+   "save": null,
+   "hue": "necrotic"
+  },
+  "Thunderwave": {
+   "lvl": 1,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 4.5
+    },
+    "ft": {
+     "side": 15
+    },
+    "at": "self"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "con",
+   "hue": "thunder"
+  },
+  "Tiny Hut": {
+   "lvl": 3,
+   "aka": [
+    "Leomund's Tiny Hut"
+   ],
+   "area": {
+    "shape": "emanation",
+    "m": {
+     "r": 3
+    },
+    "ft": {
+     "r": 10
+    },
+    "at": "self"
+   },
+   "dur": 4800,
+   "conc": false,
+   "save": null
+  },
+  "Tsunami": {
+   "lvl": 8,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 90,
+     "w": 15,
+     "h": 90
+    },
+    "ft": {
+     "len": 300,
+     "w": 50,
+     "h": 300
+    },
+    "at": "point",
+    "wall": true
+   },
+   "dur": 6,
+   "conc": true,
+   "save": "str",
+   "moves": {
+    "drift": true,
+    "m": {
+     "d": 15
+    },
+    "ft": {
+     "d": 50
+    }
+   },
+   "hue": "bludgeoning"
+  },
+  "Unseen Servant": {
+   "lvl": 1,
+   "dur": 600,
+   "conc": false,
+   "save": null,
+   "moves": {
+    "by": "bonus",
+    "m": {
+     "d": 4.5
+    },
+    "ft": {
+     "d": 15
+    }
+   },
+   "summon": {
+    "forms": [
+     {
+      "name": "Unseen Servant",
+      "size": "Medium",
+      "hp": 1,
+      "ac": 10,
+      "speed": {
+       "m": {
+        "walk": 4.5
+       },
+       "ft": {
+        "walk": 15
+       }
+      }
+     }
+    ],
+    "ends": [
+     "0hp",
+     "distance"
+    ]
+   }
+  },
+  "Vitriolic Sphere": {
+   "lvl": 4,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 6
+    },
+    "ft": {
+     "r": 20
+    },
+    "at": "point"
+   },
+   "dur": 0,
+   "conc": false,
+   "save": "dex",
+   "hue": "acid"
+  },
+  "Wall of Fire": {
+   "lvl": 4,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 18,
+     "w": 0.3,
+     "h": 6
+    },
+    "ft": {
+     "len": 60,
+     "w": 1,
+     "h": 20
+    },
+    "at": "point",
+    "wall": true
+   },
+   "or": [
+    {
+     "shape": "ring",
+     "m": {
+      "r": 3,
+      "h": 6,
+      "w": 0.3
+     },
+     "ft": {
+      "r": 10,
+      "h": 20,
+      "w": 1
+     },
+     "at": "point",
+     "wall": true
+    }
+   ],
+   "dur": 10,
+   "conc": true,
+   "save": "dex",
+   "hue": "fire"
+  },
+  "Wall of Force": {
+   "lvl": 5,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 3
+    },
+    "ft": {
+     "side": 10
+    },
+    "at": "point",
+    "panels": 10
+   },
+   "or": [
+    {
+     "shape": "sphere",
+     "m": {
+      "r": 3
+     },
+     "ft": {
+      "r": 10
+     },
+     "at": "point"
+    }
+   ],
+   "dur": 100,
+   "conc": true,
+   "save": null
+  },
+  "Wall of Ice": {
+   "lvl": 6,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 3
+    },
+    "ft": {
+     "side": 10
+    },
+    "at": "point",
+    "panels": 10
+   },
+   "or": [
+    {
+     "shape": "sphere",
+     "m": {
+      "r": 3
+     },
+     "ft": {
+      "r": 10
+     },
+     "at": "point"
+    }
+   ],
+   "dur": 100,
+   "conc": true,
+   "save": "dex",
+   "hue": "cold"
+  },
+  "Wall of Stone": {
+   "lvl": 5,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 3
+    },
+    "ft": {
+     "side": 10
+    },
+    "at": "point",
+    "panels": 10
+   },
+   "dur": 100,
+   "conc": true,
+   "save": "dex"
+  },
+  "Wall of Thorns": {
+   "lvl": 6,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 18,
+     "w": 1.5,
+     "h": 3
+    },
+    "ft": {
+     "len": 60,
+     "w": 5,
+     "h": 10
+    },
+    "at": "point",
+    "wall": true
+   },
+   "or": [
+    {
+     "shape": "ring",
+     "m": {
+      "r": 3,
+      "h": 6,
+      "w": 1.5
+     },
+     "ft": {
+      "r": 10,
+      "h": 20,
+      "w": 5
+     },
+     "at": "point",
+     "wall": true
+    }
+   ],
+   "dur": 100,
+   "conc": true,
+   "save": "dex",
+   "dt": true,
+   "hue": "piercing"
+  },
+  "Web": {
+   "lvl": 2,
+   "area": {
+    "shape": "cube",
+    "m": {
+     "side": 6
+    },
+    "ft": {
+     "side": 20
+    },
+    "at": "point"
+   },
+   "dur": 600,
+   "conc": true,
+   "save": "dex",
+   "dt": true,
+   "ob": "light",
+   "hue": "fire"
+  },
+  "Weird": {
+   "lvl": 9,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 9
+    },
+    "ft": {
+     "r": 30
+    },
+    "at": "point"
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "wis",
+   "hue": "psychic"
+  },
+  "Wind Wall": {
+   "lvl": 3,
+   "area": {
+    "shape": "line",
+    "m": {
+     "len": 15,
+     "w": 0.3,
+     "h": 4.5
+    },
+    "ft": {
+     "len": 50,
+     "w": 1,
+     "h": 15
+    },
+    "at": "point",
+    "wall": true
+   },
+   "dur": 10,
+   "conc": true,
+   "save": "str",
+   "hue": "bludgeoning"
+  },
+  "Zone of Truth": {
+   "lvl": 2,
+   "area": {
+    "shape": "sphere",
+    "m": {
+     "r": 4.5
+    },
+    "ft": {
+     "r": 15
+    },
+    "at": "point"
+   },
+   "dur": 100,
+   "conc": false,
+   "save": "cha"
+  }
+ }
+}

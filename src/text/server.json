@@ -117,7 +117,15 @@
     "noToken": "That token isn’t on the map any more. Reload the board.",
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
-    "mapFull": "This board has 5 maps already. Remove one first."
+    "mapFull": "This board has 5 maps already. Remove one first.",
+    "fxFull": "This map has 12 spell areas already. End one first.",
+    "fxCaster": "You have 4 spell areas on the map already. End one of yours first.",
+    "tokensFull": "The map has 60 tokens already, so the summons don’t fit. Remove a token first.",
+    "fxGone": "That spell area isn’t on the map any more. Reload the board.",
+    "fxNotYours": "Only the caster or the DM can do that with this spell.",
+    "fxEnded": "That spell has ended (concentration dropped, or its caster left the table), so it can’t come back.",
+    "fxHpSheet": "This creature’s hit points are on its caster’s sheet. Change them there.",
+    "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 6 letters on the DM’s screen.",
@@ -142,5 +150,15 @@
     "open": "Open the board",
     "opening": "Opening…",
     "offline": "That didn’t go through. Check this device is online and try again."
+  },
+  "roll": {
+    "ownBad": "Your d{s} shows 1 to {s}, so {v} doesn’t fit. Look at the die again and type what it shows.",
+    "targetAttack": "Only an attack roll with one d20 can have a target.",
+    "targetShared": "A roll just for you can’t aim at an enemy. Roll to the table or to the DM.",
+    "noTarget": "That enemy isn’t in the fight any more, or it’s already down.",
+    "noAttack": "That attack is too old, or it isn’t yours. Roll it again to aim it.",
+    "already": "That attack already has a target.",
+    "missed": "That attack missed, so its damage doesn’t land.",
+    "tooMuch": "That’s more damage than was rolled for this attack."
   }
 }

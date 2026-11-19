@@ -1853,6 +1853,8 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spell:first-child{border-top:0;padding-top:2px}
 .spell > :not(.spbtn){grid-column:1}
 .spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:start}   /* beside the name on every row, the details wrap beside it (#198 item 17) */
+.spell:has(.spplace) .rollbtn.spbtn{grid-row:1 / span 2}   /* 📍 Place on board under 🪄 Cast, same column (map mode phase 2, #257) */
+.spell .spplace{grid-row:3 / span 2;margin-top:6px;font-size:.9rem;white-space:nowrap}
 .spell .spn{font-weight:700;display:flex;gap:18px 6px;align-items:center;flex-wrap:wrap}   /* 18 px between wrapped lines: a chip under another keeps both 44 px tap areas apart (phone-fit, #245 casting-time tag) */
 .spell .spr{font-size:1rem}
 .spell .spfree{display:flex;align-items:center;gap:8px}

@@ -10,7 +10,9 @@
 // Why the server checks at all: everyone at the table reads the board record live, so nothing may go in that a board
 // could choke on, and a player's phone must not be able to move someone else's token.
 
-const MAX_TOKENS = 60, MAX_UNDO = 10, MAX_XY = 500, MAX_SP = 40, MAX_FOES = 40;
+// the spell-area helpers (phase 2), loaded when needed: the history keeps their entries and fits itself to its field
+const FX = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+const MAX_TOKENS = 60, MAX_XY = 500, MAX_SP = 40, MAX_FOES = 40;
 const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible",
   "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious"];
 const charId = s => typeof s === "string" && /^[a-z0-9]{15}$/.test(s);   // a PocketBase record id (characters)
@@ -81,11 +83,12 @@ function mayMove(t, who, turns, locked) {
   if (locked) return "locked";
   if (!turns) return null;
   const row = Array.isArray(turns.list) ? turns.list[turns.cur] : null;
-  if (!row || !row.c || row.c !== t.id) return "notYourTurn";
+  // a summon (map mode phase 2, k "s") moves on its caster's turn
+  if (!row || !row.c || row.c !== (t.k === "s" ? t.of : t.id)) return "notYourTurn";
   return null;
 }
 
-// Undo and redo: one shared history per board (MAX_UNDO each). An entry: {id, x, y (from), tx, ty (to), by (who moved),
+// Undo and redo: one shared history per board (10 each, board_fx.fitHistory). An entry: {id, x, y (from), tx, ty (to), by (who moved),
 // k (the turn it counted in), n (squares it counted; 0 for the DM or outside a fight)}.
 function moveTurn(turnState, turns) {
   const turn = turnState && typeof turnState === "object" ? turnState : {}, key = turnKey(turns);
@@ -93,22 +96,27 @@ function moveTurn(turnState, turns) {
 }
 
 // A move: the new tokens list, turn count, undo list and an empty redo list (a new move clears redo). b: {id, x, y,
-// dash}. In a fight a player's moves of the active token count against its speed (twice that with dash); the DM's don't.
+// dash, over}. In a fight a player's moves of the active token count against its speed (twice that with dash); the DM's
+// don't. over: the mover confirmed going past that ("Move anyway?", Menno 19 Nov: map mode is for fun and guidance, the
+// DM and the player stay flexible); it still counts, and its entry says by how much (o, squares past), so every board
+// can tell the table.
 function applyMove(tokens, turnState, undo, b, who, turns) {
   const i = (Array.isArray(tokens) ? tokens : []).findIndex(t => t.id === b.id);
   if (i < 0) throw new Error("board: no such token");
   const t = tokens[i], to = { x: int(b.x, -MAX_XY, MAX_XY), y: int(b.y, -MAX_XY, MAX_XY) };
   const turn = moveTurn(turnState, turns);
-  let n = 0;
+  let n = 0, o = 0;
   if (turns && !who.isDm) {
     const used = Number(turn.used[t.id]) || 0, cap = t.sp * (b.dash === true ? 2 : 1);
     n = dist(t, to);
-    if (used + n > cap) return { err: "tooFar" };
+    if (used + n > cap && b.over !== true) return { err: "tooFar" };
+    o = Math.max(0, used + n - cap);
     turn.used[t.id] = used + n;
   }
   const next = tokens.slice(); next[i] = Object.assign({}, t, to);
   const entry = { id: t.id, x: t.x, y: t.y, tx: to.x, ty: to.y, by: String(who.me || ""), k: turn.key, n };
-  return { tokens: next, turn, undo: (Array.isArray(undo) ? undo : []).concat([entry]).slice(-MAX_UNDO), redo: [] };
+  if (o) entry.o = o;
+  return { tokens: next, turn, undo: FX().fitHistory((Array.isArray(undo) ? undo : []).concat([entry])), redo: [] };
 }
 
 // Undo (dir "undo") or redo ("redo") the last entry whose token is still on the board. In a fight an undone move gives
@@ -116,16 +124,32 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
 // made in this turn (review, 18 Nov: stepping older entries let a token move further than twice its speed, or move
 // out of turn); the DM may step anything. Returns {tokens, turn, undo, redo, done (the entry)}, {err} when refused,
 // or null when there's nothing to do.
-function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm) {
+// Spell areas (map mode phase 2): an entry with `f` is an effect's move or removal, stepped by board_fx.history
+// (fx: the board's effects, ended: whether a removed effect's concentration has ended since); the result then carries
+// fx too. Effects aren't turn-bound (anyone at the table aims them, P2-2), so a fight doesn't limit their entries.
+function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended) {
   const from = (Array.isArray(dir === "undo" ? undo : redo) ? (dir === "undo" ? undo : redo) : []).slice();
   const to = (Array.isArray(dir === "undo" ? redo : undo) ? (dir === "undo" ? redo : undo) : []).slice();
   const turn = moveTurn(turnState, turns);
+  const side = (out, rest) => { out[dir === "undo" ? "undo" : "redo"] = from; out[dir === "undo" ? "redo" : "undo"] = rest; return out; };
   while (from.length) {
-    const e = from.pop(), i = (tokens || []).findIndex(t => t.id === e.id);
+    const e = from.pop();
+    if (e && e.f) {
+      const r = FX().history(dir, e, fx, tokens, ended);
+      if (r.skip) continue;
+      // an effect that can't come back (its spell ended since) leaves the history, or every later Undo would stop on
+      // it (review, 19 Nov): the refusal still tells whoever tapped, and the lists without it are saved
+      if (r.err === "fxEnded") return side({ err: r.err, tokens, fx, turn, done: e }, to);
+      if (r.err) return { err: r.err };
+      to.push(e);
+      return side({ tokens: r.tokens, fx: r.fx, turn, done: e }, FX().fitHistory(to));
+    }
+    const i = (tokens || []).findIndex(t => t.id === e.id);
     if (i < 0) continue;
     if (turns && !isDm) {
       const row = Array.isArray(turns.list) ? turns.list[turns.cur] : null;
-      if (e.k !== turn.key || !row || row.c !== e.id) return { err: "otherTurn" };
+      const tk = tokens[i];   // a summon's moves are its caster's (review, 19 Nov: as mayMove)
+      if (e.k !== turn.key || !row || row.c !== (tk.k === "s" ? tk.of : e.id)) return { err: "otherTurn" };
     }
     const next = tokens.slice();
     next[i] = Object.assign({}, tokens[i], dir === "undo" ? { x: e.x, y: e.y } : { x: e.tx, y: e.ty });
@@ -133,7 +157,7 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm) {
     to.push(e);
     const out = { tokens: next, turn, done: e };
     out[dir === "undo" ? "undo" : "redo"] = from;
-    out[dir === "undo" ? "redo" : "undo"] = to.slice(-MAX_UNDO);
+    out[dir === "undo" ? "redo" : "undo"] = FX().fitHistory(to);
     return out;
   }
   return null;
@@ -167,4 +191,47 @@ function addrKey(ip) {
   return full.slice(0, 4).map(x => (x || "0").replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
-module.exports = { CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+// The DM's change to a seated character's tracker from the board (#252, decision 2: the DM anyone). One of: delta (a
+// whole number, − damage / + healing), temp (temporary HP set to this), cond {n: a condition, on: true|false}, or
+// conc: null (concentration ends). The same arithmetic as the board's own player path (web/board.js popAct): damage
+// takes temporary HP first, damage at 0 HP is a failed death save, 0 HP ends concentration, healing from 0 clears the
+// death saves. Every changed field gets a change time later than its last one (state.at) and "dmboard" as its maker
+// (state.by), so the sheet merges it like another device's change (src/engine/03-play-state.js mergeState).
+// state: the play record's state (changed in place); hpMax from the sheet model; now: Date.now(). → the changed fields.
+const DM_DEVICE = "dmboard";
+// a tracker's conditions ({name: true}) as the list of names, in the sheet's order
+// [name, D&D Beyond condition id] (src/engine/03-play-state.js CONDS): a sheet's synced conditions are ids
+const CONDS_BY_ID = [["Blinded",1],["Charmed",2],["Deafened",3],["Frightened",5],["Grappled",6],["Incapacitated",7],["Invisible",8],["Paralyzed",9],["Petrified",10],["Poisoned",11],["Prone",12],["Restrained",13],["Stunned",14],["Unconscious",15]];
+const CONDS_OF = c => CONDS.filter(n => !!(c && typeof c === "object" && c[n]));
+function applyHp(s, hpMax, b, now) {
+  const keys = ["delta", "temp", "cond", "conc"].filter(k => b[k] !== undefined);
+  if (keys.length !== 1) throw new Error("board: one change at a time");
+  const max = Math.max(1, Number(hpMax) || 1), num = v => (Number.isFinite(+v) ? +v : 0);
+  let f;
+  if (keys[0] === "delta") {
+    if (typeof b.delta !== "number") throw new Error("board: bad number");
+    const d = int(b.delta, -999, 999); if (!d) throw new Error("board: bad number");
+    const was = Math.min(Math.max(0, num(s.hp)), max);
+    if (d < 0) {
+      const amt = -d, tp = Math.min(Math.max(0, num(s.temp)), amt);
+      s.temp = num(s.temp) - tp; s.hp = Math.max(0, was - (amt - tp)); f = ["hp", "temp"];
+      if (was <= 0 && amt - tp > 0) { s.dsF = Math.min(3, num(s.dsF) + 1); f.push("dsF"); }
+      if (s.hp <= 0 && s.conc) { s.conc = null; f.push("conc"); }
+    } else {
+      s.hp = Math.min(max, was + d); f = ["hp"];
+      if (s.hp > 0 && (s.dsS || s.dsF)) { s.dsS = 0; s.dsF = 0; f.push("dsS", "dsF"); }
+    }
+  } else if (keys[0] === "temp") { if (typeof b.temp !== "number") throw new Error("board: bad number"); s.temp = int(b.temp, 0, 999); f = ["temp"]; }
+  else if (keys[0] === "cond") {
+    const c = b.cond || {}, n = String(c.n || "");
+    if (CONDS.indexOf(n) < 0 || typeof c.on !== "boolean") throw new Error("board: bad condition");
+    s.cond = Object.assign({}, s.cond && typeof s.cond === "object" ? s.cond : {});
+    if (c.on) s.cond[n] = true; else delete s.cond[n];
+    f = ["cond." + n];
+  } else { if (b.conc !== null) throw new Error("board: bad change"); s.conc = null; f = ["conc"]; }
+  s.at = s.at && typeof s.at === "object" ? s.at : {}; s.by = s.by && typeof s.by === "object" ? s.by : {};
+  for (const k of f) { s.at[k] = Math.max(now, num(s.at[k]) + 1); s.by[k] = DM_DEVICE; }
+  return f;
+}
+
+module.exports = { name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

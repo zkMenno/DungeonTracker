@@ -139,6 +139,7 @@ document.addEventListener('click', e => {
     case 'spendres': { const rr = resBy(ds.k), n = +ds.n || 1; if (!rr || rr.max - S[rr.key] < n) return; S[rr.key] += n; save(); paintRes(); el.disabled = true; el.textContent = '{{plain:sheet.messages.spent}}'; return; }
     case 'useitem': return useItem(ds.item);
     case 'rolldmg': return cur && rollDamage(ds.v);
+    case 'aim': return aimAt(ds.id);   // map mode (#248): aim the open attack at one of the fight's enemies (§8)
     case 'savage': return savageReroll();
     case 'luck': return doLuck();
     case 'inspre': return doInsp();
@@ -159,6 +160,8 @@ document.addEventListener('click', e => {
     case 'askadv': ui.askAdv = !ui.askAdv; saveUi(); paintMenu(); if (typeof settingSaved === 'function') settingSaved(ui.askAdv ? '{{plain:rolls.rolling.askAdvOn}}' : '{{plain:rolls.rolling.askAdvOff}}'); return;   // ☰ → Dice rolling
     case 'cast': return castSpell(ds.spell);
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);
+    case 'boardplace': return boardPlace(ds.spell, +ds.l || 0);   // 📍 Place on board (map mode phase 2, §8b)
+    case 'boardfx': return setBoardFx(ds.m);   // ☰ → Board effects: Animated / Still (§18)
     case 'featroll': return featRoll(ds.k);   // Breath Weapon, a custom action (§10)
     case 'concend': S.conc = null; concOpen = false; save(); return paintSpells();
     // concentration picker (Spells tab): tap a spell to hold it (tap it again to drop it); Change shows the list

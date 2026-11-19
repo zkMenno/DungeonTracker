@@ -206,7 +206,7 @@ function rollAgain(m){
   const c = cur, t = c && c.t;
   if (!t || c.dmg || c.veil || c.mode !== 'norm' || t.dice.length !== 1 || t.busy || (m !== 'adv' && m !== 'dis')) return;
   t.busy = true;   // a second tap while the server answers does nothing
-  withRoll({ dice: [{n:1, s:20}], mod: curHit() - t.pick, label: (m === 'adv' ? '{{plain:rolls.attack.againAdvLabel}}' : '{{plain:rolls.attack.againDisLabel}}')+': '+c.w.name, kind: 'attack', of: c.srv && c.srv.id }, null, res => {
+  withRoll({ dice: [{n:1, s:20}], mod: curHit() - t.pick, label: (m === 'adv' ? '{{plain:rolls.attack.againAdvLabel}}' : '{{plain:rolls.attack.againDisLabel}}')+': '+c.w.name, kind: 'attack', of: c.srv && c.srv.id, again: m }, null, res => {
     t.busy = false; if (cur !== c) return;
     const v = res.vals[0][0];
     t.dice.push(v); t.pick = pickOf(t.dice, m); c.mode = m; c.again = true; c.view = 'hit'; flipKeys.add('d20');
@@ -223,6 +223,56 @@ function checkAgain(m){
     const v = res.vals[0][0];
     t.dice.push(v); t.pick = pickOf(t.dice, m); k.mode = m; k.again = true; flipKeys.add('d20');
     fx(null, () => { if (checkRoll === k) { paintCheck(true); flipKeys.clear(); } }, [{s:20, v}], t.pick === 20 ? 'crit' : t.pick === 1 ? 'fumble' : null); });
+}
+// ── Aiming at an enemy (map mode, #248; spec: the project doc claude/map-mode-spec.md, "Dice") ─────────────────
+// At a table with a fight running, the hit card of a shared attack offers "🎯 Aim at" with the DM's enemies by name
+// (never a number). The server answers HIT or MISS against the enemy's AC, which it never sends, and the whole table sees
+// it in the feed. Rerolls of the attack carry again (rollAgain, doLuck, doInsp, a boost or a hit rider), so the server
+// decides the hit again (aimNote takes its answer). After a hit, the damage card's total lands on that enemy in the DM's
+// fight: what changed since it last landed (a rider or a reroll added later counts once), never more than was rolled.
+// c.aim: {list: [{id, n}] | null while asked, tn, hit, busy, err, landed, tried, lerr, landing}.
+const aimOk = c => !!(c && c.srv && c.srv.id && c.srv.shared && c.srv.to !== 'self' && srActive() && window.SHEET.aim);
+function aimLoad(c){
+  if (c.aim || c.veil || !c.t || !aimOk(c)) return;
+  c.aim = { list: null };
+  if (c.srv.tn) { c.aim.tn = c.srv.tn; c.aim.hit = c.srv.hit; return; }   // aimed with the roll itself (the board)
+  window.SHEET.aim('targets', SR.table.id).then(r => { c.aim.list = (r && Array.isArray(r.targets) ? r.targets : []).slice(0, 12); },
+    () => { c.aim.list = []; }).then(() => { if (cur === c && !c.veil && !c.dmg && c.aim.list.length) paintCur([]); });
+}
+// the server's answer to a later roll of the open attack: its hit as it is now
+function aimNote(of, hit){ if (cur && cur.aim && cur.aim.tn && cur.srv && cur.srv.id === of && typeof hit === 'boolean') cur.aim.hit = hit; }
+// 🎯 tapped on an enemy: aims this attack at it (once)
+function aimAt(id){
+  const c = cur, a = c && c.aim; if (!a || a.busy || a.tn || !aimOk(c) || c.dmg) return;
+  const t = (a.list || []).find(x => x.id === id); if (!t) return;
+  a.busy = true; a.err = ''; paintCur([]);
+  window.SHEET.aim('target', SR.table.id, c.srv.id, { target: id }).then(r => { a.tn = String(r.tn || t.n); a.hit = !!r.hit; },
+    e => { a.err = (e && e.response && e.response.message) || '{{plain:rolls.aim.failed}}'; })
+    .then(() => { a.busy = false; if (cur === c) paintCur([]); });
+}
+// the hit card's line: the result once aimed, else the enemies to aim at (before damage is rolled)
+function aimHtml(c){
+  const a = c.aim; if (!a) return '';
+  if (a.tn) return '<div class="srmark aimres '+(a.hit ? 'hit' : 'miss')+'" role="status">🎯 '+esc(a.tn)+': <b>'+(a.hit ? '{{rolls.aim.hit}}' : '{{rolls.aim.miss}}')+'</b></div>';
+  if (c.dmg || !a.list || !a.list.length) return a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '';
+  return '<div class="ln aimrow"><span class="lb">🎯 {{rolls.aim.aimAt}}</span><span class="aimbtns">'
+    + a.list.map(t => '<button type="button" class="btn small" data-act="aim" data-id="'+esc(t.id)+'"'+(a.busy ? ' disabled' : '')+'>'+esc(t.n)+'</button>').join(' ')
+    + '</span></div>' + (a.err ? '<div class="srmark">'+esc(a.err)+'</div>' : '');
+}
+// the damage card's line: what landed on the enemy (or why it didn't)
+function aimDmgHtml(c){
+  const a = c.aim; if (!a || !a.tn || !a.hit) return '';
+  if (a.lerr) return '<div class="srmark">'+esc(a.lerr)+'</div>';
+  return a.landed != null ? '<div class="srmark aimres hit" role="status">💥 {{rolls.aim.landed n='+(+a.landed)+' name='+esc(a.tn)+'}}</div>' : '';
+}
+// lands the damage card's total on the enemy hit (only the open card's own attack, once its numbers are in)
+function aimLand(c){
+  const a = c.aim; if (!a || !a.tn || !a.hit || !c.dmg || c.veil || a.landing || cur !== c || !aimOk(c)) return;
+  const n = curDmg(); if (n === a.landed || n === a.tried) return;
+  a.landing = true; a.tried = n; a.lerr = '';
+  window.SHEET.aim('land', SR.table.id, c.srv.id, { dmg: n }).then(r => { a.landed = +r.dealt; a.tried = null; },
+    e => { a.lerr = (e && e.response && e.response.message) || '{{plain:rolls.aim.landFailed}}'; })
+    .then(() => { a.landing = false; if (cur === c && c.view === 'dmg' && !c.veil) paintCur([]); });
 }
 // current attack total: d20 + weapon bonus + hit riders + boosts
 const curHit = () => cur.t.pick + cur.w.hit + riderSum(cur.hrid) + boostSum(cur) + (cur.exh || 0);
@@ -279,7 +329,7 @@ function curSheetHtml(anim){
     let bd = veil ? d20Veil(c.t.dice.length, w.hit) : d20Line(c.t, w.hit, c.mode, '', c.again);
     bd += riderLines(c.hrid);
     bd += boostLines(c) + exhLine(c.exh);
-    if (!veil) bd += srMark(c.srv);
+    if (!veil) bd += srMark(c.srv) + aimHtml(c);
     h += '<div class="bd hitl">'+bd+'</div>';
     if (veil) { /* options appear once the roll is in */ }
     else if (!d) {
@@ -307,7 +357,7 @@ function curSheetHtml(anim){
     let bd = '<div class="ln hang"><span class="lb">'+esc(d.variant==='two'?'{{plain:rolls.attack.twoHanded2}}':w.name)+'</span><span class="lnv"><span class="dc">'+d.wdie+'</span> '+d.wd.map(v=>dieF(v,'wd')).join(' + ')+' <span class="mod">'+sgn(d.flat)+'</span> = <b>'+(sum(d.wd)+d.flat)+'</b></span>'
       + (d.alt ? '<span class="rn">{{rolls.attack.savageRerolled kept='+sum(d.wd)+' other='+sum(d.alt)+'}}</span>' : '') + '</div>';
     if (d.gwf && d.raw && d.raw.some(v => v < 3)) bd += '<div class="ln"><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.greatWeaponFightingRolled rolls='+d.raw.join(', ')+'}}</span></div>';
-    bd += riderLines(d.rid) + srMark(d.srv);
+    bd += riderLines(d.rid) + srMark(d.srv) + (veil ? '' : aimDmgHtml(c));
     if (d.insp) bd += '<div class="ln"><span class="lb">{{rolls.attack.inspiration}}</span><span class="rn lnote" style="padding-left:0;flex-basis:auto">{{rolls.attack.rerolledADie roll='+esc(d.insp)+'}}</span></div>';
     h += '<div class="bd dmgl">'+bd+'</div>';
     h += riderRows(w, c, 'dmg');
@@ -329,7 +379,7 @@ const againBtns = (act, t) => !t || t.dice.length !== 1 ? '' : '<div class="bd a
   + '<button class="btn" data-act="'+act+'" data-m="dis" aria-label="{{attr:rolls.attack.againDisAria}}"><span aria-hidden="true">⬇️</span> <span class="aglong">{{rolls.attack.againDis}}</span><span class="agshort">{{rolls.attack.againDisShort}}</span></button></div></div>';
 const againRow = c => c.mode !== 'norm' ? '' : againBtns('atkagain', c.t);
 // redraw the attack card for its current step; fresh = a new sheet rather than a repaint, trans = how it slides in
-function paintCur(anim, fresh, trans){ const h = curSheetHtml(anim); showRoll(h, !fresh, trans); flipKeys.clear(); }
+function paintCur(anim, fresh, trans){ const h = curSheetHtml(anim); showRoll(h, !fresh, trans); flipKeys.clear(); if (cur) { aimLoad(cur); aimLand(cur); } }
 // The sheet beside this one in the flow (left swipe = next, right = previous), for the swipe peek; null if none.
 function rollPeek(dir){
   if (!cur || cur.veil || !$('#dock .roll [data-flow]')) return null;
@@ -487,9 +537,13 @@ function applyRider(x, quiet, kind){
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
   const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
-  if (!vals.length) return go();
+  // a flat rider tapped after a shared attack (Sacred Weapon, Rage, Empowered Evocation): a roll of no dice "of" it, so the
+  // server's total (and the hit or the damage that may land on an aimed enemy, map mode #248) matches the card
+  const of = (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {});
+  if (!vals.length) return x.flat && of.id && of.shared && srActive()
+    ? withRoll({ dice: [], mod: x.flat, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' }, { vals: [] }, () => go()) : go();
   // a rider with dice (Sneak Attack, Divine Smite…) is its own shared roll, after the attack or damage it adds to
-  withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {}).id },
+  withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {}).id, again: kind === 'hit' ? 'add' : '' },
     { vals: [vals] }, res => { rec.vals = res.vals[0]; go(); });
 }
 // take a rider off the current roll and give its cost back
@@ -633,13 +687,13 @@ const newD20 = t => [{s:20, v: t.pick}];
 // Halfling Luck on whichever card is open (check or hit): reroll, play 🍀, repaint
 function doLuck(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t || t.busy) return; const k = checkRoll, c = cur, of = (k || c).srv;
   t.busy = true;   // one reroll at a time while the server answers
-  withRoll({ dice: [{n:1, s:20}], label: 'Halfling Luck', kind: k ? checkKind(k.label) : 'attack', of: of && of.id }, null, res => { t.busy = false;
+  withRoll({ dice: [{n:1, s:20}], label: 'Halfling Luck', kind: k ? checkKind(k.label) : 'attack', of: of && of.id, again: k ? '' : 'luck' }, null, res => { t.busy = false;
     if (checkRoll !== k || cur !== c) return; luckReroll(t, k ? k.mode : c.mode, res.vals[0][0]); flipKeys.add('d20');
     if (k) return fx('luck', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('luck', () => paintCur(['hit']), newD20(t)); }); }
 // Heroic Inspiration on whichever card is open (check or hit): reroll the lowest d20, play ⭐, repaint
 function doInsp(){ const t = checkRoll ? checkRoll.t : cur && cur.t; if (!t || t.busy || !S.insp) return; const k = checkRoll, c = cur, of = (k || c).srv;
   t.busy = true;
-  withRoll({ dice: [{n:1, s:20}], label: 'Heroic Inspiration', kind: k ? checkKind(k.label) : 'attack', of: of && of.id }, null, res => { t.busy = false;
+  withRoll({ dice: [{n:1, s:20}], label: 'Heroic Inspiration', kind: k ? checkKind(k.label) : 'attack', of: of && of.id, again: k ? '' : 'low' }, null, res => { t.busy = false;
     if (checkRoll !== k || cur !== c) return; inspReroll(t, k ? k.mode : c.mode, res.vals[0][0]); flipKeys.add('d20');
     if (k) return fx('insp', () => { paintCheck(true); flipKeys.clear(); }, newD20(t)); fx('insp', () => paintCur(['hit']), newD20(t)); }); }
 
