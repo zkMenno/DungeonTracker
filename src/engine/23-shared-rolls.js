@@ -139,8 +139,9 @@ const ownUndo = fn => { if (ownLast) ownLast.undo.push(fn); };
 const ownDone = () => { ownLast = null; };
 // the card's button, when this card's roll is the one kept (srMark below)
 const ownRedoBtn = srv => {
-  const L = ownLast; if (!L || (L.srv || null) !== (srv || null) || (srv && srv.tn)) return '';
-  if (L.spec.kind === 'attack' && typeof cur !== 'undefined' && cur && cur.aim && cur.aim.tn) return '';
+  const L = ownLast; if (!L || (L.srv || null) !== (srv || null)) return '';
+  // an aimed attack's HIT or MISS is answered (and the server keeps it): not offered. Its damage is (the land follows)
+  if (L.spec.kind === 'attack' && ((srv && srv.tn) || (typeof cur !== 'undefined' && cur && cur.aim && cur.aim.tn))) return '';
   return '<div class="nextrow redorow"><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
 };
 // puts S back as it was just before the kept roll, field by field (§3 fieldsOf), then saves as an ordinary change
