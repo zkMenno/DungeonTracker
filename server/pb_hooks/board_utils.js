@@ -167,4 +167,44 @@ function addrKey(ip) {
   return full.slice(0, 4).map(x => (x || "0").replace(/^0+(?=.)/, "")).join(":") + "::/64";
 }
 
-module.exports = { CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+// The DM's change to a seated character's tracker from the board (#252, decision 2: the DM anyone). One of: delta (a
+// whole number, − damage / + healing), temp (temporary HP set to this), cond {n: a condition, on: true|false}, or
+// conc: null (concentration ends). The same arithmetic as the board's own player path (web/board.js popAct): damage
+// takes temporary HP first, damage at 0 HP is a failed death save, 0 HP ends concentration, healing from 0 clears the
+// death saves. Every changed field gets a change time later than its last one (state.at) and "dmboard" as its maker
+// (state.by), so the sheet merges it like another device's change (src/engine/03-play-state.js mergeState).
+// state: the play record's state (changed in place); hpMax from the sheet model; now: Date.now(). → the changed fields.
+const DM_DEVICE = "dmboard";
+// a tracker's conditions ({name: true}) as the list of names, in the sheet's order
+const CONDS_OF = c => CONDS.filter(n => !!(c && typeof c === "object" && c[n]));
+function applyHp(s, hpMax, b, now) {
+  const keys = ["delta", "temp", "cond", "conc"].filter(k => b[k] !== undefined);
+  if (keys.length !== 1) throw new Error("board: one change at a time");
+  const max = Math.max(1, Number(hpMax) || 1), num = v => (Number.isFinite(+v) ? +v : 0);
+  let f;
+  if (keys[0] === "delta") {
+    const d = int(b.delta, -999, 999); if (!d) throw new Error("board: bad number");
+    const was = Math.min(Math.max(0, num(s.hp)), max);
+    if (d < 0) {
+      const amt = -d, tp = Math.min(Math.max(0, num(s.temp)), amt);
+      s.temp = num(s.temp) - tp; s.hp = Math.max(0, was - (amt - tp)); f = ["hp", "temp"];
+      if (was <= 0 && amt - tp > 0) { s.dsF = Math.min(3, num(s.dsF) + 1); f.push("dsF"); }
+      if (s.hp <= 0 && s.conc) { s.conc = null; f.push("conc"); }
+    } else {
+      s.hp = Math.min(max, was + d); f = ["hp"];
+      if (s.hp > 0 && (s.dsS || s.dsF)) { s.dsS = 0; s.dsF = 0; f.push("dsS", "dsF"); }
+    }
+  } else if (keys[0] === "temp") { s.temp = int(b.temp, 0, 999); f = ["temp"]; }
+  else if (keys[0] === "cond") {
+    const c = b.cond || {}, n = String(c.n || "");
+    if (CONDS.indexOf(n) < 0 || typeof c.on !== "boolean") throw new Error("board: bad condition");
+    s.cond = Object.assign({}, s.cond && typeof s.cond === "object" ? s.cond : {});
+    if (c.on) s.cond[n] = true; else delete s.cond[n];
+    f = ["cond." + n];
+  } else { if (b.conc !== null) throw new Error("board: bad change"); s.conc = null; f = ["conc"]; }
+  s.at = s.at && typeof s.at === "object" ? s.at : {}; s.by = s.by && typeof s.by === "object" ? s.by : {};
+  for (const k of f) { s.at[k] = Math.max(now, num(s.at[k]) + 1); s.by[k] = DM_DEVICE; }
+  return f;
+}
+
+module.exports = { applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

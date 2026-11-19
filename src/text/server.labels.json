@@ -151,7 +151,8 @@
     "noToken": "Map board: the token was removed meanwhile",
     "tooMany": "Map board: more than 240 moves or changes a minute from one account",
     "mapTooBig": "Map board: the DM’s map upload is over 10 MB",
-    "mapFull": "Map board: the DM uploads a 6th map to one board"
+    "mapFull": "Map board: the DM uploads a 6th map to one board",
+    "sheetFirst": "Map board: the DM changes a character’s HP or conditions before its owner has opened the sheet since the last sync"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",

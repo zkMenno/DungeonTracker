@@ -117,7 +117,8 @@
     "noToken": "That token isn’t on the map any more. Reload the board.",
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
-    "mapFull": "This board has 5 maps already. Remove one first."
+    "mapFull": "This board has 5 maps already. Remove one first.",
+    "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 6 letters on the DM’s screen.",

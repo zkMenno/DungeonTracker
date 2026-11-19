@@ -9,6 +9,8 @@
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
+//   • POST /api/board/hp     {table, character, delta | temp | cond | conc} → {hp, max, temp, cond, conc}: the DM
+//       changes a seated character's HP or conditions from the board (#252, decision 2; board_hooks.js dmHp)
 // Board link (#240, decision 4: a shared tablet with no account; board_hooks.js):
 //   • POST /api/board/link {table} → {code, expires}: the DM makes one (an older one ends); the code is shown once
 //   • POST /api/board/link/end {table}, POST /api/board/link/status {table}: the DM ends it, or asks if it's on
@@ -93,6 +95,8 @@ routerAdd("POST", "/api/board/layout", (e) => {
 // Undo and redo share one handler (board_hooks.js history)
 routerAdd("POST", "/api/board/undo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "undo"), $apis.requireAuth("users", "board_guests"));
 routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "redo"), $apis.requireAuth("users", "board_guests"));
+
+routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));
 
 // ── Board link (#240) ──────────────────────────────────────────────────────────────────────────────
 routerAdd("POST", "/api/board/link", (e) => require(`${__hooks}/board_hooks.js`).makeLink(e), $apis.requireAuth("users"));
