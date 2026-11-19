@@ -34,8 +34,11 @@ server.listen(0, '127.0.0.1', async () => {
     await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(500);
     for (const tab of ['combat', 'stats', 'gear']) {
       const r = await p.evaluate(tab => { showTab(tab); const vw = innerWidth, out = [];
+        // text cut off on purpose (a box with overflow hidden and an ellipsis): what that box hides isn't past the edge
+        // (#276's folded line holds #268's formatted spans), as long as the box itself ends inside the screen
+        const clipped = e => { for (let x = e.parentElement; x; x = x.parentElement) { const c = getComputedStyle(x); if (c.textOverflow === 'ellipsis' && c.overflowX !== 'visible') return x.getBoundingClientRect().right <= vw + 1; } return false; };
         document.querySelectorAll('.panel.on *, header.top *, .trialbar *').forEach(e => { if (!e.offsetParent || e.closest('#tabs, .tabs, .tabwrap')) return;
-          const b = e.getBoundingClientRect(); if (b.width && b.right > vw + 1 && getComputedStyle(e).position !== 'fixed') out.push([e.className || e.tagName, (e.textContent || '').trim().slice(0, 30), Math.round(b.right)]); });
+          const b = e.getBoundingClientRect(); if (b.width && b.right > vw + 1 && getComputedStyle(e).position !== 'fixed' && !clipped(e)) out.push([e.className || e.tagName, (e.textContent || '').trim().slice(0, 30), Math.round(b.right)]); });
         return { page: document.documentElement.scrollWidth, vw, out: out.slice(0, 8) }; }, tab);
       check('320 px, worst-case names, ' + tab + ' tab: nothing runs past the right edge and the page doesn\'t scroll sideways', r.page <= r.vw && !r.out.length, r);
     }
