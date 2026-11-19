@@ -7,6 +7,7 @@
 //       anyone at the table moves any token; in a fight only the active token, within its speed, twice that with
 //       Dash, the DM anything anywhere; the DM's lock stops everyone else). A move clears the redo list.
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
+//   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 // Board link (#240, decision 4: a shared tablet with no account; board_hooks.js):
@@ -126,3 +127,71 @@ onRecordConfirmVerificationRequest(() => { throw new NotFoundError(); }, "board_
 onRecordRequestEmailChangeRequest(() => { throw new NotFoundError(); }, "board_guests");
 onRecordConfirmEmailChangeRequest(() => { throw new NotFoundError(); }, "board_guests");
 onRecordRequestOTPRequest(() => { throw new NotFoundError(); }, "board_guests");
+
+// POST /api/board/fx {table, op, …} → {board}: spell areas and summons (map mode phase 2, #256; spec: the project doc
+// claude/map-mode-spec.md, part "Phase 2"; checks: board_fx.js). Menno's P2-2 a, mirroring decision 3:
+//   • op "place" {fx: the effect as cast, summons?: [{n, ic, sz, sp, x, y, pet?, hp?}]}: the caster (a character of
+//     theirs seated here, fx.by) or the DM (for anyone seated, or "dm" for enemies' spells). 12 a board, 4 a caster,
+//     summons count toward the 60 tokens. The server gives the ids.
+//   • op "move" {id, x?, y?, d?}: anyone at the table moves or aims any effect; goes in the shared undo history.
+//   • op "remove" {id}: the caster their own, the DM any; with its summons; Undo can put it back.
+//   • op "hp" {id, now}: a summon's HP when the board keeps it (P2-3 a: not a D&D Beyond creature): its caster or the DM.
+// The DM's lock stops everyone but the DM. Every write first drops what has ended by the clock or the turn order
+// (board_fx.prune). Effects aren't tied to whose turn it is: aiming isn't moving.
+// Phones must save the sheet's concentration (play) before placing a concentration spell: a play save that still
+// names the old spell ends the new effect (board_fx_hooks.pb.js).
+routerAdd("POST", "/api/board/fx", (e) => {
+  const B = require(`${__hooks}/board_hooks.js`), F = require(`${__hooks}/board_fx.js`), u = require(`${__hooks}/table_utils.js`);
+  const at = B.access(e), b = e.requestInfo().body || {}, op = b.op;
+  if (["place", "move", "remove", "hp"].indexOf(op) < 0) throw new BadRequestError("board fx: bad op");
+  const AZ = "abcdefghijklmnopqrstuvwxyz0123456789", newId = p => p + $security.randomStringWithAlphabet(8, AZ);
+  let rec = null, why = "", bad = "";
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id), isDm = T.getString("dm") === at.me;
+    const mine = tx.findRecordsByFilter("memberships", "table = {:t} && user = {:me}", "", 0, 0, { t: T.id, me: at.me }).map(m => m.getString("character"));
+    if (!isDm && !mine.length) { why = "gone"; return; }
+    rec = B.boardOf(tx, T.id, op === "place");
+    if (!rec) { why = "fxGone"; return; }
+    const now = Date.now(), turns = u.turnsStale(u.turnsOf(T), now) ? null : u.turnsOf(T), who = { isDm, mine };
+    let fx = B.J(rec, "fx") || [], tokens = B.J(rec, "tokens") || [], undo = B.J(rec, "undo") || [], redo = B.J(rec, "redo") || [];
+    const p = F.prune(fx, tokens, turns, now); if (p) { fx = p.fx; tokens = p.tokens; }
+    const locked = rec.getBool("locked");
+    try {
+      if (op === "place") {
+        const f = F.checkFx(b.fx, newId("e"), turns, now);
+        if ((why = F.mayFx("place", f, who, locked) || "")) return;
+        if (isDm && f.by !== "dm") {   // the DM places for a character seated at this table only
+          try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: f.by }); } catch (_) { why = "fxNotYours"; return; }
+        }
+        const r = F.place(fx, tokens, f, F.checkSummons(b.summons, f, () => newId("s")));
+        if (r.err) { why = r.err; return; }
+        fx = r.fx; tokens = r.tokens;
+      } else if (op === "hp") {
+        const t = tokens.find(x => x.id === b.id && x.k === "s");
+        if (!t) { why = "noToken"; return; }
+        if ((why = F.mayFx("hp", { by: t.of }, who, locked) || "")) return;
+        if (!t.hp) { why = "fxHpSheet"; return; }   // a D&D Beyond creature's HP lives on its caster's sheet (P2-3 a)
+        const n = Number(b.now);
+        if (!Number.isInteger(n) || n < 0 || n > t.hp.max) { bad = "board fx: hp now is 0 to its max"; return; }
+        tokens = tokens.map(x => x === t ? Object.assign({}, x, { hp: { now: n, max: t.hp.max } }) : x);
+      } else {
+        const f = fx.find(x => x.id === b.id);
+        if (!f) { why = "fxGone"; return; }
+        if ((why = F.mayFx(op, f, who, locked) || "")) return;
+        if (op === "move") {
+          const r = F.move(fx, f.id, b, at.me, now);
+          fx = r.fx; undo = F.fitHistory(undo.concat([r.entry])); redo = [];
+        } else {
+          const r = F.remove(fx, tokens, f.id);
+          fx = r.fx; tokens = r.tokens;
+          undo = F.fitHistory(undo.concat([{ f: f.id, rm: r.removed, sm: r.summons, by: at.me }])); redo = [];
+        }
+      }
+    } catch (err) { bad = String(err.message || err); return; }
+    rec.set("fx", fx); rec.set("tokens", tokens); rec.set("undo", undo); rec.set("redo", redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (bad) throw new BadRequestError(bad);
+  if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.fxNotYours);
+  return e.json(200, { board: B.out(rec) });
+}, $apis.requireAuth("users"));

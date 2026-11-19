@@ -8,7 +8,9 @@
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
 //   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1) and
 //     drops enemy tokens whose copy has left the fight; called by foes.pb.js and table_utils.dropFoes.
-//   history(e, dir): the undo and redo routes.
+//   history(e, dir): the undo and redo routes (token moves, and since phase 2 spell areas' moves and removals).
+//   endFx(app, boardId, drop): ends spell areas on a board (phase 2's end-of-spell hooks).
+//   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
 //   out(rec), maps(boardId): what the routes send back.
 const { recent } = require((typeof __hooks === "undefined" ? "." : __hooks) + "/guard_utils.js");
 const bu = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_utils.js");
@@ -20,7 +22,15 @@ const J = (rec, f) => { try { return JSON.parse(rec.getString(f) || "null"); } c
 const TEXT = {
   locked: "{{plain:server.board.locked}}",
   notYourTurn: "{{plain:server.board.notYourTurn}}", otherTurn: "{{plain:server.board.otherTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
+  // spell areas and summons (phase 2, POST /api/board/fx)
+  fxFull: "{{plain:server.board.fxFull}}", fxCaster: "{{plain:server.board.fxCaster}}", tokensFull: "{{plain:server.board.tokensFull}}",
+  fxGone: "{{plain:server.board.fxGone}}", fxNotYours: "{{plain:server.board.fxNotYours}}", fxEnded: "{{plain:server.board.fxEnded}}", fxHpSheet: "{{plain:server.board.fxHpSheet}}",
 };
+
+// The spell a character is concentrating on, from their sheet's play record (state.conc), or null
+function concOf(app, charId) {
+  try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: charId }); return (J(p, "state") || {}).conc || null; } catch (_) { return null; }
+}
 
 const seated = (app, tableId, me) => { try { app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: tableId, me }); return true; } catch (_) { return false; } };
 
@@ -81,20 +91,39 @@ function history(e, dir) {
     if (!rec) return;
     if (!isDm && rec.getBool("locked")) { why = "locked"; return; }
     const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
-    const r = bu.applyHistory(dir, J(rec, "tokens"), J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns, isDm);
+    // phase 2: effects in the history; one whose concentration ended since it was removed can't come back
+    const F = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+    let fx = J(rec, "fx") || [], tokens = J(rec, "tokens") || [];
+    const p = F.prune(fx, tokens, turns, Date.now()); if (p) { fx = p.fx; tokens = p.tokens; }
+    // …nor one whose caster has left the table since (review, 19 Nov: the leaving hook already ran)
+    const ended = f => f.by !== "dm" && (!tx.findRecordsByFilter("memberships", "table = {:t} && character = {:c}", "", 1, 0, { t: T.id, c: f.by }).length
+      || (f.conc && F.concEnded([f], [], f.by, concOf(tx, f.by)) !== null));
+    const r = bu.applyHistory(dir, tokens, J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns, isDm, fx, ended);
     if (!r) return;
-    if (r.err) { why = r.err; return; }
+    if (r.err && !r.undo) { why = r.err; return; }
+    if (r.err) { why = r.err; rec.set("undo", r.undo); rec.set("redo", r.redo); tx.save(rec); return; }   // the ended spell's entry dropped
     done = r.done;
-    rec.set("tokens", r.tokens); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    rec.set("tokens", r.tokens); rec.set("fx", r.fx || fx); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why) throw new BadRequestError(TEXT[why]);
   return e.json(200, { board: out(rec), done });
 }
 
+// Ends spell areas on one board (phase 2, board_fx_hooks.pb.js): the board re-read inside a transaction and changed by
+// drop(fx, tokens) (board_fx's concEnded, casterGone, aimedOut; null = nothing ended, no write), so a placement at the
+// same moment is never lost.
+function endFx(app, boardId, drop) {
+  app.runInTransaction(tx => {
+    const rec = tx.findRecordById("boards", boardId), r = drop(J(rec, "fx") || [], J(rec, "tokens") || []);
+    if (!r) return;
+    rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+  });
+}
+
 const out = rec => rec && {
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({
@@ -180,4 +209,4 @@ function join(e) {
   return e.json(200, { token: g.newAuthToken(), record: { id: g.id, collectionName: "board_guests", table: link.getString("table") }, table: link.getString("table"), expires: new Date(link.getString("expires").replace(" ", "T")).toISOString() });
 }
 
-module.exports = { J, TEXT, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

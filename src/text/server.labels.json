@@ -151,7 +151,14 @@
     "noToken": "Map board: the token was removed meanwhile",
     "tooMany": "Map board: more than 240 moves or changes a minute from one account",
     "mapTooBig": "Map board: the DM’s map upload is over 10 MB",
-    "mapFull": "Map board: the DM uploads a 6th map to one board"
+    "mapFull": "Map board: the DM uploads a 6th map to one board",
+    "fxFull": "Map board: a 13th spell area is placed on one board",
+    "fxCaster": "Map board: one character places a 5th spell area",
+    "tokensFull": "Map board: a spell’s summons would take the board past 60 tokens",
+    "fxGone": "Map board: the spell area was removed or ended meanwhile",
+    "fxNotYours": "Map board: someone other than the caster or the DM places, removes or changes a summon’s HP",
+    "fxEnded": "Map board: Undo tries to bring back a spell area whose concentration has ended or whose caster has left the table",
+    "fxHpSheet": "Map board: a summon’s HP is changed on the board, but it’s a D&D Beyond creature whose HP lives on the sheet"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",
