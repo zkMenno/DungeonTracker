@@ -67,7 +67,9 @@
     "jackSkills": "<b>Jack of All Trades</b>: {bonus} on every skill without a dot.",
     "dangerSense": "Advantage on Dexterity saves against effects you can see (Danger Sense)",
     "saveAdvWhen": "Advantage on saving throws {when} ({who})",
-    "saveDisWhen": "Disadvantage on saving throws {when} ({who})"
+    "saveDisWhen": "Disadvantage on saving throws {when} ({who})",
+    "checkBonusFrom": "{bonus} to {what} from {who}, already in your skills and initiative. Rolling your own dice for a plain check? Add it.",
+    "savesInclude": "These include {who}."
   },
   "combat": {
     "pickThisWeaponAs": "Pick this weapon as a mastery to use it",
@@ -254,7 +256,8 @@
     "hpTemp": ", plus {n} temporary",
     "tempShort": "temp",
     "recent": "Last used:",
-    "recentFill": "Put {n} in the Amount box"
+    "recentFill": "Put {n} in the Amount box",
+    "hpRoll": "HP roll"
   },
   "page": {
     "tabSpells": "Spells",
@@ -400,7 +403,10 @@
     "openCount": "({n} open)",
     "nothingHereYet": "Nothing here yet.",
     "theLogIsEmpty": "The log is empty. Write what happened last session, or a plan for {name}, and add it above.",
-    "sessionDate": "Session {n},",
+    "sessionN": "Session {n}",
+    "sessionTitled": "Session {n}: {t}",
+    "sessionTitle": "Session title",
+    "sessionTitleHint": "Session title (optional)",
     "cancel": "Cancel",
     "save": "Inscribe",
     "markNotDone": "Mark not done",

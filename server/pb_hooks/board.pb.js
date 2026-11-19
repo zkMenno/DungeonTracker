@@ -9,7 +9,12 @@
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
-// Who: signed in; the table's DM, or a player seated at it (open, move). Anyone else, and a table that doesn't exist,
+// Board link (#240, decision 4: a shared tablet with no account; board_hooks.js):
+//   • POST /api/board/link {table} → {code, expires}: the DM makes one (an older one ends); the code is shown once
+//   • POST /api/board/link/end {table}, POST /api/board/link/status {table}: the DM ends it, or asks if it's on
+//   • POST /api/board/join {code} → {token, table, expires}: no account; the tablet's 12 h session (board_guests)
+//   A tablet may open, move, undo and redo (decision 3), never the DM's set-up, HP, conditions or rolls.
+// Who: signed in; the table's DM, or a player seated at it (open, move), or a tablet of this table. Anyone else, and a table that doesn't exist,
 // get the same 404 as the other table routes. Each write reads the board again inside its transaction, so two moves
 // at the same moment can't undo each other.
 // Rate: 240 calls a minute per account here, plus the per-IP limit on /api/board (the migration).
@@ -21,7 +26,7 @@ routerAdd("POST", "/api/board/open", (e) => {
   let rec = null;
   $app.runInTransaction(tx => { rec = B.boardOf(tx, at.t.id, true); });
   return e.json(200, { board: B.out(rec) });
-}, $apis.requireAuth("users"));
+}, $apis.requireAuth("users", "board_guests"));
 
 routerAdd("POST", "/api/board/move", (e) => {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`), u = require(`${__hooks}/table_utils.js`);
@@ -29,14 +34,14 @@ routerAdd("POST", "/api/board/move", (e) => {
   if (typeof b.id !== "string") throw new BadRequestError("board: bad token");
   let rec = null, why = "";
   $app.runInTransaction(tx => {
-    const T = tx.findRecordById("tables", at.t.id), isDm = T.getString("dm") === at.me;
-    if (!isDm && !B.seated(tx, T.id, at.me)) { why = "gone"; return; }
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && T.getString("dm") === at.me;
+    if (!isDm && !B.atTable(tx, T.id, at)) { why = "gone"; return; }
     rec = B.boardOf(tx, T.id, false);
     if (!rec) { why = "noToken"; return; }
     const tokens = B.J(rec, "tokens") || [], t = tokens.find(x => x.id === b.id);
     if (!t) { why = "noToken"; return; }
     const turns = u.turnsStale(u.turnsOf(T), Date.now()) ? null : u.turnsOf(T);
-    const who = { me: at.me, isDm };
+    const who = { me: at.by, isDm };
     why = bu.mayMove(t, who, turns, rec.getBool("locked")) || "";
     if (why) return;
     let r; try { r = bu.applyMove(tokens, B.J(rec, "turn"), B.J(rec, "undo"), b, who, turns); } catch (err) { why = "bad"; return; }
@@ -47,7 +52,7 @@ routerAdd("POST", "/api/board/move", (e) => {
   if (why === "bad") throw new BadRequestError("board: bad move");
   if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.notYourTurn);
   return e.json(200, { board: B.out(rec) });
-}, $apis.requireAuth("users"));
+}, $apis.requireAuth("users", "board_guests"));
 
 routerAdd("POST", "/api/board/layout", (e) => {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`);
@@ -86,5 +91,38 @@ routerAdd("POST", "/api/board/layout", (e) => {
 }, $apis.requireAuth("users"));
 
 // Undo and redo share one handler (board_hooks.js history)
-routerAdd("POST", "/api/board/undo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "undo"), $apis.requireAuth("users"));
-routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "redo"), $apis.requireAuth("users"));
+routerAdd("POST", "/api/board/undo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "undo"), $apis.requireAuth("users", "board_guests"));
+routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "redo"), $apis.requireAuth("users", "board_guests"));
+
+// ── Board link (#240) ──────────────────────────────────────────────────────────────────────────────
+routerAdd("POST", "/api/board/link", (e) => require(`${__hooks}/board_hooks.js`).makeLink(e), $apis.requireAuth("users"));
+routerAdd("POST", "/api/board/link/end", (e) => require(`${__hooks}/board_hooks.js`).endLink(e), $apis.requireAuth("users"));
+routerAdd("POST", "/api/board/link/status", (e) => require(`${__hooks}/board_hooks.js`).linkStatus(e), $apis.requireAuth("users"));
+routerAdd("POST", "/api/board/join", (e) => require(`${__hooks}/board_hooks.js`).join(e));
+
+// Ended and run-out links go once an hour (their tablets with them: cascade), and the code-try counts.
+cronAdd("board-links-cleanup", "23 * * * *", () => {
+  const now = new Date(Date.now()).toISOString().replace("T", " ");
+  for (const l of $app.findRecordsByFilter("board_links", "revoked = true || expires < {:now}", "", 500, 0, { now })) { try { $app.delete(l); } catch (_) {} }
+  const st = $app.store(), t = Date.now();
+  for (const k of Object.keys(st.getAll() || {})) {
+    if (!/^blink:/.test(k)) continue;
+    if (!String(st.get(k) || "").split(",").map(Number).some(x => x && t - x < 15 * 60000)) st.remove(k);
+  }
+});
+
+// A tablet session reaches only what a board needs; every other route answers 403 for it: server/board_maps.go
+// (tabletGate, in Go so it costs nothing on the rest of the site's requests).
+
+
+// The only way into a tablet session is POST /api/board/join. PocketBase's password, OTP, OAuth2 and MFA routes are off
+// in the collection; these close the rest (as for staff, admin.pb.js): refreshing (a session can't outlive 12 h; the
+// tablet types the code again) and the account mails (tablets have no address).
+onRecordAuthRefreshRequest(() => { throw new NotFoundError(); }, "board_guests");
+onRecordRequestPasswordResetRequest(() => { throw new NotFoundError(); }, "board_guests");
+onRecordConfirmPasswordResetRequest(() => { throw new NotFoundError(); }, "board_guests");
+onRecordRequestVerificationRequest(() => { throw new NotFoundError(); }, "board_guests");
+onRecordConfirmVerificationRequest(() => { throw new NotFoundError(); }, "board_guests");
+onRecordRequestEmailChangeRequest(() => { throw new NotFoundError(); }, "board_guests");
+onRecordConfirmEmailChangeRequest(() => { throw new NotFoundError(); }, "board_guests");
+onRecordRequestOTPRequest(() => { throw new NotFoundError(); }, "board_guests");

@@ -92,6 +92,7 @@ fi
 # (core-stats: the Core stats drawer beside HP, #77: both sections, tooltips, Escape, 320 / 390 px, worst-case numbers, keyboard, reduced motion)
 # (notch-gap: in full screen / installed with a top inset the pinned header covers the strip above it, 13 Nov)
 # (header-scroll: the name scrolls away and the avatar shrinks beside the buttons, #78: 320 / 390 px, long name, bottom tabs, no scroll-driven animations, reduced motion, layout shift 0, desktop)
+# (breakit-sheet: short screens unpin the header; Escape on ☰, Rest and Quick roll gives focus back to their button, #215)
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
 # (sync-gear-marks: any sync clears items dropped or unequipped here, so items follow D&D Beyond)
 # (fuzz-play: two devices editing one tracker offline in random orders, 80 seeded scenarios, about 1 minute)
@@ -102,7 +103,7 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in install-ua smoke header-row rests combat tips-star class-extras combos-build roll-card own-dice items gear-drop partial-sync sync-live sync-sections spells filter-bar death-saves free-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll worst-case escape-text sync-edge sync-gear-marks fuzz-sheet fuzz-play engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in install-ua smoke header-row rests combat tips-star class-extras combos-build roll-card own-dice items gear-drop partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text sync-edge sync-gear-marks fuzz-sheet fuzz-play engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
@@ -144,6 +145,8 @@ elif [ -x "$PB_BIN" ]; then
   step "DM's stored fight hardening (rate limit first; deleted when the DM seat changes hands or the DM steps down)"; python3 tools/test/web/foeshardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemy saves that change nothing write nothing (#171)"; python3 tools/test/web/foesunchangedtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "live pings per character (server: only the topic's clients that may read the note or enemy type, no content; #110)"; python3 tools/test/web/livepingtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "slow senders hold no JS gate slot (server: 40 unfinished posts, saves still answer; pentest #216)"; python3 tools/test/web/slowbodytest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "live topics: single records and the app's pings only, 8 per account and topic (server; pentest #216)"; python3 tools/test/web/realtimeguardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "expanded characters never carry someone else's sheet (memberships, back-relations, live updates)"; python3 tools/test/web/expandtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "own portraits (server: resized, no metadata, sheet's own access, deleted with character and account)"; python3 tools/test/web/portraittest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   # fake mail server for the login codes (the tests give PocketBase its port as the SMTP server). One already
@@ -158,7 +161,7 @@ elif [ -x "$PB_BIN" ]; then
   step "account (first-password window, sign out everywhere, remove password; #93)"; python3 tools/test/web/accounttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "sign-up shows no one's account (a used and an unused address answer alike; #45)"; python3 tools/test/web/signuptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-dm e2e-enemies e2e-tables e2e-turns e2e-sync e2e-retry e2e-addlimit e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-tables e2e-turns e2e-board e2e-sync e2e-retry e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   step "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)"; python3 tools/test/web/feedbacktest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

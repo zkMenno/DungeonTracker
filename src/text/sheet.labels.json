@@ -159,7 +159,9 @@
     "saveDisWhen": [
       "Line under the saving throws: a disadvantage on every save that only counts sometimes",
       "{when} is D&D Beyond's wording, {who} the feature."
-    ]
+    ],
+    "checkBonusFrom": ["Line under the ability tiles when an item or feature adds a flat bonus to ability checks (Harkon's Bite)", "{bonus} is +1, {what} \"ability checks\" or \"Strength checks\", {who} the item. The tiles show the modifier only, so this tells people rolling their own dice what to add."],
+    "savesInclude": ["Line under the saving throws naming the items whose bonus the save numbers already hold", "{who} is one or more item names joined by \"and\" (Cloak of Protection and Ring of Protection)."]
   },
   "combat": {
     "_": [
@@ -421,7 +423,8 @@
     "hpTemp": "Screen-reader label: temporary HP on the HP tile",
     "tempShort": "HP window: short word after a temporary HP amount in the floating confirmation (\"+7 temp\")",
     "recent": "Small print: before the HP window’s last-used amounts",
-    "recentFill": "Screen-reader label: a last-used amount’s button (it fills the Amount box)"
+    "recentFill": "Screen-reader label: a last-used amount’s button (it fills the Amount box)",
+    "hpRoll": "Roll feed label: a roll made from the HP window’s 🎲 Roll (a potion’s heal, a trap’s damage)"
   },
   "page": {
     "_": [
@@ -608,7 +611,10 @@
     "openCount": "Text: · {n} open",
     "nothingHereYet": "Text: Nothing here yet.",
     "theLogIsEmpty": "Text: The log is empty. Write what happened last session, or a…",
-    "sessionDate": "Text: Session {n} ·",
+    "sessionN": "Notes: a note's session heading with a number only, before the date",
+    "sessionTitled": "Notes: a note's session heading with number {n} and title {t}, before the date",
+    "sessionTitle": "Notes: label (screen readers) of the session title box",
+    "sessionTitleHint": "Notes: placeholder in the session title box",
     "cancel": "Button: Cancel",
     "save": "Button: Save",
     "markNotDone": "Screen-reader label: Mark not done",

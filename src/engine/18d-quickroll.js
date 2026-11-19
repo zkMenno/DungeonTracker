@@ -3,7 +3,7 @@
 // order with bindDragList, §18c), a search and a sort (sortSelect, sortRows, dragOrder, shared with the Stats tab's skills), plus the free roll (any dice and a modifier). Split from §18 on 12 Nov (#25).
 // Uses: ui, saveUi (§3); D, esc, $ (§2); rollCheck (§8); closeTip (§16); showRoll, closeRoll, foldOpen, foldShut, deskFine,
 //   reduceMotion (§4); bindDragList (§18c); menuOpen, paintMenu, winOut (§18); closeRest, restMode (§18e).
-// State: rollBoxOpen, freeOpen.
+// State: rollBoxOpen, freeOpen, freeHp.
 // ── Quick roll drawer ──────────────────────────────────────────────────────────────────────────────────────
 let rollBoxOpen = false;
 // Opens Quick roll (or closes it when it's open). Closes the menu, the rest window and the HP drawer. Phones: it folds open.
@@ -23,7 +23,7 @@ function openRollBox(){
 // Closes Quick roll; dir 'left' / 'right' slides it out that way (a swipe, then it folds up).
 function closeRollBox(dir){
   const box = $('#rollbox'); if (!box || box.hidden) { rollBoxOpen = false; return paintRollBox(); }
-  const done = () => { rollBoxOpen = false; box.style.transform = box.style.opacity = box.style.transition = ''; paintRollBox(); };
+  const done = () => { rollBoxOpen = false; box.style.transform = box.style.opacity = box.style.transition = ''; paintRollBox(); refocus('[data-act="rollflow"]'); };   // (focus back to the Roll tile, #215)
   if (deskFine()) return winOut(box, done);
   if ((dir === 'left' || dir === 'right') && !reduceMotion()) {
     box.style.transition = 'transform .18s '+EASE.out+', opacity .18s '+EASE.out; box.style.transform = 'translateX('+(dir==='left'?'-':'')+'110%)'; box.style.opacity = '0';
@@ -142,21 +142,27 @@ const freeState = () => { const f = ui.freeRoll && typeof ui.freeRoll === 'objec
 const freeCount = f => FREE_SIDES.reduce((t, s) => t + (+f.d[s] || 0), 0);
 // "2d6 + 1d8 + 3", or '' when no dice are picked
 const freeFormula = f => { const parts = FREE_SIDES.filter(s => f.d[s] > 0).map(s => f.d[s]+'d'+s); return parts.length ? parts.join(' + ') + (f.m ? ' '+(f.m < 0 ? '−' : '+')+' '+Math.abs(f.m) : '') : ''; };
+// the same without spaces, for the HP drawer's breakdown line: "2d4+2"
+const freeShort = f => FREE_SIDES.filter(s => f.d[s] > 0).map(s => f.d[s]+'d'+s).join('+') + (f.m ? (f.m < 0 ? '−' : '+') + Math.abs(f.m) : '');
 // Free roll starts folded (most rolls are on the sheet). freeOpen keeps the fold's state from the last tap inside it,
 // so redrawing #frbox doesn't fold it while you build a roll; a page load folds it again.
 let freeOpen = false;
+// freeHp: the same free roll is showing in the HP drawer (§12 hpRollOpen, "🎲 Roll" by the Amount box) rather than in
+// Quick roll. There it stays open, says where the roll goes (srToBox) and its total fills the Amount box (hpRollDone)
+// instead of being the end of it: Damage, Heal or Temp HP still decide what it does.
+let freeHp = false;
 // the section at the top of Quick roll (#frbox): dice buttons with their counts, the formula with − / + for the
 // modifier, Clear and Roll (Roll on the right)
 function freeBox(){
   const f = freeState(), formula = freeFormula(f);
-  return '<details class="qrsec qrfree" id="frbox"'+(freeOpen ? ' open' : '')+'><summary class="menuh frsum">{{menu.free.title}}'+(formula ? ' <span class="frpeek">'+esc(formula)+'</span>' : '')+'<span class="xchev" aria-hidden="true"></span></summary>'
+  return '<details class="qrsec qrfree" id="frbox"'+(freeOpen || freeHp ? ' open' : '')+'><summary class="menuh frsum">{{menu.free.title}}'+(formula ? ' <span class="frpeek">'+esc(formula)+'</span>' : '')+'<span class="xchev" aria-hidden="true"></span></summary>'
     + '<div class="frdice">'+FREE_SIDES.map(s => '<button type="button" class="btn frdie'+(f.d[s] ? ' on' : '')+'" data-act="frdie" data-s="'+s+'" aria-label="{{attr:menu.free.addDie}} d'+s+'">d'+s+(f.d[s] ? '<span class="frn">×'+f.d[s]+'</span>' : '')+'</button>').join('')+'</div>'
     + '<div class="frline"><span class="frformula'+(formula ? '' : ' muted')+'">'+(formula ? esc(formula) : '{{menu.free.pickDice}}')+'</span>'
       + '<span class="frmod"><button type="button" class="btn small" data-act="frmod" data-d="-1" aria-label="{{attr:menu.free.modDown}}">−</button><b>'+sgn(f.m)+'</b><button type="button" class="btn small" data-act="frmod" data-d="1" aria-label="{{attr:menu.free.modUp}}">+</button></span></div>'
     + '<div class="frrow"><button type="button" class="btn" data-act="frclear"'+(formula || f.m ? '' : ' disabled')+'>{{menu.free.clear}}</button><button type="button" class="btn primary rollbtn" data-act="frgo"'+(formula ? '' : ' disabled')+'>🎲 {{menu.free.roll}}</button></div></details>';
 }
 // a change to the formula: saved, and only #frbox redrawn (the list keeps its scroll and search)
-function freeSet(f){ ui.freeRoll = f; saveUi(); const b = $('#frbox'); if (b) { freeOpen = b.open; b.outerHTML = freeBox(); } }
+function freeSet(f){ ui.freeRoll = f; saveUi(); const b = $('#frbox'); if (b) { if (!freeHp) freeOpen = b.open; b.outerHTML = freeBox(); } }
 // one more die of s sides (up to the limits)
 function freeDie(s){ const f = freeState(); if ((+f.d[s] || 0) >= 20 || freeCount(f) >= 40) return; f.d[s] = (+f.d[s] || 0) + 1; freeSet(f); }
 function freeMod(d){ const f = freeState(); f.m = Math.max(-50, Math.min(50, f.m + d)); freeSet(f); }
@@ -165,7 +171,9 @@ function freeClear(){ freeSet({ d: {}, m: 0 }); }
 function freeRoll(){
   const f = freeState(), groups = FREE_SIDES.filter(s => f.d[s] > 0).map(s => ({ s, vals: rollDice(+f.d[s], s) }));
   if (!groups.length) return;
-  closeRollBox(); closeTip(); cur = null; checkRoll = null;
+  const hp = freeHp && !!$('#hpedit #frbox');   // from the HP drawer: its total goes into the Amount box (§12)
+  if (hp) hpRollShut(); else closeRollBox();
+  closeTip(); cur = null; checkRoll = null;
   let total = groups.reduce((t, g) => t + sum(g.vals), 0) + f.m; const formula = freeFormula(f);
   const card = veil => '<div class="head"><span class="title">'+esc(formula)+'</span><button class="x" data-act="close" aria-label="{{attr:menu.free.close}}">×</button></div>'
     + '<div class="nums"><span class="n'+(veil ? ' still' : '')+'">'+(veil ? '?' : total)+'<small>total</small></span></div>'
@@ -174,9 +182,12 @@ function freeRoll(){
     + '<div class="nextrow"><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
   const me = {}; checkRoll = null; cur = null; freeRoll.me = me;
   showRoll(card(true), false, 'next'); chkEmoji = '🎲';
-  afterShared({ dice: groups.map(g => ({n: g.vals.length, s: g.s})), mod: f.m, label: formula, kind: 'quick' },
+  afterShared({ dice: groups.map(g => ({n: g.vals.length, s: g.s})), mod: f.m, label: hp ? '{{plain:sheet.header.hpRoll}}' : formula, kind: 'quick' },
     (res, srv) => { me.srv = res ? res.srv : srv; if (!res) return; groups.forEach((g, i) => { g.vals = res.vals[i]; }); total = groups.reduce((t, g) => t + sum(g.vals), 0) + f.m; },
-    () => fx('chk', () => { if (freeRoll.me !== me || $('#dock').hidden) return; flipKeys.add('free'); showRoll(card(false), true); flipKeys.clear(); },
+    () => fx('chk', () => { if (freeRoll.me !== me) return;
+      // the HP drawer's Amount box gets the total once the dice land, even if the card was closed early
+      if (hp) hpRollDone(freeShort(f) + ' → ' + groups.flatMap(g => g.vals).join('+') + (f.m ? (f.m < 0 ? '−' : '+') + Math.abs(f.m) : '') + ' = ' + Math.max(0, total), Math.max(0, total));
+      if ($('#dock').hidden) return; flipKeys.add('free'); showRoll(card(false), true); flipKeys.clear(); },
       groups.flatMap(g => asDice(g.vals, g.s))));
 }
 // rolls a check from Quick roll (closes the drawer first)
