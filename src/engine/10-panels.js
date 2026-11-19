@@ -144,7 +144,7 @@ function throwHtml(str){
 function weaponCard(w){
   const m = w.mastery ? '<span class="chip">'+esc(w.mastery)+'</span>' : (w.masteryOnItem ? '<span class="chip ghost" title="{{attr:sheet.combat.pickThisWeaponAs}}">'+esc(w.masteryOnItem)+': not picked</span>' : '');
   const row = (lbl, thr, meta) => '<span class="wl">'+lbl+'</span><span class="wt">'+thr+'</span><span class="wm">'+(meta||'')+'</span>';
-  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+esc(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></div>'
+  return '<div class="atk '+(isFav(w.name)?'hero':'')+'"><div class="atkhead"><div class="t">'+favBtn(w.name)+esc(w.name)+(w.equipped?'':' <span class="small muted">{{sheet.combat.spare}}</span>')+'</div><span class="atkgo">'+mineBtn('data-hit="'+esc(w.name)+'"', w.name)+'<button class="btn primary go atkbtn" data-hit="'+esc(w.name)+'">{{sheet.combat.attack}}</button></span></div>'
     + (w.range ? '<div class="small muted wrange">{{sheet.combat.range range='+esc(w.range)+'}}</div>' : '')
     + '<div class="wgrid">'
     + row('{{sheet.combat.toHit}}', throwHtml('d20'+sgn(w.hit)), '')
@@ -442,7 +442,7 @@ function useBlock(term){
   const k = USE_RES[term], r = k && resBy(k);
   if (!r) return '';
   return '<div class="binv buse" data-use="'+esc(term)+'"><span class="ulb"><b>{{sheet.resources.uses}}</b>'+(r.die?' <span class="small">('+r.die+')</span>':'')+'</span>'+pipsHtml(r.max, S[k], k)
-    + (r.button && term===r.name ? '<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+esc(r.button.use||r.button.label)+'</button>' : '') + '</div>';
+    + (r.button && term===r.name ? (r.button.roll && S[k] < r.max ? mineBtn('data-act="'+r.button.act+'"', r.name) : '')+'<button class="btn primary rollbtn" data-act="'+r.button.act+'"'+(S[k]>=r.max?' disabled':'')+'>'+esc(r.button.use||r.button.label)+'</button>' : '') + '</div>';
 }
 // refresh every usage tracker on screen (in open bubbles and drawers)
 function paintUse(){ document.querySelectorAll('[data-use]').forEach(el => { const n = useBlock(el.dataset.use); if (n) el.outerHTML = n; }); }
@@ -486,8 +486,9 @@ function resButtons(x){
   const tog = x.toggle && (S.active[x.key] ? '<button class="btn actbtn" data-act="resoff" data-k="'+x.key+'">'+esc(x.toggle.off)+'</button>'
     : '<button class="btn primary actbtn" data-act="reson" data-k="'+x.key+'"'+(S[x.key]>=x.max?' disabled':'')+'>'+esc(x.toggle.on)+'</button>');
   if (tog && !x.buttons) return tog;
-  if (x.buttons) return '<div class="resbtns">'+(tog || '')+x.buttons.map((b,i) => '<button class="btn small actbtn'+(i || tog ? '' : ' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+esc(b.label)+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
-  return x.button ? '<button class="btn primary actbtn" data-act="'+x.button.act+'" '+(S[x.key]>=x.max?'disabled':'')+'>'+esc(x.button.label)+'</button>' : '';
+  if (x.buttons) return '<div class="resbtns">'+(tog || '')+x.buttons.map((b,i) => (b.healRoll && !(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b)) ? mineBtn('data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"', b.title || b.label) : '')+'<button class="btn small actbtn'+(i || tog ? '' : ' primary')+'" data-act="resbtn" data-k="'+x.key+'" data-i="'+i+'"'+(x.max - S[x.key] < (b.n||0) || (b.when && !b.when()) || !effectReady(b) ? ' disabled' : '')+' title="'+esc(b.tip||'')+'">'+esc(b.label)+(b.n ? ' <span class="cost">'+b.n+'</span>' : '')+'</button>').join('')+'</div>';
+  // (a button that rolls, Second Wind: "✍️ I rolled it" beside it, §6c mineBtn)
+  return x.button ? (x.button.roll && S[x.key] < x.max ? mineBtn('data-act="'+x.button.act+'"', x.name, 'actbtn') : '')+'<button class="btn primary actbtn" data-act="'+x.button.act+'" '+(S[x.key]>=x.max?'disabled':'')+'>'+esc(x.button.label)+'</button>' : '';
 }
 // A pool of points (Lay on Hands): spend 1 or 5, give 1 back
 function poolCtl(x){
