@@ -173,7 +173,7 @@ function join(e) {
     tx.save(g);
   });
   if (full) throw new BadRequestError("{{plain:server.boardLink.full}}");
-  return e.json(200, { token: g.newAuthToken(), table: link.getString("table"), expires: new Date(link.getString("expires").replace(" ", "T")).toISOString() });
+  return e.json(200, { token: g.newAuthToken(), record: { id: g.id, collectionName: "board_guests", table: link.getString("table") }, table: link.getString("table"), expires: new Date(link.getString("expires").replace(" ", "T")).toISOString() });
 }
 
 module.exports = { J, TEXT, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

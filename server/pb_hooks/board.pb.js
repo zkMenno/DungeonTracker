@@ -111,20 +111,9 @@ cronAdd("board-links-cleanup", "23 * * * *", () => {
   }
 });
 
-// A tablet session reaches only what a board needs; every other route answers 403 for it, whatever that route's own
-// check says (some routes take any signed-in session: $apis.requireAuth() with no collection). Reads still go through
-// each collection's rules (the migration): this gate is the second lock, and keeps future routes closed to tablets.
-routerUse((e) => {
-  if (!e.auth || e.auth.collection().name !== "board_guests") return e.next();
-  const p = e.request.url.path, m = e.request.method;
-  const ok = (m === "POST" && /^\/api\/board\/(open|move|undo|redo)$/.test(p))
-    || (m === "GET" && /^\/api\/collections\/(boards|board_maps|tables|memberships|roll_feeds|play)\/records(\/[a-z0-9]{15})?$/.test(p))
-    || /^\/api\/realtime$/.test(p)
-    || (m === "POST" && p === "/api/files/token")
-    || (m === "GET" && /^\/api\/files\//.test(p));
-  if (!ok) throw new ForbiddenError("{{plain:server.boardLink.notForTablet}}");
-  return e.next();
-});
+// A tablet session reaches only what a board needs; every other route answers 403 for it: server/board_maps.go
+// (tabletGate, in Go so it costs nothing on the rest of the site's requests).
+
 
 // The only way into a tablet session is POST /api/board/join. PocketBase's password, OTP, OAuth2 and MFA routes are off
 // in the collection; these close the rest (as for staff, admin.pb.js): refreshing (a session can't outlive 12 h; the
