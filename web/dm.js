@@ -22,6 +22,11 @@
 //      each opening the normal read-only sheet in a new tab. The server's rules let the proven DM read them (#38,
 //      server/pb_migrations/1763700000_dm_read.js); this only lists them: the table's campaign from its own record,
 //      then the characters. Read when the table opens and on Refresh. A code table has none (its DM isn't proven).
+//   7. 🗺️ Board (map mode job 4, #240): "Open board" (/board/<table>, the board page) and "Show board on a tablet":
+//      POST /api/board/link makes a 6-letter code and this shows it with a QR (/tablet#CODE; web/qrcode.js, loaded
+//      the first time it's needed), how long it lasts and on how many screens it's open, and "End board link". The
+//      code is only in the answer that made it: after a reload the card says a link is on, with End and New code
+//      (which asks first: the screens on the old code are signed out).
 // Everything is drawn from state with esc() on every value that came from the server or a player; no script libraries
 // besides pocketbase.umd.js (the CSP allows no inline scripts and no outside sources but our statistics server).
 (() => {
@@ -47,6 +52,7 @@
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
     wait: 0, refused: '',                  // the next retry's pause (ms), and an order the server refused (not retried)
     party: { tid: '', list: [], err: false, busy: false },   // Party sheets: for which table, the sheets, a failed read
+    link: { tid: '', on: false, code: '', until: '', screens: 0, msg: '', busy: false },   // 🗺️ the board link of the table showing
   };
 
   // ── Server calls ────────────────────────────────────────────────────────────────────────────────────────────
@@ -76,7 +82,7 @@
     st.unsub.forEach(f => { try { f(); } catch (_) {} }); st.unsub = [];
     st.cur = t; st.feed = { table: [], dm: [] }; st.loaded = { table: false, dm: !(t && t.dm_feed) }; st.sent = ''; st.unsent = false; st.refused = ''; st.wait = 0; clearTimeout(st.retry);
     if (t) { store.set('dm-table', t.id); turnsAdopt(t.turns); listen('table', t.feed); listen('dm', t.dm_feed); }
-    paint(); loadParty();
+    paint(); loadParty(); loadLink();
   }
   // One feed: read now, then every change, and again after a reconnect (realtime misses what happened meanwhile).
   // A first subscribe that fails (a flaky connection) is tried again with a growing pause, up to about a minute.
@@ -213,6 +219,45 @@
     try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = failText(e); }
     await loadTables();   // the same table stays (remembered as dm-table), with its new code and seats
     st.working = false;
+  }
+  // ── 🗺️ Board and the board link (#240) ──────────────────────────────────────────────────────────────
+  let qrLoad = null;   // web/qrcode.js, fetched once, the first time a code is shown
+  const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const s = document.createElement('script'); s.src = '/qrcode.js'; s.onload = ok; s.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(s); }));
+  const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: false }); } catch (_) { return ''; } };
+  async function loadLink(){
+    const t = st.cur; if (!t) return;
+    const L = st.link; if (L.tid !== t.id) Object.assign(L, { tid: t.id, on: false, code: '', until: '', screens: 0, msg: '' });
+    try { const r = await api('/api/board/link/status', { table: t.id }); if (st.cur !== t) return; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on) L.code = ''; }
+    catch (_) { return; }   // the card still offers Show board on a tablet
+    paint();
+  }
+  async function linkDo(path){
+    const t = st.cur, L = st.link; if (!t || L.busy) return; L.busy = true; L.msg = ''; paint();
+    try {
+      const r = await api(path, { table: t.id });
+      if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); }
+      else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; }
+    } catch (e) { L.msg = failText(e); }
+    L.busy = false; paint();
+    const f = $(L.on ? '#dmblinkend' : '#dmblink'); if (f) f.focus();
+  }
+  function boardCard(){
+    const t = st.cur, L = st.link, url = location.origin + '/tablet';
+    const open = '<a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener">{{server.boardLink.openBoard}}</a>';
+    const msg = L.msg ? '<p class="small dmmsg" role="status">' + esc(L.msg) + '</p>' : '';
+    if (!L.on) return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + '<p class="small muted">{{server.boardLink.dmText}}</p>' + msg
+      + '<div class="row saverow">' + open + '<button type="button" class="btn primary" id="dmblink"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.showTablet}}</button></div></section>';
+    const a = st.ask && st.ask.k === 'blink';
+    const until = esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}');
+    const shown = L.code
+      ? '<div class="dmcode"><b>{{server.boardLink.scan}}</b>' + (window.qrcode ? '<div class="dmqr" aria-hidden="true">' + qrSvg(url + '#' + L.code) + '</div>' : '')
+        + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><div class="dmcoderow"><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code) + '</code></div></div>'
+      : '';
+    const ask = a ? '<div class="dmask" role="group" aria-labelledby="dmaskq"><p class="small" id="dmaskq">{{server.boardLink.newCodeSure}}</p>'
+      + '<div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmblinkyes">{{server.boardLink.newCodeYes}}</button></div></div>' : '';
+    return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + shown + '<p class="small muted">' + until + '</p>' + msg + ask
+      + '<div class="row saverow">' + open + (L.code ? '' : '<button type="button" class="btn" id="dmblinknew"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.newCode}}</button>')
+      + '<button type="button" class="btn danger" id="dmblinkend"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.end}}</button></div></section>';
   }
   function trayCard(){
     const t = st.tray, f = formula(), one20 = single20(), L = st.last;
@@ -361,7 +406,7 @@
   }
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
-    keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard(); });
+    keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard(); });
   }
   // A redraw replaces the elements, so the focus and the caret would drop to the page: put them back on the element
   // with the same id (a live update or a roll mid-typing; #64). Fields that are left typed in keep their text because
@@ -391,6 +436,10 @@
     if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }
     switch (b.id) {
       case 'dmcheck': return check();
+      case 'dmblink': return linkDo('/api/board/link');
+      case 'dmblinkend': return linkDo('/api/board/link/end');
+      case 'dmblinknew': { st.ask = { k: 'blink' }; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
+      case 'dmblinkyes': st.ask = null; return linkDo('/api/board/link');
       case 'dmretry': return loadTables();
       case 'dmmakego': return makeTable();
       case 'dmdelyes': { st.leaving = false; try { await api('/api/tables/delete', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
@@ -430,7 +479,7 @@
     const back = sel => { const n = sel && box.querySelector(sel); if (n) n.focus(); };
     if (st.ask) { const k = st.ask; st.ask = null; e.preventDefault();
       if (k.k === 'fight') { paintTurns(); return back('#dmfight'); }
-      paint(); return back(k.k === 'kick' ? '[data-kick="' + CSS.escape(k.character || '') + '"]' : '#dmnewcode'); }
+      paint(); return back(k.k === 'kick' ? '[data-kick="' + CSS.escape(k.character || '') + '"]' : k.k === 'blink' ? '#dmblinknew' : '#dmnewcode'); }
     if (st.leaving) { st.leaving = false; e.preventDefault(); paint(); return back('#dmleave'); }
     if (st.cur && foes.escape()) e.preventDefault();
   });

@@ -616,13 +616,25 @@ function derive(c){
   // Religion, the Druid's Magician WIS to Arcana or Nature, both "minimum of +1": m.min1, compact). mods is already
   // without the modifiers of items not in use (unequipped, or not attuned when they need it).
   const skillExtra = s => mods.filter(m => m.type === 'bonus' && m.sub === s && !m.dice).reduce((t, m) => t + (m.statId ? (m.min1 ? Math.max(1, statById(m.statId)) : statById(m.statId)) : (m.fixed != null ? m.fixed : (m.value || 0))), 0);
+  // A flat bonus to ability checks (Harkon's Bite, a Stone of Good Luck: D&D Beyond's "ability-checks", or
+  // "strength-ability-checks" for one ability; H4-11, 18 Nov: only the saving-throw half used to count). Every check
+  // gets it: skills, plain checks and initiative (a Dexterity check). checkNotes: who gives it, for the Stats tab's line
+  // for people rolling their own dice (the ability tiles show the modifier, not this).
+  const itemName = m => ((c.inventory || []).find(i => i.defId != null && i.defId === m.comp) || {}).name || '';
+  const checkMods = mods.filter(m => m.type === 'bonus' && !m.dice && /^(?:(strength|dexterity|constitution|intelligence|wisdom|charisma)-)?ability-checks$/.test(m.sub));
+  const checkAdd = a => checkMods.filter(m => m.sub === 'ability-checks' || m.sub === ABIL_SLUG[a]+'-ability-checks').reduce((t, m) => t + (+(m.fixed != null ? m.fixed : m.value) || 0), 0);
+  const checkNotes = checkMods.map(m => { const n = +(m.fixed != null ? m.fixed : m.value) || 0, ab = m.sub === 'ability-checks' ? '' : ABIL_NAME[ABIL.find(a => ABIL_SLUG[a]+'-ability-checks' === m.sub)] || '';
+    return n ? '{{plain:sheet.stats.checkBonusFrom bonus='+sgn(n)+' what='+(ab ? ab+' checks' : 'ability checks')+' who='+(itemName(m) || 'a feature')+'}}' : ''; }).filter(Boolean);
   const skills = SKILLS.map(([name,a]) => {
     const s = slug(name); const exp = has('expertise', s); const prof = exp || has('proficiency', s);
-    const extra = skillExtra(s), half = !prof && jack ? jack : 0;
+    const extra = skillExtra(s) + checkAdd(a), half = !prof && jack ? jack : 0;
     return {name, a, prof, exp, jack: half || undefined, extra: extra || undefined, bonus: mod[a] + (exp ? 2*pb : prof ? pb : half) + extra};
   });
   // a plain ability check's bonus (Quick roll, the ability bubbles): the modifier, plus Jack of All Trades on 2014 rules
-  const checkBonus = Object.fromEntries(ABIL.map(a => [a, mod[a] + (jackEd === 2014 ? jack : 0)]));
+  // and any flat bonus to ability checks (above)
+  const checkBonus = Object.fromEntries(ABIL.map(a => [a, mod[a] + (jackEd === 2014 ? jack : 0) + checkAdd(a)]));
+  // the items whose bonus the saves already hold (Cloak and Ring of Protection), named under the saves (H4-11)
+  const saveFrom = [...new Set(mods.filter(m => m.type === 'bonus' && !m.dice && /saving-throws$/.test(m.sub) && (+(m.fixed != null ? m.fixed : m.value) || 0)).map(itemName).filter(Boolean))];
   // senses from the species and class (Darkvision 60 ft. → 18 m): the best range of each, in metres
   const senses = [];
   mods.filter(m => /^set-base$|^sense$/.test(m.type) && /^(darkvision|blindsight|tremorsense|truesight)$/.test(m.sub) && +(m.value || m.fixed) > 0).forEach(m => {
@@ -662,7 +674,7 @@ function derive(c){
   const initMods = mods.filter(m=>m.type==='bonus' && m.sub==='initiative');
   // (Jack of All Trades on 2014 rules: initiative is a Dexterity check that doesn't add the proficiency bonus, unless Alert does)
   const initJack = jackEd === 2014 && jack && !initMods.some(m => m.pbBonus) ? jack : 0;
-  const initiative = mod.dex + initJack + initMods.reduce((a,m)=>a + (m.statId ? statById(m.statId) : m.pbBonus ? pb : (m.fixed||m.value||0)),0);
+  const initiative = mod.dex + initJack + checkAdd('dex') + initMods.reduce((a,m)=>a + (m.statId ? statById(m.statId) : m.pbBonus ? pb : (m.fixed||m.value||0)),0);
   const initNote = [initMods.some(m=>m.statId===6) && 'Rakish Audacity adds your CHA ('+sgn(mod.cha)+')',
     initMods.some(m=>m.pbBonus) && (c.feats.some(f=>f.name==='Alert') ? 'Alert' : 'A feature')+' adds your proficiency bonus ('+sgn(pb)+')',
     initJack && '{{plain:sheet.stats.jackInit bonus='+sgn(initJack)+'}}'].filter(Boolean).join('; ');
@@ -780,7 +792,7 @@ function derive(c){
   const critMin = featNames.has('Superior Critical') ? 18 : featNames.has('Improved Critical') ? 19 : 20;
   // heavy armour worn with "Stealth: Disadvantage" (D&D Beyond's stealthCheck 2): a disadvantage edge on Stealth (#189)
   if (armor && armor.stealthDis) edges.push({ mode: 'dis', sub: 'stealth', rs: '', who: armor.name || 'Armor', src: 'item' });
-  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, edges, edgesKnown, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
+  return { c, sgn, ed: edAll, edOf: ed, totalLevel, pb, score, mod, saves, saveNotes, saveFrom, checkNotes, edges, edgesKnown, skills, sk, hpMax, hpCur, ac, armor, shield, initiative, initNote, critMin,
     speedFt, speedM: ftToM(speedFt), weapons, unarmed, masteries, archery, ...modular,
     savage, ammo, nextXp, line, profs, feats, jack, jackEd, checkBonus, featActs,
     // Disciple of Life (Life Domain): D&D Beyond's bonus to healing spells, 2; the slot's level is added when cast (§8b)

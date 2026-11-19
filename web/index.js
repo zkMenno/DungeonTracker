@@ -968,9 +968,14 @@ async function addById(id, first) {
     if (!document.querySelector('#add')) renderOnboarding();
     // our server unreachable or failing: say that, not "is the character public?" (#68); the new-character limit: its
     // own message, right away (#180)
-    addErr(netErr(err) || srvErr(err) || (newCharLimit(err) ? '{{plain:server.ddb.tooManyNewCharacters}}' : '') || (t.includes('D&D Beyond') ? t : '{{plain:home.onboarding.couldnTAddIt}}'));
+    // the server's own reasons that don't name D&D Beyond (the 50-character cap, an answer over 3 MB) are shown as they
+    // are: "is the character public?" sent a player with 50 characters to check a setting that was fine (#215)
+    addErr(netErr(err) || srvErr(err) || (newCharLimit(err) ? '{{plain:server.ddb.tooManyNewCharacters}}' : '')
+      || (t.includes('D&D Beyond') || ADD_OWN_ERRS.includes(t) ? t : '{{plain:home.onboarding.couldnTAddIt}}'));
   }
 }
+// The server's reasons for refusing a new character that don't mention D&D Beyond (server/pb_hooks/ddb.pb.js, ddb_utils.js ddbGet).
+const ADD_OWN_ERRS = ['{{plain:server.ddb.youHave50Characters}}', '{{plain:server.ddb.thatCharacterIsToo}}'];
 // The server's 10-minute limit on adding new characters (server/pb_hooks/ddb.pb.js): a 429 with this message.
 function newCharLimit(e) { return !!e && e.status === 429 && ((e.response && e.response.message) || '') === '{{plain:server.ddb.tooManyNewCharacters}}'; }
 // A problem adding a character, shown right under the box you pasted the link in (not as a pop-up at the bottom, where

@@ -1,0 +1,118 @@
+{
+  "_about": "The map board of a table (dungeontracker.com/board/…): the battle map, the grid, the tokens, Undo and Redo, the DM's Maps and Grid tools, and the 🗺️ Board button on the sheet. Words in {curly brackets} are filled in by the app: keep them exactly as they are. Saving here updates the test site (staging.dungeontracker.com) after the checks pass.",
+  "page": {
+    "title": "Board"
+  },
+  "stage": "The battle map. Drag empty space to move around, pinch or scroll to zoom. Tab moves between tokens.",
+  "sheet": {
+    "open": "Board",
+    "openLabel": "Open this table’s board (the battle map)"
+  },
+  "top": {
+    "sheet": "Sheet",
+    "yourTable": "Your table",
+    "round": "Round {n}, {who}’s turn",
+    "reconnecting": "Reconnecting…"
+  },
+  "bar": {
+    "label": "Board controls",
+    "fit": "Fit",
+    "follow": "Follow me",
+    "showAll": "Show all",
+    "freeMode": "Free",
+    "turnMode": "Turns",
+    "undo": "Undo",
+    "redo": "Redo",
+    "maps": "Maps",
+    "grid": "Grid",
+    "lock": "Lock",
+    "locked": "Locked"
+  },
+  "token": {
+    "hpOf": "{hp} of {max} HP",
+    "bloodied": "Bloodied"
+  },
+  "who": {
+    "you": "you",
+    "dm": "the DM",
+    "someone": "someone at the table"
+  },
+  "undo": {
+    "undone": "{name}’s move undone (moved by {who})",
+    "redone": "{name}’s move made again (moved by {who})",
+    "nothing": "Nothing left to undo.",
+    "nothingRedo": "Nothing to redo."
+  },
+  "empty": {
+    "dmDrop": "Drop a map here, or choose one.",
+    "choose": "Choose a map",
+    "noMap": "The DM hasn’t laid out a map yet."
+  },
+  "tray": {
+    "place": "Place:"
+  },
+  "pop": {
+    "of": "of {max} HP",
+    "temp": "(+{n} temporary)",
+    "foeUnhurt": "Still standing",
+    "notShared": "Their sheet isn’t shared with you, so their HP doesn’t show here.",
+    "dmChangeOnSheet": "Their HP changes on their own sheet for now.",
+    "noConditions": "No conditions.",
+    "concentrating": "Concentrating on {what}",
+    "endConc": "End concentration",
+    "size": "Size (squares)",
+    "smaller": "Smaller",
+    "bigger": "Bigger",
+    "speed": "Speed",
+    "slower": "Slower",
+    "faster": "Faster",
+    "remove": "Take off the board"
+  },
+  "grid": {
+    "title": "Grid",
+    "size": "Square size (map pixels)",
+    "dragHow": "Drag the map to slide the grid until its lines sit on the map’s own squares.",
+    "show": "Show the grid lines",
+    "twoCorners": "Tap two corners",
+    "save": "Save grid",
+    "saved": "Grid saved.",
+    "cancel": "Cancel",
+    "cornersHow": "Tap two opposite corners of one square on the map. The grid lines up with it.",
+    "cornersN": "Corners tapped: {n} of 2",
+    "cornersBad": "Those corners make a square under 20 or over 400 map pixels. Zoom in and tap again."
+  },
+  "maps": {
+    "title": "Maps",
+    "none": "No maps yet.",
+    "mapN": "Map {n}",
+    "hiddenNote": "(only you see it)",
+    "hide": "Hide",
+    "show": "Show",
+    "remove": "Delete",
+    "scale": "Size",
+    "dragHow": "Drag the map on the board to move it.",
+    "limits": "Up to 5 maps, 10 MB each (JPEG, PNG or WebP).",
+    "upload": "Upload a map",
+    "uploading": "Sending the map…",
+    "added": "Map added. Everyone at the table sees it.",
+    "tooBig": "That picture is over 10 MB. Try a smaller copy."
+  },
+  "msg": {
+    "notSent": "That didn’t go through. Check your connection and try again.",
+    "locked": "The DM has locked the map. Ask them to move it.",
+    "lockedNote": "🔒 The DM has locked the map: only the DM moves tokens now.",
+    "lockedNow": "Map locked: only you move tokens now.",
+    "unlockedNow": "Map unlocked: everyone at the table can move tokens.",
+    "offline": "You’re offline. Moves wait until the board is back.",
+    "notTheirTurn": "In a fight, only the token whose turn it is can move.",
+    "openSheetFirst": "Open your sheet once (it brings your tracker up to date), then try again here.",
+    "fightOn": "The fight is on: only the token whose turn it is moves now.",
+    "fightOff": "The fight is over: anyone at the table moves tokens again."
+  },
+  "fail": {
+    "home": "Back to your characters",
+    "noTable": "That isn’t a board address. Open the board from your sheet or the DM screen.",
+    "notYours": "This board isn’t yours to see: you’re not seated at this table, or it’s gone.",
+    "offline": "The board can’t be reached right now. Check your connection and try again."
+  }
+}

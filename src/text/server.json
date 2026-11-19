@@ -118,5 +118,29 @@
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "mapFull": "This board has 5 maps already. Remove one first."
+  },
+  "boardLink": {
+    "wrongCode": "That code doesn’t open a board. Check the 6 letters on the DM’s screen.",
+    "tooMany": "Too many tries. Wait 15 minutes, or ask the DM for a new code.",
+    "full": "This board link is already open on 5 screens. The DM can end it and show a new one.",
+    "dmTitle": "Board",
+    "dmText": "The table’s battle map: open it here, or put it on a tablet in the middle of the table for everyone to see and move tokens on.",
+    "openBoard": "Open board",
+    "showTablet": "Show board on a tablet",
+    "scan": "Scan this with the tablet’s camera",
+    "orType": "or open {url} on it and type this code:",
+    "until": "The board link lasts until {time} and is open on {screens} of 5 screens. Anyone with the code can see the board and move tokens, so end it when the session is over.",
+    "newCode": "New code",
+    "newCodeSure": "Show a new code? The screens on the old code leave the board.",
+    "newCodeYes": "New code",
+    "end": "End board link",
+    "ended": "Board link ended: the tablet has left the board.",
+    "tabletTitle": "The table’s screen",
+    "tabletText": "Show the table’s battle map on this tablet or computer. On the DM’s screen: Board, then Show board on a tablet. Scan the QR or type the 6 letters here.",
+    "codeLabel": "Code from the DM’s screen",
+    "playerHere": "Someone is signed in on this device. Opening the board as the table’s screen signs them out here (not on their own phone, and their sheet stays saved).",
+    "open": "Open the board",
+    "opening": "Opening…",
+    "offline": "That didn’t go through. Check this device is online and try again."
   }
 }

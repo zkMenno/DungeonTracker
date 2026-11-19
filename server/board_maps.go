@@ -32,6 +32,7 @@ import (
 	"image/jpeg"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -40,6 +41,7 @@ import (
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tools/filesystem"
+	"github.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pocketbase/pocketbase/tools/router"
 )
 
@@ -318,7 +320,23 @@ func registerBoardMaps(app core.App) {
 	app.OnFileDownloadRequest("board_maps").BindFunc(mapCache)
 }
 
+// tabletGate (#240, the board link): a tablet session (collection board_guests, made by POST /api/board/join) reaches
+// only what a board needs: the board routes it may use, the read API of the six collections a board reads, live
+// updates and files. Every other route answers 403 for it, whatever that route's own check says (a few routes take any
+// signed-in session). Reads still go through each collection's rules (pb_migrations/1764200040_board_links.js): this
+// is the second lock, and keeps routes added later closed to tablets. It runs right after PocketBase reads the
+// session and before the rate limiter, so a refused call costs nothing.
+var tabletOK = regexp.MustCompile(`^(POST /api/board/(open|move|undo|redo)|GET /api/collections/(boards|board_maps|tables|memberships|roll_feeds|play)/records(/[a-z0-9]{15})?|(GET|POST) /api/realtime|POST /api/files/token|GET /api/files/.+)$`)
+
+func tabletGate(e *core.RequestEvent) error {
+	if e.Auth == nil || e.Auth.Collection().Name != "board_guests" || tabletOK.MatchString(e.Request.Method+" "+e.Request.URL.Path) {
+		return e.Next()
+	}
+	return e.ForbiddenError("A board link only opens the board.", nil)
+}
+
 func boardMapRoutes(r *router.Router[*core.RequestEvent]) {
+	r.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtTabletGate", Func: tabletGate, Priority: apis.DefaultRateLimitMiddlewarePriority - 10})
 	r.POST("/api/board/map/{table}", uploadMap).Bind(apis.RequireAuth("users"))
 	r.DELETE("/api/board/map/{id}", dropMap).Bind(apis.RequireAuth("users"))
 }

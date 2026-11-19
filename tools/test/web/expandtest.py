@@ -79,18 +79,19 @@ threading.Thread(target=listen, daemon=True).start()
 name, d = events.get(timeout=10)
 cid = d.get('clientId') if name == 'PB_CONNECT' else None
 topic = 'memberships/*?options='+urllib.parse.quote(json.dumps({'query':{'expand':'character'}}))
-s,_ = req('POST','/api/realtime',{'clientId':cid,'subscriptions':[topic]},tq); check('setup: Q subscribes to memberships with ?expand=character', cid and s==204, [name, d, s])
+# since #216 (server/realtime_guard.go) no page may watch a whole collection: the subscription itself is refused, and
+# so no membership update (expanded or not) reaches Q at all
+s,_ = req('POST','/api/realtime',{'clientId':cid,'subscriptions':[topic]},tq); check('Q can\'t subscribe to all memberships with ?expand=character (#216)', cid and s==403, [name, d, s])
 time.sleep(0.5)
 for who, mid in [('P\'s', mp[0]['id'] if mp else 'x'), ('Q\'s', next((i['id'] for i in l.get('items',[]) if i.get('character')==cq['id']), 'x'))]:
     req('PATCH','/api/collections/memberships/records/'+mid,{'name':'Renamed %d' % time.time()},SU)   # a change as the server makes one
 got = {}
-end = time.time() + 8
+end = time.time() + 3
 while time.time() < end and len(got) < 2:
     try: name, d = events.get(timeout=1)
     except queue.Empty: continue
     if name and name.startswith('memberships') and d: rec = d.get('record') or {}; got[rec.get('character')] = xc(rec)
-check('a live update of P\'s membership arrives with P\'s character expanded but without its data', cp['id'] in got and got[cp['id']].get('id')==cp['id'] and 'data' not in got[cp['id']], got)
-check('…and the update of Q\'s own keeps Q\'s data', cq['id'] in got and got[cq['id']].get('data',{}).get('mark')=='Q-SHEET', got)
+check('…so no live update of P\'s membership, expanded or not, reaches Q', cp['id'] not in got and 'P-SHEET' not in json.dumps(got), got)
 
 req('POST','/api/tables/delete',{'table':T},tp)
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

@@ -1,0 +1,177 @@
+{
+  "_about": "About this file",
+  "page": {
+    "_": [
+      "Page",
+      "The board's own page."
+    ],
+    "title": "Browser tab title"
+  },
+  "stage": "Screen readers: what the map area is and how to move around it",
+  "sheet": {
+    "_": [
+      "Sheet button",
+      "The 🗺️ Board button in the sheet's header."
+    ],
+    "open": "Button text",
+    "openLabel": "Screen readers: the button's full meaning"
+  },
+  "top": {
+    "_": [
+      "Top bar",
+      "Across the top of the board."
+    ],
+    "sheet": "Button back to the sheet (after an arrow)",
+    "yourTable": "When the table has no name",
+    "round": [
+      "In a fight",
+      "e.g. \"Round 3, Pip’s turn\""
+    ],
+    "reconnecting": "Pill while the connection is down"
+  },
+  "bar": {
+    "_": [
+      "Bottom bar",
+      "The row of controls at the bottom."
+    ],
+    "label": "Screen readers: the bar's name",
+    "fit": "Button: fit the map on screen",
+    "follow": "Button: keep your own token in the middle",
+    "showAll": "Button: fit every token and map",
+    "freeMode": "Chip: no fight, free moving",
+    "turnMode": "Chip: a fight is running",
+    "undo": "Button: undo the last move",
+    "redo": "Button: make an undone move again",
+    "maps": "DM button: the Maps panel",
+    "grid": "DM button: the Grid panel",
+    "lock": "DM button: lock the map",
+    "locked": "DM button while locked"
+  },
+  "token": {
+    "_": [
+      "Tokens",
+      "What a token says to screen readers and in its pop."
+    ],
+    "hpOf": "HP, e.g. \"12 of 20 HP\"",
+    "bloodied": "An enemy below half its HP"
+  },
+  "who": {
+    "_": [
+      "Who moved",
+      "Fills {who} in the undo messages."
+    ],
+    "you": "You moved it",
+    "dm": "The DM moved it",
+    "someone": "Someone we can't name"
+  },
+  "undo": {
+    "_": [
+      "Undo and redo",
+      "The message everyone gets."
+    ],
+    "undone": "A move was undone",
+    "redone": "An undone move was made again",
+    "nothing": "Undo with nothing to undo",
+    "nothingRedo": "Redo with nothing to redo"
+  },
+  "empty": {
+    "_": [
+      "No map yet",
+      "Shown in the middle of the board."
+    ],
+    "dmDrop": "To the DM",
+    "choose": "DM button: pick a map file",
+    "noMap": "To the players"
+  },
+  "tray": {
+    "_": [
+      "The DM's tray",
+      "Characters and enemies not on the board yet."
+    ],
+    "place": "Before the list"
+  },
+  "pop": {
+    "_": [
+      "Token pop",
+      "Opens when a token is tapped."
+    ],
+    "of": "After the HP number",
+    "temp": "Temporary HP",
+    "foeUnhurt": "An enemy that isn't bloodied",
+    "notShared": "A character whose sheet the board can't read",
+    "dmChangeOnSheet": "To the DM, on a character's pop",
+    "noConditions": "No conditions",
+    "concentrating": "Concentration, {what} is the spell",
+    "endConc": "Button: end concentration",
+    "size": "DM: token size",
+    "smaller": "Screen readers: smaller",
+    "bigger": "Screen readers: bigger",
+    "speed": "DM: token speed",
+    "slower": "Screen readers: slower",
+    "faster": "Screen readers: faster",
+    "remove": "DM button: take the token off"
+  },
+  "grid": {
+    "_": [
+      "Grid panel (DM)",
+      "Lining the grid up with the map."
+    ],
+    "title": "Panel title",
+    "size": "Slider label",
+    "dragHow": "How to slide the grid",
+    "show": "Checkbox",
+    "twoCorners": "Button: start tapping two corners",
+    "save": "Button: save",
+    "saved": "After saving",
+    "cancel": "Button: stop tapping corners",
+    "cornersHow": "While tapping corners",
+    "cornersN": "How many corners so far",
+    "cornersBad": "Corners too close or too far apart"
+  },
+  "maps": {
+    "_": [
+      "Maps panel (DM)",
+      "The DM's map pictures."
+    ],
+    "title": "Panel title",
+    "none": "No maps yet",
+    "mapN": "A map's name in the list",
+    "hiddenNote": "After a hidden map's name",
+    "hide": "Button: hide from players",
+    "show": "Button: show to players",
+    "remove": "Button: delete the map",
+    "scale": "Slider label",
+    "dragHow": "How to move a map",
+    "limits": "The upload limits",
+    "upload": "Button: upload",
+    "uploading": "While sending",
+    "added": "After a map is added",
+    "tooBig": "File too big"
+  },
+  "msg": {
+    "_": [
+      "Messages",
+      "Short messages at the bottom of the board."
+    ],
+    "notSent": "Something failed",
+    "locked": "A player tried to move on a locked map",
+    "lockedNote": "Note at the top for players while locked",
+    "lockedNow": "To the DM after locking",
+    "unlockedNow": "To the DM after unlocking",
+    "offline": "Moving while offline",
+    "notTheirTurn": "Moving out of turn in a fight",
+    "openSheetFirst": "The tracker is out of date",
+    "fightOn": "A fight started",
+    "fightOff": "A fight ended"
+  },
+  "fail": {
+    "_": [
+      "Board won't open",
+      "Instead of the board."
+    ],
+    "home": "Button home",
+    "noTable": "A wrong address",
+    "notYours": "Not at this table",
+    "offline": "Server unreachable"
+  }
+}

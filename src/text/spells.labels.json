@@ -20,6 +20,7 @@
     "ritual": "Text: Ritual",
     "bookRitual": "Chip on a Wizard's spell that isn't prepared but has the Ritual tag: it can only be cast as a ritual, from the spellbook",
     "bonusAction": "Text: Bonus action",
+    "action": "Spells: tag on a spell cast with an action (the bonus action and reaction tags sit beside it)",
     "reaction": "Text: Reaction",
     "freeCast": "Text: Free cast",
     "cast": "Button: Cast",

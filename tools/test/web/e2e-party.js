@@ -30,6 +30,7 @@ const api = async (path, opt={}) => { const r = await fetch(B+path, {...opt, hea
   for (const p of [a, h]) { await p.reload(); await p.waitForSelector('#vitals'); await p.evaluate(() => showTab('notes')); await watch.notesShown(p, 'own'); }
   ok('verified players get the Party log sub-tab', await a.$('[data-act="notescope"][data-k="party"]') && await h.$('[data-act="notescope"][data-k="party"]'));
   await a.click('[data-act="notescope"][data-k="party"]'); await watch.notesShown(a, 'party');
+  await a.fill('#sesstitle', 'The Harbour');   // a session title (18 Nov): it must survive the server's copy coming back
   await a.fill('#note-text', 'Party: the harbourmaster owes us 20 gp'); await a.click('[data-act="addnote"]'); await watch.noteStored(a);
   await a.click('[data-act="notescope"][data-k="own"]'); await watch.notesShown(a, 'own');
   await a.fill('#note-text', 'Private: I don\'t trust Corwin'); await a.click('[data-act="addnote"]'); await watch.noteStored(a);
@@ -37,6 +38,10 @@ const api = async (path, opt={}) => { const r = await fetch(B+path, {...opt, hea
   const hp = await h.textContent('#notelist');
   ok('Corwin\'s player sees the party note, signed by Pip', /harbourmaster owes us/.test(hp) && /Pip Mossbottom/.test(hp));
   ok('…but not Pip\'s private note', !/trust Corwin/.test(hp));
+  ok('…with its session title in the heading', /The Harbour, /.test(hp));
+  { await a.reload(); await a.waitForSelector('#vitals'); await a.evaluate(() => showTab('notes')); await watch.notesShown(a, 'own');
+    await watch.until(a, () => NOTES.some(n => /trust Corwin/.test(n.text)));
+    ok('Pip\'s own note keeps the session title after a reload (from the server)', /The Harbour, /.test(await a.textContent('#notelist'))); }
   ok('…and can\'t edit or delete Pip\'s party note', !(await h.$('#notelist [data-act="noteedit"]')));
   await h.fill('#note-text', 'Corwin: bought rope'); await h.click('[data-act="addnote"]'); await watch.noteStored(h);
   await a.click('[data-act="notescope"][data-k="party"]'); await watch.notesShown(a, 'party'); await watch.until(a, () => NOTES.some(n => /bought rope/.test(n.text)) && /bought rope/.test(document.querySelector('#notelist').textContent));

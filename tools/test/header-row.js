@@ -1,7 +1,7 @@
 // #214 (Menno, 18 Nov): on a phone the sheet header's four buttons share one row under the name: ⚠ Conditions, Rest,
 // Fullscreen and ☰, with Fullscreen a round button as big as ☰, just left of it. Checked at 320, 360, 390 and 430 px,
 // with and without a count on Conditions: nothing wraps or runs off, the labels shorten first (Rest loses its tent, then
-// Conditions its word), Fullscreen leaves with the name on scroll and can't be tapped once gone, ☰ keeps its Fullscreen
+// Conditions its word), Fullscreen stays beside ☰ on scroll (Menno, 18 Nov), ☰ keeps its Fullscreen
 // entry, and browsers without full screen show neither. Run: node tools/test/header-row.js (after the build).
 const { check, withBrowser, openSheet } = require('./lib');
 
@@ -31,9 +31,11 @@ withBrowser(async browser => {
     }
     await setCount(p, false);
     check(w + ' px: ☰ keeps its Fullscreen entry', await p.evaluate(() => { toggleMenu(); const ok = !!document.querySelector('#menubox [data-act="fullscreen"]'); toggleMenu(); return ok; }));
-    const s = await p.evaluate(async () => { scrollTo(0, 900); const t0 = Date.now(); while (Date.now() - t0 < 3000 && getComputedStyle(document.querySelector('#fsbtn')).opacity !== '0') await new Promise(r => requestAnimationFrame(r)); const b = document.querySelector('#fsbtn'), c = b.getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), st = getComputedStyle(b);
-      return { gone: st.opacity === '0', hit: document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2) === b, menu: m.top >= 0 && document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2).closest('#menubtn') !== null }; });
-    check(w + ' px: scrolled, Fullscreen has gone with the name and can\'t be tapped; ☰ stays', s.gone && !s.hit && s.menu, s);
+    // Menno, 18 Nov: Fullscreen stays in the pinned row on scroll, like ☰ (it used to leave with the name, #198/#214)
+    const s = await p.evaluate(async () => { scrollTo(0, 900); for (let i = 0; i < 10; i++) await new Promise(r => requestAnimationFrame(r));
+      const b = document.querySelector('#fsbtn'), c = b.getBoundingClientRect(), m = document.querySelector('#menubtn').getBoundingClientRect(), st = getComputedStyle(b);
+      return { shown: st.opacity === '1' && st.visibility === 'visible', top: c.top >= 0 && Math.abs(c.top - m.top) <= 1, hit: document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)?.closest('#fsbtn') !== null, menu: m.top >= 0 && document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2).closest('#menubtn') !== null }; });
+    check(w + ' px: scrolled, Fullscreen stays beside ☰ and can be tapped', s.shown && s.top && s.hit && s.menu, s);
     check(w + ' px: no page errors', !p.errs.length, p.errs); await p.close2();
   }
   { const p = await openSheet(browser, 'henry.html', 390, 'light');

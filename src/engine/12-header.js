@@ -2,7 +2,7 @@
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
-   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), boardTable() / boardBtn() / paintBoardBtn() (the 🗺️ Board button, #238), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -43,11 +43,16 @@ function hpMenu(){
     + '<button class="btn" data-act="hpadj" data-n="-5">−5</button><button class="btn" data-act="hpadj" data-n="-1">−1</button>'
     + '<button class="btn" data-act="hpadj" data-n="1">+1</button><button class="btn" data-act="hpadj" data-n="5">+5</button>'
     + '<button class="btn primary" data-act="hpfull">{{sheet.header.full}}</button></div>' + dsBox()
-    + '<div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
+    // Amount, its box, the three buttons and Last used: one framed section, apart from the quick ±buttons (Menno, 18 Nov)
+    + '<section class="hpamtsec"><div class="hpedit"><label for="hpamt" class="small muted">{{sheet.header.amount}}</label><input id="hpamt" type="number" inputmode="numeric" min="0" value="">'
     // each with its own icon (Menno, 8 Nov): a cracked heart, a heart with a plus, a shield with a plus (tools/gen-icons.py),
     // tinted like the animation they start (red, green, blue)
+    // 🎲 Roll (Menno, 18 Nov): a random heal or damage from the DM (a potion's 2d4+2, a trap's 3d6) rolled right here
+    // with Quick roll's own free roll (§18d freeBox), shown under the row (#hpdice); hpRollOpen
+    + '<button type="button" class="btn small hprollb" data-act="hproll" aria-expanded="false" aria-controls="hpdice"><span aria-hidden="true">🎲</span> {{sheet.header.roll}}</button>'
     + '<button class="btn small hpbtn dmgb" data-act="dmg"><span aria-hidden="true">💔</span> {{sheet.header.damage}}</button><button class="btn small hpbtn healb" data-act="heal"><span aria-hidden="true">💚</span> {{sheet.header.heal}}</button><button class="btn small hpbtn tempb" data-act="temp"><span aria-hidden="true">⛨</span> {{sheet.header.tempHp}}</button></div>'
-    + hpRecentHtml()
+    + '<p id="hpsum" class="small hpsum" aria-live="polite" hidden></p><div id="hpdice" class="hpdice" hidden></div>'
+    + hpRecentHtml() + '</section>'
     + '<div class="hpfoot"><p class="small muted" style="margin:0">{{sheet.header.damageComesOffTemporary}}</p><button class="btn done" data-act="hpclose">'+WORD.ok+'</button></div></div>';
 }
 
@@ -69,7 +74,36 @@ function hpRecentHtml(){
     + ns.map(n => '<button type="button" class="btn small" data-act="hpfill" data-n="'+n+'" aria-label="{{attr:sheet.header.recentFill n='+n+'}}">'+n+'</button>').join('') + '</div>';
 }
 // a recent amount's button: put it in the Amount box (nothing is applied yet); the box flashes so the tap shows
-function hpFill(n){ const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
+function hpFill(n){ hpSum(''); const i = $('#hpamt'); if (!i || !(n > 0)) return; i.value = String(n); i.classList.remove('filled'); void i.offsetWidth; i.classList.add('filled'); }
+
+// ── Rolling the amount (Menno, 18 Nov) ─────────────────────────────────────────────────────────────────────
+// "🎲 Roll" by the Amount box shows Quick roll's free roll (§18d freeBox, freeHp) under the row, with "Roll to" above
+// it (§23 srToBox: the table, the DM only, just you), and hides it again on a second tap. Its Roll throws the dice
+// and shows the usual card (the roll goes to the table's feed as "HP roll"); when they land, hpRollDone puts the total
+// in the Amount box and "2d4+2 → 3+1+2 = 6" under it. Nothing changes HP until Damage, Heal or Temp HP is tapped. Typing
+// in the box, a recent amount, or applying it clears the line.
+function hpRollOpen(){
+  const d = $('#hpdice'), b = $('#hpedit [data-act="hproll"]'); if (!d) return;
+  if (freeHp) return hpRollShut(true);
+  freeHp = true; d.innerHTML = (typeof srToBox === 'function' ? srToBox() : '') + freeBox(); d.hidden = false;
+  if (b) b.setAttribute('aria-expanded', 'true');
+  const box = $('#hpedit'); markScroll(box); fitHpDrawer();
+  const first = d.querySelector('[data-act="frdie"]'); if (first) first.scrollIntoView({ block: 'nearest' });
+}
+// hide the dice again (refocus: back to the Roll button, after a keyboard tap)
+function hpRollShut(refocusBtn){
+  freeHp = false; const d = $('#hpdice'), b = $('#hpedit [data-act="hproll"]'); if (!d) return;
+  d.hidden = true; d.innerHTML = ''; if (b) { b.setAttribute('aria-expanded', 'false'); if (refocusBtn) b.focus({ preventScroll: true }); }
+  const box = $('#hpedit'); if (box) markScroll(box);
+}
+// the dice landed: the total goes in the Amount box (it flashes like a recent amount), the breakdown under it
+function hpRollDone(text, n){
+  if (drawerKind !== 'hp' || !$('#hpamt')) return;
+  hpFill(n); hpSum(text);
+}
+function hpSum(text){ const p = $('#hpsum'); if (!p) return; p.textContent = text; p.hidden = !text; }
+// typing a number by hand (real dice): the rolled breakdown no longer matches, so it goes
+document.addEventListener('input', e => { if (e.target && e.target.id === 'hpamt') hpSum(''); });
 
 // ── Death saves ────────────────────────────────────────────────────────────────────────────────────────────
 // At 0 HP the HP drawer shows three success and three failure pips (tap to set them by hand, e.g. after rolling real
@@ -191,7 +225,8 @@ function openDrawer(kind){
   const a = document.activeElement, kb = !!(a && a.matches && a.matches(':focus-visible'));
   if (!wasOpen) drawerFrom = ctlKey(a);
   box.getAnimations && box.getAnimations().forEach(a => a.cancel());
-  drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
+  const toTop = drawerKind !== kind;   // a new drawer starts at its top, not where the last was scrolled to (18 Nov; set once shown)
+  freeHp = false; drawerKind = kind; box.innerHTML = WINX + html; box.hidden = false; if (toTop) box.scrollTop = 0; if (!wasOpen) markKey(box); box.querySelectorAll('.tdr .bx,.tdr .bw > span').forEach(r => { linkify(r); decorate(r); }); paintVitals();
   box.setAttribute('role', 'region'); box.setAttribute('aria-label', kind === 'hp' ? '{{attr:sheet.header.hitPoints}}' : kind === 'cond' ? '{{attr:sheet.cond.title}}' : kind === 'stats' ? '{{attr:sheet.header.coreStats}}' : kind.slice(5));
   // phones: the drawer sits in the sticky header, so the page can't scroll it into view; it ends 10 px above the
   // screen's bottom and scrolls inside itself, with the "scroll for more" strip (Menno, 8 Nov: the Conditions
@@ -206,7 +241,7 @@ function openDrawer(kind){
 // close the open header drawer (animated shut on phones, winOut on desktop), then repaint the tiles
 function closeDrawer(){
   const box = $('#hpedit'); if (!box || box.hidden) return;
-  const done = () => { box.hidden = true; box.innerHTML = ''; drawerKind = null; paintVitals(); refocus(drawerFrom); drawerFrom = ''; };
+  const done = () => { box.hidden = true; box.innerHTML = ''; drawerKind = null; freeHp = false; paintVitals(); refocus(drawerFrom); drawerFrom = ''; };
   if (deskFine()) return winOut(box, done);
   foldShut(box, done);
 }
@@ -358,6 +393,27 @@ function fsBtn(){
   const on = !!fsEl(), lab = on ? '{{attr:sheet.page.leaveFullScreen}}' : '{{attr:sheet.page.fullScreen}}';
   return '<button type="button" class="btn menubtn fsbtn" id="fsbtn" data-act="fullscreen" aria-pressed="'+on+'" aria-label="'+lab+'">'+(on ? FS_ICON.off : FS_ICON.on)+'</button>';
 }
+// The 🗺️ Board button (#238, map mode): left of full screen in the header's button row (render(), §13), on your own
+// sheet once it's at a table (SR.table, §23). It opens that table's board (/board/<table id>, web/board.js); the board's
+// ← Sheet comes back here (dt-board-back on this device). Not on shared sheets, private copies or the try-out sheets.
+// The tables arrive after the first render (srBoot, §23, asks window.SHEET.tables()), so the button is painted again
+// once that answer is in (the wrapper below), and its address follows the table picked at the moment it's tapped.
+function boardTable(){ try { return SR.table && !VIEW && window.SHEET && !window.SHEET.copy && !window.SHEET.trial && /^[a-z0-9]{15}$/.test(SR.table.id) ? SR.table : null; } catch (_) { return null; } }
+function boardBtn(){
+  const t = boardTable();
+  if (!t) return '<span id="boardbtn" hidden></span>';
+  return '<a class="btn menubtn boardbtn" id="boardbtn" href="/board/'+t.id+'" aria-label="{{attr:board.sheet.openLabel}}" title="{{attr:board.sheet.open}}" style="text-decoration:none"><span aria-hidden="true">🗺️</span></a>';
+}
+function paintBoardBtn(){ const b = $('#boardbtn'); if (!b) return; const h = boardBtn(); if (b.outerHTML !== h) { b.outerHTML = h; fitHdr(true); } }
+if (window.SHEET && typeof window.SHEET.tables === 'function') {
+  const askTables = window.SHEET.tables;
+  window.SHEET.tables = function(){ const p = askTables.apply(this, arguments); Promise.resolve(p).then(() => setTimeout(paintBoardBtn, 0), () => {}); return p; };
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('#boardbtn'); if (!a) return;
+  const t = boardTable(); if (!t) { e.preventDefault(); return; }
+  a.href = '/board/' + t.id; ls.set('dt-board-back', { t: t.id, u: location.pathname });
+});
 // The label of the header's Rest button (§13): its icon in a span of its own, so a narrow phone can drop the icon and
 // keep the word (#214, fitHdr). The text comes from the text editor, so whatever precedes the first letter is the icon.
 function restLabel(){
@@ -452,7 +508,7 @@ function fitScrollHdr(){
   const top = $('.top'), app = $('#app'), row = $('.idrow'), crest = row && row.querySelector(':scope > .crest'), rb = $('#restbtn') || $('#menubtn');
   if (!top || !app || !crest || !rb || !row.offsetWidth) return;
   let up = 0, dx = 0, dy = 0, s = 1;
-  if (!matchMedia('(min-width:1040px)').matches) {
+  if (!matchMedia('(min-width:1040px), (max-height:480px)').matches) {   // (a short screen unpins the header, app.css: nothing to slide)
     const rr = row.getBoundingClientRect(), bt = rb.getBoundingClientRect().top - rr.top, bh = rb.offsetHeight;
     const ct = crest.offsetTop - row.offsetTop, ch = crest.offsetHeight, cw = crest.offsetWidth;
     if (bt >= 8 && ch && bh) { up = Math.round(bt); s = Math.min(1, bh / ch); dy = Math.round((bt + bh / 2) - (ct + ch / 2)); dx = -Math.round(cw * (1 - s) / 2); }

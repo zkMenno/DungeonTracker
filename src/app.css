@@ -57,6 +57,10 @@ input,textarea,select{font-size:max(16px,1em)}
           mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8' viewBox='0 0 24 8'%3E%3Cpath d='M0 3 Q6 0 12 3 T24 3 V5 Q18 8 12 5 T0 5Z' fill='black'/%3E%3C/svg%3E") repeat-x 0 0/24px 8px;pointer-events:none}
 /* while typing on a phone: header scrolls away so the field and keyboard have room (not for a field in the header: §19) */
 body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field inside the header keeps it pinned: #75) */
+/* a short screen (a phone on its side, a laptop at 200 % zoom): pinned, the header took 200–265 px of 360–390 and
+   left a strip for the sheet (#215); there it scrolls away with the page, like while typing. §12 fitScrollHdr keeps
+   the name and avatar still (.nohs). Sections (↕) and the tabs at the top of the page still get you around. */
+@media (max-height:480px){ .top{position:relative;top:auto} }
 /* the name is never cut to a few letters: it wraps onto a second line (a name longer than two lines ends in …) */
 .who h1.long{font-size:clamp(1.1rem,5.4vw,1.5rem)}   /* a long name (over 16 letters, §13 render): a step smaller */
 .namebtn .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
@@ -135,8 +139,10 @@ body.typing:not(.typinghdr) .top{position:relative;top:auto}   /* (a field insid
 .vt.tile .v .ico{color:var(--sea);opacity:.9}
 .iconbtn{width:32px;height:32px;border-radius:8px;border:1px solid var(--line);background:var(--raised);cursor:pointer;font-weight:700;font-size:1rem;line-height:1}
 /* the HP editor row */
+/* Amount, its box, Damage / Heal / Temp HP and Last used as one framed section (Menno, 18 Nov); the box has a brass border */
+.hpamtsec{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in srgb,var(--raised) 55%,transparent)}
 .hpedit{display:flex;flex-wrap:nowrap;gap:6px;align-items:center}
-.hpedit input{padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:var(--ink);font-family:var(--f-num);
+.hpedit input{padding:6px 8px;border-radius:8px;border:2px solid var(--brass);background:var(--raised);color:var(--ink);font-family:var(--f-num);
   font-size:1rem;flex:1 1 44px;width:auto;min-width:40px;max-width:80px}
 /* tab strip: scrolls sideways on phones; fades and ‹ › arrows show where there are more tabs (tabEdges, §15) */
 .tabwrap{position:relative;min-width:0}
@@ -219,6 +225,7 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .ab.tile[aria-expanded="true"]{border-color:var(--sea)}
 /* Core stats drawer (#77): two sections of Stats-tab tiles, Core (3) then Abilities (6) */
 .sdr .sdh{margin:10px 0 6px;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.sdr .sdh ~ .sdh{margin-top:24px}   /* Abilities and Senses stand apart from the section above (Menno, 18 Nov) */
 .sdr .sdcore{grid-template-columns:repeat(3,minmax(0,1fr))}
 .sdr .sdsenses .kv{font-size:.92rem;gap:2px 12px}   /* passives and senses under the abilities (#198 item 18): compact, no tiles */
 .sdr .abil .ab{container-type:inline-size}
@@ -242,6 +249,10 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 /* chips (weapon properties, spell tags…); .toggle = an on/off filter */
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:.78rem;font-weight:700;background:var(--sea-soft);color:var(--ink);border:1px solid transparent}
+/* a spell's casting-time tag (Menno, 18 Nov): bonus action highlighted in brass, action plain, reaction the usual sea */
+.chip.ctag{white-space:nowrap}
+.chip.ctag.bonus{background:color-mix(in srgb,var(--brass) 30%,transparent);border-color:var(--brass)}
+.chip.ctag.act{background:transparent;border-color:var(--line);color:var(--muted)}
 .chip.brass{background:var(--brass-soft)}
 .chip.ghost{background:transparent;border-color:var(--line);color:var(--muted)}
 .chip.warn{background:transparent;border-color:var(--warn);color:var(--warn)}
@@ -643,6 +654,9 @@ details.tip{padding:0}
 .sess{display:flex;align-items:center;gap:6px}
 .sess output{min-width:2ch;text-align:center;font-weight:700;font-size:1.1rem}
 .sessin{width:64px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);padding:6px 8px;font:inherit}
+/* the session title (Menno, 18 Nov): a full-width line under the composer's header; in the edit form beside the number */
+.sesstitle{width:100%;box-sizing:border-box;margin:0 0 8px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:var(--ink);padding:6px 8px;font:inherit}
+.mode .sesstitle{flex:1 1 140px;width:auto;min-width:0;margin:0}
 .notelist{display:grid;gap:0}
 .nt{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
 .nt:last-child{border-bottom:0}
@@ -685,7 +699,7 @@ details.tip{padding:0}
    (no label: the fade says it; the pseudo-element's text alternative says it to screen readers; Menno's plan, 10 Nov).
    It is a fade drawn over the content in the surface colour rather than a mask-image on the box, because a mask on
    the scrolling box would also clip its border and shadow. It lets taps through and goes at the end of the list. */
-.restbox.more::after{content:'' / 'Scroll for more';position:sticky;bottom:-12px;display:block;height:36px;margin:0 -14px -12px;background:linear-gradient(transparent,var(--surface) 85%);pointer-events:none}
+.restbox.more::after{content:'▾ scroll for more';position:sticky;bottom:-12px;display:block;margin:0 -14px -12px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
 .restbox .boxh{font-family:var(--f-pirate);font-weight:400;font-size:1.35rem;letter-spacing:.02em;color:var(--brass)}   /* brass like the drawers' titles (.dhead .dtitle; Menno, 4 Nov) */
 .restbox .btnrow .btn{min-height:44px;padding:8px 18px}
 /* every close ✕ clearly visible in every theme: full-strength colour on a faint round backing, stronger on hover */
@@ -740,28 +754,25 @@ button.crest{border:0;cursor:pointer;font:inherit;padding:0}
    properties. Reduced motion: no in-between sizes, the .mini switch at halfway. */
 @keyframes crestmini{to{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}}
 @keyframes namegone{to{opacity:0}}   /* the name fades as it leaves (its last line's tail would peek above the buttons) */
-@keyframes fsgone{to{opacity:0;visibility:hidden}}   /* full screen leaves with the name (#198, #214); its row stays pinned, so hidden too: no invisible tap target */
+/* full screen stays in the pinned row beside ☰ on scroll, like the other buttons (Menno, 18 Nov; it used to fade with the name, #198/#214) */
 @supports (animation-timeline:scroll()){
   .top .idrow > .crest{animation:crestmini linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
   .top .idrow .who h1{animation:namegone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
-  .top .idrow .fsbtn{animation:fsgone linear both;animation-timeline:scroll(root block);animation-range:var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
   .top .idrow > .crest.spin{animation:crestspin .6s linear infinite,crestmini linear both;animation-timeline:auto,scroll(root block);
     animation-range:normal,var(--hs0,0px) calc(var(--hs0,0px) + var(--hdrup,0px))}
 }
 /* nothing to scroll away (.nohs, §12 fitScrollHdr: desktop's one row, or a header measured as 0): a zero-length range
    would hold the end state from the first pixel, hiding the name and shrinking the avatar (#198 items 7 and 20) */
-.top.nohs .idrow > .crest,.top.nohs .idrow .who h1,.top.nohs .idrow .fsbtn{animation:none}
+.top.nohs .idrow > .crest,.top.nohs .idrow .who h1{animation:none}
 .top.nohs .idrow > .crest.spin{animation:crestspin .6s linear infinite}
 @media (prefers-reduced-motion:reduce){
-  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1,.top .idrow .fsbtn{animation:none}
+  .top .idrow > .crest,.top .idrow > .crest.spin,.top .idrow .who h1{animation:none}
   .top .idrow.mini > .crest{translate:var(--cdx,0px) var(--cdy,0px);scale:var(--cs,1)}
   .top .idrow.mini .who h1{opacity:0}
-  .top:not(.nohs) .idrow.mini .fsbtn{opacity:0;visibility:hidden}
 }
 /* a field outside the header has the keyboard: the header isn't pinned (§19), so the avatar stays as it is */
 body.typing:not(.typinghdr) .top .idrow > .crest{animation:none;translate:none;scale:none}
 body.typing:not(.typinghdr) .top .idrow .who h1{animation:none;opacity:1}
-body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
 @media (prefers-reduced-motion:reduce){ .crest.spin{animation:none;opacity:.6} }
 /* the D&D Beyond portrait in the crest (web app): portraits there are square, so the crest becomes a rounded square
    (a circle cut off too much of the face), framed by a thin accent line (::after); the initials stay under it.
@@ -1009,7 +1020,25 @@ body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
    instead, ending 10 px above the screen's bottom (fitBox sets max-height, §18; openDrawer, §12), with the same "scroll
    for more" strip as the ☰ menu (Menno, 8 Nov: the Conditions drawer's end was out of reach on his phone). */
 #hpedit:not([hidden]){overflow-x:hidden;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain}
-.hpmenu.more::after{content:'' / 'Scroll for more';position:sticky;bottom:-10px;display:block;height:36px;margin:0 -12px -10px;background:linear-gradient(transparent,var(--surface) 85%);pointer-events:none}
+.hpmenu.more::after{content:'▾ scroll for more';position:sticky;bottom:-10px;display:block;margin:0 -12px -10px;padding:22px 0 6px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(transparent,var(--surface) 55%);pointer-events:none}
+/* scrolled down: the matching strip above (Menno, 18 Nov); it takes no room (height cancelled by its margin), so nothing jumps */
+.hpmenu.moreup::before{content:'▴ scroll for more';position:sticky;top:-10px;z-index:3;display:block;height:34px;box-sizing:border-box;margin:-10px -12px -24px;padding:6px 0 0;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
+/* the same strips on every other box that scrolls inside itself (.shint, §18c hintScroll; Menno, 18 Nov). Each box says
+   its padding (--shb bottom, --sht top, --shl / --shr sides) and background (--shbg) so the strip meets its edges. */
+.shint{--shb:0px;--sht:0px;--shl:0px;--shr:0px;--shbg:var(--surface)}
+.shint.shup::before,.shint.shmore::after{position:sticky;z-index:3;display:block;box-sizing:border-box;height:34px;margin-left:calc(-1 * var(--shl));margin-right:calc(-1 * var(--shr));text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);pointer-events:none}
+.shint.shup::before{content:'▴ scroll for more';top:calc(-1 * var(--sht));margin-top:calc(-1 * var(--sht));margin-bottom:calc(var(--sht) - 34px);padding-top:6px;background:linear-gradient(var(--shbg) 45%,transparent)}
+.shint.shmore::after{content:'▾ scroll for more';bottom:calc(-1 * var(--shb));margin-bottom:calc(-1 * var(--shb));margin-top:calc(var(--shb) - 34px);padding-top:16px;background:linear-gradient(transparent,var(--shbg) 55%)}
+.bubble .bscroll.shint{--shr:6px;--shbg:var(--ink)}
+#jumpmenu.shint{--shb:6px;--sht:6px;--shl:6px;--shr:6px}
+.ilist.shint{--shb:6px;--sht:6px;--shl:10px;--shr:10px;--shbg:var(--raised)}
+.idet.shint{--shb:12px;--sht:4px;--shl:16px;--shr:16px;--shbg:var(--raised)}
+.mbox.lootbox.shint{--shb:14px;--sht:18px;--shl:18px;--shr:18px;--shbg:var(--raised)}
+.syncwin.shint{--shl:4px;--shr:4px;--shbg:var(--raised)}
+.snlist.shint{--shl:18px;--shbg:var(--raised)}
+.mbox .chlist.shint{--shl:18px;--shbg:var(--raised)}
+.owncard.shint{--shb:14px;--sht:14px;--shl:16px;--shr:16px}
+.snlist.shint::before,.snlist.shint::after,.mbox .chlist.shint::before,.mbox .chlist.shint::after{list-style:none}
 /* one column that never grows past the drawer (a row wider than a phone wraps instead of pushing the edge out) */
 .hpm{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
 .hpq{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -1129,8 +1158,12 @@ body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
    jump menu block, so the jump menu's ✓ keeps it) */
 .btn.done{background:var(--aye);border-color:var(--aye);color:#fff;font-size:1.05rem;min-height:46px;padding:8px 26px}
 @media (hover:hover) and (pointer:fine){ .btn.done:hover{filter:brightness(1.08)} }
-@media (max-width:420px){ .hpedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} .hpedit label{grid-column:1} .hpedit input{grid-column:2 / span 2} .hpedit .btn{justify-content:center;min-height:44px} }   /* phones: Amount and the box on one row, Damage / Heal / Temp HP evenly under it */
+@media (max-width:420px){ .hpedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))} .hpedit label{grid-column:1} .hpedit input{grid-column:2} .hpedit .hprollb{grid-column:3} .hpedit .btn{justify-content:center;min-height:44px} }   /* phones: Amount, the box and 🎲 Roll on one row, Damage / Heal / Temp HP evenly under it */
 .hpedit .btn{white-space:nowrap;padding:4px 9px}
+/* 🎲 Roll by the Amount box (§12 hpRollOpen): the breakdown of the last roll under the row, then Quick roll's free roll */
+.hpedit .hprollb[aria-expanded="true"]{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
+.hpsum{margin:6px 0 0;font-family:var(--f-num);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.hpdice{margin-top:4px} .hpdice .qrto{margin-top:10px} .hpdice .qrfree > summary.frsum{margin-top:10px}
 .hpedit label{white-space:nowrap}
 /* the skull on the HP tile at 0 HP */
 .skull{font-size:.8em;margin-right:.1em}
@@ -1313,15 +1346,16 @@ body.typing:not(.typinghdr) .top .idrow .fsbtn{animation:none}
    footer any more for it to hang on). Shown while there is more to scroll that way (.moreup / .more, markScroll, §18) */
 #menubox .mscroll{position:sticky;height:0;z-index:4;pointer-events:none}
 #menubox .mup{top:var(--mhead,48px)}
-#menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;opacity:0;transition:opacity var(--t-menu) var(--ease-out)}
-#menubox .mup span{top:0;height:30px;background:linear-gradient(var(--surface) 25%,transparent)}
+#menubox .mscroll span{position:absolute;left:-14px;right:-14px;display:block;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);opacity:0;transition:opacity var(--t-menu) var(--ease-out)}
+#menubox .mup span{top:0;padding:6px 0 18px;background:linear-gradient(var(--surface) 45%,transparent)}
+#menubox .mup span::after{content:'▴ scroll for more'}
 #menubox.moreup .mup span{opacity:1}
 #menubox.moreup > .cardhead:first-child::after{display:none}   /* the strip above replaces this here */
 /* a group heading straight above a row: the row's own 8 px spacer isn't needed */
 #menubox .mgroup + div[style*="height:8px"]{display:none}
 .qrtop{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px;padding:12px 14px 10px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 /* scrolled down: a matching "more above" strip hangs under the pinned top */
-.restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'' / 'More above';position:absolute;left:0;right:0;top:100%;height:30px;background:linear-gradient(var(--surface) 25%,transparent);pointer-events:none}
+.restbox.moreup .qrtop::after,.restbox.moreup > .cardhead:first-child::after{content:'▴ scroll for more';position:absolute;left:0;right:0;top:100%;padding:6px 0 18px;text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.04em;color:var(--brass);background:linear-gradient(var(--surface) 45%,transparent);pointer-events:none}
 /* the top row (‹ Menu · ×) stays put while a long menu view scrolls */
 #menubox > .cardhead:first-child{position:sticky;top:-12px;z-index:3;background:var(--surface);margin:-12px -14px 8px!important;padding:12px 14px 8px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
 .menuh{margin:12px 0 4px;font-family:inherit;font-weight:700;font-size:.78rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
@@ -1819,7 +1853,7 @@ button,.coin,.tab,.restopt,.menulink,.dsopt{transition:background-color .15s,bor
 .spell:first-child{border-top:0;padding-top:2px}
 .spell > :not(.spbtn){grid-column:1}
 .spell .spbtn{grid-column:2;grid-row:1 / span 4;align-self:start}   /* beside the name on every row, the details wrap beside it (#198 item 17) */
-.spell .spn{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.spell .spn{font-weight:700;display:flex;gap:18px 6px;align-items:center;flex-wrap:wrap}   /* 18 px between wrapped lines: a chip under another keeps both 44 px tap areas apart (phone-fit, #245 casting-time tag) */
 .spell .spr{font-size:1rem}
 .spell .spfree{display:flex;align-items:center;gap:8px}
 .spell.concon .spn .term{color:var(--brass)}
