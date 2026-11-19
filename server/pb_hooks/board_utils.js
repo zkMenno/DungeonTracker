@@ -163,13 +163,30 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended
   return null;
 }
 
+// An enemy token's look (#278): one of the creature-type icons in web/token-icons.svg. The DM's enemy type may set it
+// (look: a key, or "none" for the initial only); otherwise it follows the type's creature type ("Medium humanoid
+// (goblinoid)" → humanoid; a swarm before the beast it's made of). "" = no icon. Only this key reaches the board,
+// never the creature type's text (decision 1). Same list and order as web/board.js LOOKS and web/dm-foes.js LOOKS.
+const LOOKS = ["swarm", "beast", "undead", "dragon", "humanoid", "monstrosity", "fiend", "elemental", "giant", "construct",
+  "plant", "fey", "celestial", "aberration", "ooze"];
+function lookOf(type) {
+  if (!type || typeof type !== "object") return "";
+  if (type.look === "none") return "";
+  if (LOOKS.indexOf(type.look) >= 0) return type.look;
+  const k = String(type.kind == null ? "" : type.kind).toLowerCase();
+  return LOOKS.find(l => k.indexOf(l) >= 0) || "";
+}
+
 // What players may know of the DM's fight (decision 1, 18 Nov): per copy its name, bloodied (below half its HP, still
-// standing), down (0 HP) and conditions. Never HP, max HP, AC, attacks or the type.
+// standing), down (0 HP), conditions and its token's look (ic, #278: only when it has one). Never HP, max HP, AC,
+// attacks or the type.
 function foesSummary(fight) {
-  const copies = fight && Array.isArray(fight.copies) ? fight.copies : [];
+  const copies = fight && Array.isArray(fight.copies) ? fight.copies : [], types = fight && fight.types && typeof fight.types === "object" ? fight.types : {};
   return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id)).map(c => {
-    const max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0);
-    return { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
+    const max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0), ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
+    const f = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
+    if (ic) f.ic = ic;
+    return f;
   });
 }
 
@@ -234,4 +251,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { LOOKS, lookOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

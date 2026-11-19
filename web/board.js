@@ -106,7 +106,7 @@
     if (t.k === 'f') {
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
-      return { name: f.n, pic: '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
+      return { name: f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: st.isDm && !!c };
     }
     if (t.k === 's') return summonInfo(t);
@@ -277,7 +277,7 @@
       let el = box.querySelector('[data-id="' + t.id + '"]');
       if (!el) {
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
-        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
+        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
         const im = el.querySelector('img'); im.addEventListener('error', () => { im.dataset.bad = im.getAttribute('src') || ''; im.hidden = true; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
         box.appendChild(el);
@@ -300,6 +300,11 @@
     l.rel = 'stylesheet'; l.href = v('/board-fx.css'); document.head.appendChild(l);
     s.src = v('/board-fx.js'); s.onerror = () => { fxLoaded = false; }; document.head.appendChild(s);
   }
+  const initialOf = n => Array.from(String(n || '').trim() || '?')[0].toUpperCase();
+  // the enemy looks (#278): web/token-icons.svg's symbols t-<look>, game-icons.net (CC BY 3.0, credited on /legal.html).
+  // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
+  const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
+  const TOKEN_ICONS = '/token-icons.svg' + (ASSET_V['/token-icons.svg'] ? '?v=' + ASSET_V['/token-icons.svg'] : '');
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
     el.style.width = el.style.height = (t.sz * sq) + 'px';
@@ -310,8 +315,13 @@
     el.classList.toggle('active', activeChar() === t.id);
     el.setAttribute('aria-label', label(t, i));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
+    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), useLook = !!(i.look && !(i.pic && img.dataset.bad !== i.pic));
     if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
-    else { img.hidden = true; img.removeAttribute('src'); ini.textContent = i.emo || Array.from(i.name.trim() || '?')[0].toUpperCase(); }
+    else { img.hidden = true; img.removeAttribute('src'); ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
+    // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
+    look.toggleAttribute('hidden', !useLook); badge.hidden = !useLook;   // (an <svg> has no .hidden property: the attribute)
+    if (useLook) { const href = TOKEN_ICONS + '#t-' + i.look; if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
+      badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
     bar.hidden = !(i.readable && !i.foe && i.max);   // (summons too: their HP bar under the token)
