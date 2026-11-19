@@ -43,6 +43,10 @@
 // or removes it in the Cover panel; anyone at the table moves one unless the board is locked (on a touch screen with a
 // short hold, so a finger on a big cover still pans the map). The DM sees them dimmed (Menno, 19 Nov), everyone else
 // opaque. Moves, resizes and removals are in the shared Undo.
+// Token names (#291 job 2, Menno 19 Nov): enemies and NPCs are named by the DM screen's fight (Goblin alone, Goblin 1
+// and Goblin 2 once there are two), summons by the server the same way. The token pop's ✎ renames: the DM any token
+// (an enemy through the fight, so the DM screen agrees), a player their own character (on the board only) and their
+// own summons (POST /api/board/name). The board tablet doesn't rename.
 // Globals: window.BOARD (frozen; geom, view, fx, state(), motion, tokenEl, send, toast). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
 // (board-model.js).
 (() => {
@@ -121,7 +125,8 @@
     }
     if (t.k === 's') return summonInfo(t);
     const ch = st.chars[t.id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === t.id);
-    const name = (ch && ch.rec && ch.rec.name) || (seat && seat.n) || memberName(t.id) || '?';
+    // a name given on the board (#291) wins over the sheet's own
+    const name = (typeof t.n === 'string' && t.n) || (ch && ch.rec && ch.rec.name) || (seat && seat.n) || memberName(t.id) || '?';
     // a sheet this board can't read: the server's party summary (#252; Menno 19 Nov: everyone at the table sees every
     // seat's HP and conditions, the tablet too). Its picture through GET /api/board/pic, with the board's file token.
     if ((!ch || !ch.D) && seat && +seat.max > 0) {
@@ -901,7 +906,10 @@
   // ── Keyboard (spec "Accessibility"): no animation on keys (DESIGN.md §3) ─────────────────────────────────
   function onKey(e) {
     const tag = (e.target && e.target.tagName) || '';
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) { if (e.key === 'Escape') { e.target.blur(); } return; }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) {
+      if (e.target.id === 'bpname' && e.key === 'Enter') { e.preventDefault(); const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (t && st.live) saveName(t); return; }
+      if (e.target.id === 'bpname' && e.key === 'Escape') { st.pop.naming = false; st.pop.nm = null; paintPop(); return; }
+      if (e.key === 'Escape') { e.target.blur(); } return; }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); step(e.shiftKey ? 'redo' : 'undo'); return; }
     if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); step('redo'); return; }
@@ -930,10 +938,20 @@
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
   function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
   function closePop() { if (!st.pop) return; st.pop = null; const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
+  // who may rename a token (the server checks too: POST /api/board/name, and the fight route for enemies)
+  function mayRename(t, i) {
+    if (!st.live || isTablet()) return false;
+    if (t.k === 'f') return st.isDm && !!(st.fight && (st.fight.copies || []).some(c => c.id === t.id));
+    return st.isDm || !!i.mine;
+  }
+  // the name the token goes back to when a character's board name is cleared: the sheet's
+  const sheetName = t => { const ch = st.chars[t.id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === t.id);
+    return (ch && ch.rec && ch.rec.name) || (seat && seat.n) || memberName(t.id) || ''; };
   function paintPop() {
     const p = $('#bpop'); if (!p || !st.pop || !st.board) return;
     const t = st.board.tokens.find(x => x.id === st.pop.id); if (!t) { closePop(); return; }
-    const i = info(t), off = !st.live;
+    const i = info(t), off = !st.live, canName = mayRename(t, i);
+    if (st.pop.naming && !canName) st.pop.naming = false;
     const hpRow = i.readable && i.max != null
       ? '<div class="bphp"><b class="num">' + i.hp + '</b> <span class="muted">{{board.pop.of max=' + i.max + '}}</span>' + (i.temp ? ' <span class="muted">{{board.pop.temp n=' + i.temp + '}}</span>' : '') + '</div>'
         + '<div class="bhpbar" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0, Math.min(1, i.hp / i.max)) + ')"></i></div>'
@@ -957,8 +975,16 @@
     const dmTools = st.isDm && !i.summon ? '<div class="bpdm"><span class="small muted">{{board.pop.size}}</span><span class="bstep"><button type="button" class="btn small" data-act="sz" data-d="-1" aria-label="{{attr:board.pop.smaller}}"' + (t.sz <= 1 || off ? ' disabled' : '') + '>−</button><b class="num">' + t.sz + '</b><button type="button" class="btn small" data-act="sz" data-d="1" aria-label="{{attr:board.pop.bigger}}"' + (t.sz >= 4 || off ? ' disabled' : '') + '>+</button></span>'
       + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><b class="num">' + (t.sp * 1.5).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' m</b><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
       + '<button type="button" class="btn small" data-act="remove"' + (off ? ' disabled' : '') + '>{{board.pop.remove}}</button></div>' : '';
-    p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2><button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + dmTools;
+    const naming = st.pop.naming
+      ? '<div class="bpname"><label><span>{{board.name.label}}</span><input id="bpname" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" value="' + esc(st.pop.nm != null ? st.pop.nm : i.name) + '"'
+        + (t.k === 'c' ? ' placeholder="' + esc(sheetName(t)) + '"' : '') + '></label>'
+        + (t.k === 'c' ? '<p class="small muted">{{board.name.sheetHint}}</p>' : '')
+        + '<div class="bprow"><button type="button" class="btn" data-act="namecancel">{{board.name.cancel}}</button><button type="button" class="btn primary" data-act="namesave">{{board.name.save}}</button></div></div>'
+      : '';
+    p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2>'
+      + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
+      + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -1007,7 +1033,10 @@
   function popAct(act, btn) {
     const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (!t) return;
     if (act === 'closepop') { closePop(); return; }
+    if (act === 'namecancel') { st.pop.naming = false; st.pop.nm = null; paintPop(); return; }
     if (!st.live) return;
+    if (act === 'rename') { st.pop.naming = true; st.pop.nm = null; paintPop(); const f = $('#bpname'); if (f) { f.focus({ preventScroll: true }); f.select(); } return; }
+    if (act === 'namesave') { saveName(t); return; }
     const dmOn = t.k === 'c' && st.isDm && !info(t).mine;   // the DM on a player's character: the server route
     const amt = Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
     if (act === 'hp') {
@@ -1040,6 +1069,16 @@
     }
     if (act === 'remove') { closePop(); layout({ remove: [t.id] }); }
     if (act === 'dismiss' && t.k === 's') { closePop(); fxSend({ op: 'remove', id: t.fx }); }
+  }
+  // a token's new name (#291): an enemy's through the fight (the DM screen shows the same), the rest on the board
+  async function saveName(t) {
+    const f = $('#bpname'), v = Array.from(String(f ? f.value : '').replace(/\s+/g, ' ').trim()).slice(0, 60).join('');
+    if (t.k !== 'c' && !v) { if (f) f.focus(); return; }
+    st.pop.naming = false; st.pop.nm = null;
+    if (t.k === 'f') { await fightChange(t.id, c => { c.name = v; }); paintPop(); return; }
+    try { const r = await api('/api/board/name', { table: TID, id: t.id, n: v }); takeBoard(r.board, { quiet: true, own: true }); }
+    catch (e) { toast(errText(e), 'bad'); }
+    paintPop();
   }
   // A summon's HP (#258, P2-3 a): a D&D Beyond creature's on its caster's sheet (the companion's {hp, temp} in play
   // state.pet, field "pet.<id>", as §12c saves it), else the board's own (POST /api/board/fx op hp)
@@ -1246,6 +1285,7 @@
       else if (e.target.id === 'bshow' && st.gridDraft) { st.gridDraft.show = e.target.checked; drawGrid(); }
       else if (e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) { m.scale = Math.max(0.05, +e.target.value / 100); drawMaps(); drawGrid(); const lab = e.target.parentElement.querySelector('.num'); if (lab) lab.textContent = Math.round(m.scale * 100) + ' %'; } }
       else if (e.target.id === 'bpamt' && st.pop) st.pop.amt = e.target.value;
+      else if (e.target.id === 'bpname' && st.pop) st.pop.nm = e.target.value;
     });
     document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.scale) { const m = st.maps.find(x => x.id === e.target.dataset.scale); if (m) layout({ maps: [{ id: m.id, scale: m.scale }] }); } });
     $('#bfile').addEventListener('change', e => upload(e.target.files[0]));

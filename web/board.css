@@ -160,6 +160,11 @@ body.offline .bbar .bb[data-act="undo"],body.offline .bbar .bb[data-act="redo"]{
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
 .bphp{font-size:1.125rem;margin:4px 0}
+/* renaming a token (#291): the field under the name */
+.bpname{margin:0 0 8px}
+.bpname label{display:grid;gap:4px;font-size:.875rem}
+.bpname input{font:inherit;font-size:1rem;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised,var(--surface));color:var(--ink);min-width:0;width:100%;box-sizing:border-box}
+.bpname input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .bphp .bld{color:#B3261E}
 .bhpbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin:4px 0 12px}
 .bhpbar i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}

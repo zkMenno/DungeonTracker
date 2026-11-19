@@ -9,6 +9,7 @@
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
 //   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
 //   • POST /api/board/cover  {table, op, …}             → {board}: cover shapes, a simple fog (#291, at the end)
+//   • POST /api/board/name   {table, id, n}             → {board}: renames a character's or a summon's token (#291, at the end)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 //   • GET  /api/board/pic/{table}/{character}?token=… : a seated character's uploaded portrait, for whoever reads the
@@ -185,9 +186,9 @@ routerAdd("POST", "/api/board/fx", (e) => {
         if (isDm && f.by !== "dm") {   // the DM places for a character seated at this table only
           try { tx.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: T.id, c: f.by }); } catch (_) { why = "fxNotYours"; return; }
         }
-        const r = F.place(fx, tokens, f, F.checkSummons(b.summons, f, () => newId("s")));
+        const sm = F.checkSummons(b.summons, f, () => newId("s")), r = F.place(fx, tokens, f, sm);
         if (r.err) { why = r.err; return; }
-        fx = r.fx; tokens = r.tokens;
+        fx = r.fx; tokens = F.numberSummons(r.tokens, sm.map(x => x.id));   // Owl, or Owl 1 and Owl 2 (#291)
       } else if (op === "hp") {
         const t = tokens.find(x => x.id === b.id && x.k === "s");
         if (!t) { why = "noToken"; return; }
@@ -266,3 +267,40 @@ routerAdd("POST", "/api/board/cover", (e) => {
   if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.coverDm);
   return e.json(200, { board: B.out(rec) });
 }, $apis.requireAuth("users", "board_guests"));
+
+// POST /api/board/name {table, id, n} → {board}: a token's name on the board (#291 job 2; roles: the project doc
+// claude/map-mode-parity.md "Roles", Menno 19 Nov: the DM renames any token, a player their own character and their own
+// summons; the central screen of #292 gets the DM's rights when it exists, the board tablet none for now).
+//   • a character's token: n becomes its name on the board only (the sheet keeps its own); "" puts the sheet's name back
+//   • a summon's token: n is its name ("" is refused: a summon has no other name to fall back to)
+// Enemies and NPCs are the DM's fight copies: the board renames them through the fight (POST /api/foes/fight), so the
+// DM screen and every board say the same. Names are cleaned as every board name is (board_utils.name: 60 characters,
+// "<" made harmless, no line breaks). Renaming isn't moving: the DM's lock doesn't stop it.
+routerAdd("POST", "/api/board/name", (e) => {
+  const B = require(`${__hooks}/board_hooks.js`), U = require(`${__hooks}/board_utils.js`);
+  const at = B.access(e), b = e.requestInfo().body || {};
+  if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (typeof b.id !== "string" || typeof b.n !== "string" || b.n.length > 400) throw new BadRequestError("board: bad name");
+  const raw = b.n.replace(/\s+/g, " ").trim();
+  let rec = null, why = "";
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id), isDm = T.getString("dm") === at.me;
+    const mine = tx.findRecordsByFilter("memberships", "table = {:t} && user = {:me}", "", 0, 0, { t: T.id, me: at.me }).map(m => m.getString("character"));
+    if (!isDm && !mine.length) { why = "gone"; return; }
+    rec = B.boardOf(tx, T.id, false);
+    const tokens = rec ? B.J(rec, "tokens") || [] : [], t = tokens.find(x => x.id === b.id);
+    if (!t || t.k === "f") { why = "noToken"; return; }
+    if (!isDm && mine.indexOf(t.k === "s" ? t.of : t.id) < 0) { why = "nameNotYours"; return; }
+    if (t.k === "s" && !raw) { why = "nameEmpty"; return; }
+    const next = tokens.map(x => {
+      if (x !== t) return x;
+      const o = Object.assign({}, x);
+      if (raw) o.n = U.name(raw); else delete o.n;
+      return o;
+    });
+    rec.set("tokens", next); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.nameNotYours);
+  return e.json(200, { board: B.out(rec) });
+}, $apis.requireAuth("users"));

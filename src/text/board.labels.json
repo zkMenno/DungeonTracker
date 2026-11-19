@@ -290,5 +290,16 @@
     "pick": "Hint when covers exist, none selected",
     "how": "Hint when the map has no covers yet",
     "full": "Under the shape buttons when the map has 30 covers"
+  },
+  "name": {
+    "_": [
+      "Renaming a token",
+      "The token pop’s ✎: the DM renames any token, a player their own character and summons."
+    ],
+    "rename": "Screen readers: the ✎ button in the token pop",
+    "label": "The name field’s label",
+    "sheetHint": "Under the field, for a character’s token (the board name doesn’t change the sheet)",
+    "cancel": "Button: stop renaming",
+    "save": "Button: save the new name"
   }
 }

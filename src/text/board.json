@@ -203,5 +203,12 @@
     "pick": "Tap a cover to change it. Players can move covers too, unless you lock the board.",
     "how": "Covers hide parts of the map until the party gets there. Players can move them too, unless you lock the board.",
     "full": "That’s 30 covers, the most a map takes."
+  },
+  "name": {
+    "rename": "Rename",
+    "label": "Name on the board",
+    "sheetHint": "Leave it empty to use the sheet’s name. The sheet keeps its own.",
+    "cancel": "Cancel",
+    "save": "Save name"
   }
 }

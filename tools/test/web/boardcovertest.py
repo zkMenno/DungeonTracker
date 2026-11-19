@@ -108,8 +108,11 @@ check('its move is signed "tablet" in the shared history', any(e.get('v') == C1 
 req('POST', '/api/board/link/end', {'table': T}, td)
 
 # ── The cap ───────────────────────────────────────────────────────────────────────────
-n = len(covers())
-for i in range(30 - n): cv(td, 'place', cover=ROOM(x=-100 + i, w=1, h=1))
+# filled to 30 by the test superuser, not by 30 calls: the board routes share 240 calls a minute per address, and the
+# full suite runs the other board tests on the same server just before this one
+have = covers()
+fill = have + [dict(have[0], id='v%08d' % i, x=-100 + i, w=1, h=1) for i in range(30 - len(have))]
+req('PATCH', '/api/collections/boards/records/' + BID, {'covers': fill}, SU)
 check('30 covers on the board', len(covers()) == 30, len(covers()))
 s, r = cv(td, 'place', cover=ROOM()); check('a 31st is refused (400)', s == 400 and '30 covers' in json.dumps(r) and len(covers()) == 30, r)
 
