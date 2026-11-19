@@ -46,7 +46,10 @@ check('a move within speed goes, is counted for this turn, and clears redo', !r.
 const r2 = b.applyMove(r.tokens, r.turn, r.undo, { id: PIP, x: 8, y: 1 }, who('uPip'), fight);
 check('…past speed is refused (tooFar)', r2.err === 'tooFar');
 const r3 = b.applyMove(r.tokens, r.turn, r.undo, { id: PIP, x: 8, y: 1, dash: true }, who('uPip'), fight);
-check('…with Dash, up to twice the speed', !r3.err && r3.turn.used[PIP] === 7);
+check('…with Dash, up to twice the speed', !r3.err && r3.turn.used[PIP] === 7 && !('o' in r3.undo[r3.undo.length - 1]));
+const r3o = b.applyMove(r.tokens, r.turn, r.undo, { id: PIP, x: 10, y: 1, over: true }, who('uPip'), fight);
+check('…past speed with over (the player confirmed "Move anyway?"): it goes, counts, and says by how much', !r3o.err && r3o.turn.used[PIP] === 9 && r3o.undo[r3o.undo.length - 1].o === 3);
+check('…over must be exactly true', b.applyMove(r.tokens, r.turn, r.undo, { id: PIP, x: 10, y: 1, over: 'yes' }, who('uPip'), fight).err === 'tooFar');
 check('diagonals count one square each (the 5e default)', b.dist({ x: 0, y: 0 }, { x: 3, y: 3 }) === 3);
 const nextTurn = Object.assign({}, fight, { cur: 2 });
 const r4 = b.applyMove(r3.tokens.concat([corT]), r3.turn, r3.undo, { id: COR, x: 6, y: 2 }, who('uCor'), nextTurn);

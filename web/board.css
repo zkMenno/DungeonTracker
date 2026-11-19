@@ -38,6 +38,9 @@ body.mode-corners .bstage{cursor:crosshair}
 .bworld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .bworld.glide{transition:transform 250ms var(--ease-in-out)}
 .bpaper,.bgrid,.bmap,.btok{position:absolute;left:0;top:0;transform-origin:0 0}
+/* effect layers (#253): world space, zero size, never take taps (children inherit pointer-events); #bfx under the
+   tokens for areas, #bfxtop over them for words and bursts */
+.bfx{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
 /* no map yet: parchment under the grid (the theme's raised colour, light or dark) */
 .bpaper{background:var(--raised);border-radius:4px;box-shadow:0 0 0 1px var(--line)}
 .bgrid{pointer-events:none;--line:1px;
@@ -52,21 +55,21 @@ body.mode-grid .bgrid{background-image:linear-gradient(to right,var(--brass) var
 /* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
 .btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1}
 .btok.fixed{cursor:pointer}
-.btok.slide{transition:transform 250ms var(--ease-in-out)}
+.btok.slide{transition:transform var(--b-slide,250ms) var(--ease-in-out)}
 .btok.lift{z-index:5;cursor:grabbing}
 .btok.lift .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--ring),0 10px 24px rgba(0,0,0,.35)}
 .bface{position:absolute;inset:8%;border-radius:50%;overflow:hidden;background:var(--surface);display:grid;place-items:center;
-  box-shadow:0 0 0 calc(var(--sq) * .03 + 1px) var(--ring),0 2px 6px rgba(0,0,0,.3)}
+  box-shadow:0 0 0 calc(var(--sq) * .03 + 1px) var(--ring),0 2px 6px rgba(0,0,0,.3);transition:transform 300ms var(--ease-out),opacity 300ms var(--ease-out)}
 .bface img{max-width:none;width:100%;height:100%;object-fit:cover;display:block}
 .bini{font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .4);line-height:1;color:var(--ink)}
 .btok.foe .bface{background:color-mix(in srgb,#B3261E 14%,var(--surface))}
 /* bloodied (below half): a red tint over the face, and the word in its label and pop (colour never alone) */
 .btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
-/* down: grey and tilted 8°, and stays so (the 300 ms tilt into it is #239's) */
+/* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */
 .btok.down .bface{filter:grayscale(1);opacity:.7;transform:rotate(8deg)}
 .btok.active .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 2px 6px rgba(0,0,0,.3)}
 .bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:max(6px,calc(var(--sq) * .08));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
-.bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
+.bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center;transition:transform 300ms var(--ease-out)}
 .bhp.low i{background:#C0392B}
 .bconds{position:absolute;top:-4%;right:-6%;font-size:max(12px,calc(var(--sq) * .2));line-height:1;padding:2px 4px;border-radius:99px;background:var(--surface);
   box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -155,9 +158,45 @@ span.chip{cursor:default}
 .bmpick{font:inherit;font-weight:700;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
 .bfail{max-width:420px;margin:20vh auto 0;padding:20px;background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line);text-align:center}
 
+/* ── Turn mode (#239): the active token's reach in #bfx (walk, then Dash in red), the square a confirm would go to,
+   the move line under the round, and the "Dash?" / "Move anyway?" box above the bar. Colour never alone: the Dash band
+   is dashed and says "Dash" ─────────────────────────────────────────────────────────────────────────── */
+.breach,.bwalk,.bdash,.baskto{position:absolute;left:0;top:0;transform-origin:0 0}
+.bwalk{border-radius:6px;background:color-mix(in srgb,#2F8F4E 16%,transparent);box-shadow:inset 0 0 0 2px color-mix(in srgb,#2F8F4E 75%,transparent)}
+.bdash{border-radius:8px;background:color-mix(in srgb,#B3261E 10%,transparent);border:2px dashed color-mix(in srgb,#B3261E 70%,transparent);box-sizing:border-box}
+.bdash span{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);font-weight:700;font-size:max(12px,calc(var(--sq) * .22));line-height:1;
+  padding:3px 8px;border-radius:99px;background:#8C1D18;color:#FFF6E6;white-space:nowrap}
+.baskto{border-radius:6px;box-shadow:inset 0 0 0 3px var(--brass);background:color-mix(in srgb,var(--brass) 22%,transparent)}
+.baskto.over{box-shadow:inset 0 0 0 3px #B3261E;background:color-mix(in srgb,#B3261E 20%,transparent)}
+.bmove{font-weight:700}
+.bask{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:25;width:min(420px,calc(100vw - 24px));
+  padding:12px 14px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 10px 30px rgba(0,0,0,.25);transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+@starting-style{.bask{opacity:0;transform:translateX(-50%) translateY(8px) scale(.97)}}
+.bask p{margin:0 0 10px;overflow-wrap:anywhere}
+.baskbtns{display:flex;gap:8px;justify-content:flex-end}
+.baskbtns .btn{min-height:44px}
+
+/* ── Board animations (#239, web/board-anim.js) in #bfxtop, world space: sizes follow the square (--sq) ───── */
+.bfxe{position:absolute;transform:translate(-50%,-50%);will-change:transform,opacity;white-space:nowrap}
+.bfxline{transform:none;transform-origin:0 50%;height:max(3px,calc(var(--sq) * .05));margin-top:calc(max(3px,calc(var(--sq) * .05)) / -2);border-radius:99px;
+  background:linear-gradient(to right,transparent,var(--brass) 30%,var(--brass));box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.bfxline.miss{background:linear-gradient(to right,transparent,color-mix(in srgb,var(--ink) 55%,transparent) 30%)}
+.bfxword{font-family:var(--f-display,inherit);font-weight:800;font-size:max(calc(16px * var(--iz,1)),calc(var(--sq) * .34));line-height:1;padding:.18em .45em;border-radius:99px;
+  background:var(--ink);color:var(--bg);box-shadow:0 4px 14px rgba(0,0,0,.3);letter-spacing:.04em}
+.bfxword.hit{background:#8C1D18;color:#FFF6E6}
+.bfxword.gold{background:#E2B04A;color:#2A1B05}
+.bfxword.dim{background:color-mix(in srgb,var(--ink) 70%,transparent)}
+.bfxnum{font-family:var(--f-display,inherit);font-weight:800;font-size:max(calc(18px * var(--iz,1)),calc(var(--sq) * .4));line-height:1;color:#C0392B;
+  text-shadow:0 0 3px var(--bg),0 0 3px var(--bg),0 2px 6px rgba(0,0,0,.35);font-variant-numeric:tabular-nums}
+.bfxnum.heal{color:#2F8F4E}
+.bfxring{border-radius:50%;box-shadow:0 0 0 calc(var(--sq) * .04 + 2px) var(--brass)}
+.bfxring.gold{box-shadow:0 0 0 calc(var(--sq) * .06 + 3px) #E2B04A,0 0 calc(var(--sq) * .3) #E2B04A}
+
 /* ── Reduced motion: fades only (DESIGN.md §7): no slides, the sheet fades instead of sliding ─────────── */
 @media (prefers-reduced-motion: reduce){
-  .btok.slide,.bworld.glide{transition:none}
+  .btok.slide,.bworld.glide,.bhp i{transition:none}
+  .bface{transition:opacity 150ms ease}
+  @starting-style{.bask{transform:translateX(-50%)}}
   .bpop.sheet{transition:opacity 150ms ease}
   @starting-style{.bpop.sheet,.bpop,.bpanel{transform:none;opacity:0}}
   .bpop.sheet.shut,.bpop.shut{transform:none;opacity:0}

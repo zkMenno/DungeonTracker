@@ -173,5 +173,94 @@
     "noTable": "A wrong address",
     "notYours": "Not at this table",
     "offline": "Server unreachable"
+  },
+  "turn": {
+    "_": [
+      "Turn mode",
+      "While the DM runs a fight: how far the active token can still go, and the questions when a move goes further."
+    ],
+    "dash": "Label on the red band around the active token (squares reachable only with Dash)",
+    "yourMove": "Under the round line, on your own turn",
+    "yourMoveDashed": "The same after taking Dash",
+    "theirMove": "Under the round line, on someone else’s turn",
+    "theirMoveDashed": "The same after they took Dash",
+    "askDash": "Asked when a move needs Dash",
+    "askOver": "Asked when a move goes past the speed (and Dash)",
+    "dashGo": "Button: take Dash and move",
+    "overGo": "Button: move past the speed anyway",
+    "cancel": "Button: don’t move",
+    "wentOver": "Message to the whole table after a move past someone’s speed"
+  },
+  "fx": {
+    "_": [
+      "Board effects and spell areas",
+      "Words that pop up on the board for a moment (hit, miss, natural 20 and 1), and map mode phase 2: spells placed on the board from the sheet's spell cards, with their marks on the tokens inside."
+    ],
+    "hit": "Over an enemy an attack hit",
+    "miss": "Over an enemy an attack missed",
+    "nat20": "Over a token that rolled a natural 20 (read by screen readers)",
+    "nat1": "Over a token that rolled a natural 1 (read by screen readers)",
+    "place": "Button on a spell's card and its cast card (after a 📍)",
+    "setting": "Menu (☰) entry on the sheet",
+    "animated": "Menu choice: effects move gently",
+    "still": "Menu choice: effects stay still",
+    "settingNote": "Under the menu choices",
+    "savedAnimated": "Short note after choosing Animated",
+    "savedStill": "Short note after choosing Still",
+    "sizeRadius": [
+      "Bar while placing a round area",
+      "e.g. \"Fireball, 6 m radius\""
+    ],
+    "sizeCube": "Bar while placing a cube",
+    "sizeCone": "Bar while placing a cone",
+    "sizeLine": "Bar while placing a line",
+    "sizeAura": "Bar while placing an aura that moves with the caster",
+    "aimPoint": "Hint while placing an area on a point",
+    "aimTurn": "Hint while turning a cone, line or cube",
+    "aimAura": "Hint for an aura (nothing to aim)",
+    "cancel": "Button: stop placing",
+    "placeBtn": "Button: put the spell on the board",
+    "keys": "Screen readers: how the keyboard places a spell",
+    "pickForm": "Above the choice of a summon's form (Find Familiar)",
+    "yours": [
+      "A companion from D&D Beyond among the forms",
+      "e.g. \"Sphinx of Wonder (yours)\""
+    ],
+    "noToken": "Message: the caster has no token on the board",
+    "placed": [
+      "Message after placing",
+      "e.g. \"Fireball, 3 inside\""
+    ],
+    "placedNone": "Message after placing a spell with nobody inside",
+    "ended": "Message when a spell area goes",
+    "endedConc": "Message when a spell area goes because concentration ended",
+    "saveStr": "Label on a token inside the area",
+    "saveDex": "Label on a token inside the area",
+    "saveCon": "Label on a token inside the area",
+    "saveInt": "Label on a token inside the area",
+    "saveWis": "Label on a token inside the area",
+    "saveCha": "Label on a token inside the area",
+    "inFog": "Label on a token inside a fog",
+    "obscured": "Label on a token inside a darkness-like area",
+    "difficult": "Label on a token inside difficult terrain",
+    "inside": "Label on a token inside an area with no save",
+    "handle": "Screen readers: the dot that moves an area",
+    "turn": "Screen readers: the knob that turns an area",
+    "insideN": "In an area's bar: how many tokens are inside",
+    "remove": "Button in an area's bar",
+    "close": "Button in an area's bar",
+    "by": "In an area's bar: who cast it"
+  },
+  "summon": {
+    "_": [
+      "Summons",
+      "Creatures a spell brings (Find Familiar, Spiritual Weapon) as tokens."
+    ],
+    "of": [
+      "On a summon's token and pop",
+      "e.g. \"Summoned by Pip\""
+    ],
+    "hpOnSheet": "DM's pop: the HP is changed on the player's sheet",
+    "dismiss": "Button in a summon's pop: take it off the board"
   }
 }

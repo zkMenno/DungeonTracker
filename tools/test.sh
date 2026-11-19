@@ -48,12 +48,15 @@ else echo "(lint FAILED: no eslint, run npm install once)"; fail=1; fi
 node tools/css-check.js || fail=1
 # the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
 node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+# map mode's spell areas data: shapes, units, the fixtures' spells (tools/test/spell-areas.js, #255)
+node tools/test/spell-areas.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # sheet text joined into the engine's HTML without esc() (tools/test/esc-lint.js; job #62)
 if [ -d node_modules/espree ]; then node tools/test/esc-lint.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
 # shared rolling's dice, input checks and feed trim (server/pb_hooks/table_utils.js), without a server
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/board-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+node tools/test/board-fx.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode phase 2: spell areas and summons (#256)
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 # (tools/test/text-check.js). The build above already stops on a missing text or changed placeholder.
 if [ -d node_modules/espree ] && [ -d node_modules/js-yaml ] && [ -d node_modules/ajv ]; then node tools/test/text-check.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
@@ -134,6 +137,8 @@ elif [ -x "$PB_BIN" ]; then
   step "shared rolls (server)"; python3 tools/test/web/rolltest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "turn order (server: only the DM writes, only the table reads)"; python3 tools/test/web/turntest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map-mode board (server: who reads, who moves, enemies bloodied only, maps re-encoded)"; python3 tools/test/web/boardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "board spell areas (server: who places, moves and removes, limits, concentration and rounds end them, #256)"; python3 tools/test/web/boardfxtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "map board, the DM's HP route (server: only the table's DM, only seated characters, the sheet's arithmetic, #252)"; python3 tools/test/web/boardhptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "access re-check (party and DM access follow D&D Beyond over time)"; python3 tools/test/web/recheck.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM proof, save limits, table list (server: a DM's seat follows the proof, saves per account, #87)"; python3 tools/test/web/dmprooftest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)"; python3 tools/test/web/foestest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
@@ -161,7 +166,7 @@ elif [ -x "$PB_BIN" ]; then
   step "account (first-password window, sign out everywhere, remove password; #93)"; python3 tools/test/web/accounttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "sign-up shows no one's account (a used and an unused address answer alike; #45)"; python3 tools/test/web/signuptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "outside logins (OAuth2 against a fake provider)"; python3 tools/test/web/oauthtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
-  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-tables e2e-turns e2e-board e2e-sync e2e-retry e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+  [ "$part" = server ] || for t in e2e e2e-items e2e-party e2e-codes e2e-shared e2e-copy e2e-offline e2e-signout e2e-merge e2e-look e2e-move e2e-verify e2e-links e2e-account e2e-feedback e2e-coffee e2e-rolls e2e-hproll e2e-dm e2e-enemies e2e-tables e2e-turns e2e-board e2e-boardhp e2e-sync e2e-retry e2e-addlimit e2e-adderrors e2e-pets e2e-install e2e-admin e2e-worstcase e2e-theirdice e2e-legal e2e-export e2e-device e2e-help e2e-helppage e2e-signedin e2e-security e2e-ux e2e-portrait e2e-sweep e2e-home320; do step "web $t"; node tools/test/web/$t.js "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
   # after the browser tests: it uses up much of this address's 20 tries in 10 minutes at notes with screenshots
   step "feedback screenshots and the staff workbench (server: signed in only, no metadata, staff-only reads, statuses, 90 days; #188)"; python3 tools/test/web/feedbacktest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "headers and rate limits (last: uses up this IP's sign-in allowance)"; python3 tools/test/web/limits.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

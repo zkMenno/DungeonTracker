@@ -85,6 +85,7 @@ fs.writeFileSync(out+'/web/engine/main.js', inject(engine(), 'SKIN_WORDS', LOOKS
 fs.copyFileSync(out+'/web/engine/main.js', out+'/engine.js');   // linted before minifying (tools/test.sh)
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
 for (const y of ['2024', '2014']) fs.copyFileSync(path.join(__dirname,'..','data','monsters-'+y+'.json'), out+'/web/monsters-'+y+'.json');   // 📖 DM monster book (tools/monsters.py), fetched when opened
+fs.copyFileSync(path.join(__dirname,'..','src','spell-areas.json'), out+'/web/spell-areas.json');   // map mode's spell areas and summons (tools/spell-areas.js, #255), fetched when a board needs them
 // Packs: only the ones the web app can load: bare (everyone), the try-out characters' (web/try-boot.js) and those the
 // server hands out (PACKS in server/pb_hooks/ddb_utils.js). The others (wick, tester2) are for claude.ai sheets only.
 { const served = (R('server/pb_hooks/ddb_utils.js').match(/const PACKS = \{([^}]*)\}/) || [, ''])[1].match(/"([a-z0-9-]+)"/g) || [];
@@ -261,7 +262,7 @@ fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
 // /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
-// battle map (web/board.js + web/board.css; texts in src/text/board.json). Signed-in only, not indexed. Paths are
+// battle map (web/board.js + web/board.css, its animations in web/board-anim.js; texts in src/text/board.json). Signed-in only, not indexed. Paths are
 // absolute, as on sheet.html, since the page is served under /board/. The page shows HP with the sheet's own model:
 // board-model.js is src/engine/01-model.js on its own (derive() turns a character's stored data into max HP and
 // speed; it reads no page, no S and nothing of the sheet but PACK, given empty here), in one closure, as
@@ -270,7 +271,7 @@ fs.writeFileSync(out+'/web/board-model.js', '// Built by tools/build.js from src
   + RJ('src/engine/01-model.js') + '\nwindow.BOARD_MODEL = { derive };\n})();\n');
 fs.writeFileSync(out+'/web/board.html', H(head(TITLE(TX('board.page.title')), { url: '/board.html' })+ '<meta name="robots" content="noindex"><link rel="stylesheet" href="/board.css">\n'
   + '</head><body class="boardbody">\n<div id="board" class="board"></div>\n'
-  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
+  + '<script src="/pocketbase.umd.js"></script>\n<script src="/board-model.js"></script>\n<script src="/board.js"></script>\n<script src="/board-anim.js"></script>\n</body></html>', 'board.html (tools/build.js)'));
 // ── Web app: Site admin ────────────────────────────────────────────────────────────────────────────────────
 // /admin.html (src/admin.html + web/admin.js): the same frame as the DM screen. For staff (admins and moderators): web/admin.js
 // shows its own staff sign-in to everyone; a player's login never opens it. Not indexed.
@@ -300,6 +301,11 @@ fs.writeFileSync(out+'/web/signed-in.html', H(head(TITLE(TX('common.pages.signed
 fs.rmSync(out+'/pb_hooks', { recursive: true, force: true }); fs.mkdirSync(out+'/pb_hooks', { recursive: true });
 for (const f of fs.readdirSync(path.join(__dirname,'..','server','pb_hooks')))
   fs.writeFileSync(out+'/pb_hooks/'+f, f.endsWith('.js') ? RJ('server/pb_hooks/'+f) : R('server/pb_hooks/'+f));
+// sheet_model.js: the same model as the board page's board-model.js (src/engine/01-model.js, PACK empty), as a module
+// the hooks require(), so the server knows a character's max HP the way the sheet does (#252: the DM's HP route and
+// the board's party summary, board_hooks.js). Not a hook file (no .pb.js).
+fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js from src/engine/01-model.js. Do not edit.\n(function(){\nconst PACK = {}, CLASS_MODULES = undefined, DATA_V = 0;\n'
+  + RJ('src/engine/01-model.js') + '\nmodule.exports = { derive };\n})();\n');
 // The texts the Go side shows (server/pocketbase-main.go: serverTexts, read at start from the hooks folder): the
 // sign-in code tries moved there from account.pb.js (8 Nov 2026), the own-portrait messages (server/portrait.go, #83), the feedback-screenshot ones (server/feedback_shots.go, #188), the map-mode map uploads (server/board_maps.go) and the JS gate's busy answer (server/js_gate.go, #213). Plain text; a key here must be one Go knows.
 { const plain = k => textErr(() => TEXT.fillOne(TEXTS, k, 'plain', {}, USED));
@@ -419,9 +425,9 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|spell-areas\.json|board-fx\.(?:js|css)|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
-  for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
+  for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
