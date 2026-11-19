@@ -178,15 +178,27 @@ function lookOf(type) {
   return LOOKS.find(l => words.indexOf(l) >= 0) || "";
 }
 
+// An enemy's own monster icon (#289, data/art/icons/): the SRD monster id of a book monster ("2024:goblin" → goblin),
+// only while the DM hasn't chosen a look ("none" or a creature type's icon wins, so a disguised enemy stays disguised).
+// The board shows the drawing for that id, or the creature-type icon (ic) while its family isn't drawn yet.
+function monsterOf(type) {
+  if (!type || typeof type !== "object" || type.look) return "";
+  const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(typeof type.src === "string" ? type.src : "");
+  return m && m[1].length <= 40 ? m[1] : "";
+}
+
 // What players may know of the DM's fight (decision 1, 18 Nov): per copy its name, bloodied (below half its HP, still
-// standing), down (0 HP), conditions and its token's look (ic, #278: only when it has one). Never HP, max HP, AC,
+// standing), down (0 HP), conditions and its token's look (ic, #278: only when it has one; mi, #289: a book monster's id
+// for its own icon, unless the DM chose a look). Never HP, max HP, AC,
 // attacks or the type.
 function foesSummary(fight) {
   const copies = fight && Array.isArray(fight.copies) ? fight.copies : [], types = fight && fight.types && typeof fight.types === "object" ? fight.types : {};
   return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id)).map(c => {
-    const max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0), ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
+    const ty = Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null;
+    const max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0), ic = lookOf(ty), mi = monsterOf(ty);
     const f = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     if (ic) f.ic = ic;
+    if (mi) f.mi = mi;
     return f;
   });
 }
@@ -252,4 +264,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

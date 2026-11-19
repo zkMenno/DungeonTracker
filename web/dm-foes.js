@@ -95,6 +95,33 @@
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
   const LOOK_OK = ['none'].concat(LOOKS);
   const lookFromKind = kind => { const w = String(kind || '').toLowerCase().split('(')[0].split(/[^a-z]+/); return LOOKS.find(l => w.includes(l)) || ''; };
+  // An enemy's own monster icon (#289): /monster-icons/index.json maps a book monster's id (src "2024:goblin") to
+  // [family, accent, mark]; each drawn family is its own small SVG. Loads once, on the first enemy that has one, then
+  // repaints. Same as web/board.js monsterIcon.
+  let miIdx = null, miWait = null;
+  function monsterIcon(id){
+    if (!id) return null;
+    if (!miIdx) {
+      if (!miWait) miWait = fetch(withV('/monster-icons/index.json')).then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { miIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [] }; if (H) H.repaint(); });
+      return null;
+    }
+    const e = Object.prototype.hasOwnProperty.call(miIdx.ids, id) ? miIdx.ids[id] : null;
+    if (!e || !miIdx.drawn.includes(e[0])) return null;
+    const q = '?v=' + miIdx.v;
+    return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
+  }
+  const bookId = ty => { const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(ty && typeof ty.src === 'string' ? ty.src : ''); return m && m[1].length <= 40 ? m[1] : ''; };
+  // what an enemy's token shows on the board (server/pb_hooks/board_utils.js lookOf, monsterOf), small, for the DM's rows:
+  // the DM's chosen look, else its own icon, else its creature type's; '' for "initial only" or nothing known
+  function lookSvg(ty){
+    if (!ty || ty.look === 'none') return '';
+    const mic = ty.look ? null : monsterIcon(bookId(ty)), k = ty.look || lookFromKind(ty.kind);
+    if (!mic && !k) return '';
+    const href = mic ? mic.href : withV('/token-icons.svg') + '#t-' + k;
+    return '<svg class="foeic' + (mic ? ' mon' : '') + '" aria-hidden="true"' + (mic ? ' style="--ia:' + esc(mic.acc) + '"' : '') + '><use href="' + esc(href) + '"></use>'
+      + (mic && mic.mark ? '<use href="' + esc(mic.mark) + '"></use>' : '') + '</svg>';
+  }
   function cleanType(o){
     if (!o || typeof o !== 'object') return null;
     // hit: the to-hit bonus, or null for an action with no attack roll; rc: recharges on a d6 roll of rc or more

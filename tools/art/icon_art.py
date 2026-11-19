@@ -122,7 +122,7 @@ DRAW['minotaur'] = b('M16.5 18C11 18 5.5 14 4.5 6.5C9 11 13 12 17.5 12.8ZM31.5 1
 
 # ── marks: a badge at the top right (centre 40,8) with a small sign ──
 DISC = '<circle cx="40" cy="8.5" r="7.6" style="fill:var(--tb,Canvas)" stroke-width="1.8"/>'
-def mk(inner): return f'<g transform="matrix(1.2 0 0 1.2 -8 -1.7)">{DISC}<g stroke-width="1.8">{inner}</g></g>'
+def mk(inner): return f'<g transform="matrix(1.08 0 0 1.08 -3.2 -.7)">{DISC}<g stroke-width="1.8">{inner}</g></g>'
 def dots(*xy): return ''.join(f'<circle {F} cx="{x}" cy="{y}" r="1.55"/>' for x, y in xy)
 MARKS = {
     'crown': mk(b('M35 11.5L35.3 5.5L37.9 8.2L40 4.6L42.1 8.2L44.7 5.5L45 11.5Z')),

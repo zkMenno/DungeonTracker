@@ -533,6 +533,10 @@
           "{kind} is the creature type’s name, e.g. Undead."
         ],
         "autoNone": "Text: no creature type known: the token shows the initial",
+        "autoBook": [
+          "Text: a book monster: the token shows its own drawn icon, or its creature type’s until that is drawn",
+          "{kind} is the creature type’s name, e.g. Undead."
+        ],
         "none": "Text: token shows the initial only",
         "swarm": "Text: creature type name Swarm",
         "beast": "Text: creature type name Beast",
