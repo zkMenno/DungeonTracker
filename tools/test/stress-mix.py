@@ -24,7 +24,7 @@
 #                     python3 stress-mix.py sampler <container> <bind ip:port>
 #   on the generator: B=http://<target ip>:3000 python3 stress-mix.py setup 10000
 #                     B=… SAMPLER=http://<target ip>:9100 python3 stress-mix.py run 1000,2500,5000,7500,10000 evening
-#                     B=… SAMPLER=… python3 stress-mix.py burst 200    (all at once press Sync: AppInfra #85 / #222)
+#                     B=… SAMPLER=… python3 stress-mix.py burst sync|roll|hp|note|home|connect 2000   (all at once)
 # Env: B (target), SAMPLER, STANDIN (bind address of the stand-in D&D Beyond, default 0.0.0.0:8097), DELAY (stand-in
 # answer time, 1 s), HOLD (300), RAMP (60), PROCS (cores), STATE (/root/stress-state.json), OUT (/root/stress-<cmd>.json).
 import asyncio, json, os, sys, time, random, re, math, ipaddress, urllib.parse, collections, threading, subprocess
@@ -87,19 +87,74 @@ def sampler(name, bind):   # GET / → the container's numbers now, read from it
     host, port = bind.rsplit(':', 1); print(json.dumps(read())); print('sampler on', bind, flush=True)
     ThreadingHTTPServer((host, int(port)), H).serve_forever()
 
-# ── generator side: HTTP helpers (aiohttp only here: the target runs nomfa and sampler with plain Python) ──
-try: import aiohttp
-except ImportError: aiohttp = None
+# ── generator side: a small HTTP/1.1 client on asyncio (standard library only: the test runs with `python3 -I` on a
+# server where nothing is installed). Keep-alive pool per process; chunked bodies (Go streams large answers that way).
+class Http:
+    def __init__(s, size):
+        u = urllib.parse.urlparse(B); s.host, s.port = u.hostname, u.port or 80; s.free = []; s.sem = asyncio.Semaphore(size)
+    async def head(s, r):   # status and headers of one answer
+        line = await r.readline()
+        if not line: raise ConnectionError('closed')
+        st = int(line.split()[1]); h = {}
+        while True:
+            l = await r.readline()
+            if l in (b'\r\n', b'\n', b''): return st, h
+            k, _, v = l.decode('latin-1').partition(':'); h[k.strip().lower()] = v.strip()
+    async def body(s, r, h):
+        if 'content-length' in h: return await r.readexactly(int(h['content-length']))
+        if 'chunked' in h.get('transfer-encoding', ''):
+            out = b''
+            while True:
+                n = int((await r.readline()).split(b';')[0], 16)
+                if n == 0: await r.readline(); return out
+                out += await r.readexactly(n); await r.readline()
+        return await r.read()
+    def send(s, w, m, p, body, tok, extra=''):
+        b = json.dumps(body).encode() if body is not None else b''
+        w.write((f'{m} {p} HTTP/1.1\r\nHost: {s.host}:{s.port}\r\nContent-Length: {len(b)}\r\n' + ('Content-Type: application/json\r\n' if b else '')
+                 + (f'Authorization: {tok}\r\n' if tok else '') + extra + '\r\n').encode() + b)
+    async def call(s, m, p, body, tok):
+        r, w = s.free.pop() if s.free else await asyncio.open_connection(s.host, s.port)
+        try:
+            s.send(w, m, p, body, tok); await w.drain(); st, h = await s.head(r); d = b'' if st in (204, 304) else await s.body(r, h)
+        except BaseException: w.close(); raise
+        if h.get('connection', '').lower() == 'close': w.close()
+        else: s.free.append((r, w))
+        return st, d
+    async def close(s):
+        for _, w in s.free: w.close()
 async def req(s, m, p, body=None, tok=None, timeout=120):
     t0 = time.time()
     try:
-        async with s.request(m, B + p, json=body, headers={'Authorization': tok} if tok else None, timeout=aiohttp.ClientTimeout(total=timeout)) as r:
-            txt = await r.read()
-            try: d = json.loads(txt or b'null')
-            except Exception: d = {'message': txt[:80].decode(errors='replace')}
-            return r.status, d, time.time() - t0
+        async with s.sem: st, txt = await asyncio.wait_for(s.call(m, p, body, tok), timeout)
+        try: d = json.loads(txt or b'null')
+        except Exception: d = {'message': txt[:80].decode(errors='replace')}
+        return st, d, time.time() - t0
+    except asyncio.CancelledError: raise
     except Exception as e:
         return 0, {'message': type(e).__name__ + ' ' + str(e)[:60]}, time.time() - t0
+async def stream(tok_unused=None):   # the page's live connection: yields (event, data) as they arrive
+    u = urllib.parse.urlparse(B); r, w = await asyncio.wait_for(asyncio.open_connection(u.hostname, u.port or 80), 30)
+    try:
+        w.write(f'GET /api/realtime HTTP/1.1\r\nHost: {u.hostname}:{u.port}\r\nAccept: text/event-stream\r\n\r\n'.encode()); await w.drain()
+        h = Http.__new__(Http); st, hd = await asyncio.wait_for(Http.head(h, r), 30)
+        if st != 200: raise ConnectionError(f'HTTP {st}')
+        chunked = 'chunked' in hd.get('transfer-encoding', ''); buf = b''; ev = data = None
+        while True:
+            if chunked:
+                n = int((await r.readline()).split(b';')[0], 16)
+                if n == 0: return
+                buf += await r.readexactly(n); await r.readline()
+            else:
+                x = await r.read(65536)
+                if not x: return
+                buf += x
+            while b'\n' in buf:
+                line, buf = buf.split(b'\n', 1); line = line.decode(errors='replace').rstrip('\r')
+                if line.startswith('event:'): ev = line[6:].strip()
+                elif line.startswith('data:'): data = line[5:].strip()
+                elif line == '' and ev: yield ev, data; ev = data = None
+    finally: w.close()
 def must(r, what):
     if r[0] != 200: raise SystemExit(f'{what} failed: {r[0]} {r[1]}')
     return r[1]
@@ -121,14 +176,14 @@ def at_table(i): return i % 50 < 15   # in every block of 50 characters 15 sit a
 async def setup(n):
     standin()   # the target reads characters from it while they're added (DDB_URL)
     n = math.ceil(n / 50) * 50; A = max(5, math.ceil(n / 4)); T = n // 50 * 3
-    s = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=64)); sem = asyncio.Semaphore(32)
+    s = Http(64); sem = asyncio.Semaphore(32)
     su = must(await req(s, 'POST', '/api/collections/_superusers/auth-with-password', SU_LOGIN), 'superuser (run nomfa first?)')['token']
     must(await req(s, 'PATCH', '/api/settings', {'rateLimits': {'enabled': False}}, su), 'rate limits off')   # one generator IP
-    async def account(e):
-        async with sem:
-            await req(s, 'POST', '/api/collections/users/records', {'email': e, 'password': PW, 'passwordConfirm': PW}, su)   # no sign-up by request since #45
-            d = must(await req(s, 'POST', '/api/collections/users/auth-with-password', {'identity': e, 'password': PW}), 'sign-in ' + e)
-            return {'tok': d['token'], 'uid': d['record']['id']}
+    async def account(e):   # made by the superuser (no sign-up by request since #45), signed in by "impersonate": newer
+        async with sem:      # builds hand out no session for a plain password sign-in (AppInfra README, 17 Nov)
+            u = must(await req(s, 'POST', '/api/collections/users/records', {'email': e, 'password': PW, 'passwordConfirm': PW, 'verified': True}, su), 'account ' + e)
+            d = must(await req(s, 'POST', f"/api/collections/users/impersonate/{u['id']}", {'duration': 172800}, su), 'impersonate ' + e)
+            return {'tok': d['token'], 'uid': u['id']}
     t0 = time.time()
     accs = await asyncio.gather(*[account(f'stress{a}@example.test') for a in range(A)]); print(f'{A} accounts in {time.time() - t0:.0f} s', flush=True)
     dms = await asyncio.gather(*[account(f'stress-dm{t}@example.test') for t in range(T)]); print(f'{T} DM accounts', flush=True)
@@ -164,9 +219,10 @@ async def setup(n):
 # ── run: one worker process per core ─────────────────────────────────────────
 class Stats:
     def __init__(s): s.t = collections.defaultdict(list); s.busy = collections.Counter(); s.err = collections.Counter(); s.drops = 0; s.live = 0
-def worker(w, steps, t0, mix, q):
+def worker(w, steps, t0, mix, q, endv):   # endv: shared end time; a stop moves it to now and the steps so far still report
     st = json.load(open(STATE)); accs, chars, tables = st['accs'], st['chars'], st['tables']; R = MIX[mix]
-    stats = [Stats() for _ in steps]; live = [0]; END = t0 + len(steps) * HOLD
+    stats = [Stats() for _ in steps]; live = [0]
+    over = lambda: time.time() >= endv.value
     def step_now(): return max(0, min(len(steps) - 1, int((time.time() - t0) // HOLD)))
     def note(kind, r, busy=(503,)):
         x = stats[step_now()]
@@ -174,20 +230,13 @@ def worker(w, steps, t0, mix, q):
         elif r[0] in busy: x.busy[kind] += 1
         else: x.err[f"{kind} {r[0]} {str((r[1] or {}).get('message', ''))[:50]}"] += 1
     async def main():
-        rs = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=400))
-        ls = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0, force_close=True))
+        rs = Http(400); keep = set()   # live-connection tasks: held here, or asyncio may drop them while they wait
         async def connect(tok, subs, me):   # the page's live connection: PB_CONNECT, the subscriptions; reconnects like the SDK
             first = True
-            while time.time() < END:
+            while not over():
                 up = False
                 try:
-                    async with ls.get(B + '/api/realtime', headers={'Accept': 'text/event-stream'}, timeout=aiohttp.ClientTimeout(total=None, sock_connect=30, sock_read=None)) as r:
-                        ev = data = None
-                        async for raw in r.content:
-                            line = raw.decode(errors='replace').rstrip('\r\n')
-                            if line.startswith('event:'): ev = line[6:].strip()
-                            elif line.startswith('data:'): data = line[5:].strip()
-                            elif line == '' and ev:
+                    async for ev, data in stream():
                                 if ev == 'PB_CONNECT':
                                     x = await req(rs, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok)
                                     note('live connect' if first else 'live reconnect', x); first = False
@@ -201,12 +250,11 @@ def worker(w, steps, t0, mix, q):
                                     lab = max(rolls, key=lambda x: x.get('at', 0)).get('l', '') if rolls else ''
                                     m = re.match(r'^Stress ([\d.]+) (\S+)$', lab or '')
                                     if m and m.group(2) != me: stats[step_now()].t['roll reaches the table live'].append(time.time() - float(m.group(1)))
-                                ev = data = None
                 except asyncio.CancelledError: raise
                 except Exception as e:
-                    if time.time() < END: stats[step_now()].err[f'live {type(e).__name__}'] += 1
+                    if not over(): stats[step_now()].err[f'live {type(e).__name__}'] += 1
                 if up: live[0] -= 1
-                if time.time() >= END: return
+                if over(): return
                 stats[step_now()].drops += 1; await asyncio.sleep(random.uniform(1, 5))
         async def sync(c, a):
             t1 = time.time(); r = await req(rs, 'GET', f"/api/ddb/{c['ddb']}", tok=a['tok']); n = 0
@@ -219,7 +267,7 @@ def worker(w, steps, t0, mix, q):
         async def player(i, delay):
             await asyncio.sleep(delay); c = chars[i]; a = accs[c['acc']]; tok = a['tok']; me = f'c{i}'; t = tables[c['table']] if c['table'] is not None else None
             subs = ['play/' + c['play'], 'dt/notes/' + c['id']] + (['roll_feeds/' + t['feed'], 'tables/' + t['id']] if t else [])
-            asyncio.create_task(connect(tok, subs, me if t and i == t['first'] else ''))   # one listener per table times the rolls
+            keep.add(asyncio.create_task(connect(tok, subs, me if t and i == t['first'] else '')))   # one listener per table times the rolls
             x = await asyncio.gather(req(rs, 'GET', '/api/collections/characters/records/' + c['id'], tok=tok),
                                      req(rs, 'GET', '/api/collections/play/records?filter=' + urllib.parse.quote(f"character='{c['id']}'"), tok=tok),
                                      req(rs, 'GET', '/api/collections/notes/records?perPage=200&filter=' + urllib.parse.quote(f"character='{c['id']}'&&scope='own'"), tok=tok))
@@ -227,7 +275,7 @@ def worker(w, steps, t0, mix, q):
             rnd = random.Random(i); kinds = ['roll', 'hp', 'note', 'home', 'sync']; rate = sum(R[k] for k in kinds); hp = 30
             while True:
                 await asyncio.sleep(rnd.expovariate(rate / 60)); k = rnd.choices(kinds, [R[k] for k in kinds])[0]
-                if time.time() >= END: return
+                if over(): return
                 if k == 'roll':
                     if t:
                         r = await req(rs, 'POST', '/api/roll', {'dice': [{'n': 1, 's': 20}], 'mod': 3, 'kind': 'check', 'label': f'Stress {time.time():.3f} {me}', 'table': t['id'], 'character': c['id'], 'to': 'table'}, tok)
@@ -244,12 +292,12 @@ def worker(w, steps, t0, mix, q):
                 else: await sync(c, a)
         async def dm(ti, delay):
             await asyncio.sleep(delay); t = tables[ti]; tok = t['tok']; rnd = random.Random(t['id']); hp = {}; rno = 1
-            asyncio.create_task(connect(tok, ['roll_feeds/' + t['feed'], 'roll_feeds/' + t['dm_feed'], 'foe_fights/' + t['fight'], 'dt/foes/' + t['uid']], ''))
+            keep.add(asyncio.create_task(connect(tok, ['roll_feeds/' + t['feed'], 'roll_feeds/' + t['dm_feed'], 'foe_fights/' + t['fight'], 'dt/foes/' + t['uid']], '')))
             note('DM screen open', await req(rs, 'GET', '/api/foes/fight?table=' + t['id'], tok=tok))
             kinds = ['dm_fight', 'dm_turn', 'dm_roll']; rate = sum(R[k] for k in kinds)
             while True:
                 await asyncio.sleep(rnd.expovariate(rate / 60)); k = rnd.choices(kinds, [R[k] for k in kinds])[0]
-                if time.time() >= END: return
+                if over(): return
                 if k == 'dm_fight':
                     cc = rnd.choice(['g1aa', 'g2aa', 'g3aa', 'g4aa', 'o1aaa']); hp[cc] = rnd.randint(0, 59 if cc == 'o1aaa' else 7)
                     note('fight save (DM)', await req(rs, 'POST', '/api/foes/fight', {'table': t['id'], 'fight': fight(hp)}, tok))
@@ -259,17 +307,18 @@ def worker(w, steps, t0, mix, q):
                 else: note('roll (DM)', await req(rs, 'POST', '/api/roll', {'dice': [{'n': 1, 's': 20}], 'mod': 4, 'kind': 'attack', 'label': 'Scimitar', 'table': t['id'], 'to': 'table'}, tok))
         tasks, prev = [], 0
         for k, n in enumerate(steps):
-            await asyncio.sleep(max(0, t0 + k * HOLD - time.time()))
+            while time.time() < t0 + k * HOLD and not over(): await asyncio.sleep(0.5)
+            if over(): break
             for i in range(prev, n):
                 if i % PROCS == w: tasks.append(asyncio.create_task(player(i, random.uniform(0, RAMP))))
             for ti, t in enumerate(tables):
                 if prev <= t['first'] < n and ti % PROCS == w: tasks.append(asyncio.create_task(dm(ti, random.uniform(0, RAMP))))
             prev = n
             asyncio.get_running_loop().call_at(asyncio.get_running_loop().time() + max(0, t0 + (k + 1) * HOLD - 1 - time.time()), lambda k=k: setattr(stats[k], 'live', live[0]))
-        await asyncio.sleep(max(0, END - time.time()))
+        while not over(): await asyncio.sleep(1)
         for x in asyncio.all_tasks():
             if x is not asyncio.current_task(): x.cancel()
-        await rs.close(); await ls.close()
+        await rs.close()
     try: asyncio.run(main())
     except Exception as e: print('worker', w, 'stopped:', e, flush=True)
     q.put([{'t': dict(x.t), 'busy': dict(x.busy), 'err': dict(x.err), 'drops': x.drops, 'live': x.live} for x in stats])
@@ -299,6 +348,7 @@ def report(steps, merged, srv, mix, out):
     print(f'\n# Stress test, mix "{mix}", target {B}, hold {HOLD:.0f} s per step, {PROCS} generator processes')
     for k, n in enumerate(steps):
         m, s = merged[k], srv[k]
+        if not m['t'] and not m['err']: print(f'\n## {n:,} players: not reached (stopped earlier)'); rows.append((n, None, 0, '–', 0, '–', 'not reached')); continue
         print(f"\n## {n:,} players: memory {s.get('anon_peak', '?')} MB (with file cache {s.get('cg_peak', '?')} MB), CPU {s.get('cpu_avg', 0):.2f} cores on average"
               f" ({s.get('cpu_peak', 0):.2f} peak), {s.get('conns_peak', '?')} connections at most, live at the step's end {m['live']}, drops {m['drops']},"
               f" out-of-memory kills {s.get('oom_kills', '?')}, restarts {s.get('restarts', '?')}; generator load {s.get('gen_load', 0):.1f} of {os.cpu_count()} cores; one export play list: {s['export_play_s'] if isinstance(s['export_play_s'], str) else f'{s["export_play_s"]:.1f} s'}")
@@ -307,9 +357,16 @@ def report(steps, merged, srv, mix, out):
             a = m['t'].get(kind, []); print(f"| {kind} | {len(a)} | {q95(a, .5):.2f} s | {q95(a, .95):.2f} s | {max(a or [0]):.2f} s | {m['busy'].get(kind, 0)} |")
         errs = sum(m['err'].values()); print('errors:', ', '.join(f'{v}× {e}' for e, v in sorted(m['err'].items(), key=lambda x: -x[1])[:8]) or 'none')
         req_t = [v for kind, a in m['t'].items() if not kind.startswith(('sync', 'roll reaches', 'live')) for v in a]
-        rows.append((n, q95(req_t, .95), errs, s.get('anon_peak', '?'), s.get('cpu_avg', 0), s.get('oom_kills', '?')))
-    print('\n| step | players | p95 (all requests but syncs) | errors | peak memory | CPU | OOM kills |'); print('|---|---|---|---|---|---|---|')
-    for k, (n, p, e, mem, cpu, oom) in enumerate(rows): print(f'| {k + 1} | {n:,} | {p:.2f} s | {e} | {mem} MB | {cpu:.2f} cores | {oom} |')
+        tot = len(req_t) + errs; p95 = q95(req_t, .95); broke = []   # what a player would notice, worst first
+        if s.get('oom_kills'): broke.append(f"out of memory ×{s['oom_kills']}")
+        if s.get('restarts'): broke.append(f"restarted ×{s['restarts']}")
+        if tot and errs / tot > .01: broke.append(f"{100 * errs / tot:.0f} % errors ({max(m['err'], key=m['err'].get)[:40]})")
+        if p95 > 1: broke.append(f'slow (p95 {p95:.1f} s)')
+        if s.get('cpu_avg', 0) > 1.8: broke.append('CPU full')
+        if s.get('gen_load', 0) > (os.cpu_count() or 2) * .9: broke.append('generator overloaded (times not trustworthy)')
+        rows.append((n, p95, errs, s.get('anon_peak', '?'), s.get('cpu_avg', 0), s.get('oom_kills', '?'), ', '.join(broke) or 'nothing'))
+    print('\n| step | players | p95 (all requests but syncs) | errors | peak memory | CPU | what broke |'); print('|---|---|---|---|---|---|---|')
+    for k, (n, p, e, mem, cpu, oom, br) in enumerate(rows): print(f"| {k + 1} | {n:,} | {'–' if p is None else f'{p:.2f} s'} | {e} | {mem} MB | {cpu:.2f} cores | {br} |")
     json.dump({'mix': mix, 'steps': steps, 'merged': merged, 'server': srv}, open(out, 'w')); print('\nall numbers:', out)
 
 def probe(steps, t0, out):   # once per step, mid-step: the "Your data" export's play list (web/index.js exportData),
@@ -323,7 +380,11 @@ def probe(steps, t0, out):   # once per step, mid-step: the "Your data" export's
 def run(steps, mix):
     standin(); samples, stop = [], [False]; threading.Thread(target=poll_sampler, args=(samples, stop), daemon=True).start()
     t0 = time.time() + 5; q = mp.Queue(); exp = {}; threading.Thread(target=probe, args=(steps, t0, exp), daemon=True).start()
-    ps = [mp.Process(target=worker, args=(w, steps, t0, mix, q)) for w in range(PROCS)]
+    endv = mp.Value('d', t0 + len(steps) * HOLD); import signal
+    def stop_now(*_):   # a stop (the safety check, or 05:00): wrap up now, report the steps so far
+        if endv.value > time.time(): endv.value = time.time(); print('stopping: reporting the steps so far', flush=True)
+    signal.signal(signal.SIGTERM, stop_now)
+    ps = [mp.Process(target=worker, args=(w, steps, t0, mix, q, endv)) for w in range(PROCS)]
     for p in ps: p.start()
     for k, n in enumerate(steps): print(f'step {k + 1}: {n:,} players from {time.strftime("%H:%M:%S", time.localtime(t0 + k * HOLD))}', flush=True)
     res = [q.get() for _ in ps]
@@ -339,22 +400,47 @@ def run(steps, mix):
     srv = [dict(server_numbers(samples, t0 + k * HOLD, t0 + (k + 1) * HOLD), export_play_s=exp.get(k, 'not run')) for k in range(len(steps))]
     report(steps, merged, srv, mix, os.environ.get('OUT', f'/root/stress-run-{mix}.json'))
 
-async def burst(n):   # n players press Sync in the same second (#85 / #222), with busyRetry's waits
+async def burst(kind, n):   # n players do the same thing in the same second; one line of results
+    # sync: press Sync (D&D Beyond read with busyRetry's waits, then the sheet save; #85 / #222)
+    # roll: a roll (at a table: shared, the rest their own) · hp: an HP save · note: a new note · home: the home list
+    # connect: open the sheet's live connection and subscribe (the moment a table night starts)
     standin(); samples, stop = [], [False]; threading.Thread(target=poll_sampler, args=(samples, stop), daemon=True).start()
-    st = json.load(open(STATE)); accs, chars = st['accs'], st['chars'][:n]
-    s = aiohttp.ClientSession(connector=aiohttp.TCPConnector(limit=0)); res = collections.Counter(); times = []
-    async def one(c):
-        tok = accs[c['acc']]['tok']; t1 = time.time(); r = await req(s, 'GET', f"/api/ddb/{c['ddb']}", tok=tok, timeout=300); k = 0
-        while r[0] == 429 and k < 12:
-            m = re.search(r'turn in (\d+) s', str((r[1] or {}).get('message', ''))); await asyncio.sleep((int(m.group(1)) if m else 10) + random.random() / 2)
-            k += 1; r = await req(s, 'GET', f"/api/ddb/{c['ddb']}", tok=tok, timeout=300)
-        if r[0] == 200: r = await req(s, 'PATCH', '/api/collections/characters/records/' + c['id'], {'data': dict(SHEET, id=c['ddb'])}, tok, timeout=300)
-        res[r[0] if r[0] != 0 else r[1]['message'][:40]] += 1; times.append(time.time() - t1)
+    st = json.load(open(STATE)); accs, chars, tables = st['accs'], st['chars'][:n], st['tables']
+    if len(chars) < n: sys.exit(f'only {len(chars)} players set up, {n} asked')
+    s = Http(100000); res = collections.Counter(); times = []; held = []; ready = asyncio.Event()
+    async def one(i, c):
+        a = accs[c['acc']]; tok = a['tok']; t1 = time.time(); t = tables[c['table']] if c['table'] is not None else None
+        if kind == 'sync':
+            r = await req(s, 'GET', f"/api/ddb/{c['ddb']}", tok=tok, timeout=300); k = 0
+            while r[0] == 429 and k < 12:
+                m = re.search(r'turn in (\d+) s', str((r[1] or {}).get('message', ''))); await asyncio.sleep((int(m.group(1)) if m else 10) + random.random() / 2)
+                k += 1; r = await req(s, 'GET', f"/api/ddb/{c['ddb']}", tok=tok, timeout=300)
+            if r[0] == 200: r = await req(s, 'PATCH', '/api/collections/characters/records/' + c['id'], {'data': dict(SHEET, id=c['ddb'])}, tok, timeout=300)
+        elif kind == 'roll':
+            body = {'dice': [{'n': 1, 's': 20}], 'mod': 3, 'kind': 'check', 'label': 'Check', 'character': c['id']}
+            if t: body.update(table=t['id'], to='table')
+            r = await req(s, 'POST', '/api/roll', body, tok, timeout=300)
+        elif kind == 'hp': r = await req(s, 'PATCH', '/api/collections/play/records/' + c['play'], {'state': {'hp': random.randint(1, 30), 'temp': 0}}, tok, timeout=300)
+        elif kind == 'note': r = await req(s, 'POST', '/api/collections/notes/records', {'character': c['id'], 'author': a['uid'], 'scope': 'own', 'kind': 'story', 'text': 'Burst note', 'at': int(time.time() * 1000)}, tok, timeout=300)
+        elif kind == 'home': r = await req(s, 'GET', '/api/collections/characters/records?perPage=1000&skipTotal=1&sort=name&fields=' + HOME_F + '&filter=' + urllib.parse.quote(f"owner='{a['uid']}'"), tok=tok, timeout=300)
+        else:   # connect: stays open until every player has tried, so the connections add up like a full room
+            subs = ['play/' + c['play'], 'dt/notes/' + c['id']] + (['roll_feeds/' + t['feed'], 'tables/' + t['id']] if t else [])
+            r = (0, {'message': 'no PB_CONNECT'}, 0)
+            try:
+                g = stream(); ev, data = await asyncio.wait_for(g.__anext__(), 120)
+                if ev == 'PB_CONNECT': r = await req(s, 'POST', '/api/realtime', {'clientId': json.loads(data)['clientId'], 'subscriptions': subs}, tok, timeout=120)
+                held.append(g)
+            except Exception as e: r = (0, {'message': type(e).__name__}, 0)
+        times.append(time.time() - t1); code = r[0]
+        res['ok' if code in (200, 204) else 'busy' if code in (429, 503) else f"{code} {str((r[1] or {}).get('message', ''))[:30]}"] += 1
     await asyncio.sleep(3); t0 = time.time()
-    await asyncio.gather(*[one(c) for c in chars]); t1 = time.time(); await asyncio.sleep(3); stop[0] = True; await s.close()
-    sv = server_numbers(samples, t0 - 2, t1 + 2)
-    print(f"\n{n} at once: {res.get(200, 0)} synced, all done in {t1 - t0:.0f} s (95 % within {q95(times, .95):.0f} s); answers {dict(res)};"
-          f" memory peak {sv.get('anon_peak', '?')} MB (with file cache {sv.get('cg_peak', '?')} MB), CPU {sv.get('cpu_avg', 0):.2f} cores, OOM kills {sv.get('oom_kills', '?')}, restarts {sv.get('restarts', '?')}")
+    await asyncio.gather(*[one(i, c) for i, c in enumerate(chars)]); t1 = time.time()
+    await asyncio.sleep(3); stop[0] = True
+    for g in held: await g.aclose()
+    await s.close(); sv = server_numbers(samples, t0 - 2, t1 + 2)
+    print(f"{kind} {n} at once: {res.get('ok', 0)} ok, {res.get('busy', 0)} busy, all done in {t1 - t0:.1f} s (half within {q95(times, .5):.2f} s, 95 % within {q95(times, .95):.2f} s);"
+          f" other answers {dict((k, v) for k, v in res.items() if k not in ('ok', 'busy')) or 'none'}; memory peak {sv.get('anon_peak', '?')} MB (with file cache {sv.get('cg_peak', '?')} MB),"
+          f" CPU {sv.get('cpu_avg', 0):.2f} cores ({sv.get('cpu_peak', 0):.2f} peak), connections {sv.get('conns_peak', '?')}, OOM kills {sv.get('oom_kills', '?')}, restarts {sv.get('restarts', '?')}", flush=True)
 
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
@@ -364,5 +450,5 @@ if __name__ == '__main__':
         guard(B)
         if cmd == 'setup': asyncio.run(setup(int(sys.argv[2])))
         elif cmd == 'run': run([int(x) for x in sys.argv[2].split(',')], sys.argv[3] if len(sys.argv) > 3 else 'evening')
-        else: asyncio.run(burst(int(sys.argv[2])))
+        else: asyncio.run(burst(sys.argv[2], int(sys.argv[3])) if not sys.argv[2].isdigit() else burst('sync', int(sys.argv[2])))
     else: print(open(__file__).read().split('\nimport')[0]); sys.exit(2)
