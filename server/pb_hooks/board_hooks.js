@@ -407,7 +407,7 @@ function picsChanged(app, owner) {
 
 // GET /api/board/foe/{table}/{copy}?token=<file token>: the DM's own picture for the enemy copy on that table's board
 // (#278 job 2), for everyone who reads the board (the DM, seated players, the table's tablet). Only while the copy
-// stands in the board's foes with a picture (p): pictures the DM has prepared for other enemies stay on the server
+// stands in the board's foes with a picture (pv): pictures the DM has prepared for other enemies stay on the server
 // (Menno, 19 Nov). The type is looked up here from the DM's fight; players never learn its id. Anything else: 404.
 function foePic(e) {
   const tid = e.request.pathValue("table"), cid = e.request.pathValue("copy"), tok = e.request.url.query().get("token") || "";

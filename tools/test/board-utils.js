@@ -111,4 +111,12 @@ const fv = b.foesSummary({ types: { g: { kind: 'Small humanoid', name: 'Goblin' 
     { id: 'gobb', t: 'g', name: 'Goblin B', max: 7, hp: 7 }, { id: 'gobh', t: 'g', name: 'Goblin H', max: 7, hp: 7, vis: 'h' }] });
 check('Name only: no icon; HP bar and Bloodied/down: the icon; Hidden: not there', fv.length === 3 && !('ic' in fv[0]) && fv[1].ic === 'humanoid' && fv[2].ic === 'humanoid', JSON.stringify(fv));
 
+// #263 × #289 × #296 (merged in batch 2026-11-19-f): a Name only copy carries no monster id (mi) and no picture version
+// (pv) either; the other levels carry both.
+const fw = b.foesSummary({ types: { g: { kind: 'Small humanoid', name: 'Goblin', src: '2024:goblin' } },
+  copies: [{ id: 'gobn', t: 'g', name: 'Goblin N', max: 7, hp: 7, vis: 'n' }, { id: 'gobp', t: 'g', name: 'Goblin P', max: 7, hp: 7, vis: 'p' },
+    { id: 'gobb', t: 'g', name: 'Goblin B', max: 7, hp: 7 }] }, { g: 'v1' });
+check('Name only: no mi, no pv; HP bar and Bloodied/down: both', fw.length === 3 && !('mi' in fw[0]) && !('pv' in fw[0]) && !('ic' in fw[0])
+  && fw.slice(1).every(f => f.mi === 'goblin' && f.pv === 'v1'), JSON.stringify(fw));
+
 if (failed) { console.log(failed + ' failed'); process.exit(1); }

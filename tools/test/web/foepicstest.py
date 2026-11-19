@@ -11,7 +11,7 @@
 #   • GET /api/board/foe/{table}/{copy} gives the picture to the DM, a seated player and the live tablet; an outsider,
 #     another table's address, a copy not on the board and a bad token get 404; a picture of a type with no copy in
 #     the fight is unreachable
-#   • replacing the picture changes pv (open boards reload it); removing it drops p; deleting the type or the account
+#   • replacing the picture changes pv (open boards reload it); removing it drops pv; deleting the type or the account
 #     removes the picture
 # Run: python3 tools/test/web/foepicstest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
 import json, os, struct, sys, urllib.error, urllib.request, uuid, zlib

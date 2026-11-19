@@ -237,6 +237,10 @@ s,_ = req('POST','/api/crons/hourly-cleanup',{},SU); check('the hourly clean-up 
 s,x = req('GET','/api/collections/users/records/'+ib,tok=tb); check('…and keeps password accounts', s==200)
 s,_ = req('PATCH','/api/collections/characters/records/'+wa['id'],{'visibility':''},ta)
 s,x = req('GET','/api/collections/characters/records/'+wa['id'],tok=ta); check('an empty sharing choice means private', x['visibility']=='private')
+# later tests share this server: nobody's proof on Pip again (jointest, e2e-join and foepicstest seat an unverified Pip;
+# since #287 a copy of a character another account has verified can't sit at a table)
+for c in req('GET','/api/collections/characters/records?perPage=50&filter='+urllib.parse.quote("ddb_id=900000002 && verified=true"),tok=SU)[1].get('items',[]):
+    req('PATCH','/api/collections/characters/records/'+c['id'],{'verified':False},SU)
 with urllib.request.urlopen(B+'/health') as f: check('/health answers (it asks the database)', f.status==200 and f.read()==b'ok')
 print('ALL PASS' if ok else 'SOME FAILED')
 sys.exit(0 if ok else 1)

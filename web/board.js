@@ -1181,7 +1181,7 @@
   const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '' };
   let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
   const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
-  const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (_) { return ''; } };
+  const qrSvg = (text, cell) => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true }); } catch (_) { return ''; } };   // cell: 5 the tablet link, 6 the Join QR (#287)
   const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   async function linkStatus() {
     try { const r = await api('/api/board/link/status', { table: TID }); L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on) L.code = ''; }
@@ -1224,7 +1224,7 @@
   function joinPanel() {
     const code = st.joinCode, url = location.origin + '/map';
     return '<div class="bphead"><h2>{{server.join.panelTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + (window.qrcode && code ? '<div class="bjqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code)) + '</div>' : '')
+      + (window.qrcode && code ? '<div class="bjqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code), 6) + '</div>' : '')
       + '<p class="small">{{server.join.scan}}</p>'
       + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>';
   }
