@@ -254,7 +254,10 @@ function partyToBoard(app, tableId, onlyChar) {
     const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(app, cid, byId[cid]);
     if (seat) party.push(seat);
   }
-  while (party.length && JSON.stringify(party).length > 14000) party.pop();   // under the field's 16000 bytes, whatever the names (review, 19 Nov)
+  // under the field's 16000 bytes whatever the names: measured as stored (& < > become 6 bytes each; 4 for any other
+  // character beyond plain ASCII, the most UTF-8 takes), review 19 Nov
+  const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
+  while (party.length && stored(party) > 15000) party.pop();
   // Written inside a transaction on a fresh read, only the party field: a save writes the whole record, so saving the
   // copy read above could put back tokens someone moved meanwhile (review, 19 Nov).
   app.runInTransaction(tx => {
