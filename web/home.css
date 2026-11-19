@@ -1474,3 +1474,14 @@ details.dmbecome:not([open]){gap:0}
 .foeabc{display:grid;gap:4px;justify-items:stretch;text-align:center;min-width:0}
 .foeabc input{min-width:0;min-height:44px;padding:8px 2px;text-align:center;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){ .foebar>span{transition:none} }
+
+/* The DM types a player's initiative (#274 A, web/dm.js initCell / initCallOut): the number is a button in the turn
+   order, and the seated players without a row get a box each under it */
+.dmtedit { font: inherit; font-family: var(--f-num); font-size: 1.2rem; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; color: inherit; cursor: pointer; }
+.dmtedit:active { background: var(--raised); }
+@media (hover: hover) and (pointer: fine) { .dmtedit:hover { border-color: var(--brass); } }
+.dmtedit:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.dminit { width: 4.5em; min-height: 44px; font-size: 16px; text-align: center; font-family: var(--f-num); }
+.dmcallout { margin-top: 12px; }
+.dmcalll { margin: 6px 0 0; display: grid; gap: 4px; }
+.dmcall { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px dashed var(--line); }
