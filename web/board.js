@@ -440,6 +440,7 @@
     set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid');
     set('#btabbtn', st.panel === 'tablet', !st.live);
     const tb = $('#btabbtn'); if (tb) tb.hidden = TABLET;   // a tablet session can't host a link
+    const jb = $('#bjoinbtn'); if (jb) { jb.hidden = !st.joinCode; set('#bjoinbtn', st.panel === 'join'); }
     const lockNote = $('#blocknote'); if (lockNote) lockNote.hidden = !(b && b.locked && !st.isDm);
     document.body.classList.toggle('dm', st.isDm);
     for (const m of ['grid', 'corners', 'maps']) document.body.classList.toggle('mode-' + m, st.mode === m);
@@ -571,6 +572,8 @@
     const t = (list.tables || []).find(x => x.id === TID);
     st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.isDm = !!st.dmId && st.dmId === st.me; st.turns = rec.turns || null;
     st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
+    // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
+    st.joinCode = t && (t.kind === 'code' || t.kind === 'campaign') ? String(t.code || '') : '';
   }
   // everything again: at the start and after every reconnect (realtime resubscribes by itself but misses what
   // happened meanwhile)
@@ -989,6 +992,7 @@
     if (!st.panel) { p.hidden = true; return; }
     p.hidden = false;
     if (st.panel === 'tablet') { paintLinkPanel(p); return; }
+    if (st.panel === 'join') { p.innerHTML = joinPanel(); return; }
     if (st.panel === 'grid') {
       const g = G();
       p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
@@ -1042,6 +1046,24 @@
     p.innerHTML = head + code + '<p class="small muted">' + esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}') + '</p>' + msg
       + '<div class="bprow">' + (L.code ? '' : '<button type="button" class="btn" data-act="linkmake"' + dis + '>{{server.boardLink.newCode}}</button>')
       + '<button type="button" class="btn danger" data-act="linkend"' + dis + '>{{server.boardLink.end}}</button></div>';
+  }
+  // ── The players' Join QR (#287) ──────────────────────────────────────────────────────────────────────────
+  // Anyone at the table (not the shared tablet, which has no account) shows it: it opens /map?code=<code> on a
+  // player's phone (web/map.js), which signs them in if needed, seats their character and opens this board. The code
+  // is read again first: a DM's kick or New code changes it. web/qrcode.js is fetched the first time (qrLib above).
+  // qrLib and qrSvg: shared with the tablet panel above
+  async function openJoin() {
+    if (st.panel === 'join') { closePanel(); paintBar(); return; }
+    try { await readTable(); } catch (_) { /* offline: the code we have */ }
+    await qrLib().catch(() => {});
+    openPanel('join'); paintBar();
+  }
+  function joinPanel() {
+    const code = st.joinCode, url = location.origin + '/map';
+    return '<div class="bphead"><h2>{{server.join.panelTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + (window.qrcode && code ? '<div class="bjqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code)) + '</div>' : '')
+      + '<p class="small">{{server.join.scan}}</p>'
+      + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>';
   }
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);
@@ -1105,7 +1127,8 @@
       case 'linkmake': linkDo('/api/board/link'); break;
       case 'linkend': linkDo('/api/board/link/end'); break;
       case 'grid': openPanel('grid'); break;
-      case 'closepanel': closePanel(); break;
+      case 'closepanel': closePanel(); paintBar(); break;
+      case 'join': openJoin(); break;
       case 'pickmap': { const f = $('#bfile'); if (f) { f.value = ''; f.click(); } break; }
       case 'corners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); break;
       case 'cornersoff': st.mode = 'grid'; st.corners = []; paintPanel(); paintBar(); break;
@@ -1140,6 +1163,22 @@
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   }
 
+  // ── The screen stays awake while the board is open (#287, Menno 19 Nov) ─────────────────────────────────────
+  // A tablet in the middle of the table mustn't sleep mid-fight. The Screen Wake Lock is taken when the board opens,
+  // let go when the page is hidden (the browser drops it then anyway) and taken again when it comes back. Where the
+  // browser has no wake lock, or refuses one (battery saver), nothing happens and nothing is said.
+  let wake = null, waking = false;
+  async function keepAwake() {
+    if (wake || waking || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    waking = true;
+    try { const w = await navigator.wakeLock.request('screen'); wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); }
+    catch (_) { wake = null; }
+    waking = false;
+    if (wake && document.visibilityState !== 'visible') letSleep();   // hidden while it was being taken
+  }
+  function letSleep() { const w = wake; wake = null; if (w) w.release().catch(() => {}); }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (st.started) keepAwake(); } else letSleep(); });
+
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
@@ -1159,6 +1198,7 @@
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
       + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
+      + '<button type="button" class="bb" id="bjoinbtn" data-act="join" aria-pressed="false" hidden><span aria-hidden="true">📲</span><span class="blab">{{server.join.barJoin}}</span></button>'
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'
       + '<button type="button" class="bb" id="bgridbtn" data-act="grid" aria-pressed="false"><span aria-hidden="true">#</span><span class="blab">{{board.bar.grid}}</span></button>'
       + '<button type="button" class="bb" id="block" data-act="lock" aria-pressed="false"><span aria-hidden="true">🔒</span><span class="blab">{{board.bar.lock}}</span></button></span>'
@@ -1241,5 +1281,6 @@
     if (st.follow) followMe(false);
     motion(); drawAll();
     document.body.classList.add('ready');
+    keepAwake();
   })();
 })();

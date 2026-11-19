@@ -1492,3 +1492,15 @@ details.dmbecome:not([open]){gap:0}
 .dmcallout { margin-top: 12px; }
 .dmcalll { margin: 6px 0 0; display: grid; gap: 4px; }
 .dmcall { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px dashed var(--line); }
+/* Joining a table (/map, web/map.js, #287): the code box and the character picker, one full-width button each */
+#join .dmfield input{font-size:1.1rem}
+#join #jcode{letter-spacing:.12em}
+.jpick{display:grid;gap:8px;margin:12px 0}
+.jchar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;text-align:left;width:100%;min-width:0}
+.jchar .jname{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.jchar .small{flex:none}
+/* the players' Join QR on the DM screen's Board card (#287) */
+.dmjoin{margin-top:10px}
+.dmjoin code{font-size:1.15rem;letter-spacing:.08em}
+.dmjoin .dmqr{justify-self:start;background:#fff;padding:6px;border-radius:10px;line-height:0}
+.dmjoin .dmqr svg{max-width:min(220px,100%);height:auto}
