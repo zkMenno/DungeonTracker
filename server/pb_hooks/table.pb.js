@@ -21,6 +21,17 @@
 // a superuser edit): its campaign membership is made to match. Runs after the save, so a failure never undoes it.
 onRecordAfterCreateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
 onRecordAfterUpdateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
+// A character that stops being verified (another account proved it newer, a superuser edit) leaves its campaign table
+// in the same save: syncMembership keeps an unverified seat taken by the Join QR (#287), and that must never be a seat
+// the proof took away.
+onRecordUpdate((e) => {
+  const was = e.record.original().getBool("verified");
+  e.next();
+  if (was && !e.record.getBool("verified")) {
+    try { for (const m of e.app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: e.record.id })) e.app.delete(m); }
+    catch (err) { e.app.logger().warn("seat drop on un-verify failed", "character", e.record.id, "error", String(err)); }
+  }
+}, "characters");
 // At start-up: verified characters with a campaign but no membership yet (characters verified before shared rolling
 // existed, or a sync that failed) get theirs. One query; usually it finds nothing.
 onBootstrap((e) => {
@@ -362,13 +373,23 @@ routerAdd("POST", "/api/tables/join", (e) => {
   }
   const ch = u.ownCharacter(b.character, me);
   if (camp) {
-    // a campaign table: the character must be in its campaign. A verified one is seated by syncMembership (as on every
-    // save); the table's seats always follow D&D Beyond.
+    // a campaign table: the character must be in its campaign (as D&D Beyond says: the server writes `campaign`). A
+    // verified one is seated by syncMembership, as on every save. An unverified one sits down too (Menno, 19 Nov:
+    // "seat it anyway"; the QR is the invitation): it sees the board and the table's feed, but its rolls to the table
+    // still need it verified (POST /api/roll), and it leaves when its campaign changes or it loses a proof.
     let t; try { t = $app.findFirstRecordByFilter("tables", "kind = 'campaign' && id = {:i}", { i: camp }); } catch (_) { throw wrong(); }
     if (!t.getString("campaign") || ch.getString("campaign") !== t.getString("campaign")) throw new BadRequestError("{{plain:server.join.notInCampaign}}");
-    if (!ch.getBool("verified")) throw new BadRequestError("{{plain:server.join.verifyFirst}}");
-    const m = u.syncMembership(ch);
-    if (!m || m.getString("table") !== t.id) throw new BadRequestError("{{plain:server.join.notInCampaign}}");
+    if (ch.getBool("verified")) {
+      const m = u.syncMembership(ch);
+      if (!m || m.getString("table") !== t.id) throw new BadRequestError("{{plain:server.join.notInCampaign}}");
+    } else {
+      // not when another account has proven this D&D Beyond character: the proof took this copy's seat away (review, #287)
+      if ($app.countRecords("characters", $dbx.exp("ddb_id = {:d} AND verified = true AND owner != {:o}", { d: ch.getInt("ddb_id"), o: me })))
+        throw new BadRequestError("{{plain:server.join.provenElsewhere}}");
+      let full = false;
+      $app.runInTransaction(tx => { const T = tx.findRecordById("tables", t.id); full = !u.seat(T, ch, tx); });
+      if (full) throw new BadRequestError("{{plain:server.table.tableFull}}");
+    }
     return e.json(200, { table: { id: t.id, name: t.getString("name") } });
   }
   // the code is looked up and the seat taken in one transaction: a kick (which changes the code), a delete or the

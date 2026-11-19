@@ -200,7 +200,7 @@
   "join": {
     "_": "Joining a table by its Join QR or code (#287): the /map page, the QR on the board and the DM screen",
     "notInCampaign": "Join: the character picked isn't in the campaign table's D&D Beyond campaign",
-    "verifyFirst": "Join: a campaign table only seats verified characters",
+    "provenElsewhere": "Join: an unverified copy of a character that another account has verified tries to sit at the campaign table",
     "title": "Join page (/map): heading",
     "text": "Join page: what to type",
     "codeLabel": "Join page: label of the code box",

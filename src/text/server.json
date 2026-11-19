@@ -163,7 +163,7 @@
   },
   "join": {
     "notInCampaign": "That character isn’t in this table’s D&D Beyond campaign.",
-    "verifyFirst": "Verify this character on D&D Beyond first: open its sheet, then ☰ → Verify.",
+    "provenElsewhere": "Another account has verified this character on D&D Beyond, so this copy can’t sit at the campaign’s table.",
     "title": "Join a table",
     "text": "Type the table code someone at the table shows you. It looks like TBL-7KQ3MX2A.",
     "codeLabel": "Table code",

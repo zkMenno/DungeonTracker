@@ -6,7 +6,7 @@
 //   3. /map, signed in: the code typed into the one box (lower case, no dash) → the board
 //   4. /map/<code>, signed out, through the emailed one-time code (the fake mail server) → the board
 // Also: a campaign table's QR filters to that campaign's characters (none → the plain message with Add a character),
-// a wrong code and an old one say so, a code never signs anyone in, the DM screen's and the board's QR open
+// an unverified character in the campaign sits down too (Menno: "seat it anyway"), a wrong code and an old one say so, a code never signs anyone in, the DM screen's and the board's QR open
 // /map?code=<code>. Screens at 390 × 844 (join-*.png in $OUT).
 // Run: node tools/test/web/e2e-join.js [server URL] (a fresh local server with the fake mail server), or through
 // bash tools/verify.sh e2e-join.
@@ -123,6 +123,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await pc.waitForSelector('#bbar'); await pc.waitForFunction(() => document.body.classList.contains('ready'));
   await pc.click('#bjoinbtn'); await pc.waitForSelector('#bpanel .bjqr svg');
   ok('a campaign board\'s Join QR carries the table\'s id (no code to type)', await qrIs(pc, '.bjqr', B + '/map?code=' + CT, true) && !(await pc.$('.bjcode')));
+  // Pip is in the campaign but not verified: one candidate, so no picker, and seated anyway (Menno, 19 Nov)
+  const pip = await account('jpip', [900000002, 900000003]);
+  const pp = await signedIn(pip.email);
+  await pp.goto(B + '/map?code=' + CT);
+  ok('campaign QR: an unverified character in that campaign (the only one) sits down, no picker', await onBoard(pp, CT) && (await seats(CT)).includes(pip.chars[0].id) && !(await seats(CT)).includes(pip.chars[1].id));
   const out = await account('jout', [900000003, 900000040]);
   const po = await signedIn(out.email);
   await po.goto(B + '/map?code=' + CT); await po.waitForSelector('#join a[href="/"]');
@@ -134,7 +139,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await pn.goto(B + '/map/' + code); await pn.waitForSelector('#login');
   ok('a code never signs anyone in: the sign-in card, nothing stored', !(await authed(pn)) && (await api('/api/tables/join', { code })).s === 401);
 
-  const errs = [p1, p2, p3, p4, p5, pd, pc, po, pn].flatMap(p => p.errs);
+  const errs = [p1, p2, p3, p4, p5, pd, pc, pp, po, pn].flatMap(p => p.errs);
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; process.exit(1); });

@@ -358,15 +358,21 @@ function campaignTable(campaign, name) {
 module.exports.campaignTable = campaignTable;
 
 // Makes a character's campaign memberships match it: a verified character with a campaign is a member of that
-// campaign's table (name kept up to date), and of no other campaign table; anything else is a member of none.
+// campaign's table (name kept up to date), and of no other campaign table. An unverified one with a campaign keeps a
+// seat it took at that campaign's table through the table's Join QR (#287, Menno 19 Nov: "seat it anyway"), but never
+// gets one here and loses it when its campaign changes; anything else is a member of none. (A verified character that
+// loses its proof to another account's newer one loses its seat in table.pb.js, before this runs.)
 // Called after every character save (table.pb.js), and by GET /api/tables as a repair. Code tables (phase 2b) are
 // left alone. Never throws: a failure here must not undo the save that triggered it.
 module.exports.syncMembership = function syncMembership(ch) {
   try {
-    const want = ch.getBool("verified") && ch.getString("campaign") ? ch.getString("campaign") : "";
+    const ver = ch.getBool("verified"), want = ver && ch.getString("campaign") ? ch.getString("campaign") : "";
     const mine = $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: ch.id });
     let t = null;
-    if (want) {
+    if (!ver && ch.getString("campaign") && mine.length) {
+      // unverified: only a seat it already has at its own campaign's table stays
+      try { t = $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: ch.getString("campaign") }); } catch (_) { t = null; }
+    } else if (want) {
       // its name: the campaign name from the server's own D&D Beyond fetch, never the player's stored sheet (audit 11 Nov,
       // #46); with no fetch remembered for this campaign the table stays nameless until one is
       t = campaignTable(want, () => { const f = require(`${__hooks}/ddb_utils.js`).cachedFacts(ch.getInt("ddb_id")); return f && f.campaign === want ? f.campaignName || "" : ""; });
@@ -385,6 +391,7 @@ module.exports.syncMembership = function syncMembership(ch) {
       }
       return keep;
     }
+    if (!ver) return null;
     const m = new Record($app.findCollectionByNameOrId("memberships"));
     m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
     try { $app.save(m); } catch (_) { /* added by a save running at the same moment */ }

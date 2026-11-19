@@ -7,6 +7,9 @@
 #   • a campaign table you have nothing to do with doesn't give its name away
 #   • a code table can't be joined by its id (a removed player knows the id; only the new code lets anyone in)
 #   • a wrong code and a code that was changed get the same plain answer
+#   • a character in the campaign sits at its table even unverified ("seat it anyway"), keeps that seat through its
+#     own saves, and loses it when a proof is taken from it; its rolls still need verifying (a campaign change can't be
+#     made from here: the server writes `campaign` from D&D Beyond)
 # Accounts (jnd, jna, jnb, jnc, jne, jnf) and their characters are made here; run against a fresh local server:
 #   python3 tools/test/web/jointest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh jointest
 import json, sys, urllib.error, urllib.request
@@ -72,10 +75,26 @@ s, r = join(tb, CT, odeB['id']); check('a character outside the campaign can\'t 
 s, r = join(tc, CT); check('no character in the campaign: an empty list, and the table\'s name stays hidden', s == 200 and r['pick'] == [] and r['seated'] is False and r['table']['name'] == '', r)
 s, r = join(tc, CT, kesC['id']); check('… and nothing to seat', s == 400 and kesC['id'] not in seats(CT), r)
 s, r = join(tc, CT.upper()); check('a campaign table\'s id in capitals isn\'t a code', s == 400, r)
-s, r = join(tb, CT, pipB['id'])
-check('a campaign table seats a verified character only: unverified Pip is asked to verify first', s == 400 and 'Verify' in r.get('message', '') and pipB['id'] not in seats(CT), r)
+# Menno, 19 Nov ("seat it anyway"): a character in the campaign sits down even before it's verified
+s, r = join(tb, CT, pipB['id']); check('unverified Pip, in the campaign, sits at its table', s == 200 and r['table']['id'] == CT and pipB['id'] in seats(CT), r)
+s, r = join(tb, CT); check('… and jnb is then at the table', s == 200 and r['seated'] is True, r)
+s, r = req('POST', '/api/roll', {'table': CT, 'character': pipB['id'], 'dice': [{'n': 1, 's': 20}]}, tb)
+check('… but its rolls to the table still need it verified', s == 404, r)
+s, _ = req('PATCH', '/api/collections/characters/records/' + pipB['id'], {'visibility': 'public'}, tb)
+check('a save of the unverified character keeps its seat', s == 200 and pipB['id'] in seats(CT))
+s, _ = req('PATCH', '/api/collections/characters/records/' + pipB['id'], {'data': {'id': 900000002, 'pulled': 1}}, tb)
+check('a new copy of the sheet (Pull: D&D Beyond read again, same campaign) keeps it too', s == 200 and pipB['id'] in seats(CT))
+verify(pipB['id']); check('verified, it is seated as always', pipB['id'] in seats(CT))
+req('PATCH', '/api/collections/characters/records/' + pipB['id'], {'verified': False}, SU)
+check('losing its proof takes the seat away, even though unverified seats are kept otherwise', pipB['id'] not in seats(CT))
+# another account proves the same D&D Beyond character: the old copy can't scan its way back in (review, #287)
+tg, ig = user('jng'); pipG = mk(tg, ig, 900000002); verify(pipG['id'])
+th, ih = user('jnh'); pipH = mk(th, ih, 900000002)
+s, r = join(th, CT, pipH['id']); check('an unverified copy of a character another account has verified can\'t sit there', s == 400 and 'Another account' in r.get('message', '') and pipH['id'] not in seats(CT), r)
 req('PATCH', '/api/collections/tables/records/' + CT, {'dm': ie}, SU)
 s, r = join(te, CT); check('the campaign\'s DM (no characters) counts as at the table', s == 200 and r['seated'] is True, r)
+
+req('PATCH', '/api/collections/tables/records/' + CT, {'dm': ''}, SU)   # the campaign's table without a DM again: later tests share it
 
 # ── Tries per account: 10 in 10 minutes, finding and joining alike ──
 codes = [join(tf, 'TBL-QQQQQQQ' + c)[0] for c in 'ABCDEFGHJK']
