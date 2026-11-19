@@ -48,6 +48,8 @@ else echo "(lint FAILED: no eslint, run npm install once)"; fail=1; fi
 node tools/css-check.js || fail=1
 # the monster book data: shapes, and every formula rollable (tools/test/monsters-check.js)
 node tools/test/monsters-check.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+# map mode's spell areas data: shapes, units, the fixtures' spells (tools/test/spell-areas.js, #255)
+node tools/test/spell-areas.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # sheet text joined into the engine's HTML without esc() (tools/test/esc-lint.js; job #62)
 if [ -d node_modules/espree ]; then node tools/test/esc-lint.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
