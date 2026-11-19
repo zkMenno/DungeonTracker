@@ -45,6 +45,11 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('set-up: table, seat, enemy, fight, linked sign-in and a second account made', [table, seat, foe, fight, fb, link, other, otherFoe].every(x => x._status === 200),
     [table, seat, foe, fight, fb, link, other, otherFoe].map(x => x._status));
 
+  // the DM's own token picture for the enemy type (#278 job 2), uploaded by the account itself
+  const jpg = fs.readFileSync(require('path').join(__dirname, '..', 'fixtures', 'portrait-photo.jpg')).toString('base64');
+  const picUp = await p.evaluate(async b64 => { const fd = new FormData(); fd.append('file', new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'image/jpeg' }), 'p.jpg');
+    const r = await fetch('/api/foe-pic/expfoe1', { method: 'POST', body: fd, headers: { Authorization: pb.authStore.token } }); return r.status; }, jpg);
+  ok('set-up: a token picture for the enemy type', picUp === 200, picUp);
   // Download my data.
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
@@ -54,6 +59,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…the seat at the table, and the table itself (run by this account)', (data.tableSeats || []).some(s => s.table === table.id) && (data.tables || []).some(t => t.id === table.id), { seats: data.tableSeats, tables: data.tables });
   ok('…the feedback it sent', (data.feedback || []).some(f => f.text === 'Export test idea'), data.feedback);
   ok('…the DM enemy type and the fight', (data.enemyTypes || []).some(f => f.eid === 'expfoe1') && (data.fights || []).some(f => f.id === fight.id), { enemyTypes: data.enemyTypes, fights: data.fights });
+  ok('…the enemy type\'s token picture, as a PNG inside the file', (data.enemyPictures || []).some(x => x.eid === 'expfoe1' && /^data:image\/png;base64,/.test(x.picture || '')), (data.enemyPictures || []).map(x => [x.eid, (x.picture || '').slice(0, 30)]));
   ok('…the linked Google sign-in: the service and its account number', (data.linkedSignIns || []).some(l => l.service === 'google' && l.accountNumber === 'export-test-1234'), data.linkedSignIns);
   ok('…and nothing of the other account', !js.includes('otherfoe') && !js.includes('ogre') && !js.includes(other.id || 'none'));
   ok('the Your data tab says what the file holds', /enemies/.test(await p.evaluate(() => document.querySelector('#export').closest('section').textContent)));

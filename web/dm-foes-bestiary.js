@@ -43,6 +43,49 @@
       + opts.map(o => '<option value="' + o[0] + '"' + (F.look === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>'
       + '<span class="small muted">{{home.dm.foes.fLookHelp}}</span></label>';
   }
+  // The DM's own picture for the token (#278 job 2, server/foe_pics.go): it beats the icon above on every board where
+  // a copy stands. Only for a type already saved to the account (the server checks it's yours); stored as a PNG, 512 px.
+  // S.pics: type id → its picture's address (with the file token), from foe_pics (only the owner reads it); '' = none.
+  function picField(F){
+    const has = F.id && S.pics && S.pics[F.id], st = S.picMsg ? '<span class="small dmmsg' + (S.picBad ? ' bad' : '') + '" role="status">' + esc(S.picMsg) + '</span>' : '';
+    if (!F.id) return '<div class="dmfield foepic"><span class="small muted">{{home.dm.foes.fPic}}</span><span class="small muted">{{home.dm.foes.picSaveFirst}}</span></div>';
+    return '<div class="dmfield foepic" role="group" aria-labelledby="foepiclab"><span class="small muted" id="foepiclab">{{home.dm.foes.fPic}}</span><div class="row foepicrow">'
+      + (has ? '<img class="foepicprev" alt="{{attr:home.dm.foes.picAlt}}" src="' + esc(S.pics[F.id]) + '">' : '')
+      + '<input type="file" id="foepicfile" accept="image/png,image/jpeg,image/webp" hidden>'
+      + (has ? '<button type="button" class="btn quiet" id="foepicdel"' + (S.picBusy ? ' disabled' : '') + '>{{home.dm.foes.picRemove}}</button>' : '')
+      + '<button type="button" class="btn" id="foepicup"' + (S.picBusy ? ' disabled' : '') + '>' + (has ? '{{home.dm.foes.picChange}}' : '{{home.dm.foes.picAdd}}') + '</button></div>'
+      + '<span class="small muted">{{home.dm.foes.picHelp}}</span>' + st + '</div>';
+  }
+  async function loadPics(){
+    if (S.picsLoaded || !H.pb || !H.pb.authStore.isValid) return; S.picsLoaded = true;
+    try {
+      const list = await H.pb.collection('foe_pics').getFullList({ requestKey: null });
+      const tok = list.length ? await H.pb.files.getToken({ requestKey: null }) : '';
+      S.pics = {}; for (const r of list) if (r.file) S.pics[r.eid] = H.pb.files.getURL(r, r.file, { token: tok }) + '&v=' + encodeURIComponent(r.updated);
+      H.repaint();
+    } catch (_) { S.picsLoaded = false; }   // offline: tried again next time the form opens
+  }
+  async function sendPic(id, blob){
+    if (S.picBusy) return; S.picBusy = true; S.picMsg = '{{plain:home.dm.foes.picSending}}'; S.picBad = false; H.repaint();
+    try {
+      const fd = new FormData(); fd.append('file', blob, 'token');
+      const r = await H.pb.send('/api/foe-pic/' + encodeURIComponent(id), { method: 'POST', body: fd, requestKey: null });
+      const tok = await H.pb.files.getToken({ requestKey: null });
+      S.pics = S.pics || {}; S.pics[id] = H.pb.files.getURL({ id: r.id, collectionId: r.collectionId, collectionName: 'foe_pics' }, r.file, { token: tok }) + '&v=' + encodeURIComponent(r.updated);
+      S.picMsg = '';
+    } catch (e) {
+      S.picBad = true; S.picMsg = e && e.status === 404 ? '{{plain:home.dm.foes.picNotSaved}}' : H.err(e);
+    }
+    S.picBusy = false; H.repaint();
+  }
+  // a picked file → the upload (job 3 puts the Remove background dialog in between)
+  function choosePic(id, file){ sendPic(id, file); }
+  async function dropPic(id){
+    if (S.picBusy) return; S.picBusy = true; S.picMsg = ''; H.repaint();
+    try { await H.pb.send('/api/foe-pic/' + encodeURIComponent(id), { method: 'DELETE', requestKey: null }); if (S.pics) delete S.pics[id]; }
+    catch (e) { if (e && e.status === 404) { if (S.pics) delete S.pics[id]; } else { S.picBad = true; S.picMsg = H.err(e); } }
+    S.picBusy = false; H.repaint();
+  }
   function formHtml(){
     const F = S.form, n = (id, label, val, ph) => fld(id, label, val, 'type="number" inputmode="numeric" placeholder="' + ph + '"');
     return '<div class="foeform" role="group" aria-label="{{attr:home.dm.foes.formTitle}}">'
@@ -64,6 +107,7 @@
         : '<div class="row saverow"><button type="button" class="btn small" id="foeabopen">{{home.dm.foes.fAbsOpen}}</button></div>')
       + fld('foenotes', '{{home.dm.foes.fNotes}}', F.notes, 'maxlength="400"')
       + lookField(F)
+      + picField(F)
       + (F.err ? '<p class="small dmmsg bad" role="alert">' + esc(F.err) + '</p>' : '')
       + (S.ask === 'del' ? ask('foeaskd', '{{home.dm.foes.deleteSure name=' + esc(F.name) + '}}', 'foeaskno', 'id="foedelyes"', '{{home.dm.foes.delete}}')
         : '<div class="row saverow">' + (F.id ? '<button type="button" class="btn quiet" id="foedel">{{home.dm.foes.delete}}</button>' : '') + '<button type="button" class="btn" id="foecancel">{{home.dm.cancel}}</button>'

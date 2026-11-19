@@ -21,6 +21,9 @@
       if (e.target.id === 'foebq') { S.book.q = txt(e.target.value, 40); S.book.shown = 40; S.book.msg = ''; redrawRes(); }
       if (e.target.id === 'foegsdc') S.gs.dc = String(e.target.value).slice(0, 3);
     });
+    // the token picture's file (#278 job 2): the chosen file goes up for the type the form shows
+    box.addEventListener('change', e => { if (e.target.id !== 'foepicfile') return; const f = e.target.files && e.target.files[0]; e.target.value = '';
+      if (f && S.form && S.form.id) choosePic(S.form.id, f); });
     box.addEventListener('change', e => { if (e.target.id === 'foegsab') { S.gs.ab = ABS.includes(e.target.value) ? e.target.value : 'dex'; return; } if (e.target.id === 'foebcr') { S.book.cr = BANDS[e.target.value] ? e.target.value : ''; S.book.shown = 40; S.book.msg = ''; H.repaint(); focus('#foebcr'); } });
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'foeamt') { e.preventDefault(); const c = copyOf(S.open); if (c && amt()) { setHp(c, -amt()); S.amt = ''; H.repaint(); } } });
     box.addEventListener('click', e => {
@@ -41,7 +44,7 @@
       if (d.foemode) { const m = S.mode[d.foemode] || ''; S.mode[d.foemode] = m === '' ? 'adv' : m === 'adv' ? 'dis' : ''; return H.repaint(); }
       if (d.foeremove) { if (S.busy) return; S.ask = d.foeremove; H.repaint(); return focus('#foeaskno'); }
       if (d.foeaskyes) return removeCopy(d.foeaskyes);
-      if (d.foeedit) { const t = S.lib.find(x => x.id === d.foeedit); if (t) { S.form = formFrom(t); S.ask = ''; H.repaint(); focus('#foename'); } return; }
+      if (d.foeedit) { const t = S.lib.find(x => x.id === d.foeedit); if (t) { S.form = formFrom(t); S.ask = ''; S.picMsg = ''; H.repaint(); focus('#foename'); loadPics(); } return; }
       if (d.foedn || d.foeup) { const id = d.foedn || d.foeup; S.deploy[id] = num((S.deploy[id] || 1) + (d.foeup ? 1 : -1), 1, MAX_DEPLOY, 1); return H.repaint(); }
       if (d.foeadd) { deployTypes(d.foeadd); return H.repaint(); }
       if (d.foestat) { S.stat = S.stat === d.foestat ? '' : d.foestat; return H.repaint(); }
@@ -67,6 +70,8 @@
         case 'foebmore': S.book.shown += 40; return H.repaint();
         case 'foenew': S.form = blank(); H.repaint(); return focus('#foename');
         case 'foeaddatk': S.form.atk.push(noAtk()); H.repaint(); return focus('#foean' + (S.form.atk.length - 1));
+        case 'foepicup': { const f = box.querySelector('#foepicfile'); if (f) f.click(); return; }
+        case 'foepicdel': if (S.form && S.form.id) dropPic(S.form.id); return;
         case 'foecancel': S.form = null; S.ask = ''; return H.repaint();
         case 'foesave': saveForm(); return H.repaint();
         case 'foedel': S.ask = 'del'; H.repaint(); return focus('#foeaskno');

@@ -524,6 +524,15 @@
       "fNotes": "Text: Notes: traits to remember",
       "fLook": "Text: label for the enemy token look picker (#278)",
       "fLookHelp": "Text: help under the token look picker",
+      "fPic": "Text: label for the DM’s own token picture on the enemy form (#278 job 2)",
+      "picAdd": "Button: upload a token picture for this enemy",
+      "picChange": "Button: replace the enemy’s token picture",
+      "picRemove": "Button: remove the enemy’s token picture",
+      "picAlt": "Screen reader text for the token picture preview on the enemy form",
+      "picHelp": "Text: help under the token picture buttons",
+      "picSaveFirst": "Text: shown on a new enemy that isn’t saved yet, instead of the picture buttons",
+      "picSending": "Status: while the token picture uploads",
+      "picNotSaved": "Error: the enemy type hasn’t reached the server yet when a picture is uploaded",
       "look": {
         "_": [
           "Enemy token looks on the map (#278)"

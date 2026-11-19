@@ -181,12 +181,17 @@ function lookOf(type) {
 // What players may know of the DM's fight (decision 1, 18 Nov): per copy its name, bloodied (below half its HP, still
 // standing), down (0 HP), conditions and its token's look (ic, #278: only when it has one). Never HP, max HP, AC,
 // attacks or the type.
-function foesSummary(fight) {
+// pics (#278 job 2): {type id: version} of the DM's own token pictures (board_hooks.js picsOf). A copy whose type has
+// one gets p, that version (it changes when the DM replaces the picture, so boards load the new one); the picture
+// itself comes from GET /api/board/foe/{table}/{copy}, which finds the type on the server: players never get its id.
+function foesSummary(fight, pics) {
   const copies = fight && Array.isArray(fight.copies) ? fight.copies : [], types = fight && fight.types && typeof fight.types === "object" ? fight.types : {};
   return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id)).map(c => {
     const max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0), ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     const f = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     if (ic) f.ic = ic;
+    const p = pics && typeof c.t === "string" && Object.prototype.hasOwnProperty.call(pics, c.t) ? pics[c.t] : "";
+    if (typeof p === "string" && /^[a-z0-9]{1,16}$/.test(p)) f.p = p;
     return f;
   });
 }

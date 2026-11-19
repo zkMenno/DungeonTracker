@@ -152,6 +152,7 @@
     "tooMany": "Map board: more than 240 moves or changes a minute from one account",
     "mapTooBig": "Map board: the DM’s map upload is over 10 MB",
     "mapFull": "Map board: the DM uploads a 6th map to one board",
+    "foePicTooBig": "Enemy form: the DM’s token picture upload is over 10 MB",
     "fxFull": "Map board: a 13th spell area is placed on one board",
     "fxCaster": "Map board: one character places a 5th spell area",
     "tokensFull": "Map board: a spell’s summons would take the board past 60 tokens",

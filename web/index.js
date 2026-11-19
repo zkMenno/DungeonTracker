@@ -733,7 +733,7 @@ async function exportData() {
   const me = pb.authStore.record, mine = { m: me.id };
   msg('{{plain:home.data.collectingYourData}}');
   try {
-    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback] = await Promise.all([
+    const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback, enemyPictures] = await Promise.all([
       pb.collection('users').getOne(me.id),
       pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
       pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine) }),
@@ -745,19 +745,22 @@ async function exportData() {
       pb.collection('foe_fights').getFullList({ filter: pb.filter('dm = {:m}', mine) }),
       pb.collection('users').listExternalAuths(me.id).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
       pb.send('/api/account/feedback', {}).then(r => r.items),   // players can't list feedback, so it has its own route
+      pb.collection('foe_pics').getFullList({ filter: pb.filter('owner = {:m}', mine) }),   // the DM's enemy token pictures (#278)
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
-    const withPics = characters.some(c => c.portrait) ? await pb.files.getToken() : '';
-    for (const c of characters) if (c.portrait) {
+    const withPics = characters.some(c => c.portrait) || enemyPictures.length ? await pb.files.getToken() : '';
+    const asData = async (rec, file) => {
       try {
-        const res = await fetch(pb.files.getURL(c, c.portrait, { token: withPics }));
-        if (!res.ok) throw new Error('portrait ' + res.status);   // never an error page saved as a picture
+        const res = await fetch(pb.files.getURL(rec, file, { token: withPics }));
+        if (!res.ok) throw new Error('picture ' + res.status);   // never an error page saved as a picture
         const b = await res.blob();
-        c.portraitPicture = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
-      } catch (_) { c.portraitPicture = ''; }   // one picture that won't come doesn't stop the rest of the export
-    }
+        return await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(b); });
+      } catch (_) { return ''; }   // one picture that won't come doesn't stop the rest of the export
+    };
+    for (const c of characters) if (c.portrait) c.portraitPicture = await asData(c, c.portrait);
+    for (const p of enemyPictures) if (p.file) p.picture = await asData(p, p.file);
     const data = { exported: new Date().toISOString(), account: { email: account.email, username: account.username, verified: account.verified, created: account.created, units: account.units || '' },
-      linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, fights, feedback, signins };
+      linkedSignIns: linked, characters, trackers, notes, tableSeats, tables, enemyTypes, enemyPictures, fights, feedback, signins };
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     a.download = 'dungeon-tracker-' + (account.username || 'data') + '.json'; document.body.appendChild(a); a.click(); a.remove();

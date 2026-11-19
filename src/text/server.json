@@ -118,6 +118,7 @@
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "mapFull": "This board has 5 maps already. Remove one first.",
+    "foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
     "fxFull": "This map has 12 spell areas already. End one first.",
     "fxCaster": "You have 4 spell areas on the map already. End one of yours first.",
     "tokensFull": "The map has 60 tokens already, so the summons don’t fit. Remove a token first.",

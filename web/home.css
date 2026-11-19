@@ -1277,6 +1277,12 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .dmmain .sech{margin:0}
 .dmmain p{margin:0}
 .dmfield{display:grid;gap:4px}
+/* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
+.foepic{margin-bottom:8px}
+#foepiclab{font-weight:600}   /* reads like the form's other field names (they are labels) */
+.foepicrow{align-items:center;gap:8px;flex-wrap:wrap}
+.foepicprev{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #B3261E;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px}
+.foepicrow .btn:last-child{margin-left:auto}
 .dmfield input,.dmfield select{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:100%}
 .dmcode{display:grid;gap:6px;padding:12px;border-radius:10px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 8%,transparent)}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
