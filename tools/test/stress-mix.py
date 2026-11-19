@@ -73,6 +73,7 @@ def sampler(name, bind):   # GET / → the container's numbers now, read from it
         return o['Id'], o['State'].get('Pid', 0), o.get('RestartCount', 0), o['State'].get('Running', False)
     def read():
         cid, pid, restarts, running = insp(); cg = os.environ.get('CGROOT', '/sys/fs/cgroup/system.slice') + f'/docker-{cid}.scope'
+        if not os.path.isdir(cg): cg = f'/sys/fs/cgroup/docker/{cid}'   # Docker's cgroupfs driver instead of systemd's
         st = dict(l.split() for l in open(cg + '/memory.stat')); ev = dict(l.split() for l in open(cg + '/memory.events'))
         cpu = int(dict(l.split() for l in open(cg + '/cpu.stat'))['usage_usec'])
         conns = subprocess.run("ss -Htn state established '( sport = :3000 )' | wc -l", shell=True, capture_output=True, text=True).stdout.strip()
