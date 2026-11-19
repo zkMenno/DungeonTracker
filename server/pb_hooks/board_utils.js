@@ -181,10 +181,15 @@ function lookOf(type) {
 // An enemy's own monster icon (#289, data/art/icons/): the SRD monster id of a book monster ("2024:goblin" → goblin),
 // only while the DM hasn't chosen a look ("none" or a creature type's icon wins, so a disguised enemy stays disguised).
 // The board shows the drawing for that id, or the creature-type icon (ic) while its family isn't drawn yet.
+// Only for a drawn one (server/pb_hooks/monster_drawn.js, written by tools/art/icons.py): an undrawn monster shows the
+// type icon, so its id would tell players more than their screen does.
+let DRAWN = null;
 function monsterOf(type) {
   if (!type || typeof type !== "object" || type.look) return "";
   const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(typeof type.src === "string" ? type.src : "");
-  return m && m[1].length <= 40 ? m[1] : "";
+  if (!m || m[1].length > 40) return "";
+  if (!DRAWN) DRAWN = require((typeof __hooks === "undefined" ? "." : __hooks) + "/monster_drawn.js");
+  return DRAWN.indexOf(m[1]) >= 0 ? m[1] : "";
 }
 
 // What players may know of the DM's fight (decision 1, 18 Nov): per copy its name, bloodied (below half its HP, still

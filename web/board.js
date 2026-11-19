@@ -106,7 +106,7 @@
     if (t.k === 'f') {
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
-      return { name: f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' ? f.mi : '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
+      return { name: f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: st.isDm && !!c };
     }
     if (t.k === 's') return summonInfo(t);
