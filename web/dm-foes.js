@@ -94,7 +94,7 @@
   // Not chosen: the board follows the type's creature type (server/pb_hooks/board_utils.js lookOf, same list and order).
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
   const LOOK_OK = ['none'].concat(LOOKS);
-  const lookFromKind = kind => LOOKS.find(l => String(kind || '').toLowerCase().includes(l)) || '';
+  const lookFromKind = kind => { const w = String(kind || '').toLowerCase().split('(')[0].split(/[^a-z]+/); return LOOKS.find(l => w.includes(l)) || ''; };
   function cleanType(o){
     if (!o || typeof o !== 'object') return null;
     // hit: the to-hit bonus, or null for an action with no attack roll; rc: recharges on a d6 roll of rc or more
