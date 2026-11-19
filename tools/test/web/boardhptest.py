@@ -82,7 +82,7 @@ s, r = hp({'delta': -3}); st = P(ca, ta)['state']; check('…a hit at 0 is a fai
 s, r = hp({'delta': 4}); st = P(ca, ta)['state']; check('…healing from 0 clears the death saves', s == 200 and r['hp'] == 4 and not st.get('dsF'), st.get('dsF'))
 for bad, why in [({'delta': 0}, 'no change'), ({'delta': 'lots'}, 'not a number'), ({'delta': 1000}, 'over 999'), ({'temp': -1}, 'negative temp'),
                  ({'cond': {'n': 'Sleepy', 'on': True}}, 'not a condition'), ({'cond': {'n': 'Prone'}}, 'no on/off'), ({'conc': 'Haste'}, 'conc other than null'),
-                 ({'delta': -1, 'temp': 2}, 'two changes at once'), ({}, 'no change at all')]:
+                 ({'delta': -1, 'temp': 2}, 'two changes at once'), ({'delta': '5'}, 'a number as text'), ({'delta': True}, 'true as a number'), ({}, 'no change at all')]:
     s, _ = hp(bad); check('refused (400): ' + why, s == 400, s)
 s, _ = req('POST', '/api/board/hp', {'table': T, 'character': 'nope', 'delta': -1}, td); check('refused (400): not a character id', s == 400, s)
 check('…and none of those changed the tracker', P(ca, ta)['state']['hp'] == 4)
@@ -103,6 +103,12 @@ check('(a tablet joins this table\'s board)', s == 200 and J.get('token'), [s, J
 s, _ = hp({'delta': -5}, tok=J.get('token')); check('the board tablet: refused (403 or 404)', s in (403, 404), s)
 check('…and none of them changed the tracker', P(ca, ta)['rev'] == n0 and P(ca, ta)['state']['hp'] == 4)
 req('POST', '/api/board/link/end', {'table': T}, td)
+
+# ── A sheet the model can't read: refused, never a guessed max HP (review, 19 Nov) ─────────────────────────────────
+s, bc = req('PATCH', '/api/collections/characters/records/' + cb['id'], {'data': {'syncedAt': STAMP}}, _su())
+hp_b = P(cb, tb)['state']['hp']
+s, r = hp({'delta': 3}, ch=cb); check('a sheet whose max HP can\'t be worked out: refused (400), not healed against a guessed max', s == 400, [s, r])
+check('…and its HP left as it was', P(cb, tb)['state']['hp'] == hp_b, P(cb, tb)['state']['hp'])
 
 # ── A tracker from before the last sync ──────────────────────────────────────────────────────────────
 st = P(ca, ta); req('PATCH', '/api/collections/play/records/' + pa['id'], {'state': dict(st['state'], stamp=STAMP - 1), 'rev': st['rev']}, ta)

@@ -189,9 +189,11 @@ function join(e) {
 // and maker in state.at / state.by, rev + 1 in one transaction: board_utils.applyHp), so the owner's open sheet takes
 // it in live and keeps it after its own next save. Refused while the tracker is from before the last sync (the owner
 // hasn't opened the sheet since): changing it would be thrown away by that sheet anyway.
+// 0 when the model can't read the sheet: callers then change nothing (a guessed max of 1 would clamp a 45 HP
+// character to 1 on the next heal and the sheet would keep it: review, 19 Nov)
 function hpMaxOf(ch) {
-  const data = J(ch, "data");
-  try { return Math.max(1, require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data).hpMax || 1); } catch (_) { return 1; }
+  try { const m = Number(require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(J(ch, "data")).hpMax); return Number.isFinite(m) && m >= 1 ? m : 0; }
+  catch (err) { $app.logger().warn("board: sheet model", "character", ch.id, "error", String(err)); return 0; }
 }
 function dmHp(e) {
   const at = access(e, true), b = e.requestInfo().body || {}, cid = String(b.character || "");
@@ -205,6 +207,7 @@ function dmHp(e) {
     const s = J(p, "state") || {}, data = J(ch, "data") || {};
     if (!s.stamp || s.stamp !== data.syncedAt) { why = "sheetFirst"; return; }
     const max = hpMaxOf(ch);
+    if (!max) { why = "sheetFirst"; return; }
     try { bu.applyHp(s, max, b, Date.now()); } catch (err) { why = "bad:" + String(err.message || err); return; }
     p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
     out = { hp: Math.min(Math.max(0, +s.hp || 0), max), max, temp: Math.max(0, +s.temp || 0), cond: bu.CONDS_OF(s.cond), conc: s.conc || null };

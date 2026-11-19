@@ -183,6 +183,7 @@ function applyHp(s, hpMax, b, now) {
   const max = Math.max(1, Number(hpMax) || 1), num = v => (Number.isFinite(+v) ? +v : 0);
   let f;
   if (keys[0] === "delta") {
+    if (typeof b.delta !== "number") throw new Error("board: bad number");
     const d = int(b.delta, -999, 999); if (!d) throw new Error("board: bad number");
     const was = Math.min(Math.max(0, num(s.hp)), max);
     if (d < 0) {
@@ -194,7 +195,7 @@ function applyHp(s, hpMax, b, now) {
       s.hp = Math.min(max, was + d); f = ["hp"];
       if (s.hp > 0 && (s.dsS || s.dsF)) { s.dsS = 0; s.dsF = 0; f.push("dsS", "dsF"); }
     }
-  } else if (keys[0] === "temp") { s.temp = int(b.temp, 0, 999); f = ["temp"]; }
+  } else if (keys[0] === "temp") { if (typeof b.temp !== "number") throw new Error("board: bad number"); s.temp = int(b.temp, 0, 999); f = ["temp"]; }
   else if (keys[0] === "cond") {
     const c = b.cond || {}, n = String(c.n || "");
     if (CONDS.indexOf(n) < 0 || typeof c.on !== "boolean") throw new Error("board: bad condition");
