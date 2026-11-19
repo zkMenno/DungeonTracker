@@ -307,13 +307,19 @@
   const turnsKey = () => 'dm-turns-' + (st.cur && st.cur.id);
   // key: whose turn it is (rowKey below), so a row above it leaving the order (an enemy Down) doesn't move the turn
   // on to the next one (#64); cur, the place in the list, is what the players get and the fallback when the key is gone
-  const turnsGet = () => { try { const o = JSON.parse(store.get(turnsKey()) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '' }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
+  const turnsGet = () => { try { const o = JSON.parse(store.get(turnsKey()) || 'null'); if (o && typeof o === 'object') return { since: +o.since || 0, cur: +o.cur || 0, round: Math.max(1, +o.round || 1), on: !!o.on, at: +o.at || 0, key: typeof o.key === 'string' ? o.key : '', ...(Number.isInteger(o.pc) ? { pc: o.pc, pn: String(o.pn || '') } : {}) }; } catch (_) {} return { since: 0, cur: 0, round: 1, on: false, at: 0, key: '' }; };
   const turnsSet = o => store.set(turnsKey(), JSON.stringify(Object.assign(o, { at: Date.now() })));
   const rowKey = x => x.lair ? 'lair' : x.pc ? 'c:' + x.c : 'm:' + x.name.toLowerCase();
   // the place of the current turn in list: the row with the saved key, else the saved place. When the key's row has
   // moved up (a row above it left), the new place is saved too, keeping the time stamp (nothing new to send by itself)
   function curIdx(list, T){
     const n = list.length; if (!n) return 0;
+    if (!T.key && T.pc != null) {   // a turn taken from the server (turnsAdopt): the DM's row whose players' view matches
+      let j = -1; for (let k = 0; k < Math.min(n, 30) && j < 0; k++) { const p = seen(list.slice(0, 30), k); if (p.cur === T.pc && p.list[p.cur] && p.list[p.cur].n === T.pn) j = k; }
+      if (j < 0) return T.cur % n;   // not yet (a feed still loading): asked again at the next paint
+      const R = Object.assign({}, T, { cur: j, key: rowKey(list[j]) }); delete R.pc; delete R.pn;
+      store.set(turnsKey(), JSON.stringify(R)); return j;
+    }
     const i = T.key ? list.findIndex(x => rowKey(x) === T.key) : -1;
     if (i < 0) return T.cur % n;
     if (i !== T.cur) store.set(turnsKey(), JSON.stringify(Object.assign({}, T, { cur: i })));
@@ -342,10 +348,24 @@
   const cut60 = s => Array.from(String(s).replace(/</g, '‹').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '')).slice(0, 60).join('');
   function turnsPublic(){
     const T = turnsGet(); if (!T.on || !T.since) return null;
-    const list = turnOrder().slice(0, 30);
-    return { since: T.since, round: Math.min(999, T.round), cur: curIdx(list, T),
-      list: list.map(x => Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {},
-        !x.pc && !x.lair && !x.hid && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {})) };   // b: "bloodied", a yes/no only (phase 3); never for a row behind the screen (review 11 Nov)
+    const list = turnOrder().slice(0, 30), p = seen(list, curIdx(list, T));
+    return { since: T.since, round: Math.min(999, T.round), cur: p.cur, list: p.list };
+  }
+  // The players' rows of the DM's order (list) with the turn on row at: { cur, list } (turnsPublic; turnsAdopt's match)
+  function seen(list, at){
+    const out = [];
+    let cur = 0;
+    // an enemy row the DM hides from the players (#263, every copy it stands for Hidden) leaves their strip; on its own
+    // turn it reads "A hidden figure" with no number, so "whose turn" stays right. The server does the same again
+    // (board_utils turnsSeen), and its bloodied only counts copies shown at Bloodied or HP bar (dm-foes.js bloodRow).
+    list.forEach((x, i) => {
+      const hidden = !x.pc && !x.lair && foes.hidden(x.name.toLowerCase());
+      if (i === at) cur = out.length;
+      if (hidden) { if (i === at) out.push({ n: '{{plain:home.dm.hiddenRow}}', t: null }); return; }
+      out.push(Object.assign({ n: x.hid && !x.pc ? '{{plain:home.dm.hiddenRow}}' : cut60(x.name), t: x.hid ? null : Math.max(-50, Math.min(99, x.t)) }, x.c ? { c: x.c } : {},
+        !x.pc && !x.lair && !x.hid && foes.bloodied(x.name.toLowerCase()) ? { b: true } : {}));   // b: "bloodied", a yes/no only (phase 3); never for a row behind the screen (review 11 Nov)
+    });
+    return { cur, list: out };
   }
   // Sends the order when it changed since the last send (both feeds read first, so a fresh page never sends an empty
   // list over a full one). One at a time. A failure that may pass (offline, too many requests, the server busy: no
@@ -376,7 +396,10 @@
   function turnsAdopt(v){
     if (!v || typeof v !== 'object' || !+v.since) return;
     const T = turnsGet(); if (+v.at <= T.at) return;
-    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur: +v.cur || 0, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '' }));
+    // The server keeps the players' rows (#263: Hidden enemies out), so its cur counts those: kept as pc with its row's
+    // name (pn) until curIdx finds the DM's own row that gives the same players' view (the feeds may not be read yet)
+    const L = Array.isArray(v.list) ? v.list : [], cur = +v.cur || 0;
+    store.set(turnsKey(), JSON.stringify({ since: +v.since, cur, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '', pc: cur, pn: L[cur] ? String(L[cur].n) : '' }));
   }
   function turnsCard(){
     const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);

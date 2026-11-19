@@ -16,7 +16,8 @@
 // table's DM; anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM is checked
 // again inside the transaction, so a handover at the same moment can't leave the old DM's fight on the table.
 // Players never get anything from here, and these records' read rules don't let them in either. A saved fight also
-// updates the table's map-mode board (board_hooks.js foesToBoard): names, bloodied, down and conditions only.
+// updates the table's map-mode board (board_hooks.js foesToBoard): names, bloodied, down and conditions only, or less
+// as the DM picked per copy (#263, copy.vis: Hidden, Name only, an HP bar in tenths), and the stored turn order.
 // Rate: 120 calls a minute per account (table_utils allowFoes), plus the per-IP limit on /api/.
 // Each handler runs in its own VM and require()s its helpers itself.
 
@@ -96,6 +97,12 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     out = { id: r.id, v: r.getInt("v"), fight };
     // what players may know of it, on the map-mode board (decision 1); never a reason for the DM's save to fail (review, 18 Nov)
     try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight); } catch (err) { console.log("board foes: " + err); }
+    // an enemy the DM just hid (#263) leaves the players' turn strip now, not at the DM screen's next send
+    try {
+      const had = u.turnsOf(T);
+      if (had) { const seen = require(`${__hooks}/board_utils.js`).turnsSeen(had, fight, "{{plain:home.dm.hiddenRow}}");
+        if (JSON.stringify(seen) !== JSON.stringify(had)) { T.set("turns", seen); tx.save(T); } }
+    } catch (err) { console.log("turns seen: " + err); }
   });
   if (gone) throw nope();
   if (merged) out.merged = true;

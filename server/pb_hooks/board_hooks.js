@@ -6,8 +6,8 @@
 //   atTable(app, tableId, at): the same check again inside a write's transaction.
 //   makeLink(e), endLink(e), linkStatus(e), join(e): the board link routes (#240, decision 4; board.pb.js).
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
-//   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1) and
-//     drops enemy tokens whose copy has left the fight; called by foes.pb.js and table_utils.dropFoes.
+//   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1, levels
+//     per copy since #263) and drops enemy tokens whose copy has left the fight or is Hidden (with their history); called by foes.pb.js and table_utils.dropFoes.
 //   history(e, dir): the undo and redo routes (token moves, and since phase 2 spell areas' moves and removals).
 //   endFx(app, boardId, drop): ends spell areas on a board (phase 2's end-of-spell hooks).
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
@@ -77,10 +77,20 @@ function foesToBoard(app, tableId, fight) {
   const rec = boardOf(app, tableId, false);
   if (!rec) return;
   const foes = bu.foesSummary(fight), ids = foes.map(f => f.id);
-  const tokens = (J(rec, "tokens") || []).filter(t => t.k !== "f" || ids.indexOf(t.id) >= 0);
-  const had = J(rec, "foes"), hadTokens = J(rec, "tokens") || [];
+  const hadTokens = J(rec, "tokens") || [], tokens = hadTokens.filter(t => t.k !== "f" || ids.indexOf(t.id) >= 0);
+  const had = J(rec, "foes");
   if (JSON.stringify(had) === JSON.stringify(foes) && hadTokens.length === tokens.length) return;   // nothing players see changed: no write, no live event
   rec.set("foes", foes); rec.set("tokens", tokens); rec.set("v", rec.getInt("v") + 1);
+  // a token that left (out of the fight, or Hidden by the DM: #263) leaves no trace players can read: its undo and redo
+  // entries and its squares moved this turn go with it
+  const gone = hadTokens.filter(t => tokens.indexOf(t) < 0).map(t => t.id);
+  if (gone.length) {
+    for (const f of ["undo", "redo"]) { const h = J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(e => !e || gone.indexOf(e.id) < 0)); }
+    const turn = J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { gone.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
+    // and a spell area that rides on it (an emanation) ends, with its summons: it would show where the token is
+    const r = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js").onGone(J(rec, "fx") || [], tokens, gone);
+    if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); }
+  }
   app.save(rec);
 }
 

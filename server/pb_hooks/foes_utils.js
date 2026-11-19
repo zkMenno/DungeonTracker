@@ -88,6 +88,8 @@ function checkFight(o) {
     f.copies.push({ id: c.id, t: c.t, name: txt(c.name, 60) || "?", max, hp: num(c.hp, 0, max, max),
       cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0),
       lu: num(c.lu, 0, ty.la, 0), sp: ty.atk.map((a, i) => i).filter(i => ty.atk[i].rc && Array.isArray(c.sp) && c.sp.indexOf(i) >= 0) });
+    // what players see of it (#263; board_utils foesSummary): Hidden, Name only or HP bar; none = Bloodied/down
+    if (c.vis === "h" || c.vis === "n" || c.vis === "p") f.copies[f.copies.length - 1].vis = c.vis;
   }
   const nums = o.num && typeof o.num === "object" ? o.num : {};
   for (const k of Object.keys(nums)) if (f.types[k]) f.num[k] = num(nums[k], 0, 999, 0);

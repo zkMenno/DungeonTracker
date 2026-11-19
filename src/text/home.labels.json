@@ -612,7 +612,15 @@
       "gsTag": "Text: {ab} save {n}",
       "gsAutoFail": "Text: {ab} save fails",
       "gsPass": "Text: pass",
-      "gsFail": "Text: fail"
+      "gsFail": "Text: fail",
+      "visTitle": "DM screen and the DM's board, an enemy: heading over the four choices of what the players see of it (#263)",
+      "visH": "Choice: the enemy is not on the players' board, turn strip or target list at all",
+      "visN": "Choice: players see the enemy's name, nothing about its health or conditions",
+      "visB": "Choice (the default): players see 'bloodied' below half HP and 'down' at 0, plus conditions",
+      "visP": "Choice: players see an HP bar rounded to 10 %, never the numbers",
+      "visTagH": "On the enemy's closed row: this enemy is hidden from the players",
+      "visTagN": "On the enemy's closed row: the players only see its name",
+      "visTagP": "On the enemy's closed row: the players see an HP bar"
     }
   },
   "units": {

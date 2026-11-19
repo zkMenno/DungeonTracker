@@ -48,6 +48,7 @@
     "locked": "DM button while locked"
   },
   "token": {
+    "hpBar": "Screen-reader words on an enemy token whose HP bar the DM shows players (#263): a percentage in steps of 10, never HP numbers",
     "_": [
       "Tokens",
       "What a token says to screen readers and in its pop."
@@ -84,6 +85,9 @@
     "noMap": "To the players"
   },
   "tray": {
+    "hidden": "After an enemy's name in the DM's board tray: the DM hid it from the players (#263)",
+    "hiddenHelp": "Tooltip on a hidden enemy in the DM's tray",
+    "revealed": "Toast after the DM puts a hidden enemy on the map, which shows it to the players again",
     "_": [
       "The DM's tray",
       "Characters and enemies not on the board yet."
@@ -91,6 +95,7 @@
     "place": "Before the list"
   },
   "pop": {
+    "hidden": "Toast after the DM picks Hidden for an enemy in its board pop: its token leaves the board",
     "_": [
       "Token pop",
       "Opens when a token is tapped."

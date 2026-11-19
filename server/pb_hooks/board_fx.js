@@ -134,6 +134,8 @@ function dropWhere(fxList, tokens, gone) {
 const concEnded = (fxList, tokens, charId_, conc) => dropWhere(fxList, tokens, f => f.conc && f.by === charId_ && f.sp !== (conc ? name(conc) : null));
 // The caster left the table (or was deleted): their effects and summons go
 const casterGone = (fxList, tokens, charId_) => dropWhere(fxList, tokens, f => f.by === charId_);
+// Spell areas riding on tokens that left the board (#263: an enemy the DM hid; its aura would show where it is)
+const onGone = (fxList, tokens, ids) => dropWhere(fxList, tokens, f => !!f.on && ids.indexOf(f.on) >= 0);
 // Rounds: in the same fight, once the turn order reaches the round and row it ends on
 const expired = (f, turns) => {
   if (!f.until || !turns || Number(turns.since) !== f.until.s) return false;
@@ -203,5 +205,5 @@ function inside(f, tokens) {
   }).map(t => t.id);
 }
 
-module.exports = { checkFx, checkSummons, mayFx, place, move, remove, concEnded, casterGone, roundsUp, aimedOut, prune, expired,
+module.exports = { checkFx, checkSummons, mayFx, place, move, remove, concEnded, casterGone, onGone, roundsUp, aimedOut, prune, expired,
   fitHistory, history, inside, fxId, sumId, bytes, MAX_FX, MAX_PER_CASTER, MAX_SUMMONS, AIM_MS };

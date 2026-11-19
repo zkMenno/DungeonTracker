@@ -535,7 +535,15 @@
       "gsTag": "{ab} save {n}",
       "gsAutoFail": "{ab} save fails",
       "gsPass": "pass",
-      "gsFail": "fail"
+      "gsFail": "fail",
+      "visTitle": "Players see",
+      "visH": "Hidden",
+      "visN": "Name only",
+      "visB": "Bloodied",
+      "visP": "HP bar",
+      "visTagH": "🙈 Hidden from players",
+      "visTagN": "Players see the name only",
+      "visTagP": "Players see an HP bar"
     }
   },
   "units": {

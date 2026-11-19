@@ -403,6 +403,11 @@ routerAdd("POST", "/api/tables/turns", (e) => {
     // list never points at a character outside the table
     const seated = new Set($app.findRecordsByFilter("memberships", "table = {:t}", "", 50, 0, { t: t.id }).map(m => m.getString("character")));
     turns.list.forEach(x => { if (x.c && !seated.has(x.c)) delete x.c; });
+    // enemies the DM hides from the players (#263) leave the list, and "bloodied" goes for those shown by name only;
+    // the DM screen does the same (dm.js turnsPublic), this makes sure of it (board_utils turnsSeen)
+    let fight = null;
+    try { const f = $app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: t.id, me }); fight = JSON.parse(f.getString("data") || "null"); } catch (_) {}
+    turns = require(`${__hooks}/board_utils.js`).turnsSeen(turns, fight, "{{plain:home.dm.hiddenRow}}");
   }
   let gone = false;
   $app.runInTransaction(tx => {
