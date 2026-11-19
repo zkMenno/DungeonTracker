@@ -21,7 +21,7 @@
 #
 # Commands (the run sheet with the exact server steps is in DungeonTracker #217):
 #   on the target:    python3 stress-mix.py nomfa <pb_data dir>        (throwaway database: superuser without mailed code)
-#                     python3 stress-mix.py sampler <container> <bind ip:port>
+#                     python3 stress-mix.py sampler <container> <bind ip:port> [app port, 3000]
 #   on the generator: B=http://<target ip>:3000 python3 stress-mix.py setup 10000
 #                     B=… SAMPLER=http://<target ip>:9100 python3 stress-mix.py run 1000,2500,5000,7500,10000 evening
 #                     B=… SAMPLER=… python3 stress-mix.py burst sync|roll|hp|note|home|connect 2000   (all at once)
@@ -46,6 +46,7 @@ def guard(url):   # only a private or loopback IP address: never a name (staging
     try: ip = ipaddress.ip_address(h)
     except ValueError: sys.exit(f'refused: {url} is a name; give the target\'s private IP address')
     if not (ip.is_private or ip.is_loopback) or h == '2.31.47.59': sys.exit(f'refused: {h} is not a private address')
+    if os.environ.get('LOOPBACK_ONLY') == '1' and not ip.is_loopback: sys.exit(f'refused: {h} is not loopback (LOOPBACK_ONLY, on the live server)')
 
 # ── stand-in D&D Beyond: every character answers with the saved 1 MB test character after DELAY s (as load-sync.py)
 def standin():
@@ -67,7 +68,7 @@ def nomfa(d):   # throwaway database only: the superuser signs in with the passw
     o['mfa']['enabled'] = False; db.execute("UPDATE _collections SET options = ? WHERE name = '_superusers'", (json.dumps(o),)); db.commit()
     print('superuser MFA off in', d, '(start the container again)')
 
-def sampler(name, bind):   # GET / → the container's numbers now, read from its cgroup (cgroup v2, docker)
+def sampler(name, bind, port='3000'):   # GET / → the container's numbers now, read from its cgroup (cgroup v2, docker); port: the app's
     def insp():
         o = json.loads(subprocess.check_output(['docker', 'inspect', name]))[0]
         return o['Id'], o['State'].get('Pid', 0), o.get('RestartCount', 0), o['State'].get('Running', False)
@@ -76,7 +77,7 @@ def sampler(name, bind):   # GET / → the container's numbers now, read from it
         if not os.path.isdir(cg): cg = f'/sys/fs/cgroup/docker/{cid}'   # Docker's cgroupfs driver instead of systemd's
         st = dict(l.split() for l in open(cg + '/memory.stat')); ev = dict(l.split() for l in open(cg + '/memory.events'))
         cpu = int(dict(l.split() for l in open(cg + '/cpu.stat'))['usage_usec'])
-        conns = subprocess.run("ss -Htn state established '( sport = :3000 )' | wc -l", shell=True, capture_output=True, text=True).stdout.strip()
+        conns = subprocess.run(f"ss -Htn state established '( sport = :{port} )' | wc -l", shell=True, capture_output=True, text=True).stdout.strip()
         return {'t': time.time(), 'cg_mb': int(open(cg + '/memory.current').read()) >> 20, 'anon_mb': int(st['anon']) >> 20,
                 'cpu_s': cpu / 1e6, 'oom_kill': int(ev.get('oom_kill', 0)), 'pid': pid, 'restarts': restarts, 'running': running, 'conns': int(conns or 0)}
     class H(BaseHTTPRequestHandler):
@@ -446,9 +447,9 @@ async def burst(kind, n):   # n players do the same thing in the same second; on
 if __name__ == '__main__':
     cmd = sys.argv[1] if len(sys.argv) > 1 else ''
     if cmd == 'nomfa': nomfa(sys.argv[2])
-    elif cmd == 'sampler': sampler(sys.argv[2], sys.argv[3])
+    elif cmd == 'sampler': sampler(*sys.argv[2:5])
     elif cmd in ('setup', 'run', 'burst'):
-        guard(B)
+        guard(B); mp.set_start_method('fork', force=True)   # workers share the parent's process name, so a stop's pkill finds them
         if cmd == 'setup': asyncio.run(setup(int(sys.argv[2])))
         elif cmd == 'run': run([int(x) for x in sys.argv[2].split(',')], sys.argv[3] if len(sys.argv) > 3 else 'evening')
         else: asyncio.run(burst(sys.argv[2], int(sys.argv[3])) if not sys.argv[2].isdigit() else burst('sync', int(sys.argv[2])))
