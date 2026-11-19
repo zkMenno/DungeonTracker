@@ -305,6 +305,10 @@ var serverTexts = map[string]string{
 	"shotMany":     "Three screenshots at most.",
 	"shotRate":     "That’s a lot of screenshots. Wait a few minutes and try again.",
 	"shotOnlyHere": "Screenshots can only be sent from the 🐞 Feedback box.",
+	// art library candidates (server/art_library.go, #279; admins only)
+	"artTooBig":   "That picture is over 10 MB. Try a smaller one.",
+	"artFull":     "This monster has 8 pictures already. Reject one first.",
+	"artOnlyHere": "Art pictures can only be added from the Site admin’s 🎨 Art tab.",
 	// a request that waited too long at the JS gate (server/js_gate.go)
 	"busy": "Lots of players are syncing right now.",
 }
@@ -400,6 +404,7 @@ func main() {
 	registerPortrait(app)    // only server/portrait.go writes characters.portrait
 	registerBoardMaps(app)   // map-mode board maps: private cache header (server/board_maps.go)
 	registerFeedback(app)    // only server/feedback_shots.go writes feedback screenshots (#188)
+	registerArt(app)         // only server/art_library.go adds art library pictures (#279)
 	registerRecordHooks(app) // the characters enrich guard and the sign-in log (server/record_hooks.go, #88)
 	registerLivePings(app)   // notes and bestiary changes ping only their own topic (server/live_pings.go, #110)
 
@@ -422,6 +427,8 @@ func main() {
 					limit = mapBody // a map-mode board map (server/board_maps.go): up to 10 MB
 				} else if feedbackShotsPath(e.Request.Method, e.Request.URL.Path) {
 					limit = shotBody // feedback screenshots (server/feedback_shots.go): up to 8 MB together
+				} else if artPath(e.Request.Method, e.Request.URL.Path) {
+					limit = artBody // an art library candidate (server/art_library.go): up to 10 MB
 				}
 				if e.Request.ContentLength > limit {
 					return apis.ErrRequestEntityTooLarge
@@ -438,6 +445,7 @@ func main() {
 		portraitRoutes(se.Router) // own portraits (server/portrait.go)
 		boardMapRoutes(se.Router) // map-mode board maps (server/board_maps.go)
 		feedbackRoutes(se.Router) // feedback screenshots (server/feedback_shots.go)
+		artRoutes(se.Router)      // art library pictures (server/art_library.go, #279)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtHeaders", Func: securityHeaders})
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtJsGate", Func: jsGate}) // a rush waits here (server/js_gate.go)
 		se.Router.Bind(&hook.Handler[*core.RequestEvent]{Id: "dtOtpTries", Func: otpTries})

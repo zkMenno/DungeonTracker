@@ -52,7 +52,12 @@
     "useTheApp": "Staff sign-in: an emailed code was asked for, but the app is set up",
     "needAppCode": "Text: Type a current code from your authenticato…",
     "tooManyAppCodes": "Staff: after 10 wrong app codes while signed in (they are signed out)",
-    "deletedAccount": "Text: in the staff log, in place of the name of a player who deleted their account (Privacy page, Menno 12 Nov)."
+    "deletedAccount": "Text: in the staff log, in place of the name of a player who deleted their account (Privacy page, Menno 12 Nov).",
+    "artBadSlug": "Art tab: a pack code with other characters",
+    "artSlugTaken": "Art tab: a pack code already in use",
+    "artBadName": "Art tab: a pack name empty or too long",
+    "artNoCandidate": "Art tab: approving or rejecting a picture someone already removed",
+    "artTooLong": "Art tab: a prompt or style text over 1,500 characters"
   },
   "ddb": {
     "_": [
@@ -141,6 +146,15 @@
     "many": "More than three screenshots on one note",
     "rate": "Too many notes with screenshots from one account or address in 10 minutes",
     "onlyHere": "Screenshots sent any other way than the 🐞 Feedback box"
+  },
+  "art": {
+    "_": [
+      "Art library picture messages",
+      "Answers the server gives an admin adding a monster picture in the Site admin’s 🎨 Art tab (#279). Not a picture we can use, too large to work with and busy: the own portrait messages above."
+    ],
+    "tooBig": "A picture over 10 MB",
+    "full": "A monster that already has 8 pictures in this pack",
+    "onlyHere": "A picture added any other way than the 🎨 Art tab (the dashboard)"
   },
   "board": {
     "_": "Map-mode board: messages when a move or change on the shared map is refused",

@@ -114,7 +114,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
 
   // help a player
   ok('the panel opens on the Overview tab, with the numbers first', await p.evaluate(() => document.querySelector('[data-admtab][aria-selected=true]').dataset.admtab === 'overview' && !document.querySelector('[data-tab=overview]').hidden && !!document.querySelector('[data-tab=overview] #admnums') && document.querySelector('[data-tab=players]').hidden));
-  ok('the tabs: Overview, Players, Feedback, Staff, Tools', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,staff,tools');
+  ok('the tabs: Overview, Players, Feedback, Staff, Tools, Art', (await p.$$eval('[data-admtab]', l => l.map(b => b.dataset.admtab).join())) === 'overview,players,feedback,staff,tools,art');
   await p.waitForSelector('#admcharts .admchart');
   ok('Overview: four charts (new players and characters per day, sign-in ways, sharing), each day of the 30 a column', await p.evaluate(() =>
     document.querySelectorAll('#admcharts .admchart').length === 4 && document.querySelectorAll('[data-chart=signups] .admhit').length === 30 && !!document.querySelector('[data-chart=signups] table')));

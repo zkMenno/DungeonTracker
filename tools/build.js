@@ -85,6 +85,7 @@ fs.writeFileSync(out+'/web/engine/main.js', inject(engine(), 'SKIN_WORDS', LOOKS
 fs.copyFileSync(out+'/web/engine/main.js', out+'/engine.js');   // linted before minifying (tools/test.sh)
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
 for (const y of ['2024', '2014']) fs.copyFileSync(path.join(__dirname,'..','data','monsters-'+y+'.json'), out+'/web/monsters-'+y+'.json');   // 📖 DM monster book (tools/monsters.py), fetched when opened
+fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+'/web/art-prompts.json');   // 🎨 the art library's base pack prompts (tools/art/prompts.py), fetched by the Site admin's Art tab only
 // Packs: only the ones the web app can load: bare (everyone), the try-out characters' (web/try-boot.js) and those the
 // server hands out (PACKS in server/pb_hooks/ddb_utils.js). The others (wick, tester2) are for claude.ai sheets only.
 { const served = (R('server/pb_hooks/ddb_utils.js').match(/const PACKS = \{([^}]*)\}/) || [, ''])[1].match(/"([a-z0-9-]+)"/g) || [];
@@ -294,6 +295,7 @@ for (const f of fs.readdirSync(path.join(__dirname,'..','server','pb_hooks')))
   fs.writeFileSync(out+'/pb_hooks/go-texts.json', JSON.stringify({ codeGone: plain('server.account.codeGone'), tooManyWrongCodes: plain('server.account.tooManyWrongCodes'), busy: plain('server.ddb.lotsOfPlayersAre'),
     ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])),
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
+    ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
     mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
