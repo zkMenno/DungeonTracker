@@ -3,7 +3,7 @@
 // pb_migrations/1764100000_board.js; checks: board_utils.js; map pictures: server/board_maps.go).
 //   • POST /api/board/open   {table}                    → {board}: the table's board (made the first time it's asked
 //       for), so a page can then read it and listen to boards/<id> live through the records API's own rules
-//   • POST /api/board/move   {table, id, x, y, dash?}   → {board}: one token moved (decision 3, Menno 18 Nov 23:13:
+//   • POST /api/board/move   {table, id, x, y, dash?, over?}   → {board}: one token moved (decision 3, Menno 18 Nov 23:13:
 //       anyone at the table moves any token; in a fight only the active token, within its speed, twice that with
 //       Dash, the DM anything anywhere; the DM's lock stops everyone else). A move clears the redo list.
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up

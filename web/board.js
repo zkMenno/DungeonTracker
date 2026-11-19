@@ -27,6 +27,11 @@
 // BOARD.view.on listeners; board.js emits game moments as BOARD.fx events (move, hp, down, up, turn, cond) from one
 // place, noticeChanges(), and slides tokens in one function, slideTokens(). Animations (#239) and spell areas (phase 2)
 // use only window.BOARD, never this closure's internals. Tokens stay DOM buttons (labels, focus, keys).
+// Turn mode (#239; spec Movement › Turn mode): every board shows the active token's reach (walk, then Dash in red); a
+// tap on a square moves it there. Past its reach the board asks first, "Dash?" or "Move anyway?" (Menno 19 Nov: map
+// mode is for fun and guidance, not a rules engine; the DM and the players stay flexible), and the whole table gets a
+// toast when someone goes past their speed. The table's roll feed becomes BOARD.fx 'roll' events for the board's
+// animations (web/board-anim.js; attacks aimed at an enemy come from #248).
 // Globals: window.BOARD (frozen; geom, view, fx, state()). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
 // (board-model.js).
 (() => {
@@ -59,7 +64,7 @@
     board: null, maps: [], fileToken: '', chars: {},        // chars: character id → {rec, D, play, playId, rev, pic}
     fight: null, fightV: 0, turns: null, live: false, started: false,
     view: { x: 0, y: 0, z: 1 }, follow: false, mode: '',    // mode: '' | 'grid' | 'corners' | 'maps'
-    corners: [], pop: null, panel: '', mapSel: '', dragging: null,
+    corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
   };
   const VIEW_KEY = 'dt-board-view-' + TID;
   const BOARD_DEVICE = (() => { let d = ls.get('dt-board-device'); if (typeof d !== 'string' || !/^[a-z0-9]{8,16}$/.test(d)) {
@@ -124,6 +129,19 @@
     return true;
   }
   const mayHistory = () => st.live && !!st.board && (st.isDm || !st.board.locked);
+  // In a fight, how far the active token may still go this turn (server: board_utils.js applyMove): walk squares left,
+  // and with Dash (twice its speed, once a turn: a turn that already went past its speed has dashed). null outside a
+  // fight, for the DM's own moves (never limited) and for a token that isn't the active one.
+  const sqDist = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  function reachOf(t) {
+    if (!t || !turnsOn() || activeChar() !== t.id) return null;
+    const tn = st.board.turn || {}, used = tn.key === turnKeyNow() ? Number((tn.used || {})[t.id]) || 0 : 0, sp = Math.max(0, +t.sp || 0);
+    const dashed = used > sp;
+    const walk = Math.max(0, (dashed ? 2 * sp : sp) - used);
+    return { sp, used, dashed, walk, dash: dashed ? 0 : Math.max(0, 2 * sp - used) - walk };   // dash: the band past the walk
+  }
+  // the turn the server counts moves in (board_utils.js turnKey); a count from another turn reads as 0
+  const turnKeyNow = () => st.turns ? [st.turns.since, st.turns.round, st.turns.cur].join(':') : '';
 
   // ── Geometry: world px (a map's own pixels at scale 1), squares from the grid ────────────────────────────
   // while the DM's Grid panel is open, its unsaved draft (a live move meanwhile doesn't throw the DM's work away)
@@ -185,7 +203,7 @@
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
   // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────
-  function drawAll() { drawMaps(); drawGrid(); drawTokens(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
+  function drawAll() { drawMaps(); drawGrid(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
   function drawMaps() {
     const box = $('#bmaps'); if (!box) return;
     const want = visibleMaps().slice().sort((a, b) => a.order - b.order);
@@ -255,6 +273,34 @@
     for (const id of ids) { const el = document.querySelector('.btok[data-id="' + id + '"]'); if (!el) continue;
       el.classList.add('slide'); clearTimeout(el._sl); el._sl = setTimeout(() => el.classList.remove('slide'), 270); }
   }
+  // ── Turn mode: the active token's reach (#239), on every board (Menno 19 Nov), in #bfx (world space, no taps) ──
+  // Walk: the squares it can still reach; Dash: the red band up to twice its speed. 5e's grid counts every square,
+  // diagonals too, so each is a square box around the token.
+  function paintReach() {
+    const fx = $('#bfx'); if (!fx) return;
+    let box = fx.querySelector('.breach');
+    const t = st.board && (st.board.tokens || []).find(x => x.id === activeChar()), r = reachOf(t);
+    if (!r || !st.live) { if (box) box.hidden = true; paintMove(null, null); return; }
+    if (!box) { box = document.createElement('div'); box.className = 'breach';
+      box.innerHTML = '<div class="bdash"><span>{{board.turn.dash}}</span></div><div class="bwalk"></div>'; fx.prepend(box); }
+    box.hidden = false;
+    const sq = G().sq, put = (el, n) => { const a = sqToWorld(t.x - n, t.y - n); el.hidden = n <= 0 && el.classList.contains('bdash');
+      el.style.transform = 'translate(' + a.x + 'px,' + a.y + 'px)'; el.style.width = el.style.height = ((2 * n + t.sz) * sq) + 'px'; };
+    put(box.querySelector('.bwalk'), r.walk); put(box.querySelector('.bdash'), r.walk + r.dash);
+    box.querySelector('.bdash').hidden = !r.dash;
+    box.style.setProperty('--sq', sq + 'px');
+    paintMove(t, r);
+  }
+  // under the round line: "Your move: 4 squares" on the active player's own board, "Pip: 4 squares left" on the others
+  function paintMove(t, r) {
+    const el = $('#bmove'); if (!el) return;
+    if (!t || !r) { el.hidden = true; return; }
+    const mine = myToken() && myToken().id === t.id, n = r.walk;
+    el.textContent = mine ? (r.dashed ? '{{plain:board.turn.yourMoveDashed n=' + n + '}}' : '{{plain:board.turn.yourMove n=' + n + '}}')
+      : (r.dashed ? '{{plain:board.turn.theirMoveDashed who=' + info(t).name + ' n=' + n + '}}' : '{{plain:board.turn.theirMove who=' + info(t).name + ' n=' + n + '}}');
+    el.hidden = false;
+  }
+
   // ── Game moments: BOARD.fx events, all from noticeChanges() (#253) ───────────────────────────────────────
   // It compares what each token shows now with what it showed at the last draw, so a change emits once whatever
   // brought it (a live record, an undo, a reconnect, this page's own tap). Events, detail objects are copies:
@@ -371,6 +417,10 @@
       // this page's own Undo or Redo may come back on the live record before the route's answer: still not remote
       const own = !!(opts && opts.own) || (!!stepped && pendingStep === stepped);
       if (own) for (const id of moved) if (!by[id]) by[id] = st.me;
+      // a move past someone's speed (they confirmed "Move anyway?"): the whole table hears of it, the DM included
+      const last = nb.undo[nb.undo.length - 1];
+      if (!stepped && last && last.o > 0 && moved.includes(last.id) && entryKey(last) !== entryKey(ob.undo[ob.undo.length - 1])) {
+        const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
     const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid);
@@ -428,12 +478,35 @@
     const [list, rec] = await Promise.all([pb.send('/api/tables', { requestKey: null }), pb.collection('tables').getOne(TID, { requestKey: null })]);
     const t = (list.tables || []).find(x => x.id === TID);
     st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.isDm = !!st.dmId && st.dmId === st.me; st.turns = rec.turns || null;
+    st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
   }
   // everything again: at the start and after every reconnect (realtime resubscribes by itself but misses what
   // happened meanwhile)
   async function readAll() {
     await readTable(); await readBoard();
-    await readMaps(); await readChars(); await readFight();
+    await readMaps(); await readChars(); await readFight(); await readFeed();
+  }
+  // The table's roll feed (roll_feeds/<id>, the same feed the sheets show): each new roll becomes a BOARD.fx 'roll'
+  // event {id, c (the roller's character, '' for the DM), k (kind: attack, damage, …), t (total), pick (the d20 kept,
+  // or null), tg (the enemy an attack or its damage is aimed at, #248), hit (true, false or null), of (the roll a
+  // damage roll belongs to)}. A read (the start, a reconnect) only notes what's there: old rolls never animate.
+  let feedSeen = null;
+  function takeRolls(list, quiet) {
+    if (!Array.isArray(list)) return;
+    if (feedSeen === null || quiet) { feedSeen = new Set([...(feedSeen || []), ...list.map(r => r && r.id).filter(Boolean)]); return; }
+    for (const r of list) {
+      if (!r || typeof r.id !== 'string' || feedSeen.has(r.id)) continue;
+      feedSeen.add(r.id);
+      // the d20 kept: d20.pick with advantage or disadvantage, else a lone d20's own number
+      const g0 = Array.isArray(r.g) && r.g[0], lone = g0 && g0.n === 1 && g0.s === 20 && Array.isArray(g0.v) ? +g0.v[0] : NaN;
+      const pick = r.d20 && Number.isFinite(+r.d20.pick) ? +r.d20.pick : Number.isFinite(lone) ? lone : null;
+      fxEmit('roll', { id: r.id, c: typeof r.c === 'string' ? r.c : '', k: typeof r.k === 'string' ? r.k : '', t: +r.t || 0, pick,
+        tg: typeof r.tg === 'string' ? r.tg : '', hit: typeof r.hit === 'boolean' ? r.hit : null, of: typeof r.of === 'string' ? r.of : '' });
+    }
+  }
+  async function readFeed() {
+    if (!st.feed) return;
+    try { const r = await pb.collection('roll_feeds').getOne(st.feed, { requestKey: null }); takeRolls(r.rolls || [], true); } catch (_) { /* no feed yet: the first roll makes it */ }
   }
 
   // ── Live ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -449,6 +522,7 @@
   }
   function listen() {
     sub('board', 'boards', st.board.id, e => { if (e.record && e.action !== 'delete') takeBoard(e.record); });
+    if (st.feed) sub('feed', 'roll_feeds', st.feed, e => { if (e.record && e.action !== 'delete') takeRolls(e.record.rolls || []); });
     sub('table', 'tables', TID, e => {
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }
       const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll();
@@ -463,11 +537,57 @@
   function setLive(on) { if (st.live === on) return; st.live = on; if (!on && st.dragging) cancelDrag(); drawAll(); }
 
   // ── Moves ───────────────────────────────────────────────────────────────────────────────────────────────
-  async function sendMove(t, x, y, back) {
+  // A move by this page (drag, arrow key, a tap on a square): in a fight, past the token's walk it asks first. Within
+  // Dash: "Dash?"; past that (or past Dash already taken): "Move anyway?" with how many squares past (the server takes
+  // it with over: true and every board says so). The DM's moves are never limited.
+  function tryMove(t, x, y, back) {
+    const r = !st.isDm ? reachOf(t) : null;
+    if (!r) { sendMove(t, x, y, back); return; }
+    const n = sqDist(t, { x, y });
+    if (n <= r.walk) { sendMove(t, x, y, back, { dash: r.dashed }); return; }
+    if (n <= r.walk + r.dash) { ask(t, x, y, 'dash', 0, () => sendMove(t, x, y, back, { dash: true })); return; }
+    ask(t, x, y, 'over', n - r.walk - r.dash, () => sendMove(t, x, y, back, { dash: true, over: true }));   // past Dash too: Dash counts
+  }
+  function ask(t, x, y, kind, past, yes) {
+    const name = info(t).name;
+    st.ask = { id: t.id, x, y, kind, yes };
+    $('#basktext').textContent = kind === 'dash' ? '{{plain:board.turn.askDash who=' + name + '}}' : '{{plain:board.turn.askOver who=' + name + ' n=' + past + '}}';
+    $('#baskyes').textContent = kind === 'dash' ? '{{plain:board.turn.dashGo}}' : '{{plain:board.turn.overGo}}';
+    $('#bask').hidden = false; $('#baskyes').focus({ preventScroll: true });
+    // the square it would go to, marked in #bfx until the answer
+    const fx = $('#bfx'); let m = fx.querySelector('.baskto'); if (!m) { m = document.createElement('div'); m.className = 'baskto'; fx.appendChild(m); }
+    const a = sqToWorld(x, y), sq = G().sq; m.hidden = false; m.classList.toggle('over', kind === 'over');
+    m.style.transform = 'translate(' + a.x + 'px,' + a.y + 'px)'; m.style.width = m.style.height = (t.sz * sq) + 'px';
+  }
+  function closeAsk(go) {
+    const a = st.ask; st.ask = null;
+    const box = $('#bask'); if (box) box.hidden = true;
+    const m = document.querySelector('#bfx .baskto'); if (m) m.hidden = true;
+    if (a && go && st.live) a.yes();
+    else drawTokens();   // a dragged token goes back where it was
+  }
+  // a tap on the map in a fight: the active token goes to that square (anyone at the table, decision 3), but only
+  // inside its drawn reach (walk or Dash): a tap further off is someone closing a pop or stopping a pan, never a move.
+  // Past the reach takes a drag, which asks "Move anyway?".
+  function reachTap(e) {
+    if (!turnsOn() || !st.live || st.mode) return false;
+    const t = st.board && (st.board.tokens || []).find(x => x.id === activeChar()), r = reachOf(t);
+    if (!t || !r || !mayMove(t)) return false;
+    const w = toWorld(e.clientX, e.clientY), to = { x: Math.floor((w.x - G().ox) / G().sq), y: Math.floor((w.y - G().oy) / G().sq) };
+    // a big token: the tapped square becomes its top-left corner's nearest place that still covers it
+    if (t.sz > 1) { to.x = Math.min(to.x, Math.max(to.x - t.sz + 1, t.x)); to.y = Math.min(to.y, Math.max(to.y - t.sz + 1, t.y)); }
+    if ((to.x === t.x && to.y === t.y) || sqDist(t, to) > r.walk + r.dash) return false;
+    slideTokens([t.id]); tryMove(t, to.x, to.y, { x: t.x, y: t.y });
+    return true;
+  }
+
+  async function sendMove(t, x, y, back, extra) {
     const tok = st.board.tokens.find(o => o.id === t.id); if (!tok) return;
     tok.x = x; tok.y = y; cause = { remote: false, step: '', back: false, slide: false, by: { [t.id]: st.me } }; drawTokens();
     if (myToken() && myToken().id === t.id) followMe(false);
-    try { const r = await api('/api/board/move', { table: TID, id: t.id, x, y, v: st.board.v }); takeBoard(r.board, { quiet: true, noSlide: true, own: true }); }
+    try { const r = await api('/api/board/move', Object.assign({ table: TID, id: t.id, x, y, v: st.board.v }, extra || {})); takeBoard(r.board, { quiet: true, noSlide: true, own: true });
+      // past the speed: this board says so too (the others hear it from the live record's history)
+      if (extra && extra.over) { const r2 = reachOf(tok); toast('{{plain:board.turn.wentOver who=' + info(tok).name + ' n=' + (r2 ? Math.max(0, r2.used - 2 * r2.sp) : 0) + '}}'); } }
     catch (e) {
       toast(errText(e), 'bad');
       if (back) { tok.x = back.x; tok.y = back.y; }
@@ -570,13 +690,13 @@
       if (e.type !== 'pointerup') { drawTokens(); return; }
       const to = snap(d.wx + (e.clientX - d.sx) / st.view.z, d.wy + (e.clientY - d.sy) / st.view.z);
       if (to.x === t.x && to.y === t.y) { drawTokens(); return; }
-      sendMove(t, to.x, to.y, d.from); return;
+      tryMove(t, to.x, to.y, d.from); return;
     }
     if (!pan) return;
     const was = pan; pan = null;
     if (was.kind === 'map') { const m = st.maps.find(x => x.id === was.id); if (m && (m.x !== was.mx || m.y !== was.my)) layout({ maps: [{ id: m.id, x: m.x, y: m.y }] }); return; }
     if (was.kind === 'grid') { paintPanel(); return; }   // the Grid panel's Save sends it
-    if (!was.moved && e.type === 'pointerup') { closePop(); return; }
+    if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (!st.pop && reachTap(e)) return; closePop(); return; }
     // a flick keeps its speed and slows down (DESIGN.md §5)
     if (p && e.type === 'pointerup' && performance.now() - p.t < 60 && Math.hypot(p.vx, p.vy) > 0.11 && !REDUCE.matches) {
       let vx = p.vx * 16, vy = p.vy * 16;
@@ -599,6 +719,7 @@
     if (mod && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); step(e.shiftKey ? 'redo' : 'undo'); return; }
     if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); step('redo'); return; }
     if (mod || e.altKey) return;
+    if (e.key === 'Escape' && st.ask) { closeAsk(false); return; }
     if (e.key === 'Escape') { if (st.pop) { const id = st.pop.id; closePop(); const el = document.querySelector('.btok[data-id="' + id + '"]'); if (el) el.focus(); } else if (st.mode === 'corners') { st.mode = 'grid'; st.corners = []; paintPanel(); } else if (st.panel) closePanel(); return; }
     if (e.key === '+' || e.key === '=') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z * 1.25); drawGrid(); return; }
     if (e.key === '-' || e.key === '_') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z / 1.25); drawGrid(); return; }
@@ -608,7 +729,7 @@
     const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
     const D = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (D) { e.preventDefault(); if (!mayMove(t)) { toast(st.board.locked && !st.isDm ? '{{plain:board.msg.locked}}' : !st.live ? '{{plain:board.msg.offline}}' : '{{plain:board.msg.notTheirTurn}}', 'bad'); return; }
-      sendMove(t, t.x + D[0], t.y + D[1], { x: t.x, y: t.y }); return; }
+      tryMove(t, t.x + D[0], t.y + D[1], { x: t.x, y: t.y }); return; }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPop(t.id); }
   }
 
@@ -787,6 +908,8 @@
       case 'fit': setFollow(false); fit(); drawGrid(); break;
       case 'all': setFollow(false); showAll(); drawGrid(); break;
       case 'follow': setFollow(!st.follow); break;
+      case 'askyes': closeAsk(true); break;
+      case 'askno': closeAsk(false); break;
       case 'undo': step('undo'); break;
       case 'redo': step('redo'); break;
       case 'lock': layout({ locked: !st.board.locked }).then(ok => ok && toast(st.board.locked ? '{{plain:board.msg.lockedNow}}' : '{{plain:board.msg.unlockedNow}}')); break;
@@ -831,9 +954,10 @@
   function shell() {
     const app = $('#board');
     app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
-      + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p></div>'
+      + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
+      + '<div id="bask" class="bask card" role="dialog" aria-labelledby="basktext" hidden><p id="basktext"></p><div class="baskbtns"><button type="button" class="btn" data-act="askno">{{board.turn.cancel}}</button><button type="button" class="btn primary" data-act="askyes" id="baskyes"></button></div></div>'
       + '<div id="bempty" class="bempty" hidden></div>'
       + '<div id="btray" class="btray" hidden></div>'
       + '<div id="btoasts" class="btoasts" aria-live="polite"></div>'
@@ -871,6 +995,22 @@
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
 
+  // This device's ☰ → Roll animations choice (the sheet keeps it per character, in '<pack>-ui-<D&D Beyond id>'; DESIGN
+  // §3): the board follows the choice made on your own character's sheet, else Normal. The token slide's length goes
+  // with it (Quick 180 ms, Normal 250, Slow 300: interface motion stays ≤ 300 ms).
+  const SLIDE_MS = { quick: 180, normal: 250, slow: 300 };
+  function motion() {
+    let speed = 'normal';
+    try {
+      const t = myToken(), ch = t && st.chars[t.id], did = ch && ch.rec && ch.rec.data && ch.rec.data.id;
+      if (did != null) for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i);
+        if (k && k.endsWith('-ui-' + did)) { const u = ls.get(k) || {};
+          speed = SLIDE_MS[u.rollSpeed] ? u.rollSpeed : u.longRolls === true ? 'slow' : u.longRolls === false ? 'quick' : 'normal'; break; } }
+    } catch (_) { /* storage blocked: Normal */ }
+    document.documentElement.style.setProperty('--b-slide', SLIDE_MS[speed] + 'ms');
+    return { speed, reduce: REDUCE.matches };
+  }
+
   // ── The public surface (#253): the only way animations (#239) and phase 2's effects reach the board ─────────
   window.BOARD = Object.freeze({
     geom: Object.freeze({ sqToWorld: (x, y) => sqToWorld(+x || 0, +y || 0), toWorld: (sx, sy) => toWorld(+sx || 0, +sy || 0),
@@ -878,6 +1018,11 @@
     view: Object.freeze({ get: () => ({ x: st.view.x, y: st.view.y, z: st.view.z }), on: fn => { if (typeof fn !== 'function') return () => {}; viewSubs.add(fn); return () => viewSubs.delete(fn); } }),
     fx: Object.freeze({ on: fxOn, emit: (type, d) => { if (typeof type === 'string' && /^[a-z][a-z0-9:-]{0,31}$/.test(type)) fxEmit(type, d); } }),
     state: stateCopy,
+    // {speed: 'quick' | 'normal' | 'slow', reduce}: the Roll animations choice and reduced motion (#239)
+    motion,
+    // a token's button, for flourishes that move the token itself (a shake, a tilt): animate only the individual
+    // translate, rotate and scale properties, never its transform (that's where the board puts it)
+    tokenEl: id => (typeof id === 'string' && /^[a-z0-9]{1,20}$/i.test(id) ? document.querySelector('.btok[data-id="' + id + '"]') : null),
   });
 
   (async () => {
@@ -895,12 +1040,12 @@
     st.live = navigator.onLine; st.started = true;
     st.follow = v && typeof v.follow === 'boolean' ? v.follow : phone();
     listen();
-    await readMaps(); await readChars(); await readFight();
+    await readMaps(); await readChars(); await readFight(); await readFeed();
     // the view as this device left it (the board keeps its place when you switch to the sheet and back), else fit
     if (v && Number.isFinite(v.z) && v.z > 0) { st.view = { x: v.x + (innerWidth - (v.w || innerWidth)) / 2, y: v.y + (innerHeight - (v.h || innerHeight)) / 2, z: clampZ(v.z) }; applyView(); }
     else fit();
     if (st.follow) followMe(false);
-    drawAll();
+    motion(); drawAll();
     document.body.classList.add('ready');
   })();
 })();

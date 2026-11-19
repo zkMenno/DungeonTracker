@@ -114,5 +114,24 @@
     "noTable": "That isn’t a board address. Open the board from your sheet or the DM screen.",
     "notYours": "This board isn’t yours to see: you’re not seated at this table, or it’s gone.",
     "offline": "The board can’t be reached right now. Check your connection and try again."
+  },
+  "turn": {
+    "dash": "Dash",
+    "yourMove": "Your move: {n} squares",
+    "yourMoveDashed": "Your move: {n} squares (dashing)",
+    "theirMove": "{who} can move {n} squares",
+    "theirMoveDashed": "{who} can move {n} squares (dashing)",
+    "askDash": "That’s past {who}’s speed. Dash to go up to twice as far this turn?",
+    "askOver": "That’s {n} squares past {who}’s speed this turn. Move anyway? The table will see it.",
+    "dashGo": "Dash",
+    "overGo": "Move anyway",
+    "cancel": "Cancel",
+    "wentOver": "{who} moved {n} squares past their speed"
+  },
+  "fx": {
+    "hit": "HIT",
+    "miss": "MISS",
+    "nat20": "Natural 20!",
+    "nat1": "Natural 1"
   }
 }

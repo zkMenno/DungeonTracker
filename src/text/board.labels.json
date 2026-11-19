@@ -173,5 +173,32 @@
     "noTable": "A wrong address",
     "notYours": "Not at this table",
     "offline": "Server unreachable"
+  },
+  "turn": {
+    "_": [
+      "Turn mode",
+      "While the DM runs a fight: how far the active token can still go, and the questions when a move goes further."
+    ],
+    "dash": "Label on the red band around the active token (squares reachable only with Dash)",
+    "yourMove": "Under the round line, on your own turn",
+    "yourMoveDashed": "The same after taking Dash",
+    "theirMove": "Under the round line, on someone else’s turn",
+    "theirMoveDashed": "The same after they took Dash",
+    "askDash": "Asked when a move needs Dash",
+    "askOver": "Asked when a move goes past the speed (and Dash)",
+    "dashGo": "Button: take Dash and move",
+    "overGo": "Button: move past the speed anyway",
+    "cancel": "Button: don’t move",
+    "wentOver": "Message to the whole table after a move past someone’s speed"
+  },
+  "fx": {
+    "_": [
+      "Board animations",
+      "Words that pop up on the board for a moment."
+    ],
+    "hit": "Over an enemy an attack hit",
+    "miss": "Over an enemy an attack missed",
+    "nat20": "Over a token that rolled a natural 20 (read by screen readers)",
+    "nat1": "Over a token that rolled a natural 1 (read by screen readers)"
   }
 }
