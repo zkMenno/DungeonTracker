@@ -116,23 +116,24 @@ module.exports.againOf = function againOf(a, again, v) {
   if (again === "add") return { ds, m: a.m, b: a.b + v };
   return { ds, m: a.m, b: a.b };
 };
-// The fight copy a player targets at this table: {copy, ac} or null (no fight, not in it, already down). Reads the DM's
-// fight on the server; the caller never sends ac or hp to a player.
+// The fight copy a player targets at this table: {copy, ac} or null (no fight, not in it, already down, or Hidden from
+// the players by the DM: #263). Reads the DM's fight on the server; the caller never sends ac or hp to a player.
 module.exports.targetOf = function targetOf(app, table, id) {
   let f; try { f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: table.id, dm: table.getString("dm") }); } catch (_) { return null; }
   let data = null; try { data = JSON.parse(f.getString("data") || "null"); } catch (_) {}
   const c = data && Array.isArray(data.copies) ? data.copies.find(x => x && x.id === id) : null;
   const ty = c && data.types && data.types[c.t];
-  if (!c || !ty || !(Number(c.hp) > 0)) return null;
+  if (!c || !ty || !(Number(c.hp) > 0) || c.vis === "h") return null;
   return { copy: c, ac: Number.isFinite(Number(ty.ac)) ? Number(ty.ac) : 10 };
 };
-// The copies a player may target: the fight's living copies, by name only. [] without a fight.
+// The copies a player may target: the fight's living copies, by name only, without the ones the DM hides from the
+// players (#263: vis "h"; a player's list must never name them). [] without a fight.
 module.exports.targetsOf = function targetsOf(app, table) {
   if (!table.getString("dm")) return [];
   let f; try { f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: table.id, dm: table.getString("dm") }); } catch (_) { return []; }
   let data = null; try { data = JSON.parse(f.getString("data") || "null"); } catch (_) {}
   const copies = data && Array.isArray(data.copies) ? data.copies : [];
-  return copies.filter(c => c && FOE.test(String(c.id)) && Number(c.hp) > 0).slice(0, 60).map(c => ({ id: c.id, n: String(c.name || "?").slice(0, 60) }));
+  return copies.filter(c => c && FOE.test(String(c.id)) && Number(c.hp) > 0 && c.vis !== "h").slice(0, 60).map(c => ({ id: c.id, n: String(c.name || "?").slice(0, 60) }));
 };
 // A player's seat for the target routes, checked as POST /api/roll checks a roll with a character: their own character,
 // seated at the table (a campaign table: still verified, still in that campaign). → {table, ch}; else the same 404.

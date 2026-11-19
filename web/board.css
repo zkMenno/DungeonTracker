@@ -63,6 +63,12 @@ body.mode-grid .bgrid{background-image:linear-gradient(to right,var(--brass) var
 .bface img{max-width:none;width:100%;height:100%;object-fit:cover;display:block}
 .bini{font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .4);line-height:1;color:var(--ink)}
 .btok.foe .bface{background:color-mix(in srgb,#B3261E 14%,var(--surface))}
+/* an enemy's look (#278): its creature type's icon (web/token-icons.svg), and its initial and copy number in a badge on
+   the face's bottom edge, a third of a square high (it scales with the board's zoom like the token), so copies stay apart (Goblin 1 and 2: G1, G2) */
+.blook{width:60%;height:60%;margin-bottom:14%;color:var(--ink);display:block}   /* lifted clear of the badge */
+.blook[hidden],.bbadge[hidden]{display:none}
+.bbadge{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .3);line-height:1;
+  padding:.12em .3em;border-radius:99px;background:var(--surface);color:var(--ink);box-shadow:0 0 0 calc(var(--sq) * .02 + 1px) var(--ring);white-space:nowrap;font-variant-numeric:tabular-nums}
 /* bloodied (below half): a red tint over the face, and the word in its label and pop (colour never alone) */
 .btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
 /* down: grey and tilted 8°, and stays so; the tilt and fade take 300 ms (#239; the grey itself snaps: no filter motion) */
@@ -102,14 +108,21 @@ body.offline .bbar .bb[data-act="undo"],body.offline .bbar .bb[data-act="redo"]{
 
 /* ── Empty board, the DM's tray, toasts ──────────────────────────────────────────────────────────────── */
 .bempty{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--surface);border-radius:16px;padding:16px 20px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.15);
-  text-align:center;max-width:min(420px,calc(100vw - 32px));box-sizing:border-box;z-index:8}
+  text-align:center;max-width:min(420px,calc(100vw - 32px));box-sizing:border-box;z-index:8;pointer-events:none}
+/* the note never takes a tap meant for the board under it (#267): only its button does; on phones it sits just under the
+   top bar, clear of the middle where your own token is when the board follows you */
+.bempty button{pointer-events:auto}
 .bempty p{margin:0 0 8px}.bempty p:last-child{margin:0}
+@media (max-width:640px){ .bempty{top:calc(env(safe-area-inset-top) + 68px);transform:translateX(-50%);padding:10px 16px} }
 .btray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
   overflow-x:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9}
 .btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
 .btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:none}
 .btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .btitem.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+/* a foe the DM hid from the players (#263): dashed, a little faded, still draggable (putting it on the map reveals it) */
+.btitem.hid{border-style:dashed;color:var(--muted)}
+.btitem.hid .bdot{opacity:.5}
 .bdot{width:28px;height:28px;border-radius:50%;flex:none;background:var(--surface);box-shadow:inset 0 0 0 3px var(--ring)}
 .btoasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 140px);display:grid;gap:6px;justify-items:center;z-index:20;pointer-events:none;width:min(480px,calc(100vw - 32px))}
 .btoast{background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center;overflow-wrap:anywhere;
@@ -141,6 +154,9 @@ body.offline .bbar .bb[data-act="undo"],body.offline .bbar .bb[data-act="redo"]{
 .bprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin:8px 0}
 .bprow .small{margin-right:auto}
 .bpconds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+/* what players see of an enemy (#263, the DM only): four chips, one tap each */
+.bpvis{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.bpvis .bprow{gap:6px;justify-content:flex-start;margin:6px 0 0}
 .chip{border-radius:999px;padding:6px 10px;font-size:.875rem;min-height:36px;display:inline-flex;align-items:center;gap:4px}
 .chip.on{background:color-mix(in srgb,var(--brass) 30%,var(--raised));border-color:var(--brass)}
 span.chip{cursor:default}
@@ -201,3 +217,9 @@ span.chip{cursor:default}
   @starting-style{.bpop.sheet,.bpop,.bpanel{transform:none;opacity:0}}
   .bpop.sheet.shut,.bpop.shut{transform:none;opacity:0}
 }
+/* the tablet panel's code and QR (#266: any seated player shows the board on a tablet) */
+.blinkcode{display:grid;gap:6px;justify-items:center;padding:12px;margin:8px 0;border-radius:10px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 8%,transparent)}
+.blinkqr{width:180px;max-width:100%;background:#fff;padding:6px;border-radius:8px}
+.blinkqr svg{display:block;width:100%;height:auto}
+.blinkcode code{font-size:28px;letter-spacing:.18em;font-weight:700}
+@media (max-width:640px){ .blinkqr{width:128px} .blinkcode{gap:4px;padding:8px;margin:6px 0} .blinkcode code{font-size:24px} }

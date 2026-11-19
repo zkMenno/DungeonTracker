@@ -344,9 +344,24 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .q{font-family:var(--f-num);color:var(--muted);min-width:2.6em;text-align:right}
 .item .n{flex:1;min-width:0}
 .item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
+.item:has(details.use){min-width:0}   /* (a grid row: the one-line text must not widen the .items column past the card) */
+.item details.use{margin-top:2px}   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
+.item .use > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
+  transition:transform var(--t-press) var(--ease-out)}
+.item .use > summary::-webkit-details-marker{display:none}
+.item .use > summary:active{transform:scale(.98)}
+.item .use .usetx{flex:1;min-width:0;padding:4px 0}
+.item .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+  transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
+.item .use[open] .chev{transform:translateY(4px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){ .item .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} .item .use > summary:hover .chev{border-color:var(--ink)} }
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
+.item .iname.gift{color:var(--brass)}   /* custom items and homebrew (a DM's gift): H4-10 */
+.binvb{display:flex;gap:8px;align-items:center;margin-left:auto}
+.gpin.on{color:var(--brass);border-color:var(--brass)}
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left;overflow-wrap:anywhere;hyphens:auto}   /* a .term button: tap for the item's tooltip (§11) */
 .item .n > .chip{margin-left:4px;vertical-align:2px}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
@@ -1783,7 +1798,7 @@ h3 .emo{font-size:.9em}
 .srrow .srbtns{justify-self:end}
 .srrow .srbtns .piplbl{display:none}
 .srrow .pip{width:26px!important;height:26px!important;font-size:.8rem}
-.srroll{grid-area:r;justify-self:end}
+.srroll{grid-area:r;justify-self:end;display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .srroll .btn{min-height:40px;padding:6px 14px}
 .srend{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
 .srend .btn{min-height:42px}
@@ -2074,6 +2089,7 @@ button.chip.ic.term{text-decoration:none}
 .item.gr{align-items:center;gap:6px 12px}
 .item.gr .n{flex:1 1 auto}
 .item.gr:has(> .atline) .n{flex-basis:100%}
+.item.gr > details.use{flex:0 0 100%;min-width:0}   /* the folded "what it does" line (#276): its own line under the name and buttons */
 .item.gr > .atline{flex:none}
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;align-self:center;flex-wrap:wrap;flex:0 1 auto;max-width:100%;margin-left:auto}
 @container (min-width:400px){
@@ -2082,6 +2098,7 @@ button.chip.ic.term{text-decoration:none}
   .item.gr > .n{grid-area:n}
   .item.gr > .atline{grid-area:at;justify-self:start}
   .item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0}
+  .item.gr > details.use{grid-column:1 / -1}
 }
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}
@@ -2356,6 +2373,8 @@ button.chip.ic.term{text-decoration:none}
 .pkh{margin:12px 0 6px;font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .pklist{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .pklist li + li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.pknew{background:color-mix(in srgb,var(--brass) 14%,transparent);border-radius:10px}   /* H4-12: a new item from D&D Beyond stands out */
+.pknewtag{display:inline-block;margin-right:4px;padding:1px 8px;border-radius:999px;background:var(--brass);color:var(--bg,#fff);font-weight:700;font-size:.85em}
 .pkrow{display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:10px 12px;cursor:pointer}
 @media (hover:hover) and (pointer:fine){ .pkrow:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)} }
 .pkrow:active{background:color-mix(in srgb,var(--ink) 11%,transparent)}
@@ -2797,3 +2816,11 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 
 /* ── Roll card focus: while the dice roll, the card itself holds keyboard focus (§4 rollFocus) for a moment; no ring ── */
 .roll[tabindex="-1"]:focus{outline:none}
+
+/* "✍️ I rolled it" beside a roll button, and "✍️ Use my roll instead" on a roll card (#274 C, src/engine/06c-own-dice.js,
+   23-shared-rolls.js): a quiet second button, so the roll button stays the main one */
+.btn.mine { border-style: dashed; white-space: nowrap; }
+.atkgo, .rollbtns { display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 0; }
+.redorow { justify-content: flex-end; }
+.minerow { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.qrmine { margin-inline-start: auto; }

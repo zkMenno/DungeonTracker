@@ -400,7 +400,7 @@
     "feedTitle": "Card heading: the table’s rolls",
     "empty": "Rolls card with nothing yet",
     "partyTitle": "Party sheets card: title",
-    "partyText": "Party sheets card: what it lists, under the title",
+    "partyText": "Home page, Party tab: card text",
     "partyEmpty": "Party sheets card with no shared sheets yet",
     "partyCode": "Party sheets card on a table without a campaign",
     "partyLoading": "Party sheets card while it reads",
@@ -415,7 +415,6 @@
     "actionFailed": "Table card: Delete, Stop being the DM, ✕ or New code failed",
     "rollFailed": "Message: a roll or a check failed",
     "partyLink": "Home page, Party tab: card heading",
-    "partyText": "Home page, Party tab: card text",
     "open": "Button / link to the DM screen",
     "onboard": "First step for a new account: a line for DMs, before the link",
     "another": "DM screen, for a DM who already has a table: the folded “become the DM” card",
@@ -436,6 +435,10 @@
     "turnOrder": "Text: Turn order",
     "round": "Text: Round {n}",
     "turnsEmpty": "Text: When the players roll Initiative on their…",
+    "initCallOut": "Text above the boxes where the DM types a player’s initiative (players who rolled real dice call their number out)",
+    "initFor": "Screen-reader label of one such box ({name} = the character)",
+    "initEdit": "Screen-reader label of a player’s number in the turn order: tapping it lets the DM change it ({name} = the character)",
+    "initBad": "Message when the DM types something that isn’t a usable initiative",
     "newFight": "Text: New fight",
     "nextTurn": "Text: Next turn",
     "endFight": "Text: End fight (button)",
@@ -523,6 +526,34 @@
       "fAtkDmg": "Text: Damage",
       "addAtk": "Text: Add an attack",
       "fNotes": "Text: Notes: traits to remember",
+      "fLook": "Text: label for the enemy token look picker (#278)",
+      "fLookHelp": "Text: help under the token look picker",
+      "look": {
+        "_": [
+          "Enemy token looks on the map (#278)"
+        ],
+        "auto": [
+          "Text: token look chosen automatically",
+          "{kind} is the creature type’s name, e.g. Undead."
+        ],
+        "autoNone": "Text: no creature type known: the token shows the initial",
+        "none": "Text: token shows the initial only",
+        "swarm": "Text: creature type name Swarm",
+        "beast": "Text: creature type name Beast",
+        "undead": "Text: creature type name Undead",
+        "dragon": "Text: creature type name Dragon",
+        "humanoid": "Text: creature type name Humanoid",
+        "monstrosity": "Text: creature type name Monstrosity",
+        "fiend": "Text: creature type name Fiend",
+        "elemental": "Text: creature type name Elemental",
+        "giant": "Text: creature type name Giant",
+        "construct": "Text: creature type name Construct",
+        "plant": "Text: creature type name Plant",
+        "fey": "Text: creature type name Fey",
+        "celestial": "Text: creature type name Celestial",
+        "aberration": "Text: creature type name Aberration",
+        "ooze": "Text: creature type name Ooze"
+      },
       "delete": "Text: Delete",
       "deleteSure": [
         "Text: Delete {name} from your list? Enemies already i…",
@@ -612,7 +643,15 @@
       "gsTag": "Text: {ab} save {n}",
       "gsAutoFail": "Text: {ab} save fails",
       "gsPass": "Text: pass",
-      "gsFail": "Text: fail"
+      "gsFail": "Text: fail",
+      "visTitle": "DM screen and the DM's board, an enemy: heading over the four choices of what the players see of it (#263)",
+      "visH": "Choice: the enemy is not on the players' board, turn strip or target list at all",
+      "visN": "Choice: players see the enemy's name, nothing about its health or conditions",
+      "visB": "Choice (the default): players see 'bloodied' below half HP and 'down' at 0, plus conditions",
+      "visP": "Choice: players see an HP bar rounded to 10 %, never the numbers",
+      "visTagH": "On the enemy's closed row: this enemy is hidden from the players",
+      "visTagN": "On the enemy's closed row: the players only see its name",
+      "visTagP": "On the enemy's closed row: the players see an HP bar"
     }
   },
   "units": {

@@ -344,7 +344,13 @@
     "rollForMe": "Roll for me",
     "use": "Use these",
     "shared": "🎲 Your own dice, shared with {table}",
-    "toDm": "🎲 Your own dice, sent to the DM only"
+    "toDm": "🎲 Your own dice, sent to the DM only",
+    "mine": "I rolled it",
+    "mineLabel": "I rolled it: type what your dice show for {what}",
+    "redo": "Use my roll instead",
+    "redoTitle": "Your roll instead",
+    "redoHint": "Type what your dice showed. The app’s roll is undone and yours counts.",
+    "keep": "Cancel"
   },
   "aim": {
     "aimAt": "Aim at",

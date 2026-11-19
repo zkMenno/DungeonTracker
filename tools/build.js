@@ -86,6 +86,7 @@ fs.copyFileSync(out+'/web/engine/main.js', out+'/engine.js');   // linted before
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
 for (const y of ['2024', '2014']) fs.copyFileSync(path.join(__dirname,'..','data','monsters-'+y+'.json'), out+'/web/monsters-'+y+'.json');   // 📖 DM monster book (tools/monsters.py), fetched when opened
 fs.copyFileSync(path.join(__dirname,'..','src','spell-areas.json'), out+'/web/spell-areas.json');   // map mode's spell areas and summons (tools/spell-areas.js, #255), fetched when a board needs them
+fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+'/web/art-prompts.json');   // 🎨 the art library's base pack prompts (tools/art/prompts.py), fetched by the Site admin's Art tab only
 // Packs: only the ones the web app can load: bare (everyone), the try-out characters' (web/try-boot.js) and those the
 // server hands out (PACKS in server/pb_hooks/ddb_utils.js). The others (wick, tester2) are for claude.ai sheets only.
 { const served = (R('server/pb_hooks/ddb_utils.js').match(/const PACKS = \{([^}]*)\}/) || [, ''])[1].match(/"([a-z0-9-]+)"/g) || [];
@@ -312,6 +313,7 @@ fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js fro
   fs.writeFileSync(out+'/pb_hooks/go-texts.json', JSON.stringify({ codeGone: plain('server.account.codeGone'), tooManyWrongCodes: plain('server.account.tooManyWrongCodes'), busy: plain('server.ddb.lotsOfPlayersAre'),
     ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])),
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
+    ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
     mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
@@ -425,7 +427,7 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|spell-areas\.json|board-fx\.(?:js|css)|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|spell-areas\.json|board-fx\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');

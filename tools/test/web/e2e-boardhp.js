@@ -13,6 +13,8 @@
 // within a second of the save. Screenshots: the DM's pop (laptop, light), Corwin's board (laptop, dark) and Pip's
 // phone board (390 × 844, dark), boardhp-*.png in $OUT. Then a tablet with the DM's board link (no account) opens
 // the board and sees the map, the tokens and Pip's HP from the same summary (#271; boardhptest checks its reads).
+// Then (#266) Pip's player shows the board on a tablet from the board's Tablet panel (code and QR); the DM's Board
+// card lists Pip's link and ends it.
 // Run: node tools/test/web/e2e-boardhp.js [server URL], or through bash tools/verify.sh e2e-boardhp.
 const { chromium } = require('playwright'), watch = require('./watch');
 const B = process.argv[2] || 'http://127.0.0.1:8090';
@@ -146,6 +148,25 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await tab.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'), null, { timeout: 5000 }).catch(() => {});
   await tab.screenshot({ path: watch.shot('boardhp-tablet-1024.png') });
   ok('no errors on the tablet', !tab.errs.length, tab.errs.slice(0, 5));
+
+  // ── Any seated player hosts the board link (#266): Pip's phone shows a code; the DM's screen lists it and ends it ──
+  await a.click('#btabbtn'); await a.waitForSelector('#bpanel:not([hidden]) [data-act="linkmake"]');
+  await a.click('#bpanel [data-act="linkmake"]'); await a.waitForSelector('#bpanel .blinkcode code');
+  const pipCode = (await a.textContent('#bpanel .blinkcode code')).trim();
+  ok('Pip\'s player shows the board on a tablet from the board: a 6-letter code and a QR', /^[A-Z]{6}$/.test(pipCode) && await a.isVisible('#bpanel .blinkqr svg'), pipCode);
+  await a.waitForFunction(() => !document.getAnimations().some(x => x.playState === 'running'));
+  await a.screenshot({ path: watch.shot('boardhp-pip-tablet-panel-390-dark.png') });
+  ok('…with End board link in view on the phone, no scrolling', await a.$eval('#bpanel [data-act="linkend"]', e => { const r = e.getBoundingClientRect(), p = e.closest('#bpanel').getBoundingClientRect(); return r.bottom <= p.bottom && r.top >= p.top; }));
+  await d.goto(B + '/dm.html'); await d.waitForSelector('#dmboard');
+  await d.waitForSelector('#dmboard [data-endlink]', { timeout: 8000 }).catch(() => {});
+  const line = await d.textContent('#dmboard .dmlinks').catch(() => '');
+  ok('the DM\'s Board card lists Pip\'s link by name', /Pip Mossbottom’s board link/.test(line), line);
+  await d.screenshot({ path: watch.shot('boardhp-dm-card-1280-light.png'), clip: await d.$eval('#dmboard', e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top + scrollY, width: r.width, height: r.height }; }), fullPage: true });
+  await d.click('#dmboard [data-endlink]');
+  await d.waitForFunction(() => !document.querySelector('#dmboard [data-endlink]'), null, { timeout: 5000 }).catch(() => {});
+  ok('the DM ends it: gone from the card', !(await d.$('#dmboard [data-endlink]')));
+  const pst = await call(a, '/api/board/link/status', { table: tid });
+  ok('…and Pip\'s link is off', pst.s === 200 && pst.j.active === false, pst);
   ok('no errors on Corwin\'s board', !h.errs.length, h.errs.slice(0, 5));
   ok('no page errors', !a.errs.length && !d.errs.length, a.errs.concat(d.errs).slice(0, 5));
   await b.close();

@@ -106,8 +106,11 @@
     if (t.k === 'f') {
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
-      return { name: f.n, pic: '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
-        cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: st.isDm && !!c };
+      // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
+      if (c) return { name: c.name || f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+        bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
+      return { name: f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+        cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);
     const ch = st.chars[t.id], seat = ((st.board && st.board.party) || []).find(x => x && x.id === t.id);
@@ -150,6 +153,8 @@
   const label = (t, i) => {
     let s = i.name;
     if (i.readable && i.max != null) s += ', {{plain:board.token.hpOf hp=' + i.hp + ' max=' + i.max + '}}';
+    else if (i.bar != null) s += ', {{plain:board.token.hpBar pct=' + Math.round(i.bar * 100) + '}}';
+    if (i.vis === 'n') s += ', {{plain:home.dm.foes.visTagN}}'; else if (i.vis === 'p') s += ', {{plain:home.dm.foes.visTagP}}';   // the DM's board (#263)
     if (i.down) s += ', {{plain:sheet.header.down}}'; else if (i.bloodied) s += ', {{plain:board.token.bloodied}}';
     if (i.cond.length) s += ', ' + i.cond.join(', ');
     if (i.summon) s += ', {{plain:board.summon.of who=' + i.caster + '}}';
@@ -277,7 +282,7 @@
       let el = box.querySelector('[data-id="' + t.id + '"]');
       if (!el) {
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
-        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
+        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
         const im = el.querySelector('img'); im.addEventListener('error', () => { im.dataset.bad = im.getAttribute('src') || ''; im.hidden = true; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
         box.appendChild(el);
@@ -300,6 +305,11 @@
     l.rel = 'stylesheet'; l.href = v('/board-fx.css'); document.head.appendChild(l);
     s.src = v('/board-fx.js'); s.onerror = () => { fxLoaded = false; }; document.head.appendChild(s);
   }
+  const initialOf = n => Array.from(String(n || '').trim() || '?')[0].toUpperCase();
+  // the enemy looks (#278): web/token-icons.svg's symbols t-<look>, game-icons.net (CC BY 3.0, credited on /legal.html).
+  // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
+  const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
+  const TOKEN_ICONS = '/token-icons.svg' + (ASSET_V['/token-icons.svg'] ? '?v=' + ASSET_V['/token-icons.svg'] : '');
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
     el.style.width = el.style.height = (t.sz * sq) + 'px';
@@ -310,12 +320,18 @@
     el.classList.toggle('active', activeChar() === t.id);
     el.setAttribute('aria-label', label(t, i));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
+    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), useLook = !!(i.look && !(i.pic && img.dataset.bad !== i.pic));
     if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
-    else { img.hidden = true; img.removeAttribute('src'); ini.textContent = i.emo || Array.from(i.name.trim() || '?')[0].toUpperCase(); }
+    else { img.hidden = true; img.removeAttribute('src'); ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
+    // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
+    look.toggleAttribute('hidden', !useLook); badge.hidden = !useLook;   // (an <svg> has no .hidden property: the attribute)
+    if (useLook) { const href = TOKEN_ICONS + '#t-' + i.look; if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
+      badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
-    bar.hidden = !(i.readable && !i.foe && i.max);   // (summons too: their HP bar under the token)
-    if (!bar.hidden) { const f = Math.max(0, Math.min(1, i.hp / i.max)); bar.firstChild.style.transform = 'scaleX(' + f + ')'; bar.classList.toggle('low', f <= 0.25); }
+    // (summons too: their HP bar under the token; an enemy's only when the DM shows players its HP bar, #263, and then on the DM's board too)
+    bar.hidden = !(i.readable && !i.foe && i.max) && i.bar == null && i.vis !== 'p';
+    if (!bar.hidden) { const f = i.bar != null ? i.bar : Math.max(0, Math.min(1, i.hp / i.max)); bar.firstChild.style.transform = 'scaleX(' + f + ')'; bar.classList.toggle('low', f <= 0.25); }
     const conds = el.querySelector('.bconds'), shown = i.cond.slice(0, 3).map(n => COND_EMO[n] || '•').join('');
     conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : ''); conds.hidden = !i.cond.length;
   }
@@ -422,6 +438,8 @@
     const lk = $('#block'); if (lk) { lk.setAttribute('aria-pressed', String(!!(b && b.locked))); lk.disabled = !st.live; lk.querySelector('.blab').textContent = b && b.locked ? '{{plain:board.bar.locked}}' : '{{plain:board.bar.lock}}'; }
     for (const id of ['#bmapsbtn', '#bgridbtn']) set(id, undefined, !st.live);
     set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid');
+    set('#btabbtn', st.panel === 'tablet', !st.live);
+    const tb = $('#btabbtn'); if (tb) tb.hidden = TABLET;   // a tablet session can't host a link
     const lockNote = $('#blocknote'); if (lockNote) lockNote.hidden = !(b && b.locked && !st.isDm);
     document.body.classList.toggle('dm', st.isDm);
     for (const m of ['grid', 'corners', 'maps']) document.body.classList.toggle('mode-' + m, st.mode === m);
@@ -445,7 +463,9 @@
     if (tr.hidden) { tr.innerHTML = ''; return; }
     tr.innerHTML = '<span class="btraylab">{{board.tray.place}}</span>'
       + chars.map(m => '<button type="button" class="btitem" data-place="c" data-id="' + esc(m.character) + '"><span class="bdot" style="--ring:' + ringOf(m.character) + '"></span><span class="btn-n">' + esc(m.name || '?') + '</span></button>').join('')
-      + foes.map(c => '<button type="button" class="btitem foe" data-place="f" data-id="' + esc(c.id) + '"><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">' + esc(c.name || '?') + '</span></button>').join('');
+      + foes.map(c => '<button type="button" class="btitem foe' + (visOf(c) === 'h' ? ' hid' : '') + '" data-place="f" data-id="' + esc(c.id) + '"'
+        + (visOf(c) === 'h' ? ' title="{{attr:board.tray.hiddenHelp}}"' : '') + '><span class="bdot" style="--ring:#B3261E"></span><span class="btn-n">'
+        + (visOf(c) === 'h' ? '<span aria-hidden="true">🙈 </span>' : '') + esc(c.name || '?') + (visOf(c) === 'h' ? '<span class="vh"> ({{board.tray.hidden}})</span>' : '') + '</span></button>').join('');
   }
 
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
@@ -805,6 +825,14 @@
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPop(t.id); }
   }
 
+  // What players see of an enemy (#263; the rule: server/pb_hooks/board_utils.js foesSummary): h Hidden (its token
+  // leaves the board), n Name only, b Bloodied/down (the default: no vis stored), p HP bar (tenths, never numbers).
+  // The DM changes it here or on the DM screen's enemy row, any moment mid-session (Menno, 19 Nov).
+  const VIS = ['h', 'n', 'b', 'p'];
+  const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
+  const VIS_WORD = { h: '{{plain:home.dm.foes.visH}}', n: '{{plain:home.dm.foes.visN}}', b: '{{plain:home.dm.foes.visB}}', p: '{{plain:home.dm.foes.visP}}' };
+  const visRow = (t, i, off) => t.k === 'f' && st.isDm && i.vis ? '<div class="bpvis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span><div class="bprow">'
+    + VIS.map(v => '<button type="button" class="chip' + (i.vis === v ? ' on' : '') + '" data-act="vis" data-v="' + v + '" aria-pressed="' + (i.vis === v) + '"' + (off ? ' disabled' : '') + '>' + (v === 'h' ? '<span aria-hidden="true">🙈</span> ' : '') + esc(VIS_WORD[v]) + '</button>').join('') + '</div></div>' : '';
   // ── The token pop (popover on a computer, bottom sheet on a phone) ───────────────────────────────────────
   function openPop(id) { st.pop = { id, amt: (st.pop && st.pop.amt) || '' }; paintPop(); const p = $('#bpop'); if (p) { const f = p.querySelector('input,button:not([disabled])'); if (f && FINE.matches) f.focus({ preventScroll: true }); } }
   function closePop() { if (!st.pop) return; st.pop = null; const p = $('#bpop'); if (p) { p.classList.add('shut'); p.setAttribute('aria-hidden', 'true'); setTimeout(() => { if (!st.pop) p.hidden = true; }, 160); } }
@@ -815,7 +843,8 @@
     const hpRow = i.readable && i.max != null
       ? '<div class="bphp"><b class="num">' + i.hp + '</b> <span class="muted">{{board.pop.of max=' + i.max + '}}</span>' + (i.temp ? ' <span class="muted">{{board.pop.temp n=' + i.temp + '}}</span>' : '') + '</div>'
         + '<div class="bhpbar" aria-hidden="true"><i style="transform:scaleX(' + Math.max(0, Math.min(1, i.hp / i.max)) + ')"></i></div>'
-      : '<div class="bphp">' + (i.down ? '<b>{{sheet.header.down}}</b>' : i.bloodied ? '<b class="bld">{{board.token.bloodied}}</b>' : i.foe ? '<span class="muted">{{board.pop.foeUnhurt}}</span>' : '<span class="muted">{{board.pop.notShared}}</span>') + '</div>';
+      : '<div class="bphp">' + (i.down ? '<b>{{sheet.header.down}}</b>' : i.bloodied ? '<b class="bld">{{board.token.bloodied}}</b>' : i.foe ? '<span class="muted">{{board.pop.foeUnhurt}}</span>' : '<span class="muted">{{board.pop.notShared}}</span>') + '</div>'
+        + (i.bar != null ? '<div class="bhpbar" aria-hidden="true"><i style="transform:scaleX(' + i.bar + ')"></i></div>' : '');   // an enemy's HP bar the DM shows players (#263): no numbers
     const edit = i.mayEdit && i.readable;
     const ctrls = edit
       ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
@@ -836,7 +865,7 @@
       + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><b class="num">' + (t.sp * 1.5).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' m</b><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
       + '<button type="button" class="btn small" data-act="remove"' + (off ? ' disabled' : '') + '>{{board.pop.remove}}</button></div>' : '';
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2><button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + dmTools;
+      + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + visRow(t, i, off) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -877,10 +906,10 @@
   // the DM's enemy: the fight changes on the server (POST /api/foes/fight), the DM screen takes it in live
   async function fightChange(id, fn) {
     try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (e) { toast(errText(e), 'bad'); return; }
-    const c = st.fight && (st.fight.copies || []).find(x => x.id === id); if (!c) return;
+    const c = st.fight && (st.fight.copies || []).find(x => x.id === id); if (!c) return false;
     fn(c);
-    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); }
-    catch (e) { toast(errText(e), 'bad'); readFight(); }
+    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintPop(); paintTray(); return true; }
+    catch (e) { toast(errText(e), 'bad'); readFight(); return false; }
   }
   function popAct(act, btn) {
     const t = st.pop && st.board.tokens.find(x => x.id === st.pop.id); if (!t) return;
@@ -888,6 +917,11 @@
     if (!st.live) return;
     const dmOn = t.k === 'c' && st.isDm && !info(t).mine;   // the DM on a player's character: the server route
     const amt = Math.max(0, Math.min(999, Math.floor(+(($('#bpamt') || {}).value || 0))));
+    if (act === 'vis') {   // Hidden: the token leaves every board (the DM's too; it waits in the tray, marked)
+      const v = btn.dataset.v; if (t.k !== 'f' || !VIS.includes(v)) return;
+      fightChange(t.id, c => { if (v === 'b') delete c.vis; else c.vis = v; }).then(ok => { if (ok && v === 'h') { closePop(); toast('{{plain:board.pop.hidden name=' + String(info(t).name) + '}}'); } });
+      return;
+    }
     if (act === 'hp') {
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
@@ -943,7 +977,8 @@
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
     if (st.panel === which) { closePanel(); return; }
-    st.panel = which; st.mode = which === 'grid' ? 'grid' : 'maps'; st.corners = [];
+    st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : ''; st.corners = [];
+    if (which === 'tablet') linkStatus();
     st.gridDraft = which === 'grid' ? Object.assign({}, G()) : null;
     closePop(); paintPanel(); drawAll();
   }
@@ -953,6 +988,7 @@
     const p = $('#bpanel'); if (!p) return;
     if (!st.panel) { p.hidden = true; return; }
     p.hidden = false;
+    if (st.panel === 'tablet') { paintLinkPanel(p); return; }
     if (st.panel === 'grid') {
       const g = G();
       p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
@@ -970,6 +1006,42 @@
     p.innerHTML = '<div class="bphead"><h2>{{board.maps.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (rows ? '<ul class="bmlist">' + rows + '</ul>' : '<p class="muted">{{board.maps.none}}</p>')
       + '<div class="bprow"><span class="small muted">{{board.maps.limits}}</span><button type="button" class="btn primary" data-act="pickmap"' + (st.maps.length >= 5 ? ' disabled' : '') + '>{{board.maps.upload}}</button></div>';
+  }
+  // ── Show the board on a tablet (#266, Menno 19 Nov: any seated player may host the board link, not only the DM) ──
+  // The same link as the DM screen's Board card (#240): a 6-letter code and a QR for /tablet#CODE, 12 hours, ended by
+  // its host (or the DM, from the DM screen). One link per host: a new code ends this host's older one.
+  const TABLET = (() => { try { return !!(pb.authStore.record && pb.authStore.record.collectionName === 'board_guests'); } catch (_) { return false; } })();
+  const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '' };
+  let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
+  const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
+  const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (_) { return ''; } };
+  const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  async function linkStatus() {
+    try { const r = await api('/api/board/link/status', { table: TID }); L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on) L.code = ''; }
+    catch (_) { /* the panel still offers to show one */ }
+    if (st.panel === 'tablet') paintPanel();
+  }
+  async function linkDo(path) {
+    if (L.busy) return; L.busy = true; L.msg = ''; paintPanel();
+    try {
+      const r = await api(path, { table: TID });
+      if (path === '/api/board/link') { L.on = true; L.code = r.code; L.until = r.expires; L.screens = 0; await qrLib().catch(() => {}); }
+      else { L.on = false; L.code = ''; L.msg = '{{plain:server.boardLink.ended}}'; }
+    } catch (e) { L.msg = errText(e); }
+    L.busy = false; paintPanel();
+    const f = $('#bpanel [data-act="' + (L.on ? 'linkend' : 'linkmake') + '"]'); if (f && FINE.matches) f.focus({ preventScroll: true });
+  }
+  function paintLinkPanel(p) {
+    const url = location.origin + '/tablet', dis = L.busy || !st.live ? ' disabled' : '';
+    const msg = L.msg ? '<p class="small" role="status">' + esc(L.msg) + '</p>' : '';
+    const head = '<div class="bphead"><h2>{{server.boardLink.playerTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>';
+    if (!L.on) { p.innerHTML = head + '<p class="small muted">{{server.boardLink.playerText}}</p>' + msg
+      + '<div class="bprow"><button type="button" class="btn primary" data-act="linkmake"' + dis + '>{{server.boardLink.showTablet}}</button></div>'; return; }
+    const code = L.code ? '<div class="blinkcode"><b>{{server.boardLink.scan}}</b>' + (window.qrcode ? '<div class="blinkqr" aria-hidden="true">' + qrSvg(url + '#' + L.code) + '</div>' : '')
+      + '<p class="small">' + esc('{{plain:server.boardLink.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><code aria-label="' + esc(L.code.split('').join(' ')) + '">' + esc(L.code) + '</code></div>' : '';
+    p.innerHTML = head + code + '<p class="small muted">' + esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}') + '</p>' + msg
+      + '<div class="bprow">' + (L.code ? '' : '<button type="button" class="btn" data-act="linkmake"' + dis + '>{{server.boardLink.newCode}}</button>')
+      + '<button type="button" class="btn danger" data-act="linkend"' + dis + '>{{server.boardLink.end}}</button></div>';
   }
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);
@@ -1006,8 +1078,12 @@
     if (kind === 'c') { const ch = st.chars[id]; if (ch && ch.D) { sp = Math.max(0, Math.min(40, Math.floor((ch.D.speedM || 9) / 1.5 + 1e-9))); } }
     else { const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null;
       const m = ty && String(ty.kind || '').match(/^\s*(tiny|small|medium|large|huge|gargantuan)\b/i); if (m) sz = SIZES[m[1].toLowerCase()]; }
-    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2);
-    layout({ place: [{ k: kind, id, x: at.x, y: at.y, sz, sp }] });
+    const at = snap(w.x - sz * g.sq / 2, w.y - sz * g.sq / 2), put = () => layout({ place: [{ k: kind, id, x: at.x, y: at.y, sz, sp }] });
+    // a Hidden enemy (#263) put on the map is revealed there (an ambush): shown as Bloodied/down, then placed (the server
+    // refuses to place a Hidden copy)
+    const c = kind === 'f' && st.fight && (st.fight.copies || []).find(x => x.id === id);
+    if (c && visOf(c) === 'h') { fightChange(id, x => { delete x.vis; }).then(ok => { if (ok) { put(); toast('{{plain:board.tray.revealed name=' + String(c.name || '?') + '}}'); } }); return; }
+    put();
   }
 
   // ── Clicks ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -1025,6 +1101,9 @@
       case 'redo': step('redo'); break;
       case 'lock': layout({ locked: !st.board.locked }).then(ok => ok && toast(st.board.locked ? '{{plain:board.msg.lockedNow}}' : '{{plain:board.msg.unlockedNow}}')); break;
       case 'maps': openPanel('maps'); break;
+      case 'tablet': openPanel('tablet'); break;
+      case 'linkmake': linkDo('/api/board/link'); break;
+      case 'linkend': linkDo('/api/board/link/end'); break;
       case 'grid': openPanel('grid'); break;
       case 'closepanel': closePanel(); break;
       case 'pickmap': { const f = $('#bfile'); if (f) { f.value = ''; f.click(); } break; }
@@ -1079,6 +1158,7 @@
       + '<span id="bmode" class="bmode" role="status"></span>'
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
+      + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'
       + '<button type="button" class="bb" id="bgridbtn" data-act="grid" aria-pressed="false"><span aria-hidden="true">#</span><span class="blab">{{board.bar.grid}}</span></button>'
       + '<button type="button" class="bb" id="block" data-act="lock" aria-pressed="false"><span aria-hidden="true">🔒</span><span class="blab">{{board.bar.lock}}</span></button></span>'

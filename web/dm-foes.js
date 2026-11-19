@@ -90,17 +90,28 @@
   const opt = (v, lo, hi) => v === null || v === undefined || String(v).trim() === '' || !isFinite(+String(v).replace(/[−–]/g, '-')) ? null : num(String(v).replace(/[−–]/g, '-'), lo, hi, null);
   const rcOf = v => [4, 5, 6].includes(+v) ? +v : 0;
   const six = (a, lo, hi) => ABS.map((_, i) => opt(Array.isArray(a) ? a[i] : null, lo, hi));
+  // An enemy token's look on the map board (#278): "none" (initial only) or a creature type's icon (web/token-icons.svg).
+  // Not chosen: the board follows the type's creature type (server/pb_hooks/board_utils.js lookOf, same list and order).
+  const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
+  const LOOK_OK = ['none'].concat(LOOKS);
+  const lookFromKind = kind => { const w = String(kind || '').toLowerCase().split('(')[0].split(/[^a-z]+/); return LOOKS.find(l => w.includes(l)) || ''; };
   function cleanType(o){
     if (!o || typeof o !== 'object') return null;
     // hit: the to-hit bonus, or null for an action with no attack roll; rc: recharges on a d6 roll of rc or more
     const atk = (Array.isArray(o.atk) ? o.atk : []).slice(0, MAX_ATK).map(a => ({ n: txt(a && a.n, 40), hit: opt(a && a.hit, -20, 40), dmg: a && parseDmg(a.dmg) ? txt(a.dmg, 40) : '', rc: rcOf(a && a.rc) })).filter(a => a.n);
-    return { id: goodId(o.id) ? o.id : newId(), name: txt(o.name, 60) || '?', ac: num(o.ac, 0, 40, 10), hp: num(o.hp, 1, 9999, 1),
+    const t = { id: goodId(o.id) ? o.id : newId(), name: txt(o.name, 60) || '?', ac: num(o.ac, 0, 40, 10), hp: num(o.hp, 1, 9999, 1),
       hpf: parseDmg(o.hpf, true) ? txt(o.hpf, 20) : '', ib: num(o.ib, -10, 30, 0), atk, notes: txt(o.notes, 400),
       la: num(o.la, 0, 5, 0), ab: six(o.ab, 1, 30), sv: six(o.sv, -10, 20),
       x: longTxt(o.x, 2600), src: txt(o.src, 50), cr: txt(o.cr, 6), kind: txt(o.kind, 60), u: num(o.u, 0, 9e15, 0) };   // u: when it was last changed (ms), so the newer copy wins between devices
+    if (LOOK_OK.includes(o.look)) t.look = o.look;   // the token's look (#278), only when the DM chose one (as server/pb_hooks/foes_utils.js)
+    return t;
   }
   // a save's bonus: its own, else the score's modifier, else +0
   const saveBonus = (ty, i) => ty.sv[i] !== null ? ty.sv[i] : ty.ab[i] !== null ? Math.floor((ty.ab[i] - 10) / 2) : 0;
+  // What players see of a copy (#263; the server's rule: server/pb_hooks/board_utils.js foesSummary): h Hidden, n Name
+  // only, b Bloodied/down (the default, stored as no vis at all), p HP bar (tenths, never numbers)
+  const VIS = ['h', 'n', 'b', 'p'];
+  const visOf = c => c && VIS.includes(c.vis) ? c.vis : 'b';
   function cleanFight(o){
     const f = { types: Object.create(null), copies: [], num: Object.create(null), init: Object.create(null), lair: false };   // no inherited keys: a monster named "constructor" must not find one
     if (!o || typeof o !== 'object') return f;
@@ -112,6 +123,7 @@
       f.copies.push({ id: c.id, t: c.t, name: txt(c.name, 60) || '?', max, hp: num(c.hp, 0, max, max),
         cond: CONDS.map(x => x[0]).filter(n => Array.isArray(c.cond) && c.cond.includes(n)),   // known names only, each once, in the list's order
         lu: num(c.lu, 0, ty.la, 0), sp: ty.atk.map((a, i) => i).filter(i => ty.atk[i].rc && Array.isArray(c.sp) && c.sp.includes(i)) });
+      if (VIS.includes(c.vis) && c.vis !== 'b') f.copies[f.copies.length - 1].vis = c.vis;   // what players see (#263); none = Bloodied/down
     }
     for (const k of Object.keys(o.num || {})) if (f.types[k]) f.num[k] = num(o.num[k], 0, 999, 0);
     for (const k of Object.keys(o.init || {}).slice(0, 60)) { const ids = (Array.isArray(o.init[k]) ? o.init[k] : []).filter(i => f.copies.some(c => c.id === i)); if (ids.length) f.init[txt(k, 80).toLowerCase()] = ids; }
@@ -338,12 +350,16 @@
   const aliveRow = key => { ensure(); const ids = S.fight.init[key]; return !Array.isArray(ids) || ids.map(copyOf).filter(Boolean).some(alive); };
   // "Bloodied" for a turn-order row (phase 3; Menno, 11 Nov: a group row shows it as soon as any standing copy is at
   // half its HP or below). The players' strip gets only this yes/no, never HP or AC (dm.js turnsPublic).
-  const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max); };
+  // Only copies the players see at "Bloodied" or "HP bar" count (#263): a Name only or Hidden copy never shows it.
+  const bloodRow = key => { ensure(); const ids = S.fight.init[key]; return Array.isArray(ids) && ids.map(copyOf).filter(Boolean).some(c => alive(c) && c.hp * 2 <= c.max && !['h', 'n'].includes(visOf(c))); };
+  // A row whose copies are all Hidden from the players (#263): dm.js leaves it off their strip (the server checks it
+  // again, board_utils turnsSeen, by the same match of row name to copies)
+  const hiddenRow = key => { ensure(); const cs = (S.fight.init[key] || []).map(copyOf).filter(Boolean); return cs.length > 0 && cs.every(c => visOf(c) === 'h'); };
   // the Lair row for the turn order (dm.js turnOrder): initiative 20, losing ties; none when the switch is off
   const lairRows = () => { ensure(); return S.fight.lair ? [{ name: '{{plain:home.dm.foes.lairRow}}', t: 20, pc: false, c: '', hid: false, lair: true }] : []; };
 
   // a new fight: the enemies stay, but none has rolled initiative yet (dm.js calls this when New fight starts)
   const newFight = () => { ensure(); S.fight.init = Object.create(null); saveFight(); H.repaint(); };
   /*__PARTS__*/   // tools/build.js puts the parts here (fight, book, bestiary, taps), inside this same function
-  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, bloodied: bloodRow, newFight, lair: lairRows, turnStart, escape: () => escapeKey() }; } };
+  window.DMFoes = { init: hooks => { H = hooks; SY = makeSync(); bind(H.root); SY.start(); return { card, alive: aliveRow, bloodied: bloodRow, hidden: hiddenRow, newFight, lair: lairRows, turnStart, escape: () => escapeKey() }; } };
 })();

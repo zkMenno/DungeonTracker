@@ -1279,6 +1279,10 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .dmfield{display:grid;gap:4px}
 .dmfield input,.dmfield select{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:100%}
 .dmcode{display:grid;gap:6px;padding:12px;border-radius:10px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 8%,transparent)}
+/* the other hosts' board links on the DM's Board card (#266) */
+.dmothers{display:grid;gap:6px;margin-top:8px}
+.dmlinks{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.dmlinks li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .dmcoderow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dmcoderow code{font-family:var(--f-num,monospace);font-size:1.3rem;font-weight:700;letter-spacing:.06em;user-select:all}
 .dmmsg.bad{color:var(--hp,#c0392b)}
@@ -1452,6 +1456,9 @@ details.dmbecome:not([open]){gap:0}
 .foeleg>[data-foelegr]{grid-area:r}
 .foeleg>[data-foeleg]{grid-area:u}
 .foeconds,.foepick{display:flex;flex-wrap:wrap;gap:6px}
+/* what players see of a copy (#263): a label over four choices, one tap each */
+.foevis{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.foevis>span{flex-basis:100%}
 .foecond{min-height:44px;max-width:100%;overflow-wrap:anywhere;text-align:left}
 .foecond.on{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 14%,var(--raised))}
 @media (hover:hover) and (pointer:fine){ .foecond.on:hover{background:color-mix(in srgb,var(--brass) 24%,var(--raised))} }   /* on already has the brass border: a hover deepens it */
@@ -1474,3 +1481,14 @@ details.dmbecome:not([open]){gap:0}
 .foeabc{display:grid;gap:4px;justify-items:stretch;text-align:center;min-width:0}
 .foeabc input{min-width:0;min-height:44px;padding:8px 2px;text-align:center;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){ .foebar>span{transition:none} }
+
+/* The DM types a player's initiative (#274 A, web/dm.js initCell / initCallOut): the number is a button in the turn
+   order, and the seated players without a row get a box each under it */
+.dmtedit { font: inherit; font-family: var(--f-num); font-size: 1.2rem; min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px dashed var(--line); background: transparent; color: inherit; cursor: pointer; }
+.dmtedit:active { background: var(--raised); }
+@media (hover: hover) and (pointer: fine) { .dmtedit:hover { border-color: var(--brass); } }
+.dmtedit:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.dminit { width: 4.5em; min-height: 44px; font-size: 16px; text-align: center; font-family: var(--f-num); }
+.dmcallout { margin-top: 12px; }
+.dmcalll { margin: 6px 0 0; display: grid; gap: 4px; }
+.dmcall { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px dashed var(--line); }
