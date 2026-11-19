@@ -61,8 +61,13 @@ function png(w, h, px) {   // an RGBA PNG made here
   await d.setInputFiles('#foepicfile', onWhite); await d.waitForSelector('dialog.bgdlg[open]');
   const alphaAt = (fx, fy) => d.evaluate(([fx, fy]) => { const c = document.querySelector('.bgdlg canvas'); return c.getContext('2d').getImageData(Math.floor(c.width * fx), Math.floor(c.height * fy), 1, 1).data[3]; }, [fx, fy]);
   ok('the dialog shows the picture as it is (white corners solid)', await alphaAt(0.02, 0.02) === 255);
-  const titled = await d.evaluate(() => ({ h: document.querySelector('.bgh').textContent, use: document.querySelector('[data-bg=use]').textContent, last: document.querySelector('.bgbtns').lastElementChild.dataset.bg }));
+  const titled = await d.evaluate(() => ({ h: document.querySelector('.bgh').textContent, use: document.querySelector('[data-bg=use]').textContent, last: [...document.querySelectorAll('.bgbtns button')].pop().dataset.bg,
+    // the tools start at the left edge, the choice ends at the right edge, rows (if two) at least 12 px apart
+    left: Math.round(document.querySelector('.bgtools').getBoundingClientRect().left - document.querySelector('.bgbtns').getBoundingClientRect().left),
+    right: Math.round(document.querySelector('.bgbtns').getBoundingClientRect().right - document.querySelector('.bgact').getBoundingClientRect().right),
+    gap: (() => { const a = document.querySelector('.bgtools').getBoundingClientRect(), b = document.querySelector('.bgact').getBoundingClientRect(); return b.top >= a.bottom ? Math.round(b.top - a.bottom) : 99; })() }));
   ok('…with its texts filled in, and "Use this" as the last (right-hand) button', !/{{/.test(titled.h) && /use this/i.test(titled.use) && titled.last === 'use', titled);
+  ok('Remove background and Undo sit on the left, Cancel and Use this on the right, rows well apart', titled.left === 0 && titled.right === 0 && titled.gap >= 12, titled);
   const settled = () => d.evaluate(() => Promise.all(document.querySelector('.bgdlg').getAnimations().map(a => a.finished.catch(() => {}))));   // the dialog's 150 ms fade
   await settled();
   const fits = await d.evaluate(() => [...document.querySelectorAll('.bgdlg *')].every(el => { const r = el.getBoundingClientRect(); return r.width === 0 || (r.left >= 0 && r.right <= innerWidth); }));

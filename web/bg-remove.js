@@ -76,10 +76,11 @@
       dlg.innerHTML = '<h2 class="bgh">{{board.bg.title}}</h2><div class="bgchk"></div>'
         + '<label class="bgtol"><span class="small">{{board.bg.tolerance}}</span><input type="range" min="5" max="80" value="30" aria-describedby="bgnote"></label>'
         + '<p class="small muted bgnote" id="bgnote" role="status">{{board.bg.hint}}</p>'
-        + '<div class="row bgbtns"><button type="button" class="btn" data-bg="cancel">{{board.bg.cancel}}</button>'
-        + '<button type="button" class="btn" data-bg="undo" disabled>{{board.bg.undo}}</button>'
-        + '<button type="button" class="btn" data-bg="cut">{{board.bg.remove}}</button>'
-        + '<button type="button" class="btn primary" data-bg="use">{{board.bg.use}}</button></div>';
+        // two groups (Menno, 19 Nov): the picture tools on the left, the choice on the right (Cancel, then Use this)
+        + '<div class="bgbtns"><div class="bgtools"><button type="button" class="btn" data-bg="cut">{{board.bg.remove}}</button>'
+        + '<button type="button" class="btn" data-bg="undo" disabled>{{board.bg.undo}}</button></div>'
+        + '<div class="bgact"><button type="button" class="btn" data-bg="cancel">{{board.bg.cancel}}</button>'
+        + '<button type="button" class="btn primary" data-bg="use">{{board.bg.use}}</button></div></div>';
       dlg.querySelector('.bgchk').appendChild(L.c);
       document.body.appendChild(dlg);
       const note = dlg.querySelector('.bgnote'), tol = dlg.querySelector('input'), undo = dlg.querySelector('[data-bg=undo]');
