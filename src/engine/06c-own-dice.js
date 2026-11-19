@@ -14,7 +14,7 @@
 // §23 ownSend after done() here). The server checks each against its die and adds them up itself; offline, or without an
 // answer in 4 s, they stay on the player's own sheet and the card says so (srMark, srv.own).
 // The dice animation is skipped for typed numbers (the dice were real): fx() (§5) checks ownFx.
-// Defines: ownOn, ownFx, ownAsk.
+// Defines: ownOn, ownFx, ownAsk, ownArm, ownTake, mineBtn.
 // Uses: ui (§3), esc, $ (§2), srActive, SR, localRoll (§23, at run time), reduceMotion (§4). Styles: the "My own dice" block in src/app.css.
 
 // True when this device asks for the player's own dice on every roll
@@ -49,8 +49,11 @@ function ownResult(spec, boxes, vals){
   return { vals: out, d20, srv: Object.assign({ own: true }, at ? { table: SR.table.name || '{{plain:sheet.shared.yourTable}}' } : {}) };
 }
 // Shows the entry for a roll: done(result) with the typed numbers, app() if the player lets the app roll instead.
-function ownAsk(spec, done, app){
-  if (ownOpen) { ownQueue.push([spec, done, app]); return; }
+// opt.redo: the entry of "✍️ Use my roll instead" (§23 ownRedo): its own title and hint, and Cancel (app() keeps the
+// app's roll) instead of Roll for me.
+function ownAsk(spec, done, app, opt){
+  if (ownOpen) { ownQueue.push([spec, done, app, opt]); return; }
+  const redo = !!(opt && opt.redo);
   const boxes = ownBoxes(spec);
   if (!boxes.length) return app();   // nothing to type
   // more than 40 dice (the server's own limit for one roll, §23): too many boxes to fill in, so the device rolls them
@@ -62,13 +65,13 @@ function ownAsk(spec, done, app){
   const el = document.createElement('div'); el.className = 'ownask';
   el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ownttl');
   const tip = spec.mode === 'adv' ? '{{rolls.own.adv}}' : spec.mode === 'dis' ? '{{rolls.own.dis}}' : '';
-  el.innerHTML = '<div class="owncard"><div class="ownhead"><b id="ownttl">✍️ {{rolls.own.title}}</b>'+(spec.label ? '<span class="ownwhat">'+esc(spec.label)+'</span>' : '')+'</div>'
-    + '<p class="ownhint">{{rolls.own.hint}}'+(tip ? ' '+tip : '')+(boxes.some(b => b.s === 100) ? ' {{rolls.own.d100}}' : '')+'</p>'
+  el.innerHTML = '<div class="owncard"><div class="ownhead"><b id="ownttl">✍️ '+(redo ? '{{rolls.own.redoTitle}}' : '{{rolls.own.title}}')+'</b>'+(spec.label ? '<span class="ownwhat">'+esc(spec.label)+'</span>' : '')+'</div>'
+    + '<p class="ownhint">'+(redo ? '{{rolls.own.redoHint}}' : '{{rolls.own.hint}}')+(tip ? ' '+tip : '')+(boxes.some(b => b.s === 100) ? ' {{rolls.own.d100}}' : '')+'</p>'
     + '<div class="owngrid">'+boxes.map((b, k) => '<label class="ownbox"><span class="dc">d'+b.s+'</span>'
       + '<input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" data-k="'+k+'" aria-label="'+esc('{{plain:rolls.own.boxLabel s='+b.s+' n='+(k + 1)+'}}')+'"></label>').join('')+'</div>'
     + '<p class="ownerr" role="alert"></p>'
     + (typeof srActive === 'function' && srActive() ? '<p class="ownnote">{{rolls.own.tableNote}}</p>' : '')
-    + '<div class="nextrow"><button type="button" class="btn" data-own="app">🎲 {{rolls.own.rollForMe}}</button><button type="button" class="btn primary" data-own="ok">{{rolls.own.use}}</button></div></div>';
+    + '<div class="nextrow"><button type="button" class="btn" data-own="app">'+(redo ? '{{rolls.own.keep}}' : '🎲 {{rolls.own.rollForMe}}')+'</button><button type="button" class="btn primary" data-own="ok">{{rolls.own.use}}</button></div></div>';
   document.body.appendChild(el);
   const inputs = [...el.querySelectorAll('input')], err = el.querySelector('.ownerr');
   ownOpen = el;
@@ -78,7 +81,7 @@ function ownAsk(spec, done, app){
     const back = lastFocus && lastFocus !== document.body && lastFocus.isConnected ? lastFocus : document.querySelector('#dock .roll button.primary, #dock .roll button.done');
     if (back && back.focus) { try { back.focus({ preventScroll: true }); } catch (_) { /* gone meanwhile */ } }
     then();
-    if (ownQueue.length && !ownOpen) { const [s, d, a] = ownQueue.shift(); ownAsk(s, d, a); }
+    if (ownQueue.length && !ownOpen) { const [s, d, a, o] = ownQueue.shift(); ownAsk(s, d, a, o); }
   };
   // Use these: every box checked; the first wrong one gets the focus and the message says what fits
   const submit = () => {
@@ -114,3 +117,21 @@ function ownAsk(spec, done, app){
     const b = boxes[+x.dataset.k], v = x.value.trim(); if (/^\d+$/.test(v) && (v.length >= String(b.s).length || +v * 10 > b.s) && b.s !== 100 && inputs[+x.dataset.k + 1]) inputs[+x.dataset.k + 1].focus(); });
   setTimeout(() => { if (inputs[0] && el.isConnected) inputs[0].focus({ preventScroll: true }); }, reduceMotion() ? 0 : 60);
 }
+
+// ── One roll by hand (#274 C, Menno 19 Nov: "blend in person and digital, as seamless as possible") ──
+// "✍️ I rolled it" sits beside a roll button that changes something (heals, damage, hit dice, initiative, attacks,
+// Bardic Inspiration): a copy of that button's data, each data-x written data-m-x (so nothing that looks for the roll
+// button by its data-act or data-hit finds this one first), with data-mine="1". The click handler (§20) arms ownArmed for that
+// one press; the roll it starts (withRoll / afterShared, §23) opens this entry, whatever ☰ → Dice rolling says. Any
+// other press disarms it, and an armed press that starts no roll within 3 s is forgotten.
+let ownArmed = 0;
+const ownArm = on => { ownArmed = on ? Date.now() : 0; };
+// the roll button's own data, from a "✍️ I rolled it" button's data-m-x (§20 reads it as that button's)
+const mineData = ds => Object.fromEntries(Object.entries(ds).filter(([k]) => /^m[A-Z]/.test(k)).map(([k, v]) => [k[1].toLowerCase() + k.slice(2), v]));
+const ownTake = () => { const y = !!ownArmed && Date.now() - ownArmed < 3000; ownArmed = 0; return y; };
+// the button: attrs are the roll button's own data attributes (its data-act and the rest); what names the roll for
+// screen readers. Nothing while My own dice is on (every roll asks already).
+// (label: another text after the ✍️, for a choice of two such as a versatile weapon's grips)
+const mineBtn = (attrs, what, cls, label) => ownOn() ? '' : '<button type="button" class="btn small mine'+(cls ? ' '+cls : '')+'" data-mine="1" '+attrs.replace(/\bdata-/g, 'data-m-')
+  +' aria-label="'+esc('{{plain:rolls.own.mineLabel what='+String(what || '')+'}}')+'">✍️ '+(label || '{{rolls.own.mine}}')+'</button>';
+

@@ -1749,7 +1749,7 @@ h3 .emo{font-size:.9em}
 .srrow .srbtns{justify-self:end}
 .srrow .srbtns .piplbl{display:none}
 .srrow .pip{width:26px!important;height:26px!important;font-size:.8rem}
-.srroll{grid-area:r;justify-self:end}
+.srroll{grid-area:r;justify-self:end;display:inline-flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .srroll .btn{min-height:40px;padding:6px 14px}
 .srend{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
 .srend .btn{min-height:42px}
@@ -2761,3 +2761,11 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 
 /* ── Roll card focus: while the dice roll, the card itself holds keyboard focus (§4 rollFocus) for a moment; no ring ── */
 .roll[tabindex="-1"]:focus{outline:none}
+
+/* "✍️ I rolled it" beside a roll button, and "✍️ Use my roll instead" on a roll card (#274 C, src/engine/06c-own-dice.js,
+   23-shared-rolls.js): a quiet second button, so the roll button stays the main one */
+.btn.mine { border-style: dashed; white-space: nowrap; }
+.atkgo, .rollbtns { display: inline-flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 0; }
+.redorow { justify-content: flex-end; }
+.minerow { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.qrmine { margin-inline-start: auto; }
