@@ -2,7 +2,7 @@
    §12 HEADER — vitals tiles and their drawers (HP, AC, speed, initiative, Roll)
    Defines: hpColour(), ICON, hpTile(), hpMenu(), statsTile() / statsDrawer() (the Core stats drawer), hpRecent() / hpRemember() / hpFill() (the HP drawer's recent amounts), drawerKind, termDrawer(), openDrawer() / closeDrawer()
    (one drawer, #hpedit: under the tiles on phones, a window on desktop; a tap outside closes it), hurt(), vitalsHtml() / paintVitals() / putHtml(), fitTiles() / watchTiles() / FONTS_DONE (tile values that always fit),
-   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
+   fsOk() / fsBtn() / toggleFullscreen() (the header's full-screen button), boardTable() / boardBtn() / paintBoardBtn() (the 🗺️ Board button, #238), restLabel(), fitHdr() (how much of the button row's labels fit), fitScrollHdr() / crestStep() / hdrUpNow() (#78: the name scrolls away, the avatar shrinks and stays).
    Relies on: D, WORD, esc, $, srcTag (§2), S (§3), reduceMotion / deskFine (§4), useBlock (§10), invBlock (§11).
    At run time: G / fmtTip / linkify / decorate / closeTip (§16), rollBoxOpen / closeRollBox / restMode / closeRest /
    menuOpen / paintMenu / winOut (§18). The click actions themselves (hpadj, dmg, heal…) are handled in §20.
@@ -358,6 +358,27 @@ function fsBtn(){
   const on = !!fsEl(), lab = on ? '{{attr:sheet.page.leaveFullScreen}}' : '{{attr:sheet.page.fullScreen}}';
   return '<button type="button" class="btn menubtn fsbtn" id="fsbtn" data-act="fullscreen" aria-pressed="'+on+'" aria-label="'+lab+'">'+(on ? FS_ICON.off : FS_ICON.on)+'</button>';
 }
+// The 🗺️ Board button (#238, map mode): left of full screen in the header's button row (render(), §13), on your own
+// sheet once it's at a table (SR.table, §23). It opens that table's board (/board/<table id>, web/board.js); the board's
+// ← Sheet comes back here (dt-board-back on this device). Not on shared sheets, private copies or the try-out sheets.
+// The tables arrive after the first render (srBoot, §23, asks window.SHEET.tables()), so the button is painted again
+// once that answer is in (the wrapper below), and its address follows the table picked at the moment it's tapped.
+function boardTable(){ try { return SR.table && !VIEW && window.SHEET && !window.SHEET.copy && !window.SHEET.trial && /^[a-z0-9]{15}$/.test(SR.table.id) ? SR.table : null; } catch (_) { return null; } }
+function boardBtn(){
+  const t = boardTable();
+  if (!t) return '<span id="boardbtn" hidden></span>';
+  return '<a class="btn menubtn boardbtn" id="boardbtn" href="/board/'+t.id+'" aria-label="{{attr:board.sheet.openLabel}}" title="{{attr:board.sheet.open}}" style="text-decoration:none"><span aria-hidden="true">🗺️</span></a>';
+}
+function paintBoardBtn(){ const b = $('#boardbtn'); if (!b) return; const h = boardBtn(); if (b.outerHTML !== h) { b.outerHTML = h; fitHdr(true); } }
+if (window.SHEET && typeof window.SHEET.tables === 'function') {
+  const askTables = window.SHEET.tables;
+  window.SHEET.tables = function(){ const p = askTables.apply(this, arguments); Promise.resolve(p).then(() => setTimeout(paintBoardBtn, 0), () => {}); return p; };
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('#boardbtn'); if (!a) return;
+  const t = boardTable(); if (!t) { e.preventDefault(); return; }
+  a.href = '/board/' + t.id; ls.set('dt-board-back', { t: t.id, u: location.pathname });
+});
 // The label of the header's Rest button (§13): its icon in a span of its own, so a narrow phone can drop the icon and
 // keep the word (#214, fitHdr). The text comes from the text editor, so whatever precedes the first letter is the icon.
 function restLabel(){

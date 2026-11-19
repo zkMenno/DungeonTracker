@@ -47,6 +47,10 @@ import (
 // The username part is the same rule as NAME in pb_hooks/ddb_utils.js (and the users.username pattern).
 var sheetPath = regexp.MustCompile(`^/(?:[a-z0-9][a-z0-9_-]{1,18}[a-z0-9]/)?\d{4,12}/?$`)
 
+// Board links (map mode, #238): /board/<table id> is the table's board, board.html (web/board.js reads the id from the
+// address; the board's own checks are the routes in pb_hooks/board.pb.js).
+var boardPath = regexp.MustCompile(`^/board/[a-z0-9]{15}/?$`)
+
 // ── Long-lived caching for content-hashed files ────────────────────────────────────────────────────────────
 
 // The build (tools/build.js, stamp) gives every script and stylesheet a ?v=<first 10 hex of its sha1> address, so a
@@ -370,7 +374,7 @@ func otpTries(e *core.RequestEvent) error {
 // ── Server ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 // main starts PocketBase with JS hooks/migrations and a static public dir: the same flags as the official binary.
-// The catch-all GET route serves the public dir, except that sheet links get sheet.html, /admin and /admin/ redirect (302) to admin.html, content-hashed files get
+// The catch-all GET route serves the public dir, except that sheet links get sheet.html, board links board.html, /admin and /admin/ redirect (302) to admin.html, content-hashed files get
 // a year-long Cache-Control, and addresses that aren't there get 404.html with status 404 (all above). It is only added when no hook has claimed "/{path...}" already.
 // maxBody: the largest request body the API takes (see the body limit in main)
 const maxBody int64 = 2 << 20
@@ -467,6 +471,12 @@ func main() {
 						return nil
 					}
 					return e.FileFS(public, "sheet.html")
+				}
+				if boardPath.MatchString(e.Request.URL.Path) {
+					if serveBrotli(e, public, "board.html") {
+						return nil
+					}
+					return e.FileFS(public, "board.html")
 				}
 				if v := e.Request.URL.Query().Get("v"); taggedV.MatchString(v) {
 					name := strings.TrimPrefix(path.Clean(e.Request.URL.Path), "/")
