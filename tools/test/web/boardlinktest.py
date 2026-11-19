@@ -118,6 +118,16 @@ check('…of a party sheet at another table: no', get('/api/collections/play/rec
 for coll, rid in [('characters', cb['id']), ('notes', ''), ('foe_fights', ''), ('board_guests', ''), ('users', ib)]:
     s, d = req('GET', '/api/collections/%s/records/%s' % (coll, rid) if rid else '/api/collections/%s/records' % coll, tok=G)
     check('…no %s' % coll, s >= 400 or d.get('items') == [], [s, d])
+# a public sheet: through expand, at its own table or another, and by its tracker at another table (review, 19 Nov)
+req('PATCH', '/api/collections/characters/records/' + cb['id'], {'visibility': 'public'}, tb); req('PATCH', '/api/collections/characters/records/' + co['id'], {'visibility': 'public'}, to)
+s, l = get('/api/collections/memberships/records?expand=character'); check('a public sheet doesn\'t come along through expand=character', s == 200 and not any(x.get('expand', {}).get('character') for x in l['items']), l)
+s, l = get('/api/collections/play/records?expand=character'); check('…nor through the tracker\'s expand', s == 200 and not any(x.get('expand', {}).get('character') for x in l['items']), l)
+check('…a public sheet at another table: not by its tracker, not by itself', get('/api/collections/play/records/' + po['id'])[0] == 404 and get('/api/collections/characters/records/' + co['id'])[0] >= 400)
+lvc = Live(G, 'characters/' + co['id']); lvp = Live(G, 'play/' + po['id'])
+req('PATCH', '/api/collections/characters/records/' + co['id'], {'hide_rolls': True}, to); req('PATCH', '/api/collections/play/records/' + po['id'], {'state': {'hp': 4}}, to)
+time.sleep(1.5); check('…nor live, from another table', not lvc.events and not lvp.events, [lvc.events, lvp.events])
+s, d = req('GET', '/api/collections/characters/records/' + co['id'], tok=ta); check('a player still opens a public sheet by its link', s == 200, d)
+req('PATCH', '/api/collections/characters/records/' + cb['id'], {'visibility': 'party'}, tb)
 s, ft = req('POST', '/api/files/token', tok=G); FT = ft.get('token') if s == 200 else ''
 def mapfile(mid):
     rows = su_list('board_maps', 'id = "%s"' % mid); f = rows[0]['file'] if rows else 'x.jpg'

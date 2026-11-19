@@ -9,14 +9,18 @@
 //     revoked (the DM pressed "End board link", or made a new one). Server-only: nobody reads it through the API.
 //   • board_guests: the tablets, an auth collection of their own, apart from player accounts (like staff). A row is
 //     made by POST /api/board/join when the right code arrives, tied to its link and table; its session lasts 12 h.
-//     No way in but that route: PocketBase's password, social, OTP and MFA routes are all off, and refreshing a
-//     session only works while its link is live (authRule). Ending the link deletes its tablets, which ends their
-//     sessions and live updates at once.
+//     No way in but that route: PocketBase's password, social, OTP and MFA routes are all off, and refreshing is
+//     refused (board.pb.js). Ending the link deletes its tablets, which ends their sessions and live updates at once.
+//   • The "anyone signed in" parts of the characters, play and notes rules (public sheets, opened by their link) now
+//     mean a player or staff session, not a tablet: a tablet counted as signed in, so it could read a public sheet in
+//     full, also through expand=character and live updates, at any table (independent review, 19 Nov).
 //   • Read rules: a tablet whose link is live reads, of ITS table only: the board, the maps the DM hasn't hidden,
 //     the table (name, turn order), the seat list (character names), the table's roll feed (not the DM's), and the
 //     tracker (play: HP, conditions) of a seated character whose sheet is shared with Party or Public. Never full
 //     sheets (characters), notes, the DM's enemies, other tables, or anything to write: all writes stay with the
 //     routes in pb_hooks/board.pb.js, which check the link again.
+// Only a hash of the code is stored, so a log or a glance at the database doesn't show it; with 148 million codes the
+// hash can be reversed by someone holding the database, so the real protection is the link's 12 hours.
 // Rate limits: the code (POST /api/board/join) 20 a minute per address in PocketBase's limiter, on top of the hook's
 // own count of wrong codes (board_hooks.js: slowed after 5, refused after 10, per address and site-wide).
 // Down: takes the added rule parts off again and drops both collections and the limit.
@@ -32,6 +36,8 @@ const ADD = {
   roll_feeds: GUEST("table").replace(" || (", ` || (audience = "table" && `),
   play: ` || (@request.auth.collectionName = "board_guests" && ${LIVE} && (character.visibility = "party" || character.visibility = "public") && ${SEAT("character")})`,
 };
+const SIGNED = '@request.auth.id != ""', NOT_TABLET = '(@request.auth.id != "" && @request.auth.collectionName != "board_guests")';
+const NARROW = ["characters", "play", "notes"];
 const LIMIT = { label: "POST /api/board/join", maxRequests: 20, duration: 60, audience: "" };
 migrate((app) => {
   const tables = app.findCollectionByNameOrId("tables"), users = app.findCollectionByNameOrId("users");
@@ -65,6 +71,11 @@ migrate((app) => {
   guests.passwordAuth.enabled = false; guests.oauth2.enabled = false; guests.otp.enabled = false; guests.mfa.enabled = false;
   guests.authToken.duration = 43200;   // 12 h; the rules check the link's own end as well
   app.save(guests);
+  for (const name of NARROW) {
+    const c = app.findCollectionByNameOrId(name);
+    for (const k of ["listRule", "viewRule"]) if (c[k]) c[k] = c[k].split(NOT_TABLET).join(SIGNED).split(SIGNED).join(NOT_TABLET);
+    app.save(c);
+  }
   for (const [name, add] of Object.entries(ADD)) {
     const c = app.findCollectionByNameOrId(name);
     for (const k of ["listRule", "viewRule"]) if (c[k] !== null && c[k].indexOf(add) < 0) c[k] = c[k] + add;
@@ -81,6 +92,13 @@ migrate((app) => {
     try {
       const c = app.findCollectionByNameOrId(name);
       for (const k of ["listRule", "viewRule"]) if (c[k]) c[k] = c[k].split(add).join("");
+      app.save(c);
+    } catch (_) {}
+  }
+  for (const name of NARROW) {
+    try {
+      const c = app.findCollectionByNameOrId(name);
+      for (const k of ["listRule", "viewRule"]) if (c[k]) c[k] = c[k].split(NOT_TABLET).join(SIGNED);
       app.save(c);
     } catch (_) {}
   }

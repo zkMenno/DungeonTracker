@@ -163,8 +163,11 @@ function join(e) {
   let link = null;
   if (code) { try { link = $app.findFirstRecordByFilter("board_links", "code_hash = {:h} && revoked = false && expires > {:now}", { h: hash(code), now: pbDate(Date.now()) }); } catch (_) {} }
   if (!link) throw new BadRequestError("{{plain:server.boardLink.wrongCode}}");
-  let g = null, full = false;
+  let g = null, full = false, gone = false;
   $app.runInTransaction(tx => {
+    // the link again inside the transaction: a join racing "End board link" makes no tablet for the ended link
+    let live = null; try { live = tx.findFirstRecordByFilter("board_links", "id = {:id} && revoked = false && expires > {:now}", { id: link.id, now: pbDate(Date.now()) }); } catch (_) {}
+    if (!live) { gone = true; return; }
     if (tx.countRecords("board_guests", $dbx.hashExp({ link: link.id })) >= MAX_TABLETS) { full = true; return; }
     g = new Record(tx.findCollectionByNameOrId("board_guests"));
     g.set("table", link.getString("table")); g.set("link", link.id);
@@ -172,6 +175,7 @@ function join(e) {
     g.setPassword($security.randomString(40));
     tx.save(g);
   });
+  if (gone) throw new BadRequestError("{{plain:server.boardLink.wrongCode}}");
   if (full) throw new BadRequestError("{{plain:server.boardLink.full}}");
   return e.json(200, { token: g.newAuthToken(), record: { id: g.id, collectionName: "board_guests", table: link.getString("table") }, table: link.getString("table"), expires: new Date(link.getString("expires").replace(" ", "T")).toISOString() });
 }

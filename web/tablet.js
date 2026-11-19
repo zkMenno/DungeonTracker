@@ -20,7 +20,7 @@
   // a live tablet session: back to its board
   if (pb.authStore.isValid && rec && rec.collectionName === 'board_guests' && rec.table) { location.replace('/board/' + encodeURIComponent(rec.table)); return; }
   st.player = !!(pb.authStore.isValid && rec && rec.collectionName === 'users');
-  st.code = clean(decodeURIComponent(location.hash.slice(1)));
+  try { st.code = clean(decodeURIComponent(location.hash.slice(1))); } catch (_) { st.code = clean(location.hash.slice(1)); }   // a stray % in the address
   if (location.hash) history.replaceState(null, '', location.pathname);
 
   function paint(){
