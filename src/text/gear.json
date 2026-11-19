@@ -39,6 +39,9 @@
   "panel": {
     "uses": "({used}/{max} uses)",
     "addedInThisApp": "Added in this app. It’s on the change list for D&D Beyond.",
+    "favsAndGifts": "Favourites and gifts",
+    "pin": "☆ Pin",
+    "pinned": "★ Pinned",
     "notInDndBeyond": "not in D&D Beyond yet",
     "roll": "🎲 Roll {roll}",
     "carryingCapacity": "Carrying capacity",

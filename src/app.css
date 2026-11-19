@@ -336,6 +336,9 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
+.item .iname.gift{color:var(--brass)}   /* custom items and homebrew (a DM's gift): H4-10 */
+.binvb{display:flex;gap:8px;align-items:center;margin-left:auto}
+.gpin.on{color:var(--brass);border-color:var(--brass)}
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left;overflow-wrap:anywhere;hyphens:auto}   /* a .term button: tap for the item's tooltip (§11) */
 .item .n > .chip{margin-left:4px;vertical-align:2px}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}

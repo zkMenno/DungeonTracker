@@ -187,7 +187,7 @@ withBrowser(async browser => {
     x.modifiers.race.push({ type: 'bonus', subType: 'nature', statId: 1, componentId: 40009, friendlySubtypeName: 'Nature' });   // STR −1, no "minimum +1"
   }), 390);
   await tab(rv, 'gear'); await tab(rv, 'combat');
-  const r = await rv.evaluate(() => { showTab('gear'); const names = [...document.querySelectorAll('[data-panel="gear"] .iname')].map(n => n.textContent);
+  const r = await rv.evaluate(() => { showTab('gear'); const names = [...document.querySelectorAll('[data-panel="gear"] .card:not(.gearfavs) .iname')].map(n => n.textContent);   // (Favourites and gifts lists custom items a second time, H4-14)
     const big = JSON.parse(JSON.stringify(DATA)); big.customActions = Array.from({ length: 30 }, (_, i) => ({ id: String(i), name: 'A' + i, text: 'Words. '.repeat(85) }));
     big.classes.forEach(k => { for (let i = 0; i < 120; i++) k.features.push({ name: 'F' + i, level: 1, text: 'Long feature text. '.repeat(73), opts: [{ n: 'O', t: 'x'.repeat(300) }] }); });
     const before = new TextEncoder().encode(JSON.stringify(big)).length, after = new TextEncoder().encode(JSON.stringify(fitData(big))).length;

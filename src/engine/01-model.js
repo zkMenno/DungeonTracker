@@ -394,7 +394,10 @@ function compact(full){
     const x = i.definition;
     const desc = descOf.get(i);
     return {
-      id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,   // defId: what its modifiers name (derive skips those of items not in use)
+      id:i.id, defId: x.id, attune: !!x.canAttune, attuned: !!i.isAttuned,
+      // hb: a homebrew item, also one a DM made by changing a book item (Menno, 19 Nov: his Harkon's Bite after a boss
+      // fight); the Gear tab puts it in Favourites and gifts with its name in the gift colour (§11, H4-10, H4-14)
+      hb: x.isHomebrew ? true : undefined,   // defId: what its modifiers name (derive skips those of items not in use)
       name: x.name == null ? '' : String(x.name), type:x.type, filter:x.filterType, sub:x.subType, qty:inRange(i.quantity), equipped:!!i.equipped,
       inPack: i.containerEntityId !== d.id, cont: i.containerEntityId !== d.id ? i.containerEntityId : undefined, isContainer: !!x.isContainer, magic: !!x.magic, rarity:x.rarity,
       // a container's weight multiplier when it isn't 1 (Bag of Holding: 0, its contents weigh nothing; also homebrew
