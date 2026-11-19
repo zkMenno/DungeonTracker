@@ -7,7 +7,8 @@
 #   • rerolls of the attack (again) change the hit; a target can be named after the roll, once
 #   • a hit's damage lands on that enemy in the DM's fight (never more than was rolled; changes land as differences),
 #     and the board's summary turns bloodied at half; a miss lands nothing
-#   • a player at another table can't see, aim at or hurt this fight; a roll "just for me" can't aim
+#   • a player at another table can't see, aim at or hurt this fight; a roll "just for me" can't aim, an aimed one
+#     can't be withdrawn; a DM's save from before a player's damage keeps that damage; a flat bonus may land too
 # Uses a code table and its own accounts (rodd, roda, rodb, rodo). Run after the other server tests on a fresh database.
 # Run: python3 tools/test/web/rollowntest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh rollowntest.
 import json, sys, time, urllib.error, urllib.request
@@ -127,6 +128,28 @@ s, r = roll(ta, ca['id'], kind='damage', dice=[{'n': 1, 's': 8}], of=d1['id'], o
 s, r = land(HIT, 11); check('the card\'s total with the rider (11) lands the difference', s == 200 and boss()['hp'] == 3, boss())
 s, r = land(HIT, 5); check('a lower total puts the difference back', s == 200 and boss()['hp'] == 9, boss())
 b = board(); check('…no longer bloodied', b and b['b'] is False, b)
+# a flat bonus tapped after the roll (Sacred Weapon, Rage) goes as a roll of no dice of the attack, so it may land too
+s, r = land(HIT, 13); check('13 is more than the 11 rolled so far: refused', s == 400, r)
+s, r = roll(ta, ca['id'], kind='damage', dice=[], mod=3, of=HIT, label='Rage'); check('a flat +3 of the attack is taken (no dice)', s == 200 and r['total'] == 3 and r.get('tn') == 'Goblin boss', r)
+s, r = land(HIT, 13); check('…and then 13 lands', s == 200 and boss()['hp'] == 1, boss())
+s, r = roll(ta, ca['id'], kind='damage', dice=[], mod=3); check('no dice without an attack to add to is refused', s == 400, r)
+s, r = land(HIT, 5); check('back to 5 landed', s == 200 and boss()['hp'] == 9, boss())
+# the DM's device saves a fight it read before a player's damage landed: the damage stays (review #248)
+vb = fightv()['v']
+s, r = land(HIT, 8); check('8 lands while the DM is editing', s == 200 and boss()['hp'] == 6, boss())
+stale = json.loads(json.dumps(fight)); stale['copies'][0]['hp'] = 9; stale['copies'][0]['cond'] = ['Prone']
+s, r = req('POST', '/api/foes/fight', {'table': T, 'fight': stale, 'v': vb}, td)
+cp = next(c for c in r['fight']['copies'] if c['id'] == 'cp01') if s == 200 else {}
+check('the DM\'s save from before keeps its own change (Prone) and the player\'s damage (6 HP), and says it merged', s == 200 and r.get('merged') is True and cp.get('hp') == 6 and cp.get('cond') == ['Prone'], r)
+stale['copies'][0]['hp'] = 9
+s, r = req('POST', '/api/foes/fight', {'table': T, 'fight': stale, 'v': r.get('v')}, td)
+check('a DM who has seen the damage can still put the HP back by hand', s == 200 and not r.get('merged') and boss()['hp'] == 9, boss())
+s, r = land(HIT, 5); check('…and a lower total landed later heals the difference on top of that (9 + 3)', s == 200 and boss()['hp'] == 12, boss())
+
+# withdrawing an aimed attack: it stays in the feed (its HIT or MISS was answered; taking it back would hide an AC probe)
+s, r = roll(ta, ca['id'], mod=0, target='cp01', own={'vals': [[5]]}); W = r.get('id')
+s, r = req('POST', '/api/roll/%s/withdraw' % W, {'table': T, 'character': ca['id']}, ta)
+check('an aimed attack can\'t be withdrawn: it stays in the table\'s feed', s == 200 and r.get('removed') is False and entry(W) is not None, r)
 s, r = land(MISS, 0); check('a miss lands nothing', s == 400, r)
 s, r = land(HIT, 5, tb, cb['id']); check('another player can\'t land someone else\'s hit', s == 400, r)
 s, r = req('POST', '/api/roll/%s/land' % HIT, {'table': T2, 'character': co['id'], 'dmg': 5}, to); check('a player at another table can\'t land it', s == 400 or s == 404, r)

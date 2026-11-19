@@ -155,7 +155,9 @@ routerAdd("POST", "/api/roll/{id}/withdraw", (e) => {
   $app.runInTransaction(tx => {
     for (const f of tx.findRecordsByFilter("roll_feeds", "table = {:t}", "", 2, 0, { t: tid })) {
       let list = []; try { list = JSON.parse(f.getString("rolls") || "[]"); } catch (_) {}
-      const keep = list.filter(x => !(x && x.id === id && x.c === cid && Date.now() - Number(x.at) < 120000));
+      // an aimed attack (or a reroll of one) stays: its HIT or MISS was already answered, and taking it back would let a
+      // player find an enemy's AC with nobody seeing (review #248)
+      const keep = list.filter(x => !(x && x.id === id && x.c === cid && !x.tg && Date.now() - Number(x.at) < 120000));
       if (keep.length !== list.length) { removed = true; f.set("rolls", keep); f.set("oldest", keep.length ? keep[0].at : 0); tx.save(f); }
     }
   });

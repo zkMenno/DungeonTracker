@@ -537,7 +537,11 @@ function applyRider(x, quiet, kind){
   if (quiet) return;
   if (kind === 'hit') cur.view = 'hit';
   const me = cur, go = () => { if (cur !== me) return; flipKeys.add('rid'); fx(x.fx || null, () => paintCur([kind === 'hit' ? 'hit' : 'dmg']), asDice(rec.vals, p.d)); };
-  if (!vals.length) return go();
+  // a flat rider tapped after a shared attack (Sacred Weapon, Rage, Empowered Evocation): a roll of no dice "of" it, so the
+  // server's total (and the hit or the damage that may land on an aimed enemy, map mode #248) matches the card
+  const of = (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {});
+  if (!vals.length) return x.flat && of.id && of.shared && srActive()
+    ? withRoll({ dice: [], mod: x.flat, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: of.id, again: kind === 'hit' ? 'add' : '' }, { vals: [] }, () => go()) : go();
   // a rider with dice (Sneak Attack, Divine Smite…) is its own shared roll, after the attack or damage it adds to
   withRoll({ dice: [{n: vals.length, s: p.d}], mod: x.flat || 0, label: x.label, kind: kind === 'hit' ? 'attack' : 'damage', of: (((kind === 'hit' ? null : cur.dmg && cur.dmg.srv) || cur.srv) || {}).id, again: kind === 'hit' ? 'add' : '' },
     { vals: [vals] }, res => { rec.vals = res.vals[0]; go(); });

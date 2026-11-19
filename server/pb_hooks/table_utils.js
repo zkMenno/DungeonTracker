@@ -28,7 +28,10 @@ module.exports.checkRoll = function checkRoll(b) {
   const bad = m => { throw new Error(m); };
   b = b || {};
   const dice = Array.isArray(b.dice) ? b.dice : bad("dice: a list of {n, s}");
-  if (!dice.length || dice.length > 6) bad("dice: 1 to 6 groups");
+  // no dice only for a flat bonus added later to an attack or its damage (of: its roll id; map mode #248: Sacred
+  // Weapon or Rage tapped after the roll), so the server's total for a targeted attack matches the card's
+  const flat = !dice.length && /^[a-z0-9]{10,15}$/.test(String(b.of || "")) && (b.kind === "attack" || b.kind === "damage") && !b.mode;
+  if ((!dice.length && !flat) || dice.length > 6) bad("dice: 1 to 6 groups");
   let count = 0;
   const groups = dice.map(g => {
     const n = Number(g && g.n), s = Number(g && g.s);
@@ -46,7 +49,7 @@ module.exports.checkRoll = function checkRoll(b) {
   if (count > 40) bad("dice: at most 40 in one roll");
   const mode = b.mode === undefined || b.mode === null ? "" : String(b.mode);
   if (MODES.indexOf(mode) < 0) bad("mode: adv, dis or nothing");
-  if (mode && !(groups[0].n === 1 && groups[0].s === 20)) bad("mode: advantage needs 1d20 first");
+  if (mode && !(groups.length && groups[0].n === 1 && groups[0].s === 20)) bad("mode: advantage needs 1d20 first");
   const mod = b.mod === undefined || b.mod === null ? 0 : Number(b.mod);
   if (!Number.isInteger(mod) || mod < -50 || mod > 50) bad("mod: a whole number from −50 to 50");
   const label = String(b.label || "").replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim();
@@ -59,10 +62,10 @@ module.exports.checkRoll = function checkRoll(b) {
   const opt = (v, re, what) => { if (v === undefined || v === null || v === "") return ""; v = String(v); if (!re.test(v)) bad(what); return v; };
   const of = opt(b.of, ID, "of: a roll id"), target = opt(b.target, FOE, "target: an enemy's id from the fight");
   const again = b.again === undefined || b.again === null || b.again === "" ? "" : String(b.again);
-  if (again && AGAIN.indexOf(again) < 0) bad("again: adv, dis, new or add");
+  if (again && AGAIN.indexOf(again) < 0) bad("again: adv, dis, luck, low or add");
   if (again && !(of && kind === "attack")) bad("again: only on a later roll of an attack (of)");
   if (again && again !== "add" && !(groups.length === 1 && groups[0].n === 1 && groups[0].s === 20 && !mode)) bad("again: one d20");
-  if (target && (kind !== "attack" || of || !(groups[0].n === 1 && groups[0].s === 20))) bad("{{plain:server.roll.targetAttack}}");
+  if (target && (kind !== "attack" || of || !groups.length || !(groups[0].n === 1 && groups[0].s === 20))) bad("{{plain:server.roll.targetAttack}}");
   return { table: opt(b.table, ID, "table: a record id"), character: opt(b.character, ID, "character: a record id"),
     dice: groups, mode, mod, label, kind, to, of, look: opt(b.look, KEY, "look: a short key"), set: opt(b.set, KEY, "set: a short key"),
     cd: module.exports.cleanCd(b.cd), own: checkOwn(b.own, groups, mode, bad), target, again };
@@ -121,7 +124,7 @@ module.exports.targetOf = function targetOf(app, table, id) {
   const c = data && Array.isArray(data.copies) ? data.copies.find(x => x && x.id === id) : null;
   const ty = c && data.types && data.types[c.t];
   if (!c || !ty || !(Number(c.hp) > 0)) return null;
-  return { copy: c, ac: Number(ty.ac) || 10 };
+  return { copy: c, ac: Number.isFinite(Number(ty.ac)) ? Number(ty.ac) : 10 };
 };
 // The copies a player may target: the fight's living copies, by name only. [] without a fight.
 module.exports.targetsOf = function targetsOf(app, table) {
@@ -197,9 +200,29 @@ module.exports.hurtFoe = function hurtFoe(tableId, copyId, delta) {
     c.hp = Math.max(0, Math.min(max, (Number(c.hp) || 0) - delta));
     r.set("data", fight); r.set("v", r.getInt("v") + 1); tx.save(r);
     try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tableId, fight); } catch (err) { console.log("board foes: " + err); }
-    done = true;
+    done = { v: r.getInt("v") };
   });
-  return done;
+  // remembered for the DM's next save (foes.pb.js keepHurts): a DM device that hadn't seen this version yet would
+  // otherwise save its older HP over it (review #248)
+  if (done) $app.store().setFunc("hurt:" + tableId, old => {
+    let list = []; try { list = JSON.parse(String(old || "[]")); } catch (_) {}
+    const now = Date.now();
+    return JSON.stringify(list.filter(h => now - h.at < module.exports.ATK_MS).concat({ c: copyId, d: delta, v: done.v, at: now }).slice(-40));
+  });
+  return !!done;
+};
+// Players' damage (hurtFoe) a DM device's save didn't know of: base is the fight version that device last had. Each
+// such hurt is laid again on the copy in the fight being saved (HP within 0 and max). Changes fight; true if any did.
+module.exports.keepHurts = function keepHurts(tableId, fight, base) {
+  if (!Number.isInteger(base) || !fight || !Array.isArray(fight.copies)) return false;
+  let list = []; try { list = JSON.parse(String($app.store().get("hurt:" + tableId) || "[]")); } catch (_) {}
+  let any = false;
+  for (const h of list) {
+    if (!(h.v > base) || Date.now() - h.at > module.exports.ATK_MS) continue;
+    const c = fight.copies.find(x => x && x.id === h.c); if (!c) continue;
+    c.hp = Math.max(0, Math.min(Number(c.max) || 1, (Number(c.hp) || 0) - h.d)); any = true;
+  }
+  return any;
 };
 
 // A player's own dice set as it travels with a roll (shared rolling 2a), so the others see the roller's dice: the

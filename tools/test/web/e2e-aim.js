@@ -11,7 +11,6 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const ok = (n, c, d) => { if (!c) process.exitCode = 1; console.log((c ? 'PASS ' : 'FAIL ') + n + (c || d === undefined ? '' : '  → '+JSON.stringify(d))); };
   const t = Date.now(), J = { 'content-type': 'application/json' };
   const api = async (path, body, tok, method) => { const r = await fetch(B + path, { method: method || (body ? 'POST' : 'GET'), headers: Object.assign({}, J, tok ? { Authorization: tok } : {}), body: body ? JSON.stringify(body) : undefined }); return r.json(); };
-  const su = await watch.su(B);
   // the DM: an account made by the superuser (R11), a code table they run, and a fight with one goblin boss (AC 1: any
   // roll but a natural 1 hits, so the test doesn't hang on luck)
   const b = await chromium.launch({ executablePath: watch.CHROMIUM });
@@ -68,7 +67,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   // Corwin's Rolls feed: the attack with its target and HIT/MISS, the typed roll with 🎲 real dice
   await h.waitForFunction(() => SR.feed.some(e => e.o) && SR.feed.some(e => e.tn), null, { timeout: 10000 }).catch(() => {});
   const html = await h.evaluate(() => srPanel());
-  ok('Corwin\'s feed shows the attack aimed at the goblin boss with ' + (hit ? 'HIT' : 'MISS'), html.includes('🎯 Goblin\u00a0boss:\u00a0' + (hit ? 'HIT' : 'MISS')), html.slice(0, 300));
+  ok('Corwin\'s feed shows the attack aimed at the goblin boss with ' + (hit ? 'HIT' : 'MISS'), html.includes('>Goblin\u00a0boss:\u00a0' + (hit ? 'HIT' : 'MISS')), html.slice(0, 300));
   ok('…and the typed roll marked 🎲 real dice, total 19', html.includes('🎲 real dice') && /19/.test(html));
   ok('…with no AC or HP anywhere in it', !/"ac"|"hp"/.test(JSON.stringify(await h.evaluate(() => SR.feed))));
   await h.evaluate(() => { const s = document.getElementById('srtoasts'); if (s) s.remove(); const el = document.createElement('div'); el.id = 'aimfeed'; el.innerHTML = srPanel(); document.body.prepend(el); window.scrollTo(0, 0); });

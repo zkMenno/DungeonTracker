@@ -7,8 +7,11 @@
 //       too big or broken, each on its own so the rest still go]}
 //       put: types to store (each the newer by its u wins over what's stored; never a blind overwrite), del: ids.
 //   • GET  /api/foes/fight?table=<id>     → {id, v, fight} or {id: "", v: 0, fight: null}: the fight at a table I'm DM of
-//   • POST /api/foes/fight {table, fight} → {id, v, fight}: store it (the last save wins; v counts saves that changed
-//       something: a save identical to the stored fight writes nothing and keeps v, as an unchanged type does; #171)
+//   • POST /api/foes/fight {table, fight, v?} → {id, v, fight, merged?}: store it (the last save wins; v counts saves that
+//       changed something: a save identical to the stored fight writes nothing and keeps v, as an unchanged type does;
+//       #171). v: the version the DM's device last had. Damage players landed since (map mode #248, table_utils
+//       hurtFoe) is laid again on the saved fight, so a DM's edit at that moment doesn't undo it; merged: true then,
+//       and the device takes the fight it gets back.
 // Who: signed in. Types: only your own (the owner is always you, from the sign-in, never the body). Fights: only the
 // table's DM; anyone else, and a table that doesn't exist, get the same 404 as the other DM routes. The DM is checked
 // again inside the transaction, so a handover at the same moment can't leave the old DM's fight on the table.
@@ -79,6 +82,8 @@ routerAdd("POST", "/api/foes/fight", (e) => {
   if (!u.allowFoes(me)) throw new TooManyRequestsError("{{plain:server.table.tooManyDmSaves}}");
   let fight; try { fight = f.checkFight(b.fight); } catch (err) { throw new BadRequestError(String(err.message || err)); }
   let gone = false, out = null;
+  const base = b.v === undefined || b.v === null ? null : Number(b.v);
+  const merged = base !== null && u.keepHurts(tid, fight, base);
   $app.runInTransaction(tx => {
     const T = tx.findRecordById("tables", tid);
     if (T.getString("dm") !== me) { gone = true; return; }
@@ -93,5 +98,6 @@ routerAdd("POST", "/api/foes/fight", (e) => {
     try { require(`${__hooks}/board_hooks.js`).foesToBoard(tx, tid, fight); } catch (err) { console.log("board foes: " + err); }
   });
   if (gone) throw nope();
+  if (merged) out.merged = true;
   return e.json(200, out);
 }, $apis.requireAuth("users"));

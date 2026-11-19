@@ -43,8 +43,8 @@ function localRoll(spec){
 function srBody(spec){
   const parts = [], back = [];
   spec.dice.forEach((g, i) => { let n = g.n; while (n > 0) { const k = Math.min(20, n); parts.push(Object.assign({ n: k, s: g.s }, g.min ? { min: g.min } : {})); back.push(i); n -= k; } });
-  if (!parts.length || parts.length > 6 || parts.reduce((t, g) => t + g.n, 0) > 40) return null;
-  if (spec.mode && !(parts[0].n === 1 && parts[0].s === 20)) return null;
+  if ((!parts.length && !spec.of) || parts.length > 6 || parts.reduce((t, g) => t + g.n, 0) > 40) return null;   // no dice: a flat bonus of an attack (§8 applyRider)
+  if (spec.mode && !(parts.length && parts[0].n === 1 && parts[0].s === 20)) return null;
   const mod = Math.round(spec.mod || 0); if (mod < -50 || mod > 50) return null;   // past the server's limit: the table would see another total
   return { body: { table: SR.table.id, character: window.SHEET.character.id, dice: parts, mode: spec.mode || '', mod,
     label: String(spec.label || '').replace(/</g, '‹').slice(0, 80), kind: spec.kind || 'other', to: srTo(), of: spec.of || undefined,
@@ -250,9 +250,10 @@ const srNat = e => { const p = e.d20 ? e.d20.pick : (e.g && e.g[0] && e.g[0].s =
 const srTime = at => { const d = new Date(+at); return isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 // map mode (#248): a roll typed from real dice says so (🎲 real dice), and an attack aimed at an enemy shows its name and
 // HIT or MISS (the whole table sees it, Menno 19 Nov; never the AC). Escaped: the names come from the DM's fight.
-// On a line of their own after the dice (the dice line is one line, cut with … when long). '' without either.
+// On a line of their own after the dice (the dice line is one line, cut with … when long); no 🎯 here, so "Goblin boss:
+// HIT" fits the 390 px feed's narrow column on one line. '' without either.
 const srTags = e => !e.o && !e.tn ? '' : '<span class="srtags">'+(e.o ? '<span class="srflag own">🎲 {{rolls.aim.realDice}}</span>' : '')
-  + (e.tn ? (e.o ? ' ' : '')+'<span class="srflag aim'+(e.hit === true ? ' hit' : e.hit === false ? ' miss' : '')+'">🎯 '+srTn(e)+'</span>' : '')+'</span>';
+  + (e.tn ? (e.o ? ' ' : '')+'<span class="srflag aim'+(e.hit === true ? ' hit' : e.hit === false ? ' miss' : '')+'">'+srTn(e)+'</span>' : '')+'</span>';
 // the target's name and HIT or MISS, its last word kept with the result (no lone "HIT" on a line at 390 px)
 const srTn = e => esc(String(e.tn)).replace(/ (?=\S+$)/, '\u00a0')+(e.hit === true ? ':\u00a0{{rolls.aim.hit}}' : e.hit === false ? ':\u00a0{{rolls.aim.miss}}' : '');
 function srRow(e){
