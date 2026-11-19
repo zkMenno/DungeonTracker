@@ -22,7 +22,13 @@
 // through the fight (POST /api/foes/fight). The DM's pop on a character is read-only for now (a route for it is its own
 // job). Max HP comes from the sheet's own model (board-model.js, built from src/engine/01-model.js), never a guess.
 // Texts: src/text/board.json (+ a few of the sheet's own HP and condition words, so both say the same).
-// Globals: none (one closure). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL (board-model.js).
+// Seams for phase 2 (#253; spec "Built for phase 2"): layers #bfx (effects, world space, under the tokens) and #bfxtop
+// (words and bursts, over them), neither taking taps; applyView() is the only place the view changes and tells
+// BOARD.view.on listeners; board.js emits game moments as BOARD.fx events (move, hp, down, up, turn, cond) from one
+// place, noticeChanges(), and slides tokens in one function, slideTokens(). Animations (#239) and spell areas (phase 2)
+// use only window.BOARD, never this closure's internals. Tokens stay DOM buttons (labels, focus, keys).
+// Globals: window.BOARD (frozen; geom, view, fx, state()). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
+// (board-model.js).
 (() => {
   'use strict';
   const pb = new PocketBase(location.origin);
@@ -127,10 +133,15 @@
   // the square a token whose top-left corner is at world (wx, wy) snaps to: the nearest (top-left square, sizes 2–4)
   const snap = (wx, wy) => ({ x: Math.round((wx - G().ox) / G().sq), y: Math.round((wy - G().oy) / G().sq) });
   const clampZ = z => Math.min(4, Math.max(0.05, z));
-  function applyView() {
+  // the only place the view changes: listeners (BOARD.view.on) get {x, y, z, glide}; glide: the world eases there in
+  // 250 ms (--ease-in-out, Follow me) instead of jumping, so a screen-space layer can ease the same way
+  const viewSubs = new Set();
+  function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px) scale(' + st.view.z + ')';
     ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight });
+    const v = { x: st.view.x, y: st.view.y, z: st.view.z, glide: !!glide };
+    for (const fn of viewSubs) { try { fn(Object.assign({}, v)); } catch (e) { console.error(e); } }
   }
   function zoomAt(sx, sy, z) {
     z = clampZ(z); const w = toWorld(sx, sy);
@@ -167,8 +178,9 @@
     const t = myToken(); if (!st.follow || !t) return;
     const p = sqToWorld(t.x + t.sz / 2, t.y + t.sz / 2), z = Math.max(st.view.z, 56 / G().sq);   // a token big enough to tap (DESIGN.md §6: 44 px)
     const w = $('#bworld');
-    if (slide && w && !REDUCE.matches) { w.classList.add('glide'); setTimeout(() => w.classList.remove('glide'), 260); }
-    st.view.z = z; st.view.x = innerWidth / 2 - p.x * z; st.view.y = (innerHeight - 24) / 2 - p.y * z; applyView();
+    const glide = !!(slide && w && !REDUCE.matches);
+    if (glide) { w.classList.add('glide'); setTimeout(() => w.classList.remove('glide'), 260); }
+    st.view.z = z; st.view.x = innerWidth / 2 - p.x * z; st.view.y = (innerHeight - 24) / 2 - p.y * z; applyView(glide);
   }
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
@@ -216,6 +228,7 @@
       if (st.dragging && st.dragging.id === t.id && st.dragging.moved) continue;   // under the finger: the drag places it
       paintToken(el, t);
     }
+    noticeChanges();
   }
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
@@ -235,12 +248,62 @@
     const conds = el.querySelector('.bconds'), shown = i.cond.slice(0, 3).map(n => COND_EMO[n] || '•').join('');
     conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : ''); conds.hidden = !i.cond.length;
   }
-  // a token slides to where a remote move, undo or redo put it (250 ms, --ease-in-out); none on keys or own drags
-  function slideNext(ids) {
+  // a token slides to where a remote move, undo or redo put it (250 ms, --ease-in-out); none on keys or own drags.
+  // The one place tokens slide (#239 times it with the Roll animations setting)
+  function slideTokens(ids) {
     if (REDUCE.matches) return;
     for (const id of ids) { const el = document.querySelector('.btok[data-id="' + id + '"]'); if (!el) continue;
       el.classList.add('slide'); clearTimeout(el._sl); el._sl = setTimeout(() => el.classList.remove('slide'), 270); }
   }
+  // ── Game moments: BOARD.fx events, all from noticeChanges() (#253) ───────────────────────────────────────
+  // It compares what each token shows now with what it showed at the last draw, so a change emits once whatever
+  // brought it (a live record, an undo, a reconnect, this page's own tap). Events, detail objects are copies:
+  //   move {id, from {x, y}, to {x, y}, by (user id of who made the move; for undo and redo the original move's),
+  //         remote (another screen did it), step ('' | 'undo' | 'redo'), back (the server refused this page's move),
+  //         slide (the board slides it)}
+  //   hp {id, before, after, max} (only tokens whose HP this screen may read)   down {id}   up {id}
+  //   cond {id, added [names], removed [names]}   turn {id (the active token or ''), prev, round}
+  // A token's first appearance emits nothing. Listeners never block the board: errors are caught and logged.
+  const fxSubs = new Map();
+  const fxOn = (type, fn) => { if (typeof fn !== 'function') return () => {}; if (!fxSubs.has(type)) fxSubs.set(type, new Set());
+    fxSubs.get(type).add(fn); return () => fxSubs.get(type).delete(fn); };
+  const fxEmit = (type, d) => { const set = fxSubs.get(type); if (!set) return;
+    for (const fn of [...set]) { try { fn(JSON.parse(JSON.stringify(d || {}))); } catch (e) { console.error(e); } } };
+  let seen = null, seenTurn = null, cause = null;   // cause: what the next token move came from (set by takeBoard, sendMove)
+  function noticeChanges() {
+    if (!st.board) return;
+    const was = seen || {}, now = {}, c = cause; cause = null;
+    for (const t of st.board.tokens || []) {
+      const i = info(t), o = was[t.id];
+      now[t.id] = { x: t.x, y: t.y, hp: i.readable ? i.hp : null, max: i.max, down: !!i.down, cond: i.cond.slice() };
+      if (!o) continue;
+      if (o.x !== t.x || o.y !== t.y) {
+        const e = (c && c.by && c.by[t.id]) || '';
+        fxEmit('move', { id: t.id, from: { x: o.x, y: o.y }, to: { x: t.x, y: t.y }, by: e, remote: !!(c && c.remote),
+          step: (c && c.step) || '', back: !!(c && c.back), slide: !!(c && c.slide) && !REDUCE.matches });
+      }
+      if (o.hp != null && now[t.id].hp != null && o.hp !== now[t.id].hp) fxEmit('hp', { id: t.id, before: o.hp, after: now[t.id].hp, max: i.max });
+      if (o.down !== now[t.id].down) fxEmit(now[t.id].down ? 'down' : 'up', { id: t.id });
+      const added = now[t.id].cond.filter(n => !o.cond.includes(n)), removed = o.cond.filter(n => !now[t.id].cond.includes(n));
+      if (added.length || removed.length) fxEmit('cond', { id: t.id, added, removed });
+    }
+    seen = now;
+    const a = activeChar();
+    if (seenTurn !== null && a !== seenTurn) fxEmit('turn', { id: a, prev: seenTurn, round: turnsOn() ? +st.turns.round || 0 : 0 });
+    seenTurn = a;
+  }
+  // a read-only copy of what the board shows (BOARD.state())
+  function stateCopy() {
+    const b = st.board, g = G();
+    const tokens = b ? (b.tokens || []).map(t => { const i = info(t);
+      return { k: t.k, id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, name: i.name, foe: i.foe, mine: i.mine, readable: i.readable,
+        hp: i.readable ? i.hp : null, max: i.readable ? i.max : null, temp: i.readable ? i.temp : 0, bloodied: !!i.bloodied, down: !!i.down,
+        cond: i.cond.slice(), conc: i.conc || null, active: activeChar() === t.id }; }) : [];
+    return JSON.parse(JSON.stringify({ tokens, grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show !== false },
+      turn: { on: turnsOn(), active: activeChar(), round: turnsOn() ? +st.turns.round || 0 : 0, used: (b && b.turn && b.turn.used) || {} },
+      foes: b ? b.foes : [], locked: !!(b && b.locked), live: st.live, isDm: st.isDm, me: st.me }));
+  }
+
   function paintTop() {
     const n = $('#bname'); if (n) n.textContent = st.name || '{{plain:board.top.yourTable}}';
     const r = $('#bround');
@@ -294,14 +357,25 @@
     const nb = norm(raw), ob = st.board;
     if (ob && nb.v < ob.v) return;   // an older answer arriving late
     const moved = ob ? nb.tokens.filter(t => { const o = ob.tokens.find(x => x.id === t.id); return o && (o.x !== t.x || o.y !== t.y); }).map(t => t.id) : [];
-    if (ob && Array.isArray(raw.undo) && Array.isArray(ob.undo) && !(opts && opts.quiet)) {
+    // undo or redo: the redo list grew by an entry (undo) or lost the one it ended with (redo)
+    let stepped = '', entry = null;
+    if (ob && Array.isArray(raw.undo) && Array.isArray(ob.undo)) {
       const ru = ob.redo.length, nu = nb.redo.length, lastR = nb.redo[nb.redo.length - 1], lastU = nb.undo[nb.undo.length - 1];
-      if (nu > ru && lastR && entryKey(lastR) !== entryKey(ob.redo[ob.redo.length - 1])) toast(stepText('undo', lastR));
-      else if (nu < ru && lastU && entryKey(lastU) === entryKey(ob.redo[ob.redo.length - 1])) toast(stepText('redo', lastU));
+      if (nu > ru && lastR && entryKey(lastR) !== entryKey(ob.redo[ob.redo.length - 1])) { stepped = 'undo'; entry = lastR; }
+      else if (nu < ru && lastU && entryKey(lastU) === entryKey(ob.redo[ob.redo.length - 1])) { stepped = 'redo'; entry = lastU; }
+      if (stepped && !(opts && opts.quiet)) toast(stepText(stepped, entry));
+    }
+    if (moved.length) {
+      const by = {};   // who made each move: the history entry for it, else (this page's own answer) me
+      for (const id of moved) { const e = entry && entry.id === id ? entry : [...nb.undo].reverse().find(x => x && x.id === id); by[id] = e && e.by ? e.by : (opts && opts.own ? st.me : ''); }
+      // this page's own Undo or Redo may come back on the live record before the route's answer: still not remote
+      const own = !!(opts && opts.own) || (!!stepped && pendingStep === stepped);
+      if (own) for (const id of moved) if (!by[id]) by[id] = st.me;
+      cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
     const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid);
     st.board = nb;
-    if (moved.length && !(opts && opts.noSlide)) slideNext(moved);
+    if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
     if (moved.length && myToken() && moved.includes(myToken().id)) followMe(true);
     if (mapsChanged) readMaps();   // a layout save with nothing else changed: a map was added, removed, hidden or moved
@@ -348,7 +422,7 @@
   }
   async function readBoard() {
     const r = await api('/api/board/open', { table: TID });
-    takeBoard(r.board, { quiet: true, noSlide: true });
+    takeBoard(r.board, { quiet: true, noSlide: true });   // the start, or what changed while this page wasn't listening
   }
   async function readTable() {
     const [list, rec] = await Promise.all([pb.send('/api/tables', { requestKey: null }), pb.collection('tables').getOne(TID, { requestKey: null })]);
@@ -391,24 +465,28 @@
   // ── Moves ───────────────────────────────────────────────────────────────────────────────────────────────
   async function sendMove(t, x, y, back) {
     const tok = st.board.tokens.find(o => o.id === t.id); if (!tok) return;
-    tok.x = x; tok.y = y; drawTokens(); if (myToken() && myToken().id === t.id) followMe(false);
-    try { const r = await api('/api/board/move', { table: TID, id: t.id, x, y, v: st.board.v }); takeBoard(r.board, { quiet: true, noSlide: true }); }
+    tok.x = x; tok.y = y; cause = { remote: false, step: '', back: false, slide: false, by: { [t.id]: st.me } }; drawTokens();
+    if (myToken() && myToken().id === t.id) followMe(false);
+    try { const r = await api('/api/board/move', { table: TID, id: t.id, x, y, v: st.board.v }); takeBoard(r.board, { quiet: true, noSlide: true, own: true }); }
     catch (e) {
       toast(errText(e), 'bad');
       if (back) { tok.x = back.x; tok.y = back.y; }
-      readBoard().catch(() => {}); slideNext([t.id]); drawTokens();
+      readBoard().catch(() => {}); slideTokens([t.id]);
+      cause = { remote: false, step: '', back: true, slide: true, by: { [t.id]: st.me } }; drawTokens();
     }
   }
+  let pendingStep = '';   // this page's Undo or Redo on its way (see takeBoard)
   async function step(dir) {
     if (!mayHistory()) return;
     try {
-      const r = await api('/api/board/' + dir, { table: TID });
-      takeBoard(r.board, { quiet: true });
+      pendingStep = dir;
+      const r = await api('/api/board/' + dir, { table: TID }).finally(() => { pendingStep = ''; });
+      takeBoard(r.board, { quiet: true, own: true, step: dir });
       if (r.done) toast(stepText(dir, r.done)); else toast(dir === 'undo' ? '{{plain:board.undo.nothing}}' : '{{plain:board.undo.nothingRedo}}');
     } catch (e) { toast(errText(e), 'bad'); }
   }
   async function layout(body, quiet) {
-    try { const r = await api('/api/board/layout', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, noSlide: true });
+    try { const r = await api('/api/board/layout', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, noSlide: true, own: true });
       if (r.maps) { const by = Object.fromEntries(r.maps.map(m => [m.id, m])); st.maps = st.maps.filter(m => by[m.id]).map(m => Object.assign(m, by[m.id])); drawAll(); if (st.panel) paintPanel(); }
       return true; }
     catch (e) { if (!quiet) toast(errText(e), 'bad'); readBoard().catch(() => {}); return false; }
@@ -752,7 +830,7 @@
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
-    app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="btokens"></div></div></div>'
+    app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
@@ -792,6 +870,15 @@
     addEventListener('resize', () => { if (st.follow) followMe(false); if (st.pop) paintPop(); });
   }
   function fail(msg) { const app = $('#board'); app.innerHTML = '<div class="bfail card"><p>' + msg + '</p><p><a class="btn" href="/">{{board.fail.home}}</a></p></div>'; }
+
+  // ── The public surface (#253): the only way animations (#239) and phase 2's effects reach the board ─────────
+  window.BOARD = Object.freeze({
+    geom: Object.freeze({ sqToWorld: (x, y) => sqToWorld(+x || 0, +y || 0), toWorld: (sx, sy) => toWorld(+sx || 0, +sy || 0),
+      snap: (wx, wy) => snap(+wx || 0, +wy || 0), get sq() { return G().sq; } }),
+    view: Object.freeze({ get: () => ({ x: st.view.x, y: st.view.y, z: st.view.z }), on: fn => { if (typeof fn !== 'function') return () => {}; viewSubs.add(fn); return () => viewSubs.delete(fn); } }),
+    fx: Object.freeze({ on: fxOn, emit: (type, d) => { if (typeof type === 'string' && /^[a-z][a-z0-9:-]{0,31}$/.test(type)) fxEmit(type, d); } }),
+    state: stateCopy,
+  });
 
   (async () => {
     if (!ID.test(TID)) { fail('{{board.fail.noTable}}'); return; }
