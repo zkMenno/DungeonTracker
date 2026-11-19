@@ -135,6 +135,7 @@ elif [ -x "$PB_BIN" ]; then
   step "turn order (server: only the DM writes, only the table reads)"; python3 tools/test/web/turntest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map-mode board (server: who reads, who moves, enemies bloodied only, maps re-encoded)"; python3 tools/test/web/boardtest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board, the DM's HP route (server: only the table's DM, only seated characters, the sheet's arithmetic, #252)"; python3 tools/test/web/boardhptest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "map board, who hosts the tablet link (server: the DM and seated players, one each, the DM ends any, a leaving host's link ends, #266)"; python3 tools/test/web/boardhosttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "access re-check (party and DM access follow D&D Beyond over time)"; python3 tools/test/web/recheck.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM proof, save limits, table list (server: a DM's seat follows the proof, saves per account, #87)"; python3 tools/test/web/dmprooftest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "DM's enemies on the account (server: only the owner, only the table's DM; players get bloodied yes/no)"; python3 tools/test/web/foestest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

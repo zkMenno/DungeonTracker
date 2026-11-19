@@ -226,8 +226,8 @@
   const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 6, margin: 2, scalable: false }); } catch (_) { return ''; } };
   async function loadLink(){
     const t = st.cur; if (!t) return;
-    const L = st.link; if (L.tid !== t.id) Object.assign(L, { tid: t.id, on: false, code: '', until: '', screens: 0, msg: '' });
-    try { const r = await api('/api/board/link/status', { table: t.id }); if (st.cur !== t) return; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on) L.code = ''; }
+    const L = st.link; if (L.tid !== t.id) Object.assign(L, { tid: t.id, on: false, code: '', until: '', screens: 0, msg: '', others: [] });
+    try { const r = await api('/api/board/link/status', { table: t.id }); if (st.cur !== t) return; L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; L.others = Array.isArray(r.others) ? r.others : []; if (!L.on) L.code = ''; }
     catch (_) { return; }   // the card still offers Show board on a tablet
     paint();
   }
@@ -241,12 +241,22 @@
     L.busy = false; paint();
     const f = $(L.on ? '#dmblinkend' : '#dmblink'); if (f) f.focus();
   }
+  // the other hosts' links at this table (#266: any seated player may show the board on a tablet); the DM ends any
+  function otherLinks(L){
+    const o = (L.others || []).filter(x => x && typeof x.id === 'string');
+    if (!o.length) return '';
+    return '<div class="dmothers"><b class="small">{{server.boardLink.others}}</b><ul class="dmlinks">' + o.map(x => {
+      const when = hhmm(Date.parse(x.expires)), n = +x.tablets || 0;
+      const line = x.by ? '{{plain:server.boardLink.otherBy who=' + x.by + ' time=' + when + ' screens=' + n + '}}' : '{{plain:server.boardLink.someone time=' + when + ' screens=' + n + '}}';
+      return '<li><span class="small">' + esc(line) + '</span><button type="button" class="btn small danger" data-endlink="' + esc(x.id) + '"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.endOther}}</button></li>';
+    }).join('') + '</ul></div>';
+  }
   function boardCard(){
     const t = st.cur, L = st.link, url = location.origin + '/tablet';
     const open = '<a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener">{{server.boardLink.openBoard}}</a>';
     const msg = L.msg ? '<p class="small dmmsg" role="status">' + esc(L.msg) + '</p>' : '';
     if (!L.on) return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + '<p class="small muted">{{server.boardLink.dmText}}</p>' + msg
-      + '<div class="row saverow">' + open + '<button type="button" class="btn primary" id="dmblink"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.showTablet}}</button></div></section>';
+      + otherLinks(L) + '<div class="row saverow">' + open + '<button type="button" class="btn primary" id="dmblink"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.showTablet}}</button></div></section>';
     const a = st.ask && st.ask.k === 'blink';
     const until = esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}');
     const shown = L.code
@@ -255,7 +265,7 @@
       : '';
     const ask = a ? '<div class="dmask" role="group" aria-labelledby="dmaskq"><p class="small" id="dmaskq">{{server.boardLink.newCodeSure}}</p>'
       + '<div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmblinkyes">{{server.boardLink.newCodeYes}}</button></div></div>' : '';
-    return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + shown + '<p class="small muted">' + until + '</p>' + msg + ask
+    return '<section class="card dmboard" id="dmboard">' + secH('🗺️', '{{server.boardLink.dmTitle}}') + shown + '<p class="small muted">' + until + '</p>' + msg + ask + otherLinks(L)
       + '<div class="row saverow">' + open + (L.code ? '' : '<button type="button" class="btn" id="dmblinknew"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.newCode}}</button>')
       + '<button type="button" class="btn danger" id="dmblinkend"' + (L.busy ? ' disabled' : '') + '>{{server.boardLink.end}}</button></div></section>';
   }
@@ -431,6 +441,11 @@
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
     if (b.dataset.kick) { st.ask = { k: 'kick', character: b.dataset.kick, name: b.dataset.name }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
+    if (b.dataset.endlink) {   // another host's board link (#266)
+      const L = st.link; if (L.busy || !st.cur) return; L.busy = true; L.msg = ''; paint();
+      try { await api('/api/board/link/end', { table: st.cur.id, link: b.dataset.endlink }); L.msg = '{{plain:server.boardLink.ended}}'; } catch (err) { L.msg = failText(err); }
+      L.busy = false; await loadLink(); paint(); return;
+    }
     if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) {} return; }
     if (b.dataset.mod) { t.m = Math.max(-50, Math.min(50, t.m + +b.dataset.mod)); return paintTray(); }
     if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }

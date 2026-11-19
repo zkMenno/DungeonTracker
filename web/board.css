@@ -162,3 +162,9 @@ span.chip{cursor:default}
   @starting-style{.bpop.sheet,.bpop,.bpanel{transform:none;opacity:0}}
   .bpop.sheet.shut,.bpop.shut{transform:none;opacity:0}
 }
+/* the tablet panel's code and QR (#266: any seated player shows the board on a tablet) */
+.blinkcode{display:grid;gap:6px;justify-items:center;padding:12px;margin:8px 0;border-radius:10px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 8%,transparent)}
+.blinkqr{width:180px;max-width:100%;background:#fff;padding:6px;border-radius:8px}
+.blinkqr svg{display:block;width:100%;height:auto}
+.blinkcode code{font-size:28px;letter-spacing:.18em;font-weight:700}
+@media (max-width:640px){ .blinkqr{width:128px} .blinkcode{gap:4px;padding:8px;margin:6px 0} .blinkcode code{font-size:24px} }
