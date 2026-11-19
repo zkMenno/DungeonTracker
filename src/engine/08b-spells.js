@@ -3,7 +3,7 @@
    Defines: SPELL_W (spell attacks as weapons, read by findW in §8), spell dice helpers (spellDice, spellCount,
    spellGroups, diceTxt), concBox, spellsPanel / paintSpells, spellTip (the spell glossary bubble, §16), the
    filters and search, itemCharge / itemCasts (a magic item's spells cast with its charges), castSpell / castAt /
-   spellEffect.
+   spellEffect, and map mode's "Place on board" (spellAreas, boardPlaceable, placeRow, boardPlace; phase 2, #257).
    Relies on: DATA, D, RES, resBy, SPELL, spellBy, spellItem, itemSpellOn, spellReady, canRitual, bookRitual, spellStats, ORD (§2), S, ui (§3), §4 dice and dock, §5 fx and
    icons, §8 attackGo / afterSheet. At run time: pipsHtml, classEmo (§10), linkify, decorate, closeTip (§16),
    autoCloseRoll (§18c). Spell filter picks, the search text and favourites live in ui (this device).
@@ -130,6 +130,7 @@ function spellsPanel(){
       + '<div class="spm small muted">'+esc(spellMeta(x))+(x.from && !/^(class|race|feat|item|background)$/.test(x.from) ? ', <span class="nobr">from '+esc([x.from].concat(x.alsoFrom||[]).join(' / '))+'</span>' : '')+'</div>'   // ("from Warlock" never splits, #181; #198 item 17: this </div> sat inside the comment, so the details swallowed the Cast button)
       + (spellRollLine(x) ? '<div class="spr">'+spellRollLine(x)+'</div>' : '')
       + (free ? '<div class="spfree" data-free="'+esc(free.key)+'">'+freePips(free)+'</div>' : '')
+      + (boardPlaceable(x) && (!x.conc || S.conc === x.name) ? '<button class="btn spbtn spplace" data-act="boardplace" data-spell="'+esc(x.name)+'"><span aria-hidden="true">📍</span> {{board.fx.place}}</button>' : '')
       + '<button class="btn primary rollbtn spbtn" data-act="cast" data-spell="'+esc(x.name)+'">'+spellIcon(x)+' {{spells.tab.cast}}</button></div>'; };
   // only the filters this sheet's spells can match (no 🎯 Attack chip without attack spells); a saved pick that no longer
   // matches anything (after a sync or a respec) is dropped so it can't hide the whole list
@@ -434,9 +435,9 @@ function castAt(name, lvl, key){
     + (sp.save ? '<div class="ln"><span class="lb">{{spells.cast.save}}</span>{{spells.cast.dc dc='+st.dc+'}} '+ABIL[sp.save-1].toUpperCase()+'</div>' : '')
     + (rider ? '<div class="ln"><span class="lb">{{spells.cast.eachHit}}</span>+'+spellGroups(sp, lvl).map(g => diceTxt(g.x)+' '+esc(g.type)).join(' + ')+'</div>' : '')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + '</div>'
-    + castOfferRow(sp)
+    + castOfferRow(sp) + placeRow(sp, lvl)
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>', false, 'next');
-  if (!castOfferRow(sp)) autoCloseRoll();   // a card with an offer on it (the surge check) stays until it's used or closed
+  if (!castOfferRow(sp) && !placeRow(sp, lvl)) autoCloseRoll();   // a card with an offer on it (the surge check) stays until it's used or closed
 }
 // Damage or healing from a save spell / auto-hit spell / healing spell: sheet first, then the dice, then the numbers.
 // ended = the concentration spell this cast replaced (shown on the card). Healing offers ❤️ Heal myself.
@@ -459,7 +460,7 @@ function spellEffect(sp, lvl, ended, r){
         + (veil ? g.v.map(() => '<b class="die q">?</b>').join(' + ') : g.v.map(v => dieF(v, 'sp'+i)).join(' + '))+((g.x.flat + g.mod) ? ' <span class="mod">'+sgn(g.x.flat + g.mod)+'</span>' : '')+' = <b>'+(veil?'?':sum(g.v)+g.x.flat+g.mod)+'</b></div>').join('')
     + (life ? '<div class="ln"><span class="lb">{{spells.cast.discipleOfLife}}</span><span class="mod">+'+life+'</span></div>' : '')
     + (sp.conc ? '<div class="ln"><span class="lb">{{spells.cast.concentration}}</span>'+(ended ? '{{spells.cast.ends ended='+esc(ended)+'}}' : 'on')+'</div>' : '') + (veil ? '' : srMark(srv)) + '</div>'
-    + (veil ? '' : castOfferRow(sp))
+    + (veil ? '' : castOfferRow(sp) + placeRow(sp, lvl))
     + (veil ? '' : '<div class="nextrow">'+(heal ? '<button class="btn" data-act="healself" data-v="'+total+'">{{spells.cast.healMyself}}</button>' : '<span></span>')+'<button class="btn done" data-act="close">'+WORD.ok+'</button></div>');
   showRoll(card(true), false, 'next');
   const fk = heal ? 'heal' : FX['el_'+String(spellEl(sp)).toLowerCase()] ? 'el_'+String(spellEl(sp)).toLowerCase() : 'spell';
@@ -468,4 +469,40 @@ function spellEffect(sp, lvl, ended, r){
   afterShared({ dice: groups.map(g => ({n: g.x.n, s: g.x.d})), mod: groups.reduce((t, g) => t + g.x.flat + g.mod, 0) + life, label: sp.name+(lvl > sp.level ? ' ('+ORD(lvl)+')' : ''), kind: heal ? 'heal' : 'spell' },
     (res, s2) => { srv = res ? res.srv : s2; if (!res) return; groups.forEach((g, i) => { g.v = res.vals[i]; }); total = tot(); },
     () => fx(fk, () => { if (spellEffect.me !== me) return; groups.forEach((g,i) => flipKeys.add('sp'+i)); if (!$('#dock').hidden) showRoll(card(false), true); flipKeys.clear(); }, groups.flatMap(g => asDice(g.v, g.x.d)).slice(0, 12)));
+}
+
+// ── Place on board (map mode phase 2, #257; spec: the project doc claude/map-mode-spec.md, "Phase 2" › Screens) ──────
+// A spell with an area (D&D Beyond's aoe, §1 spellDef) or a summon (src/spell-areas.json, #255: SRD 5.2 only) gets
+// 📍 Place on board, on its row and on its cast card once the slot is spent, while this sheet sits at a table
+// (boardTable, §12). It saves the tracker first (concentration has to reach the server before the area does: a play
+// save still naming the old spell would end the new one, server/pb_hooks/board_fx_hooks.pb.js), then opens the board
+// with the shape as cast in the address (#place=…), where web/board-fx.js aims and places it. A concentration spell
+// shows it on its row only while you concentrate on it; otherwise you cast it first.
+let SPELL_AREAS = null;   // the parsed file, {} while loading, or null
+function spellAreas(){
+  if (SPELL_AREAS) return SPELL_AREAS.spells || null;
+  if (!boardTable()) return null;
+  SPELL_AREAS = {};
+  fetch(typeof window.withV === 'function' ? window.withV('/spell-areas.json') : '/spell-areas.json').then(r => r.ok ? r.json() : null)
+    .then(j => { SPELL_AREAS = j && j.spells ? j : { spells: {} }; paintSpells(true); }, () => { SPELL_AREAS = null; });
+  return null;
+}
+function boardPlaceable(sp){
+  if (!sp || !boardTable()) return false;
+  if (sp.aoe && +sp.aoe[1] > 0) return true;
+  const a = spellAreas(), e = a && a[sp.name];
+  return !!(e && (e.area || e.summon));
+}
+const placeRow = (sp, lvl) => boardPlaceable(sp) ? '<div class="nextrow"><span></span><button class="btn" data-act="boardplace" data-spell="'+esc(sp.name)+'" data-l="'+(+lvl || sp.level)+'"><span aria-hidden="true">📍</span> {{board.fx.place}}</button></div>' : '';
+function boardPlace(name, lvl){
+  const sp = spellBy(name), t = boardTable(); if (!sp || !t || !boardPlaceable(sp)) return;
+  const dmg = (sp.dmg || [])[0];
+  const pl = { c: window.SHEET && window.SHEET.character ? window.SHEET.character.id : '', sp: sp.name, lvl: +lvl || sp.level, base: sp.level,
+    sh: sp.aoe ? String(sp.aoe[0] || '').toLowerCase() : '', ft: sp.aoe ? +sp.aoe[1] || 0 : 0, origin: String(sp.origin || '').toLowerCase(),
+    conc: !!sp.conc, save: sp.save ? ABIL[sp.save - 1] : '', dmg: dmg ? String(dmg.type || '').toLowerCase() : '',
+    // the D&D Beyond Extras that may be what this spell brings (Find Familiar's owl): its HP then stays on this sheet (P2-3 a)
+    pets: (DATA.creatures || []).filter(c => !c.ws).slice(0, 6).map(c => ({ id: c.id, n: c.name, hp: c.hpMax })) };
+  ls.set('dt-board-back', { t: t.id, u: location.pathname });
+  const go = () => { location.href = '/board/' + t.id + '#place=' + encodeURIComponent(JSON.stringify(pl)); };
+  if (DB && (remoteTimer || pushing)) pushPlay().then(go, go); else go();
 }

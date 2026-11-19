@@ -372,7 +372,10 @@ function boardBtn(){
 function paintBoardBtn(){ const b = $('#boardbtn'); if (!b) return; const h = boardBtn(); if (b.outerHTML !== h) { b.outerHTML = h; fitHdr(true); } }
 if (window.SHEET && typeof window.SHEET.tables === 'function') {
   const askTables = window.SHEET.tables;
-  window.SHEET.tables = function(){ const p = askTables.apply(this, arguments); Promise.resolve(p).then(() => setTimeout(paintBoardBtn, 0), () => {}); return p; };
+  // (and the Spells tab's 📍 Place on board buttons, §8b, which also need the table: drawn again once it's known)
+  let hadTable = !!boardTable();
+  const afterTables = () => { paintBoardBtn(); const now = !!boardTable(); if (now !== hadTable) { hadTable = now; if (typeof paintSpells === 'function') paintSpells(true); } };
+  window.SHEET.tables = function(){ const p = askTables.apply(this, arguments); Promise.resolve(p).then(() => setTimeout(afterTables, 0), () => {}); return p; };
 }
 document.addEventListener('click', e => {
   const a = e.target.closest && e.target.closest('#boardbtn'); if (!a) return;

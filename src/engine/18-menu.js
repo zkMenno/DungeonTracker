@@ -103,7 +103,8 @@ function paintMenu(){
     + '<button class="menulink'+(diceOpen?' open':'')+'" data-act="menuview" data-v="dice" aria-expanded="'+diceOpen+'"><span class="mico" aria-hidden="true">🔷</span><span class="dst"><b>{{menu.menu.diceSets}}</b><span>'+esc(DICE_SETS[cur].name)+'</span></span>'+chev(diceOpen)+'</button>'
     + (diceOpen ? diceBody : '')
     + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))   // (each row below brings its own 8px gap above it)
-    + (diceEdit ? '' : rollSpeedRow(menuView === 'speed', chev))   // slow / normal / quick (§6b, #51)
+    + (diceEdit ? '' : rollSpeedRow(menuView === 'speed', chev))
+    + (diceEdit ? '' : boardFxRow(menuView === 'boardfx', chev))   // map mode's spell areas: Animated / Still (#257)   // slow / normal / quick (§6b, #51)
     + (diceEdit ? '' : sndRow(menuView === 'sounds', chev))   // sounds on rolls, and your own (§6d)
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
     + (!diceEdit ? unitsRow(menuView === 'units', chev) : '')   // metres or feet (§3b), last under Customise; also on the claude.ai sheet
@@ -337,4 +338,23 @@ function pickDiceSet(k){
   saveUi(); paintMenu();
   if (!same) settingSaved('{{plain:menu.dice.savedDice name='+DICE_SETS[k].name+'}}');
   const b = document.querySelector('.dspick.on'); if (b && b.animate && !reduceMotion()) b.animate([{transform:'scale(.6)'},{transform:'scale(1.15)'},{transform:'scale(1)'}], {duration:260, easing:EASE.out});
+}
+
+// ☰ → Board effects (map mode phase 2, #257, Menno's P2-4 a): spell areas on the table's board drift and flicker
+// gently (Animated, the default) or stay still. Only while this sheet sits at a table. Saved on this device for every
+// sheet and the board page (localStorage dt-board-fx, read by web/board-fx.js); reduced motion is always Still.
+const boardFx = () => { try { return localStorage.getItem('dt-board-fx') === 'still' ? 'still' : 'anim'; } catch (_) { return 'anim'; } };
+function boardFxRow(open, chev){
+  if (typeof boardTable !== 'function' || !boardTable()) return '';
+  const now = boardFx(), b = (m, t) => '<button data-act="boardfx" data-m="'+m+'" aria-pressed="'+(now === m)+'">'+t+'</button>';
+  return '<button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="boardfx" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">✨</span>'
+    + '<span class="dst"><b>{{board.fx.setting}}</b><span>'+(now === 'still' ? '{{board.fx.still}}' : '{{board.fx.animated}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub"><div class="skinmode" role="group" aria-label="{{attr:board.fx.setting}}">'+b('anim', '{{board.fx.animated}}')+b('still', '{{board.fx.still}}')+'</div>'
+      + '<p class="small muted" style="margin:6px 2px 0">{{board.fx.settingNote}} {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
+}
+function setBoardFx(m){
+  if (m !== 'anim' && m !== 'still') return;
+  try { localStorage.setItem('dt-board-fx', m); } catch (_) { /* storage blocked: stays Animated */ }
+  paintMenu();
+  if (typeof settingSaved === 'function') settingSaved(m === 'still' ? '{{plain:board.fx.savedStill}}' : '{{plain:board.fx.savedAnimated}}');
 }
