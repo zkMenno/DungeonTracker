@@ -552,8 +552,8 @@
     const t = (list.tables || []).find(x => x.id === TID);
     st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.isDm = !!st.dmId && st.dmId === st.me; st.turns = rec.turns || null;
     st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
-    // the players' Join QR (#287): a code table's code; a campaign table has none, so its QR carries the table's id
-    st.joinCode = !t ? '' : t.kind === 'code' ? String(t.code || '') : t.kind === 'campaign' ? TID : '';
+    // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
+    st.joinCode = t && (t.kind === 'code' || t.kind === 'campaign') ? String(t.code || '') : '';
   }
   // everything again: at the start and after every reconnect (realtime resubscribes by itself but misses what
   // happened meanwhile)
@@ -989,12 +989,11 @@
     openPanel('join'); paintBar();
   }
   function joinPanel() {
-    const code = st.joinCode, url = location.origin + '/map', camp = code === TID;
+    const code = st.joinCode, url = location.origin + '/map';
     return '<div class="bphead"><h2>{{server.join.panelTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
       + (window.qrcode && code ? '<div class="bjqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code)) + '</div>' : '')
       + '<p class="small">{{server.join.scan}}</p>'
-      + (camp ? '<p class="small muted">{{server.join.campaignNote}}</p>'
-        : '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>');
+      + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>';
   }
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);

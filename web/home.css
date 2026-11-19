@@ -1475,7 +1475,8 @@ details.dmbecome:not([open]){gap:0}
 .foeabc input{min-width:0;min-height:44px;padding:8px 2px;text-align:center;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){ .foebar>span{transition:none} }
 /* Joining a table (/map, web/map.js, #287): the code box and the character picker, one full-width button each */
-#join .dmfield input{font-size:1.1rem;letter-spacing:.12em}
+#join .dmfield input{font-size:1.1rem}
+#join #jcode{letter-spacing:.12em}
 .jpick{display:grid;gap:8px;margin:12px 0}
 .jchar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;text-align:left;width:100%;min-width:0}
 .jchar .jname{min-width:0;overflow-wrap:anywhere;font-weight:600}

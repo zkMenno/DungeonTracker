@@ -6,7 +6,7 @@
 //   3. /map, signed in: the code typed into the one box (lower case, no dash) → the board
 //   4. /map/<code>, signed out, through the emailed one-time code (the fake mail server) → the board
 // Also: a campaign table's QR filters to that campaign's characters (none → the plain message with Add a character),
-// an unverified character in the campaign sits down too (Menno: "seat it anyway"), a wrong code and an old one say so, a code never signs anyone in, the DM screen's and the board's QR open
+// an unverified character in the campaign sits down too (Menno: "seat it anyway"), a new player pastes their link on the join page and sits down, a wrong code and an old one say so, a code never signs anyone in, the DM screen's and the board's QR open
 // /map?code=<code>. Screens at 390 × 844 (join-*.png in $OUT).
 // Run: node tools/test/web/e2e-join.js [server URL] (a fresh local server with the fake mail server), or through
 // bash tools/verify.sh e2e-join.
@@ -117,29 +117,44 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await api('/api/collections/characters/records/' + cor.chars[0].id, { verified: true }, su, 'PATCH');
   const C1 = cor.chars[0].campaign;
   const CT = (await api('/api/collections/tables/records?filter=' + encodeURIComponent("kind='campaign' && campaign='" + C1 + "'"), null, su)).j.items[0].id;
+  const CC = ((await api('/api/tables', null, cor.tok)).j.tables.find(x => x.id === CT) || {}).code || '';
+  ok('a campaign table has a join code for its QR', /^TBL-/.test(CC), CC);
   const pc = await signedIn(cor.email);
-  await pc.goto(B + '/map?code=' + CT);
+  await pc.goto(B + '/map?code=' + encodeURIComponent(CC));
   ok('campaign QR: a verified player of that campaign goes straight onto its board', await onBoard(pc, CT));
   await pc.waitForSelector('#bbar'); await pc.waitForFunction(() => document.body.classList.contains('ready'));
   await pc.click('#bjoinbtn'); await pc.waitForSelector('#bpanel .bjqr svg');
-  ok('a campaign board\'s Join QR carries the table\'s id (no code to type)', await qrIs(pc, '.bjqr', B + '/map?code=' + CT, true) && !(await pc.$('.bjcode')));
+  ok('a campaign board\'s Join QR carries its join code, written under it', await qrIs(pc, '.bjqr', B + '/map?code=' + encodeURIComponent(CC), true) && await pc.textContent('.bjcode code') === CC);
   // Pip is in the campaign but not verified: one candidate, so no picker, and seated anyway (Menno, 19 Nov)
   const pip = await account('jpip', [900000002, 900000003]);
   const pp = await signedIn(pip.email);
-  await pp.goto(B + '/map?code=' + CT);
+  await pp.goto(B + '/map?code=' + encodeURIComponent(CC));
   ok('campaign QR: an unverified character in that campaign (the only one) sits down, no picker', await onBoard(pp, CT) && (await seats(CT)).includes(pip.chars[0].id) && !(await seats(CT)).includes(pip.chars[1].id));
   const out = await account('jout', [900000003, 900000040]);
   const po = await signedIn(out.email);
-  await po.goto(B + '/map?code=' + CT); await po.waitForSelector('#join a[href="/"]');
-  ok('campaign QR, none of the player\'s characters in that campaign: the plain message with Add a character', /None of your characters are in this table’s D&D Beyond campaign/.test(await po.textContent('#join')));
+  await po.goto(B + '/map?code=' + encodeURIComponent(CC)); await po.waitForSelector('#jlink');
+  ok('campaign QR, none of the player\'s characters in that campaign: says so, with a box for the character\'s link', /None of your characters are in this table’s D&D Beyond campaign/.test(await po.textContent('#join')));
   await shot(po, 'none');
+  await po.fill('#jlink', 'https://www.dndbeyond.com/characters/900000040'); await po.click('#jadd'); await po.waitForSelector('#jmsg');
+  ok('… a character outside the campaign pasted there: added, with a plain word that it isn\'t in this campaign', /isn’t in this table’s D&D Beyond campaign/.test(await po.textContent('#jmsg')));
+  await po.fill('#jlink', 'not a link'); await po.click('#jadd'); await po.waitForSelector('#jmsg');
+  ok('… something that isn\'t a link says what one looks like', /doesn’t look like a D&D Beyond character link/.test(await po.textContent('#jmsg')));
+
+  // ── A new player with no character yet: scan, paste the link, sit down (Menno, 19 Nov: no leaving the page) ──
+  const nw = await account('jnew', []);
+  const pnw = await signedIn(nw.email);
+  await pnw.goto(B + '/map?code=' + encodeURIComponent(code)); await pnw.waitForSelector('#jlink'); await shot(pnw, 'new-player');
+  await pnw.fill('#jlink', 'https://www.dndbeyond.com/characters/900000003'); await pnw.press('#jlink', 'Enter');
+  ok('a new player pastes their D&D Beyond link on the join page: added, seated, on the board', await onBoard(pnw, tid));
+  const nwChars = (await api('/api/collections/characters/records?filter=' + encodeURIComponent("owner='" + nw.id + "'"), null, su)).j.items.map(c => c.id);
+  ok('… with that character at the table', nwChars.length === 1 && (await seats(tid)).includes(nwChars[0]), nwChars);
 
   // ── A code never signs anyone in ──
   const pn = await page();
   await pn.goto(B + '/map/' + code); await pn.waitForSelector('#login');
   ok('a code never signs anyone in: the sign-in card, nothing stored', !(await authed(pn)) && (await api('/api/tables/join', { code })).s === 401);
 
-  const errs = [p1, p2, p3, p4, p5, pd, pc, pp, po, pn].flatMap(p => p.errs);
+  const errs = [p1, p2, p3, p4, p5, pd, pc, pp, po, pnw, pn].flatMap(p => p.errs);
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; process.exit(1); });

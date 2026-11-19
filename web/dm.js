@@ -194,9 +194,12 @@
     const a = st.ask && (st.ask.k === 'kick' || st.ask.k === 'code') ? st.ask : null;
     const ask = a ? '<div class="dmask" role="group" aria-labelledby="dmaskq"><p class="small" id="dmaskq">' + (a.k === 'kick' ? esc('{{plain:home.dm.kickSure name=' + (a.name || '') + '}}') : '{{home.dm.newCodeSure}}') + '</p>'
         + '<div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmaskyes">' + (a.k === 'kick' ? '{{home.dm.kickYes}}' : '{{home.dm.newCodeYes}}') + '</button></div></div>' : '';
-    const code = t.kind === 'code' ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
+    // a campaign table (#287): its join code too, and Remove only for the seats the Join QR gave to characters not
+    // verified yet (a verified one is in the campaign on D&D Beyond and stays)
+    const camp = t.kind === 'campaign' && !!t.code, kickable = camp ? (t.members || []).filter(m => m.unv) : (t.members || []);
+    const code = t.kind === 'code' || camp ? '<div class="dmcode"><b>{{home.dm.codeShare}}</b><div class="dmcoderow"><code>' + esc(t.code) + '</code>'
         + '<button type="button" class="btn small" data-copy="' + esc(t.code) + '">{{home.dm.copy}}</button><button type="button" class="btn small" id="dmnewcode">{{home.dm.newCode}}</button></div>'
-        + ((t.members || []).length ? '<div class="dmkick"><span class="small muted dmkickl">{{home.dm.remove}}</span>' + t.members.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
+        + (kickable.length ? '<div class="dmkick"><span class="small muted dmkickl">' + (camp ? '{{server.join.removeLabel}}' : '{{home.dm.remove}}') + '</span>' + kickable.map(m => '<button type="button" class="btn small" data-kick="' + esc(m.character) + '" data-name="' + esc(m.name) + '" aria-label="{{attr:home.dm.remove}} ' + esc(m.name) + '">✕ ' + esc(m.name) + '</button>').join('') + '</div>' : '') + ask + '</div>' : '';
     return '<section class="card dmtable">' + secH('🍻', esc(t.name || '{{plain:home.dm.tableTitle}}')) + picker
       + '<p class="small muted">' + (names.length ? esc('{{plain:home.dm.atTable names=' + names.join(', ') + '}}') : '{{home.dm.nobody}}') + '</p>' + code + (st.tableMsg ? '<p class="small dmmsg" role="status">' + esc(st.tableMsg) + '</p>' : '') + leave + '</section>';
   }
@@ -241,17 +244,16 @@
     L.busy = false; paint();
     const f = $(L.on ? '#dmblinkend' : '#dmblink'); if (f) f.focus();
   }
-  // The Board card, with the players' Join QR at its end (#287): it opens /map?code=<the table's code>; a campaign
-  // table has no code, so its QR carries the table's id (Menno, 19 Nov). Hidden until the DM asks for it.
+  // The Board card, with the players' Join QR at its end (#287): it opens /map?code=<the table's join code> (a
+  // campaign table has one too, for this: Menno, 19 Nov). Hidden until the DM asks for it.
   function boardCard(){ return boardLinkCard().replace(/<\/section>$/, () => joinPart() + '</section>'); }
   function joinPart(){
-    const t = st.cur, code = t.kind === 'code' ? t.code : t.id, url = location.origin + '/map';
+    const t = st.cur, code = t.code, url = location.origin + '/map';
     const btn = '<div class="row saverow"><button type="button" class="btn" id="dmjoinqr" aria-expanded="' + !!st.joinQr + '">' + (st.joinQr ? '{{server.join.dmHide}}' : '{{server.join.dmShow}}') + '</button></div>';
     if (!st.joinQr || !code) return btn;
     return '<div class="dmcode dmjoin"><b>{{server.join.panelTitle}}</b>' + (window.qrcode ? '<div class="dmqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code)) + '</div>' : '')
       + '<p class="small">{{server.join.scan}}</p>'
-      + (t.kind === 'code' ? '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><div class="dmcoderow"><code>' + esc(code) + '</code></div>'
-        : '<p class="small muted">{{server.join.campaignNote}}</p>')
+      + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><div class="dmcoderow"><code>' + esc(code) + '</code></div>'
       + '</div>' + btn;
   }
   function boardLinkCard(){

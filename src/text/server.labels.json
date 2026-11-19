@@ -213,15 +213,21 @@
     "notVerified": "Join page: next to a character not verified on D&D Beyond",
     "noneCampaign": "Join page: none of the player's characters is in the campaign",
     "noneCode": "Join page: the player has no characters at all",
-    "add": "Join page: link to the home page to add a character",
     "other": "Join page: back to the code box",
     "guest": "Join page: opened on a shared tablet (board link session)",
     "barJoin": "Board page: bar button that shows the players' join QR",
     "panelTitle": "Board page and DM screen: heading of the join QR",
     "scan": "Board page and DM screen: under the join QR",
     "orType": "Board page and DM screen: under the QR of a code table, before the code",
-    "campaignNote": "Board page and DM screen: under the QR of a campaign table (no code to type)",
     "dmShow": "DM screen: button that shows the players' join QR",
-    "dmHide": "DM screen: button that hides it again"
+    "dmHide": "DM screen: button that hides it again",
+    "verifiedStays": "DM screen: Remove refused for a verified campaign member",
+    "removeLabel": "DM screen (campaign table): label before the seats the DM may remove",
+    "pasteLabel": "Join page: label of the box for a character link",
+    "pasteHint": "Join page: under the link box",
+    "pasteGo": "Join page: button that adds the character and seats it",
+    "adding": "Join page: while the character is read from D&D Beyond",
+    "pasteWrong": "Join page: the link box holds no character link",
+    "addedElsewhere": "Join page: the character added isn't in the campaign table's campaign"
   }
 }

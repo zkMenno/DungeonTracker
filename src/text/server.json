@@ -174,17 +174,23 @@
     "pickTitleNoName": "Who sits at this table?",
     "pickText": "Pick the character you play here.",
     "notVerified": "not verified yet",
-    "noneCampaign": "None of your characters are in this table’s D&D Beyond campaign. Add the one you play here, then scan the QR again.",
-    "noneCode": "You have no characters yet. Add the one you play, then scan the QR again.",
-    "add": "Add a character",
+    "noneCampaign": "None of your characters are in this table’s D&D Beyond campaign yet. Add the one you play here:",
+    "noneCode": "You have no characters here yet. Add the one you play:",
     "other": "Another code",
     "guest": "This screen is open as the table’s board, without an account. To sit at the table as a player, scan the QR with your own phone.",
     "barJoin": "Join QR",
     "panelTitle": "Players join here",
     "scan": "Scan with your phone’s camera to sit at this table.",
     "orType": "or open {url} and type:",
-    "campaignNote": "For players in this D&D Beyond campaign: it opens this board on their phone.",
     "dmShow": "Show join QR",
-    "dmHide": "Hide join QR"
+    "dmHide": "Hide join QR",
+    "verifiedStays": "That character is verified in this D&D Beyond campaign, so it stays. To take it off, remove it from the campaign on D&D Beyond.",
+    "removeLabel": "Seated with the join QR, not verified yet:",
+    "pasteLabel": "Your character’s D&D Beyond link",
+    "pasteHint": "On D&D Beyond, set the character’s privacy to Public first.",
+    "pasteGo": "Add and sit down",
+    "adding": "Adding your character…",
+    "pasteWrong": "That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.",
+    "addedElsewhere": "Added, but that character isn’t in this table’s D&D Beyond campaign."
   }
 }
