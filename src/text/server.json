@@ -44,7 +44,12 @@
     "useTheApp": "Use your authenticator app, or one of your recovery codes.",
     "needAppCode": "Type a current code from your authenticator app to confirm.",
     "tooManyAppCodes": "Too many wrong app codes, so you’ve been signed out. Sign in again to go on.",
-    "deletedAccount": "(deleted account)"
+    "deletedAccount": "(deleted account)",
+    "artBadSlug": "Give the pack a short code in small letters, numbers and dashes, like base or dark-ink.",
+    "artSlugTaken": "Another pack already has that code.",
+    "artBadName": "Give the pack a name of 1 to 40 characters.",
+    "artNoCandidate": "That picture isn’t there any more. Reload the monster.",
+    "artTooLong": "That text is too long: 1,500 characters at most."
   },
   "ddb": {
     "youHave50Characters": "You have 50 characters already. Remove one on the home page to add another.",
@@ -108,6 +113,11 @@
     "many": "Three screenshots at most.",
     "rate": "That’s a lot of screenshots. Wait a few minutes and try again.",
     "onlyHere": "Screenshots can only be sent from the 🐞 Feedback box."
+  },
+  "art": {
+    "tooBig": "That picture is over 10 MB. Try a smaller one.",
+    "full": "This monster has 8 pictures already. Reject one first.",
+    "onlyHere": "Art pictures can only be added from the Site admin’s 🎨 Art tab."
   },
   "board": {
     "locked": "The DM has locked the map. Ask them to move it.",
