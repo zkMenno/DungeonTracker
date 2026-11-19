@@ -1,0 +1,167 @@
+/* ── The map-mode board (board.html, web/board.js; map mode phase 1 job 2, #238) ────────────────────────── */
+/* The map fills the screen; a thin top bar (← Sheet, the table, Round and whose turn, the connection pill) and one
+   bottom bar of controls float over it. Colours and fonts come from the theme tokens (/engine/theme.css + skins.css),
+   so light, dark and the looks apply. Motion follows DESIGN.md §4: only transform and opacity, the tokens' curves,
+   under 300 ms; a token slides 250 ms --ease-in-out when someone else moved it (remote moves, undo, redo), never when
+   you dragged it or used the arrow keys; the other board animations are #239's. Hover only with a mouse (§6). */
+
+html{-webkit-tap-highlight-color:transparent}
+a,button,[role="button"],.btn,.chip,input{touch-action:manipulation}
+button,[role="button"],.btn,.chip,.bb,.btok,.btitem{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1rem}
+#board{position:fixed;inset:0}
+.small{font-size:.875rem}.muted{color:var(--muted)}
+.num{font-family:var(--f-num,inherit);font-variant-numeric:tabular-nums}
+h1,h2{text-wrap:balance;margin:0}
+p{text-wrap:pretty}
+
+/* ── Buttons: the app's press state (scale .97 on press, --t-press), hover on mouse only ─────────────── */
+.btn,.bb,.iconbtn,.chip,.btitem{font:inherit;color:var(--ink);background:var(--raised);border:1px solid var(--line);cursor:pointer;
+  transition:transform var(--t-press) var(--ease-out),background-color var(--t-small) ease,border-color var(--t-small) ease}
+.btn{font-weight:700;padding:10px 16px;border-radius:999px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;box-sizing:border-box}
+.btn.small{padding:6px 12px;min-height:36px;font-size:.875rem}
+.btn.primary{background:var(--sea);border-color:var(--sea);color:var(--sea-ink,#0b1a24)}
+.iconbtn{width:44px;height:44px;border-radius:999px;display:inline-grid;place-items:center;font-size:1rem;flex:none}
+.btn:active,.bb:active,.iconbtn:active,.chip:active,.btitem:active{transform:scale(.97)}
+.btn:disabled,.bb:disabled,.chip:disabled{opacity:.45;cursor:default;transform:none}
+:is(.btn,.bb,.iconbtn,.chip,.btitem,.btok,.bmpick,a):focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){
+  .btn:not(:disabled):hover,.bb:not(:disabled):hover,.iconbtn:hover,.chip:not(:disabled):hover,.btitem:hover{border-color:var(--brass)}
+  .btn.primary:not(:disabled):hover{filter:brightness(1.06)}
+}
+
+/* ── The stage: pan, pinch and wheel land here; the world moves inside it ─────────────────────────────── */
+.bstage{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;background:var(--bg)}
+.bstage:active{cursor:grabbing}
+body.mode-corners .bstage{cursor:crosshair}
+.bworld{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.bworld.glide{transition:transform 250ms var(--ease-in-out)}
+.bpaper,.bgrid,.bmap,.btok{position:absolute;left:0;top:0;transform-origin:0 0}
+/* effect layers (#253): world space, zero size, never take taps (children inherit pointer-events); #bfx under the
+   tokens for areas, #bfxtop over them for words and bursts */
+.bfx{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
+/* no map yet: parchment under the grid (the theme's raised colour, light or dark) */
+.bpaper{background:var(--raised);border-radius:4px;box-shadow:0 0 0 1px var(--line)}
+.bgrid{pointer-events:none;--line:1px;
+  background-image:linear-gradient(to right,color-mix(in srgb,var(--ink) 28%,transparent) var(--line),transparent var(--line)),
+    linear-gradient(to bottom,color-mix(in srgb,var(--ink) 28%,transparent) var(--line),transparent var(--line))}
+.bmap{display:block;max-width:none;max-height:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
+body.mode-maps .bmap{pointer-events:auto;cursor:move}
+.bmap.hid{opacity:.45}
+.bmap.sel{outline:3px solid var(--brass);outline-offset:-3px}
+body.mode-grid .bgrid{background-image:linear-gradient(to right,var(--brass) var(--line),transparent var(--line)),linear-gradient(to bottom,var(--brass) var(--line),transparent var(--line))}
+
+/* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
+.btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1}
+.btok.fixed{cursor:pointer}
+.btok.slide{transition:transform 250ms var(--ease-in-out)}
+.btok.lift{z-index:5;cursor:grabbing}
+.btok.lift .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--ring),0 10px 24px rgba(0,0,0,.35)}
+.bface{position:absolute;inset:8%;border-radius:50%;overflow:hidden;background:var(--surface);display:grid;place-items:center;
+  box-shadow:0 0 0 calc(var(--sq) * .03 + 1px) var(--ring),0 2px 6px rgba(0,0,0,.3)}
+.bface img{max-width:none;width:100%;height:100%;object-fit:cover;display:block}
+.bini{font-family:var(--f-display,inherit);font-weight:700;font-size:calc(var(--sq) * .4);line-height:1;color:var(--ink)}
+.btok.foe .bface{background:color-mix(in srgb,#B3261E 14%,var(--surface))}
+/* bloodied (below half): a red tint over the face, and the word in its label and pop (colour never alone) */
+.btok.bloodied .bface::after{content:"";position:absolute;inset:0;background:rgba(179,38,30,.38);border-radius:50%}
+/* down: grey and tilted 8°, and stays so (the 300 ms tilt into it is #239's) */
+.btok.down .bface{filter:grayscale(1);opacity:.7;transform:rotate(8deg)}
+.btok.active .bface{box-shadow:0 0 0 calc(var(--sq) * .03 + 3px) var(--brass),0 2px 6px rgba(0,0,0,.3)}
+.bhp{position:absolute;left:14%;right:14%;bottom:-2%;height:max(6px,calc(var(--sq) * .08));border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.4)}
+.bhp i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
+.bhp.low i{background:#C0392B}
+.bconds{position:absolute;top:-4%;right:-6%;font-size:max(12px,calc(var(--sq) * .2));line-height:1;padding:2px 4px;border-radius:99px;background:var(--surface);
+  box-shadow:0 0 0 1px var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ── Top bar ──────────────────────────────────────────────────────────────────────────────────────────── */
+.btop{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 8px calc(env(safe-area-inset-left) + 12px);
+  pointer-events:none;z-index:10}
+.btop > *{pointer-events:auto}
+.bback{background:var(--surface);flex:none}
+.btitle{min-width:0;background:color-mix(in srgb,var(--surface) 88%,transparent);border-radius:12px;padding:4px 12px;box-shadow:0 0 0 1px var(--line)}
+.btitle h1{font-family:var(--f-display,inherit);font-size:1.125rem;overflow-wrap:anywhere;line-height:1.25}
+.btitle p{margin:0}
+.bconn{margin-left:auto;background:#7A4B00;color:#FFF6E6;border-radius:999px;padding:6px 14px;font-weight:700;font-size:.875rem;flex:none}
+.blocknote{position:fixed;top:calc(env(safe-area-inset-top) + 64px);left:50%;transform:translateX(-50%);margin:0;background:var(--surface);border-radius:999px;padding:6px 14px;
+  box-shadow:0 0 0 1px var(--line);z-index:9;font-size:.875rem;max-width:calc(100vw - 32px);box-sizing:border-box;text-align:center}
+
+/* ── Bottom bar: one row; on phones one thumb bar of icons (labels go below 600 px) ────────────────────── */
+.bbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;align-items:center;gap:4px;padding:6px;
+  background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:999px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.2);z-index:10;
+  max-width:calc(100vw - 16px);box-sizing:border-box;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+.bbar::-webkit-scrollbar{display:none}
+.bdm{display:none;align-items:center;gap:4px;padding-left:4px;margin-left:2px;border-left:1px solid var(--line)}
+body.dm .bdm{display:flex}
+.bb{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:0 14px;min-height:44px;min-width:44px;justify-content:center;font-weight:700;font-size:.9375rem;white-space:nowrap;flex:none;background:transparent;border-color:transparent}
+.bb[aria-pressed="true"]{background:var(--raised);border-color:var(--brass)}
+.bmode{font-size:.8125rem;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--raised);white-space:nowrap;flex:none}
+.bmode.turn{background:var(--brass);color:var(--sea-ink,#0b1a24)}
+@media (max-width:640px){ .bb .blab{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} .bb{padding:0 10px;font-size:1.125rem} .bmode{display:none} }
+body.offline .bbar .bb[data-act="undo"],body.offline .bbar .bb[data-act="redo"]{opacity:.45}
+
+/* ── Empty board, the DM's tray, toasts ──────────────────────────────────────────────────────────────── */
+.bempty{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:var(--surface);border-radius:16px;padding:16px 20px;box-shadow:0 0 0 1px var(--line),0 6px 20px rgba(0,0,0,.15);
+  text-align:center;max-width:min(420px,calc(100vw - 32px));box-sizing:border-box;z-index:8}
+.bempty p{margin:0 0 8px}.bempty p:last-child{margin:0}
+.btray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);display:flex;gap:6px;align-items:center;padding:6px 8px;max-width:calc(100vw - 16px);box-sizing:border-box;
+  overflow-x:auto;overscroll-behavior:contain;background:color-mix(in srgb,var(--surface) 94%,transparent);border-radius:16px;box-shadow:0 0 0 1px var(--line);z-index:9}
+.btraylab{font-size:.8125rem;font-weight:700;color:var(--muted);white-space:nowrap;padding:0 4px}
+.btitem{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 12px 4px 4px;min-height:44px;flex:none;max-width:220px;touch-action:none}
+.btitem .btn-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btitem.ghost{position:fixed;left:0;top:0;z-index:30;pointer-events:none;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+.bdot{width:28px;height:28px;border-radius:50%;flex:none;background:var(--surface);box-shadow:inset 0 0 0 3px var(--ring)}
+.btoasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 140px);display:grid;gap:6px;justify-items:center;z-index:20;pointer-events:none;width:min(480px,calc(100vw - 32px))}
+.btoast{background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 16px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);text-align:center;overflow-wrap:anywhere;
+  transition:opacity 160ms var(--ease-out),transform 160ms var(--ease-out)}
+@starting-style{.btoast{opacity:0;transform:translateY(8px)}}
+.btoast.out{opacity:0}
+.btoast.bad{background:#8C1D18;color:#FFF6E6}
+
+/* ── The token pop and the DM's panels (popover on a computer, bottom sheet on a phone) ──────────────── */
+.bpop,.bpanel{position:fixed;z-index:25;background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);
+  padding:12px 16px 16px;box-sizing:border-box;width:320px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain;
+  transition:opacity var(--t-small) var(--ease-out),transform var(--t-small) var(--ease-out)}
+@starting-style{.bpop,.bpanel{opacity:0;transform:scale(.95)}}
+.bpop.shut{opacity:0;transform:scale(.95);pointer-events:none}
+.bpop.sheet{left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;border-radius:20px 20px 0 0;padding-bottom:calc(env(safe-area-inset-bottom) + 16px);max-height:70dvh;
+  transition:transform var(--t-sheet) var(--ease-drawer),opacity var(--t-sheet) var(--ease-drawer)}
+@starting-style{.bpop.sheet{transform:translateY(100%);opacity:1}}
+.bpop.sheet.shut{transform:translateY(100%);opacity:1}
+.bpanel{right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 64px);width:340px;transform-origin:top right}
+@media (max-width:640px){ .bpanel{left:8px;right:8px;width:auto;top:auto;bottom:calc(env(safe-area-inset-bottom) + 76px);max-height:55dvh;transform-origin:bottom center} }
+.bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
+.bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
+.bphp{font-size:1.125rem;margin:4px 0}
+.bphp .bld{color:#B3261E}
+.bhpbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin:4px 0 12px}
+.bhpbar i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}
+.bpamt label{display:grid;gap:4px;font-weight:600;font-size:.875rem;margin-bottom:8px}
+.bpamt input,.bslide input[type=number]{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);width:100%;box-sizing:border-box}
+.bprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin:8px 0}
+.bprow .small{margin-right:auto}
+.bpconds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.chip{border-radius:999px;padding:6px 10px;font-size:.875rem;min-height:36px;display:inline-flex;align-items:center;gap:4px}
+.chip.on{background:color-mix(in srgb,var(--brass) 30%,var(--raised));border-color:var(--brass)}
+span.chip{cursor:default}
+.bpconc{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:8px 0}
+.bpdm{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+.bpdm > .btn{grid-column:1 / -1;justify-self:end}
+.bstep{display:inline-flex;align-items:center;gap:8px;justify-self:start}
+.bslide{display:grid;gap:6px;margin:8px 0;font-weight:600}
+.bslide input[type=range]{width:100%;min-height:44px}
+.bcheck{display:flex;gap:8px;align-items:center;min-height:44px}
+.bcheck input{width:22px;height:22px}
+.bmlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.bmrow{border:1px solid var(--line);border-radius:12px;padding:8px}
+.bmrow.sel{border-color:var(--brass)}
+.bmpick{font:inherit;font-weight:700;background:none;border:0;color:var(--ink);padding:8px 0;cursor:pointer;text-align:left;min-height:44px}
+.bfail{max-width:420px;margin:20vh auto 0;padding:20px;background:var(--surface);border-radius:16px;box-shadow:0 0 0 1px var(--line);text-align:center}
+
+/* ── Reduced motion: fades only (DESIGN.md §7): no slides, the sheet fades instead of sliding ─────────── */
+@media (prefers-reduced-motion: reduce){
+  .btok.slide,.bworld.glide{transition:none}
+  .bpop.sheet{transition:opacity 150ms ease}
+  @starting-style{.bpop.sheet,.bpop,.bpanel{transform:none;opacity:0}}
+  .bpop.sheet.shut,.bpop.shut{transform:none;opacity:0}
+}
