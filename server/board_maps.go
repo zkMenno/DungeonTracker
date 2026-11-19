@@ -1,0 +1,331 @@
+// Map pictures for the map-mode board (phase 1 job 1, 18 Nov 2026; spec: the project doc claude/map-mode-spec.md;
+// data model: pb_migrations/1764100000_board.js). The DM uploads a battle map; every board at the table shows it.
+//
+//	POST   /api/board/map/{table}   multipart, one file "file" (JPEG, PNG or WebP, at most 10 MB): a new map, the table's DM only
+//	DELETE /api/board/map/{id}      the DM removes one (PocketBase deletes both files)
+//
+// Built on the own-portrait route (server/portrait.go) and its hardening (#83, #111, #170, #216), so a map can't do
+// what a portrait can't:
+//   - the same line and the same single working slot: only one picture (portrait or map) is decoded at a time on the
+//     whole server, at most 1+portraitQueue wait, one per account and one per address (an IPv6 /64 as one), and the
+//     body is read before the slot, with 20 s for it to arrive;
+//   - at most portraitPerMin uploads a minute per address (counted apart from portraits), and 10 a minute per address in
+//     the migration's rate limit;
+//   - the pixel size is read from the header first: more than mapMaxMem once decoded (8 MP at 4 bytes a pixel), a side
+//     over mapMaxEdge, or a JPEG with more scans than a real one (tooManyScans) is refused before decoding;
+//   - decoded once, turned upright by its orientation tag, laid on the parchment colour (transparent parts), scaled
+//     down to at most 4096 px on its long side ("file", the boards on a tablet or PC) and from that to 2048 px
+//     ("small", phones: a 4096² picture is ~64 MB in a phone's graphics memory; spike, 18 Nov), each saved as a brand-new
+//     JPEG. Nothing of the original survives: Go's JPEG writer writes no metadata (no location, camera or date).
+//     Peak memory for one map: the decoded upload (≤ 96 MB) plus the 4096 px copy (≤ 64 MB), one at a time.
+//
+// Who sees it: both files are protected, so PocketBase serves them only with a file token, checking board_maps'
+// view rule: the table's DM, and the players seated at it unless the DM has hidden the map. At most mapMax a board.
+package main
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"image"
+	"image/draw"
+	"image/jpeg"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/disintegration/imaging"
+	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/apis"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/filesystem"
+	"github.com/pocketbase/pocketbase/tools/router"
+)
+
+const (
+	mapMaxBytes = 10 << 20 // largest upload
+	mapMaxMem   = 32 << 20 // largest decoded picture: 8 MP at 4 bytes a pixel (review, 18 Nov: 96 MB let one map take ~313 MB; the board page shrinks bigger maps before sending)
+	mapMaxEdge  = 12000    // and no side longer than this
+	mapBig      = 4096     // "file": long side, px
+	mapSmall    = 2048     // "small": long side, px (phones)
+	mapQuality  = 82
+	mapMax      = 5 // maps a board (Menno's proposal of 18 Nov, decided with the spec)
+)
+
+var errMapFull = errors.New("full")
+
+// decodeMap: decodeUpload's checks with the map's larger limits.
+func decodeMap(src []byte) (image.Image, string, error) {
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(src))
+	if err != nil || (format != "jpeg" && format != "png" && format != "webp") {
+		return nil, "", errPortraitType
+	}
+	if cfg.Width < 1 || cfg.Height < 1 || cfg.Width > mapMaxEdge || cfg.Height > mapMaxEdge ||
+		int64(cfg.Width)*int64(cfg.Height)*int64(bytesPerPixel(cfg.ColorModel)+jpegWorkPerPixel(src, format)) > mapMaxMem ||
+		(format == "jpeg" && tooManyScans(src)) {
+		return nil, "", errPortraitBig
+	}
+	img, _, err := image.Decode(bytes.NewReader(src))
+	if err != nil {
+		return nil, "", errPortraitType
+	}
+	return img, format, nil
+}
+
+// makeMap turns an upload into the two stored JPEGs and the big one's size.
+func makeMap(src []byte) (big, small []byte, w, h int, err error) {
+	img, format, err := decodeMap(src)
+	if err != nil {
+		return nil, nil, 0, 0, err
+	}
+	// Copies kept to a minimum (review, 18 Nov): a picture that fits is drawn straight onto the parchment, with no
+	// resized clone in between; only a bigger one is scaled first, and the decoded upload is let go before turning it.
+	var src2 image.Image = img
+	if b := img.Bounds(); b.Dx() > mapBig || b.Dy() > mapBig {
+		src2 = imaging.Fit(img, mapBig, mapBig, imaging.Lanczos)
+	}
+	img = nil
+	flat := image.NewNRGBA(image.Rect(0, 0, src2.Bounds().Dx(), src2.Bounds().Dy()))
+	draw.Draw(flat, flat.Bounds(), &image.Uniform{parchment}, image.Point{}, draw.Src)
+	draw.Draw(flat, flat.Bounds(), src2, src2.Bounds().Min, draw.Over)
+	src2 = nil
+	var turned image.Image = flat
+	if format == "jpeg" {
+		if o := jpegOrientation(src); o > 1 {
+			turned = upright(flat, o)
+			flat = nil
+		}
+	}
+	enc := func(m image.Image) ([]byte, error) {
+		var buf bytes.Buffer
+		err := jpeg.Encode(&buf, m, &jpeg.Options{Quality: mapQuality})
+		return buf.Bytes(), err
+	}
+	if big, err = enc(turned); err != nil {
+		return nil, nil, 0, 0, err
+	}
+	if small, err = enc(imaging.Fit(turned, mapSmall, mapSmall, imaging.Lanczos)); err != nil {
+		return nil, nil, 0, 0, err
+	}
+	return big, small, turned.Bounds().Dx(), turned.Bounds().Dy(), nil
+}
+
+// dmTable: the table in the path, if the signed-in player is its DM; else the same 404 as a table that isn't there.
+func dmTable(e *core.RequestEvent, id string) (*core.Record, error) {
+	if e.Auth == nil || e.Auth.Collection().Name != "users" {
+		return nil, e.UnauthorizedError("", nil)
+	}
+	t, err := e.App.FindRecordById("tables", id)
+	if err != nil || t.GetString("dm") != e.Auth.Id {
+		return nil, e.NotFoundError("", nil)
+	}
+	return t, nil
+}
+
+// readMapUpload reads the "file" part, at most mapMaxBytes (+1 to tell when it's more).
+func readMapUpload(r *http.Request) ([]byte, error) {
+	mr, err := r.MultipartReader()
+	if err != nil {
+		return nil, err
+	}
+	for {
+		p, err := mr.NextPart()
+		if err != nil {
+			return nil, err
+		}
+		if p.FormName() == "file" {
+			b, err := io.ReadAll(io.LimitReader(p, mapMaxBytes+1))
+			p.Close()
+			return b, err
+		}
+		p.Close()
+	}
+}
+
+// addMap stores a new map on the table's board (made if there's none yet), in a transaction that checks the DM again.
+func addMap(e *core.RequestEvent, tableId string, big, small []byte, w, h int) (*core.Record, error) {
+	var out *core.Record
+	err := e.App.RunInTransaction(func(tx core.App) error {
+		t, err := tx.FindRecordById("tables", tableId)
+		if err != nil || t.GetString("dm") != e.Auth.Id {
+			return errNotYours
+		}
+		board, err := tx.FindFirstRecordByFilter("boards", "table = {:t}", map[string]any{"t": tableId})
+		if err != nil {
+			col, err := tx.FindCollectionByNameOrId("boards")
+			if err != nil {
+				return err
+			}
+			board = core.NewRecord(col)
+			board.Set("table", tableId)
+			board.Set("grid", map[string]any{"sq": 100, "ox": 0, "oy": 0, "show": true})
+			board.Set("tokens", []any{})
+			board.Set("foes", []any{})
+			board.Set("undo", []any{})
+			board.Set("redo", []any{})
+			board.Set("turn", map[string]any{})
+			if err := tx.Save(board); err != nil {
+				return err
+			}
+		}
+		n, err := tx.CountRecords("board_maps", dbx.HashExp{"board": board.Id})
+		if err != nil {
+			return err
+		}
+		if n >= mapMax {
+			return errMapFull
+		}
+		col, err := tx.FindCollectionByNameOrId("board_maps")
+		if err != nil {
+			return err
+		}
+		fb, err := filesystem.NewFileFromBytes(big, "map.jpg")
+		if err != nil {
+			return err
+		}
+		fs, err := filesystem.NewFileFromBytes(small, "map-small.jpg")
+		if err != nil {
+			return err
+		}
+		m := core.NewRecord(col)
+		m.Set("board", board.Id)
+		m.Set("file", fb)
+		m.Set("small", fs)
+		m.Set("w", w)
+		m.Set("h", h)
+		m.Set("x", 0)
+		m.Set("y", 0)
+		m.Set("scale", 1)
+		m.Set("order", int(n))
+		m.Set("hidden", false)
+		if err := tx.Save(m); err != nil {
+			return err
+		}
+		out = m
+		return nil
+	})
+	return out, err
+}
+
+// uploadMap: POST /api/board/map/{table}
+func uploadMap(e *core.RequestEvent) error {
+	tableId := e.Request.PathValue("table")
+	if _, err := dmTable(e, tableId); err != nil {
+		return err
+	}
+	if !rateOK("map:"+lineKeys(e.Auth.Id, e.RealIP())[1], time.Now()) {
+		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
+	}
+	leave, ok := joinLine(e.Auth.Id, e.RealIP())
+	if !ok {
+		return e.Error(http.StatusTooManyRequests, serverTexts["portraitBusy"], nil)
+	}
+	defer leave()
+	select {
+	case portraitLine <- struct{}{}:
+		defer func() { <-portraitLine }()
+	default:
+		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
+	}
+	rc := http.NewResponseController(e.Response)
+	_ = rc.SetReadDeadline(time.Now().Add(20 * time.Second))
+	src, err := readMapUpload(e.Request)
+	_ = rc.SetReadDeadline(time.Time{})
+	var tooBig *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooBig) || len(src) > mapMaxBytes:
+		err = errUploadTooBig
+	case err != nil || len(src) == 0:
+		err = errNoUpload
+	}
+	var big, small []byte
+	var w, h int
+	if err == nil {
+		ctx, cancel := context.WithTimeout(e.Request.Context(), 20*time.Second)
+		defer cancel()
+		select {
+		case portraitSlot <- struct{}{}:
+		case <-ctx.Done():
+			return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
+		}
+		big, small, w, h, err = func() ([]byte, []byte, int, int, error) {
+			defer func() { <-portraitSlot }()
+			return makeMap(src)
+		}()
+		src = nil
+	}
+	switch {
+	case errors.Is(err, errUploadTooBig):
+		return e.Error(http.StatusRequestEntityTooLarge, serverTexts["mapTooBig"], nil)
+	case errors.Is(err, errNoUpload):
+		return e.BadRequestError(serverTexts["portraitNoFile"], nil)
+	case errors.Is(err, errPortraitType):
+		return e.BadRequestError(serverTexts["portraitType"], nil)
+	case errors.Is(err, errPortraitBig):
+		return e.BadRequestError(serverTexts["portraitPixels"], nil)
+	case err != nil:
+		return e.InternalServerError("", err)
+	}
+	m, err := addMap(e, tableId, big, small, w, h)
+	switch {
+	case errors.Is(err, errNotYours):
+		return e.NotFoundError("", nil)
+	case errors.Is(err, errMapFull):
+		return e.BadRequestError(serverTexts["mapFull"], nil)
+	case err != nil:
+		return e.InternalServerError("", err)
+	}
+	return e.JSON(http.StatusOK, map[string]any{"id": m.Id, "w": w, "h": h, "order": m.GetInt("order")})
+}
+
+// dropMap: DELETE /api/board/map/{id}. The DM of the map's table only; anyone else gets 404.
+func dropMap(e *core.RequestEvent) error {
+	if e.Auth == nil || e.Auth.Collection().Name != "users" {
+		return e.UnauthorizedError("", nil)
+	}
+	id := e.Request.PathValue("id")
+	err := e.App.RunInTransaction(func(tx core.App) error {
+		m, err := tx.FindRecordById("board_maps", id)
+		if err != nil {
+			return errNotYours
+		}
+		b, err := tx.FindRecordById("boards", m.GetString("board"))
+		if err != nil {
+			return errNotYours
+		}
+		t, err := tx.FindRecordById("tables", b.GetString("table"))
+		if err != nil || t.GetString("dm") != e.Auth.Id {
+			return errNotYours
+		}
+		return tx.Delete(m)
+	})
+	if errors.Is(err, errNotYours) {
+		return e.NotFoundError("", nil)
+	} else if err != nil {
+		return e.InternalServerError("", err)
+	}
+	return e.JSON(http.StatusOK, map[string]any{"ok": true})
+}
+
+// mapCache: like portraitCache, the map files may stay in the viewer's own browser 10 minutes, no shared cache.
+func mapCache(e *core.FileDownloadRequestEvent) error {
+	e.Response.Header().Set("Cache-Control", "private, max-age=600")
+	return e.Next()
+}
+
+func registerBoardMaps(app core.App) {
+	app.OnFileDownloadRequest("board_maps").BindFunc(mapCache)
+}
+
+func boardMapRoutes(r *router.Router[*core.RequestEvent]) {
+	r.POST("/api/board/map/{table}", uploadMap).Bind(apis.RequireAuth("users"))
+	r.DELETE("/api/board/map/{id}", dropMap).Bind(apis.RequireAuth("users"))
+}
+
+// boardMapPath: requests that get the larger body limit mapBody (main's dtBodyLimit)
+func boardMapPath(method, p string) bool {
+	return method == http.MethodPost && strings.HasPrefix(p, "/api/board/map/")
+}
+
+const mapBody int64 = mapMaxBytes + 64<<10
