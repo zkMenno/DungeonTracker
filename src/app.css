@@ -344,6 +344,18 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .item .q{font-family:var(--f-num);color:var(--muted);min-width:2.6em;text-align:right}
 .item .n{flex:1;min-width:0}
 .item .use{display:block;color:var(--muted);font-size:1rem;margin-top:2px;line-height:1.4}
+.item:has(details.use){min-width:0}   /* (a grid row: the one-line text must not widen the .items column past the card) */
+.item details.use{margin-top:2px}   /* folded "what it does" (#276): one line with a chevron, the whole line a 44 px tap target */
+.item .use > summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin:-6px -6px -9px;padding:0 6px;cursor:pointer;border-radius:6px;
+  transition:transform var(--t-press) var(--ease-out)}
+.item .use > summary::-webkit-details-marker{display:none}
+.item .use > summary:active{transform:scale(.98)}
+.item .use .usetx{flex:1;min-width:0;padding:4px 0}
+.item .use:not([open]) .usetx{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .use .chev{flex:none;align-self:flex-start;width:8px;height:8px;margin:13px 4px 0 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+  transform:rotate(45deg);transition:transform var(--t-small) var(--ease-out)}
+.item .use[open] .chev{transform:translateY(4px) rotate(225deg)}
+@media (hover:hover) and (pointer:fine){ .item .use > summary:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} .item .use > summary:hover .chev{border-color:var(--ink)} }
 .item .btn{align-self:center}
 .item [data-act="useitem"]{align-self:center;white-space:nowrap}
 /* gear rows */
@@ -2077,6 +2089,7 @@ button.chip.ic.term{text-decoration:none}
 .item.gr{align-items:center;gap:6px 12px}
 .item.gr .n{flex:1 1 auto}
 .item.gr:has(> .atline) .n{flex-basis:100%}
+.item.gr > details.use{flex:0 0 100%;min-width:0}   /* the folded "what it does" line (#276): its own line under the name and buttons */
 .item.gr > .atline{flex:none}
 .gearctl{display:flex;align-items:center;justify-content:flex-end;gap:8px;align-self:center;flex-wrap:wrap;flex:0 1 auto;max-width:100%;margin-left:auto}
 @container (min-width:400px){
@@ -2085,6 +2098,7 @@ button.chip.ic.term{text-decoration:none}
   .item.gr > .n{grid-area:n}
   .item.gr > .atline{grid-area:at;justify-self:start}
   .item.gr > .gearctl,.item.gr > .addctl{grid-area:ctl;margin-left:0}
+  .item.gr > details.use{grid-column:1 / -1}
 }
 .item .atline .btn{min-height:44px;padding:6px 14px;font-size:.86rem;white-space:nowrap;transition:border-color .15s,background-color .15s,box-shadow .15s}
 .item .atline .btn:active{box-shadow:inset 0 0 0 999px rgba(0,0,0,.16)}

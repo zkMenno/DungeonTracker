@@ -166,6 +166,11 @@ function gearPanel(){
   // Drop first and the main action last, on the far right (🎲 Roll, 🍞 Eat one, Equip / Unequip), every row's group on
   // the same right edge. When they don't fit beside the name they go on the line under it, still on the right (CSS
   // .item.gr). Items added in this app keep their own toggle and × on the right.
+  // "What it does" under an item (#276, feedback H4-8): folded to one line with a chevron, a tap opens it. Same
+  // <details> as the tip boxes (#209, §10 foldTips), so the keyboard and screen readers get it for free; open or shut
+  // is remembered per item on this device in ui.tipOpen ("g:<item>"), shut by default.
+  const useFold = (k, t) => { const key = 'g:' + k;
+    return '<details class="use" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="usetx">'+esc(t)+'</span><span class="chev" aria-hidden="true"></span></summary></details>'; };
   const row = i => {
     const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
     const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
@@ -179,10 +184,12 @@ function gearPanel(){
     // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
     + (i.attune ? (i.attuned ? ' <span class="chip">{{gear.panel.attunedChip}}</span>' : ' <span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
-    + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
+    + '</span>'
     + (g.at ? '<span class="atline">'+g.at+'</span>' : '')
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
-    + (i.added ? addedCtl(i) : '')+'</div>';
+    + (i.added ? addedCtl(i) : '')
+    // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
+    + (u ? useFold(un, u.text) : '')+'</div>';
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)

@@ -76,7 +76,9 @@ withBrowser(async browser => {
   {
     const l = await layout(p);
     check('390 px: every row\'s buttons are a group on its right edge, Drop first and Equip / Unequip last', l.length >= 10 && l.every(tidy), l.filter(r => !tidy(r)));
-    check('390 px: a short row (the Shield) keeps its buttons beside the name, a row with a text has them under it', l.some(r => r.name === 'Shield' && !r.below) && l.some(r => r.name === 'Rope' && r.below), l);
+    // (#276, Menno 19 Nov: a row's "what it does" text folds to one line under the row, so Rope's buttons now sit beside
+    // its name too; a long name still puts them under it)
+    check('390 px: short rows (the Shield, Rope) keep their buttons beside the name, a long name has them under it', l.some(r => r.name === 'Shield' && !r.below) && l.some(r => r.name === 'Rope' && !r.below) && l.some(r => r.name === 'Wand of Magic Missiles' && r.below), l);
   }
 
   // ── each Drop and Equip / Unequip asks first, in the sheet's own confirm box ──
