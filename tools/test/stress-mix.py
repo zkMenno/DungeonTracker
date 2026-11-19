@@ -120,34 +120,39 @@ class Http:
             l = await r.readline()
             if l in (b'\r\n', b'\n', b''): return st, h
             k, _, v = l.decode('latin-1').partition(':'); h[k.strip().lower()] = v.strip()
-    async def body(s, r, h):
+    async def body(s, r, h, discard=False):   # discard: read and drop (pictures), so 1,500 at once don't sit in memory
+        if discard and 'content-length' in h:
+            n = int(h['content-length'])
+            while n: n -= len(await r.readexactly(min(n, 65536)))
+            return b''
         if 'content-length' in h: return await r.readexactly(int(h['content-length']))
         if 'chunked' in h.get('transfer-encoding', ''):
             out = b''
             while True:
                 n = int((await r.readline()).split(b';')[0], 16)
                 if n == 0: await r.readline(); return out
-                out += await r.readexactly(n); await r.readline()
+                x = await r.readexactly(n); await r.readline()
+                if not discard: out += x
         return await r.read()
     def send(s, w, m, p, body, tok, extra=''):   # body: JSON, or (bytes, content type) for an upload
         if isinstance(body, tuple): b, ct = body
         else: b, ct = (json.dumps(body).encode() if body is not None else b''), 'application/json'
         w.write((f'{m} {p} HTTP/1.1\r\nHost: {s.host}:{s.port}\r\nContent-Length: {len(b)}\r\n' + (f'Content-Type: {ct}\r\n' if b else '')
                  + (f'Authorization: {tok}\r\nX-Forwarded-For: {fake_ip(tok)}\r\n' if tok else '') + extra + '\r\n').encode() + b)
-    async def call(s, m, p, body, tok):
+    async def call(s, m, p, body, tok, discard=False):
         r, w = s.free.pop() if s.free else await asyncio.open_connection(s.host, s.port)
         try:
-            s.send(w, m, p, body, tok); await w.drain(); st, h = await s.head(r); d = b'' if st in (204, 304) else await s.body(r, h)
+            s.send(w, m, p, body, tok); await w.drain(); st, h = await s.head(r); d = b'' if st in (204, 304) else await s.body(r, h, discard)
         except BaseException: w.close(); raise
         if h.get('connection', '').lower() == 'close': w.close()
         else: s.free.append((r, w))
         return st, d
     async def close(s):
         for _, w in s.free: w.close()
-async def req(s, m, p, body=None, tok=None, timeout=120):
+async def req(s, m, p, body=None, tok=None, timeout=120, discard=False):
     t0 = time.time()
     try:
-        async with s.sem: st, txt = await asyncio.wait_for(s.call(m, p, body, tok), timeout)
+        async with s.sem: st, txt = await asyncio.wait_for(s.call(m, p, body, tok, discard), timeout)
         try: d = json.loads(txt or b'null')
         except Exception: d = {'message': txt[:80].decode(errors='replace')}
         return st, d, time.time() - t0
@@ -199,7 +204,7 @@ async def board_open(s, t, tok):   # what opening the board costs: the board, it
                              req(s, 'POST', '/api/files/token', None, tok, timeout=300))
     st = max(y[0] for y in x)
     if st == 200 and t.get('small'):
-        st = (await req(s, 'GET', f"/api/files/board_maps/{t['map']}/{t['small']}?thumb=&token={(x[2][1] or {}).get('token', '')}", timeout=300))[0]
+        st = (await req(s, 'GET', f"/api/files/board_maps/{t['map']}/{t['small']}?thumb=&token={(x[2][1] or {}).get('token', '')}", timeout=300, discard=True))[0]
     return st, x[0][1], time.time() - t1
 def at_table(i): return i % 50 < 15   # in every block of 50 characters 15 sit at 3 tables: 30 % for any step that's a multiple of 50
 
