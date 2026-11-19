@@ -68,6 +68,8 @@ function png(w, h, px) {
   await d.click('[data-foeedit="' + gid + '"]'); await d.waitForSelector('#foepicup');
   ok('the saved Goblin offers "Add a picture"', /add/i.test(await d.$eval('#foepicup', el => el.textContent)));
   await d.setInputFiles('#foepicfile', disc);
+  // since job 3 the Remove background dialog comes in between: this picture is see-through already, so "Use this"
+  await d.waitForSelector('dialog.bgdlg[open]', { timeout: 15000 }).then(() => d.click('[data-bg=use]')).catch(() => {});
   await d.waitForSelector('.foepicprev', { timeout: 15000 }).catch(() => {});
   const prev = await d.evaluate(() => { const i = document.querySelector('.foepicprev'); return i ? new Promise(r => { const f = () => r({ w: i.naturalWidth, src: i.getAttribute('src') }); i.complete ? f() : (i.onload = f, i.onerror = f); }) : null; });
   ok('after the upload the form shows the picture', !!prev && prev.w > 0, prev);

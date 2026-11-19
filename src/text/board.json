@@ -184,5 +184,16 @@
     "of": "Summoned by {who}",
     "hpOnSheet": "Its HP is on its caster’s sheet.",
     "dismiss": "Dismiss"
+  },
+  "bg": {
+    "title": "Remove the background?",
+    "hint": "Removes a white or one-colour background, so the token stands on the map. You can undo it.",
+    "tolerance": "How much counts as background",
+    "remove": "Remove background",
+    "undo": "Undo",
+    "cancel": "Cancel",
+    "use": "Use this",
+    "notFlat": "This picture has no plain background to remove. Use it as it is, or pick another.",
+    "done": "Background removed. Move the slider if it took too much or too little."
   }
 }
