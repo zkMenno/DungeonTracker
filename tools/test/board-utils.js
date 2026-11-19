@@ -93,4 +93,11 @@ const fl = b.foesSummary({ types: { g: { kind: 'Small humanoid', name: 'Goblin' 
   copies: [{ id: 'gob1', t: 'g', name: 'Goblin 1', max: 7, hp: 7 }, { id: 'hoo1', t: 'h', name: 'Stranger', max: 7, hp: 7 }, { id: 'pro1', t: '__proto__', name: 'X', max: 7, hp: 7 }] });
 check('the summary carries only the look key (ic), none when hidden or unknown', fl[0].ic === 'humanoid' && !('ic' in fl[1]) && !('ic' in fl[2]) && fl.every(x => Object.keys(x).every(k => ['id', 'n', 'b', 'd', 'cond', 'ic'].includes(k))), fl);
 
+// #263 × #278 (merged in batch 2026-11-19-e): the icon tells the creature type, so a Name only copy never carries it;
+// Bloodied/down and HP bar copies do, and a Hidden copy isn't in the summary at all.
+const fv = b.foesSummary({ types: { g: { kind: 'Small humanoid', name: 'Goblin' } },
+  copies: [{ id: 'gobn', t: 'g', name: 'Goblin N', max: 7, hp: 7, vis: 'n' }, { id: 'gobp', t: 'g', name: 'Goblin P', max: 7, hp: 7, vis: 'p' },
+    { id: 'gobb', t: 'g', name: 'Goblin B', max: 7, hp: 7 }, { id: 'gobh', t: 'g', name: 'Goblin H', max: 7, hp: 7, vis: 'h' }] });
+check('Name only: no icon; HP bar and Bloodied/down: the icon; Hidden: not there', fv.length === 3 && !('ic' in fv[0]) && fv[1].ic === 'humanoid' && fv[2].ic === 'humanoid', JSON.stringify(fv));
+
 if (failed) { console.log(failed + ' failed'); process.exit(1); }
