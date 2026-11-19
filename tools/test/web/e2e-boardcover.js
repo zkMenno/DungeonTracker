@@ -7,7 +7,7 @@
 // second. The DM picks Stone and adds a circle. The DM sees covers dimmed, Pip opaque. Pip's finger held on the
 // rectangle picks it up and drags it aside (the DM's board follows); a quick swipe on it pans the map instead. The DM
 // resizes the circle by a corner. The DM locks: Pip's held drag does nothing. Pip's phone can't add or remove a cover
-// (the route says no). Undo puts a move back. Screenshots: laptop 1280 × 800 and phone 390 × 844, light and dark
+// (the route says no). Pip's Undo can't take back the DM's resize; the DM's can; Pip's Undo puts Pip's own move back. Screenshots: laptop 1280 × 800 and phone 390 × 844, light and dark
 // (boardcover-*.png in $OUT).
 // Run: node tools/test/web/e2e-boardcover.js [server URL], or through bash tools/verify.sh e2e-boardcover.
 const { chromium } = require('playwright'), watch = require('./watch');
@@ -119,9 +119,15 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('…on Pip\'s board too', await a.$eval('#bcovers .bcover[data-id="' + c2.id + '"]', (e, w) => Math.abs(parseFloat(e.style.width) - w) < 1, (c2.w + 1) * 100));
 
   // ── Undo, the lock, and what a player may not do ──
-  await a.click('#bundo'); await a.waitForFunction(id => { const c = BOARD.state().covers.find(v => v.id === id); return c; }, c1.id);
-  await d.waitForFunction(([id, w]) => BOARD.state().covers.find(v => v.id === id).w === w, [c2.id, c2.w], { timeout: 3000 }).catch(() => {});
-  ok('Pip\'s Undo takes the DM\'s resize back on every board, with a toast', (await boardOf(d)).covers.find(c => c.id === c2.id).w === c2.w && /Cover change undone/.test(await a.textContent('#btoasts')));
+  await a.click('#bundo'); await a.waitForFunction(() => /Only the DM/.test(document.querySelector('#btoasts').textContent), null, { timeout: 3000 }).catch(() => {});
+  ok('Pip\'s Undo can\'t take the DM\'s resize back: it says only the DM can', /Only the DM/.test(await a.textContent('#btoasts')) && (await boardOf(d)).covers.find(c => c.id === c2.id).w === c2.w + 1);
+  await d.click('#bundo');
+  await a.waitForFunction(([id, w]) => BOARD.state().covers.find(v => v.id === id).w === w, [c2.id, c2.w], { timeout: 3000 }).catch(() => {});
+  ok('the DM\'s Undo takes it back on every board, with a toast on Pip\'s', (await boardOf(a)).covers.find(c => c.id === c2.id).w === c2.w && /Cover change undone/.test(await a.textContent('#btoasts')));
+  await a.click('#bundo');
+  await d.waitForFunction(([id, x]) => BOARD.state().covers.find(v => v.id === id).x === x, [c1.id, c1.x], { timeout: 3000 }).catch(() => {});
+  ok('Pip\'s Undo of their own move puts the rectangle back on the DM\'s board', (await boardOf(d)).covers.find(c => c.id === c1.id).x === c1.x);
+  await a.click('#bredo'); await d.waitForFunction(([id, x]) => BOARD.state().covers.find(v => v.id === id).x === x, [c1.id, c1.x + 3], { timeout: 3000 }).catch(() => {});
   await d.click('#block'); await a.waitForSelector('#blocknote:not([hidden])');
   const before = (await boardOf(a)).covers.find(c => c.id === c1.id);
   p0 = await centre(a, c1.id);

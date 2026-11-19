@@ -57,6 +57,7 @@ else echo "(esc-lint skipped: run npm install once)"; fail=1; fi
 node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/board-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/board-fx.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode phase 2: spell areas and summons (#256)
+node tools/test/board-cover.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: cover shapes and their Undo (#291)
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 # (tools/test/text-check.js). The build above already stops on a missing text or changed placeholder.
 if [ -d node_modules/espree ] && [ -d node_modules/js-yaml ] && [ -d node_modules/ajv ]; then node tools/test/text-check.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1

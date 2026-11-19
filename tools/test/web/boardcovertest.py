@@ -78,8 +78,17 @@ s, r = cv(td, 'edit', id=C1, x=11, y=3, w=8, h=5, col='forest'); c = [c for c in
 check('the DM resizes and recolours (a top-left handle moves it too)', s == 200 and (c['x'], c['y'], c['w'], c['h'], c['col']) == (11, 3, 8, 5, 'forest'), c)
 s, r = req('POST', '/api/board/undo', {'table': T}, td); c = [c for c in covers() if c['id'] == C1][0]
 check('Undo takes the resize back', s == 200 and (c['x'], c['w'], c['h'], c['col']) == (12, 6, 4, 'night'), c)
+s, r = cv(td, 'edit', id=C1, w=9); s, r = req('POST', '/api/board/undo', {'table': T}, ta)
+check('a player\'s Undo can\'t take back the DM\'s resize (400)', s == 400 and [c for c in covers() if c['id'] == C1][0]['w'] == 9, r)
+req('POST', '/api/board/undo', {'table': T}, td)
 s, r = cv(td, 'remove', id=C2); check('the DM removes a cover', s == 200 and C2 not in [c['id'] for c in covers()], r)
-s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('a player\'s Undo puts a removed cover back', s == 200 and C2 in [c['id'] for c in covers()], r)
+s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('a player\'s Undo can\'t bring a removed cover back (400)', s == 400 and C2 not in [c['id'] for c in covers()], r)
+s, r = req('POST', '/api/board/undo', {'table': T}, td); check('the DM\'s Undo puts it back', s == 200 and C2 in [c['id'] for c in covers()], r)
+s, r = req('POST', '/api/board/redo', {'table': T}, ta); check('…and a player\'s Redo can\'t remove it again (400)', s == 400 and C2 in [c['id'] for c in covers()], r)
+s, r = cv(ta, 'move', id=C1); check('a move with nothing to move is refused', s == 400, r)
+req('POST', '/api/board/layout', {'table': T, 'locked': True}, td); cv(td, 'move', id=C1, x=12, y=5)
+s, r = req('POST', '/api/board/undo', {'table': T}, ta); check('locked: a player\'s Undo of a cover move is refused', s == 400, r)
+req('POST', '/api/board/layout', {'table': T, 'locked': False}, td)
 
 # ── The board tablet (a board link): moves, nothing else ─────────────────────────────────
 # The tablet's session is made by the test superuser (as POST /api/board/join would make it), not by typing the code:

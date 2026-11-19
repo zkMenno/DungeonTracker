@@ -1,7 +1,7 @@
 // Cover shapes on the map-mode board (#291 job 1, "simple fog"; roles: the project doc claude/map-mode-parity.md,
 // "Roles", Menno 19 Nov 16:47; route: board.pb.js POST /api/board/cover; data model: pb_migrations/1764200080_board_covers.js).
 // Not a hook file (no .pb.js): handlers require() it inside themselves. Everything here is pure (no PocketBase
-// globals), so tools/test/board-cover.js tests it with plain node.
+// globals), so tools/test/board-cover.js tests it with plain node (and tools/test/web/boardcovertest.py on a server).
 //
 // What it does: cleans a cover the DM places (a rectangle, square or circle in one of a few opaque colours, at most 30 a
 // board), checks who may do what (the DM places, resizes, recolours and removes; anyone at the table, the board tablet
@@ -53,6 +53,7 @@ function place(list, c) {
 function change(list, id, b, by, now, edit) {
   const out = (Array.isArray(list) ? list : []).slice(), i = out.findIndex(c => c.id === id);
   if (i < 0) return { err: "coverGone" };
+  if (b.x == null && b.y == null && !(edit && (b.w != null || b.h != null || b.col != null))) bad("nothing to change");
   const c = out[i], to = {
     x: b.x == null ? c.x : half(b.x, -MAX_XY, MAX_XY, "x off the board"),
     y: b.y == null ? c.y : half(b.y, -MAX_XY, MAX_XY, "y off the board"),
@@ -68,6 +69,10 @@ function change(list, id, b, by, now, edit) {
   const was = { x: c.x, y: c.y, w: c.w, h: c.h, col: c.col };
   return { covers: out, entry: { v: id, was, to: { x: to.x, y: to.y, w: to.w, h: to.h, col: to.col }, by: String(by || "") } };
 }
+
+// A history entry that only moved a cover (its size and colour the same before and after): the one kind a player or
+// the board tablet may undo or redo (board_utils.applyHistory)
+const isMove = e => !!(e && e.v && !e.rm && e.was && e.to && e.was.w === e.to.w && e.was.h === e.to.h && e.was.col === e.to.col);
 
 // Remove one. Returns {covers, removed} or {err}.
 function remove(list, id) {
@@ -98,4 +103,4 @@ function history(dir, e, list) {
   return { covers: out };
 }
 
-module.exports = { checkCover, mayCover, place, change, remove, history, coverId, MAX_COVERS, COLOURS, SHAPES };
+module.exports = { checkCover, mayCover, place, change, remove, history, isMove, coverId, MAX_COVERS, COLOURS, SHAPES };

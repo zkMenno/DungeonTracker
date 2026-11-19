@@ -139,8 +139,14 @@ function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended
   while (from.length) {
     const e = from.pop();
     if (e && e.v) {
+      // only the DM adds, resizes, recolours or removes covers, so only the DM steps those entries (review, 19 Nov:
+      // a player's Undo could bring back a cover the DM removed); everyone at the table steps a plain move
+      if (!isDm && !CV().isMove(e)) return { err: "coverDm" };
       const r = CV().history(dir, e, covers);
       if (r.skip) continue;
+      // a removed cover that can't come back (the board has 30 again) leaves the history, or every later Undo would
+      // stop on it (as a spell area that ended: review, 19 Nov)
+      if (r.err === "coverFull") return side({ err: r.err, tokens, fx, covers, turn, done: e }, to);
       if (r.err) return { err: r.err };
       to.push(e);
       return side({ tokens, fx, covers: r.covers, turn, done: e }, FX().fitHistory(to));
