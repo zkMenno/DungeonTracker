@@ -32,7 +32,12 @@
 // mode is for fun and guidance, not a rules engine; the DM and the players stay flexible), and the whole table gets a
 // toast when someone goes past their speed. The table's roll feed becomes BOARD.fx 'roll' events for the board's
 // animations (web/board-anim.js; attacks aimed at an enemy come from #248).
-// Globals: window.BOARD (frozen; geom, view, fx, state()). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
+// Phase 2 (#257 #258): the board keeps the spell areas (boards.fx) in its state and BOARD.state(), tells listeners to
+// redraw (BOARD.fx 'draw'), and loads web/board-fx.js + board-fx.css only when the board has an effect or the sheet's
+// 📍 Place on board opened it (loadFx); BOARD.send and BOARD.toast let the effects layer use the board's route calls and
+// toasts. Summons (k "s") are tokens here like any other: the caster's ring, an emoji face, HP from the caster's
+// companion on the sheet (play state.pet) or the board's own (P2-3 a), Dismiss for the caster and the DM.
+// Globals: window.BOARD (frozen; geom, view, fx, state(), motion, tokenEl, send, toast). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
 // (board-model.js).
 (() => {
   'use strict';
@@ -57,6 +62,9 @@
   const RINGS = ['#2E7DB8', '#2F8F4E', '#8A5CC2', '#C77A12', '#1F8F8A', '#B8487A', '#5A6FD1', '#7A8F1F'];
   const ringOf = id => RINGS[[...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % RINGS.length];
   const SIZES = { tiny: 1, small: 1, medium: 1, large: 2, huge: 3, gargantuan: 4 };
+  // summons' faces (#258): the server keeps an icon key (board_fx.js checkSummons, ic), the board draws an emoji
+  const SUMMON_EMO = { owl: '🦉', bat: '🦇', cat: '🐈', frog: '🐸', hawk: '🦅', lizard: '🦎', rat: '🐀', raven: '🐦‍⬛', spider: '🕷️', weasel: '🦡',
+    weapon: '🗡️', hand: '✋', steed: '🐎', beast: '🐾', spirit: '👻', fey: '🧚', elemental: '🌪️', undead: '💀', construct: '⚙️', celestial: '😇', fiend: '😈', sphinx: '🦁' };
 
   // ── State ───────────────────────────────────────────────────────────────────────────────────────────────
   const st = {
@@ -101,6 +109,7 @@
       return { name: f.n, pic: '', foe: true, readable: !!c, hp: c ? c.hp : null, max: c ? c.max : null, temp: 0,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: st.isDm && !!c };
     }
+    if (t.k === 's') return summonInfo(t);
     const ch = st.chars[t.id], name = (ch && ch.rec && ch.rec.name) || memberName(t.id) || '?';
     if (!ch || !ch.D) return { name, pic: '', foe: false, readable: false, hp: null, max: null, temp: 0, cond: [], conc: null, bloodied: false, down: false, ring: ringOf(t.id), mine: false, mayEdit: false };
     const s = ch.play && ch.play.stamp === ch.rec.data.syncedAt ? ch.play : null;
@@ -110,11 +119,32 @@
     return { name, pic: ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
       cond, conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine };
   }
+  // A summon (#258, P2-3 a): a D&D Beyond creature's HP is its caster's companion on the sheet (play state.pet, §12c),
+  // read like the caster's own HP (only when this board may read that sheet); any other's HP is on the board (t.hp).
+  // Its ring is its caster's colour. Its caster and the DM change its HP.
+  function summonInfo(t) {
+    const ch = t.of && t.of !== 'dm' ? st.chars[t.of] : null, mine = !!(ch && ch.rec && ch.rec.owner === st.me);
+    const base = { name: t.n || '?', pic: '', emo: SUMMON_EMO[t.ic] || '✨', foe: false, summon: true, of: t.of, temp: 0, cond: [], conc: null,
+      ring: t.of === 'dm' ? '#B3261E' : ringOf(t.of), mine, mayEdit: mine || st.isDm, readable: false, hp: null, max: null, bloodied: false, down: false,
+      caster: t.of === 'dm' ? '{{plain:board.who.dm}}' : ((ch && ch.rec && ch.rec.name) || memberName(t.of) || '?') };
+    let hp = null, max = null, temp = 0;
+    if (t.pet != null) {
+      const cr = ch && ch.rec && ch.rec.data && Array.isArray(ch.rec.data.creatures) ? ch.rec.data.creatures.find(c => String(c.id) === String(t.pet)) : null;
+      if (cr) { const s = ch.play && ch.play.stamp === ch.rec.data.syncedAt ? ch.play : null, ps = s && s.pet && s.pet[cr.id];
+        max = +cr.hpMax || 1; hp = ps && typeof ps === 'object' ? Math.min(max, Math.max(0, +ps.hp || 0)) : Math.max(0, max - (+cr.removed || 0)); temp = ps ? Math.max(0, +ps.temp || 0) : 0; }
+      base.mayEdit = mine;   // a D&D Beyond creature's HP lives on its caster's sheet: only that player's board writes it
+    } else if (t.hp) { hp = t.hp.now; max = t.hp.max; }
+    if (max != null) Object.assign(base, { readable: true, hp, max, temp, bloodied: hp > 0 && hp * 2 < max, down: hp <= 0 });
+    else base.mayEdit = false;
+    return base;
+  }
   const label = (t, i) => {
     let s = i.name;
     if (i.readable && i.max != null) s += ', {{plain:board.token.hpOf hp=' + i.hp + ' max=' + i.max + '}}';
     if (i.down) s += ', {{plain:sheet.header.down}}'; else if (i.bloodied) s += ', {{plain:board.token.bloodied}}';
     if (i.cond.length) s += ', ' + i.cond.join(', ');
+    if (i.summon) s += ', {{plain:board.summon.of who=' + i.caster + '}}';
+    if (i.fxLabel) s += ', ' + i.fxLabel;
     return s;
   };
 
@@ -125,7 +155,7 @@
     if (!st.live || !st.board) return false;
     if (st.isDm) return true;
     if (st.board.locked) return false;
-    if (turnsOn()) return activeChar() === t.id;
+    if (turnsOn()) return activeChar() === (t.k === 's' ? t.of : t.id);
     return true;
   }
   const mayHistory = () => st.live && !!st.board && (st.isDm || !st.board.locked);
@@ -247,6 +277,19 @@
       paintToken(el, t);
     }
     noticeChanges();
+    fxEmit('draw', {});   // phase 2's effects layer redraws its areas from BOARD.state() (web/board-fx.js)
+    loadFx();
+  }
+  // The effects layer (#257, web/board-fx.js + board-fx.css) loads only on a board with a spell area on it, or when
+  // the sheet's "Place on board" opened this page (#place=…): a board without effects never fetches it (spec Phase 2).
+  const ASSET_V = /*__ASSET_V__*/{};
+  let fxLoaded = false;
+  function loadFx() {
+    if (fxLoaded || !st.board || !(st.board.fx.length || /^#place=/.test(location.hash))) return;
+    fxLoaded = true;
+    const v = p => (ASSET_V[p] ? p + '?v=' + ASSET_V[p] : p), l = document.createElement('link'), s = document.createElement('script');
+    l.rel = 'stylesheet'; l.href = v('/board-fx.css'); document.head.appendChild(l);
+    s.src = v('/board-fx.js'); s.onerror = () => { fxLoaded = false; }; document.head.appendChild(s);
   }
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
@@ -259,9 +302,10 @@
     el.setAttribute('aria-label', label(t, i));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
     if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
-    else { img.hidden = true; img.removeAttribute('src'); ini.textContent = Array.from(i.name.trim() || '?')[0].toUpperCase(); }
+    else { img.hidden = true; img.removeAttribute('src'); ini.textContent = i.emo || Array.from(i.name.trim() || '?')[0].toUpperCase(); }
+    el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
-    bar.hidden = !(i.readable && !i.foe && i.max);
+    bar.hidden = !(i.readable && !i.foe && i.max);   // (summons too: their HP bar under the token)
     if (!bar.hidden) { const f = Math.max(0, Math.min(1, i.hp / i.max)); bar.firstChild.style.transform = 'scaleX(' + f + ')'; bar.classList.toggle('low', f <= 0.25); }
     const conds = el.querySelector('.bconds'), shown = i.cond.slice(0, 3).map(n => COND_EMO[n] || '•').join('');
     conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : ''); conds.hidden = !i.cond.length;
@@ -342,12 +386,14 @@
   function stateCopy() {
     const b = st.board, g = G();
     const tokens = b ? (b.tokens || []).map(t => { const i = info(t);
-      return { k: t.k, id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, name: i.name, foe: i.foe, mine: i.mine, readable: i.readable,
+      return { k: t.k, id: t.id, x: t.x, y: t.y, sz: t.sz, sp: t.sp, name: i.name, foe: i.foe, mine: i.mine, readable: i.readable, ring: i.ring,
+        of: t.k === 's' ? t.of : undefined, fx: t.k === 's' ? t.fx : undefined, save: i.save || undefined,
         hp: i.readable ? i.hp : null, max: i.readable ? i.max : null, temp: i.readable ? i.temp : 0, bloodied: !!i.bloodied, down: !!i.down,
         cond: i.cond.slice(), conc: i.conc || null, active: activeChar() === t.id }; }) : [];
     return JSON.parse(JSON.stringify({ tokens, grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show !== false },
       turn: { on: turnsOn(), active: activeChar(), round: turnsOn() ? +st.turns.round || 0 : 0, used: (b && b.turn && b.turn.used) || {} },
-      foes: b ? b.foes : [], locked: !!(b && b.locked), live: st.live, isDm: st.isDm, me: st.me }));
+      foes: b ? b.foes : [], fx: b ? b.fx : [], mineChars: Object.keys(st.chars).filter(id => st.chars[id].rec && st.chars[id].rec.owner === st.me),
+      seated: st.members.map(m => m.character), locked: !!(b && b.locked), live: st.live, isDm: st.isDm, me: st.me, table: TID, phone: phone() }));
   }
 
   function paintTop() {
@@ -396,7 +442,7 @@
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
   // A board as the routes send it ({…, canUndo}) or as realtime sends the record (undo and redo lists)
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
-    foes: Array.isArray(r.foes) ? r.foes : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0 });
+    foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0 });
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k].join(':') : '';
   // take in a newer board; says (toast) when someone else's undo or redo moved a token, and slides what moved
   function takeBoard(raw, opts) {
@@ -423,7 +469,7 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid);
+    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid) && JSON.stringify(ob.fx) === JSON.stringify(nb.fx);
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
@@ -749,7 +795,7 @@
       ? '<div class="bpamt"><label><span>{{sheet.header.amount}}</span><input id="bpamt" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(st.pop.amt) + '"' + (off ? ' disabled' : '') + '></label>'
         + '<div class="bprow"><button type="button" class="btn" data-act="hp" data-d="-1"' + (off ? ' disabled' : '') + '>− {{sheet.header.damage}}</button><button type="button" class="btn primary" data-act="hp" data-d="1"' + (off ? ' disabled' : '') + '>+ {{sheet.header.heal}}</button></div></div>'
       : (!i.foe && i.readable && st.isDm ? '<p class="small muted">{{board.pop.dmChangeOnSheet}}</p>' : '');
-    const condList = (edit ? CONDS.map(c => c[0]) : i.cond);
+    const condList = i.summon ? [] : (edit ? CONDS.map(c => c[0]) : i.cond);
     const conds = condList.length ? '<div class="bpconds" role="group" aria-label="{{attr:sheet.cond.title}}">' + condList.map(n => {
       const on = i.cond.includes(n);
       return edit ? '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="cond" data-n="' + esc(n) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '><span aria-hidden="true">' + (COND_EMO[n] || '') + '</span> ' + esc(n) + '</button>'
@@ -757,11 +803,14 @@
     }).join('') + '</div>' : '<p class="small muted">{{board.pop.noConditions}}</p>';
     const concName = esc(String(i.conc || ''));
     const conc = i.conc ? '<div class="bpconc"><span>{{board.pop.concentrating what=' + concName + '}}</span>' + (edit ? '<button type="button" class="btn small" data-act="endconc"' + (off ? ' disabled' : '') + '>{{board.pop.endConc}}</button>' : '') + '</div>' : '';
-    const dmTools = st.isDm ? '<div class="bpdm"><span class="small muted">{{board.pop.size}}</span><span class="bstep"><button type="button" class="btn small" data-act="sz" data-d="-1" aria-label="{{attr:board.pop.smaller}}"' + (t.sz <= 1 || off ? ' disabled' : '') + '>−</button><b class="num">' + t.sz + '</b><button type="button" class="btn small" data-act="sz" data-d="1" aria-label="{{attr:board.pop.bigger}}"' + (t.sz >= 4 || off ? ' disabled' : '') + '>+</button></span>'
+    const summonRow = i.summon ? '<p class="small muted">{{board.summon.of who=' + esc(i.caster) + '}}</p>'
+      + (t.pet != null && !edit && i.readable && st.isDm ? '<p class="small muted">{{board.summon.hpOnSheet}}</p>' : '')
+      + ((i.mine || st.isDm) ? '<div class="bprow"><button type="button" class="btn small" data-act="dismiss"' + (off ? ' disabled' : '') + '>{{board.summon.dismiss}}</button></div>' : '') : '';
+    const dmTools = st.isDm && !i.summon ? '<div class="bpdm"><span class="small muted">{{board.pop.size}}</span><span class="bstep"><button type="button" class="btn small" data-act="sz" data-d="-1" aria-label="{{attr:board.pop.smaller}}"' + (t.sz <= 1 || off ? ' disabled' : '') + '>−</button><b class="num">' + t.sz + '</b><button type="button" class="btn small" data-act="sz" data-d="1" aria-label="{{attr:board.pop.bigger}}"' + (t.sz >= 4 || off ? ' disabled' : '') + '>+</button></span>'
       + '<span class="small muted">{{board.pop.speed}}</span><span class="bstep"><button type="button" class="btn small" data-act="sp" data-d="-1" aria-label="{{attr:board.pop.slower}}"' + (t.sp <= 0 || off ? ' disabled' : '') + '>−</button><b class="num">' + (t.sp * 1.5).toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' m</b><button type="button" class="btn small" data-act="sp" data-d="1" aria-label="{{attr:board.pop.faster}}"' + (t.sp >= 40 || off ? ' disabled' : '') + '>+</button></span>'
       + '<button type="button" class="btn small" data-act="remove"' + (off ? ' disabled' : '') + '>{{board.pop.remove}}</button></div>' : '';
-    p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + esc(i.name) + '</h2><button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + hpRow + ctrls + conds + conc + dmTools;
+    p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2><button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -805,6 +854,7 @@
       const d = +btn.dataset.d; if (!amt) { const f = $('#bpamt'); if (f) f.focus(); return; }
       st.pop.amt = '';
       if (t.k === 'f') { fightChange(t.id, c => { c.hp = Math.max(0, Math.min(c.max, c.hp + d * amt)); }); return; }
+      if (t.k === 's') { summonHp(t, d * amt); return; }
       playChange(t.id, (s, D) => {
         const was = Math.min(Math.max(0, +s.hp || 0), D.hpMax);
         if (d < 0) { const tp = Math.min(Math.max(0, +s.temp || 0), amt); s.temp = (+s.temp || 0) - tp; s.hp = Math.max(0, was - (amt - tp));
@@ -827,6 +877,27 @@
       layout({ place: [nt] }); return;
     }
     if (act === 'remove') { closePop(); layout({ remove: [t.id] }); }
+    if (act === 'dismiss' && t.k === 's') { closePop(); fxSend({ op: 'remove', id: t.fx }); }
+  }
+  // A summon's HP (#258, P2-3 a): a D&D Beyond creature's on its caster's sheet (the companion's {hp, temp} in play
+  // state.pet, field "pet.<id>", as §12c saves it), else the board's own (POST /api/board/fx op hp)
+  function summonHp(t, delta) {
+    const i = summonInfo(t); if (!i.readable) return;
+    if (t.pet != null) {
+      playChange(t.of, s => { const cr = (st.chars[t.of].rec.data.creatures || []).find(c => String(c.id) === String(t.pet)); if (!cr) return [];
+        const ps = s.pet && s.pet[cr.id] && typeof s.pet[cr.id] === 'object' ? s.pet[cr.id] : { hp: i.hp, temp: i.temp };
+        let hp = Math.min(cr.hpMax, Math.max(0, +ps.hp || 0)), temp = Math.max(0, +ps.temp || 0);
+        if (delta < 0) { const tp = Math.min(temp, -delta); temp -= tp; hp = Math.max(0, hp - (-delta - tp)); } else hp = Math.min(cr.hpMax, hp + delta);
+        s.pet = Object.assign({}, s.pet, { [cr.id]: { hp, temp } }); return ['pet.' + cr.id]; });
+      return;
+    }
+    fxSend({ op: 'hp', id: t.id, now: Math.max(0, Math.min(i.max, i.hp + delta)) });
+  }
+  // the spell-area route (POST /api/board/fx, #256): every board takes the answer in, this one at once
+  async function fxSend(body) {
+    if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); return null; }
+    try { const r = await api('/api/board/fx', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
+    catch (e) { toast(errText(e), 'bad'); return null; }
   }
 
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
@@ -1023,6 +1094,9 @@
     // a token's button, for flourishes that move the token itself (a shake, a tilt): animate only the individual
     // translate, rotate and scale properties, never its transform (that's where the board puts it)
     tokenEl: id => (typeof id === 'string' && /^[a-z0-9]{1,20}$/i.test(id) ? document.querySelector('.btok[data-id="' + id + '"]') : null),
+    // phase 2 (#257): the effects layer's route calls and toasts go through the board (answer taken in at once)
+    send: body => fxSend(body && typeof body === 'object' ? body : {}),
+    toast: (text, kind) => toast(String(text || ''), kind === 'bad' ? 'bad' : ''),
   });
 
   (async () => {
