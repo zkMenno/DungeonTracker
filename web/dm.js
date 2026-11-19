@@ -47,6 +47,7 @@
     tray: { d: {}, m: 0, mode: '', label: '', hid: false, init: false },   // init: the ⚔️ Initiative switch (stays on for the next group)
     last: null, rolling: false, trayMsg: '',
     leaving: false, tableMsg: '', makeMsg: '', working: false,
+    initEdit: null, initDraft: {}, initBad: false,   // #274 A: the player whose number is being changed, typed boxes' text, a refused entry
     ask: null,                             // a yes/no waiting in place: {k: 'kick', character, name} or {k: 'code'} (table card), {k: 'fight'} (turn order); focus goes to Cancel, so a second Enter never confirms
     loaded: { table: false, dm: false },   // each feed read at least once (the turn order isn't sent before: it'd be empty)
     sent: '', sending: false, unsent: false, retry: 0,   // the turn order last sent (as JSON), and whether one is waiting
@@ -319,6 +320,20 @@
     if (i !== T.cur) store.set(turnsKey(), JSON.stringify(Object.assign({}, T, { cur: i })));
     return i;
   }
+  // ── Initiative the DM types (#274 A, Menno 19 Nov: real dice at the table, "it's a game, trust the table") ──
+  // A player who rolled real dice calls the number out; the DM types it in the turn order: a box per seated character
+  // without a row yet, or a tap on a player's number to change it. Kept on this device per table and fight
+  // (dm-inits-<table>: {since, list: {character: {t, at}}}); it goes to the players with the order as any row does.
+  // The newest wins: a typed number beats an older roll, and a roll the player makes afterwards beats the typed one.
+  const initsKey = () => 'dm-inits-' + (st.cur && st.cur.id);
+  const initsGet = T => { try { const o = JSON.parse(store.get(initsKey()) || 'null'); if (o && o.since === T.since && o.list && typeof o.list === 'object') return o.list; } catch (_) {} return {}; };
+  function initsPut(c, t){
+    const T = turnsGet(), list = Object.assign({}, initsGet(T)); list[c] = { t, at: Date.now() };
+    store.set(initsKey(), JSON.stringify({ since: T.since, list }));
+  }
+  // a typed number: a whole number from −9 to 99 (a minus sign as − or -), else null
+  const initVal = s => { const m = String(s == null ? '' : s).trim().replace(/^−/, '-'); return /^-?\d{1,2}$/.test(m) && +m >= -9 ? +m : null; };
+  const memberName = c => { const m = ((st.cur && st.cur.members) || []).find(x => x.character === c); return m ? m.name : ''; };
   function turnOrder(){
     const T = turnsGet(), best = new Map();
     merged().filter(e => !e.h && e.at > T.since && (e.k === 'init' || (!e.c && /^initiative\b/i.test(e.l || '')))).forEach(e => {
@@ -328,6 +343,10 @@
       // the name, never the number
       if (!best.has(key)) best.set(key, { name, t: +e.t, pc: !!e.c, c: e.c || '', hid: !!e._dm, at: e.at });   // merged() is newest first: the latest roll counts
     });
+    // the DM's typed numbers (above): newer than the character's latest roll, or the only one
+    Object.entries(initsGet(T)).forEach(([c, x]) => { const k = 'c:' + c, r = best.get(k);
+      if (!x || !Number.isFinite(+x.t) || (r && +r.at >= +x.at)) return;
+      best.set(k, { name: (r && r.name) || memberName(c) || '?', t: +x.t, pc: true, c, hid: false, at: +x.at, typed: true }); });
     // the Lair row (dm-foes.js, when its switch is on, and only beside other rows) acts on 20 and loses ties (the rule)
     const rows = [...best.values()].filter(x => x.pc || foes.alive(x.name.toLowerCase()));
     return rows.concat(rows.length ? foes.lair() : []).sort((a, b) => b.t - a.t || (!!a.lair - !!b.lair) || (b.pc - a.pc) || a.name.localeCompare(b.name));
@@ -378,12 +397,34 @@
     const T = turnsGet(); if (+v.at <= T.at) return;
     store.set(turnsKey(), JSON.stringify({ since: +v.since, cur: +v.cur || 0, round: Math.max(1, +v.round || 1), on: true, at: +v.at, key: '' }));
   }
+  // a player's number in the order: a button that opens a box to change it (#274 A), or that box while it's open
+  function initCell(x){
+    if (st.initEdit === x.c) return '<span class="dmtinit"><input type="text" class="dminit" id="dmi-' + esc(x.c) + '" data-initc="' + esc(x.c) + '" inputmode="numeric" pattern="-?[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" value="' + esc(st.initDraft[x.c] != null ? st.initDraft[x.c] : x.t) + '" aria-label="' + esc('{{plain:home.dm.initFor name=' + x.name + '}}') + '"></span>';
+    return '<button type="button" class="dmtt dmtedit" data-initedit="' + esc(x.c) + '" aria-label="' + esc('{{plain:home.dm.initEdit name=' + x.name + '}}') + '">' + x.t + '</button>';
+  }
+  // the seated characters with no row yet: a box each, for a number called out at the table (#274 A)
+  function initCallOut(list){
+    const have = new Set(list.filter(x => x.pc).map(x => x.c)), seen = new Set();
+    const left = ((st.cur && st.cur.members) || []).filter(m => m.character && !have.has(m.character) && !seen.has(m.character) && seen.add(m.character));
+    if (!left.length) return '';
+    return '<div class="dmcallout"><p class="small muted">{{home.dm.initCallOut}}</p><div class="dmcalll">' + left.map(m => '<label class="dmcall"><span class="dmtn">' + esc(m.name || '?') + '</span>'
+      + '<input type="text" class="dminit" id="dmi-' + esc(m.character) + '" data-initc="' + esc(m.character) + '" inputmode="numeric" pattern="-?[0-9]*" maxlength="3" autocomplete="off" enterkeyhint="done" value="' + esc(st.initDraft[m.character] || '') + '" aria-label="' + esc('{{plain:home.dm.initFor name=' + (m.name || '?') + '}}') + '"></label>').join('') + '</div>'
+      + (st.initBad ? '<p class="small dmmsg bad" role="alert">{{home.dm.initBad}}</p>' : '') + '</div>';
+  }
+  // a typed number is put in (Enter, or the box loses the focus with something in it): into the order and out to the players
+  function initCommit(c, raw){
+    const v = initVal(raw);
+    if (String(raw).trim() === '') { st.initBad = false; if (st.initEdit === c) st.initEdit = null; delete st.initDraft[c]; paintTurns(); return; }
+    if (v === null) { st.initBad = true; paintTurns(); const n = document.getElementById('dmi-' + c); if (n) n.focus(); return; }
+    st.initBad = false; st.initEdit = null; delete st.initDraft[c]; initsPut(c, v); paintTurns(); turnsSend();
+  }
   function turnsCard(){
     const list = turnOrder(), T = turnsGet(), cur = curIdx(list, T);
     return '<section class="card dmturns" id="dmturns">' + secH('⚔️', '{{home.dm.turnOrder}}')
       + (list.length ? '<p class="small muted">' + '{{plain:home.dm.round n=' + T.round + '}}' + '</p><ol class="dmturnl">' + list.map((x, i) => '<li class="' + (i === cur ? 'on' : '') + (x.pc ? '' : ' npc') + (x.lair ? ' lair' : '') + '"'
-          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span><b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b></li>').join('') + '</ol>'
+          + (i === cur ? ' aria-current="true"' : '') + '><span class="dmtn">' + esc(x.name) + '</span>' + (x.pc && !x.hid ? initCell(x) : '<b class="dmtt">' + (x.hid ? '<span class="dmthid" title="{{attr:home.dm.hiddenNum}}" aria-label="{{attr:home.dm.hiddenNum}}">🙈</span> ' : '') + x.t + '</b>') + '</li>').join('') + '</ol>'
         : '<p class="muted">{{home.dm.turnsEmpty}}</p>')
+      + initCallOut(list)
       + (T.on || st.refused ? '<p class="small muted dmturnsays" role="status">' + (st.refused ? '{{home.dm.turnsFailed}}' : st.unsent ? '{{home.dm.turnsNotSent}}' : '{{home.dm.turnsShared}}') + '</p>' : '')
       + (st.ask && st.ask.k === 'fight' ? '<div class="dmask" role="group" aria-labelledby="dmaskf"><p class="small" id="dmaskf">{{home.dm.newFightSure}}</p><div class="row saverow"><button type="button" class="btn" id="dmaskno">{{home.dm.cancel}}</button><button type="button" class="btn danger solid" id="dmfightyes">{{home.dm.newFight}}</button></div></div>' : '')
       + '<div class="row saverow"><button type="button" class="btn" id="dmfight">{{home.dm.newFight}}</button>'
@@ -409,7 +450,8 @@
   }
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
-    keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard(); });
+    st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
+    try { keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
   }
   // A redraw replaces the elements, so the focus and the caret would drop to the page: put them back on the element
   // with the same id (a live update or a roll mid-typing; #64). Fields that are left typed in keep their text because
@@ -424,7 +466,9 @@
   const swap = (id, html) => { const el = $('#' + id); if (el) el.outerHTML = html; };
   const paintBecome = () => swap('dmbecome', becomeCard());
   const paintTray = () => { const lbl = $('#dmlabel'), focus = document.activeElement === lbl; swap('dmtray', trayCard()); if (focus) { const n = $('#dmlabel'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
-  const paintTurns = () => swap('dmturns', turnsCard());
+  // (the typed-initiative boxes, #274 A: a box taken out by the redraw fires its change event; st.painting makes the
+  // change handler skip it, and keepFocus puts the focus and caret back in the same box after a live update)
+  const paintTurns = () => { st.painting = true; try { keepFocus(() => swap('dmturns', turnsCard())); } finally { st.painting = false; } };
   const paintParty = () => { if (st.cur) swap('dmparty', partyCard()); };
   const paintFeed = () => { swap('dmfeed', feedCard()); paintTurns(); };
 
@@ -433,6 +477,7 @@
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
+    if (b.dataset.initedit) { st.initEdit = b.dataset.initedit; st.initBad = false; paintTurns(); const n = document.getElementById('dmi-' + b.dataset.initedit); if (n) { n.focus(); n.select(); } return; }
     if (b.dataset.kick) { st.ask = { k: 'kick', character: b.dataset.kick, name: b.dataset.name }; st.tableMsg = ''; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }
     if (b.dataset.copy) { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = '{{plain:home.dm.copied}}'; } catch (_) {} return; }
     if (b.dataset.mod) { t.m = Math.max(-50, Math.min(50, t.m + +b.dataset.mod)); return paintTray(); }
@@ -471,8 +516,9 @@
       case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
     }
   });
-  box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; });
-  box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) pick(t); } });
+  box.addEventListener('input', e => { if (e.target.id === 'dmlabel') st.tray.label = e.target.value; if (e.target.dataset.initc) st.initDraft[e.target.dataset.initc] = e.target.value; });
+  box.addEventListener('change', e => { if (e.target.id === 'dmpick') { const t = st.tables.find(x => x.id === e.target.value); if (t) pick(t); }
+    if (e.target.dataset.initc && !st.painting) initCommit(e.target.dataset.initc, e.target.value); });
   // Escape closes the innermost thing open (DESIGN.md §3.3; #107): a question here (✕, New code, New fight, Stop being
   // the DM or Delete), else the enemy tracker's (a question, the Monster book, an open row), and the focus goes back to
   // the button that opened it. Not while the focus is somewhere else on the page (the feedback box has its own).
@@ -480,6 +526,7 @@
     if (e.key !== 'Escape' || e.defaultPrevented) return;
     const a = document.activeElement; if (a && a !== document.body && !box.contains(a)) return;
     const back = sel => { const n = sel && box.querySelector(sel); if (n) n.focus(); };
+    if (st.initEdit) { const c = st.initEdit; st.initEdit = null; st.initBad = false; delete st.initDraft[c]; e.preventDefault(); paintTurns(); return back('[data-initedit="' + CSS.escape(c) + '"]'); }
     if (st.ask) { const k = st.ask; st.ask = null; e.preventDefault();
       if (k.k === 'fight') { paintTurns(); return back('#dmfight'); }
       paint(); return back(k.k === 'kick' ? '[data-kick="' + CSS.escape(k.character || '') + '"]' : k.k === 'blink' ? '#dmblinknew' : '#dmnewcode'); }
@@ -487,6 +534,7 @@
     if (st.cur && foes.escape()) e.preventDefault();
   });
   box.addEventListener('keydown', e => { if (e.key !== 'Enter') return;
+    if (e.target.dataset && e.target.dataset.initc) { e.preventDefault(); return initCommit(e.target.dataset.initc, e.target.value); }
     if (e.target.id === 'dmlink') { e.preventDefault(); check(); } else if (e.target.id === 'dmname') { e.preventDefault(); makeTable(); } });
 
   // ── Start ──────────────────────────────────────────────────────────────────────────────────────────────────
