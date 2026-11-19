@@ -93,7 +93,10 @@ function useBtn(n, cls){ return CONSUMABLE[n] ? '<button class="btn '+(cls||'sma
 // "🎒 You have ×n [use]" row inside an item's glossary bubble or drawer ('' if the term isn't in the inventory)
 function invBlock(term){
   const n = invName(term); if (!n) return '';
-  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span>'+useBtn(n,'primary rollbtn')+'</div>';
+  // (☆ Pin / ★ Pinned: the item in Favourites and gifts, gearPanel; the first item of that name)
+  const it = DATA.inventory.find(i => i.name === term || useKey(i.name) === n), fav = it && gearIsFav(it);
+  const pin = it ? '<button type="button" class="btn small gpin'+(fav?' on':'')+'" data-act="gearfav" data-k="'+esc(gearKey(it))+'" aria-pressed="'+!!fav+'">'+(fav?'{{gear.panel.pinned}}':'{{gear.panel.pin}}')+'</button>' : '';
+  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span><span class="binvb">'+pin+useBtn(n,'primary rollbtn')+'</span></div>';
 }
 // refresh every counter and use button on screen for one item, without a repaint
 function paintInv(n){
@@ -135,6 +138,19 @@ function useItem(n){
 const itemUsesLeft = i => { const r = RES.find(x => x.key === 'i_' + slug(i.name)); return r ? Math.max(0, r.max - (S[r.key] || 0)) : i.uses.max - i.uses.used; };
 // magic items attuned right now (a character can be attuned to at most 3)
 const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).length;
+// ── Favourites and gifts (Menno, 19 Nov, H4-10 and H4-14: "make the custom / dm gifted items more prominent … own
+// section at the top", and a manual pin: "favorite items, so a player can pin an item he or she want to use later.
+// Or uses often") ──
+// "☆ Pin" in an item's tooltip pins it (ui.gearFav: item keys, this device, like the spells' and combos' favourites;
+// in the tooltip, not on the row, so the rows keep their buttons beside short names, gear-drop.js). The first
+// item card, Favourites and gifts, lists the pinned items, the player's custom items and homebrew items (a DM's
+// gift, hb §1), each still in its own card too; custom and homebrew names show in the gift colour (.iname.gift).
+const gearKey = i => (i.added ? 'a' : 'd') + String(i.id);
+const gearIsFav = i => (ui.gearFav || []).includes(gearKey(i));
+const gearGift = i => !!(i.custom || i.hb);
+function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k); if (x < 0) f.push(k); else f.splice(x, 1); ui.gearFav = f; saveUi();
+  // (the tooltip closes: the item has moved into or out of the first card, which the repaint shows)
+  closeTip('now'); const y = window.scrollY; render(); window.scrollTo(0, y); }
 function gearPanel(){
   const inv = DATA.inventory;
   const weaponsArmor = inv.filter(i => !i.inPack && (i.filter==='Weapon' || i.filter==='Armor'));
@@ -142,6 +158,8 @@ function gearPanel(){
   const pack = inv.filter(i => i.inPack);
   const other = inv.filter(i => !i.inPack && !weaponsArmor.includes(i) && !ammo.includes(i));
   const shown = new Set();
+  // the first card: pinned first (in pinning order), then gifts (custom and homebrew) not pinned
+  const favKeys = ui.gearFav || [], favs = inv.filter(gearIsFav).sort((a, b) => favKeys.indexOf(gearKey(a)) - favKeys.indexOf(gearKey(b))).concat(inv.filter(i => gearGift(i) && !gearIsFav(i)));
   // One gear row (Menno, 8 Nov: "feels off and messy with all the buttons directly after the item names"): on the
   // left the name (tap it for the item's description) with its count and badges, its "what it does" text, and on a
   // magic item that needs it Attune / End attunement on its own line under the name; on the right the row's buttons,
@@ -154,7 +172,7 @@ function gearPanel(){
     const g = i.added ? {at: '', eq: '', drop: ''} : gearCtl(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+'"><span class="n">'+itemName(i.name)+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
     // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
     + (i.custom ? ' <span class="chip ghost">{{gear.panel.customItem}}</span>' : '')
@@ -190,6 +208,7 @@ function gearPanel(){
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
+    + (favs.length ? '<section class="card gearfavs"><h2><span class="emo" aria-hidden="true">⭐</span>{{gear.panel.favsAndGifts}}</h2><div class="items">'+favs.map(row).join('')+'</div></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
