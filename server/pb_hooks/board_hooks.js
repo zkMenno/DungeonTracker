@@ -9,7 +9,8 @@
 //   boardOf(app, tableId, make): the table's board record (made with an empty layout when make and there's none).
 //   foesToBoard(app, tableId, fight): writes what players may know of the DM's fight onto the board (decision 1, levels
 //     per copy since #263) and drops enemy tokens whose copy has left the fight or is Hidden (with their history); called by foes.pb.js and table_utils.dropFoes.
-//   history(e, dir): the undo and redo routes (token moves, and since phase 2 spell areas' moves and removals).
+//   history(e, dir): the undo and redo routes (token moves, and since phase 2 spell areas' moves and removals, and
+//     since #291 cover shapes' moves, resizes and removals).
 //   endFx(app, boardId, drop): ends spell areas on a board (phase 2's end-of-spell hooks).
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
@@ -33,6 +34,8 @@ const TEXT = {
   notYourTurn: "{{plain:server.board.notYourTurn}}", otherTurn: "{{plain:server.board.otherTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
   // spell areas and summons (phase 2, POST /api/board/fx)
   fxFull: "{{plain:server.board.fxFull}}", fxCaster: "{{plain:server.board.fxCaster}}", tokensFull: "{{plain:server.board.tokensFull}}",
+  // cover shapes (#291, POST /api/board/cover)
+  coverDm: "{{plain:server.board.coverDm}}", coverFull: "{{plain:server.board.coverFull}}", coverGone: "{{plain:server.board.coverGone}}",
   fxGone: "{{plain:server.board.fxGone}}", fxNotYours: "{{plain:server.board.fxNotYours}}", fxEnded: "{{plain:server.board.fxEnded}}", fxHpSheet: "{{plain:server.board.fxHpSheet}}",
 };
 
@@ -73,7 +76,7 @@ function boardOf(app, tableId, make) {
   if (!make) return null;
   const r = new Record(app.findCollectionByNameOrId("boards"));
   r.set("table", tableId); r.set("grid", bu.DEFAULT_GRID); r.set("locked", false); r.set("tokens", []); r.set("foes", []);
-  r.set("undo", []); r.set("redo", []); r.set("turn", {}); r.set("v", 0);
+  r.set("undo", []); r.set("redo", []); r.set("turn", {}); r.set("covers", []); r.set("v", 0);
   try { const T = app.findRecordById("tables", tableId), f = app.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:dm}", { t: tableId, dm: T.getString("dm") }); r.set("foes", bu.foesSummary(J(f, "data"), picsOf(app, T.getString("dm")))); } catch (_) {}   // a fight already running
   app.save(r);
   return r;
@@ -133,12 +136,13 @@ function history(e, dir) {
     // …nor one whose caster has left the table since (review, 19 Nov: the leaving hook already ran)
     const ended = f => f.by !== "dm" && (!tx.findRecordsByFilter("memberships", "table = {:t} && character = {:c}", "", 1, 0, { t: T.id, c: f.by }).length
       || (f.conc && F.concEnded([f], [], f.by, concOf(tx, f.by)) !== null));
-    const r = bu.applyHistory(dir, tokens, J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns, isDm, fx, ended);
+    const covers = J(rec, "covers") || [];
+    const r = bu.applyHistory(dir, tokens, J(rec, "turn"), J(rec, "undo"), J(rec, "redo"), turns, isDm, fx, ended, covers);
     if (!r) return;
     if (r.err && !r.undo) { why = r.err; return; }
-    if (r.err) { why = r.err; rec.set("undo", r.undo); rec.set("redo", r.redo); tx.save(rec); return; }   // the ended spell's entry dropped
+    if (r.err) { why = r.err; rec.set("undo", r.undo); rec.set("redo", r.redo); tx.save(rec); return; }   // the ended spell's (or the full board's cover) entry dropped
     done = r.done;
-    rec.set("tokens", r.tokens); rec.set("fx", r.fx || fx); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+    rec.set("tokens", r.tokens); rec.set("fx", r.fx || fx); rec.set("covers", r.covers || covers); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why) throw new BadRequestError(TEXT[why]);
@@ -158,7 +162,7 @@ function endFx(app, boardId, drop) {
 
 const out = rec => rec && {
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({

@@ -41,6 +41,33 @@ body.mode-corners .bstage{cursor:crosshair}
 /* effect layers (#253): world space, zero size, never take taps (children inherit pointer-events); #bfx under the
    tokens for areas, #bfxtop over them for words and bursts */
 .bfx{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;pointer-events:none}
+/* ── Cover shapes (#291, a simple fog): opaque, over the maps and grid, under spell areas and tokens; the DM sees them
+   dimmed (Menno, 19 Nov) so a cover lines up with a room's walls. Handles keep 44 px on screen at any zoom (--iz). ── */
+.bcovers{position:absolute;left:0;top:0;width:0;height:0;overflow:visible}
+.bcover{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--cv);touch-action:none;box-shadow:0 0 0 calc(1px * var(--iz,1)) rgba(0,0,0,.35)}
+.bcover.circle{border-radius:50%}
+.bcover[data-col=night]{--cv:#14161B}.bcover[data-col=stone]{--cv:#56524C}.bcover[data-col=parchment]{--cv:#D8C7A2}
+.bcover[data-col=forest]{--cv:#26402D}.bcover[data-col=water]{--cv:#1B3550}
+body.dm .bcover{opacity:.7}
+.bcover.lift{opacity:.85;z-index:40 !important}
+body.dm .bcover.lift{opacity:.6}
+.bcover.sel{outline:calc(2px * var(--iz,1)) solid var(--brass);outline-offset:calc(2px * var(--iz,1))}
+.bch{position:absolute;width:calc(44px * var(--iz,1));height:calc(44px * var(--iz,1));margin:calc(-22px * var(--iz,1));touch-action:none}
+.bch::after{content:"";position:absolute;inset:calc(14px * var(--iz,1));border-radius:50%;background:var(--surface);box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass)}
+.bch.nw{left:0;top:0;cursor:nwse-resize}.bch.se{right:0;bottom:0;cursor:nwse-resize}.bch.ne{right:0;top:0;cursor:nesw-resize}.bch.sw{left:0;bottom:0;cursor:nesw-resize}
+.bcover.circle .bch.nw,.bcover.circle .bch.ne,.bcover.circle .bch.sw,.bcover.circle .bch.se{margin:calc(-22px * var(--iz,1))}
+@media (hover:hover) and (pointer:fine){ .bcover.mov{cursor:grab} .bcover.mov:hover{box-shadow:0 0 0 calc(2px * var(--iz,1)) var(--brass)} }
+.bvh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bcvshapes .btn{flex:1;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.bcvi{display:inline-block;width:18px;height:12px;background:currentColor;opacity:.8;flex:none}
+.bcvi.square{width:14px;height:14px}.bcvi.circle{width:14px;height:14px;border-radius:50%}
+.bcvcols{gap:8px;flex-wrap:wrap}
+.bcvsw{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--cv);cursor:pointer;padding:0;flex:none;transition:transform var(--t-press) var(--ease-out)}
+.bcvsw:active{transform:scale(.97)}
+.bcvsw[aria-pressed=true]{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass)}
+.bcvsw:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .bcvsw:hover{border-color:var(--brass)} }
+.bcvsw[data-c=night]{--cv:#14161B}.bcvsw[data-c=stone]{--cv:#56524C}.bcvsw[data-c=parchment]{--cv:#D8C7A2}.bcvsw[data-c=forest]{--cv:#26402D}.bcvsw[data-c=water]{--cv:#1B3550}
 /* no map yet: parchment under the grid (the theme's raised colour, light or dark) */
 .bpaper{background:var(--raised);border-radius:4px;box-shadow:0 0 0 1px var(--line)}
 .bgrid{pointer-events:none;--line:1px;

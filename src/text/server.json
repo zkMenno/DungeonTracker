@@ -136,7 +136,10 @@
     "fxNotYours": "Only the caster or the DM can do that with this spell.",
     "fxEnded": "That spell has ended (concentration dropped, or its caster left the table), so it can’t come back.",
     "fxHpSheet": "This creature’s hit points are on its caster’s sheet. Change them there.",
-    "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again."
+    "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again.",
+    "coverDm": "Only the DM can add, resize, recolour or remove a cover.",
+    "coverFull": "This map has 30 covers already. Remove one first.",
+    "coverGone": "That cover isn’t on the map any more. Reload the board."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 6 letters on the screen that showed it.",

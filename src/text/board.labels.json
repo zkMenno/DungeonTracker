@@ -45,7 +45,8 @@
     "maps": "DM button: the Maps panel",
     "grid": "DM button: the Grid panel",
     "lock": "DM button: lock the map",
-    "locked": "DM button while locked"
+    "locked": "DM button while locked",
+    "cover": "DM button: the Cover panel (cover shapes over the map)"
   },
   "token": {
     "hpBar": "Screen-reader words on an enemy token whose HP bar the DM shows players (#263): a percentage in steps of 10, never HP numbers",
@@ -63,7 +64,8 @@
     ],
     "you": "You moved it",
     "dm": "The DM moved it",
-    "someone": "Someone we can't name"
+    "someone": "Someone we can't name",
+    "tablet": "Toasts: who made a change, when it was the shared board tablet"
   },
   "undo": {
     "_": [
@@ -73,7 +75,9 @@
     "undone": "A move was undone",
     "redone": "An undone move was made again",
     "nothing": "Undo with nothing to undo",
-    "nothingRedo": "Redo with nothing to redo"
+    "nothingRedo": "Redo with nothing to redo",
+    "coverUndone": "Toast: someone undid a cover shape’s move, resize or removal",
+    "coverRedone": "Toast: someone redid a cover shape’s change"
   },
   "empty": {
     "_": [
@@ -279,5 +283,29 @@
     "use": "Remove background dialog: primary button, uploads the picture as shown",
     "notFlat": "Remove background dialog: the picture's edges aren't one colour (a photo), so nothing is removed",
     "done": "Remove background dialog: after the background was removed"
+  },
+  "cover": {
+    "_": [
+      "Cover panel",
+      "The DM’s panel for cover shapes: opaque shapes that hide parts of the map (a simple fog)."
+    ],
+    "title": "Panel title",
+    "add": "How adding works",
+    "rect": "Button: add a rectangle",
+    "square": "Button: add a square",
+    "circle": "Button: add a circle",
+    "colour": "Screen readers: the colour buttons’ group",
+    "colourNext": "Above the colours, nothing selected",
+    "colourSel": "Above the colours, a cover selected",
+    "night": "Colour name (screen readers)",
+    "stone": "Colour name (screen readers)",
+    "parchment": "Colour name (screen readers)",
+    "forest": "Colour name (screen readers)",
+    "water": "Colour name (screen readers)",
+    "selHow": "Hint next to Remove, a cover selected",
+    "remove": "Button: remove the selected cover",
+    "pick": "Hint when covers exist, none selected",
+    "how": "Hint when the map has no covers yet",
+    "full": "Under the shape buttons when the map has 30 covers"
   }
 }
