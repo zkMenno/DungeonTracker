@@ -160,7 +160,8 @@ function foldTips(k, html){
   return String(html || '').replace(/<p class="tip">([\s\S]*?)<\/p>/g, (_, inner) => { const key = k + (n++ ? '#'+n : '');
     return '<details class="tip" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="tiptx">'+inner+'</span><span class="chev" aria-hidden="true"></span></summary></details>'; });
 }
-document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !d.classList.contains('tip') || !d.dataset.tipk) return;
+// (also the Gear tab's folded "what it does" lines, details.use, #276)
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.classList || !(d.classList.contains('tip') || d.classList.contains('use')) || !d.dataset.tipk) return;
   const o = Object.assign({}, ui.tipOpen); if (d.open) o[d.dataset.tipk] = 1; else delete o[d.dataset.tipk];
   ui.tipOpen = o; saveUi(); }, true);
 // Favourite attacks by name: outlined cards with a filled star (ui.favs, this device). Until you star or unstar
