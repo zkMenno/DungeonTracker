@@ -278,8 +278,11 @@
       for (const k of Object.keys(fight.types)) if (!fight.copies.some(c => c.t === k)) { delete fight.types[k]; delete fight.num[k]; }   // types no copy uses don't travel (keeps the fight small)
       busy.fight[tid] = true;
       try {
-        const r = await H.api('/api/foes/fight', { table: tid, fight: fight || {} });
+        // v: the version this device last had, so damage players landed meanwhile stays (map mode #248, foes.pb.js); not
+        // before this device has met the account's fight (x.on), whose HP it then already holds (mergeFights)
+        const r = await H.api('/api/foes/fight', Object.assign({ table: tid, fight: fight || {} }, x.on ? { v: x.v } : {}));
         wait.fight[tid] = 0; x.v = r.v; x.on = true; x.stuck = false; if ((x.gen || 0) === gen) x.dirty = false; keep(); listen(tid, r.id);
+        if (r.merged && (x.gen || 0) === gen) takeFight(tid, r.fight, r.v);   // the server laid players' damage on it: show that
       } catch (e) {
         if (!gone(e)) later('fight', tid, () => fightSend(tid));
         // refused (too big, or not your table any more): it stays unsent here, so no other device's save replaces it;

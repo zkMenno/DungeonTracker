@@ -340,8 +340,19 @@
     "d100": "On a d100, 00 counts as 100.",
     "boxLabel": "d{s}, die {n}",
     "bad": "That doesn’t fit: a d{s} shows a number from 1 to {s}.",
-    "tableNote": "At a table: numbers you type stay on your sheet. The table doesn’t get them as its own rolls.",
+    "tableNote": "At a table: what you type goes to the table, marked 🎲 real dice.",
     "rollForMe": "Roll for me",
-    "use": "Use these"
+    "use": "Use these",
+    "shared": "🎲 Your own dice, shared with {table}",
+    "toDm": "🎲 Your own dice, sent to the DM only"
+  },
+  "aim": {
+    "aimAt": "Aim at",
+    "hit": "HIT",
+    "miss": "MISS",
+    "realDice": "real dice",
+    "landed": "{n} damage lands on {name}",
+    "failed": "That didn’t reach the table. Tell the DM who you’re aiming at.",
+    "landFailed": "The damage didn’t reach the DM’s fight. Tell the DM how much it was."
   }
 }
