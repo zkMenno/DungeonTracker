@@ -23,6 +23,24 @@ const int = (v, lo, hi) => { const n = Number(v); if (!Number.isInteger(n) || n 
 // a name as the board shows it: at most 60 characters, "<" made harmless, no line breaks (the fight is cleaned already)
 const name = s => Array.from(String(s == null ? "" : s).replace(/</g, "‹").replace(/\s+/g, " ").trim()).slice(0, 60).join("") || "?";
 
+// Creature names (#291 job 2, Menno 19 Nov): a creature alone on the board is just its name ("Owl"); once there are
+// two, they're numbered (Owl 1, Owl 2), the lowest free number first, and the one that was alone becomes "Owl 1". A
+// name someone gave (a nickname: anything but the plain name or the plain name and a number) is never renumbered.
+// The DM screen numbers its enemies the same way (web/dm-foes-fight.js deployType).
+// list: the creatures of the same kind already there ({n}); base: the new one's plain name; set(c, name) renames one.
+// Returns the new one's name.
+const autoName = (n, base) => n === base || (n.slice(0, base.length + 1) === base + " " && /^[1-9][0-9]{0,2}$/.test(n.slice(base.length + 1)));
+function nextName(list, base, set) {
+  const auto = (list || []).filter(c => c && typeof c.n === "string" && autoName(c.n, base));
+  if (!auto.length) return base;
+  const used = new Set(auto.map(c => (c.n === base ? 0 : Number(c.n.slice(base.length + 1)))));
+  const free = () => { let k = 1; while (used.has(k)) k++; used.add(k); return k; };
+  for (const c of auto) if (c.n === base) set(c, base + " " + free());
+  return base + " " + free();
+}
+// a creature's plain name, short enough that " 999" still fits the 60 characters
+const baseName = s => Array.from(name(s)).slice(0, 56).join("");
+
 // The grid: sq = the map's pixels per square (20–400), ox/oy = where the first line lies (0 to sq-1), show.
 function checkGrid(g) {
   if (!g || typeof g !== "object" || Array.isArray(g)) throw new Error("board: bad grid");
@@ -54,6 +72,7 @@ function applyLayout(tokens, b, seated, copies) {
     const t = checkToken(raw);
     if (t.k === "c" ? seated.indexOf(t.id) < 0 : copies.indexOf(t.id) < 0) throw new Error("board: not at this table");
     const i = out.findIndex(o => o.id === t.id);
+    if (i >= 0 && typeof out[i].n === "string") t.n = out[i].n;   // a nickname (#291) stays through a size or speed change
     if (i >= 0) out[i] = t; else out.push(t);
   }
   if (out.length > MAX_TOKENS) throw new Error("board: at most 60 tokens");
@@ -330,4 +349,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

@@ -146,6 +146,19 @@
   }
 
   // ── Changing the fight ─────────────────────────────────────────────────────────────────
+  // Names (#291 job 2, Menno 19 Nov; the board numbers summons the same way, server/pb_hooks/board_utils.js nextName):
+  // a copy alone is just its kind's name ("Goblin"); once there are two they're numbered (Goblin 1, Goblin 2), the
+  // lowest free number first, and the one that was alone becomes "Goblin 1". A name the DM gave it (a nickname) is
+  // never renumbered. The board shows these same names (its token pop renames a copy through the fight).
+  const autoName = (n, base) => n === base || (n.slice(0, base.length + 1) === base + ' ' && /^[1-9][0-9]{0,2}$/.test(n.slice(base.length + 1)));
+  function nextName(copies, base){
+    const auto = copies.filter(c => autoName(c.name, base));
+    if (!auto.length) return base;
+    const used = new Set(auto.map(c => (c.name === base ? 0 : +c.name.slice(base.length + 1))));
+    const free = () => { let k = 1; while (used.has(k)) k++; used.add(k); return k; };
+    for (const c of auto) if (c.name === base) c.name = base + ' ' + free();
+    return base + ' ' + free();
+  }
   // n copies of a type already in the fight's types; returns how many went in (0 when the fight is full)
   function deployType(tid, want){
     const f = S.fight, ty = f.types[tid]; if (!ty) return 0;
@@ -156,7 +169,8 @@
       f.num[tid] = (f.num[tid] || 0) + 1;
       let max = ty.hp;
       if (pf) max = Math.max(1, pf.dice.reduce((t, d) => { let s = 0; for (let j = 0; j < d.n; j++) s += rnd(d.s); return t + s; }, pf.mod));
-      f.copies.push({ id: newId(), t: tid, name: txt(ty.name + ' ' + f.num[tid], 60), max: num(max, 1, 9999, 1), hp: num(max, 1, 9999, 1), cond: [], lu: 0, sp: [] });
+      const base = Array.from(txt(ty.name, 60) || '?').slice(0, 56).join('');
+      f.copies.push({ id: newId(), t: tid, name: nextName(f.copies.filter(c => c.t === tid), base), max: num(max, 1, 9999, 1), hp: num(max, 1, 9999, 1), cond: [], lu: 0, sp: [] });
     }
     S.msg = ''; saveFight(); return n;
   }

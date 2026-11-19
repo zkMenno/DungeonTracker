@@ -178,7 +178,9 @@
     "sheetFirst": "Map board: the DM changes a character’s HP or conditions before its owner has opened the sheet since the last sync",
     "coverDm": "Map board: a player or the board tablet tries to add, resize, recolour or remove a cover shape (only moving is theirs)",
     "coverFull": "Map board: the DM adds a 31st cover shape",
-    "coverGone": "Map board: the cover shape was removed meanwhile"
+    "coverGone": "Map board: the cover shape was removed meanwhile",
+    "nameNotYours": "Map board: a player renames a token that isn’t their character or their summon",
+    "nameEmpty": "Map board: someone clears a summon’s name (it has no other name to fall back to)"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",

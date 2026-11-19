@@ -140,7 +140,9 @@
     "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again.",
     "coverDm": "Only the DM can add, resize, recolour or remove a cover.",
     "coverFull": "This map has 30 covers already. Remove one first.",
-    "coverGone": "That cover isn’t on the map any more. Reload the board."
+    "coverGone": "That cover isn’t on the map any more. Reload the board.",
+    "nameNotYours": "Only the DM can rename that token. You can rename your own character and your own summons.",
+    "nameEmpty": "A summon needs a name. Type one, or keep the one it has."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 6 letters on the screen that showed it.",

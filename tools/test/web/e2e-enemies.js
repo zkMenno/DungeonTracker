@@ -191,7 +191,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.fill('#foebq', 'adult red dragon'); await d.waitForFunction(() => document.querySelectorAll('[data-foebadd]').length === 1);
   await setN(1); await d.click('[data-foebadd]'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 4);
   await d.click('#foebclose');
-  await openRow('Adult Red Dragon 1');
+  await openRow('Adult Red Dragon');
   ok('a dragon from the book: 3 legendary actions, and Fire Breath recharging on 5–6 with no attack roll', await d.evaluate(() => { const r = document.querySelector('.foerow.open'); return /3 of 3 left/.test(r.querySelector('.foeleg').textContent) && [...r.querySelectorAll('[data-foeatk]')].some(b => /^Fire Breath \(recharge 5–6\)$/.test(b.textContent.trim())); }));
 
   // conditions: Poisoned gives the dragon's attack disadvantage

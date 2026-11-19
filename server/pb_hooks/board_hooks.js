@@ -35,6 +35,8 @@ const TEXT = {
   notYourTurn: "{{plain:server.board.notYourTurn}}", otherTurn: "{{plain:server.board.otherTurn}}", tooFar: "{{plain:server.board.tooFar}}", noToken: "{{plain:server.board.noToken}}",
   // spell areas and summons (phase 2, POST /api/board/fx)
   fxFull: "{{plain:server.board.fxFull}}", fxCaster: "{{plain:server.board.fxCaster}}", tokensFull: "{{plain:server.board.tokensFull}}",
+  // token names (#291, POST /api/board/name)
+  nameNotYours: "{{plain:server.board.nameNotYours}}", nameEmpty: "{{plain:server.board.nameEmpty}}",
   // cover shapes (#291, POST /api/board/cover)
   coverDm: "{{plain:server.board.coverDm}}", coverFull: "{{plain:server.board.coverFull}}", coverGone: "{{plain:server.board.coverGone}}",
   fxGone: "{{plain:server.board.fxGone}}", fxNotYours: "{{plain:server.board.fxNotYours}}", fxEnded: "{{plain:server.board.fxEnded}}", fxHpSheet: "{{plain:server.board.fxHpSheet}}",
