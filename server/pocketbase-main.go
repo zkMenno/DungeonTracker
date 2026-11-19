@@ -180,7 +180,9 @@ func serveNotFound(e *core.RequestEvent, public fs.FS) error {
 // Short addresses for pages that are files: /admin opens the staff page (admin.html). A redirect rather than serving
 // the file here, so the page's own address stays admin.html (its relative links, the service worker's cache key).
 // 302, not permanent: browsers don't remember it, so the short address can change later without stale redirects.
-var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.html"}
+var shortPaths = map[string]string{"/admin": "/admin.html", "/admin/": "/admin.html",
+	// the shared tablet of a table (map mode #240; Menno 19 Nov: both names); the code after # survives the redirect
+	"/tablet": "/tablet.html", "/screen": "/tablet.html"}
 
 // ── After a Google / Apple / Discord sign-in ──────────────────────────────────────────────────────────────
 

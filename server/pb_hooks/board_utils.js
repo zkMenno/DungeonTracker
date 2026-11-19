@@ -149,4 +149,22 @@ function foesSummary(fight) {
   });
 }
 
-module.exports = { checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+// The board link (#240, decision 4): a 6-letter code the DM's screen shows for a shared tablet. Letters only, without
+// I, L and O (read as 1 and 0 on a tablet across the table): 23^6, about 148 million codes, against at most 10 wrong
+// tries per address and 200 site-wide every 15 minutes (board_hooks.js).
+const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ", CODE_LEN = 6;
+// what someone typed, as a code: spaces and dashes dropped, upper case; "" when it can't be one (counted as wrong)
+function cleanCode(s) {
+  const c = String(s == null ? "" : s).toUpperCase().replace(/[\s-]/g, "");
+  return c.length === CODE_LEN && Array.from(c).every(ch => CODE_ABC.indexOf(ch) >= 0) ? c : "";
+}
+// whom a wrong code is counted against: an IPv4 address, or an IPv6 /64 (one home or phone line gets a whole /64)
+function addrKey(ip) {
+  const s = String(ip || "").trim().toLowerCase();
+  if (s.indexOf(":") < 0) return s;
+  const [head, tail] = s.split("::"), h = head ? head.split(":") : [], t = tail != null && tail ? tail.split(":") : [];
+  const full = tail == null ? h : h.concat(Array(Math.max(0, 8 - h.length - t.length)).fill("0"), t);
+  return full.slice(0, 4).map(x => (x || "0").replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
+
+module.exports = { CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
