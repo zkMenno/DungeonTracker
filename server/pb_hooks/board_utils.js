@@ -12,6 +12,8 @@
 
 // the spell-area helpers (phase 2), loaded when needed: the history keeps their entries and fits itself to its field
 const FX = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+// the cover shapes (#291), the same way: their moves, resizes and removals share the history
+const CV = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_cover.js");
 const MAX_TOKENS = 60, MAX_XY = 500, MAX_SP = 40, MAX_FOES = 40;
 const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible",
   "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious"];
@@ -127,13 +129,22 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
 // Spell areas (map mode phase 2): an entry with `f` is an effect's move or removal, stepped by board_fx.history
 // (fx: the board's effects, ended: whether a removed effect's concentration has ended since); the result then carries
 // fx too. Effects aren't turn-bound (anyone at the table aims them, P2-2), so a fight doesn't limit their entries.
-function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended) {
+// Cover shapes (#291): an entry with `v` is a cover's move, resize or removal, stepped by board_cover.history (covers:
+// the board's covers); the result then carries covers. Not turn-bound either: a cover isn't a creature.
+function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended, covers) {
   const from = (Array.isArray(dir === "undo" ? undo : redo) ? (dir === "undo" ? undo : redo) : []).slice();
   const to = (Array.isArray(dir === "undo" ? redo : undo) ? (dir === "undo" ? redo : undo) : []).slice();
   const turn = moveTurn(turnState, turns);
   const side = (out, rest) => { out[dir === "undo" ? "undo" : "redo"] = from; out[dir === "undo" ? "redo" : "undo"] = rest; return out; };
   while (from.length) {
     const e = from.pop();
+    if (e && e.v) {
+      const r = CV().history(dir, e, covers);
+      if (r.skip) continue;
+      if (r.err) return { err: r.err };
+      to.push(e);
+      return side({ tokens, fx, covers: r.covers, turn, done: e }, FX().fitHistory(to));
+    }
     if (e && e.f) {
       const r = FX().history(dir, e, fx, tokens, ended);
       if (r.skip) continue;

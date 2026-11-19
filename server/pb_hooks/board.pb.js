@@ -8,6 +8,7 @@
 //       Dash, the DM anything anywhere; the DM's lock stops everyone else). A move clears the redo list.
 //   • POST /api/board/layout {table, grid?, locked?, place?, remove?, maps?} → {board, maps}: the DM's set-up
 //   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
+//   • POST /api/board/cover  {table, op, …}             → {board}: cover shapes, a simple fog (#291, at the end)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 //   • GET  /api/board/pic/{table}/{character}?token=… : a seated character's uploaded portrait, for whoever reads the
@@ -216,3 +217,52 @@ routerAdd("POST", "/api/board/fx", (e) => {
   if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.fxNotYours);
   return e.json(200, { board: B.out(rec) });
 }, $apis.requireAuth("users"));
+
+// POST /api/board/cover {table, op, …} → {board}: cover shapes, the simple fog (#291 job 1; roles: the project doc
+// claude/map-mode-parity.md "Roles", Menno 19 Nov 16:47; checks: board_cover.js; data: pb_migrations/1764200080_board_covers.js).
+//   • op "place"  {cover: {sh rect|square|circle, x, y, w, h?, col}}: the DM (and later #292's central screen). At most
+//     30 a board. The server gives the id.
+//   • op "move"   {id, x, y}: anyone at the table (a seated player, the board tablet: decision 3, as for tokens),
+//     unless the DM has locked the board. Goes in the shared undo history.
+//   • op "edit"   {id, x?, y?, w?, h?, col?}: the DM resizes or recolours (a resize from a top or left handle moves it
+//     too). In the history like a move.
+//   • op "remove" {id}: the DM. Undo can put it back.
+// Not turn-bound: a cover isn't a creature, so a fight's turn order doesn't stop anyone moving one.
+routerAdd("POST", "/api/board/cover", (e) => {
+  const B = require(`${__hooks}/board_hooks.js`), C = require(`${__hooks}/board_cover.js`), F = require(`${__hooks}/board_fx.js`);
+  const at = B.access(e), b = e.requestInfo().body || {}, op = b.op;
+  if (["place", "move", "edit", "remove"].indexOf(op) < 0) throw new BadRequestError("board cover: bad op");
+  if (op !== "place" && !C.coverId(b.id)) throw new BadRequestError("board cover: bad id");
+  const AZ = "abcdefghijklmnopqrstuvwxyz0123456789";
+  let rec = null, why = "", bad = "";
+  $app.runInTransaction(tx => {
+    const T = tx.findRecordById("tables", at.t.id), isDm = !at.guest && T.getString("dm") === at.me;
+    if (!isDm && !B.atTable(tx, T.id, at)) { why = "gone"; return; }
+    if ((why = C.mayCover(op, { isDm }, false) || "")) return;   // the DM's ops first: a player never learns more
+    rec = B.boardOf(tx, T.id, op === "place");
+    if (!rec) { why = "coverGone"; return; }
+    if ((why = C.mayCover(op, { isDm }, rec.getBool("locked")) || "")) return;
+    let covers = B.J(rec, "covers") || [], undo = B.J(rec, "undo") || [], redo = B.J(rec, "redo") || [];
+    const now = Date.now();
+    try {
+      if (op === "place") {
+        const r = C.place(covers, C.checkCover(b.cover, "v" + $security.randomStringWithAlphabet(8, AZ), at.by, now));
+        if (r.err) { why = r.err; return; }
+        covers = r.covers;
+      } else if (op === "remove") {
+        const r = C.remove(covers, b.id);
+        if (r.err) { why = r.err; return; }
+        covers = r.covers; undo = F.fitHistory(undo.concat([{ v: b.id, rm: r.removed, by: at.by }])); redo = [];
+      } else {
+        const r = C.change(covers, b.id, b, at.by, now, op === "edit");
+        if (r.err) { why = r.err; return; }
+        covers = r.covers; undo = F.fitHistory(undo.concat([r.entry])); redo = [];
+      }
+    } catch (err) { bad = String(err.message || err); return; }
+    rec.set("covers", covers); rec.set("undo", undo); rec.set("redo", redo); rec.set("v", rec.getInt("v") + 1); tx.save(rec);
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (bad) throw new BadRequestError(bad);
+  if (why) throw new BadRequestError(B.TEXT[why] || B.TEXT.coverDm);
+  return e.json(200, { board: B.out(rec) });
+}, $apis.requireAuth("users", "board_guests"));
