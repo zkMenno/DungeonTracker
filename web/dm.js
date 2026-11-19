@@ -241,7 +241,20 @@
     L.busy = false; paint();
     const f = $(L.on ? '#dmblinkend' : '#dmblink'); if (f) f.focus();
   }
-  function boardCard(){
+  // The Board card, with the players' Join QR at its end (#287): it opens /map?code=<the table's code>; a campaign
+  // table has no code, so its QR carries the table's id (Menno, 19 Nov). Hidden until the DM asks for it.
+  function boardCard(){ return boardLinkCard().replace(/<\/section>$/, () => joinPart() + '</section>'); }
+  function joinPart(){
+    const t = st.cur, code = t.kind === 'code' ? t.code : t.id, url = location.origin + '/map';
+    const btn = '<div class="row saverow"><button type="button" class="btn" id="dmjoinqr" aria-expanded="' + !!st.joinQr + '">' + (st.joinQr ? '{{server.join.dmHide}}' : '{{server.join.dmShow}}') + '</button></div>';
+    if (!st.joinQr || !code) return btn;
+    return '<div class="dmcode dmjoin"><b>{{server.join.panelTitle}}</b>' + (window.qrcode ? '<div class="dmqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code)) + '</div>' : '')
+      + '<p class="small">{{server.join.scan}}</p>'
+      + (t.kind === 'code' ? '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><div class="dmcoderow"><code>' + esc(code) + '</code></div>'
+        : '<p class="small muted">{{server.join.campaignNote}}</p>')
+      + '</div>' + btn;
+  }
+  function boardLinkCard(){
     const t = st.cur, L = st.link, url = location.origin + '/tablet';
     const open = '<a class="btn" href="/board/' + esc(encodeURIComponent(t.id)) + '" target="_blank" rel="noopener">{{server.boardLink.openBoard}}</a>';
     const msg = L.msg ? '<p class="small dmmsg" role="status">' + esc(L.msg) + '</p>' : '';
@@ -439,6 +452,7 @@
     if (b.dataset.mode !== undefined && b.classList.contains('tobtn')) { t.mode = b.dataset.mode; return paintTray(); }
     switch (b.id) {
       case 'dmcheck': return check();
+      case 'dmjoinqr': st.joinQr = !st.joinQr; if (st.joinQr) await qrLib().catch(() => {}); paint(); { const f = $('#dmjoinqr'); if (f) f.focus(); } return;
       case 'dmblink': return linkDo('/api/board/link');
       case 'dmblinkend': return linkDo('/api/board/link/end');
       case 'dmblinknew': { st.ask = { k: 'blink' }; paint(); const n = $('#dmaskno'); if (n) n.focus(); return; }

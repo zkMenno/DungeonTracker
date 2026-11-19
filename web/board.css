@@ -201,3 +201,9 @@ span.chip{cursor:default}
   @starting-style{.bpop.sheet,.bpop,.bpanel{transform:none;opacity:0}}
   .bpop.sheet.shut,.bpop.shut{transform:none;opacity:0}
 }
+/* the players' Join QR panel (#287): the QR on white so phone cameras read it in dark mode too */
+.bjqr{background:#fff;border-radius:12px;padding:8px;width:min(240px,100%);margin:4px auto 8px;line-height:0}
+.bjqr svg{display:block;width:100%;height:auto}
+.bjcode{margin:4px 0 0;text-align:center}
+.bjcode code{font-size:1.25rem;font-weight:700;letter-spacing:.08em;overflow-wrap:anywhere}
+@media (max-width:640px){ .bjqr{width:min(200px,60vw)} }

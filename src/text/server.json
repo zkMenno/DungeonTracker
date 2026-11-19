@@ -160,5 +160,31 @@
     "already": "That attack already has a target.",
     "missed": "That attack missed, so its damage doesn’t land.",
     "tooMuch": "That’s more damage than was rolled for this attack."
+  },
+  "join": {
+    "notInCampaign": "That character isn’t in this table’s D&D Beyond campaign.",
+    "verifyFirst": "Verify this character on D&D Beyond first: open its sheet, then ☰ → Verify.",
+    "title": "Join a table",
+    "text": "Type the table code someone at the table shows you. It looks like TBL-7KQ3MX2A.",
+    "codeLabel": "Table code",
+    "go": "Take your seat",
+    "finding": "Finding the table…",
+    "joining": "Taking your seat…",
+    "pickTitle": "Who sits at {name}?",
+    "pickTitleNoName": "Who sits at this table?",
+    "pickText": "Pick the character you play here.",
+    "notVerified": "not verified yet",
+    "noneCampaign": "None of your characters are in this table’s D&D Beyond campaign. Add the one you play here, then scan the QR again.",
+    "noneCode": "You have no characters yet. Add the one you play, then scan the QR again.",
+    "add": "Add a character",
+    "other": "Another code",
+    "guest": "This screen is open as the table’s board, without an account. To sit at the table as a player, scan the QR with your own phone.",
+    "barJoin": "Join QR",
+    "panelTitle": "Players join here",
+    "scan": "Scan with your phone’s camera to sit at this table.",
+    "orType": "or open {url} and type:",
+    "campaignNote": "For players in this D&D Beyond campaign: it opens this board on their phone.",
+    "dmShow": "Show join QR",
+    "dmHide": "Hide join QR"
   }
 }

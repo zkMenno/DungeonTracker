@@ -260,6 +260,14 @@ fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
+// ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
+// /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
+// code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
+// app's own sign-in (/?next=) and comes back. Paths are absolute: the page is also served under /map/. Not indexed.
+fs.writeFileSync(out+'/web/map.html', H(head(TITLE(TX('server.join.title')), { url: '/map' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
+  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
+  + '<main class="legalmain dmmain"><h1 class="pagetitle">{{server.join.title}}</h1><div id="join" aria-live="polite"><section class="card"><p class="muted">{{server.join.finding}}</p></section></div></main>\n'
+  + SITE_FOOT + DICE_DEFS + '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'map.html (tools/build.js)'));
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
 // /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
 // battle map (web/board.js + web/board.css, its animations in web/board-anim.js; texts in src/text/board.json). Signed-in only, not indexed. Paths are
@@ -432,7 +440,7 @@ function stamp(W) {
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];

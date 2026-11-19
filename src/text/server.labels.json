@@ -196,5 +196,32 @@
     "already": "Aiming an attack that already has a target",
     "missed": "Landing damage for an attack that missed",
     "tooMuch": "Landing more damage than the attack’s damage rolls add up to"
+  },
+  "join": {
+    "_": "Joining a table by its Join QR or code (#287): the /map page, the QR on the board and the DM screen",
+    "notInCampaign": "Join: the character picked isn't in the campaign table's D&D Beyond campaign",
+    "verifyFirst": "Join: a campaign table only seats verified characters",
+    "title": "Join page (/map): heading",
+    "text": "Join page: what to type",
+    "codeLabel": "Join page: label of the code box",
+    "go": "Join page: button that finds the table",
+    "finding": "Join page: while the table is looked up",
+    "joining": "Join page: while the character sits down",
+    "pickTitle": "Join page: heading of the character picker ({name}: the table)",
+    "pickTitleNoName": "Join page: the picker's heading when the table has no name",
+    "pickText": "Join page: under the picker's heading",
+    "notVerified": "Join page: next to a character not verified on D&D Beyond",
+    "noneCampaign": "Join page: none of the player's characters is in the campaign",
+    "noneCode": "Join page: the player has no characters at all",
+    "add": "Join page: link to the home page to add a character",
+    "other": "Join page: back to the code box",
+    "guest": "Join page: opened on a shared tablet (board link session)",
+    "barJoin": "Board page: bar button that shows the players' join QR",
+    "panelTitle": "Board page and DM screen: heading of the join QR",
+    "scan": "Board page and DM screen: under the join QR",
+    "orType": "Board page and DM screen: under the QR of a code table, before the code",
+    "campaignNote": "Board page and DM screen: under the QR of a campaign table (no code to type)",
+    "dmShow": "DM screen: button that shows the players' join QR",
+    "dmHide": "DM screen: button that hides it again"
   }
 }

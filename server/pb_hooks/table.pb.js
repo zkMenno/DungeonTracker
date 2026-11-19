@@ -9,7 +9,7 @@
 //     AC, never sent), GET /api/roll/targets (the fight's enemies by name), POST /api/roll/{id}/target and /land
 //   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
-//     /code (a new join code), /delete
+//     /code (a new join code), /delete; /join also finds a table for the Join QR and /map (#287, campaign tables too)
 //   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js); it also
 //     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js)
 //   • a clean-up every 15 minutes: old rolls, unused tables, turn orders untouched for 6 hours, DM codes older than a
@@ -330,19 +330,54 @@ routerAdd("POST", "/api/tables", (e) => {
   if (ch) u.seat(t, ch);
   return e.json(200, { table: { id: t.id, name }, code: t.getString("code") });
 }, $apis.requireAuth("users"));
-// POST /api/tables/join {code, character} → {table: {id, name}}. A wrong code, a used-up old one and one that was
-// never made all get the same answer; at most 10 tries in 10 minutes per account, so guessing gets nowhere.
+// POST /api/tables/join {code, character?}: joining a table by its code, from a sheet (code + character) or from the
+// Join QR and /map (#287; web/map.js). code: a code table's code ("TBL-7KQ3MX2A", typed any way cleanCode takes), or a
+// campaign table's id (campaign tables have no code: their Join QR carries the id, Menno 19 Nov). Either only finds
+// the table: nothing here signs anyone in (requireAuth), and a campaign table still seats only a character of yours in
+// that same D&D Beyond campaign.
+//   Without character → {table: {id, name, kind}, seated, pick: [{id, name, verified}]}: are you at it already (a
+//   character of yours seated, or its DM), and which of your characters may sit there (a code table: all of them; a
+//   campaign table: those in its campaign). A campaign table you have nothing to do with keeps its name to itself.
+//   With character → {table: {id, name}}: that character sits down (nothing if it's there already).
+// A wrong code, a used-up old one, an id that isn't a campaign table's and one that was never made all get the same
+// answer; at most 10 tries in 10 minutes per account (both kinds of call count), so guessing gets nowhere.
 routerAdd("POST", "/api/tables/join", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
   if (!u.allowJoin(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
-  const ch = u.ownCharacter(b.character, me), code = u.cleanCode(b.code);
+  const raw = String(b.code || "").trim(), code = u.cleanCode(raw), camp = !code && /^[a-z0-9]{15}$/.test(raw) ? raw : "";
+  const wrong = () => new BadRequestError("{{plain:server.table.codeWrong}}");
+  if (!b.character) {
+    let t = null;
+    try { t = code ? $app.findFirstRecordByFilter("tables", "kind = 'code' && code = {:c}", { c: code })
+      : camp ? $app.findFirstRecordByFilter("tables", "kind = 'campaign' && id = {:i}", { i: camp }) : null; } catch (_) {}
+    if (!t) throw wrong();
+    const isCamp = t.getString("kind") === "campaign", c = t.getString("campaign");
+    const mine = isCamp ? (c ? $app.findRecordsByFilter("characters", "owner = {:o} && campaign = {:c}", "name", 50, 0, { o: me, c }) : [])
+      : $app.findRecordsByFilter("characters", "owner = {:o}", "name", 50, 0, { o: me });
+    let seated = t.getString("dm") === me;
+    if (!seated) try { $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: t.id, me }); seated = true; } catch (_) {}
+    const known = seated || mine.length > 0 || !isCamp;
+    return e.json(200, { table: { id: t.id, name: known ? t.getString("name") : "", kind: t.getString("kind") }, seated,
+      pick: mine.map(ch => ({ id: ch.id, name: ch.getString("name"), verified: ch.getBool("verified") })) });
+  }
+  const ch = u.ownCharacter(b.character, me);
+  if (camp) {
+    // a campaign table: the character must be in its campaign. A verified one is seated by syncMembership (as on every
+    // save); the table's seats always follow D&D Beyond.
+    let t; try { t = $app.findFirstRecordByFilter("tables", "kind = 'campaign' && id = {:i}", { i: camp }); } catch (_) { throw wrong(); }
+    if (!t.getString("campaign") || ch.getString("campaign") !== t.getString("campaign")) throw new BadRequestError("{{plain:server.join.notInCampaign}}");
+    if (!ch.getBool("verified")) throw new BadRequestError("{{plain:server.join.verifyFirst}}");
+    const m = u.syncMembership(ch);
+    if (!m || m.getString("table") !== t.id) throw new BadRequestError("{{plain:server.join.notInCampaign}}");
+    return e.json(200, { table: { id: t.id, name: t.getString("name") } });
+  }
   // the code is looked up and the seat taken in one transaction: a kick (which changes the code), a delete or the
   // twelfth seat at the same moment either comes first, and this join sees it, or after
   let t = null, full = false;
   if (code) $app.runInTransaction(tx => {
     try { t = tx.findFirstRecordByFilter("tables", "kind = 'code' && code = {:c}", { c: code }); } catch (_) { return; }
     full = !u.seat(t, ch, tx); });
-  if (!t) throw new BadRequestError("{{plain:server.table.codeWrong}}");
+  if (!t) throw wrong();
   if (full) throw new BadRequestError("{{plain:server.table.tableFull}}");
   return e.json(200, { table: { id: t.id, name: t.getString("name") } });
 }, $apis.requireAuth("users"));
