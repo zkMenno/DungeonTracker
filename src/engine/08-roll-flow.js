@@ -339,6 +339,9 @@ function curSheetHtml(anim){
       h += castOfferRow(w);   // a spell attack just cast: its class's after-cast offer (Wild Magic Surge, §8c)
       h += boostBox([inspItem('inspre','d20'), !hasBoost(c,'bless') && blessItem(), !hasBoost(c,'bardic') && bardItem()]);
       const more = o.queue && o.queue.length;
+      // "✍️ I rolled it" for the damage (§6c), on a quiet row of its own above the damage button(s): one per grip
+      h += (ownOn() ? '' : '<div class="minerow">'+(w.versatile ? mineBtn('data-act="rolldmg" data-v="main"', '{{plain:rolls.attack.oneHanded}}', '', '{{rolls.attack.oneHanded}}')+mineBtn('data-act="rolldmg" data-v="two"', '{{plain:rolls.attack.twoHanded}}', '', '{{rolls.attack.twoHanded}}')
+          : mineBtn('data-act="rolldmg" data-v="main"', '{{plain:rolls.attack.rollDamage}}'))+'</div>');
       h += '<div class="nextrow navrow"><button class="btn" data-act="'+(more?'nextatk':'close')+'">'+(more?'{{rolls.attack.missedNext}}':'{{rolls.attack.missed}}')+'</button><span class="dmgbtns">'+(w.versatile ? nb('rolldmg','{{rolls.attack.oneHanded}}',' data-v="main"')+nb('rolldmg','{{rolls.attack.twoHanded}}',' data-v="two"') : nb('rolldmg','{{rolls.attack.rollDamage}}',' data-v="main"'))+'</span></div>';
     } else {
       h += '<div class="nextrow navrow"><span></span><button class="btn" data-act="rollview" data-v="dmg">'+navLabel('next','{{rolls.attack.damageRoll}}')+'</button></div>';

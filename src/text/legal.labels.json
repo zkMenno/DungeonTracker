@@ -147,6 +147,10 @@
       "Credits: monster and spell-area data (5e-bits); the spell areas are map mode's (#255)",
       "Their MIT licence asks for the copyright notice: keep the names, the years and the link."
     ],
+    "icons": [
+      "Credits: enemy token icons (game-icons.net, #278)",
+      "Their CC BY 3.0 licence asks for the artists’ names, the source and the licence: keep all three."
+    ],
     "built": "Credits: software and fonts"
   }
 }

@@ -509,22 +509,29 @@ const syncAnd = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' {
 function syncSecLine(sec, rows){
   const its = rows.filter(r => r.item), grp = rows.filter(r => !r.item).map(r => r.n || r.t), bits = [];
   if (sec === 'items') { const nw = its.filter(r => r.d.startsWith('{{plain:menu.sync.iNew}}')).length, gone = its.filter(r => r.d === '{{plain:menu.sync.iGone}}').length, ch = its.length - nw - gone;
-    if (nw) bits.push(nw === 1 ? '{{plain:menu.sync.sNewOne}}' : '{{plain:menu.sync.sNewMany n='+nw+'}}');
+    // (new items by name, up to three: they are the news of a sync, H4-12, Menno 18 Nov: "these things should be more
+    // clear that they are coming through")
+    if (nw) bits.push(nw <= 3 ? '{{plain:menu.sync.sNewNamed list='+syncAnd(its.filter(syncIsNew).map(r => r.t))+'}}' : '{{plain:menu.sync.sNewMany n='+nw+'}}');
     if (ch) bits.push(ch === 1 ? '{{plain:menu.sync.sChangedOne}}' : '{{plain:menu.sync.sChangedMany n='+ch+'}}');
     if (gone) bits.push(gone === 1 ? '{{plain:menu.sync.sGoneOne}}' : '{{plain:menu.sync.sGoneMany n='+gone+'}}'); }
   else { bits.push(...grp); if (its.length) bits.push(its.length === 1 ? '{{plain:menu.sync.sCountOne}}' : '{{plain:menu.sync.sCountMany n='+its.length+'}}'); }
   const t = syncAnd(bits);
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+// an item row that is new on D&D Beyond (syncItemLine's line starts with iNew)
+const syncIsNew = r => !!r.item && r.d.startsWith('{{plain:menu.sync.iNew}}');
+// H4-12 (Menno, 18 Nov, a DM-given item after a boss fight): the Items section opens by itself when D&D Beyond has a
+// new item, its new rows come first, marked with a "New on D&D Beyond" tag, so a sync never hides what it brings.
 function syncPickBox(rows, was, n){
+  rows = rows.filter(syncIsNew).concat(rows.filter(r => !syncIsNew(r)));   // (only the Items section has new rows)
   const M = rows.length, mem = syncSecState(), secs = SYNC_SECTIONS.filter(x => rows.some(r => r.s === x.s));
   const dflt = x => typeof mem[x.s] === 'boolean' ? mem[x.s] : x.on, on = r => was ? was.has(r.k) : dflt(SYNC_SECTIONS.find(x => x.s === r.s) || SYNC_SECTIONS[0]);
-  const row = r => '<li><label class="pkrow"><input type="checkbox" data-pk="' + esc(r.k) + '"' + (on(r) ? ' checked' : '') + '><span class="pkt"><b>' + esc(r.t) + '</b><span class="chw">' + esc(r.d) + '</span>' + (r.inc ? '<span class="pkinc">' + esc(r.inc) + '</span>' : '') + '</span></label></li>';
-  const sec = x => { const l = rows.filter(r => r.s === x.s), id = 'pks-' + x.s;
-    return '<section class="pksec" data-sec="' + x.s + '"><div class="pksh"><button type="button" class="pkhb" data-pf="' + x.s + '" aria-expanded="false" aria-controls="' + id + '">'
+  const row = r => '<li' + (syncIsNew(r) ? ' class="pknew"' : '') + '><label class="pkrow"><input type="checkbox" data-pk="' + esc(r.k) + '"' + (on(r) ? ' checked' : '') + '><span class="pkt"><b>' + esc(r.t) + '</b><span class="chw">' + (syncIsNew(r) ? '<span class="pknewtag">{{menu.sync.iNew}}</span>' + esc(r.d.slice('{{plain:menu.sync.iNew}}'.length)) : esc(r.d)) + '</span>' + (r.inc ? '<span class="pkinc">' + esc(r.inc) + '</span>' : '') + '</span></label></li>';
+  const sec = x => { const l = rows.filter(r => r.s === x.s), id = 'pks-' + x.s, open = l.some(syncIsNew);
+    return '<section class="pksec" data-sec="' + x.s + '"><div class="pksh"><button type="button" class="pkhb" data-pf="' + x.s + '" aria-expanded="' + open + '" aria-controls="' + id + '">'
       + '<span class="pkchev" aria-hidden="true"></span><span class="pkt"><b>' + esc(x.t) + '</b><span class="chw pksum">' + esc(syncSecLine(x.s, l)) + '</span></span></button>'
       + '<button type="button" class="sw" role="switch" data-ps="' + x.s + '" aria-checked="false" aria-label="{{attr:menu.sync.secSwitch}} ' + esc(x.t) + '"><span></span></button></div>'
-      + '<div class="fold shut" id="' + id + '"><div class="foldin" inert><ul class="pklist">' + l.map(row).join('') + '</ul></div></div></section>'; };
+      + '<div class="fold' + (open ? '' : ' shut') + '" id="' + id + '"><div class="foldin"' + (open ? '' : ' inert') + '><ul class="pklist">' + l.map(row).join('') + '</ul></div></div></section>'; };
   const body = '<p class="pkintro">{{menu.sync.pickIntro}}' + (n ? ' {{menu.sync.pickPlay}}' : '') + '</p>'
     + '<div class="syncwin syncpick">' + secs.map(sec).join('') + '</div>'
     + '<p class="small pknote" aria-live="polite"></p>';

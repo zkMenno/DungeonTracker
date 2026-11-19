@@ -15,8 +15,10 @@
 //   • POST /api/board/hp     {table, character, delta | temp | cond | conc} → {hp, max, temp, cond, conc}: the DM
 //       changes a seated character's HP or conditions from the board (#252, decision 2; board_hooks.js dmHp)
 // Board link (#240, decision 4: a shared tablet with no account; board_hooks.js):
-//   • POST /api/board/link {table} → {code, expires}: the DM makes one (an older one ends); the code is shown once
-//   • POST /api/board/link/end {table}, POST /api/board/link/status {table}: the DM ends it, or asks if it's on
+//   • POST /api/board/link {table} → {code, expires}: the DM or a seated player makes one (#266; their older one ends;
+//       at most 4 hosts a table); the code is shown once
+//   • POST /api/board/link/end {table, link?}, POST /api/board/link/status {table}: a host ends theirs or asks if it's
+//       on; the DM also sees the other hosts' links and ends any
 //   • POST /api/board/join {code} → {token, table, expires}: no account; the tablet's 12 h session (board_guests)
 //   A tablet may open, move, undo and redo (decision 3), never the DM's set-up, HP, conditions or rolls.
 // Who: signed in; the table's DM, or a player seated at it (open, move), or a tablet of this table. Anyone else, and a table that doesn't exist,
@@ -79,7 +81,7 @@ routerAdd("POST", "/api/board/layout", (e) => {
     if (b.place != null || b.remove != null) {
       const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
       let copies = [];
-      try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: at.me }); copies = ((B.J(f, "data") || {}).copies || []).map(c => c.id); } catch (_) {}
+      try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: at.me }); copies = ((B.J(f, "data") || {}).copies || []).filter(c => c && c.vis !== "h").map(c => c.id); } catch (_) {}   // a Hidden copy (#263) can't go on the board
       try { rec.set("tokens", bu.applyLayout(B.J(rec, "tokens"), b, seated, copies)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
     }
     rec.set("v", rec.getInt("v") + 1); tx.save(rec);
@@ -111,7 +113,7 @@ onRecordAfterUpdateSuccess((e) => { try { require(`${__hooks}/board_hooks.js`).p
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "char", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "characters");
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
-onRecordAfterDeleteSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
+onRecordAfterDeleteSuccess((e) => { e.next(); try { const B = require(`${__hooks}/board_hooks.js`); B.partySafe(e.app, "seat", e.record); B.linksOnLeave(e.app, e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");   // and a leaving host's board links end (#266)
 routerAdd("GET", "/api/board/pic/{table}/{character}", (e) => require(`${__hooks}/board_hooks.js`).pic(e));
 
 routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));

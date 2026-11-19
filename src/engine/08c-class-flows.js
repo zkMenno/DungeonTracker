@@ -221,7 +221,7 @@ function biHtml(){
     + '<div class="bd"><p>'+(D.bardEd === 2014 ? '{{rolls.flows.biRule2014 die='+esc(g.die)+'}}' : '{{rolls.flows.biRule2024 die='+esc(g.die)+'}}')+'</p>'
     + '<div class="ln"><span class="lb">{{rolls.flows.biLeftLabel}}</span>'+(left === 1 ? '{{rolls.flows.biLeftOne n='+left+'}}' : '{{rolls.flows.biLeftMany n='+left+'}}')+'</div>'
     + (g.v != null ? '<div class="ln"><span class="lb">{{rolls.flows.biRollLabel}}</span><span class="dc">'+esc(g.die)+'</span> '+dieF(g.v, 'bi')+'</div>'+srMark(g.srv) : '') + '</div>'
-    + (g.v == null ? optRow('', [[ob('biroll', '🎲 {{rolls.flows.biRollFor}}'), typeof srActive === 'function' && srActive() ? '{{rolls.flows.biRollShared}}' : '{{rolls.flows.biRollHere}}']]) : '')
+    + (g.v == null ? optRow('', [[ob('biroll', '🎲 {{rolls.flows.biRollFor}}'), typeof srActive === 'function' && srActive() ? '{{rolls.flows.biRollShared}}' : '{{rolls.flows.biRollHere}}'], !ownOn() && [mineBtn('data-act="biroll"', 'Bardic Inspiration'), '{{rolls.flows.ownRollNote}}']]) : '')
     + '<div class="nextrow"><span></span><button class="btn done" data-act="close">'+WORD.ok+'</button></div>';
 }
 // 🎵 Inspire: the use is already spent (the button's n); show the die

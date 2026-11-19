@@ -89,11 +89,15 @@ function itemLeft(n){
 // "×3" (or "1 bag" for ball bearings)
 function itemCountTxt(n){ const k = itemLeft(n); return n==='Ball Bearings' ? (k===1 ? '{{gear.items.bagOne n='+k+'}}' : '{{gear.items.bagMany n='+k+'}}') : '×'+k; }
 // the "use one" button for a consumable ('' if it has none); disabled when none are left
-function useBtn(n, cls){ return CONSUMABLE[n] ? '<button class="btn '+(cls||'small')+'" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>'+CONSUMABLE[n]+'</button>' : ''; }
+// (a healing potion that's left: "✍️ I rolled it" beside it, §6c mineBtn)
+function useBtn(n, cls){ return CONSUMABLE[n] ? (healPotion(n) && itemLeft(n) ? mineBtn('data-act="useitem" data-item="'+esc(n)+'"', n) : '')+'<button class="btn '+(cls||'small')+'" data-act="useitem" data-item="'+esc(n)+'" data-invbtn="'+esc(n)+'"'+(itemLeft(n)?'':' disabled')+'>'+CONSUMABLE[n]+'</button>' : ''; }
 // "🎒 You have ×n [use]" row inside an item's glossary bubble or drawer ('' if the term isn't in the inventory)
 function invBlock(term){
   const n = invName(term); if (!n) return '';
-  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span>'+useBtn(n,'primary rollbtn')+'</div>';
+  // (☆ Pin / ★ Pinned: the item in Favourites and gifts, gearPanel; the first item of that name)
+  const it = DATA.inventory.find(i => i.name === term || useKey(i.name) === n), fav = it && gearIsFav(it);
+  const pin = it ? '<button type="button" class="btn small gpin'+(fav?' on':'')+'" data-act="gearfav" data-k="'+esc(gearKey(it))+'" aria-pressed="'+!!fav+'">'+(fav?'{{gear.panel.pinned}}':'{{gear.panel.pin}}')+'</button>' : '';
+  return '<div class="binv"><span>{{gear.items.youHave}} <span class="invq" data-invq="'+esc(n)+'">'+itemCountTxt(n)+'</span></span><span class="binvb">'+pin+useBtn(n,'primary rollbtn')+'</span></div>';
 }
 // refresh every counter and use button on screen for one item, without a repaint
 function paintInv(n){
@@ -135,6 +139,19 @@ function useItem(n){
 const itemUsesLeft = i => { const r = RES.find(x => x.key === 'i_' + slug(i.name)); return r ? Math.max(0, r.max - (S[r.key] || 0)) : i.uses.max - i.uses.used; };
 // magic items attuned right now (a character can be attuned to at most 3)
 const attuneCount = () => DATA.inventory.filter(i => i.attune && i.attuned).length;
+// ── Favourites and gifts (Menno, 19 Nov, H4-10 and H4-14: "make the custom / dm gifted items more prominent … own
+// section at the top", and a manual pin: "favorite items, so a player can pin an item he or she want to use later.
+// Or uses often") ──
+// "☆ Pin" in an item's tooltip pins it (ui.gearFav: item keys, this device, like the spells' and combos' favourites;
+// in the tooltip, not on the row, so the rows keep their buttons beside short names, gear-drop.js). The first
+// item card, Favourites and gifts, lists the pinned items, the player's custom items and homebrew items (a DM's
+// gift, hb §1), each still in its own card too; custom and homebrew names show in the gift colour (.iname.gift).
+const gearKey = i => (i.added ? 'a' : 'd') + String(i.id);
+const gearIsFav = i => (ui.gearFav || []).includes(gearKey(i));
+const gearGift = i => !!(i.custom || i.hb);
+function toggleGearFav(k){ const f = (ui.gearFav || []).slice(), x = f.indexOf(k); if (x < 0) f.push(k); else f.splice(x, 1); ui.gearFav = f; saveUi();
+  // (the tooltip closes: the item has moved into or out of the first card, which the repaint shows)
+  closeTip('now'); const y = window.scrollY; render(); window.scrollTo(0, y); }
 function gearPanel(){
   const inv = DATA.inventory;
   const weaponsArmor = inv.filter(i => !i.inPack && (i.filter==='Weapon' || i.filter==='Armor'));
@@ -142,29 +159,38 @@ function gearPanel(){
   const pack = inv.filter(i => i.inPack);
   const other = inv.filter(i => !i.inPack && !weaponsArmor.includes(i) && !ammo.includes(i));
   const shown = new Set();
+  // the first card: pinned first (in pinning order), then gifts (custom and homebrew) not pinned
+  const favKeys = ui.gearFav || [], favs = inv.filter(gearIsFav).sort((a, b) => favKeys.indexOf(gearKey(a)) - favKeys.indexOf(gearKey(b))).concat(inv.filter(i => gearGift(i) && !gearIsFav(i)));
   // One gear row (Menno, 8 Nov: "feels off and messy with all the buttons directly after the item names"): on the
   // left the name (tap it for the item's description) with its count and badges, its "what it does" text, and on a
   // magic item that needs it Attune / End attunement on its own line under the name; on the right the row's buttons,
   // Drop first and the main action last, on the far right (🎲 Roll, 🍞 Eat one, Equip / Unequip), every row's group on
   // the same right edge. When they don't fit beside the name they go on the line under it, still on the right (CSS
   // .item.gr). Items added in this app keep their own toggle and × on the right.
+  // "What it does" under an item (#276, feedback H4-8): folded to one line with a chevron, a tap opens it. Same
+  // <details> as the tip boxes (#209, §10 foldTips), so the keyboard and screen readers get it for free; open or shut
+  // is remembered per item on this device in ui.tipOpen ("g:<item>"), shut by default.
+  const useFold = (k, t) => { const key = 'g:' + k;
+    return '<details class="use" data-tipk="'+esc(key)+'"'+(tipIsOpen(key) ? ' open' : '')+'><summary><span class="usetx">'+esc(t)+'</span><span class="chev" aria-hidden="true"></span></summary></details>'; };
   const row = i => {
     const un = useKey(i.name), u = USES[un] && !shown.has(un) ? USES[un]() : null; if (u) shown.add(un);
     const live = u && (un in CONSUMABLE), wa = i.filter==='Weapon' || i.filter==='Armor';
     const g = i.added ? {at: '', eq: '', drop: ''} : gearCtl(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+'"><span class="n">'+itemName(i.name)+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
     // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
     + (i.custom ? ' <span class="chip ghost">{{gear.panel.customItem}}</span>' : '')
     // (attunement on the row, as D&D Beyond's list shows it: a Staff of Healing that isn't attuned does nothing yet)
     + (i.attune ? (i.attuned ? ' <span class="chip">{{gear.panel.attunedChip}}</span>' : ' <span class="chip ghost">{{gear.panel.notAttunedChip}}</span>') : '')
     + (i.added ? '<span class="addline"><span class="chip addtag" title="{{attr:gear.panel.addedInThisApp}}">{{gear.panel.notInDndBeyond}}</span></span>' : '')
-    + (u ? '<span class="use">'+esc(u.text)+'</span>' : '') + '</span>'
+    + '</span>'
     + (g.at ? '<span class="atline">'+g.at+'</span>' : '')
     + (acts ? '<span class="gearctl">'+acts+'</span>' : '')
-    + (i.added ? addedCtl(i) : '')+'</div>';
+    + (i.added ? addedCtl(i) : '')
+    // (its own line under the name and the buttons, so a short name keeps its buttons beside it; app.css "gear rows")
+    + (u ? useFold(un, u.text) : '')+'</div>';
   };
   // an item in this card equipped or unequipped here: the short note that this is the tracker only (the drops have
   // theirs in the fold)
@@ -190,6 +216,7 @@ function gearPanel(){
     + '<section class="card" id="coinbox"></section>'
     + (CAN_ADD() ? '<section class="card addcard"><div class="cardhead"><h2><span class="emo" aria-hidden="true">🛒</span>{{gear.panel.newGear}}</h2><span class="addbtns"><button class="btn" data-act="foundloot">{{gear.panel.foundSomething}}</button><button class="btn primary" data-act="additem">{{gear.panel.addItem}}</button></span></div>'
       + '<p class="small muted" style="margin:0">'+(ADDED.length ? (ADDED.length===1 ? '{{gear.panel.addedOne n='+ADDED.length+'}}' : '{{gear.panel.addedMany n='+ADDED.length+'}}')+' <span class="chip addtag">{{gear.panel.notInDndBeyond}}</span>{{gear.panel.addedThen}}' : '{{gear.panel.pickedSomethingUpAdd}}')+'</p></section>' : '')
+    + (favs.length ? '<section class="card gearfavs"><h2><span class="emo" aria-hidden="true">⭐</span>{{gear.panel.favsAndGifts}}</h2><div class="items">'+favs.map(row).join('')+'</div></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">⚔️</span>{{gear.panel.weaponsAndArmour}}</h2><div class="items">'+weaponsArmor.map(row).join('')+'</div>'+eqNote(weaponsArmor)+'</section>'
     + (HAS_ARROWS ? '<section class="card" id="ammobox"></section>' : '')
     + '<section class="card"><h2><span class="emo" aria-hidden="true">🎒</span>'+(boxes.length ? '{{gear.panel.bagsAndPacks}}' : '{{gear.panel.backpack}}')+'</h2><div class="items">'+packHtml+'</div>'+eqNote(pack.concat(boxes))+'</section>'
@@ -239,11 +266,12 @@ function itemTip(i){
   // the description: D&D Beyond's (desc), or for an item added here its SRD text (cut at ADD_MAX.text when stored, §2)
   const t = String(i.added ? i.text || '' : i.desc || '').trim(), desc = i.added && t.length >= ADD_MAX.text ? t + ' …' : t;
   const lines = facts.length ? [facts.join(', ')] : [];
-  // (table cells " ¦ " read as " · " here; a line that would read as a heading in fmtTip stays plain text)
+  // (table cells " ¦ " read as " · " here; "## x" lines are D&D Beyond's headings, itemText §1, and show as section
+  // titles; a line whose bold lost its other half to a cut drops its ** rather than show them)
   // "the rest is on D&D Beyond" only for a text compact() cut: ending in " …" at or near one of its caps (§1 ITEM_DESC;
   // a cut ends at a sentence past half the cap), never for one that just ends that way
   const cut = !i.added && /\s…$/.test(desc) && (desc.length >= ITEM_DESC.max * .5 || (desc.length >= ITEM_DESC.short * .5 && desc.length <= ITEM_DESC.short + 2));
-  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ', ').replace(/^##/, '#'))); if (cut) lines.push('{{plain:gear.tip.more}}'); }
+  if (desc) { lines.push(...ftText(desc).split('\n').map(l => l.replace(/ ¦ /g, ', ')).map(l => (l.match(/\*\*/g) || []).length % 2 ? l.replace(/\*\*/g, '') : l)); if (cut) lines.push('{{plain:gear.tip.more}}'); }
   // a sheet saved before v5: its owner is told a sync brings the text; someone viewing a shared sheet can't sync, so
   // they just see the facts (independent review L3, 4 Nov)
   else if (!i.added && !('desc' in i)) { if (!VIEW) lines.push('{{plain:gear.tip.syncForText}}'); }

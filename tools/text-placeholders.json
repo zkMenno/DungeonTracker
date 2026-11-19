@@ -69,6 +69,7 @@
   "parts": "how the bonus adds up",
   "pb": "the proficiency bonus, a number",
   "pb2": "the proficiency bonus, a number",
+  "pct": "a percentage, a whole number from 0 to 100",
   "perception": "a number",
   "pick": "what to pick",
   "range": "a range",

@@ -64,8 +64,16 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the privacy page names the D&D Beyond portraits', await (await fetch(B + '/legal.html')).text().then(t => /Character portraits:/.test(t)));
 
   // Download my data: one JSON with the account, characters, trackers and notes.
+  // The home page loads its character list from the same address as the export, and the SDK cancels a request when
+  // another to the same address starts: a list load during the export used to kill it, no file (#261, flaky late in
+  // the suite). Here the list loads right as the export starts, every time. The test waits for the export's own end:
+  // the file, or its "couldn't collect" message (then it fails at once, saying so, instead of 30 s without a word).
   await p.goto(B + '/'); await p.click('[data-hometab=data]'); await p.waitForSelector('#export');
-  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#export')]);
+  const dlWait = p.waitForEvent('download').catch(() => null);
+  await p.evaluate(() => { document.querySelector('#export').click(); loadLists(); });
+  const dl = await Promise.race([dlWait, p.waitForSelector('#msg.bad').then(() => null).catch(() => null)]);
+  ok('download my data while the character list loads too: the file comes (#261)', !!dl, await p.textContent('#msg'));
+  if (!dl) { await b.close(); return; }
   const data = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
   ok('download my data: account, character, tracker and notes as JSON', data.account.email === 'leaver@example.test' && data.characters.length === 1
     && data.notes.some(n => /take home/.test(n.text)) && Array.isArray(data.trackers));

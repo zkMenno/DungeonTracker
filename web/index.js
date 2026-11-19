@@ -730,24 +730,27 @@ const dataCard = () => `<section class="card">${secH('🗄️', '{{home.data.you
 // and your recent sign-ins (time and method, the last 90 days). The Privacy page and the Your data tab promise
 // "everything" (#84): tools/test/web/e2e-export.js holds this list to it.
 async function exportData() {
-  const me = pb.authStore.record, mine = { m: me.id };
+  // own: every request of the export stands on its own (requestKey null). The SDK otherwise cancels a request when
+  // another one to the same address starts, and the home page loads its character list from the same address: a list
+  // load during the export killed it, and no file came (#261, mostly on a slow connection or a busy server).
+  const me = pb.authStore.record, mine = { m: me.id }, own = { requestKey: null };
   msg('{{plain:home.data.collectingYourData}}');
   try {
     const [account, characters, trackers, notes, signins, tableSeats, tables, enemyTypes, fights, linked, feedback] = await Promise.all([
-      pb.collection('users').getOne(me.id),
-      pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
-      pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine) }),
-      pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine) }),
-      pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created' }),
-      pb.collection('memberships').getFullList({ filter: pb.filter('user = {:m}', mine) }),
-      pb.collection('tables').getFullList({ filter: pb.filter('dm = {:m} || creator = {:m}', mine) }),
-      pb.collection('foe_types').getFullList({ filter: pb.filter('owner = {:m}', mine) }),
-      pb.collection('foe_fights').getFullList({ filter: pb.filter('dm = {:m}', mine) }),
-      pb.collection('users').listExternalAuths(me.id).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
-      pb.send('/api/account/feedback', {}).then(r => r.items),   // players can't list feedback, so it has its own route
+      pb.collection('users').getOne(me.id, own),
+      pb.collection('characters').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),
+      pb.collection('play').getFullList({ filter: pb.filter('character.owner = {:m}', mine), requestKey: null }),
+      pb.collection('notes').getFullList({ filter: pb.filter('author = {:m}', mine), requestKey: null }),
+      pb.collection('signins').getFullList({ sort: '-created', fields: 'method,created', requestKey: null }),
+      pb.collection('memberships').getFullList({ filter: pb.filter('user = {:m}', mine), requestKey: null }),
+      pb.collection('tables').getFullList({ filter: pb.filter('dm = {:m} || creator = {:m}', mine), requestKey: null }),
+      pb.collection('foe_types').getFullList({ filter: pb.filter('owner = {:m}', mine), requestKey: null }),
+      pb.collection('foe_fights').getFullList({ filter: pb.filter('dm = {:m}', mine), requestKey: null }),
+      pb.collection('users').listExternalAuths(me.id, own).then(l => l.map(a => ({ service: a.provider, accountNumber: a.providerId, created: a.created }))),
+      pb.send('/api/account/feedback', own).then(r => r.items),   // players can't list feedback, so it has its own route
     ]);
     // own pictures (#83) go in too, as data: addresses (portraitPicture), so the file holds everything we keep
-    const withPics = characters.some(c => c.portrait) ? await pb.files.getToken() : '';
+    const withPics = characters.some(c => c.portrait) ? await pb.files.getToken(own) : '';
     for (const c of characters) if (c.portrait) {
       try {
         const res = await fetch(pb.files.getURL(c, c.portrait, { token: withPics }));

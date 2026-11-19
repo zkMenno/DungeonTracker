@@ -98,7 +98,7 @@ const CLASS_MODULES = {
       D.secondWind && { key:'sw', name:'Second Wind', emoji:'💨', max:D.secondWind.max, used:D.secondWind.used, chip:'👤 self only',
         desc:'Bonus action, heal yourself '+D.secondWind.heal+'. Tactical Mind: spend a use to add 1d10 to a failed ability check (kept if it still fails).',
         short:1, unit:['Second Wind','Second Wind uses'], terms:['Second Wind','Tactical Mind'],
-        button:{act:'secondwind', label:'❤️‍🩹 Heal', use:'💨 Use'}, ddb:'Actions → Second Wind' },
+        button:{act:'secondwind', label:'❤️‍🩹 Heal', use:'💨 Use', roll:true}, ddb:'Actions → Second Wind' },
       D.actionSurge && { key:'as', name:'Action Surge', emoji:'⚡', max:D.actionSurge.max, used:D.actionSurge.used, chip:'👤 self only',
         desc:'One extra action for you. Back on a short rest.', short:'all', unit:['Action Surge','Action Surges'], terms:['Action Surge'],
         ddb:'Actions → Action Surge' },

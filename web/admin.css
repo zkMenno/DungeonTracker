@@ -191,3 +191,58 @@
 /* a row's "joined …" and "last active …" each stay on one line */
 .admmeta > span{white-space:nowrap}
 .admnone{display:grid;gap:8px;justify-items:start}
+/* 🎨 Art (#279): the pack bar, filters, the monster list, and a monster's page. The pictures sit on a chequered
+   ground so see-through edges show; each candidate is also shown as a round token at 120 and 40 px (the board's
+   sizes on a phone: the art has to read there), with the dark rim the base style asks for. */
+.artpack{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;margin:4px 0 4px}
+.artpack label{display:flex;gap:6px;align-items:center;font-weight:600}
+.artpack select{font:inherit;font-size:max(1rem,16px);font-weight:400;min-height:44px;min-width:0;max-width:100%}
+.artsum{flex-basis:100%;margin:0;font-variant-numeric:tabular-nums}
+.artpst-live{background:color-mix(in srgb,var(--good) 18%,var(--surface));color:var(--ink)}
+.artpst-retired{opacity:.75}
+.artedit{margin:0 0 4px}
+.artpf{display:grid;gap:10px;margin:8px 0 12px}
+.artpf label{display:grid;gap:4px;font-weight:600}
+.artpf input:not([type=file]),.artpf select,.artpf textarea{font:inherit;font-size:max(1rem,16px);font-weight:400;min-width:0;box-sizing:border-box;width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.artpf textarea{resize:vertical;line-height:1.45}
+.artpf input[type=file]{font:inherit;font-size:max(1rem,16px);font-weight:400;min-height:44px;max-width:100%}
+.artpf .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:0}
+.artpf p{margin:0}
+.artbar{margin-top:12px}
+.artbar input[type=search]{flex:1 1 12rem;min-width:0;font:inherit;font-size:max(1rem,16px);min-height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.artbar select{flex:1 1 9rem}
+.artlist{list-style:none;margin:0;padding:0}
+.artlist > li{border-top:1px solid var(--line)}
+.artlist > li:first-child{border-top:0}
+.artlist > li.muted{padding:12px 0}
+.artrow{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;width:100%;min-height:52px;padding:8px 4px;border:0;border-radius:10px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform var(--t-press) var(--ease-out),background-color var(--t-small) ease}
+.artrow:active{transform:scale(.99)}
+.artrow:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+@media (hover:hover) and (pointer:fine){ .artrow:hover{background:var(--raised)} }
+.artrn{font-weight:700;min-width:0;overflow-wrap:anywhere}
+.artrm{flex:1 1 12rem;min-width:0;overflow-wrap:anywhere}
+.artst{margin-left:auto;white-space:nowrap;padding:2px 10px;border-radius:999px}
+.artst-approved{background:color-mix(in srgb,var(--good) 18%,var(--surface));color:var(--ink)}
+.artst-candidates{background:var(--brass-soft);color:var(--ink)}
+.artst-none{opacity:.8}
+.artback{margin:0 0 8px}
+.artmh{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.artmh h3{margin:0;min-width:0;overflow-wrap:anywhere;text-wrap:balance}
+.artprow{align-items:center}
+.artprow .btn[disabled]{opacity:.55;cursor:not-allowed}
+.arth{margin:16px 0 8px}
+.artcands{list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+.artcand{display:grid;gap:8px;align-content:start;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--raised)}
+.artcand.on{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+.artcand .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.artbig,.artproof .tok{background-color:#e9e6df;background-image:conic-gradient(#d4d0c6 25%,transparent 0 50%,#d4d0c6 0 75%,transparent 0);background-size:16px 16px}
+.artbig{aspect-ratio:1;border-radius:10px;overflow:hidden;display:grid;place-items:center}
+.artbig img{display:block;width:100%;height:100%;object-fit:contain}
+.artproof{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.artproof .tok{display:block;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 3px #1d1712,0 0 0 4px var(--line),0 1px 4px rgba(0,0,0,.35)}   /* the dark rim, with a hairline so it shows on the dark look too */
+.artproof .t120{width:120px;height:120px}
+.artproof .t40{width:40px;height:40px;box-shadow:0 0 0 2px #1d1712,0 0 0 3px var(--line)}
+.artproof .tok img{display:block;width:100%;height:100%;object-fit:cover}
+.artproof .small{flex:1 1 6rem;min-width:0}
+.artapp{margin:0;color:var(--good);font-weight:600}
+.artup{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}

@@ -85,16 +85,16 @@ req('POST', '/api/board/layout', {'table': T, 'maps': [{'id': HID, 'hidden': Tru
 s, mo = upmap(T2, tx); MAP2 = mo.get('id') if isinstance(mo, dict) else None
 check('set-up: two tables, a board each, three maps', all([BID, BID2, MAP, HID, MAP2]), [BID, BID2, MAP, HID, MAP2])
 
-# ── Making a link: the DM only ──────────────────────────────────────────────────────
-s, _ = req('POST', '/api/board/link', {'table': T}, ta); check('a player can\'t make a board link (404)', s == 404)
+# ── Making a link: the DM (any seated player too since #266, Menno 19 Nov; boardhosttest covers players' links) ──
+s, LP = req('POST', '/api/board/link', {'table': T}, ta); check('a seated player may make one too (#266), and end it again', s == 200 and req('POST', '/api/board/link/end', {'table': T}, ta)[0] == 200, [s, LP])
 s, _ = req('POST', '/api/board/link', {'table': T}, to); check('…nor an outsider', s == 404)
 s, _ = req('POST', '/api/board/link', {'table': T}); check('…nor someone signed out (401)', s == 401)
 s, L = req('POST', '/api/board/link', {'table': T}, td)
 check('the DM makes one: a 6-letter code, about 12 hours', s == 200 and len(L['code']) == 6 and L['code'].isalpha() and 11.9 * 3600 < (time.mktime(time.strptime(L['expires'][:19], '%Y-%m-%dT%H:%M:%S')) - time.mktime(time.gmtime())) <= 12 * 3600 + 5, L)
-rows = su_list('board_links', 'table = "%s"' % T)
+rows = su_list('board_links', 'table = "%s" && revoked = false' % T)
 check('only a hash of the code is stored', len(rows) == 1 and L['code'] not in json.dumps(rows) and len(rows[0].get('code_hash', '')) == 64, rows)
 s, st = req('POST', '/api/board/link/status', {'table': T}, td); check('the DM sees it\'s on (never the code again)', s == 200 and st['active'] and 'code' not in st, st)
-s, _ = req('POST', '/api/board/link/status', {'table': T}, ta); check('a player can\'t ask (404)', s == 404)
+s, st = req('POST', '/api/board/link/status', {'table': T}, ta); check('a player asking sees only their own (none now), never the DM\'s (#266)', s == 200 and st.get('active') is False and 'others' not in st, st)
 s, _ = req('GET', '/api/collections/board_links/records', tok=td); s2, d2 = req('GET', '/api/collections/board_links/records', tok=td)
 check('nobody reads links through the records API', s >= 400 or d2.get('items') == [], d2)
 
@@ -155,7 +155,8 @@ req('POST', '/api/board/layout', {'table': T, 'locked': False}, td)
 lv = Live(G, 'boards/' + BID)
 req('POST', '/api/board/move', {'table': T, 'id': cb['id'], 'x': 2, 'y': 2}, ta)
 check('the tablet gets the board live', lv.sub == 204 and lv.wait(1), [lv.sub, lv.events])
-s, _ = req('POST', '/api/board/link/end', {'table': T}, ta); check('a player can\'t end the link (404)', s == 404)
+s, _ = req('POST', '/api/board/link/end', {'table': T}, ta); s2, st = req('POST', '/api/board/link/status', {'table': T}, td)
+check('a player\'s End board link ends only their own: the DM\'s stays on (#266)', s == 200 and st.get('active') is True, [s, st])
 s, e = req('POST', '/api/board/link/end', {'table': T}, td); check('the DM ends it', s == 200 and not e['active'], e)
 n = len(lv.events); req('POST', '/api/board/move', {'table': T, 'id': cb['id'], 'x': 3, 'y': 3}, ta); time.sleep(1.5)
 check('…its live updates stop at once', len(lv.events) == n, lv.events[n:])

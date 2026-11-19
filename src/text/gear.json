@@ -39,6 +39,9 @@
   "panel": {
     "uses": "({used}/{max} uses)",
     "addedInThisApp": "Added in this app. It’s on the change list for D&D Beyond.",
+    "favsAndGifts": "Favourites and gifts",
+    "pin": "☆ Pin",
+    "pinned": "★ Pinned",
     "notInDndBeyond": "not in D&D Beyond yet",
     "roll": "🎲 Roll {roll}",
     "carryingCapacity": "Carrying capacity",
@@ -111,6 +114,7 @@
     "syncForText": "Sync with D&D Beyond to read this item’s own description here.",
     "noText": "D&D Beyond has no description for this item.",
     "customItem": "Custom item",
+    "notes": "Notes",
     "cost": "{cost} gp",
     "holds": "holds {kg} kg"
   },

@@ -36,6 +36,7 @@
       if (d.foeleg || d.foelegr) { const c = copyOf(d.foeleg || d.foelegr), ty = c && S.fight.types[c.t]; if (!ty) return;
         c.lu = d.foeleg ? Math.min(ty.la, c.lu + 1) : 0; saveFight(); H.repaint(); return focus('[data-' + (d.foeleg ? 'foeleg' : 'foelegr') + '="' + c.id + '"]:not([disabled]), [data-foeleg="' + c.id + '"]'); }
       if (d.foecond) { S.cond = S.cond === d.foecond ? '' : d.foecond; H.repaint(); return focus('[data-foecond="' + d.foecond + '"]'); }
+      if (d.foevis) { const c = copyOf(d.foevis); if (c) { setVis(c, d.v); focus('[data-foevis="' + c.id + '"][data-v="' + d.v + '"]'); } return; }
       if (d.foect) { const c = copyOf(d.foect); if (c) { toggleCond(c, d.n); focus('[data-foect="' + c.id + '"][data-n="' + d.n + '"]'); } return; }
       if (d.foegp) { S.gs.pick[d.foegp] = !S.gs.pick[d.foegp]; H.repaint(); return focus('[data-foegp="' + d.foegp + '"]'); }
       if (d.foemode) { const m = S.mode[d.foemode] || ''; S.mode[d.foemode] = m === '' ? 'adv' : m === 'adv' ? 'dis' : ''; return H.repaint(); }

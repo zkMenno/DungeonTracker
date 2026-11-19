@@ -5,14 +5,14 @@
   // ── The form for one enemy type ────────────────────────────────────────────────────────
   const noAtk = () => ({ n: '', hit: '', dmg: '', rc: '' });
   const str = v => v === null ? '' : String(v);
-  const blank = () => ({ keep: {}, id: '', name: '', ac: '', hp: '', hpf: '', ib: '', la: '', notes: '', atk: [noAtk()], ab: ABS.map(() => ''), sv: ABS.map(() => ''), abOpen: false, err: '' });
-  const formFrom = t => ({ keep: { x: t.x, src: t.src, cr: t.cr, kind: t.kind }, id: t.id, name: t.name, ac: String(t.ac), hp: String(t.hp), hpf: t.hpf, ib: String(t.ib), la: t.la ? String(t.la) : '', notes: t.notes,
+  const blank = () => ({ keep: {}, look: '', id: '', name: '', ac: '', hp: '', hpf: '', ib: '', la: '', notes: '', atk: [noAtk()], ab: ABS.map(() => ''), sv: ABS.map(() => ''), abOpen: false, err: '' });
+  const formFrom = t => ({ keep: { x: t.x, src: t.src, cr: t.cr, kind: t.kind }, look: t.look || '', id: t.id, name: t.name, ac: String(t.ac), hp: String(t.hp), hpf: t.hpf, ib: String(t.ib), la: t.la ? String(t.la) : '', notes: t.notes,
     atk: t.atk.map(a => ({ n: a.n, hit: str(a.hit), dmg: a.dmg, rc: a.rc ? String(a.rc) : '' })).concat(t.atk.length ? [] : [noAtk()]),
     ab: t.ab.map(str), sv: t.sv.map(str), abOpen: t.ab.concat(t.sv).some(v => v !== null), err: '' });
   function readForm(box){
     const F = S.form; if (!F) return;
     const el = id => box.querySelector('#' + id), v = id => { const e = el(id); return e ? e.value : ''; };
-    F.name = v('foename'); F.ac = v('foeac'); F.hp = v('foehp'); F.hpf = v('foehpf'); F.ib = v('foeib'); F.la = v('foela'); F.notes = v('foenotes');
+    if (el('foelook')) F.look = v('foelook'); F.name = v('foename'); F.ac = v('foeac'); F.hp = v('foehp'); F.hpf = v('foehpf'); F.ib = v('foeib'); F.la = v('foela'); F.notes = v('foenotes');
     F.atk = F.atk.map((a, i) => ({ n: v('foean' + i), hit: v('foeah' + i), dmg: v('foead' + i), rc: v('foear' + i) }));
     if (el('foeab0')) { F.ab = ABS.map((_, i) => v('foeab' + i)); F.sv = ABS.map((_, i) => v('foesv' + i)); }   // only while shown
   }
@@ -25,9 +25,23 @@
     if (bad) { F.err = '{{plain:home.dm.foes.errDice}}'; return; }
     const isNew = !F.id;
     if (isNew && S.lib.length >= MAX_LIB) { F.err = '{{plain:home.dm.foes.libFull}}'; return; }
-    const t = cleanType({ x: F.keep.x, src: F.keep.src, cr: F.keep.cr, kind: F.keep.kind, id: F.id || newId(), name: F.name, ac: F.ac, hp: F.hp, hpf: F.hpf, ib: F.ib, la: F.la, notes: F.notes, atk: F.atk, ab: F.ab, sv: F.sv });
+    const t = cleanType({ x: F.keep.x, src: F.keep.src, cr: F.keep.cr, kind: F.keep.kind, look: F.look, id: F.id || newId(), name: F.name, ac: F.ac, hp: F.hp, hpf: F.hpf, ib: F.ib, la: F.la, notes: F.notes, atk: F.atk, ab: F.ab, sv: F.sv });
     if (isNew) S.lib.push(t); else S.lib = S.lib.map(x => x.id === t.id ? t : x);
     saveLib(); S.form = null;
+  }
+  // The token's look on the map board (#278): from the creature type (book monsters have one), the initial only, or a
+  // creature type's icon the DM picks (a renamed enemy needn't give itself away: only the icon reaches the players)
+  const LOOK_NAME = { swarm: '{{plain:home.dm.foes.look.swarm}}', beast: '{{plain:home.dm.foes.look.beast}}', undead: '{{plain:home.dm.foes.look.undead}}',
+    dragon: '{{plain:home.dm.foes.look.dragon}}', humanoid: '{{plain:home.dm.foes.look.humanoid}}', monstrosity: '{{plain:home.dm.foes.look.monstrosity}}',
+    fiend: '{{plain:home.dm.foes.look.fiend}}', elemental: '{{plain:home.dm.foes.look.elemental}}', giant: '{{plain:home.dm.foes.look.giant}}',
+    construct: '{{plain:home.dm.foes.look.construct}}', plant: '{{plain:home.dm.foes.look.plant}}', fey: '{{plain:home.dm.foes.look.fey}}',
+    celestial: '{{plain:home.dm.foes.look.celestial}}', aberration: '{{plain:home.dm.foes.look.aberration}}', ooze: '{{plain:home.dm.foes.look.ooze}}' };
+  function lookField(F){
+    const k = lookFromKind(F.keep.kind), auto = k ? '{{home.dm.foes.look.auto kind=' + esc(LOOK_NAME[k]) + '}}' : '{{home.dm.foes.look.autoNone}}';
+    const opts = [['', auto], ['none', '{{home.dm.foes.look.none}}']].concat(LOOKS.map(l => [l, esc(LOOK_NAME[l])]));   // every label is HTML-safe here
+    return '<label class="dmfield"><span class="small muted">{{home.dm.foes.fLook}}</span><select id="foelook">'
+      + opts.map(o => '<option value="' + o[0] + '"' + (F.look === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>'
+      + '<span class="small muted">{{home.dm.foes.fLookHelp}}</span></label>';
   }
   function formHtml(){
     const F = S.form, n = (id, label, val, ph) => fld(id, label, val, 'type="number" inputmode="numeric" placeholder="' + ph + '"');
@@ -49,6 +63,7 @@
           + '</div></div>'
         : '<div class="row saverow"><button type="button" class="btn small" id="foeabopen">{{home.dm.foes.fAbsOpen}}</button></div>')
       + fld('foenotes', '{{home.dm.foes.fNotes}}', F.notes, 'maxlength="400"')
+      + lookField(F)
       + (F.err ? '<p class="small dmmsg bad" role="alert">' + esc(F.err) + '</p>' : '')
       + (S.ask === 'del' ? ask('foeaskd', '{{home.dm.foes.deleteSure name=' + esc(F.name) + '}}', 'foeaskno', 'id="foedelyes"', '{{home.dm.foes.delete}}')
         : '<div class="row saverow">' + (F.id ? '<button type="button" class="btn quiet" id="foedel">{{home.dm.foes.delete}}</button>' : '') + '<button type="button" class="btn" id="foecancel">{{home.dm.cancel}}</button>'

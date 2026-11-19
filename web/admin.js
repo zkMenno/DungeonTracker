@@ -5,7 +5,7 @@
 // Screens: set your password (from an invite link, #invite=…) → sign in (email + password) → second step (the
 // authenticator app's code or a recovery code; an emailed code only before the app is set up) → set the app up (first time: QR code, then ten recovery
 // codes shown once) → the panel: Players (find a player, help one who can't get in), numbers, the feedback workbench (statuses, staff notes, screenshots; #188),
-// and for admins also Staff (add helpers, roles), the admin log, recording links and tool links. Moderators see
+// and for admins also Staff (add helpers, roles), the admin log, recording links, tool links and 🎨 Art (the art library, #279). Moderators see
 // Players (without the admin-only actions), the numbers and the inbox; the server checks every action again.
 // No inline scripts or handlers (CSP): everything is bound here. Styles: web/admin.css. QR codes: web/qrcode.js.
 (() => {
@@ -151,7 +151,7 @@
         + '<div class="admcharts" id="admcharts"></div></div>'
         + '<div class="htab" data-tab="feedback"><section class="card"><h2 class="sech"><span class="emo" aria-hidden="true">🐞</span>{{admin.panel.feedback}}</h2>' + fbBar() + '<div id="admfb"><p class="muted">{{admin.panel.loading}}</p></div></section></div>'
         + '<div class="htab" data-tab="players">' + playersCard() + copiesCard() + '</div>'
-        + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div>' : '');
+        + (ADMIN ? '<div class="htab" data-tab="staff">' + staffCard() + logCard() + '</div><div class="htab" data-tab="tools">' + linksCard() + recordCard() + '</div><div class="htab" data-tab="art">' + artCard() + '</div>' : '');
       bindTabs(); bindPlayers(); bindFeedback(); loadFeedback(); if (ADMIN) { bindStaff(); bindLog(); }
       el.querySelector('#admout').onclick = async () => { try { await api('/api/admin/logout', { method: 'POST' }); } catch (_) {} keep(null); paintLogin('', '{{plain:admin.signin.signedOutNow}}'); };
       // new recovery codes: needs a code from the app
@@ -174,11 +174,12 @@
     // one is kept for this browser tab (sessionStorage, like the sign-in). A proper tab widget, as on the home page:
     // each tab names its panel, only the chosen one is in the Tab order, ← → Home End move between them.
     const TABS = () => [['overview', '📊', '{{admin.panel.overview}}'], ['players', '👥', '{{admin.players.players}}'], ['feedback', '🐞', '{{admin.panel.feedback}}']]
-      .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}']] : []);
+      .concat(ADMIN ? [['staff', '🛡️', '{{admin.staff.staff}}'], ['tools', '🧰', '{{admin.panel.tools}}'], ['art', '🎨', '{{admin.art.tab}}']] : []);
     function bindTabs(){
       const show = k => { el.querySelectorAll('.htab').forEach(t => { t.hidden = t.dataset.tab !== k; t.id = 'atab-' + t.dataset.tab; t.setAttribute('role', 'tabpanel'); t.setAttribute('aria-labelledby', 'abtn-' + t.dataset.tab); });
         el.querySelectorAll('[data-admtab]').forEach(b => { const on = b.dataset.admtab === k; b.id = 'abtn-' + b.dataset.admtab; b.setAttribute('aria-controls', 'atab-' + b.dataset.admtab); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; });
-        try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {} };
+        try { sessionStorage.setItem('dt-admin-tab', k); } catch (_) {}
+        if (k === 'art' && ADMIN && !ART.mons) loadArt(); };   // the art library loads when its tab is first opened (210 KB of prompts)
       el.querySelectorAll('[data-admtab]').forEach(b => b.onclick = () => show(b.dataset.admtab));
       el.querySelector('.admtabs').addEventListener('keydown', e => {
         const l = [...el.querySelectorAll('[data-admtab]')], i = l.indexOf(document.activeElement); if (i < 0) return;
@@ -557,6 +558,143 @@
       draw();
     }
 
+    // ── 🎨 Art (#279, admins only) ─────────────────────────────────────────────────────────────────────────────
+    // The art library (project doc claude/art-library.md): every SRD monster × the chosen pack, with its status (no
+    // image, candidates, approved). A monster's page: its prompt (the generated one from /art-prompts.json, or the
+    // one saved for it), the candidates side by side, each also shown as a round token at board sizes (120 and 40 px,
+    // where the art has to read on a phone), Approve and Reject, and adding a picture by hand. Generate waits for the
+    // provider (a later job). Pictures are fetched with the staff token and shown as data: images (the CSP allows no
+    // blob:). Routes: server/pb_hooks/art.pb.js (JSON) and server/art_library.go (pictures).
+    const ART = { packs: [], pack: '', mons: null, vars: {}, q: '', type: '', size: '', cr: '', st: '', shown: 50 };
+    const artCard = () => '<section class="card" id="admart"><h2 class="sech"><span class="emo" aria-hidden="true">🎨</span>{{admin.art.title}}</h2>'
+      + '<p class="small muted">{{admin.art.intro}}</p><div id="artbody"><p class="muted">{{admin.panel.loading}}</p></div></section>';
+    const ST = { none: '{{admin.art.stNone}}', candidates: '{{admin.art.stCandidates}}', approved: '{{admin.art.stApproved}}' };
+    const PST = { draft: '{{admin.art.pDraft}}', live: '{{admin.art.pLive}}', retired: '{{admin.art.pRetired}}' };
+    const crNum = c => { const m = /^(\d+)\/(\d+)$/.exec(String(c)); return m ? m[1] / m[2] : Number(c) || 0; };
+    const CRS = [['', '{{admin.art.anyCr}}'], ['0-1', 'CR 0–1'], ['2-4', 'CR 2–4'], ['5-10', 'CR 5–10'], ['11-30', 'CR 11+']];
+    const baseType = t => String(t || '').split(' (')[0].replace(/^swarm of .*/i, 'swarm');
+    const artBox = () => el.querySelector('#artbody');
+    async function loadArt(){
+      const box = artBox(); if (!box) return;
+      try {
+        if (!ART.mons) { const r = await fetch('/art-prompts.json', { credentials: 'omit' }); if (!r.ok) throw { message: '{{plain:admin.art.noPrompts}}' }; ART.mons = (await r.json()).prompts; }
+        ART.packs = (await api('/api/admin/art/packs')).items;
+        if (!ART.packs.some(p => p.id === ART.pack)) ART.pack = (ART.packs[0] || {}).id || '';
+        await loadVars(); paintArtList();
+      } catch (e) { box.innerHTML = errP; fail(box, e); }
+    }
+    async function loadVars(){ ART.vars = {}; if (!ART.pack) return; for (const v of (await api('/api/admin/art/variants?pack=' + encodeURIComponent(ART.pack))).items) ART.vars[v.monster] = v; }
+    const curPack = () => ART.packs.find(p => p.id === ART.pack) || {};
+    const opts = (list, cur) => list.map(([v, t]) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + t + '</option>').join('');
+    function artRows(){
+      const q = ART.q.trim().toLowerCase(), [lo, hi] = ART.cr ? ART.cr.split('-').map(Number) : [0, 99];
+      return ART.mons.filter(m => (!q || m.n.toLowerCase().includes(q)) && (!ART.type || baseType(m.t) === ART.type) && (!ART.size || m.s === ART.size)
+        && (!ART.cr || (crNum(m.cr) >= lo && crNum(m.cr) <= hi)) && (!ART.st || ((ART.vars[m.i] || {}).status || 'none') === ART.st));
+    }
+    function paintArtList(){
+      const box = artBox(), p = curPack(), types = [...new Set(ART.mons.map(m => baseType(m.t)))].sort(), sizes = ['Tiny', 'Small', 'Medium', 'Medium or small', 'Large', 'Huge', 'Gargantuan'];
+      const n = s => ART.mons.filter(m => ((ART.vars[m.i] || {}).status || 'none') === s).length;
+      box.innerHTML = '<div class="artpack">'
+        + '<label>{{admin.art.pack}} <select id="artpk">' + opts(ART.packs.map(x => [x.id, esc(x.name)]), ART.pack) + '</select></label>'
+        + '<span class="chip artpst artpst-' + esc(p.status) + '">' + (PST[p.status] || '') + '</span>'
+        + '<p class="small muted artsum">' + n('approved') + ' {{admin.art.sumApproved}}, ' + n('candidates') + ' {{admin.art.sumCandidates}}, ' + n('none') + ' {{admin.art.sumNone}}</p></div>'
+        + '<details class="admfbn artedit"><summary>{{admin.art.packSettings}}</summary><form class="artpf" id="artpf">'
+        + '<label>{{admin.art.packName}} <input name="name" maxlength="40" required value="' + esc(p.name) + '"></label>'
+        + '<label>{{admin.art.packStyle}} <textarea name="style" rows="3" maxlength="1500">' + esc(p.style) + '</textarea></label>'
+        + '<label>{{admin.art.packStatus}} <select name="status">' + opts(Object.entries(PST), p.status) + '</select></label>'
+        + '<p class="small muted">{{admin.art.liveNote}}</p>' + errP
+        + '<div class="row"><button class="btn primary">{{admin.art.savePack}}</button></div></form></details>'
+        + '<details class="admfbn artedit"><summary>{{admin.art.addPack}}</summary><form class="artpf" id="artnf">'
+        + '<label>{{admin.art.packName}} <input name="name" maxlength="40" required></label>'
+        + '<label>{{admin.art.packCode}} <input name="slug" maxlength="30" required autocapitalize="none" autocomplete="off" spellcheck="false" pattern="[a-z0-9][a-z0-9\\-]*"></label>'
+        + '<p class="small muted">{{admin.art.packCodeHint}}</p>' + errP
+        + '<div class="row"><button class="btn primary">{{admin.art.addPackGo}}</button></div></form></details>'
+        + '<div class="admfbbar artbar"><input type="search" id="artq" placeholder="{{attr:admin.art.search}}" aria-label="{{attr:admin.art.search}}" value="' + esc(ART.q) + '" enterkeyhint="search" autocomplete="off">'
+        + '<select id="artty" aria-label="{{attr:admin.art.type}}">' + opts([['', '{{admin.art.anyType}}']].concat(types.map(t => [t, esc(t)])), ART.type) + '</select>'
+        + '<select id="artsz" aria-label="{{attr:admin.art.size}}">' + opts([['', '{{admin.art.anySize}}']].concat(sizes.map(s => [s, s])), ART.size) + '</select>'
+        + '<select id="artcr" aria-label="{{attr:admin.art.cr}}">' + opts(CRS, ART.cr) + '</select>'
+        + '<select id="artst" aria-label="{{attr:admin.art.status}}">' + opts([['', '{{admin.art.anyStatus}}']].concat(Object.entries(ST)), ART.st) + '</select></div>'
+        + '<ul class="artlist" id="artlist"></ul><div class="row" id="artmore" hidden><button class="btn small" type="button">{{admin.fb.more}}</button></div>';
+      paintArtRows();
+      box.querySelector('#artpk').onchange = async ev => { ART.pack = ev.target.value; ART.shown = 50; try { await loadVars(); } catch (e) { fail(box, e); } paintArtList(); };
+      const keep = (id, k) => { const i = box.querySelector(id); i[i.tagName === 'INPUT' ? 'oninput' : 'onchange'] = () => { ART[k] = i.value; ART.shown = 50; paintArtRows(); }; };   // not both: a search's change (on blur) would redraw the list under the tap
+      keep('#artq', 'q'); keep('#artty', 'type'); keep('#artsz', 'size'); keep('#artcr', 'cr'); keep('#artst', 'st');
+      box.querySelector('#artmore button').onclick = () => { ART.shown += 50; paintArtRows(); };
+      const pf = box.querySelector('#artpf');
+      pf.onsubmit = async ev => { ev.preventDefault(); busy(pf, true);
+        try { const r = await api('/api/admin/art/packs/' + encodeURIComponent(ART.pack), { method: 'POST', body: { name: pf.name.value, style: pf.style.value, status: pf.status.value } });
+          ART.packs = ART.packs.map(x => x.id === r.item.id ? r.item : x); paintArtList(); }
+        catch (e) { busy(pf, false); fail(pf, e); } };
+      const nf = box.querySelector('#artnf');
+      nf.onsubmit = async ev => { ev.preventDefault(); busy(nf, true);
+        try { const r = await api('/api/admin/art/packs', { method: 'POST', body: { name: nf.name.value, slug: nf.slug.value, style: curPack().style || '' } });
+          ART.packs.push(r.item); ART.pack = r.item.id; await loadVars(); paintArtList(); }
+        catch (e) { busy(nf, false); fail(nf, e); } };
+    }
+    function paintArtRows(){
+      const box = artBox(), rows = artRows(), list = box.querySelector('#artlist');
+      list.innerHTML = rows.length ? rows.slice(0, ART.shown).map(m => { const v = ART.vars[m.i] || {}, st = Object.hasOwn(ST, v.status) ? v.status : 'none';   // only the fixed status words reach the page (review, #279)
+        return '<li><button type="button" class="artrow" data-mon="' + esc(m.i) + '"><span class="artrn">' + esc(m.n) + '</span>'
+          + '<span class="small muted artrm">' + esc(m.s) + ' ' + esc(m.t) + ', CR ' + esc(m.cr) + '</span>'
+          + '<span class="chip artst artst-' + st + '">' + ST[st] + (st === 'candidates' ? ' (' + (Number(v.n) || 0) + ')' : '') + '</span></button></li>'; }).join('')
+        : '<li class="muted">{{admin.fb.nothingHere}}</li>';
+      box.querySelector('#artmore').hidden = rows.length <= ART.shown;
+      list.querySelectorAll('[data-mon]').forEach(b => b.onclick = () => openMon(b.dataset.mon));
+    }
+    // one candidate picture as a data: URL (fetched with the staff token), kept while the page is open
+    const artUrl = new Map();
+    async function artPic(vid, name){
+      const k = vid + '/' + name; if (artUrl.has(k)) return artUrl.get(k);
+      const r = await fetch('/api/admin/art/file/' + encodeURIComponent(vid) + '/' + encodeURIComponent(name), { headers: { Authorization: saved().token }, credentials: 'omit' });
+      if (!r.ok) throw 0; const blob = await r.blob();
+      const u = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+      artUrl.set(k, u); return u;
+    }
+    async function openMon(id, v){
+      const box = artBox(), m = ART.mons.find(x => x.i === id); if (!m) return;
+      if (!v) { box.innerHTML = '<p class="muted">{{admin.panel.loading}}</p>';
+        try { v = (await api('/api/admin/art/variant/' + encodeURIComponent(ART.pack) + '/' + encodeURIComponent(id))).item; } catch (e) { box.innerHTML = errP; fail(box, e); return; } }
+      if (!Object.hasOwn(ST, v.status)) v.status = 'none';   // only the fixed status words reach the page (review, #279)
+      ART.vars[id] = { monster: id, status: v.status, n: v.candidates.length };
+      const prompt = v.prompt || m.prompt;
+      box.innerHTML = '<div class="row artback"><button class="btn small" type="button" id="artback"><span aria-hidden="true">←</span> {{admin.art.back}}</button></div>'
+        + '<div class="artmh"><h3>' + esc(m.n) + '</h3><span class="chip artst artst-' + v.status + '">' + ST[v.status] + '</span></div>'
+        + '<p class="small muted">' + esc(m.s) + ' ' + esc(m.t) + ', CR ' + esc(m.cr) + ' (' + esc(curPack().name) + ')</p>'
+        + '<form class="artpf" id="artprf"><label>{{admin.art.prompt}} <textarea name="prompt" rows="5" maxlength="1500">' + esc(prompt) + '</textarea></label>'
+        + '<p class="small muted">' + (v.prompt ? '{{admin.art.promptOwn}}' : '{{admin.art.promptGenerated}}') + '</p>' + errP
+        + '<div class="row artprow">' + (v.prompt ? '<button class="btn small" type="button" id="artreset">{{admin.art.promptReset}}</button>' : '')
+        + '<button class="btn small" type="button" disabled aria-describedby="artgenw">{{admin.art.generate}}</button>'
+        + '<button class="btn primary">{{admin.art.savePrompt}}</button></div><p class="small muted" id="artgenw">{{admin.art.notConnected}}</p></form>'
+        + '<h3 class="arth">{{admin.art.candidates}}</h3>'
+        + (v.candidates.length ? '<ul class="artcands">' + v.candidates.map(n => '<li class="artcand' + (n === v.approved ? ' on' : '') + '" data-name="' + esc(n) + '">'
+          + '<div class="artbig"><span class="admshotph" aria-hidden="true">🖼</span></div>'
+          + '<div class="artproof" aria-hidden="true"><span class="tok t120"></span><span class="tok t40"></span><span class="small muted">{{admin.art.atTokenSize}}</span></div>'
+          + (n === v.approved ? '<p class="small artapp">{{admin.art.isApproved}}</p>' : '')
+          + '<div class="row"><button class="btn small" type="button" data-act="reject">{{admin.art.reject}}</button>'
+          + (n === v.approved ? '' : '<button class="btn small primary" type="button" data-act="approve">{{admin.art.approve}}</button>') + '</div></li>').join('') + '</ul>'
+          : '<p class="muted">{{admin.art.noCandidates}}</p>')
+        + '<form class="artpf artup" id="artupf"><label>{{admin.art.addPicture}} <input type="file" name="file" accept="image/png,image/webp,image/jpeg"></label>'
+        + '<p class="small muted">{{admin.art.addPictureHint}}</p>' + errP + '<div class="row"><button class="btn primary">{{admin.art.upload}}</button></div></form>';
+      box.querySelector('#artback').onclick = () => paintArtList();
+      const pr = box.querySelector('#artprf'), path = '/api/admin/art/variant/' + encodeURIComponent(ART.pack) + '/' + encodeURIComponent(id);
+      const savePrompt = async text => { busy(pr, true); try { openMon(id, (await api(path, { method: 'POST', body: { prompt: text } })).item); } catch (e) { busy(pr, false); fail(pr, e); } };
+      pr.onsubmit = ev => { ev.preventDefault(); const t = pr.prompt.value.trim(); savePrompt(t === m.prompt ? '' : t); };
+      const rs = box.querySelector('#artreset'); if (rs) rs.onclick = () => savePrompt('');
+      box.querySelectorAll('.artcand').forEach(async li => {
+        li.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => { busy(li, true);
+          try { openMon(id, (await api(path + '/' + b.dataset.act, { method: 'POST', body: { name: li.dataset.name } })).item); } catch (e) { busy(li, false); fail(box, e); } });
+        try { const u = await artPic(v.id, li.dataset.name), img = '<img alt="" src="' + esc(u) + '">';
+          li.querySelector('.artbig').innerHTML = img; li.querySelectorAll('.tok').forEach(t => { t.innerHTML = img; }); }
+        catch (_) { li.querySelector('.admshotph').textContent = '⚠'; }
+      });
+      const uf = box.querySelector('#artupf');
+      uf.onsubmit = async ev => { ev.preventDefault(); const f = uf.file.files[0], p = uf.querySelector('.admerr'); if (!f) { p.textContent = '{{plain:admin.art.pickFirst}}'; return; }
+        busy(uf, true); const fd = new FormData(); fd.append('pack', ART.pack); fd.append('monster', id); fd.append('file', f);
+        try { const r = await fetch('/api/admin/art/candidate', { method: 'POST', headers: { Authorization: saved().token }, body: fd, credentials: 'omit' });
+          const d = await r.json().catch(() => null); if (!r.ok) throw { message: (d && d.message) || '{{plain:admin.players.thatDidnTWork}}' };
+          openMon(id); }
+        catch (e) { busy(uf, false); fail(uf, e); } };
+    }
     // which screen: an invite link, signed out, the app still to set up, or the panel
     function paint(){
       const inv = /^#invite=([a-z0-9]{15})\.([A-Za-z0-9]{40})$/.exec(location.hash);

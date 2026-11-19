@@ -57,6 +57,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.goto(B + '/board/' + tid); await d.waitForSelector('#bbar'); await d.waitForFunction(() => document.body.classList.contains('ready'));
   ok('/board/<table> opens the board for the DM, with the table\'s name', (await d.textContent('#bname')) === 'Board night');
   ok('no map yet: the DM is asked to drop or choose one', /Drop a map here/.test(await d.textContent('#bempty')) && await d.isVisible('#bempty [data-act="pickmap"]'));
+  { const n = await d.evaluate(() => { const b = document.querySelector('#bempty [data-act="pickmap"]'), r = b.getBoundingClientRect(), p = document.querySelector('#bempty p').getBoundingClientRect();
+      return { button: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b, text: !!document.elementFromPoint(p.left + 4, p.top + p.height / 2).closest('#bempty') }; });
+    ok('…its button takes the tap, its words don\'t (a tap there reaches the board, #267)', n.button && !n.text, n); }
   ok('the tray offers both characters and the goblin', (await d.$$eval('#btray .btitem', els => els.map(e => e.textContent))).join('|').includes('Goblin 1') && await d.$$eval('#btray .btitem', els => els.length) === 3);
 
   // ── A map: 1200 × 800, squares of 60 px starting at (10, 20) ──
@@ -243,6 +246,30 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#bgridbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-grid-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
   await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden])'); await settled(d); { const f = watch.shot('board-dm-maps-light.png'); await d.screenshot({ path: f }); shots.push(f); } await d.click('#bpanel [data-act="closepanel"]');
   console.log('screenshots: ' + shots.join(' '));
+
+  // ── No map on the phone (#267): the DM hides the only map; Pip's board shows the "no map yet" note, which sits under
+  //    the top bar and never takes the tap meant for Pip's own token in the middle of the screen ──
+  await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden]) [data-act="maphide"]');
+  { const done = d.waitForResponse(r => r.url().endsWith('/api/board/layout')); await d.click('#bpanel [data-act="maphide"]'); await done; }
+  await d.click('#bmapsbtn').catch(() => {});
+  // (Pip's board opened again: a map hidden while the board is open doesn't reach players live yet, #277)
+  await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready'));
+  await a.waitForSelector('#bempty:not([hidden])', { timeout: 10000 }).catch(() => {});
+  const em = await a.evaluate(id => { const n = document.querySelector('#bempty'), t = document.querySelector('.btok[data-id="' + id + '"]'), top = document.querySelector('.btop');
+    const nr = n.getBoundingClientRect(), tr = t.getBoundingClientRect(), br = top.getBoundingClientRect(), x = nr.left + nr.width / 2, y = nr.top + nr.height / 2;
+    return { shown: !n.hidden, noteTop: Math.round(nr.top), noteBottom: Math.round(nr.bottom), barBottom: Math.round(br.bottom), tokTop: Math.round(tr.top),
+      tok: { x: tr.left + tr.width / 2, y: tr.top + tr.height / 2 }, noteTakesTaps: getComputedStyle(n).pointerEvents !== 'none', hitAtNote: !!document.elementFromPoint(x, y).closest('#bempty') }; }, a.cid);
+  ok('no map on Pip\'s phone: the "no map yet" note shows, just under the top bar', em.shown && em.noteTop >= em.barBottom && em.noteTop - em.barBottom < 24, em);
+  ok('…clear of Pip\'s token in the middle, and a tap on the note itself goes through to the board', em.noteBottom <= em.tokTop && !em.noteTakesTaps && !em.hitAtNote, em);
+  { const f = watch.shot('board-phone-nomap.png'); await a.screenshot({ path: f }); }
+  await a.mouse.click(em.tok.x, em.tok.y); await a.waitForSelector('#bpop:not([hidden])', { timeout: 5000 }).catch(() => {});
+  ok('…and tapping Pip\'s token opens its pop', await a.isVisible('#bpop'));
+  await a.click('#bpop [data-act="closepop"]').catch(() => {});
+  await d.click('#bmapsbtn'); await d.waitForSelector('#bpanel:not([hidden]) [data-act="maphide"]');
+  { const done = d.waitForResponse(r => r.url().endsWith('/api/board/layout')); await d.click('#bpanel [data-act="maphide"]'); await done; }
+  await d.click('#bmapsbtn').catch(() => {});
+  await a.reload(); await a.waitForFunction(() => document.body.classList.contains('ready'));
+  ok('the DM shows the map again: the note goes from Pip\'s phone', await a.isHidden('#bempty'));
 
   // ── Offline: "Reconnecting…", moves off; back online it comes back ──
   await a.ctx.setOffline(true);

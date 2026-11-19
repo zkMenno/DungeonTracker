@@ -70,7 +70,7 @@ s,r = req('POST','/api/foes/types',{'del':['t000','t001','nope']},td); check('de
 
 # ── The fight ──────────────────────────────────────────────────────────
 fight = {'types':{'gob1':gob,'ogre1':ogre},'copies':[{'id':'cp%02d' % i,'t':'gob1','name':'Goblin %d' % i,'max':7,'hp':7-i%8,'cond':['Prone','Nope','Prone'],'lu':0,'sp':[1,0]} for i in range(45)],
-         'num':{'gob1':45},'init':{'goblins':['cp00','cp01']},'lair':True}
+         'num':{'gob1':45},'init':{'goblins':['cp00','cp04']},'lair':True}
 s,r = req('POST','/api/foes/fight',{'table':T,'fight':fight},td)
 check('the DM stores the fight at their table', s==200 and r['v']==1 and r['id'], r)
 f = r.get('fight',{}) if s==200 else {}
@@ -95,6 +95,8 @@ check('a fight over 200 KB is refused (400)', s==400, r)
 s,r = req('POST','/api/foes/fight',{'table':T,'fight':[1,2]},td); check('…and one that isn\'t an object', s==400, r)
 
 # ── Bloodied on the players' turn order ─────────────────────────────────────
+# (since #263 the server keeps a row's "bloodied" only when a copy it stands for really is: the Goblins row stands for
+# cp00 at 7/7 and cp04 at 3/7, bloodied; before #263 it stood for cp00 and cp01, neither bloodied)
 now = int(time.time()*1000)
 turns = lambda b: req('POST','/api/tables/turns',{'table':T,'turns':{'since':now-1000,'round':1,'cur':0,'list':[{'n':'Pip','t':15,'c':ca['id']},{'n':'Goblins','t':None,'b':b}]}},td)
 s,r = turns('12/18'); check('bloodied must be true or false: "12/18" is refused', s==400, r)

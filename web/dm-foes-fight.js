@@ -176,6 +176,13 @@
     delete S.gs.pick[id]; delete S.gs.res[id];
     S.open = ''; S.last = {}; saveFight(); H.repaint(); if (was) H.order();
   }
+  // What the players see of this copy (#263; Menno 19 Nov: the DM changes it any moment mid-session, so it's one tap on
+  // the open row): the board and the players' turn strip follow within a second (the fight's send waits 400 ms)
+  function setVis(c, v){
+    if (!VIS.includes(v) || visOf(c) === v) return;
+    if (v === 'b') delete c.vis; else c.vis = v;
+    saveFight(); H.repaint(); H.order();   // the players' strip: a Hidden row leaves it, "bloodied" follows the level
+  }
   function toggleCond(c, name){
     if (!CEMO[name]) return;
     c.cond = c.cond.includes(name) ? c.cond.filter(n => n !== name) : CONDS.map(x => x[0]).filter(n => n === name || c.cond.includes(n));
@@ -192,7 +199,8 @@
   }
   // the line under a copy's name: its conditions, legendary actions left, the last group save
   function tagLine(c, ty){
-    const parts = c.cond.map(n => CEMO[n] + ' ' + n);
+    const parts = c.cond.map(n => CEMO[n] + ' ' + n), v = visOf(c);
+    if (v !== 'b') parts.unshift(v === 'h' ? '{{plain:home.dm.foes.visTagH}}' : v === 'n' ? '{{plain:home.dm.foes.visTagN}}' : '{{plain:home.dm.foes.visTagP}}');
     if (ty.la) parts.push('{{plain:home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}');
     const r = S.gs.res[c.id], D = S.gs.done;
     if (r && D) parts.push((r.ok ? '✓ ' : '✕ ') + (r.fail ? '{{plain:home.dm.foes.gsAutoFail ab=' + AB_SHORT[D.ab] + '}}' : '{{plain:home.dm.foes.gsTag ab=' + AB_SHORT[D.ab] + ' n=' + r.total + '}}') + ', ' + (r.ok ? '{{plain:home.dm.foes.gsPass}}' : '{{plain:home.dm.foes.gsFail}}'));
@@ -206,6 +214,7 @@
     return '<p class="small foecondfx">' + parts.map(esc).join('<br>') + '</p>';
   }
   const atkLabel = a => esc(a.n) + (a.hit !== null ? ' ' + sgn(a.hit) : '') + (a.rc ? ' <span class="foerc">(' + (a.rc === 6 ? '{{home.dm.foes.rc6}}' : '{{home.dm.foes.rc lo=' + a.rc + '}}') + ')</span>' : '');
+  const VIS_WORD = { h: '🙈 {{home.dm.foes.visH}}', n: '{{home.dm.foes.visN}}', b: '{{home.dm.foes.visB}}', p: '{{home.dm.foes.visP}}' };
   function rowHtml(c){
     const ty = S.fight.types[c.t], open = S.open === c.id, down = !alive(c), tags = tagLine(c, ty);
     let h = '<li class="foerow' + (down ? ' down' : '') + (open ? ' open' : '') + '"><button type="button" class="foehead' + (tags ? ' hastags' : '') + '" data-foe="' + c.id + '" aria-expanded="' + open + '">'
@@ -226,6 +235,8 @@
       if (ty.la) h += '<div class="foeleg"><span class="small muted">{{home.dm.foes.legTitle}}</span><b>{{home.dm.foes.legLeft n=' + (ty.la - c.lu) + ' of=' + ty.la + '}}</b>'
         + '<button type="button" class="btn small" data-foelegr="' + c.id + '"' + (c.lu ? '' : ' disabled') + '>{{home.dm.foes.legReset}}</button>'
         + '<button type="button" class="btn small" data-foeleg="' + c.id + '"' + (c.lu < ty.la ? '' : ' disabled') + '>{{home.dm.foes.legUse}}</button></div>';
+      h += '<div class="foevis" role="group" aria-label="{{attr:home.dm.foes.visTitle}}"><span class="small muted">{{home.dm.foes.visTitle}}</span>'
+        + VIS.map(v => '<button type="button" class="btn small foecond' + (visOf(c) === v ? ' on' : '') + '" data-foevis="' + c.id + '" data-v="' + v + '" aria-pressed="' + (visOf(c) === v) + '">' + VIS_WORD[v] + '</button>').join('') + '</div>';
       h += '<div class="row saverow"><button type="button" class="btn" data-foecond="' + c.id + '" aria-expanded="' + (S.cond === c.id) + '">⚠️ {{home.dm.foes.condTitle}}' + (c.cond.length ? ' (' + c.cond.length + ')' : '') + '</button></div>';
       if (S.cond === c.id) h += '<div class="foeconds" role="group" aria-label="{{attr:home.dm.foes.condTitle}}">' + CONDS.map(([n, e]) => '<button type="button" class="btn small foecond' + (c.cond.includes(n) ? ' on' : '') + '" data-foect="' + c.id + '" data-n="' + n + '" aria-pressed="' + c.cond.includes(n) + '"><span aria-hidden="true">' + e + '</span> ' + n + '</button>').join('') + '</div>';
       if (ty.notes) h += '<p class="small muted foenotes">' + esc(ty.notes) + '</p>';

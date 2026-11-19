@@ -52,7 +52,12 @@
     "useTheApp": "Staff sign-in: an emailed code was asked for, but the app is set up",
     "needAppCode": "Text: Type a current code from your authenticato…",
     "tooManyAppCodes": "Staff: after 10 wrong app codes while signed in (they are signed out)",
-    "deletedAccount": "Text: in the staff log, in place of the name of a player who deleted their account (Privacy page, Menno 12 Nov)."
+    "deletedAccount": "Text: in the staff log, in place of the name of a player who deleted their account (Privacy page, Menno 12 Nov).",
+    "artBadSlug": "Art tab: a pack code with other characters",
+    "artSlugTaken": "Art tab: a pack code already in use",
+    "artBadName": "Art tab: a pack name empty or too long",
+    "artNoCandidate": "Art tab: approving or rejecting a picture someone already removed",
+    "artTooLong": "Art tab: a prompt or style text over 1,500 characters"
   },
   "ddb": {
     "_": [
@@ -142,6 +147,15 @@
     "rate": "Too many notes with screenshots from one account or address in 10 minutes",
     "onlyHere": "Screenshots sent any other way than the 🐞 Feedback box"
   },
+  "art": {
+    "_": [
+      "Art library picture messages",
+      "Answers the server gives an admin adding a monster picture in the Site admin’s 🎨 Art tab (#279). Not a picture we can use, too large to work with and busy: the own portrait messages above."
+    ],
+    "tooBig": "A picture over 10 MB",
+    "full": "A monster that already has 8 pictures in this pack",
+    "onlyHere": "A picture added any other way than the 🎨 Art tab (the dashboard)"
+  },
   "board": {
     "_": "Map-mode board: messages when a move or change on the shared map is refused",
     "locked": "Map board: someone other than the DM moves, undoes or redoes while the DM has locked the map",
@@ -163,9 +177,9 @@
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",
-    "wrongCode": "Tablet page: the code typed doesn't match a live board link",
-    "tooMany": "Tablet page: too many code tries from this address (10 in 15 minutes)",
-    "full": "Tablet page: the link is already open on its maximum of 5 tablets",
+    "wrongCode": "Tablet page: the code typed or scanned isn’t a live board link",
+    "tooMany": "Tablet page: more than 10 code tries from one address in 15 minutes",
+    "full": "Tablet page: the link is already open on 5 screens",
     "dmTitle": "DM screen: heading of the card with the board buttons",
     "dmText": "DM screen: what the board card is for",
     "openBoard": "DM screen: button that opens the table's board in a new tab",
@@ -179,12 +193,20 @@
     "end": "DM screen: ends the board link at once",
     "ended": "DM screen: after End board link",
     "tabletTitle": "Tablet page (/tablet): heading",
-    "tabletText": "Tablet page: how to get a code",
-    "codeLabel": "Tablet page: label of the code box",
+    "tabletText": "Tablet page: what this page is for and where to find the code (DM screen, or a seated player’s board)",
+    "codeLabel": "Tablet page: label of the code field",
     "playerHere": "Tablet page: a player is signed in on this device (the tablet session replaces it here)",
     "open": "Tablet page: the button",
     "opening": "Tablet page: the button while it checks the code",
-    "offline": "Tablet page: no answer from the server"
+    "offline": "Tablet page: no answer from the server",
+    "hostsFull": "Board link: a 5th host tries to open a link at one table (4 at most)",
+    "others": "DM screen, Board card: heading over the other hosts’ links at this table",
+    "otherBy": "DM screen, Board card: one other host’s link (their character name, until when, screens)",
+    "someone": "DM screen, Board card: one other host’s link whose name can’t be shown",
+    "endOther": "DM screen, Board card: button ending another host’s link",
+    "playerTitle": "Board page: title of the panel where a seated player shows the board on a tablet",
+    "playerText": "Board page: what the tablet panel does",
+    "button": "Board page: bottom-bar button opening the tablet panel"
   },
   "roll": {
     "_": "Rolls in map mode: messages when a roll typed from real dice or an attack aimed at an enemy is refused",

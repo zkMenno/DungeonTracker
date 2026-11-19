@@ -7,7 +7,7 @@
 // Adding a button: give it data-act="<name>", add a case here, and add the name to VIEW_OK if a viewer may use it.
 // ── Read-only guard ────────────────────────────────────────────────────────────────────────────────────────
 // Read-only (a shared sheet): what a viewer may still do: look things up, move around, change their own view prefs.
-const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','fav','qrfav','trf','trs','trall','spf','spe','spall','trclr','fbopen',
+const VIEW_OK = new Set(['close','coinuse','rollview','tipclose','tabprev','tabnext','tabl','tabr','reload','spfav','cbfav','gearfav','fav','qrfav','trf','trs','trall','spf','spe','spall','trclr','fbopen',
   'restclose','rollboxclose','hpclose','menu','menuview','diceset','dsprev','diceedit','dsmove','dsgmove','dsmake','dsmine','dsdel','jump','jumpto','jumpedit','secmove','wmove',
   'notescope','notefilter','copychanges','concopen','diceask','diceaskno','skinpick','skinmode','tabbar','rollstyle','snd','feedback','install','fullscreen']);
 VIEW_OK.add('grown'); VIEW_OK.add('rollspeed');   // the Grow tab's look-ahead and roll speed are view prefs (the plan itself, gstar / gmark, isn't)
@@ -35,7 +35,8 @@ document.addEventListener('click', e => {
   // a coin's name picks that coin too, then shows its tooltip on the redrawn card
   if (el.dataset.term && el.closest('[data-pick]')) { const k = el.closest('[data-pick]').dataset.pick, t = el.dataset.term; pickCoin(k); const n = document.querySelector('[data-pick="'+k+'"] [data-term="'+CSS.escape(t)+'"]'); return n && toggleTip(n); }
   if (el.dataset.term) return toggleTip(el);
-  const ds = el.dataset;
+  ownArm(el.dataset.mine === '1');   // "✍️ I rolled it" beside a roll button: that one roll asks for typed numbers (§6c)
+  const ds = el.dataset.mine === '1' ? mineData(el.dataset) : el.dataset;   // …and it does what the roll button does   // "✍️ I rolled it" beside a roll button: that one roll asks for typed numbers (§6c)
   if (ds.tab) return goTab(ds.tab);
   // (from the keyboard, e.detail 0: focus goes to the roll sheet's first option, which is at the far end of the page
   // otherwise; edge-screens test, 8 Nov. A tap or click leaves focus where it is, as before)
@@ -108,6 +109,8 @@ document.addEventListener('click', e => {
     case 'wildready': return wildReady(ds.why);
     // "✍️ I rolled it myself" on a surge step: the same step with the die's number typed in (§8c, §6c)
     case 'ownroll': return ownStep(ds);
+    // "✍️ Use my roll instead" on a roll card just made: type it, the app's number is undone (§23)
+    case 'ownredo': return ownRedo();
     case 'biroll': return biRollFor();
     // Psi-Bolstered Knack still failed: the Psionic Energy die comes back (§7)
     case 'knackback': return knackBack();
@@ -169,6 +172,7 @@ document.addEventListener('click', e => {
       S.conc = S.conc === n ? null : n; concOpen = false; save(); return paintSpells(); }
     case 'concopen': concOpen = !concOpen; return paintSpells();
     case 'spfav': return toggleSpFav(ds.k);
+    case 'gearfav': return toggleGearFav(ds.k);
     case 'cbfav': return toggleCbFav(ds.k);
     case 'trf': case 'trs': case 'trclr': { const key = ds.act === 'trf' ? 'trF' : 'trS', cur = (ui[key]||[]).slice();
       if (ds.act === 'trclr') { ui.trF = []; ui.trS = []; fbOpen = ''; } else { const i = cur.indexOf(ds.f); if (i < 0) cur.push(ds.f); else cur.splice(i, 1); ui[key] = cur; }

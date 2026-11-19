@@ -19,7 +19,7 @@
    them marked 🎲 real dice; the card keeps the typed numbers whatever the answer.
    Map mode (#248): an attack can be aimed at one of the DM's enemies (§8 aim…); the server answers hit or miss (srv.hit,
    srv.tn, never the AC), and the feeds show the target's name with HIT or MISS (srTags).
-   Defines: SR, srActive, localRoll, afterShared, withRoll, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
+   Defines: SR, srActive, localRoll, afterShared, withRoll, ownRedo, ownUndo, ownDone, srMark, srBoot, srPanel, srMenuRow, srSetTable, srShare.
    Relies on: window.SHEET (web/sheet-boot.js: roll, tables, feed, setShare), r (§4), afterSheet (§8), ui / saveUi (§3),
    esc, $ (§2), noteScope (§17), trWatch (§23b: the table's turn order follows the table).
    ============================================================================ */
@@ -99,23 +99,80 @@ const ownThen = (spec, then) => res => ownSend(spec, res).then(r2 => { ownFx = t
 // results; a local one keeps the device's own numbers) and gets res.srv for the card's mark.
 // My own dice (§6c, ☰ → Dice rolling): the player's typed numbers go in through the same apply(), never to the server;
 // "Roll for me" goes on as below (app: true skips the question).
+// once: "✍️ I rolled it" was pressed for this roll (§6c ownTake). Each roll the player could fix later is kept as
+// ownLast (below) for "✍️ Use my roll instead"; its rerun puts typed numbers in through the same apply().
 function afterShared(spec, apply, go, app){
-  if (!app && ownOn()) return ownAsk(spec, ownThen(spec, res => { try { apply(res); } finally { go(); } }), () => afterShared(spec, apply, go, true));
-  if (!srActive()) return afterSheet(go);
+  const once = !app && ownTake(); if (!app) ownLast = null;
+  const rerun = res => { try { apply(res); } finally { go(); } };
+  if (!app && (ownOn() || once)) return ownAsk(spec, ownThen(spec, res => { ownKeep(spec, res, rerun); rerun(res); }), () => afterShared(spec, apply, go, true));
+  if (!srActive()) { ownKeep(spec, null, rerun); return afterSheet(go); }
   const wait = new Promise(ok => setTimeout(ok, reduceMotion() ? 0 : 340));
-  Promise.all([rollSrv(spec), wait]).then(([res]) => { try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
+  Promise.all([rollSrv(spec), wait]).then(([res]) => { ownKeep(spec, res, rerun); try { if (res.srv && !res.srv.local) apply(res); else apply(null, res.srv); } finally { go(); } });
 }
 // Immediate rolls: go(res) with the server's numbers, or at once with local (a localRoll(spec) made by the caller).
 // opt.own: ask for this one roll by hand whatever the setting (a surge step's "✍️ I rolled it myself", §8c); with My
 // own dice on (§6c) every roll asks; opt.app: the player chose "Roll for me", so the app rolls as below.
+// "✍️ I rolled it" (§6c ownTake) asks for this one roll as opt.own does.
 function withRoll(spec, local, go, opt){
-  if (!(opt && opt.app) && (ownOn() || (opt && opt.own))) return ownAsk(spec, ownThen(spec, go), () => withRoll(spec, local, go, { app: true }));
-  if (!srActive()) return go(local || localRoll(spec));
-  rollSrv(spec).then(go);
+  const app = !!(opt && opt.app), once = !app && ownTake(); if (!app) ownLast = null;
+  const run = res => { ownKeep(spec, res, go); go(res); };
+  if (!app && (ownOn() || once || (opt && opt.own))) return ownAsk(spec, ownThen(spec, run), () => withRoll(spec, local, go, { app: true }));
+  if (!srActive()) return run(local || localRoll(spec));
+  rollSrv(spec).then(run);
+}
+// ── "✍️ Use my roll instead" (#274 C, Menno 19 Nov) ─────────────────────────────────────────────────
+// His case: Second Wind rolled with real dice, then the button tapped out of habit; the app healed by its own number.
+// The roll just made (ownLast) can be typed again: what that roll changed on the sheet is put back (the fields of S
+// that differ from just before it, so a heal, a spent hit die), the app's roll is withdrawn from the table where the
+// server allows it (an aimed attack can't be: the button isn't offered once one is aimed), and the flow runs again
+// with the typed numbers, which go to the table as typed (ownThen). Offered for the rolls that change something and
+// for attacks (Menno 19 Nov: not checks or saves, too much for now); not for rerolls that add to a roll (spec.again).
+// It lives until the next roll starts or the card closes (§4 closeRoll → ownDone).
+const OWN_REDO = new Set(['heal', 'damage', 'hitdie', 'attack', 'init', 'spell']);
+let ownLast = null;   // { spec, run, before (S as JSON), srv, undo: [functions] }
+function ownKeep(spec, res, run){
+  ownLast = OWN_REDO.has(spec.kind) && !spec.again && (spec.dice || []).some(g => g.n > 0) && !(res && res.srv && res.srv.many)
+    ? { spec, run, before: JSON.stringify(S), srv: res ? res.srv || null : null, undo: [] } : null;
+}
+// a flow whose roll changes more than S (the short rest's log of hit dice, §18e) says how to take that back too
+const ownUndo = fn => { if (ownLast) ownLast.undo.push(fn); };
+const ownDone = () => { ownLast = null; };
+// the card's button, when this card's roll is the one kept (srMark below)
+const ownRedoBtn = srv => {
+  const L = ownLast; if (!L || (L.srv || null) !== (srv || null)) return '';
+  // an aimed attack's HIT or MISS is answered (and the server keeps it): not offered. Its damage is (the land follows)
+  if (L.spec.kind === 'attack' && ((srv && srv.tn) || (typeof cur !== 'undefined' && cur && cur.aim && cur.aim.tn))) return '';
+  return '<div class="nextrow redorow"><button type="button" class="btn small mine" data-act="ownredo">✍️ {{rolls.own.redo}}</button></div>';
+};
+// puts S back as it was just before the kept roll, field by field (§3 fieldsOf), then saves as an ordinary change
+function ownRestore(L){
+  L.undo.slice().reverse().forEach(f => { try { f(); } catch (_) { /* the flow's own part is gone */ } });
+  const was = JSON.parse(L.before), a = fieldsOf(was), b = fieldsOf(S);
+  new Set(Object.keys(a).concat(Object.keys(b))).forEach(f => {
+    if (JSON.stringify(a[f]) === JSON.stringify(b[f])) return;
+    const i = f.indexOf('.'), k = i > 0 && MAP_KEYS.includes(f.slice(0, i)) ? f.slice(0, i) : null;
+    if (k) { const m = Object.assign({}, S[k]), e = f.slice(i + 1); if (e in (was[k] || {})) m[e] = was[k][e]; else delete m[e]; S[k] = m; }
+    else if (f in was) S[f] = was[f]; else delete S[f];
+  });
+  save(); paintRes(); paintVitals(); if (typeof paintUse === 'function') paintUse();
+}
+// "✍️ Use my roll instead" pressed (§20): the entry, then the flow again with the typed numbers. Cancel keeps the
+// app's roll as it was.
+function ownRedo(){
+  const L = ownLast; if (!L) return;
+  ownAsk(L.spec, ownThen(L.spec, res => {
+    if (ownLast !== L) return;   // another roll started meanwhile: that one stands
+    ownRestore(L);
+    const old = L.srv;
+    if (old && old.id && old.shared && SR.table && window.SHEET && window.SHEET.unroll && !(res.srv && res.srv.id === old.id))
+      window.SHEET.unroll(SR.table.id, old.id).catch(() => {});
+    ownKeep(L.spec, res, L.run); L.run(res);
+  }), () => {}, { redo: true });
 }
 // The card's line about where the roll went ('' without a table). Typed numbers (§6c, srv.own) say so: at a table,
 // that the table didn't roll them.
-const srMark = srv => !srv ? '' : srv.many ? '<div class="srmark">{{sheet.shared.tooManyToType}}</div>'
+const srMark = srv => srMark1(srv) + ownRedoBtn(srv);
+const srMark1 = srv => !srv ? '' : srv.many ? '<div class="srmark">{{sheet.shared.tooManyToType}}</div>'
   : srv.own && srv.shared ? '<div class="srmark own">'+(srv.to === 'dm' ? '{{rolls.own.toDm}}' : '{{rolls.own.shared table='+esc(srv.table || '')+'}}')+'</div>'
   : srv.own ? '<div class="srmark own">'+(srv.table && !srv.id ? '{{sheet.shared.ownNotShared}}' : '{{sheet.shared.ownDice}}')+'</div>' : srv.local ? '<div class="srmark local">{{sheet.shared.notShared}}</div>'
   : srv.to === 'self' ? '<div class="srmark">{{sheet.shared.justYou}}</div>'

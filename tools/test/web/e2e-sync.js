@@ -128,7 +128,8 @@ const api = async (path, opt={}) => (await fetch(B+path, {...opt, headers:{'cont
   await p.evaluate(() => { syncWindow(); }); await p.waitForSelector('.syncwin'); await p.click('.mbtns [data-m="1"]');   // ⬇️ Sync now
   await p.waitForSelector('.pkbox');
   const rows = await p.evaluate(() => [...document.querySelectorAll('.pkbox [data-pk]')].map(x => x.dataset.pk));
-  ok('the pick window, by section (#95): level/HP and spells, then the map and the bottle on their own lines, then coins', rows.join() === ['level', 'spells', 'i:' + MAP, 'i:' + BOTTLE, 'coins'].join(), rows);
+  // (#270, H4-12: an item new on D&D Beyond comes first in Items, so the new bottle is above the changed map)
+  ok('the pick window, by section (#95): level/HP and spells, then the bottle and the map on their own lines, then coins', rows.join() === ['level', 'spells', 'i:' + BOTTLE, 'i:' + MAP, 'coins'].join(), rows);
   await pkNone(p); await pkTick(p, 'i:' + BOTTLE + ''); await watch.until(p, () => document.querySelector('.pkbox [data-m="1"]').textContent.trim() === 'Bring in 1 of 5');
   ok('only the bottle ticked: "Bring in 1 of 5" on the right, and what\'s left out', await p.evaluate(() => document.querySelector('.pkbox [data-m="1"]').textContent.trim() === 'Bring in 1 of 5'
     && /^Left out: Skills, features and actions, Old Map, Usage and counters/.test(document.querySelector('.pknote').textContent)));
