@@ -50,11 +50,19 @@ const richText = (s, max) => { let t = String(s||'').replace(/<\/t[dh]>\s*<t[dh]
 // "<" in it as the start of a tag.)
 function cutText(t, max){ t = String(t || ''); if (max && t.length > max) { const cut = t.slice(0, max), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n')); t = (end > max * .5 ? cut.slice(0, end + 1) : cut) + ' …'; } return t; }
 // An item's description from D&D Beyond (HTML, homebrew included) → plain text for its tooltip on the Gear tab (§11
-// itemTip), cut like feature texts (richText, max characters, " …"). Also turns the quote and dash entities richText
+// itemTip), cut like feature texts (richText, max characters, " …"). Given itemMarks(html), it keeps D&D Beyond's bold (a <strong> or <b> on
+// one line → **x**) and headings (<h1>–<h6> → a "## x" line), which the tooltip shows as bold and as section titles
+// (fmtTip, §16; Menno, 18 Nov, H4-13: "the bold and other layout didn't come over to the item"). Also turns the quote and dash entities richText
 // leaves alone into characters, and never leaves a "<" that could read as a tag: the server refuses stored sheets with
 // markup in them (ddb_utils.js assertNoMarkup), and this is shown as escaped text anyway.
+// An item description's bold and headings as itemText keeps them (items only, H4-13: a custom action's text is shown
+// unformatted, so it goes through itemText alone)
+const itemMarks = s => String(s||'')
+    .replace(/<h[1-6][^>]*>([\s\S]{0,200}?)<\/h[1-6]>/gi, (m, x) => { x = x.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); return x ? '</p><p>## ' + x.replace(/^#+\s*/, '') + '</p>' : ' '; })
+    .replace(/<(strong|b)\b[^>]*>([^<\n]{1,200}?)<\/\1>/gi, (m, t, x) => { x = x.trim(); return x && !x.includes('*') ? '**' + x + '**' : ' ' + x + ' '; });
 const ITEM_ENT = {quot:'"', apos:"'", lsquo:'‘', rsquo:'’', ldquo:'“', rdquo:'”', hellip:'…', times:'×', minus:'−', frac12:'½', frac14:'¼', deg:'°'};
-const itemText = (s, max) => richText(String(s||'').replace(/&(#\d{2,5}|[a-z]\w{1,7});/gi, (m, e) => {
+const itemText = (s, max) => richText(String(s||'')
+    .replace(/&(#\d{2,5}|[a-z]\w{1,7});/gi, (m, e) => {
     if (e[0] === '#') { const c = +e.slice(1); return c === 60 || c === 62 || c < 32 ? ' ' : String.fromCharCode(c); }
     return ITEM_ENT[e.toLowerCase()] || (/^(nbsp|amp|mdash|ndash|lt|gt)$/i.test(e) ? m : ' '); }), max)
   .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/<(?=\s*[a-zA-Z!/?])/g, '‹');
@@ -389,7 +397,7 @@ function compact(full){
   // D&D Beyond doesn't change which texts are cut, and the sync window shows no false differences)
   const descOf = new Map(); let descLeft = ITEM_DESC.total;
   (d.inventory||[]).filter(i => i && i.definition).sort((a, b) => String(a.id).localeCompare(String(b.id), 'en', { numeric: true })).forEach(i => {
-    const t = itemText(i.definition.description || i.definition.snippet, descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= t.length; descOf.set(i, t); });
+    const t = itemText(itemMarks(i.definition.description || i.definition.snippet), descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= t.length; descOf.set(i, t); });
   const inventory = (d.inventory||[]).filter(i => i && i.definition).map(i => {
     const x = i.definition;
     const desc = descOf.get(i);
@@ -426,7 +434,8 @@ function compact(full){
   // Beyond inventory id). D&D Beyond can keep one inside a container (containerEntityId = that container's inventory
   // id, as for its own items); one whose container isn't in the inventory any more counts as carried on you.
   (Array.isArray(d.customItems) ? d.customItems : []).filter(x => x && x.name).slice(0, 50).forEach((x, i) => {
-    const t = itemText([x.description, x.notes].filter(Boolean).join('\n'), descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= t.length;
+    // (the player's notes get a section of their own under the description, H4-13)
+    const t = itemText(itemMarks([x.description, x.notes && (x.description ? '<p>## {{plain:gear.tip.notes}}</p>' : '') + x.notes].filter(Boolean).join('\n')), descLeft > 0 ? ITEM_DESC.max : ITEM_DESC.short); descLeft -= t.length;
     const cont = x.containerEntityId != null && x.containerEntityId !== d.id && inventory.some(y => y.id === x.containerEntityId && y.isContainer) ? x.containerEntityId : undefined;
     inventory.push({ id: 'custom-' + (String(x.id || '').replace(/\D/g, '').slice(0, 15) || i + 1), custom: true, name: String(x.name).slice(0, 80).replace(/</g, '‹'),
       type: null, filter: 'Other Gear', sub: null, qty: Math.max(0, Math.min(9999, Math.floor(num(x.quantity) == null ? 1 : num(x.quantity)))), equipped: false,

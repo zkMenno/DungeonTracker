@@ -190,6 +190,7 @@
     ],
     "noText": "When D&D Beyond has no description and there are no facts to show",
     "customItem": "Kind line: an item the player made on D&D Beyond",
+    "notes": "Tooltip section title above a custom item's own notes from D&D Beyond",
     "cost": [
       "Facts line: a custom item's cost",
       "{cost} is in gold pieces, as typed on D&D Beyond."

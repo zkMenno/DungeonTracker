@@ -41,7 +41,7 @@ withBrowser(async browser => {
     meta: (DATA.classes[0].features.find(f => f.name === 'Metamagic') || {}).text, cap: DATA.inventory.filter(i => i.isContainer).map(i => [i.name, i.cap]) }));
   const shell = c.inv.find(i => i.name === 'Lucky Sea Shell'), map = c.inv.find(i => i.name === 'Folded Reef Map');
   check('custom item: in the inventory with quantity, weight and cost', !!shell && shell.qty === 2 && shell.weight === 1 && shell.cost === 3 && /^custom-/.test(shell.id), shell);
-  check('custom item: its description and notes as plain text', !!shell && shell.desc === 'Hums when storms are near.\nFrom the old harbour master.', shell && shell.desc);
+  check('custom item: its description and notes as plain text (bold kept as **x**, the notes under their own heading, H4-13)', !!shell && shell.desc === 'Hums when **storms** are near.\n## Notes\nFrom the old harbour master.', shell && shell.desc);
   check('custom item: one kept inside a container stays there', !!map && map.cont === 880002 && map.inPack === true, map);
   check('custom actions: kept as plain numbers and text', c.ca.length === 3 && c.ca[0].dice === '1d8' && c.ca[0].type === 'Force' && c.ca[0].save === 6 && !c.ca[0].atk
     && c.ca[1].atk && c.ca[1].stat === 2 && c.ca[1].prof && c.ca[0].text === 'A sweep of the tail at everyone close by.', c.ca);
