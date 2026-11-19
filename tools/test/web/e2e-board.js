@@ -111,7 +111,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const centre = await a.evaluate(id => { const r = document.querySelector('.btok[data-id="' + id + '"]').getBoundingClientRect(); return { dx: Math.abs(r.left + r.width / 2 - innerWidth / 2), dy: Math.abs(r.top + r.height / 2 - (innerHeight - 24) / 2) }; }, a.cid);
   ok('…and Pip\'s token sits in the middle of the screen', centre.dx < 4 && centre.dy < 4, centre);
   ok('Pip\'s own token has an HP bar (the board reads Pip\'s own sheet)', await a.isVisible('.btok[data-id="' + a.cid + '"] .bhp'));
-  ok('Corwin\'s token on Pip\'s phone: name and initial, no HP (Corwin\'s sheet isn\'t shared with Pip)', await a.isHidden('.btok[data-id="' + h.cid + '"] .bhp') && /Corwin/.test(await a.getAttribute('.btok[data-id="' + h.cid + '"]', 'aria-label')));
+  // Corwin's sheet isn't shared with Pip, yet everyone at the table sees every seat's HP on the board (#252, Menno 19 Nov:
+  // the party summary); before, this check said "name and initial, no HP"
+  ok('Corwin\'s token on Pip\'s phone: his name and HP bar from the party summary (his sheet isn\'t shared with Pip)', await a.isVisible('.btok[data-id="' + h.cid + '"] .bhp') && /^Corwin[^,]*, \d+ of \d+ HP/.test(await a.getAttribute('.btok[data-id="' + h.cid + '"]', 'aria-label')), await a.getAttribute('.btok[data-id="' + h.cid + '"]', 'aria-label'));
 
   // Corwin's laptop opens it too (the address, as a bookmark would)
   await h.goto(B + '/board/' + tid); await h.waitForSelector('#bbar'); await h.waitForFunction(() => document.body.classList.contains('ready'));

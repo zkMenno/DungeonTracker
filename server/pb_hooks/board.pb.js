@@ -10,6 +10,8 @@
 //   • POST /api/board/fx     {table, op, …}             → {board}: spell areas and summons (phase 2, below)
 //   • POST /api/board/undo   {table}  / POST /api/board/redo {table} → {board, done}: anyone at the table steps the
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
+//   • GET  /api/board/pic/{table}/{character}?token=… : a seated character's uploaded portrait, for whoever reads the
+//       board (the party summary, #252: everyone at the table sees every seat's picture, HP and conditions)
 //   • POST /api/board/hp     {table, character, delta | temp | cond | conc} → {hp, max, temp, cond, conc}: the DM
 //       changes a seated character's HP or conditions from the board (#252, decision 2; board_hooks.js dmHp)
 // Board link (#240, decision 4: a shared tablet with no account; board_hooks.js):
@@ -27,7 +29,7 @@ routerAdd("POST", "/api/board/open", (e) => {
   const B = require(`${__hooks}/board_hooks.js`);
   const at = B.access(e);
   let rec = null;
-  $app.runInTransaction(tx => { rec = B.boardOf(tx, at.t.id, true); });
+  $app.runInTransaction(tx => { rec = B.boardOf(tx, at.t.id, true); B.partyToBoard(tx, at.t.id); rec = B.boardOf(tx, at.t.id, false); });   // the summary filled in for a board made before it (#252)
   return e.json(200, { board: B.out(rec) });
 }, $apis.requireAuth("users", "board_guests"));
 
@@ -96,6 +98,19 @@ routerAdd("POST", "/api/board/layout", (e) => {
 // Undo and redo share one handler (board_hooks.js history)
 routerAdd("POST", "/api/board/undo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "undo"), $apis.requireAuth("users", "board_guests"));
 routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`).history(e, "redo"), $apis.requireAuth("users", "board_guests"));
+
+// The party summary (#252 part 1; board_hooks.js partyToBoard): every seated character's HP and conditions on the
+// board, for everyone at the table (Menno, 19 Nov). Kept fresh after a tracker, a sheet or a seat changes; a failure
+// here never fails the save that started it (it's logged; the next save writes the summary again).
+// (each hook runs in its own VM, so each one require()s its helper itself: no shared closure; even a helper that
+// fails to load never fails the save behind it)
+onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
+onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
+onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "char", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "characters");
+onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
+onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
+onRecordAfterDeleteSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
+routerAdd("GET", "/api/board/pic/{table}/{character}", (e) => require(`${__hooks}/board_hooks.js`).pic(e));
 
 routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));
 

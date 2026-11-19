@@ -200,6 +200,8 @@ function addrKey(ip) {
 // state: the play record's state (changed in place); hpMax from the sheet model; now: Date.now(). → the changed fields.
 const DM_DEVICE = "dmboard";
 // a tracker's conditions ({name: true}) as the list of names, in the sheet's order
+// [name, D&D Beyond condition id] (src/engine/03-play-state.js CONDS): a sheet's synced conditions are ids
+const CONDS_BY_ID = [["Blinded",1],["Charmed",2],["Deafened",3],["Frightened",5],["Grappled",6],["Incapacitated",7],["Invisible",8],["Paralyzed",9],["Petrified",10],["Poisoned",11],["Prone",12],["Restrained",13],["Stunned",14],["Unconscious",15]];
 const CONDS_OF = c => CONDS.filter(n => !!(c && typeof c === "object" && c[n]));
 function applyHp(s, hpMax, b, now) {
   const keys = ["delta", "temp", "cond", "conc"].filter(k => b[k] !== undefined);
@@ -232,4 +234,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
