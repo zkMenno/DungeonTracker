@@ -1086,6 +1086,22 @@
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   }
 
+  // ── The screen stays awake while the board is open (#287, Menno 19 Nov) ─────────────────────────────────────
+  // A tablet in the middle of the table mustn't sleep mid-fight. The Screen Wake Lock is taken when the board opens,
+  // let go when the page is hidden (the browser drops it then anyway) and taken again when it comes back. Where the
+  // browser has no wake lock, or refuses one (battery saver), nothing happens and nothing is said.
+  let wake = null, waking = false;
+  async function keepAwake() {
+    if (wake || waking || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    waking = true;
+    try { const w = await navigator.wakeLock.request('screen'); wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); }
+    catch (_) { wake = null; }
+    waking = false;
+    if (wake && document.visibilityState !== 'visible') letSleep();   // hidden while it was being taken
+  }
+  function letSleep() { const w = wake; wake = null; if (w) w.release().catch(() => {}); }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (st.started) keepAwake(); } else letSleep(); });
+
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
@@ -1187,5 +1203,6 @@
     if (st.follow) followMe(false);
     motion(); drawAll();
     document.body.classList.add('ready');
+    keepAwake();
   })();
 })();

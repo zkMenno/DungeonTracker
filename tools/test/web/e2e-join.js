@@ -7,7 +7,8 @@
 //   4. /map/<code>, signed out, through the emailed one-time code (the fake mail server) → the board
 // Also: a campaign table's QR filters to that campaign's characters (none → the plain message with Add a character),
 // an unverified character in the campaign sits down too (Menno: "seat it anyway"), a new player pastes their link on the join page and sits down, a wrong code and an old one say so, a code never signs anyone in, the DM screen's and the board's QR open
-// /map?code=<code>. Screens at 390 × 844 (join-*.png in $OUT).
+// /map?code=<code>. And the board keeps the screen awake (a stubbed Screen Wake Lock: taken on open, let go when
+// hidden, taken again on return; a browser without one opens the board quietly). Screens at 390 × 844 (join-*.png in $OUT).
 // Run: node tools/test/web/e2e-join.js [server URL] (a fresh local server with the fake mail server), or through
 // bash tools/verify.sh e2e-join.
 const { chromium } = require('playwright'), fs = require('fs'), watch = require('./watch');
@@ -64,6 +65,30 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await p1.click('#bjoinbtn'); await p1.waitForSelector('#bpanel .bjqr svg');
   ok('the board\'s Join QR opens /map?code=<code> and shows the code', await qrIs(p1, '.bjqr', B + '/map?code=' + encodeURIComponent(code), true) && await p1.textContent('.bjcode code') === code);
   await shot(p1, 'board-panel');
+
+  // ── The board keeps the screen awake (#287 job 2): a stubbed Screen Wake Lock counts what the board asks for ──
+  const pw = await page();
+  await pw.addInitScript(() => {
+    window.__wl = { req: 0, rel: 0, held: 0 }; let vis = 'visible';
+    Object.defineProperty(Document.prototype, 'visibilityState', { get: () => vis, configurable: true });
+    Object.defineProperty(Document.prototype, 'hidden', { get: () => vis !== 'visible', configurable: true });
+    window.__setVis = v => { vis = v; document.dispatchEvent(new Event('visibilitychange')); };
+    const sentinel = () => { const ls = [], w = { released: false, addEventListener: (t, f) => { if (t === 'release') ls.push(f); },
+      release: async () => { if (w.released) return; w.released = true; window.__wl.rel++; window.__wl.held--; ls.forEach(f => f()); } }; return w; };
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async type => { if (type !== 'screen') throw new Error('type'); window.__wl.req++; window.__wl.held++; return sentinel(); } } });
+  });
+  await pw.goto(B + '/#signin'); await signInPw(pw, one.email); await pw.waitForSelector('#add');
+  await pw.goto(B + '/board/' + tid); await pw.waitForFunction(() => document.body.classList.contains('ready'));
+  const wl = () => pw.evaluate(() => Object.assign({}, window.__wl));
+  ok('awake: the board takes a screen wake lock when it opens', await watch.until(pw, () => window.__wl.req === 1 && window.__wl.held === 1), await wl());
+  await pw.evaluate(() => window.__setVis('hidden'));
+  ok('awake: … lets it go when the page is hidden', await watch.until(pw, () => window.__wl.rel === 1 && window.__wl.held === 0), await wl());
+  await pw.evaluate(() => window.__setVis('visible'));
+  ok('awake: … and takes it again on return (one held, never two)', await watch.until(pw, () => window.__wl.req === 2 && window.__wl.held === 1), await wl());
+  const pz = await page(); await pz.addInitScript(() => { delete Navigator.prototype.wakeLock; });
+  await pz.goto(B + '/#signin'); await signInPw(pz, one.email); await pz.waitForSelector('#add');
+  await pz.goto(B + '/board/' + tid); await pz.waitForFunction(() => document.body.classList.contains('ready'));
+  ok('awake: a browser without a wake lock opens the board as before, quietly', !pz.errs.length && !(await pz.isVisible('.btoast.bad').catch(() => false)), pz.errs);
 
   // ── 2. The QR, signed out: sign in (password), pick, the board ──
   const p2 = await page();
@@ -154,7 +179,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await pn.goto(B + '/map/' + code); await pn.waitForSelector('#login');
   ok('a code never signs anyone in: the sign-in card, nothing stored', !(await authed(pn)) && (await api('/api/tables/join', { code })).s === 401);
 
-  const errs = [p1, p2, p3, p4, p5, pd, pc, pp, po, pnw, pn].flatMap(p => p.errs);
+  const errs = [p1, pw, p2, p3, p4, p5, pd, pc, pp, po, pnw, pn].flatMap(p => p.errs);
   ok('no page errors', !errs.length, errs);
   await b.close();
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exitCode = 1; process.exit(1); });
