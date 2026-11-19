@@ -109,9 +109,9 @@
       // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
       const pic = f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '';
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
-      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' ? f.mi : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
         bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
-      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' ? f.mi : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);

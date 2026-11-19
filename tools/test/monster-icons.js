@@ -54,6 +54,9 @@ for (const m of monsters) {
   else unresolved.push(m.i + ' (' + m.t + ')');
 }
 ok(!unresolved.length, 'every monster resolves: ' + viaIcon + ' to their own icon, ' + viaType + ' to the creature-type icon' + (unresolved.length ? ' (none for: ' + unresolved.join(', ') + ')' : ''));
+const sent = require(path.join(R, 'server', 'pb_hooks', 'monster_drawn.js'));
+const shouldSend = ids.filter(i => idx.ids[i] && drawn.has(idx.ids[i][0])).sort();
+ok(JSON.stringify(sent) === JSON.stringify(shouldSend), 'server/pb_hooks/monster_drawn.js lists exactly the drawn monsters (' + sent.length + '; run python3 tools/art/icons.py)');
 const part1 = Object.keys(fam.families).filter(f => fam.families[f].part === 1 && !drawn.has(f));
 console.log('NOTE part 1 families not drawn yet: ' + (part1.join(', ') || 'none'));
 

@@ -5,7 +5,7 @@
 // the drawings its board uses (never the whole set). Pick order: the DM's picture → its own icon → the type icon.
 // The DM (laptop) makes a code table; Pip's player (a phone, 390 × 844) joins. The fight: a goblin (2024 book), a wolf
 // (2014 book), an adult red dragon (2024 book), an aboleth (book, family not drawn in part 1) and a "Mire thing"
-// (homebrew, Medium aberration). Checks the board record (mi only for book monsters), Pip's tokens, which files the
+// (homebrew, Medium aberration). Checks the board record (mi only for drawn book monsters), Pip's tokens, which files the
 // phone fetched, the DM's board and the DM screen's enemy rows.
 // Screenshots: monicons-phone-light/dark.png, monicons-dm-board.png, monicons-dm-rows.png in $OUT.
 // Run: node tools/test/web/e2e-monstericons.js [server URL], or through bash tools/verify.sh e2e-monstericons.
@@ -55,7 +55,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   // what the server tells the players: a book monster's id (mi) next to the type look, nothing for homebrew
   const rec = (await call(a, '/api/board/open', { table: tid })).j;
   const foes = rec && rec.board ? rec.board.foes : null, by = foes ? Object.fromEntries(foes.map(f => [f.id, f])) : {};
-  ok('book monsters carry their id', foes && by.gobc1.mi === 'goblin' && by.wlfc1.mi === 'wolf' && by.drgc1.mi === 'adult-red-dragon' && by.aboc1.mi === 'aboleth', foes);
+  ok('drawn book monsters carry their id', foes && by.gobc1.mi === 'goblin' && by.wlfc1.mi === 'wolf' && by.drgc1.mi === 'adult-red-dragon', foes);
+  ok('a book monster not drawn yet carries no id (its players see the type icon)', foes && !('mi' in by.aboc1) && by.aboc1.ic === 'aberration', by.aboc1);
   ok('the homebrew enemy carries no id, only its type look', foes && !('mi' in by.mirc1) && by.mirc1.ic === 'aberration', by.mirc1);
   ok('nothing else reaches the players (name, bloodied, down, conditions, look, monster id)', !!foes && foes.every(f => Object.keys(f).every(k => ['id', 'n', 'b', 'd', 'cond', 'ic', 'mi'].includes(k))), foes);
 

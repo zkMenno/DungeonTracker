@@ -93,11 +93,13 @@ check('the DM\'s choice wins; "none" hides it; a crafted look is ignored', L('Me
 const M = (src, look) => b.monsterOf(Object.assign({ src, kind: 'Small humanoid' }, look === undefined ? {} : { look }));
 check('a book monster gives its id', M('2024:goblin') === 'goblin' && M('2014:adult-red-dragon') === 'adult-red-dragon');
 check('a chosen look hides the monster (a disguise stays a disguise)', M('2024:goblin', 'none') === '' && M('2024:goblin', 'beast') === '');
+check('a monster not drawn yet gives nothing (its screen shows the type icon)', M('2024:aboleth') === '' && M('2024:constructor') === '');
 check('homebrew and crafted sources give nothing', M('') === '' && M(undefined) === '' && M('2024:') === '' && M('2023:goblin') === '' && M('2024:Goblin') === ''
   && M('2024:../x') === '' && M('2024:a--b') === '' && M('2024:' + 'a'.repeat(41)) === '' && M(['2024:goblin']) === '' && b.monsterOf(null) === '');
 { const sum = b.foesSummary({ types: { g: { src: '2024:goblin', kind: 'Small humanoid' }, h: { src: '2024:doppelganger', kind: 'Medium monstrosity', look: 'none' } },
     copies: [{ id: 'gobc1', t: 'g', name: 'Goblin 1', hp: 7, max: 7 }, { id: 'hooc1', t: 'h', name: 'Hooded stranger', hp: 9, max: 9 }] });
-  check('the summary carries mi for a book monster, none for a disguised one', sum[0].mi === 'goblin' && sum[0].ic === 'humanoid' && !('mi' in sum[1]) && !('ic' in sum[1])); }
+  check('the summary carries mi for a book monster, none for a disguised one', sum[0].mi === 'goblin' && sum[0].ic === 'humanoid' && !('mi' in sum[1]) && !('ic' in sum[1]));
+  check('the summary holds nothing else', sum.every(f => Object.keys(f).every(k => ['id', 'n', 'b', 'd', 'cond', 'ic', 'mi'].includes(k))), sum); }
 const fl = b.foesSummary({ types: { g: { kind: 'Small humanoid', name: 'Goblin' }, h: { kind: 'Medium undead', look: 'none' } },
   copies: [{ id: 'gob1', t: 'g', name: 'Goblin 1', max: 7, hp: 7 }, { id: 'hoo1', t: 'h', name: 'Stranger', max: 7, hp: 7 }, { id: 'pro1', t: '__proto__', name: 'X', max: 7, hp: 7 }] });
 check('the summary carries only the look key (ic), none when hidden or unknown', fl[0].ic === 'humanoid' && !('ic' in fl[1]) && !('ic' in fl[2]) && fl.every(x => Object.keys(x).every(k => ['id', 'n', 'b', 'd', 'cond', 'ic'].includes(k))), fl);
