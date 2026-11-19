@@ -476,6 +476,21 @@
     "use": [
       "Button: use the typed numbers",
       "Keep it short: it sits on a button."
-    ]
+    ],
+    "shared": "On a roll card at a table: the typed numbers reached the table ({table} = its name)",
+    "toDm": "On a roll card at a table: the typed numbers went to the DM only"
+  },
+  "aim": {
+    "_": [
+      "Aiming at an enemy (map mode)",
+      "On an attack card at a table with a fight running, and in the Rolls feeds: the DM’s enemy an attack is aimed at, and whether it hit."
+    ],
+    "aimAt": "Label before the enemies’ names on the attack card",
+    "hit": "Shown after the enemy’s name when the attack hits (card and feeds)",
+    "miss": "Shown after the enemy’s name when the attack misses (card and feeds)",
+    "realDice": "Tag in the Rolls feeds and the DM screen: the numbers were typed from real dice",
+    "landed": "On the damage card after a hit ({n} = damage, {name} = the enemy)",
+    "failed": "On the attack card when aiming didn’t reach the server",
+    "landFailed": "On the damage card when the damage didn’t reach the DM’s fight"
   }
 }

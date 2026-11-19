@@ -4,7 +4,7 @@
 //     a 2014 Wild Magic Barbarian), a normal check, a d100 (Quick roll), a rider added on the damage step, a heal;
 //   • wrong entries (empty, 0, too high, letters) are refused with a message and nothing is rolled;
 //   • "Roll for me" and Escape let the app roll that one; Enter uses the numbers; the first box has the focus;
-//   • typed rolls say so on the card, and play no dice;
+//   • typed rolls say so on the card, and play no dice; at a table they go to the server as own (map mode, #248);
 //   • Automatic and Throw it yourself never show the box (their own tests, throw.js and the rest, stay as they were);
 //   • the ☰ → Dice rolling choice (web app only: FEATURES.throwDice) saves 'own' and the Surge's one-off "I rolled it
 //     myself" works whatever the setting; its "Ask about advantage every time" switch is saved on this device;
@@ -125,18 +125,23 @@ withBrowser(async browser => {
   check('Automatic: the app’s dice still play', await p.evaluate(() => window.__dice === 1));
   check('no page errors (motion)', !p.errs.length, p.errs); await p.close2();
 
-  // ── at a table: typed numbers never go to the server, the card and the entry say so ──
+  // ── at a table: typed numbers go to the table marked as real dice (map mode decision 5, #248); the server checks them ──
+  // (Changed 19 Nov: before #248 they stayed on the sheet.) The stub server answers like table.pb.js, or never (__hang).
   p = await openCalm(browser, greatsword);
-  await p.evaluate(() => { window.__srv = 0; window.SHEET = { roll: () => { window.__srv++; return new Promise(() => {}); }, character: { id: 'c1' } }; SR.table = { id: 't1', name: 'Test table', members: [] }; ui.rolling = 'own'; });
+  await p.evaluate(() => { window.__srv = []; window.__hang = false; window.SHEET = { roll: b => { window.__srv.push(b); return window.__hang ? new Promise(() => {}) : Promise.resolve({ id: 'r' + window.__srv.length, vals: b.own ? b.own.vals : [[7]], d20: null, total: 0, shared: true, to: b.to, own: !!b.own }); }, unroll: () => Promise.resolve({}), character: { id: 'c1' } }; SR.table = { id: 't1', name: 'Test table', members: [] }; ui.rolling = 'own'; });
   check('(stub) the sheet counts as at a table', await p.evaluate(() => srActive()));
   await p.evaluate(() => rollCheckMode('Athletics', 6, 'norm')); await p.waitForTimeout(250);
-  check('At a table: the entry says typed numbers stay on your sheet', /doesn’t get them as its own rolls/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
-  await type(p, [14]); await p.waitForTimeout(400);
-  check('At a table: nothing sent to the server, the card says “not rolled by the table”', await p.evaluate(() => window.__srv === 0 && checkRoll.t.pick === 14 && checkRoll.srv.table === 'Test table') && /not rolled by the table/.test(await dock(p)));
-  await p.evaluate(() => { closeRoll(); rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
+  check('At a table: the entry says typed numbers go to the table as real dice', /marked 🎲 real dice/.test(await p.evaluate(() => document.querySelector('.ownask').innerText)));
+  await type(p, [14]); await p.waitForFunction(() => checkRoll && checkRoll.srv && !checkRoll.veil, null, { timeout: 6000 }).catch(() => {});
+  check('At a table: the typed 14 goes to the server as own, and the card says it was shared', await p.evaluate(() => window.__srv.length === 1 && JSON.stringify(window.__srv[0].own) === '{"vals":[[14]]}' && window.__srv[0].mod === 6 && checkRoll.t.pick === 14 && checkRoll.srv.own && checkRoll.srv.shared) && /Your own dice, shared with Test table/.test(await dock(p)));
+  await p.evaluate(() => { closeRoll(); window.__hang = true; rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
+  await type(p, [9]); await p.waitForFunction(() => checkRoll && checkRoll.srv && !checkRoll.veil, null, { timeout: 8000 }).catch(() => {});
+  check('At a table without an answer in 4 s: the typed 9 stands, the card says the table didn’t roll it', await p.evaluate(() => checkRoll.t.pick === 9 && !checkRoll.srv.shared) && /not rolled by the table/.test(await dock(p)));
+  await p.evaluate(() => { closeRoll(); window.__hang = false; window.__srv = []; rollCheckMode('Athletics', 6, 'norm'); }); await p.waitForTimeout(250);
   await click(p, '.ownask [data-own="app"]'); await p.waitForTimeout(300);
-  check('At a table: Roll for me goes to the table’s server as before', await p.evaluate(() => window.__srv === 1));
+  check('At a table: Roll for me goes to the table’s server as before (no own numbers)', await p.evaluate(() => window.__srv.length === 1 && !window.__srv[0].own));
   await p.evaluate(() => { SR.table = null; delete window.SHEET; });
+  check('no page errors (at a table)', !p.errs.length, p.errs);
   await p.close2();
 
   // ── Roll again with advantage / disadvantage: the one extra d20 is typed in too ──

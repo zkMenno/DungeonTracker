@@ -48,7 +48,7 @@ function addBoost(k, s){
   // still fails, so the tracker is right whichever way it goes
   if (k==='knack') { if (!checkRoll || !D.psi || S.psi >= D.psi.max) return; S.psi++; save(); paintRes(); paintUse(); }
   const b = {k, s, v: 0}; (tgt.boosts = tgt.boosts || []).push(b); tgt.boostOpen = true;   // on the roll now (once per kind), its die from the server (§23)
-  withRoll({ dice: [{n:1, s}], label: BOOST_NAME[k], kind: checkRoll ? checkKind(checkRoll.label) : 'attack', of: tgt.srv && tgt.srv.id }, null, res => {
+  withRoll({ dice: [{n:1, s}], label: BOOST_NAME[k], kind: checkRoll ? checkKind(checkRoll.label) : 'attack', of: tgt.srv && tgt.srv.id, again: checkRoll ? '' : 'add' }, null, res => {
     b.v = res.vals[0][0]; if (boostTgt() !== tgt) return; flipKeys.add('boost');
     fx(k==='bardic' ? 'bard' : k, () => { if (checkRoll) { paintCheck(true); flipKeys.clear(); } else paintCur(['hit']); }, [{s, v: b.v}]); });
 }

@@ -10,8 +10,9 @@
 // somewhere else (the table's server). Those two ask ownAsk() first when this is on, so every flow gets typed numbers
 // the same way it gets the server's, with no flow of its own changed. A flow can also ask for one roll by hand
 // whatever the setting (withRoll's opt.own: the surge steps' "✍️ I rolled it myself", §8c).
-// At a table (shared rolling, §23): typed numbers are never sent to the server as rolls (the server rolls fair dice
-// nobody can fake). They stay on the player's own sheet, and the card says so (srMark, srv.own).
+// At a table (shared rolling, §23): typed numbers go to the table marked 🎲 real dice (map mode decision 5, Menno 18 Nov;
+// §23 ownSend after done() here). The server checks each against its die and adds them up itself; offline, or without an
+// answer in 4 s, they stay on the player's own sheet and the card says so (srMark, srv.own).
 // The dice animation is skipped for typed numbers (the dice were real): fx() (§5) checks ownFx.
 // Defines: ownOn, ownFx, ownAsk.
 // Uses: ui (§3), esc, $ (§2), srActive, SR, localRoll (§23, at run time), reduceMotion (§4). Styles: the "My own dice" block in src/app.css.

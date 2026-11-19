@@ -142,5 +142,15 @@
     "open": "Open the board",
     "opening": "Opening…",
     "offline": "That didn’t go through. Check this device is online and try again."
+  },
+  "roll": {
+    "ownBad": "Your d{s} shows 1 to {s}, so {v} doesn’t fit. Look at the die again and type what it shows.",
+    "targetAttack": "Only an attack roll with one d20 can have a target.",
+    "targetShared": "A roll just for you can’t aim at an enemy. Roll to the table or to the DM.",
+    "noTarget": "That enemy isn’t in the fight any more, or it’s already down.",
+    "noAttack": "That attack is too old, or it isn’t yours. Roll it again to aim it.",
+    "already": "That attack already has a target.",
+    "missed": "That attack missed, so its damage doesn’t land.",
+    "tooMuch": "That’s more damage than was rolled for this attack."
   }
 }

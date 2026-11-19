@@ -139,6 +139,7 @@ document.addEventListener('click', e => {
     case 'spendres': { const rr = resBy(ds.k), n = +ds.n || 1; if (!rr || rr.max - S[rr.key] < n) return; S[rr.key] += n; save(); paintRes(); el.disabled = true; el.textContent = '{{plain:sheet.messages.spent}}'; return; }
     case 'useitem': return useItem(ds.item);
     case 'rolldmg': return cur && rollDamage(ds.v);
+    case 'aim': return aimAt(ds.id);   // map mode (#248): aim the open attack at one of the fight's enemies (§8)
     case 'savage': return savageReroll();
     case 'luck': return doLuck();
     case 'inspre': return doInsp();
