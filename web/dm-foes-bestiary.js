@@ -78,8 +78,27 @@
     }
     S.picBusy = false; H.repaint();
   }
-  // a picked file → the upload (job 3 puts the Remove background dialog in between)
-  function choosePic(id, file){ sendPic(id, file); }
+  // a picked file → the Remove background dialog (#278 job 3, web/bg-remove.js + .css, fetched on first use) → the
+  // upload. Cancel in the dialog uploads nothing. If the dialog can't load (offline, blocked), the file goes up as it is.
+  let bgLoad = null;
+  function loadBg(){
+    if (window.BGRemove) return Promise.resolve(window.BGRemove);
+    if (bgLoad) return bgLoad;
+    bgLoad = new Promise(done => {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = withV('/bg-remove.css'); document.head.appendChild(l);
+      const s = document.createElement('script'); s.src = withV('/bg-remove.js');
+      s.onload = () => done(window.BGRemove || null); s.onerror = () => { bgLoad = null; s.remove(); done(null); };
+      document.head.appendChild(s);
+    });
+    return bgLoad;
+  }
+  async function choosePic(id, file){
+    if (S.picBusy) return;
+    const bg = await loadBg();
+    const blob = bg ? await bg.dialog(file) : file;
+    if (blob) sendPic(id, blob); else H.repaint();   // Cancel: nothing sent
+    const up = H.root.querySelector('#foepicup'); if (up) up.focus();   // the focus goes back where the choice started
+  }
   async function dropPic(id){
     if (S.picBusy) return; S.picBusy = true; S.picMsg = ''; H.repaint();
     try { await H.pb.send('/api/foe-pic/' + encodeURIComponent(id), { method: 'DELETE', requestKey: null }); if (S.pics) delete S.pics[id]; }
