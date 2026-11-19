@@ -59,6 +59,7 @@ const FILES = [
   { collection: 'sheet', name: 'gear', path: 'src/text/gear.json', label: 'Sheet: gear and traits' },
   { collection: 'sheet', name: 'menu', path: 'src/text/menu.json', label: 'Sheet: ☰ menu, rests and sync' },
   { collection: 'sheet', name: 'glossary', path: 'src/text/glossary.json', label: 'Sheet: glossary bubbles (rules help)' },
+  { collection: 'sheet', name: 'board', path: 'src/text/board.json', label: 'Map board (the battle map)' },
   { collection: 'server', name: 'emails', path: 'src/text/emails.json', label: 'Emails' },
   { collection: 'server', name: 'server', path: 'src/text/server.json', label: 'Server messages' },
 ];
