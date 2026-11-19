@@ -43,7 +43,8 @@ withBrowser(async browser => {
 async function showTipShot(p){
   await p.evaluate(() => { showTab('gear'); });
   await p.waitForTimeout(300);
-  const t = p.locator('.term[data-term="Tide Charm"]'); await t.scrollIntoViewIfNeeded(); await t.click(); const ok = true;
+  // (the Favourites and gifts card, #275, lists Tide Charm a second time: take the one in the gear list)
+  const t = p.locator('[data-panel="gear"] .card:not(.gearfavs) .term[data-term="Tide Charm"]'); await t.scrollIntoViewIfNeeded(); await t.click(); const ok = true;
   await p.waitForTimeout(400);
   check('on the Gear tab, tapping the name opens the formatted tooltip', ok && await p.evaluate(() => { const b = document.querySelector('.bubble'); return !!b && /Charges/.test(b.textContent) && !!b.querySelector('b'); }));
   await p.screenshot({ path: path.join(OUT, 'item-text-390-light.png') });
