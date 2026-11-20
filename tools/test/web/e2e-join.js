@@ -146,6 +146,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
   await api('/api/collections/characters/records/' + cor.chars[0].id, { verified: true }, su, 'PATCH');
   const C1 = cor.chars[0].campaign;
   const CT = (await api('/api/collections/tables/records?filter=' + encodeURIComponent("kind='campaign' && campaign='" + C1 + "'"), null, su)).j.items[0].id;
+  // the suite's earlier tests seat their own characters at this shared campaign's table (12 at most): clear them, so
+  // Pip's seat below tests the QR, not the room left
+  for (const m of (await api('/api/collections/memberships/records?perPage=50&filter=' + encodeURIComponent("table='" + CT + "'"), null, su)).j.items || [])
+    if (m.character !== cor.chars[0].id) await api('/api/collections/memberships/records/' + m.id, null, su, 'DELETE');
   const CC = ((await api('/api/tables', null, cor.tok)).j.tables.find(x => x.id === CT) || {}).code || '';
   ok('a campaign table has a join code for its QR', /^TBL-/.test(CC), CC);
   const pc = await signedIn(cor.email);
