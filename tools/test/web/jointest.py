@@ -35,6 +35,9 @@ ok = True
 # character another account has verified can't sit at a table (#287)
 for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + urllib.parse.quote('ddb_id=900000002 && verified=true'), tok=SU)[1].get('items', []):
     req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': False}, SU)
+# the suite's earlier tests join tables from this same address within the minute: saving the rate limits unchanged
+# resets PocketBase's per-IP counters (as feedbacktest does), so they don't count against this test's joins
+req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=SU)[1]['rateLimits']}, SU)
 def check(name, cond, got=None):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 join = lambda tok, code, ch=None: req('POST', '/api/tables/join', {'code': code, **({'character': ch} if ch else {})}, tok)
@@ -117,6 +120,8 @@ s, r = join(ti, CC3, pipI['id']); check('an unverified copy of a character anoth
 req('PATCH', '/api/collections/tables/records/' + CT, {'dm': ''}, SU); req('PATCH', '/api/collections/characters/records/' + pipG['id'], {'verified': False}, SU)
 
 # ── Tries per account: 10 in 10 minutes, finding and joining alike ──
+rl = [r for r in req('GET', '/api/settings', tok=SU)[1]['rateLimits']['rules'] if r['label'] == '/api/tables/join']
+check('one Wi-Fi: a table\'s players joining in the same minute get past the per-IP limit (60 a minute, 1764300100)', rl and rl[0]['maxRequests'] >= 60, rl)
 codes = [join(tf, 'TBL-QQQQQQQ' + c)[0] for c in 'ABCDEFGHJK']
 s, r = join(tf, n['code']); check('the 11th try in 10 minutes is refused, even with the right code', codes.count(400) == 10 and s == 429, [codes, s])
 

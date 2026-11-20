@@ -41,6 +41,9 @@ ok = True
 # character another account has verified can't sit at a table (#287)
 for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + urllib.parse.quote('ddb_id=900000002 && verified=true'), tok=_su())[1].get('items', []):
     req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': False}, _su())
+# the suite's earlier tests join tables from this same address within the minute: saving the rate limits unchanged
+# resets PocketBase's per-IP counters (as feedbacktest does), so they don't count against this test's joins
+req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=_su())[1]['rateLimits']}, _su())
 R = uuid.uuid4().hex[:6]   # fresh accounts on every run (a server already used keeps the last run's)
 def check(name, cond, got=None):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
