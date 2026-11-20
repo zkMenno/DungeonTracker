@@ -14,7 +14,7 @@
 #   • replacing the picture changes pv (open boards reload it); removing it drops pv; deleting the type or the account
 #     removes the picture
 # Run: python3 tools/test/web/foepicstest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
-import json, os, struct, sys, urllib.error, urllib.request, uuid, zlib
+import urllib.parse, json, os, struct, sys, urllib.error, urllib.request, uuid, zlib
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -37,6 +37,10 @@ def user(n):
     req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
     s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
 ok = True
+# this server is shared with earlier tests, some of which leave a proof on Pip (900000002): clear it, since a copy of a
+# character another account has verified can't sit at a table (#287)
+for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + urllib.parse.quote('ddb_id=900000002 && verified=true'), tok=_su())[1].get('items', []):
+    req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': False}, _su())
 R = uuid.uuid4().hex[:6]   # fresh accounts on every run (a server already used keeps the last run's)
 def check(name, cond, got=None):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))

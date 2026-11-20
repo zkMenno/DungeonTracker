@@ -31,6 +31,10 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', MAIL = watch.MAIL;
     for (const d of ddbs) chars.push((await api('/api/collections/characters/records', { ddb_id: d, owner: a.record.id, pack: 'bare', data: { id: d }, visibility: 'party' }, a.token)).j);
     return { email, tok: a.token, id: a.record.id, chars };
   };
+  // the server is shared with earlier tests, some of which leave a proof on Pip (900000002): clear it, since a copy of a
+  // character another account has verified can't sit at a table (#287)
+  for (const c of ((await api('/api/collections/characters/records?perPage=50&filter=' + encodeURIComponent('ddb_id=900000002 && verified=true'), null, su)).j || {}).items || [])
+    await api('/api/collections/characters/records/' + c.id, { verified: false }, su, 'PATCH');
   const page = async () => { const ctx = await b.newContext({ viewport: PHONE, colorScheme: 'light', locale: 'en-GB', hasTouch: true, isMobile: true });
     const p = await ctx.newPage(); p.setDefaultTimeout(20000); p.errs = []; watch(p, p.errs); return p; };
   const signInPw = async (p, email) => { await p.waitForSelector('#login'); await p.fill('input[name=email]', email);

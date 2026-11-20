@@ -13,7 +13,7 @@
 #     made from here: the server writes `campaign` from D&D Beyond)
 # Accounts (jnd, jna, jnb, jnc, jne, jnf, jng, jni) and their characters are made here; run against a fresh local server:
 #   python3 tools/test/web/jointest.py [server URL] (default http://127.0.0.1:8090), or bash tools/verify.sh jointest
-import json, sys, urllib.error, urllib.request
+import urllib.parse, json, sys, urllib.error, urllib.request
 B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
 
 def req(method, path, body=None, tok=None):
@@ -31,6 +31,10 @@ def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'pack': 'bare', 'data': {'id': ddb}, 'visibility': 'party'}, tok)[1]
 verify = lambda rid: req('PATCH', '/api/collections/characters/records/'+rid, {'verified': True}, SU)
 ok = True
+# this server is shared with earlier tests, some of which leave a proof on Pip (900000002): clear it, since a copy of a
+# character another account has verified can't sit at a table (#287)
+for c in req('GET', '/api/collections/characters/records?perPage=50&filter=' + urllib.parse.quote('ddb_id=900000002 && verified=true'), tok=SU)[1].get('items', []):
+    req('PATCH', '/api/collections/characters/records/' + c['id'], {'verified': False}, SU)
 def check(name, cond, got=None):
     global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:300]))
 join = lambda tok, code, ch=None: req('POST', '/api/tables/join', {'code': code, **({'character': ch} if ch else {})}, tok)
