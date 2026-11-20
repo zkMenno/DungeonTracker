@@ -83,6 +83,7 @@
   "table": {
     "signIn": "Sign in to roll with your table.",
     "tooMany": "That’s a lot of rolls at once. Wait a few seconds and roll again.",
+    "tooManyJoins": "Too many tries at a table code. Wait 10 minutes, or ask for the new code.",
     "tooManyDmSaves": "That’s a lot of saves from the DM screen at once. Wait a minute: your changes stay on this device.",
     "busy": "Lots of rolls right now. Your roll stays on this device this time.",
     "notThere": "That table isn’t there any more, or this character isn’t at it. Reload to see your tables.",

@@ -108,6 +108,7 @@
     ],
     "signIn": "Rolling while signed out",
     "tooMany": "Too many rolls in a few seconds",
+    "tooManyJoins": "Joining a table: more than 10 code tries from one account in 10 minutes",
     "tooManyDmSaves": "DM screen: more than 120 monster or fight saves in a minute from one account",
     "busy": "Shared rolls: the server is busy (the sheet then rolls on the device, unshared)",
     "notThere": "Rolling to a table you're not at (or one that's gone)",

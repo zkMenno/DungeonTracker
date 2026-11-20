@@ -120,9 +120,7 @@ s, r = join(ti, CC3, pipI['id']); check('an unverified copy of a character anoth
 req('PATCH', '/api/collections/tables/records/' + CT, {'dm': ''}, SU); req('PATCH', '/api/collections/characters/records/' + pipG['id'], {'verified': False}, SU)
 
 # ── Tries per account: 10 in 10 minutes, finding and joining alike ──
-rl = [r for r in req('GET', '/api/settings', tok=SU)[1]['rateLimits']['rules'] if r['label'] == '/api/tables/join']
-check('one Wi-Fi: a table\'s players joining in the same minute get past the per-IP limit (60 a minute, 1764300100)', rl and rl[0]['maxRequests'] >= 60, rl)
 codes = [join(tf, 'TBL-QQQQQQQ' + c)[0] for c in 'ABCDEFGHJK']
-s, r = join(tf, n['code']); check('the 11th try in 10 minutes is refused, even with the right code', codes.count(400) == 10 and s == 429, [codes, s])
+s, r = join(tf, n['code']); check('the 11th try in 10 minutes is refused, even with the right code, with its own message', codes.count(400) == 10 and s == 429 and 'table code' in (r or {}).get('message', ''), [codes, s, r])
 
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

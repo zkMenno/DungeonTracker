@@ -355,7 +355,7 @@ routerAdd("POST", "/api/tables", (e) => {
 // minutes per account (both kinds of call count), so guessing gets nowhere.
 routerAdd("POST", "/api/tables/join", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
-  if (!u.allowJoin(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
+  if (!u.allowJoin(me)) throw new TooManyRequestsError("{{plain:server.table.tooManyJoins}}");
   const code = u.cleanCode(b.code), wrong = () => new BadRequestError("{{plain:server.table.codeWrong}}");
   const find = app => { if (!code) return null; try { return app.findFirstRecordByFilter("tables", "(kind = 'code' || kind = 'campaign') && code = {:c}", { c: code }); } catch (_) { return null; } };
   if (!b.character) {
