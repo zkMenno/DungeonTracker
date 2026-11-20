@@ -28,7 +28,7 @@
     "portraitWhat": "A picture you upload for a character, in place of its D&D Beyond portrait. We shrink it to 512 × 512 pixels and keep only the picture itself: no location, camera or date from the original file",
     "portraitWhy": "To show it on that sheet, to the same people who can see the sheet",
     "portraitHowLong": "Until you switch back to the D&D Beyond portrait, remove the character or delete your account",
-    "trackersWhat": "Your trackers (HP, uses, slots, coins, items added in the app) and your notes. If you run a table: the enemies you keep and your fights on the DM screen",
+    "trackersWhat": "Your trackers (HP, uses, slots, coins, items added in the app) and your notes. If you run a table: the enemies you keep, the pictures you upload for their tokens (players see one only while that enemy is on their map) and your fights on the DM screen",
     "trackersWhy": "That’s what the app is for",
     "trackersHowLong": "Until you delete them or your account",
     "partyWhat": "Party log notes, with your character’s name",

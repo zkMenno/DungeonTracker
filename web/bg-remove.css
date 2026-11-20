@@ -1,0 +1,22 @@
+/* ── Remove background dialog (#278 job 3; web/bg-remove.js) ───────────────────────────────────────────────
+   Loaded with web/bg-remove.js only when a token picture is picked (the enemy form, web/dm-foes-bestiary.js).
+   The picture sits on a checkerboard, so what became see-through reads as see-through; the buttons wrap on a phone
+   with the primary "Use this" last, on the right (DESIGN.md §2). Buttons are the host page's .btn. */
+.bgdlg{max-width:min(520px,calc(100vw - 32px));width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:18px;padding:20px;
+  background:var(--surface);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.5);overscroll-behavior:contain}
+.bgdlg::backdrop{background:rgba(5,10,15,.6)}
+.bgdlg .bgh{font-family:var(--f-display);margin:0 0 12px;font-size:1.375rem;text-wrap:balance}
+.bgchk{display:grid;place-items:center;border-radius:12px;padding:8px;margin:0 0 12px;
+  background:repeating-conic-gradient(color-mix(in srgb,var(--ink) 14%,transparent) 0 25%,transparent 0 50%) 0 0/16px 16px}
+.bgchk canvas{display:block;max-width:100%;max-height:min(46dvh,360px);width:auto;height:auto}
+.bgtol{display:grid;gap:4px;margin:0 0 8px}
+.bgtol input{box-sizing:border-box;width:100%;margin:0;padding:0;min-height:44px;accent-color:var(--brass)}   /* the page's input padding made it overflow at 390 px */
+.bgnote{margin:0 0 12px;line-height:1.45;text-wrap:pretty}
+/* the tools (Remove background, Undo) on the left, the choice (Cancel, Use this) on the right; on a phone the choice
+   wraps to its own row, still on the right, with room between the rows (Menno, 19 Nov) */
+.bgbtns{display:flex;flex-wrap:wrap;gap:16px 8px;justify-content:space-between;align-items:center}
+.bgtools,.bgact{display:flex;flex-wrap:wrap;gap:8px}
+.bgact{margin-left:auto}
+.bgbtns .btn{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+@media (prefers-reduced-motion:no-preference){ .bgdlg[open]{animation:bgin var(--t-fade,150ms) var(--ease,cubic-bezier(.2,.8,.2,1))} }
+@keyframes bgin{from{opacity:0}to{opacity:1}}

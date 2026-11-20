@@ -42,6 +42,7 @@ routerAdd("POST", "/api/foes/types", (e) => {
     for (const id of del) {
       if (!f.goodId(id)) continue;
       try { tx.delete(tx.findFirstRecordByFilter("foe_types", "owner = {:me} && eid = {:id}", { me, id })); } catch (_) {}
+      try { tx.delete(tx.findFirstRecordByFilter("foe_pics", "owner = {:me} && eid = {:id}", { me, id })); } catch (_) {}   // its token picture goes with it (#278)
     }
     let count = tx.findRecordsByFilter("foe_types", "owner = {:me}", "", 100, 0, { me }).length;
     for (const t of clean) {

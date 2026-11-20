@@ -1277,6 +1277,12 @@ a.tmlink{text-decoration:none;color:var(--ink)}
 .dmmain .sech{margin:0}
 .dmmain p{margin:0}
 .dmfield{display:grid;gap:4px}
+/* the enemy's own token picture (#278 job 2): a round preview on a checkerboard, so a see-through background reads as one */
+.foepic{margin-bottom:8px}
+#foepiclab{font-weight:600}   /* reads like the form's other field names (they are labels) */
+.foepicrow{align-items:center;gap:8px;flex-wrap:wrap}
+.foepicprev{width:56px;height:56px;border-radius:50%;object-fit:cover;border:2px solid #B3261E;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/12px 12px}
+.foepicrow .btn:last-child{margin-left:auto}
 .dmfield input,.dmfield select{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink);min-height:44px;box-sizing:border-box;width:100%}
 .dmcode{display:grid;gap:6px;padding:12px;border-radius:10px;border:1px dashed var(--brass);background:color-mix(in srgb,var(--brass) 8%,transparent)}
 /* the other hosts' board links on the DM's Board card (#266) */
@@ -1391,6 +1397,9 @@ details.dmbecome:not([open]){gap:0}
 .foerow{border-radius:12px;background:var(--raised);border:1px solid var(--line);overflow:hidden}
 .foerow.open{border-color:var(--brass)}
 .foerow.down .foename{text-decoration:line-through;opacity:.7}
+/* the enemy's token look in its row (#289: its own monster icon, else #278's type icon), the size of two lines of text */
+.foeic{width:1.9em;height:1.9em;vertical-align:-.6em;margin-right:8px;color:var(--ink);--tb:var(--surface)}
+.foeic:not(.mon){width:1.4em;height:1.4em;vertical-align:-.3em}
 .foehead{display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"n ac hp" "bar bar bar";gap:4px 12px;align-items:center;width:100%;min-height:44px;padding:8px 12px;text-align:left;font:inherit;color:var(--ink);background:transparent;border:0;cursor:pointer;transition:background .12s ease,transform var(--t-press) var(--ease-out)}
 @media (hover:hover) and (pointer:fine){ .foehead:hover{background:color-mix(in srgb,var(--brass) 8%,transparent)} }
 .foehead:active{transform:scale(.98)}   /* a whole row: the cards' press (.trycard), with the app's press timing (DESIGN.md §4) */
@@ -1492,3 +1501,15 @@ details.dmbecome:not([open]){gap:0}
 .dmcallout { margin-top: 12px; }
 .dmcalll { margin: 6px 0 0; display: grid; gap: 4px; }
 .dmcall { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-radius: 12px; border: 1px dashed var(--line); }
+/* Joining a table (/map, web/map.js, #287): the code box and the character picker, one full-width button each */
+#join .dmfield input{font-size:1.1rem}
+#join #jcode{letter-spacing:.12em}
+.jpick{display:grid;gap:8px;margin:12px 0}
+.jchar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;text-align:left;width:100%;min-width:0}
+.jchar .jname{min-width:0;overflow-wrap:anywhere;font-weight:600}
+.jchar .small{flex:none}
+/* the players' Join QR on the DM screen's Board card (#287) */
+.dmjoin{margin-top:10px}
+.dmjoin code{font-size:1.15rem;letter-spacing:.08em}
+.dmjoin .dmqr{justify-self:start;background:#fff;padding:6px;border-radius:10px;line-height:0}
+.dmjoin .dmqr svg{max-width:min(220px,100%);height:auto}

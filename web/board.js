@@ -37,6 +37,12 @@
 // 📍 Place on board opened it (loadFx); BOARD.send and BOARD.toast let the effects layer use the board's route calls and
 // toasts. Summons (k "s") are tokens here like any other: the caster's ring, an emoji face, HP from the caster's
 // companion on the sheet (play state.pet) or the board's own (P2-3 a), Dismiss for the caster and the DM.
+// Cover shapes (#291, "simple fog"; roles: the project doc claude/map-mode-parity.md): opaque rectangles, squares and
+// circles in #bcovers, over the maps and under the tokens (boards.covers; POST /api/board/cover). The DM adds one in
+// two taps (Cover, then a shape: it lands in the middle of the screen), drags it, resizes it by its corners, recolours
+// or removes it in the Cover panel; anyone at the table moves one unless the board is locked (on a touch screen with a
+// short hold, so a finger on a big cover still pans the map). The DM sees them dimmed (Menno, 19 Nov), everyone else
+// opaque. Moves, resizes and removals are in the shared Undo.
 // Globals: window.BOARD (frozen; geom, view, fx, state(), motion, tokenEl, send, toast). Uses PocketBase (pocketbase.umd.js) and BOARD_MODEL
 // (board-model.js).
 (() => {
@@ -73,7 +79,10 @@
     fight: null, fightV: 0, turns: null, live: false, started: false,
     view: { x: 0, y: 0, z: 1 }, follow: false, mode: '',    // mode: '' | 'grid' | 'corners' | 'maps'
     corners: [], pop: null, panel: '', mapSel: '', dragging: null, feed: '', ask: null,
+    coverSel: '', coverCol: '',   // the DM's selected cover (Cover panel) and the colour the next one gets
   };
+  const COVER_COLS = ['night', 'stone', 'parchment', 'forest', 'water'];
+  const COVER_KEY = 'dt-board-cover-col';
   const VIEW_KEY = 'dt-board-view-' + TID;
   const BOARD_DEVICE = (() => { let d = ls.get('dt-board-device'); if (typeof d !== 'string' || !/^[a-z0-9]{8,16}$/.test(d)) {
     d = 'b' + Array.from(crypto.getRandomValues(new Uint8Array(11)), x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); ls.set('dt-board-device', d); } return d; })();
@@ -98,6 +107,7 @@
     if (!uid) return '{{plain:board.who.someone}}';
     if (uid === st.me) return '{{plain:board.who.you}}';
     if (uid === st.dmId) return '{{plain:board.who.dm}}';
+    if (uid === 'tablet') return '{{plain:board.who.tablet}}';
     for (const id of Object.keys(st.chars)) { const c = st.chars[id]; if (c && c.rec && c.rec.owner === uid) return c.rec.name || memberName(id); }
     return '{{plain:board.who.someone}}';
   }
@@ -106,10 +116,12 @@
     if (t.k === 'f') {
       const f = (st.board.foes || []).find(x => x.id === t.id) || { n: '?', b: false, d: false, cond: [] };
       const c = st.isDm && st.fight ? (st.fight.copies || []).find(x => x.id === t.id) : null;
+      // the DM's own picture for this enemy type (#278 job 2): through the board's route, only while it stands here
+      const pic = f.pv && /^[a-z0-9]{1,16}$/.test(f.pv) && st.fileToken ? '/api/board/foe/' + TID + '/' + t.id + '?v=' + f.pv + '&token=' + encodeURIComponent(st.fileToken) : '';
       // the DM sees the copy as it is; players what the DM lets them (#263: the server's summary, an HP bar in tenths at most)
-      if (c) return { name: c.name || f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
+      if (c) return { name: c.name || f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', foe: true, readable: true, hp: c.hp, max: c.max, temp: 0, cond: Array.isArray(c.cond) ? c.cond : [], conc: null,
         bloodied: c.hp > 0 && c.hp * 2 < c.max, down: c.hp <= 0, ring: '#B3261E', mine: false, mayEdit: true, vis: visOf(c) };
-      return { name: f.n, pic: '', look: LOOKS.includes(f.ic) ? f.ic : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
+      return { name: f.n, pic, look: LOOKS.includes(f.ic) ? f.ic : '', mi: typeof f.mi === 'string' && /^[a-z0-9-]{1,40}$/.test(f.mi) ? f.mi : '', foe: true, readable: false, hp: null, max: null, temp: 0, bar: Number.isInteger(f.p) ? Math.max(0, Math.min(10, f.p)) / 10 : null,
         cond: f.cond || [], conc: null, bloodied: !!f.b, down: !!f.d, ring: '#B3261E', mine: false, mayEdit: false };
     }
     if (t.k === 's') return summonInfo(t);
@@ -201,6 +213,7 @@
   function applyView(glide) {
     const w = $('#bworld'); if (!w) return;
     w.style.transform = 'translate(' + st.view.x + 'px,' + st.view.y + 'px) scale(' + st.view.z + ')';
+    if (st.coverSel) { const cv = $('#bcovers'); if (cv) cv.style.setProperty('--iz', String(1 / st.view.z)); }
     ls.set(VIEW_KEY, { x: st.view.x, y: st.view.y, z: st.view.z, follow: st.follow, w: innerWidth, h: innerHeight });
     const v = { x: st.view.x, y: st.view.y, z: st.view.z, glide: !!glide };
     for (const fn of viewSubs) { try { fn(Object.assign({}, v)); } catch (e) { console.error(e); } }
@@ -247,7 +260,7 @@
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
   // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────
-  function drawAll() { drawMaps(); drawGrid(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
+  function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
   function drawMaps() {
     const box = $('#bmaps'); if (!box) return;
     const want = visibleMaps().slice().sort((a, b) => a.order - b.order);
@@ -274,6 +287,71 @@
     // parchment under the grid only while there's no map (spec "Empty and offline")
     const paper = $('#bpaper'); paper.style.cssText = g.style.cssText.replace(/background-size[^;]*;?/, ''); paper.hidden = !!visibleMaps().length;
   }
+  // ── Cover shapes (#291) ─────────────────────────────────────────────────────────────────────────────────
+  // anyone at the table moves a cover unless the board is locked (the server checks: board_cover.js mayCover)
+  const mayMoveCover = () => st.live && !!st.board && (st.isDm || !st.board.locked);
+  function drawCovers() {
+    const box = $('#bcovers'); if (!box || !st.board) return;
+    const list = st.board.covers || [];
+    if (st.coverSel && !list.some(c => c.id === st.coverSel)) st.coverSel = '';
+    box.style.setProperty('--iz', String(1 / st.view.z));
+    for (const el of [...box.children]) if (!list.some(c => c.id === el.dataset.id)) el.remove();
+    list.forEach((c, i) => {
+      let el = box.querySelector('[data-id="' + c.id + '"]');
+      if (!el) { el = document.createElement('div'); el.className = 'bcover'; el.dataset.id = c.id; box.appendChild(el); }
+      if (pan && (pan.kind === 'cover' || pan.kind === 'coverSize') && pan.id === c.id && pan.moved) return;   // under the finger: the drag draws it
+      paintCover(el, c, c);
+      el.style.zIndex = String(i);
+    });
+  }
+  function paintCover(el, c, at) {
+    const sq = G().sq, p = sqToWorld(at.x, at.y), sel = st.isDm && st.coverSel === c.id;
+    el.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px)';
+    el.style.width = (at.w * sq) + 'px'; el.style.height = (at.h * sq) + 'px';
+    el.dataset.col = COVER_COLS.includes(at.col || c.col) ? (at.col || c.col) : 'night';
+    el.classList.toggle('circle', c.sh === 'circle'); el.classList.toggle('sel', sel); el.classList.toggle('mov', mayMoveCover());
+    const want = sel ? ['nw', 'ne', 'sw', 'se'] : [];
+    if (el.querySelectorAll('.bch').length !== want.length) el.innerHTML = want.map(h => '<span class="bch ' + h + '" data-h="' + h + '"></span>').join('');
+  }
+  // where a drag of cover c puts it: whole move (dx, dy in screen px), or a resize from handle h; half-square steps
+  function coverDragTo(c, kind, h, dx, dy) {
+    const k = 1 / (st.view.z * G().sq), q = v => Math.round(v * 2) / 2, ddx = dx * k, ddy = dy * k;
+    if (kind === 'cover') return { x: q(c.x + ddx), y: q(c.y + ddy), w: c.w, h: c.h, col: c.col };
+    let x = c.x, y = c.y, w = c.w, hh = c.h;
+    if (c.sh === 'rect') {
+      if (h.includes('e')) w = c.w + ddx; if (h.includes('w')) { w = c.w - ddx; }
+      if (h.includes('s')) hh = c.h + ddy; if (h.includes('n')) { hh = c.h - ddy; }
+      w = Math.min(200, Math.max(0.5, q(w))); hh = Math.min(200, Math.max(0.5, q(hh)));
+      if (h.includes('w')) x = c.x + c.w - w; if (h.includes('n')) y = c.y + c.h - hh;
+    } else {   // a square or circle keeps its sides equal: the drag along the handle's diagonal
+      const sx = h.includes('e') ? 1 : -1, sy = h.includes('s') ? 1 : -1;
+      w = Math.min(200, Math.max(0.5, q(c.w + (sx * ddx + sy * ddy) / 2))); hh = w;
+      if (sx < 0) x = c.x + c.w - w; if (sy < 0) y = c.y + c.h - w;
+    }
+    return { x, y, w, h: hh, col: c.col };
+  }
+  async function coverSend(body) {
+    if (!st.live) { toast('{{plain:board.msg.offline}}', 'bad'); return null; }
+    try { const r = await api('/api/board/cover', Object.assign({ table: TID }, body)); takeBoard(r.board, { quiet: true, own: true }); return r.board; }
+    catch (e) { toast(errText(e), 'bad'); readBoard().catch(() => {}); return null; }
+  }
+  // the DM's two taps: Cover (the panel), then a shape. It lands in the middle of the screen, a room's size, selected.
+  async function addCover(sh) {
+    // the middle of what the DM can see: above the panel when it's a bottom sheet (phones)
+    const pr = ($('#bpanel') || { getBoundingClientRect: () => ({ top: innerHeight, left: 0 }) }).getBoundingClientRect(), under = pr.left < innerWidth / 4 && pr.top > innerHeight / 3;
+    const g = G(), mid = toWorld(innerWidth / 2, under ? (64 + pr.top) / 2 : innerHeight / 2), w = sh === 'rect' ? 6 : 4, h = 4;
+    const q = v => Math.round(v * 2) / 2, x = q((mid.x - g.ox) / g.sq - w / 2), y = q((mid.y - g.oy) / g.sq - h / 2);
+    const before = new Set((st.board.covers || []).map(c => c.id));
+    const b = await coverSend({ op: 'place', cover: { sh, x, y, w, h, col: st.coverCol || 'night' } });
+    const made = b && (b.covers || []).find(c => !before.has(c.id));
+    if (made) { st.coverSel = made.id; drawCovers(); paintPanel(); }
+  }
+  function selectCover(id) {
+    st.coverSel = id;
+    if (st.panel !== 'cover') { st.panel = 'cover'; st.mode = 'cover'; closePop(); }
+    paintPanel(); drawAll();
+  }
+
   function drawTokens() {
     const box = $('#btokens'); if (!box || !st.board) return;
     const list = st.board.tokens || [];
@@ -282,7 +360,7 @@
       let el = box.querySelector('[data-id="' + t.id + '"]');
       if (!el) {
         el = document.createElement('button'); el.type = 'button'; el.className = 'btok'; el.dataset.id = t.id;
-        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
+        el.innerHTML = '<span class="bface"><img alt="" draggable="false" hidden><span class="bini" aria-hidden="true"></span><svg class="blook" aria-hidden="true" hidden><use></use><use class="bmark"></use></svg></span><span class="bbadge" aria-hidden="true" hidden></span><span class="bhp" aria-hidden="true"><i></i></span><span class="bconds" aria-hidden="true"></span>';
         // a picture that won't load (D&D Beyond unreachable, an old address) shows the initial instead
         const im = el.querySelector('img'); im.addEventListener('error', () => { im.dataset.bad = im.getAttribute('src') || ''; im.hidden = true; paintToken(el, (st.board.tokens || []).find(x => x.id === el.dataset.id) || t); });
         box.appendChild(el);
@@ -310,6 +388,24 @@
   // Same list as server/pb_hooks/board_utils.js LOOKS; the server sends a copy's key (ic), never its creature type.
   const LOOKS = ['swarm', 'beast', 'undead', 'dragon', 'humanoid', 'monstrosity', 'fiend', 'elemental', 'giant', 'construct', 'plant', 'fey', 'celestial', 'aberration', 'ooze'];
   const TOKEN_ICONS = '/token-icons.svg' + (ASSET_V['/token-icons.svg'] ? '?v=' + ASSET_V['/token-icons.svg'] : '');
+  // monster icons (#289, tools/art/icons.py): /monster-icons/index.json maps a book monster's id to [family, accent,
+  // mark]; each drawn family is its own small SVG, so a board fetches only its own monsters' drawings. The index loads
+  // once, the first time an enemy has an id (mi); until then, and for a family not drawn yet, the type icon shows.
+  // Same as web/dm-foes.js monsterIcon.
+  let miIdx = null, miWait = null;
+  function monsterIcon(id) {
+    if (!id) return null;
+    if (!miIdx) {
+      if (!miWait) miWait = fetch(ASSET_V['/monster-icons/index.json'] ? '/monster-icons/index.json?v=' + ASSET_V['/monster-icons/index.json'] : '/monster-icons/index.json')
+        .then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => { miIdx = j && j.ids && Array.isArray(j.drawn) ? j : { v: '', ids: {}, drawn: [] }; if (st.board) drawTokens(); });
+      return null;
+    }
+    const e = Object.prototype.hasOwnProperty.call(miIdx.ids, id) ? miIdx.ids[id] : null;
+    if (!e || !miIdx.drawn.includes(e[0])) return null;
+    const q = '?v=' + miIdx.v;
+    return { href: '/monster-icons/' + e[0] + '.svg' + q + '#m', acc: e[1], mark: e[2] ? '/monster-icons/marks.svg' + q + '#k-' + e[2] : '' };
+  }
   function paintToken(el, t) {
     const i = info(t), sq = G().sq, p = sqToWorld(t.x, t.y);
     el.style.width = el.style.height = (t.sz * sq) + 'px';
@@ -320,13 +416,19 @@
     el.classList.toggle('active', activeChar() === t.id);
     el.setAttribute('aria-label', label(t, i));
     const img = el.querySelector('img'), ini = el.querySelector('.bini');
-    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), useLook = !!(i.look && !(i.pic && img.dataset.bad !== i.pic));
+    const look = el.querySelector('.blook'), badge = el.querySelector('.bbadge'), hasPic = !!(i.pic && img.dataset.bad !== i.pic);
+    const mic = hasPic ? null : monsterIcon(i.mi), useLook = !hasPic && !!(mic || i.look);   // pick order: picture → own icon → type icon
     if (i.pic && img.dataset.bad !== i.pic) { if (img.getAttribute('src') !== i.pic) img.src = i.pic; img.hidden = false; ini.textContent = ''; }
     else { img.hidden = true; img.removeAttribute('src'); ini.textContent = useLook ? '' : i.emo || initialOf(i.name); }
     // an enemy's look (#278): its creature type's icon in the middle, its initial and copy number in a badge ("G2")
-    look.toggleAttribute('hidden', !useLook); badge.hidden = !useLook;   // (an <svg> has no .hidden property: the attribute)
-    if (useLook) { const href = TOKEN_ICONS + '#t-' + i.look; if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
-      badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
+    // (with the DM's own picture, #278 job 2, the badge stays: two goblins with one picture still read G1 and G2)
+    const useBadge = useLook || (i.foe && hasPic);
+    look.toggleAttribute('hidden', !useLook); badge.hidden = !useBadge; if (!useLook) el.classList.remove('mon');   // (an <svg> has no .hidden property: the attribute)
+    if (useLook) { const href = mic ? mic.href : TOKEN_ICONS + '#t-' + i.look, mk = look.lastChild, mkHref = mic ? mic.mark : '';
+      if (look.firstChild.getAttribute('href') !== href) look.firstChild.setAttribute('href', href);
+      if ((mk.getAttribute('href') || '') !== mkHref) { if (mkHref) mk.setAttribute('href', mkHref); else mk.removeAttribute('href'); }
+      look.classList.toggle('mon', !!mic); el.classList.toggle('mon', !!mic); if (mic) look.style.setProperty('--ia', mic.acc); else look.style.removeProperty('--ia'); }
+    if (useBadge) { badge.textContent = initialOf(i.name) + ((/\s(\d{1,2})$/.exec(i.name.trim()) || [])[1] || ''); }
     el.classList.toggle('summon', !!i.summon);
     const bar = el.querySelector('.bhp');
     // (summons too: their HP bar under the token; an enemy's only when the DM shows players its HP bar, #263, and then on the DM's board too)
@@ -417,7 +519,7 @@
         cond: i.cond.slice(), conc: i.conc || null, active: activeChar() === t.id }; }) : [];
     return JSON.parse(JSON.stringify({ tokens, grid: { sq: g.sq, ox: g.ox, oy: g.oy, show: g.show !== false },
       turn: { on: turnsOn(), active: activeChar(), round: turnsOn() ? +st.turns.round || 0 : 0, used: (b && b.turn && b.turn.used) || {} },
-      foes: b ? b.foes : [], fx: b ? b.fx : [], mineChars: Object.keys(st.chars).filter(id => st.chars[id].rec && st.chars[id].rec.owner === st.me),
+      foes: b ? b.foes : [], fx: b ? b.fx : [], covers: b ? b.covers : [], mineChars: Object.keys(st.chars).filter(id => st.chars[id].rec && st.chars[id].rec.owner === st.me),
       seated: st.members.map(m => m.character), locked: !!(b && b.locked), live: st.live, isDm: st.isDm, me: st.me, table: TID, phone: phone() }));
   }
 
@@ -436,13 +538,14 @@
     set('#bredo', undefined, !(b && (b.redo || []).length && mayHistory()));
     const mode = $('#bmode'); if (mode) { mode.textContent = turnsOn() ? '{{plain:board.bar.turnMode}}' : '{{plain:board.bar.freeMode}}'; mode.classList.toggle('turn', turnsOn()); }
     const lk = $('#block'); if (lk) { lk.setAttribute('aria-pressed', String(!!(b && b.locked))); lk.disabled = !st.live; lk.querySelector('.blab').textContent = b && b.locked ? '{{plain:board.bar.locked}}' : '{{plain:board.bar.lock}}'; }
-    for (const id of ['#bmapsbtn', '#bgridbtn']) set(id, undefined, !st.live);
-    set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid');
+    for (const id of ['#bmapsbtn', '#bgridbtn', '#bcoverbtn']) set(id, undefined, !st.live);
+    set('#bmapsbtn', st.panel === 'maps'); set('#bgridbtn', st.panel === 'grid'); set('#bcoverbtn', st.panel === 'cover');
     set('#btabbtn', st.panel === 'tablet', !st.live);
     const tb = $('#btabbtn'); if (tb) tb.hidden = TABLET;   // a tablet session can't host a link
+    const jb = $('#bjoinbtn'); if (jb) { jb.hidden = !st.joinCode; set('#bjoinbtn', st.panel === 'join'); }
     const lockNote = $('#blocknote'); if (lockNote) lockNote.hidden = !(b && b.locked && !st.isDm);
     document.body.classList.toggle('dm', st.isDm);
-    for (const m of ['grid', 'corners', 'maps']) document.body.classList.toggle('mode-' + m, st.mode === m);
+    for (const m of ['grid', 'corners', 'maps', 'cover']) document.body.classList.toggle('mode-' + m, st.mode === m);
   }
   function paintEmpty() {
     const e = $('#bempty'); if (!e) return;
@@ -471,9 +574,9 @@
   // ── The board from the server ───────────────────────────────────────────────────────────────────────────
   // A board as the routes send it ({…, canUndo}) or as realtime sends the record (undo and redo lists)
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
-    foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0,
+    foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: Array.isArray(r.undo) ? r.undo : (r.canUndo ? [{}] : []), redo: Array.isArray(r.redo) ? r.redo : (r.canRedo ? [{}] : []), turn: r.turn || {}, v: +r.v || 0,
     party: Array.isArray(r.party) ? r.party : [] });   // the seats' HP and conditions (#252)
-  const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k].join(':') : '';
+  const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
   // take in a newer board; says (toast) when someone else's undo or redo moved a token, and slides what moved
   function takeBoard(raw, opts) {
     const nb = norm(raw), ob = st.board;
@@ -499,7 +602,7 @@
         const tk = nb.tokens.find(x => x.id === last.id); toast('{{plain:board.turn.wentOver who=' + (tk ? info(tk).name : '?') + ' n=' + last.o + '}}'); }
       cause = { remote: !own, step: (opts && opts.step) || stepped, back: !!(opts && opts.back), slide: !(opts && opts.noSlide), by };
     }
-    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid) && JSON.stringify(ob.fx) === JSON.stringify(nb.fx) && JSON.stringify(ob.party) === JSON.stringify(nb.party);
+    const mapsChanged = ob && !moved.length && JSON.stringify(ob.tokens) === JSON.stringify(nb.tokens) && entryKey(ob.undo[ob.undo.length - 1]) === entryKey(nb.undo[nb.undo.length - 1]) && JSON.stringify(ob.foes) === JSON.stringify(nb.foes) && ob.locked === nb.locked && JSON.stringify(ob.grid) === JSON.stringify(nb.grid) && JSON.stringify(ob.fx) === JSON.stringify(nb.fx) && JSON.stringify(ob.party) === JSON.stringify(nb.party) && JSON.stringify(ob.covers) === JSON.stringify(nb.covers);
     st.board = nb;
     if (moved.length && !(opts && opts.noSlide)) slideTokens(moved);
     drawAll();
@@ -508,6 +611,7 @@
     if (st.isDm && ob && JSON.stringify(ob.foes) !== JSON.stringify(nb.foes)) readFight();
   }
   const stepText = (dir, e) => {
+    if (e && e.v) return dir === 'undo' ? '{{plain:board.undo.coverUndone who=' + whoName(e.by) + '}}' : '{{plain:board.undo.coverRedone who=' + whoName(e.by) + '}}';
     const t = (st.board && st.board.tokens || []).find(x => x.id === e.id), n = t ? info(t).name : memberName(e.id) || '?';
     return dir === 'undo' ? '{{plain:board.undo.undone name=' + n + ' who=' + whoName(e.by) + '}}' : '{{plain:board.undo.redone name=' + n + ' who=' + whoName(e.by) + '}}';
   };
@@ -571,6 +675,8 @@
     const t = (list.tables || []).find(x => x.id === TID);
     st.name = (t && t.name) || rec.name || ''; st.members = (t && t.members) || []; st.dmId = rec.dm || ''; st.isDm = !!st.dmId && st.dmId === st.me; st.turns = rec.turns || null;
     st.feed = (t && typeof t.feed === 'string' && ID.test(t.feed)) ? t.feed : '';
+    // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
+    st.joinCode = t && (t.kind === 'code' || t.kind === 'campaign') ? String(t.code || '') : '';
   }
   // everything again: at the start and after every reconnect (realtime resubscribes by itself but misses what
   // happened meanwhile)
@@ -732,13 +838,33 @@
       st.dragging = { id: t.id, sx: e.clientX, sy: e.clientY, wx: p.x, wy: p.y, from: { x: t.x, y: t.y }, moved: false, may: mayMove(t), pid: e.pointerId };
       tokEl.setPointerCapture(e.pointerId); return;
     }
+    // a cover (#291): the DM's handles resize it; a mouse drags it at once, a finger after a short hold (or at once
+    // when the DM has it selected), so a finger on a big cover still pans the map
+    const cvEl = e.target.closest('.bcover'), hEl = e.target.closest('.bch');
+    const cv = cvEl && st.board && !st.mode.match(/^(grid|corners|maps)$/) ? (st.board.covers || []).find(c => c.id === cvEl.dataset.id) : null;
+    if (cv && hEl && st.isDm && st.live) {
+      pan = { kind: 'coverSize', id: cv.id, h: hEl.dataset.h, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
+      stage().setPointerCapture(e.pointerId); return;
+    }
+    if (cv && mayMoveCover() && (e.pointerType !== 'touch' || (st.isDm && st.coverSel === cv.id))) {
+      pan = { kind: 'cover', id: cv.id, sx: e.clientX, sy: e.clientY, c: Object.assign({}, cv), moved: false };
+      stage().setPointerCapture(e.pointerId); return;
+    }
     if (st.mode === 'maps' && mapEl) {
       const m = st.maps.find(x => x.id === mapEl.dataset.id); if (!m) return;
       st.mapSel = m.id; paintPanel(); drawMaps();
       pan = { kind: 'map', id: m.id, sx: e.clientX, sy: e.clientY, mx: m.x, my: m.y }; stage().setPointerCapture(e.pointerId); return;
     }
     if (st.mode === 'grid') { const g = G(); pan = { kind: 'grid', sx: e.clientX, sy: e.clientY, ox: g.ox, oy: g.oy }; stage().setPointerCapture(e.pointerId); return; }
-    pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false };
+    pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false, cover: cv ? cv.id : '' };
+    if (cv && mayMoveCover()) {   // a finger held still on a cover for 300 ms picks it up
+      const mine = pan, pid = e.pointerId;
+      mine.hold = setTimeout(() => { const q = ptrs.get(pid);
+        if (pan !== mine || mine.moved || !q || ptrs.size !== 1) return;
+        pan = { kind: 'cover', id: cv.id, sx: q.x, sy: q.y, c: Object.assign({}, cv), moved: false, held: true };
+        const el = document.querySelector('.bcover[data-id="' + cv.id + '"]'); if (el) el.classList.add('lift');
+        if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) { /* no vibration: fine */ } } }, 300);
+    }
     stage().setPointerCapture(e.pointerId);
   }
   function onMove(e) {
@@ -762,7 +888,14 @@
     }
     if (!pan) return;
     const dx = e.clientX - pan.sx, dy = e.clientY - pan.sy;
-    if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; if (st.follow) setFollow(false); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
+    if (pan.kind === 'cover' || pan.kind === 'coverSize') {
+      if (!pan.moved && Math.hypot(dx, dy) < 4) return;
+      if (!pan.moved) { pan.moved = true; const el0 = document.querySelector('.bcover[data-id="' + pan.id + '"]'); if (el0) el0.classList.add('lift'); }
+      pan.to = coverDragTo(pan.c, pan.kind, pan.h, dx, dy);
+      const el = document.querySelector('.bcover[data-id="' + pan.id + '"]'); if (el) paintCover(el, pan.c, pan.to);
+      return;
+    }
+    if (pan.kind === 'view') { if (!pan.moved && Math.hypot(dx, dy) > 3) { pan.moved = true; clearTimeout(pan.hold); if (st.follow) setFollow(false); } st.view.x = pan.vx + dx; st.view.y = pan.vy + dy; applyView(); }
     else if (pan.kind === 'map') { const m = st.maps.find(x => x.id === pan.id); if (m) { m.x = Math.round(pan.mx + dx / st.view.z); m.y = Math.round(pan.my + dy / st.view.z); drawMaps(); drawGrid(); } }
     else if (pan.kind === 'grid') {
       const g = st.gridDraft, sq = g.sq, md = (v) => ((Math.round(v) % sq) + sq) % sq;
@@ -785,10 +918,21 @@
       tryMove(t, to.x, to.y, d.from); return;
     }
     if (!pan) return;
-    const was = pan; pan = null;
+    const was = pan; pan = null; clearTimeout(was.hold);
+    if (was.kind === 'cover' || was.kind === 'coverSize') {
+      const el = document.querySelector('.bcover[data-id="' + was.id + '"]'); if (el) el.classList.remove('lift');
+      const t = was.to, c = (st.board.covers || []).find(x => x.id === was.id);
+      if (!was.moved || e.type !== 'pointerup' || !t || !c) { if (!was.moved && e.type === 'pointerup' && st.isDm && !was.held) selectCover(was.id); drawCovers(); return; }
+      if (t.x === c.x && t.y === c.y && t.w === c.w && t.h === c.h) { drawCovers(); return; }
+      Object.assign(c, t); drawCovers();   // where it was dropped, until the server answers
+      coverSend(was.kind === 'cover' ? { op: 'move', id: c.id, x: t.x, y: t.y } : { op: 'edit', id: c.id, x: t.x, y: t.y, w: t.w, h: t.h });
+      return;
+    }
     if (was.kind === 'map') { const m = st.maps.find(x => x.id === was.id); if (m && (m.x !== was.mx || m.y !== was.my)) layout({ maps: [{ id: m.id, x: m.x, y: m.y }] }); return; }
     if (was.kind === 'grid') { paintPanel(); return; }   // the Grid panel's Save sends it
-    if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (!st.pop && reachTap(e)) return; closePop(); return; }
+    if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (!st.pop && reachTap(e)) return; closePop();
+      if (st.isDm && was.cover) selectCover(was.cover); else if (st.coverSel) { st.coverSel = ''; drawCovers(); paintPanel(); }
+      return; }
     // a flick keeps its speed and slows down (DESIGN.md §5)
     if (p && e.type === 'pointerup' && performance.now() - p.t < 60 && Math.hypot(p.vx, p.vy) > 0.11 && !REDUCE.matches) {
       let vx = p.vx * 16, vy = p.vy * 16;
@@ -816,6 +960,13 @@
     if (e.key === '+' || e.key === '=') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z * 1.25); drawGrid(); return; }
     if (e.key === '-' || e.key === '_') { zoomAt(innerWidth / 2, innerHeight / 2, st.view.z / 1.25); drawGrid(); return; }
     if (e.key === '0') { setFollow(false); fit(); drawGrid(); return; }
+    // the DM's selected cover: arrows move it a square, Delete removes it (no animation on keys)
+    const sc = st.isDm && st.coverSel && st.board ? (st.board.covers || []).find(c => c.id === st.coverSel) : null;
+    if (sc && !(e.target.closest && e.target.closest('.btok'))) {
+      const K = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (K) { e.preventDefault(); Object.assign(sc, { x: sc.x + K[0], y: sc.y + K[1] }); drawCovers(); coverSend({ op: 'move', id: sc.id, x: sc.x, y: sc.y }); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); coverSend({ op: 'remove', id: sc.id }); return; }
+    }
     const tokEl = e.target.closest && e.target.closest('.btok');
     if (!tokEl || !st.board) return;
     const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
@@ -977,18 +1128,34 @@
   // ── DM panels: Maps and Grid ────────────────────────────────────────────────────────────────────────────
   function openPanel(which) {
     if (st.panel === which) { closePanel(); return; }
-    st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : ''; st.corners = [];
+    st.panel = which; st.mode = which === 'grid' ? 'grid' : which === 'maps' ? 'maps' : which === 'cover' ? 'cover' : ''; st.corners = [];
     if (which === 'tablet') linkStatus();
     st.gridDraft = which === 'grid' ? Object.assign({}, G()) : null;
     closePop(); paintPanel(); drawAll();
   }
   // closing without Save drops the grid draft: the board's own grid shows again
-  function closePanel() { st.panel = ''; st.mode = ''; st.corners = []; st.mapSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) p.hidden = true; drawAll(); }
+  function closePanel() { st.panel = ''; st.mode = ''; st.corners = []; st.mapSel = ''; st.coverSel = ''; st.gridDraft = null; const p = $('#bpanel'); if (p) p.hidden = true; drawAll(); }
   function paintPanel() {
     const p = $('#bpanel'); if (!p) return;
     if (!st.panel) { p.hidden = true; return; }
     p.hidden = false;
     if (st.panel === 'tablet') { paintLinkPanel(p); return; }
+    if (st.panel === 'join') { p.innerHTML = joinPanel(); return; }
+    if (st.panel === 'cover') {
+      const sel = (st.board && st.board.covers || []).find(c => c.id === st.coverSel), n = (st.board && st.board.covers || []).length;
+      const col = sel ? sel.col : (st.coverCol || 'night'), full = n >= 30;
+      p.innerHTML = '<div class="bphead"><h2>{{board.cover.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+        + '<p class="small muted">{{board.cover.add}}</p>'
+        + '<div class="bprow bcvshapes"><button type="button" class="btn" data-act="coveradd" data-sh="rect"' + (full ? ' disabled' : '') + '><span class="bcvi rect" aria-hidden="true"></span>{{board.cover.rect}}</button>'
+        + '<button type="button" class="btn" data-act="coveradd" data-sh="square"' + (full ? ' disabled' : '') + '><span class="bcvi square" aria-hidden="true"></span>{{board.cover.square}}</button>'
+        + '<button type="button" class="btn" data-act="coveradd" data-sh="circle"' + (full ? ' disabled' : '') + '><span class="bcvi circle" aria-hidden="true"></span>{{board.cover.circle}}</button></div>'
+        + (full ? '<p class="small muted">{{board.cover.full}}</p>' : '')
+        + '<p class="small muted">' + (sel ? '{{board.cover.colourSel}}' : '{{board.cover.colourNext}}') + '</p>'
+        + '<div class="bprow bcvcols" role="group" aria-label="{{attr:board.cover.colour}}">' + COVER_COLS.map(k => '<button type="button" class="bcvsw" data-act="covercol" data-col="' + k + '" data-c="' + k + '" aria-pressed="' + (col === k) + '"><span class="bvh">' + ({ night: '{{plain:board.cover.night}}', stone: '{{plain:board.cover.stone}}', parchment: '{{plain:board.cover.parchment}}', forest: '{{plain:board.cover.forest}}', water: '{{plain:board.cover.water}}' })[k] + '</span></button>').join('') + '</div>'
+        + (sel ? '<p class="small muted">{{board.cover.selHow}}</p><div class="bprow"><button type="button" class="btn" data-act="coverdel">{{board.cover.remove}}</button></div>'
+          : '<p class="small muted">' + (n ? '{{board.cover.pick}}' : '{{board.cover.how}}') + '</p>');
+      return;
+    }
     if (st.panel === 'grid') {
       const g = G();
       p.innerHTML = '<div class="bphead"><h2>{{board.grid.title}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
@@ -1014,7 +1181,7 @@
   const L = { on: false, code: '', until: '', screens: 0, busy: false, msg: '' };
   let qrLoad = null;   // web/qrcode.js, fetched the first time a code is shown
   const qrLib = () => qrLoad || (qrLoad = new Promise((ok, no) => { if (window.qrcode) return ok(); const sc = document.createElement('script'); sc.src = '/qrcode.js'; sc.onload = ok; sc.onerror = () => { qrLoad = null; no(); }; document.head.appendChild(sc); }));
-  const qrSvg = text => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }); } catch (_) { return ''; } };
+  const qrSvg = (text, cell) => { try { const q = window.qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: cell || 5, margin: 2, scalable: true }); } catch (_) { return ''; } };   // cell: 5 the tablet link, 6 the Join QR (#287)
   const hhmm = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   async function linkStatus() {
     try { const r = await api('/api/board/link/status', { table: TID }); L.on = !!r.active; L.until = r.expires || ''; L.screens = +r.tablets || 0; if (!L.on) L.code = ''; }
@@ -1042,6 +1209,24 @@
     p.innerHTML = head + code + '<p class="small muted">' + esc('{{plain:server.boardLink.until time=' + hhmm(Date.parse(L.until)) + ' screens=' + L.screens + '}}') + '</p>' + msg
       + '<div class="bprow">' + (L.code ? '' : '<button type="button" class="btn" data-act="linkmake"' + dis + '>{{server.boardLink.newCode}}</button>')
       + '<button type="button" class="btn danger" data-act="linkend"' + dis + '>{{server.boardLink.end}}</button></div>';
+  }
+  // ── The players' Join QR (#287) ──────────────────────────────────────────────────────────────────────────
+  // Anyone at the table (not the shared tablet, which has no account) shows it: it opens /map?code=<code> on a
+  // player's phone (web/map.js), which signs them in if needed, seats their character and opens this board. The code
+  // is read again first: a DM's kick or New code changes it. web/qrcode.js is fetched the first time (qrLib above).
+  // qrLib and qrSvg: shared with the tablet panel above
+  async function openJoin() {
+    if (st.panel === 'join') { closePanel(); paintBar(); return; }
+    try { await readTable(); } catch (_) { /* offline: the code we have */ }
+    await qrLib().catch(() => {});
+    openPanel('join'); paintBar();
+  }
+  function joinPanel() {
+    const code = st.joinCode, url = location.origin + '/map';
+    return '<div class="bphead"><h2>{{server.join.panelTitle}}</h2><button type="button" class="iconbtn" data-act="closepanel" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
+      + (window.qrcode && code ? '<div class="bjqr" aria-hidden="true">' + qrSvg(url + '?code=' + encodeURIComponent(code), 6) + '</div>' : '')
+      + '<p class="small">{{server.join.scan}}</p>'
+      + '<p class="small">' + esc('{{plain:server.join.orType url=' + url.replace(/^https?:\/\//, '') + '}}') + '</p><p class="bjcode"><code>' + esc(code) + '</code></p>';
   }
   function cornerTap(e) {
     const w = toWorld(e.clientX, e.clientY); st.corners.push(w);
@@ -1105,7 +1290,18 @@
       case 'linkmake': linkDo('/api/board/link'); break;
       case 'linkend': linkDo('/api/board/link/end'); break;
       case 'grid': openPanel('grid'); break;
-      case 'closepanel': closePanel(); break;
+      case 'cover': openPanel('cover'); break;
+      case 'coveradd': addCover(b.dataset.sh); break;
+      case 'covercol': {
+        const k = b.dataset.col; if (!COVER_COLS.includes(k)) break;
+        st.coverCol = k; ls.set(COVER_KEY, k);
+        const sel = (st.board.covers || []).find(c => c.id === st.coverSel);
+        if (sel && sel.col !== k) { sel.col = k; drawCovers(); coverSend({ op: 'edit', id: sel.id, col: k }); }
+        paintPanel(); break;
+      }
+      case 'coverdel': if (st.coverSel) { const id = st.coverSel; st.coverSel = ''; coverSend({ op: 'remove', id }).then(() => paintPanel()); } break;
+      case 'closepanel': closePanel(); paintBar(); break;
+      case 'join': openJoin(); break;
       case 'pickmap': { const f = $('#bfile'); if (f) { f.value = ''; f.click(); } break; }
       case 'corners': st.mode = 'corners'; st.corners = []; paintPanel(); paintBar(); break;
       case 'cornersoff': st.mode = 'grid'; st.corners = []; paintPanel(); paintBar(); break;
@@ -1140,10 +1336,26 @@
     addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
   }
 
+  // ── The screen stays awake while the board is open (#287, Menno 19 Nov) ─────────────────────────────────────
+  // A tablet in the middle of the table mustn't sleep mid-fight. The Screen Wake Lock is taken when the board opens,
+  // let go when the page is hidden (the browser drops it then anyway) and taken again when it comes back. Where the
+  // browser has no wake lock, or refuses one (battery saver), nothing happens and nothing is said.
+  let wake = null, waking = false;
+  async function keepAwake() {
+    if (wake || waking || !('wakeLock' in navigator) || document.visibilityState !== 'visible') return;
+    waking = true;
+    try { const w = await navigator.wakeLock.request('screen'); wake = w; w.addEventListener('release', () => { if (wake === w) wake = null; }); }
+    catch (_) { wake = null; }
+    waking = false;
+    if (wake && document.visibilityState !== 'visible') letSleep();   // hidden while it was being taken
+  }
+  function letSleep() { const w = wake; wake = null; if (w) w.release().catch(() => {}); }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (st.started) keepAwake(); } else letSleep(); });
+
   // ── Start ───────────────────────────────────────────────────────────────────────────────────────────────
   function shell() {
     const app = $('#board');
-    app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
+    app.innerHTML = '<div id="bstage" class="bstage" aria-label="{{attr:board.stage}}"><div id="bworld" class="bworld"><div id="bpaper" class="bpaper"></div><div id="bmaps"></div><div id="bgrid" class="bgrid"></div><div id="bcovers" class="bcovers"></div><div id="bfx" class="bfx" aria-hidden="true"></div><div id="btokens"></div><div id="bfxtop" class="bfx" aria-hidden="true"></div></div></div>'
       + '<header class="btop"><a class="btn bback" href="/" data-act="back">← {{board.top.sheet}}</a><div class="btitle"><h1 id="bname"></h1><p id="bround" class="small" hidden></p><p id="bmove" class="small bmove" hidden></p></div>'
       + '<span id="bconn" class="bconn" role="status" hidden>{{board.top.reconnecting}}</span></header>'
       + '<p id="blocknote" class="blocknote" hidden>{{board.msg.lockedNote}}</p>'
@@ -1159,8 +1371,10 @@
       + '<button type="button" class="bb" id="bundo" data-act="undo" aria-keyshortcuts="Control+Z" disabled><span aria-hidden="true">↶</span><span class="blab">{{board.bar.undo}}</span></button>'
       + '<button type="button" class="bb" id="bredo" data-act="redo" aria-keyshortcuts="Control+Shift+Z" disabled><span aria-hidden="true">↷</span><span class="blab">{{board.bar.redo}}</span></button>'
       + '<button type="button" class="bb" id="btabbtn" data-act="tablet" aria-pressed="false"><span aria-hidden="true">📺</span><span class="blab">{{server.boardLink.button}}</span></button>'
+      + '<button type="button" class="bb" id="bjoinbtn" data-act="join" aria-pressed="false" hidden><span aria-hidden="true">📲</span><span class="blab">{{server.join.barJoin}}</span></button>'
       + '<span class="bdm"><button type="button" class="bb" id="bmapsbtn" data-act="maps" aria-pressed="false"><span aria-hidden="true">🗺️</span><span class="blab">{{board.bar.maps}}</span></button>'
       + '<button type="button" class="bb" id="bgridbtn" data-act="grid" aria-pressed="false"><span aria-hidden="true">#</span><span class="blab">{{board.bar.grid}}</span></button>'
+      + '<button type="button" class="bb" id="bcoverbtn" data-act="cover" aria-pressed="false"><span aria-hidden="true">▨</span><span class="blab">{{board.bar.cover}}</span></button>'
       + '<button type="button" class="bb" id="block" data-act="lock" aria-pressed="false"><span aria-hidden="true">🔒</span><span class="blab">{{board.bar.lock}}</span></button></span>'
       + '</nav>'
       + '<section id="bpanel" class="bpanel" hidden></section>'
@@ -1223,6 +1437,7 @@
     if (!ID.test(TID)) { fail('{{board.fail.noTable}}'); return; }
     if (!pb.authStore.isValid) { location.href = '/?next=' + encodeURIComponent(location.pathname); return; }
     st.me = pb.authStore.record.id;
+    { const c = ls.get(COVER_KEY); st.coverCol = COVER_COLS.includes(c) ? c : 'night'; }
     shell();
     const v = ls.get(VIEW_KEY);
     try { await readTable(); await readBoard(); }
@@ -1241,5 +1456,6 @@
     if (st.follow) followMe(false);
     motion(); drawAll();
     document.body.classList.add('ready');
+    keepAwake();
   })();
 })();
