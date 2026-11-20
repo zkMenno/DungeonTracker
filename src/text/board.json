@@ -26,7 +26,8 @@
     "maps": "Maps",
     "grid": "Grid",
     "lock": "Lock",
-    "locked": "Locked"
+    "locked": "Locked",
+    "cover": "Cover"
   },
   "token": {
     "hpBar": "about {pct} % of its HP",
@@ -36,13 +37,16 @@
   "who": {
     "you": "you",
     "dm": "the DM",
-    "someone": "someone at the table"
+    "someone": "someone at the table",
+    "tablet": "the board tablet"
   },
   "undo": {
     "undone": "{name}’s move undone (moved by {who})",
     "redone": "{name}’s move made again (moved by {who})",
     "nothing": "Nothing left to undo.",
-    "nothingRedo": "Nothing to redo."
+    "nothingRedo": "Nothing to redo.",
+    "coverUndone": "Cover change undone (made by {who})",
+    "coverRedone": "Cover change made again (made by {who})"
   },
   "empty": {
     "dmDrop": "Drop a map here, or choose one.",
@@ -184,5 +188,36 @@
     "of": "Summoned by {who}",
     "hpOnSheet": "Its HP is on its caster’s sheet.",
     "dismiss": "Dismiss"
+  },
+  "bg": {
+    "title": "Remove the background?",
+    "hint": "Removes a white or one-colour background, so the token stands on the map. You can undo it.",
+    "tolerance": "How much counts as background",
+    "remove": "Remove background",
+    "undo": "Undo",
+    "cancel": "Cancel",
+    "use": "Use this",
+    "notFlat": "This picture has no plain background to remove. Use it as it is, or pick another.",
+    "done": "Background removed. Move the slider if it took too much or too little."
+  },
+  "cover": {
+    "title": "Cover the map",
+    "add": "Add a cover. It lands in the middle of the screen.",
+    "rect": "Rectangle",
+    "square": "Square",
+    "circle": "Circle",
+    "colour": "Cover colour",
+    "colourNext": "Colour of the next cover",
+    "colourSel": "This cover’s colour",
+    "night": "Night",
+    "stone": "Stone",
+    "parchment": "Parchment",
+    "forest": "Forest",
+    "water": "Deep water",
+    "selHow": "Drag it to move it, or drag a corner to resize it.",
+    "remove": "Remove cover",
+    "pick": "Tap a cover to change it. Players can move covers too, unless you lock the board.",
+    "how": "Covers hide parts of the map until the party gets there. Players can move them too, unless you lock the board.",
+    "full": "That’s 30 covers, the most a map takes."
   }
 }

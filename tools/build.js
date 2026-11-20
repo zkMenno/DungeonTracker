@@ -85,6 +85,10 @@ fs.writeFileSync(out+'/web/engine/main.js', inject(engine(), 'SKIN_WORDS', LOOKS
 fs.copyFileSync(out+'/web/engine/main.js', out+'/engine.js');   // linted before minifying (tools/test.sh)
 fs.copyFileSync(path.join(__dirname,'..','data','items.json'), out+'/web/items.json');   // ➕ Add item list, fetched when opened
 for (const y of ['2024', '2014']) fs.copyFileSync(path.join(__dirname,'..','data','monsters-'+y+'.json'), out+'/web/monsters-'+y+'.json');   // 📖 DM monster book (tools/monsters.py), fetched when opened
+// Monster icons (tools/art/icons.py, #289): one SVG per drawn family, the marks and the id index; a board <use>s only its
+// own monsters' files, so none is fetched until a token needs it
+fs.mkdirSync(out+'/web/monster-icons', { recursive: true });
+for (const f of fs.readdirSync(path.join(__dirname,'..','data','art','icons'))) fs.copyFileSync(path.join(__dirname,'..','data','art','icons',f), out+'/web/monster-icons/'+f);
 fs.copyFileSync(path.join(__dirname,'..','src','spell-areas.json'), out+'/web/spell-areas.json');   // map mode's spell areas and summons (tools/spell-areas.js, #255), fetched when a board needs them
 fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+'/web/art-prompts.json');   // 🎨 the art library's base pack prompts (tools/art/prompts.py), fetched by the Site admin's Art tab only
 // Packs: only the ones the web app can load: bare (everyone), the try-out characters' (web/try-boot.js) and those the
@@ -261,6 +265,14 @@ fs.writeFileSync(out+'/web/dm.html', H(head(TITLE(TX('home.dm.title')), { url: '
   + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
   + R('src/dm.html').replace(/<!--[\s\S]*?-->\n?/, '') + '\n' + SITE_FOOT + DICE_DEFS
   + '<script src="/pocketbase.umd.js"></script>\n<script src="/dm-foes.js"></script>\n<script src="/dm.js"></script>\n<script src="/dm-3d.js" defer></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'dm.html (src/dm.html, tools/build.js)'));
+// ── Web app: joining a table by its Join QR or code (#287) ─────────────────────────────────────────────────
+// /map, /map?code=<code> and /map/<code> (server/pocketbase-main.go serves this page there): one box for the table
+// code, then the character picker (web/map.js; texts: src/text/server.json → join.*). Signed out it goes through the
+// app's own sign-in (/?next=) and comes back. Paths are absolute: the page is also served under /map/. Not indexed.
+fs.writeFileSync(out+'/web/map.html', H(head(TITLE(TX('server.join.title')), { url: '/map' }) + '<meta name="robots" content="noindex"><link rel="stylesheet" href="/home.css">\n'
+  + TOPBAR('<a class="btn login toplogin" href="/">{{common.pages.back}}</a>')
+  + '<main class="legalmain dmmain"><h1 class="pagetitle">{{server.join.title}}</h1><div id="join" aria-live="polite"><section class="card"><p class="muted">{{server.join.finding}}</p></section></div></main>\n'
+  + SITE_FOOT + DICE_DEFS + '<script src="/pocketbase.umd.js"></script>\n<script src="/map.js"></script>\n<script src="/home-anim.js" defer></script>\n</body></html>', 'map.html (tools/build.js)'));
 // ── Web app: the map-mode board (#238) ────────────────────────────────────────────────────────────────────
 // /board/<table id> (server/pocketbase-main.go serves this page there; also /board.html?t=<table id>): the table's
 // battle map (web/board.js + web/board.css, its animations in web/board-anim.js; texts in src/text/board.json). Signed-in only, not indexed. Paths are
@@ -314,7 +326,7 @@ fs.writeFileSync(out+'/pb_hooks/sheet_model.js', '// Built by tools/build.js fro
     ...Object.fromEntries(['tooBig', 'noFile', 'type', 'pixels', 'busy', 'onlyHere'].map(k => ['portrait' + k[0].toUpperCase() + k.slice(1), plain('server.portrait.' + k)])),
     ...Object.fromEntries(['tooBig', 'many', 'rate', 'onlyHere'].map(k => ['shot' + k[0].toUpperCase() + k.slice(1), plain('server.shots.' + k)])),
     ...Object.fromEntries(['tooBig', 'full', 'onlyHere'].map(k => ['art' + k[0].toUpperCase() + k.slice(1), plain('server.art.' + k)])),
-    mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull') }, null, 1) + '\n'); }
+    mapTooBig: plain('server.board.mapTooBig'), mapFull: plain('server.board.mapFull'), foePicTooBig: plain('server.board.foePicTooBig') }, null, 1) + '\n'); }
 // ── The text editor's settings ─────────────────────────────────────────────────────────────────────────────
 // dist/web/cms-config.yml: what the text editor (edit.dungeontracker.com) shows, from the text files and their labels
 // (tools/text.js). Written after every source is filled, so USED knows which markup each text takes. A static file of
@@ -427,14 +439,14 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|spell-areas\.json|board-fx\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|spell-areas\.json|monster-icons\/index\.json|board-fx\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');
     fs.writeFileSync(path.join(W, f), src.replace(MARK, '/*__ASSET_V__*/' + JSON.stringify(map))); }
   // 2. the pages' tags (a file that isn't there stops the build)
   const TAG = /(<(?:script|link)\b[^>]*?\b(?:src|href)=")\/([^"?#]+\.(?:js|css))(?:\?v=[0-9a-f]*)?"/g;
-  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html']) { const f = path.join(W, page);
+  for (const page of ['index.html', 'sheet.html', 'legal.html', 'help.html', 'try.html', '404.html', 'signed-in.html', 'dm.html', 'admin.html', 'board.html', 'map.html']) { const f = path.join(W, page);
     fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(TAG, (m, a, rel) => a + '/' + rel + '?v=' + hashOf(rel) + '"')); }
   // 3. the service worker's file list, after checking the shell is complete: each page's tags are in its groups
   const shell = f => (SHELL.find(([, re]) => re.test(f)) || [0])[0];

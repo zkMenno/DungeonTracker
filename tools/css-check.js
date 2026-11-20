@@ -143,7 +143,7 @@ function controlsNotText(file, text) {
 
 if (require.main === module) {
   const root = path.join(__dirname, '..');
-  const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/app.css', 'web/home.css', 'src/theme.css', 'web/sheet.css', 'web/feedback.css', 'web/admin.css', 'web/board.css', 'web/board-fx.css'];
+  const files = process.argv.slice(2).length ? process.argv.slice(2) : ['src/app.css', 'web/home.css', 'src/theme.css', 'web/sheet.css', 'web/feedback.css', 'web/admin.css', 'web/board.css', 'web/board-fx.css', 'web/bg-remove.css'];
   let bad = 0;
   for (const f of files) {
     let d;

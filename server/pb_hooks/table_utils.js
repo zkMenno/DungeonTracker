@@ -359,15 +359,21 @@ function campaignTable(campaign, name) {
 module.exports.campaignTable = campaignTable;
 
 // Makes a character's campaign memberships match it: a verified character with a campaign is a member of that
-// campaign's table (name kept up to date), and of no other campaign table; anything else is a member of none.
+// campaign's table (name kept up to date), and of no other campaign table. An unverified one with a campaign keeps a
+// seat it took at that campaign's table through the table's Join QR (#287, Menno 19 Nov: "seat it anyway"), but never
+// gets one here and loses it when its campaign changes; anything else is a member of none. (A verified character that
+// loses its proof to another account's newer one loses its seat in table.pb.js, before this runs.)
 // Called after every character save (table.pb.js), and by GET /api/tables as a repair. Code tables (phase 2b) are
 // left alone. Never throws: a failure here must not undo the save that triggered it.
 module.exports.syncMembership = function syncMembership(ch) {
   try {
-    const want = ch.getBool("verified") && ch.getString("campaign") ? ch.getString("campaign") : "";
+    const ver = ch.getBool("verified"), want = ver && ch.getString("campaign") ? ch.getString("campaign") : "";
     const mine = $app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: ch.id });
     let t = null;
-    if (want) {
+    if (!ver && ch.getString("campaign") && mine.length) {
+      // unverified: only a seat it already has at its own campaign's table stays
+      try { t = $app.findFirstRecordByFilter("tables", "kind = 'campaign' && campaign = {:c}", { c: ch.getString("campaign") }); } catch (_) { t = null; }
+    } else if (want) {
       // its name: the campaign name from the server's own D&D Beyond fetch, never the player's stored sheet (audit 11 Nov,
       // #46); with no fetch remembered for this campaign the table stays nameless until one is
       t = campaignTable(want, () => { const f = require(`${__hooks}/ddb_utils.js`).cachedFacts(ch.getInt("ddb_id")); return f && f.campaign === want ? f.campaignName || "" : ""; });
@@ -386,6 +392,7 @@ module.exports.syncMembership = function syncMembership(ch) {
       }
       return keep;
     }
+    if (!ver) return null;
     const m = new Record($app.findCollectionByNameOrId("memberships"));
     m.set("table", t.id); m.set("character", ch.id); m.set("user", ch.getString("owner")); m.set("name", ch.getString("name"));
     try { $app.save(m); } catch (_) { /* added by a save running at the same moment */ }
@@ -435,11 +442,22 @@ module.exports.dropIfEmpty = function dropIfEmpty(t, app) {
   app = app || $app;
   try { if (t.getString("kind") === "code" && !t.getString("dm") && !app.countRecords("memberships", $dbx.hashExp({ table: t.id }))) app.delete(t); } catch (_) {}
 };
-// a code table you may manage (its maker or its DM), else 404
+// a table whose seats and code you may manage, else 404: a code table's maker or DM, or a campaign table's DM (its
+// join code and the seats taken by the Join QR, #287; Menno 19 Nov: the DM removes seats, a co-DM is its own job)
 module.exports.manageTable = function manageTable(id, me) {
   let t; try { t = $app.findRecordById("tables", String(id || "")); } catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
-  if (t.getString("kind") !== "code" || (t.getString("creator") !== me && t.getString("dm") !== me)) throw new NotFoundError("{{plain:server.table.notThere}}");
+  const k = t.getString("kind"), ok = k === "code" ? (t.getString("creator") === me || t.getString("dm") === me) : k === "campaign" && !!me && t.getString("dm") === me;
+  if (!ok) throw new NotFoundError("{{plain:server.table.notThere}}");
   return t;
+};
+// A campaign table's join code (#287, Menno 19 Nov): its Join QR carries it, like a code table's, so the DM's Remove
+// (which changes it) keeps a removed player out. Made the first time someone at the table asks for it (GET
+// /api/tables); a verified player of the campaign never needs it. Two asking at once: the unique index stops the
+// second, which then reads the first one's.
+module.exports.joinCode = function joinCode(t) {
+  if (t.getString("code")) return t.getString("code");
+  try { const T = $app.findRecordById("tables", t.id); if (!T.getString("code")) { T.set("code", module.exports.newTableCode()); $app.save(T); } return T.getString("code"); }
+  catch (_) { try { return $app.findRecordById("tables", t.id).getString("code"); } catch (_) { return ""; } }
 };
 // The rate limiter `recent` (guard_utils.js) counts per key in the server's memory; the 15-minute clean-up in table.pb.js drops stale keys.
 // new code tables per account: 10 in 24 hours, counted as they're made (deleting one doesn't give a try back)

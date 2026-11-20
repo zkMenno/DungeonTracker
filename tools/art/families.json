@@ -1,0 +1,1346 @@
+{
+ "about": "Monster icon families (#289): every id in data/art/base-prompts.json belongs to one family, drawn once by tools/art/icons.py; a member may override the family accent (acc) and carry a small mark. part says which part of #289 draws the family (1 first). Edit by hand; node tools/test/monster-icons.js checks it.",
+ "marks": {
+  "crown": "boss, captain, lord",
+  "star": "a stronger or magical kind",
+  "giant": "the Giant X or bigger kind",
+  "swarm": "a swarm of them",
+  "moon": "a lycanthrope or night creature",
+  "age1": "dragon wyrmling",
+  "age2": "young dragon",
+  "age3": "adult dragon",
+  "age4": "ancient dragon",
+  "frost": "cold kind",
+  "flame": "fire kind",
+  "drop": "blood, disease or water",
+  "wave": "sea kind",
+  "stone": "stone kind",
+  "cloud": "cloud kind",
+  "bolt": "storm kind"
+ },
+ "families": {
+  "goblin": {
+   "part": 1,
+   "acc": "#7FA34A",
+   "ids": {
+    "goblin": {},
+    "goblin-boss": {"mark": "crown"},
+    "goblin-minion": {},
+    "goblin-warrior": {}
+   }
+  },
+  "hobgoblin": {
+   "part": 1,
+   "acc": "#C0573A",
+   "ids": {
+    "hobgoblin": {},
+    "hobgoblin-captain": {"mark": "crown"},
+    "hobgoblin-warrior": {}
+   }
+  },
+  "bugbear": {
+   "part": 1,
+   "acc": "#A8743F",
+   "ids": {
+    "bugbear": {},
+    "bugbear-stalker": {},
+    "bugbear-warrior": {}
+   }
+  },
+  "kobold": {
+   "part": 1,
+   "acc": "#C66A3A",
+   "ids": {
+    "kobold": {},
+    "kobold-warrior": {}
+   }
+  },
+  "orc": {
+   "part": 1,
+   "acc": "#6E9A55",
+   "ids": {
+    "orc": {}
+   }
+  },
+  "gnoll": {
+   "part": 1,
+   "acc": "#C9A04A",
+   "ids": {
+    "gnoll": {},
+    "gnoll-warrior": {}
+   }
+  },
+  "bandit": {
+   "part": 1,
+   "acc": "#9A5B3C",
+   "ids": {
+    "bandit": {},
+    "bandit-captain": {"mark": "crown"},
+    "thug": {},
+    "tough": {},
+    "tough-boss": {"mark": "crown"},
+    "pirate": {"mark": "wave"},
+    "pirate-captain": {"mark": "crown"}
+   }
+  },
+  "soldier": {
+   "part": 1,
+   "acc": "#8FA3B8",
+   "ids": {
+    "guard": {},
+    "guard-captain": {"mark": "crown"},
+    "knight": {"mark": "star"},
+    "veteran": {},
+    "warrior-infantry": {},
+    "warrior-veteran": {},
+    "gladiator": {}
+   }
+  },
+  "cultist": {
+   "part": 1,
+   "acc": "#8E3B46",
+   "ids": {
+    "cultist": {},
+    "cult-fanatic": {"mark": "star"},
+    "cultist-fanatic": {"mark": "star"}
+   }
+  },
+  "mage": {
+   "part": 1,
+   "acc": "#6C7BD6",
+   "ids": {
+    "mage": {},
+    "archmage": {"mark": "star"}
+   }
+  },
+  "wolf": {
+   "part": 1,
+   "acc": "#9AA3AD",
+   "ids": {
+    "wolf": {},
+    "dire-wolf": {"mark": "giant"},
+    "worg": {},
+    "winter-wolf": {"mark": "frost"},
+    "werewolf-wolf": {"mark": "moon"},
+    "werewolf-hybrid": {"mark": "moon"},
+    "werewolf-human": {"mark": "moon"}
+   }
+  },
+  "skeleton": {
+   "part": 1,
+   "acc": "#D8CDB4",
+   "ids": {
+    "skeleton": {},
+    "minotaur-skeleton": {"mark": "giant"},
+    "warhorse-skeleton": {}
+   }
+  },
+  "zombie": {
+   "part": 1,
+   "acc": "#7E9A63",
+   "ids": {
+    "zombie": {},
+    "ogre-zombie": {"mark": "giant"}
+   }
+  },
+  "ghoul": {
+   "part": 1,
+   "acc": "#8C9A7A",
+   "ids": {
+    "ghoul": {},
+    "ghast": {"mark": "star"}
+   }
+  },
+  "rat": {
+   "part": 1,
+   "acc": "#9C8672",
+   "ids": {
+    "rat": {},
+    "giant-rat": {"mark": "giant"},
+    "giant-rat-diseased": {"mark": "drop"},
+    "swarm-of-rats": {"mark": "swarm"},
+    "wererat-rat": {"mark": "moon"},
+    "wererat-hybrid": {"mark": "moon"},
+    "wererat-human": {"mark": "moon"}
+   }
+  },
+  "spider": {
+   "part": 1,
+   "acc": "#6B5B7B",
+   "ids": {
+    "spider": {},
+    "giant-spider": {"mark": "giant"},
+    "giant-wolf-spider": {"mark": "giant"},
+    "phase-spider": {"mark": "star"},
+    "swarm-of-spiders": {"mark": "swarm"}
+   }
+  },
+  "bat": {
+   "part": 1,
+   "acc": "#7A6A8A",
+   "ids": {
+    "bat": {},
+    "giant-bat": {"mark": "giant"},
+    "swarm-of-bats": {"mark": "swarm"},
+    "vampire-bat": {"mark": "drop"}
+   }
+  },
+  "bear": {
+   "part": 1,
+   "acc": "#8A5E3B",
+   "ids": {
+    "black-bear": {},
+    "brown-bear": {},
+    "polar-bear": {"mark": "frost"},
+    "werebear-bear": {"mark": "moon"},
+    "werebear-hybrid": {"mark": "moon"},
+    "werebear-human": {"mark": "moon"}
+   }
+  },
+  "boar": {
+   "part": 1,
+   "acc": "#9A6B4A",
+   "ids": {
+    "boar": {},
+    "giant-boar": {"mark": "giant"},
+    "wereboar-boar": {"mark": "moon"},
+    "wereboar-hybrid": {"mark": "moon"},
+    "wereboar-human": {"mark": "moon"}
+   }
+  },
+  "snake": {
+   "part": 1,
+   "acc": "#5E9A5A",
+   "ids": {
+    "poisonous-snake": {},
+    "venomous-snake": {},
+    "constrictor-snake": {},
+    "giant-poisonous-snake": {"mark": "giant"},
+    "giant-venomous-snake": {"mark": "giant"},
+    "giant-constrictor-snake": {"mark": "giant"},
+    "flying-snake": {},
+    "swarm-of-poisonous-snakes": {"mark": "swarm"},
+    "swarm-of-venomous-snakes": {"mark": "swarm"}
+   }
+  },
+  "dragon": {
+   "part": 1,
+   "acc": "#C8452F",
+   "ids": {
+    "black-dragon-wyrmling": {"acc": "#7A6B8C", "mark": "age1"},
+    "young-black-dragon": {"acc": "#7A6B8C", "mark": "age2"},
+    "adult-black-dragon": {"acc": "#7A6B8C", "mark": "age3"},
+    "ancient-black-dragon": {"acc": "#7A6B8C", "mark": "age4"},
+    "blue-dragon-wyrmling": {"acc": "#3D7CC9", "mark": "age1"},
+    "young-blue-dragon": {"acc": "#3D7CC9", "mark": "age2"},
+    "adult-blue-dragon": {"acc": "#3D7CC9", "mark": "age3"},
+    "ancient-blue-dragon": {"acc": "#3D7CC9", "mark": "age4"},
+    "green-dragon-wyrmling": {"acc": "#3E9A4F", "mark": "age1"},
+    "young-green-dragon": {"acc": "#3E9A4F", "mark": "age2"},
+    "adult-green-dragon": {"acc": "#3E9A4F", "mark": "age3"},
+    "ancient-green-dragon": {"acc": "#3E9A4F", "mark": "age4"},
+    "red-dragon-wyrmling": {"acc": "#C8452F", "mark": "age1"},
+    "young-red-dragon": {"acc": "#C8452F", "mark": "age2"},
+    "adult-red-dragon": {"acc": "#C8452F", "mark": "age3"},
+    "ancient-red-dragon": {"acc": "#C8452F", "mark": "age4"},
+    "white-dragon-wyrmling": {"acc": "#DDE6EE", "mark": "age1"},
+    "young-white-dragon": {"acc": "#DDE6EE", "mark": "age2"},
+    "adult-white-dragon": {"acc": "#DDE6EE", "mark": "age3"},
+    "ancient-white-dragon": {"acc": "#DDE6EE", "mark": "age4"},
+    "brass-dragon-wyrmling": {"acc": "#C9A04A", "mark": "age1"},
+    "young-brass-dragon": {"acc": "#C9A04A", "mark": "age2"},
+    "adult-brass-dragon": {"acc": "#C9A04A", "mark": "age3"},
+    "ancient-brass-dragon": {"acc": "#C9A04A", "mark": "age4"},
+    "bronze-dragon-wyrmling": {"acc": "#A86B32", "mark": "age1"},
+    "young-bronze-dragon": {"acc": "#A86B32", "mark": "age2"},
+    "adult-bronze-dragon": {"acc": "#A86B32", "mark": "age3"},
+    "ancient-bronze-dragon": {"acc": "#A86B32", "mark": "age4"},
+    "copper-dragon-wyrmling": {"acc": "#C0703F", "mark": "age1"},
+    "young-copper-dragon": {"acc": "#C0703F", "mark": "age2"},
+    "adult-copper-dragon": {"acc": "#C0703F", "mark": "age3"},
+    "ancient-copper-dragon": {"acc": "#C0703F", "mark": "age4"},
+    "gold-dragon-wyrmling": {"acc": "#E0B33A", "mark": "age1"},
+    "young-gold-dragon": {"acc": "#E0B33A", "mark": "age2"},
+    "adult-gold-dragon": {"acc": "#E0B33A", "mark": "age3"},
+    "ancient-gold-dragon": {"acc": "#E0B33A", "mark": "age4"},
+    "silver-dragon-wyrmling": {"acc": "#A9B4BF", "mark": "age1"},
+    "young-silver-dragon": {"acc": "#A9B4BF", "mark": "age2"},
+    "adult-silver-dragon": {"acc": "#A9B4BF", "mark": "age3"},
+    "ancient-silver-dragon": {"acc": "#A9B4BF", "mark": "age4"}
+   }
+  },
+  "ogre": {
+   "part": 1,
+   "acc": "#A8865A",
+   "ids": {
+    "ogre": {},
+    "oni": {"mark": "star"}
+   }
+  },
+  "troll": {
+   "part": 1,
+   "acc": "#5E8C6A",
+   "ids": {
+    "troll": {},
+    "troll-limb": {}
+   }
+  },
+  "owlbear": {
+   "part": 1,
+   "acc": "#B08A5A",
+   "ids": {
+    "owlbear": {}
+   }
+  },
+  "gelatinous-cube": {
+   "part": 1,
+   "acc": "#4FA88C",
+   "ids": {
+    "gelatinous-cube": {}
+   }
+  },
+  "mimic": {
+   "part": 1,
+   "acc": "#A8743F",
+   "ids": {
+    "mimic": {}
+   }
+  },
+  "imp": {
+   "part": 1,
+   "acc": "#C8452F",
+   "ids": {
+    "imp": {},
+    "quasit": {}
+   }
+  },
+  "stirge": {
+   "part": 1,
+   "acc": "#B3261E",
+   "ids": {
+    "stirge": {}
+   }
+  },
+  "lich": {
+   "part": 1,
+   "acc": "#7FB8D6",
+   "ids": {
+    "lich": {}
+   }
+  },
+  "treant": {
+   "part": 1,
+   "acc": "#5E8C3A",
+   "ids": {
+    "treant": {},
+    "awakened-tree": {},
+    "awakened-shrub": {}
+   }
+  },
+  "vampire": {
+   "part": 1,
+   "acc": "#B3261E",
+   "ids": {
+    "vampire-spawn": {},
+    "vampire-vampire": {"mark": "crown"},
+    "vampire-mist": {},
+    "vampire-familiar": {}
+   }
+  },
+  "giant": {
+   "part": 1,
+   "acc": "#A8865A",
+   "ids": {
+    "hill-giant": {},
+    "stone-giant": {"mark": "stone"},
+    "frost-giant": {"mark": "frost"},
+    "fire-giant": {"mark": "flame"},
+    "cloud-giant": {"mark": "cloud"},
+    "storm-giant": {"mark": "bolt"}
+   }
+  },
+  "minotaur": {
+   "part": 1,
+   "acc": "#9A5B3C",
+   "ids": {
+    "minotaur": {},
+    "minotaur-of-baphomet": {"mark": "star"}
+   }
+  },
+  "priest": {
+   "part": 2,
+   "acc": "#E0B33A",
+   "ids": {
+    "acolyte": {},
+    "priest": {},
+    "priest-acolyte": {}
+   }
+  },
+  "rogue": {
+   "part": 2,
+   "acc": "#6B7A6B",
+   "ids": {
+    "scout": {},
+    "spy": {},
+    "assassin": {"mark": "star"}
+   }
+  },
+  "barbarian": {
+   "part": 2,
+   "acc": "#B8643A",
+   "ids": {
+    "berserker": {},
+    "tribal-warrior": {}
+   }
+  },
+  "druid": {
+   "part": 2,
+   "acc": "#5E9A5A",
+   "ids": {
+    "druid": {}
+   }
+  },
+  "lizardfolk": {
+   "part": 2,
+   "acc": "#5E9A5A",
+   "ids": {
+    "lizardfolk": {}
+   }
+  },
+  "harpy": {
+   "part": 2,
+   "acc": "#8E6B8A",
+   "ids": {
+    "harpy": {}
+   }
+  },
+  "manticore": {
+   "part": 2,
+   "acc": "#B8643A",
+   "ids": {
+    "manticore": {}
+   }
+  },
+  "medusa": {
+   "part": 2,
+   "acc": "#5E9A5A",
+   "ids": {
+    "medusa": {}
+   }
+  },
+  "hag": {
+   "part": 2,
+   "acc": "#5E9A5A",
+   "ids": {
+    "green-hag": {},
+    "sea-hag": {"mark": "wave"},
+    "night-hag": {"mark": "moon"}
+   }
+  },
+  "hound": {
+   "part": 2,
+   "acc": "#8A6A4A",
+   "ids": {
+    "mastiff": {},
+    "blink-dog": {"mark": "star"},
+    "hell-hound": {"mark": "flame"},
+    "death-dog": {}
+   }
+  },
+  "hyena": {
+   "part": 2,
+   "acc": "#B39A6A",
+   "ids": {
+    "hyena": {},
+    "giant-hyena": {"mark": "giant"},
+    "jackal": {}
+   }
+  },
+  "horse": {
+   "part": 2,
+   "acc": "#9A7A5A",
+   "ids": {
+    "pony": {},
+    "mule": {},
+    "riding-horse": {},
+    "draft-horse": {},
+    "warhorse": {},
+    "nightmare": {"mark": "flame"}
+   }
+  },
+  "big-cat": {
+   "part": 2,
+   "acc": "#C9A04A",
+   "ids": {
+    "cat": {},
+    "panther": {},
+    "lion": {},
+    "tiger": {},
+    "saber-toothed-tiger": {"mark": "giant"},
+    "weretiger-tiger": {"mark": "moon"},
+    "weretiger-hybrid": {"mark": "moon"},
+    "weretiger-human": {"mark": "moon"}
+   }
+  },
+  "bird-of-prey": {
+   "part": 2,
+   "acc": "#A8865A",
+   "ids": {
+    "hawk": {},
+    "blood-hawk": {"mark": "drop"},
+    "eagle": {},
+    "giant-eagle": {"mark": "giant"},
+    "roc": {"mark": "giant"}
+   }
+  },
+  "centipede": {
+   "part": 2,
+   "acc": "#A8743F",
+   "ids": {
+    "giant-centipede": {},
+    "swarm-of-centipedes": {"mark": "swarm"}
+   }
+  },
+  "scorpion": {
+   "part": 2,
+   "acc": "#B8643A",
+   "ids": {
+    "scorpion": {},
+    "giant-scorpion": {"mark": "giant"}
+   }
+  },
+  "armor": {
+   "part": 2,
+   "acc": "#8FA3B8",
+   "ids": {
+    "animated-armor": {}
+   }
+  },
+  "golem": {
+   "part": 2,
+   "acc": "#9A8A7A",
+   "ids": {
+    "clay-golem": {},
+    "flesh-golem": {"mark": "drop"},
+    "iron-golem": {},
+    "stone-golem": {"mark": "stone"}
+   }
+  },
+  "wyvern": {
+   "part": 2,
+   "acc": "#6E8A5A",
+   "ids": {
+    "wyvern": {}
+   }
+  },
+  "air-elemental": {
+   "part": 2,
+   "acc": "#BFD8E8",
+   "ids": {
+    "air-elemental": {},
+    "invisible-stalker": {"mark": "star"}
+   }
+  },
+  "earth-elemental": {
+   "part": 2,
+   "acc": "#9A7A5A",
+   "ids": {
+    "earth-elemental": {}
+   }
+  },
+  "fire-elemental": {
+   "part": 2,
+   "acc": "#E0703A",
+   "ids": {
+    "fire-elemental": {}
+   }
+  },
+  "water-elemental": {
+   "part": 2,
+   "acc": "#3D7CC9",
+   "ids": {
+    "water-elemental": {}
+   }
+  },
+  "gargoyle": {
+   "part": 2,
+   "acc": "#8F96A0",
+   "ids": {
+    "gargoyle": {}
+   }
+  },
+  "devil": {
+   "part": 2,
+   "acc": "#C8452F",
+   "ids": {
+    "barbed-devil": {},
+    "bearded-devil": {},
+    "bone-devil": {},
+    "chain-devil": {},
+    "horned-devil": {},
+    "ice-devil": {"mark": "frost"},
+    "pit-fiend": {"mark": "crown"},
+    "erinyes": {}
+   }
+  },
+  "ooze": {
+   "part": 2,
+   "acc": "#4A4A3A",
+   "ids": {
+    "black-pudding": {},
+    "gray-ooze": {},
+    "ochre-jelly": {}
+   }
+  },
+  "ghost": {
+   "part": 2,
+   "acc": "#BFD8E8",
+   "ids": {
+    "ghost": {}
+   }
+  },
+  "mummy": {
+   "part": 2,
+   "acc": "#C9B48A",
+   "ids": {
+    "mummy": {},
+    "mummy-lord": {"mark": "crown"}
+   }
+  },
+  "wraith": {
+   "part": 2,
+   "acc": "#6B5B7B",
+   "ids": {
+    "wraith": {},
+    "specter": {}
+   }
+  },
+  "wight": {
+   "part": 2,
+   "acc": "#7FB8D6",
+   "ids": {
+    "wight": {}
+   }
+  },
+  "ape": {
+   "part": 3,
+   "acc": "#8A6A4A",
+   "ids": {
+    "ape": {},
+    "giant-ape": {"mark": "giant"},
+    "baboon": {}
+   }
+  },
+  "raven": {
+   "part": 3,
+   "acc": "#6B5B7B",
+   "ids": {
+    "raven": {},
+    "swarm-of-ravens": {"mark": "swarm"}
+   }
+  },
+  "owl": {
+   "part": 3,
+   "acc": "#B08A5A",
+   "ids": {
+    "owl": {},
+    "giant-owl": {"mark": "giant"}
+   }
+  },
+  "crab": {
+   "part": 3,
+   "acc": "#C8452F",
+   "ids": {
+    "crab": {},
+    "giant-crab": {"mark": "giant"}
+   }
+  },
+  "crocodile": {
+   "part": 3,
+   "acc": "#5E8C5A",
+   "ids": {
+    "crocodile": {},
+    "giant-crocodile": {"mark": "giant"}
+   }
+  },
+  "lizard": {
+   "part": 3,
+   "acc": "#7E9A63",
+   "ids": {
+    "lizard": {},
+    "giant-lizard": {"mark": "giant"}
+   }
+  },
+  "deer": {
+   "part": 3,
+   "acc": "#A8865A",
+   "ids": {
+    "deer": {},
+    "elk": {},
+    "giant-elk": {"mark": "giant"}
+   }
+  },
+  "elephant": {
+   "part": 3,
+   "acc": "#8F96A0",
+   "ids": {
+    "elephant": {},
+    "mammoth": {"mark": "frost"}
+   }
+  },
+  "frog": {
+   "part": 3,
+   "acc": "#5E9A5A",
+   "ids": {
+    "frog": {},
+    "giant-frog": {"mark": "giant"},
+    "giant-toad": {"mark": "giant"}
+   }
+  },
+  "beetle": {
+   "part": 3,
+   "acc": "#C8452F",
+   "ids": {
+    "giant-fire-beetle": {},
+    "swarm-of-beetles": {"mark": "swarm"}
+   }
+  },
+  "octopus": {
+   "part": 3,
+   "acc": "#B8643A",
+   "ids": {
+    "octopus": {},
+    "giant-octopus": {"mark": "giant"}
+   }
+  },
+  "shark": {
+   "part": 3,
+   "acc": "#6B8AA8",
+   "ids": {
+    "reef-shark": {},
+    "hunter-shark": {},
+    "giant-shark": {"mark": "giant"}
+   }
+  },
+  "wasp": {
+   "part": 3,
+   "acc": "#E0B33A",
+   "ids": {
+    "giant-wasp": {},
+    "swarm-of-wasps": {"mark": "swarm"},
+    "swarm-of-insects": {"mark": "swarm"}
+   }
+  },
+  "theropod": {
+   "part": 3,
+   "acc": "#7E9A63",
+   "ids": {
+    "allosaurus": {},
+    "tyrannosaurus-rex": {"mark": "crown"}
+   }
+  },
+  "angel": {
+   "part": 3,
+   "acc": "#E0B33A",
+   "ids": {
+    "deva": {},
+    "planetar": {"mark": "star"},
+    "solar": {"mark": "crown"}
+   }
+  },
+  "pegasus": {
+   "part": 3,
+   "acc": "#DDE6EE",
+   "ids": {
+    "pegasus": {}
+   }
+  },
+  "sphinx": {
+   "part": 3,
+   "acc": "#E0B33A",
+   "ids": {
+    "sphinx-of-lore": {},
+    "sphinx-of-valor": {},
+    "sphinx-of-wonder": {},
+    "androsphinx": {},
+    "gynosphinx": {}
+   }
+  },
+  "unicorn": {
+   "part": 3,
+   "acc": "#DDE6EE",
+   "ids": {
+    "unicorn": {}
+   }
+  },
+  "flying-sword": {
+   "part": 3,
+   "acc": "#8FA3B8",
+   "ids": {
+    "flying-sword": {},
+    "animated-flying-sword": {}
+   }
+  },
+  "shield-guardian": {
+   "part": 3,
+   "acc": "#8FA3B8",
+   "ids": {
+    "shield-guardian": {}
+   }
+  },
+  "half-dragon": {
+   "part": 3,
+   "acc": "#C8452F",
+   "ids": {
+    "half-dragon": {},
+    "half-red-dragon-veteran": {}
+   }
+  },
+  "genie": {
+   "part": 3,
+   "acc": "#3D7CC9",
+   "ids": {
+    "djinni": {},
+    "efreeti": {"mark": "flame"}
+   }
+  },
+  "mephit": {
+   "part": 3,
+   "acc": "#9AA3AD",
+   "ids": {
+    "dust-mephit": {},
+    "ice-mephit": {"mark": "frost"},
+    "magma-mephit": {"mark": "flame"},
+    "steam-mephit": {"mark": "drop"}
+   }
+  },
+  "merfolk": {
+   "part": 3,
+   "acc": "#3D9AA8",
+   "ids": {
+    "merfolk": {},
+    "merfolk-skirmisher": {}
+   }
+  },
+  "salamander": {
+   "part": 3,
+   "acc": "#E0703A",
+   "ids": {
+    "salamander": {}
+   }
+  },
+  "centaur": {
+   "part": 3,
+   "acc": "#A8865A",
+   "ids": {
+    "centaur": {},
+    "centaur-trooper": {}
+   }
+  },
+  "dryad": {
+   "part": 3,
+   "acc": "#5E9A5A",
+   "ids": {
+    "dryad": {}
+   }
+  },
+  "satyr": {
+   "part": 3,
+   "acc": "#A8743F",
+   "ids": {
+    "satyr": {}
+   }
+  },
+  "sprite": {
+   "part": 3,
+   "acc": "#9AD6A8",
+   "ids": {
+    "sprite": {}
+   }
+  },
+  "balor": {
+   "part": 3,
+   "acc": "#C8452F",
+   "ids": {
+    "balor": {}
+   }
+  },
+  "demon": {
+   "part": 3,
+   "acc": "#8E3B46",
+   "ids": {
+    "glabrezu": {},
+    "hezrou": {},
+    "nalfeshnee": {},
+    "vrock": {}
+   }
+  },
+  "lesser-fiend": {
+   "part": 3,
+   "acc": "#9A6B4A",
+   "ids": {
+    "dretch": {},
+    "lemure": {}
+   }
+  },
+  "sahuagin": {
+   "part": 3,
+   "acc": "#3D9AA8",
+   "ids": {
+    "sahuagin": {},
+    "sahuagin-warrior": {}
+   }
+  },
+  "ettin": {
+   "part": 3,
+   "acc": "#A8865A",
+   "ids": {
+    "ettin": {}
+   }
+  },
+  "commoner": {
+   "part": 3,
+   "acc": "#A8865A",
+   "ids": {
+    "commoner": {},
+    "noble": {"mark": "crown"}
+   }
+  },
+  "drow": {
+   "part": 3,
+   "acc": "#7A6B8C",
+   "ids": {
+    "drow": {}
+   }
+  },
+  "ankheg": {
+   "part": 3,
+   "acc": "#A8743F",
+   "ids": {
+    "ankheg": {}
+   }
+  },
+  "basilisk": {
+   "part": 3,
+   "acc": "#7E9A63",
+   "ids": {
+    "basilisk": {}
+   }
+  },
+  "bulette": {
+   "part": 3,
+   "acc": "#8F96A0",
+   "ids": {
+    "bulette": {}
+   }
+  },
+  "chimera": {
+   "part": 3,
+   "acc": "#C8452F",
+   "ids": {
+    "chimera": {}
+   }
+  },
+  "doppelganger": {
+   "part": 3,
+   "acc": "#9AA3AD",
+   "ids": {
+    "doppelganger": {}
+   }
+  },
+  "drider": {
+   "part": 3,
+   "acc": "#6B5B7B",
+   "ids": {
+    "drider": {}
+   }
+  },
+  "griffon": {
+   "part": 3,
+   "acc": "#C9A04A",
+   "ids": {
+    "griffon": {},
+    "hippogriff": {}
+   }
+  },
+  "hydra": {
+   "part": 3,
+   "acc": "#3E9A4F",
+   "ids": {
+    "hydra": {}
+   }
+  },
+  "purple-worm": {
+   "part": 3,
+   "acc": "#7A4A8A",
+   "ids": {
+    "purple-worm": {}
+   }
+  },
+  "rust-monster": {
+   "part": 3,
+   "acc": "#B8643A",
+   "ids": {
+    "rust-monster": {}
+   }
+  },
+  "shambling-mound": {
+   "part": 3,
+   "acc": "#5E8C3A",
+   "ids": {
+    "shambling-mound": {}
+   }
+  },
+  "fungus": {
+   "part": 3,
+   "acc": "#8E6B8A",
+   "ids": {
+    "shrieker": {},
+    "shrieker-fungus": {},
+    "violet-fungus": {}
+   }
+  },
+  "shadow": {
+   "part": 3,
+   "acc": "#3A3A4A",
+   "ids": {
+    "shadow": {}
+   }
+  },
+  "will-o-wisp": {
+   "part": 3,
+   "acc": "#BFD8E8",
+   "ids": {
+    "will-o-wisp": {}
+   }
+  },
+  "aboleth": {
+   "part": 3,
+   "acc": "#3D9AA8",
+   "ids": {
+    "aboleth": {}
+   }
+  },
+  "cloaker": {
+   "part": 3,
+   "acc": "#6B5B7B",
+   "ids": {
+    "cloaker": {}
+   }
+  },
+  "gibbering-mouther": {
+   "part": 3,
+   "acc": "#B3261E",
+   "ids": {
+    "gibbering-mouther": {}
+   }
+  },
+  "otyugh": {
+   "part": 3,
+   "acc": "#8C9A7A",
+   "ids": {
+    "otyugh": {}
+   }
+  },
+  "turtle": {
+   "part": 4,
+   "acc": "#5E8C5A",
+   "ids": {
+    "archelon": {},
+    "dragon-turtle": {"mark": "wave"}
+   }
+  },
+  "badger": {
+   "part": 4,
+   "acc": "#8A7A6A",
+   "ids": {
+    "badger": {},
+    "giant-badger": {"mark": "giant"},
+    "weasel": {},
+    "giant-weasel": {"mark": "giant"}
+   }
+  },
+  "vulture": {
+   "part": 4,
+   "acc": "#8A6A5A",
+   "ids": {
+    "vulture": {},
+    "giant-vulture": {"mark": "giant"}
+   }
+  },
+  "camel": {
+   "part": 4,
+   "acc": "#C9A04A",
+   "ids": {
+    "camel": {}
+   }
+  },
+  "goat": {
+   "part": 4,
+   "acc": "#B0A08A",
+   "ids": {
+    "goat": {},
+    "giant-goat": {"mark": "giant"}
+   }
+  },
+  "seahorse": {
+   "part": 4,
+   "acc": "#3D9AA8",
+   "ids": {
+    "sea-horse": {},
+    "seahorse": {},
+    "giant-sea-horse": {"mark": "giant"},
+    "giant-seahorse": {"mark": "giant"}
+   }
+  },
+  "fish": {
+   "part": 4,
+   "acc": "#6B8AA8",
+   "ids": {
+    "piranha": {},
+    "quipper": {},
+    "swarm-of-piranhas": {"mark": "swarm"},
+    "swarm-of-quippers": {"mark": "swarm"}
+   }
+  },
+  "whale": {
+   "part": 4,
+   "acc": "#3A4A5A",
+   "ids": {
+    "killer-whale": {}
+   }
+  },
+  "kraken": {
+   "part": 4,
+   "acc": "#3D7CC9",
+   "ids": {
+    "kraken": {}
+   }
+  },
+  "ceratops": {
+   "part": 4,
+   "acc": "#9A8A6A",
+   "ids": {
+    "ankylosaurus": {},
+    "triceratops": {}
+   }
+  },
+  "plesiosaurus": {
+   "part": 4,
+   "acc": "#3D9AA8",
+   "ids": {
+    "plesiosaurus": {}
+   }
+  },
+  "pteranodon": {
+   "part": 4,
+   "acc": "#B08A5A",
+   "ids": {
+    "pteranodon": {}
+   }
+  },
+  "rhino": {
+   "part": 4,
+   "acc": "#8F96A0",
+   "ids": {
+    "rhinoceros": {},
+    "hippopotamus": {}
+   }
+  },
+  "couatl": {
+   "part": 4,
+   "acc": "#3E9A4F",
+   "ids": {
+    "couatl": {}
+   }
+  },
+  "naga": {
+   "part": 4,
+   "acc": "#3E9A4F",
+   "ids": {
+    "guardian-naga": {},
+    "spirit-naga": {"mark": "moon"}
+   }
+  },
+  "rug": {
+   "part": 4,
+   "acc": "#8E3B46",
+   "ids": {
+    "rug-of-smothering": {},
+    "animated-rug-of-smothering": {}
+   }
+  },
+  "gorgon": {
+   "part": 4,
+   "acc": "#8FA3B8",
+   "ids": {
+    "gorgon": {}
+   }
+  },
+  "homunculus": {
+   "part": 4,
+   "acc": "#7E9A63",
+   "ids": {
+    "homunculus": {}
+   }
+  },
+  "pseudodragon": {
+   "part": 4,
+   "acc": "#C9A04A",
+   "ids": {
+    "pseudodragon": {}
+   }
+  },
+  "azer": {
+   "part": 4,
+   "acc": "#E0703A",
+   "ids": {
+    "azer": {},
+    "azer-sentinel": {}
+   }
+  },
+  "magmin": {
+   "part": 4,
+   "acc": "#E0703A",
+   "ids": {
+    "magmin": {}
+   }
+  },
+  "xorn": {
+   "part": 4,
+   "acc": "#9A7A5A",
+   "ids": {
+    "xorn": {}
+   }
+  },
+  "marilith": {
+   "part": 4,
+   "acc": "#8E3B46",
+   "ids": {
+    "marilith": {}
+   }
+  },
+  "tempter": {
+   "part": 4,
+   "acc": "#8E3B46",
+   "ids": {
+    "incubus": {},
+    "succubus": {},
+    "succubus-incubus": {}
+   }
+  },
+  "lamia": {
+   "part": 4,
+   "acc": "#C9A04A",
+   "ids": {
+    "lamia": {}
+   }
+  },
+  "rakshasa": {
+   "part": 4,
+   "acc": "#C9A04A",
+   "ids": {
+    "rakshasa": {}
+   }
+  },
+  "dwarf-gnome": {
+   "part": 4,
+   "acc": "#8F96A0",
+   "ids": {
+    "duergar": {},
+    "deep-gnome-svirfneblin": {}
+   }
+  },
+  "axe-beak": {
+   "part": 4,
+   "acc": "#A8865A",
+   "ids": {
+    "axe-beak": {}
+   }
+  },
+  "behir": {
+   "part": 4,
+   "acc": "#3D7CC9",
+   "ids": {
+    "behir": {}
+   }
+  },
+  "cockatrice": {
+   "part": 4,
+   "acc": "#C9A04A",
+   "ids": {
+    "cockatrice": {}
+   }
+  },
+  "ettercap": {
+   "part": 4,
+   "acc": "#6B5B7B",
+   "ids": {
+    "ettercap": {}
+   }
+  },
+  "merrow": {
+   "part": 4,
+   "acc": "#3D9AA8",
+   "ids": {
+    "merrow": {}
+   }
+  },
+  "remorhaz": {
+   "part": 4,
+   "acc": "#DDE6EE",
+   "ids": {
+    "remorhaz": {}
+   }
+  },
+  "tarrasque": {
+   "part": 4,
+   "acc": "#7E6A4A",
+   "ids": {
+    "tarrasque": {}
+   }
+  },
+  "crawling-claw": {
+   "part": 4,
+   "acc": "#C9B48A",
+   "ids": {
+    "swarm-of-crawling-claws": {"mark": "swarm"}
+   }
+  },
+  "chuul": {
+   "part": 4,
+   "acc": "#B8643A",
+   "ids": {
+    "chuul": {}
+   }
+  },
+  "darkmantle": {
+   "part": 4,
+   "acc": "#6B5B7B",
+   "ids": {
+    "darkmantle": {}
+   }
+  },
+  "grick": {
+   "part": 4,
+   "acc": "#7E9A63",
+   "ids": {
+    "grick": {}
+   }
+  },
+  "grimlock": {
+   "part": 4,
+   "acc": "#8F96A0",
+   "ids": {
+    "grimlock": {}
+   }
+  },
+  "roper": {
+   "part": 4,
+   "acc": "#8F96A0",
+   "ids": {
+    "roper": {}
+   }
+  }
+ }
+}

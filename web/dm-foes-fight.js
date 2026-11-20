@@ -218,7 +218,7 @@
   function rowHtml(c){
     const ty = S.fight.types[c.t], open = S.open === c.id, down = !alive(c), tags = tagLine(c, ty);
     let h = '<li class="foerow' + (down ? ' down' : '') + (open ? ' open' : '') + '"><button type="button" class="foehead' + (tags ? ' hastags' : '') + '" data-foe="' + c.id + '" aria-expanded="' + open + '">'
-      + '<span class="foename">' + esc(c.name) + '</span><span class="foeac">{{home.dm.foes.acShort ac=' + (+ty.ac) + '}}</span>'
+      + '<span class="foename">' + lookSvg(ty) + esc(c.name) + '</span><span class="foeac">{{home.dm.foes.acShort ac=' + (+ty.ac) + '}}</span>'
       + '<span class="foehp">' + (down ? '<b>{{home.dm.foes.down}}</b>' : '<b>' + (+c.hp) + '</b> / ' + (+c.max)) + '</span>' + tags
       + '<span class="foebar" aria-hidden="true"><span style="transform:scaleX(' + (c.hp / c.max).toFixed(3) + ')"></span></span></button>';
     if (open) {

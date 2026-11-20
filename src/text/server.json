@@ -83,6 +83,7 @@
   "table": {
     "signIn": "Sign in to roll with your table.",
     "tooMany": "That’s a lot of rolls at once. Wait a few seconds and roll again.",
+    "tooManyJoins": "Too many tries at a table code. Wait 10 minutes, or ask for the new code.",
     "tooManyDmSaves": "That’s a lot of saves from the DM screen at once. Wait a minute: your changes stay on this device.",
     "busy": "Lots of rolls right now. Your roll stays on this device this time.",
     "notThere": "That table isn’t there any more, or this character isn’t at it. Reload to see your tables.",
@@ -128,6 +129,7 @@
     "tooMany": "That’s a lot of moves at once. Wait a few seconds.",
     "mapTooBig": "That map is over 10 MB. Try a smaller one.",
     "mapFull": "This board has 5 maps already. Remove one first.",
+    "foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
     "fxFull": "This map has 12 spell areas already. End one first.",
     "fxCaster": "You have 4 spell areas on the map already. End one of yours first.",
     "tokensFull": "The map has 60 tokens already, so the summons don’t fit. Remove a token first.",
@@ -135,7 +137,10 @@
     "fxNotYours": "Only the caster or the DM can do that with this spell.",
     "fxEnded": "That spell has ended (concentration dropped, or its caster left the table), so it can’t come back.",
     "fxHpSheet": "This creature’s hit points are on its caster’s sheet. Change them there.",
-    "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again."
+    "sheetFirst": "That player needs to open their sheet once (it brings their tracker up to date). Then try again.",
+    "coverDm": "Only the DM can add, resize, recolour or remove a cover.",
+    "coverFull": "This map has 30 covers already. Remove one first.",
+    "coverGone": "That cover isn’t on the map any more. Reload the board."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 6 letters on the screen that showed it.",
@@ -178,5 +183,37 @@
     "already": "That attack already has a target.",
     "missed": "That attack missed, so its damage doesn’t land.",
     "tooMuch": "That’s more damage than was rolled for this attack."
+  },
+  "join": {
+    "notInCampaign": "That character isn’t in this table’s D&D Beyond campaign.",
+    "provenElsewhere": "Another account has verified this character on D&D Beyond, so this copy can’t sit at the campaign’s table.",
+    "title": "Join a table",
+    "text": "Type the table code someone at the table shows you. It looks like TBL-7KQ3MX2A.",
+    "codeLabel": "Table code",
+    "go": "Take your seat",
+    "finding": "Finding the table…",
+    "joining": "Taking your seat…",
+    "pickTitle": "Who sits at {name}?",
+    "pickTitleNoName": "Who sits at this table?",
+    "pickText": "Pick the character you play here.",
+    "notVerified": "not verified yet",
+    "noneCampaign": "None of your characters are in this table’s D&D Beyond campaign yet. Add the one you play here:",
+    "noneCode": "You have no characters here yet. Add the one you play:",
+    "other": "Another code",
+    "guest": "This screen is open as the table’s board, without an account. To sit at the table as a player, scan the QR with your own phone.",
+    "barJoin": "Join QR",
+    "panelTitle": "Players join here",
+    "scan": "Scan with your phone’s camera to sit at this table.",
+    "orType": "or open {url} and type:",
+    "dmShow": "Show join QR",
+    "dmHide": "Hide join QR",
+    "verifiedStays": "That character is verified in this D&D Beyond campaign, so it stays. To take it off, remove it from the campaign on D&D Beyond.",
+    "removeLabel": "Seated with the join QR, not verified yet:",
+    "pasteLabel": "Your character’s D&D Beyond link",
+    "pasteHint": "On D&D Beyond, set the character’s privacy to Public first.",
+    "pasteGo": "Add and sit down",
+    "adding": "Adding your character…",
+    "pasteWrong": "That doesn’t look like a D&D Beyond character link. It looks like dndbeyond.com/characters/12345678.",
+    "addedElsewhere": "Added, but that character isn’t in this table’s D&D Beyond campaign."
   }
 }

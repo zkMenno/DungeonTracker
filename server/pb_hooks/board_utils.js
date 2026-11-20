@@ -12,6 +12,8 @@
 
 // the spell-area helpers (phase 2), loaded when needed: the history keeps their entries and fits itself to its field
 const FX = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+// the cover shapes (#291), the same way: their moves, resizes and removals share the history
+const CV = () => require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_cover.js");
 const MAX_TOKENS = 60, MAX_XY = 500, MAX_SP = 40, MAX_FOES = 40;
 const CONDS = ["Blinded", "Charmed", "Deafened", "Frightened", "Grappled", "Incapacitated", "Invisible",
   "Paralyzed", "Petrified", "Poisoned", "Prone", "Restrained", "Stunned", "Unconscious"];
@@ -127,13 +129,28 @@ function applyMove(tokens, turnState, undo, b, who, turns) {
 // Spell areas (map mode phase 2): an entry with `f` is an effect's move or removal, stepped by board_fx.history
 // (fx: the board's effects, ended: whether a removed effect's concentration has ended since); the result then carries
 // fx too. Effects aren't turn-bound (anyone at the table aims them, P2-2), so a fight doesn't limit their entries.
-function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended) {
+// Cover shapes (#291): an entry with `v` is a cover's move, resize or removal, stepped by board_cover.history (covers:
+// the board's covers); the result then carries covers. Not turn-bound either: a cover isn't a creature.
+function applyHistory(dir, tokens, turnState, undo, redo, turns, isDm, fx, ended, covers) {
   const from = (Array.isArray(dir === "undo" ? undo : redo) ? (dir === "undo" ? undo : redo) : []).slice();
   const to = (Array.isArray(dir === "undo" ? redo : undo) ? (dir === "undo" ? redo : undo) : []).slice();
   const turn = moveTurn(turnState, turns);
   const side = (out, rest) => { out[dir === "undo" ? "undo" : "redo"] = from; out[dir === "undo" ? "redo" : "undo"] = rest; return out; };
   while (from.length) {
     const e = from.pop();
+    if (e && e.v) {
+      // only the DM adds, resizes, recolours or removes covers, so only the DM steps those entries (review, 19 Nov:
+      // a player's Undo could bring back a cover the DM removed); everyone at the table steps a plain move
+      if (!isDm && !CV().isMove(e)) return { err: "coverDm" };
+      const r = CV().history(dir, e, covers);
+      if (r.skip) continue;
+      // a removed cover that can't come back (the board has 30 again) leaves the history, or every later Undo would
+      // stop on it (as a spell area that ended: review, 19 Nov)
+      if (r.err === "coverFull") return side({ err: r.err, tokens, fx, covers, turn, done: e }, to);
+      if (r.err) return { err: r.err };
+      to.push(e);
+      return side({ tokens, fx, covers: r.covers, turn, done: e }, FX().fitHistory(to));
+    }
     if (e && e.f) {
       const r = FX().history(dir, e, fx, tokens, ended);
       if (r.skip) continue;
@@ -178,6 +195,20 @@ function lookOf(type) {
   return LOOKS.find(l => words.indexOf(l) >= 0) || "";
 }
 
+// An enemy's own monster icon (#289, data/art/icons/): the SRD monster id of a book monster ("2024:goblin" → goblin),
+// only while the DM hasn't chosen a look ("none" or a creature type's icon wins, so a disguised enemy stays disguised).
+// The board shows the drawing for that id, or the creature-type icon (ic) while its family isn't drawn yet.
+// Only for a drawn one (server/pb_hooks/monster_drawn.js, written by tools/art/icons.py): an undrawn monster shows the
+// type icon, so its id would tell players more than their screen does.
+let DRAWN = null;
+function monsterOf(type) {
+  if (!type || typeof type !== "object" || type.look) return "";
+  const m = /^20(?:14|24):([a-z0-9]+(?:-[a-z0-9]+){0,7})$/.exec(typeof type.src === "string" ? type.src : "");
+  if (!m || m[1].length > 40) return "";
+  if (!DRAWN) DRAWN = require((typeof __hooks === "undefined" ? "." : __hooks) + "/monster_drawn.js");
+  return DRAWN.indexOf(m[1]) >= 0 ? m[1] : "";
+}
+
 // What players may know of the DM's fight (decision 1, 18 Nov; levels per copy since #263, Menno 19 Nov): the DM picks
 // for each copy (copy.vis, stored in the fight) what players see of it:
 //   "h" Hidden: not in the summary at all (so its token leaves the board too, board_hooks.foesToBoard), nor on the
@@ -186,9 +217,14 @@ function lookOf(type) {
 //   "b" Bloodied/down (no vis, the default): name, bloodied (below half its HP, still standing), down (0 HP), conditions.
 //   "p" HP bar: the same plus p, its HP in tenths (0–10, rounded; 1 at least while it stands), never a number of HP.
 // Its token's look (ic, #278: only when it has one) goes with "b" and "p", never with "n" (the icon tells the creature
-// type). Never HP, max HP, AC, attacks or the type, at any level. This is the only place a level becomes what players get.
+// type). So do a book monster's id for its own icon (mi, #289) and the DM's own token picture (pv, #278 job 2). Never HP, max HP, AC, attacks or the
+// type, at any level. This is the only place a level becomes what players get.
 const visOf = c => c && (c.vis === "h" || c.vis === "n" || c.vis === "p") ? c.vis : "b";
-function foesSummary(fight) {
+// pics (#278 job 2): {type id: version} of the DM's own token pictures (board_hooks.js picsOf). A copy whose type has
+// one gets pv, that version (it changes when the DM replaces the picture, so boards load the new one); the picture
+// itself comes from GET /api/board/foe/{table}/{copy}, which finds the type on the server: players never get its id.
+// (pv, not p: p is the HP bar's tenths since #263.)
+function foesSummary(fight, pics) {
   const copies = fight && Array.isArray(fight.copies) ? fight.copies : [], types = fight && fight.types && typeof fight.types === "object" ? fight.types : {};
   return copies.slice(0, MAX_FOES).filter(c => c && foeId(c.id) && visOf(c) !== "h").map(c => {
     const v = visOf(c), max = Number(c.max) || 1, hp = Math.max(0, Number(c.hp) || 0);
@@ -196,6 +232,10 @@ function foesSummary(fight) {
     const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     const ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     if (ic) o.ic = ic;
+    const mi = monsterOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
+    if (mi) o.mi = mi;
+    const pv = pics && typeof c.t === "string" && Object.prototype.hasOwnProperty.call(pics, c.t) ? pics[c.t] : "";
+    if (typeof pv === "string" && /^[a-z0-9]{1,16}$/.test(pv)) o.pv = pv;
     if (v === "p") o.p = hp <= 0 ? 0 : Math.min(10, Math.max(1, Math.round(hp / max * 10)));
     return o;
   });
@@ -290,4 +330,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

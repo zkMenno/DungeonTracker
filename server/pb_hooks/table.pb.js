@@ -9,7 +9,7 @@
 //     AC, never sent), GET /api/roll/targets (the fight's enemies by name), POST /api/roll/{id}/target and /land
 //   • POST /api/dm/claim | check | leave: becoming a campaign's DM, proven like a player's verification (1c)
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
-//     /code (a new join code), /delete
+//     /code (a new join code), /delete; /join also finds a table for the Join QR and /map (#287, campaign tables too)
 //   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js); it also
 //     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js)
 //   • a clean-up every 15 minutes: old rolls, unused tables, turn orders untouched for 6 hours, DM codes older than a
@@ -21,6 +21,17 @@
 // a superuser edit): its campaign membership is made to match. Runs after the save, so a failure never undoes it.
 onRecordAfterCreateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
 onRecordAfterUpdateSuccess((e) => { require(`${__hooks}/table_utils.js`).syncMembership(e.record); e.next(); }, "characters");
+// A character that stops being verified (another account proved it newer, a superuser edit) leaves its campaign table
+// in the same save: syncMembership keeps an unverified seat taken by the Join QR (#287), and that must never be a seat
+// the proof took away.
+onRecordUpdate((e) => {
+  const was = e.record.original().getBool("verified");
+  e.next();
+  if (was && !e.record.getBool("verified")) {
+    try { for (const m of e.app.findRecordsByFilter("memberships", "character = {:c} && table.kind = 'campaign'", "", 0, 0, { c: e.record.id })) e.app.delete(m); }
+    catch (err) { e.app.logger().warn("seat drop on un-verify failed", "character", e.record.id, "error", String(err)); }
+  }
+}, "characters");
 // At start-up: verified characters with a campaign but no membership yet (characters verified before shared rolling
 // existed, or a sync that failed) get theirs. One query; usually it finds nothing.
 onBootstrap((e) => {
@@ -330,20 +341,57 @@ routerAdd("POST", "/api/tables", (e) => {
   if (ch) u.seat(t, ch);
   return e.json(200, { table: { id: t.id, name }, code: t.getString("code") });
 }, $apis.requireAuth("users"));
-// POST /api/tables/join {code, character} → {table: {id, name}}. A wrong code, a used-up old one and one that was
-// never made all get the same answer; at most 10 tries in 10 minutes per account, so guessing gets nowhere.
+// POST /api/tables/join {code, character?}: joining a table by its code, from a sheet (code + character) or from the
+// Join QR and /map (#287; web/map.js). code: the table's join code ("TBL-7KQ3MX2A", typed any way cleanCode takes). A
+// code table has had one from the start; a campaign table gets one for its QR (table_utils joinCode; Menno 19 Nov),
+// so the DM's Remove, which changes it, keeps a removed player out. The code only finds the table: nothing here signs
+// anyone in (requireAuth), and a campaign table seats only a character of yours in that same D&D Beyond campaign
+// (verified or not: Menno, 19 Nov).
+//   Without character → {table: {id, name, kind}, seated, pick: [{id, name, verified}]}: are you at it already (a
+//   character of yours seated, or its DM), and which of your characters may sit there (a code table: all of them; a
+//   campaign table: those in its campaign). A campaign table you have nothing to do with keeps its name to itself.
+//   With character → {table: {id, name}}: that character sits down (nothing if it's there already).
+// A wrong code, a used-up old one and one that was never made all get the same answer; at most 10 tries in 10
+// minutes per account (both kinds of call count), so guessing gets nowhere.
 routerAdd("POST", "/api/tables/join", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, b = e.requestInfo().body || {};
-  if (!u.allowJoin(me)) throw new TooManyRequestsError("{{plain:server.table.tooMany}}");
-  const ch = u.ownCharacter(b.character, me), code = u.cleanCode(b.code);
-  // the code is looked up and the seat taken in one transaction: a kick (which changes the code), a delete or the
+  if (!u.allowJoin(me)) throw new TooManyRequestsError("{{plain:server.table.tooManyJoins}}");
+  const code = u.cleanCode(b.code), wrong = () => new BadRequestError("{{plain:server.table.codeWrong}}");
+  const find = app => { if (!code) return null; try { return app.findFirstRecordByFilter("tables", "(kind = 'code' || kind = 'campaign') && code = {:c}", { c: code }); } catch (_) { return null; } };
+  if (!b.character) {
+    const t = find($app); if (!t) throw wrong();
+    const isCamp = t.getString("kind") === "campaign", c = t.getString("campaign");
+    const mine = isCamp ? (c ? $app.findRecordsByFilter("characters", "owner = {:o} && campaign = {:c}", "name", 50, 0, { o: me, c }) : [])
+      : $app.findRecordsByFilter("characters", "owner = {:o}", "name", 50, 0, { o: me });
+    let seated = t.getString("dm") === me;
+    if (!seated) try { $app.findFirstRecordByFilter("memberships", "table = {:t} && user = {:me}", { t: t.id, me }); seated = true; } catch (_) {}
+    const known = seated || mine.length > 0 || !isCamp;
+    return e.json(200, { table: { id: t.id, name: known ? t.getString("name") : "", kind: t.getString("kind") }, seated,
+      pick: mine.map(ch => ({ id: ch.id, name: ch.getString("name"), verified: ch.getBool("verified") })) });
+  }
+  const ch = u.ownCharacter(b.character, me);
+  // the code is looked up and the seat taken in one transaction: a Remove (which changes the code), a delete or the
   // twelfth seat at the same moment either comes first, and this join sees it, or after
-  let t = null, full = false;
+  let t = null, full = false, why = "";
   if (code) $app.runInTransaction(tx => {
-    try { t = tx.findFirstRecordByFilter("tables", "kind = 'code' && code = {:c}", { c: code }); } catch (_) { return; }
+    t = find(tx); if (!t) return;
+    if (t.getString("kind") === "campaign") {
+      // in its campaign (as D&D Beyond says: the server writes `campaign`). A verified one is seated by syncMembership,
+      // as on every save (after this transaction). An unverified one sits down too (Menno, 19 Nov: "seat it anyway";
+      // the QR is the invitation): it sees the board and the table's feed, its rolls to the table still need it
+      // verified (POST /api/roll), and it leaves when the DM removes it, its campaign changes or it loses a proof.
+      if (!t.getString("campaign") || ch.getString("campaign") !== t.getString("campaign")) { why = "notInCampaign"; return; }
+      if (ch.getBool("verified")) return;
+      // not when another account has proven this D&D Beyond character: the proof took this copy's seat away (review, #287)
+      if (tx.countRecords("characters", $dbx.exp("ddb_id = {:d} AND verified = true AND owner != {:o}", { d: ch.getInt("ddb_id"), o: me }))) { why = "provenElsewhere"; return; }
+    }
     full = !u.seat(t, ch, tx); });
-  if (!t) throw new BadRequestError("{{plain:server.table.codeWrong}}");
-  if (full) throw new BadRequestError("{{plain:server.table.tableFull}}");
+  if (!t) throw wrong();
+  if (why) throw new BadRequestError(why === "notInCampaign" ? "{{plain:server.join.notInCampaign}}" : "{{plain:server.join.provenElsewhere}}");
+  if (t.getString("kind") === "campaign" && ch.getBool("verified")) {
+    const m = u.syncMembership(ch);
+    if (!m || m.getString("table") !== t.id) throw new BadRequestError("{{plain:server.join.notInCampaign}}");
+  } else if (full) throw new BadRequestError("{{plain:server.table.tableFull}}");
   return e.json(200, { table: { id: t.id, name: t.getString("name") } });
 }, $apis.requireAuth("users"));
 // POST /api/tables/leave {table, character} → {ok}: your character gets up from a code table
@@ -356,16 +404,23 @@ routerAdd("POST", "/api/tables/leave", (e) => {
   return e.json(200, { ok: true });
 }, $apis.requireAuth("users"));
 // POST /api/tables/kick {table, character} → {code}: the maker or DM removes a character; the table gets a new code
+// (a campaign table: its DM, and only a seat not verified yet, #287)
 routerAdd("POST", "/api/tables/kick", (e) => {
   const u = require(`${__hooks}/table_utils.js`), b = e.requestInfo().body || {}, t = u.manageTable(b.table, e.auth.id);
   let m; try { m = $app.findFirstRecordByFilter("memberships", "table = {:t} && character = {:c}", { t: t.id, c: String(b.character || "") }); }
   catch (_) { throw new NotFoundError("{{plain:server.table.notThere}}"); }
+  // a campaign table (#287): its DM removes the seats the Join QR gave to characters not verified yet. A verified one
+  // sits there because D&D Beyond says it's in the campaign, and would be seated again at its next save.
+  if (t.getString("kind") === "campaign") {
+    let v = false; try { v = $app.findRecordById("characters", m.getString("character")).getBool("verified"); } catch (_) {}
+    if (v) throw new BadRequestError("{{plain:server.join.verifiedStays}}");
+  }
   // seat gone and code changed together: a join with the old code at the same moment can't slip back in
   let code = "";
   $app.runInTransaction(tx => { tx.delete(tx.findRecordById("memberships", m.id)); const T = tx.findRecordById("tables", t.id); T.set("code", u.newTableCode()); tx.save(T); code = T.getString("code"); });
   return e.json(200, { code });
 }, $apis.requireAuth("users"));
-// POST /api/tables/code {table} → {code}: a new code (the old one stops working)
+// POST /api/tables/code {table} → {code}: a new code (the old one stops working); a campaign table's DM too (#287)
 routerAdd("POST", "/api/tables/code", (e) => {
   const u = require(`${__hooks}/table_utils.js`), t = u.manageTable((e.requestInfo().body || {}).table, e.auth.id);
   t.set("code", u.newTableCode()); $app.save(t);
@@ -457,6 +512,9 @@ routerAdd("GET", "/api/tables", (e) => {
     for (const f of $app.findRecordsByFilter("roll_feeds", fx, "", 0, 0, px)) { const k = f.getString("table") + ":" + f.getString("audience"); if (!feeds[k]) feeds[k] = f.id; }
     Object.assign(seats, byTable($app.findRecordsByFilter("memberships", fx, "name", 0, 0, px)));
   }
+  // campaign tables' seats whose character isn't verified (taken with the Join QR, #287): the DM screen offers Remove
+  const unv = new Set(), cs = [].concat(...Object.keys(seats).filter(k => tabs[k] && tabs[k].getString("kind") === "campaign").map(k => seats[k].map(m => m.getString("character"))));
+  if (cs.length) { const [fc, pc] = any("id", cs.slice(0, 200)); for (const c of $app.findRecordsByFilter("characters", "(" + fc + ") && verified = false", "", 0, 0, pc)) unv.add(c.id); }
   const out = [];
   for (const tid of ids) {
     const t = tabs[tid]; if (!t) continue;
@@ -464,9 +522,11 @@ routerAdd("GET", "/api/tables", (e) => {
     const my = mine.find(m => m.getString("table") === tid);
     const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
-    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+    // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
-      members: (seats[tid] || []).slice(0, 50).map(m => ({ character: m.getString("character"), name: m.getString("name") })) });
+      members: (seats[tid] || []).slice(0, 50).map(m => Object.assign({ character: m.getString("character"), name: m.getString("name") },
+        unv.has(m.getString("character")) ? { unv: true } : {})) });
   }
   return e.json(200, { tables: out });
 }, $apis.requireAuth("users"));
