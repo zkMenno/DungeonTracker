@@ -39,7 +39,7 @@ link = lambda tok, path='', body=None: req('POST', '/api/board/link' + path, dic
 board = lambda tok: req('GET', '/api/collections/boards/records/' + BID, tok=tok)[0]
 
 # ── Opening ──────────────────────────────────────────────────────────────────────────────────────
-s, LA = link(ta); check('a seated player opens a board link (a 6-letter code)', s == 200 and len(LA.get('code', '')) == 6, [s, LA])
+s, LA = link(ta); check('a seated player opens a board link (an 8-letter code, #320)', s == 200 and len(LA.get('code', '')) == 8, [s, LA])
 s, J = req('POST', '/api/board/join', {'code': LA['code']}); GA = J.get('token')
 check('…a tablet joins with it and reads the board', s == 200 and board(GA) == 200, [s, J])
 s, LD = link(td); check('the DM opens one too', s == 200, s)

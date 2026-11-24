@@ -181,7 +181,7 @@
     "coverGone": "Map board: the cover shape was removed meanwhile"
   },
   "boardLink": {
-    "_": "Board link: a shared tablet opens the table's board with the DM's 6-letter code (no account)",
+    "_": "Board link: a shared tablet opens the table's board with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
     "wrongCode": "Tablet page: the code typed or scanned isn’t a live board link",
     "tooMany": "Tablet page: more than 10 code tries from one address in 15 minutes",
     "full": "Tablet page: the link is already open on 5 screens",

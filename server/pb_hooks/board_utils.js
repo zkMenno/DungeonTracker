@@ -269,14 +269,16 @@ function turnsSeen(turns, fight, hiddenName) {
   return Object.assign({}, turns, { list, cur });
 }
 
-// The board link (#240, decision 4): a 6-letter code the DM's screen shows for a shared tablet. Letters only, without
-// I, L and O (read as 1 and 0 on a tablet across the table): 23^6, about 148 million codes, against at most 10 wrong
-// tries per address and 200 site-wide every 15 minutes (board_hooks.js).
-const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ", CODE_LEN = 6;
+// The board link (#240, decision 4): an 8-letter code the DM's screen shows for a shared tablet, as "ABCD EFGH" (#320,
+// Menno 24 Nov; 6 letters until then). Letters only, without I, L and O (read as 1 and 0 on a tablet across the table):
+// 23^8, about 78 billion codes, so guessing needs no site-wide refusal (which let ~20 addresses lock every tablet out).
+// Per address: at most 10 wrong tries in 15 minutes (board_hooks.js join). A 6-letter code is still taken: links made
+// before the change keep working until they run out (12 h); only those tries still count against the old site-wide cap.
+const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ", CODE_LEN = 8, OLD_LEN = 6;
 // what someone typed, as a code: spaces and dashes dropped, upper case; "" when it can't be one (counted as wrong)
 function cleanCode(s) {
   const c = String(s == null ? "" : s).toUpperCase().replace(/[\s-]/g, "");
-  return c.length === CODE_LEN && Array.from(c).every(ch => CODE_ABC.indexOf(ch) >= 0) ? c : "";
+  return (c.length === CODE_LEN || c.length === OLD_LEN) && Array.from(c).every(ch => CODE_ABC.indexOf(ch) >= 0) ? c : "";
 }
 // whom a wrong code is counted against: an IPv4 address, or an IPv6 /64 (one home or phone line gets a whole /64)
 function addrKey(ip) {
@@ -330,4 +332,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, OLD_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
