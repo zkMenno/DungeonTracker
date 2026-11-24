@@ -128,5 +128,6 @@
   "quota": "a storage allowance, like 100 MB",
   "maps": "how many maps",
   "tokens": "how many tokens",
-  "stickers": "how many stickers"
+  "stickers": "how many stickers",
+  "campaign": "the campaign’s name"
 }

@@ -499,7 +499,7 @@ routerAdd("POST", "/api/tables/turns", (e) => {
 // ── GET /api/tables ────────────────────────────────────────────────────────────────────────────────────────
 // ?character=<id> (yours): repairs its membership first, then the tables it's at. Without it: every table any of
 // your characters is at, or that you're the DM of. Each: {id, kind, name, dm (you are its DM), feed, dm_feed (only
-// for its DM), last (your last roll there), members: [{character, name}], character (yours, at that table),
+// for its DM), campaign (a campaign table's D&D Beyond id, for the home page's Campaigns tab, #321), last (your last roll there), members: [{character, name}], character (yours, at that table),
 // turns (the DM's turn order as the players see it, or null: everyone at the table reads it anyway, see /turns)}.
 routerAdd("GET", "/api/tables", (e) => {
   const u = require(`${__hooks}/table_utils.js`), me = e.auth.id, cid = String(e.request.url.query().get("character") || "");
@@ -537,7 +537,7 @@ routerAdd("GET", "/api/tables", (e) => {
     const code = t.getString("kind") === "code", manage = code && (isDm || t.getString("creator") === me);
     // a code table's code: everyone at it sees it (to invite friends); a kick changes it
     // a campaign table's join code too, for its Join QR (#287): everyone at it, like a code table's
-    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
+    out.push({ id: tid, kind: t.getString("kind"), name: t.getString("name"), campaign: t.getString("campaign"), dm: isDm, has_dm: !!t.getString("dm"), code: code ? t.getString("code") : t.getString("kind") === "campaign" ? u.joinCode(t) : "", manage, made: code && t.getString("creator") === me, feed: feed("table"), dm_feed: isDm ? feed("dm") : "",
       last: my ? String(my.get("last") || "") : "", character: my ? my.getString("character") : "", turns: u.turnsOf(t),
       members: (seats[tid] || []).slice(0, 50).map(m => Object.assign({ character: m.getString("character"), name: m.getString("name") },
         unv.has(m.getString("character")) ? { unv: true } : {})) });

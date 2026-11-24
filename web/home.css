@@ -1528,3 +1528,26 @@ details.dmbecome:not([open]){gap:0}
 .dmjmeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;justify-content:space-between}
 .dmjacts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .dmjournal .dmjacts .btn.small,.dmjournal .saverow .btn.small{min-height:44px;padding:6px 14px}
+/* ── Campaigns tab (#321; web/index.js drawCampaigns): a card per D&D Beyond campaign, Refresh, the join box ── */
+.campheadrow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.campheadrow .sech{margin:0;min-width:0}
+.campheadrow .btn{min-height:44px}
+.camps{display:grid;gap:inherit}
+.campcard .sech{overflow-wrap:anywhere;min-width:0}
+.campcard.camphi{border-color:var(--brass)}   /* the card the join box pointed at (no motion: a colour that stays) */
+.camplbl{margin:12px 0 4px}
+.campme{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.campme1{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);
+  border-radius:12px;background:var(--raised);min-height:44px;box-sizing:border-box}
+.campme1 > .open{color:inherit;text-decoration:none;min-width:0;overflow-wrap:anywhere;flex:1 1 12ch}
+@media (hover:hover) and (pointer:fine){ .campme1 > .open:hover b{text-decoration:underline} }
+.campme1 > .btn{min-height:44px}
+.campme1 > .claim{flex-basis:100%;margin:4px 0 0}
+.campme1 .joined{color:var(--muted);white-space:nowrap}
+.campwho{margin:12px 0 0;text-wrap:pretty;overflow-wrap:anywhere}
+.campdm{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 0}
+.campdm p{margin:0}
+.campempty{text-wrap:pretty}
+.campjoinmsg:empty{display:none}
+.campjoinmsg p{text-wrap:pretty;overflow-wrap:anywhere}
+.campjoinpick{display:flex;gap:8px;flex-wrap:wrap}
