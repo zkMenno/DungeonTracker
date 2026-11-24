@@ -55,11 +55,18 @@ const api = async (path, opt = {}) => (await fetch(B + path, { ...opt, headers: 
   // a change on B is kept: stored, on A, and no second reload that throws it away
   await q.waitForSelector('#vitals'); await watch.saved(q);
   const hpB = await q.evaluate(() => { S.hp -= 2; save(); return S.hp; });
-  await watch.saved(q).catch(() => {}); await q.waitForTimeout(1500);
+  await watch.saved(q).catch(() => {}); await q.waitForTimeout(1500);   // (a fixed pause on purpose: proving no second reload comes)
   const after = await playRec(), hpQ = await q.evaluate(() => S.hp).catch(() => null);
   ok('2 damage on B is kept: B still shows it, the server has it, B didn\'t reload again', hpQ === hpB && after.state.hp === hpB && loadsB === 1, { hpB, hpQ, server: after.state.hp, loadsB });
   ok('…and A gets it', await watch.until(p, h => S.hp === h, hpB));
   ok('…no "your changes weren\'t kept" message on B', !toasts.some(t => /n.t kept|not kept/i.test(t)), toasts);
+  // a page opened from the device's offline copy never reloads for this (the boot caps those reloads; review, 24 Nov):
+  // B is marked as on its copy, then a newer full-sync stamp arrives from the db
+  await q.evaluate(() => { window.SHEET.fromCopy = true; try { sessionStorage.removeItem('synced-reload'); } catch (_) {} });
+  const loads0 = loadsB, pl = await playRec(), later = new Date(Date.now() + 60000).toISOString();
+  await api('/api/collections/play/records/' + pl.id, { method: 'PATCH', headers: { Authorization: su }, body: JSON.stringify({ state: Object.assign({}, pl.state, { stamp: later }) }) });
+  await q.waitForTimeout(4000);   // (a fixed pause on purpose: proving no reload comes; a reload would start within ~1.2 s)
+  ok('on its offline copy, B doesn\'t reload for a newer stamp (no reload loop)', loadsB === loads0, { loads0, loadsB });
   ok('no page errors or CSP blocks (A)', !errsA.length, errsA);
   ok('no page errors or CSP blocks (B)', !errsB.length, errsB);
   await b.close();
