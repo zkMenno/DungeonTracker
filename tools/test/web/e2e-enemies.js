@@ -332,7 +332,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const q = await page(390); await signIn(q, 'foet' + t + '@example.test', true);
   const topics = []; q.on('request', r => { if (r.method() === 'POST' && /\/api\/realtime$/.test(r.url())) { try { topics.push(JSON.parse(r.postData()).subscriptions || []); } catch (_) {} } });
   await q.goto(B + '/dm.html'); await q.waitForSelector('#dmmake');
-  const qTable = async n => { await q.evaluate(() => { const m = document.querySelector('#dmmake'); if (m) m.open = true; }); await q.fill('#dmname', n); await q.click('#dmmakego');
+  const qTable = async n => { if (await q.$('#dmanother')) { await q.click('#dmanother'); await q.waitForSelector('#dmmake'); }   // a second table: Run another campaign first (#322)
+    await q.evaluate(() => { const m = document.querySelector('#dmmake'); if (m) m.open = true; }); await q.fill('#dmname', n); await q.click('#dmmakego');
     await q.waitForFunction(x => ((document.querySelector('.dmtable .sech') || {}).textContent || '').includes(x), n); };
   const qFoes = async () => { if (!await q.$('[data-foeadd]')) { await q.click('#foenew'); await q.fill('#foename', 'Goblin'); await q.fill('#foehp', '7'); await q.fill('#foean0', 'Scimitar'); await q.fill('#foeah0', '4'); await q.fill('#foead0', '1d6+2'); await q.click('#foesave'); await q.waitForSelector('[data-foeadd]'); }
     await q.click('[data-foeup]'); await q.click('[data-foeup]'); await q.click('[data-foeadd]'); await q.waitForSelector('.foerow'); await q.waitForTimeout(900); };   // 3 copies; the fight is sent

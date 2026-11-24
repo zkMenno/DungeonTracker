@@ -42,6 +42,7 @@
 
   const st = {
     tables: [], cur: null,                 // the tables you're the DM of, and the one showing
+    adding: /[?&]new\b/.test(location.search),   // "Run another campaign" is open (#322): the become / make cards, not the table
     feed: { table: [], dm: [] },           // the two feeds of the current table
     unsub: [],                             // stops listening to them
     claim: null,                           // {campaign, code, name} while a code is waiting in the description
@@ -73,7 +74,10 @@
     try { list = ((await api('/api/tables')).tables || []).filter(t => t.dm); st.offline = false; }
     catch (e) { if (!window.loginGone || !window.loginGone(e)) { st.offline = true; return paint(); } list = []; }
     st.tables = list;
-    const want = store.get('dm-table');
+    // ?table=<id>: Run as DM on a campaign's card on the home page (#322); else the table run last on this device
+    // (read once: dropped from the address, so a later reload of the list keeps the table picked since; review #322)
+    const q = new URLSearchParams(location.search), want = q.get('table') || store.get('dm-table');
+    if (q.has('table')) { q.delete('table'); try { history.replaceState(null, '', '/dm.html' + (q.toString() ? '?' + q : '')); } catch (_) {} }
     pick(list.find(t => t.id === want) || list[0] || null);
   }
   // shows one table and listens to its two feeds
@@ -127,7 +131,7 @@
     st.busy = true; st.msg = ''; paintBecome();
     try {
       const r = await api('/api/dm/check', { campaign });
-      if (r.dm) { st.claim = null; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; await loadTables(); }
+      if (r.dm) { st.claim = null; st.msg = '{{plain:home.dm.youreDm name=' + (r.name || '') + '}}'; st.bad = false; st.tableMsg = st.msg; addDone(); await loadTables(); }
       else if (st.claim && st.claim.campaign === campaign && r.claim === 'yours') { st.msg = '{{plain:home.dm.notYet}}'; st.bad = true; }
       // no code yet, or the one shown is gone (another account's replaced it after half an hour): a fresh one
       else { const c = await api('/api/dm/claim', { campaign }); st.claim = { campaign, code: c.code, name: c.name }; st.msg = ''; }
@@ -168,12 +172,16 @@
 
   // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────
   const secH = (emo, title) => '<h2 class="sech"><span class="emo" aria-hidden="true">' + emo + '</span>' + title + '</h2>';
+  // Becoming the DM of a campaign. Shown when you run no table yet, or after "Run another campaign" (#322: no longer
+  // inside the screen of a table you run, where it read as making a new campaign inside that one; Menno, 20 Nov).
   function becomeCard(){
     const c = st.claim;
-    // already the DM of a table: folded away under "Another campaign" (open while a code or a message is showing)
-    if (st.tables.length) return '<details class="card dmbecome" id="dmbecome"' + (c || st.msg || st.busy ? ' open' : '') + '><summary class="sech"><span class="emo" aria-hidden="true">🛡️</span>{{home.dm.another}}</summary>' + becomeBody(c) + '</details>';
-    return '<section class="card dmbecome" id="dmbecome">' + secH('🛡️', '{{home.dm.becomeTitle}}') + becomeBody(c) + '</section>';
+    return '<section class="card dmbecome" id="dmbecome">' + secH('🛡️', st.tables.length ? '{{home.dm.addTitle}}' : '{{home.dm.becomeTitle}}') + becomeBody(c) + '</section>';
   }
+  // "Run another campaign" under the table you run, and the way back from there: no page load (the feeds keep listening)
+  const anotherRow = () => '<div class="row dmanother"><button type="button" class="btn quiet" id="dmanother"><span aria-hidden="true">➕</span> {{home.dm.runAnother}}</button></div>';
+  const backRow = () => '<div class="row dmback"><button type="button" class="btn" id="dmbackto"><span aria-hidden="true">‹</span> {{home.dm.backToTable}}</button></div>';
+  function addDone(){ st.adding = false; if (/[?&]new\b/.test(location.search)) try { history.replaceState(null, '', '/dm.html'); } catch (_) {} }
   function becomeBody(c){
     return ''
       + '<p class="small muted">{{home.dm.becomeText}}</p>'
@@ -219,12 +227,12 @@
   async function makeTable(){
     const n = (($('#dmname') || {}).value || '').trim(); if (!n || st.working) return;
     st.working = true; const b = $('#dmmakego'); if (b) b.disabled = true;
-    try { const r = await api('/api/tables', { name: n, dm: true }); st.makeMsg = ''; store.set('dm-table', r.table.id); await loadTables(); }
+    try { const r = await api('/api/tables', { name: n, dm: true }); st.makeMsg = ''; store.set('dm-table', r.table.id); addDone(); await loadTables(); }
     catch (e) { st.makeMsg = errText(e) || '{{plain:home.dm.rollFailed}}'; paint(); }
     st.working = false;
   }
   async function tableDo(path, body, msg){
-    if (st.working) return; st.working = true;   // one table action at a time (a double tap)
+    if (st.working) return; st.working = true; st.tableMsg = '';   // one table action at a time (a double tap); the last message goes
     try { await api(path, Object.assign({ table: st.cur.id }, body)); st.tableMsg = msg; } catch (e) { st.tableMsg = failText(e); }
     await loadTables();   // the same table stays (remembered as dm-table), with its new code and seats
     st.working = false;
@@ -504,7 +512,9 @@
   function paint(){
     if (st.offline) { box.innerHTML = '<section class="card"><p>{{home.dm.offline}}</p><div class="row saverow"><button type="button" class="btn primary" id="dmretry">{{home.dm.retry}}</button></div></section>'; return; }
     st.painting = true;   // (a typed-initiative box taken out here fires change: skipped, see paintTurns)
-    try { keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() + journal.card() : '') + becomeCard() + makeCard(); }); } finally { st.painting = false; }
+    try { keepFocus(() => { box.innerHTML = '<p class="dmintro muted">{{home.dm.intro}}</p>' + (st.cur && !st.adding
+      ? tableCard() + boardCard() + turnsCard() + foes.card() + trayCard() + feedCard() + partyCard() + journal.card() + anotherRow()
+      : (st.cur ? backRow() : '') + becomeCard() + makeCard()); }); } finally { st.painting = false; }
   }
   // A redraw replaces the elements, so the focus and the caret would drop to the page: put them back on the element
   // with the same id (a live update or a roll mid-typing; #64). Fields that are left typed in keep their text because
@@ -527,6 +537,8 @@
 
   // ── Taps (one listener for the page; the cards are redrawn, so nothing is bound to them) ──────────────────────
   box.addEventListener('click', async e => {
+    if (e.target.closest('#dmanother')) { st.adding = true; paint(); window.scrollTo(0, 0); return; }
+    if (e.target.closest('#dmbackto')) { addDone(); paint(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const t = st.tray;
     if (b.dataset.die) { const s = +b.dataset.die; if ((+t.d[s] || 0) < 20 && count() < 40) t.d[s] = (+t.d[s] || 0) + 1; if (!single20()) t.mode = ''; return paintTray(); }
@@ -570,7 +582,7 @@
       case 'dmfightyes': st.ask = null; foes.newFight(); turnsSet({ since: Date.now(), cur: 0, round: 1, on: true }); paintTurns(); return turnsSend();
       // the fight is over: the players' strip goes away; the list starts empty (only rolls after now would count)
       case 'dmend': turnsSet({ since: Date.now(), cur: 0, round: 1, on: false }); paintTurns(); return turnsSend();
-      case 'dmleave': st.leaving = true; return paint();
+      case 'dmleave': st.leaving = true; st.tableMsg = ''; return paint();
       case 'dmleaveno': st.leaving = false; return paint();
       case 'dmleaveyes': { st.leaving = false; try { await api('/api/dm/leave', { table: st.cur.id }); st.tableMsg = ''; } catch (e) { st.tableMsg = failText(e); } return loadTables(); }
     }

@@ -1006,5 +1006,28 @@
     "all": "Button: from one handout back to the list",
     "close": "Button: close the window",
     "picFailed": "One handout: its picture couldn't be read"
+  },
+  "verify": {
+    "_": [
+      "Verify to join",
+      "The card on your own sheet of a character in a D&D Beyond campaign that isn’t verified yet (#322)."
+    ],
+    "label": "Screen-reader name of the Verify to join card",
+    "yourCampaign": "Stands in for the campaign’s name when it isn’t known",
+    "title": "Card heading ({campaign} = the campaign)",
+    "steps": "Card: what to do with the code",
+    "copy": "Button: copy the code",
+    "copied": "Button after copying",
+    "check": "Button: read D&D Beyond for the code now",
+    "later": "Button: hide the card for this sheet on this device",
+    "checking": "While the check runs (it can take a few seconds)",
+    "notYet": "The check didn’t find the code",
+    "failed": "The check failed (offline, server or D&D Beyond trouble)",
+    "joined": "After verifying ({campaign} = the campaign)",
+    "shared": "After verifying: the sheet was switched from Only me to My party and DM can see",
+    "undo": "Button: back to Only me",
+    "close": "Button: close the card",
+    "undone": "After Undo",
+    "undoFailed": "Undo failed"
   }
 }

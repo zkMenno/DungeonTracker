@@ -140,7 +140,7 @@ routerAdd("POST", "/api/claim/{id}", (e) => {
   if (!code) { code = "SHEET-" + $security.randomStringWithAlphabet(6, "ABCDEFGHJKMNPQRSTUVWXYZ23456789"); rec.set("claim_code", code); $app.save(rec); }
   return e.json(200, { code });
 }, $apis.requireAuth());
-// POST /api/claim/{id}/check → {verified}: the server reads the public sheet fresh from D&D Beyond (ddbGet keeps no copy). If the code is in
+// POST /api/claim/{id}/check → {verified, visibility, was}: the server reads the public sheet fresh from D&D Beyond (ddbGet keeps no copy). If the code is in
 // the player's own text (Notes, Backstory, traits: ownText, never text other people write), the character is verified
 // for this account and un-verified for anyone who verified it before (newest proof wins). The code is then used up.
 routerAdd("POST", "/api/claim/{id}/check", (e) => {
@@ -158,8 +158,14 @@ routerAdd("POST", "/api/claim/{id}/check", (e) => {
   // against a campaign's DM). The save also puts the character at its campaign's table (table.pb.js).
   // the fresh read also refreshes name and campaign, and restarts the re-check's clock (#43)
   const f = u.factsOf(json); rec.set("name", f.name); rec.set("campaign", f.campaign); rec.set("checked", new DateTime());
-  rec.set("verified", true); rec.set("claim_code", ""); rec.set("ddb_user", Number(((json || {}).data || {}).userId) || 0); $app.save(rec);
-  return e.json(200, { verified: true });
+  rec.set("verified", true); rec.set("claim_code", ""); rec.set("ddb_user", Number(((json || {}).data || {}).userId) || 0);
+  // auto Party (#322; Menno, 24 Nov): a private character in a campaign is shared with that campaign's verified players
+  // and its DM the moment it's verified (one step less). The answer says what it was, so the browser can offer Undo
+  // (a plain sharing change, back to "private"). "Anyone signed in" already includes the party and stays as it is.
+  const was = rec.getString("visibility") || "private";
+  if (f.campaign && was === "private") rec.set("visibility", "party");
+  $app.save(rec);
+  return e.json(200, { verified: true, visibility: rec.getString("visibility"), was });
 }, $apis.requireAuth());
 
 // POST /api/ddb/campaign/{id} → {campaign, campaignName, changed}: the Campaigns tab's Refresh (#321; web/index.js

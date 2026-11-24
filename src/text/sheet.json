@@ -726,5 +726,24 @@
     "all": "All handouts",
     "close": "Close",
     "picFailed": "The picture didn’t load. Check the connection and open it again."
+  },
+  "verify": {
+    "label": "Verify this character",
+    "yourCampaign": "your campaign",
+    "title": "Verify to join {campaign}",
+    "steps": "Paste the code into this character’s Notes on D&D Beyond and save. Come back here and it checks by itself.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "check": "Check now",
+    "later": "Later",
+    "checking": "Checking D&D Beyond…",
+    "notYet": "The code isn’t on the sheet yet. Saved it? D&D Beyond can take a moment, so try again.",
+    "failed": "Couldn’t reach D&D Beyond just now. Try again in a moment.",
+    "joined": "Joined {campaign}.",
+    "shared": "Your campaign and DM can now see this sheet, its tracker and its notes.",
+    "undo": "Undo",
+    "close": "Close",
+    "undone": "Back to Only me: only you see this sheet.",
+    "undoFailed": "Couldn’t switch it back. Change it on your home page, on the character’s row."
   }
 }

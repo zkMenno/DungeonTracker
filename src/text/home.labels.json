@@ -71,7 +71,11 @@
     "couldnTCheckDnd": "Text: Couldn’t check D&D Beyond. Try again in a moment.",
     "couldnTGetA": "Text: Couldn’t get a code. Try again.",
     "removeAsk": "Remove a character: the question",
-    "anywhereSave": "Verify step: after the code to paste into D&D Beyond"
+    "anywhereSave": "Verify step: after the code to paste into D&D Beyond",
+    "verifiedShared": "After verifying on the home page: the sheet was switched to My party and DM can see",
+    "undo": "Button: back to Only me after verifying",
+    "undone": "After Undo",
+    "close": "Button: close the note after verifying"
   },
   "top": {
     "_": [
@@ -411,10 +415,8 @@
     "offline": "Message: offline",
     "actionFailed": "Table card: Delete, Stop being the DM, ✕ or New code failed",
     "rollFailed": "Message: a roll or a check failed",
-    "partyLink": "Home page, Campaigns tab: card heading",
     "open": "Button / link to the DM screen",
     "onboard": "First step for a new account: a line for DMs, before the link",
-    "another": "DM screen, for a DM who already has a table: the folded “become the DM” card",
     "codeShare": "Code table: above its code",
     "newCode": "Code table: button for a new code",
     "remove": "Code table: label above the ✕ buttons, and before the name for screen readers",
@@ -719,7 +721,12 @@
       "correct": "Button: edit a player's party log entry",
       "correctLabel": "Screen readers: the correction box",
       "edited": "After the date of an entry the DM corrected"
-    }
+    },
+    "entryText": "Home page, above the tabs: before the DM screen button",
+    "entry": "Home page, above the tabs: the button to the DM screen",
+    "runAnother": "DM screen, under your table: opens the page for becoming the DM of another campaign or making a table",
+    "backToTable": "DM screen, adding another campaign: back to the table you run",
+    "addTitle": "DM screen, adding another campaign: heading"
   },
   "units": {
     "_": [
@@ -755,7 +762,6 @@
     "notSeatedYet": "Card: none of your characters here is verified yet",
     "shared": "Card: label over the other players’ sheets you can open",
     "youDm": "Card: you run this campaign",
-    "openDm": "Card: link to the DM screen",
     "joinTitle": "Join card: heading",
     "joinText": "Join card: what the box takes",
     "joinPh": "Join card: placeholder",
@@ -770,6 +776,8 @@
     "joinNoChar": "Join: a table code, but no character of yours fits",
     "joinWhat": "Join: something else was pasted",
     "joinFailed": "Join: the server refused or couldn’t be reached",
-    "slowDown": "Message after Refresh when D&D Beyond (or the account’s limit of reads) says to wait"
+    "slowDown": "Message after Refresh when D&D Beyond (or the account’s limit of reads) says to wait",
+    "runDm": "Campaign card you run: button to the DM screen for this campaign",
+    "playAs": "Campaign card: button opening your character’s sheet ({name})"
   }
 }

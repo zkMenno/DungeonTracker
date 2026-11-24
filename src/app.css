@@ -2874,3 +2874,11 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .condtm{font-variant-numeric:tabular-nums;margin-left:2px}
 .condtmbox{margin:10px 0 4px}
 .condtmbox .tmval{min-width:7em;text-align:center}
+
+/* Verify to join (#322; web/sheet-boot.js verifyNudge): the sync card's look, with the code and Copy on one row. It steps
+   aside while the sync card or a tip card shows (they all sit at the bottom). */
+.verifynudge .vncode{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.verifynudge .vncode code{font-size:1.125rem;letter-spacing:.04em;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);user-select:all}
+.verifynudge .btn{min-height:44px;box-sizing:border-box}
+.verifynudge .vnstate{color:var(--muted)}
+body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge{display:none}
