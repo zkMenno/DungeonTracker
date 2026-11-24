@@ -109,9 +109,15 @@ const OK_TAG = /^<(?:b|\/b|i|\/i|br|\/a|a href="(?:(?:https?:\/\/|mailto:|\/|#)[
 // review, 28 Oct 2026). A plain "<" in text ("HP < 10", "<3") stays fine. HTML texts must also close what they open
 // (<b>, <i>, <a>), and links may not start with "//" or "/\" (those leave the site). Attribute texts can't hold line
 // breaks (a header or attribute value split in two).
-function markupProblem(text, kind) {
+// key (optional, the full key): a link text, a key ending in "url" / "Url" (put into href="{{attr:…}}"), must be one
+// https:// address. A javascript: link is refused in every kind, also when written with character references
+// (&#106;avascript:) or with tabs and line breaks inside the word, which a browser decodes or drops in an attribute
+// (#316, review J6).
+function markupProblem(text, kind, key) {
   if (typeof text !== 'string') return 'is not a text';
-  if (/<\s*script|javascript:|(?:^|[\s"'\/])on[a-z]+\s*=/i.test(text)) return 'contains a script, an on…= attribute or a javascript: link';
+  if (/<\s*script|javascript:|(?:^|[\s"'\/])on[a-z]+\s*=/i.test(text) || /javascript:/i.test(unRef(text).replace(/[\u0000-\u0020]/g, '')))
+    return 'contains a script, an on…= attribute or a javascript: link';
+  if (key && /(?:^|\.)url$|[a-z0-9]Url$/.test(key) && !/^https:\/\/[^\s"'<>`\\]+$/.test(text)) return 'is a link: it must be one https:// address (no spaces or quotes)';
   for (const m of text.match(TAG) || []) {
     if (kind !== 'html') return 'contains ' + m + ': this text takes no tags';
     if (!OK_TAG.test(m)) return 'contains ' + m + ': only <b>, <i>, <br> and <a href="…"> are allowed';
@@ -130,8 +136,16 @@ function markupProblem(text, kind) {
 // Escapes a text for HTML, outside the allowed tags (html) or everywhere (attr): & → &amp; (existing entities like
 // &nbsp; stay), < → &lt;, " → &quot;. The quote is escaped in both kinds because code may put any text in an
 // attribute value (data-label="…"); in a text node &quot; shows as ".
-const escHtml = (s, kind) => s.split(/(<[^<>]*>)/).map((part, i) => i % 2 && kind === 'html' && OK_TAG.test(part) ? part
-  : part.replace(/&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')).join('');
+// HTML texts keep their character references (&nbsp;, &#8217;); attribute texts escape every "&", so no reference
+// reaches the browser to be decoded inside an attribute (#316). "'" becomes &#39; in both, so a text is safe in an
+// attribute quoted either way.
+const escHtml = (s, kind) => s.split(/(<[^<>]*>)/).map((part, i) => i % 2 && kind === 'html' && OK_TAG.test(part) ? part.replace(/'/g, '&#39;')
+  : part.replace(kind === 'attr' ? /&/g : /&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);)/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')).join('');
+// text with its character references decoded (numeric ones, and the named ones a browser maps to a letter, a colon or
+// white space), for the javascript: check above
+const NAMED = { tab: '\t', newline: '\n', colon: ':', nbsp: ' ', amp: '&', lpar: '(', rpar: ')' };
+const unRef = t => t.replace(/&#(?:x([0-9a-f]+)|(\d+));?/gi, (m, h, d) => { const c = h ? parseInt(h, 16) : +d; return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; })
+  .replace(/&([a-z]+);?/gi, (m, n) => NAMED[n.toLowerCase()] != null ? NAMED[n.toLowerCase()] : m);
 const forKind = (s, kind) => kind === 'plain' ? s : escHtml(s, kind);
 
 // ── Placeholders ───────────────────────────────────────────────────────────────────────────────────────────
@@ -263,7 +277,7 @@ function fillJs(src, ctx) {
   function render(key, kind, args, q, err) {
     const t = lookup(ctx.texts, key);
     if (typeof t !== 'string') throw new Error(err('no text "' + key + '" in ' + fileOf(key)));
-    const bad = markupProblem(t, kind);
+    const bad = markupProblem(t, kind, key);
     if (bad) throw new Error(err('the text "' + key + '" in ' + fileOf(key) + ' ' + bad));
     const want = placeholders(t), have = Object.keys(args).sort();
     if (want.join() !== have.join()) throw new Error(err('the text "' + key + '" in ' + fileOf(key) + ' has placeholders {' + want.join('}, {') + '} but the code fills {' + have.join('}, {') + '}'));
@@ -294,7 +308,7 @@ function fillHtml(src, ctx) {
   return src.replace(/\{\{(?:(attr|plain):)?([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9_]+)+)\}\}/g, (m, kind = 'html', key, at) => {
     const t = lookup(ctx.texts, key);
     if (typeof t !== 'string') throw new Error(where(at) + ': no text "' + key + '" in ' + fileOf(key));
-    const bad = markupProblem(t, kind);
+    const bad = markupProblem(t, kind, key);
     if (bad) throw new Error(where(at) + ': the text "' + key + '" in ' + fileOf(key) + ' ' + bad);
     if (placeholders(t).length) throw new Error(where(at) + ': the text "' + key + '" in ' + fileOf(key) + ' has placeholders, which HTML pages can\'t fill');
     if (ctx.used) { if (!ctx.used.has(key)) ctx.used.set(key, new Set()); ctx.used.get(key).add(kind); }
@@ -335,7 +349,7 @@ function noWidow(html) {
 function fillOne(texts, key, kind, vars, used) {
   const t = lookup(texts, key);
   if (typeof t !== 'string') throw new Error('tools/build.js: no text "' + key + '" in ' + fileOf(key));
-  const bad = markupProblem(t, kind);
+  const bad = markupProblem(t, kind, key);
   if (bad) throw new Error('tools/build.js: the text "' + key + '" in ' + fileOf(key) + ' ' + bad);
   if (placeholders(t).join() !== Object.keys(vars || {}).sort().join()) throw new Error('tools/build.js: the text "' + key + '" in ' + fileOf(key) + ' has placeholders {' + placeholders(t).join('}, {') + '}, the build fills {' + Object.keys(vars || {}).join('}, {') + '}');
   if (used) { if (!used.has(key)) used.set(key, new Set()); used.get(key).add(kind); }

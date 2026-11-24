@@ -280,12 +280,13 @@ window.loginGone = e => !!(e && (e.status === 401 || e.status === 403 || e.statu
   };
   const authId = v => { try { const a = JSON.parse(v); return (a && a.token && a.record && a.record.id) || null; } catch (_) { return null; } };
   const playerPage = () => { const p = location.pathname;
-    return p === '/' || p === '/index.html' || /^\/dm(\.html)?$/.test(p) || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p); };
+    return p === '/' || p === '/index.html' || /^\/dm(\.html)?$/.test(p) || /^\/(?:[a-z0-9_-]{3,20}\/)?\d{4,12}\/?$/.test(p)
+      || /^\/board(?:\/|\.html$)/.test(p); };   // a map board shows the DM's controls and the table's board (#316, review J6)
   // another tab changed the login: an account signed out, or another one in (a token refresh keeps the same id)
   addEventListener('storage', e => {
     if (e.key !== 'pocketbase_auth' && e.key !== null) return;
     const was = e.key === null ? 'cleared' : authId(e.oldValue), now = e.key === null ? null : authId(e.newValue);
-    // only pages that show a player's data (home, a sheet, the DM screen): Help, Privacy & terms and Site admin stay,
+    // only pages that show a player's data (home, a sheet, the DM screen, a map board): Help, Privacy & terms and Site admin stay,
     // so a staff member's half-filled form isn't lost when a player tab signs out (#86)
     if (was && now !== was && playerPage()) location.replace('/');
   });
