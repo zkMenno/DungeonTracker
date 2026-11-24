@@ -209,6 +209,23 @@ function monsterOf(type) {
   return DRAWN.indexOf(m[1]) >= 0 ? m[1] : "";
 }
 
+// An everyday NPC's own role icon (#332, data/art/icons-npc/): a type the DM took from the book as a role (#293,
+// role "innkeeper", its stat block a Commoner's) shows that role's drawing, with its species and age as marks, instead
+// of the stat block's monster icon. Same rules as monsterOf: only while the DM hasn't chosen a look, and only for a
+// drawn role (server/pb_hooks/npc_drawn.js, written by tools/art/icons.py). null when it doesn't apply.
+// Species and age go only with a role (human and adult are the plain drawing: never sent).
+const NPC_SP = ["aasimar", "dragonborn", "dwarf", "elf", "gnome", "goliath", "halfling", "orc", "tiefling"];
+let NPC_DRAWN = null;
+function npcOf(type) {
+  if (!type || typeof type !== "object" || type.look || typeof type.role !== "string") return null;
+  if (!NPC_DRAWN) NPC_DRAWN = require((typeof __hooks === "undefined" ? "." : __hooks) + "/npc_drawn.js");
+  if (NPC_DRAWN.indexOf(type.role) < 0) return null;
+  const o = { nr: type.role };
+  if (NPC_SP.indexOf(type.sp) >= 0) o.ns = type.sp;
+  if (type.age === "young" || type.age === "old") o.na = type.age;
+  return o;
+}
+
 // What players may know of the DM's fight (decision 1, 18 Nov; levels per copy since #263, Menno 19 Nov): the DM picks
 // for each copy (copy.vis, stored in the fight) what players see of it:
 //   "h" Hidden: not in the summary at all (so its token leaves the board too, board_hooks.foesToBoard), nor on the
@@ -232,8 +249,9 @@ function foesSummary(fight, pics) {
     const o = { id: c.id, n: name(c.name), b: hp > 0 && hp * 2 < max, d: hp <= 0, cond: CONDS.filter(n => Array.isArray(c.cond) && c.cond.indexOf(n) >= 0) };
     const ic = lookOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
     if (ic) o.ic = ic;
-    const mi = monsterOf(Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null);
-    if (mi) o.mi = mi;
+    const ty = Object.prototype.hasOwnProperty.call(types, c.t) ? types[c.t] : null, npc = npcOf(ty);
+    if (npc) Object.assign(o, npc);   // an everyday NPC: its role's icon and marks (#332), not its stat block's
+    else { const mi = monsterOf(ty); if (mi) o.mi = mi; }
     const pv = pics && typeof c.t === "string" && Object.prototype.hasOwnProperty.call(pics, c.t) ? pics[c.t] : "";
     if (typeof pv === "string" && /^[a-z0-9]{1,16}$/.test(pv)) o.pv = pv;
     if (v === "p") o.p = hp <= 0 ? 0 : Math.min(10, Math.max(1, Math.round(hp / max * 10)));
@@ -330,4 +348,4 @@ function applyHp(s, hpMax, b, now) {
   return f;
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };
+module.exports = { LOOKS, lookOf, monsterOf, npcOf, name, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS };

@@ -89,6 +89,10 @@ for (const y of ['2024', '2014']) fs.copyFileSync(path.join(__dirname,'..','data
 // own monsters' files, so none is fetched until a token needs it
 fs.mkdirSync(out+'/web/monster-icons', { recursive: true });
 for (const f of fs.readdirSync(path.join(__dirname,'..','data','art','icons'))) fs.copyFileSync(path.join(__dirname,'..','data','art','icons',f), out+'/web/monster-icons/'+f);
+// NPC roles (#331, data/art/icons-npc/: the board's and DM screen's NPC tokens, #332) and item families (data/art/icons-items/:
+// the sheet's Gear tab, #332), the same way: each file fetched only once something on screen uses it
+for (const [src, dst] of [['icons-npc', 'npc-icons'], ['icons-items', 'item-icons']]) { fs.mkdirSync(out+'/web/'+dst, { recursive: true });
+  for (const f of fs.readdirSync(path.join(__dirname,'..','data','art',src))) fs.copyFileSync(path.join(__dirname,'..','data','art',src,f), out+'/web/'+dst+'/'+f); }
 fs.copyFileSync(path.join(__dirname,'..','src','spell-areas.json'), out+'/web/spell-areas.json');   // map mode's spell areas and summons (tools/spell-areas.js, #255), fetched when a board needs them
 fs.copyFileSync(path.join(__dirname,'..','data','art','base-prompts.json'), out+'/web/art-prompts.json');   // 🎨 the art library's base pack prompts (tools/art/prompts.py), fetched by the Site admin's Art tab only
 { const N = JSON.parse(fs.readFileSync(path.join(__dirname,'..','data','art','npcs.json'),'utf8'));   // 📖 the DM's monster book finds the everyday NPC roles (#293, tools/art/npcs.py): name and borrowed stat block per book only
@@ -441,7 +445,7 @@ function stamp(W) {
     if (fs.statSync(path.join(W, rel)).isDirectory()) walk(rel); else files.push(rel); });
   walk(''); files.sort();
   // 1. the map of script-loaded files
-  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|monster-icons\/index\.json|board-fx\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
+  const DYNAMIC = /^(?:engine\/[^/]+\.js|packs\/[^/]+\.js|trial\/[^/]+\.json|items\.json|monsters-20\d\d\.json|npc-roles\.json|spell-areas\.json|(?:monster|npc|item)-icons\/index\.json|board-fx\.(?:js|css)|bg-remove\.(?:js|css)|token-icons\.svg|feedback\.css|icons\.svg|three\.min\.js|dm-dice\.js)$/, MARK = /\/\*__ASSET_V__\*\/\{[^}]*\}/;
   const map = {}; files.filter(f => DYNAMIC.test(f)).forEach(f => { map['/' + f] = hashOf(f); });
   for (const f of ['sheet-boot.js', 'try-boot.js', 'feedback.js', 'icons.js', 'dm-foes.js', 'dm-3d.js', 'board.js']) { const src = fs.readFileSync(path.join(W, f), 'utf8');
     if (!MARK.test(src)) throw new Error(f + ': the ASSET_V marker is missing (tools/build.js fills in the map after it)');

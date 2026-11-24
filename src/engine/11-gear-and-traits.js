@@ -2,7 +2,7 @@
    §11 GEAR AND TRAITS — what each piece of kit does (2024 rules, metric), inventory counters, ➕ Add item, and the
    Gear and Traits tabs.
    Defines: TOOL_ABIL / toolAbility, USES and CONSUMABLE (item texts and use buttons), potion helpers, itemLeft /
-   invQty / paintInv / useItem (counters), gearPanel, item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
+   invQty / paintInv / useItem (counters), gearPanel, item icons (ITIC, itemIcHolder, itemIconOf, paintItemIcons: #332), item tooltips (itemName, itemTip, itemTips, ITEM_G, itemAbout:
    every item's name is a .term that opens its own description in the glossary bubble, §16, even when it shares a
    spell's name), dropping and unequipping gear (gearCtl, gearAsk with
    its confirm box, lostCard, gearDrop, gearBack, gearEq, refreshCharges), attunement (ATTUNE_MAX, gearAt, gearAtSwap,
@@ -178,7 +178,7 @@ function gearPanel(){
     const g = i.added ? {at: '', eq: '', drop: ''} : gearCtl(i);
     const acts = g.drop + (u && u.roll ? '<button class="btn small rollbtn" data-tool="'+esc(u.roll[0])+'" data-b="'+u.roll[1]+'">{{gear.panel.roll roll='+sgn(u.roll[1])+'}}</button>' : '')
       + (live ? useBtn(un) : '') + g.eq;
-    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
+    return '<div class="item gr'+(i.added?' added':'')+(gearIsFav(i)?' fav':'')+'"><span class="n">'+itemIcHolder(i.name)+(gearGift(i) ? itemName(i.name).replace('class="term iname', 'class="term iname gift').replace('<b class="iname', '<b class="iname gift') : itemName(i.name))+(live?' <span class="qty" data-invq="'+esc(un)+'">'+itemCountTxt(un)+'</span>':i.qty>1?' <span class="qty">×'+i.qty+'</span>':'')+(i.uses?' <span class="small muted">{{gear.panel.uses used='+itemUsesLeft(i)+' max='+i.uses.max+'}}</span>':'')
     + (!i.added && wa ? (i.equipped ? ' <span class="chip">equipped</span>' : ' <span class="chip ghost">spare</span>') : '')
     // (a custom item, made by the player on D&D Beyond: tap its name for their own description)
     + (i.custom ? ' <span class="chip ghost">{{gear.panel.customItem}}</span>' : '')
@@ -228,6 +228,50 @@ function gearPanel(){
     + '</section>'
     + lostCard()
     + (PACK.gearExtras ? PACK.gearExtras(inv) : '');
+}
+
+// ── Item icons (#332) ──────────────────────────────────────────────────────────────────────────────────────
+// Each gear row starts with its item's drawing (#331: tools/art/icon_art_items.py through tools/art/icons.py, served
+// as /item-icons/): the family's own small SVG in the item's colour (--ia), its magic mark (+1, flame…) and a ring in
+// its rarity's colour (--ir) on magic items. Why: a player scanning for "the potion" or "the rope" at the table finds a
+// picture faster than a name. Web app only (window.withV): a claude.ai sheet has no /item-icons/ and shows none.
+// The row holds an empty placeholder (span.itic, data-itn: the name); paintItemIcons fills the Gear tab's when it is
+// shown (showTab §14), so nothing is fetched until the tab opens and then only the index (once) and the families its
+// own rows use. An item with no drawing keeps an empty placeholder (display:none), never a broken image.
+// D&D Beyond writes some names differently from the list: matched without case, "Lantern, Hooded" also as "Hooded
+// Lantern", and "Leather" as "Leather Armor".
+let ITIC = null, ITIC_WAIT = null;
+const itemIcHolder = n => typeof window.withV === 'function' ? '<span class="itic" data-itn="'+esc(n)+'" aria-hidden="true"></span>' : '';
+function itemIconOf(n){
+  if (!ITIC || !n) return null;
+  const k = String(n).trim().toLowerCase(), m = ITIC.by;
+  const e = m.get(k) || m.get(useKey(n).toLowerCase()) || m.get(k + ' armor') || m.get(k.replace(/,? ?\+[1-3]$/, ''));
+  return e && ITIC.drawn.has(e[0]) ? e : null;
+}
+function paintItemIcons(){
+  if (typeof window.withV !== 'function') return;
+  const holders = document.querySelectorAll('[data-panel="gear"] .itic[data-itn]:empty'); if (!holders.length) return;
+  if (!ITIC) {
+    if (!ITIC_WAIT) ITIC_WAIT = fetch(window.withV('/item-icons/index.json')).then(r => r.ok ? r.json() : null).catch(() => null).then(j => {
+      const by = new Map();
+      if (j && j.ids && typeof j.ids === 'object' && Array.isArray(j.drawn)) for (const [n, e] of Object.entries(j.ids)) {
+        if (!Array.isArray(e) || typeof e[0] !== 'string') continue;
+        const k = n.toLowerCase(); if (!by.has(k)) by.set(k, e);
+        const c = /^(.+?), (.+)$/.exec(k); if (c && !by.has(c[2] + ' ' + c[1])) by.set(c[2] + ' ' + c[1], e);   // "lantern, hooded" → "hooded lantern"
+      }
+      ITIC = { v: j && /^[0-9a-f]{1,16}$/.test(j.v) ? j.v : '', drawn: new Set(j && Array.isArray(j.drawn) ? j.drawn : []), by };
+      if (ui.tab === 'gear') paintItemIcons();
+    });
+    return;
+  }
+  const hex = c => /^#[0-9A-Fa-f]{6}$/.test(c || '') ? c : '';
+  holders.forEach(h => {
+    const e = itemIconOf(h.dataset.itn); h.removeAttribute('data-itn'); if (!e) return;
+    const q = '?v=' + ITIC.v, ring = hex(e[3]), mark = /^[a-z0-9-]{1,30}$/.test(e[2] || '') ? e[2] : '';
+    if (hex(e[1])) h.style.setProperty('--ia', e[1]);
+    if (ring) { h.style.setProperty('--ir', ring); h.classList.add('ring'); }
+    h.innerHTML = '<svg viewBox="0 0 48 48"><use href="/item-icons/'+esc(e[0])+'.svg'+q+'#m"></use>'+(mark ? '<use href="/item-icons/marks.svg'+q+'#k-'+mark+'"></use>' : '')+'</svg>';
+  });
 }
 
 // ── Item tooltips ──────────────────────────────────────────────────────────────────────────────────────────

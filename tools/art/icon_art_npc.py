@@ -88,9 +88,10 @@ DRAW['sailor'] = person(hat=b('M15 14C15 8 29 8 29 14Z') + s('M14 14H30') + cf(2
 # ship captain: a broad captain's hat, a brass spyglass
 DRAW['ship-captain'] = person(hat=b('M9 13C12 6 32 6 35 13C30 11 14 11 9 13Z') + cf(22, 9.5, 1.3), body=s('M22 31V46') + cf(18, 36, 1) + cf(26, 36, 1) + cf(18, 41, 1) + cf(26, 41, 1),
     prop=b('M30 35L42 25L44.5 28L32.5 38Z') + s('M37 29.5L39.5 32.5'))
-# stable hand: plain work clothes, a horseshoe and a brush
-DRAW['stable-hand'] = person(hat=s('M15.5 14C16 10 19 9 22 10C25 9 28 10 28.5 14'),
-    prop=b('M32 24C32 19 44 19 44 24L44 34H40V25C40 23 36 23 36 25V34H32Z') + cf(34, 31, .9) + cf(42, 31, .9) + b('M31 38H45V42H31Z') + s('M33 42V45M36 42V45M39 42V45M42 42V45'))
+# stable hand: a cap, and a horse's head beside them (#332: the horseshoe read as a magnet)
+DRAW['stable-hand'] = person(hat=b('M15 13.5C15 9 29 9 29 13.5L33 14.5H15Z'),
+    prop=b('M45.5 46V34C45.5 27 42 22.5 37.5 21.5L36.5 17.5L34 21.5C31 23 29.5 26.5 29.5 30L29.8 34.5C30.2 37 33 37.5 34.5 35.5L37 33.5L38 46Z')
+       + s('M38 22C41 21 43.5 23 44.5 26M41 23L46 27') + cf(36, 26.5, 1.4) + s('M31.5 33.5L33.2 33'))
 # messenger: a short cap, a sealed letter
 DRAW['messenger'] = person(hat=b('M15 13C15 8 29 8 29 13L33 14H15Z'),
     prop=b('M29 30H45V42H29Z') + s('M29 30L37 36L45 30') + ca(37, 37, 2.6) + cs(37, 37, 2.6))
