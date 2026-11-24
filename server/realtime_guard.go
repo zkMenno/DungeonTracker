@@ -10,6 +10,7 @@
 //	boards/<id>                                                one record: a table's map board (map mode, #243)
 //	dt/notes/<id>, dt/party/<campaign>, dt/foes/<id>,
 //	dt/handouts/<table id>                                     the app's own pings (server/live_pings.go; handouts #339)
+//	dt/draw/<table id>                                         a board's pings and drawn lines (server/board_live.go, #343)
 //	PB_CONNECT, @oauth2                                        PocketBase's own (connect, Google/Apple/Discord sign-in)
 //
 // superusers (the dashboard) are left alone; a record topic only when signed in (every rule on those collections needs a player anyway), at most maxSubs topics
@@ -35,7 +36,7 @@ const (
 )
 
 var (
-	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
+	recordTopic = regexp.MustCompile(`^(?:play|roll_feeds|tables|foe_fights|boards)/[a-z0-9]{15}$|^dt/(?:notes|foes|handouts|draw)/[a-z0-9]{15}$|^dt/party/[0-9]{1,20}$`)
 	openTopics  = map[string]bool{"PB_CONNECT": true, "@oauth2": true}
 )
 

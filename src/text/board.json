@@ -274,5 +274,28 @@
     "removed": "Removed for everyone.",
     "viewer": "Handout",
     "picFailed": "The picture didn’t load. Check the connection and open it again."
+  },
+  "draw": {
+    "button": "Marks",
+    "label": "Ruler, ping and drawing",
+    "ruler": "Ruler",
+    "ping": "Ping",
+    "line": "Draw",
+    "arrow": "Arrow",
+    "clear": "Clear drawings",
+    "lock": "Lock drawing",
+    "unlock": "Let everyone draw",
+    "done": "Done",
+    "measure": "{m} m ({n} squares)",
+    "measureOne": "1.5 m (1 square)",
+    "hintRuler": "Drag from a token or any square to measure. Two fingers still move the map.",
+    "hintPing": "Tap the map to ping it for the whole table. Without this tool, hold a finger still on the map.",
+    "hintLine": "Draw with one finger or the mouse. Lines fade after a minute.",
+    "hintArrow": "Drag from where to where. Arrows fade after a minute.",
+    "lockedHint": "🔒 The DM has locked drawing. You can still measure and ping.",
+    "lockedOn": "Drawing locked: only you can draw now.",
+    "lockedOff": "Everyone can draw again.",
+    "cleared": "Drawings cleared.",
+    "pinged": "Someone pinged the map."
   }
 }

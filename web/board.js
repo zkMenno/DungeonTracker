@@ -967,7 +967,7 @@
       if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
     });
     let first = true;   // the first connect is the start, already read
-    pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first) { first = false; return; } readAll().catch(() => {}); }).catch(() => {});
+    pb.realtime.subscribe('PB_CONNECT', () => { setLive(true); if (first) { first = false; return; } readAll().catch(() => {}); fxEmit('connect', {}); }).catch(() => {});
     pb.realtime.onDisconnect = () => setLive(false);
     addEventListener('offline', () => setLive(false));
     addEventListener('online', () => { if (pb.realtime.isConnected) { setLive(true); readAll().catch(() => {}); } });
@@ -1053,6 +1053,10 @@
   // ── Pointer: pan, pinch, wheel, token drags (one finger drives a drag; DESIGN.md §5) ─────────────────────
   const ptrs = new Map();
   let pan = null, pinch = null, fling = 0;
+  // the marks tools (#343, web/board-draw.js): while one is picked it gets one finger or the mouse (down, move, up,
+  // cancel), a second finger still pinches; with no tool, a finger held still on the empty map pings (hold)
+  let tool = null, toolPid = null;
+  const HOLD_MS = 500;
   const stage = () => $('#bstage');
   function cancelDrag() {
     const d = st.dragging; st.dragging = null; if (!d) return;
@@ -1069,6 +1073,7 @@
     if (ptrs.size === 2) {   // a second finger: pinch; a drag in progress goes back
       if (st.dragging) cancelDrag();
       if (pan && pan.kind === 'fog') fogEnd(pan, false);   // so does a fog stroke: two fingers move the map
+      if (toolPid !== null) { toolPid = null; if (tool && tool.cancel) tool.cancel(); }
       const [a, b] = [...ptrs.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: st.view.z, w: toWorld((a.x + b.x) / 2, (a.y + b.y) / 2) };
       pan = null; return;
@@ -1078,6 +1083,8 @@
     // the Fog panel (#338): one finger or the left button paints, on tokens too
     if (st.mode === 'fog' && st.isDm && st.live && !fogPan && visibleMaps().length) { fogBegin(e); stage().setPointerCapture(e.pointerId); return; }
     if (fogPan) { pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false }; stage().setPointerCapture(e.pointerId); return; }
+    if (tool && tool.active && tool.active() && !/^(grid|maps|fog)$/.test(st.mode) && tool.down(e, tokEl ? tokEl.dataset.id : '')) {
+      toolPid = e.pointerId; stage().setPointerCapture(e.pointerId); return; }
     if (tokEl && st.board) {
       const t = st.board.tokens.find(x => x.id === tokEl.dataset.id); if (!t) return;
       const p = sqToWorld(t.x, t.y);
@@ -1103,6 +1110,11 @@
     }
     if (st.mode === 'grid') { const g = G(); pan = { kind: 'grid', sx: e.clientX, sy: e.clientY, ox: g.ox, oy: g.oy }; stage().setPointerCapture(e.pointerId); return; }
     pan = { kind: 'view', sx: e.clientX, sy: e.clientY, vx: st.view.x, vy: st.view.y, moved: false, cover: cv ? cv.id : '' };
+    if (!cv && tool && tool.hold && !/^(grid|fog)$/.test(st.mode)) {   // a finger (or the mouse) held still on the map: a ping (#343)
+      const mine = pan, pid = e.pointerId;
+      mine.hold = setTimeout(() => { const q = ptrs.get(pid); if (pan !== mine || mine.moved || !q || ptrs.size !== 1) return;
+        mine.held = true; tool.hold(q.x, q.y); }, HOLD_MS);
+    }
     if (cv && mayMoveCover()) {   // a finger held still on a cover for 300 ms picks it up
       const mine = pan, pid = e.pointerId;
       mine.hold = setTimeout(() => { const q = ptrs.get(pid);
@@ -1117,6 +1129,7 @@
     const p = ptrs.get(e.pointerId); if (!p) return;
     const now = performance.now(), dt = Math.max(1, now - p.t);
     p.vx = (e.clientX - p.x) / dt; p.vy = (e.clientY - p.y) / dt; p.x = e.clientX; p.y = e.clientY; p.t = now;
+    if (toolPid === e.pointerId) { tool.move(e); return; }
     if (pinch && ptrs.size >= 2) {
       const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       st.view.z = clampZ(pinch.z * d / pinch.d); st.view.x = mx - pinch.w.x * st.view.z; st.view.y = my - pinch.w.y * st.view.z;
@@ -1151,6 +1164,7 @@
   }
   function onUp(e) {
     const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+    if (toolPid === e.pointerId) { toolPid = null; if (e.type === 'pointerup') tool.up(e); else if (tool.cancel) tool.cancel(); return; }
     if (pinch) { if (ptrs.size < 2) pinch = null; if (ptrs.size === 1) { const [q] = [...ptrs.values()]; pan = { kind: 'view', sx: q.x, sy: q.y, vx: st.view.x, vy: st.view.y, moved: true }; } return; }
     const d = st.dragging;
     if (d && d.pid === e.pointerId) {
@@ -1178,6 +1192,7 @@
     }
     if (was.kind === 'map') { const m = st.maps.find(x => x.id === was.id); if (m && (m.x !== was.mx || m.y !== was.my)) layout({ maps: [{ id: m.id, x: m.x, y: m.y }] }); return; }
     if (was.kind === 'grid') { paintPanel(); return; }   // the Grid panel's Save sends it
+    if (was.held && was.kind === 'view') return;   // the hold pinged (#343): not a tap too
     if (!was.moved && e.type === 'pointerup') { if (st.ask) { closeAsk(false); return; } if (!st.pop && reachTap(e)) return; closePop();
       if (st.isDm && was.cover) selectCover(was.cover); else if (st.coverSel) { st.coverSel = ''; drawCovers(); paintPanel(); }
       return; }
@@ -1725,6 +1740,17 @@
     // phase 2 (#257): the effects layer's route calls and toasts go through the board (answer taken in at once)
     send: body => fxSend(body && typeof body === 'object' ? body : {}),
     toast: (text, kind) => toast(String(text || ''), kind === 'bad' ? 'bad' : ''),
+    // the marks (#343, web/board-draw.js): a mark's colour ("dm", "tablet" or a character id, as its token's ring),
+    // the pointer seam (one handler: {active(), down(e, tokenId), move(e), up(e), cancel(), hold(sx, sy)}) and the
+    // live-only route and topic of this table (server/board_live.go)
+    ring: id => id === 'dm' ? '#B3261E' : ringOf(String(id || '')),
+    pointer: h => { tool = h && typeof h.down === 'function' ? h : null; toolPid = null; },
+    draw: Object.freeze({
+      send: body => pb.send('/api/board/live', { method: 'POST', body: Object.assign({}, body && typeof body === 'object' ? body : {}, { table: TID }) }),
+      read: () => pb.send('/api/board/live/' + TID, { method: 'GET' }),
+      on: cb => (typeof cb === 'function' ? pb.realtime.subscribe('dt/draw/' + TID, cb) : Promise.resolve(() => {})),
+      guest: () => !!(pb.authStore.record && pb.authStore.record.collectionName === 'board_guests'),
+    }),
   });
 
   (async () => {

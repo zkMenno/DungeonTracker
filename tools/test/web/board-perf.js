@@ -13,7 +13,8 @@
 // frames drawn, style recalcs and layouts, and the timers and animation frames the page asked for.
 // Usage: node tools/test/web/board-perf.js [server URL] (default http://127.0.0.1:8090, a local server made by
 // tools/devserver.sh or tools/verify.sh). Makes invented accounts there. Prints a table; JSON to $OUT/board-perf.json.
-// CASES=laptop4,phone6 picks cases. FOG=1 puts the whole map under fog of war first (#338). Not part of the test suite: it measures, it doesn't pass or fail.
+// CASES=laptop4,phone6 picks cases. FOG=1 puts the whole map under fog of war first (#338). DRAW=1 puts 40 drawn lines
+// across the map before each case (#343: the most a table keeps; they live a minute, so they're drawn again per case). Not part of the test suite: it measures, it doesn't pass or fail.
 const { chromium } = require('playwright'), watch = require('./watch'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
 const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '/tmp/verify', ROOT = path.join(__dirname, '..', '..', '..');
 const SU = { identity: 'admin@example.test', password: 'TestPass-12345' }, PW = 'Passw0rd-perf';
@@ -61,7 +62,7 @@ async function setup() {
   if (process.env.FOG === '1') { const m = (await api('GET', '/api/collections/board_maps/records?perPage=5', null, dm.token)).items[0];
     await api('POST', '/api/board/fog', { table: T, fog: { [m.id]: '*' } }, dm.token); }
   const b = (await api('POST', '/api/board/open', { table: T }, dm.token)).board;
-  return { T, dm, player: players[1].a, tokens: b.tokens.length, fx: b.fx.length };
+  return { T, dm, player: players[1].a, senders: [dm.token].concat(players.map(p => p.a.token)), tokens: b.tokens.length, fx: b.fx.length };
 }
 
 // all of the browser's processes (main, renderer, GPU, utility): CPU seconds and resident memory, from /proc
@@ -179,6 +180,9 @@ async function measure(brow, rootPid, who, kind, rate) {
   const want = (process.env.CASES || 'laptop4,laptop6,phone4,phone6').split(','), rows = [];
   for (const c of want) {
     const kind = c.replace(/\d+$/, ''), rate = +c.match(/\d+$/)[0], who = Object.assign({ T: s.T }, kind === 'phone' ? s.player : s.dm);
+    if (process.env.DRAW === '1') {   // 40 freehand lines, 8 from each of 5 senders (each under its burst of 12)
+      for (let i = 0; i < 40; i++) { const pts = []; for (let k = 0; k <= 40; k++) pts.push(200 + (i % 8) * 450 + k * 9, 200 + Math.floor(i / 8) * 330 + Math.sin(k / 4 + i) * 80);
+        await api('POST', '/api/board/live', { table: s.T, k: 'line', pts, arrow: i % 5 === 0 }, s.senders[i % 5]); } }
     const r = await measure(brow, rootPid, who, kind, rate); rows.push(r);
     console.log(`${c}: ready ${r.readyMs} ms, ${(r.first.bytes / 1024).toFixed(0)} KB in ${r.first.files} files (${Object.entries(r.first.kinds).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => k + ' ' + (v / 1024).toFixed(0)).join(', ')} KB); pan ${r.pan.fps.toFixed(0)} fps, p95 ${r.pan.p95.toFixed(1)} ms, ${r.pan.storeWrites} storage writes;`
       + ` idle CPU ${(r.idle.cpu * 100).toFixed(0)} %, idle frames ${r.idleFrames.fps.toFixed(0)}/s; hidden: rAF ${r.hidden.raf.toFixed(1)}/s, timers ${r.hidden.timers.toFixed(1)}/s; heap ${r.heapMB.toFixed(1)} MB; running animations ${r.anims}`);
