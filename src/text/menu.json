@@ -495,7 +495,9 @@
     "replaceMany": "The tracker here becomes the one from claude.ai, and {n} notes go into My notes.",
     "broughtOne": "📥 Brought over: tracker and {n} note.",
     "broughtMany": "📥 Brought over: tracker and {n} notes.",
-    "broughtNone": "📥 Brought over: tracker."
+    "broughtNone": "📥 Brought over: tracker.",
+    "noteFailedOne": "{n} note couldn’t be saved: paste the code again to try it once more.",
+    "noteFailedMany": "{n} notes couldn’t be saved: paste the code again to try them once more."
   },
   "free": {
     "title": "Free roll",
