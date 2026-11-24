@@ -168,7 +168,7 @@ function closeDiceMaker(){
   if (!MAKER) return; const M = MAKER; MAKER = null;
   document.removeEventListener('keydown', makerKey, true); window.removeEventListener('resize', makerPlace);
   if (M.g) { cancelAnimationFrame(M.g.raf); makerDrop(M.g); try { M.g.r.dispose(); M.g.r.forceContextLoss(); } catch (_) {} }
-  Object.keys(D3.tex).forEach(k => { if (!M.tex0.has(k) && /^\d/.test(k)) { try { D3.tex[k].dispose(); } catch (_) {} delete D3.tex[k]; } });
+  Object.keys(D3.tex).forEach(k => { if (!M.tex0.has(k) && /^\d/.test(k)) d3Forget(k); });
   M.el.remove();
   const back = M.prev && M.prev.isConnected ? M.prev : document.querySelector('#menubox .dspick.on') || document.getElementById('menubtn');
   if (back) try { back.focus({ preventScroll: true }); } catch (_) {}
