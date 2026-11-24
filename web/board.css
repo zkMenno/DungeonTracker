@@ -70,14 +70,15 @@ body.dm .bcover.lift{opacity:.6}
 .bcvsw[data-c=night]{--cv:#14161B}.bcvsw[data-c=stone]{--cv:#56524C}.bcvsw[data-c=parchment]{--cv:#D8C7A2}.bcvsw[data-c=forest]{--cv:#26402D}.bcvsw[data-c=water]{--cv:#1B3550}
 /* no map yet: parchment under the grid (the theme's raised colour, light or dark) */
 .bpaper{background:var(--raised);border-radius:4px;box-shadow:0 0 0 1px var(--line)}
-.bgrid{pointer-events:none;--line:1px;
-  background-image:linear-gradient(to right,color-mix(in srgb,var(--ink) 28%,transparent) var(--line),transparent var(--line)),
-    linear-gradient(to bottom,color-mix(in srgb,var(--ink) 28%,transparent) var(--line),transparent var(--line))}
+/* the grid: its colour shows through one square's lines, tiled as a mask (board.js gridMask, #265: cheaper to draw on
+   every pan and zoom frame than two gradients per square) */
+.bgrid{pointer-events:none;background-color:color-mix(in srgb,var(--ink) 28%,transparent);-webkit-mask-repeat:repeat;mask-repeat:repeat;
+  -webkit-mask-image:linear-gradient(transparent,transparent);mask-image:linear-gradient(transparent,transparent)}   /* nothing shows until board.js sets the lines */
 .bmap{display:block;max-width:none;max-height:none;-webkit-user-drag:none;user-select:none;pointer-events:none}
 body.mode-maps .bmap{pointer-events:auto;cursor:move}
 .bmap.hid{opacity:.45}
 .bmap.sel{outline:3px solid var(--brass);outline-offset:-3px}
-body.mode-grid .bgrid{background-image:linear-gradient(to right,var(--brass) var(--line),transparent var(--line)),linear-gradient(to bottom,var(--brass) var(--line),transparent var(--line))}
+body.mode-grid .bgrid{background-color:var(--brass)}
 
 /* ── Tokens: round portraits, a 3 px ring in the player's colour (enemies red), HP bar, conditions ────── */
 .btok{padding:0;border:0;background:none;cursor:grab;touch-action:none;display:block;z-index:1}
@@ -177,6 +178,11 @@ body.offline .bbar .bb[data-act="undo"],body.offline .bbar .bb[data-act="redo"]{
 .bphead{display:flex;align-items:center;gap:10px;margin:0 0 8px}
 .bphead h2{font-size:1.125rem;flex:1;min-width:0;overflow-wrap:anywhere}
 .bphp{font-size:1.125rem;margin:4px 0}
+/* renaming a token (#291): the field under the name */
+.bpname{margin:0 0 8px}
+.bpname label{display:grid;gap:4px;font-size:.875rem}
+.bpname input{font:inherit;font-size:1rem;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--raised,var(--surface));color:var(--ink);min-width:0;width:100%;box-sizing:border-box}
+.bpname input:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .bphp .bld{color:#B3261E}
 .bhpbar{height:8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 16%,transparent);overflow:hidden;margin:4px 0 12px}
 .bhpbar i{display:block;height:100%;background:#2F8F4E;transform-origin:left center}

@@ -326,9 +326,17 @@ function markRest(roots, done){
 }
 // Every dice mention anywhere gets the dice style, whatever painted it (bubbles, drawers, dialogs, roll cards…):
 // observes document.body from start-up (§99)
-const textObs = window.MutationObserver ? new MutationObserver(ms => { ms.forEach(m => m.addedNodes.forEach(n => {
-  if (n.nodeType === 1) decorate(n); else if (n.nodeType === 3 && n.parentElement) decorate(n.parentElement);
-})); }) : null;
+// Each element once per batch, and nothing inside the dice and effect overlays (.fx: the dice canvas, flat dice, bursts;
+// DEC_SKIP leaves their text alone anyway): a throw added them on every roll and each got a whole pass (#315, review J5).
+const OBS_SKIP = '.fx';
+// the elements a batch of mutation records m added (text nodes as their parent), once each, overlays left out
+function obsRoots(ms, chars){
+  const out = new Set();
+  ms.forEach(m => { if (chars && m.type === 'characterData') out.add(m.target.parentElement || m.target);
+    else m.addedNodes.forEach(n => out.add(n.nodeType === 1 ? n : n.parentElement || n)); });
+  return [...out].filter(e => e && !(e.nodeType === 1 && e.closest && e.closest(OBS_SKIP)));
+}
+const textObs = window.MutationObserver ? new MutationObserver(ms => { obsRoots(ms).forEach(e => { if (e.nodeType === 1) decorate(e); }); }) : null;
 // ── Tooltip bubbles ────────────────────────────────────────────────────────────────────────────────────────
 // Escape a line, then turn **bold** into <b>.
 const fmtB = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');

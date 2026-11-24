@@ -7,7 +7,7 @@
 //
 // Built on the map upload (server/board_maps.go) and so on the own portrait's hardening (#83, #111, #170, #216): the
 // same single working slot for every picture on the server, the same per-account and per-address line, the body read
-// before the slot with 20 s for it to arrive, the same header checks before decoding (decodeMap: at most 8 MP once
+// before the slot with bigReadBy (45 s) for it to arrive, the same header checks before decoding (decodeMap: at most 8 MP once
 // decoded, no side over 12,000 px, no JPEG with more scans than a real one).
 // Unlike a map it keeps what is see-through (a token is round, a cut-out monster should stand on the board, not on a
 // white square; job 3's Remove background makes such cut-outs): decoded once, turned upright by its orientation tag,
@@ -131,7 +131,7 @@ func uploadFoePic(e *core.RequestEvent) error {
 		return e.Error(http.StatusServiceUnavailable, serverTexts["portraitBusy"], nil)
 	}
 	rc := http.NewResponseController(e.Response)
-	_ = rc.SetReadDeadline(time.Now().Add(20 * time.Second))
+	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy)) // 10 MB on a slow line (board_maps.go)
 	src, err := readMapUpload(e.Request)
 	_ = rc.SetReadDeadline(time.Time{})
 	var tooBig *http.MaxBytesError

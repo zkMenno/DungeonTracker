@@ -93,7 +93,7 @@ check('the DM\'s choice wins; "none" hides it; a crafted look is ignored', L('Me
 const M = (src, look) => b.monsterOf(Object.assign({ src, kind: 'Small humanoid' }, look === undefined ? {} : { look }));
 check('a book monster gives its id', M('2024:goblin') === 'goblin' && M('2014:adult-red-dragon') === 'adult-red-dragon');
 check('a chosen look hides the monster (a disguise stays a disguise)', M('2024:goblin', 'none') === '' && M('2024:goblin', 'beast') === '');
-check('a monster not drawn yet gives nothing (its screen shows the type icon)', M('2024:aboleth') === '' && M('2024:constructor') === '');
+check('a part 4 monster gives its id (all drawn since #331); an id with no drawing gives nothing (its screen shows the type icon)', M('2024:aboleth') === 'aboleth' && M('2024:kraken') === 'kraken' && M('2024:constructor') === '');
 check('homebrew and crafted sources give nothing', M('') === '' && M(undefined) === '' && M('2024:') === '' && M('2023:goblin') === '' && M('2024:Goblin') === ''
   && M('2024:../x') === '' && M('2024:a--b') === '' && M('2024:' + 'a'.repeat(41)) === '' && M(['2024:goblin']) === '' && b.monsterOf(null) === '');
 { const sum = b.foesSummary({ types: { g: { src: '2024:goblin', kind: 'Small humanoid' }, h: { src: '2024:doppelganger', kind: 'Medium monstrosity', look: 'none' } },
@@ -118,5 +118,34 @@ const fw = b.foesSummary({ types: { g: { kind: 'Small humanoid', name: 'Goblin',
     { id: 'gobb', t: 'g', name: 'Goblin B', max: 7, hp: 7 }] }, { g: 'v1' });
 check('Name only: no mi, no pv; HP bar and Bloodied/down: both', fw.length === 3 && !('mi' in fw[0]) && !('pv' in fw[0]) && !('ic' in fw[0])
   && fw.slice(1).every(f => f.mi === 'goblin' && f.pv === 'v1'), JSON.stringify(fw));
+
+// ── #329: "nothing changed" whatever the key order (stored JSON comes back with its keys sorted), and the history summary
+check('sameJson: the same seats with their keys in another order are the same', b.sameJson([{ n: 'Pip', hp: 3, cond: ['Prone'] }], [{ cond: ['Prone'], hp: 3, n: 'Pip' }]));
+check('…a changed number, an extra key or another order of seats is not', !b.sameJson([{ hp: 3 }], [{ hp: 4 }]) && !b.sameJson({ a: 1 }, { a: 1, b: 2 }) && !b.sameJson([1, 2], [2, 1]));
+check('…JSON.stringify alone would have called them different (the bug)', JSON.stringify({ n: 'Pip', hp: 3 }) !== JSON.stringify({ hp: 3, n: 'Pip' }));
+const hs = b.histOf([{ id: 'a', by: 'u1' }, { id: 'b', by: 'u2' }], [{ id: 'c', by: 'u3' }]);
+check('histOf: the lengths and the last entry of each list', hs.u === 2 && hs.r === 1 && hs.lu.id === 'b' && hs.lu.by === 'u2' && hs.lr.id === 'c', hs);
+check('…empty or missing lists: 0 and null', JSON.stringify(b.histOf(null, [])) === '{"u":0,"r":0,"lu":null,"lr":null}');
+// everyday NPCs (#332): a role from the book shows the role's icon with its species and age marks, never its stat
+// block's monster icon; a chosen look still wins; Name only sends none of it; an undrawn role or a bad species sends nothing extra
+const nf = b.foesSummary({ types: {
+    inn: { src: '2024:commoner', role: 'innkeeper', sp: 'dwarf', age: 'old', name: 'Innkeeper' },
+    smi: { src: '2024:commoner', role: 'blacksmith', name: 'Blacksmith' },
+    dis: { src: '2024:commoner', role: 'innkeeper', sp: 'elf', look: 'none', name: 'Innkeeper' },
+    odd: { src: '2024:commoner', role: 'dragon-tamer', sp: 'kobold', age: 'ancient', name: 'Tamer' } },
+  copies: [{ id: 'inn1', t: 'inn', name: 'Innkeeper', max: 4, hp: 4 }, { id: 'smi1', t: 'smi', name: 'Blacksmith', max: 4, hp: 4 },
+    { id: 'dis1', t: 'dis', name: 'Innkeeper', max: 4, hp: 4 }, { id: 'odd1', t: 'odd', name: 'Tamer', max: 4, hp: 4 },
+    { id: 'inn2', t: 'inn', name: 'Innkeeper 2', max: 4, hp: 4, vis: 'n' }] });
+const nby = Object.fromEntries(nf.map(f => [f.id, f]));
+check('an NPC role: its role, species and age, no monster id', nby.inn1.nr === 'innkeeper' && nby.inn1.ns === 'dwarf' && nby.inn1.na === 'old' && !('mi' in nby.inn1), nby.inn1);
+check('a human adult NPC: the role only, no marks', nby.smi1.nr === 'blacksmith' && !('ns' in nby.smi1) && !('na' in nby.smi1), nby.smi1);
+check('a chosen look wins: no role sent', !('nr' in nby.dis1) && !('ns' in nby.dis1), nby.dis1);
+check('an undrawn role falls back to the stat block\'s icon, an unknown species or age is never sent', !('nr' in nby.odd1) && !('ns' in nby.odd1) && !('na' in nby.odd1) && nby.odd1.mi === 'commoner', nby.odd1);
+check('Name only: no role either', !('nr' in nby.inn2) && !('ns' in nby.inn2), nby.inn2);
+const fu = require('../../server/pb_hooks/foes_utils.js');
+const ct = fu.cleanType({ id: 'abcd1', name: 'Innkeeper', hp: 4, src: '2024:commoner', role: 'innkeeper', sp: 'gnome', age: 'young' });
+const ch = fu.cleanType({ id: 'abcd2', name: 'Innkeeper', hp: 4, role: 'innkeeper', sp: 'human', age: 'adult' }), cb = fu.cleanType({ id: 'abcd3', name: 'X', hp: 4, role: 'Bad Role<', sp: 'gnome', age: 'young' });
+check('the server keeps an NPC type\'s role, species and age; human and adult are the plain drawing; a bad role keeps none of it',
+  ct.role === 'innkeeper' && ct.sp === 'gnome' && ct.age === 'young' && ch.role === 'innkeeper' && !('sp' in ch) && !('age' in ch) && !('role' in cb) && !('sp' in cb), [ct, ch, cb]);
 
 if (failed) { console.log(failed + ' failed'); process.exit(1); }

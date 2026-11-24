@@ -364,6 +364,13 @@ main .wrap{padding-block:14px 120px;padding-top:12px}
 .gpin.on{color:var(--brass);border-color:var(--brass)}
 .item .iname{font-weight:700;font-size:1.06rem;color:var(--ink);text-align:left;overflow-wrap:anywhere;hyphens:auto}   /* a .term button: tap for the item's tooltip (§11) */
 .item .n > .chip{margin-left:4px;vertical-align:2px}
+/* an item's drawing before its name (#332, §11 paintItemIcons): a small round token in the item's colour, ringed in
+   its rarity's colour on magic items; an empty one (not filled yet, or no drawing) takes no room */
+.item .itic{display:inline-grid;place-items:center;width:30px;height:30px;margin:-4px 8px -4px 0;vertical-align:middle;border-radius:50%;
+  background:var(--surface);color:var(--ink);--tb:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.item .itic.ring{box-shadow:0 0 0 1px var(--line),0 0 0 3px var(--ir)}
+.item .itic:empty{display:none}
+.item .itic svg{width:26px;height:26px;display:block}
 .item .qty{font-family:var(--f-num);font-weight:700;color:var(--brass);font-size:.9rem;white-space:nowrap}
 .note{border:1px solid color-mix(in srgb,var(--hp) 55%,transparent);padding:8px 12px;background:var(--brass-soft);border-radius:8px;font-size:1rem}
 .feat{padding:8px 0;border-bottom:1px solid var(--line);border-bottom-style:dashed}
@@ -682,6 +689,7 @@ details.tip{padding:0}
 .linkbtn{background:none;border:0;padding:2px 0;color:var(--sea);cursor:pointer;font-weight:700;font-size:.82rem}
 .check{width:26px;height:26px;border-radius:7px;border:2px solid var(--brass);background:transparent;color:var(--bg);cursor:pointer;font-weight:700;line-height:1;margin-top:2px}
 .check[aria-pressed="true"]{background:var(--brass)}
+.check:disabled{cursor:default}
 .storymark{width:10px;height:10px;border-radius:50%;background:var(--sea);margin:8px 0 0 8px}
 #notechanges::before{display:none}
 #notechanges .changes{margin:0;border:0;background:transparent;padding:0}

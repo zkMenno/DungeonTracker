@@ -42,6 +42,7 @@ months.
 | R11 | Tests that make accounts | Accounts are made as the test superuser, never by sign-up (sign-up by password is gone, #45). | Batches F and H both broke on this. |
 | R12 | `.github/workflows/`, `Dockerfile` | No `pull_request` trigger; minutes per push unchanged. Sensitive: Menno merges. | One pool of 2,000 Actions minutes. |
 | R13 | Timing in tests (`waitForTimeout`, sleeps, retries) | No new fixed waits; wait for a state instead. | Flaky e2e-helppage "Back" and units/dice-custom under load (#174). |
+| R14 | A new Go upload route (`server/*.go` with `r.POST(` and a multipart read), or a bigger upload limit | The route is in `gateFor` (`server/js_gate.go`), in `dtBodyLimit` (`server/pocketbase-main.go`) and in AppInfra's Caddy upload paths (`@upload`, `@small_body`); its read time fits its largest file at 3 Mbit/s (`go test -run Gate`, `slowuploadtest`). | #311: board maps, enemy pictures and art candidates were left out of `gateFor`, so a 10 MB file on a slow line failed with 400. |
 
 ## Checking the reviewer
 Once a month (the Planner's "prune" pass, CLAUDE.md), count: changes that needed a fix after landing (the feedback

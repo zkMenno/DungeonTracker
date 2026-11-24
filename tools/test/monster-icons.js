@@ -57,8 +57,10 @@ ok(!unresolved.length, 'every monster resolves: ' + viaIcon + ' to their own ico
 const sent = require(path.join(R, 'server', 'pb_hooks', 'monster_drawn.js'));
 const shouldSend = ids.filter(i => idx.ids[i] && drawn.has(idx.ids[i][0])).sort();
 ok(JSON.stringify(sent) === JSON.stringify(shouldSend), 'server/pb_hooks/monster_drawn.js lists exactly the drawn monsters (' + sent.length + '; run python3 tools/art/icons.py)');
-const part1 = Object.keys(fam.families).filter(f => fam.families[f].part === 1 && !drawn.has(f));
-console.log('NOTE part 1 families not drawn yet: ' + (part1.join(', ') || 'none'));
+// every part is drawn (#289, #319, #331): a family without its drawing, or a monster left on the type icon, fails here
+const due = Object.keys(fam.families).filter(f => !drawn.has(f));
+ok(!due.length, 'every family is drawn (parts 1–4)' + (due.length ? ' (not drawn: ' + due.join(', ') + ')' : ''));
+ok(viaIcon === ids.length, 'all ' + ids.length + ' monsters show their own icon (' + viaIcon + ')');
 
 // 3. the files: one per drawn family, no leftovers, each clean and small
 const files = fs.readdirSync(DIR).filter(n => n.endsWith('.svg'));

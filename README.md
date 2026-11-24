@@ -26,6 +26,10 @@ One engine, two ways to run it:
     bash tools/test.sh web               # fresh local server: rules, web e2e (incl. CSP watch), move, headers + rate limits
     bash tools/test.sh server            # the same without any browser test, ~2 min (what CI runs on every push)
     bash tools/verify.sh <tests>         # a builder's check: set-up, fresh local server, the named tests, screenshots, a "Verified:" line
+    node tools/test/engine-diff.js origin/staging   # "no behaviour change" work: the engine at a ref (built in a /tmp worktree) against this
+                                         # checkout's build, on every fixture character and 300 play states: model, derived numbers, every tab's
+                                         # text; 0 differences or the job isn't a refactor (approved ones: tools/test/engine-diff-approved.json;
+                                         # --new <ref> compares two refs, -v lists the approved ones; ~30 s)
     bash tools/test.sh perf              # page speed on a slowed-down phone, with budgets (tools/perf.js; opt-in, not in `all`, ~7 min)
     node tools/perf-mobile.js <url>      # how quick an open sheet feels on a slowed phone: scrolls, drawers, tabs, rolls, the roll card (PERF_ONLY=roll: only that) (no budgets; a
                                          # running tools/devserver.sh reset fixtures; PERF_RUNS=3 PERF_JSON=… for a before/after; ~3 min a run)
@@ -58,6 +62,12 @@ Wild Magic surge tables are the publisher's text: no file here holds them, tests
 rider tooltips, checks that roll at once, the card patched in place, no scroll-blocking listener over it, the roll speed
 setting and the tile windows' scroll strip.
 `tools/test/own-dice.js` checks ☰ → Dice rolling → My own dice (typed-in real dice, `src/engine/06c-own-dice.js`).
+`tools/test/props.js` (#190) is the property tests: fast-check tries 1,000 generated inputs each against rules that can't
+break (dice text parse → format → parse and roll totals within their min and max, on the sheet and the server; units
+from D&D Beyond's feet and pounds to metric and back; two phones' merge: either phone gets the same tracker, nothing is
+lost, the same copy twice equals once; the Move code's export → import; rests, damage and hit dice within their limits).
+A failure prints fast-check's smallest input and the seed (`PROPS_SEED=<n>` replays it; `PROPS_ONLY=merge,…`, `PROPS_N`);
+a real bug gets a `Job:` issue and a `KNOWN (Job #n)` line until it's fixed.
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
 `expect.json`; `UPDATE=1` rewrites them, like smoke.js).
 `tools/test/apptester03.js` checks custom items and actions, disguised feats, container fold-outs with their capacity
