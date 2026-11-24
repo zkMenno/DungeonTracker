@@ -110,6 +110,7 @@ fi
 # (sync-edge: classes and levels taken away, items removed while dropped here, a remote save under an open roll card)
 # (sync-gear-marks: any sync clears items dropped or unequipped here, so items follow D&D Beyond)
 # (fuzz-play: two devices editing one tracker offline in random orders, 80 seeded scenarios, about 1 minute)
+# (escape-panels, #138: the number- and code-like fields escape-text leaves alone: a custom action's save DC, a feature's level, an item's uses)
 # (escape-text: 8 sheets, poisoned two ways, with quotes, "<", on…= and style= in their texts and an added item, every tab and many taps:
 # nothing becomes an element or attribute, about 4 minutes)
 # (fuzz-sheet: compact() and derive() on ~300 seeded odd D&D Beyond answers, and 17 of them drawn as sheets, about 1 minute)
@@ -119,7 +120,7 @@ fi
 # (sounds: what each kind of roll sounds like, the dice sets' sounds and your own uploads, §6d)
 # (home-dice: the front page's dice tray, which shares the sheet's dice code; dice-custom: "Make your own" dice, also on a
 # try-out sheet; both serve dist/web themselves, no PocketBase)
-[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in install-ua smoke notes-dialogs text-safety dice-memory header-row rests combat tips-star gear-fold class-extras combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-a11y sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
+[ "$part" = web ] || [ "$part" = server ] || [ "$part" = stress ] || for t in install-ua smoke notes-dialogs text-safety dice-memory header-row rests combat tips-star gear-fold class-extras combos-build roll-card own-dice own-roll-once sr-audience items gear-drop gear-favs sync-new-items item-text partial-sync sync-live sync-sections spells filter-bar death-saves free-roll hp-roll qr-sort menu-scroll menu-polish folds focus-rings arrivals conditions edges item-checks units review-fixes edge-cases edge-screens phone-fit sheet-a11y sheet-320 keyboard-android core-stats header-scroll breakit-sheet worst-case escape-text escape-panels sync-edge sync-gear-marks fuzz-sheet fuzz-play props engine-guards throw sounds dice-custom home-dice grow apptester03 apptester04 apptester05 apptester06 notch-gap; do step "$t"; node tools/test/$t.js | grep -v '^PASS' ; [ "${PIPESTATUS[0]}" = 0 ] || fail=1; done
 
 # ── Web app tests ───────────────────────────────────────────────────────────────────────────────────────────
 # The service worker across two builds: needs no PocketBase (it serves copies of dist/web itself).
