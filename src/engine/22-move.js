@@ -86,7 +86,12 @@ async function moveIn(){
   try { const snap = DB.doc(PLAY_DOC).get ? await DB.doc(PLAY_DOC).get() : null, r = snap && snap.exists ? snap.data() : null;
     if (r && r.stamp === DATA.syncedAt) takeRemote(r); } catch (_) { /* offline: this device's own list is replaced */ }
   moveReplace(st); save();
-  for (const n of add) { try { await DB.collection('notes').doc().set(n); } catch (_) {} }
+  // each note saved on its own; a refused one is counted and said, never reported as brought (#314, review J4).
+  // Pasting the same code again brings only the ones still missing (matched on time + text above).
+  let failed = 0;
+  for (const n of add) { try { await DB.collection('notes').doc().set(n); } catch (_) { failed++; } }
   if (addedMoved() || gearMoved()) addedChanged(); else render();
-  setMsg((add.length === 1 ? '{{menu.move.broughtOne n=' + add.length + '}}' : add.length ? '{{menu.move.broughtMany n=' + add.length + '}}' : '{{menu.move.broughtNone}}'));
+  const ok = add.length - failed;
+  setMsg((ok === 1 ? '{{menu.move.broughtOne n=' + ok + '}}' : ok ? '{{menu.move.broughtMany n=' + ok + '}}' : '{{menu.move.broughtNone}}')
+    + (failed ? ' ' + (failed === 1 ? '{{menu.move.noteFailedOne n=' + failed + '}}' : '{{menu.move.noteFailedMany n=' + failed + '}}') : ''));
 }

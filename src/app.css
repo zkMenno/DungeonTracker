@@ -682,6 +682,7 @@ details.tip{padding:0}
 .linkbtn{background:none;border:0;padding:2px 0;color:var(--sea);cursor:pointer;font-weight:700;font-size:.82rem}
 .check{width:26px;height:26px;border-radius:7px;border:2px solid var(--brass);background:transparent;color:var(--bg);cursor:pointer;font-weight:700;line-height:1;margin-top:2px}
 .check[aria-pressed="true"]{background:var(--brass)}
+.check:disabled{cursor:default}
 .storymark{width:10px;height:10px;border-radius:50%;background:var(--sea);margin:8px 0 0 8px}
 #notechanges::before{display:none}
 #notechanges .changes{margin:0;border:0;background:transparent;padding:0}

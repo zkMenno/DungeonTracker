@@ -19,7 +19,14 @@ function confirmBox(title, body, ok, danger, read, no){
     const wrap = document.createElement('div'); wrap.className = 'modal confirm'; wrap.setAttribute('role','alertdialog'); wrap.setAttribute('aria-modal','true'); wrap.setAttribute('aria-labelledby','mtitle');
     wrap.innerHTML = '<div class="mbox"><h3 id="mtitle">'+title+'</h3>'+(body?(body[0]==='<'?body:'<p>'+body+'</p>'):'')+'<div class="mbtns"><button class="btn" data-m="0">'+(no||'{{sheet.words.cancel}}')+'</button><button class="btn '+(danger===false?'primary':'danger solid')+'" data-m="1">'+ok+'</button></div></div>';
     const done = v => { if (read) try { read(wrap); } catch(_){} document.removeEventListener('keydown', key, true); wrap.remove(); if (prev && prev.focus && prev.isConnected) try{ prev.focus({preventScroll:true}); }catch(_){} res(v); };
-    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } };
+    // Escape cancels; Tab and Shift+Tab go round the box's own controls, and focus that ended up outside comes back in
+    // (aria-modal, #314: the trap copied from §6c's own-dice box)
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); return; }
+      if (e.key !== 'Tab') return;
+      const f = [...wrap.querySelectorAll('button, input, textarea, select, a[href], [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.getClientRects().length);
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement), inside = wrap.contains(document.activeElement);
+      if (!inside || (e.shiftKey && i <= 0) || (!e.shiftKey && i === f.length - 1)) { e.preventDefault(); e.stopPropagation(); (e.shiftKey ? f[f.length - 1] : f[0]).focus(); } };
     wrap.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) done(b.dataset.m === '1'); else if (e.target === wrap) done(false); });
     document.addEventListener('keydown', key, true);
     document.body.appendChild(wrap); wrap.querySelector('[data-m="0"]').focus({preventScroll:true});
@@ -68,7 +75,8 @@ function notesPanel(){
     + '<section class="card"><div class="cardhead"><div class="chips" id="notefilters"></div></div><div class="notelist" id="notelist"><p class="muted" style="margin:0">{{sheet.notes.loadingNotes}}</p></div></section>';
 }
 // Repaints the note list, filters and the where-it's-saved line. Notes still saving show "saving…".
-// On the party log, notes by other characters (mine === false) can't be edited or deleted here.
+// On the party log, notes by other characters (mine === false) can't be edited or deleted here; on a shared read-only
+// sheet (VIEW) none can, so no Edit, Delete or tick buttons show (#314: the server refused them anyway).
 function paintNotes(){
   const list = $('#notelist'); if (!list) return; paintSession();
   const w = $('#notewhere'); if (w) w.textContent = !notesReady ? '' : notesLocal ? '{{plain:sheet.notes.savedOnThisDevice}}' : notesOffline ? '{{plain:sheet.notes.reconnectingShowingYourLast}}' : noteScope === 'party' ? '{{plain:sheet.notes.sharedWithYourParty}}' : '{{plain:sheet.notes.privateToYouOn}}';
@@ -85,10 +93,10 @@ function paintNotes(){
       ? '<textarea id="note-edit" rows="4">'+esc(n.text)+'</textarea><div class="mode" style="margin-top:6px"><label class="small muted" for="note-sess">{{sheet.notes.session}}</label><input id="note-sess" class="sessin" type="number" inputmode="numeric" min="1" value="'+(+n.session||'')+'"><input id="note-stitle" class="sesstitle" type="text" maxlength="80" autocomplete="off" placeholder="{{attr:sheet.notes.sessionTitleHint}}" aria-label="{{attr:sheet.notes.sessionTitle}}" value="'+esc(n.stitle||'')+'"><span class="btnright"><button class="btn small" data-act="notecancel">{{sheet.notes.cancel}}</button><button class="btn small primary" data-act="notesave" data-id="'+esc(n.id)+'">{{sheet.notes.save}} <span class="okmk" aria-hidden="true">✓</span></button></span></div>'
       : '<div class="ntext">'+esc(n.text)+'</div>';
     return '<article class="nt '+(n.kind==='todo'?'todo':'')+(n.done?' done':'')+(pendingIds.has(n.id)?' saving':'')+'">'
-      + (n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
+      + (n.kind==='todo' && VIEW ? '<button class="check" disabled tabindex="-1" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : n.kind==='todo' ? '<button class="check" data-act="notedone" data-id="'+esc(n.id)+'" aria-pressed="'+!!n.done+'" aria-label="'+(n.done?'{{attr:sheet.notes.markNotDone}}':'{{attr:sheet.notes.markDone}}')+'">'+(n.done?'✓':'')+'</button>' : '<span class="storymark" aria-hidden="true"></span>')
       + '<div class="nbody"><div class="nmeta"><span class="chip '+(n.kind==='todo'?'brass':'')+'">'+(n.kind==='todo'?'{{sheet.notes.toDo}}':'{{sheet.notes.story2}}')+'</span><span class="small muted">'+date+(pendingIds.has(n.id)?' {{sheet.notes.saving}}':'')+'</span>'
       + (n.by && noteScope === 'party' ? '<span class="small nby">'+esc(n.by)+'</span>' : '')
-      + (editing===n.id || (noteScope === 'party' && n.mine === false) ? '' : '<span class="nact"><button class="linkbtn" data-act="noteedit" data-id="'+esc(n.id)+'">{{sheet.notes.edit}}</button><button class="linkbtn" data-act="notedel" data-id="'+esc(n.id)+'">{{sheet.notes.delete}}</button></span>')
+      + (VIEW || editing===n.id || (noteScope === 'party' && n.mine === false) ? '' : '<span class="nact"><button class="linkbtn" data-act="noteedit" data-id="'+esc(n.id)+'">{{sheet.notes.edit}}</button><button class="linkbtn" data-act="notedel" data-id="'+esc(n.id)+'">{{sheet.notes.delete}}</button></span>')
       + '</div>'+body+'</div></article>';
   }).join('');
 }
@@ -158,13 +166,13 @@ function subscribeNotes(db){
   notesUnsub = db.collection(NOTE_COL()).onSnapshot(snap => {
     if (!live()) return;
     notesRetry = 0; notesOffline = false;
-    if (noteScope === 'own' && !snap.docs.length && !VIEW) moveLocalNotes(db);
     // store data wins, except for notes and edits still on their way
     const local = new Map(NOTES.filter(n => pendingIds.has(n.id)).map(n => [n.id, n]));
     const fromStore = snap.docs.map(d => local.get(d.id) || Object.assign({id: d.id}, d.data()));
     const ids = new Set(fromStore.map(n=>n.id));
     NOTES = fromStore.concat([...local.values()].filter(n => !ids.has(n.id)));
     if (noteScope === 'own' && !VIEW) ls.set(NCACHE, NOTES.filter(n => !pendingIds.has(n.id)));   // a shared sheet keeps nothing here (§3)
+    if (noteScope === 'own' && !VIEW && (!snap.docs.length || ls.get(NKEY+'-retry'))) moveLocalNotes(db);
     notesReady = true; if (!editing) paintNotes();
   }, () => {
     if (!live()) return;
@@ -176,12 +184,27 @@ function subscribeNotes(db){
   });
 }
 // Notes written while this page had no db (an older version, or a sheet published without storage) live only on
-// this device. The first time the db's log is empty, copy them up once, so turning storage on never hides them.
+// this device. The first time the db's log is empty, copy them up, so turning storage on never hides them. "Moved" is
+// only marked once every note is saved (#314, review J4): a refused save keeps that note here, marked "-retry", and
+// it is tried again on the next snapshot (or the next load) even though the log isn't empty any more; the ones that
+// made it leave this device's list, so a retry never sends them twice, and notes the db already has (same time and
+// text) are skipped. One move at a time (snapshots can come in a burst). Returns a promise (tests wait on it).
+let movingNotes = null;
 function moveLocalNotes(db){
+  if (movingNotes) return movingNotes;
   const local = (ls.get(NKEY) || []).filter(n => n && typeof n.text === 'string');
-  if (!local.length || ls.get(NKEY+'-moved')) return;
-  ls.set(NKEY+'-moved', Date.now());
-  local.forEach(n => { const o = {}; ['text','kind','done','at','session','stitle'].forEach(k => { if (k in n) o[k] = n[k]; }); db.collection('notes').doc().set(o).catch(() => {}); });
+  if (!local.length || ls.get(NKEY+'-moved')) return Promise.resolve();
+  const have = new Set(NOTES.map(n => n.at + '|' + n.text));
+  movingNotes = (async () => {
+    const left = [];
+    for (const n of local) {
+      if (have.has(n.at + '|' + n.text)) continue;
+      const o = {}; ['text','kind','done','at','session','stitle'].forEach(k => { if (k in n) o[k] = n[k]; });
+      try { await db.collection('notes').doc().set(o); } catch(_) { left.push(n); }
+    }
+    if (left.length) { ls.set(NKEY, left); ls.set(NKEY+'-retry', 1); } else { ls.set(NKEY+'-moved', Date.now()); ls.del(NKEY+'-retry'); }
+  })().finally(() => { movingNotes = null; });
+  return movingNotes;
 }
 // ── Connecting the db ──────────────────────────────────────────────────────────────────────────────────────
 // Connects the page db at startup: notes plus the shared play state. Without a db (window.claude.use missing or
