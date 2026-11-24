@@ -144,7 +144,7 @@
     "nameNotYours": "Only the DM can rename that token. You can rename your own character and your own summons.",
     "nameEmpty": "A summon needs a name. Type one, or keep the one it has.",
     "handoutFull": "This table has 12 handouts already. Remove one first.",
-    "handoutQuota": "Your handout pictures fill your 100 MB. Remove some first.",
+    "handoutQuota": "Your pictures and scenes fill your 100 MB. Remove some first.",
     "handoutGone": "That handout isn’t there any more. Reload the board.",
     "handoutEmpty": "Write something to show first.",
     "handoutLong": "A handout note fits 1,000 characters. Shorten it a little.",
@@ -153,7 +153,17 @@
     "journalEmpty": "Write something first.",
     "journalLong": "A journal entry fits 4,000 characters. Split it in two.",
     "journalFull": "This table’s journal has 300 entries. Remove some old ones first.",
-    "partyNoLog": "Only a D&D Beyond campaign table has a party log."
+    "partyNoLog": "Only a D&D Beyond campaign table has a party log.",
+    "sceneGone": "That scene isn’t there any more.",
+    "sceneName": "Give the scene a name first.",
+    "sceneNotesLong": "Scene notes are 4,000 characters at most.",
+    "sceneFull": "You have 30 scenes already. Delete one first.",
+    "sceneQuota": "That scene doesn’t fit in your 100 MB. Delete an older scene or some handouts first.",
+    "sceneBig": "This board holds too much to save as one scene. Take a few enemies off and try again.",
+    "sceneNoUndo": "There is no load to undo here any more.",
+    "stickerGone": "That sticker isn’t there any more.",
+    "stickerFull": "You have 40 stickers of your own already. Remove one first.",
+    "stickerBad": "That sticker couldn’t be placed there."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 8 letters on the screen that showed it.",

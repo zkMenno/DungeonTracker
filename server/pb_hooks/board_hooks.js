@@ -245,7 +245,7 @@ function endFx(app, boardId, drop) {
 
 const out = rec => rec && {
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
-  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
+  foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
 
 const maps = boardId => $app.findRecordsByFilter("board_maps", "board = {:b}", "order", 5, 0, { b: boardId }).map(m => ({

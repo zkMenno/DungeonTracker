@@ -313,7 +313,8 @@ var serverTexts = map[string]string{
 	"mapTooBig":    "That map is over 10 MB. Try a smaller one.",
 	"mapFull":      "This board has 5 maps already. Remove one first.",
 	"handoutFull":  "This table has 12 handouts already. Remove one first.",
-	"handoutQuota": "Your handout pictures fill your 100 MB. Remove some first.",
+	"handoutQuota": "Your pictures and scenes fill your 100 MB. Remove some first.",
+	"stickerFull":  "You have 40 stickers of your own already. Remove one first.",
 	// an enemy type's own token picture (server/foe_pics.go)
 	"foePicTooBig": "That picture is over 10 MB. Try a smaller one.",
 	// feedback screenshots (server/feedback_shots.go)
@@ -464,6 +465,7 @@ func main() {
 		portraitRoutes(se.Router)     // own portraits (server/portrait.go)
 		boardMapRoutes(se.Router)     // map-mode board maps (server/board_maps.go)
 		boardHandoutRoutes(se.Router) // handout pictures (server/board_handouts.go, #339)
+		boardStickerRoutes(se.Router) // the DM's own sticker pictures (server/board_stickers.go, #344)
 		foePicRoutes(se.Router)       // enemy types' own token pictures (server/foe_pics.go)
 		feedbackRoutes(se.Router)     // feedback screenshots (server/feedback_shots.go)
 		artRoutes(se.Router)          // art library pictures (server/art_library.go, #279)

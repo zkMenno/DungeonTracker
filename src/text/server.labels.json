@@ -182,7 +182,7 @@
     "nameNotYours": "Map board: a player renames a token that isn’t their character or their summon",
     "nameEmpty": "Map board: someone clears a summon’s name (it has no other name to fall back to)",
     "handoutFull": "Handouts: the DM shows a 13th (notes and pictures count)",
-    "handoutQuota": "Handouts: a DM's uploaded handout pictures (all their tables) are over 100 MB",
+    "handoutQuota": "Handouts, scenes and stickers: a DM's stored pictures and scenes (all their tables) are over 100 MB",
     "handoutGone": "Handouts: Show again or Remove on one that was removed meanwhile",
     "handoutEmpty": "Handouts: the DM shows an empty note",
     "handoutLong": "Handouts: a note over 1,000 characters",
@@ -191,7 +191,17 @@
     "journalEmpty": "DM journal and party log: saving an empty entry",
     "journalLong": "DM journal: an entry over 4,000 characters",
     "journalFull": "DM journal: the 301st entry of a table",
-    "partyNoLog": "Party log on the DM screen: a pin or correction on a code table"
+    "partyNoLog": "Party log on the DM screen: a pin or correction on a code table",
+    "sceneGone": "Scenes: the scene was deleted, or isn't this DM's",
+    "sceneName": "Scenes: saved without a name",
+    "sceneNotesLong": "Scenes: the DM's Scene Prep notes are over 4,000 characters",
+    "sceneFull": "Scenes: a DM saves a 31st scene",
+    "sceneQuota": "Scenes: saving it would go over the DM's 100 MB",
+    "sceneBig": "Scenes: the board's data (mostly enemies) is too big for one scene",
+    "sceneNoUndo": "Scenes: Undo after the day it's kept, or done already",
+    "stickerGone": "Stickers: the sticker was removed (or the DM's own picture deleted)",
+    "stickerFull": "Stickers: a DM uploads a 41st sticker picture, or places a 61st sticker",
+    "stickerBad": "Stickers: a sticker the board can't take (off the board, a size out of range)"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",

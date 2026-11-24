@@ -1,0 +1,246 @@
+# Server test of saved scenes and stickers (#344, map mode gap 4; server/pb_hooks/scenes.pb.js and scenes_utils.js,
+# server/board_stickers.go, pb_migrations/1764800000_board_scenes.js; decided, Menno 24 Nov 21:10: a scene belongs to
+# the DM, loads at any of their tables, and counts toward their 100 MB).
+# Why: a scene holds the DM's prepared map, enemies and Scene Prep notes, so only that DM may see or load it, and the
+# notes must never reach a player. Each check fails without its rule:
+#   • only the table's DM places, moves and removes stickers (players and the tablet get 404, the records API refuses);
+#     a sticker the board can't take is refused, nothing stored; everyone at the table reads them
+#   • the DM saves the board as a scene: its maps (copies), grid, fog, covers, stickers, characters and enemies
+#   • the scene's notes are in the DM's own list only: never on a board, a live event, or the records API; a player and
+#     a tablet get 404 from the scene route
+#   • another DM can't list, load, rename, edit, delete or save over my scene (the same answer as "not there")
+#   • the DM loads it at another of their tables: the map, grid, fog, covers and stickers arrive, the seated character
+#     stands where it stood, the enemies join that table's fight as copies and stand on the board, those under the
+#     scene's fog stay off the players' boards; and removing the first board's map doesn't break the scene
+#   • Undo puts the board back as it was and takes the load's enemies out of that fight again
+#   • the scene counts toward the DM's 100 MB (the handouts' storage line grows), a 31st scene is refused
+#   • the DM's own sticker picture: uploaded into their list, placed, served to a seated player while it lies on the
+#     board and not after; another DM can't place it
+# Run: python3 tools/test/web/boardscenestest.py [server URL] (default http://127.0.0.1:8090), or via tools/verify.sh.
+import io, json, sys, threading, time, urllib.error, urllib.request, uuid
+from PIL import Image
+B = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8090'
+
+def req(method, path, body=None, tok=None, raw=None, ctype=None):
+    data = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
+    r = urllib.request.Request(B + path, method=method, data=data, headers={'content-type': ctype or 'application/json', **({'Authorization': tok} if tok else {})})
+    try:
+        with urllib.request.urlopen(r) as f: s, b = f.status, f.read()
+    except urllib.error.HTTPError as e: s, b = e.code, e.read()
+    try: return s, json.loads(b or b'null')
+    except ValueError: return s, b
+def _su(_c={}):
+    if 'tok' not in _c: _c['tok'] = req('POST', '/api/collections/_superusers/auth-with-password', {'identity': 'admin@example.test', 'password': 'TestPass-12345'})[1]['token']
+    return _c['tok']
+def user(n):   # made by the test superuser, never by sign-up (REVIEW.md R11)
+    req('POST', '/api/collections/users/records', {'email': n+'@example.test', 'password': 'Passw0rd-'+n, 'passwordConfirm': 'Passw0rd-'+n}, _su())
+    s, d = req('POST', '/api/collections/users/auth-with-password', {'identity': n+'@example.test', 'password': 'Passw0rd-'+n}); return d['token'], d['record']['id']
+ok = True
+def check(name, cond, got=None):
+    global ok; ok &= bool(cond); print(('PASS ' if cond else 'FAIL ')+name+('' if cond or got is None else '  → '+json.dumps(got, default=str)[:400]))
+
+class Live:   # a minimal PocketBase realtime client (server-sent events), as boardfogtest.py's
+    def __init__(self, tok, topic):
+        self.events = []
+        self.r = urllib.request.urlopen(urllib.request.Request(B + '/api/realtime', headers={'Accept': 'text/event-stream'}), timeout=60)
+        cid = None
+        while cid is None:
+            line = self.r.readline().decode()
+            if line.startswith('data:'): cid = json.loads(line[5:])['clientId']
+        req('POST', '/api/realtime', {'clientId': cid, 'subscriptions': [topic]}, tok)
+        threading.Thread(target=self._read, daemon=True).start()
+    def _read(self):
+        try:
+            for line in self.r:
+                line = line.decode()
+                if line.startswith('data:'): self.events.append(line[5:])
+        except Exception: pass
+
+def jpeg(w, h):
+    b = io.BytesIO(); Image.new('RGB', (w, h), (120, 140, 90)).save(b, 'JPEG', quality=60); return b.getvalue()
+def png(w, h):
+    b = io.BytesIO(); Image.new('RGBA', (w, h), (200, 60, 60, 128)).save(b, 'PNG'); return b.getvalue()
+def multipart(fields, fname, data, ctype):
+    k = uuid.uuid4().hex; body = b''
+    for n, v in fields.items(): body += ('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (k, n, v)).encode()
+    body += ('--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\nContent-Type: %s\r\n\r\n' % (k, fname, ctype)).encode() + data + ('\r\n--%s--\r\n' % k).encode()
+    return body, 'multipart/form-data; boundary=' + k
+def upmap(table, tok, data):
+    body, ct = multipart({}, 'm.jpg', data, 'image/jpeg'); return req('POST', '/api/board/map/' + table, tok=tok, raw=body, ctype=ct)
+def upsticker(tok, data, name='Cart'):
+    body, ct = multipart({'name': name}, 's.png', data, 'image/png'); return req('POST', '/api/board/map/sticker', tok=tok, raw=body, ctype=ct)
+
+mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'private'}, tok)[1]
+(td, idd), (ta, ia), (to, io_) = user('bscd'), user('bsca'), user('bsco')   # the DM, a player, another DM
+ca = mk(ta, ia, 900000002)
+def table(name, tok=td):
+    s, m = req('POST', '/api/tables', {'name': name, 'dm': True}, tok); return m['table']['id'], m['code']
+T1, C1 = table('Scenes one'); T2, C2 = table('Scenes two'); TO, _ = table('Other DM', to)
+for c in (C1, C2): req('POST', '/api/tables/join', {'code': c, 'character': ca['id']}, ta)
+scene = lambda body, tok=td, t=T1: req('POST', '/api/board/scene', dict({'table': t}, **body), tok)
+stick = lambda body, tok=td, t=T1: req('POST', '/api/board/sticker', dict({'table': t}, **body), tok)
+lay = lambda body, t=T1: req('POST', '/api/board/layout', dict({'table': t}, **body), td)
+s, r = lay({'grid': {'sq': 80, 'ox': 5, 'oy': 7, 'show': True}}); B1 = r['board']['id']
+s, r = lay({'grid': {'sq': 100, 'ox': 0, 'oy': 0, 'show': True}}, T2); B2 = r['board']['id']
+upmap(T1, td, jpeg(2000, 1000))
+maps = lambda bid, tok=td: req('GET', '/api/collections/board_maps/records?filter=' + urllib.request.quote('board="%s"' % bid), tok=tok)[1].get('items', [])
+M1 = maps(B1)[0]['id']
+s, L = req('POST', '/api/board/link', {'table': T1}, td); G = req('POST', '/api/board/join', {'code': L['code']})[1].get('token')
+board = lambda bid=B1, tok=ta: req('GET', '/api/collections/boards/records/' + bid, tok=tok)[1]
+check('set-up: two tables of one DM, a seated player at both, a map on the first, a tablet', M1 and G and B2)
+
+# ── Stickers: only the DM ────────────────────────────────────────────────────────────────────────────
+s, r = stick({'op': 'put', 'st': {'s': 'b:door', 'x': 3, 'y': 4, 'w': 1}}, ta); check('a player can\'t place a sticker (404)', s == 404, [s, r])
+s, r = stick({'op': 'put', 'st': {'s': 'b:door', 'x': 3, 'y': 4, 'w': 1}}, G); check('…nor the tablet', s in (401, 403, 404), [s, r])
+s, r = req('PATCH', '/api/collections/boards/records/' + B1, {'stickers': [{'id': 'kaaaaaaa', 's': 'b:door', 'x': 1, 'y': 1, 'w': 1, 'r': 0}]}, ta)
+check('…nor through the records API', s in (403, 404), [s, r])
+for why, st in [('not one of the drawn set', {'s': 'b:dragon', 'x': 1, 'y': 1}), ('off the board', {'s': 'b:door', 'x': 9000, 'y': 1}),
+                ('too big', {'s': 'b:door', 'x': 1, 'y': 1, 'w': 40}), ('not a quarter turn', {'s': 'b:door', 'x': 1, 'y': 1, 'r': 7}),
+                ('markup as a name', {'s': '<img src=x>', 'x': 1, 'y': 1})]:
+    s, r = stick({'op': 'put', 'st': st}); check('refused: %s, nothing stored' % why, s == 400 and not (board().get('stickers') or []), [s, r])
+s, r = stick({'op': 'put', 'st': {'s': 'b:chest', 'x': 2.25, 'y': 3, 'w': 1.5, 'r': 1}})
+SK = (r.get('board') or {}).get('stickers', [{}])[0].get('id', '')
+check('the DM places a chest (tenths of a square, a quarter turn)', s == 200 and r['board']['stickers'][0]['x'] == 2.3 and r['board']['stickers'][0]['r'] == 1, r)
+s, r = stick({'op': 'put', 'st': {'id': SK, 's': 'b:chest', 'x': 5, 'y': 6, 'w': 2}}); check('…moves and resizes it', s == 200 and r['board']['stickers'][0]['x'] == 5 and r['board']['stickers'][0]['w'] == 2, r)
+stick({'op': 'put', 'st': {'s': 'b:campfire', 'x': 8, 'y': 2}})
+s, r = stick({'op': 'del', 'id': SK}); check('…and removes it', s == 200 and [x['s'] for x in r['board']['stickers']] == ['b:campfire'], r)
+SK = r['board']['stickers'][0]['id']; stick({'op': 'put', 'st': {'s': 'b:chest', 'x': 5, 'y': 6, 'w': 2}})
+for who, tok in [('the seated player', ta), ('the tablet', G)]:
+    check('%s reads the stickers on the board' % who, len(board(tok=tok).get('stickers') or []) == 2, board(tok=tok))
+
+# ── The DM's own sticker picture ─────────────────────────────────────────────────────────────────────
+s, r = upsticker(td, png(900, 600)); OWN = r.get('id', '') if isinstance(r, dict) else ''
+check('the DM uploads a sticker picture of their own', s == 200 and OWN, [s, r])
+s, r = stick({'op': 'own'}); check('…it is in their own list', s == 200 and [x['id'] for x in r['items']] == [OWN], r)
+s, r = stick({'op': 'own'}, to, TO); check('…and not in another DM\'s', s == 200 and r['items'] == [], r)
+s, r = stick({'op': 'put', 'st': {'s': 'u:' + OWN, 'x': 1, 'y': 1}}, to, TO); check('another DM can\'t place it on their board', s == 400, [s, r])
+ftok = lambda tok: req('POST', '/api/files/token', tok=tok)[1]['token']
+pic = lambda tok, t=T1: urllib.request.urlopen(B + '/api/board/sticker/%s/%s?token=%s' % (t, OWN, ftok(tok))).status if True else 0
+def pic_status(tok, t=T1):
+    try: return pic(tok, t)
+    except urllib.error.HTTPError as e: return e.code
+check('a seated player can\'t fetch it while it isn\'t on the board', pic_status(ta) == 404)
+check('the DM can (their list)', pic_status(td) == 200)
+s, r = stick({'op': 'put', 'st': {'s': 'u:' + OWN, 'x': 10, 'y': 3, 'w': 2}}); OWNK = next((x['id'] for x in r['board']['stickers'] if x['s'] == 'u:' + OWN), '')
+check('the DM places it', s == 200 and OWNK, r)
+check('…now the seated player gets the picture', pic_status(ta) == 200)
+check('…and a stranger to the table doesn\'t', pic_status(to) == 404)
+got = Image.open(io.BytesIO(urllib.request.urlopen(B + '/api/board/sticker/%s/%s?token=%s' % (T1, OWN, ftok(ta))).read()))
+check('…a new PNG, at most 512 px, see-through kept', got.format == 'PNG' and max(got.size) <= 512 and got.mode == 'RGBA', [got.format, got.size, got.mode])
+
+# ── Save a scene, with fog, a cover, a character and enemies ───────────────────────────────────────────
+gob = {'id': 'gob1', 'name': 'Goblin', 'ac': 15, 'hp': 7, 'ib': 2, 'atk': [{'n': 'Scimitar', 'hit': 4, 'dmg': '1d6+2'}], 'u': 1000}
+fight = {'types': {'gob1': gob}, 'num': {}, 'lair': False,
+         'copies': [{'id': 'scboss', 't': 'gob1', 'name': 'Boss', 'max': 7, 'hp': 5}, {'id': 'sclurk', 't': 'gob1', 'name': 'Lurker', 'max': 7, 'hp': 7}], 'init': {}}
+check('the DM\'s fight at the first table', req('POST', '/api/foes/fight', {'table': T1, 'fight': fight}, td)[0] == 200)
+lay({'place': [{'k': 'f', 'id': 'scboss', 'x': 13, 'y': 4, 'sz': 1, 'sp': 6}, {'k': 'f', 'id': 'sclurk', 'x': 2, 'y': 2, 'sz': 1, 'sp': 6},
+               {'k': 'c', 'id': ca['id'], 'x': 15, 'y': 6, 'sz': 1, 'sp': 6}]})
+LEFT = None
+cells = lambda: (125, 63)   # a 2000 × 1000 map: 16 px cells
+def b36(n):
+    s = ''
+    while True:
+        n, r = divmod(n, 36); s = '0123456789abcdefghijklmnopqrstuvwxyz'[r] + s
+        if n == 0: return s
+def enc(f):
+    runs, on, k = [], 0, 0
+    for cy in range(63):
+        for cx in range(125):
+            b = 1 if f(cx, cy) else 0
+            if b == on: k += 1
+            else: runs.append(k); on = b; k = 1
+    runs.append(k); return '.'.join(b36(x) for x in runs)
+LEFT = enc(lambda cx, cy: cx * 16 < 640)   # squares 0–7 at 80 px a square fogged: the lurker stands under it
+s, r = req('POST', '/api/board/fog', {'table': T1, 'fog': {M1: LEFT}}, td); check('the DM fogs the left part (the lurker under it)', s == 200 and 'sclurk' not in json.dumps(board()), [s, board().get('tokens')])
+s, r = req('POST', '/api/board/cover', {'table': T1, 'op': 'place', 'cover': {'sh': 'rect', 'x': 9, 'y': 1, 'w': 2, 'h': 1, 'col': 'stone'}}, td)
+check('…and lays a cover', s == 200, [s, r])
+NOTES = 'Secret: the boss carries the vault key. Trapdoor under the chest.'
+s, r = scene({'op': 'save', 'name': 'Goblin den', 'notes': NOTES}); SC = (r.get('item') or {}).get('id', '')
+check('the DM saves the board as "Goblin den" with Scene Prep notes', s == 200 and SC and r['item']['notes'] == NOTES and r['item']['maps'] == 1 and r['item']['stickers'] == 3, r)
+check('…it counts toward the 100 MB (its map copies and data)', r['item']['bytes'] > 20000 and r.get('used', 0) >= r['item']['bytes'] and r.get('quota') == 100 * 1024 * 1024, r)
+s, h = req('POST', '/api/board/handout', {'table': T1, 'op': 'info'}, td)
+check('…the handouts\' storage line counts it too (one 100 MB)', s == 200 and h['used'] == r['used'], [h, r.get('used')])
+s, r = scene({'op': 'save', 'name': ''}); check('a scene needs a name', s == 400, [s, r])
+s, r = scene({'op': 'save', 'name': 'x', 'notes': 'n' * 4001}); check('notes over 4,000 characters are refused', s == 400, [s, r])
+
+# ── Notes and scenes never reach anyone else ───────────────────────────────────────────────────────────
+live = Live(ta, 'boards/' + B1)
+s, r = scene({'op': 'edit', 'id': SC, 'notes': NOTES + ' Edited.'}); check('the DM edits the notes', s == 200 and r['item']['notes'].endswith('Edited.'), r)
+time.sleep(0.6)
+for who, tok in [('a seated player', ta), ('the tablet', G)]:
+    s, r = scene({'op': 'list'}, tok); check('%s gets 404 from the scene list' % who, s in (401, 403, 404), [s, r])
+    s, r = scene({'op': 'load', 'id': SC}, tok); check('…and can\'t load it', s in (401, 403, 404), [s, r])
+    check('…and the board they read has no scene notes', 'vault key' not in json.dumps(board(tok=tok)))
+check('no live event a player got holds the notes', not any('vault key' in ev for ev in live.events), live.events[-3:])
+for path in ['/api/collections/board_scenes/records', '/api/collections/board_scenes/records/' + SC, '/api/collections/board_stickers/records']:
+    for who, tok in [('the player', ta), ('the other DM', to), ('even the DM', td)]:
+        s, r = req('GET', path, tok=tok); check('the records API gives %s nothing of %s' % (who, path.split('/')[3]), s in (403, 404) or (s == 200 and not r.get('items')), [s, r])
+s, r = req('POST', '/api/collections/board_scenes/records', {'dm': ia, 'kind': 'scene', 'name': 'x'}, ta); check('…and nobody makes one through it', s in (400, 403, 404), [s, r])
+
+# ── Another DM can't touch my scene ────────────────────────────────────────────────────────────────────
+s, r = scene({'op': 'list'}, to, TO); check('another DM\'s list doesn\'t have it', s == 200 and r['items'] == [], r)
+for op in [{'op': 'load', 'id': SC}, {'op': 'edit', 'id': SC, 'notes': 'mine now'}, {'op': 'delete', 'id': SC}, {'op': 'save', 'id': SC, 'name': 'Overwritten'}]:
+    s, r = scene(op, to, TO); check('another DM can\'t %s my scene ("not there")' % op['op'], s == 400 and 'vault' not in json.dumps(r), [s, r])
+s, r = scene({'op': 'load', 'id': SC}, td, TO); check('…nor can I load it onto a table I don\'t run', s == 404, [s, r])
+s, r = scene({'op': 'list'}); check('…and it\'s still mine, unchanged', s == 200 and [x['name'] for x in r['items']] == ['Goblin den'] and r['items'][0]['notes'].endswith('Edited.'), r)
+
+# ── Load at another of my tables ───────────────────────────────────────────────────────────────────────
+req('POST', '/api/foes/fight', {'table': T2, 'fight': {'types': {'gob1': gob}, 'num': {}, 'lair': False, 'copies': [{'id': 'scboss', 't': 'gob1', 'name': 'Old boss', 'max': 7, 'hp': 7}], 'init': {}}}, td)
+upmap(T2, td, jpeg(600, 400)); lay({'place': [{'k': 'f', 'id': 'scboss', 'x': 1, 'y': 1, 'sz': 1, 'sp': 6}]}, T2)
+before = board(B2, td)
+s, r = req('DELETE', '/api/board/map/' + M1, tok=td)
+check('the first board\'s map is removed (the scene keeps its own copy)', s == 200 and not maps(B1), [s, r])
+live2 = Live(ta, 'boards/' + B2)
+s, r = scene({'op': 'load', 'id': SC}, td, T2); nb = r.get('board') or {}
+check('the DM loads "Goblin den" at the second table', s == 200 and r.get('undo') is True, [s, r])
+m2 = maps(B2)
+check('…its map arrives (one map, 2000 × 1000, a new copy)', len(m2) == 1 and m2[0]['w'] == 2000 and m2[0]['id'] != M1, m2)
+check('…the grid, the cover and the stickers', nb.get('grid', {}).get('sq') == 80 and len(nb.get('covers', [])) == 1 and sorted(x['s'] for x in nb.get('stickers', [])) == ['b:campfire', 'b:chest', 'u:' + OWN], nb)
+check('…the fog, on the new map', list((nb.get('fog') or {}).keys()) == [m2[0]['id'] if m2 else ''] and nb['fog'][m2[0]['id']] == LEFT, nb.get('fog'))
+check('…the character on its square', any(t['id'] == ca['id'] and t['x'] == 15 and t['y'] == 6 for t in nb.get('tokens', [])), nb.get('tokens'))
+f2 = req('GET', '/api/foes/fight?table=' + T2, tok=td)[1]['fight']
+names = sorted(c['name'] for c in f2['copies'])
+check('…the enemies joined this table\'s fight (the old boss stays, the scene\'s come as new copies)', names == ['Boss', 'Lurker', 'Old boss'] and len({c['id'] for c in f2['copies']}) == 3, f2['copies'])
+newboss = next((c['id'] for c in f2['copies'] if c['name'] == 'Boss'), '')
+check('…the scene\'s boss stands on its square, with its HP', any(t['id'] == newboss and t['x'] == 13 for t in nb.get('tokens', [])) and next(c for c in f2['copies'] if c['name'] == 'Boss')['hp'] == 5, nb.get('tokens'))
+pb2 = board(B2, ta)
+check('…the lurker, under the scene\'s fog, is on no player\'s board', 'Lurker' not in json.dumps(pb2) and len([t for t in pb2['tokens'] if t['k'] == 'f']) == 1, pb2['tokens'])
+check('…the old board\'s enemy waits off the board (in the fight)', 'scboss' not in [t['id'] for t in pb2['tokens']], pb2['tokens'])
+check('…and no scene notes in it, nor in the live events', 'vault key' not in json.dumps(pb2) and not any('vault key' in ev for ev in live2.events))
+check('the first board still works after its map went (the scene loads from its own copy)', s == 200 and len(m2) == 1)
+
+# ── Undo ───────────────────────────────────────────────────────────────────────────────────────────────
+s, r = scene({'op': 'list'}, td, T2); check('the second table now has an Undo', s == 200 and r['undo'] is True, r)
+s, r = scene({'op': 'list'}, td, T1); check('…the first table doesn\'t', s == 200 and r['undo'] is False, r)
+s, r = scene({'op': 'undo'}, td, T2); ub = r.get('board') or {}
+check('Undo puts the board back: its own map, grid and the old boss on its square', s == 200 and len(maps(B2)) == 1 and maps(B2)[0]['w'] == 600 and ub['grid']['sq'] == 100
+      and [(t['id'], t['x']) for t in ub['tokens'] if t['k'] == 'f'] == [('scboss', 1)] and not ub.get('stickers') and not ub.get('fog'), [s, ub, maps(B2)])
+f2 = req('GET', '/api/foes/fight?table=' + T2, tok=td)[1]['fight']
+check('…and takes the scene\'s enemies out of that fight again', [c['name'] for c in f2['copies']] == ['Old boss'], f2['copies'])
+s, r = scene({'op': 'undo'}, td, T2); check('a second Undo: nothing to undo', s == 400, [s, r])
+
+# ── A load over a board with an enemy under fog (independent review, 24 Nov) ─────────────────────────────
+upmap(T1, td, jpeg(2000, 1000)); M3 = maps(B1)[0]['id']
+lay({'place': [{'k': 'f', 'id': 'sclurk', 'x': 2, 'y': 2, 'sz': 1, 'sp': 6}]})
+s, r = req('POST', '/api/board/fog', {'table': T1, 'fog': {M3: LEFT}}, td)
+check('set-up: the first table\'s lurker stands under fog again (a new map)', s == 200 and 'Lurker' not in json.dumps(board(B1, ta)) and [t['id'] for t in r['fogged']['t']] == ['sclurk'], r.get('fogged'))
+s, r = scene({'op': 'load', 'id': SC}, td, T1)
+pb1 = board(B1, ta)
+f1 = req('GET', '/api/foes/fight?table=' + T1, tok=td)[1]['fight']
+old = next((c for c in f1['copies'] if c['id'] == 'sclurk'), {})
+check('loading over a board whose lurker stood under fog: no player learns of either lurker', s == 200 and 'Lurker' not in json.dumps(pb1), pb1.get('foes'))
+check('…the old lurker waits in the fight, Hidden', old.get('vis') == 'h', old)
+s, r = scene({'op': 'undo'}, td, T1)
+f1 = req('GET', '/api/foes/fight?table=' + T1, tok=td)[1]
+old = next((c for c in f1['fight']['copies'] if c['id'] == 'sclurk'), {})
+check('Undo: the old lurker is back under the fog (not Hidden), still on no player\'s board', s == 200 and 'vis' not in old and [t['id'] for t in f1.get('fogged', {}).get('t', [])] == ['sclurk'] and 'Lurker' not in json.dumps(board(B1, ta)), [old, f1.get('fogged')])
+
+# ── Limits ───────────────────────────────────────────────────────────────────────────────────────────
+n0 = scene({'op': 'list'})[1]['n']
+for i in range(30 - n0): scene({'op': 'save', 'name': 'Filler %d' % i}, td, T2)
+s, r = scene({'op': 'save', 'name': 'One too many'}, td, T2); check('a 31st scene is refused', s == 400 and scene({'op': 'list'})[1]['n'] == 30, [s, r])
+s, r = scene({'op': 'delete', 'id': SC}); check('the DM deletes a scene', s == 200 and r['n'] == 29, r)
+s, r = stick({'op': 'forget', 'id': OWN}); check('the DM deletes their sticker picture: off their boards too', s == 200 and r['items'] == [] and not any(x['s'].startswith('u:') for x in board().get('stickers', [])), [r, board().get('stickers')])
+check('…and nobody gets the picture any more', pic_status(ta) == 404 and pic_status(td) == 404)
+
+print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)
