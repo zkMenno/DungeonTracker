@@ -125,7 +125,8 @@ function condBtn(){
 function condRow(){
   const on = CONDS.filter(c => condOn(c[0])), x = S.exh || 0;
   if (!on.length && !x) return '';
-  return on.map(c => '<button type="button" class="chip condchip" data-act="condmenu">'+c[2]+' '+esc(c[0])+'</button>').join('')
+  return on.map(c => { const l = tmLeftOf(c[0]);
+      return '<button type="button" class="chip condchip" data-act="condmenu">'+c[2]+' '+esc(c[0])+(l ? ' <span class="condtm" title="{{attr:board.extras.tmLeft n='+l+'}}">⏳'+l+'</span>' : '')+'</button>'; }).join('')
     + (x ? '<button type="button" class="chip condchip exh" data-act="condmenu">😫 {{sheet.cond.exhaustionN n='+x+'}}'+(x >= 6 ? ', {{sheet.cond.dead}}' : '')+'</button>' : '')
     ;
 }
@@ -135,6 +136,7 @@ function condRow(){
 function condDrawer(){
   const x = S.exh || 0, n = CONDS.filter(c => condOn(c[0])).length + (x ? 1 : 0);
   return '<div class="condm">'+dhead('⚠️', '{{plain:sheet.cond.title}}', n ? String(n) : '{{plain:sheet.cond.none}}', 'condval', 'conditions')
+    + tmBox()   // (#346: in a fight, how long the ones that are on last; first, so it's seen right after turning one on)
     + '<div class="condgrid">'+CONDS.map(([name, , emo]) => { const on = condOn(name);
         // a tap opens the condition's rules bubble, like a skill; its button there turns it on or off (condBlock)
         return '<button type="button" class="condopt term'+(on ? ' on' : '')+'" data-term="'+esc(name)+'" aria-label="'+esc(name)+(on ? ' {{attr:sheet.cond.isOn}}' : '')+'">'
@@ -168,6 +170,7 @@ let COND_FX = ['', ''];
 function condToggle(name){
   if (!COND_EMO[name]) return;
   const c = Object.assign({}, S.cond), on = !c[name]; if (on) c[name] = true; else delete c[name]; S.cond = c;
+  if (!on && S.ctm && S.ctm[name]) { S.ctm = Object.assign({}, S.ctm); delete S.ctm[name]; }   // its timer goes with it (#346)
   save(); if (typeof closeTip === 'function') closeTip('now'); condPaint();
   const w = COND_SAY[name] || ['', ''];
   COND_FX = [COND_EMO[name], on ? (w[0] || '{{plain:sheet.condFx.gotIt name='+name+'}}') : (w[1] || '{{plain:sheet.condFx.recovered name='+name+'}}')];
@@ -187,4 +190,51 @@ function condExh(d){
 function condPaint(){
   paintVitals();
   const box = $('#hpedit'); if (box && drawerKind === 'cond') { const b = box.querySelector('.condm'); if (b) b.outerHTML = condDrawer(); }
+}
+
+// ── Condition timers (#346, map mode extras) ──
+// While the DM runs a fight (the turn order, §23b), a condition that's on can be given a duration in rounds: the
+// drawer's ⏳ rows (− / +; 0 = until removed). It counts down as the order goes round, shows as "⏳ 2" on the chip and
+// on the board's token, ends by itself N rounds later on the same row of the order (the server ends it when the DM
+// moves the turn on: server/pb_hooks/board_utils.js timersUp, the same arithmetic as tmLeft here), and one round
+// before, this phone says "Poisoned ends next round" (tmNudge, from §23b on each new turn). S.ctm {condition: {s: the
+// fight, r: the round it ends in, k: the row it was set on}}, merged entry by entry like S.cond.
+const tmKey = row => !row ? '' : row.c ? 'c:' + row.c : 'n:' + String(row.n || '');
+function tmLeft(u, T){
+  if (!u || !T || !Array.isArray(T.list) || +T.since !== +u.s) return null;
+  const at = T.list.findIndex(x => tmKey(x) === u.k);
+  return +u.r - +T.round + (at >= 0 && T.cur < at ? 1 : 0);
+}
+// rounds left on a condition's timer in the running order (at least 1), or 0 for none
+const tmLeftOf = n => { const T = typeof TR !== 'undefined' && TR.turns, l = S && S.ctm && condOn(n) ? tmLeft(S.ctm[n], T) : null; return l !== null && l > 0 ? l : 0; };
+// the drawer's ⏳ rows: only in a fight, for the conditions that are on
+function tmBox(){
+  const T = typeof TR !== 'undefined' && TR.turns; if (VIEW || !T || !T.list.length) return '';
+  const on = CONDS.filter(c => condOn(c[0])); if (!on.length) return '';
+  return '<div class="condtmbox"><p class="small muted">{{board.extras.tmHow}}</p>' + on.map(([n, , emo]) => { const l = tmLeftOf(n);
+    return '<div class="condexh"><span class="condexhl">'+emo+' '+esc(n)+'</span><span class="condstep">'
+      + '<button type="button" class="btn small" data-act="condtm" data-c="'+esc(n)+'" data-d="-1"'+(l ? '' : ' disabled')+' aria-label="{{attr:board.extras.tmDown name='+esc(n)+'}}">−</button>'
+      + '<b class="tmval">'+(l ? '{{board.extras.tmRounds n='+l+'}}' : '{{board.extras.tmNone}}')+'</b>'
+      + '<button type="button" class="btn small" data-act="condtm" data-c="'+esc(n)+'" data-d="1"'+(l < 100 ? '' : ' disabled')+' aria-label="{{attr:board.extras.tmUp name='+esc(n)+'}}">+</button></span></div>'; }).join('') + '</div>';
+}
+// − / +: the timer one round shorter or longer, from now (a new end on the current row)
+function condTm(name, d){
+  const T = typeof TR !== 'undefined' && TR.turns; if (!T || !T.list.length || !condOn(name)) return;
+  const n = Math.max(0, Math.min(100, tmLeftOf(name) + d)), k = ctlKey(document.activeElement);
+  S.ctm = Object.assign({}, S.ctm);
+  if (n) S.ctm[name] = { s: T.since, r: T.round + n, k: tmKey(T.list[T.cur]).slice(0, 80) }; else delete S.ctm[name];
+  save(); condPaint(); refocus(k, $('#hpedit'));
+  say(n ? '{{plain:board.extras.tmSet name='+name+' n='+n+'}}' : '{{plain:board.extras.tmOff name='+name+'}}');
+}
+// On each new turn (§23b trSet): the chips redraw with the new counts, and a condition with one round left is said once
+// ("Poisoned ends next round"): returned as HTML for §23b's banner (on its own, or under "Your turn!"). '' otherwise.
+let tmSaid = {};
+function tmNudge(quiet){
+  if (VIEW || !S || !S.ctm) return;
+  const T = TR.turns, soon = Object.keys(S.ctm).filter(n => condOn(n) && tmLeft(S.ctm[n], T) === 1);
+  const fresh = soon.filter(n => tmSaid[n] !== S.ctm[n].s + ':' + S.ctm[n].r);
+  soon.forEach(n => { tmSaid[n] = S.ctm[n].s + ':' + S.ctm[n].r; });
+  paintVitals();
+  if (quiet || !fresh.length) return '';
+  return fresh.length === 1 ? '{{board.extras.tmSoon name='+esc(fresh[0])+'}}' : '{{board.extras.tmSoonMany names='+esc(fresh.join(', '))+'}}';
 }

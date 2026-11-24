@@ -117,6 +117,148 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }, 4000);
   }
 
+  // ── Area saves in one go (#346; server: board_hooks.js saves, boards.ask) ───────────────────────────────────────────
+  // The spell area's caster or the DM taps 🛡️ Ask for saves in the area's bar (web/board-fx.js): a form (ability, DC,
+  // half on a success; filled from the sheet when it placed the spell), then everyone inside gets the prompt on their
+  // own sheet. This panel (#bsaves, the DM's and the asker's boards) lists the characters' results as they come in; the
+  // DM's also lists the enemies inside, rolls their saves (Roll enemy saves: each with its own save bonus, behind the
+  // screen; Paralyzed, Petrified, Stunned and Unconscious fail Str and Dex saves), and applies the damage once: full on a
+  // failure, half or none on a success, characters through POST /api/board/hp (their concentration checks follow),
+  // enemies in one fight save. End closes it for everyone. Enemies' results stay on this board only.
+  const ABS6 = ['str', 'dex', 'con', 'int', 'wis', 'cha'], AB_NAME = { str: '{{plain:board.extras.abStr}}', dex: '{{plain:board.extras.abDex}}', con: '{{plain:board.extras.abCon}}',
+    int: '{{plain:board.extras.abInt}}', wis: '{{plain:board.extras.abWis}}', cha: '{{plain:board.extras.abCha}}' };
+  const askSt = { form: null, foes: {}, id: '', dmg: '', busy: false };
+  function mayAsk(fxId) {
+    const f = st.board && (st.board.fx || []).find(x => x.id === fxId); if (!f || !st.live || TABLET) return false;
+    return st.isDm || (f.by !== 'dm' && !!st.chars[f.by] && st.chars[f.by].rec && st.chars[f.by].rec.owner === st.me);
+  }
+  function askOpen(fxId) {
+    if (!mayAsk(fxId)) return;
+    const f = st.board.fx.find(x => x.id === fxId), sv = f.sv || {};
+    let ab = sv.ab || ''; if (!ab) { try { ab = (window.BOARD_FX_SAVE && window.BOARD_FX_SAVE(f)) || ''; } catch (_) {} }
+    askSt.form = { fx: fxId, sp: f.sp, ab: ABS6.includes(ab) ? ab : 'dex', dc: sv.dc ? String(sv.dc) : '', half: sv.dc ? !!sv.half : true };
+    paintAsk(); const d = $('#baskdc'); if (d && !d.value) d.focus({ preventScroll: true });
+  }
+  const askMine = () => { const a = st.board && st.board.ask; return !!a && (st.isDm || a.by === st.me); };
+  function paintAsk() {
+    let el = $('#bsaves'); const a = st.board && st.board.ask, F = askSt.form;
+    if (a && a.id !== askSt.id) { askSt.id = a.id; askSt.foes = {}; askSt.dmg = ''; }
+    if (!F && !askMine()) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('section'); el.id = 'bsaves'; el.className = 'bsaves'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-labelledby', 'basktitle'); document.body.appendChild(el); }
+    const had = document.activeElement && el.contains(document.activeElement) ? (document.activeElement.id || document.activeElement.dataset.ask || '') : '';
+    if (F) {
+      el.innerHTML = '<div class="bfxtxt"><b id="basktitle">{{board.extras.askTitle name=' + esc(F.sp) + '}}</b><span class="small muted">{{board.extras.askHint}}</span></div>'
+        + '<div class="bfxforms" role="group" aria-label="{{attr:board.extras.askAbility}}">' + ABS6.map(k => '<button type="button" class="chip' + (F.ab === k ? ' on' : '') + '" data-ask="ab" data-v="' + k + '" aria-pressed="' + (F.ab === k) + '">' + AB_NAME[k] + '</button>').join('') + '</div>'
+        + '<div class="baskrow"><label class="baskdc"><span>{{board.extras.askDc}}</span><input id="baskdc" type="number" inputmode="numeric" min="1" max="40" enterkeyhint="done" value="' + esc(F.dc) + '"></label>'
+        + '<label class="baskhalf"><input type="checkbox" id="baskhalf"' + (F.half ? ' checked' : '') + '> {{board.extras.askHalf}}</label></div>'
+        + '<div class="bfxbtns"><button type="button" class="btn" data-ask="cancel">{{board.fx.cancel}}</button><button type="button" class="btn primary" data-ask="send"' + (askSt.busy ? ' disabled' : '') + '>🛡️ {{board.extras.askGo}}</button></div>';
+    } else {
+      const nameOf = id => { const t = (st.board.tokens || []).find(x => x.id === id); return t ? String(info(t).name || '?') : '?'; };
+      const row = (n, r, wait) => '<li><span class="baskn">' + esc(n) + '</span>' + (r ? '<b class="' + (r.ok ? 'ok' : 'bad') + '">' + r.t + ' ' + (r.ok ? '✓ {{board.extras.askSaved}}' : '✕ {{board.extras.askFailed}}') + '</b>' : '<span class="muted small">' + wait + '</span>') + '</li>';
+      const chars = (a.c || []).map(id => row(nameOf(id), (a.res || {})[id], '{{board.extras.askWaiting}}')).join('');
+      const foes = st.isDm ? (a.f || []).map(id => row(nameOf(id), askSt.foes[id], '—')).join('') : '';
+      const all = (a.c || []).length + (st.isDm ? (a.f || []).length : 0), done = (a.c || []).filter(id => (a.res || {})[id]).length + (st.isDm ? (a.f || []).filter(id => askSt.foes[id]).length : 0);
+      el.innerHTML = '<div class="bfxtxt"><b id="basktitle">{{board.extras.askOpen name=' + esc(a.sp) + ' ability=' + esc(AB_NAME[a.ab] || a.ab) + ' dc=' + a.dc + '}}</b><span class="small muted">'
+        + esc('{{plain:board.extras.askCount n=' + done + ' total=' + all + '}}') + (a.half ? ', {{board.extras.askHalfShort}}' : '') + '</span></div>'
+        + '<ul class="basklist">' + chars + foes + '</ul>'
+        + (st.isDm ? '<div class="baskrow">' + ((a.f || []).length ? '<button type="button" class="btn" data-ask="foes"' + (askSt.busy || (a.f || []).every(id => askSt.foes[id]) ? ' disabled' : '') + '>🎲 {{board.extras.askFoes}}</button>' : '')
+          + '<label class="baskdc"><span>{{board.extras.askDamage}}</span><input id="baskdmg" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(askSt.dmg) + '"></label></div>' : '')
+        + '<div class="bfxbtns"><button type="button" class="btn" data-ask="end">{{board.extras.askEnd}}</button>'
+        + (st.isDm ? '<button type="button" class="btn primary" data-ask="apply"' + (askSt.busy || !st.live ? ' disabled' : '') + '>{{board.extras.askApply}}</button>' : '') + '</div>';
+    }
+    if (had) { const n = had[0] === 'b' ? $('#' + had) : el.querySelector('[data-ask="' + had + '"]'); if (n) n.focus({ preventScroll: true }); }
+  }
+  async function askAct(act, b) {
+    const F = askSt.form, a = st.board && st.board.ask;
+    if (act === 'ab' && F) { F.ab = b.dataset.v; paintAsk(); return; }
+    if (act === 'cancel') { askSt.form = null; paintAsk(); return; }
+    if (act === 'send' && F) {
+      const dc = Math.floor(+(($('#baskdc') || {}).value || 0)); F.dc = String(dc || ''); F.half = !!(($('#baskhalf') || {}).checked);
+      if (!(dc >= 1 && dc <= 40)) { const d = $('#baskdc'); if (d) d.focus(); toast('{{plain:board.extras.askNeedDc}}', 'bad'); return; }
+      askSt.busy = true; paintAsk();
+      try { const r = await api('/api/board/saves', { table: TID, op: 'ask', fx: F.fx, ab: F.ab, dc, half: F.half }); askSt.form = null; if (st.board) st.board.ask = r.ask;
+        toast('{{plain:board.extras.askSent n=' + ((r.ask.c || []).length) + '}}'); }
+      catch (e) { toast(errText(e), 'bad'); }
+      askSt.busy = false; paintAsk(); return;
+    }
+    if (!a) return;
+    if (act === 'end') { try { await api('/api/board/saves', { table: TID, op: 'end', ask: a.id }); if (st.board) st.board.ask = null; } catch (e) { toast(errText(e), 'bad'); } paintAsk(); return; }
+    if (!st.isDm) return;
+    if (act === 'foes') { askSt.busy = true; paintAsk(); await askFoes(a); askSt.busy = false; paintAsk(); return; }
+    if (act === 'apply') {
+      const d = Math.floor(+(($('#baskdmg') || {}).value || 0)); askSt.dmg = d ? String(d) : '';
+      if (!(d >= 1 && d <= 999)) { const n = $('#baskdmg'); if (n) n.focus(); toast('{{plain:board.extras.askNeedDmg}}', 'bad'); return; }
+      const hit = r => !r ? 0 : r.ok ? (a.half ? Math.floor(d / 2) : 0) : d;
+      askSt.busy = true; paintAsk();
+      for (const id of a.c || []) { const n = hit((a.res || {})[id]); if (n) await dmChange(id, { delta: -n }); }
+      const foes = (a.f || []).filter(id => hit(askSt.foes[id]));
+      if (foes.length) await fightChangeMany(c => { if (foes.includes(c.id)) c.hp = Math.max(0, c.hp - hit(askSt.foes[c.id])); });
+      const skipped = (a.c || []).filter(id => !(a.res || {})[id]).length + (a.f || []).filter(id => !askSt.foes[id]).length;
+      toast(skipped ? '{{plain:board.extras.askApplied}} {{plain:board.extras.askSkipped n=' + skipped + '}}' : '{{plain:board.extras.askApplied}}');
+      try { await api('/api/board/saves', { table: TID, op: 'end', ask: a.id }); if (st.board) st.board.ask = null; } catch (_) {}
+      askSt.busy = false; paintAsk();
+    }
+  }
+  // the enemies' saves: d20 + the type's save bonus (or the ability's modifier), through the server, behind the screen
+  async function askFoes(a) {
+    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (_) {}
+    const i = ABS6.indexOf(a.ab);
+    for (const id of a.f || []) {
+      if (askSt.foes[id]) continue;
+      const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null; if (!c || !ty) continue;
+      if ((a.ab === 'str' || a.ab === 'dex') && (c.cond || []).some(n => ['Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].includes(n))) { askSt.foes[id] = { t: 0, ok: false }; continue; }
+      const sv = Array.isArray(ty.sv) && ty.sv[i] != null ? +ty.sv[i] : Array.isArray(ty.ab) && ty.ab[i] != null ? Math.floor((+ty.ab[i] - 10) / 2) : 0;
+      try { const r = await api('/api/roll', { table: TID, dice: [{ n: 1, s: 20 }], mod: sv, label: String(c.name || '?').slice(0, 50) + ' ' + AB_NAME[a.ab] + ' save', kind: 'save', to: 'dm' });
+        askSt.foes[id] = { t: +r.total, ok: +r.total >= a.dc }; } catch (e) { toast(errText(e), 'bad'); break; }
+      paintAsk();
+    }
+  }
+  // several enemies' HP in one fight save (fightChange changes one copy)
+  async function fightChangeMany(fn) {
+    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (e) { toast(errText(e), 'bad'); return; }
+    (st.fight.copies || []).forEach(fn);
+    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintTray(); }
+    catch (e) { toast(errText(e), 'bad'); readFight(); }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ask]'); if (b && b.closest('#bsaves')) askAct(b.dataset.ask, b); });
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'baskdmg') askSt.dmg = e.target.value; else if (e.target && e.target.id === 'baskdc' && askSt.form) askSt.form.dc = e.target.value; });
+
+  // ── Your turn on your phone (#346) ───────────────────────────────────────────────────────────────
+  // The same as the sheet's (src/engine/23b-turns.js turnAlert): on your character's turn a buzz where the phone allows
+  // and a banner; "You're next" once per coming turn of yours (fight + the round it falls in), so a Hidden enemy's turn
+  // showing up in between never buzzes again. Only on a player's own board with a character here (not the DM's, not a
+  // tablet), only while on screen, never on the first read; ☰ → Your turn alerts on the sheet turns it off
+  // (localStorage dt-turn-alert). The order is the players' view the server keeps (Hidden rows already left out).
+  const alertSeen = { mine: '', next: '', started: false };
+  function turnAlertKeys() {
+    const T = st.turns, L = T && Array.isArray(T.list) ? T.list : [], n = L.length, me = st.mine;
+    if (!turnsOn() || !n || !me || TABLET) return { mine: '', next: '' };
+    const cur = Math.min(n - 1, Math.max(0, Math.floor(+T.cur) || 0)), round = Math.max(1, Math.floor(+T.round) || 1);
+    const mine = L[cur] && L[cur].c === me ? T.since + ':' + round + ':' + cur : '';
+    const next = !mine && n > 1 && L[(cur + 1) % n] && L[(cur + 1) % n].c === me ? T.since + ':' + (round + (cur + 1 >= n ? 1 : 0)) : '';
+    return { mine, next, round };
+  }
+  function turnAlertCheck(quiet) {
+    const k = turnAlertKeys(), mineNow = k.mine && k.mine !== alertSeen.mine, nextNow = k.next && k.next !== alertSeen.next;
+    alertSeen.mine = k.mine; alertSeen.next = k.next;
+    if (quiet) return;
+    if (mineNow) turnAlert('mine', k.round); else if (nextNow) turnAlert('next', k.round);
+  }
+  function turnAlert(kind, round) {
+    let on = true; try { on = localStorage.getItem('dt-turn-alert') !== 'off'; } catch (_) {}
+    if (!on || document.visibilityState === 'hidden') return;
+    try { if (navigator.vibrate) navigator.vibrate(kind === 'mine' ? [180, 90, 180] : 90); } catch (_) {}
+    const old = $('#turnalert'); if (old) old.remove();
+    const el = document.createElement('div'); el.id = 'turnalert'; el.className = 'turnalert pre ' + kind; el.setAttribute('role', 'status');
+    el.innerHTML = '<span class="emo" aria-hidden="true">' + (kind === 'mine' ? '⚔️' : '⏭️') + '</span><span class="tatxt"><b>'
+      + (kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}') + '</b><span class="small">{{board.extras.round n=' + (+round || 1) + '}}</span></span>'
+      + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
+    el.addEventListener('click', () => el.remove());
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.remove('pre'));
+    setTimeout(() => { if (el.isConnected) el.remove(); }, kind === 'mine' ? 6000 : 4000);
+  }
+
   // ── Who's who ───────────────────────────────────────────────────────────────────────────────────────────
   const memberName = id => { const m = st.members.find(x => x.character === id); return m ? m.name : ''; };
   // a user id (an undo entry's "by") as a name: you, the DM, or the owner of a character this board can read
@@ -129,6 +271,20 @@
     const cid = st.seatUser && st.seatUser[uid], seat = cid && ((st.board && st.board.party) || []).find(x => x && x.id === cid);
     if (cid) return (seat && seat.n) || memberName(cid) || '{{plain:board.who.someone}}';
     return '{{plain:board.who.someone}}';
+  }
+  // ── Condition timers (#346; the rule: server/pb_hooks/board_utils.js tmLeft, the sheet's src/engine/12b-conditions.js)
+  // A timer ends N rounds after it was set, on the same row of the order; tmOf turns a tracker's ctm into
+  // {condition: rounds left} for the running order (only those still running).
+  const tmKey = row => !row ? '' : row.c ? 'c:' + row.c : 'n:' + String(row.n || '');
+  function tmLeft(u, T) {
+    if (!u || !T || !Array.isArray(T.list) || !T.since || +T.since !== +u.s) return null;
+    const cur = Math.floor(+T.cur) || 0, at = T.list.findIndex(x => tmKey(x) === u.k);
+    return +u.r - +T.round + (at >= 0 && cur < at ? 1 : 0);
+  }
+  function tmOf(ctm) {
+    const out = {}; if (!ctm || typeof ctm !== 'object') return out;
+    for (const n of Object.keys(ctm)) { const l = tmLeft(ctm[n], st.turns); if (l !== null && l > 0 && COND_EMO[n]) out[n] = l; }
+    return out;
   }
   // A token as the board shows it: name, picture, HP (when this board may read it), conditions, bloodied, down
   function info(t) {
@@ -153,7 +309,7 @@
       const max = +seat.max, hp = Math.min(Math.max(0, +seat.hp || 0), max);
       const pic = seat.pic && st.fileToken ? '/api/board/pic/' + TID + '/' + t.id + '?token=' + encodeURIComponent(st.fileToken) : ddbImg(seat.av);
       return { name, pic, foe: false, readable: true, hp, max, temp: Math.max(0, +seat.temp || 0), cond: (Array.isArray(seat.cond) ? seat.cond : []).filter(n => COND_EMO[n]),
-        conc: seat.conc ? String(seat.conc) : null, bloodied: hp > 0 && hp * 2 < max, down: hp <= 0, ring: ringOf(t.id), mine: false, mayEdit: st.isDm };
+        tm: tmOf(seat.tm), conc: seat.conc ? String(seat.conc) : null, bloodied: hp > 0 && hp * 2 < max, down: hp <= 0, ring: ringOf(t.id), mine: false, mayEdit: st.isDm };
     }
     if (!ch || !ch.D) return { name, pic: '', foe: false, readable: false, hp: null, max: null, temp: 0, cond: [], conc: null, bloodied: false, down: false, ring: ringOf(t.id), mine: false, mayEdit: false };
     const s = ch.play && ch.play.stamp === ch.rec.data.syncedAt ? ch.play : null;
@@ -161,7 +317,7 @@
     const cond = s ? CONDS.filter(c => s.cond && s.cond[c[0]]).map(c => c[0]) : CONDS.filter(c => (ch.rec.data.conditions || []).includes(c[1])).map(c => c[0]);
     const mine = ch.rec.owner === st.me;
     return { name, pic: ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
-      cond, conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine || st.isDm };
+      cond, tm: tmOf(s && s.ctm), conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine || st.isDm };
   }
   // A summon (#258, P2-3 a): a D&D Beyond creature's HP is its caster's companion on the sheet (play state.pet, §12c),
   // read like the caster's own HP (only when this board may read that sheet); any other's HP is on the board (t.hp).
@@ -282,7 +438,7 @@
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
   // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────
-  function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawFog(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
+  function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawFog(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); paintAsk(); }
   function drawMaps() {
     const box = $('#bmaps'); if (!box) return;
     const want = visibleMaps().slice().sort((a, b) => a.order - b.order);
@@ -624,7 +780,9 @@
     bar.hidden = !(i.readable && !i.foe && i.max) && i.bar == null && i.vis !== 'p';
     if (!bar.hidden) { const f = i.bar != null ? i.bar : Math.max(0, Math.min(1, i.hp / i.max)); bar.firstChild.style.transform = 'scaleX(' + f + ')'; bar.classList.toggle('low', f <= 0.25); }
     const conds = el.querySelector('.bconds'), shown = i.cond.slice(0, 3).map(n => COND_EMO[n] || '•').join('');
-    conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : ''); conds.hidden = !i.cond.length;
+    // (#346: the soonest condition timer as "⏳2")
+    const soon = i.tm ? Math.min(...i.cond.map(n => i.tm[n] || 999)) : 999;
+    conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : '') + (soon < 999 ? ' ⏳' + soon : ''); conds.hidden = !i.cond.length;
   }
   // a token slides to where a remote move, undo or redo put it (250 ms, --ease-in-out); none on keys or own drags.
   // The one place tokens slide (#239 times it with the Roll animations setting)
@@ -769,7 +927,8 @@
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
     party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {},
-    stickers: Array.isArray(r.stickers) ? r.stickers : [] });   // the DM's stickers (#344, drawn by web/board-scenes.js)   // the seats' HP and conditions (#252); the fog of war (#338)
+    stickers: Array.isArray(r.stickers) ? r.stickers : [],   // the DM's stickers (#344, drawn by web/board-scenes.js)
+    ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
   // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
   // a board's fields in different orders, so comparing their JSON text said "changed" for a board that hadn't. That
@@ -919,6 +1078,7 @@
     st.mine = (t && typeof t.character === 'string' && ID.test(t.character)) ? t.character : '';   // your character here (#265: the one sheet the board reads)
     // the players' Join QR (#287): the table's join code (a campaign table's too, so the DM's Remove keeps someone out)
     st.joinCode = t && (t.kind === 'code' || t.kind === 'campaign') ? String(t.code || '') : '';
+    turnAlertCheck(!alertSeen.started); alertSeen.started = true;   // (#346: what's on when the board opens isn't buzzed; after a reconnect it is)
   }
   // everything again: at the start and after every reconnect (realtime resubscribes by itself but misses what
   // happened meanwhile)
@@ -958,14 +1118,37 @@
   };
   function watchPlay(cid) {
     const c = st.chars[cid]; if (!c || !c.playId) return;
-    sub('play:' + cid, 'play', c.playId, e => { if (e.action === 'delete' || !e.record) return; c.play = e.record.state; c.rev = typeof e.record.rev === 'number' ? e.record.rev : c.rev; drawTokens(); if (st.pop && st.pop.id === cid) paintPop(); });
+    sub('play:' + cid, 'play', c.playId, e => { if (e.action === 'delete' || !e.record) return; c.play = e.record.state; c.rev = typeof e.record.rev === 'number' ? e.record.rev : c.rev; drawTokens(); if (st.pop && st.pop.id === cid) paintPop(); if (cid === st.mine) ccNotice(c.play); });
+    if (cid === st.mine) ccNotice(c.play);
+  }
+  // The concentration check (#346) on a player's own board: the sheet asks for the save (src/engine/08b-spells.js
+  // ccPaint); here a banner says so with ← Sheet, until it's answered there or closed here (once per check).
+  let ccShut = '';
+  function ccNotice(s) {
+    const k0 = s && s.conc && Array.isArray(s.cc) ? s.cc.find(x => x && x.sp === s.conc && Number.isInteger(x.dc)) : null;
+    // (#346: an area save asked for waits on the sheet too: the same banner)
+    const as = !k0 && s && s.ask && typeof s.ask === 'object' && s.ask.id ? s.ask : null;
+    const k = k0 || (as ? { sp: as.sp, at: as.id, dc: as.dc, as } : null);
+    let el = $('#ccnote'); const key = k ? k.sp + '|' + k.at : '';
+    if (!k || key === ccShut || TABLET) { if (el) el.remove(); return; }
+    if (el && el.dataset.k === key) return;
+    if (el) el.remove();
+    el = document.createElement('div'); el.id = 'ccnote'; el.className = 'turnalert cc pre'; el.setAttribute('role', 'status'); el.dataset.k = key;
+    el.innerHTML = (k.as ? '<span class="emo" aria-hidden="true">🛡️</span><span class="tatxt"><b>{{board.extras.asTitle}}</b><span class="small">'
+        + esc('{{plain:board.extras.asBoard spell=' + String(k.sp).replace(/[{}]/g, '') + ' ability=' + (AB_NAME[k.as.ab] || '') + ' dc=' + k.dc + '}}') + '</span></span>'
+      : '<span class="emo" aria-hidden="true">🧠</span><span class="tatxt"><b>{{board.extras.ccTitle}}</b><span class="small">'
+      + esc('{{plain:board.extras.ccBoard spell=' + String(k.sp).replace(/[{}]/g, '') + ' dc=' + k.dc + '}}') + '</span></span>')
+      + '<button type="button" class="btn small primary" data-act="back">← {{board.top.sheet}}</button>'
+      + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
+    el.querySelector('.x').addEventListener('click', () => { ccShut = key; el.remove(); });
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.remove('pre'));
   }
   function listen() {
     sub('board', 'boards', st.board.id, e => { if (e.record && e.action !== 'delete') takeBoard(e.record); });
     if (st.feed) sub('feed', 'roll_feeds', st.feed, e => { if (e.record && e.action !== 'delete') takeRolls(e.record.rolls || []); });
     sub('table', 'tables', TID, e => {
       if (e.action === 'delete' || !e.record) { location.href = '/'; return; }
-      const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll();
+      const was = turnsOn(); st.turns = e.record.turns || null; st.name = e.record.name || st.name; drawAll(); turnAlertCheck(false);
       if (was !== turnsOn()) toast(turnsOn() ? '{{plain:board.msg.fightOn}}' : '{{plain:board.msg.fightOff}}');
     });
     let first = true;   // the first connect is the start, already read
@@ -1286,6 +1469,10 @@
       return edit ? '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="cond" data-n="' + esc(n) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '><span aria-hidden="true">' + (COND_EMO[n] || '') + '</span> ' + esc(n) + '</button>'
         : '<span class="chip on"><span aria-hidden="true">' + (COND_EMO[n] || '') + '</span> ' + esc(n) + '</span>';
     }).join('') + '</div>' : '<p class="small muted">{{board.pop.noConditions}}</p>';
+    // #346: a timer per condition that's on, in a fight, for a character this board may change (−/+; 0 = until removed)
+    const tms = edit && t.k === 'c' && turnsOn() && i.cond.length ? '<div class="bptms"><p class="small muted">{{board.extras.tmHow}}</p>' + i.cond.map(n => { const l = (i.tm || {})[n] || 0;
+      return '<div class="bptm"><span>' + (COND_EMO[n] || '') + ' ' + esc(n) + '</span><span class="bstep"><button type="button" class="btn small" data-act="tm" data-n="' + esc(n) + '" data-d="-1"' + (!l || off ? ' disabled' : '') + ' aria-label="{{attr:board.extras.tmDown name=' + esc(n) + '}}">−</button>'
+        + '<b>' + (l ? '{{board.extras.tmRounds n=' + l + '}}' : '{{board.extras.tmNone}}') + '</b><button type="button" class="btn small" data-act="tm" data-n="' + esc(n) + '" data-d="1"' + (l >= 100 || off ? ' disabled' : '') + ' aria-label="{{attr:board.extras.tmUp name=' + esc(n) + '}}">+</button></span></div>'; }).join('') + '</div>' : '';
     const concName = esc(String(i.conc || ''));
     const conc = i.conc ? '<div class="bpconc"><span>{{board.pop.concentrating what=' + concName + '}}</span>' + (edit ? '<button type="button" class="btn small" data-act="endconc"' + (off ? ' disabled' : '') + '>{{board.pop.endConc}}</button>' : '') + '</div>' : '';
     const summonRow = i.summon ? '<p class="small muted">{{board.summon.of who=' + esc(i.caster) + '}}</p>'
@@ -1303,7 +1490,7 @@
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
       + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + visRow(t, i, off) + dmTools;
+      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -1337,7 +1524,7 @@
     try {
       const r = await api('/api/board/hp', Object.assign({ table: TID, character: cid }, body));
       const c = st.chars[cid];
-      if (c && c.play) { c.play = Object.assign({}, c.play, { hp: r.hp, temp: r.temp, conc: r.conc, cond: Object.fromEntries(r.cond.map(n => [n, true])) }); }
+      if (c && c.play) { c.play = Object.assign({}, c.play, { hp: r.hp, temp: r.temp, conc: r.conc, cond: Object.fromEntries(r.cond.map(n => [n, true])), ctm: r.ctm || {} }); }
       drawTokens(); paintPop();
     } catch (e) { toast(errText(e), 'bad'); }
   }
@@ -1373,7 +1560,11 @@
         const was = Math.min(Math.max(0, +s.hp || 0), D.hpMax);
         if (d < 0) { const tp = Math.min(Math.max(0, +s.temp || 0), amt); s.temp = (+s.temp || 0) - tp; s.hp = Math.max(0, was - (amt - tp));
           if (was <= 0 && amt - tp > 0) s.dsF = Math.min(3, (+s.dsF || 0) + 1);
-          const f = ['hp', 'temp', 'dsF']; if (s.hp <= 0 && s.conc) { s.conc = null; f.push('conc'); } return f; }
+          const f = ['hp', 'temp', 'dsF']; if (s.hp <= 0 && s.conc) { s.conc = null; f.push('conc'); }
+          else if (s.conc && amt > 0) {   // #346: the concentration check, as server/pb_hooks/board_utils.js ccAdd (the sheet asks)
+            s.cc = (Array.isArray(s.cc) ? s.cc : []).filter(x => x && x.sp === s.conc).concat([{ dc: Math.min(30, Math.max(10, Math.floor(amt / 2))), sp: String(s.conc).slice(0, 80), at: Date.now() }]).slice(-4);
+            f.push('cc'); }
+          return f; }
         s.hp = Math.min(D.hpMax, was + amt); if (s.hp > 0 && (s.dsS || s.dsF)) { s.dsS = 0; s.dsF = 0; return ['hp', 'dsS', 'dsF']; } return ['hp'];
       });
       return;
@@ -1382,7 +1573,17 @@
       const n = btn.dataset.n;
       if (t.k === 'f') { fightChange(t.id, c => { const on = (c.cond || []).includes(n); c.cond = on ? c.cond.filter(x => x !== n) : (c.cond || []).concat([n]); }); return; }
       if (dmOn) { dmChange(t.id, { cond: { n, on: !info(t).cond.includes(n) } }); return; }
-      playChange(t.id, s => { s.cond = Object.assign({}, s.cond); if (s.cond[n]) delete s.cond[n]; else s.cond[n] = true; return ['cond.' + n]; });
+      playChange(t.id, s => { s.cond = Object.assign({}, s.cond); if (s.cond[n]) delete s.cond[n]; else s.cond[n] = true;
+        if (!s.cond[n] && s.ctm && s.ctm[n]) { s.ctm = Object.assign({}, s.ctm); delete s.ctm[n]; return ['cond.' + n, 'ctm.' + n]; }   // its timer goes with it (#346)
+        return ['cond.' + n]; });
+      return;
+    }
+    if (act === 'tm' && t.k === 'c') {   // #346: a condition timer one round shorter or longer, from now
+      const n = btn.dataset.n, l = Math.max(0, Math.min(100, ((info(t).tm || {})[n] || 0) + (+btn.dataset.d))), T = st.turns;
+      if (!COND_EMO[n] || !turnsOn() || !Array.isArray(T.list) || !T.list.length) return;
+      if (dmOn) { dmChange(t.id, { tm: { n, r: l } }); return; }
+      playChange(t.id, s => { s.ctm = Object.assign({}, s.ctm); const cur = Math.min(T.list.length - 1, Math.max(0, Math.floor(+T.cur) || 0));
+        if (l) s.ctm[n] = { s: +T.since, r: (+T.round || 1) + l, k: tmKey(T.list[cur]).slice(0, 80) }; else delete s.ctm[n]; return ['ctm.' + n]; });
       return;
     }
     if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }
@@ -1753,6 +1954,8 @@
       on: cb => (typeof cb === 'function' ? pb.realtime.subscribe('dt/draw/' + TID, cb) : Promise.resolve(() => {})),
       guest: () => !!(pb.authStore.record && pb.authStore.record.collectionName === 'board_guests'),
     }),
+    // #346: "Ask for saves" on a spell area (web/board-fx.js's bar): who may, and the form
+    mayAsk: id => mayAsk(id), ask: id => askOpen(id),
   });
 
   (async () => {

@@ -104,6 +104,7 @@ function paintMenu(){
     + (diceOpen ? diceBody : '')
     + (diceEdit ? '' : rollStyleRow(menuView === 'rolling', chev))   // (each row below brings its own 8px gap above it)
     + (diceEdit ? '' : rollSpeedRow(menuView === 'speed', chev))
+    + (diceEdit ? '' : turnAlertRow(menuView === 'turnalert', chev))   // #346: the buzz and banner on your turn: On / Off
     + (diceEdit ? '' : boardFxRow(menuView === 'boardfx', chev))   // map mode's spell areas: Animated / Still (#257)   // slow / normal / quick (§6b, #51)
     + (diceEdit ? '' : sndRow(menuView === 'sounds', chev))   // sounds on rolls, and your own (§6d)
     + (window.SHEET && !diceEdit ? srMenuRow() : '')
@@ -352,6 +353,23 @@ function boardFxRow(open, chev){
     + '<span class="dst"><b>{{board.fx.setting}}</b><span>'+(now === 'still' ? '{{board.fx.still}}' : '{{board.fx.animated}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
     + (open ? '<div class="msub"><div class="skinmode" role="group" aria-label="{{attr:board.fx.setting}}">'+b('anim', '{{board.fx.animated}}')+b('still', '{{board.fx.still}}')+'</div>'
       + '<p class="small muted" style="margin:6px 2px 0">{{board.fx.settingNote}} {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
+}
+// ☰ → Your turn alerts (#346): the buzz and banner when your turn comes up, and "You're next" one before (§23b
+// turnAlert). On by default; Off saved on this device for every sheet and the board page (localStorage dt-turn-alert).
+// Only while this sheet sits at a table.
+function turnAlertRow(open, chev){
+  if (typeof boardTable !== 'function' || !boardTable()) return '';
+  const now = turnAlertsOn() ? 'on' : 'off', b = (m, t) => '<button data-act="turnalert" data-m="'+m+'" aria-pressed="'+(now === m)+'">'+t+'</button>';
+  return '<button class="menulink'+(open?' open':'')+'" data-act="menuview" data-v="turnalert" aria-expanded="'+!!open+'"><span class="mico" aria-hidden="true">⚔️</span>'
+    + '<span class="dst"><b>{{board.extras.alertSetting}}</b><span>'+(now === 'on' ? '{{board.extras.alertOn}}' : '{{board.extras.alertOff}}')+'</span></span>'+(chev ? chev(!!open) : '')+'</button>'
+    + (open ? '<div class="msub"><div class="skinmode" role="group" aria-label="{{attr:board.extras.alertSetting}}">'+b('on', '{{board.extras.alertOn}}')+b('off', '{{board.extras.alertOff}}')+'</div>'
+      + '<p class="small muted" style="margin:6px 2px 0">{{board.extras.alertNote}} {{rolls.rolling.savedOnThisDevice}}</p></div>' : '');
+}
+function setTurnAlert(m){
+  if (m !== 'on' && m !== 'off') return;
+  try { if (m === 'off') localStorage.setItem('dt-turn-alert', 'off'); else localStorage.removeItem('dt-turn-alert'); } catch (_) { /* storage blocked: stays on */ }
+  paintMenu();
+  if (typeof settingSaved === 'function') settingSaved(m === 'off' ? '{{plain:board.extras.savedOff}}' : '{{plain:board.extras.savedOn}}');
 }
 function setBoardFx(m){
   if (m !== 'anim' && m !== 'still') return;

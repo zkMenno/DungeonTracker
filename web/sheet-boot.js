@@ -167,6 +167,8 @@ window.withV = withV;
     // ── Shared rolls (engine §23; server: server/pb_hooks/table.pb.js) ──
     // a roll made by the server: {id, vals, d20, total, at, shared, to}; one try, the engine falls back after 4 s (SR_WAIT)
     roll: mine ? (body) => pb.send('/api/roll', { method: 'POST', body, requestKey: null }) : null,
+    // #346: an area save's answer (POST /api/board/saves op answer; src/engine/08b-spells.js asAnswer)
+    saves: mine ? (body) => pb.send('/api/board/saves', { method: 'POST', body: Object.assign({}, body, { character: ch.id }), requestKey: null }) : null,
     // withdraws a shared roll whose answer came too late to be used (engine §23 rollSrv)
     unroll: mine ? (table, id) => pb.send('/api/roll/' + encodeURIComponent(id) + '/withdraw', { method: 'POST', body: { table, character: ch.id }, requestKey: null }) : null,
     // map mode (#248): an attack's target. 'targets' → {targets: [{id, n}]} (the fight's enemies by name); 'target' (body

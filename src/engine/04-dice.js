@@ -277,6 +277,7 @@ function closeRoll(dir){
   if (typeof srToDone === 'function') srToDone();   // a one-card "Roll to" choice (§23) goes back to Table
   if (typeof ownDone === 'function') ownDone();   // "✍️ Use my roll instead" goes with its card (§23)
   rollBack();   // opened from the keyboard: focus goes back to its opener
+  if (typeof ccPaint === 'function') setTimeout(ccPaint, 260);   // an open concentration check comes back once the card has gone (§8b, #346)
   if (dicePromptAfterRoll && typeof dicePromptMaybe === 'function') { dicePromptAfterRoll = false; setTimeout(dicePromptMaybe, 450); }
   if (!roll || reduceMotion()) { dk.hidden = true; if (window.bgStill) window.bgStill(); return; }
   const to = dir === 'left' ? 'translateX(-120%)' : dir === 'right' ? 'translateX(120%)' : 'translateY(140%)';

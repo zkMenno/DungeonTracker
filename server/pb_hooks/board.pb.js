@@ -15,6 +15,7 @@
 //       shared history back or forward (10 deep); in a fight an undone move gives its squares back. Locked: DM only.
 //   • GET  /api/board/pic/{table}/{character}?token=… : a seated character's uploaded portrait, for whoever reads the
 //       board (the party summary, #252: everyone at the table sees every seat's picture, HP and conditions)
+//   • POST /api/board/saves {table, op: ask | answer | end, …} → {ask}: area saves in one go (#346, board_hooks.js saves)
 //   • POST /api/board/hp     {table, character, delta | temp | cond | conc} → {hp, max, temp, cond, conc}: the DM
 //       changes a seated character's HP or conditions from the board (#252, decision 2; board_hooks.js dmHp)
 // Board link (#240, decision 4: a shared tablet with no account; board_hooks.js):
@@ -193,6 +194,8 @@ onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_ho
 onRecordAfterDeleteSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).picsChanged(e.app, e.record.getString("owner")); } catch (err) { e.app.logger().warn("board foe pics", "error", String(err)); } }, "foe_pics");
 
 routerAdd("POST", "/api/board/hp", (e) => require(`${__hooks}/board_hooks.js`).dmHp(e), $apis.requireAuth("users"));
+// #346: area saves in one go (ask, answer, end; board_hooks.js saves)
+routerAdd("POST", "/api/board/saves", (e) => require(`${__hooks}/board_hooks.js`).saves(e), $apis.requireAuth("users"));
 
 // ── Board link (#240) ──────────────────────────────────────────────────────────────────────────────
 routerAdd("POST", "/api/board/link", (e) => require(`${__hooks}/board_hooks.js`).makeLink(e), $apis.requireAuth("users"));

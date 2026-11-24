@@ -273,7 +273,8 @@ document.addEventListener('click', e => {
 // take n damage: temp HP first, then HP (never below 0). Changes S only; the caller saves and repaints.
 // damage: temp HP first; damage taken while already at 0 HP is a failed death save (rules: any damage at 0 HP)
 function hurt(n){ const down = S.hp <= 0, t = Math.min(S.temp, n); S.temp -= t; S.hp = Math.max(0, S.hp - (n - t)); if (down && n - t > 0) S.dsF = Math.min(3, (S.dsF||0) + 1);
-  if (S.hp <= 0 && S.conc) S.conc = null; }   // falling unconscious ends concentration
+  if (S.hp <= 0 && S.conc) S.conc = null;   // falling unconscious ends concentration
+  else if (S.conc && n > 0) ccAdd(n); }   // still up and concentrating: the CON save prompt (§8b, #346)
 // the vitals tile row: HP, AC, speed, initiative (each opens its drawer) and 🎲 Roll (Quick roll, §18d)
 function vitalsHtml(){
   return hpTile() + statsTile()
@@ -320,7 +321,8 @@ function putHtml(el, html, outer){
 function paintVitals(){ const v = $('#vitals'); if (v && putHtml(v, vitalsHtml())) fitTiles(); const hv = $('#hpval'); if (hv) hv.textContent = hpVal(); paintHpBar();
   const cr = $('#condrow'); if (cr) putHtml(cr, condRow());   // the conditions row under the tiles (§12b)
   const cb = $('#condbtn'); if (cb && putHtml(cb, condBtn(), true)) fitHdr();   // and the header button's count (and whether its word fits)
-  const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox(); }
+  const db = $('#dthbox'); if (db && drawerKind === 'hp') db.outerHTML = dsBox();
+  if (typeof ccPaint === 'function') ccPaint(); }   // an open concentration check, from here or another device (§8b, #346)
 
 // ── Tile values that always fit ────────────────────────────────────────────────────────────────────────────
 // A tile's value never clips (UX review, 8 Nov 2026: Speed "13.5 m" showed as "13 ." at 390 px, HP "111/111" ran past

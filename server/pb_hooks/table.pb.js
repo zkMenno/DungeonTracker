@@ -11,7 +11,8 @@
 //   • code tables (2b), for groups outside a D&D Beyond campaign: POST /api/tables (make), /join, /leave, /kick,
 //     /code (a new join code), /delete; /join also finds a table for the Join QR and /map (#287, campaign tables too)
 //   • POST /api/tables/turns: the DM's turn order, for the players' sheets (migration 1763300000_turn_order.js); it also
-//     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js)
+//     ends spell areas on the map-mode board whose rounds have run out (map mode phase 2, board_fx.js) and the seated
+//     characters' condition timers (#346, board_utils.js timersUp)
 //   • a clean-up every 15 minutes: old rolls, unused tables, turn orders untouched for 6 hours, DM codes older than a
 //     day, rate-limit counters
 // Each handler runs in its own VM and require()s table_utils.js itself.
@@ -478,6 +479,17 @@ routerAdd("POST", "/api/tables/turns", (e) => {
         const r = rec && F.roundsUp(B.J(rec, "fx") || [], B.J(rec, "tokens") || [], turns);
         if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); tx.save(rec); }
       } catch (err) { console.log("board fx rounds: " + err); }
+      // #346: condition timers on the seated characters' trackers that have run out end here (board_utils timersUp);
+      // each changed tracker is saved as the DM's board saves it (field times, rev + 1), so the sheets merge it
+      try {
+        const BU = require(`${__hooks}/board_utils.js`), now = Date.now();
+        for (const m of tx.findRecordsByFilter("memberships", "table = {:t} && character != ''", "", 50, 0, { t: T.id })) {
+          let p; try { p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: m.getString("character") }); } catch (_) { continue; }
+          let st; try { st = JSON.parse(p.getString("state") || "null"); } catch (_) { continue; }
+          if (!st || !st.ctm || typeof st.ctm !== "object" || !Object.keys(st.ctm).length) continue;
+          if (BU.timersUp(st, turns, now).length) { p.set("state", st); p.set("rev", p.getInt("rev") + 1); tx.save(p); }
+        }
+      } catch (err) { console.log("condition timers: " + err); }
     }
   });
   if (gone) throw nope();

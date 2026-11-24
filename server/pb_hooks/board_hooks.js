@@ -18,6 +18,7 @@
 //     since #291 cover shapes' moves, resizes and removals).
 //   endFx(app, boardId, drop): ends spell areas on a board (phase 2's end-of-spell hooks).
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
+//   saves(e): POST /api/board/saves, area saves in one go (#346): ask, answer, end (boards.ask, the prompts in state.ask).
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
 //   partyToBoard(app, tableId, charId?, drop?): writes the party summary (#252 part 1) onto the table's board: every seated
 //     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
@@ -145,6 +146,8 @@ function syncFoes(app, tableId, rec, fight, fr, maps) {
     if (gone.length) {
       for (const f of ["undo", "redo"]) { const h = J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(e => !e || gone.indexOf(e.id) < 0)); }
       const turn = J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { gone.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
+      // (and an open area save's list of enemies inside, #346: players read boards.ask)
+      const ask = J(rec, "ask"); if (ask && Array.isArray(ask.f) && ask.f.some(id => gone.indexOf(id) >= 0)) { ask.f = ask.f.filter(id => gone.indexOf(id) < 0); rec.set("ask", ask); }
       // and a spell area that rides on it (an emanation) ends, with its summons: it would show where the token is
       const r = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js").onGone(J(rec, "fx") || [], tokens, gone);
       if (r) { rec.set("fx", r.fx); tokens = r.tokens; }
@@ -244,6 +247,7 @@ function endFx(app, boardId, drop) {
 }
 
 const out = rec => rec && {
+  ask: J(rec, "ask") || null,   // #346: the open "Ask for saves"
   id: rec.id, table: rec.getString("table"), grid: J(rec, "grid"), locked: rec.getBool("locked"), tokens: J(rec, "tokens") || [],
   foes: J(rec, "foes") || [], fx: J(rec, "fx") || [], covers: J(rec, "covers") || [], fog: J(rec, "fog") || {}, stickers: J(rec, "stickers") || [], party: J(rec, "party") || [], turn: J(rec, "turn") || {}, canUndo: (J(rec, "undo") || []).length > 0, canRedo: (J(rec, "redo") || []).length > 0, hist: J(rec, "hist"), v: rec.getInt("v"),
 };
@@ -410,15 +414,92 @@ function dmHp(e) {
     if (!s.stamp || s.stamp !== f.sy) { why = "sheetFirst"; return; }
     const max = f.mx;
     if (!max) { why = "sheetFirst"; return; }
-    try { bu.applyHp(s, max, b, Date.now()); } catch (err) { why = "bad:" + String(err.message || err); return; }
+    try { bu.applyHp(s, max, b, Date.now(), J(T, "turns")); } catch (err) { why = "bad:" + String(err.message || err); return; }
     p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
-    out = { hp: Math.min(Math.max(0, +s.hp || 0), max), max, temp: Math.max(0, +s.temp || 0), cond: bu.CONDS_OF(s.cond), conc: s.conc || null };
+    out = { hp: Math.min(Math.max(0, +s.hp || 0), max), max, temp: Math.max(0, +s.temp || 0), cond: bu.CONDS_OF(s.cond), conc: s.conc || null, ctm: bu.tmClean(s) };
   }); } catch (err) { if (!why) throw err; }
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why === "sheetFirst") throw new BadRequestError("{{plain:server.board.sheetFirst}}");
   if (why) throw new BadRequestError(why.slice(4));
   return e.json(200, out);
 }
+
+// ── Area saves in one go (#346, map mode extras) ─────────────────────────────────────────────────────────────────
+// POST /api/board/saves {table, op, …} → {ask}
+//   op "ask" {fx, ab, dc, half}: the spell area's caster (the owner of the character that placed it) or the DM asks
+//     everyone inside for a save. The server works out who's inside (board_fx.js inside, the board's own tokens: a
+//     Hidden enemy or one under fog isn't there), keeps the ask on the board (boards.ask, one at a time, a new one
+//     replaces it) and puts the prompt in each character's tracker (state.ask {id, t: the table, sp, ab, dc, half, at}, field times as
+//     the DM's HP route writes them), so the owner's sheet asks, wherever it is. Enemies inside are listed (f) for the
+//     DM's board, which rolls them itself (web/board.js) and never stores their results here.
+//   op "answer" {ask, character, total}: a character's owner gives their save's total (rolled on the sheet, or typed
+//     from real dice); kept as res[character] = {t, ok: t >= dc}. Again after a reroll (Luck, Bless, Inspiration on
+//     the roll card): the newest total counts. A gone or ended ask: 400.
+//   op "end" {ask}: the asker or the DM closes it; the prompts still open on sheets go too.
+// Players see the characters' results (as they see the roll feed); a tablet only reads.
+const ABS = ["str", "dex", "con", "int", "wis", "cha"];
+const askId = () => "a" + $security.randomStringWithAlphabet(8, "abcdefghijklmnopqrstuvwxyz0123456789");
+// the prompt in (or out of) one character's tracker: ask = the prompt, or null to take ask id's off
+function askPlay(tx, cid, ask, endId, now) {
+  let p; try { p = tx.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); } catch (_) { return; }
+  const s = J(p, "state") || {};
+  if (ask === null && !(s.ask && s.ask.id === endId)) return;
+  s.ask = ask; s.at = s.at && typeof s.at === "object" ? s.at : {}; s.by = s.by && typeof s.by === "object" ? s.by : {};
+  s.at.ask = Math.max(now, (Number(s.at.ask) || 0) + 1); s.by.ask = bu.DM_DEVICE;
+  p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
+}
+function saves(e) {
+  const at = access(e), b = e.requestInfo().body || {}, op = String(b.op || "");
+  if (at.guest) throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (["ask", "answer", "end"].indexOf(op) < 0) throw new BadRequestError("board saves: bad op");
+  const F = require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+  let out = null, why = "", bad = "";
+  $app.runInTransaction(tx => {
+    if (!atTable(tx, at.t.id, at) && !at.isDm) { why = "gone"; return; }
+    const rec = boardOf(tx, at.t.id, false); if (!rec) { why = "gone"; return; }
+    const now = Date.now(), cur = J(rec, "ask");
+    if (op === "ask") {
+      const f = (J(rec, "fx") || []).find(x => x && x.id === b.fx);
+      if (!f) { why = "fxGone"; return; }
+      let mine = false; if (f.by !== "dm") { try { mine = tx.findRecordById("characters", f.by).getString("owner") === at.me; } catch (_) {} }
+      if (!at.isDm && !mine) { why = "askNotYours"; return; }
+      // an open ask is replaced only by the DM or the one who asked it (review: a player must not wipe the DM's results)
+      if (cur && cur.id && !at.isDm && cur.by !== at.me) { why = "askBusy"; return; }
+      // every ask rewrites the trackers of everyone inside: a few a minute per account is plenty at a table (review)
+      if (!recent("board-ask:" + at.me, 10, 60000)) { why = "askMany"; return; }
+      const dc = Number(b.dc), ab = String(b.ab || "");
+      if (ABS.indexOf(ab) < 0 || !Number.isInteger(dc) || dc < 1 || dc > 40) { bad = "board saves: ability and a DC of 1 to 40"; return; }
+      const tokens = J(rec, "tokens") || [], ids = F.inside(f, tokens), kind = id => (tokens.find(t => t.id === id) || {}).k;
+      const c = ids.filter(id => kind(id) === "c").slice(0, 12), fo = ids.filter(id => kind(id) === "f").slice(0, 30);
+      if (!c.length && !fo.length) { why = "askEmpty"; return; }
+      if (cur && cur.id) for (const cid of cur.c || []) askPlay(tx, cid, null, cur.id, now);   // the one it replaces
+      const ask = { id: askId(), fx: f.id, sp: bu.name(f.sp), ab, dc, half: b.half === true, by: at.me, at: now, c, f: fo, res: {} };
+      for (const cid of c) askPlay(tx, cid, { id: ask.id, t: at.t.id, sp: ask.sp, ab, dc, half: ask.half, at: now }, "", now);
+      rec.set("ask", ask); rec.set("v", rec.getInt("v") + 1); tx.save(rec); out = ask; return;
+    }
+    if (!cur || cur.id !== b.ask) { why = "askGone"; return; }
+    if (op === "answer") {
+      const cid = String(b.character || ""), t = Number(b.total);
+      if ((cur.c || []).indexOf(cid) < 0) { why = "askGone"; return; }
+      let owner = ""; try { owner = tx.findRecordById("characters", cid).getString("owner"); } catch (_) {}
+      if (owner !== at.me) { why = "askNotYours"; return; }
+      if (!Number.isInteger(t) || t < -20 || t > 80) { bad = "board saves: a total of -20 to 80"; return; }
+      cur.res = Object.assign({}, cur.res, { [cid]: { t, ok: t >= cur.dc } });
+      askPlay(tx, cid, null, cur.id, now);
+      rec.set("ask", cur); rec.set("v", rec.getInt("v") + 1); tx.save(rec); out = cur; return;
+    }
+    // end
+    if (!at.isDm && cur.by !== at.me) { why = "askNotYours"; return; }
+    for (const cid of cur.c || []) askPlay(tx, cid, null, cur.id, now);
+    rec.set("ask", null); rec.set("v", rec.getInt("v") + 1); tx.save(rec); out = null;
+  });
+  if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
+  if (bad) throw new BadRequestError(bad);
+  if (why) throw new BadRequestError(SAVE_TEXT[why]);
+  return e.json(200, { ask: out });
+}
+const SAVE_TEXT = { fxGone: "{{plain:server.board.fxGone}}", askNotYours: "{{plain:server.board.askNotYours}}", askEmpty: "{{plain:server.board.askEmpty}}",
+  askGone: "{{plain:server.board.askGone}}", askBusy: "{{plain:server.board.askBusy}}", askMany: "{{plain:server.board.tooMany}}" };
 
 // ── The party summary (#252 part 1; Menno 19 Nov: everyone at the table, the tablet too, sees every seat) ──────────────
 const MAX_SEATS = 12;
@@ -461,8 +542,9 @@ function seatOf(app, cid, old) {
   const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (f.cur != null ? f.cur : max)), max);
   const temp = Math.max(0, Math.min(9999, Number(s ? s.temp : f.temp) || 0));
   const cond = s ? bu.CONDS_OF(s.cond) : bu.CONDS_OF(Object.fromEntries(bu.CONDS_BY_ID.filter(c => f.cond.indexOf(c[1]) >= 0).map(c => [c[0], true])));
-  return { id: cid, n: bu.name(f.name || f.n), pic: f.pic, av: f.av, hp, max, temp, cond,
-    conc: s && s.conc ? bu.name(String(s.conc)) : null, st: f.st };
+  const tm = s ? bu.tmClean(s) : {};   // condition timers (#346): every board counts them down from the turn order
+  return Object.assign({ id: cid, n: bu.name(f.name || f.n), pic: f.pic, av: f.av, hp, max, temp, cond,
+    conc: s && s.conc ? bu.name(String(s.conc)) : null, st: f.st }, Object.keys(tm).length ? { tm } : {});
 }
 // the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
 const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));
@@ -589,4 +671,4 @@ function foePic(e) {
   return null;
 }
 
-module.exports = { fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };
+module.exports = { saves, fogStep, fogOut, syncFoes, fightRec, fogOf, mapsIn, turnsAfterFog, picsOf, picsChanged, foePic, linksOnLeave, linksOnDmChange, MAX_HOSTS, partySafe, partyToBoard, partyFor, pic, dmHp, hpMaxOf, sheetFacts, J, TEXT, concOf, endFx, seated, atTable, isGuest, makeLink, endLink, linkStatus, join, access, boardOf, foesToBoard, history, out, maps };

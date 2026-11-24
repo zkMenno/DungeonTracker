@@ -97,6 +97,114 @@ function concBox(sp){
     + (lock ? '' : toggle('{{spells.concentration.pickASpell}}'))+'</div>'
     + (concOpen && !lock ? picker : '')+'</div>';
 }
+// ── The concentration check (#346, map mode extras) ──
+// Damage to a caster who's concentrating and still above 0 HP asks for the Constitution save, DC half the damage
+// (rounded down), 10 at least, 30 at most. S.cc keeps the open checks [{dc, sp, at}] (newest last, at most 4); the
+// same rule adds them on the server (server/pb_hooks/board_utils.js ccAdd: the DM's damage from the board) and on the
+// player's own board (web/board.js), so this sheet asks wherever the damage came from: a card at the bottom with
+// 🎲 Roll, ✍️ I rolled it (typed dice) and Skip. The roll is the banner's CON save (War Caster and Eldritch Mind give
+// advantage, §20) with the DC on the card; its total keeps or ends the spell (ccApply, from the state before the roll,
+// so a reroll or Bless changes the outcome instead of counting twice). An entry for a spell no longer held is dropped.
+function ccAdd(n){
+  if (!S.conc || !(n > 0)) return;
+  S.cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.sp === S.conc).concat([{ dc: Math.min(30, Math.max(10, Math.floor(n / 2))), sp: S.conc, at: Date.now() }]).slice(-4);
+}
+// the first open check for the spell held now, or null
+const ccNext = () => !VIEW && S && S.conc && Array.isArray(S.cc) ? S.cc.find(x => x && x.sp === S.conc && Number.isInteger(x.dc)) || null : null;
+// takes that check off (answered or skipped); entries for other spells go with it
+function ccDone(at){ S.cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.sp === S.conc && x.at !== at); }
+// The card: shown while a check is open and no roll card is answering it
+function ccPaint(){
+  if (typeof asPaint === 'function') setTimeout(asPaint, 0);   // the area save's card waits behind this one (#346)
+  const k = ccNext(), dk = $('#dock'), busy = !!(k && checkRoll && checkRoll.cc && checkRoll.cc.at === k.at && dk && !dk.hidden);
+  let el = document.getElementById('ccask');
+  if (!k || busy) { if (el) el.remove(); return; }
+  const key = k.sp + '|' + k.at + '|' + k.dc;
+  if (el && el.dataset.k === key) return;
+  const con = D.saves.find(x => x.a === 'con'), fresh = !el;
+  if (!el) { el = document.createElement('div'); el.id = 'ccask'; el.className = 'ccask pre'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '{{attr:board.extras.ccTitle}}'); document.body.appendChild(el); }
+  el.dataset.k = key;
+  el.innerHTML = '<div class="cchead"><span class="emo" aria-hidden="true">🧠</span><b>{{board.extras.ccTitle}}</b></div>'
+    + '<p class="small">{{board.extras.ccBody spell='+esc(k.sp)+' dc='+k.dc+'}}</p>'
+    + '<div class="ccbtns"><button type="button" class="btn small" data-act="ccskip">{{board.extras.ccSkip}}</button><span class="ccr">'
+    + mineBtn('data-act="ccroll"', '{{plain:board.extras.ccSave dc='+k.dc+'}}')
+    + '<button type="button" class="btn small primary" data-act="ccroll">🎲 {{board.extras.ccRoll bonus='+sgn(con ? con.bonus : 0)+'}}</button></span></div>';
+  if (fresh) requestAnimationFrame(() => el.classList.remove('pre'));
+  say('{{plain:board.extras.ccSay spell='+k.sp+' dc='+k.dc+'}}');
+}
+// 🎲 Roll / ✍️ I rolled it: the CON save on the roll card, with the DC
+function ccRoll(){
+  const k = ccNext(); if (!k) return;
+  const s = D.saves.find(x => x.a === 'con'); if (!s) return;
+  const adv = warCaster() || concEdge(), ch = condHint(...condKindOf(s.name+' save')), ce = !warCaster() && concEdge();
+  const why = adv ? '<div class="condnote"><span>'+(ce ? esc('✨ '+(ce.who || '{{plain:sheet.cond.aFeature}}')+': {{plain:sheet.cond.advantage}}') : '{{spells.concentration.warCasterAdv}}')+'</span></div>'
+    + ch.html.replace(/<span>💡[^<]*[Cc]oncentration[^<]*<\/span>/, '').replace('<div class="condnote"></div>', '') : ch.html;
+  rollCheckMode(s.name+' save', s.bonus, adv ? (ch.mode === 'dis' ? 'norm' : 'adv') : (ch.mode || 'norm'), { why, edge: !adv && ch.edge, cc: { dc: k.dc, sp: k.sp, at: k.at } });
+  ccPaint();
+}
+// Skip: the check is dropped and the spell stays (the table decided otherwise)
+function ccSkip(){ const k = ccNext(); if (!k) return; ccDone(k.at); save(); ccPaint(); }
+// The outcome on the roll card k (k.cc): kept or ended, from the state before this roll. Returns true when kept.
+function ccApply(k){
+  const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0), kept = total >= k.cc.dc;
+  // (only the spell this check was about: a spell ended or started elsewhere since the roll stays as it is; review)
+  const ours = S.conc === k.ccBefore || S.conc === null, conc = !ours ? S.conc : kept ? k.ccBefore : null;
+  const cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.at !== k.cc.at && x.sp === conc);
+  if (S.conc !== conc || JSON.stringify(cc) !== JSON.stringify(S.cc || [])) { S.conc = conc; S.cc = cc; save(); try { paintSpells(); } catch (_) {} }
+  return kept;
+}
+// the result line under the check card's total
+function ccResult(k){
+  const kept = ccApply(k);
+  return '<div class="dthres '+(kept ? 'ok' : 'fail')+'">'+(kept ? '{{board.extras.ccKept dc='+k.cc.dc+' spell='+esc(k.cc.sp)+'}}' : '{{board.extras.ccLost dc='+k.cc.dc+' spell='+esc(k.cc.sp)+'}}')+'</div>';
+}
+// ── Area saves in one go (#346, map mode extras) ──
+// The board's "Ask for saves" on a spell area (server/pb_hooks/board_hooks.js saves) puts a prompt in the tracker of
+// every character inside: S.ask {id, t: the table, sp: the spell, ab, dc, half, at}. This sheet shows it as a card like
+// the concentration check's (🎲 Roll, ✍️ I rolled it, Not now) and sends the save's total back (SHEET.saves, op
+// answer); a reroll or a boost on the roll card sends the new total. The server takes the prompt off once answered or
+// when the asker ends the saves. The DM's board shows everyone's results and applies the damage.
+const AS_AB = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+let asLater = '';   // "Not now": that ask's id stays hidden on this page until a new one comes
+const asNext = () => !VIEW && S && S.ask && typeof S.ask === 'object' && S.ask.id && S.ask.id !== asLater && window.SHEET && window.SHEET.saves ? S.ask : null;
+function asPaint(){
+  const k = asNext(), dk = $('#dock'), busy = !!(k && checkRoll && checkRoll.as && checkRoll.as.id === k.id && dk && !dk.hidden);
+  let el = document.getElementById('asask');
+  if (!k || busy || document.getElementById('ccask')) { if (el) el.remove(); return; }
+  if (el && el.dataset.k === k.id) return;
+  const s = D.saves.find(x => x.a === k.ab), fresh = !el;
+  if (!el) { el = document.createElement('div'); el.id = 'asask'; el.className = 'ccask pre'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '{{attr:board.extras.asTitle}}'); document.body.appendChild(el); }
+  el.dataset.k = k.id;
+  el.innerHTML = '<div class="cchead"><span class="emo" aria-hidden="true">🛡️</span><b>{{board.extras.asTitle}}</b></div>'
+    + '<p class="small">{{board.extras.asBody spell='+esc(k.sp)+' ability='+esc(AS_AB[k.ab] || k.ab)+' dc='+k.dc+'}}'+(k.half ? ' {{board.extras.asHalf}}' : '')+'</p>'
+    + '<div class="ccbtns"><button type="button" class="btn small" data-act="aslater">{{board.extras.asLater}}</button><span class="ccr">'
+    + mineBtn('data-act="asroll"', '{{plain:board.extras.asTitle}}')
+    + '<button type="button" class="btn small primary" data-act="asroll">🎲 {{board.extras.ccRoll bonus='+sgn(s ? s.bonus : 0)+'}}</button></span></div>';
+  if (fresh) requestAnimationFrame(() => el.classList.remove('pre'));
+  say('{{plain:board.extras.asSay spell='+k.sp+' ability='+(AS_AB[k.ab] || k.ab)+' dc='+k.dc+'}}');
+}
+function asRoll(){
+  const k = asNext(); if (!k) return;
+  const s = D.saves.find(x => x.a === k.ab); if (!s) return;
+  const ch = condHint(...condKindOf(s.name+' save'));
+  rollCheckMode(s.name+' save', s.bonus, ch.mode || 'norm', { why: ch.html, edge: ch.edge, as: { id: k.id, t: k.t, dc: k.dc, half: !!k.half, sp: k.sp } });
+  asPaint();
+}
+function asNotNow(){ const k = asNext(); if (k) asLater = k.id; asPaint(); }
+// the roll card's total goes to the board (again when it changes); the prompt comes off this tracker
+function asAnswer(k){
+  const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0);
+  if (k.asSent === total) return; k.asSent = total;
+  // the prompt comes off only once the board has the total (offline: it stays, and asks again; review)
+  window.SHEET.saves({ table: k.as.t, op: 'answer', ask: k.as.id, total }).then(() => { if (S.ask && S.ask.id === k.as.id) { S.ask = null; save(); asPaint(); } },
+    e => { k.asSent = null; if (e && e.status === 400 && S.ask && S.ask.id === k.as.id) { S.ask = null; save(); asPaint(); } });   // (400: those saves are over)
+}
+function asResult(k){
+  asAnswer(k);
+  const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0), ok = total >= k.as.dc;
+  return '<div class="dthres '+(ok ? 'ok' : 'fail')+'">'+(ok ? (k.as.half ? '{{board.extras.asOkHalf dc='+k.as.dc+'}}' : '{{board.extras.asOk dc='+k.as.dc+'}}') : '{{board.extras.asFail dc='+k.as.dc+'}}')+'</div>';
+}
+
 // ── Spells tab ─────────────────────────────────────────────────────────────────────────────────────────────
 // The Spell slots card (one row per slot level and Pact Magic, as pips). Its own function so a cast can repaint just
 // this card (paintSpells), not the whole tab.
@@ -506,6 +614,8 @@ function boardPlace(name, lvl){
   const pl = { c: window.SHEET && window.SHEET.character ? window.SHEET.character.id : '', sp: sp.name, lvl: +lvl || sp.level, base: sp.level,
     sh: sp.aoe ? String(sp.aoe[0] || '').toLowerCase() : '', ft: sp.aoe ? +sp.aoe[1] || 0 : 0, origin: String(sp.origin || '').toLowerCase(),
     conc: !!sp.conc, save: sp.save ? ABIL[sp.save - 1] : '', dmg: dmg ? String(dmg.type || '').toLowerCase() : '',
+    // (#346: the save's DC and whether a success halves the damage, for the board's Ask for saves)
+    dc: sp.save ? spellStats(sp).dc : 0, half: !!sp.save && (/half as much|half damage|half the damage/i.test(sp.text||'') || (!sp.level && !!D.potent)),
     // the D&D Beyond Extras that may be what this spell brings (Find Familiar's owl): its HP then stays on this sheet (P2-3 a)
     pets: (DATA.creatures || []).filter(c => !c.ws).slice(0, 6).map(c => ({ id: c.id, n: c.name, hp: c.hpMax })) };
   ls.set('dt-board-back', { t: t.id, u: location.pathname });

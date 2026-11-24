@@ -313,3 +313,40 @@ body.mode-fog .bstage{cursor:crosshair}
 @media (max-width:640px){ .bdrow .bb .blab.bdshow{position:static;width:auto;height:auto;overflow:visible;clip-path:none;font-size:.9375rem} }
 body.drawing .bstage{cursor:crosshair}
 .bdsr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+
+/* #346: the "Your turn!" / "You're next" banner (web/board.js turnAlert), the same as the sheet's (src/app.css) */
+.turnalert{position:fixed;z-index:60;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  min-width:min(320px,calc(100vw - 24px));max-width:calc(100vw - 24px);padding:10px 8px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);
+  border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out);
+  -webkit-user-select:none;user-select:none}
+.turnalert.mine{border-color:var(--brass);box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 45%,transparent),0 8px 24px rgba(0,0,0,.25)}
+.turnalert.pre{opacity:0;transform:translateX(-50%) translateY(-8px)}
+.turnalert .emo{font-size:22px}
+.turnalert .tatxt{display:flex;flex-direction:column;flex:1;line-height:1.25}
+.turnalert .tatxt b{font-size:17px}
+.turnalert .x{min-width:44px;min-height:44px;border:0;background:none;color:inherit;font-size:22px;cursor:pointer;border-radius:10px}
+.turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
+@media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }
+@media (hover:hover) and (pointer:fine){ .turnalert .x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)} }
+.bptms{margin-top:8px}
+.bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.bptm .bstep{display:flex;align-items:center;gap:6px}
+.bptm .bstep .btn{min-width:44px;min-height:44px}
+/* #346: the Ask for saves panel (web/board.js paintAsk); the bar's look comes from .bfxbar (web/board-fx.css) when it's loaded */
+.bsaves{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:27;box-sizing:border-box;width:min(560px,calc(100vw - 16px));
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--ink);
+  box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain}
+.bsaves .bfxtxt{flex:1 1 200px;min-width:0;display:grid;gap:2px}
+.bsaves .bfxforms{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
+.bsaves .bfxforms .chip,.bsaves .btn{min-height:44px}
+.bsaves .bfxbtns{display:flex;gap:8px;margin-left:auto}
+.baskrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.baskdc{display:flex;align-items:center;gap:8px}
+.baskdc input{width:5.5em;font-size:16px;min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.baskhalf{display:flex;align-items:center;gap:8px;min-height:44px}
+.baskhalf input{width:22px;height:22px}
+.basklist{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.basklist li{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.basklist .baskn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.basklist .ok{color:var(--good,#2E7D32)}
+.basklist .bad{color:var(--bad,#B3261E)}
