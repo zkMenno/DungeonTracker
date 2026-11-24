@@ -297,3 +297,21 @@ body.mode-fog .bstage{cursor:crosshair}
 .bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 .bptm .bstep{display:flex;align-items:center;gap:6px}
 .bptm .bstep .btn{min-width:44px;min-height:44px}
+/* #346: the Ask for saves panel (web/board.js paintAsk); the bar's look comes from .bfxbar (web/board-fx.css) when it's loaded */
+.bsaves{position:fixed;left:50%;translate:-50% 0;bottom:calc(env(safe-area-inset-bottom) + 76px);z-index:27;box-sizing:border-box;width:min(560px,calc(100vw - 16px));
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--ink);
+  box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.28);max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain}
+.bsaves .bfxtxt{flex:1 1 200px;min-width:0;display:grid;gap:2px}
+.bsaves .bfxforms{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px}
+.bsaves .bfxforms .chip,.bsaves .btn{min-height:44px}
+.bsaves .bfxbtns{display:flex;gap:8px;margin-left:auto}
+.baskrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.baskdc{display:flex;align-items:center;gap:8px}
+.baskdc input{width:5.5em;font-size:16px;min-height:44px;box-sizing:border-box;padding:6px 8px;border-radius:10px;border:1px solid var(--line);background:var(--raised);color:var(--ink)}
+.baskhalf{display:flex;align-items:center;gap:8px;min-height:44px}
+.baskhalf input{width:22px;height:22px}
+.basklist{flex-basis:100%;list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.basklist li{display:flex;justify-content:space-between;gap:10px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.basklist .baskn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.basklist .ok{color:var(--good,#2E7D32)}
+.basklist .bad{color:var(--bad,#B3261E)}

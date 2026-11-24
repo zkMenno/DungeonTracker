@@ -153,7 +153,10 @@
     "journalEmpty": "Write something first.",
     "journalLong": "A journal entry fits 4,000 characters. Split it in two.",
     "journalFull": "This table’s journal has 300 entries. Remove some old ones first.",
-    "partyNoLog": "Only a D&D Beyond campaign table has a party log."
+    "partyNoLog": "Only a D&D Beyond campaign table has a party log.",
+    "askNotYours": "Only the spell’s caster or the DM can ask for these saves.",
+    "askEmpty": "Nobody is inside that area.",
+    "askGone": "Those saves are over."
   },
   "boardLink": {
     "wrongCode": "That code doesn’t open a board. Check the 8 letters on the screen that showed it.",

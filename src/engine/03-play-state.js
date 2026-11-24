@@ -291,6 +291,9 @@ function normalizeState(s){
   s.ctm = Object.fromEntries(Object.entries(s.ctm && typeof s.ctm === 'object' && !Array.isArray(s.ctm) ? s.ctm : {})
     .filter(([k, u]) => COND_EMO[k] && s.cond[k] && u && typeof u === 'object' && Number.isFinite(+u.s) && Number.isInteger(+u.r) && typeof u.k === 'string')
     .map(([k, u]) => [k, { s: +u.s, r: +u.r, k: u.k.slice(0, 80) }]));
+  // an area save asked for from the board (§8b, #346): {id, t, sp, ab, dc, half, at}, or null
+  if (s.ask !== undefined) s.ask = s.ask && typeof s.ask === 'object' && /^a[a-z0-9]{8}$/.test(s.ask.id) && /^[a-z0-9]{15}$/.test(s.ask.t) && ['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(s.ask.ab)
+    && Number.isInteger(s.ask.dc) && s.ask.dc >= 1 && s.ask.dc <= 40 ? { id: s.ask.id, t: s.ask.t, sp: String(s.ask.sp || '').slice(0, 60), ab: s.ask.ab, dc: s.ask.dc, half: s.ask.half === true, at: num(s.ask.at) } : null;
   // open concentration checks (§8b, #346): [{dc 10–30, sp, at}], at most 4 (other devices and the server add them)
   if (s.cc !== undefined) s.cc = (Array.isArray(s.cc) ? s.cc : []).filter(x => x && typeof x === 'object' && Number.isInteger(x.dc) && x.dc >= 10 && x.dc <= 30 && typeof x.sp === 'string' && x.sp.length <= 80)
     .slice(-4).map(x => ({ dc: x.dc, sp: x.sp, at: num(x.at) }));

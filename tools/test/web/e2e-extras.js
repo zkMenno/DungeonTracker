@@ -220,7 +220,59 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   const corwinPlay = async () => (await call(h, '/api/collections/play/records?filter=' + encodeURIComponent('character="' + h.cid + '"'))).j.items[0].state;
   ok('Corwin\'s Blinded ends a round on, on the row it was set on', !(await corwinPlay()).cond.Blinded, (await corwinPlay()).cond);
 
-  // @@PART4@@
+  // ── 4. Area saves in one go ──
+  const placed = await call(d, '/api/board/fx', { table: tid, op: 'place', fx: { sp: 'Fireball', by: 'dm', sh: 'sphere', a: 2, x: 5, y: 5, hue: 'fire', sv: { ab: 'dex', dc: 14, half: true } } });
+  ok('the DM places a Fireball over the three', placed.s === 200, placed.j);
+  const fxId = placed.j && placed.j.board ? (placed.j.board.fx.find(f => f.sp === 'Fireball') || {}).id : ((placed.j && placed.j.fx || []).find(f => f.sp === 'Fireball') || {}).id;
+  ok('the area keeps the save the sheet sends (Dexterity, DC 14, half)', !!fxId, placed.j);
+  ok('Corwin (not the caster) can\'t ask for saves on the DM\'s area', (await call(h, '/api/board/saves', { table: tid, op: 'ask', fx: fxId, ab: 'dex', dc: 14 })).s === 400);
+  await d.waitForFunction(id => BOARD.state().fx.some(f => f.id === id), fxId, { timeout: 8000 }).catch(() => {});
+  ok('the DM may ask (BOARD.mayAsk)', await d.evaluate(id => BOARD.mayAsk(id), fxId));
+  await d.evaluate(id => BOARD.ask(id), fxId);
+  await d.waitForSelector('#bsaves #baskdc');
+  const form = await d.evaluate(() => ({ dc: document.querySelector('#baskdc').value, half: document.querySelector('#baskhalf').checked, ab: (document.querySelector('#bsaves .chip.on') || {}).dataset.v }));
+  ok('the form is filled from the spell: DEX, DC 14, half', form.dc === '14' && form.half && form.ab === 'dex', form);
+  await d.click('#bsaves [data-ask="send"]');
+  await d.waitForSelector('#bsaves .basklist', { timeout: 8000 }).catch(() => {});
+  const ask0 = (await call(d, '/api/board/open', { table: tid })).j.board.ask;
+  ok('the ask lists Pip and Corwin, and the goblin for the DM', ask0 && ask0.c.includes(a.cid) && ask0.c.includes(h.cid) && ask0.f.includes('gobc1'), ask0);
+  // Pip's sheet: the card; Corwin's board: the banner pointing to his sheet
+  await a.waitForSelector('#asask', { timeout: 10000 }).catch(() => {});
+  const asTxt = await a.evaluate(() => (document.querySelector('#asask') || {}).textContent || '');
+  ok('Pip\'s sheet asks for the Dexterity save, DC 14', /Dexterity/.test(asTxt) && /DC 14/.test(asTxt) && /halves/.test(asTxt), asTxt);
+  await h.waitForSelector('#ccnote', { timeout: 10000 }).catch(() => {});
+  ok('Corwin\'s board says his save waits on his sheet', /Dexterity save, DC 14/.test(await h.evaluate(() => (document.querySelector('#ccnote') || {}).textContent || '')));
+  ok('the DM\'s own board gets no prompt', !(await d.$('#ccnote')));
+  await a.emulateMedia({ colorScheme: 'dark' }); await a.waitForTimeout(400);
+  { const f = watch.shot('extras-save-390-dark.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
+  await a.emulateMedia({ colorScheme: 'light' });
+  ok('Corwin can\'t answer for Pip', (await call(h, '/api/board/saves', { table: tid, op: 'answer', ask: ask0.id, character: a.cid, total: 20 })).s === 400);
+  ok('Corwin answers 9 (from his sheet\'s route)', (await call(h, '/api/board/saves', { table: tid, op: 'answer', ask: ask0.id, character: h.cid, total: 9 })).s === 200);
+  await a.click('#asask [data-act="asroll"]:not(.mine)');
+  await a.waitForFunction(() => checkRoll && checkRoll.as && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
+  const pipTot = await a.evaluate(() => checkRoll.t.pick + checkRoll.bonus + checkRoll.cmd + boostSum(checkRoll) + (checkRoll.exh || 0));
+  await a.evaluate(() => closeRoll());
+  let ask1 = null; for (let i = 0; i < 30; i++) { ask1 = (await call(d, '/api/board/open', { table: tid })).j.board.ask; if (ask1 && ask1.res[a.cid]) break; await a.waitForTimeout(300); }
+  ok('Pip\'s rolled total reaches the board (' + pipTot + ')', ask1 && ask1.res[a.cid] && ask1.res[a.cid].t === pipTot && ask1.res[a.cid].ok === (pipTot >= 14), ask1 && ask1.res);
+  ok('…and the prompt is off his tracker', !(await playOf()).ask);
+  await d.waitForFunction(n => document.querySelectorAll('#bsaves .basklist li b').length >= n, 2, { timeout: 10000 }).catch(() => {});
+  await d.click('#bsaves [data-ask="foes"]');
+  await d.waitForFunction(() => document.querySelectorAll('#bsaves .basklist li b').length >= 3, null, { timeout: 15000 }).catch(() => {});
+  ok('the DM\'s panel has all three results', await d.evaluate(() => document.querySelectorAll('#bsaves .basklist li b').length) === 3);
+  await d.waitForTimeout(300);
+  { const f = watch.shot('extras-saves-dm-1280-light.png'); await d.screenshot({ path: f }); console.log('screenshot: ' + f); }
+  await d.setViewportSize({ width: 390, height: 844 }); await d.waitForTimeout(300);
+  { const f = watch.shot('extras-saves-dm-390-light.png'); await d.screenshot({ path: f }); console.log('screenshot: ' + f); }
+  await d.setViewportSize({ width: 1280, height: 800 });
+  const pipHp0 = (await playOf()).hp, corHp0 = (await corwinPlay()).hp;
+  await d.fill('#baskdmg', '20'); await d.click('#bsaves [data-ask="apply"]');
+  await d.waitForFunction(() => !document.querySelector('#bsaves'), null, { timeout: 15000 }).catch(() => {});
+  const pipLost = pipHp0 - (await playOf()).hp, corLost = corHp0 - (await corwinPlay()).hp;
+  ok('Apply 20: Pip loses ' + (pipTot >= 14 ? 10 : 20) + ' (or what he had)', pipLost === Math.min(pipHp0, pipTot >= 14 ? 10 : 20), { pipHp0, pipLost });
+  ok('Corwin (failed) loses 20 (or what he had)', corLost === Math.min(corHp0, 20), { corHp0, corLost });
+  const gob = (await call(d, '/api/foes/fight?table=' + tid)).j.fight.copies.find(c => c.id === 'gobc1');
+  ok('the goblin (7 HP) is down', gob && gob.hp === 0, gob);
+  ok('the saves are over for everyone', !(await call(d, '/api/board/open', { table: tid })).j.board.ask);
 
   for (const [n, p] of [['DM', d], ['Pip', a], ['Corwin', h]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
   await b.close();

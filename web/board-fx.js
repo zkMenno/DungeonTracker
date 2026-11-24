@@ -38,6 +38,8 @@
   const entry = name => (AREAS && AREAS[name]) || null;
   // a spell that only brings a creature (Find Familiar): its effect is an anchor on the caster that isn't drawn
   const hiddenFx = f => { const e = entry(f.sp); return !!(e && e.summon && !e.area); };
+  // #346: the save an area's spell asks for (SRD 5.2 data), for web/board.js's Ask for saves form
+  window.BOARD_FX_SAVE = f => { const e = f && entry(f.sp); return e && e.save ? e.save : ''; };
 
   // ── Colours, labels, sizes ──────────────────────────────────────────────────────────────────────────────
   const HUES = { fire: '#E2582A', fog: '#8E9AA6', radiant: '#E0B23C', lightning: '#5E9BFF', cold: '#5FC3DE', acid: '#7DB83A',
@@ -281,7 +283,8 @@
     b.setAttribute('aria-label', f.sp);
     b.innerHTML = '<div class="bfxtxt"><b>' + esc(sizeText(f)) + '</b><span class="small muted">' + esc('{{plain:board.fx.insideN n=' + n + '}}') + (who ? ', ' + esc('{{plain:board.fx.by who=' + who + '}}') : '') + '</span></div>'
       + '<button type="button" class="btn" data-fxact="close">{{board.fx.close}}</button>'
-      + (mayRemove(f) ? '<button type="button" class="btn" data-fxact="remove">{{board.fx.remove}}</button>' : '');
+      + (mayRemove(f) ? '<button type="button" class="btn" data-fxact="remove">{{board.fx.remove}}</button>' : '')
+      + (n && B.mayAsk && B.mayAsk(f.id) ? '<button type="button" class="btn primary" data-fxact="ask">🛡️ {{board.extras.askBtn}}</button>' : '');   // #346: area saves in one go (web/board.js)
   }
   function whoCast(f) {
     if (f.by === 'dm') return '{{plain:board.who.dm}}';
@@ -293,6 +296,7 @@
     const a = e.target.closest && e.target.closest('[data-fxact]'); if (!a) return;
     const act = a.dataset.fxact;
     if (act === 'close') { closeSel(); return; }
+    if (act === 'ask') { const id = sel; closeSel(); if (B.ask) B.ask(id); return; }
     if (act === 'remove') { const id = sel; closeSel(); ownRemoved.add(id); if (!(await B.send({ op: 'remove', id }))) ownRemoved.delete(id); return; }
     if (act === 'cancel') { endAim(); return; }
     if (act === 'place') { placeNow(a); return; }
@@ -358,7 +362,7 @@
     const e = sp.e || {}, dur = +e.dur || 0, conc = 'conc' in e ? !!e.conc : !!p.conc;
     const fx = { id: 'eghost000', sp: p.sp.slice(0, 60), by: p.c, sh: sp.sh, a: sp.a, w: sp.w, x: half(cx), y: half(cy), d: 0, on: null, conc,
       hue: e.hue || DMG_HUE[p.dmg] || (e.ob ? 'fog' : 'arcane'), ob: e.ob === 'heavy' || e.ob === true, dt: !!e.dt, at: Date.now() + 1e9,
-      _save: SAVES[p.save] ? p.save : '' };
+      _save: SAVES[p.save] ? p.save : '', _dc: Number.isInteger(+p.dc) && +p.dc > 0 ? +p.dc : 0, _half: p.half === true };
     if (sp.sh === 'emanation') { fx.on = caster ? caster.id : null; }
     const forms = (Array.isArray(p.pets) && sp.summon && sp.summon.some(f => /tiny/i.test(f.size || '')) ? p.pets.map(x => ({ pet: x.id, name: '{{plain:board.fx.yours name=' + x.n + '}}', n: x.n, size: 'Tiny' })) : [])
       .concat(sp.summon || []);
@@ -448,6 +452,7 @@
     if (f.on) body.on = f.on;
     if (g.rounds) body.r = g.rounds;
     if (g.inst) body.i = true;
+    if (f._save && f._dc) body.sv = { ab: f._save, dc: Math.min(40, f._dc), half: !!f._half };   // #346: for Ask for saves
     let summons;
     const form = g.forms[g.form];
     if (form) {

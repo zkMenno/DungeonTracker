@@ -116,6 +116,112 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }, 4000);
   }
 
+  // ── Area saves in one go (#346; server: board_hooks.js saves, boards.ask) ───────────────────────────────────────────
+  // The spell area's caster or the DM taps 🛡️ Ask for saves in the area's bar (web/board-fx.js): a form (ability, DC,
+  // half on a success; filled from the sheet when it placed the spell), then everyone inside gets the prompt on their
+  // own sheet. This panel (#bsaves, the DM's and the asker's boards) lists the characters' results as they come in; the
+  // DM's also lists the enemies inside, rolls their saves (Roll enemy saves: each with its own save bonus, behind the
+  // screen; Paralyzed, Petrified, Stunned and Unconscious fail Str and Dex saves), and applies the damage once: full on a
+  // failure, half or none on a success, characters through POST /api/board/hp (their concentration checks follow),
+  // enemies in one fight save. End closes it for everyone. Enemies' results stay on this board only.
+  const ABS6 = ['str', 'dex', 'con', 'int', 'wis', 'cha'], AB_NAME = { str: '{{plain:board.extras.abStr}}', dex: '{{plain:board.extras.abDex}}', con: '{{plain:board.extras.abCon}}',
+    int: '{{plain:board.extras.abInt}}', wis: '{{plain:board.extras.abWis}}', cha: '{{plain:board.extras.abCha}}' };
+  const askSt = { form: null, foes: {}, id: '', dmg: '', busy: false };
+  function mayAsk(fxId) {
+    const f = st.board && (st.board.fx || []).find(x => x.id === fxId); if (!f || !st.live || TABLET) return false;
+    return st.isDm || (f.by !== 'dm' && !!st.chars[f.by] && st.chars[f.by].rec && st.chars[f.by].rec.owner === st.me);
+  }
+  function askOpen(fxId) {
+    if (!mayAsk(fxId)) return;
+    const f = st.board.fx.find(x => x.id === fxId), sv = f.sv || {};
+    let ab = sv.ab || ''; if (!ab) { try { ab = (window.BOARD_FX_SAVE && window.BOARD_FX_SAVE(f)) || ''; } catch (_) {} }
+    askSt.form = { fx: fxId, sp: f.sp, ab: ABS6.includes(ab) ? ab : 'dex', dc: sv.dc ? String(sv.dc) : '', half: sv.dc ? !!sv.half : true };
+    paintAsk(); const d = $('#baskdc'); if (d && !d.value) d.focus({ preventScroll: true });
+  }
+  const askMine = () => { const a = st.board && st.board.ask; return !!a && (st.isDm || a.by === st.me); };
+  function paintAsk() {
+    let el = $('#bsaves'); const a = st.board && st.board.ask, F = askSt.form;
+    if (a && a.id !== askSt.id) { askSt.id = a.id; askSt.foes = {}; askSt.dmg = ''; }
+    if (!F && !askMine()) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('section'); el.id = 'bsaves'; el.className = 'bsaves'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'false'); el.setAttribute('aria-labelledby', 'basktitle'); document.body.appendChild(el); }
+    const had = document.activeElement && el.contains(document.activeElement) ? (document.activeElement.id || document.activeElement.dataset.ask || '') : '';
+    if (F) {
+      el.innerHTML = '<div class="bfxtxt"><b id="basktitle">{{board.extras.askTitle name=' + esc(F.sp) + '}}</b><span class="small muted">{{board.extras.askHint}}</span></div>'
+        + '<div class="bfxforms" role="group" aria-label="{{attr:board.extras.askAbility}}">' + ABS6.map(k => '<button type="button" class="chip' + (F.ab === k ? ' on' : '') + '" data-ask="ab" data-v="' + k + '" aria-pressed="' + (F.ab === k) + '">' + AB_NAME[k] + '</button>').join('') + '</div>'
+        + '<div class="baskrow"><label class="baskdc"><span>{{board.extras.askDc}}</span><input id="baskdc" type="number" inputmode="numeric" min="1" max="40" enterkeyhint="done" value="' + esc(F.dc) + '"></label>'
+        + '<label class="baskhalf"><input type="checkbox" id="baskhalf"' + (F.half ? ' checked' : '') + '> {{board.extras.askHalf}}</label></div>'
+        + '<div class="bfxbtns"><button type="button" class="btn" data-ask="cancel">{{board.fx.cancel}}</button><button type="button" class="btn primary" data-ask="send"' + (askSt.busy ? ' disabled' : '') + '>🛡️ {{board.extras.askGo}}</button></div>';
+    } else {
+      const nameOf = id => { const t = (st.board.tokens || []).find(x => x.id === id); return t ? String(info(t).name || '?') : '?'; };
+      const row = (n, r, wait) => '<li><span class="baskn">' + esc(n) + '</span>' + (r ? '<b class="' + (r.ok ? 'ok' : 'bad') + '">' + r.t + ' ' + (r.ok ? '✓ {{board.extras.askSaved}}' : '✕ {{board.extras.askFailed}}') + '</b>' : '<span class="muted small">' + wait + '</span>') + '</li>';
+      const chars = (a.c || []).map(id => row(nameOf(id), (a.res || {})[id], '{{board.extras.askWaiting}}')).join('');
+      const foes = st.isDm ? (a.f || []).map(id => row(nameOf(id), askSt.foes[id], '—')).join('') : '';
+      const all = (a.c || []).length + (st.isDm ? (a.f || []).length : 0), done = (a.c || []).filter(id => (a.res || {})[id]).length + (st.isDm ? (a.f || []).filter(id => askSt.foes[id]).length : 0);
+      el.innerHTML = '<div class="bfxtxt"><b id="basktitle">{{board.extras.askOpen name=' + esc(a.sp) + ' ability=' + esc(AB_NAME[a.ab] || a.ab) + ' dc=' + a.dc + '}}</b><span class="small muted">'
+        + esc('{{plain:board.extras.askCount n=' + done + ' total=' + all + '}}') + (a.half ? ', {{board.extras.askHalfShort}}' : '') + '</span></div>'
+        + '<ul class="basklist">' + chars + foes + '</ul>'
+        + (st.isDm ? '<div class="baskrow">' + ((a.f || []).length ? '<button type="button" class="btn" data-ask="foes"' + (askSt.busy || (a.f || []).every(id => askSt.foes[id]) ? ' disabled' : '') + '>🎲 {{board.extras.askFoes}}</button>' : '')
+          + '<label class="baskdc"><span>{{board.extras.askDamage}}</span><input id="baskdmg" type="number" inputmode="numeric" min="1" max="999" enterkeyhint="done" value="' + esc(askSt.dmg) + '"></label></div>' : '')
+        + '<div class="bfxbtns"><button type="button" class="btn" data-ask="end">{{board.extras.askEnd}}</button>'
+        + (st.isDm ? '<button type="button" class="btn primary" data-ask="apply"' + (askSt.busy || !st.live ? ' disabled' : '') + '>{{board.extras.askApply}}</button>' : '') + '</div>';
+    }
+    if (had) { const n = had[0] === 'b' ? $('#' + had) : el.querySelector('[data-ask="' + had + '"]'); if (n) n.focus({ preventScroll: true }); }
+  }
+  async function askAct(act, b) {
+    const F = askSt.form, a = st.board && st.board.ask;
+    if (act === 'ab' && F) { F.ab = b.dataset.v; paintAsk(); return; }
+    if (act === 'cancel') { askSt.form = null; paintAsk(); return; }
+    if (act === 'send' && F) {
+      const dc = Math.floor(+(($('#baskdc') || {}).value || 0)); F.dc = String(dc || ''); F.half = !!(($('#baskhalf') || {}).checked);
+      if (!(dc >= 1 && dc <= 40)) { const d = $('#baskdc'); if (d) d.focus(); toast('{{plain:board.extras.askNeedDc}}', 'bad'); return; }
+      askSt.busy = true; paintAsk();
+      try { const r = await api('/api/board/saves', { table: TID, op: 'ask', fx: F.fx, ab: F.ab, dc, half: F.half }); askSt.form = null; if (st.board) st.board.ask = r.ask;
+        toast('{{plain:board.extras.askSent n=' + ((r.ask.c || []).length) + '}}'); }
+      catch (e) { toast(errText(e), 'bad'); }
+      askSt.busy = false; paintAsk(); return;
+    }
+    if (!a) return;
+    if (act === 'end') { try { await api('/api/board/saves', { table: TID, op: 'end', ask: a.id }); if (st.board) st.board.ask = null; } catch (e) { toast(errText(e), 'bad'); } paintAsk(); return; }
+    if (!st.isDm) return;
+    if (act === 'foes') { askSt.busy = true; paintAsk(); await askFoes(a); askSt.busy = false; paintAsk(); return; }
+    if (act === 'apply') {
+      const d = Math.floor(+(($('#baskdmg') || {}).value || 0)); askSt.dmg = d ? String(d) : '';
+      if (!(d >= 1 && d <= 999)) { const n = $('#baskdmg'); if (n) n.focus(); toast('{{plain:board.extras.askNeedDmg}}', 'bad'); return; }
+      const hit = r => !r ? 0 : r.ok ? (a.half ? Math.floor(d / 2) : 0) : d;
+      askSt.busy = true; paintAsk();
+      for (const id of a.c || []) { const n = hit((a.res || {})[id]); if (n) await dmChange(id, { delta: -n }); }
+      const foes = (a.f || []).filter(id => hit(askSt.foes[id]));
+      if (foes.length) await fightChangeMany(c => { if (foes.includes(c.id)) c.hp = Math.max(0, c.hp - hit(askSt.foes[c.id])); });
+      const skipped = (a.c || []).filter(id => !(a.res || {})[id]).length + (a.f || []).filter(id => !askSt.foes[id]).length;
+      toast(skipped ? '{{plain:board.extras.askApplied}} {{plain:board.extras.askSkipped n=' + skipped + '}}' : '{{plain:board.extras.askApplied}}');
+      try { await api('/api/board/saves', { table: TID, op: 'end', ask: a.id }); if (st.board) st.board.ask = null; } catch (_) {}
+      askSt.busy = false; paintAsk();
+    }
+  }
+  // the enemies' saves: d20 + the type's save bonus (or the ability's modifier), through the server, behind the screen
+  async function askFoes(a) {
+    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (_) {}
+    const i = ABS6.indexOf(a.ab);
+    for (const id of a.f || []) {
+      if (askSt.foes[id]) continue;
+      const c = st.fight && (st.fight.copies || []).find(x => x.id === id), ty = c && st.fight.types ? st.fight.types[c.t] : null; if (!c || !ty) continue;
+      if ((a.ab === 'str' || a.ab === 'dex') && (c.cond || []).some(n => ['Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].includes(n))) { askSt.foes[id] = { t: 0, ok: false }; continue; }
+      const sv = Array.isArray(ty.sv) && ty.sv[i] != null ? +ty.sv[i] : Array.isArray(ty.ab) && ty.ab[i] != null ? Math.floor((+ty.ab[i] - 10) / 2) : 0;
+      try { const r = await api('/api/roll', { table: TID, dice: [{ n: 1, s: 20 }], mod: sv, label: String(c.name || '?').slice(0, 50) + ' ' + AB_NAME[a.ab] + ' save', kind: 'save', to: 'dm' });
+        askSt.foes[id] = { t: +r.total, ok: +r.total >= a.dc }; } catch (e) { toast(errText(e), 'bad'); break; }
+      paintAsk();
+    }
+  }
+  // several enemies' HP in one fight save (fightChange changes one copy)
+  async function fightChangeMany(fn) {
+    try { const r = await pb.send('/api/foes/fight?table=' + encodeURIComponent(TID), { requestKey: null }); st.fight = r.fight; } catch (e) { toast(errText(e), 'bad'); return; }
+    (st.fight.copies || []).forEach(fn);
+    try { const r = await api('/api/foes/fight', { table: TID, fight: st.fight }); st.fight = r.fight; st.fightV = r.v; drawTokens(); paintTray(); }
+    catch (e) { toast(errText(e), 'bad'); readFight(); }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ask]'); if (b && b.closest('#bsaves')) askAct(b.dataset.ask, b); });
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'baskdmg') askSt.dmg = e.target.value; else if (e.target && e.target.id === 'baskdc' && askSt.form) askSt.form.dc = e.target.value; });
+
   // ── Your turn on your phone (#346) ───────────────────────────────────────────────────────────────
   // The same as the sheet's (src/engine/23b-turns.js turnAlert): on your character's turn a buzz where the phone allows
   // and a banner; "You're next" once per coming turn of yours (fight + the round it falls in), so a Hidden enemy's turn
@@ -331,7 +437,7 @@
   const setFollow = on => { st.follow = !!on; paintBar(); if (on) followMe(true); else applyView(); };
 
   // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────
-  function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawFog(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); }
+  function drawAll() { drawMaps(); drawGrid(); drawCovers(); drawFog(); drawTokens(); paintReach(); paintTop(); paintBar(); paintEmpty(); paintTray(); if (st.pop) paintPop(); paintAsk(); }
   function drawMaps() {
     const box = $('#bmaps'); if (!box) return;
     const want = visibleMaps().slice().sort((a, b) => a.order - b.order);
@@ -819,7 +925,8 @@
     return h ? Array.from({ length: n }, (_, i) => (i === n - 1 && l) || {}) : Array.isArray(r[k]) ? r[k] : (r[k === 'undo' ? 'canUndo' : 'canRedo'] ? [{}] : []); };
   const norm = r => ({ id: r.id, table: r.table, grid: r.grid || { sq: 100, ox: 0, oy: 0, show: true }, locked: !!r.locked, tokens: Array.isArray(r.tokens) ? r.tokens : [],
     foes: Array.isArray(r.foes) ? r.foes : [], fx: Array.isArray(r.fx) ? r.fx : [], covers: Array.isArray(r.covers) ? r.covers : [], undo: hl(r, 'undo'), redo: hl(r, 'redo'), turn: r.turn || {}, v: +r.v || 0,
-    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {} });   // the seats' HP and conditions (#252); the fog of war (#338)
+    party: Array.isArray(r.party) ? r.party : [], fog: r.fog && typeof r.fog === 'object' && !Array.isArray(r.fog) ? r.fog : {},
+    ask: r.ask && typeof r.ask === 'object' && !Array.isArray(r.ask) && typeof r.ask.id === 'string' ? r.ask : null });   // #346: the open area save   // the seats' HP and conditions (#252); the fog of war (#338)
   const entryKey = e => e ? [e.id, e.x, e.y, e.tx, e.ty, e.by, e.k, e.v || '', e.v ? JSON.stringify(e.to || e.rm || '') : ''].join(':') : '';
   // The same data whatever the order of its keys: a route's answer (/api/board/open, a move) and the live record list
   // a board's fields in different orders, so comparing their JSON text said "changed" for a board that hadn't. That
@@ -1016,14 +1123,19 @@
   // ccPaint); here a banner says so with ← Sheet, until it's answered there or closed here (once per check).
   let ccShut = '';
   function ccNotice(s) {
-    const k = s && s.conc && Array.isArray(s.cc) ? s.cc.find(x => x && x.sp === s.conc && Number.isInteger(x.dc)) : null;
+    const k0 = s && s.conc && Array.isArray(s.cc) ? s.cc.find(x => x && x.sp === s.conc && Number.isInteger(x.dc)) : null;
+    // (#346: an area save asked for waits on the sheet too: the same banner)
+    const as = !k0 && s && s.ask && typeof s.ask === 'object' && s.ask.id ? s.ask : null;
+    const k = k0 || (as ? { sp: as.sp, at: as.id, dc: as.dc, as } : null);
     let el = $('#ccnote'); const key = k ? k.sp + '|' + k.at : '';
     if (!k || key === ccShut || TABLET) { if (el) el.remove(); return; }
     if (el && el.dataset.k === key) return;
     if (el) el.remove();
     el = document.createElement('div'); el.id = 'ccnote'; el.className = 'turnalert cc pre'; el.setAttribute('role', 'status'); el.dataset.k = key;
-    el.innerHTML = '<span class="emo" aria-hidden="true">🧠</span><span class="tatxt"><b>{{board.extras.ccTitle}}</b><span class="small">'
-      + esc('{{plain:board.extras.ccBoard spell=' + String(k.sp).replace(/[{}]/g, '') + ' dc=' + k.dc + '}}') + '</span></span>'
+    el.innerHTML = (k.as ? '<span class="emo" aria-hidden="true">🛡️</span><span class="tatxt"><b>{{board.extras.asTitle}}</b><span class="small">'
+        + esc('{{plain:board.extras.asBoard spell=' + String(k.sp).replace(/[{}]/g, '') + ' ability=' + (AB_NAME[k.as.ab] || '') + ' dc=' + k.dc + '}}') + '</span></span>'
+      : '<span class="emo" aria-hidden="true">🧠</span><span class="tatxt"><b>{{board.extras.ccTitle}}</b><span class="small">'
+      + esc('{{plain:board.extras.ccBoard spell=' + String(k.sp).replace(/[{}]/g, '') + ' dc=' + k.dc + '}}') + '</span></span>')
       + '<button type="button" class="btn small primary" data-act="back">← {{board.top.sheet}}</button>'
       + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
     el.querySelector('.x').addEventListener('click', () => { ccShut = key; el.remove(); });
@@ -1814,6 +1926,8 @@
     // phase 2 (#257): the effects layer's route calls and toasts go through the board (answer taken in at once)
     send: body => fxSend(body && typeof body === 'object' ? body : {}),
     toast: (text, kind) => toast(String(text || ''), kind === 'bad' ? 'bad' : ''),
+    // #346: "Ask for saves" on a spell area (web/board-fx.js's bar): who may, and the form
+    mayAsk: id => mayAsk(id), ask: id => askOpen(id),
   });
 
   (async () => {

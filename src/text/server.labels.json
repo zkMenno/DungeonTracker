@@ -191,7 +191,10 @@
     "journalEmpty": "DM journal and party log: saving an empty entry",
     "journalLong": "DM journal: an entry over 4,000 characters",
     "journalFull": "DM journal: the 301st entry of a table",
-    "partyNoLog": "Party log on the DM screen: a pin or correction on a code table"
+    "partyNoLog": "Party log on the DM screen: a pin or correction on a code table",
+    "askNotYours": "Ask for saves: someone else's spell area",
+    "askEmpty": "Ask for saves: no tokens inside",
+    "askGone": "Answering or ending saves that ended or were replaced"
   },
   "boardLink": {
     "_": "Board link: a shared tablet opens the table's board with the DM's 8-letter code (shown \"ABCD EFGH\") (no account)",
