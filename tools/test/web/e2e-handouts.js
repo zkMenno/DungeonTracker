@@ -139,6 +139,7 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
     const [aa, at] = await Promise.all([picOn(a), picOn(tab)]);
     ok('the DM shows it: it opens with the picture on Pip\'s sheet and the tablet', aa !== null && at !== null && /reeds/.test(await a.textContent('.homodal')), { pip: aa, tablet: at, ms: Date.now() - t2 });
     await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]');
+    await fetch(B + '/api/collections/staff/records/' + st0.id, { method: 'DELETE', headers: { Authorization: SU0 } });   // admintest counts the staff list
   }
 
   // ── Show again ──

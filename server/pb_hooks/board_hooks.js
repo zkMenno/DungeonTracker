@@ -222,6 +222,9 @@ function history(e, dir) {
     done = r.done;
     rec.set("tokens", r.tokens); rec.set("fx", r.fx || fx); rec.set("covers", r.covers || covers); rec.set("turn", r.turn); rec.set("undo", r.undo); rec.set("redo", r.redo); rec.set("v", rec.getInt("v") + 1);
     fr = fogStep(tx, T, rec).fr;   // an Undo that puts an enemy back on a fogged square hides it (#338)
+    // …and a player's answer then names no enemy and no square: only who made the step (reviewer of batch i, 24 Nov)
+    const foeGone = id => (r.tokens || []).some(t => t && t.id === id && t.k === "f") && !(J(rec, "tokens") || []).some(t => t && t.id === id);
+    if (!isDm && done && done.id && foeGone(done.id)) done = { by: done.by };
     tx.save(rec); isDmOut = isDm;
   });
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");

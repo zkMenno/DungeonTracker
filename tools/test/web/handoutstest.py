@@ -264,4 +264,5 @@ s, r = pt(td, 'pin', t=T, pinned=False); check('…nor the DM through a code tab
 s, r = pt(td, 'edit', text='<img src=x>'); check('a correction with a tag is refused', s == 400, r)
 
 req('PATCH', '/api/collections/tables/records/' + CT['id'], {'dm': OLD_DM}, SU)
+req('DELETE', '/api/collections/staff/records/' + st['id'], tok=SU)   # admintest counts the staff list (as serverracetest)
 print('ALL PASS' if ok else 'SOME FAILED'); sys.exit(0 if ok else 1)

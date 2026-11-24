@@ -37,7 +37,8 @@
     // grouped by type, and Hidden copies apart from the others (#334): a group rolls in the open unless all of it is
     // Hidden, so a mixed "Raider ×2" would tell the players about the Hidden one. A Hidden group of several gets its
     // own name ("Raider ×2 (Hidden)"): the turn order keys a row by its name, and the server matches it the same way.
-    const byType = {}; todo.forEach(c => { const k = c.t + (visOf(c) === 'h' ? '\u0000h' : ''); (byType[k] = byType[k] || []).push(c); });
+    // Hidden copies and copies under fog (#338) group apart from the open ones
+    const byType = {}; todo.forEach(c => { const k = c.t + (unseen(c) ? '\u0000h' : ''); (byType[k] = byType[k] || []).push(c); });
     const jobs = [];
     for (const k of Object.keys(byType)) {
       const list = byType[k], ty = f.types[list[0].t];
@@ -123,7 +124,7 @@
     for (const c of who) {
       const fx = condFx(c, 'save', G.ab), ty = f.types[c.t], bonus = saveBonus(ty, ai);
       if (fx.fail) { G.res[c.id] = { fail: fx.fail, ok: false, bonus }; continue; }
-      const mode = mixMode('', fx), per = mode ? 2 : 1, h = visOf(c) === 'h';   // Hidden copies roll apart, behind the screen (#334)
+      const mode = mixMode('', fx), per = mode ? 2 : 1, h = unseen(c);   // Hidden copies, and copies under fog (#338), roll apart, behind the screen (#334)
       let g = groups.find(x => x.t === c.t && x.h === h && x.mode === mode && (x.list.length + 1) * per <= 20);   // the server takes 20 dice of a kind
       if (!g) groups.push(g = { t: c.t, h, mode, list: [] });
       g.list.push(c);

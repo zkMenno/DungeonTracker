@@ -85,6 +85,9 @@ def enc(fogged):   # fogged(cx, cy) → the encoded cells, as web/board.js and b
     runs.append(k); return '.'.join(b36(r) for r in runs)
 LEFT = enc(lambda cx, cy: cx * C < 1000)   # the left half (squares 0–9) fogged
 
+# the suite's earlier board tests use up most of this address's 240 board calls a minute just before this one: saving
+# the rate limits unchanged resets PocketBase's per-IP counters (as boardhosttest, jointest and feedbacktest do)
+req('PATCH', '/api/settings', {'rateLimits': req('GET', '/api/settings', tok=_su())[1]['rateLimits']}, _su())
 mk = lambda tok, owner, ddb: req('POST', '/api/collections/characters/records', {'ddb_id': ddb, 'owner': owner, 'data': {'id': ddb}, 'visibility': 'private'}, tok)[1]
 (td, idd), (ta, ia), (tb, ib) = user('bfgd'), user('bfga'), user('bfgb')
 ca, cb = mk(ta, ia, 900000002), mk(tb, ib, 900000001)
@@ -193,6 +196,16 @@ s, r = fogs({MID: '*'})
 check('"Fog all": every enemy on the map goes under fog', s == 200 and not any(t['k'] == 'f' for t in board()['tokens']) and len(r['fogged']['t']) == 3, r.get('fogged'))
 s, r = fogs({MID: ''})
 check('"Clear all": every one is back, and the map has no fog left', s == 200 and sum(t['k'] == 'f' for t in board()['tokens']) == 3 and not (board().get('fog') or {}), board())
+# a player's Undo puts the scout back on a square the DM fogged since: their answer names no enemy and no square
+# (reviewer of batch i, 24 Nov: `done` carried the scout's id and where it now hides)
+req('POST', '/api/tables/turns', {'table': T, 'turns': None}, td)
+s, r = req('POST', '/api/board/move', {'table': T, 'id': 'fgscout', 'x': 13, 'y': 4}, tb)
+SQ12 = enc(lambda cx, cy: 1200 <= cx * C and cx * C + C <= 1300 and 400 <= cy * C and cy * C + C <= 500)
+s2, _ = fogs({MID: SQ12})
+s3, r = req('POST', '/api/board/undo', {'table': T}, tb)
+check('a player undoes the scout\'s move back into fog: it leaves their board', s == 200 and s2 == 200 and s3 == 200 and 'fgscout' not in json.dumps(r.get('board')), [s, s2, s3, r])
+check('…and their answer says only who made the step: no enemy id, no square', 'fgscout' not in json.dumps(r.get('done')) and 'x' not in (r.get('done') or {}), r.get('done'))
+fogs({MID: ''})
 fogs({MID: '*'})
 s, _ = req('DELETE', '/api/board/map/' + MID, tok=td)
 b = board()

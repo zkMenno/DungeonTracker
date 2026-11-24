@@ -125,6 +125,35 @@ const B = process.argv[2] || 'http://127.0.0.1:8090', OUT = process.env.OUT || '
   await d.screenshot({ path: path.join(OUT, 'hiddenrolls-mixed-dm-1280.png') });
   await a.screenshot({ path: path.join(OUT, 'hiddenrolls-mixed-player-390.png') });
 
+  // ── #338 meets #334: a copy under the board's fog of war rolls apart too (reviewer of batch i, 24 Nov) ──
+  // Three open raiders, one of them standing on a fully fogged map: before the fix they rolled together in the open as
+  // "Raider ×3", and that row stayed on the players' strip, telling them about one they can't see.
+  ok('a board with a grid', (await call(d, '/api/board/layout', { table: tid, grid: { sq: 100, ox: 0, oy: 0, show: true } })).s === 200);
+  const up = await d.evaluate(async t => { const tk = JSON.parse(localStorage.getItem('pocketbase_auth')).token;
+    const c = document.createElement('canvas'); c.width = 400; c.height = 400; c.getContext('2d').fillRect(0, 0, 400, 400);
+    const bl = await new Promise(r => c.toBlob(r, 'image/jpeg')); const fd = new FormData(); fd.append('file', bl, 'm.jpg');
+    const r = await fetch('/api/board/map/' + t, { method: 'POST', headers: { Authorization: tk }, body: fd }); return r.status; }, tid);
+  const fogged = { types: { hrty1: ty }, num: { hrty1: 3 }, init: {}, lair: false, copies: [
+    { id: 'hrf1', t: 'hrty1', name: 'Raider 1', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
+    { id: 'hrf2', t: 'hrty1', name: 'Raider 2', max: 11, hp: 11, cond: [], lu: 0, sp: [] },
+    { id: 'hrf3', t: 'hrty1', name: 'Raider 3', max: 11, hp: 11, cond: [], lu: 0, sp: [] }] };
+  ok('a fight of three open raiders', (await call(d, '/api/foes/fight', { table: tid, fight: fogged })).s === 200);
+  const placed = await call(d, '/api/board/layout', { table: tid, place: [{ k: 'f', id: 'hrf1', x: 10, y: 1, sz: 1, sp: 6 }, { k: 'f', id: 'hrf2', x: 11, y: 1, sz: 1, sp: 6 }, { k: 'f', id: 'hrf3', x: 1, y: 1, sz: 1, sp: 6 }] });
+  const mid = await call(d, '/api/collections/board_maps/records?filter=' + encodeURIComponent('board="' + ((placed.j || {}).board || {}).id + '"'));
+  const fogR = await call(d, '/api/board/fog', { table: tid, fog: { [((mid.j || {}).items || [{}])[0].id]: '*' } });
+  ok('…Raider 3 stands on the map, the map is all fog: it is under fog for the DM', up === 200 && fogR.s === 200 && ((fogR.j || {}).fogged || { t: [] }).t.map(x => x.id).join() === 'hrf3', [up, fogR]);
+  await d.evaluate(t => { localStorage.removeItem('dm-foes-fight-' + t); const s = JSON.parse(localStorage.getItem('dm-foes-sync') || '{}'); if (s.f) delete s.f[t]; localStorage.setItem('dm-foes-sync', JSON.stringify(s)); }, tid);
+  await d.reload(); await d.waitForSelector('#dmfoes'); await d.waitForFunction(() => document.querySelectorAll('.foerow').length === 3, null, { timeout: 10000 });
+  await d.click('#dmfight'); if (await d.$('#dmfightyes')) await d.click('#dmfightyes');
+  if (await d.getAttribute('#foeeach', 'aria-checked') === 'true') await d.click('#foeeach');
+  const n4 = (await pfeed()).length;
+  await d.waitForSelector('#foeinit:not([disabled])'); await d.click('#foeinit');
+  await a.waitForFunction(n => SR.feed.length >= n + 2, n4, { timeout: 8000 }).catch(() => {});
+  f = await pfeed(); const fresh4 = f.slice(n4);
+  ok('the players see "Initiative Raider ×2" in the open and a stub for the fogged one, never ×3', fresh4.filter(e => /^Initiative Raider ×2$/.test(e.l) && !e.h).length === 1 && fresh4.filter(e => e.h && !e.l).length === 1 && !fresh4.some(e => /×3|Raider 3/.test(e.l)), fresh4);
+  await a.waitForFunction(() => /Raider ×2/.test(JSON.stringify(TR.turns || {})), null, { timeout: 8000 }).catch(() => {});
+  ok('…and their turn strip holds no ×3 and no Raider 3', !/×3|Raider 3/.test(await a.evaluate(() => JSON.stringify(TR.turns || {}))), await a.evaluate(() => JSON.stringify(TR.turns || {})));
+
   ok('no page errors', !a.errs.length && !d.errs.length, a.errs.concat(d.errs));
   await b.close();
 })().catch(e => { console.log('FAIL crashed: ' + (e && e.stack || e)); process.exit(1); });
