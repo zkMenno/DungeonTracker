@@ -507,6 +507,7 @@
       "bookFailed": "The book wouldn’t open. Check your connection and try again.",
       "bookNone": "No monster matches that.",
       "bookMeta": "Challenge {cr}, {kind}, AC {ac}, {hp} HP",
+      "bookNpc": "NPC with {via} stats:",
       "bookAdd": "Add to fight",
       "bookSave": "Save to my list",
       "bookMore": "Show {left} more",

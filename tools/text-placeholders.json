@@ -49,6 +49,7 @@
   "kb": "a file size in kilobytes",
   "kg": "a weight in kg",
   "kind": "a kind, like light or martial",
+  "via": "the stat block an NPC role borrows, like Commoner",
   "l": "a level, like 3rd",
   "label": "the name of a tracker or step",
   "last": "the last item of a list",

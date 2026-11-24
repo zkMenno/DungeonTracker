@@ -162,6 +162,22 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('.foehead'); ok('…the stat block button is still there', await d.evaluate(() => !!document.querySelector('[data-foestat]')));
   await d.click('#foebook'); await d.fill('#foebq', 'zzzz');
   ok('a search with no match says so', await d.waitForFunction(() => /No monster matches/.test(document.querySelector('#foebres').textContent), null, { timeout: 10000 }).then(() => true, () => false));   // (waits: the book may still be loading; flaky before, 11 Nov)
+  // the everyday NPC roles (#293): found by the search only, each with its borrowed stat block, added under its own name
+  await d.fill('#foebq', 'innkeeper');
+  ok('searching "innkeeper" finds the role, marked with the stat block it borrows', await d.waitForFunction(() => { const b = [...document.querySelectorAll('#foebres .foetn')];
+    return b.length === 1 && b[0].querySelector('b').textContent === 'Innkeeper' && /NPC with Commoner stats/.test(b[0].textContent); }, null, { timeout: 10000 }).then(() => true, () => false));
+  await d.screenshot({ path: watch.shot('dm-book-npc-390.png') });
+  const rowsBefore = await d.evaluate(() => document.querySelectorAll(".foerow").length);
+  await d.click('[data-foebadd]');
+  ok('…Add to fight puts an Innkeeper in with Commoner stats', await d.waitForFunction(n => { const r = [...document.querySelectorAll('.foename')].map(e => e.textContent);
+    return r.length === n + 1 && r.some(t => /^Innkeeper/.test(t)); }, rowsBefore, { timeout: 5000 }).then(() => true, () => false));
+  await d.click('[data-foebsave]');
+  await d.fill('#foebq', 'commoner'); await d.waitForFunction(() => [...document.querySelectorAll('#foebres .foetn b')].some(b => b.textContent === 'Commoner'));
+  ok('…Commoner itself is still a plain monster row', await d.evaluate(() => [...document.querySelectorAll('#foebres .foetn')].filter(e => !/NPC with/.test(e.textContent)).some(e => e.querySelector('b').textContent === 'Commoner')));
+  await d.evaluate(() => [...document.querySelectorAll('#foebres .foetype')].find(e => e.querySelector('b').textContent === 'Commoner').querySelector('[data-foebsave]').click());
+  ok('…and saving Commoner after the Innkeeper keeps both (a shared stat block is not the same enemy)', await d.evaluate(() => /saved to your list/.test(document.querySelector('.foebook').textContent)));
+  await d.fill('#foebq', '');
+  ok('…with no search the book lists no roles', await d.waitForFunction(() => document.querySelectorAll('[data-foebadd]').length === 40 && !/NPC with/.test(document.querySelector('#foebres').textContent)).then(() => true, () => false));
   await d.click('#foebclose');
   ok('Close puts the book away', await d.evaluate(() => !document.querySelector('.foebook') && !!document.querySelector('#foebook')));
 
