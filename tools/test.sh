@@ -54,6 +54,8 @@ node tools/test/spell-areas.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || 
 node tools/test/art-prompts.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # monster icons: every SRD monster resolves to its icon or its type icon, drawings clean and small (tools/test/monster-icons.js, #289)
 node tools/test/monster-icons.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+# NPC role and item icons: every role and drawn item family clean and small, every item listed (tools/test/npc-item-icons.js, #331)
+node tools/test/npc-item-icons.js | grep -v "^PASS"; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 # sheet text joined into the engine's HTML without esc() (tools/test/esc-lint.js; job #62)
 if [ -d node_modules/espree ]; then node tools/test/esc-lint.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 else echo "(esc-lint skipped: run npm install once)"; fail=1; fi

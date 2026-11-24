@@ -93,7 +93,7 @@ check('the DM\'s choice wins; "none" hides it; a crafted look is ignored', L('Me
 const M = (src, look) => b.monsterOf(Object.assign({ src, kind: 'Small humanoid' }, look === undefined ? {} : { look }));
 check('a book monster gives its id', M('2024:goblin') === 'goblin' && M('2014:adult-red-dragon') === 'adult-red-dragon');
 check('a chosen look hides the monster (a disguise stays a disguise)', M('2024:goblin', 'none') === '' && M('2024:goblin', 'beast') === '');
-check('a monster not drawn yet gives nothing (its screen shows the type icon)', M('2024:aboleth') === '' && M('2024:constructor') === '');
+check('a part 4 monster gives its id (all drawn since #331); an id with no drawing gives nothing (its screen shows the type icon)', M('2024:aboleth') === 'aboleth' && M('2024:kraken') === 'kraken' && M('2024:constructor') === '');
 check('homebrew and crafted sources give nothing', M('') === '' && M(undefined) === '' && M('2024:') === '' && M('2023:goblin') === '' && M('2024:Goblin') === ''
   && M('2024:../x') === '' && M('2024:a--b') === '' && M('2024:' + 'a'.repeat(41)) === '' && M(['2024:goblin']) === '' && b.monsterOf(null) === '');
 { const sum = b.foesSummary({ types: { g: { src: '2024:goblin', kind: 'Small humanoid' }, h: { src: '2024:doppelganger', kind: 'Medium monstrosity', look: 'none' } },
