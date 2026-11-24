@@ -2858,3 +2858,16 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .mbox.hobox .mbtns{display:flex;justify-content:flex-end;gap:8px}
 .chip.npin{font-size:.75rem}
 .ndmedit{font-style:italic}
+
+/* #346: the concentration check card (src/engine/08b-spells.js ccPaint): at the bottom, over the page, under the roll card */
+.ccask{position:fixed;z-index:55;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);transform:translateX(-50%);width:min(420px,calc(100vw - 24px));
+  padding:12px 12px 10px 14px;border-radius:14px;background:var(--raised);color:var(--ink);border:1px solid var(--brass);
+  box-shadow:0 0 0 2px color-mix(in srgb,var(--brass) 35%,transparent),0 10px 28px rgba(0,0,0,.28);transition:opacity var(--t-menu) var(--ease-out),transform var(--t-menu) var(--ease-out)}
+.ccask.pre{opacity:0;transform:translateX(-50%) translateY(10px)}
+.ccask .cchead{display:flex;align-items:center;gap:8px;font-size:17px}
+.ccask p{margin:4px 0 10px}
+.ccask .ccbtns{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ccask .ccr{display:flex;gap:8px;margin-left:auto}
+.ccask .btn{min-height:44px}
+@media (prefers-reduced-motion:reduce){ .ccask,.ccask.pre{transform:translateX(-50%)} }
+@media (hover:hover) and (pointer:fine){ .turnalert .x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)} }

@@ -285,6 +285,15 @@
     "alertOff": "Off",
     "alertNote": "A buzz (where your phone allows it) and a banner when your turn comes up, and “You’re next” one turn before, while this sheet or its board is on screen.",
     "savedOn": "Your turn alerts are on",
-    "savedOff": "Your turn alerts are off"
+    "savedOff": "Your turn alerts are off",
+    "ccTitle": "Concentration check",
+    "ccBody": "You took damage while concentrating on {spell}. Make a Constitution save, DC {dc}, to keep it.",
+    "ccRoll": "Roll {bonus}",
+    "ccSave": "Concentration save, DC {dc}",
+    "ccSkip": "Skip",
+    "ccSay": "Concentration check: Constitution save, DC {dc}, to keep {spell}.",
+    "ccKept": "DC {dc}: you keep concentrating on {spell}.",
+    "ccLost": "DC {dc} missed: {spell} ends.",
+    "ccBoard": "Constitution save, DC {dc}, to keep {spell}: on your sheet."
   }
 }

@@ -338,6 +338,17 @@ const DM_DEVICE = "dmboard";
 // [name, D&D Beyond condition id] (src/engine/03-play-state.js CONDS): a sheet's synced conditions are ids
 const CONDS_BY_ID = [["Blinded",1],["Charmed",2],["Deafened",3],["Frightened",5],["Grappled",6],["Incapacitated",7],["Invisible",8],["Paralyzed",9],["Petrified",10],["Poisoned",11],["Prone",12],["Restrained",13],["Stunned",14],["Unconscious",15]];
 const CONDS_OF = c => CONDS.filter(n => !!(c && typeof c === "object" && c[n]));
+// The concentration check (#346): damage to a caster who's concentrating and still above 0 HP asks for a Constitution
+// save on their sheet, DC half the damage (rounded down), at least 10 and at most 30 (2024 rules). Kept in the tracker
+// as state.cc, a list of open checks [{dc, sp: the spell, at}] (at most 4, newest last), so the owner's sheet asks
+// wherever the damage came from: this route (the DM on the board), the player's own board (web/board.js) or the sheet
+// (src/engine/12-header.js hurt). The sheet takes an entry off once it's answered. Returns true when one was added.
+function ccAdd(s, amt, now) {
+  if (!s.conc || !(Number(s.hp) > 0) || !(amt > 0)) return false;
+  const keep = (Array.isArray(s.cc) ? s.cc : []).filter(x => x && typeof x === "object" && Number.isInteger(x.dc) && typeof x.sp === "string" && x.sp === s.conc);
+  s.cc = keep.concat([{ dc: Math.min(30, Math.max(10, Math.floor(amt / 2))), sp: String(s.conc).slice(0, 80), at: Number(now) || 0 }]).slice(-4);
+  return true;
+}
 function applyHp(s, hpMax, b, now) {
   const keys = ["delta", "temp", "cond", "conc"].filter(k => b[k] !== undefined);
   if (keys.length !== 1) throw new Error("board: one change at a time");
@@ -352,6 +363,7 @@ function applyHp(s, hpMax, b, now) {
       s.temp = num(s.temp) - tp; s.hp = Math.max(0, was - (amt - tp)); f = ["hp", "temp"];
       if (was <= 0 && amt - tp > 0) { s.dsF = Math.min(3, num(s.dsF) + 1); f.push("dsF"); }
       if (s.hp <= 0 && s.conc) { s.conc = null; f.push("conc"); }
+      else if (ccAdd(s, amt, now)) f.push("cc");   // #346: a concentrating caster still standing gets the CON save prompt
     } else {
       s.hp = Math.min(max, was + d); f = ["hp"];
       if (s.hp > 0 && (s.dsS || s.dsF)) { s.dsS = 0; s.dsF = 0; f.push("dsS", "dsF"); }
@@ -389,4 +401,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };
+module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };

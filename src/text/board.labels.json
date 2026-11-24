@@ -389,6 +389,15 @@
     "alertOff": "Setting choice",
     "alertNote": "Under the setting",
     "savedOn": "Note after choosing On",
-    "savedOff": "Note after choosing Off"
+    "savedOff": "Note after choosing Off",
+    "ccTitle": "The card on the sheet after damage while concentrating; also its name for screen readers",
+    "ccBody": "{spell} = the spell, {dc} = the save's DC",
+    "ccRoll": "Card button: roll the save; {bonus} = the Constitution save bonus, e.g. +3",
+    "ccSave": "Screen readers: what ✍️ I rolled it is for",
+    "ccSkip": "Card button: no save this time, the spell stays",
+    "ccSay": "Screen readers, when the card appears",
+    "ccKept": "Roll card result line",
+    "ccLost": "Roll card result line",
+    "ccBoard": "Board banner's small line; {spell}, {dc}"
   }
 }

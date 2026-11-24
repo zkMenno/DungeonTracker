@@ -122,7 +122,7 @@ function finishLongRest(){
   const rolled = RES.filter(r => r.back).map(r => { const used = Math.max(0, +S[r.key] || 0), x = used ? rollCharges(r.back) : null;
     return { r, x, left: r.max - Math.max(0, used - (x ? x.got : 0)) }; });
   RES.forEach(r => { S[r.key] = 0; }); rolled.forEach(({ r, left }) => { S[r.key] = r.max - left; });
-  S.conc = null; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
+  S.conc = null; S.cc = []; S.active = {}; S.hp = D.hpMax; S.temp = 0; if (S.exh) S.exh--;   // a long rest also takes one exhaustion level off (§12b)
   hdRest(back); save(); paintRes();   // (a new reset point in the hit dice ledger, §3: another device's older spends stay gone)
   restLog = [half ? '{{plain:menu.rest.longRestDoneHalf}}' : '{{plain:menu.rest.longRestDoneFull}}']; restSpent = {}; closeRest();
   const dn = b => b.replace(/([+-])/, ' $1 ');   // '1d6+4' → '1d6 + 4'

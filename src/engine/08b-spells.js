@@ -97,6 +97,65 @@ function concBox(sp){
     + (lock ? '' : toggle('{{spells.concentration.pickASpell}}'))+'</div>'
     + (concOpen && !lock ? picker : '')+'</div>';
 }
+// ── The concentration check (#346, map mode extras) ──
+// Damage to a caster who's concentrating and still above 0 HP asks for the Constitution save, DC half the damage
+// (rounded down), 10 at least, 30 at most. S.cc keeps the open checks [{dc, sp, at}] (newest last, at most 4); the
+// same rule adds them on the server (server/pb_hooks/board_utils.js ccAdd: the DM's damage from the board) and on the
+// player's own board (web/board.js), so this sheet asks wherever the damage came from: a card at the bottom with
+// 🎲 Roll, ✍️ I rolled it (typed dice) and Skip. The roll is the banner's CON save (War Caster and Eldritch Mind give
+// advantage, §20) with the DC on the card; its total keeps or ends the spell (ccApply, from the state before the roll,
+// so a reroll or Bless changes the outcome instead of counting twice). An entry for a spell no longer held is dropped.
+function ccAdd(n){
+  if (!S.conc || !(n > 0)) return;
+  S.cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.sp === S.conc).concat([{ dc: Math.min(30, Math.max(10, Math.floor(n / 2))), sp: S.conc, at: Date.now() }]).slice(-4);
+}
+// the first open check for the spell held now, or null
+const ccNext = () => !VIEW && S && S.conc && Array.isArray(S.cc) ? S.cc.find(x => x && x.sp === S.conc && Number.isInteger(x.dc)) || null : null;
+// takes that check off (answered or skipped); entries for other spells go with it
+function ccDone(at){ S.cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.sp === S.conc && x.at !== at); }
+// The card: shown while a check is open and no roll card is answering it
+function ccPaint(){
+  const k = ccNext(), dk = $('#dock'), busy = !!(k && checkRoll && checkRoll.cc && checkRoll.cc.at === k.at && dk && !dk.hidden);
+  let el = document.getElementById('ccask');
+  if (!k || busy) { if (el) el.remove(); return; }
+  const key = k.sp + '|' + k.at + '|' + k.dc;
+  if (el && el.dataset.k === key) return;
+  const con = D.saves.find(x => x.a === 'con'), fresh = !el;
+  if (!el) { el = document.createElement('div'); el.id = 'ccask'; el.className = 'ccask pre'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '{{attr:board.extras.ccTitle}}'); document.body.appendChild(el); }
+  el.dataset.k = key;
+  el.innerHTML = '<div class="cchead"><span class="emo" aria-hidden="true">🧠</span><b>{{board.extras.ccTitle}}</b></div>'
+    + '<p class="small">{{board.extras.ccBody spell='+esc(k.sp)+' dc='+k.dc+'}}</p>'
+    + '<div class="ccbtns"><button type="button" class="btn small" data-act="ccskip">{{board.extras.ccSkip}}</button><span class="ccr">'
+    + mineBtn('data-act="ccroll"', '{{plain:board.extras.ccSave dc='+k.dc+'}}')
+    + '<button type="button" class="btn small primary" data-act="ccroll">🎲 {{board.extras.ccRoll bonus='+sgn(con ? con.bonus : 0)+'}}</button></span></div>';
+  if (fresh) requestAnimationFrame(() => el.classList.remove('pre'));
+  say('{{plain:board.extras.ccSay spell='+k.sp+' dc='+k.dc+'}}');
+}
+// 🎲 Roll / ✍️ I rolled it: the CON save on the roll card, with the DC
+function ccRoll(){
+  const k = ccNext(); if (!k) return;
+  const s = D.saves.find(x => x.a === 'con'); if (!s) return;
+  const adv = warCaster() || concEdge(), ch = condHint(...condKindOf(s.name+' save')), ce = !warCaster() && concEdge();
+  const why = adv ? '<div class="condnote"><span>'+(ce ? esc('✨ '+(ce.who || '{{plain:sheet.cond.aFeature}}')+': {{plain:sheet.cond.advantage}}') : '{{spells.concentration.warCasterAdv}}')+'</span></div>'
+    + ch.html.replace(/<span>💡[^<]*[Cc]oncentration[^<]*<\/span>/, '').replace('<div class="condnote"></div>', '') : ch.html;
+  rollCheckMode(s.name+' save', s.bonus, adv ? (ch.mode === 'dis' ? 'norm' : 'adv') : (ch.mode || 'norm'), { why, edge: !adv && ch.edge, cc: { dc: k.dc, sp: k.sp, at: k.at } });
+  ccPaint();
+}
+// Skip: the check is dropped and the spell stays (the table decided otherwise)
+function ccSkip(){ const k = ccNext(); if (!k) return; ccDone(k.at); save(); ccPaint(); }
+// The outcome on the roll card k (k.cc): kept or ended, from the state before this roll. Returns true when kept.
+function ccApply(k){
+  const total = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0), kept = total >= k.cc.dc;
+  const conc = kept ? k.ccBefore : (S.conc === k.cc.sp || S.conc === null && k.ccBefore === k.cc.sp ? null : S.conc);
+  const cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.at !== k.cc.at && x.sp === conc);
+  if (S.conc !== conc || JSON.stringify(cc) !== JSON.stringify(S.cc || [])) { S.conc = conc; S.cc = cc; save(); try { paintSpells(); } catch (_) {} }
+  return kept;
+}
+// the result line under the check card's total
+function ccResult(k){
+  const kept = ccApply(k);
+  return '<div class="dthres '+(kept ? 'ok' : 'fail')+'">'+(kept ? '{{board.extras.ccKept dc='+k.cc.dc+' spell='+esc(k.cc.sp)+'}}' : '{{board.extras.ccLost dc='+k.cc.dc+' spell='+esc(k.cc.sp)+'}}')+'</div>';
+}
 // ── Spells tab ─────────────────────────────────────────────────────────────────────────────────────────────
 // The Spell slots card (one row per slot level and Pact Magic, as pips). Its own function so a cast can repaint just
 // this card (paintSpells), not the whole tab.

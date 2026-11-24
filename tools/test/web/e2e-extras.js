@@ -111,7 +111,70 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the menu has the row while at a table', await a.evaluate(() => { menuOpen = true; menuView = 'turnalert'; paintMenu(); return !!document.querySelector('[data-act="turnalert"][data-m="off"]'); }).catch(() => false));
   await a.evaluate(() => { menuOpen = false; paintMenu(); }).catch(() => {});
 
-  // @@PART2@@
+  // ── 2. Concentration check ──
+  await a.goto(a.sheetUrl); await a.waitForSelector('#vitals');
+  // (dice roll by themselves here: the phone would otherwise wait for a throw)
+  await a.evaluate(() => { ui.rolling = 'auto'; saveUi(); S.conc = 'Bless'; S.cc = []; save(); paintVitals(); });
+  await a.waitForFunction(() => !document.querySelector('#ccask'));
+  const playOf = async () => (await call(a, '/api/collections/play/records?filter=' + encodeURIComponent('character="' + a.cid + '"'))).j.items[0].state;
+  // the DM takes 7 from Pip on the board (the play record must hold Bless first)
+  for (let i = 0; i < 30 && (await playOf()).conc !== 'Bless'; i++) await a.waitForTimeout(300);
+  ok('the DM takes 7 from Pip on the board', (await call(d, '/api/board/hp', { table: tid, character: a.cid, delta: -7 })).s === 200);
+  ok('the server notes a concentration check, DC 10', (await playOf()).cc && (await playOf()).cc.slice(-1)[0].dc === 10, (await playOf()).cc);
+  await a.waitForSelector('#ccask', { timeout: 10000 }).catch(() => {});
+  let cc = await a.evaluate(() => { const el = document.querySelector('#ccask'); return el ? el.textContent : ''; });
+  ok('Pip\'s sheet asks for the Constitution save, DC 10, to keep Bless', /DC 10/.test(cc) && /Bless/.test(cc), cc);
+  await a.waitForTimeout(400);
+  { const f = watch.shot('extras-conc-390-light.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
+  // Corwin's board doesn't hear about it (it's Pip's)
+  ok('nobody else gets the check', !(await h.$('#ccnote')) && !(await h.$('#ccask')));
+  // 🎲 Roll: the total decides
+  await a.click('#ccask [data-act="ccroll"]:not(.mine)');
+  await a.waitForFunction(() => checkRoll && checkRoll.cc && !checkRoll.veil, null, { timeout: 15000 }).catch(() => {});
+  const r1 = await a.evaluate(() => { const k = checkRoll, tot = k.t.pick + k.bonus + k.cmd + boostSum(k) + (k.exh || 0); return { tot, conc: S.conc, cc: S.cc.length, line: (document.querySelector('#dock .dthres') || {}).textContent || '' }; });
+  ok('a rolled save keeps or ends Bless by its total (' + r1.tot + ' vs DC 10)', (r1.tot >= 10 ? r1.conc === 'Bless' && /keep/.test(r1.line) : r1.conc === null && /ends/.test(r1.line)) && r1.cc === 0, r1);
+  await a.evaluate(() => closeRoll());
+  await a.waitForTimeout(400);
+  ok('the card is gone once answered', !(await a.$('#ccask')));
+  // ✍️ I rolled it, a typed 2 (+ bonus): Bless ends
+  await a.evaluate(() => { S.conc = 'Bless'; S.cc = []; S.hp = 30; save(); paintVitals(); });
+  for (let i = 0; i < 30 && (await playOf()).conc !== 'Bless'; i++) await a.waitForTimeout(300);
+  ok('the DM takes 9 more', (await call(d, '/api/board/hp', { table: tid, character: a.cid, delta: -9 })).s === 200);
+  await a.waitForSelector('#ccask', { timeout: 10000 }).catch(() => {});
+  if (await a.$('#ccask .mine')) {
+    await a.click('#ccask .mine');
+    await a.waitForSelector('.ownask input'); for (const i of await a.$$('.ownask input')) await i.fill('2'); await a.click('.ownask [data-own="ok"]');   // (two boxes when the save has advantage)
+    await a.waitForFunction(() => checkRoll && checkRoll.cc && !checkRoll.veil && checkRoll.t.pick === 2, null, { timeout: 15000 }).catch(() => {});
+    const r2 = await a.evaluate(() => ({ tot: checkRoll.t.pick + checkRoll.bonus, conc: S.conc }));
+    ok('"I rolled it" with a 2 (' + r2.tot + ' vs DC 10): Bless ends', r2.tot < 10 && r2.conc === null, r2);
+    await a.evaluate(() => closeRoll());
+    for (let i = 0; i < 30 && (await playOf()).conc; i++) await a.waitForTimeout(300);
+    ok('the ended concentration reaches the server', (await playOf()).conc === null || (await playOf()).conc === undefined, (await playOf()).conc);
+  } else ok('"I rolled it" is offered on the card', false);
+  // damage on the sheet itself: 24 → DC 12; Skip keeps the spell
+  await a.evaluate(() => { S.conc = 'Bless'; S.cc = []; S.hp = 40; save(); hurt(24); save(); paintVitals(); });
+  await a.waitForSelector('#ccask', { timeout: 5000 }).catch(() => {});
+  cc = await a.evaluate(() => (document.querySelector('#ccask') || {}).textContent || '');
+  ok('24 damage on the sheet asks for DC 12', /DC 12/.test(cc), cc);
+  await a.click('#ccask [data-act="ccskip"]');
+  ok('Skip: no card, Bless stays', !(await a.$('#ccask')) && await a.evaluate(() => S.conc === 'Bless' && !S.cc.length));
+  // damage that drops Pip to 0 asks nothing (concentration just ends)
+  await a.evaluate(() => { S.hp = 5; S.temp = 0; hurt(10); save(); paintVitals(); });
+  ok('dropping to 0 HP ends Bless and asks nothing', !(await a.$('#ccask')) && await a.evaluate(() => S.conc === null));
+  await a.evaluate(() => { S.hp = 40; save(); paintVitals(); });
+  // Pip's own board: the banner points to the sheet
+  await a.evaluate(() => { S.conc = 'Bless'; S.cc = [{ dc: 11, sp: 'Bless', at: Date.now() }]; save(); });
+  for (let i = 0; i < 30 && !((await playOf()).cc || []).length; i++) await a.waitForTimeout(300);
+  await openBoard(a);
+  await a.waitForSelector('#ccnote', { timeout: 8000 }).catch(() => {});
+  cc = await a.evaluate(() => (document.querySelector('#ccnote') || {}).textContent || '');
+  ok('Pip\'s board says the check waits on the sheet', /DC 11/.test(cc) && /Sheet/.test(cc), cc);
+  await a.goto(a.sheetUrl); await a.waitForSelector('#vitals');
+  await a.waitForSelector('#ccask', { timeout: 8000 }).catch(() => {});
+  ok('back on the sheet, it asks', !!(await a.$('#ccask')));
+  await a.evaluate(() => ccSkip());
+
+  // @@PART3@@
 
   for (const [n, p] of [['DM', d], ['Pip', a], ['Corwin', h]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
   await b.close();

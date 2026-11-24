@@ -287,6 +287,9 @@ function normalizeState(s){
     else { const b = s.base = Object.assign({}, s.base); b.gear = keepGear(b.gear);
       ['spent', 'hd', 'coins'].forEach(k => { b[k] = nums(b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) ? b[k] : {}); });
       resClamp(b); b.coins = coinsSettle(b.coins); } }   // the same limits, so an older baseline shows no stray change
+  // open concentration checks (§8b, #346): [{dc 10–30, sp, at}], at most 4 (other devices and the server add them)
+  if (s.cc !== undefined) s.cc = (Array.isArray(s.cc) ? s.cc : []).filter(x => x && typeof x === 'object' && Number.isInteger(x.dc) && x.dc >= 10 && x.dc <= 30 && typeof x.sp === 'string' && x.sp.length <= 80)
+    .slice(-4).map(x => ({ dc: x.dc, sp: x.sp, at: num(x.at) }));
   // companions' HP (§12c): only {hp, temp} numbers per creature id (a shared tracker is shown to others)
   s.pet = Object.fromEntries(Object.entries(s.pet && typeof s.pet === 'object' ? s.pet : {})
     .filter(([k, v]) => /^\d{1,15}$/.test(k) && v && typeof v === 'object').map(([k, v]) => [k, { hp: Math.max(0, num(v.hp)), temp: Math.max(0, num(v.temp)) }]));

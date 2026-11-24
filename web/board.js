@@ -993,7 +993,25 @@
   };
   function watchPlay(cid) {
     const c = st.chars[cid]; if (!c || !c.playId) return;
-    sub('play:' + cid, 'play', c.playId, e => { if (e.action === 'delete' || !e.record) return; c.play = e.record.state; c.rev = typeof e.record.rev === 'number' ? e.record.rev : c.rev; drawTokens(); if (st.pop && st.pop.id === cid) paintPop(); });
+    sub('play:' + cid, 'play', c.playId, e => { if (e.action === 'delete' || !e.record) return; c.play = e.record.state; c.rev = typeof e.record.rev === 'number' ? e.record.rev : c.rev; drawTokens(); if (st.pop && st.pop.id === cid) paintPop(); if (cid === st.mine) ccNotice(c.play); });
+    if (cid === st.mine) ccNotice(c.play);
+  }
+  // The concentration check (#346) on a player's own board: the sheet asks for the save (src/engine/08b-spells.js
+  // ccPaint); here a banner says so with ← Sheet, until it's answered there or closed here (once per check).
+  let ccShut = '';
+  function ccNotice(s) {
+    const k = s && s.conc && Array.isArray(s.cc) ? s.cc.find(x => x && x.sp === s.conc && Number.isInteger(x.dc)) : null;
+    let el = $('#ccnote'); const key = k ? k.sp + '|' + k.at : '';
+    if (!k || key === ccShut || TABLET) { if (el) el.remove(); return; }
+    if (el && el.dataset.k === key) return;
+    if (el) el.remove();
+    el = document.createElement('div'); el.id = 'ccnote'; el.className = 'turnalert cc pre'; el.setAttribute('role', 'status'); el.dataset.k = key;
+    el.innerHTML = '<span class="emo" aria-hidden="true">🧠</span><span class="tatxt"><b>{{board.extras.ccTitle}}</b><span class="small">'
+      + esc('{{plain:board.extras.ccBoard spell=' + String(k.sp).replace(/[{}]/g, '') + ' dc=' + k.dc + '}}') + '</span></span>'
+      + '<button type="button" class="btn small primary" data-act="back">← {{board.top.sheet}}</button>'
+      + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
+    el.querySelector('.x').addEventListener('click', () => { ccShut = key; el.remove(); });
+    document.body.appendChild(el); requestAnimationFrame(() => el.classList.remove('pre'));
   }
   function listen() {
     sub('board', 'boards', st.board.id, e => { if (e.record && e.action !== 'delete') takeBoard(e.record); });
@@ -1393,7 +1411,11 @@
         const was = Math.min(Math.max(0, +s.hp || 0), D.hpMax);
         if (d < 0) { const tp = Math.min(Math.max(0, +s.temp || 0), amt); s.temp = (+s.temp || 0) - tp; s.hp = Math.max(0, was - (amt - tp));
           if (was <= 0 && amt - tp > 0) s.dsF = Math.min(3, (+s.dsF || 0) + 1);
-          const f = ['hp', 'temp', 'dsF']; if (s.hp <= 0 && s.conc) { s.conc = null; f.push('conc'); } return f; }
+          const f = ['hp', 'temp', 'dsF']; if (s.hp <= 0 && s.conc) { s.conc = null; f.push('conc'); }
+          else if (s.conc && amt > 0) {   // #346: the concentration check, as server/pb_hooks/board_utils.js ccAdd (the sheet asks)
+            s.cc = (Array.isArray(s.cc) ? s.cc : []).filter(x => x && x.sp === s.conc).concat([{ dc: Math.min(30, Math.max(10, Math.floor(amt / 2))), sp: String(s.conc).slice(0, 80), at: Date.now() }]).slice(-4);
+            f.push('cc'); }
+          return f; }
         s.hp = Math.min(D.hpMax, was + amt); if (s.hp > 0 && (s.dsS || s.dsF)) { s.dsS = 0; s.dsF = 0; return ['hp', 'dsS', 'dsF']; } return ['hp'];
       });
       return;
