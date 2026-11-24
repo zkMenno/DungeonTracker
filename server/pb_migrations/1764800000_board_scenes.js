@@ -15,7 +15,8 @@
 //   • boards.stickers: the props on the board, [{id, s, x, y, w, r}]: s "b:<name>" (one of the drawn set) or
 //     "u:<board_stickers id>" (the DM's own), x and y its top-left in squares (tenths), w its width in squares (0.5 to
 //     8), r a quarter turn (0 to 3). At most 60. Written only by POST /api/board/sticker (the DM) and a scene load;
-//     read by whoever reads the board (it hides nothing).
+//     read by whoever reads the board: a sticker under fog is drawn under the black, but its entry isn't
+//     hidden from players (unlike an enemy, #338).
 // Who reads scenes and the DM's stickers: nobody through the records API (every rule null). Only the routes in
 // pb_hooks/scenes.pb.js and server/board_stickers.go, which take the owner from the sign-in, never the body: another
 // DM gets the same 404 as for a scene that doesn't exist.

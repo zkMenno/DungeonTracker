@@ -145,7 +145,7 @@ function storedBytes(app, dm) {
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_scenes WHERE dm = {:d} AND kind = 'scene'",
     "SELECT COALESCE(SUM(bytes), 0) AS n FROM board_stickers WHERE dm = {:d}"]) {
     const row = new DynamicModel({ n: 0 });
-    try { app.db().newQuery(q).bind({ d: dm }).one(row); } catch (_) {}
+    try { app.db().newQuery(q).bind({ d: dm }).one(row); } catch (_) { return QUOTA; }   // can't count: as full (the Go side refuses too)
     n += +row.n || 0;
   }
   return n;
@@ -197,7 +197,8 @@ function keep(tx, r, snap) {
 
 // Lay scene record sc onto table T's board rec: the maps (new records from the scene's files), grid, covers, fog,
 // stickers, tokens, the enemies into the fight. me: the DM. reuse: the Undo (its enemies are still in the fight).
-// → {fr, added: the copy ids that joined the fight, dropped: enemies that didn't fit}
+// → {fr, added: the copy ids that joined the fight, dropped: enemies that didn't fit, hid: {copy id: its vis before}:
+// the enemies under the old board's fog, now Hidden}
 function lay(tx, T, rec, sc, me, reuse) {
   const B = require(`${__hooks}/board_hooks.js`), bu = require(`${__hooks}/board_utils.js`), FG = require(`${__hooks}/board_fog.js`);
   const f = require(`${__hooks}/foes_utils.js`), CV = require(`${__hooks}/board_cover.js`);
@@ -218,19 +219,33 @@ function lay(tx, T, rec, sc, me, reuse) {
     if (typeof fg === "string" && FG.decode(fg, FG.cells(m).w * FG.cells(m).h)) fog[n.id] = fg;
   });
   // the enemies join the fight (the DM screen takes the fight in live; v counts the save, as the fight route does)
-  let fr = B.fightRec(tx, T.id), ids = {}, added = [], dropped = 0;
+  let fr = B.fightRec(tx, T.id), ids = {}, added = [], dropped = 0, hid = {};
   const foes = data.foes || {};
-  if (reuse && Array.isArray(data.added) && fr) fr.set("data", dropCopies(B.J(fr, "data"), data.added));   // the Undo takes the load's enemies out again
-  if ((foes.copies || []).length) {
-    if (!fr) { fr = new Record(tx.findCollectionByNameOrId("foe_fights")); fr.set("table", T.id); fr.set("dm", me); fr.set("v", 0); fr.set("data", { types: {}, copies: [], num: {}, init: {}, lair: false }); }
-    const j = joinEnemies(B.J(fr, "data"), foes, 40, reuse, n => $security.randomStringWithAlphabet(n, "abcdefghijklmnopqrstuvwxyz0123456789"));
-    let clean; try { clean = f.checkFight(j.fight); } catch (_) { clean = null; }
-    if (clean) {
-      ids = j.ids; added = j.added.filter(id => clean.copies.some(c => c.id === id)); dropped = (foes.copies || []).length - Object.keys(ids).length;
-      fr.set("data", clean);
-    } else dropped = (foes.copies || []).length;
+  let fd = fr ? B.J(fr, "data") : null;
+  if (reuse && fd) {
+    fd = dropCopies(fd, data.added);   // the Undo takes the load's enemies out of the fight again
+    // and gives back what the load hid (below)
+    const h = data.hid && typeof data.hid === "object" ? data.hid : {};
+    fd = Object.assign({}, fd, { copies: (fd.copies || []).map(c => c && Object.prototype.hasOwnProperty.call(h, c.id) ? Object.assign({}, c, { vis: h[c.id] || undefined }) : c) });
   }
-  if (fr) { fr.set("fogged", { t: [], f: [] }); fr.set("v", fr.getInt("v") + 1); tx.save(fr); }   // every enemy on the board now; fogStep sorts them again
+  if (!reuse && fr && fd) {
+    // the enemies standing under the old board's fog come off the board with it, but stay in the fight: hidden from
+    // players like a Hidden one (#263), or the players' enemy list would name them now (independent review, 24 Nov).
+    // hid keeps what each was, so the Undo gives it back.
+    const under = new Set(B.fogOf(fr).t.map(t => t.id));
+    fd = Object.assign({}, fd, { copies: (fd.copies || []).map(c => { if (!c || !under.has(c.id) || c.vis === "h") return c; hid[c.id] = c.vis || ""; return Object.assign({}, c, { vis: "h" }); }) });
+  }
+  if ((foes.copies || []).length) {
+    if (!fr) { fr = new Record(tx.findCollectionByNameOrId("foe_fights")); fr.set("table", T.id); fr.set("dm", me); fr.set("v", 0); }
+    const j = joinEnemies(fd, foes, 40, reuse, n => $security.randomStringWithAlphabet(n, "abcdefghijklmnopqrstuvwxyz0123456789"));
+    let clean; try { clean = f.checkFight(j.fight); } catch (_) { clean = null; }
+    if (clean) { ids = j.ids; added = j.added.filter(id => clean.copies.some(c => c.id === id)); fd = clean; }
+    dropped = (foes.copies || []).length - (clean ? Object.keys(ids).length : 0);
+  }
+  if (fr) {
+    let clean = fd; try { clean = f.checkFight(fd); } catch (_) {}
+    fr.set("data", clean); fr.set("fogged", { t: [], f: [] }); fr.set("v", fr.getInt("v") + 1); tx.save(fr);   // every enemy on the board now; fogStep sorts them again
+  }
   const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
   const now = Date.now(), covers = [];
   for (const c of (Array.isArray(data.covers) ? data.covers : []).slice(0, CV.MAX_COVERS)) {
@@ -247,7 +262,7 @@ function lay(tx, T, rec, sc, me, reuse) {
   // the players' summary of the enemies, and those under the scene's fog off their boards, in this same save
   fr = B.fogStep(tx, T, rec, null, fr).fr;
   tx.save(rec);
-  return { fr, added, dropped };
+  return { fr, added, dropped, hid };
 }
 
 // An Undo older than a day goes (with its map copies): the DM's, any table

@@ -30,7 +30,9 @@ routerAdd("POST", "/api/board/scene", (e) => {
     return r; };
   const name = () => { const n = S.plain(b.name, S.NAME); if (!n) throw new BadRequestError("{{plain:server.board.sceneName}}"); return n; };
   const notes = () => { const n = S.plain(b.notes, S.NOTES + 1, true); if (n.length > S.NOTES) throw new BadRequestError("{{plain:server.board.sceneNotesLong}}"); return n; };
-  const undoOf = app => { try { return app.findFirstRecordByFilter("board_scenes", "dm = {:d} && kind = 'undo' && table = {:t}", { d: me, t: at.t.id }); } catch (_) { return null; } };
+  // this table's Undo, while it's kept (a day: an older one is swept at the DM's next save or load)
+  const undoOf = app => { const cut = new Date(Date.now() - S.UNDO_MS).toISOString().replace("T", " ");
+    try { return app.findFirstRecordByFilter("board_scenes", "dm = {:d} && kind = 'undo' && table = {:t} && updated >= {:c}", { d: me, t: at.t.id, c: cut }); } catch (_) { return null; } };
   const info = () => ({ used: S.storedBytes($app, me), quota: S.QUOTA, n: $app.countRecords("board_scenes", $dbx.hashExp({ dm: me, kind: "scene" })), max: S.MAX_SCENES });
   const answer = (rec, fr, extra) => e.json(200, Object.assign(B.fogOut(rec, fr, true), { maps: B.maps(rec.id) }, extra || {}));
 
@@ -79,7 +81,7 @@ routerAdd("POST", "/api/board/scene", (e) => {
       if (op === "load") {
         const sc = mine(tx, b.id);
         // the board as it is now becomes this table's one Undo (it replaces the one before)
-        const old = undoOf(tx);
+        let old = null; try { old = tx.findFirstRecordByFilter("board_scenes", "dm = {:d} && kind = 'undo' && table = {:t}", { d: me, t: T.id }); } catch (_) {}
         const u = old || new Record(tx.findCollectionByNameOrId("board_scenes"));
         if (!old) { u.set("dm", me); u.set("kind", "undo"); u.set("table", T.id); }
         u.set("name", "");
@@ -87,7 +89,7 @@ routerAdd("POST", "/api/board/scene", (e) => {
         S.keep(tx, u, snap);
         const r = S.lay(tx, T, rec, sc, me, false);
         fr = r.fr; dropped = r.dropped;
-        const d = B.J(u, "data") || {}; d.added = r.added; u.set("data", d); tx.save(u);   // the Undo takes these enemies out of the fight again
+        const d = B.J(u, "data") || {}; d.added = r.added; d.hid = r.hid; u.set("data", d); tx.save(u);   // the Undo takes these enemies out of the fight again, and unhides those
       } else {
         const u = undoOf(tx);
         if (!u) throw new BadRequestError("{{plain:server.board.sceneNoUndo}}");

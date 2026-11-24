@@ -219,6 +219,22 @@ f2 = req('GET', '/api/foes/fight?table=' + T2, tok=td)[1]['fight']
 check('…and takes the scene\'s enemies out of that fight again', [c['name'] for c in f2['copies']] == ['Old boss'], f2['copies'])
 s, r = scene({'op': 'undo'}, td, T2); check('a second Undo: nothing to undo', s == 400, [s, r])
 
+# ── A load over a board with an enemy under fog (independent review, 24 Nov) ─────────────────────────────
+upmap(T1, td, jpeg(2000, 1000)); M3 = maps(B1)[0]['id']
+lay({'place': [{'k': 'f', 'id': 'sclurk', 'x': 2, 'y': 2, 'sz': 1, 'sp': 6}]})
+s, r = req('POST', '/api/board/fog', {'table': T1, 'fog': {M3: LEFT}}, td)
+check('set-up: the first table\'s lurker stands under fog again (a new map)', s == 200 and 'Lurker' not in json.dumps(board(B1, ta)) and [t['id'] for t in r['fogged']['t']] == ['sclurk'], r.get('fogged'))
+s, r = scene({'op': 'load', 'id': SC}, td, T1)
+pb1 = board(B1, ta)
+f1 = req('GET', '/api/foes/fight?table=' + T1, tok=td)[1]['fight']
+old = next((c for c in f1['copies'] if c['id'] == 'sclurk'), {})
+check('loading over a board whose lurker stood under fog: no player learns of either lurker', s == 200 and 'Lurker' not in json.dumps(pb1), pb1.get('foes'))
+check('…the old lurker waits in the fight, Hidden', old.get('vis') == 'h', old)
+s, r = scene({'op': 'undo'}, td, T1)
+f1 = req('GET', '/api/foes/fight?table=' + T1, tok=td)[1]
+old = next((c for c in f1['fight']['copies'] if c['id'] == 'sclurk'), {})
+check('Undo: the old lurker is back under the fog (not Hidden), still on no player\'s board', s == 200 and 'vis' not in old and [t['id'] for t in f1.get('fogged', {}).get('t', [])] == ['sclurk'] and 'Lurker' not in json.dumps(board(B1, ta)), [old, f1.get('fogged')])
+
 # ── Limits ───────────────────────────────────────────────────────────────────────────────────────────
 n0 = scene({'op': 'list'})[1]['n']
 for i in range(30 - n0): scene({'op': 'save', 'name': 'Filler %d' % i}, td, T2)
