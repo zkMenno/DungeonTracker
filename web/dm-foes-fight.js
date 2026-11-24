@@ -11,8 +11,9 @@
 //   row that comes up) a d6 per spent action is rolled through /api/roll, and rc or more brings it back. An action
 //   with no to-hit (hit: null) has no attack roll: a breath weapon, its button rolls the damage straight away.
 //   Lair: a switch adds a "Lair" row to the turn order at initiative 20 that loses ties (lairRows, read by turnOrder).
-//   Group save: pick copies, an ability and a DC; one roll per kind of enemy (n d20, two each with advantage or
-//   disadvantage, at most 20 dice a roll as the server takes) and each copy's bonus added here; pass or fail per row.
+//   Group save: pick copies, an ability and a DC; one roll per kind of enemy, its Hidden copies apart (#334) (n d20,
+//   two each with advantage or disadvantage, at most 20 dice a roll as the server takes) and each copy's bonus added
+//   here; pass or fail per row.
 //   Ability scores (ab) and saves (sv) are optional on a type; a save without its own bonus uses the score's modifier.
 //   The switches Behind the screen, Roll each and Roll their hit points are remembered on this device (dm-foes-prefs).
 
@@ -25,16 +26,22 @@
   // (#290 item 3, reviewer of batch e). The table feed gets only the usual stub, as for any roll behind the screen.
   const allHidden = cs => cs.length > 0 && cs.every(c => visOf(c) === 'h');
   const secret = cs => S.hid || allHidden(cs);
+  // a group roll's name: "Raider ×2", or the one copy's own; a Hidden group says so ("Raider ×2 (Hidden)", #334), so it
+  // never shares a turn-order row (keyed by name) with the visible copies of its type
+  const groupName = (ty, list) => list.length > 1 ? ty.name + ' ×' + list.length + (allHidden(list) ? ' (' + '{{plain:home.dm.foes.visH}}' + ')' : '') : list[0].name;
 
   async function rollInitiative(){
     const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
     if (!todo.length || S.busy) return;
-    const byType = {}; todo.forEach(c => (byType[c.t] = byType[c.t] || []).push(c));
+    // grouped by type, and Hidden copies apart from the others (#334): a group rolls in the open unless all of it is
+    // Hidden, so a mixed "Raider ×2" would tell the players about the Hidden one. A Hidden group of several gets its
+    // own name ("Raider ×2 (Hidden)"): the turn order keys a row by its name, and the server matches it the same way.
+    const byType = {}; todo.forEach(c => { const k = c.t + (visOf(c) === 'h' ? '\u0000h' : ''); (byType[k] = byType[k] || []).push(c); });
     const jobs = [];
-    for (const t of Object.keys(byType)) {
-      const list = byType[t], ty = f.types[t];
+    for (const k of Object.keys(byType)) {
+      const list = byType[k], ty = f.types[list[0].t];
       if (S.each && todo.length <= MAX_DEPLOY) list.forEach(c => jobs.push({ name: c.name, ids: [c.id], ib: ty.ib }));
-      else jobs.push({ name: list.length > 1 ? ty.name + ' ×' + list.length : list[0].name, ids: list.map(c => c.id), ib: ty.ib });
+      else jobs.push({ name: groupName(ty, list), ids: list.map(c => c.id), ib: ty.ib });
     }
     const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
@@ -115,16 +122,16 @@
     for (const c of who) {
       const fx = condFx(c, 'save', G.ab), ty = f.types[c.t], bonus = saveBonus(ty, ai);
       if (fx.fail) { G.res[c.id] = { fail: fx.fail, ok: false, bonus }; continue; }
-      const mode = mixMode('', fx), per = mode ? 2 : 1;
-      let g = groups.find(x => x.t === c.t && x.mode === mode && (x.list.length + 1) * per <= 20);   // the server takes 20 dice of a kind
-      if (!g) groups.push(g = { t: c.t, mode, list: [] });
+      const mode = mixMode('', fx), per = mode ? 2 : 1, h = visOf(c) === 'h';   // Hidden copies roll apart, behind the screen (#334)
+      let g = groups.find(x => x.t === c.t && x.h === h && x.mode === mode && (x.list.length + 1) * per <= 20);   // the server takes 20 dice of a kind
+      if (!g) groups.push(g = { t: c.t, h, mode, list: [] });
       g.list.push(c);
     }
     const tid = S.tid; S.busy = true; H.repaint();
     try {
       for (const g of groups) {
         if (S.tid !== tid || S.fight !== f) break;
-        const per = g.mode ? 2 : 1, ty = f.types[g.t], name = g.list.length > 1 ? ty.name + ' ×' + g.list.length : g.list[0].name;
+        const per = g.mode ? 2 : 1, ty = f.types[g.t], name = groupName(ty, g.list);
         const r = await roll(tid, [{ n: g.list.length * per, s: 20 }], 0, '{{plain:home.dm.foes.gsLabel ab=' + AB_SHORT[ai] + ' dc=' + dc + '}}' + ' ' + name, 'other', secret(g.list));
         const v = ((r.vals || [])[0] || []).map(Number);
         g.list.forEach((c, k) => {
