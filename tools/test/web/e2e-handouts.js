@@ -116,6 +116,31 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.waitForSelector('#bhopanel [data-ho="show"]');
   await d.screenshot({ path: watch.shot('ho-board-dm-panel-1280.png') });
 
+  // ── An art-library picture (approved in a live pack: made here by an admin, as arttest.py) ──
+  {
+    const SU0 = await watch.su(B), J = { 'content-type': 'application/json' };
+    const st0 = await (await fetch(B + '/api/collections/staff/records', { method: 'POST', headers: Object.assign({ Authorization: SU0 }, J),
+      body: JSON.stringify({ email: 'hoeart' + t + '@example.test', password: 'Staff-Pass-1234', passwordConfirm: 'Staff-Pass-1234', role: 'admin', name: 'hoeart', totp_secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP' }) })).json();
+    const TA = (await (await fetch(B + '/api/collections/staff/impersonate/' + st0.id, { method: 'POST', headers: Object.assign({ Authorization: SU0 }, J), body: JSON.stringify({ duration: 3600 }) })).json()).token;
+    const slug = 'e2e' + t.toString(36);
+    const pk = (await (await fetch(B + '/api/admin/art/packs', { method: 'POST', headers: Object.assign({ Authorization: TA }, J), body: JSON.stringify({ name: 'E2E pack', slug }) })).json()).item;
+    const art = Buffer.from((await d.evaluate(() => { const c = document.createElement('canvas'); c.width = 256; c.height = 256; const x = c.getContext('2d');
+      x.fillStyle = '#3a7a2a'; x.beginPath(); x.arc(128, 128, 100, 0, 7); x.fill(); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+    const fd = new FormData(); fd.append('pack', pk.id); fd.append('monster', 'goblin'); fd.append('file', new Blob([art], { type: 'image/png' }), 'g.png');
+    const cand = await (await fetch(B + '/api/admin/art/candidate', { method: 'POST', headers: { Authorization: TA }, body: fd })).json();
+    await fetch(B + '/api/admin/art/variant/' + pk.id + '/goblin/approve', { method: 'POST', headers: Object.assign({ Authorization: TA }, J), body: JSON.stringify({ name: cand.name }) });
+    await fetch(B + '/api/admin/art/packs/' + pk.id, { method: 'POST', headers: Object.assign({ Authorization: TA }, J), body: JSON.stringify({ status: 'live' }) });
+    await d.fill('#bhotitle', 'What you see in the reeds');
+    await d.click('#bhopanel [data-ho="lib"]');
+    const thumb = await watch.until(d, sl => { const i = document.querySelector('#bhopanel img[data-art="' + sl + '/goblin"]'); return !!(i && i.complete && i.naturalWidth > 0); }, slug, 10000);
+    ok('the DM\'s art library shows the approved picture (the page\'s CSP lets it through)', thumb);
+    const t2 = Date.now();
+    await d.click('#bhopanel [data-ho="art"][data-pack="' + slug + '"]');
+    const [aa, at] = await Promise.all([picOn(a), picOn(tab)]);
+    ok('the DM shows it: it opens with the picture on Pip\'s sheet and the tablet', aa !== null && at !== null && /reeds/.test(await a.textContent('.homodal')), { pip: aa, tablet: at, ms: Date.now() - t2 });
+    await a.click('.homodal [data-ho="close"]'); await tab.click('#bhoview [data-ho="shut"]');
+  }
+
   // ── Show again ──
   const note = await d.evaluate(() => [...document.querySelectorAll('#bhopanel .bhorow')].map(r => ({ n: r.textContent, id: (r.querySelector('[data-ho="show"]') || {}).dataset.id })).find(x => /innkeeper/.test(x.n)).id);
   await d.click('#bhopanel [data-ho="show"][data-id="' + note + '"]');
@@ -124,9 +149,9 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   await d.click('#bhopanel [data-ho="ask"][data-id="' + note + '"]'); await d.click('#bhopanel [data-ho="remove"][data-id="' + note + '"]');
   ok('the DM removes the note: Pip\'s open copy closes', await watch.until(a, () => !document.querySelector('.homodal')));
   ok('…it\'s gone from Corwin\'s panel', await watch.until(h, () => !/innkeeper/.test(document.querySelector('#bhopanel').textContent)));
-  await tab.click('#bhobtn'); ok('…the tablet lists only the picture', await watch.until(tab, () => document.querySelectorAll('#bhopanel [data-ho="open"]').length === 1));
+  await tab.click('#bhobtn'); ok('…the tablet lists the picture and the art, not the note', await watch.until(tab, () => document.querySelectorAll('#bhopanel [data-ho="open"]').length === 2 && !/innkeeper/.test(document.querySelector('#bhopanel').textContent)));
   await a.evaluate(() => toggleMenu()); await a.waitForSelector('#menubox [data-ho="list"]');
-  ok('…and Pip\'s ☰ says Handouts (1)', /Handouts \(1\)/.test(await a.textContent('#menubox [data-ho="list"]')));
+  ok('…and Pip\'s ☰ says Handouts (2)', /Handouts \(2\)/.test(await a.textContent('#menubox [data-ho="list"]')));
   await a.evaluate(() => toggleMenu());
 
   // ── Pip's board on the phone: the panel and the viewer ──
@@ -182,8 +207,8 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('the DM pins and corrects it', await watch.until(d, () => /goblin at the mill\.(?![\s\S]*goblim)/.test(document.querySelector('#dmjournal').textContent) && /edited by you/.test(document.querySelector('#dmjournal').textContent)));
   await d.locator('#dmjournal').screenshot({ path: watch.shot('ho-dm-partylog-1280.png') });
   await a.goto(a.sheet); await a.waitForSelector('#vitals'); await a.evaluate(() => { goTab('notes'); setNoteScope('party'); }); await watch.notesShown(a, 'party');
-  ok('Pip\'s party log shows the correction, pinned by the DM and marked as edited', await watch.until(a, () => { const n = document.querySelector('#notelist .nt'); return !!n && /goblin at the mill/.test(n.textContent) && !!n.querySelector('.npin') && !!n.querySelector('.ndmedit'); }, null, 10000));
-  await a.locator('#notelist .nt').first().screenshot({ path: watch.shot('ho-sheet-partylog-390.png') });
+  ok('Pip\'s party log shows the correction, pinned by the DM and marked as edited', await watch.until(a, () => { const n = [...document.querySelectorAll('#notelist .nt')].find(x => /goblin at the mill/.test(x.textContent)); return !!n && !!n.querySelector('.npin') && !!n.querySelector('.ndmedit'); }, null, 10000));
+  await a.locator('#notelist .nt', { hasText: 'goblin at the mill' }).first().screenshot({ path: watch.shot('ho-sheet-partylog-390.png') });
   await su('PATCH', '/api/collections/tables/records/' + CT.id, { dm: oldDm });
 
   const errs = [...a.errs, ...h.errs, ...d.errs, ...tab.errs];

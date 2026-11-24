@@ -31,7 +31,7 @@ function hoListen(){
 }
 // ☰ → 📜 Handouts (n): only at a table that has some
 function hoMenuRow(){
-  if (!HO.table || !HO.items.length) return '<span id="homenu" hidden></span>';
+  if (!HO || !HO.table || !HO.items.length) return '<span id="homenu" hidden></span>';
   return '<div id="homenu"><div style="height:8px"></div><button class="menulink" data-ho="list"><span class="mico" aria-hidden="true">📜</span><span class="dst"><b>{{sheet.handouts.menu n='+HO.items.length+'}}</b><span>{{sheet.handouts.menuSub}}</span></span></button></div>';
 }
 const hoName = h => h.title ? esc(h.title) : h.kind === 'note' ? esc(String(h.note).split('\n')[0].slice(0, 60)) : '{{sheet.handouts.picture}}';

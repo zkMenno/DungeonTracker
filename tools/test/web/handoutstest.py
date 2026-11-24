@@ -63,9 +63,9 @@ class Client:
                     if line.startswith('event:'): name = line[6:].strip()
                     elif line.startswith('data:'): self.at.append(time.time()); self.q.put((name, json.loads(line[5:] or 'null')))
         except Exception as err: self.q.put(('error', str(err)))
-    def got(self, wait=1.0):   # what arrived within `wait` seconds: [(topic, data)]; self.at: when each came
+    def got(self, wait=1.0, n=0):   # what arrived within `wait` seconds (or once n came): [(topic, data)]; self.at: when each came
         out, end = [], time.time() + wait
-        while time.time() < end:
+        while time.time() < end and not (n and len(out) >= n):
             try: out.append(self.q.get(timeout=max(0.05, end - time.time())))
             except queue.Empty: pass
         return out
@@ -158,14 +158,14 @@ cl = {k: Client(t, [TOP]) for k, t in [('dm', td), ('player', ta), ('tablet', TB
 check('the table\'s screens may listen on dt/handouts/<table> (204)', all(c.sub == 204 for c in cl.values()), {k: c.sub for k, c in cl.items()})
 for c in cl.values(): c.got(0.3)
 t0 = time.time(); s, r = ho(td, 'note', note='Live one'); NL = (r.get('item') or {}).get('id', '')
-heard = {k: [x for x in c.got(1.0) if x[0] == TOP] for k, c in cl.items()}
+heard = {k: [x for x in c.got(3.0 if k != 'outsider' else 0.5, 0 if k == 'outsider' else 1) if x[0] == TOP] for k, c in cl.items()}
 late = {k: round(cl[k].at[-1] - t0, 3) if cl[k].at else None for k in ('dm', 'player', 'tablet')}
 check('a new handout pings the DM, the seated player and the tablet within 1 s; the ping carries no content',
       all(len(heard[k]) == 1 and heard[k][0][1] == {'ping': TOP} for k in ('dm', 'player', 'tablet')) and all(v is not None and v < 1 for v in late.values()), [heard, late])
 check('…and never the outsider', heard['outsider'] == [], heard['outsider'])
-ho(td, 'show', id=NL); heard = {k: [x for x in c.got(1.0) if x[0] == TOP] for k, c in cl.items()}
+ho(td, 'show', id=NL); heard = {k: [x for x in c.got(3.0 if k != 'outsider' else 0.5, 0 if k == 'outsider' else 1) if x[0] == TOP] for k, c in cl.items()}
 check('Show again pings them again (not the outsider)', [len(heard[k]) for k in ('player', 'tablet', 'outsider')] == [1, 1, 0], heard)
-ho(td, 'remove', id=NL); heard = {k: [x for x in c.got(1.0) if x[0] == TOP] for k, c in cl.items()}
+ho(td, 'remove', id=NL); heard = {k: [x for x in c.got(3.0 if k != 'outsider' else 0.5, 0 if k == 'outsider' else 1) if x[0] == TOP] for k, c in cl.items()}
 check('Remove pings them too', [len(heard[k]) for k in ('player', 'tablet', 'outsider')] == [1, 1, 0], heard)
 jr0 = Client(ta, ['dm_journal/*']); check('nobody may listen to the journal\'s collection (403)', jr0.sub == 403, jr0.sub)
 

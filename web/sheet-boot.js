@@ -149,6 +149,7 @@ window.withV = withV;
   let portrait = '';
   if (ch.portrait && !fromCopy) try { portrait = await portraitUrl(pb, ch, quick(3000)); } catch (_) {}
 
+  const artPics = new Map();   // art-library handout pictures as data: addresses, by "<pack>/<monster>" (handoutPic, #339)
   // What the engine reads to know it runs in the web app (see §03, §17, §21), and its db stand-in.
   window.SHEET = {
     pb, character: ch, mine,
@@ -222,10 +223,14 @@ window.withV = withV;
       return () => { live = false; clearTimeout(timer); if (un) un().catch(() => {}); conn.then(f => f && f()).catch(() => {}); };
     },
     // a handout's picture as an address for <img>: an upload through a file token (the phone copy unless big), an art-library
-    // picture fetched with the sign-in header (GET /api/art/… needs it) as a blob
+    // picture fetched with the sign-in header (GET /api/art/… needs it) as a data: address (the CSP allows no blob:
+    // pictures), kept while the page is open (artPics)
     handoutPic: async (h, big) => {
-      if (h.kind === 'art') { const r = await fetch('/api/art/' + String(h.art).split('/').map(encodeURIComponent).join('/'), { headers: { Authorization: pb.authStore.token } });
-        if (!r.ok) throw new Error('art ' + r.status); return URL.createObjectURL(await r.blob()); }
+      if (h.kind === 'art') { if (artPics.has(h.art)) return artPics.get(h.art);
+        const r = await fetch('/api/art/' + String(h.art).split('/').map(encodeURIComponent).join('/'), { headers: { Authorization: pb.authStore.token } });
+        if (!r.ok) throw new Error('art ' + r.status);
+        const blob = await r.blob(), u = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+        artPics.set(h.art, u); return u; }
       return pb.files.getURL(h, big ? h.file : h.small, { token: await pb.files.getToken() });
     },
     // the Share switch: stored on the character, so every device follows it
