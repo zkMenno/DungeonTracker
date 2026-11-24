@@ -15,9 +15,10 @@
 //   endFx(app, boardId, drop): ends spell areas on a board (phase 2's end-of-spell hooks).
 //   concOf(app, charId): the spell a character's sheet is concentrating on (phase 2's end-of-spell rules).
 //   dmHp(e): POST /api/board/hp, the DM changes a seated character's HP, temporary HP, a condition or concentration (#252).
-//   partyToBoard(app, tableId, charId?): writes the party summary (#252 part 1) onto the table's board: every seated
+//   partyToBoard(app, tableId, charId?, drop?): writes the party summary (#252 part 1) onto the table's board: every seated
 //     character's name, picture, HP, max HP, temporary HP, conditions and concentration (one seat, or all of them).
-//   partyFor(app, charId): partyToBoard for every table the character sits at (play, characters, memberships hooks).
+//   partyFor(app, charId, conc?): partyToBoard for every table the character sits at (play, characters, memberships
+//     hooks); with conc (a tracker save) the caster's ended concentration spell areas go in the same save (#302).
 //   pic(e): GET /api/board/pic/{table}/{character}, a seated character's uploaded portrait for the board.
 //   picsOf(app, dm), picsChanged(app, owner), foePic(e): the DM's own enemy token pictures (#278 job 2): their versions for
 //     the board's foes, the live refresh when one changes, and GET /api/board/foe/{table}/{copy} that serves one.
@@ -361,7 +362,11 @@ function seatOf(app, cid, old, pre) {
 }
 // the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
 const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));
-function partyToBoard(app, tableId, onlyChar) {
+// drop(fx, tokens) (optional, #302): spell areas that end in the same board save (board_fx's concEnded; null = none).
+// One tracker save then reaches the board as one update, the caster's "no longer concentrating" and the spell area's
+// end together: as two saves they could arrive in either order, and the board said "Fog Cloud ended" without
+// "(concentration)" (web/board-fx.js noticeEnded).
+function partyToBoard(app, tableId, onlyChar, drop) {
   const first = boardOf(app, tableId, false);
   if (!first) return;
   // First, outside the write: the sheet model's numbers for the seats this save changes (pre). Then everything is read
@@ -373,7 +378,7 @@ function partyToBoard(app, tableId, onlyChar) {
   // under the field's 16000 bytes whatever the names: measured as stored (& < > become 6 bytes each; 4 for any other
   // character beyond plain ASCII, the most UTF-8 takes), review 19 Nov
   const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
-  // Only the party field changes: a save writes the whole record, so the copy read
+  // Only the party field (and, with drop, fx and tokens) changes: a save writes the whole record, so the copy read
   // above must never be saved (it could put back tokens someone moved meanwhile: review, 19 Nov).
   app.runInTransaction(tx => {
     const rec = boardOf(tx, tableId, false);
@@ -386,21 +391,33 @@ function partyToBoard(app, tableId, onlyChar) {
       if (seat) party.push(seat);
     }
     while (party.length && stored(party) > 15000) party.pop();
-    if (JSON.stringify(J(rec, "party") || []) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
+    const r = drop ? drop(J(rec, "fx") || [], J(rec, "tokens") || []) : null;
+    if (!r && JSON.stringify(J(rec, "party") || []) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
     rec.set("party", party);
+    if (r) { rec.set("fx", r.fx); rec.set("tokens", r.tokens); rec.set("v", rec.getInt("v") + 1); }
     tx.save(rec);
   });
 }
-function partyFor(app, cid) {
+// conc (a tracker save, #302): the spell its sheet now concentrates on (null: none), so the caster's concentration
+// spell areas that ended go in the same board save as their seat (partyToBoard's drop).
+function partyFor(app, cid, conc) {
   if (!/^[a-z0-9]{15}$/.test(String(cid || ""))) return;
-  for (const m of app.findRecordsByFilter("memberships", "character = {:c}", "", 20, 0, { c: cid })) {
-    try { partyToBoard(app, m.getString("table"), cid); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
+  const F = conc === undefined ? null : require((typeof __hooks === "undefined" ? "." : __hooks) + "/board_fx.js");
+  const drop = F ? (fx, tk) => F.concEnded(fx, tk, cid, conc) : null;
+  for (const m of app.findRecordsByFilter("memberships", "character = {:c}", "", 50, 0, { c: cid })) {
+    try { partyToBoard(app, m.getString("table"), cid, drop); } catch (err) { app.logger().warn("board party", "table", m.getString("table"), "error", String(err)); }
   }
 }
 
-// the hooks' entry (board.pb.js): never throws, so a summary that can't be written never fails the save behind it
+// the hooks' entry (board.pb.js): never throws, so a summary that can't be written never fails the save behind it.
+// kind: "seat" (a membership), "char" (a sheet), "play" (a new tracker), "play-update" (a tracker saved: also ends the
+// concentration spell areas its sheet no longer names, #302)
 function partySafe(app, kind, r) {
-  try { if (kind === "seat") partyToBoard(app, r.getString("table")); else partyFor(app, kind === "play" ? r.getString("character") : r.id); }
+  try {
+    if (kind === "seat") partyToBoard(app, r.getString("table"));
+    else if (kind === "play-update") { let conc = null; try { conc = (JSON.parse(r.getString("state") || "{}") || {}).conc || null; } catch (_) {} partyFor(app, r.getString("character"), conc); }
+    else partyFor(app, kind === "play" ? r.getString("character") : r.id);
+  }
   catch (err) { app.logger().warn("board party", "error", String(err)); }
 }
 

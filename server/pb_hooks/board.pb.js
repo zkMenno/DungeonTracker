@@ -122,9 +122,10 @@ routerAdd("POST", "/api/board/redo", (e) => require(`${__hooks}/board_hooks.js`)
 // (each hook runs in its own VM, so each one require()s its helper itself: no shared closure; even a helper that
 // fails to load never fails the save behind it)
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
-// A tracker save writes the summary BEFORE the rest of the chain (board_fx_hooks.pb.js ends concentration effects there):
-// the board then hears "concentration over" before the spell area goes, so it says why it ended (batch 2026-11-19-d)
-onRecordAfterUpdateSuccess((e) => { try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } e.next(); }, "play");
+// A tracker save writes the summary and ends the concentration spell areas its sheet no longer names in ONE board save
+// (#302): the board hears "concentration over" and "the spell area went" together, so it says why it ended. (Two saves,
+// summary first, still reached boards in either order.)
+onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "play-update", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "play");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "char", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "characters");
 onRecordAfterCreateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
 onRecordAfterUpdateSuccess((e) => { e.next(); try { require(`${__hooks}/board_hooks.js`).partySafe(e.app, "seat", e.record); } catch (err) { e.app.logger().warn("board party", "error", String(err)); } }, "memberships");
