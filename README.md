@@ -58,6 +58,12 @@ Wild Magic surge tables are the publisher's text: no file here holds them, tests
 rider tooltips, checks that roll at once, the card patched in place, no scroll-blocking listener over it, the roll speed
 setting and the tile windows' scroll strip.
 `tools/test/own-dice.js` checks ☰ → Dice rolling → My own dice (typed-in real dice, `src/engine/06c-own-dice.js`).
+`tools/test/props.js` (#190) is the property tests: fast-check tries 1,000 generated inputs each against rules that can't
+break (dice text parse → format → parse and roll totals within their min and max, on the sheet and the server; units
+from D&D Beyond's feet and pounds to metric and back; two phones' merge: either phone gets the same tracker, nothing is
+lost, the same copy twice equals once; the Move code's export → import; rests, damage and hit dice within their limits).
+A failure prints fast-check's smallest input and the seed (`PROPS_SEED=<n>` replays it; `PROPS_ONLY=merge,…`, `PROPS_N`);
+a real bug gets a `Job:` issue and a `KNOWN (Job #n)` line until it's fixed.
 `tools/test/rests.js` pins what a short and a long rest give back on every sheet (`afterShort`, `hdAfterLong` in
 `expect.json`; `UPDATE=1` rewrites them, like smoke.js).
 `tools/test/apptester03.js` checks custom items and actions, disguised feats, container fold-outs with their capacity
