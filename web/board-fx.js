@@ -458,9 +458,21 @@
   // ── Listening to the board ───────────────────────────────────────────────────────────────────────────────
   B.fx.on('draw', () => draw());
   B.fx.on('move', e => { if (!e.slide) return; slideIds.add(e.id); setTimeout(() => { slideIds.delete(e.id); }, 270); });
-  let viewRaf = 0;   // a zoom: handles and labels keep their screen size at once (--iz), the labels' widths on the next frame
-  B.view.on(v => { const T = top(); if (T) T.style.setProperty('--iz', String(1 / (v.z || 1))); const L = layer(); if (L) L.classList.toggle('calm', !!(S.phone && v.z < 0.5));
-    if (!viewRaf) viewRaf = requestAnimationFrame(() => { viewRaf = 0; draw(); }); });
+  // a zoom: handles and labels keep their screen size at once (--iz), the labels' widths once the zoom rests. A pan
+  // changes nothing here (areas, marks and handles sit in world space): no redraw, no --iz (#265: on every pan frame
+  // the whole layer was rebuilt and every label restyled)
+  let viewRaf = 0, lastZ = B.view.get().z;
+  B.view.on(v => { if (v.z === lastZ) return; lastZ = v.z;
+    const T = top(); if (T) T.style.setProperty('--iz', String(1 / (v.z || 1))); const L = layer(); if (L) L.classList.toggle('calm', !!(S.phone && v.z < 0.5));
+    clearTimeout(viewRaf); viewRaf = setTimeout(draw, 120); });   // the full redraw once the zoom rests (#265: it ran on every zoom frame)
+  // Rest when quiet (#265, Menno 24 Nov): after 30 s with no touch, key or change on this board, the areas show their
+  // still texture (.quiet, like ☰ → Board effects: Still), so an idle tablet stops drawing the loops all night; the next
+  // touch or change wakes them. (Measured: an idle laptop board with 3 looping areas, about half a core just drawing.)
+  const QUIET_MS = 30000; let quietT = 0;
+  const wake = () => { clearTimeout(quietT); const L = layer(); if (L && L.classList.contains('quiet')) L.classList.remove('quiet');
+    quietT = setTimeout(() => { const L2 = layer(); if (L2) L2.classList.add('quiet'); }, QUIET_MS); };
+  for (const ev of ['pointerdown', 'keydown', 'wheel']) addEventListener(ev, wake, { passive: true, capture: true });
+  B.fx.on('draw', wake); wake();
   { const T = top(); if (T) T.style.setProperty('--iz', String(1 / (B.view.get().z || 1))); }
   REDUCE.addEventListener('change', draw);
   addEventListener('storage', e => { if (e.key === 'dt-board-fx') draw(); });
