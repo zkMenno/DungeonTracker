@@ -121,7 +121,6 @@
       "Stats tab",
       "Abilities, saving throws, skills, senses and proficiencies."
     ],
-    "explain": "Screen-reader label: {ability} {mod}, explain",
     "rollBonus": "Small print: roll bonus",
     "roll": "Screen-reader label: Roll {what} {bonus}",
     "rollBonusTapTo": "Text: = roll bonus, tap to roll",
@@ -400,12 +399,9 @@
     "tempHp": "Button: Temp HP",
     "damageComesOffTemporary": "Text: Damage comes off temporary HP first.",
     "close": "Screen-reader label: Close",
-    "armourClassExplain": "Screen-reader label: Armour Class {ac}, explain",
     "armour": "Text: Armour",
     "armourShort": "Text: Armour, short form (tile label when the tile is too narrow for the full word)",
-    "speedMetresExplain": "Screen-reader label: Speed {m} metres, explain",
     "speed": "Text: Speed",
-    "initiativeExplain": "Screen-reader label: Initiative {bonus}, explain",
     "initiative": "Text: Initiative",
     "initiativeShort": "Text: Initiative, short form (tile label when the tile is too narrow for the full word)",
     "quickRollAnyCheck": "Screen-reader label: Quick roll: any check, save or skill",
@@ -416,11 +412,6 @@
     "core": "Text: Core (first section of the Core stats drawer: Armour, Initiative, Speed)",
     "armourClass": "Text: under the Armour number in the Core stats drawer",
     "metres": "Text: under the Speed number in the Core stats drawer",
-    "hpLabel": [
-      "Screen-reader label: the HP tile",
-      "{temp} is the \"plus … temporary\" text below, when you have temporary HP."
-    ],
-    "hpTemp": "Screen-reader label: temporary HP on the HP tile",
     "tempShort": "HP window: short word after a temporary HP amount in the floating confirmation (\"+7 temp\")",
     "recent": "Small print: before the HP window’s last-used amounts",
     "recentFill": "Screen-reader label: a last-used amount’s button (it fills the Amount box)",
@@ -438,7 +429,6 @@
     "tabCombos": [
       "Tab name: Combos"
     ],
-    "reloadTheSheet": "Screen-reader label: Reload the sheet",
     "reload": "Hover text: Reload",
     "tapToReload": "Hover text: Tap to reload",
     "rest": "Button: ⛺ Rest",
@@ -455,8 +445,11 @@
     "nextSection": "Hover text: Next section (→)",
     "sharedWithYouYou": "Title: · shared with you. You see their tracker live; only they…",
     "previousAndNextSection": "Screen-reader label: Previous and next section",
-    "jumpToASection": "Screen-reader label: Jump to a section",
     "sections": "Button: ↕ Sections",
+    "explainTail": ["Screen-reader only: said after the visible words of a tile that explains itself (Armour, Speed, Initiative, the six abilities)", "Starts with a comma. The tile's own words come first, so a voice-control player can say what they see (#108)."],
+    "hpTail": ["Screen-reader only: said after the HP tile's visible words (Hit points 39/81)", "The tile's own words come first, so a voice-control player can say what they see (#108)."],
+    "reloadTail": ["Screen-reader only: said after the initials on the crest", "Starts with a comma."],
+    "jumpTail": ["Screen-reader only: said after ↕ Sections on the jump button", "Starts with a colon."],
     "playACopy": [
       "Link: 🎭 Play a copy",
       "In the banner of a sheet shared with you: opens a private copy on this device that you can play."

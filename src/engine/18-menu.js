@@ -258,7 +258,7 @@ function toggleMenu(){
   if (menuOpen) { if (restMode) closeRest(); if (rollBoxOpen) closeRollBox(); if (drawerKind && !$('#hpedit').hidden) closeDrawer(); }
   const wasShown = !!(mb && !mb.hidden);
   paintMenu(); if (menuOpen && !wasShown) markKey(mb);
-  if (menuOpen && mb) foldOpen(mb, !wasShown);
+  if (menuOpen && mb) { foldOpen(mb, !wasShown); if (!wasShown) focusIn(mb, keyNow); }
 }
 // ── Dice sets in the menu ──────────────────────────────────────────────────────────────────────────────────
 // diceEdit: the dice list shows ↑ ↓ arrows to reorder instead of picking

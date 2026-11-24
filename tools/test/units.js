@@ -24,8 +24,9 @@ withBrowser(async browser => {
   await p.evaluate(() => showTab('gear')); await p.waitForTimeout(200);
   const carry = await p.evaluate(() => (document.querySelector('[data-carry]') || {}).innerText || '');
   check('…carrying in pounds', /lb/.test(carry) && !/kg/.test(carry), carry);
-  check('…aria-labels too (the Speed tile reads feet)', await p.evaluate(() => /ft|feet/.test(document.querySelector('[data-term="Speed"]').getAttribute('aria-label') || '')),
-    await p.evaluate(() => document.querySelector('[data-term="Speed"]').getAttribute('aria-label')));
+  // (the Speed tile's accessible name is its own words since #108: "Speed 30ft, explain", so it follows the tile)
+  check('…what a screen reader says too (the Speed tile reads feet)', await p.getByRole('button', { name: /^Speed\s*\d+\s*ft\s*,\s*explain$/ }).count() > 0,
+    await p.evaluate(() => document.querySelector('[data-term="Speed"]').textContent));
   await p.click('[data-term="Speed"]'); await p.waitForTimeout(400);
   check('…and things drawn later (the Speed drawer)', await p.evaluate(() => { const t = document.body.innerText; return /\d+ (ft|feet)/.test(t) && !/\d m\b/.test(t); }));
   await shot(p, 'units-imperial-390-dark');

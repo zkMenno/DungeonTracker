@@ -70,7 +70,7 @@ withBrowser(async browser => {
   const a = await look(p);
   check('start: daggers ×2 equipped, in the attacks; shield, cloak and wand counted', a.dagger === 2 && a.attacks.some(t => /^Dagger/.test(t)) && a.attuned === 1 && a.wand, a);
   check('every D&D Beyond row has a Drop button with the item in its label', await p.evaluate(() => {
-    const b = document.querySelector('[data-act="geardrop"][data-k="900100004"]'); return !!b && b.getAttribute('aria-label') === 'Drop one Dagger' && b.textContent === 'Drop one'; }));
+    const b = document.querySelector('[data-act="geardrop"][data-k="900100004"]'); return !!b && b.getAttribute('aria-label') === 'Drop one: Dagger' && b.textContent === 'Drop one'; }));
   check('buttons are at least 44 px tall at 390 px', await p.evaluate(() => [...document.querySelectorAll('.gearctl .btn')].every(b => b.getBoundingClientRect().height >= 44)));
   check('no sideways scroll at 390 px', await p.evaluate(() => document.documentElement.scrollWidth <= 390));
   {
