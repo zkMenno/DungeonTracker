@@ -62,6 +62,7 @@ node tools/test/table-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || 
 node tools/test/board-utils.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
 node tools/test/bg-remove.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # Remove background, the cut-out (#278 job 3)
 node tools/test/board-fx.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode phase 2: spell areas and summons (#256)
+node tools/test/store-clean.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # the store clean-up drops every kind of counter (#313)
 node tools/test/board-cover.js | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1   # map mode: cover shapes and their Undo (#291)
 # Texts: the text files, their labels, the markup rule, the marker scanner and the text editor's settings
 # (tools/test/text-check.js). The build above already stops on a missing text or changed placeholder.
@@ -148,6 +149,8 @@ elif [ -x "$PB_BIN" ]; then
   step "map board, enemy visibility (server: Hidden, Name only, HP bar never reach players, the turn strip and targets too, #263)"; python3 tools/test/web/foevistest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board, who hosts the tablet link (server: the DM and seated players, one each, the DM ends any, a leaving host's link ends, #266)"; python3 tools/test/web/boardhosttest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board hardening (server: a tablet ends with its host's place at the table, wrong codes can't hold the site's slots, #264 #272)"; python3 tools/test/web/boardhardentest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "server memory and races (server: admin charts by GROUP BY, layout removal ends auras, party saves at once, indexes, #313)"; python3 tools/test/web/serverracetest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+  step "D&D Beyond in-flight cap (its own server on 8094 and a stand-in D&D Beyond: never more than 48 at once, #313)"; python3 tools/test/web/ddbbusytest.py | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "joining a table by its Join QR or code (server: finds only, never signs in, campaign filter, old codes, #287)"; python3 tools/test/web/jointest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "map board, the DM's own enemy token pictures (server: owner-only record, board readers only while the enemy is on the board, PNG with transparency, #278)"; python3 tools/test/web/foepicstest.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
   step "access re-check (party and DM access follow D&D Beyond over time)"; python3 tools/test/web/recheck.py "$B" | grep -v '^PASS'; [ "${PIPESTATUS[0]}" = 0 ] || fail=1
