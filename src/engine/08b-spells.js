@@ -113,16 +113,18 @@ function ccAdd(n){
 const ccNext = () => !VIEW && S && S.conc && Array.isArray(S.cc) ? S.cc.find(x => x && x.sp === S.conc && Number.isInteger(x.dc)) || null : null;
 // takes that check off (answered or skipped); entries for other spells go with it
 function ccDone(at){ S.cc = (Array.isArray(S.cc) ? S.cc : []).filter(x => x && x.sp === S.conc && x.at !== at); }
+// #322 + #346: the body says when an ask card (.ccask: the concentration check or an area save) is up, so the Verify to join card steps aside (src/app.css)
+const askFlag = () => document.body.classList.toggle('askopen', !!document.querySelector('.ccask'));
 // The card: shown while a check is open and no roll card is answering it
 function ccPaint(){
   if (typeof asPaint === 'function') setTimeout(asPaint, 0);   // the area save's card waits behind this one (#346)
   const k = ccNext(), dk = $('#dock'), busy = !!(k && checkRoll && checkRoll.cc && checkRoll.cc.at === k.at && dk && !dk.hidden);
   let el = document.getElementById('ccask');
-  if (!k || busy) { if (el) el.remove(); return; }
+  if (!k || busy) { if (el) el.remove(); askFlag(); return; }
   const key = k.sp + '|' + k.at + '|' + k.dc;
   if (el && el.dataset.k === key) return;
   const con = D.saves.find(x => x.a === 'con'), fresh = !el;
-  if (!el) { el = document.createElement('div'); el.id = 'ccask'; el.className = 'ccask pre'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '{{attr:board.extras.ccTitle}}'); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'ccask'; el.className = 'ccask pre'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '{{attr:board.extras.ccTitle}}'); document.body.appendChild(el); askFlag(); }
   el.dataset.k = key;
   el.innerHTML = '<div class="cchead"><span class="emo" aria-hidden="true">🧠</span><b>{{board.extras.ccTitle}}</b></div>'
     + '<p class="small">{{board.extras.ccBody spell='+esc(k.sp)+' dc='+k.dc+'}}</p>'
@@ -170,10 +172,10 @@ const asNext = () => !VIEW && S && S.ask && typeof S.ask === 'object' && S.ask.i
 function asPaint(){
   const k = asNext(), dk = $('#dock'), busy = !!(k && checkRoll && checkRoll.as && checkRoll.as.id === k.id && dk && !dk.hidden);
   let el = document.getElementById('asask');
-  if (!k || busy || document.getElementById('ccask')) { if (el) el.remove(); return; }
+  if (!k || busy || document.getElementById('ccask')) { if (el) el.remove(); askFlag(); return; }
   if (el && el.dataset.k === k.id) return;
   const s = D.saves.find(x => x.a === k.ab), fresh = !el;
-  if (!el) { el = document.createElement('div'); el.id = 'asask'; el.className = 'ccask pre'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '{{attr:board.extras.asTitle}}'); document.body.appendChild(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'asask'; el.className = 'ccask pre'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', '{{attr:board.extras.asTitle}}'); document.body.appendChild(el); askFlag(); }
   el.dataset.k = k.id;
   el.innerHTML = '<div class="cchead"><span class="emo" aria-hidden="true">🛡️</span><b>{{board.extras.asTitle}}</b></div>'
     + '<p class="small">{{board.extras.asBody spell='+esc(k.sp)+' ability='+esc(AS_AB[k.ab] || k.ab)+' dc='+k.dc+'}}'+(k.half ? ' {{board.extras.asHalf}}' : '')+'</p>'

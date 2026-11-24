@@ -2891,4 +2891,4 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .verifynudge .vncode code{font-size:1.125rem;letter-spacing:.04em;padding:6px 10px;border-radius:8px;background:var(--raised);border:1px solid var(--line);user-select:all}
 .verifynudge .btn{min-height:44px;box-sizing:border-box}
 .verifynudge .vnstate{color:var(--muted)}
-body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge{display:none}
+body:has(#syncnudge) #verifynudge,body:has(.tipcard) #verifynudge,body.askopen #verifynudge{display:none}   /* and the ask cards (#346: concentration check, area save), which sit there too; the class is set in src/engine/08b-spells.js */
