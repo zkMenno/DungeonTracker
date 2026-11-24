@@ -3,7 +3,7 @@
 // Beyond or the player through esc() (or textContent). tools/test/escape-text.js poisons every name and text; this
 // test adds the fields it leaves alone because they look like numbers or codes, which a stored sheet can still hold
 // as any text: a custom action's save DC (on its Combat card and its roll card), a feature's level (Traits), an
-// item's use count (Gear). Plus names, item text, a custom action's name and text, a feature's text, a species trait,
+// item's use count (Gear), a class's hit die and level (the hit dice, the level lines; found by the review). Plus names, item text, a custom action's name and text, a feature's text, a species trait,
 // on a Warlock / Sorcerer / Bard (the same payload as escape-text.js).
 // Pass, on every tab with every fold opened, and on the custom action's roll card: no element or attribute the payload
 // made, and the payload's markup shown as text where it was put.
@@ -18,7 +18,10 @@ const sheet = fixtureSheet('sorc-warlock-bard', d => {
   const f = d.classes[0].features[0]; f.level = '3' + EVIL; f.name = 'Pwn feature' + EVIL; f.text = 'It helps.' + EVIL;
   d.race.traits[0].name = 'Pwn trait' + EVIL;
   const it = d.inventory.find(i => i.name === 'Rope') || d.inventory[0];
-  it.name = 'Pwn rope' + EVIL; it.text = 'Knotted.' + EVIL;   // (its text shows only in the item's bubble, not on the panel) it.uses = { max: '3' + EVIL, used: 0 };
+  it.name = 'Pwn rope' + EVIL; it.text = 'Knotted.' + EVIL;   // (its text shows only in the item's bubble, not on the panel)
+  it.uses = { max: '3' + EVIL, used: 0 };
+  // (found by the review: a class's hit die and level reach the Combat tab's hit dice and the "Level 20…" lines)
+  d.classes[0].hitDie = '6' + EVIL; d.classes[1].level = '6' + EVIL;
 }, 'escape-panels');
 
 // in the page: elements or attributes the payload made (data-pwn, an on…= handler, a --pwn style, a quote in a name)
@@ -51,8 +54,15 @@ withBrowser(async b => {
   check('traits: a feature\'s level shows as text', lv.includes(SHOWN), lv);
   // Gear: the item's uses line ("… of 3…") carries the payload as text
   await p.evaluate(() => showTab('gear'));
-  const uses = await p.evaluate(() => { const r = [...document.querySelectorAll('.panel.on .item')].find(e => /Pwn rope/.test(e.textContent)); return r ? r.textContent : ''; });
+  const uses = await p.evaluate(() => { const r = [...document.querySelectorAll('.panel.on .item')].find(e => /Pwn rope/.test(e.textContent)); const u = r && [...r.querySelectorAll('.small.muted')].find(x => /3 Q/.test(x.textContent)); return u ? u.textContent : ''; });
   check('gear: the item\'s use count shows as text', /data-pwn/.test(uses) && uses.includes(SHOWN), uses.slice(0, 200));
+  // Combat: the hit dice (diePips) and the level lines (whoShort on Stats, whoLine on Traits)
+  await p.evaluate(() => showTab('combat'));
+  const hd = await p.evaluate(() => [...document.querySelectorAll('.panel.on .hdgrp, .panel.on .piplbl')].map(e => e.textContent).find(x => x.includes('data-pwn')) || '');
+  check('combat: a class\'s hit die shows as text', hd.includes(SHOWN), hd.slice(0, 160));
+  for (const t of ['stats', 'traits']) { await p.evaluate(k => showTab(k), t);
+    const wl = await p.evaluate(() => [...document.querySelectorAll('.panel.on .wholine')].map(e => e.textContent).find(x => x.includes('data-pwn')) || '');
+    check(t + ': the level line shows a class\'s level as text', wl.includes(SHOWN), wl.slice(0, 160)); }
   // the custom action's roll card (10-panels featRoll): its save line
   await p.evaluate(() => showTab('combat'));
   const btn = await p.$('.panel.on [data-act="featroll"][data-k="c-7"]');
