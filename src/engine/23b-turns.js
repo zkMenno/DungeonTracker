@@ -57,9 +57,11 @@ function trSet(v, quiet){
   // to come (fight + the round that turn falls in), so a Hidden enemy's turn showing up in between ("A hidden figure")
   // never buzzes a second time and says nothing the strip didn't. Nothing on the first read (quiet: opening the sheet).
   const nk = t ? trNextKey(t) : '', nwas = TR.nkey; TR.nkey = nk;
+  const tm = typeof tmNudge === 'function' ? tmNudge(quiet) : '';   // condition timers: new counts, and "ends next round" (§12b, #346)
   if (quiet) return;
-  if (now) turnAlert('mine', t.round);
-  else if (nk && nk !== nwas) turnAlert('next', t.round);
+  if (now && turnAlertsOn()) turnAlert('mine', t.round, tm);
+  else if (nk && nk !== nwas && turnAlertsOn()) turnAlert('next', t.round, tm);
+  else if (tm) turnBanner('tm', '⏳', tm, '{{board.extras.tmSoonSub}}');
 }
 // the key of this character's coming turn when it's next in t (one before), else ''
 function trNextKey(t){
@@ -72,18 +74,23 @@ const turnAlertsOn = () => { try { return localStorage.getItem('dt-turn-alert') 
 // The banner across the top and, where the phone allows (Android Chrome; not iPhones), a buzz. Only while this page is
 // on screen: a sheet in a background tab stays quiet (the board, if that's what's showing, alerts instead).
 // kind 'mine' | 'next'. Tap or ✕ closes it; it goes by itself after 6 s (your turn) or 4 s.
-function turnAlert(kind, round){
+// (tm: a condition timer's nudge, §12b tmNudge, said on the banner's second line instead of the round)
+function turnAlert(kind, round, tm){
   if (!turnAlertsOn() || document.visibilityState === 'hidden') return;
   try { if (navigator.vibrate) navigator.vibrate(kind === 'mine' ? [180, 90, 180] : 90); } catch (_) {}
+  turnBanner(kind, kind === 'mine' ? '⚔️' : '⏭️', kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}', tm ? '⏳ ' + tm : '{{sheet.turns.round n=' + round + '}}');
+}
+// the banner itself (also the condition timers' nudge, §12b tmNudge): words already HTML
+function turnBanner(kind, emo, title, sub){
+  if (document.visibilityState === 'hidden') return;
   const old = document.getElementById('turnalert'); if (old) old.remove();
   const el = document.createElement('div'); el.id = 'turnalert'; el.className = 'turnalert pre ' + kind; el.setAttribute('role', 'status');
-  el.innerHTML = '<span class="emo" aria-hidden="true">' + (kind === 'mine' ? '⚔️' : '⏭️') + '</span><span class="tatxt"><b>'
-    + (kind === 'mine' ? '{{board.extras.yourTurn}}' : '{{board.extras.youreNext}}') + '</b><span class="small">{{sheet.turns.round n=' + round + '}}</span></span>'
+  el.innerHTML = '<span class="emo" aria-hidden="true">' + emo + '</span><span class="tatxt"><b>' + title + '</b><span class="small">' + sub + '</span></span>'
     + '<button type="button" class="x" aria-label="{{attr:board.extras.closeAlert}}">×</button>';
   el.addEventListener('click', () => el.remove());
   document.body.appendChild(el);
   requestAnimationFrame(() => el.classList.remove('pre'));
-  setTimeout(() => { if (el.isConnected) el.remove(); }, kind === 'mine' ? 6000 : 4000);
+  setTimeout(() => { if (el.isConnected) el.remove(); }, kind === 'next' ? 4000 : 6000);
 }
 
 // ── Drawing ────────────────────────────────────────────────────────────────────────────────────────────────

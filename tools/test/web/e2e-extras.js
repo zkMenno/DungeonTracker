@@ -174,7 +174,53 @@ const B = process.argv[2] || 'http://127.0.0.1:8090';
   ok('back on the sheet, it asks', !!(await a.$('#ccask')));
   await a.evaluate(() => ccSkip());
 
-  // @@PART3@@
+  // ── 3. Condition timers ──
+  ok('round 3, Pip\'s turn', (await setTurns(1, 3, L3)).s === 200);
+  await a.waitForFunction(() => TR.turns && TR.turns.round === 3 && TR.turns.cur === 1, null, { timeout: 8000 }).catch(() => {});
+  await a.evaluate(() => { if (!condOn('Poisoned')) condToggle('Poisoned'); openDrawer('cond'); });
+  await a.waitForSelector('[data-act="condtm"][data-c="Poisoned"][data-d="1"]');
+  await a.click('[data-act="condtm"][data-c="Poisoned"][data-d="1"]'); await a.click('[data-act="condtm"][data-c="Poisoned"][data-d="1"]');
+  const tmv = await a.evaluate(() => ({ left: tmLeftOf('Poisoned'), u: S.ctm.Poisoned, box: (document.querySelector('.condtmbox') || {}).textContent || '' }));
+  ok('Pip gives Poisoned 2 rounds in the drawer', tmv.left === 2 && /2 rounds/.test(tmv.box), tmv);
+  await a.waitForTimeout(400);
+  { const f = watch.shot('extras-timer-390-light.png'); await a.screenshot({ path: f }); console.log('screenshot: ' + f); }
+  await a.evaluate(() => closeDrawer());
+  { const c = await a.evaluate(() => { const el = document.querySelector('#condrow .condtm'); return el ? el.innerHTML : ''; }); ok('the chip says ⏳2', /2$/.test(c), c); }
+  const playTm = async () => (await playOf()).ctm || {};
+  for (let i = 0; i < 30 && !(await playTm()).Poisoned; i++) await a.waitForTimeout(300);
+  const tokTxt = async (p, id) => p.evaluate(id => { const el = document.querySelector('.btok[data-id="' + id + '"] .bconds'); return el && !el.hidden ? el.textContent : ''; }, id);
+  await h.waitForFunction(id => { const el = document.querySelector('.btok[data-id="' + id + '"] .bconds'); return el && / 2$/.test(el.textContent); }, a.cid, { timeout: 10000 }).catch(() => {});
+  ok('Corwin\'s board: Pip\'s token shows ⏳2', / 2$/.test(await tokTxt(h, a.cid)), await tokTxt(h, a.cid));
+  // round 4: still 2 until Pip's own row comes round; then 1 and the nudge
+  await setTurns(2, 3, L3); await setTurns(0, 4, L3);
+  await a.waitForFunction(() => TR.turns && TR.turns.round === 4 && TR.turns.cur === 0, null, { timeout: 8000 }).catch(() => {});
+  ok('round 4 before Pip\'s turn: 2 left', await a.evaluate(() => tmLeftOf('Poisoned')) === 2);
+  await clear(a);
+  await setTurns(1, 4, L3);
+  await a.waitForFunction(() => TR.turns && TR.turns.round === 4 && TR.turns.cur === 1, null, { timeout: 8000 }).catch(() => {});
+  await a.waitForFunction(() => { const el = document.querySelector('#turnalert'); return el && /ends next round/.test(el.textContent); }, null, { timeout: 5000 }).catch(() => {});
+  ok('one round before: "Poisoned ends next round" on Pip\'s phone', /Poisoned ends next round/.test((await banner(a) || {}).txt || ''), await banner(a));
+  ok('…and 1 left', await a.evaluate(() => tmLeftOf('Poisoned')) === 1);
+  await setTurns(2, 4, L3); await setTurns(0, 5, L3);
+  ok('still on until Pip\'s row in round 5', (await playOf()).cond.Poisoned === true);
+  await setTurns(1, 5, L3);
+  ok('the server ends Poisoned on Pip\'s row in round 5', !(await playOf()).cond.Poisoned && !(await playTm()).Poisoned, await playOf());
+  await a.waitForFunction(() => !condOn('Poisoned'), null, { timeout: 10000 }).catch(() => {});
+  ok('Pip\'s sheet: Poisoned is gone', await a.evaluate(() => !condOn('Poisoned')));
+  // the DM on the board: Corwin Blinded for 1 round through the route
+  ok('the DM blinds Corwin', (await call(d, '/api/board/hp', { table: tid, character: h.cid, cond: { n: 'Blinded', on: true } })).s === 200);
+  const tmr = await call(d, '/api/board/hp', { table: tid, character: h.cid, tm: { n: 'Blinded', r: 1 } });
+  ok('…for 1 round (the route answers the timer)', tmr.s === 200 && tmr.j.ctm && tmr.j.ctm.Blinded && tmr.j.ctm.Blinded.r === 6, tmr.j);
+  ok('a timer on a condition that isn\'t on is refused', (await call(d, '/api/board/hp', { table: tid, character: h.cid, tm: { n: 'Prone', r: 2 } })).s === 400);
+  ok('a player can\'t use the DM\'s route', (await call(a, '/api/board/hp', { table: tid, character: h.cid, tm: { n: 'Blinded', r: 3 } })).s === 404);
+  await setTurns(2, 5, L3); await setTurns(0, 6, L3);
+  const corwinPlay0 = async () => (await call(h, '/api/collections/play/records?filter=' + encodeURIComponent('character="' + h.cid + '"'))).j.items[0].state;
+  ok('Corwin\'s Blinded still on before the row it was set on', (await corwinPlay0()).cond.Blinded === true);
+  await setTurns(1, 6, L3);
+  const corwinPlay = async () => (await call(h, '/api/collections/play/records?filter=' + encodeURIComponent('character="' + h.cid + '"'))).j.items[0].state;
+  ok('Corwin\'s Blinded ends a round on, on the row it was set on', !(await corwinPlay()).cond.Blinded, (await corwinPlay()).cond);
+
+  // @@PART4@@
 
   for (const [n, p] of [['DM', d], ['Pip', a], ['Corwin', h]]) ok('no script errors or CSP blocks (' + n + ')', !p.errs.length, p.errs);
   await b.close();

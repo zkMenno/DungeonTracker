@@ -338,6 +338,50 @@ const DM_DEVICE = "dmboard";
 // [name, D&D Beyond condition id] (src/engine/03-play-state.js CONDS): a sheet's synced conditions are ids
 const CONDS_BY_ID = [["Blinded",1],["Charmed",2],["Deafened",3],["Frightened",5],["Grappled",6],["Incapacitated",7],["Invisible",8],["Paralyzed",9],["Petrified",10],["Poisoned",11],["Prone",12],["Restrained",13],["Stunned",14],["Unconscious",15]];
 const CONDS_OF = c => CONDS.filter(n => !!(c && typeof c === "object" && c[n]));
+// ── Condition timers (#346) ─────────────────────────────────────────────────────────────────────────────────
+// A condition given a duration in rounds counts down as the turn order goes round and ends by itself: N rounds after it
+// was set, on the same row of the order (the spell areas' rule, board_fx.js "until"). Kept in the tracker as state.ctm
+// {condition: {s: the fight (turns.since), r: the round it ends in, k: the row it was set on ("c:<character>" or
+// "n:<name>")}}, merged entry by entry like state.cond. The row is matched by who it is, not its place, so a Hidden
+// enemy's row showing up in the players' list (board_utils turnsSeen) doesn't move the end. Ends: POST /api/tables/turns
+// (table.pb.js, timersUp on every seated tracker). The sheet (src/engine/12b-conditions.js) and the board
+// (web/board.js) show "⏳ n" with the same arithmetic (tmLeft) and nudge the owner one round before.
+const tmKey = row => !row ? "" : row.c ? "c:" + row.c : "n:" + String(row.n || "");
+// rounds left on a timer in this order (0 or less: over), or null when the order is another fight or none
+function tmLeft(u, turns) {
+  if (!u || !turns || !Array.isArray(turns.list) || Number(turns.since) !== Number(u.s)) return null;
+  const cur = Number(turns.cur) || 0, at = turns.list.findIndex(x => tmKey(x) === u.k);
+  return Number(u.r) - Number(turns.round) + (at >= 0 && cur < at ? 1 : 0);
+}
+// a timer for n rounds from now (the current row), or null outside a fight
+function tmNew(turns, n) {
+  if (!turns || !Array.isArray(turns.list) || !turns.list.length || !Number(turns.since)) return null;
+  const cur = Math.min(turns.list.length - 1, Math.max(0, Number(turns.cur) || 0));
+  return { s: Number(turns.since), r: (Number(turns.round) || 1) + n, k: tmKey(turns.list[cur]).slice(0, 80) };
+}
+// state.ctm cleaned: known conditions that are on, well-formed timers only
+function tmClean(s) {
+  const out = {}, c = s.cond && typeof s.cond === "object" ? s.cond : {}, m = s.ctm && typeof s.ctm === "object" && !Array.isArray(s.ctm) ? s.ctm : {};
+  for (const n of Object.keys(m)) { const u = m[n]; if (CONDS.indexOf(n) >= 0 && c[n] && u && Number.isFinite(+u.s) && Number.isInteger(+u.r) && typeof u.k === "string") out[n] = { s: +u.s, r: +u.r, k: u.k.slice(0, 80) }; }
+  return out;
+}
+// Ends the timers that have run out in this order (the condition and its timer go) and drops timers from another
+// fight (the condition stays). Changes s; returns the fields changed (empty: nothing to save).
+function timersUp(s, turns, now) {
+  const m = s.ctm && typeof s.ctm === "object" && !Array.isArray(s.ctm) ? s.ctm : null;
+  if (!m || !turns) return [];
+  const f = [];
+  for (const n of Object.keys(m)) {
+    const left = tmLeft(m[n], turns);
+    if (left !== null && left > 0) continue;
+    s.ctm = Object.assign({}, s.ctm); delete s.ctm[n]; f.push("ctm." + n);
+    if (left !== null && s.cond && s.cond[n]) { s.cond = Object.assign({}, s.cond); delete s.cond[n]; f.push("cond." + n); }
+  }
+  if (f.length) { s.at = s.at && typeof s.at === "object" ? s.at : {}; s.by = s.by && typeof s.by === "object" ? s.by : {};
+    for (const k of f) { s.at[k] = Math.max(now, (Number(s.at[k]) || 0) + 1); s.by[k] = DM_DEVICE; } }
+  return f;
+}
+
 // The concentration check (#346): damage to a caster who's concentrating and still above 0 HP asks for a Constitution
 // save on their sheet, DC half the damage (rounded down), at least 10 and at most 30 (2024 rules). Kept in the tracker
 // as state.cc, a list of open checks [{dc, sp: the spell, at}] (at most 4, newest last), so the owner's sheet asks
@@ -349,8 +393,8 @@ function ccAdd(s, amt, now) {
   s.cc = keep.concat([{ dc: Math.min(30, Math.max(10, Math.floor(amt / 2))), sp: String(s.conc).slice(0, 80), at: Number(now) || 0 }]).slice(-4);
   return true;
 }
-function applyHp(s, hpMax, b, now) {
-  const keys = ["delta", "temp", "cond", "conc"].filter(k => b[k] !== undefined);
+function applyHp(s, hpMax, b, now, turns) {
+  const keys = ["delta", "temp", "cond", "conc", "tm"].filter(k => b[k] !== undefined);
   if (keys.length !== 1) throw new Error("board: one change at a time");
   const max = Math.max(1, Number(hpMax) || 1), num = v => (Number.isFinite(+v) ? +v : 0);
   let f;
@@ -375,6 +419,16 @@ function applyHp(s, hpMax, b, now) {
     s.cond = Object.assign({}, s.cond && typeof s.cond === "object" ? s.cond : {});
     if (c.on) s.cond[n] = true; else delete s.cond[n];
     f = ["cond." + n];
+    if (!c.on && s.ctm && s.ctm[n]) { s.ctm = Object.assign({}, s.ctm); delete s.ctm[n]; f.push("ctm." + n); }   // its timer goes with it (#346)
+  } else if (keys[0] === "tm") {
+    // #346: a timer on a condition that's on: {n, r: rounds 1 to 100, or 0 for none}; only while a fight runs
+    const c = b.tm || {}, n = String(c.n || ""), r = Number(c.r);
+    if (CONDS.indexOf(n) < 0 || !(s.cond && s.cond[n]) || !Number.isInteger(r) || r < 0 || r > 100) throw new Error("board: bad timer");
+    const u = r ? tmNew(turns, r) : null;
+    if (r && !u) throw new Error("board: timers need a fight");
+    s.ctm = Object.assign({}, s.ctm && typeof s.ctm === "object" ? s.ctm : {});
+    if (u) s.ctm[n] = u; else delete s.ctm[n];
+    f = ["ctm." + n];
   } else { if (b.conc !== null) throw new Error("board: bad change"); s.conc = null; f = ["conc"]; }
   s.at = s.at && typeof s.at === "object" ? s.at : {}; s.by = s.by && typeof s.by === "object" ? s.by : {};
   for (const k of f) { s.at[k] = Math.max(now, num(s.at[k]) + 1); s.by[k] = DM_DEVICE; }
@@ -401,4 +455,4 @@ function histOf(undo, redo) {
   return { u: u.length, r: r.length, lu: u.length ? u[u.length - 1] : null, lr: r.length ? r[r.length - 1] : null };
 }
 
-module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };
+module.exports = { LOOKS, lookOf, monsterOf, name, autoName, nextName, baseName, CONDS_BY_ID, applyHp, ccAdd, tmKey, tmLeft, tmNew, tmClean, timersUp, DM_DEVICE, CONDS_OF, CODE_ABC, CODE_LEN, cleanCode, addrKey, checkGrid, checkToken, applyLayout, checkMapPlace, mayMove, applyMove, applyHistory, foesSummary, visOf, turnsSeen, dist, turnKey, DEFAULT_GRID, MAX_TOKENS, OLD_LEN, sameJson, histOf, npcOf };

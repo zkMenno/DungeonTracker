@@ -398,6 +398,17 @@
     "ccSay": "Screen readers, when the card appears",
     "ccKept": "Roll card result line",
     "ccLost": "Roll card result line",
-    "ccBoard": "Board banner's small line; {spell}, {dc}"
+    "ccBoard": "Board banner's small line; {spell}, {dc}",
+    "tmHow": "Conditions drawer, above the timers (only during a fight)",
+    "tmRounds": "A timer's value",
+    "tmNone": "A condition with no timer",
+    "tmDown": "Screen readers: −",
+    "tmUp": "Screen readers: +",
+    "tmSet": "Screen readers, after a change",
+    "tmOff": "Screen readers, after the timer is taken off",
+    "tmLeft": "Tooltip on ⏳ n",
+    "tmSoon": "Banner one round before a condition's timer runs out",
+    "tmSoonMany": "The same for several; {names} = a comma list",
+    "tmSoonSub": "Banner's small line"
   }
 }

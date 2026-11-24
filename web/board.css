@@ -293,3 +293,7 @@ body.mode-fog .bstage{cursor:crosshair}
 .turnalert .x:focus-visible{outline:2px solid var(--brass);outline-offset:-2px}
 @media (prefers-reduced-motion:reduce){ .turnalert,.turnalert.pre{transform:translateX(-50%)} }
 @media (hover:hover) and (pointer:fine){ .turnalert .x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)} }
+.bptms{margin-top:8px}
+.bptm{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.bptm .bstep{display:flex;align-items:center;gap:6px}
+.bptm .bstep .btn{min-width:44px;min-height:44px}

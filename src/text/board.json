@@ -294,6 +294,17 @@
     "ccSay": "Concentration check: Constitution save, DC {dc}, to keep {spell}.",
     "ccKept": "DC {dc}: you keep concentrating on {spell}.",
     "ccLost": "DC {dc} missed: {spell} ends.",
-    "ccBoard": "Constitution save, DC {dc}, to keep {spell}: on your sheet."
+    "ccBoard": "Constitution save, DC {dc}, to keep {spell}: on your sheet.",
+    "tmHow": "How many rounds? It ends by itself when the order comes back to this turn that many times.",
+    "tmRounds": "{n} rounds",
+    "tmNone": "Until removed",
+    "tmDown": "{name}: one round less",
+    "tmUp": "{name}: one round more",
+    "tmSet": "{name} ends in {n} rounds",
+    "tmOff": "{name} lasts until removed",
+    "tmLeft": "{n} rounds left",
+    "tmSoon": "{name} ends next round",
+    "tmSoonMany": "{names} end next round",
+    "tmSoonSub": "It ends by itself when the turn comes round."
   }
 }

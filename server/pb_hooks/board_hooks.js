@@ -407,9 +407,9 @@ function dmHp(e) {
     if (!s.stamp || s.stamp !== f.sy) { why = "sheetFirst"; return; }
     const max = f.mx;
     if (!max) { why = "sheetFirst"; return; }
-    try { bu.applyHp(s, max, b, Date.now()); } catch (err) { why = "bad:" + String(err.message || err); return; }
+    try { bu.applyHp(s, max, b, Date.now(), J(T, "turns")); } catch (err) { why = "bad:" + String(err.message || err); return; }
     p.set("state", s); p.set("rev", p.getInt("rev") + 1); tx.save(p);
-    out = { hp: Math.min(Math.max(0, +s.hp || 0), max), max, temp: Math.max(0, +s.temp || 0), cond: bu.CONDS_OF(s.cond), conc: s.conc || null };
+    out = { hp: Math.min(Math.max(0, +s.hp || 0), max), max, temp: Math.max(0, +s.temp || 0), cond: bu.CONDS_OF(s.cond), conc: s.conc || null, ctm: bu.tmClean(s) };
   }); } catch (err) { if (!why) throw err; }
   if (why === "gone") throw new NotFoundError("{{plain:server.table.notThere}}");
   if (why === "sheetFirst") throw new BadRequestError("{{plain:server.board.sheetFirst}}");
@@ -458,8 +458,9 @@ function seatOf(app, cid, old) {
   const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (f.cur != null ? f.cur : max)), max);
   const temp = Math.max(0, Math.min(9999, Number(s ? s.temp : f.temp) || 0));
   const cond = s ? bu.CONDS_OF(s.cond) : bu.CONDS_OF(Object.fromEntries(bu.CONDS_BY_ID.filter(c => f.cond.indexOf(c[1]) >= 0).map(c => [c[0], true])));
-  return { id: cid, n: bu.name(f.name || f.n), pic: f.pic, av: f.av, hp, max, temp, cond,
-    conc: s && s.conc ? bu.name(String(s.conc)) : null, st: f.st };
+  const tm = s ? bu.tmClean(s) : {};   // condition timers (#346): every board counts them down from the turn order
+  return Object.assign({ id: cid, n: bu.name(f.name || f.n), pic: f.pic, av: f.av, hp, max, temp, cond,
+    conc: s && s.conc ? bu.name(String(s.conc)) : null, st: f.st }, Object.keys(tm).length ? { tm } : {});
 }
 // the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
 const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));

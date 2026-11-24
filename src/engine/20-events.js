@@ -165,6 +165,7 @@ document.addEventListener('click', e => {
     case 'castat': return castAt(ds.spell, +ds.l, ds.k);
     case 'boardplace': return boardPlace(ds.spell, +ds.l || 0);   // 📍 Place on board (map mode phase 2, §8b)
     case 'turnalert': return setTurnAlert(ds.m);
+    case 'condtm': return condTm(ds.c, +ds.d);   // a condition timer one round shorter or longer (§12b, #346)
     case 'ccroll': return ccRoll();   // the concentration check's 🎲 Roll / ✍️ I rolled it (§8b, #346)
     case 'ccskip': return ccSkip();   // ☰ → Your turn alerts: On / Off (§18, #346)
     case 'boardfx': return setBoardFx(ds.m);   // ☰ → Board effects: Animated / Still (§18)

@@ -165,6 +165,20 @@
     if (cid) return (seat && seat.n) || memberName(cid) || '{{plain:board.who.someone}}';
     return '{{plain:board.who.someone}}';
   }
+  // ── Condition timers (#346; the rule: server/pb_hooks/board_utils.js tmLeft, the sheet's src/engine/12b-conditions.js)
+  // A timer ends N rounds after it was set, on the same row of the order; tmOf turns a tracker's ctm into
+  // {condition: rounds left} for the running order (only those still running).
+  const tmKey = row => !row ? '' : row.c ? 'c:' + row.c : 'n:' + String(row.n || '');
+  function tmLeft(u, T) {
+    if (!u || !T || !Array.isArray(T.list) || !T.since || +T.since !== +u.s) return null;
+    const cur = Math.floor(+T.cur) || 0, at = T.list.findIndex(x => tmKey(x) === u.k);
+    return +u.r - +T.round + (at >= 0 && cur < at ? 1 : 0);
+  }
+  function tmOf(ctm) {
+    const out = {}; if (!ctm || typeof ctm !== 'object') return out;
+    for (const n of Object.keys(ctm)) { const l = tmLeft(ctm[n], st.turns); if (l !== null && l > 0 && COND_EMO[n]) out[n] = l; }
+    return out;
+  }
   // A token as the board shows it: name, picture, HP (when this board may read it), conditions, bloodied, down
   function info(t) {
     if (t.k === 'f') {
@@ -188,7 +202,7 @@
       const max = +seat.max, hp = Math.min(Math.max(0, +seat.hp || 0), max);
       const pic = seat.pic && st.fileToken ? '/api/board/pic/' + TID + '/' + t.id + '?token=' + encodeURIComponent(st.fileToken) : ddbImg(seat.av);
       return { name, pic, foe: false, readable: true, hp, max, temp: Math.max(0, +seat.temp || 0), cond: (Array.isArray(seat.cond) ? seat.cond : []).filter(n => COND_EMO[n]),
-        conc: seat.conc ? String(seat.conc) : null, bloodied: hp > 0 && hp * 2 < max, down: hp <= 0, ring: ringOf(t.id), mine: false, mayEdit: st.isDm };
+        tm: tmOf(seat.tm), conc: seat.conc ? String(seat.conc) : null, bloodied: hp > 0 && hp * 2 < max, down: hp <= 0, ring: ringOf(t.id), mine: false, mayEdit: st.isDm };
     }
     if (!ch || !ch.D) return { name, pic: '', foe: false, readable: false, hp: null, max: null, temp: 0, cond: [], conc: null, bloodied: false, down: false, ring: ringOf(t.id), mine: false, mayEdit: false };
     const s = ch.play && ch.play.stamp === ch.rec.data.syncedAt ? ch.play : null;
@@ -196,7 +210,7 @@
     const cond = s ? CONDS.filter(c => s.cond && s.cond[c[0]]).map(c => c[0]) : CONDS.filter(c => (ch.rec.data.conditions || []).includes(c[1])).map(c => c[0]);
     const mine = ch.rec.owner === st.me;
     return { name, pic: ch.pic || '', foe: false, readable: true, hp, max: ch.D.hpMax, temp: s ? Math.max(0, +s.temp || 0) : Math.max(0, +(ch.rec.data.hp || {}).temp || 0),
-      cond, conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine || st.isDm };
+      cond, tm: tmOf(s && s.ctm), conc: s && s.conc ? s.conc : null, bloodied: hp > 0 && hp * 2 < ch.D.hpMax, down: hp <= 0, ring: ringOf(t.id), mine, mayEdit: mine || st.isDm };
   }
   // A summon (#258, P2-3 a): a D&D Beyond creature's HP is its caster's companion on the sheet (play state.pet, §12c),
   // read like the caster's own HP (only when this board may read that sheet); any other's HP is on the board (t.hp).
@@ -659,7 +673,9 @@
     bar.hidden = !(i.readable && !i.foe && i.max) && i.bar == null && i.vis !== 'p';
     if (!bar.hidden) { const f = i.bar != null ? i.bar : Math.max(0, Math.min(1, i.hp / i.max)); bar.firstChild.style.transform = 'scaleX(' + f + ')'; bar.classList.toggle('low', f <= 0.25); }
     const conds = el.querySelector('.bconds'), shown = i.cond.slice(0, 3).map(n => COND_EMO[n] || '•').join('');
-    conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : ''); conds.hidden = !i.cond.length;
+    // (#346: the soonest condition timer as "⏳2")
+    const soon = i.tm ? Math.min(...i.cond.map(n => i.tm[n] || 999)) : 999;
+    conds.textContent = shown + (i.cond.length > 3 ? ' +' + (i.cond.length - 3) : '') + (soon < 999 ? ' ⏳' + soon : ''); conds.hidden = !i.cond.length;
   }
   // a token slides to where a remote move, undo or redo put it (250 ms, --ease-in-out); none on keys or own drags.
   // The one place tokens slide (#239 times it with the Roll animations setting)
@@ -1324,6 +1340,10 @@
       return edit ? '<button type="button" class="chip' + (on ? ' on' : '') + '" data-act="cond" data-n="' + esc(n) + '" aria-pressed="' + on + '"' + (off ? ' disabled' : '') + '><span aria-hidden="true">' + (COND_EMO[n] || '') + '</span> ' + esc(n) + '</button>'
         : '<span class="chip on"><span aria-hidden="true">' + (COND_EMO[n] || '') + '</span> ' + esc(n) + '</span>';
     }).join('') + '</div>' : '<p class="small muted">{{board.pop.noConditions}}</p>';
+    // #346: a timer per condition that's on, in a fight, for a character this board may change (−/+; 0 = until removed)
+    const tms = edit && t.k === 'c' && turnsOn() && i.cond.length ? '<div class="bptms"><p class="small muted">{{board.extras.tmHow}}</p>' + i.cond.map(n => { const l = (i.tm || {})[n] || 0;
+      return '<div class="bptm"><span>' + (COND_EMO[n] || '') + ' ' + esc(n) + '</span><span class="bstep"><button type="button" class="btn small" data-act="tm" data-n="' + esc(n) + '" data-d="-1"' + (!l || off ? ' disabled' : '') + ' aria-label="{{attr:board.extras.tmDown name=' + esc(n) + '}}">−</button>'
+        + '<b>' + (l ? '{{board.extras.tmRounds n=' + l + '}}' : '{{board.extras.tmNone}}') + '</b><button type="button" class="btn small" data-act="tm" data-n="' + esc(n) + '" data-d="1"' + (l >= 100 || off ? ' disabled' : '') + ' aria-label="{{attr:board.extras.tmUp name=' + esc(n) + '}}">+</button></span></div>'; }).join('') + '</div>' : '';
     const concName = esc(String(i.conc || ''));
     const conc = i.conc ? '<div class="bpconc"><span>{{board.pop.concentrating what=' + concName + '}}</span>' + (edit ? '<button type="button" class="btn small" data-act="endconc"' + (off ? ' disabled' : '') + '>{{board.pop.endConc}}</button>' : '') + '</div>' : '';
     const summonRow = i.summon ? '<p class="small muted">{{board.summon.of who=' + esc(i.caster) + '}}</p>'
@@ -1341,7 +1361,7 @@
     p.innerHTML = '<div class="bphead"><span class="bdot" style="--ring:' + i.ring + '"></span><h2>' + (i.emo ? '<span aria-hidden="true">' + i.emo + '</span> ' : '') + esc(i.name) + '</h2>'
       + (canName && !st.pop.naming ? '<button type="button" class="iconbtn" data-act="rename" aria-label="{{attr:board.name.rename}}">✎</button>' : '')
       + '<button type="button" class="iconbtn" data-act="closepop" aria-label="{{attr:sheet.header.close}}">✕</button></div>'
-      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + conc) + visRow(t, i, off) + dmTools;
+      + naming + hpRow + ctrls + (i.summon ? summonRow : conds + tms + conc) + visRow(t, i, off) + dmTools;
     p.hidden = false; p.classList.remove('shut'); p.removeAttribute('aria-hidden');
     p.classList.toggle('sheet', phone() || innerWidth < 700);
     if (!p.classList.contains('sheet')) {   // a popover beside the token, growing from it (DESIGN.md §4)
@@ -1375,7 +1395,7 @@
     try {
       const r = await api('/api/board/hp', Object.assign({ table: TID, character: cid }, body));
       const c = st.chars[cid];
-      if (c && c.play) { c.play = Object.assign({}, c.play, { hp: r.hp, temp: r.temp, conc: r.conc, cond: Object.fromEntries(r.cond.map(n => [n, true])) }); }
+      if (c && c.play) { c.play = Object.assign({}, c.play, { hp: r.hp, temp: r.temp, conc: r.conc, cond: Object.fromEntries(r.cond.map(n => [n, true])), ctm: r.ctm || {} }); }
       drawTokens(); paintPop();
     } catch (e) { toast(errText(e), 'bad'); }
   }
@@ -1424,7 +1444,17 @@
       const n = btn.dataset.n;
       if (t.k === 'f') { fightChange(t.id, c => { const on = (c.cond || []).includes(n); c.cond = on ? c.cond.filter(x => x !== n) : (c.cond || []).concat([n]); }); return; }
       if (dmOn) { dmChange(t.id, { cond: { n, on: !info(t).cond.includes(n) } }); return; }
-      playChange(t.id, s => { s.cond = Object.assign({}, s.cond); if (s.cond[n]) delete s.cond[n]; else s.cond[n] = true; return ['cond.' + n]; });
+      playChange(t.id, s => { s.cond = Object.assign({}, s.cond); if (s.cond[n]) delete s.cond[n]; else s.cond[n] = true;
+        if (!s.cond[n] && s.ctm && s.ctm[n]) { s.ctm = Object.assign({}, s.ctm); delete s.ctm[n]; return ['cond.' + n, 'ctm.' + n]; }   // its timer goes with it (#346)
+        return ['cond.' + n]; });
+      return;
+    }
+    if (act === 'tm' && t.k === 'c') {   // #346: a condition timer one round shorter or longer, from now
+      const n = btn.dataset.n, l = Math.max(0, Math.min(100, ((info(t).tm || {})[n] || 0) + (+btn.dataset.d))), T = st.turns;
+      if (!COND_EMO[n] || !turnsOn() || !Array.isArray(T.list) || !T.list.length) return;
+      if (dmOn) { dmChange(t.id, { tm: { n, r: l } }); return; }
+      playChange(t.id, s => { s.ctm = Object.assign({}, s.ctm); const cur = Math.min(T.list.length - 1, Math.max(0, Math.floor(+T.cur) || 0));
+        if (l) s.ctm[n] = { s: +T.since, r: (+T.round || 1) + l, k: tmKey(T.list[cur]).slice(0, 80) }; else delete s.ctm[n]; return ['ctm.' + n]; });
       return;
     }
     if (act === 'endconc') { if (dmOn) { dmChange(t.id, { conc: null }); return; } playChange(t.id, s => { s.conc = null; return ['conc']; }); return; }

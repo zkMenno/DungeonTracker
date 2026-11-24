@@ -2871,3 +2871,6 @@ a.menulink:not(.homelink){text-decoration:none;color:var(--ink)}
 .ccask .btn{min-height:44px}
 @media (prefers-reduced-motion:reduce){ .ccask,.ccask.pre{transform:translateX(-50%)} }
 @media (hover:hover) and (pointer:fine){ .turnalert .x:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)} }
+.condtm{font-variant-numeric:tabular-nums;margin-left:2px}
+.condtmbox{margin:10px 0 4px}
+.condtmbox .tmval{min-width:7em;text-align:center}
