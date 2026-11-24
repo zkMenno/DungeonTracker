@@ -337,13 +337,20 @@ function dmHp(e) {
 // sheet's last sync (as the sheet and web/board.js info() do); else the sheet's own numbers. Max HP runs the sheet model,
 // so it's kept from the seat before (st: the sync it was made from) and worked out again only after a sync.
 const MAX_SEATS = 12;
-function seatOf(app, cid, old) {
+// pre: the sheet model's numbers worked out before the write ({cid: {st, max, cur}}, filled in here when given), so the
+// transaction below never runs the model while it holds the database's write lock (#313).
+function seatOf(app, cid, old, pre) {
   let ch; try { ch = app.findRecordById("characters", cid); } catch (_) { return null; }
   const data = J(ch, "data") || {}, stamp = String(data.syncedAt == null ? "" : data.syncedAt).slice(0, 40);   // the sync time as the sheet stores it (an ISO date): review, 19 Nov
   let s = null; try { const p = app.findFirstRecordByFilter("play", "character = {:c}", { c: cid }); s = J(p, "state"); } catch (_) {}
   if (!s || s.stamp !== data.syncedAt) s = null;
   let max = old && stamp && old.st === stamp && old.max > 0 ? old.max : 0, cur = null;
-  if (!max || !s) { try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); max = Math.max(1, D.hpMax || 1); cur = D.hpCur; } catch (_) { max = max || 1; } }
+  if (!max || !s) {
+    const p = pre && pre[cid];
+    if (p && p.st === stamp && p.data === data.syncedAt) { max = p.max || max || 1; cur = p.cur; }
+    else { try { const D = require((typeof __hooks === "undefined" ? "." : __hooks) + "/sheet_model.js").derive(data); max = Math.max(1, D.hpMax || 1); cur = D.hpCur; } catch (_) { max = max || 1; }
+      if (pre) pre[cid] = { st: stamp, data: data.syncedAt, max, cur }; }
+  }
   const hp = Math.min(Math.max(0, s ? (Number(s.hp) || 0) : (Number.isFinite(+cur) ? +cur : max)), max);
   const temp = Math.max(0, Math.min(9999, Number(s ? s.temp : (data.hp || {}).temp) || 0));
   const cond = s ? bu.CONDS_OF(s.cond) : bu.CONDS_OF(Object.fromEntries(bu.CONDS_BY_ID.filter(c => (data.conditions || []).indexOf(c[1]) >= 0).map(c => [c[0], true])));
@@ -352,27 +359,34 @@ function seatOf(app, cid, old) {
   return { id: cid, n: bu.name(ch.getString("name") || data.name), pic: !!ch.getString("portrait"), av, hp, max, temp, cond,
     conc: s && s.conc ? bu.name(String(s.conc)) : null, st: stamp };
 }
+// the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
+const seatsAt = (app, tableId) => app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));
 function partyToBoard(app, tableId, onlyChar) {
   const first = boardOf(app, tableId, false);
   if (!first) return;
-  // the seats: characters seated here, at most MAX_SEATS (memberships without one don't use up a place)
-  const seats = app.findRecordsByFilter("memberships", "table = {:t} && character != ''", "id", MAX_SEATS, 0, { t: tableId }).map(m => m.getString("character"));
-  const byId = {};
-  for (const x of J(first, "party") || []) if (x && x.id) byId[x.id] = x;
-  const party = [];
-  for (const cid of seats) {
-    const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(app, cid, byId[cid]);
-    if (seat) party.push(seat);
-  }
+  // First, outside the write: the sheet model's numbers for the seats this save changes (pre). Then everything is read
+  // again inside the transaction that writes it, the board's own party included: two seats saved at the same moment
+  // each keep the other's new numbers, never put back the ones read before (#313, DT-DATA-001).
+  const pre = {}, had = {};
+  for (const x of J(first, "party") || []) if (x && x.id) had[x.id] = x;
+  for (const cid of seatsAt(app, tableId)) if (!onlyChar || cid === onlyChar) seatOf(app, cid, had[cid], pre);
   // under the field's 16000 bytes whatever the names: measured as stored (& < > become 6 bytes each; 4 for any other
   // character beyond plain ASCII, the most UTF-8 takes), review 19 Nov
   const stored = x => JSON.stringify(x).replace(/[&<>]/g, "&amp;&").replace(/[^\x00-\x7f]/g, "xxxx").length;
-  while (party.length && stored(party) > 15000) party.pop();
-  // Written inside a transaction on a fresh read, only the party field: a save writes the whole record, so saving the
-  // copy read above could put back tokens someone moved meanwhile (review, 19 Nov).
+  // Only the party field changes: a save writes the whole record, so the copy read
+  // above must never be saved (it could put back tokens someone moved meanwhile: review, 19 Nov).
   app.runInTransaction(tx => {
     const rec = boardOf(tx, tableId, false);
-    if (!rec || JSON.stringify(J(rec, "party") || []) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
+    if (!rec) return;
+    const byId = {};
+    for (const x of J(rec, "party") || []) if (x && x.id) byId[x.id] = x;
+    const party = [];
+    for (const cid of seatsAt(tx, tableId)) {
+      const seat = onlyChar && cid !== onlyChar && byId[cid] ? byId[cid] : seatOf(tx, cid, byId[cid], pre);
+      if (seat) party.push(seat);
+    }
+    while (party.length && stored(party) > 15000) party.pop();
+    if (JSON.stringify(J(rec, "party") || []) === JSON.stringify(party)) return;   // nothing the board shows changed: no write, no live event
     rec.set("party", party);
     tx.save(rec);
   });

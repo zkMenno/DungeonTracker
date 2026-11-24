@@ -84,7 +84,20 @@ routerAdd("POST", "/api/board/layout", (e) => {
       const seated = tx.findRecordsByFilter("memberships", "table = {:t}", "", 0, 0, { t: T.id }).map(m => m.getString("character"));
       let copies = [];
       try { const f = tx.findFirstRecordByFilter("foe_fights", "table = {:t} && dm = {:me}", { t: T.id, me: at.me }); copies = ((B.J(f, "data") || {}).copies || []).filter(c => c && c.vis !== "h").map(c => c.id); } catch (_) {}   // a Hidden copy (#263) can't go on the board
-      try { rec.set("tokens", bu.applyLayout(B.J(rec, "tokens"), b, seated, copies)); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      const had = B.J(rec, "tokens") || [];
+      let tokens; try { tokens = bu.applyLayout(had, b, seated, copies); } catch (err) { bad = String(err.message || err); throw ROLLBACK; }
+      // a spell area riding on a token taken off (an aura, Find Familiar's emanation) ends with its summons, as when an
+      // enemy is hidden (foesToBoard): it would otherwise float where the token was (#313, DTS-DATA-002)
+      const off = had.map(t => t.id).filter(id => !tokens.some(t => t.id === id));
+      const r = off.length ? require(`${__hooks}/board_fx.js`).onGone(B.J(rec, "fx") || [], tokens, off) : null;
+      if (r) { rec.set("fx", r.fx); tokens = r.tokens; }
+      // and its undo and redo entries and squares moved this turn go too (as in foesToBoard): placed again later, an
+      // Undo would otherwise jump it back to a square from before it was taken off (review of #313)
+      if (off.length) {
+        for (const f of ["undo", "redo"]) { const h = B.J(rec, f); if (Array.isArray(h)) rec.set(f, h.filter(x => !x || off.indexOf(x.id) < 0)); }
+        const turn = B.J(rec, "turn"); if (turn && turn.used && typeof turn.used === "object") { off.forEach(id => delete turn.used[id]); rec.set("turn", turn); }
+      }
+      rec.set("tokens", tokens);
     }
     rec.set("v", rec.getInt("v") + 1); tx.save(rec);
     for (const p of places) {
