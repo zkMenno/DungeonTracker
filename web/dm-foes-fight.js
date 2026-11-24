@@ -20,6 +20,11 @@
   // one roll through the server; returns {vals, d20, total} (or throws). Labels are cut like the DM tray's.
   const roll = (tid, dice, mod, label, kind, hide, mode) => H.api('/api/roll', { table: tid, dice, mode: mode || '', mod, label: txt(label, 80), kind, to: hide ? 'dm' : 'table' });
   const d20Pick = r => r.d20 ? +r.d20.pick : +((r.vals || [])[0] || [])[0];
+  // A roll for copies that are all Hidden (#263's "Hidden" level) goes behind the screen whatever the DM's switch says:
+  // the players don't see those enemies, so their attacks, damage, saves and initiative stay off the table feed too
+  // (#290 item 3, reviewer of batch e). The table feed gets only the usual stub, as for any roll behind the screen.
+  const allHidden = cs => cs.length > 0 && cs.every(c => visOf(c) === 'h');
+  const secret = cs => S.hid || allHidden(cs);
 
   async function rollInitiative(){
     const f = S.fight, todo = f.copies.filter(c => !Object.values(f.init).some(ids => ids.includes(c.id)));
@@ -35,7 +40,7 @@
     try {
       for (const j of jobs) {
         if (S.tid !== tid || S.fight !== f) break;   // the DM moved to another table, or cleared the fight
-        await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', false);
+        await roll(tid, [{ n: 1, s: 20 }], j.ib, 'Initiative ' + j.name, 'init', allHidden(j.ids.map(copyOf).filter(Boolean)));
         const key = txt('Initiative ' + j.name, 80).replace(/^initiative\b[\s:·-]*/i, '').toLowerCase();
         f.init[key] = Array.from(new Set((f.init[key] || []).concat(j.ids)));
         saveFight();
@@ -66,7 +71,7 @@
     const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
       const m = mixMode(S.mode[c.id] || '', condFx(c, 'attack'));
-      const r = await roll(tid, [{ n: 1, s: 20 }], a.hit, c.name + ': ' + a.n, 'other', S.hid, m);
+      const r = await roll(tid, [{ n: 1, s: 20 }], a.hit, c.name + ': ' + a.n, 'other', secret([c]), m);
       if (S.tid !== tid) return;
       const p = d20Pick(r);
       S.last[c.id] = { i, name: a.n, hit: { total: +r.total, pick: p, mode: m, vals: r.d20 ? r.d20.dice.map(Number) : [p] }, dmg: null };
@@ -79,7 +84,7 @@
     const ty = S.fight.types[c.t]; if (!ty || !c.sp.length || S.busy) return;
     const tid = S.tid, which = c.sp.slice(); S.busy = true; S.msg = ''; H.repaint();
     try {
-      const r = await roll(tid, [{ n: which.length, s: 6 }], 0, c.name + ': ' + '{{plain:home.dm.foes.rechargeWord}}', 'other', S.hid);
+      const r = await roll(tid, [{ n: which.length, s: 6 }], 0, c.name + ': ' + '{{plain:home.dm.foes.rechargeWord}}', 'other', secret([c]));
       if (S.tid !== tid) return;
       const v = ((r.vals || [])[0] || []).map(Number), said = [];
       which.forEach((i, k) => { const a = ty.atk[i], got = v[k] >= a.rc; if (got) c.sp = c.sp.filter(x => x !== i);
@@ -120,7 +125,7 @@
       for (const g of groups) {
         if (S.tid !== tid || S.fight !== f) break;
         const per = g.mode ? 2 : 1, ty = f.types[g.t], name = g.list.length > 1 ? ty.name + ' ×' + g.list.length : g.list[0].name;
-        const r = await roll(tid, [{ n: g.list.length * per, s: 20 }], 0, '{{plain:home.dm.foes.gsLabel ab=' + AB_SHORT[ai] + ' dc=' + dc + '}}' + ' ' + name, 'other', S.hid);
+        const r = await roll(tid, [{ n: g.list.length * per, s: 20 }], 0, '{{plain:home.dm.foes.gsLabel ab=' + AB_SHORT[ai] + ' dc=' + dc + '}}' + ' ' + name, 'other', secret(g.list));
         const v = ((r.vals || [])[0] || []).map(Number);
         g.list.forEach((c, k) => {
           const d = v.slice(k * per, k * per + per), pick = g.mode === 'adv' ? Math.max(...d) : g.mode === 'dis' ? Math.min(...d) : d[0], bonus = saveBonus(ty, ai);
@@ -138,7 +143,7 @@
     if (!dice.length) { L.dmg = { total: p.mod, crit }; return H.repaint(); }   // a flat number ("1") needs no roll
     const tid = S.tid; S.busy = true; S.msg = ''; H.repaint();
     try {
-      const r = await roll(tid, dice, p.mod, c.name + ': ' + a.n + ' ' + '{{plain:home.dm.foes.dmgWord}}' + (crit ? ' (' + '{{plain:home.dm.foes.crit}}' + ')' : ''), 'other', S.hid);
+      const r = await roll(tid, dice, p.mod, c.name + ': ' + a.n + ' ' + '{{plain:home.dm.foes.dmgWord}}' + (crit ? ' (' + '{{plain:home.dm.foes.crit}}' + ')' : ''), 'other', secret([c]));
       if (S.tid !== tid) return;
       L.dmg = { total: +r.total, crit };
     } catch (e) { S.msg = navigator.onLine ? (H.err(e) || '{{plain:home.dm.rollFailed}}') : '{{plain:home.dm.offline}}'; }
