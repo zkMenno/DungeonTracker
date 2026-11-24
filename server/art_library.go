@@ -148,7 +148,7 @@ func uploadArt(e *core.RequestEvent) error {
 	}
 	defer leave()
 	rc := http.NewResponseController(e.Response)
-	_ = rc.SetReadDeadline(time.Now().Add(20 * time.Second))
+	_ = rc.SetReadDeadline(time.Now().Add(bigReadBy)) // 10 MB on a slow line (board_maps.go)
 	packId, monster, src, err := readArtForm(e.Request)
 	_ = rc.SetReadDeadline(time.Time{})
 	var tooBig *http.MaxBytesError

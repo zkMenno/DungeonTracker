@@ -23,7 +23,12 @@
 // Not gated: paths outside /api/ (AppInfra's health check, GET /health, and the pages), /api/health,
 // /api/realtime (an open sheet's live connection lasts as long as the sheet is open and runs no hook per message),
 // /api/backups (superusers, the dashboard) and the routes that run no JS: the social sign-in landing
-// (/api/oauth2-redirect) and the Go upload routes for own portraits and feedback screenshots, which have their own caps.
+// (/api/oauth2-redirect) and the Go upload routes, which run no hook while their body arrives and have their own caps
+// (one shared line and one decoding slot, server/portrait.go; rate limits per address): own portraits (POST
+// /api/portrait/…), feedback screenshots (POST /api/feedback/…), board maps (POST /api/board/map/…), enemy pictures
+// (POST /api/foe-pic/…) and art library candidates (POST /api/admin/art/candidate). Gated, a 10 MB map on a slow phone
+// line was cut off by jsReadBy's 15 s with a 400 (#311, review 20 Nov). A new Go upload route goes in gateFor, in
+// main's dtBodyLimit and in AppInfra's Caddy upload paths (REVIEW.md R14).
 package main
 
 import (
@@ -164,7 +169,8 @@ func readBody(e *core.RequestEvent) (string, *atomic.Int64, int64, error) {
 func gateFor(method, path string) chan struct{} {
 	switch {
 	case !strings.HasPrefix(path, "/api/"), path == "/api/health", strings.HasPrefix(path, "/api/realtime"), strings.HasPrefix(path, "/api/backups"),
-		path == "/api/oauth2-redirect", portraitPath(method, path), feedbackShotsPath(method, path):
+		path == "/api/oauth2-redirect", portraitPath(method, path), feedbackShotsPath(method, path),
+		boardMapPath(method, path), foePicPath(method, path), artPath(method, path):
 		return nil
 	case strings.HasPrefix(path, "/api/ddb/"):
 		return ddbSlots
